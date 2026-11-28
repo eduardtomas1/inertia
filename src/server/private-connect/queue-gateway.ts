@@ -91,12 +91,13 @@ function itemSendLabel(
   item: QueueItemProjection,
   isActive: boolean,
   activeHarnessId: string | null,
+  front: boolean,
 ): PrivateConnectQueueItem["sendLabel"] {
   if (item.kind !== "message" || item.state === "dispatching" || item.attachmentIds.length > 0) {
     return "none";
   }
   if (!isActive) return "send-now";
-  if (item.steerFollowUpOfRunId !== undefined) return "none";
+  if (!front || item.steerFollowUpOfRunId !== undefined) return "none";
   if (supportsActiveParentFollowUp(activeHarnessId)) {
     return "send-now";
   }
@@ -129,6 +130,7 @@ export function projectPrivateConnectQueue(
   const revision = queue.revision(conversation.id);
   const activeItems = queue.listActive(conversation.id).slice(0, MAX_PROJECTED_QUEUE_ITEMS);
   const activeHarnessId = activeHarnessIdForConversation(store, conversation);
+  const frontId = activeItems.find((item) => !(item.attribution && "delegatedCompletion" in item.attribution))?.id;
   const items: PrivateConnectQueueItem[] = activeItems.map((item) => {
     const rawContent = queue.getContent(conversation.id, item.id)?.content ?? "";
     const content = sanitizePrivateConnectContent(rawContent, MAX_QUEUE_ITEM_CONTENT_CHARS);
@@ -147,7 +149,7 @@ export function projectPrivateConnectQueue(
       queueHeld: item.queueHeld,
       editRevision: item.contentRef.editRevision,
       editable,
-      sendLabel: itemSendLabel(item, options.isActive, activeHarnessId),
+      sendLabel: itemSendLabel(item, options.isActive, activeHarnessId, item.id === frontId),
       attribution: itemAttribution(item),
       modelLabel: itemModelLabel(item),
       ...(item.steerWhenReadyRunId !== undefined ? { steerWaiting: true } : {}),

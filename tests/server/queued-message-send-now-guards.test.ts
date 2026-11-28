@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { ConversationAttachmentStore } from "../../src/node/conversation-attachment-store";
-import { handlePrivateConnectQueueCommand } from "../../src/server/private-connect/queue-gateway";
+import { handlePrivateConnectQueueCommand, projectPrivateConnectQueue } from "../../src/server/private-connect/queue-gateway";
 import { createQueuedMessageRuntime } from "../../src/server/runtime/queued-message-runtime";
 import { CHECKOUT_RESTORE_IN_PROGRESS } from "../../src/server/runtime/conversation-work-authority";
 import { hold, release, UPDATE_HOLD_MESSAGE } from "../../src/server/runtime/update-hold";
@@ -122,5 +122,20 @@ describe("Private Connect send now", () => {
       expect(f.provider.steerCalls).toEqual([]);
       expect(f.store.orchestration.queue.getItem(second)).toMatchObject({ state: "waiting", dispatchOrdinal: 0 });
     } finally { release(owner); await f.close(); }
+  });
+
+  it("offers send now on a paired device only for the queued message the active turn accepts", async () => {
+    const f = await fixture();
+    try {
+      const initial = f.controller.queue({ conversationId: f.conversationId, content: "First task" });
+      f.controller.start(initial.turn.id);
+      f.provider.emit({ ...turnControllerTestIdentity(f), type: "status", status: "running" });
+      const first = f.queued();
+      const second = f.queued();
+      const project = (isActive: boolean) => Object.fromEntries(projectPrivateConnectQueue(f.store, f.store.conversation(f.conversationId),
+        { isActive, waitingForLocalAction: false }).items.map(({ id, sendLabel }) => [id, sendLabel]));
+      expect(project(true)).toEqual({ [first]: "send-now", [second]: "none" });
+      expect(project(false)).toEqual({ [first]: "send-now", [second]: "send-now" });
+    } finally { await f.close(); }
   });
 });

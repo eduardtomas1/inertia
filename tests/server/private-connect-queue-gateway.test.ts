@@ -163,7 +163,7 @@ describe("Private Connect queue protocol, main bridge, and runtime gateway", () 
       content: "Follow up on tests",
       attachmentCount: 0,
       editable: true,
-      sendLabel: "send-now",
+      sendLabel: "none",
       attribution: "device",
       steerWaiting: true,
     });

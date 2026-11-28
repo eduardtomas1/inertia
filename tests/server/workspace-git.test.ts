@@ -476,7 +476,7 @@ describe("workspace Git repository discovery", () => {
     mkdirSync(join(nested, ".git", "objects"), { recursive: true });
     mkdirSync(join(nested, ".git", "refs"), { recursive: true });
     writeFileSync(join(nested, ".git", "HEAD"), "");
-    expect(git(nested, "rev-parse", "--show-toplevel")).toBe(realpathSync(root));
+    expect(resolve(git(nested, "rev-parse", "--show-toplevel"))).toBe(resolve(realpathSync(root)));
 
     const snapshot = await discoverWorkspaceGitRepositories(root);
 

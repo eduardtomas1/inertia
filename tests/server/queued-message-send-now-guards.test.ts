@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { ConversationAttachmentStore } from "../../src/node/conversation-attachment-store";
+import { handlePrivateConnectQueueCommand } from "../../src/server/private-connect/queue-gateway";
 import { createQueuedMessageRuntime } from "../../src/server/runtime/queued-message-runtime";
 import { CHECKOUT_RESTORE_IN_PROGRESS } from "../../src/server/runtime/conversation-work-authority";
 import { hold, release, UPDATE_HOLD_MESSAGE } from "../../src/server/runtime/update-hold";
@@ -85,5 +86,41 @@ describe("Private Connect send now", () => {
       expect(f.provider.runCount).toBe(0);
       expect(f.store.orchestration.queue.getItem(id)).toMatchObject({ state: "waiting", dispatchOrdinal: 0 });
     } finally { await f.close(); }
+  });
+
+  it("returns the send now refusals to the paired device as typed responses", async () => {
+    const f = await fixture();
+    let owner: number | undefined;
+    try {
+      const conversation = f.store.conversation(f.conversationId);
+      const subject = {
+        deviceId: "device-1", sessionId: "session-1", scopes: ["view", "prompt"], projectIds: [conversation.projectId],
+        grants: [], grantVersion: 1, expiresAt: "2030-01-01T00:00:00.000Z",
+      } as unknown as Parameters<typeof handlePrivateConnectQueueCommand>[1];
+      const send = (id: string, isActive = false) => handlePrivateConnectQueueCommand(
+        f.store, subject, conversation,
+        { type: "queue.send", requestId: randomUUID(), conversationId: f.conversationId, id },
+        { send: (conversationId, itemId, _deviceId, requestId) => f.queue.sendNow(conversationId, itemId, requestId, { textOnly: true }) },
+        undefined, { isActive },
+      );
+      const held = f.queued(true);
+      owner = hold();
+      await expect(send(held)).resolves.toMatchObject({ ok: false, code: "busy", message: UPDATE_HOLD_MESSAGE });
+      release(owner);
+      owner = undefined;
+      expect(f.store.conversationWork.reserve(f.conversationId)).toBe(true);
+      expect(f.store.conversationWork.claimRestoreCheckout(f.conversationId)).toBe(true);
+      await expect(send(held)).resolves.toMatchObject({ ok: false, code: "busy", message: CHECKOUT_RESTORE_IN_PROGRESS });
+      f.store.conversationWork.releaseRestoreCheckout(f.conversationId);
+      f.store.conversationWork.release(f.conversationId);
+      const initial = f.controller.queue({ conversationId: f.conversationId, content: "First task" });
+      f.controller.start(initial.turn.id);
+      f.provider.emit({ ...turnControllerTestIdentity(f), type: "status", status: "running" });
+      const second = f.queued();
+      await expect(send(second, true)).resolves.toMatchObject({ ok: false, code: "forbidden", message: "Send the first queued message first." });
+      await flushTurnControllerTestPromises();
+      expect(f.provider.steerCalls).toEqual([]);
+      expect(f.store.orchestration.queue.getItem(second)).toMatchObject({ state: "waiting", dispatchOrdinal: 0 });
+    } finally { release(owner); await f.close(); }
   });
 });

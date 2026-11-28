@@ -16,6 +16,8 @@ import {
 import type { RuntimeStore } from "../database";
 import { OrchestrationConflict } from "../orchestration-v2/types";
 import { RuntimeRequestError } from "../runtime-errors";
+import { CHECKOUT_RESTORE_IN_PROGRESS } from "../runtime/conversation-work-authority";
+import { UPDATE_HOLD_MESSAGE } from "../runtime/update-hold";
 import {
   normalizePrivateConnectText,
   privateConnectDeviceActorId,
@@ -44,6 +46,7 @@ export interface PrivateConnectQueueCommandOptions {
 
 const MAX_PROJECTED_QUEUE_ITEMS = 30;
 const MAX_QUEUE_ITEM_CONTENT_CHARS = 20_000;
+const SEND_BUSY_MESSAGES = new Set([UPDATE_HOLD_MESSAGE, CHECKOUT_RESTORE_IN_PROGRESS]);
 
 export function isPrivateConnectRuntimeQueueCommand(
   type: PrivateConnectRuntimeRequest["type"],
@@ -371,11 +374,11 @@ export async function handlePrivateConnectQueueCommand(
       try {
         await handlers.send(conversation.id, request.id, subject.deviceId, request.requestId);
       } catch (error) {
-        if (
-          error instanceof RuntimeRequestError
-          && error.message === "Queued messages with attachments cannot be sent from a paired device."
-        ) {
-          return fail("forbidden", error.message);
+        if (error instanceof RuntimeRequestError) {
+          return fail(
+            SEND_BUSY_MESSAGES.has(error.message) ? "busy" : "forbidden",
+            sanitizePrivateConnectLabel(error.message, 240) ?? "The queued message could not be sent.",
+          );
         }
         throw error;
       }

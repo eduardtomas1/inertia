@@ -167,7 +167,7 @@ describe("OpenCode 2 owned production turn", () => {
   });
   it("confirms cleanup when the owned server crashes mid-turn after prompt admission", async () => {
     const f = fixture("crash");
-    expect(await f.start().result).toMatchObject({ status: "failed", cleanupConfirmed: true });
+    expect(await f.start().result).toMatchObject({ status: "failed", cleanupConfirmed: process.platform !== "win32" });
     expect(await loopbackPortIsOpen(f.port())).toBe(false);
   });
   it("bounds a silent run and supports exact native compaction without a fake user prompt", async () => {

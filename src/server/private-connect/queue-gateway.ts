@@ -16,6 +16,8 @@ import {
 import type { RuntimeStore } from "../database";
 import { OrchestrationConflict } from "../orchestration-v2/types";
 import { RuntimeRequestError } from "../runtime-errors";
+import { CHECKOUT_RESTORE_IN_PROGRESS } from "../runtime/conversation-work-authority";
+import { UPDATE_HOLD_MESSAGE } from "../runtime/update-hold";
 import {
   normalizePrivateConnectText,
   privateConnectDeviceActorId,
@@ -44,6 +46,7 @@ export interface PrivateConnectQueueCommandOptions {
 
 const MAX_PROJECTED_QUEUE_ITEMS = 30;
 const MAX_QUEUE_ITEM_CONTENT_CHARS = 20_000;
+const SEND_BUSY_MESSAGES = new Set([UPDATE_HOLD_MESSAGE, CHECKOUT_RESTORE_IN_PROGRESS]);
 
 export function isPrivateConnectRuntimeQueueCommand(
   type: PrivateConnectRuntimeRequest["type"],
@@ -88,12 +91,13 @@ function itemSendLabel(
   item: QueueItemProjection,
   isActive: boolean,
   activeHarnessId: string | null,
+  front: boolean,
 ): PrivateConnectQueueItem["sendLabel"] {
   if (item.kind !== "message" || item.state === "dispatching" || item.attachmentIds.length > 0) {
     return "none";
   }
   if (!isActive) return "send-now";
-  if (item.steerFollowUpOfRunId !== undefined) return "none";
+  if (!front || item.steerFollowUpOfRunId !== undefined) return "none";
   if (supportsActiveParentFollowUp(activeHarnessId)) {
     return "send-now";
   }
@@ -126,14 +130,13 @@ export function projectPrivateConnectQueue(
   const revision = queue.revision(conversation.id);
   const activeItems = queue.listActive(conversation.id).slice(0, MAX_PROJECTED_QUEUE_ITEMS);
   const activeHarnessId = activeHarnessIdForConversation(store, conversation);
+  const frontId = activeItems.find((item) => !(item.attribution && "delegatedCompletion" in item.attribution))?.id;
   const items: PrivateConnectQueueItem[] = activeItems.map((item) => {
-    const contentRow = queue.getContent(conversation.id, item.id);
-    const content = sanitizePrivateConnectContent(
-      contentRow?.content ?? "",
-      MAX_QUEUE_ITEM_CONTENT_CHARS,
-    );
+    const rawContent = queue.getContent(conversation.id, item.id)?.content ?? "";
+    const content = sanitizePrivateConnectContent(rawContent, MAX_QUEUE_ITEM_CONTENT_CHARS);
     const attachmentCount = Math.min(20, item.attachmentIds.length);
     const editable = item.kind === "message"
+      && content === rawContent
       && item.attribution === undefined
       && attachmentCount === 0
       && item.steerFollowUpOfRunId === undefined
@@ -146,7 +149,7 @@ export function projectPrivateConnectQueue(
       queueHeld: item.queueHeld,
       editRevision: item.contentRef.editRevision,
       editable,
-      sendLabel: itemSendLabel(item, options.isActive, activeHarnessId),
+      sendLabel: itemSendLabel(item, options.isActive, activeHarnessId, item.id === frontId),
       attribution: itemAttribution(item),
       modelLabel: itemModelLabel(item),
       ...(item.steerWhenReadyRunId !== undefined ? { steerWaiting: true } : {}),
@@ -284,6 +287,10 @@ export async function handlePrivateConnectQueueCommand(
     if (item.steerFollowUpOfRunId !== undefined) {
       return fail("forbidden", "Unread follow-ups cannot be edited.");
     }
+    const rawContent = queue.getContent(conversation.id, request.id)?.content ?? "";
+    if (sanitizePrivateConnectContent(rawContent, MAX_QUEUE_ITEM_CONTENT_CHARS) !== rawContent) {
+      return fail("forbidden", "This queued message has content hidden from paired devices. Edit it on the desktop.");
+    }
     if (item.state !== "waiting" && item.state !== "blocked") {
       return fail("stale", "That queued message can no longer be edited.");
     }
@@ -369,11 +376,11 @@ export async function handlePrivateConnectQueueCommand(
       try {
         await handlers.send(conversation.id, request.id, subject.deviceId, request.requestId);
       } catch (error) {
-        if (
-          error instanceof RuntimeRequestError
-          && error.message === "Queued messages with attachments cannot be sent from a paired device."
-        ) {
-          return fail("forbidden", error.message);
+        if (error instanceof RuntimeRequestError) {
+          return fail(
+            SEND_BUSY_MESSAGES.has(error.message) ? "busy" : "forbidden",
+            sanitizePrivateConnectLabel(error.message, 240) ?? "The queued message could not be sent.",
+          );
         }
         throw error;
       }
@@ -453,6 +460,7 @@ export function trimPrivateConnectQueueToBudget(
     let high = item.content.length;
     const original = item.content;
     item.content = "";
+    item.editable = false;
     if (measureBytes(response) > maxBytes) continue;
     while (low < high) {
       const middle = Math.ceil((low + high) / 2);

@@ -232,6 +232,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     send({ id: message.id, result: { thread: { id: threadId }, model: "fixture" } });
     return;
   }
+  if (message.method === "thread/inject_items") return send({ id: message.id, result: {} });
   if (message.method !== "turn/start") return;
   turnSequence += 1;
   const promptText = Array.isArray(message.params && message.params.input)

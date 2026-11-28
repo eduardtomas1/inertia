@@ -2,7 +2,69 @@
 
 The useful changes in each Inertia release, in plain language.
 
-## Unreleased
+## 0.0.86 — 2026-11-28
+
+Orchestrator V2: durable queues, forks with rollback and merge-back, managed
+delegation, and scheduled tasks. Also in-app previews of agent-linked media,
+Antigravity over its official Agent Client Protocol, more reliable secret
+requests, faster streaming and chat loading, and the fixes from a full review
+of everything since 0.0.85.
+
+### Orchestration
+
+- Sends, Stop, configuration changes and queue edits are now durable commands
+  with receipts. A restart, crash or detached window no longer loses or
+  repeats them, and Stop always wins over work that was about to start.
+- **Fork from here** branches a chat from a completed turn, natively for
+  Claude and Codex even while a later turn is still running, and
+  **Merge findings** brings a fork's work back into its source chat. Rolling
+  a turn back restores its files and keeps forks and merge-backs consistent.
+- Agents can delegate work to other chats and get the results back
+  automatically, with **Delegated tasks**, delegation lineage and **Agent
+  details** to follow them. A parent chat continues when a delegated task
+  finishes or asks a question; turn off **Continue chats automatically when
+  delegated tasks finish** in **Settings → Chats** to review results first
+  with **Continue with results**.
+- New typed agent tools let agents fork and configure chats, merge a fork
+  back, search messages and read another conversation, always within the
+  chat's own mode and access limits.
+
+### Scheduled tasks
+
+- **Schedules** in the sidebar runs a prompt every interval, at fixed times on
+  chosen weekdays, or once. Each run goes into a chosen chat or a new chat,
+  with retries, **Run now**, and history. Schedules are local only and are
+  also available to paired Private Connect devices that have access.
+
+### Composer and queue
+
+- The queue is kept by the local service. **Resume queue** continues a
+  paused queue, queued messages are edited in place in the composer, and a
+  follow-up the provider accepted but never read is queued and runs next
+  instead of failing the turn.
+
+### Media previews
+
+- Images, videos, audio, PDFs and spreadsheets that agents link or embed now
+  open inside Inertia: 4K screenshots, SVG (sandboxed), AVIF, BMP and ICO
+  images, inline video and audio players, and the PDF and spreadsheet
+  viewers for `.pdf`, `.xlsx`, `.xlsm`, `.xls`, `.ods`, `.csv` and `.tsv`
+  files. Only files inside the project are loaded automatically, and
+  oversized or malformed files are refused safely.
+
+### Agent secrets
+
+- Agents ask for a secret through a secret card more reliably. Cards no longer
+  snap back to an earlier state, a stopped turn cancels its pending request,
+  and saved secrets survive restarts and keychain retries.
+
+### Performance
+
+- Streaming answers, long chats, the sidebar, message search, workspace
+  search and Git status do much less work per update, so large chats and
+  workspaces stay responsive.
+- Shutdown no longer waits behind database compaction or backup, and detached
+  windows, CAD export and Private Connect pairing are better isolated.
 
 ### Providers
 
@@ -18,6 +80,29 @@ The useful changes in each Inertia release, in plain language.
   updates, Inertia HTTP MCP host tools (Browser, CAD, workspace, visual replies,
   and secret cards), approval-routed Private Connect prompts, and
   approval-enforced read-only Watchers.
+
+### Fixes from the post-0.0.85 review
+
+- Rolling back a turn in a project that is a subfolder of its repository no
+  longer deletes or overwrites the wrong files, and refuses when a file was
+  edited after that turn.
+- Recovery, rollback, post-turn and manual checkpoints are no longer skipped
+  after slow captures.
+- Private Connect: a paired device can no longer overwrite a queued message
+  with its redacted copy. **Send now** respects update holds and file
+  restores, and is offered only for the front message during a turn. Another
+  device can no longer lock out a valid pairing.
+- Queue: a removed follow-up no longer stops the queue from starting, "waiting
+  to steer" clears when its run ends, and the list no longer blanks while it
+  refreshes.
+- Delegation: fan-outs of more than 13 tasks deliver their results, and Stop
+  and archive disarm every task.
+- Secrets and credentials no longer leak through terminal control sequences,
+  nested Codex error headers or provider JSON.
+- A provider that floods approvals or questions is stopped. OpenCode 2 Stop
+  interrupts reliably, and empty session ids are refused.
+- Spreadsheets whose entries hide their real size are refused instead of
+  freezing the window.
 
 ## 0.0.85 — 2026-11-25
 

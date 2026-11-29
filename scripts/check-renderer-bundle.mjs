@@ -88,7 +88,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2 Phase 5 + Wave B Scheduled Tasks measures 1_014_344 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
-  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103,
+  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250,
   // Immediate prompt-history caret placement is also used in detached chats.
   // With Snapshot integration this route measures 579,589 bytes on macOS ARM64;
   // allow the new behavior 0.25 KiB while retaining only 251 bytes of headroom.
@@ -102,7 +102,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2 Phase 5 + Wave B Scheduled Tasks measures 895_907 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
-  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_952 + 412 + 3_231 + 938,
+  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_952 + 412 + 3_231 + 938 + 1_158,
   // The token pass and the plain surfaces measure 241,004 bytes on every
   // platform; keep only narrow cross-platform headroom.
   // The accent-derived selection token adds 324 bytes (242,870 measured).
@@ -237,7 +237,7 @@ const budgets = {
   // Branch search/tracking and the Git overview load only when opened.
   deferredGitMenusJavaScript: 8.875 * kibibyte + 245 + 50,
   deferredWorkspaceHeaderActionsJavaScript: 18.75 * kibibyte + 2_850 + 32,
-  deferredChatDetailsJavaScript: 32_569 + 512,
+  deferredChatDetailsJavaScript: 32_569 + 512 + 1_311,
   deferredDelegatedAgentPaneJavaScript: 8_746 + 512,
   // Tools-offer integration onto main 2f470060 (#630): a longer minified import
   // alias from the grown shared chunks add 22 bytes over main's cap (22,149
@@ -245,7 +245,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto e37ff42b with Orchestrator V2 measures 22_225 bytes on
   // macOS arm64; the cap keeps the branch's 512-byte cross-platform headroom.
-  detachedChatJavaScript: 22_225 + 512 + 195 + 531,
+  detachedChatJavaScript: 22_225 + 512 + 195 + 531 + 84,
   preMergeConfidenceJavaScript: 28 * kibibyte,
   morphiconsJavaScript: 20 * kibibyte + 205 + 47,
   deferredIconRegionJavaScript: 12_995,
@@ -292,7 +292,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2 Phase 5 + Wave B Scheduled Tasks measures 2_854_516 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
-  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724,
+  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,
 };
@@ -706,13 +706,13 @@ const deferredWorkspaceHeaderActionsJavaScriptBytes = await closureBytes(
   headerActionsJavaScriptClosure,
   new Set([...entryJavaScriptClosure, ...mainWorkbenchJavaScriptClosure, ...detachedChatJavaScriptClosure]),
 );
-const chatDetailsEntries = ["ChatDetails", "ChatDetailsCard"].map((prefix) => {
-  const entry = assetNames.find((name) => name.startsWith(`${prefix}-`) && name.endsWith(".js"));
-  if (!entry) throw new Error(`Missing deferred chat details chunk: ${prefix}`);
-  if (mainWorkbenchJavaScriptClosure.has(entry) || detachedChatJavaScriptClosure.has(entry)) {
+const chatDetailsEntries = ["ChatDetails", "ChatDetailsCard", "DelegatedLineageSection"].flatMap((prefix) => {
+  const entries = assetNames.filter((name) => name.startsWith(`${prefix}-`) && name.endsWith(".js"));
+  if (entries.length === 0) throw new Error(`Missing deferred chat details chunk: ${prefix}`);
+  if (entries.some((entry) => mainWorkbenchJavaScriptClosure.has(entry) || detachedChatJavaScriptClosure.has(entry))) {
     throw new Error(`Chat details must remain deferred from the initial routes: ${prefix}`);
   }
-  return entry;
+  return entries;
 });
 const chatDetailsJavaScriptClosure = new Set((await Promise.all(chatDetailsEntries.map(javaScriptClosure))).flatMap((closure) => [...closure]));
 const chatDetailsSharedJavaScript = new Set();

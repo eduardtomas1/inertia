@@ -4,6 +4,7 @@ import {
   defaultSettings,
   type AgentApprovalRequest,
   type AppSnapshot,
+  type ConversationDetail,
   type ConversationShell,
   type Project,
   type ServerEvent,
@@ -88,7 +89,7 @@ export const approval = {
   detail: "npm test",
 } as unknown as AgentApprovalRequest;
 
-export function readyDetail(conversation: ConversationShell, extra: Record<string, unknown> = {}): ServerEvent {
+export function readyDetail(conversation: ConversationShell, extra: Partial<ConversationDetail> = {}): ServerEvent {
   const { latestTurn: _turn, pendingApproval: _approval, pendingInput: _input, delegatedFrom: _from, ...plain } = conversation;
   return {
     type: "request.result",
@@ -104,10 +105,10 @@ export function readyDetail(conversation: ConversationShell, extra: Record<strin
         ...extra,
       },
     },
-  } as unknown as ServerEvent;
+  } satisfies ServerEvent;
 }
 
-export function setupPane(child: Partial<ConversationShell> = {}, options: { archived?: boolean; detail?: "deleted"; ready?: Record<string, unknown> } = {}) {
+export function setupPane(child: Partial<ConversationShell> = {}, options: { archived?: boolean; detail?: "deleted"; ready?: Partial<ConversationDetail> } = {}) {
   const requests: CommandWithoutId[] = [];
   const sent: CommandWithoutId[] = [];
   const archivedChild = shell(childId, "Fix Private Connect pairing", {
@@ -128,13 +129,13 @@ export function setupPane(child: Partial<ConversationShell> = {}, options: { arc
         type: "request.result",
         requestId: "load",
         result: { kind: "conversation.detail", conversationId: childId, state: "deleted" },
-      } as unknown as ServerEvent);
+      } satisfies ServerEvent);
     }
     return new Promise<ServerEvent>(() => undefined);
   });
   const sendCommand = vi.fn(async (command: CommandWithoutId): Promise<ServerEvent> => {
     sent.push(command);
-    return { type: "request.ok", requestId: "x" } as unknown as ServerEvent;
+    return { type: "request.ok", requestId: "x" } satisfies ServerEvent;
   });
   const actions = {
     importProject: vi.fn(async () => undefined),

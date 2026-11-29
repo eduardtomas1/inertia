@@ -6,6 +6,7 @@ import { useDelegatedAgentTabVerifier } from "../../src/renderer/src/hooks/useDe
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import { delegatedAgentSurface } from "../../src/renderer/src/utils/delegatedAgentPanel";
 import type { RightPanelState } from "../../src/renderer/src/utils/rightPanelSurfaces";
+import { readyDetail, shell } from "./delegated-agent-pane-fixture";
 
 const live = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const archived = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -18,12 +19,10 @@ const panel: RightPanelState = {
 };
 
 function result(conversationId: string): ServerEvent {
-  const base = { type: "request.result", requestId: "load" };
-  if (conversationId === deleted) return { ...base, result: { kind: "conversation.detail", conversationId, state: "deleted" } } as unknown as ServerEvent;
-  return { ...base, result: {
-    kind: "conversation.detail", conversationId, state: "ready",
-    detail: { conversation: { id: conversationId, title: "Archived audit", archivedAt: "2026-11-29T09:00:00.000Z" } },
-  } } as unknown as ServerEvent;
+  if (conversationId === deleted) {
+    return { type: "request.result", requestId: "load", result: { kind: "conversation.detail", conversationId, state: "deleted" } } satisfies ServerEvent;
+  }
+  return readyDetail(shell(conversationId, "Archived audit", { archivedAt: "2026-11-29T09:00:00.000Z" }));
 }
 
 describe("delegated agent tab verifier", () => {

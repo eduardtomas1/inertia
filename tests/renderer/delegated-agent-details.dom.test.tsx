@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ConversationShell } from "../../src/shared/contracts";
+import type { ConversationShell, ServerEvent } from "../../src/shared/contracts";
 import {
   DETACHED_PANEL_UNAVAILABLE_REASON,
   useDetachedChatDetails,
@@ -30,7 +30,7 @@ function paneInput(overrides: Partial<PaneDelegatedAgentsInput> = {}) {
     delegation: null,
     panelAvailable: true,
     visible: true,
-    shared: { connection: { status: "online" }, request: vi.fn(async () => ({ type: "request.ok" })) },
+    shared: { connection: { status: "online" }, request: vi.fn(async (): Promise<ServerEvent> => ({ type: "request.ok", requestId: "verify" })) },
     hostTools: { openTurnDiff: vi.fn(), compareTurnArtifacts: vi.fn(), openTurnFile: vi.fn() },
     openInMainView,
     ...overrides,

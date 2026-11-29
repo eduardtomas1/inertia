@@ -9,10 +9,11 @@ vi.mock("../../src/renderer/src/components/Composer", () => ({
   ),
 }));
 
+import type { ConversationDelegation } from "../../src/shared/orchestration-delegation";
 import { DelegatedAgentPane } from "../../src/renderer/src/components/delegated-agents/DelegatedAgentPane";
 import { parentId, setupPane } from "./delegated-agent-pane-fixture";
 
-const asChild = {
+const asChild: ConversationDelegation = {
   asParent: null,
   asChild: {
     taskId: "a".repeat(64),

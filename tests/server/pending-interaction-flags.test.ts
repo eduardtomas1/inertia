@@ -14,6 +14,10 @@ function input(conversationId: string, overrides: Partial<AgentInputRequest> = {
   };
 }
 
+function inputs(requests: AgentInputRequest[]): ReadonlyMap<string, AgentInputRequest> {
+  return new Map(requests.map((request) => [`${request.conversationId}:${request.id}`, request]));
+}
+
 function approval(conversationId: string): AgentApprovalRequest {
   return {
     id: `approval-${conversationId}`, providerId: "codex", conversationId, runId: "run", turnId: "turn", kind: "command",
@@ -24,7 +28,7 @@ function approval(conversationId: string): AgentApprovalRequest {
 
 describe("pending interaction flags on conversation shells", () => {
   it("marks only input addressed to the user as user-only", () => {
-    const flags = pendingInteractionFlags([approval("approval")], [
+    const flags = pendingInteractionFlags([approval("approval")], inputs([
       input("answerable"),
       input("secret-question", { questions: [{ ...input("x").questions[0]!, isSecret: true }] }),
       input("permission", { grantsPermission: true }),
@@ -33,7 +37,7 @@ describe("pending interaction flags on conversation shells", () => {
         requestedSourceConversationId: "other", createdAt: "2026-01-01T00:00:00.000Z", expiresAt: "2026-01-01T00:05:00.000Z",
       } }),
       input("empty", { questions: [] }),
-    ], ["secret-card"]);
+    ]), ["secret-card"], true);
     expect(flags("approval")).toEqual({ pendingApproval: true, pendingInput: false });
     expect(flags("answerable")).toEqual({ pendingApproval: false, pendingInput: true });
     for (const id of ["secret-question", "permission", "context", "empty", "secret-card"]) {
@@ -43,13 +47,34 @@ describe("pending interaction flags on conversation shells", () => {
   });
 
   it("keeps a user-only request visible when an answerable one waits in the same chat", () => {
-    const flags = pendingInteractionFlags([], [input("both"), input("both", { id: "second", grantsPermission: true })], []);
+    const flags = pendingInteractionFlags([], inputs([input("both"), input("both", { id: "second", grantsPermission: true })]), [], true);
     expect(flags("both")).toEqual({ pendingApproval: false, pendingInput: true, pendingUserInput: true });
+  });
+
+  it("treats every question as the user's when automatic wakes are off, because no parent is woken to answer", () => {
+    const pending = inputs([input("answerable")]);
+    expect(pendingInteractionFlags([], pending, [], true)("answerable")).toEqual({ pendingApproval: false, pendingInput: true });
+    expect(pendingInteractionFlags([], pending, [], false)("answerable"))
+      .toEqual({ pendingApproval: false, pendingInput: true, pendingUserInput: true });
+  });
+
+  it("treats a question too long to show the parent as the user's", () => {
+    const long = "Which cache should replay use? ".repeat(1_200);
+    const oversized = input("oversized", { questions: Array.from({ length: 5 }, (_, question) => ({
+      ...input("x").questions[0]!, id: `q${question}`, question: long.slice(0, 4_000),
+      options: Array.from({ length: 40 }, (_, index) => ({ id: `o${index}`, label: `Option ${index} ${long.slice(0, 900)}`, description: "" })),
+    })) });
+    expect(Buffer.byteLength(JSON.stringify(oversized))).toBeGreaterThan(5 * 32_768);
+    const answerable = input("answerable");
+    expect(pendingInteractionFlags([], inputs([answerable]), [], true)("answerable")).toEqual({ pendingApproval: false, pendingInput: true });
+    expect(pendingInteractionFlags([], inputs([oversized]), [], true)("oversized"))
+      .toEqual({ pendingApproval: false, pendingInput: true, pendingUserInput: true });
   });
 
   it("builds both the snapshot and single-shell pending flags with the same rule", () => {
     const source = readFileSync(resolve("src/server/index.ts"), "utf8");
     expect(source.match(/pendingInteractionFlags\(/gu)).toHaveLength(2);
+    expect(source.match(/store\.appSettings\(\)\.delegationAutomaticWakes\)/gu)?.length).toBeGreaterThanOrEqual(2);
     expect(source).not.toMatch(/pendingInput: \[\.\.\.pendingInputs/u);
   });
 });

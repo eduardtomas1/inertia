@@ -455,7 +455,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<RunningRunt
       return { ...cachedSnapshot, sync };
     }
     const snapshot = store.shellSnapshot(providerInfo);
-    const pendingFlags = pendingInteractionFlags(pendingApprovals.values(), pendingInputs.values(), agentThreads?.secrets.pendingConversationIds() ?? []);
+    const pendingFlags = pendingInteractionFlags(pendingApprovals.values(), pendingInputs, agentThreads?.secrets.pendingConversationIds() ?? [], store.appSettings().delegationAutomaticWakes);
     const maintenanceOperations = providerMaintenance.activeOperations();
     const providerMaintenanceStates = providerMaintenance.diagnosticStates();
     const providerRunOwnership = store.providerRunOwnership.all();
@@ -511,8 +511,8 @@ export async function startRuntime(options: RuntimeOptions): Promise<RunningRunt
       type: "conversation.shell.updated",
       conversation: {
         ...(turns?.withProviderActivity(conversation) ?? conversation),
-        ...pendingInteractionFlags(pendingApprovals.values(), pendingInputs.values(),
-          agentThreads?.secrets.hasPending(conversationId) ? [conversationId] : [])(conversationId),
+        ...pendingInteractionFlags(pendingApprovals.values(), pendingInputs,
+          agentThreads?.secrets.hasPending(conversationId) ? [conversationId] : [], store.appSettings().delegationAutomaticWakes)(conversationId),
         compaction: compactions.state(conversationId),
       },
       runs: store.workspaceRunsForConversation(conversationId).map((run) => ({

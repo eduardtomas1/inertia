@@ -108,7 +108,7 @@ export function withDelegatedAttention(
     if (!view) continue;
     const surfaced = view.needsAttention && !view.settled && !view.hidden;
     if (surfaced && (view.status === "approval" || view.status === attention)) continue;
-    next.set(conversationId, attentionView(view, attention));
+    next.set(conversationId, attentionView(view, view.status === "approval" ? "approval" : attention));
   }
   return next;
 }

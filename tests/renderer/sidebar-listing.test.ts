@@ -89,6 +89,14 @@ describe("sidebar listing", () => {
     expect(withDelegatedAttention(views, new Map())).toBe(views);
   });
 
+  it("never downgrades a settled parent's own approval to a child's question", () => {
+    const parent = shell(PARENT, { status: "needs-input", attentionKind: "approval", settledAt: ARCHIVED_AT });
+    const views = sidebarThreadViewMap([parent], null);
+    expect(views.get(PARENT)).toMatchObject({ status: "approval", settled: true });
+    expect(withDelegatedAttention(views, new Map([[PARENT, "input"]] as const)).get(PARENT))
+      .toMatchObject({ status: "approval", needsAttention: true, settled: false, hidden: false });
+  });
+
   it("keeps the listed array and the attention map stable while only hidden children change", () => {
     const selectors = createSidebarListingSelectors<ConversationShell>();
     const parent = shell(PARENT);

@@ -33,8 +33,10 @@ import {
 import { WorkspacePanelTabMenu, type WorkspacePanelTabMenuItem } from "./WorkspacePanelTabMenu";
 import "./delegated-agents/DelegatedAgentTab.css";
 import "./WorkspacePanelMaximize.css";
+import "./WorkspacePanelSelection.css";
 import { IconButton } from "./ui";
 import { usePanelTabRow } from "../hooks/usePanelTabRow";
+import { groupMoveOrder, usePanelTabSelection } from "../hooks/usePanelTabSelection";
 import type { SurfaceAction } from "./WorkspacePanelLauncher";
 import { FocusFirstMenuItem } from "./workspace-header/FocusFirstMenuItem";
 import { useDismissibleMenu } from "../hooks/useDismissibleMenu";
@@ -172,6 +174,7 @@ export function WorkspacePanel({
     else delegatedAgents?.onPrefetch?.();
   };
   const activateSurface = (surface: WorkspacePanelSurface, focusComposer = false): void => {
+    rangeSelection.clear();
     const childId = delegatedAgentSurfaceId(surface);
     if (childId) delegatedAgents?.onActivate(childId, focusComposer);
     else if (isRightPanelSurface(surface)) onActivateSurface(surface);
@@ -179,12 +182,21 @@ export function WorkspacePanel({
   const selected = activeSurface && visibleSurfaces.includes(activeSurface)
     ? activeSurface
     : null;
+  const rangeSelection = usePanelTabSelection(visibleSurfaces, selected, visible);
+  const groupSelected = rangeSelection.selected.length > 1 ? rangeSelection.selected : [];
   const actions = surfaceActions(unavailable, badges, activeBackgroundTaskCount, hiddenSurfaces);
   const [moveAnnouncement, setMoveAnnouncement] = useState("");
   const moveSurface = (surface: WorkspacePanelSurface, toIndex: number): void => {
     const position = Math.min(Math.max(toIndex, 0), visibleSurfaces.length - 1);
     const target = visibleSurfaces[position];
     if (!target || !onMoveSurface) return;
+    if (groupSelected.includes(surface)) {
+      groupMoveOrder(surfaces, visibleSurfaces, surface, position, groupSelected)
+        .forEach((entry, index) => onMoveSurface(entry, index));
+      setMoveAnnouncement(`${groupSelected.length} tabs moved to position ${position + 1} of ${visibleSurfaces.length}`);
+      return;
+    }
+    rangeSelection.clear();
     onMoveSurface(surface, surfaces.indexOf(target));
     setMoveAnnouncement(`${surfaceLabel(surface)} moved to position ${position + 1} of ${visibleSurfaces.length}`);
   };
@@ -225,6 +237,11 @@ export function WorkspacePanel({
   useLayoutEffect(() => {
     closeActiveRef.current = () => {
       if (!visible || !selected) return false;
+      if (groupSelected.length > 0) {
+        closeSurfaces(groupSelected, Boolean(panelRef.current?.contains(document.activeElement)));
+        rangeSelection.clear();
+        return true;
+      }
       closeSurface(selected, Boolean(panelRef.current?.contains(document.activeElement)));
       return true;
     };
@@ -367,7 +384,15 @@ export function WorkspacePanel({
         disabled: delegatedAgents.canOpenInMainView ? !delegatedAgents.canOpenInMainView(childId) : false,
         onSelect: select(() => delegatedAgents.onOpenInMainView(childId)),
       }] : []),
-      { label: "Close", onSelect: select(() => closeSurface(surface, true)) },
+      groupSelected.includes(surface)
+        ? {
+          label: "Close selected tabs",
+          onSelect: select(() => {
+            closeSurfaces(groupSelected, true);
+            rangeSelection.clear();
+          }),
+        }
+        : { label: "Close", onSelect: select(() => closeSurface(surface, true)) },
       { label: "Close others", disabled: others.length === 0, onSelect: select(() => closeSurfaces(others, true)) },
       { label: "Close to the right", disabled: toRight.length === 0, onSelect: select(() => closeSurfaces(toRight, true)) },
       { label: "Close all", onSelect: select(() => closeSurfaces(visibleSurfaces, true)) },
@@ -453,6 +478,12 @@ export function WorkspacePanel({
             role="tablist"
             aria-label="Panel surfaces"
             {...tabRow.listHandlers}
+            onKeyDownCapture={(event) => {
+              if (event.key !== "Escape" || groupSelected.length === 0) return;
+              event.preventDefault();
+              event.stopPropagation();
+              rangeSelection.clear();
+            }}
           >
             {tabRow.order.map((surface) => {
               const label = surfaceLabel(surface);
@@ -465,6 +496,7 @@ export function WorkspacePanel({
                   key={surface}
                   className={`panel-tab workspace-panel-tab${agent ? " is-delegated-agent" : ""}${active ? " is-active" : ""}${tabRow.draggingKey === surface ? " is-dragging" : ""}`}
                   data-tab-key={surface}
+                  data-range-selected={groupSelected.includes(surface) || undefined}
                   onPointerDown={(event) => tabRow.startPointer(event, surface)}
                   onMouseDown={(event) => {
                     if (event.button === 1) event.preventDefault();
@@ -503,7 +535,11 @@ export function WorkspacePanel({
                     onFocus={() => prefetchSurface(surface)}
                     onPointerEnter={() => prefetchSurface(surface)}
                     onKeyDown={(event) => handleTabKeyDown(event, surface)}
-                    onClick={() => activateSurface(surface, true)}
+                    aria-description={groupSelected.includes(surface) ? "Selected" : undefined}
+                    onClick={(event) => {
+                      if (event.shiftKey && selected) rangeSelection.extend(surface);
+                      else activateSurface(surface, true);
+                    }}
                   >
                     {surfaceIcon(surface)}
                     <span className="panel-tab-label" data-text={label}>{label}</span>

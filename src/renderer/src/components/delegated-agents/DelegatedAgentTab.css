@@ -1,0 +1,35 @@
+.panel-tab.is-delegated-agent {
+  max-width: 144px;
+}
+
+.panel-tab.is-delegated-agent:is(.is-active, .active) {
+  max-width: min(144px, 100%);
+}
+
+.delegated-agent-tab-dot {
+  position: absolute;
+  top: calc(50% - 9px);
+  left: 19px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  box-shadow: 0 0 0 1.5px var(--bg);
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-fade);
+}
+
+.delegated-agent-tab-dot:is(.is-approval, .is-input) {
+  background: var(--status-input);
+}
+
+.panel-tab:is(:hover, :has(:focus-visible)) .delegated-agent-tab-dot,
+.panel-tab[data-compact] .delegated-agent-tab-dot {
+  opacity: 0;
+}
+
+@media (forced-colors: active) {
+  .delegated-agent-tab-dot {
+    background: CanvasText;
+  }
+}

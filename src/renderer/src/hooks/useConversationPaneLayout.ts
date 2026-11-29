@@ -7,23 +7,14 @@ import {
   type RefObject,
 } from "react";
 
-import type { WorkspacePanelTab } from "../components/workspacePanelTypes";
 import {
   activeRightPanelSurface,
-  activateRightPanelSurface,
-  applyRightPanelTool,
-  closeAllRightPanelSurfaces,
-  closeOtherRightPanelSurfaces,
-  closeRightPanelSurface,
   legacyRightPanelState,
-  moveRightPanelSurface,
-  openRightPanelSurface,
   parseRightPanelState,
   serializeRightPanelState,
-  toggleRightPanelSurface,
-  toggleRightPanelVisibility,
   type RightPanelState,
 } from "../utils/rightPanelSurfaces";
+import { createRightPanelActions } from "./rightPanelActions";
 import type { WorkspacePanelActions } from "./useWorkspaceLayout";
 import { usePersistedSize } from "./usePersistedSize";
 import { useTerminalDock } from "./useTerminalDock";
@@ -143,30 +134,7 @@ export function useConversationPaneLayout(
     });
   }, [legacyOpenStorageKey, legacyToolStorageKey, ownerKey, panelStorageKey]);
 
-  const panelActions = useMemo(() => ({
-    setActiveTool: ((update) => {
-      updatePanel((current) => applyRightPanelTool(
-        current,
-        typeof update === "function"
-          ? update(activeRightPanelSurface(current))
-          : update,
-      ));
-    }) as React.Dispatch<React.SetStateAction<WorkspacePanelTab | null>>,
-    openSurface: (surface: WorkspacePanelTab) =>
-      updatePanel((current) => openRightPanelSurface(current, surface)),
-    toggleSurface: (surface: WorkspacePanelTab) =>
-      updatePanel((current) => toggleRightPanelSurface(current, surface)),
-    activateSurface: (surface: WorkspacePanelTab) =>
-      updatePanel((current) => activateRightPanelSurface(current, surface)),
-    closeSurface: (surface: WorkspacePanelTab) =>
-      updatePanel((current) => closeRightPanelSurface(current, surface)),
-    closeOtherSurfaces: (surface: WorkspacePanelTab) =>
-      updatePanel((current) => closeOtherRightPanelSurfaces(current, surface)),
-    moveSurface: (surface: WorkspacePanelTab, toIndex: number) =>
-      updatePanel((current) => moveRightPanelSurface(current, surface, toIndex)),
-    closeAllSurfaces: () => updatePanel(closeAllRightPanelSurfaces),
-    toggleWorkspaceTools: () => updatePanel(toggleRightPanelVisibility),
-  }), [updatePanel]);
+  const panelActions = useMemo(() => createRightPanelActions(updatePanel), [updatePanel]);
   const terminalDock = useTerminalDock(
     conversationId === null ? null : `split:${conversationId}`,
     activeTool === "terminal",

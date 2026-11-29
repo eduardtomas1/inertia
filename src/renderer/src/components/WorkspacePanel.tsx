@@ -9,17 +9,26 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { Check, ChevronDown, Plus, X } from "lucide-react";
+import { Bot, Check, ChevronDown, Plus, X } from "lucide-react";
 import { surfaceIcons } from "./workspacePanelIcons";
 import { prefetchWorkspaceTool } from "./lazySurfaceLoaders";
-import type { WorkspacePanelTab } from "./workspacePanelTypes";
+import type { WorkspacePanelSurface, WorkspacePanelTab } from "./workspacePanelTypes";
 import {
   CLOSE_ACTIVE_PANEL_SURFACE_EVENT,
+  delegatedAgentSurfaceId,
+  isRightPanelSurface,
   OPEN_PANEL_SURFACE_CHOOSER_EVENT,
   RIGHT_PANEL_SURFACE_META,
   RIGHT_PANEL_SURFACES,
   surfaceShortcutActionForKey,
 } from "../utils/rightPanelSurfaces";
+import type { ConversationShell } from "@shared/contracts";
+import {
+  delegatedAgentTabLabel,
+  delegatedAgentTabView,
+  type DelegatedAgentTabView,
+} from "./delegated-agents/delegatedAgentTabs";
+import "./delegated-agents/DelegatedAgentTab.css";
 import { IconButton } from "./ui";
 import { usePanelTabRow } from "../hooks/usePanelTabRow";
 import type { SurfaceAction } from "./WorkspacePanelLauncher";
@@ -36,9 +45,16 @@ export type { WorkspacePanelTab } from "./workspacePanelTypes";
 
 export type WorkspacePanelPresentation = "inline" | "sheet" | "stacked";
 
+export interface WorkspacePanelDelegatedAgents {
+  conversations: readonly ConversationShell[] | undefined;
+  onActivate: (childConversationId: string) => void;
+  onPrefetch?: () => void;
+}
+
 export type WorkspacePanelProps = {
-  surfaces: readonly WorkspacePanelTab[];
-  activeSurface: WorkspacePanelTab | null;
+  surfaces: readonly WorkspacePanelSurface[];
+  activeSurface: WorkspacePanelSurface | null;
+  delegatedAgents?: WorkspacePanelDelegatedAgents | null;
   unavailable?: Partial<Record<WorkspacePanelTab, string>>;
   hiddenSurfaces?: readonly WorkspacePanelTab[];
   badges?: Partial<Record<WorkspacePanelTab, number>>;
@@ -48,8 +64,8 @@ export type WorkspacePanelProps = {
   children: ReactNode;
   onActivateSurface: (surface: WorkspacePanelTab) => void;
   onOpenSurface: (surface: WorkspacePanelTab) => void;
-  onCloseSurface: (surface: WorkspacePanelTab) => void;
-  onMoveSurface?: (surface: WorkspacePanelTab, toIndex: number) => void;
+  onCloseSurface: (surface: WorkspacePanelSurface) => void;
+  onMoveSurface?: (surface: WorkspacePanelSurface, toIndex: number) => void;
   onClosePanel?: () => void;
 };
 
@@ -90,6 +106,7 @@ function surfaceActions(
 export function WorkspacePanel({
   surfaces,
   activeSurface,
+  delegatedAgents = null,
   unavailable = {},
   hiddenSurfaces = NO_HIDDEN_SURFACES,
   badges = {},
@@ -105,19 +122,39 @@ export function WorkspacePanel({
 }: WorkspacePanelProps): React.JSX.Element {
   const panelId = useId();
   const panelRef = useRef<HTMLElement>(null);
-  const visibleSurfaces = surfaces.filter((surface) =>
-    !unavailable[surface] && !hiddenSurfaces.includes(surface));
+  const visibleSurfaces = surfaces.filter((surface) => isRightPanelSurface(surface)
+    ? !unavailable[surface] && !hiddenSurfaces.includes(surface)
+    : delegatedAgents !== null && delegatedAgentSurfaceId(surface) !== null);
+  const agentView = (surface: WorkspacePanelSurface): DelegatedAgentTabView | null => {
+    const childId = delegatedAgentSurfaceId(surface);
+    return childId
+      ? delegatedAgentTabView(delegatedAgents?.conversations?.find(({ id }) => id === childId) ?? null)
+      : null;
+  };
+  const surfaceLabel = (surface: WorkspacePanelSurface): string =>
+    isRightPanelSurface(surface) ? RIGHT_PANEL_SURFACE_META[surface].label : agentView(surface)?.title ?? "Agent";
+  const surfaceIcon = (surface: WorkspacePanelSurface): React.JSX.Element =>
+    isRightPanelSurface(surface) ? surfaceIcons[surface] : <Bot size={14} aria-hidden="true" />;
+  const prefetchSurface = (surface: WorkspacePanelSurface): void => {
+    if (isRightPanelSurface(surface)) prefetchWorkspaceTool(surface);
+    else delegatedAgents?.onPrefetch?.();
+  };
+  const activateSurface = (surface: WorkspacePanelSurface): void => {
+    const childId = delegatedAgentSurfaceId(surface);
+    if (childId) delegatedAgents?.onActivate(childId);
+    else if (isRightPanelSurface(surface)) onActivateSurface(surface);
+  };
   const selected = activeSurface && visibleSurfaces.includes(activeSurface)
     ? activeSurface
     : null;
   const actions = surfaceActions(unavailable, badges, activeBackgroundTaskCount, hiddenSurfaces);
   const [moveAnnouncement, setMoveAnnouncement] = useState("");
-  const moveSurface = (surface: WorkspacePanelTab, toIndex: number): void => {
+  const moveSurface = (surface: WorkspacePanelSurface, toIndex: number): void => {
     const position = Math.min(Math.max(toIndex, 0), visibleSurfaces.length - 1);
     const target = visibleSurfaces[position];
     if (!target || !onMoveSurface) return;
     onMoveSurface(surface, surfaces.indexOf(target));
-    setMoveAnnouncement(`${RIGHT_PANEL_SURFACE_META[surface].label} moved to position ${position + 1} of ${visibleSurfaces.length}`);
+    setMoveAnnouncement(`${surfaceLabel(surface)} moved to position ${position + 1} of ${visibleSurfaces.length}`);
   };
   const tabRow = usePanelTabRow({
     keys: visibleSurfaces,
@@ -201,7 +238,7 @@ export function WorkspacePanel({
     focus();
   };
 
-  const focusTab = (surface: WorkspacePanelTab): void => {
+  const focusTab = (surface: WorkspacePanelSurface): void => {
     window.requestAnimationFrame(() => {
       panelRef.current
         ?.querySelector<HTMLElement>(`[data-workspace-tab="${surface}"]`)
@@ -215,7 +252,7 @@ export function WorkspacePanel({
     focusTab(surface);
   };
 
-  const closeSurface = (surface: WorkspacePanelTab, keyboard: boolean): void => {
+  const closeSurface = (surface: WorkspacePanelSurface, keyboard: boolean): void => {
     const index = visibleSurfaces.indexOf(surface);
     onCloseSurface(surface);
     if (!keyboard) return;
@@ -231,7 +268,7 @@ export function WorkspacePanel({
 
   const handleTabKeyDown = (
     event: ReactKeyboardEvent<HTMLButtonElement>,
-    surface: WorkspacePanelTab,
+    surface: WorkspacePanelSurface,
   ): void => {
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
@@ -258,7 +295,7 @@ export function WorkspacePanel({
       nextSidebarNavigationIndex(currentIndex, key, visibleSurfaces.length)
     ];
     if (nextSurface) {
-      onActivateSurface(nextSurface);
+      activateSurface(nextSurface);
       focusTab(nextSurface);
     }
   };
@@ -306,14 +343,15 @@ export function WorkspacePanel({
             {...tabRow.listHandlers}
           >
             {tabRow.order.map((surface) => {
-              const meta = RIGHT_PANEL_SURFACE_META[surface];
+              const label = surfaceLabel(surface);
+              const agent = agentView(surface);
               const active = surface === selected;
-              const badge = surface === "agents" ? activeBackgroundTaskCount : badges[surface] ?? 0;
+              const badge = surface === "agents" ? activeBackgroundTaskCount : isRightPanelSurface(surface) ? badges[surface] ?? 0 : 0;
               const rovingTab = active || (!selected && surface === visibleSurfaces[0]);
               return (
                 <div
                   key={surface}
-                  className={`panel-tab workspace-panel-tab${active ? " is-active" : ""}${tabRow.draggingKey === surface ? " is-dragging" : ""}`}
+                  className={`panel-tab workspace-panel-tab${agent ? " is-delegated-agent" : ""}${active ? " is-active" : ""}${tabRow.draggingKey === surface ? " is-dragging" : ""}`}
                   data-tab-key={surface}
                   onPointerDown={(event) => tabRow.startPointer(event, surface)}
                   onMouseDown={(event) => {
@@ -329,28 +367,32 @@ export function WorkspacePanel({
                     type="button"
                     role="tab"
                     id={`${panelId}-tab-${surface}`}
-                    aria-label={badge === 0
-                      ? meta.label
+                    aria-label={agent
+                      ? delegatedAgentTabLabel(agent)
+                      : badge === 0
+                      ? label
                       : surface === "agents"
-                        ? `${meta.label}, ${badge} active`
-                        : `${meta.label} ${badge}`}
+                        ? `${label}, ${badge} active`
+                        : `${label} ${badge}`}
                     aria-selected={active}
                     aria-controls={`${panelId}-content`}
                     aria-keyshortcuts={onMoveSurface ? TAB_KEYSHORTCUTS_WITH_MOVE : "Delete Backspace"}
                     data-workspace-tab={surface}
                     tabIndex={rovingTab ? 0 : -1}
-                    onFocus={() => prefetchWorkspaceTool(surface)}
-                    onPointerEnter={() => prefetchWorkspaceTool(surface)}
+                    title={agent ? label : undefined}
+                    onFocus={() => prefetchSurface(surface)}
+                    onPointerEnter={() => prefetchSurface(surface)}
                     onKeyDown={(event) => handleTabKeyDown(event, surface)}
-                    onClick={() => onActivateSurface(surface)}
+                    onClick={() => activateSurface(surface)}
                   >
-                    {surfaceIcons[surface]}
-                    <span className="panel-tab-label" data-text={meta.label}>{meta.label}</span>
+                    {surfaceIcon(surface)}
+                    {agent?.state && <span className={`delegated-agent-tab-dot is-${agent.state}`} aria-hidden="true" />}
+                    <span className="panel-tab-label" data-text={label}>{label}</span>
                     {badge > 0 && <span className="workspace-panel-badge" aria-hidden="true">{badge}</span>}
                   </button>
                   <IconButton
                     className="panel-tab-close workspace-panel-tab-close"
-                    label={`Close ${meta.label}`}
+                    label={`Close ${label}`}
                     data-tab-close=""
                     tabIndex={rovingTab ? 0 : -1}
                     onClick={(event) => closeSurface(surface, event.detail === 0)}
@@ -392,11 +434,11 @@ export function WorkspacePanel({
                     aria-current={surface === selected || undefined}
                     onClick={() => {
                       dismissMenu("selection");
-                      onActivateSurface(surface);
+                      activateSurface(surface);
                     }}
                   >
-                    {surfaceIcons[surface]}
-                    <span>{RIGHT_PANEL_SURFACE_META[surface].label}</span>
+                    {surfaceIcon(surface)}
+                    <span>{surfaceLabel(surface)}</span>
                     {surface === selected && <Check size={14} aria-hidden="true" />}
                   </button>
                 ))}
@@ -430,7 +472,7 @@ export function WorkspacePanel({
                 onKeyDownCapture={handleAddMenuKeyDown}
               >
                 <Suspense fallback={<p className="header-menu-hint-text" role="status">Loading…</p>}>
-                  <AddSurfaceMenuItems actions={actions} openSurfaces={visibleSurfaces} onOpen={openSurface} />
+                  <AddSurfaceMenuItems actions={actions} openSurfaces={visibleSurfaces.filter(isRightPanelSurface)} onOpen={openSurface} />
                   <FocusFirstMenuItem menuId={`${panelId}-add-menu`} />
                 </Suspense>
               </div>
@@ -451,7 +493,7 @@ export function WorkspacePanel({
         role="tabpanel"
         hidden={!selected}
         aria-labelledby={selected ? `${panelId}-tab-${selected}` : undefined}
-        aria-label={selected ? `${RIGHT_PANEL_SURFACE_META[selected].label} panel` : undefined}
+        aria-label={selected ? `${surfaceLabel(selected)} panel` : undefined}
       >
         {children}
       </div>

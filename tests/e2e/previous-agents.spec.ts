@@ -317,6 +317,17 @@ test("several children open as tabs that close onto their neighbour, maximize an
     await expect(closeB).toBeVisible();
   });
 
+  await tabB.locator('[role="tab"]').click({ button: "right" });
+  const tabMenu = panel(page).getByRole("menu", { name: `${TASKS.b.title} tab` });
+  await expect(tabMenu.getByRole("menuitem")).toHaveText([
+    "Open in main view", "Close", "Close others", "Close to the right", "Close all",
+  ]);
+  await capture(page, info, "previous-agents-tab-menu", async () => {
+    await expect(tabMenu).toBeVisible();
+  });
+  await page.keyboard.press("Escape");
+  await expect(tabMenu).toHaveCount(0);
+
   const maximize = panel(page).getByRole("button", { name: "Maximize panel" });
   await maximize.click();
   await expect(panel(page)).toHaveClass(/is-maximized/u);

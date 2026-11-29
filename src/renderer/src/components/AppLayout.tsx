@@ -859,6 +859,7 @@ export const AppLayout = memo(function AppLayout({
             project={project}
             conversation={headerConversation}
             isServerConversation={isServerConversation}
+            details={scene.chatDetails}
             view={view}
             sidebarCollapsed={sidebarCollapsed}
             sidebarShortcut={formatAppShortcutLabel(platform, settings.keybindings["toggle-sidebar"])}

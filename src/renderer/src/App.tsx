@@ -1056,6 +1056,7 @@ export default function App(): React.JSX.Element {
       onActivate: () => selectConversation(conversation),
     } : null,
     splitScene: splitPanes.splitScene,
+    chatDetails: primaryChatDetached ? null : primaryAgents.details,
   }), [
     conversation,
     detachedChats.conversationIds,

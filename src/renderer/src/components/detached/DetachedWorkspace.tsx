@@ -15,6 +15,7 @@ import { DetachedUsageLimitsProvider } from "./DetachedUsageLimitsProvider";
 import { DetachedChromeFallback, type DetachedWindowActionsProps } from "./DetachedWindowChrome";
 import type { DetachedHandoff } from "./useDetachedHandoff";
 import { useDetachedWorkspaceScene } from "./useDetachedWorkspaceScene";
+import { useDetachedChatDetails } from "./useDetachedChatDetails";
 import { ConversationDetailState } from "../ConversationDetailState";
 import { LoadingMark } from "../ui";
 import { WorkspaceScene } from "../WorkspaceScene";
@@ -80,6 +81,7 @@ export function DetachedWorkspace({
     refresh: documentPresence,
   });
   const openInMain = handoff.openInMain;
+  const chatDetails = useDetachedChatDetails(connection.snapshot?.conversations, openInMain);
   const openUsageLimits = useCallback(
     () => openInMain({ kind: "usage-limits" }),
     [openInMain],
@@ -167,6 +169,7 @@ export function DetachedWorkspace({
           openProjectPath={runtimeActions.openProjectPath}
           setActionError={setActionError}
           onCornerControlsWidthChange={setCornerControlsWidth}
+          details={chatDetails}
           {...windowActions}
         />
         {contextRequests.mainWindowReviewPending && (

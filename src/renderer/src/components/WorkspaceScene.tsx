@@ -58,6 +58,7 @@ import {
 } from "./lazySurfaceLoaders";
 import { createSurfaceLoader } from "../utils/surfaceLoader";
 import type { TerminalPanelProps } from "./TerminalPanelSupport";
+import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
 
 // Loaded here, not in lazySurfaceLoaders: the panel imports those loaders.
 const loadWorkspacePanel = createSurfaceLoader(() => import("./WorkspacePanel"));
@@ -173,6 +174,7 @@ export interface WorkspaceSceneProps {
   } | null;
   resizeHandle: ComponentProps<typeof PaneResizeHandle> | null;
   tools: WorkspaceToolScene | null;
+  chatDetails?: ChatDetailsSource | null;
 }
 
 function WorkspacePanelFallback({

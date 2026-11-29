@@ -8,6 +8,7 @@ import type { DelegatedAgentSceneShared } from "../components/delegated-agents/d
 import { withDelegatedAgentTools } from "../components/delegated-agents/delegatedAgentToolScene";
 import { createDelegatedAgentHostStore } from "../components/delegated-agents/delegatedAgentHostStore";
 import type { OpenDelegatedAgent } from "../components/orchestration/delegated-agents-contract";
+import type { ChatDetailsSource } from "../components/workspace-header/details/chatDetailsTypes";
 import { activeRightPanelAgentId, delegatedAgentSurface } from "../utils/delegatedAgentPanel";
 import type { SplitPaneOwner } from "../utils/splitLayout";
 import { isDelegatedDescendantOf, useDelegatedAgentOpener } from "./useDelegatedAgentOpener";
@@ -30,6 +31,7 @@ export interface PaneDelegatedAgentsInput {
 
 export interface PaneDelegatedAgents {
   openDelegatedAgent: OpenDelegatedAgent;
+  details: ChatDetailsSource | null;
   openConversation: (conversationId: string) => boolean;
   decorateTools: (tools: WorkspaceToolScene | null) => WorkspaceToolScene | null;
 }
@@ -86,8 +88,12 @@ export function usePaneDelegatedAgents({
     onActivate,
     pane: panelAvailable && parentConversationId ? { paneOwner, parentConversationId, host } : null,
   }), [activeAgentId, conversations, host, onActivate, panelAvailable, paneOwner, parentConversationId]);
+  const details = useMemo(
+    () => parentConversationId && conversations ? { conversations, openAgent: openDelegatedAgent } : null,
+    [conversations, openDelegatedAgent, parentConversationId],
+  );
   return useMemo(
-    () => ({ openDelegatedAgent, openConversation, decorateTools }),
-    [decorateTools, openConversation, openDelegatedAgent],
+    () => ({ openDelegatedAgent, openConversation, decorateTools, details }),
+    [decorateTools, details, openConversation, openDelegatedAgent],
   );
 }

@@ -1,9 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { availableDelegatedAgentTarget } from "../../src/renderer/src/components/orchestration/delegated-agent-open-target";
 import { takeDelegatedAgentComposerFocus } from "../../src/renderer/src/components/delegated-agents/delegatedAgentFocus";
 import {
-  resolveDelegatedAgentTarget,
   useDelegatedAgentOpener,
   type DelegatedAgentOpenerInput,
 } from "../../src/renderer/src/hooks/useDelegatedAgentOpener";
@@ -42,12 +42,12 @@ function setup(overrides: Partial<DelegatedAgentOpenerInput> = {}) {
 
 describe("delegated agent opener", () => {
   it("maps intents onto the side panel and main view preference", () => {
-    expect(resolveDelegatedAgentTarget("primary", "panel")).toBe("panel");
-    expect(resolveDelegatedAgentTarget("alternate", "panel")).toBe("main");
-    expect(resolveDelegatedAgentTarget("primary", "main")).toBe("main");
-    expect(resolveDelegatedAgentTarget("alternate", "main")).toBe("panel");
-    expect(resolveDelegatedAgentTarget("panel", "main")).toBe("panel");
-    expect(resolveDelegatedAgentTarget("main", "panel")).toBe("main");
+    expect(availableDelegatedAgentTarget("primary", "panel", false)).toBe("panel");
+    expect(availableDelegatedAgentTarget("alternate", "panel", false)).toBe("main");
+    expect(availableDelegatedAgentTarget("primary", "main", false)).toBe("main");
+    expect(availableDelegatedAgentTarget("alternate", "main", false)).toBe("panel");
+    expect(availableDelegatedAgentTarget("panel", "main", false)).toBe("panel");
+    expect(availableDelegatedAgentTarget("main", "panel", false)).toBe("main");
   });
 
   it("opens a child in the parent's side panel without navigating the parent away", () => {

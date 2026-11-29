@@ -6,6 +6,7 @@ import type {
   DelegatedAgentOpenIntent,
   DelegatedAgentOpenTarget,
 } from "../components/orchestration/delegated-agents-contract";
+import { availableDelegatedAgentTarget } from "../components/orchestration/delegated-agent-open-target";
 import { requestDelegatedAgentComposerFocus } from "../components/delegated-agents/delegatedAgentFocus";
 import { delegatedAgentSurfaceId, type RightPanelState } from "../utils/rightPanelSurfaces";
 import {
@@ -13,15 +14,6 @@ import {
   retainDelegatedAgentPanelSurfaces,
 } from "../utils/delegatedAgentPanel";
 import type { RightPanelActions } from "./rightPanelActions";
-
-export function resolveDelegatedAgentTarget(
-  intent: DelegatedAgentOpenIntent,
-  preferred: DelegatedAgentOpenTarget,
-): DelegatedAgentOpenTarget {
-  if (intent === "panel" || intent === "main") return intent;
-  if (intent === "primary") return preferred;
-  return preferred === "panel" ? "main" : "panel";
-}
 
 export function isDelegatedDescendantOf(
   conversationId: string,
@@ -85,10 +77,9 @@ export function useDelegatedAgentOpener({
   }, [actions, archivedConversationIds, conversations, panel.surfaces]);
   return useCallback((childConversationId, intent) => {
     const current = latest.current;
-    const target = resolveDelegatedAgentTarget(intent, current.preferredTarget);
+    const target = availableDelegatedAgentTarget(intent, current.preferredTarget, !current.panelAvailable);
     if (
       target === "panel"
-      && current.panelAvailable
       && isDelegatedDescendantOf(childConversationId, current.parentConversationId, current.conversations, current.knownChildIds)
     ) {
       requestDelegatedAgentComposerFocus(childConversationId);

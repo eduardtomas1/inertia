@@ -41,6 +41,24 @@ export function useDelegatedAgentOpenTarget(): DelegatedAgentOpenTarget {
   return useSyncExternalStore(subscribe, delegatedAgentOpenTarget, () => DEFAULT_DELEGATED_AGENT_OPEN_TARGET);
 }
 
+function primaryModifier(event: { metaKey: boolean; ctrlKey: boolean }): boolean {
+  return typeof navigator !== "undefined" && navigator.platform.includes("Mac") ? event.metaKey : event.ctrlKey;
+}
+
+export function isDelegatedAgentAlternateKey(event: { key: string; metaKey: boolean; ctrlKey: boolean }): boolean {
+  return event.key === "Enter" && primaryModifier(event);
+}
+
+export function delegatedAgentClickIntent(event: { button: number; metaKey: boolean; ctrlKey: boolean }): DelegatedAgentOpenIntent {
+  return event.button === 1 || primaryModifier(event) ? "alternate" : "primary";
+}
+
+export function availableDelegatedAgentTarget(intent: DelegatedAgentOpenIntent, preference: DelegatedAgentOpenTarget,
+  panelUnavailable: boolean): DelegatedAgentOpenTarget {
+  const target = resolveDelegatedAgentOpenTarget(intent, preference);
+  return target === "panel" && panelUnavailable ? "main" : target;
+}
+
 export function resolveDelegatedAgentOpenTarget(intent: DelegatedAgentOpenIntent, preference: DelegatedAgentOpenTarget): DelegatedAgentOpenTarget {
   if (intent === "panel" || intent === "main") return intent;
   if (intent === "primary") return preference;

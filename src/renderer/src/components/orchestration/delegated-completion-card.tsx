@@ -3,6 +3,7 @@ import { ChevronDown, SquareArrowOutUpRight, Split } from "lucide-react";
 import clsx from "clsx";
 import type { ChatMessage } from "@shared/contracts";
 import { completionSummary, taskChip, taskOutcomeLabel } from "./delegation-model";
+import { delegatedAgentClickIntent } from "./delegated-agent-open-target";
 import { useDelegatedAgentOpenerContext } from "./delegated-agent-opener";
 import { useDelegationSurface } from "./delegation-surface";
 import "./delegation-panel.css";
@@ -79,7 +80,9 @@ export function DelegatedCompletionCard({ message, turnId, followUp = false, onB
             {summary && <span className="delegation-chip" data-tone={taskChip(summary).tone}>{taskChip(summary).label}</span>}
             {summary && openAgent && <button type="button" className="turn-run-details-toggle delegated-completion-open"
               aria-label={`Open agent for ${label ?? "delegated task"}`}
-              onClick={() => openAgent(summary.childConversationId)}>
+              onClick={(event) => openAgent(summary.childConversationId, delegatedAgentClickIntent(event))}
+              onMouseDown={(event) => { if (event.button === 1) event.preventDefault(); }}
+              onAuxClick={(event) => { if (event.button === 1) openAgent(summary.childConversationId, "alternate"); }}>
               <SquareArrowOutUpRight size={14} aria-hidden="true" /><span>Open agent</span>
             </button>}
           </span>

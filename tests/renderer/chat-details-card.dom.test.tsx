@@ -512,3 +512,91 @@ describe("chat details review fixes", () => {
     expect(css).toMatch(/@keyframes chat-details-fade-bottom \{\s*from \{\s*--chat-details-fade-bottom: 16px;/u);
   });
 });
+
+describe("milestone 2 review fixes for the card", () => {
+  it("lifts the header above the card while one of its menus is open, and keeps both under the corner controls", () => {
+    const css = rendererCss("components/workspace-header/details/ChatDetailsCard.css");
+    const styles = rendererCss("styles.css");
+    const raised = Number(/\.workspace-header:has\(\.header-popover:not\(\[hidden\]\)\) \{\s*z-index: (?<z>\d+);/u.exec(css)?.groups?.z);
+    const card = Number(/\.chat-details-card \{[^}]*z-index: (?<z>\d+);/u.exec(css)?.groups?.z);
+    const corner = Number(/\.workspace-corner-controls \{[^}]*z-index: (?<z>\d+);/u.exec(styles)?.groups?.z);
+    expect(raised).toBeGreaterThan(card);
+    expect(raised).toBeLessThan(corner);
+  });
+
+  it("drops the carry-over when the open does nothing, before a later panel open", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    const openAgent = vi.fn(() => undefined);
+    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
+    await user.click(await within(await screen.findByRole("complementary", { name: "Chat details" })).findByText("Agent 1"));
+    fireEvent.pointerDown(document.body);
+    act(() => {
+      mockLayout(900);
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+  });
+
+  it("drops the carry-over when the opener refuses the open", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    const openAgent = vi.fn(() => false);
+    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
+    await user.click(await within(await screen.findByRole("complementary", { name: "Chat details" })).findByText("Agent 1"));
+    act(() => {
+      mockLayout(900);
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+  });
+
+  it("treats a vertical frame resize during the open as a resize", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    const openAgent = vi.fn(() => {
+      vi.restoreAllMocks();
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains("workspace-frame")) return rect(280, 0, 1600, 700);
+        if (this.classList.contains("workspace-header")) return rect(280, 0, 1020, 48);
+        if (this.classList.contains("workspace-chat-column") || this.classList.contains("chat-workspace")) return rect(280, 49, 900, 600);
+        return rect(0, 0, 0, 0);
+      });
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
+    await user.click(await within(await screen.findByRole("complementary", { name: "Chat details" })).findByText("Agent 1"));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+  });
+
+  it("brings the docked card back when the right panel closes with only the popover open", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    frame(props());
+    await user.click(await toggleButton());
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    act(() => {
+      mockLayout(900);
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    await user.click(await toggleButton());
+    expect(await screen.findByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    act(() => {
+      mockLayout(1200);
+      document.querySelector(".workspace-frame")!.classList.remove("has-right-panel");
+    });
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+    expect(window.localStorage.getItem(CHAT_DETAILS_STORAGE_KEY)).toBeNull();
+  });
+
+  it("shows no card when it would have no section", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props({ checkoutPath: " ", project: { ...props().project!, name: " " }, gitStatus: null, details: null })} />);
+    await user.click(await toggleButton());
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+  });
+});

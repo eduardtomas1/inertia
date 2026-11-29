@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   canRunDelegatedCommand,
+  delegatedCommandSucceeded,
   failureText,
   type DelegatedAgentCommandType,
   type DelegationCommand,
@@ -33,8 +34,7 @@ export function useDelegatedAgentCommands(run: DelegationCommandRunner | undefin
     setError(null);
     try {
       const response = await run(key, command, { reportError: false });
-      const delegation = command.type.startsWith("delegation.");
-      if (response.type !== "request.result" || (delegation && !response.result.kind.startsWith("delegation."))) throw new Error(refusal);
+      if (!delegatedCommandSucceeded(command.type, response)) throw new Error(refusal);
       return true;
     } catch (failure) {
       if (mounted.current) setError(failureText(failure, refusal));

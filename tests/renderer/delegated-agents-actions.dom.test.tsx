@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,13 +14,19 @@ import type { OpenDelegatedAgent } from "../../src/renderer/src/components/orche
 import type { DelegationCommandRunner } from "../../src/renderer/src/components/orchestration/delegation-model";
 import { RuntimeCommandError } from "../../src/renderer/src/utils/connectionMessages";
 import { NOW, PARENT, child, minutesAgo, parentShell, turn } from "./delegated-agents-fixtures";
-import { childId, finished, parentDelegation, resultEvent, summary, taskId } from "./delegation-fixtures";
+import { childId, finished, parentDelegation, summary, taskId } from "./delegation-fixtures";
+import { serverReply } from "./delegation-responses";
+import { placeDelegatedAgentHoverCard } from "../../src/renderer/src/components/orchestration/DelegatedAgentHoverCard";
+import { DelegatedCompletionCard, clearDelegatedCompletionCardState } from "../../src/renderer/src/components/orchestration/delegated-completion-card";
+import { DelegatedAgentOpenerProvider } from "../../src/renderer/src/components/orchestration/delegated-agent-opener";
+import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
+import type { ChatMessage } from "../../src/shared/contracts";
 
 const REASON = "Open this chat in the main window to open its agents in the side panel.";
 
 function render_(overrides: Partial<DelegatedAgentsLineageProps> = {}) {
   const openAgent = vi.fn<OpenDelegatedAgent>();
-  const run = vi.fn<DelegationCommandRunner>(async (_key, command) => resultEvent({ kind: command.type.startsWith("delegation.") ? command.type : "agent.stop" }));
+  const run = vi.fn<DelegationCommandRunner>(async (_key, command) => serverReply(command));
   const props: DelegatedAgentsLineageProps = {
     conversationId: PARENT,
     conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(4)) }), child(2)],
@@ -108,7 +116,9 @@ describe("hover card", () => {
     const card = screen.getByRole("tooltip");
     expect(card).toHaveTextContent("Agent 1");
     expect(card).toHaveTextContent("Codex · gpt-test");
-    expect(card).toHaveTextContent("running");
+    const status = card.querySelector(".delegated-agent-hover-status")!;
+    expect(status).toHaveTextContent(/^Running$/u);
+    expect(status).toHaveAttribute("data-agent-status", "running");
     expect(card.querySelector(".delegated-agent-hover-elapsed")).toHaveTextContent("4m 00s");
     expect(agentRow("Agent 1")).toHaveAttribute("aria-describedby", card.id);
     act(() => { vi.advanceTimersByTime(5_000); });
@@ -116,7 +126,7 @@ describe("hover card", () => {
     fireEvent.pointerLeave(agentRow("Agent 1"));
     fireEvent.pointerEnter(agentRow("Agent 2"));
     expect(screen.getByRole("tooltip")).toHaveTextContent("Agent 2");
-    expect(screen.getByRole("tooltip")).toHaveTextContent("completed");
+    expect(screen.getByRole("tooltip").querySelector(".delegated-agent-hover-status")).toHaveTextContent(/^Completed$/u);
     expect(screen.getByRole("tooltip").querySelector(".delegated-agent-hover-elapsed")).toHaveTextContent("13m 00s");
     fireEvent.pointerLeave(agentRow("Agent 2"));
     act(() => { vi.advanceTimersByTime(200); });
@@ -219,6 +229,8 @@ describe("stop", () => {
     await user().click(stop);
     expect(run).toHaveBeenCalledExactlyOnceWith(`agent.stop:${child(1).id}`,
       { type: "agent.stop", payload: { conversationId: child(1).id, expectedTurnId: turn("running", minutesAgo(4)).id } }, { reportError: false });
+    await vi.waitFor(() => expect(stop).not.toHaveAttribute("aria-busy"));
+    expect(screen.queryByRole("alert")).toBeNull();
     run.mockRejectedValueOnce(new RuntimeCommandError("This agent already finished.", "rejected"));
     fireEvent.contextMenu(agentRow("Agent 1"));
     await user().click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /Stop agent/u }));
@@ -306,5 +318,177 @@ describe("allowed delegation commands", () => {
     expect(controls).not.toEqual(expect.arrayContaining(["Continue with results"]));
     for (const hidden of ["Cancel task", "Dismiss result", "wake", "Continue with results"]) expect(controls).not.toContain(hidden);
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("command responses", () => {
+  it("accepts each command's real server reply and refuses a mismatched one", async () => {
+    const ready = finished(2, { childConversationId: child(2).id });
+    const { run } = render_({ delegation: parentDelegation([summary(1, { childConversationId: child(1).id }), ready]) });
+    const pick = async (title: string, item: RegExp) => {
+      fireEvent.contextMenu(agentRow(title));
+      await user().click(within(screen.getByRole("menu")).getByRole(item.source.startsWith("Continue this") ? "menuitemcheckbox" : "menuitem", { name: item }));
+      await vi.waitFor(() => expect(run.mock.results.at(-1)?.type).toBe("return"));
+      await act(async () => { await run.mock.results.at(-1)?.value; });
+    };
+    await pick("Agent 1", /Stop agent/u);
+    await pick("Agent 1", /Continue this chat/u);
+    fireEvent.contextMenu(agentRow("Agent 1"));
+    await user().click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /Cancel task/u }));
+    await user().click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /^Cancel task$/u }));
+    await act(async () => { await run.mock.results.at(-1)?.value; });
+    await user().click(screen.getByRole("button", { name: /Previous agents/u }));
+    await pick("Agent 2", /Dismiss result/u);
+    await pick("Agent 2", /Continue with results/u);
+    expect(run.mock.calls.map(([, command]) => command.type)).toEqual([
+      "agent.stop", "delegation.wake.set", "delegation.task.cancel", "delegation.delivery.dismiss", "delegation.delivery.send",
+    ]);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    run.mockImplementationOnce(async () => ({ type: "request.ok", requestId: "request" }));
+    await pick("Agent 2", /Dismiss result/u);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The result could not be dismissed.");
+    await user().click(screen.getByRole("button", { name: "Dismiss" }));
+    run.mockImplementationOnce(async (_key, command) => serverReply({ ...command, type: "delegation.task.read", payload: { taskId: taskId(1) } }));
+    await pick("Agent 1", /Stop agent/u);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The agent could not be stopped.");
+  });
+});
+
+describe("milestone 2 review and parity fixes", () => {
+  it("shows T3's hover content: branch or folder, and the result preview for finished agents", () => {
+    fakeHoverTimers();
+    const longResult = `Fixed the pairing flow.\n\n${"All tests pass. ".repeat(30)}`;
+    render_({
+      conversations: [parentShell,
+        child(1, { latestTurn: turn("running", minutesAgo(4)), branch: "feat/pairing" }),
+        child(2, { worktreePath: "/home/me/.inertia/worktrees/fix-pairing" }),
+        child(3, { providerId: "custom-acp" as never, latestTurn: turn("completed", minutesAgo(9), minutesAgo(8), "custom-acp") })],
+      delegation: parentDelegation([finished(2, { childConversationId: child(2).id, resultPreview: longResult })]),
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Previous agents/u }));
+    fireEvent.pointerEnter(agentRow("Agent 1"));
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Branchfeat/pairing");
+    expect(screen.getByRole("tooltip").querySelector(".lucide-terminal")).toBeNull();
+    fireEvent.pointerLeave(agentRow("Agent 1"));
+    fireEvent.pointerEnter(agentRow("Agent 2"));
+    const card = screen.getByRole("tooltip");
+    expect(card).toHaveTextContent("Folderfix-pairing");
+    const preview = card.querySelector(".lucide-terminal")!.nextElementSibling!.textContent!;
+    expect(preview.startsWith("Fixed the pairing flow. All tests pass.")).toBe(true);
+    expect(preview).toHaveLength(280);
+    expect(preview.endsWith("…")).toBe(true);
+    expect(agentRow("Agent 3").querySelector('[data-provider-icon-fallback="bot"]')).not.toBeNull();
+    expect(agentRow("Agent 1").querySelector(".provider-brand-icon")).not.toBeNull();
+  });
+
+  it("keeps the hover card inside a narrow viewport", () => {
+    expect(placeDelegatedAgentHoverCard({ rowTop: 100, rowHeight: 32, surfaceLeft: 600, width: 300, height: 80, viewportWidth: 900, viewportHeight: 700 }))
+      .toEqual({ top: 76, left: 292 });
+    expect(placeDelegatedAgentHoverCard({ rowTop: 100, rowHeight: 32, surfaceLeft: 200, width: 300, height: 80, viewportWidth: 500, viewportHeight: 700 }))
+      .toEqual({ top: 76, left: 8 });
+    expect(placeDelegatedAgentHoverCard({ rowTop: 680, rowHeight: 32, surfaceLeft: 600, width: 300, height: 80, viewportWidth: 900, viewportHeight: 700 }))
+      .toEqual({ top: 612, left: 292 });
+  });
+
+  it("clears a hover card whose row unmounts, so the next hover waits again", () => {
+    fakeHoverTimers();
+    render_();
+    fireEvent.click(screen.getByRole("button", { name: /Previous agents/u }));
+    fireEvent.pointerEnter(agentRow("Agent 2"));
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Agent 2");
+    fireEvent.click(screen.getByRole("button", { name: /Previous agents/u }));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.pointerEnter(agentRow("Agent 1"));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Agent 1");
+  });
+
+  it("dismisses only the hover card on Escape and opens it after keyboard focus", () => {
+    fakeHoverTimers();
+    const outer = vi.fn();
+    render(<div onKeyDown={outer}><DelegatedAgentsLineage conversationId={PARENT} openAgent={vi.fn()}
+      conversations={[parentShell, child(1, { latestTurn: turn("running", minutesAgo(4)) })]} /></div>);
+    const row = agentRow("Agent 1");
+    vi.spyOn(row, "matches").mockImplementation((selector: string) => selector === ":focus-visible");
+    act(() => { row.focus(); });
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    fireEvent.keyDown(row, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(outer).not.toHaveBeenCalled();
+    fireEvent.keyDown(row, { key: "Escape" });
+    expect(outer).toHaveBeenCalledOnce();
+    fireEvent.keyDown(row, { key: "ContextMenu" });
+    expect(screen.getByRole("menu", { name: "Actions for Agent 1" })).toBeInTheDocument();
+    expect(row).toHaveAttribute("aria-haspopup", "menu");
+  });
+
+  it("never drops an open when the side panel is unavailable", async () => {
+    const { openAgent } = render_({ panelUnavailableReason: REASON, delegation: parentDelegation([summary(1, {
+      childConversationId: child(1).id, needsAction: { kind: "question", turnId: "60606060-6060-4060-8060-606060606060" } })]) });
+    fireEvent.contextMenu(agentRow("Agent 1"));
+    await user().click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /Answer the question/u }));
+    expect(openAgent).toHaveBeenCalledExactlyOnceWith(child(1).id, "main");
+  });
+
+  it("omits the trailing separator for a delivered agent and offers resending a dismissed result", async () => {
+    render_({ delegation: parentDelegation([
+      finished(1, { childConversationId: child(1).id, delivery: { state: "delivered", generation: 1 } }),
+      finished(2, { childConversationId: child(2).id, delivery: { state: "disposed", generation: 1 } }),
+    ]), conversations: [parentShell, child(1), child(2)] });
+    await user().click(screen.getByRole("button", { name: /Previous agents/u }));
+    fireEvent.contextMenu(agentRow("Agent 1"));
+    expect(screen.getByRole("menu").lastElementChild).toHaveAttribute("role", "menuitem");
+    expect(screen.getByRole("menu").querySelector('[role="separator"]')).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    fireEvent.contextMenu(agentRow("Agent 2"));
+    expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: /Continue with results/u })).toBeInTheDocument();
+  });
+
+  it("keeps the Previous agents page when the group collapses and reopens", async () => {
+    render_({ conversations: [parentShell, ...Array.from({ length: 13 }, (_, index) => child(index + 1))] });
+    await user().click(screen.getByRole("button", { name: /Previous agents/u }));
+    await user().click(screen.getByRole("button", { name: "Show 7 more" }));
+    await user().click(screen.getByRole("button", { name: /Previous agents/u }));
+    await user().click(screen.getByRole("button", { name: /Previous agents/u }));
+    expect(within(screen.getByRole("list", { name: "Previous agents" })).getAllByRole("button")).toHaveLength(13);
+  });
+
+  it("shows a spinner while a stop is pending and reveals Stop on touch pointers", async () => {
+    let resolve: (value: ReturnType<typeof serverReply>) => void = () => undefined;
+    const { run } = render_();
+    run.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+    const stop = screen.getByRole("button", { name: "Stop Agent 1" });
+    await user().click(stop);
+    expect(stop).toHaveAttribute("data-stopping", "true");
+    expect(stop.querySelector(".loading-mark")).not.toBeNull();
+    await act(async () => { resolve({ type: "request.ok", requestId: "request" }); });
+    expect(stop.querySelector(".loading-mark")).toBeNull();
+    const css = readFileSync(join(process.cwd(), "src/renderer/src/components/orchestration/delegated-agents.css"), "utf8");
+    expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*\.delegated-agent-item > \.delegated-agent-stop \{\s*opacity: 1;/u);
+    expect(css).toMatch(/\.delegated-agent-stop \{[^}]*right: 4px;[^}]*width: 24px;\s*height: 24px;/u);
+    expect(css).toMatch(/:root\[data-theme="dark"\] \.delegated-agent-row:hover:not\(\[aria-disabled="true"\]\),[^{]*\{\s*background: var\(--fill-strong\);/u);
+  });
+
+  it("opens a completion card's agent in the other place on Mod-click and middle click", () => {
+    clearDelegatedCompletionCardState();
+    const openAgent = vi.fn();
+    const message = { id: "50505050-5050-4050-8050-505050505050", conversationId: PARENT, role: "user", content: `Delegated task "Task 1" finished`,
+      createdAt: "2026-10-31T10:10:00.000Z", delegatedCompletion: { parentConversationId: PARENT, taskIds: [taskId(1)], generation: 1 } } as ChatMessage;
+    render(<DelegationSurfaceProvider conversationId={PARENT} delegation={parentDelegation([finished(1)])} conversations={undefined} run={undefined} openConversation={undefined}>
+      <DelegatedAgentOpenerProvider value={openAgent}><DelegatedCompletionCard message={message} /></DelegatedAgentOpenerProvider>
+    </DelegationSurfaceProvider>);
+    fireEvent.click(screen.getByRole("button", { name: /Show results/u }));
+    const link = screen.getByRole("button", { name: "Open agent for Task 1" });
+    fireEvent.click(link, { ctrlKey: true });
+    expect(openAgent).toHaveBeenLastCalledWith(childId(1), "main");
+    fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    expect(openAgent).toHaveBeenLastCalledWith(childId(1), "main");
+    fireEvent.click(link);
+    expect(openAgent).toHaveBeenLastCalledWith(childId(1), "panel");
   });
 });

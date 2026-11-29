@@ -1,31 +1,34 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Check, Circle, CircleDashed, CircleSlash, CircleX } from "lucide-react";
+import { Check, CircleDashed, CircleX, Folder, GitBranch, Terminal } from "lucide-react";
 import type { DelegatedTaskSummary } from "@shared/orchestration-delegation";
 import { useDocumentVisibility } from "../../hooks/useDocumentPresence";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
 import { agentRequestProviderName } from "../../utils/agentInput";
-import { ProviderBrandIcon } from "../ProviderBrandIcon";
 import { subscribeLiveElapsed } from "../SubagentElapsed";
+import { DelegatedAgentIcon } from "./DelegatedAgentIcon";
 import type { DelegatedAgentStatus } from "./delegated-agents-contract";
 import {
   delegatedAgentElapsedMs,
+  delegatedAgentPreview,
+  delegatedAgentWorkspace,
   formatDelegatedAgentElapsedLong,
   isActiveDelegatedAgent,
   type DelegatedAgentEntry,
 } from "./delegated-agents-model";
 import { taskChip } from "./delegation-model";
 
+const HOVER_CARD_GAP = 8;
+const VIEWPORT_PADDING = 8;
+
 const STATUS_WORDS: Record<DelegatedAgentStatus, string> = {
-  running: "running", waiting: "waiting", completed: "completed", failed: "failed", stopped: "stopped", idle: "idle",
+  running: "Running", waiting: "Waiting", completed: "Completed", failed: "Failed", stopped: "Stopped", idle: "Idle",
 };
 
 function StatusIcon({ status }: { status: DelegatedAgentStatus }): React.JSX.Element {
-  if (status === "completed") return <Check size={14} aria-hidden="true" />;
-  if (status === "failed") return <CircleX size={14} aria-hidden="true" />;
-  if (status === "stopped") return <CircleSlash size={14} aria-hidden="true" />;
-  if (status === "idle") return <Circle size={14} aria-hidden="true" />;
-  return <CircleDashed size={14} aria-hidden="true" />;
+  if (status === "completed") return <Check size={12} aria-hidden="true" />;
+  if (status === "failed") return <CircleX size={12} aria-hidden="true" />;
+  return <CircleDashed size={12} aria-hidden="true" />;
 }
 
 function LongElapsed({ row }: { row: DelegatedAgentEntry }): React.JSX.Element | null {
@@ -43,6 +46,22 @@ function LongElapsed({ row }: { row: DelegatedAgentEntry }): React.JSX.Element |
   return elapsed === null ? null : <span ref={textRef} className="delegated-agent-hover-elapsed">{formatDelegatedAgentElapsedLong(elapsed)}</span>;
 }
 
+export function placeDelegatedAgentHoverCard(input: {
+  rowTop: number;
+  rowHeight: number;
+  surfaceLeft: number;
+  width: number;
+  height: number;
+  viewportWidth: number;
+  viewportHeight: number;
+}): { top: number; left: number } {
+  const preferred = input.surfaceLeft - HOVER_CARD_GAP - input.width;
+  const left = Math.max(VIEWPORT_PADDING, Math.min(preferred, input.viewportWidth - input.width - VIEWPORT_PADDING));
+  const centered = input.rowTop + input.rowHeight / 2 - input.height / 2;
+  const top = Math.max(VIEWPORT_PADDING, Math.min(centered, input.viewportHeight - input.height - VIEWPORT_PADDING));
+  return { top, left };
+}
+
 export function DelegatedAgentHoverCard({ id, row, anchor, task, note }: {
   id: string;
   row: DelegatedAgentEntry;
@@ -57,14 +76,22 @@ export function DelegatedAgentHoverCard({ id, row, anchor, task, note }: {
     if (!card) return;
     const surface = anchor.closest<HTMLElement>(".chat-details-card") ?? anchor;
     const rowBox = anchor.getBoundingClientRect();
-    const surfaceBox = surface.getBoundingClientRect();
-    const height = card.offsetHeight;
-    const top = Math.max(8, Math.min(rowBox.top + rowBox.height / 2 - height / 2, window.innerHeight - height - 8));
-    card.style.top = `${top}px`;
-    card.style.right = `${Math.max(8, window.innerWidth - surfaceBox.left + 8)}px`;
+    const place = placeDelegatedAgentHoverCard({
+      rowTop: rowBox.top,
+      rowHeight: rowBox.height,
+      surfaceLeft: surface.getBoundingClientRect().left,
+      width: card.offsetWidth,
+      height: card.offsetHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    });
+    card.style.top = `${place.top}px`;
+    card.style.left = `${place.left}px`;
   }, [anchor, row]);
   const model = row.modelLabel;
   const chip = task?.status === "running" && task.needsAction ? taskChip(task).label : null;
+  const workspace = delegatedAgentWorkspace(row);
+  const preview = isActiveDelegatedAgent(row.status) ? null : delegatedAgentPreview(task?.resultPreview);
   return createPortal(
     <div
       ref={cardRef}
@@ -72,18 +99,33 @@ export function DelegatedAgentHoverCard({ id, row, anchor, task, note }: {
       role="tooltip"
       className="delegated-agent-hover-card"
       data-chat-details-layer
-      style={{ position: "fixed", top: 0, right: 0 } as CSSProperties}
+      style={{ position: "fixed", top: 0, left: 0 } as CSSProperties}
     >
       <strong className="delegated-agent-hover-title">{row.title}</strong>
       <span className="delegated-agent-hover-meta">
-        <ProviderBrandIcon providerId={row.providerId} size={14} decorative />
+        <DelegatedAgentIcon providerId={row.providerId} size={12} />
         <span>{model ? `${agentRequestProviderName(row.providerId)} · ${model}` : agentRequestProviderName(row.providerId)}</span>
       </span>
-      <span className="delegated-agent-hover-status" data-agent-status={row.status}>
-        <StatusIcon status={row.status} />
-        <span>{STATUS_WORDS[row.status]}</span>
+      <span className="delegated-agent-hover-status-line">
+        <span className="delegated-agent-hover-status" data-agent-status={row.status}>
+          <StatusIcon status={row.status} />
+          {STATUS_WORDS[row.status]}
+        </span>
         <LongElapsed row={row} />
       </span>
+      {workspace && (
+        <span className="delegated-agent-hover-meta">
+          {workspace.kind === "branch" ? <GitBranch size={12} aria-hidden="true" /> : <Folder size={12} aria-hidden="true" />}
+          <span className="visually-hidden">{workspace.kind === "branch" ? "Branch" : "Folder"}</span>
+          <span>{workspace.value}</span>
+        </span>
+      )}
+      {preview && (
+        <span className="delegated-agent-hover-meta">
+          <Terminal size={12} aria-hidden="true" />
+          <span>{preview}</span>
+        </span>
+      )}
       {chip && <span className="delegated-agent-hover-note">{chip}</span>}
       {note && <span className="delegated-agent-hover-note">{note}</span>}
     </div>,

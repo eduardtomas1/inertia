@@ -172,10 +172,10 @@
 .delegated-agent-stop {
   position: absolute;
   top: 50%;
-  right: 6px;
+  right: 4px;
   display: inline-grid;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   place-items: center;
   padding: 0;
   border: 0;
@@ -189,7 +189,8 @@
 }
 
 .delegated-agent-item:hover > .delegated-agent-stop,
-.delegated-agent-item:focus-within > .delegated-agent-stop {
+.delegated-agent-item:focus-within > .delegated-agent-stop,
+.delegated-agent-stop[data-stopping] {
   opacity: 1;
   pointer-events: auto;
 }
@@ -213,8 +214,26 @@
 }
 
 .delegated-agent-item[data-stoppable]:hover .delegated-agent-trailing,
-.delegated-agent-item[data-stoppable]:focus-within .delegated-agent-trailing {
+.delegated-agent-item[data-stoppable]:focus-within .delegated-agent-trailing,
+.delegated-agent-item[data-stoppable]:has(> .delegated-agent-stop[data-stopping]) .delegated-agent-trailing {
   visibility: hidden;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .delegated-agent-item > .delegated-agent-stop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .delegated-agent-item[data-stoppable] .delegated-agent-trailing {
+    visibility: hidden;
+  }
+}
+
+:root[data-theme="dark"] .delegated-agent-row:hover:not([aria-disabled="true"]),
+:root[data-theme="dark"] .delegated-agent-more:hover,
+:root[data-theme="dark"] .delegated-agents-group-toggle:hover {
+  background: var(--fill-strong);
 }
 
 .delegated-agents-notice {
@@ -270,7 +289,8 @@
 .delegated-agent-hover-card {
   z-index: 80;
   display: grid;
-  max-width: 320px;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
   gap: 6px;
   padding: 10px 12px;
   border: 1px solid var(--line);
@@ -288,12 +308,30 @@
 }
 
 .delegated-agent-hover-meta,
-.delegated-agent-hover-status {
+.delegated-agent-hover-status-line {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  color: color-mix(in oklab, var(--text) 75%, transparent);
+}
+
+.delegated-agent-hover-meta > svg {
+  flex: none;
+  opacity: 0.6;
+}
+
+.delegated-agent-hover-status-line {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.delegated-agent-hover-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--text-muted);
+  font-weight: 500;
 }
 
 .delegated-agent-hover-meta > span {
@@ -307,21 +345,21 @@
   flex: none;
 }
 
-.delegated-agent-hover-status[data-agent-status="running"] > svg,
-.delegated-agent-hover-status[data-agent-status="waiting"] > svg {
+.delegated-agent-hover-status[data-agent-status="running"],
+.delegated-agent-hover-status[data-agent-status="waiting"] {
   color: var(--status-working);
 }
 
-.delegated-agent-hover-status[data-agent-status="completed"] > svg {
+.delegated-agent-hover-status[data-agent-status="completed"] {
   color: var(--status-completed);
 }
 
-.delegated-agent-hover-status[data-agent-status="failed"] > svg {
+.delegated-agent-hover-status[data-agent-status="failed"] {
   color: var(--status-failed);
 }
 
 .delegated-agent-hover-elapsed {
-  margin-left: auto;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 

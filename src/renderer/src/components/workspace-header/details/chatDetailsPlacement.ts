@@ -82,6 +82,7 @@ export interface ChatDetailsPlacementChange {
   previous: ChatDetailsMode;
   next: ChatDetailsMode;
   panelOpened: boolean;
+  panelClosed: boolean;
   frameResized: boolean;
 }
 
@@ -104,7 +105,7 @@ export function useChatDetailsPlacement(
     const body = frame?.querySelector<HTMLElement>(":scope > .workspace-body") ?? null;
     let observedColumn: HTMLElement | null = null;
     let observedSurface: HTMLElement | null = null;
-    let last: { mode: ChatDetailsMode; panelOpen: boolean; frameWidth: number } | null = null;
+    let last: { mode: ChatDetailsMode; panelOpen: boolean; frameWidth: number; frameHeight: number } | null = null;
     const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => update());
     const columnObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => update());
     const update = (): void => {
@@ -124,15 +125,18 @@ export function useChatDetailsPlacement(
         observedSurface = surface;
       }
       const next = measureChatDetailsPlacement(header, window.innerHeight);
-      const current = { mode: next.mode, panelOpen: chatDetailsPanelOpen(header), frameWidth: frame?.getBoundingClientRect().width ?? 0 };
+      const frameBox = frame?.getBoundingClientRect();
+      const current = { mode: next.mode, panelOpen: chatDetailsPanelOpen(header), frameWidth: frameBox?.width ?? 0, frameHeight: frameBox?.height ?? 0 };
       const previous = last;
       last = current;
-      if (previous && (previous.mode !== current.mode || previous.panelOpen !== current.panelOpen || previous.frameWidth !== current.frameWidth)) {
+      const frameResized = Boolean(previous && (previous.frameWidth !== current.frameWidth || previous.frameHeight !== current.frameHeight));
+      if (previous && (previous.mode !== current.mode || previous.panelOpen !== current.panelOpen || frameResized)) {
         onChangeRef.current?.({
           previous: previous.mode,
           next: current.mode,
           panelOpened: !previous.panelOpen && current.panelOpen,
-          frameResized: previous.frameWidth !== current.frameWidth,
+          panelClosed: previous.panelOpen && !current.panelOpen,
+          frameResized,
         });
       }
       setPlacement((state) => samePlacement(state, next) ? state : next);

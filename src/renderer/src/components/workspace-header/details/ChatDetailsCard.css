@@ -15,6 +15,10 @@
   outline: none;
 }
 
+.workspace-header:has(.header-popover:not([hidden])) {
+  z-index: 28;
+}
+
 .chat-details-card[data-chat-details-placement="popover"] {
   max-height: min(calc(100vh - 104px), var(--chat-details-max-height, 70vh));
 }

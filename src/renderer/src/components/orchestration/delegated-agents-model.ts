@@ -9,7 +9,7 @@ export const DELEGATED_AGENTS_PAGE_COUNT = 12;
 
 export type DelegatedAgentShell = Pick<ConversationShell,
   "id" | "title" | "providerId" | "model" | "modelSelection" | "createdAt" | "latestTurn"
-  | "pendingApproval" | "pendingInput" | "delegatedFrom"> & Partial<Pick<ConversationShell, "status">>;
+  | "pendingApproval" | "pendingInput" | "delegatedFrom"> & Partial<Pick<ConversationShell, "status" | "branch" | "worktreePath">>;
 
 const THREAD_STATUS: Record<NonNullable<DelegatedAgentShell["status"]>, DelegatedAgentStatus> = {
   idle: "idle", running: "running", "needs-input": "waiting", completed: "completed", failed: "failed",
@@ -17,6 +17,8 @@ const THREAD_STATUS: Record<NonNullable<DelegatedAgentShell["status"]>, Delegate
 
 export interface DelegatedAgentEntry extends DelegatedAgentRow {
   turnId: string | null;
+  branch: string | null;
+  worktreePath: string | null;
 }
 
 export interface DelegatedAgentGroups {
@@ -63,6 +65,8 @@ export function delegatedAgentRow(shell: DelegatedAgentShell): DelegatedAgentEnt
   return {
     childConversationId: shell.id,
     turnId: turn?.id ?? null,
+    branch: shell.branch ?? null,
+    worktreePath: shell.worktreePath ?? null,
     title: shell.title,
     providerId: turn?.providerId ?? shell.providerId,
     modelLabel: modelLabel(shell),
@@ -131,6 +135,20 @@ export function formatDelegatedAgentElapsedLong(milliseconds: number): string {
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+}
+
+export const DELEGATED_AGENT_PREVIEW_LIMIT = 280;
+
+export function delegatedAgentPreview(text: string | null | undefined): string | null {
+  const compact = text?.trim().replace(/\s+/gu, " ") ?? "";
+  if (!compact) return null;
+  return compact.length <= DELEGATED_AGENT_PREVIEW_LIMIT ? compact : `${compact.slice(0, DELEGATED_AGENT_PREVIEW_LIMIT - 1)}…`;
+}
+
+export function delegatedAgentWorkspace(row: Pick<DelegatedAgentEntry, "branch" | "worktreePath">): { kind: "branch" | "folder"; value: string } | null {
+  if (row.branch) return { kind: "branch", value: row.branch };
+  const folder = row.worktreePath?.split(/[\\/]/u).filter(Boolean).at(-1);
+  return folder ? { kind: "folder", value: folder } : null;
 }
 
 export function delegatedTasksByChild(delegation: ConversationDelegation | undefined): Map<string, DelegatedTaskSummary> {

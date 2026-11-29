@@ -5,6 +5,7 @@ import type { DelegatedTaskSummary } from "@shared/orchestration-delegation";
 import {
   canRunDelegatedCommand,
   childStatusLabel,
+  delegatedCommandSucceeded,
   delegationTaskRows,
   failureText,
   isUndelivered,
@@ -23,7 +24,7 @@ const QUIET = { reportError: false } as const;
 async function send(surface: DelegationSurface, key: string, command: DelegationCommand, refusal: string) {
   if (!surface.run) throw new Error(refusal);
   const response = await surface.run(key, command, QUIET);
-  if (response.type !== "request.result" || !response.result.kind.startsWith("delegation.")) throw new Error(refusal);
+  if (response.type !== "request.result" || !delegatedCommandSucceeded(command.type, response)) throw new Error(refusal);
   return response.result;
 }
 

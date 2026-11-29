@@ -29,6 +29,26 @@ export interface DelegationActions {
   allowedCommands?: readonly DelegatedAgentCommandType[] | undefined;
 }
 
+type RequestResultKind = Extract<ServerEvent, { type: "request.result" }>["result"]["kind"];
+
+const EXPECTED_RESPONSES: Record<DelegatedAgentCommandType, "request.ok" | RequestResultKind | null> = {
+  "agent.stop": "request.ok",
+  "agent.approval.respond": null,
+  "agent.input.respond": null,
+  "delegation.task.read": "delegation.task",
+  "delegation.task.cancel": "delegation.task.cancel",
+  "delegation.delivery.send": "delegation.delivery",
+  "delegation.delivery.dismiss": "delegation.delivery",
+  "delegation.wake.set": "delegation.task",
+};
+
+export function delegatedCommandSucceeded(type: DelegationCommand["type"], response: ServerEvent): boolean {
+  const expected = (EXPECTED_RESPONSES as Partial<Record<DelegationCommand["type"], string | null>>)[type];
+  if (!expected) return false;
+  if (expected === "request.ok") return response.type === "request.ok";
+  return response.type === "request.result" && response.result.kind === expected;
+}
+
 export function canRunDelegatedCommand(actions: Pick<DelegationActions, "run" | "allowedCommands">, type: DelegatedAgentCommandType): boolean {
   return Boolean(actions.run) && (!actions.allowedCommands || actions.allowedCommands.includes(type));
 }

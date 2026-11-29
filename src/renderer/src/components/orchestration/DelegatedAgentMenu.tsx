@@ -101,7 +101,8 @@ export function DelegatedAgentMenu({ row, task, anchor, parentConversationId, pa
   const active = isActiveDelegatedAgent(row.status);
   const stoppable = active && commands.can("agent.stop");
   const cancellable = Boolean(runningTask) && commands.can("delegation.task.cancel");
-  const sendable = Boolean(undelivered) && commands.can("delegation.delivery.send");
+  const resendable = Boolean(task && task.status !== "running" && task.resultTurnId !== null && task.delivery.state === "disposed");
+  const sendable = (Boolean(undelivered) || resendable) && commands.can("delegation.delivery.send");
   const dismissable = Boolean(undelivered) && commands.can("delegation.delivery.dismiss");
   const wakeable = Boolean(task && wakeAdjustable(task)) && commands.can("delegation.wake.set");
 

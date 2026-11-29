@@ -1,15 +1,15 @@
 {
   "baseline": "7783e0c468785eef558b1596f2d15262bcb27013",
   "platform": "Linux x64 (Ubuntu), Node 22.23.2, the same node_modules for both builds",
-  "note": "Measured by scripts/check-renderer-bundle.mjs from a build of feat/previous-agents at the baseline commit and from a build of the WP3 child-tab work on top of it. Only the closures that exceeded their caps are raised, each by its measured overflow, with no extra headroom. Main first load: the delegated agent opener, the per-pane tab decoration, the host store and the split-pane wiring. Detached first load: the agent-tab id parsing kept in the shared right-panel state so a detached window never drops its main window's child tabs, and the conversation-scoped turn diff target. Core: the lazily loaded child pane chunk (about 7 KB) plus the first-load additions. The child pane and the tab styles stay deferred; entryCss is unchanged.",
+  "note": "Measured by scripts/check-renderer-bundle.mjs from a build of feat/previous-agents at the baseline commit and from a build of the WP3 child-tab work on top of it. Only the closures that exceeded their caps are raised, each by the bytes this change adds, so the headroom that existed before it is kept for the packages that share the branch. Main first load: the delegated agent opener, the per-pane tab decoration, the host store and the split-pane wiring. Detached first load: the agent-tab id parsing kept in the shared right-panel state so a detached window never drops its main window's child tabs, and the conversation-scoped turn diff target. Core: the lazily loaded child pane chunk (about 7 KB) plus the first-load additions. The child pane and the tab styles stay deferred; entryCss is unchanged.",
   "measurements": {
     "mainWorkbenchFirstLoadJavaScript": {
       "baselineBytes": 1014626,
       "baselineCapBytes": 1014856,
       "afterBytes": 1019152,
       "deltaFromBaselineBytes": 4526,
-      "capBytes": 1019152,
-      "capChangeBytes": 4296,
+      "capBytes": 1019382,
+      "capChangeBytes": 4526,
       "withinCap": true
     },
     "detachedChatFirstLoadJavaScript": {
@@ -17,8 +17,8 @@
       "baselineCapBytes": 896419,
       "afterBytes": 896919,
       "deltaFromBaselineBytes": 730,
-      "capBytes": 896919,
-      "capChangeBytes": 500,
+      "capBytes": 897149,
+      "capChangeBytes": 730,
       "withinCap": true
     },
     "coreJavaScript": {
@@ -26,8 +26,8 @@
       "baselineCapBytes": 2855028,
       "afterBytes": 2867637,
       "deltaFromBaselineBytes": 12656,
-      "capBytes": 2867637,
-      "capChangeBytes": 12609,
+      "capBytes": 2867684,
+      "capChangeBytes": 12656,
       "withinCap": true
     }
   }

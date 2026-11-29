@@ -28,6 +28,7 @@ export function useDelegatedAgentTabVerifier({
   const [generation, setGeneration] = useState(0);
   const checked = useRef(new Map<string, string>());
   const stamps = useRef(new Map<string, number>());
+  const visit = useRef<{ scope: string | null; count: number }>({ scope: null, count: 0 });
   const pending = useRef(new Set<string>());
   const latest = useRef({ scope, parentConversationId, isKnown, request, drop });
   latest.current = { scope, parentConversationId, isKnown, request, drop };
@@ -41,11 +42,13 @@ export function useDelegatedAgentTabVerifier({
   useEffect(() => {
     if (!online || scope === null) return;
     const requestScope = scope;
+    if (visit.current.scope !== requestScope) visit.current = { scope: requestScope, count: visit.current.count + 1 };
+    const visitCount = visit.current.count;
     const parentStamp = stamps.current.get(parentConversationId ?? "") ?? 0;
     for (const surface of panel.surfaces) {
       const childId = delegatedAgentSurfaceId(surface);
       if (!childId || latest.current.isKnown(childId)) continue;
-      const checkKey = `${requestScope}#${parentStamp}#${stamps.current.get(childId) ?? 0}`;
+      const checkKey = `${requestScope}#${visitCount}#${parentStamp}#${stamps.current.get(childId) ?? 0}`;
       if (checked.current.get(childId) === checkKey) continue;
       const pendingKey = `${checkKey}|${childId}`;
       if (pending.current.has(pendingKey)) continue;

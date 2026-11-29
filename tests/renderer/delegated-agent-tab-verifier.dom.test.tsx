@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act } from "@testing-library/react";
 import type { ServerEvent } from "../../src/shared/contracts";
 import { useDelegatedAgentTabVerifier } from "../../src/renderer/src/hooks/useDelegatedAgentTabVerifier";
+import { RuntimeSequencer, projectRuntimeFrame } from "../../src/server/runtime-sequencing";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import { delegatedAgentSurface } from "../../src/renderer/src/utils/delegatedAgentPanel";
 import type { RightPanelState } from "../../src/renderer/src/utils/rightPanelSurfaces";
@@ -165,6 +166,38 @@ describe("delegated agent tab verifier", () => {
     expect(request).toHaveBeenCalledTimes(1);
     hook.rerender({ parent: "a" });
     await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(drop).toHaveBeenCalledExactlyOnceWith(archived));
+  });
+
+  it("re-reads a verified tab on return even when the deletion's invalidation never reached the renderer", async () => {
+    let state: "ready" | "deleted" = "ready";
+    const request = vi.fn(async () => state === "ready"
+      ? readyDetail(shell(archived, "Archived audit", { archivedAt: "2026-11-29T09:00:00.000Z" }))
+      : ({ type: "request.result", requestId: "load", result: { kind: "conversation.detail", conversationId: archived, state: "deleted" } } satisfies ServerEvent));
+    const listeners = new Set<(event: ServerEvent) => void>();
+    const subscribe = (listener: (event: ServerEvent) => void) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    };
+    const drop = vi.fn();
+    const panels: Record<string, RightPanelState> = {
+      a: { isOpen: true, surfaces: ["changes", delegatedAgentSurface(archived)], activeSurfaceId: "changes" },
+      b: { isOpen: true, surfaces: ["changes"], activeSurfaceId: "changes" },
+    };
+    const hook = renderHook(({ parent }: { parent: "a" | "b" }) => useDelegatedAgentTabVerifier({
+      scope: `primary:${parent}`, parentConversationId: parent, panel: panels[parent]!, isKnown: () => false, request, subscribe, online: true, drop,
+    }), { initialProps: { parent: "a" as "a" | "b" } });
+    await waitFor(() => expect(hook.result.current.has(archived)).toBe(true));
+    hook.rerender({ parent: "b" });
+    state = "deleted";
+    const frame = new RuntimeSequencer().commit(() => ({ type: "conversation.detail.invalidated", conversationId: "a" })).event;
+    const projected = projectRuntimeFrame(frame, { conversationIds: ["b"] });
+    expect(projected.type).toBe("runtime.cursor");
+    if (projected.type === "runtime.event") act(() => { for (const listener of listeners) listener(projected.event); });
+    expect(request).toHaveBeenCalledTimes(1);
+    hook.rerender({ parent: "a" });
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    expect((request.mock.calls.at(-1) as unknown[])[0]).toEqual({ type: "conversation.detail.load", payload: { conversationId: archived, subscribe: false } });
     await waitFor(() => expect(drop).toHaveBeenCalledExactlyOnceWith(archived));
   });
 });

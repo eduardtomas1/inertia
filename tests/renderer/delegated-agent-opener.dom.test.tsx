@@ -149,6 +149,18 @@ describe("delegated agent opener", () => {
     expect(unloaded.updatePanel).not.toHaveBeenCalled();
   });
 
+  it("keeps the tab of a child that gets archived while it is open", () => {
+    const panel: RightPanelState = { isOpen: true, surfaces: [delegatedAgentSurface(child)], activeSurfaceId: delegatedAgentSurface(child) };
+    const opened = setup({ panel });
+    opened.hook.rerender({
+      ...opened.input,
+      panel,
+      conversations: [{ id: parent, delegatedFrom: null }],
+      archivedConversationIds: [child],
+    });
+    expect(opened.updatePanel).not.toHaveBeenCalled();
+  });
+
   it("reports whether the chat could be opened", () => {
     const { hook, openInMainView } = setup();
     openInMainView.mockReturnValueOnce(false);

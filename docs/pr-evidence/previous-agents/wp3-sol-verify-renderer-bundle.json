@@ -1,0 +1,44 @@
+{
+  "baseline": "5a2c8df6",
+  "platform": "Linux x64 (Ubuntu), Node 22.23.2, the same node_modules for both builds",
+  "reproduction": "Fresh detached worktrees of the baseline and of the WP3 tip, built with npm run build:bundle and measured by scripts/check-renderer-bundle.mjs.",
+  "note": "WP3 fixes for Sol final verification, measured against 5a2c8df6, their direct parent after rebasing: the visit-based tab re-read, host-scoped pane focus exemption, detached-aware reopen that keeps history until consumed, and the split-view composer lookup in the header popover. Only main first load overflowed its cap and rises by exactly its measured delta; chat details, the pane and core grow within their caps.",
+  "measurements": {
+    "mainWorkbenchFirstLoadJavaScript": {
+      "baselineBytes": 1036383,
+      "baselineCapBytes": 1036649,
+      "afterBytes": 1036766,
+      "deltaFromBaselineBytes": 383,
+      "capBytes": 1037032,
+      "capChangeBytes": 383,
+      "withinCap": true
+    },
+    "deferredChatDetailsJavaScript": {
+      "baselineBytes": 33689,
+      "baselineCapBytes": 34392,
+      "afterBytes": 33858,
+      "deltaFromBaselineBytes": 169,
+      "capBytes": 34392,
+      "capChangeBytes": 0,
+      "withinCap": true
+    },
+    "deferredDelegatedAgentPaneJavaScript": {
+      "baselineBytes": 9370,
+      "baselineCapBytes": 9399,
+      "afterBytes": 9389,
+      "deltaFromBaselineBytes": 19,
+      "capBytes": 9399,
+      "capChangeBytes": 0,
+      "withinCap": true
+    },
+    "coreJavaScript": {
+      "baselineBytes": 2892431,
+      "baselineCapBytes": 2893604,
+      "afterBytes": 2892814,
+      "deltaFromBaselineBytes": 383,
+      "capBytes": 2893604,
+      "capChangeBytes": 0,
+      "withinCap": true
+    }
+  }
+}

@@ -88,7 +88,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2 Phase 5 + Wave B Scheduled Tasks measures 1_014_344 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
-  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250 + 282 + 4_839,
+  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250 + 282 + 4_839 + 383,
   // Immediate prompt-history caret placement is also used in detached chats.
   // With Snapshot integration this route measures 579,589 bytes on macOS ARM64;
   // allow the new behavior 0.25 KiB while retaining only 251 bytes of headroom.

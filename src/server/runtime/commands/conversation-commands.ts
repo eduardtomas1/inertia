@@ -151,6 +151,13 @@ export interface ConversationCommandDependencies {
   onConversationDeleted?(conversationId: string, projectId: string): void;
 }
 
+function delegationNeighbours(store: RuntimeStore, conversationId: string): string[] {
+  return store.orchestration.delegation.reads
+    .tasks("parent_conversation_id = ? OR child_conversation_id = ?", conversationId, conversationId)
+    .flatMap(({ parentConversationId, childConversationId }) => [parentConversationId, childConversationId])
+    .filter((id) => id !== conversationId);
+}
+
 export function createConversationCommandHandler(
   dependencies: ConversationCommandDependencies,
 ): RuntimeCommandHandler {
@@ -912,6 +919,7 @@ export function createConversationCommandHandler(
             .map(({ id }) => id);
           const contextTargetConversationIds = dependencies.store.contextPackets
             .targetConversationIdsForSource(finalConversation.id);
+          const delegationNeighbourIds = delegationNeighbours(dependencies.store, finalConversation.id);
           dependencies.contextRequests?.cancelForSource(finalConversation.id);
           dependencies.agentSecrets?.revokeForConversation(finalConversation.id);
           const publishDeletedWatcherLinks = dependencies.watchers?.beforeConversationDelete?.(finalConversation.id);
@@ -928,7 +936,7 @@ export function createConversationCommandHandler(
             dependencies.reportIncident?.(providerCleanupIncident(identity));
           }
           publishDeletedWatcherLinks?.();
-          for (const targetConversationId of contextTargetConversationIds) {
+          for (const targetConversationId of new Set([...contextTargetConversationIds, ...delegationNeighbourIds])) {
             dependencies.runtimeSync.broadcast({
               type: "conversation.detail.invalidated",
               conversationId: targetConversationId,

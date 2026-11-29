@@ -366,7 +366,7 @@ export function ConversationContextRequestCard({
                 }}
               >
                 <option value="">Choose a chat…</option>
-                {sources.map((option) => (
+                {sources.filter(({ delegated }) => !delegated).map((option) => (
                   <option key={option.conversationId} value={option.conversationId}>
                     {option.conversationTitle}
                     {` · ${option.projectName} · ${option.workspaceLabel}`}

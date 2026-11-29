@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { Composer } from "../../src/renderer/src/components/Composer";
+import { ConversationContextRequestCard } from "../../src/renderer/src/components/composer/ComposerConversationContextCards";
 import { conversationWorkspaceOptions } from "../../src/renderer/src/components/workspace-scene/conversationWorkspaceOptions";
 import type { Conversation } from "../../src/shared/contracts";
 import { composerProps, conversation as composerConversation } from "./composer-fixtures";
@@ -52,5 +53,19 @@ describe("chat pickers and delegated agent chats", () => {
     await user.clear(editor);
     await user.type(editor, "Compare @Delegated");
     expect(screen.queryByRole("option", { name: /Delegated cache probe/u })).toBeNull();
+  });
+
+  it("never offers a delegated chat in an agent's open request for another chat, but still names one it asked for", () => {
+    const { contextSources } = options(current);
+    const request = { requestId: "request", targetConversationId: current.id, targetTurnId: "turn",
+      requestedSourceConversationId: null, createdAt: "now", expiresAt: "later" };
+    const view = render(<ConversationContextRequestCard request={request} sources={contextSources} onCommand={async () => undefined as never} />);
+    const picker = screen.getByLabelText("Chat to share") as HTMLSelectElement;
+    expect([...picker.options].map(({ textContent }) => textContent ?? "")).toEqual([
+      "Choose a chat…", expect.stringMatching(/^Plain notes/u),
+    ]);
+    view.rerender(<ConversationContextRequestCard request={{ ...request, requestedSourceConversationId: child.id }}
+      sources={contextSources} onCommand={async () => undefined as never} />);
+    expect(screen.getByText("Delegated cache probe")).toBeInTheDocument();
   });
 });

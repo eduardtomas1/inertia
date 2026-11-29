@@ -728,7 +728,8 @@ export class PrivateConnectRuntimeGateway {
       return null;
     }
     const inherited = this.dependencies.shell().conversations.find(
-      (conversation) => conversation.projectId === task.projectId && conversation.archivedAt === null,
+      (conversation) => conversation.projectId === task.projectId && conversation.archivedAt === null
+        && isListedConversation(conversation),
     );
     if (inherited) {
       const safety = this.promptSafety(inherited);

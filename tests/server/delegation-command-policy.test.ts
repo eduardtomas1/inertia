@@ -44,7 +44,7 @@ describe("delegation and observed-child command policy", () => {
     expect(() => command({ type: "delegation.wake.set", payload: { taskId: TASK, armed: true, extra: 1 } })).toThrow();
   });
 
-  it("lets a detached window read its own chat's tasks and agents but sends every mutation to the main window", () => {
+  it("lets a detached window read its own chat's tasks and agents, and refuses task mutations where it is the child", () => {
     const reject = (value: Record<string, unknown>) => detachedChatCommandRejection(authority, command(value), resources);
     expect(reject({ type: "delegation.task.read", payload: { taskId: TASK } })).toBeNull();
     expect(reject({ type: "delegation.task.read", payload: { taskId: OTHER_TASK } })).not.toBeNull();
@@ -53,9 +53,12 @@ describe("delegation and observed-child command policy", () => {
     expect(reject({ type: "observed-child.read", payload: { conversationId: OTHER } })).not.toBeNull();
     for (const mutation of [
       { type: "delegation.task.cancel", payload: { taskId: TASK } },
-      { type: "delegation.delivery.dismiss", payload: { parentConversationId: CONVERSATION } },
-      { type: "delegation.delivery.send", payload: { parentConversationId: CONVERSATION } },
       { type: "delegation.wake.set", payload: { taskId: TASK, armed: false } },
+      { type: "delegation.delivery.dismiss", payload: { parentConversationId: CONVERSATION, taskIds: [TASK] } },
+      { type: "delegation.delivery.send", payload: { parentConversationId: OTHER } },
+      { type: "delegation.delivery.dismiss", payload: { parentConversationId: OTHER } },
     ]) expect(reject(mutation)).not.toBeNull();
+    expect(reject({ type: "delegation.delivery.send", payload: { parentConversationId: CONVERSATION } })).toBeNull();
+    expect(reject({ type: "delegation.delivery.dismiss", payload: { parentConversationId: CONVERSATION } })).toBeNull();
   });
 });

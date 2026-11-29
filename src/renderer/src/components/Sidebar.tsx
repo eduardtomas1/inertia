@@ -64,12 +64,11 @@ import {
   type SidebarWorkSectionId,
 } from "../utils/sidebarModel";
 import {
-  delegatedApprovalConversationIds,
+  createSidebarListingSelectors,
   listedThreadViews,
   sidebarHighlightedConversationId,
-  withDelegatedApprovals,
+  withDelegatedAttention,
 } from "../utils/sidebarListing";
-import { isListedConversation } from "../../../shared/conversation-listing";
 import { navigateMenuItems } from "../utils/menuKeyboard";
 import { startChatDrag } from "../utils/chatDrag";
 import { ProviderBrandIcon } from "./ProviderBrandIcon";
@@ -238,7 +237,8 @@ function SidebarView({
     } catch { return new Set(); }
   });
   const allConversations = snapshot?.conversations ?? EMPTY_CONVERSATIONS;
-  const conversations = useMemo(() => allConversations.filter(isListedConversation), [allConversations]);
+  const [listing] = useState(createSidebarListingSelectors<ConversationShell>);
+  const conversations = useMemo(() => listing.listed(allConversations), [allConversations, listing]);
   const activeConversationId = snapshot?.activeConversationId ?? null;
   const highlightedConversationId = useMemo(
     () => sidebarHighlightedConversationId(allConversations, activeConversationId),
@@ -339,24 +339,28 @@ function SidebarView({
     () => new Set((snapshot?.projects ?? []).filter(({ workspaceKind }) => workspaceKind === "scratch").map(({ id }) => id)),
     [snapshot?.projects],
   );
-  const delegatedApprovals = useMemo(() => delegatedApprovalConversationIds(allConversations), [allConversations]);
+  const delegatedAttention = useMemo(() => listing.attention(allConversations), [allConversations, listing]);
   const ownThreadViewsById = useMemo(
+    () => sidebarThreadViewMap(conversations, activeConversationId, snapshot?.runs ?? []),
+    [activeConversationId, conversations, snapshot?.runs],
+  );
+  const taskThreadViewsById = useMemo(
     () => sidebarThreadViewMap(allConversations, activeConversationId, snapshot?.runs ?? []),
     [activeConversationId, allConversations, snapshot?.runs],
   );
   const threadViewsById = useMemo(
-    () => withDelegatedApprovals(ownThreadViewsById, delegatedApprovals),
-    [delegatedApprovals, ownThreadViewsById],
+    () => withDelegatedAttention(ownThreadViewsById, delegatedAttention),
+    [delegatedAttention, ownThreadViewsById],
   );
   const auroraActivity = useMemo(() => sidebarAuroraActivity(listedThreadViews(conversations, threadViewsById)), [conversations, threadViewsById]);
   const scopedProjectId = projectScopeId && regularProjects.some(({ id }) => id === projectScopeId) ? projectScopeId : null;
   const tasksNeedYou = useMemo(() => tasksNeedingYou({
     todos: snapshot?.todos,
     conversations: allConversations,
-    threadViews: ownThreadViewsById,
+    threadViews: taskThreadViewsById,
     projectId: scopedProjectId,
     now: Date.now(),
-  }), [allConversations, ownThreadViewsById, scopedProjectId, snapshot?.todos]);
+  }), [allConversations, scopedProjectId, snapshot?.todos, taskThreadViewsById]);
   const activityThreads = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
     return sortSidebarThreadViews(
@@ -691,7 +695,7 @@ function SidebarView({
 
   const conversationActions = (conversation: Conversation) => {
     if (!ConversationActionsMenu) return null;
-    const thread = threadViewsById.get(conversation.id)
+    const thread = ownThreadViewsById.get(conversation.id)
       ?? sidebarThreadView(conversation, snapshot?.activeConversationId ?? null);
     return (
       <ConversationActionsMenu

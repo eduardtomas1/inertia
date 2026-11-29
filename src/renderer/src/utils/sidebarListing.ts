@@ -3,13 +3,30 @@ import { nearestListedConversationId } from "@shared/conversation-ancestry";
 import { isListedConversation } from "@shared/conversation-listing";
 import type { SidebarThreadView } from "./sidebarModel";
 
-type ListingShell = Pick<ConversationShell, "id" | "delegatedFrom" | "archivedAt" | "pendingApproval">;
+type ListingShell = Pick<
+  ConversationShell,
+  "id" | "delegatedFrom" | "archivedAt" | "pendingApproval" | "pendingUserInput"
+>;
 
-const EMPTY_IDS: ReadonlySet<string> = new Set();
-const approvalViews = new WeakMap<SidebarThreadView, SidebarThreadView>();
+export type DelegatedAttention = "approval" | "input";
+
+const EMPTY_ATTENTION: ReadonlyMap<string, DelegatedAttention> = new Map();
+const attentionViews = new WeakMap<SidebarThreadView, Partial<Record<DelegatedAttention, SidebarThreadView>>>();
 
 function shellsById<Shell extends ListingShell>(conversations: readonly Shell[]): ReadonlyMap<string, Shell> {
   return new Map(conversations.map((conversation) => [conversation.id, conversation]));
+}
+
+function liveListedAncestor(conversationId: string, byId: ReadonlyMap<string, ListingShell>): string | null {
+  const target = nearestListedConversationId(conversationId, byId);
+  if (target === null || target === conversationId) return null;
+  return byId.get(target)?.archivedAt ? null : target;
+}
+
+function childAttention(conversation: ListingShell): DelegatedAttention | null {
+  if (isListedConversation(conversation) || conversation.archivedAt !== null) return null;
+  if (conversation.pendingApproval) return "approval";
+  return conversation.pendingUserInput === true ? "input" : null;
 }
 
 export function sidebarHighlightedConversationId(
@@ -19,37 +36,79 @@ export function sidebarHighlightedConversationId(
   if (activeConversationId === null) return null;
   const active = conversations.find(({ id }) => id === activeConversationId);
   if (!active || isListedConversation(active)) return activeConversationId;
-  return nearestListedConversationId(activeConversationId, shellsById(conversations));
+  return liveListedAncestor(activeConversationId, shellsById(conversations));
 }
 
-export function delegatedApprovalConversationIds(conversations: readonly ListingShell[]): ReadonlySet<string> {
+export function delegatedAttentionByConversation(
+  conversations: readonly ListingShell[],
+): ReadonlyMap<string, DelegatedAttention> {
   let byId: ReadonlyMap<string, ListingShell> | undefined;
-  let flagged: Set<string> | undefined;
+  let flagged: Map<string, DelegatedAttention> | undefined;
   for (const conversation of conversations) {
-    if (isListedConversation(conversation) || !conversation.pendingApproval || conversation.archivedAt !== null) continue;
+    const attention = childAttention(conversation);
+    if (attention === null) continue;
     byId ??= shellsById(conversations);
-    const target = nearestListedConversationId(conversation.id, byId);
-    if (target === null || target === conversation.id) continue;
-    (flagged ??= new Set()).add(target);
+    const target = liveListedAncestor(conversation.id, byId);
+    if (target === null) continue;
+    flagged ??= new Map();
+    if (flagged.get(target) !== "approval") flagged.set(target, attention);
   }
-  return flagged ?? EMPTY_IDS;
+  return flagged ?? EMPTY_ATTENTION;
 }
 
-export function withDelegatedApprovals(
+function sameAttention(
+  left: ReadonlyMap<string, DelegatedAttention>,
+  right: ReadonlyMap<string, DelegatedAttention>,
+): boolean {
+  if (left.size !== right.size) return false;
+  for (const [conversationId, attention] of left) {
+    if (right.get(conversationId) !== attention) return false;
+  }
+  return true;
+}
+
+function sameItems<Item>(left: readonly Item[], right: readonly Item[]): boolean {
+  return left.length === right.length && left.every((item, index) => item === right[index]);
+}
+
+export function createSidebarListingSelectors<Shell extends ListingShell>() {
+  let listed: readonly Shell[] = [];
+  let attention = EMPTY_ATTENTION;
+  return {
+    listed(conversations: readonly Shell[]): readonly Shell[] {
+      const next = conversations.filter(isListedConversation);
+      if (!sameItems(listed, next)) listed = next;
+      return listed;
+    },
+    attention(conversations: readonly Shell[]): ReadonlyMap<string, DelegatedAttention> {
+      const next = delegatedAttentionByConversation(conversations);
+      if (!sameAttention(attention, next)) attention = next;
+      return attention;
+    },
+  };
+}
+
+function attentionView(view: SidebarThreadView, attention: DelegatedAttention): SidebarThreadView {
+  const cached = attentionViews.get(view) ?? {};
+  const existing = cached[attention];
+  if (existing) return existing;
+  const overlay: SidebarThreadView = { ...view, status: attention, needsAttention: true, settled: false, hidden: false };
+  attentionViews.set(view, { ...cached, [attention]: overlay });
+  return overlay;
+}
+
+export function withDelegatedAttention(
   views: ReadonlyMap<string, SidebarThreadView>,
-  flagged: ReadonlySet<string>,
+  flagged: ReadonlyMap<string, DelegatedAttention>,
 ): ReadonlyMap<string, SidebarThreadView> {
   if (flagged.size === 0) return views;
   const next = new Map(views);
-  for (const conversationId of flagged) {
+  for (const [conversationId, attention] of flagged) {
     const view = views.get(conversationId);
-    if (!view || view.status === "approval") continue;
-    let overlay = approvalViews.get(view);
-    if (!overlay) {
-      overlay = { ...view, status: "approval", needsAttention: true };
-      approvalViews.set(view, overlay);
-    }
-    next.set(conversationId, overlay);
+    if (!view) continue;
+    const surfaced = view.needsAttention && !view.settled && !view.hidden;
+    if (surfaced && (view.status === "approval" || view.status === attention)) continue;
+    next.set(conversationId, attentionView(view, attention));
   }
   return next;
 }

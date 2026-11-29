@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  delegatedApprovalConversationIds,
+  createSidebarListingSelectors,
+  delegatedAttentionByConversation,
   sidebarHighlightedConversationId,
-  withDelegatedApprovals,
+  withDelegatedAttention,
 } from "../../src/renderer/src/utils/sidebarListing";
 import { sidebarThreadViewMap } from "../../src/renderer/src/utils/sidebarModel";
-import type { ConversationShell } from "../../src/shared/contracts";
+import type { ConversationShell, WorkspaceRun } from "../../src/shared/contracts";
 import { conversation } from "./composer-fixtures";
 
 function shell(id: string, overrides: Partial<ConversationShell> = {}): ConversationShell {
@@ -17,45 +18,89 @@ const PARENT = "11111111-1111-4111-8111-111111111111";
 const CHILD = "22222222-2222-4222-8222-222222222222";
 const GRANDCHILD = "33333333-3333-4333-8333-333333333333";
 const OTHER = "44444444-4444-4444-8444-444444444444";
+const ARCHIVED_AT = "2026-11-28T10:00:00.000Z";
+
+const under = (parentConversationId: string) => ({ delegatedFrom: { parentConversationId } });
 
 describe("sidebar listing", () => {
-  it("highlights the nearest listed ancestor of an open delegated child", () => {
+  it("highlights the nearest live listed ancestor of an open delegated child", () => {
     const conversations = [
       shell(PARENT),
-      shell(CHILD, { delegatedFrom: { parentConversationId: PARENT } }),
-      shell(GRANDCHILD, { delegatedFrom: { parentConversationId: CHILD } }),
-      shell(OTHER, { delegatedFrom: { parentConversationId: "55555555-5555-4555-8555-555555555555" } }),
+      shell(CHILD, under(PARENT)),
+      shell(GRANDCHILD, under(CHILD)),
+      shell(OTHER, under("55555555-5555-4555-8555-555555555555")),
     ];
     expect(sidebarHighlightedConversationId(conversations, PARENT)).toBe(PARENT);
     expect(sidebarHighlightedConversationId(conversations, CHILD)).toBe(PARENT);
     expect(sidebarHighlightedConversationId(conversations, GRANDCHILD)).toBe(PARENT);
     expect(sidebarHighlightedConversationId(conversations, OTHER)).toBeNull();
     expect(sidebarHighlightedConversationId(conversations, null)).toBeNull();
+    expect(sidebarHighlightedConversationId([shell(PARENT, { archivedAt: ARCHIVED_AT }), shell(CHILD, under(PARENT))], CHILD))
+      .toBeNull();
   });
 
-  it("rolls a live child approval up to its listed ancestor, but not questions, archived children or listed chats", () => {
-    const conversations = [
+  it("rolls up live child approvals and user-only questions, approvals first", () => {
+    expect([...delegatedAttentionByConversation([
       shell(PARENT),
-      shell(CHILD, { delegatedFrom: { parentConversationId: PARENT } }),
-      shell(GRANDCHILD, { delegatedFrom: { parentConversationId: CHILD }, pendingApproval: true }),
+      shell(CHILD, under(PARENT)),
+      shell(GRANDCHILD, { ...under(CHILD), pendingApproval: true }),
       shell(OTHER, { pendingApproval: true }),
-    ];
-    expect([...delegatedApprovalConversationIds(conversations)]).toEqual([PARENT]);
-    expect(delegatedApprovalConversationIds([
+    ])]).toEqual([[PARENT, "approval"]]);
+    expect([...delegatedAttentionByConversation([
       shell(PARENT),
-      shell(CHILD, { delegatedFrom: { parentConversationId: PARENT }, pendingInput: true }),
-      shell(GRANDCHILD, { delegatedFrom: { parentConversationId: PARENT }, pendingApproval: true, archivedAt: conversation(PARENT).createdAt }),
+      shell(CHILD, { ...under(PARENT), pendingInput: true, pendingUserInput: true }),
+    ])]).toEqual([[PARENT, "input"]]);
+    expect([...delegatedAttentionByConversation([
+      shell(PARENT),
+      shell(CHILD, { ...under(PARENT), pendingInput: true, pendingUserInput: true }),
+      shell(GRANDCHILD, { ...under(PARENT), pendingApproval: true }),
+    ])]).toEqual([[PARENT, "approval"]]);
+  });
+
+  it("does not roll up questions the parent agent can answer, shells without the field, archived children or archived ancestors", () => {
+    expect(delegatedAttentionByConversation([
+      shell(PARENT),
+      shell(CHILD, { ...under(PARENT), pendingInput: true }),
+      shell(OTHER, { ...under(PARENT), pendingInput: true, pendingUserInput: false }),
+      shell(GRANDCHILD, { ...under(PARENT), pendingApproval: true, archivedAt: ARCHIVED_AT }),
+    ]).size).toBe(0);
+    expect(delegatedAttentionByConversation([
+      shell(PARENT, { archivedAt: ARCHIVED_AT }),
+      shell(CHILD, { ...under(PARENT), pendingApproval: true }),
     ]).size).toBe(0);
   });
 
-  it("presents a rolled-up approval as the parent's attention while keeping its own view intact", () => {
+  it("surfaces a settled or dismissed parent the way its own attention would, keeping its own view intact", () => {
+    const settled = shell(PARENT, { settledAt: ARCHIVED_AT });
+    const dismissed = shell(OTHER);
+    const run: WorkspaceRun = {
+      id: "run", kind: "agent", projectId: dismissed.projectId, conversationId: OTHER, actionId: null, label: "Run",
+      detail: null, status: "succeeded", attentionState: "dismissed", canStop: false, port: null,
+      startedAt: ARCHIVED_AT, finishedAt: ARCHIVED_AT,
+    };
+    const views = sidebarThreadViewMap([settled, dismissed], null, [run]);
+    expect(views.get(PARENT)).toMatchObject({ settled: true });
+    expect(views.get(OTHER)).toMatchObject({ hidden: true });
+    const rolled = withDelegatedAttention(views, new Map([[PARENT, "approval"], [OTHER, "input"]] as const));
+    expect(rolled.get(PARENT)).toMatchObject({ status: "approval", needsAttention: true, settled: false, hidden: false, conversation: settled });
+    expect(rolled.get(OTHER)).toMatchObject({ status: "input", needsAttention: true, settled: false, hidden: false, run });
+    expect(views.get(PARENT)).toMatchObject({ status: "idle", needsAttention: false, settled: true });
+    expect(withDelegatedAttention(views, new Map([[PARENT, "approval"]])).get(PARENT)).toBe(rolled.get(PARENT));
+    expect(withDelegatedAttention(views, new Map())).toBe(views);
+  });
+
+  it("keeps the listed array and the attention map stable while only hidden children change", () => {
+    const selectors = createSidebarListingSelectors<ConversationShell>();
     const parent = shell(PARENT);
-    const views = sidebarThreadViewMap([parent], null);
-    const flagged = new Set([PARENT]);
-    const rolled = withDelegatedApprovals(views, flagged);
-    expect(rolled.get(PARENT)).toMatchObject({ status: "approval", needsAttention: true, conversation: parent });
-    expect(views.get(PARENT)).toMatchObject({ status: "idle", needsAttention: false });
-    expect(withDelegatedApprovals(views, flagged).get(PARENT)).toBe(rolled.get(PARENT));
-    expect(withDelegatedApprovals(views, new Set())).toBe(views);
+    const plain = shell(OTHER);
+    const child = shell(CHILD, { ...under(PARENT), pendingApproval: true });
+    const listed = selectors.listed([parent, child, plain]);
+    const attention = selectors.attention([parent, child, plain]);
+    expect(listed).toEqual([parent, plain]);
+    const renamedChild = { ...child, title: "Renamed child", updatedAt: "2026-11-29T12:00:00.000Z" };
+    expect(selectors.listed([renamedChild, parent, plain])).toBe(listed);
+    expect(selectors.attention([renamedChild, parent, plain])).toBe(attention);
+    expect(selectors.attention([parent, { ...renamedChild, pendingApproval: false }, plain]).size).toBe(0);
+    expect(selectors.listed([plain, parent])).not.toBe(listed);
   });
 });

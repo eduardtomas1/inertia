@@ -1,15 +1,30 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+const sorts = vi.hoisted(() => ({ count: 0 }));
+vi.mock("../../src/renderer/src/utils/sidebarModel", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/renderer/src/utils/sidebarModel")>();
+  return {
+    ...actual,
+    sortSidebarThreadViews: (...args: Parameters<typeof actual.sortSidebarThreadViews>) => {
+      sorts.count += 1;
+      return actual.sortSidebarThreadViews(...args);
+    },
+  };
+});
+
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
-import type { AppSnapshot, ConversationShell, Project } from "../../src/shared/contracts";
+import type { AppSnapshot, ConversationShell, Project, WorkspaceRun } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 
 beforeAll(async () => { await loadThreadActions(); });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => {
+  vi.useRealTimers();
+  window.localStorage.removeItem("inertia:sidebar:work-sections:v1");
+});
 
 const NOW = new Date(2026, 10, 29, 12);
 
@@ -28,6 +43,8 @@ const project: Project = {
   createdAt: NOW.toISOString(),
   updatedAt: NOW.toISOString(),
 };
+
+const PROJECTS = [project];
 
 function shell(id: string, title: string, overrides: Partial<ConversationShell> = {}): ConversationShell {
   return {
@@ -65,11 +82,11 @@ function under(parentConversationId: string): Partial<ConversationShell> {
   return { delegatedFrom: { parentConversationId } };
 }
 
-function snapshot(conversations: ConversationShell[], activeConversationId: string | null): AppSnapshot {
+function snapshot(conversations: ConversationShell[], activeConversationId: string | null, runs: WorkspaceRun[] = []): AppSnapshot {
   return {
-    projects: [project],
+    projects: PROJECTS,
     conversations,
-    runs: [],
+    runs,
     providers: [],
     settings: defaultSettings,
     activeProjectId: project.id,
@@ -77,9 +94,9 @@ function snapshot(conversations: ConversationShell[], activeConversationId: stri
   };
 }
 
-function renderSidebar(conversations: ConversationShell[], activeConversationId: string | null = null) {
+function renderSidebar(conversations: ConversationShell[], activeConversationId: string | null = null, runs: WorkspaceRun[] = []) {
   const props: SidebarProps = {
-    snapshot: snapshot(conversations, activeConversationId),
+    snapshot: snapshot(conversations, activeConversationId, runs),
     connectionStatus: "online",
     view: "workspace",
     open: true,
@@ -119,8 +136,8 @@ function renderSidebar(conversations: ConversationShell[], activeConversationId:
   return {
     ...view,
     props,
-    rerenderSnapshot(conversationsNext: ConversationShell[], active: string | null) {
-      view.rerender(<Sidebar {...props} snapshot={snapshot(conversationsNext, active)} />);
+    rerenderSnapshot(conversationsNext: ConversationShell[], active: string | null, runsNext: WorkspaceRun[] = runs) {
+      view.rerender(<Sidebar {...props} snapshot={snapshot(conversationsNext, active, runsNext)} />);
     },
   };
 }
@@ -246,5 +263,80 @@ describe("delegated children in the sidebar", () => {
     act(() => view.rerenderSnapshot([parent, plain, { ...child, pendingApproval: false, status: "running", attentionKind: null }], null));
     expect(screen.getByRole("button", { name: /^Coordinate the release,/u })).not.toHaveAccessibleName(/Approval/u);
     expect(rowTitles()).toEqual(["Plain chat", "Coordinate the release"]);
+  });
+
+  it("brings a settled parent out of Done while its child waits on an approval", () => {
+    const parent = shell("parent", "Coordinate the release", { settledAt: earlier });
+    const plain = shell("plain", "Plain chat");
+    const child = shell("child", "Delegated child", { ...under("parent"), status: "needs-input", attentionKind: "approval" });
+    const view = renderSidebar([parent, plain, child]);
+    expect(rowTitles()).toEqual(["Plain chat"]);
+    expect(screen.getByRole("button", { name: "Done 1" })).toBeVisible();
+    view.rerenderSnapshot([parent, plain, { ...child, pendingApproval: true }], null);
+    expect(rowTitles()).toEqual(["Coordinate the release", "Plain chat"]);
+    expect(screen.getByRole("button", { name: /^Coordinate the release,/u }).closest("[data-work-section]"))
+      .toHaveAttribute("data-work-section", "recent");
+    expect(screen.queryByRole("button", { name: /^Done/u })).toBeNull();
+    expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "attention");
+  });
+
+  it("brings back a parent whose own run was dismissed while its child waits on an approval", () => {
+    const parent = shell("parent", "Coordinate the release");
+    const run: WorkspaceRun = {
+      id: "parent-run", kind: "agent", projectId: project.id, conversationId: "parent", actionId: null, label: "Parent run",
+      detail: null, status: "succeeded", attentionState: "dismissed", canStop: false, port: null,
+      startedAt: earlier, finishedAt: earlier,
+    };
+    const child = shell("child", "Delegated child", under("parent"));
+    const view = renderSidebar([parent, child], null, [run]);
+    expect(rowTitles()).toEqual([]);
+    view.rerenderSnapshot([parent, { ...child, pendingApproval: true }], null);
+    expect(screen.getByRole("button", { name: /^Coordinate the release,/u })).toHaveAccessibleName(/, Approval/u);
+    expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "attention");
+  });
+
+  it("keeps the parent's own run actions when a child approval rolls up", async () => {
+    const parent = shell("parent", "Coordinate the release");
+    const run: WorkspaceRun = {
+      id: "parent-run", kind: "agent", projectId: project.id, conversationId: "parent", actionId: null, label: "Parent run",
+      detail: null, status: "succeeded", attentionState: "seen", canStop: false, port: null,
+      startedAt: earlier, finishedAt: earlier,
+    };
+    renderSidebar([parent, shell("child", "Delegated child", { ...under("parent"), pendingApproval: true })], null, [run]);
+    const row = screen.getByRole("button", { name: /^Coordinate the release,/u });
+    expect(row).toHaveAccessibleName(/, Approval/u);
+    fireEvent.contextMenu(row);
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Acknowledge" })).toBeNull();
+  });
+
+  it("rolls up a child question addressed to the user but not one the parent agent can answer", () => {
+    const parent = shell("parent", "Coordinate the release", { settledAt: earlier });
+    const child = shell("child", "Delegated child", { ...under("parent"), status: "needs-input", attentionKind: "input", pendingInput: true });
+    const view = renderSidebar([parent, child]);
+    expect(rowTitles()).toEqual([]);
+    expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "idle");
+    view.rerenderSnapshot([parent, { ...child, pendingUserInput: true }], null);
+    const row = screen.getByRole("button", { name: /^Coordinate the release,/u });
+    expect(row).toHaveAccessibleName(/, Input/u);
+    expect(row.closest(".activity-thread")).toHaveClass("status-input");
+    expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "attention");
+    view.rerenderSnapshot([parent, { ...child, pendingInput: true, pendingUserInput: true, pendingApproval: true }], null);
+    expect(screen.getByRole("button", { name: /^Coordinate the release,/u })).toHaveAccessibleName(/, Approval/u);
+  });
+
+  it("does not re-sort listed rows when only a hidden child's shell changes", () => {
+    const parent = shell("parent", "Coordinate the release");
+    const plain = shell("plain", "Plain chat");
+    const child = shell("child", "Delegated child", { ...under("parent"), pendingApproval: true });
+    const view = renderSidebar([parent, child, plain]);
+    const before = sorts.count;
+    view.rerenderSnapshot([parent, { ...child, title: "Renamed child", updatedAt: later }, plain], null);
+    view.rerenderSnapshot([{ ...child, status: "running", updatedAt: later }, parent, plain], null);
+    expect(sorts.count).toBe(before);
+    view.rerenderSnapshot([parent, { ...child, pendingApproval: false }, plain], null);
+    expect(sorts.count).toBe(before + 1);
+    view.rerenderSnapshot([parent, { ...child, pendingApproval: false }, { ...plain, title: "Renamed plain" }], null);
+    expect(sorts.count).toBe(before + 2);
   });
 });

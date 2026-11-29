@@ -41,10 +41,10 @@ describe("chat details source for the header card", () => {
     const details = hook.result.current.details!;
     expect(details.conversations).toBe(conversations);
     expect(details.openAgent).toBe(hook.result.current.openDelegatedAgent);
-    act(() => details.openAgent(child, "primary"));
+    act(() => { details.openAgent(child, "primary"); });
     expect(panel().activeSurfaceId).toBe(delegatedAgentSurface(child));
-    act(() => details.openAgent(child, "alternate"));
-    act(() => details.openAgent(parent, "main"));
+    act(() => { details.openAgent(child, "alternate"); });
+    act(() => { details.openAgent(parent, "main"); });
     expect(openInMainView.mock.calls).toEqual([[child], [parent]]);
   });
 

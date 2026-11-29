@@ -5,7 +5,6 @@ import { MAX_LISTED_ANCESTOR_HOPS } from "@shared/conversation-ancestry";
 import type {
   DelegatedAgentOpenIntent,
   DelegatedAgentOpenTarget,
-  OpenDelegatedAgent,
 } from "../components/orchestration/delegated-agents-contract";
 import { requestDelegatedAgentComposerFocus } from "../components/delegated-agents/delegatedAgentFocus";
 import { delegatedAgentSurfaceId, type RightPanelState } from "../utils/rightPanelSurfaces";
@@ -45,15 +44,18 @@ export function isDelegatedDescendantOf(
   return false;
 }
 
+export type DelegatedAgentOpener = (childConversationId: string, intent: DelegatedAgentOpenIntent) => boolean;
+
 export interface DelegatedAgentOpenerInput {
   parentConversationId: string | null;
   panel: RightPanelState;
   actions: Pick<RightPanelActions, "updatePanel">;
   conversations: readonly Pick<ConversationShell, "id" | "delegatedFrom">[] | undefined;
+  archivedConversationIds?: readonly string[];
   knownChildIds?: readonly string[];
   panelAvailable: boolean;
   preferredTarget?: DelegatedAgentOpenTarget;
-  openInMainView: (childConversationId: string) => unknown;
+  openInMainView: (childConversationId: string) => boolean;
 }
 
 export function useDelegatedAgentOpener({
@@ -61,22 +63,26 @@ export function useDelegatedAgentOpener({
   panel,
   actions,
   conversations,
+  archivedConversationIds,
   knownChildIds,
   panelAvailable,
   preferredTarget = "panel",
   openInMainView,
-}: DelegatedAgentOpenerInput): OpenDelegatedAgent {
+}: DelegatedAgentOpenerInput): DelegatedAgentOpener {
   const latest = useRef({ parentConversationId, actions, conversations, knownChildIds, panelAvailable, preferredTarget, openInMainView });
   latest.current = { parentConversationId, actions, conversations, knownChildIds, panelAvailable, preferredTarget, openInMainView };
+  const seenRef = useRef(new Set<string>());
   useEffect(() => {
     if (!conversations) return;
-    const present = new Set(conversations.map(({ id }) => id));
+    const present = new Set([...conversations.map(({ id }) => id), ...(archivedConversationIds ?? [])]);
+    for (const id of present) seenRef.current.add(id);
+    const gone = (childId: string): boolean => !present.has(childId) && seenRef.current.has(childId);
     const stale = panel.surfaces.some((surface) => {
       const childId = delegatedAgentSurfaceId(surface);
-      return childId !== null && !present.has(childId);
+      return childId !== null && gone(childId);
     });
-    if (stale) actions.updatePanel((current) => retainDelegatedAgentPanelSurfaces(current, (childId) => present.has(childId)));
-  }, [actions, conversations, panel.surfaces]);
+    if (stale) actions.updatePanel((current) => retainDelegatedAgentPanelSurfaces(current, (childId) => !gone(childId)));
+  }, [actions, archivedConversationIds, conversations, panel.surfaces]);
   return useCallback((childConversationId, intent) => {
     const current = latest.current;
     const target = resolveDelegatedAgentTarget(intent, current.preferredTarget);
@@ -87,8 +93,8 @@ export function useDelegatedAgentOpener({
     ) {
       requestDelegatedAgentComposerFocus(childConversationId);
       current.actions.updatePanel((state) => openDelegatedAgentPanelSurface(state, childConversationId));
-      return;
+      return true;
     }
-    current.openInMainView(childConversationId);
+    return current.openInMainView(childConversationId);
   }, []);
 }

@@ -1,8 +1,14 @@
+.workspace-panel.is-stacked {
+  position: relative;
+}
+
 .panel-tab.is-delegated-agent {
+  min-width: calc-size(max-content, min(size, 144px));
   max-width: 144px;
 }
 
 .panel-tab.is-delegated-agent:is(.is-active, .active) {
+  min-width: 0;
   max-width: min(144px, 100%);
 }
 
@@ -13,14 +19,22 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--text-faint);
-  box-shadow: 0 0 0 1.5px var(--bg);
+  background: color-mix(in srgb, var(--text-muted) 45%, var(--surface));
+  box-shadow: 0 0 0 1.5px var(--surface);
   pointer-events: none;
   transition: opacity var(--dur-fast) var(--ease-fade);
 }
 
-.delegated-agent-tab-dot:is(.is-approval, .is-input) {
-  background: var(--status-input);
+.delegated-agent-tab-dot:is([data-agent-status="running"], [data-agent-status="waiting"]) {
+  background: var(--status-working);
+}
+
+.delegated-agent-tab-dot[data-agent-status="completed"] {
+  background: var(--status-completed);
+}
+
+.delegated-agent-tab-dot[data-agent-status="failed"] {
+  background: var(--status-failed);
 }
 
 .panel-tab:is(:hover, :has(:focus-visible)) .delegated-agent-tab-dot,

@@ -1,5 +1,8 @@
 import { useCallback, useMemo, useRef, useState, type ComponentProps } from "react";
 import type {
+  AgentApprovalDecision,
+  AgentApprovalRequest,
+  AgentInputRequest,
   AppSettings,
   ChatAttachment,
   ProviderMaintenanceProviderId,
@@ -9,6 +12,7 @@ import type {
 } from "@shared/contracts";
 import { companionDetailSubscriptionOwner } from "@shared/runtime-detail-subscriptions";
 import { isEditorId } from "@shared/editor-ids";
+import type { WorkspaceMediaPreviewTarget } from "@shared/workspace-media-preview";
 
 import type { ChatWorkspace } from "../ChatWorkspace";
 import type { ConversationDetailState } from "../ConversationDetailState";
@@ -18,6 +22,7 @@ import {
   type WorkspaceSceneModelInput,
 } from "../workspace-scene/createWorkspaceSceneModel";
 import { createWorkspaceTurnActions } from "../workspace-scene/createWorkspaceTurnActions";
+import { conversationUpdateCommand } from "../../lib/conversationUpdateCommand";
 import {
   commandRefreshesConversationDetail,
   withRequestId,
@@ -75,10 +80,11 @@ export interface DelegatedAgentScene {
   detailState: ComponentProps<typeof ConversationDetailState> | null;
   chat: ComponentProps<typeof ChatWorkspace> | null;
   restoreArchived: (() => Promise<unknown>) | null;
+  gone: boolean;
 }
 
 export function useDelegatedAgentScene(
-  { childConversationId, parentConversationId, paneOwner }: DelegatedAgentPaneProps,
+  { childConversationId, parentConversationId, paneOwner, onPreviewMedia }: DelegatedAgentPaneProps,
   { hostTools, visible, shared, openDelegatedAgent }: DelegatedAgentHost,
 ): DelegatedAgentScene {
   const {
@@ -89,15 +95,13 @@ export function useDelegatedAgentScene(
     providerMaintenance,
     backendProfileActions,
     appUpdate,
-    busyAction,
-    setBusyAction,
     setActionError,
     sendingConversationIds,
     gitRefreshVersion,
     attentionObstructed,
     attentionVisibilityVersion,
   } = shared;
-  const busyPrefix = `agent:${paneOwner}:`;
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [latestContentVisible, setLatestContentVisible] = useState(false);
   const projection = useStableController(useConversationProjection({
     snapshot: connection.snapshot,
@@ -143,7 +147,7 @@ export function useDelegatedAgentScene(
     command: CommandWithoutId,
     runOptions?: { passive?: boolean; reportError?: boolean },
   ): Promise<ServerEvent> => {
-    const busyKey = `${busyPrefix}${key}`;
+    const busyKey = key;
     const passive = runOptions?.passive === true;
     if (!passive) {
       setBusyAction(busyKey);
@@ -161,7 +165,7 @@ export function useDelegatedAgentScene(
     } finally {
       if (!passive) setBusyAction((current) => current === busyKey ? null : current);
     }
-  }, [busyPrefix, connection, setActionError, setBusyAction]);
+  }, [connection, setActionError]);
   const tools = useStableController(useWorkspaceTools({
     enabled: Boolean(child && childProject),
     project: childProject,
@@ -250,9 +254,18 @@ export function useDelegatedAgentScene(
   }), [child, run, settings.confirmDestructiveActions, tools.loadGit]);
   const sceneActions = useStableActions<WorkspaceSceneActions>({
     ...actions,
-    openConversation: (conversationId: string) => {
-      openDelegatedAgent(conversationId, "primary");
-      return true;
+    openConversation: (conversationId: string) => openDelegatedAgent(conversationId, "primary"),
+    respondToApproval: async (approval: AgentApprovalRequest, decision: AgentApprovalDecision) => {
+      await run("agent.approval.respond", {
+        type: "agent.approval.respond",
+        payload: { conversationId: approval.conversationId, requestId: approval.id, decision },
+      });
+    },
+    respondToInput: async (input: AgentInputRequest, answers: Record<string, string[]>) => {
+      await run("agent.input.respond", {
+        type: "agent.input.respond",
+        payload: { conversationId: input.conversationId, requestId: input.id, answers },
+      });
     },
     setUsageDisplayMode: (usageDisplayMode: AppSettings["usageDisplayMode"]) => {
       void actions.updateSettings({ usageDisplayMode }).catch(() => undefined);
@@ -271,7 +284,7 @@ export function useDelegatedAgentScene(
     setGoal: workflow.setGoal,
     clearGoal: workflow.clearGoal,
     updateConversation: async (update: Parameters<WorkspaceSceneActions["updateConversation"]>[0]) => {
-      await actions.updateConversationById(childConversationId, update);
+      await run(`conversation.update:${childConversationId}`, conversationUpdateCommand(childConversationId, update));
     },
     followUpSubagent: (trace: SubagentTrace) => {
       if (requestSubagentFollowUp(childConversationId, trace, projection.turns) === "unavailable") {
@@ -299,7 +312,7 @@ export function useDelegatedAgentScene(
     view: "workspace",
     settingsTarget: null,
     settings,
-    busyAction: busyAction?.startsWith(busyPrefix) ? busyAction.slice(busyPrefix.length) : null,
+    busyAction,
     project: childProject,
     draftConversation: null,
     globalChatActive: false,
@@ -334,7 +347,6 @@ export function useDelegatedAgentScene(
     appUpdate,
     backendProfileActions,
     busyAction,
-    busyPrefix,
     childConversationId,
     childProject,
     connection,
@@ -351,11 +363,14 @@ export function useDelegatedAgentScene(
     workspaceOptions,
   ]);
   return useMemo((): DelegatedAgentScene => {
-    if (model.detailState) return { detailState: model.detailState, chat: null, restoreArchived: null };
+    if (model.detailState) {
+      const gone = model.detailState.state === "deleted" || (model.detailState.state === "missing" && !child);
+      return { detailState: model.detailState, chat: null, restoreArchived: null, gone };
+    }
     if (!child || !childProject) {
       return !projection.detailState || projection.detailState.state === "loading" || !connection.snapshot
-        ? { detailState: null, chat: null, restoreArchived: null }
-        : { detailState: { state: "missing", onRetry: projection.refreshDetail }, chat: null, restoreArchived: null };
+        ? { detailState: null, chat: null, restoreArchived: null, gone: false }
+        : { detailState: { state: "missing", onRetry: projection.refreshDetail }, chat: null, restoreArchived: null, gone: true };
     }
     const chat = {
       ...model.chat,
@@ -363,10 +378,11 @@ export function useDelegatedAgentScene(
       onOpenSurface: undefined,
       onOpenResume: openInMainView,
       onOpenTurnFile: openChildFile,
+      onPreviewMedia: onPreviewMedia ? (target: WorkspaceMediaPreviewTarget) => onPreviewMedia(target, openChildFile) : undefined,
       actions: [],
       resumeOptions: [],
     };
-    if (!archived) return { detailState: null, chat, restoreArchived: null };
+    if (!archived) return { detailState: null, chat, restoreArchived: null, gone: false };
     return {
       detailState: null,
       chat: {
@@ -385,6 +401,7 @@ export function useDelegatedAgentScene(
         type: "conversation.unarchive",
         payload: { conversationId: childConversationId },
       }),
+      gone: false,
     };
   }, [
     archived,
@@ -393,6 +410,7 @@ export function useDelegatedAgentScene(
     childProject,
     connection.snapshot,
     model,
+    onPreviewMedia,
     openChildFile,
     openInMainView,
     projection.detailState,

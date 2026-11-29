@@ -257,6 +257,7 @@ type ChatWorkspaceProps = {
   onClearPromptContext?: () => void;
   onLatestContentVisibilityChange?: (visible: boolean) => void;
   readOnlyBar?: ReactNode;
+  sidePanel?: boolean;
 };
 
 export function ChatWorkspace({
@@ -365,7 +366,7 @@ export function ChatWorkspace({
   onPreviewMedia,
   onClearPromptContext,
   onLatestContentVisibilityChange,
-  readOnlyBar,
+  readOnlyBar, sidePanel = false,
 }: ChatWorkspaceProps): React.JSX.Element {
   const ResponseTimeline = useLoadedSurface(loadResponseTimeline, Boolean(project && conversation));
   const Root = embedded ? "section" : "main";
@@ -987,7 +988,7 @@ export function ChatWorkspace({
   const projectPromptName = project.name.trim();
   const emptyThreadProject = projectPromptName || "this project";
   const emptyThreadTitle = `What should we build in ${emptyThreadProject}?`;
-  const isEmptyThread = !detailLoading
+  const isEmptyThread = !sidePanel && !detailLoading
     && ownedMessages.length === 0
     && ownedTurns.length === 0;
   const canRollBackToStart = (!stopTurnStatus || isAgentTurnTerminalStatus(stopTurnStatus))
@@ -1029,7 +1030,7 @@ export function ChatWorkspace({
         </span>
         <div ref={timelineRef} className="response-timeline">
           <ForkHistoryPanel />
-          <DelegationLineagePanel />
+          {!sidePanel && <DelegationLineagePanel />}
           {history && (history.hasOlder || history.error) && (
             <div className="conversation-history-controls">
               {history.hasOlder && <button ref={keepHistoryFocus} type="button" className="subtle-button"

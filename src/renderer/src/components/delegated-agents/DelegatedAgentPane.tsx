@@ -5,12 +5,12 @@ import { ChatWorkspace } from "../ChatWorkspace";
 import { CheckoutBranchControlProvider } from "../CheckoutBranchControl";
 import { ConversationDetailState } from "../ConversationDetailState";
 import { LoadingMark } from "../ui";
-import { takeDelegatedAgentComposerFocus } from "./delegatedAgentFocus";
+import { subscribeDelegatedAgentComposerFocus, takeDelegatedAgentComposerFocus } from "./delegatedAgentFocus";
 import type { DelegatedAgentPaneProps } from "./delegatedAgentPaneTypes";
 import { useDelegatedAgentScene } from "./useDelegatedAgentScene";
 import "./DelegatedAgentPane.css";
 
-const COMPOSER = 'textarea[aria-label="Message"]';
+const FOCUS_TARGET = 'textarea[aria-label="Message"], .delegated-agent-read-only button';
 
 function ArchivedAgentBar({ onRestore }: { onRestore: () => Promise<unknown> }): JSX.Element {
   const [restoring, setRestoring] = useState(false);
@@ -39,18 +39,34 @@ export function DelegatedAgentPane(props: DelegatedAgentPaneProps): JSX.Element 
   const scene = useDelegatedAgentScene(props, host);
   const paneRef = useRef<HTMLDivElement>(null);
   const ready = scene.chat !== null;
+  const { childConversationId } = props;
+  const { dropDelegatedAgent } = host;
+  const gone = scene.gone;
   useEffect(() => {
-    if (!ready || !takeDelegatedAgentComposerFocus(props.childConversationId)) return;
-    let attempts = 0;
+    if (gone) dropDelegatedAgent(childConversationId);
+  }, [childConversationId, dropDelegatedAgent, gone]);
+  useEffect(() => {
+    if (!ready) return;
     let frame = 0;
-    const focus = (): void => {
-      const editor = paneRef.current?.querySelector<HTMLTextAreaElement>(COMPOSER);
-      if (editor) editor.focus({ preventScroll: true });
-      else if (attempts++ < 30) frame = window.requestAnimationFrame(focus);
+    const focusComposer = (): void => {
+      let attempts = 0;
+      window.cancelAnimationFrame(frame);
+      const focus = (): void => {
+        const target = paneRef.current?.querySelector<HTMLElement>(FOCUS_TARGET);
+        if (target) target.focus({ preventScroll: true });
+        else if (attempts++ < 30) frame = window.requestAnimationFrame(focus);
+      };
+      frame = window.requestAnimationFrame(focus);
     };
-    frame = window.requestAnimationFrame(focus);
-    return () => window.cancelAnimationFrame(frame);
-  }, [props.childConversationId, ready]);
+    if (takeDelegatedAgentComposerFocus(childConversationId)) focusComposer();
+    const unsubscribe = subscribeDelegatedAgentComposerFocus((requested) => {
+      if (requested === childConversationId && takeDelegatedAgentComposerFocus(childConversationId)) focusComposer();
+    });
+    return () => {
+      unsubscribe();
+      window.cancelAnimationFrame(frame);
+    };
+  }, [childConversationId, ready]);
   return (
     <div
       ref={paneRef}
@@ -64,6 +80,7 @@ export function DelegatedAgentPane(props: DelegatedAgentPaneProps): JSX.Element 
           <ChatWorkspace
             {...scene.chat}
             embedded
+            sidePanel
             readOnlyBar={scene.restoreArchived ? <ArchivedAgentBar onRestore={scene.restoreArchived} /> : undefined}
           />
         </CheckoutBranchControlProvider>

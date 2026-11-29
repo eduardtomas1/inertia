@@ -2,19 +2,11 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  defaultSettings,
-  type AgentApprovalRequest,
-  type AppSnapshot,
-  type ConversationShell,
-  type Project,
-  type ServerEvent,
-} from "../../src/shared/contracts";
-import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import type { ChatWorkspace } from "../../src/renderer/src/components/ChatWorkspace";
-import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
-import type { DelegatedAgentPaneProps } from "../../src/renderer/src/components/delegated-agents/delegatedAgentPaneTypes";
-import { requestDelegatedAgentComposerFocus } from "../../src/renderer/src/components/delegated-agents/delegatedAgentFocus";
+import {
+  requestDelegatedAgentComposerFocus,
+  takeDelegatedAgentComposerFocus,
+} from "../../src/renderer/src/components/delegated-agents/delegatedAgentFocus";
 import { createDelegatedAgentHostStore } from "../../src/renderer/src/components/delegated-agents/delegatedAgentHostStore";
 
 type ChatProps = ComponentProps<typeof ChatWorkspace>;
@@ -41,180 +33,9 @@ vi.mock("../../src/renderer/src/components/ChatWorkspace", () => ({
 }));
 
 import { DelegatedAgentPane } from "../../src/renderer/src/components/delegated-agents/DelegatedAgentPane";
+import { approval, childId, projectId, setupPane } from "./delegated-agent-pane-fixture";
 
-const projectId = "99999999-9999-4999-8999-999999999999";
-const parentId = "11111111-1111-4111-8111-111111111111";
-const childId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-
-const project = {
-  id: projectId,
-  name: "Inertia",
-  path: "/inertia",
-  normalizedPath: "/inertia",
-  repositoryIdentity: null,
-  repositoryRoot: null,
-  repositoryRelativePath: ".",
-  groupingMode: null,
-  gitRepositoryLimit: 64,
-  color: "#5555ff",
-  status: "ready",
-  createdAt: "2026-11-29T08:00:00.000Z",
-  updatedAt: "2026-11-29T08:00:00.000Z",
-} as Project;
-
-function shell(id: string, title: string, overrides: Partial<ConversationShell> = {}): ConversationShell {
-  return {
-    id,
-    projectId,
-    title,
-    providerId: "codex",
-    model: "default",
-    modelSelection: providerNativeModelSelection({ providerId: "codex", modelId: "default", reasoningEffort: "medium" }),
-    continuationIdentity: null,
-    reasoningEffort: "medium",
-    interactionMode: "build",
-    accessMode: "supervised",
-    branch: null,
-    worktreePath: null,
-    status: "running",
-    attentionKind: null,
-    settledAt: null,
-    archivedAt: null,
-    createdAt: "2026-11-29T08:00:00.000Z",
-    updatedAt: "2026-11-29T08:00:00.000Z",
-    completedAt: null,
-    lastViewedAt: null,
-    providerSessionId: null,
-    latestTurn: null,
-    pendingApproval: false,
-    pendingInput: false,
-    ...overrides,
-  };
-}
-
-function snapshot(child: Partial<ConversationShell> = {}): AppSnapshot {
-  return {
-    projects: [project],
-    conversations: [
-      shell(parentId, "Parent chat"),
-      shell(childId, "Fix Private Connect pairing", { delegatedFrom: { parentConversationId: parentId }, ...child }),
-    ],
-    providers: [],
-    backendProfiles: [],
-    backendDefaults: [],
-    runs: [],
-    activeProjectId: projectId,
-    activeConversationId: parentId,
-    settings: { ...defaultSettings },
-  };
-}
-
-const approval = {
-  id: "child-approval",
-  conversationId: childId,
-  providerId: "codex",
-  kind: "command",
-  title: "Run tests",
-  detail: "npm test",
-} as unknown as AgentApprovalRequest;
-
-function readyDetail(conversation: ConversationShell): ServerEvent {
-  const { latestTurn: _turn, pendingApproval: _approval, pendingInput: _input, delegatedFrom: _from, ...plain } = conversation;
-  return {
-    type: "request.result",
-    requestId: "load",
-    result: {
-      kind: "conversation.detail",
-      conversationId: conversation.id,
-      state: "ready",
-      detail: {
-        conversation: plain,
-        agentTurns: [], turnGitArtifacts: [], messages: [], activities: [], subagents: [], reasonings: [],
-        usage: [], plans: [], goals: [], checkpoints: [], reviewSummaries: [], reviewStates: [], reviewNotes: [],
-      },
-    },
-  } as unknown as ServerEvent;
-}
-
-function setup(child: Partial<ConversationShell> = {}, options: { archived?: boolean } = {}) {
-  const requests: CommandWithoutId[] = [];
-  const sent: CommandWithoutId[] = [];
-  const archivedChild = shell(childId, "Fix Private Connect pairing", {
-    status: "completed",
-    archivedAt: "2026-11-29T09:00:00.000Z",
-    delegatedFrom: { parentConversationId: parentId },
-  });
-  const request = vi.fn((command: CommandWithoutId): Promise<ServerEvent> => {
-    requests.push(command);
-    if (options.archived && command.type === "conversation.detail.load") return Promise.resolve(readyDetail(archivedChild));
-    return new Promise<ServerEvent>(() => undefined);
-  });
-  const sendCommand = vi.fn(async (command: CommandWithoutId): Promise<ServerEvent> => {
-    sent.push(command);
-    return { type: "request.ok", requestId: "x" } as unknown as ServerEvent;
-  });
-  const actions = {
-    importProject: vi.fn(async () => undefined),
-    createConversation: vi.fn(),
-    respondToApproval: vi.fn(async () => undefined),
-    respondToInput: vi.fn(async () => undefined),
-    updateSettings: vi.fn(async () => undefined),
-    chooseCodexBinary: vi.fn(async () => undefined),
-    refreshProvider: vi.fn(),
-    refreshUsage: vi.fn(async () => undefined),
-    connectProvider: vi.fn(),
-    openProviderSetup: vi.fn(),
-    openBackendSetup: vi.fn(),
-    openSettings: vi.fn(),
-    openProjectPath: vi.fn(),
-    sendMessageToConversation: vi.fn(async () => null),
-    compactConversation: vi.fn(async () => ({ message: "", instructionForwarded: false })),
-    compactAndSendToConversation: vi.fn(),
-    runQueueCommand: vi.fn(),
-    runLimitResetCommand: vi.fn(),
-    loadBackgroundTasks: vi.fn(),
-    updateConversationById: vi.fn(async () => undefined),
-  };
-  const hostTools = { openTurnDiff: vi.fn(), compareTurnArtifacts: vi.fn(), openTurnFile: vi.fn() };
-  const openDelegatedAgent = vi.fn();
-  const host = {
-    visible: true,
-    hostTools,
-    openDelegatedAgent,
-    shared: {
-      snapshotProjects: [project],
-      settings: { ...defaultSettings },
-      connection: {
-        snapshot: options.archived
-          ? { ...snapshot(child), conversations: snapshot(child).conversations.filter(({ id }) => id !== childId) }
-          : snapshot(child),
-        status: "online",
-        subscribe: () => () => undefined,
-        sendCommand,
-      },
-      providerMaintenance: { statuses: new Map(), operations: new Map(), refresh: vi.fn(), update: vi.fn(), cancel: vi.fn() },
-      backendProfileActions: { probeBackendProfile: vi.fn() },
-      appUpdate: { openRelease: vi.fn() },
-      busyAction: null,
-      setBusyAction: vi.fn(),
-      setActionError: vi.fn(),
-      gitRefreshVersion: 0,
-      request,
-      actions,
-      sendingConversationIds: new Set<string>(),
-      onTerminal: vi.fn(),
-      attentionObstructed: false,
-      attentionVisibilityVersion: 0,
-    },
-  };
-  const props = {
-    childConversationId: childId,
-    parentConversationId: parentId,
-    paneOwner: "primary",
-    host: { get: () => host, subscribe: () => () => undefined },
-  } as unknown as DelegatedAgentPaneProps;
-  return { props, host, requests, sent, actions, hostTools, openDelegatedAgent, request };
-}
+const setup = setupPane;
 
 afterEach(() => {
   chatProps.length = 0;
@@ -271,7 +92,11 @@ describe("embedded delegated agent pane", () => {
       payload: expect.objectContaining({ conversationId: childId }),
     })));
     fireEvent.click(screen.getByRole("button", { name: "Model" }));
-    await waitFor(() => expect(actions.updateConversationById).toHaveBeenCalledExactlyOnceWith(childId, { reasoningEffort: "low" }));
+    await waitFor(() => expect(sent).toContainEqual(expect.objectContaining({
+      type: "conversation.update",
+      payload: { conversationId: childId, reasoningEffort: "low" },
+    })));
+    expect(actions.updateConversationById).not.toHaveBeenCalled();
     expect(openDelegatedAgent).not.toHaveBeenCalled();
     expect(sent.some((command) => command.type === "conversation.select")).toBe(false);
     expect(sent.every((command) => {
@@ -280,16 +105,98 @@ describe("embedded delegated agent pane", () => {
     })).toBe(true);
   });
 
-  it("answers the child's approval in place", async () => {
-    const { props, actions } = setup({ pendingApproval: true });
+  it("answers the child's approval and input in place through its own runner, refreshing only the child", async () => {
+    const { props, host, actions, sent, requests } = setup({ pendingApproval: true });
     render(<DelegatedAgentPane {...props} />);
     await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    const loads = () => requests.filter((command) => command.type === "conversation.detail.load").length;
+    const before = loads();
     const latest = chatProps.at(-1)!;
     await act(async () => {
       await latest.onRespondToApproval(approval, "approve");
     });
-    expect(actions.respondToApproval).toHaveBeenCalledExactlyOnceWith(approval, "approve");
-    expect(approval.conversationId).toBe(childId);
+    expect(sent).toContainEqual(expect.objectContaining({
+      type: "agent.approval.respond",
+      payload: { conversationId: childId, requestId: "child-approval", decision: "approve" },
+    }));
+    const input = { id: "child-input", conversationId: childId } as unknown as Parameters<typeof latest.onRespondToInput>[0];
+    await act(async () => {
+      await chatProps.at(-1)!.onRespondToInput(input, { answer: ["Yes"] });
+    });
+    expect(sent).toContainEqual(expect.objectContaining({
+      type: "agent.input.respond",
+      payload: { conversationId: childId, requestId: "child-input", answers: { answer: ["Yes"] } },
+    }));
+    await waitFor(() => expect(loads()).toBeGreaterThan(before));
+    expect(requests.filter((command) => command.type === "conversation.detail.load")
+      .every((command) => command.type === "conversation.detail.load" && command.payload.conversationId === childId)).toBe(true);
+    expect(actions.respondToApproval).not.toHaveBeenCalled();
+    expect(actions.respondToInput).not.toHaveBeenCalled();
+    expect(host.shared.setBusyAction).not.toHaveBeenCalled();
+  });
+
+  it("keeps its busy state to itself so the parent's controls stay enabled", async () => {
+    const { props, host, sent } = setup();
+    let parentRenders = 0;
+    function Parent(): React.JSX.Element {
+      parentRenders += 1;
+      return <button type="button" disabled={Boolean(host.shared.busyAction)}>Parent branch</button>;
+    }
+    render(<><Parent /><DelegatedAgentPane {...props} /></>);
+    await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    const rendersBefore = parentRenders;
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    fireEvent.click(screen.getByRole("button", { name: "Model" }));
+    await waitFor(() => expect(sent.map(({ type }) => type)).toEqual(expect.arrayContaining(["agent.stop", "conversation.update"])));
+    expect(host.shared.setBusyAction).not.toHaveBeenCalled();
+    expect(parentRenders).toBe(rendersBefore);
+    expect(screen.getByRole("button", { name: "Parent branch" })).toBeEnabled();
+  });
+
+  it("passes queue commands and attachments through for the child", async () => {
+    const { props, actions } = setup();
+    render(<DelegatedAgentPane {...props} />);
+    await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    const latest = chatProps.at(-1)!;
+    const queued = { type: "message.queue.get", payload: { conversationId: childId } } as const;
+    await act(async () => {
+      await latest.onQueueCommand?.(queued as never);
+    });
+    expect(actions.runQueueCommand).toHaveBeenCalledExactlyOnceWith(queued);
+    const attachment = { id: "attachment-1" } as never;
+    await act(async () => {
+      await latest.onSendMessage("Steer with this file", [attachment], undefined);
+    });
+    expect(actions.sendMessageToConversation).toHaveBeenLastCalledWith(childId, "Steer with this file", [attachment], undefined, false);
+  });
+
+  it("returns whether a linked chat could be opened", async () => {
+    const { props, openDelegatedAgent } = setup();
+    render(<DelegatedAgentPane {...props} />);
+    await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    openDelegatedAgent.mockReturnValueOnce(false);
+    expect(chatProps.at(-1)!.onOpenConversation?.("cccccccc-cccc-4ccc-8ccc-cccccccccccc")).toBe(false);
+    expect(chatProps.at(-1)!.onOpenConversation?.("cccccccc-cccc-4ccc-8ccc-cccccccccccc")).toBe(true);
+  });
+
+  it("drops its own tab when the child turns out to be deleted", async () => {
+    const { props, dropDelegatedAgent } = setup({}, { detail: "deleted" });
+    render(<DelegatedAgentPane {...props} />);
+    await waitFor(() => expect(dropDelegatedAgent).toHaveBeenCalledExactlyOnceWith(childId));
+    expect(await screen.findByRole("status")).toHaveTextContent("This chat was deleted.");
+  });
+
+  it("previews media from the child with the child's own file opener", async () => {
+    const { props, hostTools } = setup();
+    const preview = vi.fn();
+    render(<DelegatedAgentPane {...props} onPreviewMedia={preview} />);
+    await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    const target = { projectId, conversationId: childId, relativePath: "shot.png", kind: "image" } as never;
+    chatProps.at(-1)!.onPreviewMedia?.(target);
+    expect(preview).toHaveBeenCalledOnce();
+    expect(preview.mock.calls[0]![0]).toBe(target);
+    preview.mock.calls[0]![1]("shot.png");
+    expect(hostTools.openTurnFile).toHaveBeenCalledWith("shot.png", undefined, undefined);
   });
 
   it("opens the child's diffs and files through the parent's tools for the child conversation", async () => {
@@ -383,6 +290,29 @@ describe("embedded delegated agent pane", () => {
     const grandchild = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
     act(() => { chatProps.at(-1)!.onOpenConversation?.(grandchild); });
     expect(openDelegatedAgent).toHaveBeenCalledExactlyOnceWith(grandchild, "primary");
+  });
+
+  it("refocuses the composer when its already open tab is opened again, leaving no request behind", async () => {
+    const { props } = setup();
+    render(<DelegatedAgentPane {...props} />);
+    const chat = await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    const parentComposer = document.createElement("textarea");
+    document.body.append(parentComposer);
+    parentComposer.focus();
+    act(() => requestDelegatedAgentComposerFocus(childId));
+    await waitFor(() => expect(chat.querySelector("textarea")).toHaveFocus());
+    expect(takeDelegatedAgentComposerFocus(childId)).toBe(false);
+    parentComposer.remove();
+  });
+
+  it("lets an unanswered focus request lapse", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    requestDelegatedAgentComposerFocus(childId);
+    now.mockReturnValue(7_000);
+    expect(takeDelegatedAgentComposerFocus(childId)).toBe(false);
+    now.mockReturnValue(7_001);
+    expect(takeDelegatedAgentComposerFocus(childId)).toBe(false);
+    now.mockRestore();
   });
 
   it("does not steal focus when a tab is restored", async () => {

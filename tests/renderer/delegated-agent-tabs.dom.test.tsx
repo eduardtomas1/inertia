@@ -20,9 +20,12 @@ const childA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const childB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 const conversations = [
-  { id: childA, title: "Fix Private Connect pairing", status: "running", pendingApproval: false, pendingInput: false },
-  { id: childB, title: "Review B", status: "needs-input", pendingApproval: true, pendingInput: false },
-] as ConversationShell[];
+  { id: childA, title: "Fix Private Connect pairing", latestTurn: { status: "running" }, pendingApproval: false, pendingInput: false },
+  { id: childB, title: "Review B", latestTurn: { status: "running" }, pendingApproval: true, pendingInput: false },
+] as unknown as ConversationShell[];
+
+const focusRequests: [string, boolean][] = [];
+const mainViewRequests: string[] = [];
 
 const handle: { openChild: ((childId: string) => void) | null } = { openChild: null };
 
@@ -37,8 +40,15 @@ function Host({ initial, agentsEnabled = true }: { initial: RightPanelState; age
       activeSurface={state.activeSurfaceId}
       visible={state.isOpen}
       delegatedAgents={agentsEnabled ? {
-        conversations,
-        onActivate: (childId) => setState((current) => activateRightPanelSurface(current, delegatedAgentSurface(childId))),
+        resolve: (childId) => conversations.find(({ id }) => id === childId) ?? null,
+        onActivate: (childId, focusComposer) => {
+          focusRequests.push([childId, focusComposer]);
+          setState((current) => activateRightPanelSurface(current, delegatedAgentSurface(childId)));
+        },
+        onOpenInMainView: (childId) => {
+          mainViewRequests.push(childId);
+          setState((current) => closeRightPanelSurface(current, delegatedAgentSurface(childId)));
+        },
       } : null}
       onActivateSurface={(surface) => setState((current) => activateRightPanelSurface(current, surface))}
       onOpenSurface={(surface) => setState((current) => openRightPanelSurface(current, surface))}
@@ -63,8 +73,9 @@ describe("delegated agent tabs", () => {
     expect(running).toHaveAttribute("title", "Fix Private Connect pairing");
     expect(running.closest(".panel-tab")).toHaveClass("is-delegated-agent");
     expect(running.querySelector("svg.lucide-bot")).not.toBeNull();
-    expect(running.querySelector(".delegated-agent-tab-dot.is-running")).not.toBeNull();
-    expect(screen.getByRole("tab", { name: "Review B, needs approval" }).querySelector(".delegated-agent-tab-dot.is-approval")).not.toBeNull();
+    expect(running.querySelector(".delegated-agent-tab-dot")).toHaveAttribute("data-agent-status", "running");
+    expect(screen.getByRole("tab", { name: "Review B, needs approval" }).querySelector(".delegated-agent-tab-dot"))
+      .toHaveAttribute("data-agent-status", "waiting");
     expect(screen.getByRole("tab", { name: "Changes" })).toHaveAttribute("aria-selected", "false");
     expect(screen.getByRole("tabpanel", { name: "Fix Private Connect pairing, running" })).toBeVisible();
   });
@@ -106,12 +117,99 @@ describe("delegated agent tabs", () => {
   it("marks a child waiting for input and names a child whose chat is not loaded yet", () => {
     const waiting = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
     const unknown = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-    conversations.push({ id: waiting, title: "Ask the user", status: "needs-input", pendingApproval: false, pendingInput: true } as ConversationShell);
+    conversations.push({ id: waiting, title: "Ask the user", latestTurn: { status: "running" }, pendingApproval: false, pendingInput: true } as unknown as ConversationShell);
     render(<Host initial={panel(delegatedAgentSurface(waiting), delegatedAgentSurface(waiting), delegatedAgentSurface(unknown))} />);
-    expect(screen.getByRole("tab", { name: "Ask the user, needs input" }).querySelector(".delegated-agent-tab-dot.is-input")).not.toBeNull();
+    expect(screen.getByRole("tab", { name: "Ask the user, needs input" }).querySelector(".delegated-agent-tab-dot"))
+      .toHaveAttribute("data-agent-status", "waiting");
     const pending = screen.getByRole("tab", { name: "Agent" });
-    expect(pending.querySelector(".delegated-agent-tab-dot")).toBeNull();
+    expect(pending.querySelector(".delegated-agent-tab-dot")).toHaveAttribute("data-agent-status", "idle");
     conversations.pop();
+  });
+
+  it("shows finished and failed children with the same status dots as the details card", () => {
+    const done = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const failed = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    conversations.push(
+      { id: done, title: "Done", latestTurn: { status: "completed" }, pendingApproval: false, pendingInput: false } as unknown as ConversationShell,
+      { id: failed, title: "Broken", latestTurn: { status: "failed" }, pendingApproval: false, pendingInput: false } as unknown as ConversationShell,
+    );
+    render(<Host initial={panel(delegatedAgentSurface(done), delegatedAgentSurface(done), delegatedAgentSurface(failed))} />);
+    expect(screen.getByRole("tab", { name: "Done" }).querySelector(".delegated-agent-tab-dot")).toHaveAttribute("data-agent-status", "completed");
+    expect(screen.getByRole("tab", { name: "Broken" }).querySelector(".delegated-agent-tab-dot")).toHaveAttribute("data-agent-status", "failed");
+    conversations.splice(-2);
+  });
+
+  it("asks for the child's composer when a tab is clicked, but not while arrowing through tabs", () => {
+    focusRequests.length = 0;
+    render(<Host initial={panel("changes", "changes", delegatedAgentSurface(childA), delegatedAgentSurface(childB))} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Fix Private Connect pairing, running" }));
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Fix Private Connect pairing, running" }), { key: "ArrowRight" });
+    expect(focusRequests).toEqual([[childA, true], [childB, false]]);
+  });
+
+  it("offers T3's tab menu on right click and closes the tab before opening the child in the main view", () => {
+    mainViewRequests.length = 0;
+    render(<Host initial={panel(delegatedAgentSurface(childA), "changes", delegatedAgentSurface(childA), delegatedAgentSurface(childB))} />);
+    const tab = screen.getByRole("tab", { name: "Fix Private Connect pairing, running" });
+    fireEvent.contextMenu(tab.closest(".panel-tab")!, { clientX: 40, clientY: 30 });
+    const menu = screen.getByRole("menu", { name: "Fix Private Connect pairing tab" });
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
+      "Open in main view", "Close", "Close others", "Close to the right", "Close all",
+    ]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open in main view" }));
+    expect(mainViewRequests).toEqual([childA]);
+    expect(screen.queryByRole("tab", { name: /Fix Private Connect/ })).toBeNull();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("closes other tabs, tabs to the right, or every tab from the tab menu", () => {
+    const view = render(<Host initial={panel("changes", "changes", delegatedAgentSurface(childA), delegatedAgentSurface(childB))} />);
+    const openMenu = (name: string | RegExp) => {
+      fireEvent.contextMenu(screen.getByRole("tab", { name }).closest(".panel-tab")!);
+    };
+    openMenu("Changes");
+    expect(screen.queryByRole("menuitem", { name: "Open in main view" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Close to the right" }));
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Changes"]);
+    view.unmount();
+    render(<Host initial={panel("changes", "changes", delegatedAgentSurface(childA), delegatedAgentSurface(childB))} />);
+    openMenu(/^Fix Private Connect/);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Close others" }));
+    expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("data-workspace-tab"))).toEqual([delegatedAgentSurface(childA)]);
+    openMenu(/^Fix Private Connect/);
+    expect(screen.getByRole("menuitem", { name: "Close others" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Close all" }));
+    expect(screen.getByTestId("content")).toHaveTextContent("false:");
+  });
+
+  it("opens the tab menu from the keyboard", () => {
+    render(<Host initial={panel(delegatedAgentSurface(childA), delegatedAgentSurface(childA))} />);
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Fix Private Connect pairing, running" }), { key: "F10", shiftKey: true });
+    expect(screen.getByRole("menu", { name: "Fix Private Connect pairing tab" })).toBeInTheDocument();
+  });
+
+  it("cancels the middle-click paste on Linux and keeps the click from reaching outer handlers", () => {
+    const outer = vi.fn();
+    render(<div onAuxClick={outer}><Host initial={panel("changes", "changes", delegatedAgentSurface(childA))} /></div>);
+    const tab = screen.getByRole("tab", { name: "Fix Private Connect pairing, running" }).closest(".panel-tab")!;
+    const mouseUp = new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 1 });
+    tab.dispatchEvent(mouseUp);
+    expect(mouseUp.defaultPrevented).toBe(true);
+    fireEvent(tab, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+    expect(outer).not.toHaveBeenCalled();
+    expect(screen.queryByRole("tab", { name: /Fix Private Connect/ })).toBeNull();
+  });
+
+  it("returns keyboard focus to the panel toggle after closing the last tab", async () => {
+    const toggle = document.createElement("div");
+    toggle.dataset.panelLayoutControls = "";
+    toggle.innerHTML = '<button type="button" data-right-panel-toggle="">Toggle panel</button>';
+    document.body.append(toggle);
+    render(<Host initial={panel(delegatedAgentSurface(childA), delegatedAgentSurface(childA))} />);
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Fix Private Connect pairing, running" }), { key: "Delete" });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement).toBe(toggle.querySelector("button"));
+    toggle.remove();
   });
 
   it("hides child tabs where the panel cannot host them", () => {

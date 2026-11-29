@@ -81,6 +81,7 @@ export function useSplitPaneScenes({
     parentConversationId: pinned[owner]?.id ?? null,
     layout,
     conversations: shared.connection.snapshot?.conversations,
+    archivedConversations: shared.connection.snapshot?.archivedConversationRefs,
     delegation: pane?.scene?.chat.delegation,
     panelAvailable: Boolean(pane?.scene),
     visible: visible && visibleOwners.includes(owner),

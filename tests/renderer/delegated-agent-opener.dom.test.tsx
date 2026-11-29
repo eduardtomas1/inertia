@@ -21,7 +21,7 @@ function setup(overrides: Partial<DelegatedAgentOpenerInput> = {}) {
     state = update(state);
     updates.push(state);
   });
-  const openInMainView = vi.fn(() => true);
+  const openInMainView = vi.fn((_conversationId: string) => true);
   const input: DelegatedAgentOpenerInput = {
     parentConversationId: parent,
     panel: EMPTY_RIGHT_PANEL_STATE,
@@ -52,7 +52,7 @@ describe("delegated agent opener", () => {
 
   it("opens a child in the parent's side panel without navigating the parent away", () => {
     const { hook, updates, openInMainView } = setup();
-    act(() => hook.result.current(child, "primary"));
+    act(() => { hook.result.current(child, "primary"); });
     expect(updates).toEqual([{ isOpen: true, surfaces: [delegatedAgentSurface(child)], activeSurfaceId: delegatedAgentSurface(child) }]);
     expect(openInMainView).not.toHaveBeenCalled();
     expect(takeDelegatedAgentComposerFocus(child)).toBe(true);
@@ -61,10 +61,10 @@ describe("delegated agent opener", () => {
 
   it("opens the child in the main view for the alternate intent or the main view preference", () => {
     const { hook, input, updatePanel, openInMainView } = setup();
-    act(() => hook.result.current(child, "alternate"));
+    act(() => { hook.result.current(child, "alternate"); });
     expect(openInMainView).toHaveBeenCalledExactlyOnceWith(child);
     hook.rerender({ ...input, preferredTarget: "main" });
-    act(() => hook.result.current(child, "primary"));
+    act(() => { hook.result.current(child, "primary"); });
     expect(openInMainView).toHaveBeenCalledTimes(2);
     expect(updatePanel).not.toHaveBeenCalled();
   });
@@ -78,7 +78,7 @@ describe("delegated agent opener", () => {
         { id: grandchild, delegatedFrom: { parentConversationId: child } },
       ],
     });
-    act(() => hook.result.current(grandchild, "primary"));
+    act(() => { hook.result.current(grandchild, "primary"); });
     expect(openInMainView).not.toHaveBeenCalled();
     expect(updates.at(-1)?.activeSurfaceId).toBe(delegatedAgentSurface(grandchild));
   });
@@ -94,16 +94,16 @@ describe("delegated agent opener", () => {
         { id: stranger, delegatedFrom: { parentConversationId: "ffffffff-ffff-4fff-8fff-ffffffffffff" } },
       ],
     });
-    act(() => hook.result.current(a, "panel"));
-    act(() => hook.result.current(stranger, "panel"));
+    act(() => { hook.result.current(a, "panel"); });
+    act(() => { hook.result.current(stranger, "panel"); });
     expect(updatePanel).not.toHaveBeenCalled();
     expect(openInMainView.mock.calls).toEqual([[a], [stranger]]);
   });
 
   it("only hosts this parent's own children in its panel", () => {
     const { hook, updatePanel, openInMainView } = setup();
-    act(() => hook.result.current(stranger, "panel"));
-    act(() => hook.result.current(parent, "panel"));
+    act(() => { hook.result.current(stranger, "panel"); });
+    act(() => { hook.result.current(parent, "panel"); });
     expect(updatePanel).not.toHaveBeenCalled();
     expect(openInMainView.mock.calls).toEqual([[stranger], [parent]]);
   });
@@ -113,29 +113,50 @@ describe("delegated agent opener", () => {
       conversations: [{ id: parent, delegatedFrom: null }, { id: child, delegatedFrom: null }],
       knownChildIds: [child],
     });
-    act(() => hook.result.current(child, "primary"));
+    act(() => { hook.result.current(child, "primary"); });
     expect(openedPanels()).toHaveLength(1);
   });
 
   it("falls back to the main view where the panel is unavailable", () => {
     const { hook, updatePanel, openInMainView } = setup({ panelAvailable: false });
-    act(() => hook.result.current(child, "panel"));
+    act(() => { hook.result.current(child, "panel"); });
     expect(updatePanel).not.toHaveBeenCalled();
     expect(openInMainView).toHaveBeenCalledExactlyOnceWith(child);
   });
 
-  it("drops restored tabs whose chat no longer exists, and only then", () => {
+  it("keeps archived and not yet verified tabs, and drops a child that disappears while the app runs", () => {
+    const archived = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const unknown = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
     const panel: RightPanelState = {
       isOpen: true,
-      surfaces: ["changes", delegatedAgentSurface(child)],
+      surfaces: ["changes", delegatedAgentSurface(child), delegatedAgentSurface(archived), delegatedAgentSurface(unknown)],
       activeSurfaceId: delegatedAgentSurface(child),
     };
-    const kept = setup({ panel });
-    expect(kept.updatePanel).not.toHaveBeenCalled();
-    const gone = setup({ panel, conversations: [{ id: parent, delegatedFrom: null }] });
-    expect(gone.updates).toEqual([{ isOpen: true, surfaces: ["changes"], activeSurfaceId: "changes" }]);
+    const restored = setup({ panel, archivedConversationIds: [archived] });
+    expect(restored.updatePanel).not.toHaveBeenCalled();
+    restored.hook.rerender({
+      ...restored.input,
+      panel,
+      conversations: [{ id: parent, delegatedFrom: null }],
+      archivedConversationIds: [archived],
+    });
+    expect(restored.updates).toEqual([{
+      isOpen: true,
+      surfaces: ["changes", delegatedAgentSurface(archived), delegatedAgentSurface(unknown)],
+      activeSurfaceId: delegatedAgentSurface(archived),
+    }]);
     const unloaded = setup({ panel, conversations: undefined });
     expect(unloaded.updatePanel).not.toHaveBeenCalled();
+  });
+
+  it("reports whether the chat could be opened", () => {
+    const { hook, openInMainView } = setup();
+    openInMainView.mockReturnValueOnce(false);
+    let opened = true;
+    act(() => { opened = hook.result.current(stranger, "main"); });
+    expect(opened).toBe(false);
+    act(() => { opened = hook.result.current(child, "panel"); });
+    expect(opened).toBe(true);
   });
 });
 

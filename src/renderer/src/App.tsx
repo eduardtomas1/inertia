@@ -30,7 +30,6 @@ import { AppLayout } from "./components/AppLayout";
 import { connectionToastError } from "./components/RuntimeConnectionBanner";
 import { DialogPresence } from "./components/DialogPresence";
 import { LoadingMark } from "./components/ui";
-import type { WorkspaceSceneProps } from "./components/WorkspaceScene";
 import { useInertiaConnection } from "./hooks/useInertiaConnection";
 import { useGlobalShortcuts } from "./hooks/useGlobalShortcuts";
 import { useHelpGuideOpen } from "./hooks/useHelpGuideOpen";
@@ -53,7 +52,7 @@ import { useWorkspaceTools } from "./hooks/useWorkspaceTools";
 import { useConversationPaneLayout } from "./hooks/useConversationPaneLayout";
 import { useSplitPanes } from "./hooks/useSplitPanes";
 import { useSplitPaneScenes } from "./hooks/useSplitPaneScenes";
-import { usePaneDelegatedAgents } from "./hooks/usePaneDelegatedAgents";
+import { usePrimaryWorkspaceScene } from "./components/workspace-scene/usePrimaryWorkspaceScene";
 import { useMultiSpawn } from "./hooks/useMultiSpawn";
 import { DuoJudgeNoticeContext } from "./components/DuoJudgeNoticeContext";
 import {
@@ -1025,49 +1024,30 @@ export default function App(): React.JSX.Element {
     ),
   );
   const primaryChatDetached = primaryConversationSuppressed && !draftConversation.conversation;
-  const primaryAgents = usePaneDelegatedAgents({ paneOwner: "primary", parentConversationId: conversation?.id ?? null,
-    layout: primarySceneLayout, conversations: connection.snapshot?.conversations, delegation: conversationProjection.detail?.delegation,
-    panelAvailable: Boolean(project && conversation && !primaryChatDetached && !draftConversation.conversation),
-    visible: browserWorkspaceVisible, shared: splitPanes.shared, hostTools: workspaceTools, openInMainView: workspaceSceneActions.openConversation });
   useDockedTerminalOpen(
     detachedChats,
     view === "workspace" && !primaryChatDetached ? conversation?.id ?? null : null,
     primarySceneLayout.openTerminal,
   );
-  const visibleWorkspaceScene = useMemo<WorkspaceSceneProps>(() => ({
-    ...workspaceScene,
-    chat: {
-      ...workspaceScene.chat,
-      sending: conversation
-        ? sendingConversationIds.has(conversation.id)
-        : false,
-      onOpenConversation: primaryAgents.openConversation,
-    },
-    tools: primaryAgents.decorateTools(workspaceScene.tools && !primaryChatDetached ? {
-      ...workspaceScene.tools,
-      runs: {
-        ...workspaceScene.tools.runs,
-        onOpenRunPreview: openWorkspaceRunPreview,
-      },
-    } : null),
-    detachedChat: conversation && primaryChatDetached ? {
-      title: conversation.title,
-      windowOpen: detachedChats.conversationIds.has(conversation.id),
-      onActivate: () => selectConversation(conversation),
-    } : null,
-    splitScene: splitPanes.splitScene,
-    chatDetails: primaryChatDetached ? null : primaryAgents.details,
-  }), [
+  const visibleWorkspaceScene = usePrimaryWorkspaceScene({
+    scene: workspaceScene,
+    snapshot: connection.snapshot,
     conversation,
-    detachedChats.conversationIds,
-    openWorkspaceRunPreview,
-    primaryAgents,
-    primaryChatDetached,
-    selectConversation,
+    project,
+    drafting: Boolean(draftConversation.conversation),
+    detached: primaryChatDetached,
+    detachedWindowOpen: Boolean(conversation && detachedChats.conversationIds.has(conversation.id)),
+    delegation: conversationProjection.detail?.delegation,
     sendingConversationIds,
-    splitPanes.splitScene,
-    workspaceScene,
-  ]);
+    splitScene: splitPanes.splitScene,
+    visible: browserWorkspaceVisible,
+    layout: primarySceneLayout,
+    shared: splitPanes.shared,
+    hostTools: workspaceTools,
+    openInMainView: workspaceSceneActions.openConversation,
+    openWorkspaceRunPreview,
+    selectConversation,
+  });
   const watchers = useWatcherSurfaceController({
     snapshot: connection.snapshot,
     surface: "main",

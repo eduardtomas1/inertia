@@ -108,6 +108,11 @@ const WorkspaceMediaPreviewDialog = lazy(
   () => import("./media/WorkspaceMediaPreviewDialog"),
 );
 
+export type MediaPreviewHandler = (
+  target: WorkspaceMediaPreviewTarget,
+  showInFiles?: (relativePath: string) => void,
+) => void;
+
 function WorkspaceToolFallback(): JSX.Element {
   return (
     <div className="workspace-tool-loading" aria-busy="true">
@@ -133,7 +138,7 @@ export interface WorkspaceToolScene {
   goal: ComponentProps<typeof GoalPanel>;
   plan: ComponentProps<typeof PlanPanel>;
   preview: Omit<ComponentProps<typeof PreviewPanel>, "owner">;
-  agentPane?: ReactNode;
+  agentPane?: ((onPreviewMedia: MediaPreviewHandler | undefined) => ReactNode) | null;
 }
 
 export interface ConversationPaneScene {
@@ -201,7 +206,7 @@ function WorkspaceToolSurface({
 }: Pick<ConversationPaneScene, "resizeHandle" | "tools"> & {
   owner: WorkspacePreviewOwner;
   terminalTarget: (node: HTMLDivElement | null) => void;
-  onPreviewMedia?: (target: WorkspaceMediaPreviewTarget) => void;
+  onPreviewMedia?: MediaPreviewHandler;
   detached?: boolean;
 }): JSX.Element {
   return (
@@ -245,7 +250,7 @@ function WorkspaceToolSurface({
               {tools.activeTool === "preview" && (
                 <PreviewPanel owner={owner} {...tools.preview} />
               )}
-              {tools.activeTool === null && tools.agentPane}
+              {tools.activeTool === null && tools.agentPane?.(onPreviewMedia)}
             </Suspense>
           </WorkspacePanel>
         </Suspense>
@@ -293,7 +298,7 @@ function ConversationPane({
 }: ConversationPaneScene & {
   owner: WorkspacePreviewOwner;
   detachedChat?: DetachedConversationPlaceholderProps | null;
-  onPreviewMedia?: (target: WorkspaceMediaPreviewTarget) => void;
+  onPreviewMedia?: MediaPreviewHandler;
   detached?: boolean;
 }): JSX.Element {
   const containerRef = resizeHandle?.containerRef as
@@ -376,6 +381,7 @@ function WorkspaceSceneView({
     readonly target: WorkspaceMediaPreviewTarget;
     readonly owner: WorkspacePreviewOwner;
     readonly originConversationId: string | null;
+    readonly showInFiles?: (relativePath: string) => void;
   } | null>(null);
   const previewMediaTarget = previewMediaState?.target ?? null;
   // Suspend any native Browser WebContentsView before the lazy dialog chunk loads.
@@ -389,6 +395,7 @@ function WorkspaceSceneView({
       readonly target: WorkspaceMediaPreviewTarget;
       readonly owner: WorkspacePreviewOwner;
       readonly originConversationId: string | null;
+      readonly showInFiles?: (relativePath: string) => void;
     } | null,
     primaryChat: ComponentProps<typeof ChatWorkspace>,
     primaryDetachedChat: DetachedConversationPlaceholderProps | null,
@@ -402,6 +409,7 @@ function WorkspaceSceneView({
     if (!state) return null;
     const matchesTarget = (candidate: ComponentProps<typeof ChatWorkspace>): boolean => {
       if (candidate.project?.id !== state.target.projectId) return false;
+      if (state.showInFiles) return (candidate.conversation?.id ?? null) === state.originConversationId;
       if (state.target.conversationId) {
         return candidate.conversation?.id === state.target.conversationId;
       }
@@ -464,7 +472,7 @@ function WorkspaceSceneView({
     }
   }, [matchingPreviewPane, previewMediaState, view]);
 
-  const canShowMediaInFiles = Boolean(
+  const canShowMediaInFiles = Boolean(previewMediaState?.showInFiles) || Boolean(
     previewMediaTarget
     && matchingPreviewChat?.onOpenTurnFile
     && !(
@@ -475,7 +483,7 @@ function WorkspaceSceneView({
     ),
   );
   const openPreviewForOwner = useCallback(
-    (owner: WorkspacePreviewOwner, target: WorkspaceMediaPreviewTarget) => {
+    (owner: WorkspacePreviewOwner, target: WorkspaceMediaPreviewTarget, showInFiles?: (relativePath: string) => void) => {
       const { primaryChat, splitPanes } = previewOwnerRef.current;
       const ownedPane = splitPanes?.find((pane) => pane.owner === owner);
       const ownerChat = ownedPane?.scene ? ownedPane.scene.chat : primaryChat;
@@ -483,18 +491,19 @@ function WorkspaceSceneView({
         owner,
         target,
         originConversationId: ownerChat.conversation?.id ?? null,
+        ...(showInFiles ? { showInFiles } : {}),
       });
     },
     [],
   );
-  const onPrimaryPreviewMedia = useCallback(
-    (target: WorkspaceMediaPreviewTarget) => openPreviewForOwner("primary", target),
+  const onPrimaryPreviewMedia = useCallback<MediaPreviewHandler>(
+    (target, showInFiles) => openPreviewForOwner("primary", target, showInFiles),
     [openPreviewForOwner],
   );
   const panePreviewHandlers = useMemo(() => {
-    const handlers = new Map<WorkspacePreviewOwner, (target: WorkspaceMediaPreviewTarget) => void>();
+    const handlers = new Map<WorkspacePreviewOwner, MediaPreviewHandler>();
     for (const owner of ["primary", "secondary", "tertiary", "quaternary"] as const) {
-      handlers.set(owner, (target) => openPreviewForOwner(owner, target));
+      handlers.set(owner, (target, showInFiles) => openPreviewForOwner(owner, target, showInFiles));
     }
     return handlers;
   }, [openPreviewForOwner]);
@@ -516,7 +525,8 @@ function WorkspaceSceneView({
       primaryDetailState,
       splitPanes,
     );
-    ownerPane?.chat.onOpenTurnFile?.(relativePath);
+    if (state?.showInFiles) state.showInFiles(relativePath);
+    else ownerPane?.chat.onOpenTurnFile?.(relativePath);
     setPreviewMediaState(null);
   }, [resolvePreviewPane]);
   const onOpenMediaExternally = useCallback(async (target: WorkspaceMediaPreviewTarget) => {

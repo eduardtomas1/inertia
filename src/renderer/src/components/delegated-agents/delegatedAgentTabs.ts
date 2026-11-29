@@ -1,11 +1,18 @@
 import type { ConversationShell } from "@shared/contracts";
 
+import type { DelegatedAgentStatus } from "../orchestration/delegated-agents-contract";
+import { delegatedAgentStatus } from "../orchestration/delegated-agents-model";
+
 export type DelegatedAgentTabState = "running" | "approval" | "input" | null;
 
 export interface DelegatedAgentTabView {
   title: string;
+  status: DelegatedAgentStatus;
   state: DelegatedAgentTabState;
 }
+
+export type DelegatedAgentTabShell = Pick<ConversationShell, "id" | "title">
+  & Partial<Pick<ConversationShell, "latestTurn" | "pendingApproval" | "pendingInput">>;
 
 const STATE_LABELS: Record<Exclude<DelegatedAgentTabState, null>, string> = {
   running: "running",
@@ -13,20 +20,21 @@ const STATE_LABELS: Record<Exclude<DelegatedAgentTabState, null>, string> = {
   input: "needs input",
 };
 
-export function delegatedAgentTabState(
-  shell: Pick<ConversationShell, "status" | "pendingApproval" | "pendingInput">,
-): DelegatedAgentTabState {
-  if (shell.pendingApproval) return "approval";
-  if (shell.pendingInput || shell.status === "needs-input") return "input";
-  return shell.status === "running" ? "running" : null;
-}
-
-export function delegatedAgentTabView(
-  shell: Pick<ConversationShell, "title" | "status" | "pendingApproval" | "pendingInput"> | null,
-): DelegatedAgentTabView {
-  return shell
-    ? { title: shell.title.trim() || "Agent", state: delegatedAgentTabState(shell) }
-    : { title: "Agent", state: null };
+export function delegatedAgentTabView(shell: DelegatedAgentTabShell | null): DelegatedAgentTabView {
+  if (!shell) return { title: "Agent", status: "idle", state: null };
+  const status = delegatedAgentStatus({
+    latestTurn: shell.latestTurn ?? null,
+    pendingApproval: shell.pendingApproval ?? false,
+    pendingInput: shell.pendingInput ?? false,
+  });
+  const state: DelegatedAgentTabState = shell.pendingApproval
+    ? "approval"
+    : shell.pendingInput || shell.latestTurn?.status === "waiting-for-input"
+      ? "input"
+      : shell.latestTurn?.status === "waiting-for-approval"
+        ? "approval"
+        : status === "running" ? "running" : null;
+  return { title: shell.title.trim() || "Agent", status, state };
 }
 
 export function delegatedAgentTabLabel(view: DelegatedAgentTabView): string {

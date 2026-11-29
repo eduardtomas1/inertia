@@ -23,12 +23,13 @@ import {
   surfaceShortcutActionForKey,
   TOGGLE_PANEL_MAXIMIZED_EVENT,
 } from "../utils/rightPanelSurfaces";
-import type { ConversationShell } from "@shared/contracts";
 import {
   delegatedAgentTabLabel,
   delegatedAgentTabView,
+  type DelegatedAgentTabShell,
   type DelegatedAgentTabView,
 } from "./delegated-agents/delegatedAgentTabs";
+import { WorkspacePanelTabMenu, type WorkspacePanelTabMenuItem } from "./WorkspacePanelTabMenu";
 import "./delegated-agents/DelegatedAgentTab.css";
 import "./WorkspacePanelMaximize.css";
 import { IconButton } from "./ui";
@@ -48,8 +49,9 @@ export type { WorkspacePanelTab } from "./workspacePanelTypes";
 export type WorkspacePanelPresentation = "inline" | "sheet" | "stacked";
 
 export interface WorkspacePanelDelegatedAgents {
-  conversations: readonly ConversationShell[] | undefined;
-  onActivate: (childConversationId: string) => void;
+  resolve: (childConversationId: string) => DelegatedAgentTabShell | null;
+  onActivate: (childConversationId: string, focusComposer: boolean) => void;
+  onOpenInMainView: (childConversationId: string) => void;
   onPrefetch?: () => void;
 }
 
@@ -139,9 +141,7 @@ export function WorkspacePanel({
     : delegatedAgents !== null && delegatedAgentSurfaceId(surface) !== null);
   const agentView = (surface: WorkspacePanelSurface): DelegatedAgentTabView | null => {
     const childId = delegatedAgentSurfaceId(surface);
-    return childId
-      ? delegatedAgentTabView(delegatedAgents?.conversations?.find(({ id }) => id === childId) ?? null)
-      : null;
+    return childId ? delegatedAgentTabView(delegatedAgents?.resolve(childId) ?? null) : null;
   };
   const surfaceLabel = (surface: WorkspacePanelSurface): string =>
     isRightPanelSurface(surface) ? RIGHT_PANEL_SURFACE_META[surface].label : agentView(surface)?.title ?? "Agent";
@@ -151,9 +151,9 @@ export function WorkspacePanel({
     if (isRightPanelSurface(surface)) prefetchWorkspaceTool(surface);
     else delegatedAgents?.onPrefetch?.();
   };
-  const activateSurface = (surface: WorkspacePanelSurface): void => {
+  const activateSurface = (surface: WorkspacePanelSurface, focusComposer = false): void => {
     const childId = delegatedAgentSurfaceId(surface);
-    if (childId) delegatedAgents?.onActivate(childId);
+    if (childId) delegatedAgents?.onActivate(childId, focusComposer);
     else if (isRightPanelSurface(surface)) onActivateSurface(surface);
   };
   const selected = activeSurface && visibleSurfaces.includes(activeSurface)
@@ -174,7 +174,8 @@ export function WorkspacePanel({
     ...(onMoveSurface ? { onMove: moveSurface } : {}),
   });
   const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } =
-    useDismissibleMenu<"add" | "tabs">();
+    useDismissibleMenu<"add" | "tabs" | "tab">();
+  const [tabMenu, setTabMenu] = useState<{ surface: WorkspacePanelSurface; top: number; left: number } | null>(null);
   useNativePreviewSuspension(menu !== null);
   const wasVisibleRef = useRef(visible);
   useLayoutEffect(() => {
@@ -284,9 +285,55 @@ export function WorkspacePanel({
     if (fallback) focusTab(fallback);
     else {
       window.requestAnimationFrame(() => {
-        panelRef.current?.querySelector<HTMLElement>(".workspace-panel-launcher")?.focus();
+        const launcher = panelRef.current?.querySelector<HTMLElement>(".workspace-panel-launcher");
+        if (launcher && !panelRef.current?.hidden) {
+          launcher.focus();
+          return;
+        }
+        (document.querySelector<HTMLElement>("[data-panel-layout-controls] [data-right-panel-toggle]")
+          ?? document.querySelector<HTMLElement>(".workspace-chat-column textarea[aria-label=Message]"))
+          ?.focus({ preventScroll: true });
       });
     }
+  };
+
+  const closeSurfaces = (targets: readonly WorkspacePanelSurface[], keyboard: boolean): void => {
+    for (const target of targets) closeSurface(target, keyboard && target === targets.at(-1));
+  };
+
+  const openTabMenu = (surface: WorkspacePanelSurface, anchor: { x: number; y: number }): void => {
+    const panel = panelRef.current;
+    const trigger = panel?.querySelector<HTMLButtonElement>(`[data-workspace-tab="${surface}"]`) ?? null;
+    if (!panel || !trigger) return;
+    const bounds = panel.getBoundingClientRect();
+    setMenuTrigger("tab", trigger);
+    setTabMenu({
+      surface,
+      top: Math.max(0, anchor.y - bounds.top),
+      left: Math.max(8, Math.min(anchor.x - bounds.left, bounds.width - 228)),
+    });
+    if (menu !== "tab") toggleMenu("tab");
+  };
+
+  const tabMenuItems = (surface: WorkspacePanelSurface): WorkspacePanelTabMenuItem[] => {
+    const index = visibleSurfaces.indexOf(surface);
+    const others = visibleSurfaces.filter((entry) => entry !== surface);
+    const toRight = visibleSurfaces.slice(index + 1);
+    const childId = delegatedAgentSurfaceId(surface);
+    const select = (action: () => void) => () => {
+      dismissMenu("context-change");
+      action();
+    };
+    return [
+      ...(childId && delegatedAgents ? [{
+        label: "Open in main view",
+        onSelect: select(() => delegatedAgents.onOpenInMainView(childId)),
+      }] : []),
+      { label: "Close", onSelect: select(() => closeSurface(surface, true)) },
+      { label: "Close others", disabled: others.length === 0, onSelect: select(() => closeSurfaces(others, false)) },
+      { label: "Close to the right", disabled: toRight.length === 0, onSelect: select(() => closeSurfaces(toRight, false)) },
+      { label: "Close all", onSelect: select(() => closeSurfaces(visibleSurfaces, true)) },
+    ];
   };
 
   const handleTabKeyDown = (
@@ -296,6 +343,12 @@ export function WorkspacePanel({
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       closeSurface(surface, true);
+      return;
+    }
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      event.preventDefault();
+      const box = event.currentTarget.getBoundingClientRect();
+      openTabMenu(surface, { x: box.left, y: box.bottom });
       return;
     }
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -380,10 +433,18 @@ export function WorkspacePanel({
                   onMouseDown={(event) => {
                     if (event.button === 1) event.preventDefault();
                   }}
+                  onMouseUp={(event) => {
+                    if (event.button === 1) event.preventDefault();
+                  }}
                   onAuxClick={(event) => {
                     if (event.button !== 1) return;
                     event.preventDefault();
+                    event.stopPropagation();
                     closeSurface(surface, false);
+                  }}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    openTabMenu(surface, { x: event.clientX, y: event.clientY });
                   }}
                 >
                   <button
@@ -406,10 +467,10 @@ export function WorkspacePanel({
                     onFocus={() => prefetchSurface(surface)}
                     onPointerEnter={() => prefetchSurface(surface)}
                     onKeyDown={(event) => handleTabKeyDown(event, surface)}
-                    onClick={() => activateSurface(surface)}
+                    onClick={() => activateSurface(surface, true)}
                   >
                     {surfaceIcon(surface)}
-                    {agent?.state && <span className={`delegated-agent-tab-dot is-${agent.state}`} aria-hidden="true" />}
+                    {agent && <span className="delegated-agent-tab-dot" data-agent-status={agent.status} aria-hidden="true" />}
                     <span className="panel-tab-label" data-text={label}>{label}</span>
                     {badge > 0 && <span className="workspace-panel-badge" aria-hidden="true">{badge}</span>}
                   </button>
@@ -457,7 +518,7 @@ export function WorkspacePanel({
                     aria-current={surface === selected || undefined}
                     onClick={() => {
                       dismissMenu("selection");
-                      activateSurface(surface);
+                      activateSurface(surface, true);
                     }}
                   >
                     {surfaceIcon(surface)}
@@ -513,6 +574,15 @@ export function WorkspacePanel({
           >
             {maximized ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
           </IconButton>
+        )}
+        {menu === "tab" && tabMenu && visibleSurfaces.includes(tabMenu.surface) && (
+          <WorkspacePanelTabMenu
+            id={`${panelId}-tab-menu`}
+            label={`${surfaceLabel(tabMenu.surface)} tab`}
+            position={tabMenu}
+            items={tabMenuItems(tabMenu.surface)}
+            setPopover={(node) => setMenuPopover("tab", node)}
+          />
         )}
         <p className="visually-hidden" role="status">{moveAnnouncement}</p>
       </header>

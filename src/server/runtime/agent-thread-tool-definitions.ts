@@ -43,7 +43,7 @@ export const AGENT_THREAD_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[
   FORK_HISTORY_TOOL,
   {
     name: "inertia_list_conversations",
-    description: "List this project's top-level chats, most recently updated first, with their settings and status. Delegated agent chats are left out unless includeDelegated is true; each one then carries delegatedFrom.parentConversationId. No transcripts; read turns with inertia_request_context.",
+    description: "List this project's top-level chats, most recently updated first, with their settings and status. No transcripts; read turns with inertia_request_context.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

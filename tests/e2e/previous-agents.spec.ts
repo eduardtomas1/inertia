@@ -243,6 +243,7 @@ function agentRow(card: Locator, key: keyof typeof TASKS): Locator {
 }
 
 async function expandPreviousAgents(card: Locator): Promise<void> {
+  await expect(card.getByRole("region", { name: /^Lineage/u })).toBeVisible();
   const previous = card.getByRole("button", { name: /^Previous agents/u });
   if (await previous.count() > 0 && await previous.getAttribute("aria-expanded") === "false") await previous.click();
 }

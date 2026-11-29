@@ -131,6 +131,25 @@ describe("delegated conversation lineage projection", () => {
     }
   });
 
+  it("never makes a delegated child the active chat when a project is picked or the active chat is archived", async () => {
+    const fixture = await createDelegationFixture();
+    try {
+      const store = fixture.runtime.store;
+      const source = fixture.queue(fixture.parentId, "Delegate");
+      const { childId } = fixture.delegate(source);
+      const plain = fixture.conversation("Plain chat");
+      const touch = (id: string, at: string) => fixture.database.prepare("UPDATE conversations SET updated_at = ? WHERE id = ?").run(at, id);
+      touch(fixture.parentId, "2026-01-01T00:00:00.000Z");
+      touch(plain, "2026-01-02T00:00:00.000Z");
+      touch(childId, "2026-01-03T00:00:00.000Z");
+      const projectId = store.conversation(fixture.parentId).projectId;
+      store.selectProject(projectId);
+      expect(store.shellSnapshot().activeConversationId).toBe(plain);
+      store.archiveConversation(plain, true);
+      expect(store.shellSnapshot().activeConversationId).toBe(fixture.parentId);
+    } finally { fixture.close(); }
+  });
+
   it("validates the lineage field on shell events", async () => {
     const fixture = await createDelegationFixture();
     try {

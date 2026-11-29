@@ -9,6 +9,7 @@ import type { PersistenceContext } from "./context";
 import { releaseProviderRecoveryRecords } from "./provider-run-ownership-repository";
 import { assertNativeProjectIdle } from "../orchestration-v2/native-control-fence";
 import { cachedStatement } from "./statement-cache";
+import { CONVERSATION_IS_LISTED_SQL } from "./conversation-lineage";
 
 const PROJECT_COLORS = ["#6f76d9", "#5b8ca8", "#8a73ba", "#a76c79", "#9a814f", "#687f91"] as const;
 
@@ -165,7 +166,7 @@ export class ProjectRepository {
 
   select(projectId: string): void {
     const project = this.context.requireProject(projectId);
-    const conversation = cachedStatement(this.context.database, `SELECT id FROM conversations WHERE project_id = ? AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1`).get(projectId) as { id: string } | undefined;
+    const conversation = cachedStatement(this.context.database, `SELECT id FROM conversations WHERE project_id = ? AND archived_at IS NULL AND ${CONVERSATION_IS_LISTED_SQL} ORDER BY updated_at DESC LIMIT 1`).get(projectId) as { id: string } | undefined;
     if (!conversation && project.workspace_kind === "scratch") {
       this.selectRegularProject();
       return;

@@ -10,6 +10,7 @@ import { RuntimeStore } from "../../../src/server/database";
 import { PrivateConnectRuntimeGateway } from "../../../src/server/private-connect/runtime-gateway";
 import {
   normalizePrivateConnectRuntimeGrants,
+  privateConnectRuntimeGrantAllowsConversation,
   privateConnectRuntimeGrantNamesConversation,
   type PrivateConnectRuntimeGrant,
 } from "../../../src/shared/private-connect/runtime-grants";
@@ -125,6 +126,19 @@ describe("Private Connect and delegated children", () => {
     expect((await f.state(authorization)).conversations.map(({ id }) => id)).toEqual([f.parent.id]);
     expect((await f.conversation(authorization, f.child.id)).ok).toBe(false);
     expect((await f.conversation(authorization, f.grandchild.id)).ok).toBe(false);
+  });
+
+  it("reads duplicate project entries the same way for naming and for authorizing: the first entry decides", () => {
+    const f = fixture();
+    const duplicated: PrivateConnectRuntimeGrant[] = [
+      f.grant({ conversationIds: [f.parent.id] }),
+      f.grant({ conversationIds: [f.child.id], legacyProjectWide: true }),
+    ];
+    expect(privateConnectRuntimeGrantNamesConversation(duplicated, f.project.id, f.child.id))
+      .toBe(privateConnectRuntimeGrantAllowsConversation(duplicated, f.project.id, f.child.id));
+    expect(privateConnectRuntimeGrantNamesConversation(duplicated, f.project.id, f.child.id)).toBe(false);
+    expect(privateConnectRuntimeGrantNamesConversation(duplicated, f.project.id, f.parent.id)).toBe(true);
+    expect(privateConnectRuntimeGrantNamesConversation(normalizePrivateConnectRuntimeGrants(duplicated), f.project.id, f.child.id)).toBe(true);
   });
 
   it("names a conversation directly only through its own project's grant", () => {

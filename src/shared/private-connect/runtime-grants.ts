@@ -80,5 +80,6 @@ export function privateConnectRuntimeGrantNamesConversation(
   projectId: string,
   conversationId: string,
 ): boolean {
-  return grants.some((grant) => grant.projectId === projectId && grant.conversationIds.includes(conversationId));
+  const grant = grants.find((candidate) => candidate.projectId === projectId);
+  return grant?.conversationIds.includes(conversationId) ?? false;
 }

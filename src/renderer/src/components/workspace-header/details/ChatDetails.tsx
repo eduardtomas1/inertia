@@ -11,6 +11,17 @@ import type { ChatDetailsProps } from "./chatDetailsTypes";
 const ChatDetailsCard = lazy(() => import("./ChatDetailsCard"));
 
 const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], dialog[open]';
+const USER_INPUT_EVENTS = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+const USER_SCROLL_EVENTS = [...USER_INPUT_EVENTS, "scroll"] as const;
+
+function onNextUserInput(callback: () => void, types: readonly string[] = USER_INPUT_EVENTS): () => void {
+  const options = { capture: true, passive: true } as const;
+  const listener = (): void => callback();
+  for (const type of types) window.addEventListener(type, listener, options);
+  return () => {
+    for (const type of types) window.removeEventListener(type, listener, options);
+  };
+}
 
 function isMac(): boolean {
   return typeof navigator !== "undefined" && navigator.platform.includes("Mac");
@@ -39,6 +50,14 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
   const { conversationId } = card;
   const carryOpenRef = useRef(false);
   const carryResetRef = useRef<(() => void) | null>(null);
+  const restoreDockedRef = useRef(false);
+  const restoreResetRef = useRef<(() => void) | null>(null);
+  const dropRestore = useCallback(() => {
+    restoreDockedRef.current = false;
+    restoreResetRef.current?.();
+    restoreResetRef.current = null;
+  }, []);
+  useEffect(() => dropRestore, [dropRestore]);
   const dropCarry = useCallback(() => {
     carryOpenRef.current = false;
     carryResetRef.current?.();
@@ -48,7 +67,9 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
   const placement = useChatDetailsPlacement(headerRef, (change: ChatDetailsPlacementChange) => {
     const carry = carryOpenRef.current;
     dropCarry();
-    if (change.panelClosed && chatDetailsOpen(conversationId, "popover") && !chatDetailsOpen(conversationId, "docked")) {
+    const popoverWasOpen = chatDetailsOpen(conversationId, "popover") || restoreDockedRef.current;
+    dropRestore();
+    if (change.panelClosed && popoverWasOpen && !chatDetailsOpen(conversationId, "docked")) {
       setChatDetailsOpen(conversationId, "docked", true);
     }
     if (!carry || change.frameResized || !change.panelOpened) return;
@@ -73,16 +94,11 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
       dropCarry();
       if (intent === "panel" && !chatDetailsPanelOpen(headerRef.current)) {
         carryOpenRef.current = true;
-        const reset = (): void => dropCarry();
-        window.addEventListener("pointerdown", reset, true);
-        window.addEventListener("keydown", reset, true);
-        carryResetRef.current = () => {
-          window.removeEventListener("pointerdown", reset, true);
-          window.removeEventListener("keydown", reset, true);
-        };
+        carryResetRef.current = onNextUserInput(dropCarry, USER_SCROLL_EVENTS);
       }
       const opened: unknown = source.openAgent(childConversationId, intent);
       if (opened === false) dropCarry();
+      return opened;
     },
   }, [dropCarry, headerRef, source]);
 
@@ -118,6 +134,9 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
       if (!(target instanceof Node)) return;
       if (cardRef.current?.contains(target) || toggleRef.current?.contains(target)) return;
       if (target instanceof Element && target.closest("[data-chat-details-layer]")) return;
+      dropRestore();
+      restoreDockedRef.current = true;
+      restoreResetRef.current = onNextUserInput(dropRestore);
       setChatDetailsOpen(conversationId, "popover", false);
     };
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -134,7 +153,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [conversationId, popover]);
+  }, [conversationId, dropRestore, popover]);
 
   useLayoutEffect(() => {
     if (open || !focusInsideRef.current) return;

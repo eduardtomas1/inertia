@@ -600,3 +600,94 @@ describe("milestone 2 review fixes for the card", () => {
     expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
   });
 });
+
+describe("re-check fixes for the card", () => {
+  it("brings the docked card back when the corner button closes the right panel under an open popover", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    render(
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props()} />
+        <button type="button" data-right-panel-toggle onClick={() => {
+          mockLayout(1200);
+          document.querySelector(".workspace-frame")!.classList.remove("has-right-panel");
+        }}>Toggle right panel</button>
+        <div className="workspace-body"><div className="workspace-chat-column"><main className="chat-workspace" /></div></div>
+      </div>,
+    );
+    await user.click(await toggleButton());
+    act(() => {
+      mockLayout(900);
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    await user.click(await toggleButton());
+    expect(await screen.findByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Toggle right panel" }));
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+  });
+
+  it("does not restore the docked card when a later, separate press closes the panel", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    render(
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props()} />
+        <button type="button">Elsewhere</button>
+        <div className="workspace-body"><div className="workspace-chat-column"><main className="chat-workspace" /></div></div>
+      </div>,
+    );
+    await user.click(await toggleButton());
+    act(() => {
+      mockLayout(900);
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    await user.click(await toggleButton());
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    act(() => {
+      mockLayout(1200);
+      document.querySelector(".workspace-frame")!.classList.remove("has-right-panel");
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull());
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+  });
+
+  it("ends the carry-over on wheel and scroll input", async () => {
+    for (const input of ["wheel", "scroll"] as const) {
+      cleanup();
+      resetChatDetailsStateForTests();
+      const user = userEvent.setup();
+      mockLayout(1200);
+      const openAgent = vi.fn(() => undefined);
+      frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
+      await user.click(await within(await screen.findByRole("complementary", { name: "Chat details" })).findByText("Agent 1"));
+      if (input === "wheel") fireEvent.wheel(document.querySelector(".chat-workspace")!, { deltaY: 120 });
+      else fireEvent.scroll(window);
+      act(() => {
+        mockLayout(900);
+        document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+      });
+      await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
+      expect(screen.queryByRole("dialog", { name: "Chat details" }), input).toBeNull();
+    }
+  });
+
+  it("shows a refused agent open in the card", async () => {
+    const user = userEvent.setup();
+    const openAgent = vi.fn(() => false);
+    render(<WorkspaceHeader {...props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } })} />);
+    await user.click(await toggleButton());
+    await user.click(await within(screen.getByRole("dialog")).findByText("Agent 1"));
+    expect(openAgent).toHaveBeenCalledExactlyOnceWith(agentId(1), "panel");
+    expect(screen.getByRole("alert")).toHaveTextContent("That agent's chat could not be opened.");
+  });
+
+  it("closes an open header menu when the window loses focus", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props({ gitStatus: gitStatus() })} />);
+    await user.click(await screen.findByRole("button", { name: "Choose where to open" }));
+    expect(document.querySelector(".workspace-header .header-popover:not([hidden])")).not.toBeNull();
+    act(() => { window.dispatchEvent(new Event("blur")); });
+    expect(document.querySelector(".workspace-header .header-popover:not([hidden])")).toBeNull();
+  });
+});

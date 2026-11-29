@@ -21,6 +21,7 @@ import { DelegatedCompletionCard, clearDelegatedCompletionCardState } from "../.
 import { DelegatedAgentOpenerProvider } from "../../src/renderer/src/components/orchestration/delegated-agent-opener";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import type { ChatMessage } from "../../src/shared/contracts";
+import { providerNativeModelSelection } from "../../src/shared/model-routing";
 
 const REASON = "Open this chat in the main window to open its agents in the side panel.";
 
@@ -115,7 +116,7 @@ describe("hover card", () => {
     act(() => { vi.advanceTimersByTime(1); });
     const card = screen.getByRole("tooltip");
     expect(card).toHaveTextContent("Agent 1");
-    expect(card).toHaveTextContent("Codex · gpt-test");
+    expect(card.querySelector(".delegated-agent-hover-meta")).toHaveTextContent(/^gpt-test$/u);
     const status = card.querySelector(".delegated-agent-hover-status")!;
     expect(status).toHaveTextContent(/^Running$/u);
     expect(status).toHaveAttribute("data-agent-status", "running");
@@ -490,5 +491,46 @@ describe("milestone 2 review and parity fixes", () => {
     expect(openAgent).toHaveBeenLastCalledWith(childId(1), "main");
     fireEvent.click(link);
     expect(openAgent).toHaveBeenLastCalledWith(childId(1), "panel");
+  });
+});
+
+describe("re-check fixes for the lineage", () => {
+  it("does not let a pending hover outlive its row", () => {
+    fakeHoverTimers();
+    render_();
+    fireEvent.click(screen.getByRole("button", { name: /Previous agents/u }));
+    fireEvent.pointerEnter(agentRow("Agent 2"));
+    act(() => { vi.advanceTimersByTime(100); });
+    fireEvent.click(screen.getByRole("button", { name: /Previous agents/u }));
+    act(() => { vi.advanceTimersByTime(100); });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.pointerEnter(agentRow("Agent 1"));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Agent 1");
+  });
+
+  it("reports a refused task Open in the task manager", async () => {
+    const openAgent = vi.fn<OpenDelegatedAgent>(() => false as never);
+    render_({ openAgent, delegation: parentDelegation([finished(2, { childConversationId: childId(9) })]) });
+    await user().click(screen.getByRole("button", { name: /Delegated tasks/u }));
+    await user().click(await screen.findByRole("button", { name: "Open chat for Task 2" }));
+    expect(openAgent).toHaveBeenCalledExactlyOnceWith(childId(9), "panel");
+    expect(screen.getByRole("alert")).toHaveTextContent("That chat is not available. It may be archived or deleted.");
+  });
+
+  it("shows the model alias, reasoning effort, fast mode and the task's progress like T3", () => {
+    fakeHoverTimers();
+    const fastTurn = { ...turn("running", minutesAgo(4)), reasoningEffort: "high",
+      modelSelection: { ...providerNativeModelSelection({ providerId: "codex" }), modelId: "gpt-5.5", alias: "GPT-5.5", providerOptions: { fastMode: "fast" } } };
+    render_({
+      conversations: [parentShell, child(1, { latestTurn: fastTurn })],
+      delegation: parentDelegation([summary(1, { childConversationId: child(1).id, workState: "waiting_for_children" })]),
+    });
+    fireEvent.pointerEnter(agentRow("Agent 1"));
+    act(() => { vi.advanceTimersByTime(200); });
+    const card = screen.getByRole("tooltip");
+    expect(card.querySelector(".delegated-agent-hover-meta")).toHaveTextContent(/^GPT-5\.5 · high · Fast$/u);
+    expect(card).toHaveTextContent("Waiting for its own agents");
   });
 });

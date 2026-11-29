@@ -11,7 +11,12 @@ export function useFocusOutDismiss(
       const target = event.target;
       if (target instanceof Node && !anchorRef.current?.contains(target)) dismiss();
     };
+    const handleWindowBlur = (): void => dismiss();
     document.addEventListener("focusin", handleFocusIn);
-    return () => document.removeEventListener("focusin", handleFocusIn);
+    window.addEventListener("blur", handleWindowBlur);
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn);
+      window.removeEventListener("blur", handleWindowBlur);
+    };
   }, [anchorRef, dismiss, open]);
 }

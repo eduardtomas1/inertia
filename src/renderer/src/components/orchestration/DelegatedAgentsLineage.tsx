@@ -294,6 +294,8 @@ export function DelegatedAgentsLineage({
   const [hovered, setHovered] = useState<{ id: string; element: HTMLElement } | null>(null);
   const [menu, setMenu] = useState<{ id: string; element: HTMLElement; anchor: DelegatedAgentMenuAnchor } | null>(null);
   const hoverTimer = useRef<number | null>(null);
+  const pendingHoverRef = useRef<string | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
   const hoveredRef = useRef(hovered);
   hoveredRef.current = hovered;
   const menuOpenRef = useRef(false);
@@ -302,6 +304,7 @@ export function DelegatedAgentsLineage({
   const clearHoverTimer = useCallback(() => {
     if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current);
     hoverTimer.current = null;
+    pendingHoverRef.current = null;
   }, []);
   useEffect(() => clearHoverTimer, [clearHoverTimer]);
 
@@ -312,9 +315,14 @@ export function DelegatedAgentsLineage({
   }, [clearHoverTimer, conversationId]);
 
   const resolve = useCallback((intent: DelegatedAgentOpenIntent) => resolveDelegatedAgentOpenTarget(intent, preference), [preference]);
-  const openTarget = useCallback((childConversationId: string, target: DelegatedAgentOpenTarget): boolean => {
+  const openTarget = useCallback((childConversationId: string, target: DelegatedAgentOpenTarget, report = true): boolean => {
     if (target === "panel" && panelUnavailableReason) return false;
-    openAgent(childConversationId, target);
+    setOpenError(null);
+    const opened: unknown = openAgent(childConversationId, target);
+    if (opened === false) {
+      if (report) setOpenError("That agent's chat could not be opened. It may be archived or deleted.");
+      return false;
+    }
     return true;
   }, [openAgent, panelUnavailableReason]);
 
@@ -340,6 +348,7 @@ export function DelegatedAgentsLineage({
       setHovered(null);
     },
     release: (row) => {
+      if (pendingHoverRef.current === row.childConversationId) clearHoverTimer();
       if (hoveredRef.current?.id !== row.childConversationId) return;
       clearHoverTimer();
       hoveredRef.current = null;
@@ -359,9 +368,16 @@ export function DelegatedAgentsLineage({
         hoverTimer.current = window.setTimeout(() => setHovered(null), HOVER_HANDOFF_MS);
         return;
       }
-      const show = (): void => setHovered({ id: row.childConversationId, element });
+      const show = (): void => {
+        pendingHoverRef.current = null;
+        hoverTimer.current = null;
+        if (element.isConnected) setHovered({ id: row.childConversationId, element });
+      };
       if (hoveredRef.current) show();
-      else hoverTimer.current = window.setTimeout(show, HOVER_DELAY_MS);
+      else {
+        pendingHoverRef.current = row.childConversationId;
+        hoverTimer.current = window.setTimeout(show, HOVER_DELAY_MS);
+      }
     },
     menu: (row, element, anchor) => {
       clearHoverTimer();
@@ -390,7 +406,7 @@ export function DelegatedAgentsLineage({
     run,
     allowedCommands,
     openConversation: (childConversationId) => openTarget(childConversationId,
-      availableDelegatedAgentTarget("primary", preference, Boolean(panelUnavailableReason))),
+      availableDelegatedAgentTarget("primary", preference, Boolean(panelUnavailableReason)), false),
   }), [allowedCommands, conversationId, conversations, delegation, openTarget, panelUnavailableReason, preference, run]);
 
   const hasTasks = delegatedTaskCounts(delegation).total > 0;
@@ -427,10 +443,13 @@ export function DelegatedAgentsLineage({
       {running > 0 && <AgentList key={`${conversationId}:active`} rows={groups.active} label="Active agents" context={context} />}
       {groups.previous.length > 0 && <PreviousAgents key={`${conversationId}:previous`} rows={groups.previous} context={context} />}
       {hasTasks && <DelegatedTasksEntry key={`${conversationId}:tasks`} surface={surface} />}
-      {commands.error && (
+      {(commands.error ?? openError) && (
         <p role="alert" className="delegated-agents-notice">
-          <span>{commands.error}</span>
-          <button type="button" className="delegated-agents-notice-dismiss" onClick={commands.clearError}>Dismiss</button>
+          <span>{commands.error ?? openError}</span>
+          <button type="button" className="delegated-agents-notice-dismiss" onClick={() => {
+            commands.clearError();
+            setOpenError(null);
+          }}>Dismiss</button>
         </p>
       )}
       {hoveredRow && hovered && hovered.element.isConnected && (

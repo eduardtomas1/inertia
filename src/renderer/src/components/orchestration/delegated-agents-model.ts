@@ -1,5 +1,6 @@
 import type { ConversationShell } from "@shared/contracts";
 import type { ConversationDelegation, DelegatedTaskSummary } from "@shared/orchestration-delegation";
+import { fastModeProviderValue } from "@shared/model-routing";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import type { DelegatedAgentRow, DelegatedAgentStatus } from "./delegated-agents-contract";
 import { delegationTaskRows } from "./delegation-model";
@@ -17,6 +18,8 @@ const THREAD_STATUS: Record<NonNullable<DelegatedAgentShell["status"]>, Delegate
 
 export interface DelegatedAgentEntry extends DelegatedAgentRow {
   turnId: string | null;
+  reasoningEffort: string | null;
+  fast: boolean;
   branch: string | null;
   worktreePath: string | null;
 }
@@ -56,8 +59,21 @@ export function delegatedAgentStatus(shell: Pick<DelegatedAgentShell, "latestTur
 }
 
 function modelLabel(shell: DelegatedAgentShell): string | null {
-  const model = shell.latestTurn?.model || shell.modelSelection?.modelId || shell.model;
+  const selection = shell.latestTurn?.modelSelection ?? shell.modelSelection;
+  const alias = selection?.alias?.trim();
+  if (alias) return alias;
+  const model = shell.latestTurn?.model || selection?.modelId || shell.model;
   return model && model !== "provider-default" ? model : null;
+}
+
+function reasoningEffort(shell: DelegatedAgentShell): string | null {
+  const effort = shell.latestTurn?.reasoningEffort || shell.latestTurn?.modelSelection?.reasoningEffort || shell.modelSelection?.reasoningEffort;
+  return effort?.trim() || null;
+}
+
+function fastMode(shell: DelegatedAgentShell): boolean {
+  const selection = shell.latestTurn?.modelSelection ?? shell.modelSelection;
+  return Boolean(selection && fastModeProviderValue(selection));
 }
 
 export function delegatedAgentRow(shell: DelegatedAgentShell): DelegatedAgentEntry {
@@ -65,6 +81,8 @@ export function delegatedAgentRow(shell: DelegatedAgentShell): DelegatedAgentEnt
   return {
     childConversationId: shell.id,
     turnId: turn?.id ?? null,
+    reasoningEffort: reasoningEffort(shell),
+    fast: fastMode(shell),
     branch: shell.branch ?? null,
     worktreePath: shell.worktreePath ?? null,
     title: shell.title,
@@ -143,6 +161,11 @@ export function delegatedAgentPreview(text: string | null | undefined): string |
   const compact = text?.trim().replace(/\s+/gu, " ") ?? "";
   if (!compact) return null;
   return compact.length <= DELEGATED_AGENT_PREVIEW_LIMIT ? compact : `${compact.slice(0, DELEGATED_AGENT_PREVIEW_LIMIT - 1)}…`;
+}
+
+export function delegatedAgentModelLine(row: Pick<DelegatedAgentEntry, "modelLabel" | "reasoningEffort" | "fast">,
+  providerName: string): string {
+  return [row.modelLabel ?? providerName, row.reasoningEffort, row.fast ? "Fast" : null].filter(Boolean).join(" · ");
 }
 
 export function delegatedAgentWorkspace(row: Pick<DelegatedAgentEntry, "branch" | "worktreePath">): { kind: "branch" | "folder"; value: string } | null {

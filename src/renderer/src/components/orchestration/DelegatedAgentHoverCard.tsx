@@ -10,6 +10,7 @@ import { DelegatedAgentIcon } from "./DelegatedAgentIcon";
 import type { DelegatedAgentStatus } from "./delegated-agents-contract";
 import {
   delegatedAgentElapsedMs,
+  delegatedAgentModelLine,
   delegatedAgentPreview,
   delegatedAgentWorkspace,
   formatDelegatedAgentElapsedLong,
@@ -88,8 +89,7 @@ export function DelegatedAgentHoverCard({ id, row, anchor, task, note }: {
     card.style.top = `${place.top}px`;
     card.style.left = `${place.left}px`;
   }, [anchor, row]);
-  const model = row.modelLabel;
-  const chip = task?.status === "running" && task.needsAction ? taskChip(task).label : null;
+  const progress = task?.status === "running" && isActiveDelegatedAgent(row.status) ? taskChip(task).label : null;
   const workspace = delegatedAgentWorkspace(row);
   const preview = isActiveDelegatedAgent(row.status) ? null : delegatedAgentPreview(task?.resultPreview);
   return createPortal(
@@ -104,7 +104,7 @@ export function DelegatedAgentHoverCard({ id, row, anchor, task, note }: {
       <strong className="delegated-agent-hover-title">{row.title}</strong>
       <span className="delegated-agent-hover-meta">
         <DelegatedAgentIcon providerId={row.providerId} size={12} />
-        <span>{model ? `${agentRequestProviderName(row.providerId)} · ${model}` : agentRequestProviderName(row.providerId)}</span>
+        <span>{delegatedAgentModelLine(row, agentRequestProviderName(row.providerId))}</span>
       </span>
       <span className="delegated-agent-hover-status-line">
         <span className="delegated-agent-hover-status" data-agent-status={row.status}>
@@ -126,7 +126,12 @@ export function DelegatedAgentHoverCard({ id, row, anchor, task, note }: {
           <span>{preview}</span>
         </span>
       )}
-      {chip && <span className="delegated-agent-hover-note">{chip}</span>}
+      {progress && (
+        <span className="delegated-agent-hover-meta">
+          <Terminal size={12} aria-hidden="true" />
+          <span>{progress}</span>
+        </span>
+      )}
       {note && <span className="delegated-agent-hover-note">{note}</span>}
     </div>,
     document.body,

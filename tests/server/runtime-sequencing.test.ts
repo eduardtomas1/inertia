@@ -327,7 +327,7 @@ describe("runtime sequence helpers", () => {
       conversationIds: [CONVERSATION_A, CONVERSATION_B],
     });
     expect(parseRuntimeResumeRequest(
-      `${path}?runtimeGeneration=${GENERATION}&afterSequence=42&conversationId=${CONVERSATION_A}&conversationId=${CONVERSATION_B}&conversationId=cccccccc-cccc-4ccc-8ccc-cccccccccccc&conversationId=dddddddd-dddd-4ddd-8ddd-dddddddddddd&conversationId=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee`,
+      `${path}?runtimeGeneration=${GENERATION}&afterSequence=42&conversationId=${CONVERSATION_A}&conversationId=${CONVERSATION_B}&conversationId=cccccccc-cccc-4ccc-8ccc-cccccccccccc&conversationId=dddddddd-dddd-4ddd-8ddd-dddddddddddd&conversationId=eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee&conversationId=ffffffff-ffff-4fff-8fff-ffffffffffff&conversationId=12121212-1212-4212-8212-121212121212&conversationId=34343434-3434-4434-8434-343434343434&conversationId=56565656-5656-4656-8656-565656565656`,
       path,
     )).toEqual({ kind: "invalid" });
     expect(parseRuntimeResumeRequest(`${path}?afterSequence=1`, path)).toEqual({ kind: "invalid" });

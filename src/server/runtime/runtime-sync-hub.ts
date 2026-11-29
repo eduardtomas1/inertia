@@ -53,6 +53,14 @@ interface RuntimeClientSubscription extends RuntimeDetailSubscription {
   >;
 }
 
+function mountedConversationsFor(
+  conversationFor: (owner: RuntimeDetailSubscriptionOwner) => string | null,
+): Record<RuntimeDetailSubscriptionOwner, string | null> {
+  const mounted = {} as Record<RuntimeDetailSubscriptionOwner, string | null>;
+  for (const owner of RUNTIME_DETAIL_SUBSCRIPTION_OWNERS) mounted[owner] = conversationFor(owner);
+  return mounted;
+}
+
 /**
  * Owns synchronization state for connected renderer sockets: subscriptions,
  * monotonic publication, replay, fresh hydration, and connection teardown.
@@ -140,12 +148,7 @@ export class RuntimeSyncHub<Socket> {
     const subscription: RuntimeClientSubscription = {
       authority,
       conversationIds: resumedConversationIds,
-      mountedConversations: {
-        primary: resumedConversationFor("primary"),
-        secondary: resumedConversationFor("secondary"),
-        tertiary: resumedConversationFor("tertiary"),
-        quaternary: resumedConversationFor("quaternary"),
-      },
+      mountedConversations: mountedConversationsFor(resumedConversationFor),
     };
     const replay = resumeRequest.kind === "resume"
       ? this.sequencer.replay(
@@ -246,12 +249,9 @@ export class RuntimeSyncHub<Socket> {
     const subscription = this.clients.get(socket);
     if (!subscription) return;
     if (subscription.authority.kind === "detached-chat") {
-      subscription.mountedConversations = {
-        primary: subscription.authority.conversationId,
-        secondary: null,
-        tertiary: null,
-        quaternary: null,
-      };
+      const owned = subscription.authority.conversationId;
+      subscription.mountedConversations = mountedConversationsFor((paneOwner) =>
+        paneOwner === "primary" ? owned : null);
       subscription.conversationIds = [
         subscription.authority.conversationId,
       ];

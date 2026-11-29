@@ -6,6 +6,7 @@ import type {
 } from "../../shared/contracts";
 import { detachedContextRequestShareable } from "./detached-chat-runtime-projection";
 import type { RuntimeClientAuthority } from "./runtime-client-authority";
+import { isCompanionDetailSubscriptionOwner } from "../../shared/runtime-detail-subscriptions";
 
 const REJECTION = "That request is unavailable in a detached chat.";
 
@@ -82,6 +83,7 @@ export function detachedChatCommandRejection(
 
   switch (command.type) {
     case "conversation.detail.subscription":
+      if (isCompanionDetailSubscriptionOwner(command.payload.owner)) return REJECTION;
       return command.payload.conversationId === null
         || owns(command.payload.conversationId)
         ? null

@@ -39,18 +39,19 @@ describe("RuntimeProjectionSequence", () => {
     ]);
   });
 
-  it("bounds reconnect URLs to the four supported panes", () => {
+  it("bounds reconnect URLs to the four panes and their four companion child tabs", () => {
+    const owners = ["primary", "secondary", "tertiary", "quaternary",
+      "primary-agent", "secondary-agent", "tertiary-agent", "quaternary-agent"] as const;
     const url = new URL(runtimeResumeUrl(
       "ws://127.0.0.1:4312/runtime/token",
       { runtimeGeneration: GENERATION_A, latestSequence: 23 },
-      (["primary", "secondary", "tertiary", "quaternary", "primary"] as const).map((owner) => ({
+      [...owners, "primary" as const].map((owner) => ({
         owner,
         conversationId: CONVERSATION,
       })),
     ));
-    expect(url.searchParams.getAll("conversationOwner"))
-      .toEqual(["primary", "secondary", "tertiary", "quaternary"]);
-    expect(url.searchParams.getAll("conversationId")).toHaveLength(4);
+    expect(url.searchParams.getAll("conversationOwner")).toEqual([...owners]);
+    expect(url.searchParams.getAll("conversationId")).toHaveLength(8);
   });
 
   it("ignores duplicates and requires a refresh for a live gap", () => {

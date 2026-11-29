@@ -23,6 +23,7 @@ export function openDelegatedAgentPanelSurface(
   if (!DELEGATED_AGENT_ID.test(childConversationId)) return current;
   const surface = delegatedAgentSurface(childConversationId);
   return {
+    ...current,
     isOpen: true,
     surfaces: current.surfaces.includes(surface) ? current.surfaces : [...current.surfaces, surface],
     activeSurfaceId: surface,

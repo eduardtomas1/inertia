@@ -573,7 +573,11 @@ function WorkspaceSceneView({
         />
         </Suspense>
       ) : (
-        <div ref={chatColumnRef} className="workspace-chat-column">
+        <div
+          ref={chatColumnRef}
+          className="workspace-chat-column"
+          inert={tools?.panel.maximized && tools.panel.visible !== false && tools.panel.presentation === "inline" ? true : undefined}
+        >
           {detachedChat ? (
             <DetachedConversationPlaceholder {...detachedChat} />
           ) : detailState ? (

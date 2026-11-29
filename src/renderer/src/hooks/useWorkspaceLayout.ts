@@ -274,7 +274,19 @@ export function useWorkspaceLayout(
   }, [panelStorageKey, workspaceScope]);
 
   const panelActions = useMemo(() => createRightPanelActions(updatePanel), [updatePanel]);
-  const terminalDock = useTerminalDock(workspaceScope, activeRightPanelSurface(panelState) === "terminal", panelActions.setActiveTool);
+  const dock = useTerminalDock(workspaceScope, activeRightPanelSurface(panelState) === "terminal", panelActions.setActiveTool);
+  const panelMaximized = panelState.maximized === true;
+  const terminalDock = useMemo(() => ({
+    ...dock,
+    openTerminal: () => {
+      if (panelMaximized && !dock.terminalOpen) panelActions.restorePanelSize();
+      dock.openTerminal();
+    },
+    toggleTerminal: () => {
+      if (panelMaximized && !dock.terminalOpen) panelActions.restorePanelSize();
+      dock.toggleTerminal();
+    },
+  }), [dock, panelActions, panelMaximized]);
 
   useResizeObserverTarget(appShellRef, (entry) => {
     setShellWidth(entry.contentRect.width);

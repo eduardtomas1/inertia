@@ -11,6 +11,8 @@ import {
   closeRightPanelSurface,
   moveRightPanelSurface,
   openRightPanelSurface,
+  restoreRightPanelSize,
+  toggleRightPanelMaximized,
   toggleRightPanelSurface,
   toggleRightPanelVisibility,
   type RightPanelState,
@@ -26,6 +28,8 @@ export interface RightPanelActions {
   moveSurface: (surface: WorkspacePanelSurface, toIndex: number) => void;
   closeAllSurfaces: () => void;
   toggleWorkspaceTools: () => void;
+  toggleMaximized: () => void;
+  restorePanelSize: () => void;
   updatePanel: (update: (current: RightPanelState) => RightPanelState) => void;
 }
 
@@ -55,6 +59,8 @@ export function createRightPanelActions(
       updatePanel((current) => moveRightPanelSurface(current, surface, toIndex)),
     closeAllSurfaces: () => updatePanel(closeAllRightPanelSurfaces),
     toggleWorkspaceTools: () => updatePanel(toggleRightPanelVisibility),
+    toggleMaximized: () => updatePanel(toggleRightPanelMaximized),
+    restorePanelSize: () => updatePanel(restoreRightPanelSize),
     updatePanel,
   };
 }

@@ -9,7 +9,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { Bot, Check, ChevronDown, Plus, X } from "lucide-react";
+import { Bot, Check, ChevronDown, Maximize2, Minimize2, Plus, X } from "lucide-react";
 import { surfaceIcons } from "./workspacePanelIcons";
 import { prefetchWorkspaceTool } from "./lazySurfaceLoaders";
 import type { WorkspacePanelSurface, WorkspacePanelTab } from "./workspacePanelTypes";
@@ -21,6 +21,7 @@ import {
   RIGHT_PANEL_SURFACE_META,
   RIGHT_PANEL_SURFACES,
   surfaceShortcutActionForKey,
+  TOGGLE_PANEL_MAXIMIZED_EVENT,
 } from "../utils/rightPanelSurfaces";
 import type { ConversationShell } from "@shared/contracts";
 import {
@@ -29,6 +30,7 @@ import {
   type DelegatedAgentTabView,
 } from "./delegated-agents/delegatedAgentTabs";
 import "./delegated-agents/DelegatedAgentTab.css";
+import "./WorkspacePanelMaximize.css";
 import { IconButton } from "./ui";
 import { usePanelTabRow } from "../hooks/usePanelTabRow";
 import type { SurfaceAction } from "./WorkspacePanelLauncher";
@@ -67,7 +69,15 @@ export type WorkspacePanelProps = {
   onCloseSurface: (surface: WorkspacePanelSurface) => void;
   onMoveSurface?: (surface: WorkspacePanelSurface, toIndex: number) => void;
   onClosePanel?: () => void;
+  maximized?: boolean;
+  onToggleMaximize?: () => void;
 };
+
+function maximizeShortcut(): { keys: string; label: string } {
+  return window.inertia?.getPlatform() === "darwin"
+    ? { keys: "Meta+Alt+E", label: "⌘⌥E" }
+    : { keys: "Control+Alt+E", label: "Ctrl+Alt+E" };
+}
 
 const TAB_KEYSHORTCUTS_WITH_MOVE = [
   "Delete",
@@ -119,6 +129,8 @@ export function WorkspacePanel({
   onCloseSurface,
   onMoveSurface,
   onClosePanel,
+  maximized = false,
+  onToggleMaximize,
 }: WorkspacePanelProps): React.JSX.Element {
   const panelId = useId();
   const panelRef = useRef<HTMLElement>(null);
@@ -188,10 +200,16 @@ export function WorkspacePanel({
 
   const closeActiveRef = useRef<() => boolean>(() => false);
   const openChooserRef = useRef<() => boolean>(() => false);
+  const toggleMaximizeRef = useRef<() => boolean>(() => false);
   useLayoutEffect(() => {
     closeActiveRef.current = () => {
       if (!visible || !selected) return false;
       closeSurface(selected, Boolean(panelRef.current?.contains(document.activeElement)));
+      return true;
+    };
+    toggleMaximizeRef.current = () => {
+      if (!visible || !onToggleMaximize) return false;
+      onToggleMaximize();
       return true;
     };
     openChooserRef.current = () => {
@@ -215,11 +233,16 @@ export function WorkspacePanel({
     const handleChooser = (event: Event): void => {
       if (openChooserRef.current()) event.preventDefault();
     };
+    const handleMaximize = (event: Event): void => {
+      if (toggleMaximizeRef.current()) event.preventDefault();
+    };
     panel.addEventListener(CLOSE_ACTIVE_PANEL_SURFACE_EVENT, handleClose);
     panel.addEventListener(OPEN_PANEL_SURFACE_CHOOSER_EVENT, handleChooser);
+    panel.addEventListener(TOGGLE_PANEL_MAXIMIZED_EVENT, handleMaximize);
     return () => {
       panel.removeEventListener(CLOSE_ACTIVE_PANEL_SURFACE_EVENT, handleClose);
       panel.removeEventListener(OPEN_PANEL_SURFACE_CHOOSER_EVENT, handleChooser);
+      panel.removeEventListener(TOGGLE_PANEL_MAXIMIZED_EVENT, handleMaximize);
     };
   }, []);
 
@@ -314,7 +337,7 @@ export function WorkspacePanel({
   return (
     <aside
       ref={panelRef}
-      className={`workspace-panel is-${presentation}`}
+      className={`workspace-panel is-${presentation}${maximized ? " is-maximized" : ""}`}
       aria-label="Workspace tools"
       data-active-workspace-tool={selected ?? "launcher"}
       hidden={!visible}
@@ -478,6 +501,18 @@ export function WorkspacePanel({
               </div>
             )}
           </div>
+        )}
+        {onToggleMaximize && (
+          <IconButton
+            className="workspace-panel-maximize no-drag"
+            label={maximized ? "Restore panel size" : "Maximize panel"}
+            aria-pressed={maximized}
+            aria-keyshortcuts={maximizeShortcut().keys}
+            shortcut={maximizeShortcut().label}
+            onClick={onToggleMaximize}
+          >
+            {maximized ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
+          </IconButton>
         )}
         <p className="visually-hidden" role="status">{moveAnnouncement}</p>
       </header>

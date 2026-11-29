@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
-import { setAppearanceInPlace } from "./support/appearance";
+import { sendRuntimeCommandInPlace, setAppearanceInPlace } from "./support/appearance";
 import { focusAppWindow } from "./support/window-focus";
 
 const TITLE = "Release coordination";
@@ -186,6 +186,7 @@ async function openGate(name: string): Promise<void> {
 async function capture(page: Page, info: TestInfo, name: string, assertStage: () => Promise<void>): Promise<void> {
   for (const theme of ["dark", "light"] as const) {
     await setAppearanceInPlace(app, theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await assertStage();
     const path = info.outputPath(`${name}-${theme}.png`);
     await page.screenshot({ path, animations: "disabled" });
@@ -226,7 +227,7 @@ async function delegate(page: Page, key: keyof typeof TASKS): Promise<void> {
   const approval = page.getByRole("region", { name: `Delegate “${TASKS[key].title}”` });
   await expect(approval).toBeVisible();
   await approval.getByRole("button", { name: "Approve once", exact: true }).click();
-  await expect.poll(() => captured().some(({ kind, key: entry }) => kind === "tool-result" && entry === key)).toBe(true);
+  await expect.poll(() => captured().find(({ kind, key: entry }) => kind === "tool-result" && entry === key)?.success).toBe(true);
   await expect.poll(() => captured().some(({ kind, key: entry }) => kind === "child" && entry === key)).toBe(true);
 }
 
@@ -237,11 +238,25 @@ async function openDetails(page: Page): Promise<Locator> {
   return page.getByLabel("Chat details");
 }
 
-async function openChildFromCard(page: Page, key: keyof typeof TASKS): Promise<void> {
-  const card = await openDetails(page);
+function agentRow(card: Locator, key: keyof typeof TASKS): Locator {
+  return card.locator("button[data-child-conversation-id]").filter({ hasText: TASKS[key].title });
+}
+
+async function expandPreviousAgents(card: Locator): Promise<void> {
   const previous = card.getByRole("button", { name: /^Previous agents/u });
   if (await previous.count() > 0 && await previous.getAttribute("aria-expanded") === "false") await previous.click();
-  const row = card.locator(".delegated-agent-row").filter({ hasText: TASKS[key].title });
+}
+
+async function closeAgentTab(page: Page, key: keyof typeof TASKS): Promise<void> {
+  await panel(page).locator(`[data-tab-key="agent:${childIds[key]}"]`).hover();
+  await panel(page).getByRole("button", { name: `Close ${TASKS[key].title}` }).click();
+  await expect(agentTab(page, key)).toHaveCount(0);
+}
+
+async function openChildFromCard(page: Page, key: keyof typeof TASKS): Promise<void> {
+  const card = await openDetails(page);
+  await expandPreviousAgents(card);
+  const row = agentRow(card, key);
   await expect(row).toHaveCount(1);
   childIds[key] = await row.getAttribute("data-child-conversation-id") ?? undefined;
   expect(childIds[key]).toMatch(/^[0-9a-f-]{36}$/u);
@@ -280,7 +295,10 @@ test("a delegated child stays out of the sidebar and opens beside its parent wit
   await agentPane(page, "a").getByRole("button", { name: "Send message", exact: true }).click();
   await expect.poll(() => captured().filter(({ kind }) => kind === "child-follow").length).toBe(1);
   const parentThread = captured().find(({ kind, key }) => kind === "parent" && key === "a")?.threadId;
-  expect(captured().find(({ kind }) => kind === "child-follow")?.threadId).not.toBe(parentThread);
+  const childThread = captured().find(({ kind, key }) => kind === "child" && key === "a")?.threadId;
+  expect(childThread).toBeTruthy();
+  expect(childThread).not.toBe(parentThread);
+  expect(captured().find(({ kind }) => kind === "child-follow")?.threadId).toBe(childThread);
   await expect(parentHeading(page)).toBeVisible();
   await expect(page.locator(".workspace-chat-column").getByRole("textbox", { name: "Message" })).toHaveValue("");
 
@@ -350,29 +368,48 @@ test("several children open as tabs that close onto their neighbour, maximize an
   await expect(panel(page)).toHaveClass(/is-inline/u);
 
   await agentTab(page, "a").click();
-  await panel(page).locator(`[data-tab-key="agent:${childIds.a}"]`).hover();
-  await panel(page).getByRole("button", { name: `Close ${TASKS.a.title}` }).click();
+  await closeAgentTab(page, "a");
   await expect(agentTab(page, "b")).toHaveAttribute("aria-selected", "true");
-  await expect(agentTab(page, "a")).toHaveCount(0);
   await agentTab(page, "b").click({ button: "middle" });
   await expect(panel(page)).toBeHidden();
   await expect(parentHeading(page)).toBeVisible();
 });
 
-test("an archived child opens read-only after a restart and can be restored", async ({ browserName: _browserName }, info) => {
+test("an archived child turns read-only in place, stays under Previous agents and reopens read-only after a restart", async ({ browserName: _browserName }, info) => {
   test.setTimeout(180_000);
-  await openChildFromCard(app.page, "a");
-  const childId = childIds.a!;
-  const restarted = await app.restart({
-    afterQuit: () => {
-      const store = new RuntimeStore(join(app.testDirectory, "data", "inertia.sqlite"), app.workspaceDirectory, { recoverInterruptedRuns: false });
-      try {
-        store.archiveConversation(childId, true);
-      } finally {
-        store.close();
-      }
-    },
+  const live = app.page;
+  await openChildFromCard(live, "a");
+  await expect(agentPane(live, "a").getByRole("textbox", { name: "Message" })).toBeVisible();
+  await sendRuntimeCommandInPlace(app, { type: "conversation.archive", payload: { conversationId: childIds.a } });
+  const liveNotice = agentPane(live, "a").getByRole("status").filter({ hasText: "This agent's chat is archived." });
+  await expect(liveNotice).toBeVisible();
+  await expect(agentTab(live, "a")).toHaveAttribute("aria-selected", "true");
+  await expect(agentPane(live, "a").getByRole("textbox", { name: "Message" })).toHaveCount(0);
+  await expect(agentPane(live, "a").getByText(TASKS.a.result, { exact: true })).toBeVisible();
+  await capture(live, info, "previous-agents-archived-live", async () => {
+    await expect(liveNotice).toBeVisible();
   });
+
+  await closeAgentTab(live, "a");
+  const card = await openDetails(live);
+  await expandPreviousAgents(card);
+  const archivedRow = agentRow(card, "a");
+  await expect(archivedRow).toBeVisible();
+  await capture(live, info, "previous-agents-archived-in-card", async () => {
+    await expect(archivedRow).toBeVisible();
+  });
+  await archivedRow.click({ button: "right" });
+  const rowMenu = live.getByRole("menu", { name: `Actions for ${TASKS.a.title}` });
+  const archivedMain = rowMenu.getByRole("menuitem", { name: /Open in main view/u });
+  await expect(archivedMain).toHaveAttribute("aria-disabled", "true");
+  await expect(archivedMain).toHaveAccessibleDescription("Archived chats open read-only in the side panel.");
+  await live.keyboard.press("Escape");
+  await expect(rowMenu).toHaveCount(0);
+  await archivedRow.click();
+  await expect(agentTab(live, "a")).toHaveAttribute("aria-selected", "true");
+  await expect(liveNotice).toBeVisible();
+
+  const restarted = await app.restart();
   const page = restarted.page;
   await focusAppWindow(restarted.electronApp, page);
   await expect(parentHeading(page)).toBeVisible();
@@ -402,9 +439,8 @@ test("a detached parent window lists its agents but leaves side-panel opening to
   const toggle = popup.getByRole("button", { name: "Toggle chat details" });
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
   const card = popup.getByLabel("Chat details");
-  const previous = card.getByRole("button", { name: /^Previous agents/u });
-  if (await previous.count() > 0 && await previous.getAttribute("aria-expanded") === "false") await previous.click();
-  const row = card.locator(".delegated-agent-row").filter({ hasText: TASKS.a.title });
+  await expandPreviousAgents(card);
+  const row = agentRow(card, "a");
   await expect(row).toHaveAttribute("aria-disabled", "true");
   await expect(row).toHaveAccessibleDescription("Open this chat in the main window to open its agents in the side panel.");
   await row.hover();
@@ -413,10 +449,11 @@ test("a detached parent window lists its agents but leaves side-panel opening to
     await row.hover();
     await expect(popup.getByRole("tooltip")).toBeVisible();
   });
-  await row.click();
+  await row.dispatchEvent("click");
   await expect(popup.locator("[data-delegated-agent-pane]")).toHaveCount(0);
   await expect(parentHeading(page)).toBeVisible();
-  await row.click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] });
+  await row.focus();
+  await popup.keyboard.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
   await expect(page.getByRole("heading", { name: TASKS.a.title, level: 1 })).toBeVisible();
   await popup.close();
 });

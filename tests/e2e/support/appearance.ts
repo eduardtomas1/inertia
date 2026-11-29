@@ -44,6 +44,13 @@ export async function updateSettingsInPlace(
   app: AppFixture,
   payload: AppSettingsUpdate,
 ): Promise<void> {
+  await sendRuntimeCommandInPlace(app, { type: "settings.update", payload });
+}
+
+export async function sendRuntimeCommandInPlace(
+  app: AppFixture,
+  command: { type: string; payload: unknown },
+): Promise<void> {
   const { websocketUrl } = await app.runtimeSnapshot();
   if (!websocketUrl) throw new Error("Fixture runtime is unavailable.");
   const requestId = randomUUID();
@@ -58,13 +65,13 @@ export async function updateSettingsInPlace(
       if (error) reject(error);
       else resolve();
     };
-    const timer = setTimeout(() => finish(new Error("The settings update timed out.")), 10_000);
+    const timer = setTimeout(() => finish(new Error(`The ${command.type} command timed out.`)), 10_000);
     socket.on("error", (error) => finish(error));
     socket.on("message", (data) => {
       const frame = JSON.parse(data.toString()) as ServerEvent;
       const event = frame.type === "runtime.event" ? frame.event : frame;
       if (event.type === "server.welcome") {
-        socket.send(JSON.stringify({ type: "settings.update", requestId, payload }));
+        socket.send(JSON.stringify({ ...command, requestId }));
       } else if (
         (event.type === "request.ok" || event.type === "request.result")
         && event.requestId === requestId

@@ -47,6 +47,7 @@ interface PendingMessageFocus {
 
 interface RuntimeClientSubscription extends RuntimeDetailSubscription {
   authority: RuntimeClientAuthority;
+  explicitOwners: boolean;
   mountedConversations: Record<
     RuntimeDetailSubscriptionOwner,
     string | null
@@ -59,6 +60,17 @@ function mountedConversationsFor(
   const mounted = {} as Record<RuntimeDetailSubscriptionOwner, string | null>;
   for (const owner of RUNTIME_DETAIL_SUBSCRIPTION_OWNERS) mounted[owner] = conversationFor(owner);
   return mounted;
+}
+
+function mountConversation(
+  subscription: RuntimeClientSubscription,
+  owner: RuntimeDetailSubscriptionOwner,
+  conversationId: string | null,
+): void {
+  subscription.mountedConversations[owner] = conversationId;
+  subscription.conversationIds = RUNTIME_DETAIL_SUBSCRIPTION_OWNERS.map((paneOwner) =>
+    subscription.mountedConversations[paneOwner]).filter((id, index, ids): id is string =>
+    id !== null && ids.indexOf(id) === index);
 }
 
 /**
@@ -147,7 +159,9 @@ export class RuntimeSyncHub<Socket> {
       resumedConversationIds[resumedOwners.indexOf(owner)] ?? null;
     const subscription: RuntimeClientSubscription = {
       authority,
-      conversationIds: resumedConversationIds,
+      explicitOwners: authority.kind === "main" && resumeRequest.kind === "resume"
+        && resumeRequest.conversationOwners !== undefined,
+      conversationIds: [...new Set(resumedConversationIds)],
       mountedConversations: mountedConversationsFor(resumedConversationFor),
     };
     const replay = resumeRequest.kind === "resume"
@@ -257,10 +271,8 @@ export class RuntimeSyncHub<Socket> {
       ];
       return;
     }
-    subscription.mountedConversations[owner] = conversationId;
-    subscription.conversationIds = RUNTIME_DETAIL_SUBSCRIPTION_OWNERS.map((paneOwner) =>
-      subscription.mountedConversations[paneOwner]).filter((id, index, ids): id is string =>
-      id !== null && ids.indexOf(id) === index);
+    subscription.explicitOwners = true;
+    mountConversation(subscription, owner, conversationId);
   }
 
   /**
@@ -277,12 +289,13 @@ export class RuntimeSyncHub<Socket> {
     if (
       !subscription
       || subscription.authority.kind === "detached-chat"
+      || subscription.explicitOwners
       || subscription.conversationIds.includes(conversationId)
     ) return;
     const owner = subscription.mountedConversations.primary === null
       ? "primary"
       : "secondary";
-    this.setConversationSubscription(socket, owner, conversationId);
+    mountConversation(subscription, owner, conversationId);
   }
 
   disconnect(socket: Socket): void {

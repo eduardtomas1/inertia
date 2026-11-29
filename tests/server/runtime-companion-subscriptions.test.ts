@@ -133,6 +133,58 @@ describe("companion detail subscription owners", () => {
       .toEqual(["runtime.event", "runtime.event", "runtime.event"]);
   });
 
+  it("ignores a late detail load for a child tab that was switched while a split pane is open", () => {
+    const runtime = fixture();
+    const [parent, split, firstChild, secondChild] = IDS;
+    runtime.hub.connect("main", { kind: "none" }, runtime.hydration);
+    runtime.hub.setConversationSubscription("main", "primary", parent);
+    runtime.hub.setConversationSubscription("main", "secondary", split);
+    runtime.hub.setConversationSubscription("main", "primary-agent", firstChild);
+    runtime.hub.setConversationSubscription("main", "primary-agent", secondChild);
+    runtime.hub.ensureConversationSubscription("main", firstChild);
+    expect(runtime.publish("main", [parent, split, firstChild, secondChild]))
+      .toEqual(["runtime.event", "runtime.event", "runtime.cursor", "runtime.event"]);
+  });
+
+  it("does not resurrect a closed child tab when its detail load finishes late", () => {
+    const runtime = fixture();
+    const [parent, child] = IDS;
+    runtime.hub.connect("main", { kind: "none" }, runtime.hydration);
+    runtime.hub.setConversationSubscription("main", "primary", parent);
+    runtime.hub.setConversationSubscription("main", "primary-agent", child);
+    runtime.hub.setConversationSubscription("main", "primary-agent", null);
+    runtime.hub.ensureConversationSubscription("main", child);
+    expect(runtime.publish("main", [parent, child])).toEqual(["runtime.event", "runtime.cursor"]);
+  });
+
+  it("keeps explicit ownership after a resume that named its owners, and dedupes a conversation two owners share", () => {
+    const runtime = fixture();
+    const [parent, child, late] = IDS;
+    runtime.hub.connect("main", {
+      kind: "resume", runtimeGeneration: GENERATION, afterSequence: runtime.hub.cursor().latestSequence,
+      conversationIds: [parent, child, child], conversationOwners: ["primary", "secondary", "primary-agent"],
+    }, runtime.hydration);
+    runtime.hub.ensureConversationSubscription("main", late);
+    expect(runtime.publish("main", [parent, child, late])).toEqual(["runtime.event", "runtime.event", "runtime.cursor"]);
+    expect(runtime.events.get("main")!.filter((event) => event.type === "runtime.event")).toHaveLength(2);
+    runtime.hub.setConversationSubscription("main", "secondary", null);
+    expect(runtime.publish("main", [child])).toEqual(["runtime.event"]);
+    runtime.hub.setConversationSubscription("main", "primary-agent", null);
+    expect(runtime.publish("main", [child])).toEqual(["runtime.cursor"]);
+  });
+
+  it("still fills empty slots for a client that never names an owner", () => {
+    const runtime = fixture();
+    const [first, second, third] = IDS;
+    runtime.hub.connect("legacy", {
+      kind: "resume", runtimeGeneration: GENERATION, afterSequence: runtime.hub.cursor().latestSequence,
+      conversationIds: [first],
+    }, runtime.hydration);
+    runtime.hub.ensureConversationSubscription("legacy", second);
+    runtime.hub.ensureConversationSubscription("legacy", third);
+    expect(runtime.publish("legacy", [first, second, third])).toEqual(["runtime.event", "runtime.cursor", "runtime.event"]);
+  });
+
   it("resumes all eight owners and replays each one", () => {
     const runtime = fixture();
     const subscriptions = new RuntimeDetailSubscriptions();

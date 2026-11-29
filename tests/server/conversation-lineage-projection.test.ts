@@ -163,6 +163,10 @@ describe("delegated conversation lineage projection", () => {
       expect(() => parseServerEvent(event({ ...conversation, delegatedFrom: null }))).not.toThrow();
       expect(() => parseServerEvent(event({ ...conversation, delegatedFrom: { parentConversationId: 7 } }))).toThrow();
       expect(() => parseServerEvent(event({ ...conversation, delegatedFrom: "parent" }))).toThrow();
+      expect(() => parseServerEvent(event({ ...conversation, delegatedFrom: { parentConversationId: "" } }))).toThrow();
+      expect(() => parseServerEvent(event({ ...conversation, delegatedFrom: { parentConversationId: childId } }))).toThrow();
+      expect(() => parseServerEvent(event({ ...conversation, pendingUserInput: true }))).not.toThrow();
+      expect(() => parseServerEvent(event({ ...conversation, pendingUserInput: "yes" }))).toThrow();
     } finally { fixture.close(); }
   });
 });

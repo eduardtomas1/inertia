@@ -195,9 +195,11 @@ function conversationShell(value: unknown): boolean {
     && (value.latestTurn === null || latestTurn(value.latestTurn))
     && booleanField(value, "pendingApproval")
     && booleanField(value, "pendingInput")
+    && optionalBooleanField(value, "pendingUserInput")
     && (value.compaction === undefined || isConversationCompactionState(value.compaction))
     && (value.delegatedFrom === undefined || value.delegatedFrom === null
-      || recordWithStrings(value.delegatedFrom, "parentConversationId"));
+      || (record(value.delegatedFrom) && nonemptyStringField(value.delegatedFrom, "parentConversationId")
+        && value.delegatedFrom.parentConversationId !== value.id));
 }
 
 function workspaceRun(value: unknown): boolean {

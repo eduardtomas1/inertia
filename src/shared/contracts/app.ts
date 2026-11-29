@@ -325,6 +325,7 @@ export type ConversationShell = Conversation & {
   latestTurn: ConversationLatestTurnSummary | null;
   pendingApproval: boolean;
   pendingInput: boolean;
+  pendingUserInput?: boolean;
   compaction?: ConversationCompactionState;
   delegatedFrom?: ConversationDelegatedFrom | null;
 };

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { ConversationShell } from "@shared/contracts";
+import { MAX_LISTED_ANCESTOR_HOPS } from "@shared/conversation-ancestry";
 
 import type {
   DelegatedAgentOpenIntent,
@@ -23,16 +24,25 @@ export function resolveDelegatedAgentTarget(
   return preferred === "panel" ? "main" : "panel";
 }
 
-export function isDelegatedChildOf(
-  childConversationId: string,
-  parentConversationId: string | null,
+export function isDelegatedDescendantOf(
+  conversationId: string,
+  hostConversationId: string | null,
   conversations: readonly Pick<ConversationShell, "id" | "delegatedFrom">[] | undefined,
   knownChildIds: readonly string[] = [],
 ): boolean {
-  if (!parentConversationId || childConversationId === parentConversationId) return false;
-  const shell = conversations?.find(({ id }) => id === childConversationId);
-  if (shell?.delegatedFrom) return shell.delegatedFrom.parentConversationId === parentConversationId;
-  return knownChildIds.includes(childConversationId);
+  if (!hostConversationId || conversationId === hostConversationId) return false;
+  const byId = new Map((conversations ?? []).map((shell) => [shell.id, shell]));
+  if (!byId.get(conversationId)?.delegatedFrom) return knownChildIds.includes(conversationId);
+  const visited = new Set([conversationId]);
+  let current = byId.get(conversationId);
+  for (let hops = 0; hops <= MAX_LISTED_ANCESTOR_HOPS && current; hops += 1) {
+    const parentId = current.delegatedFrom?.parentConversationId;
+    if (!parentId || visited.has(parentId)) return false;
+    if (parentId === hostConversationId) return true;
+    visited.add(parentId);
+    current = byId.get(parentId);
+  }
+  return false;
 }
 
 export interface DelegatedAgentOpenerInput {
@@ -73,7 +83,7 @@ export function useDelegatedAgentOpener({
     if (
       target === "panel"
       && current.panelAvailable
-      && isDelegatedChildOf(childConversationId, current.parentConversationId, current.conversations, current.knownChildIds)
+      && isDelegatedDescendantOf(childConversationId, current.parentConversationId, current.conversations, current.knownChildIds)
     ) {
       requestDelegatedAgentComposerFocus(childConversationId);
       current.actions.updatePanel((state) => openDelegatedAgentPanelSurface(state, childConversationId));

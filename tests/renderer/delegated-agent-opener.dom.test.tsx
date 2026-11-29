@@ -69,6 +69,37 @@ describe("delegated agent opener", () => {
     expect(updatePanel).not.toHaveBeenCalled();
   });
 
+  it("hosts any delegated descendant of the parent in its panel, following the lineage chain", () => {
+    const grandchild = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const { hook, updates, openInMainView } = setup({
+      conversations: [
+        { id: parent, delegatedFrom: null },
+        { id: child, delegatedFrom: { parentConversationId: parent } },
+        { id: grandchild, delegatedFrom: { parentConversationId: child } },
+      ],
+    });
+    act(() => hook.result.current(grandchild, "primary"));
+    expect(openInMainView).not.toHaveBeenCalled();
+    expect(updates.at(-1)?.activeSurfaceId).toBe(delegatedAgentSurface(grandchild));
+  });
+
+  it("sends a chat whose lineage loops or leaves the parent to the main view", () => {
+    const a = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const b = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const { hook, updatePanel, openInMainView } = setup({
+      conversations: [
+        { id: parent, delegatedFrom: null },
+        { id: a, delegatedFrom: { parentConversationId: b } },
+        { id: b, delegatedFrom: { parentConversationId: a } },
+        { id: stranger, delegatedFrom: { parentConversationId: "ffffffff-ffff-4fff-8fff-ffffffffffff" } },
+      ],
+    });
+    act(() => hook.result.current(a, "panel"));
+    act(() => hook.result.current(stranger, "panel"));
+    expect(updatePanel).not.toHaveBeenCalled();
+    expect(openInMainView.mock.calls).toEqual([[a], [stranger]]);
+  });
+
   it("only hosts this parent's own children in its panel", () => {
     const { hook, updatePanel, openInMainView } = setup();
     act(() => hook.result.current(stranger, "panel"));

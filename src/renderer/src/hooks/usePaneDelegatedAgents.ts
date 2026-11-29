@@ -10,7 +10,7 @@ import { createDelegatedAgentHostStore } from "../components/delegated-agents/de
 import type { OpenDelegatedAgent } from "../components/orchestration/delegated-agents-contract";
 import { activeRightPanelAgentId, delegatedAgentSurface } from "../utils/delegatedAgentPanel";
 import type { SplitPaneOwner } from "../utils/splitLayout";
-import { isDelegatedChildOf, useDelegatedAgentOpener } from "./useDelegatedAgentOpener";
+import { isDelegatedDescendantOf, useDelegatedAgentOpener } from "./useDelegatedAgentOpener";
 import type { WorkspacePanelActions } from "./useWorkspaceLayout";
 
 const NO_CHILD_IDS: readonly string[] = [];
@@ -61,7 +61,7 @@ export function usePaneDelegatedAgents({
     openInMainView,
   });
   const openConversation = useCallback((conversationId: string): boolean => {
-    if (!panelAvailable || !isDelegatedChildOf(conversationId, parentConversationId, conversations, knownChildIds)) {
+    if (!panelAvailable || !isDelegatedDescendantOf(conversationId, parentConversationId, conversations, knownChildIds)) {
       return openInMainView(conversationId);
     }
     openDelegatedAgent(conversationId, "primary");

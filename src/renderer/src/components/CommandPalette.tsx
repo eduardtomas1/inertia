@@ -22,7 +22,8 @@ import {
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import type { Conversation, Project } from "@shared/contracts";
+import type { Conversation, ConversationShell, Project } from "@shared/contracts";
+import { isListedConversation } from "@shared/conversation-listing";
 import { MESSAGE_SEARCH_QUERY_MAX, type MessageSearchHit } from "@shared/message-search";
 import { Highlight, rankPaletteItems } from "../utils/paletteMatch";
 import { useMessageSearch, type MessageSearchCommand } from "../hooks/useMessageSearch";
@@ -50,7 +51,7 @@ type CommandPaletteProps = {
   initialView?: CommandPaletteView;
   currentProjectId: string | null;
   projects: Project[];
-  conversations: Conversation[];
+  conversations: Array<Conversation & Pick<ConversationShell, "delegatedFrom">>;
   newThreadShortcut: string;
   onClose: () => void;
   onSelectProject: (project: Project) => void;
@@ -209,7 +210,7 @@ export function CommandPalette({ open, initialView = "search", currentProjectId,
     ];
     const projectItems: PaletteItem[] = projects.filter((project) => project.workspaceKind !== "scratch").map((project) => ({ id: `project:${project.id}`, group: "Projects", label: project.name, detail: project.path, icon: <ProjectIcon project={project} size={14} />, run: () => onSelectProject(project) }));
     const projectNames = new Map(projects.map((project) => [project.id, project.name]));
-    const threadItems: PaletteItem[] = conversations.filter(({ archivedAt }) => archivedAt === null).map((thread) => ({ id: `thread:${thread.id}`, group: "Threads", label: thread.title, detail: projectNames.get(thread.projectId) ?? "Thread", icon: <MessageSquare size={14} />, run: () => onSelectConversation(thread) }));
+    const threadItems: PaletteItem[] = conversations.filter((thread) => thread.archivedAt === null && isListedConversation(thread)).map((thread) => ({ id: `thread:${thread.id}`, group: "Threads", label: thread.title, detail: projectNames.get(thread.projectId) ?? "Thread", icon: <MessageSquare size={14} />, run: () => onSelectConversation(thread) }));
     return [...actions, ...projectItems, ...threadItems];
   }, [conversations, newThreadShortcut, onAddProject, onNewThread, onNewThreadWithoutProject, onOpenSettings, onOpenTasks, onOpenLibrary, onAddTask, onSelectConversation, onSelectProject, projects, watcherSurface]);
   const contextItems = useMemo<PaletteItem[]>(() => workspaceCommands.map((command) => ({
@@ -239,7 +240,8 @@ export function CommandPalette({ open, initialView = "search", currentProjectId,
   const messageItems = useMemo<PaletteItem[]>(() => {
     if (!onSelectMessage) return [];
     const hits: PaletteItem[] = (search.result?.hits ?? []).flatMap((hit) => {
-      const conversation = conversations.find(({ id, projectId, archivedAt }) => id === hit.conversationId && projectId === hit.projectId && archivedAt === null);
+      const conversation = conversations.find((candidate) => candidate.id === hit.conversationId && candidate.projectId === hit.projectId
+        && candidate.archivedAt === null && isListedConversation(candidate));
       const project = projects.find(({ id }) => id === hit.projectId);
       if (!conversation || !project) return [];
       return [{ id: `message:${hit.messageId}`, group: "Messages" as const, label: conversation.title,

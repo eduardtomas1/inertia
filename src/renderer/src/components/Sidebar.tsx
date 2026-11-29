@@ -63,6 +63,13 @@ import {
   type SidebarThreadStatus,
   type SidebarWorkSectionId,
 } from "../utils/sidebarModel";
+import {
+  delegatedApprovalConversationIds,
+  listedThreadViews,
+  sidebarHighlightedConversationId,
+  withDelegatedApprovals,
+} from "../utils/sidebarListing";
+import { isListedConversation } from "../../../shared/conversation-listing";
 import { navigateMenuItems } from "../utils/menuKeyboard";
 import { startChatDrag } from "../utils/chatDrag";
 import { ProviderBrandIcon } from "./ProviderBrandIcon";
@@ -100,7 +107,7 @@ const INITIAL_DONE_VISIBLE: Readonly<Record<PaginatedWorkSectionId, number>> = {
   "no-project-done": WORK_DONE_PAGE_SIZE,
 };
 const WORK_SECTIONS_STORAGE_KEY = "inertia:sidebar:work-sections:v1";
-const EMPTY_CONVERSATIONS: readonly Conversation[] = [];
+const EMPTY_CONVERSATIONS: readonly ConversationShell[] = [];
 
 const statusLabels: Record<SidebarThreadStatus, string> = {
   working: "Working",
@@ -230,7 +237,13 @@ function SidebarView({
       )));
     } catch { return new Set(); }
   });
-  const conversations = snapshot?.conversations ?? EMPTY_CONVERSATIONS;
+  const allConversations = snapshot?.conversations ?? EMPTY_CONVERSATIONS;
+  const conversations = useMemo(() => allConversations.filter(isListedConversation), [allConversations]);
+  const activeConversationId = snapshot?.activeConversationId ?? null;
+  const highlightedConversationId = useMemo(
+    () => sidebarHighlightedConversationId(allConversations, activeConversationId),
+    [activeConversationId, allConversations],
+  );
   const preview = useThreadPreview(conversations, snapshot?.projects ?? [], Boolean(menu));
   const snoozeNow = useSnoozeClock(conversations);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -326,27 +339,24 @@ function SidebarView({
     () => new Set((snapshot?.projects ?? []).filter(({ workspaceKind }) => workspaceKind === "scratch").map(({ id }) => id)),
     [snapshot?.projects],
   );
-  const threadViewsById = useMemo(
-    () => sidebarThreadViewMap(
-      snapshot?.conversations ?? [],
-      snapshot?.activeConversationId ?? null,
-      snapshot?.runs ?? [],
-    ),
-    [
-      snapshot?.activeConversationId,
-      snapshot?.conversations,
-      snapshot?.runs,
-    ],
+  const delegatedApprovals = useMemo(() => delegatedApprovalConversationIds(allConversations), [allConversations]);
+  const ownThreadViewsById = useMemo(
+    () => sidebarThreadViewMap(allConversations, activeConversationId, snapshot?.runs ?? []),
+    [activeConversationId, allConversations, snapshot?.runs],
   );
-  const auroraActivity = useMemo(() => sidebarAuroraActivity(threadViewsById.values()), [threadViewsById]);
+  const threadViewsById = useMemo(
+    () => withDelegatedApprovals(ownThreadViewsById, delegatedApprovals),
+    [delegatedApprovals, ownThreadViewsById],
+  );
+  const auroraActivity = useMemo(() => sidebarAuroraActivity(listedThreadViews(conversations, threadViewsById)), [conversations, threadViewsById]);
   const scopedProjectId = projectScopeId && regularProjects.some(({ id }) => id === projectScopeId) ? projectScopeId : null;
   const tasksNeedYou = useMemo(() => tasksNeedingYou({
     todos: snapshot?.todos,
-    conversations: snapshot?.conversations ?? [],
-    threadViews: threadViewsById,
+    conversations: allConversations,
+    threadViews: ownThreadViewsById,
     projectId: scopedProjectId,
     now: Date.now(),
-  }), [scopedProjectId, snapshot?.conversations, snapshot?.todos, threadViewsById]);
+  }), [allConversations, ownThreadViewsById, scopedProjectId, snapshot?.todos]);
   const activityThreads = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
     return sortSidebarThreadViews(
@@ -406,7 +416,7 @@ function SidebarView({
     visibleWorkConversationIds,
     retainFocusedWorkItem,
   ] = useSidebarWorkIndex({
-    activeConversationId: snapshot?.activeConversationId ?? null,
+    activeConversationId: highlightedConversationId,
     compact,
     doneVisible,
     enabled: true,
@@ -766,7 +776,7 @@ function SidebarView({
     const model = threadViewsById.get(conversation.id)
       ?? sidebarThreadView(conversation, snapshot?.activeConversationId ?? null);
     const project = projectById.get(conversation.projectId);
-    const isActive = snapshot?.activeConversationId === conversation.id && view === "workspace";
+    const isActive = highlightedConversationId === conversation.id && view === "workspace";
     const providerLabel = snapshot?.settings.providerIdentityLabels[conversation.providerId]
       ?? agentRequestProviderName(conversation.providerId);
     const projectLabel = workProjectLabel(project);
@@ -778,7 +788,7 @@ function SidebarView({
     const watcherLink = nestedWork.topLevelWatchers.get(conversation.id);
     const unread = model.unread && (!watcherLink || Boolean(conversation.markedUnreadAt));
     const watcherParent = watcherLink?.watchedConversationId
-      ? conversations.find(({ id }) => id === watcherLink.watchedConversationId)
+      ? allConversations.find(({ id }) => id === watcherLink.watchedConversationId)
       : undefined;
     const accessibleContext = [
       conversation.title,
@@ -915,7 +925,7 @@ function SidebarView({
           link={watcherLinks?.find(({ watcherConversationId }) => watcherConversationId === watcher.id)}
           position={item.position}
           setSize={visibleWorkConversationIds.size}
-          active={snapshot?.activeConversationId === watcher.id && view === "workspace"}
+          active={highlightedConversationId === watcher.id && view === "workspace"}
           statusLabel={statusLabels[model?.status ?? "idle"]}
           menu={{
             open: conversationMenu === watcher.id,

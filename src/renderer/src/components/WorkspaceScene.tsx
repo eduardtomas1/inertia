@@ -323,7 +323,11 @@ function ConversationPane({
       data-pane-owner={owner}
       style={style}
     >
-      <div ref={chatRef} className="conversation-pane-chat">
+      <div
+        ref={chatRef}
+        className="conversation-pane-chat"
+        inert={tools?.panel.maximized && tools.panel.visible !== false ? true : undefined}
+      >
         {detachedChat
           ? <DetachedConversationPlaceholder {...detachedChat} />
           : detailState

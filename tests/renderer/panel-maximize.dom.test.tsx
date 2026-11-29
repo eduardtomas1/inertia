@@ -194,3 +194,52 @@ describe("maximized panel in the workspace", () => {
     expect(column).not.toHaveAttribute("inert");
   });
 });
+
+describe("maximized stacked panel in a split chat", () => {
+  it("makes only the maximized split chat's transcript inert", async () => {
+    const noop = (): void => undefined;
+    const paneTools = (maximized: boolean) => ({
+      activeTool: "changes",
+      panel: {
+        surfaces: ["changes"], activeSurface: "changes", visible: true, presentation: "stacked", maximized,
+        onActivateSurface: noop, onOpenSurface: noop, onCloseSurface: noop, onToggleMaximize: noop,
+      },
+      terminal: { visible: false }, terminalKey: "key",
+      changes: {}, historicalDiff: null,
+    }) as unknown as WorkspaceToolScene;
+    const pane = (owner: "primary" | "secondary", maximized: boolean) => ({
+      owner, conversationId: owner, title: owner, projectName: "Project", project: null,
+      toolsOpen: true, onToggleTools: noop, terminalOpen: false, onToggleTerminal: noop,
+      scene: { detailState: null, chat: {} as WorkspaceSceneProps["chat"], resizeHandle: null, tools: paneTools(maximized) },
+    });
+    const scene = (maximized: boolean): React.JSX.Element => (
+      <WorkspaceScene view="workspace" settings={{} as WorkspaceSceneProps["settings"]}
+        detailState={null} chat={{} as WorkspaceSceneProps["chat"]} resizeHandle={null} tools={null}
+        splitScene={{
+          layout: { axis: "columns", ratio: 50, first: { owner: "primary" }, second: { owner: "secondary" } },
+          panes: [pane("primary", false), pane("secondary", maximized)] as never,
+          onLayoutChange: noop, onClosePane: noop,
+        }} />
+    );
+    const view = render(scene(false));
+    const chats = async () => {
+      await screen.findAllByRole("main", { hidden: true });
+      return {
+        primary: view.container.querySelector('[data-pane-owner="primary"] > .conversation-pane-chat')!,
+        secondary: view.container.querySelector('[data-pane-owner="secondary"] > .conversation-pane-chat')!,
+      };
+    };
+    expect((await chats()).secondary).not.toHaveAttribute("inert");
+    view.rerender(scene(true));
+    const after = await chats();
+    expect(after.secondary).toHaveAttribute("inert");
+    expect(after.primary).not.toHaveAttribute("inert");
+  });
+
+  it("fills the pane with the panel and hides that pane's chat", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync("src/renderer/src/components/WorkspacePanelMaximize.css", "utf8");
+    expect(css).toContain(".conversation-pane-workspace > .workspace-panel.is-maximized:not([hidden]) {\n  height: auto;\n  flex: 1 1 auto;\n}");
+    expect(css).toContain(".conversation-pane-workspace:has(> .workspace-panel.is-maximized:not([hidden])) > :is(.conversation-pane-chat,");
+  });
+});

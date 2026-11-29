@@ -183,3 +183,23 @@ it("gives a pinned split chat its own lineage with the task controls and the pan
   expect(chat.lineage!.openAgent).toBe(chat.delegatedAgentOpener!.openAgent);
   expect(chat.lineage!.run).toBe(chat.onDelegationCommand);
 });
+
+it("lets a pinned split chat maximize its stacked panel over its own chat and restore it", () => {
+  const hook = renderHook(() => {
+    const primaryLayout = useConversationPaneLayout(primary.id);
+    return useSplitPaneScenes({
+      split, shared, visible: true, conversation: primary, project, primaryLayout,
+      openConversationInWindow: vi.fn(), openPrimaryWorkspaceRunPreview: vi.fn(), openInMainView: vi.fn(() => true),
+    });
+  });
+  const pane = () => hook.result.current.splitScene!.panes.find((entry) => entry.owner === "secondary")!;
+  act(() => pane().onToggleTools());
+  const tools = () => pane().scene!.tools!;
+  expect(tools().panel.maximized).toBe(false);
+  expect(pane().scene!.resizeHandle).not.toBeNull();
+  act(() => tools().panel.onToggleMaximize!());
+  expect(tools().panel.maximized).toBe(true);
+  expect(pane().scene!.resizeHandle).toBeNull();
+  act(() => tools().panel.onToggleMaximize!());
+  expect(tools().panel.maximized).toBe(false);
+});

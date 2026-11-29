@@ -907,7 +907,7 @@ export function createWorkspaceSceneModel({
       onCreateConversationInIsolatedWorktree: () =>
         actions.createConversation(project, { kind: "isolated-worktree" }),
     } : null,
-    resizeHandle: project && toolsVisible && !globalChatActive && !sheetPanel && !(panelState.maximized && !stackedTools) ? {
+    resizeHandle: project && toolsVisible && !globalChatActive && !sheetPanel && !panelState.maximized ? {
       label: "Resize workspace tools",
       controls: "workspace-content",
       containerRef: workspaceBodyRef,
@@ -947,7 +947,8 @@ export function createWorkspaceSceneModel({
         onCloseSurface: layout.closeSurface,
         onMoveSurface: layout.moveSurface,
         onClosePanel: layout.toggleWorkspaceTools,
-        ...(stackedTools ? {} : { maximized: panelState.maximized === true, onToggleMaximize: layout.toggleMaximized }),
+        maximized: panelState.maximized === true,
+        onToggleMaximize: layout.toggleMaximized,
       },
       usage: {
         usage: environmentSummary.usage,

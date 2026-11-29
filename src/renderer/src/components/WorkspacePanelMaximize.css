@@ -17,3 +17,12 @@
   right: 12px;
   width: min(440px, calc(100% - 24px));
 }
+
+.conversation-pane-workspace > .workspace-panel.is-maximized:not([hidden]) {
+  height: auto;
+  flex: 1 1 auto;
+}
+
+.conversation-pane-workspace:has(> .workspace-panel.is-maximized:not([hidden])) > :is(.conversation-pane-chat, .watcher-dock, .watcher-dock-scrim, .watcher-dock-resize-handle, .workspace-tools-resize-handle) {
+  display: none;
+}

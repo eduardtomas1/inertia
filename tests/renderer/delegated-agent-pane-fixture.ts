@@ -166,6 +166,10 @@ export function setupPane(child: Partial<ConversationShell> = {}, options: {
     updateConversationById: vi.fn(async () => undefined),
   };
   const hostTools = { openTurnDiff: vi.fn(), compareTurnArtifacts: vi.fn(), openTurnFile: vi.fn() };
+  const listeners = new Set<(event: ServerEvent) => void>();
+  const emit = (event: ServerEvent): void => {
+    for (const listener of Array.from(listeners)) listener(event);
+  };
   const openDelegatedAgent = vi.fn((_conversationId: string, _intent: string) => true);
   const dropDelegatedAgent = vi.fn();
   const host = {
@@ -181,7 +185,10 @@ export function setupPane(child: Partial<ConversationShell> = {}, options: {
           ? { ...snapshot(child), conversations: snapshot(child).conversations.filter(({ id }) => id !== childId) }
           : snapshot(child),
         status: "online",
-        subscribe: () => () => undefined,
+        subscribe: (listener: (event: ServerEvent) => void) => {
+          listeners.add(listener);
+          return () => { listeners.delete(listener); };
+        },
         sendCommand,
         ...(options.pending ? {
           pendingInteractions: { approvals: () => options.pending!.approvals, inputs: () => options.pending!.inputs },
@@ -208,5 +215,5 @@ export function setupPane(child: Partial<ConversationShell> = {}, options: {
     paneOwner: "primary",
     host: { get: () => host, subscribe: () => () => undefined },
   } as unknown as DelegatedAgentPaneProps;
-  return { props, host, requests, sent, actions, hostTools, openDelegatedAgent, dropDelegatedAgent, request };
+  return { props, host, requests, sent, actions, hostTools, openDelegatedAgent, dropDelegatedAgent, request, emit };
 }

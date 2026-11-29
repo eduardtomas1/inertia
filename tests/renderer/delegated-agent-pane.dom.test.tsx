@@ -36,6 +36,9 @@ vi.mock("../../src/renderer/src/components/ChatWorkspace", () => ({
 }));
 
 import { DelegatedAgentPane } from "../../src/renderer/src/components/delegated-agents/DelegatedAgentPane";
+import { enqueueRuntimePrompt } from "../../src/renderer/src/components/composer/runtimeQueueClient";
+import type { ChatAttachment, TurnRequestContext } from "../../src/shared/contracts";
+import { messageQueueResultSchema } from "../../src/shared/queued-messages";
 import { approval, childId, parentId, projectId, setupPane } from "./delegated-agent-pane-fixture";
 
 const setup = setupPane;
@@ -169,21 +172,70 @@ describe("embedded delegated agent pane", () => {
     expect(screen.getByRole("button", { name: "Parent branch" })).toBeEnabled();
   });
 
-  it("passes queue commands and attachments through for the child", async () => {
+  it("queues, steers and compacts through the child with its attachments and context, never activating it", async () => {
     const { props, actions } = setup();
     render(<DelegatedAgentPane {...props} />);
     await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
     const latest = chatProps.at(-1)!;
-    const queued = { type: "message.queue.get", payload: { conversationId: childId } } as const;
+    actions.runQueueCommand.mockImplementation(async (command: { type: string; payload: { conversationId: string; id: string; content: string } }) =>
+      messageQueueResultSchema.parse({
+        kind: "message.queue",
+        conversationId: command.payload.conversationId,
+        entries: [],
+        receipt: {
+          id: command.payload.id, conversationId: command.payload.conversationId, content: command.payload.content,
+          attachments: [], state: "waiting", createdAt: "2026-11-29T10:00:00.000Z", error: null, turnId: null, userMessageId: null,
+        },
+        revision: 1,
+      }));
     await act(async () => {
-      await latest.onQueueCommand?.(queued as never);
+      await enqueueRuntimePrompt(latest.onQueueCommand!, latest.conversation!.id, "Queue the release notes", []);
     });
-    expect(actions.runQueueCommand).toHaveBeenCalledExactlyOnceWith(queued);
-    const attachment = { id: "attachment-1" } as never;
+    expect(actions.runQueueCommand).toHaveBeenCalledExactlyOnceWith({
+      type: "message.queue.enqueue",
+      payload: { conversationId: childId, id: expect.any(String), content: "Queue the release notes", attachments: [] },
+    });
+
+    const attachment: ChatAttachment = { id: "attachment-1", name: "shot.png", path: "/workspace/shot.png", mimeType: "image/png", size: 12 };
+    const context = { fileReferences: [{ path: "CHANGELOG.md" }] } as TurnRequestContext;
     await act(async () => {
-      await latest.onSendMessage("Steer with this file", [attachment], undefined);
+      await latest.onSendMessage("Steer with this file", [attachment], context);
     });
-    expect(actions.sendMessageToConversation).toHaveBeenLastCalledWith(childId, "Steer with this file", [attachment], undefined, false);
+    expect(actions.sendMessageToConversation).toHaveBeenLastCalledWith(childId, "Steer with this file", [attachment], context, false);
+
+    const compacted = { compacted: true } as never;
+    actions.compactAndSendToConversation.mockResolvedValueOnce(compacted);
+    let result: unknown;
+    await act(async () => {
+      result = await latest.onCompactAndSendMessage!("Compact, then send", [attachment], context);
+    });
+    expect(actions.compactAndSendToConversation).toHaveBeenCalledExactlyOnceWith(childId, "Compact, then send", [attachment], context, false);
+    expect(result).toBe(compacted);
+  });
+
+  it("streams the child's turn into its own pane without rendering the parent", async () => {
+    const { props, host, emit } = setup({ status: "running" }, { ready: {} });
+    let parentRenders = 0;
+    function Parent(): React.JSX.Element {
+      parentRenders += 1;
+      return <p>{host.shared.busyAction ?? "Parent idle"}</p>;
+    }
+    render(<><Parent /><DelegatedAgentPane {...props} /></>);
+    await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    await waitFor(() => expect(chatProps.at(-1)!.conversation?.id).toBe(childId));
+    const rendersBefore = parentRenders;
+    const run = { conversationId: childId, runId: "child-run", turnId: "child-turn" };
+    act(() => {
+      emit({ type: "agent.started", ...run });
+      emit({ type: "agent.text", ...run, text: "Checking the changelog " });
+      emit({ type: "agent.text", ...run, text: "links one by one." });
+      emit({ type: "agent.text", conversationId: parentId, runId: "parent-run", turnId: "parent-turn", text: "Parent words." });
+    });
+    await waitFor(() => expect(JSON.stringify(chatProps.at(-1)!.streaming?.getSnapshot())).toContain("Checking the changelog links one by one."));
+    expect(JSON.stringify(chatProps.at(-1)!.streaming?.getSnapshot())).not.toContain("Parent words.");
+    expect(parentRenders).toBe(rendersBefore);
+    expect(host.shared.setBusyAction).not.toHaveBeenCalled();
+    expect(host.shared.setActionError).not.toHaveBeenCalled();
   });
 
   it("hands the child its own lineage, with its task runner and the hosting parent's opener for grandchildren", async () => {

@@ -9,7 +9,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { Bot, Check, ChevronDown, Maximize2, Minimize2, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Maximize2, Minimize2, Plus, X } from "lucide-react";
+import { DelegatedAgentIcon } from "./orchestration/DelegatedAgentIcon";
 import { surfaceIcons } from "./workspacePanelIcons";
 import { prefetchWorkspaceTool } from "./lazySurfaceLoaders";
 import type { WorkspacePanelSurface, WorkspacePanelTab } from "./workspacePanelTypes";
@@ -145,8 +146,16 @@ export function WorkspacePanel({
   };
   const surfaceLabel = (surface: WorkspacePanelSurface): string =>
     isRightPanelSurface(surface) ? RIGHT_PANEL_SURFACE_META[surface].label : agentView(surface)?.title ?? "Agent";
-  const surfaceIcon = (surface: WorkspacePanelSurface): React.JSX.Element =>
-    isRightPanelSurface(surface) ? surfaceIcons[surface] : <Bot size={14} aria-hidden="true" />;
+  const surfaceIcon = (surface: WorkspacePanelSurface): React.JSX.Element => {
+    if (isRightPanelSurface(surface)) return surfaceIcons[surface];
+    const agent = agentView(surface);
+    return (
+      <span className="delegated-agent-tab-icon" aria-hidden="true">
+        <DelegatedAgentIcon providerId={agent?.providerId ?? ""} size={14} />
+        <span className="delegated-agent-tab-dot" data-agent-status={agent?.status ?? "idle"} />
+      </span>
+    );
+  };
   const prefetchSurface = (surface: WorkspacePanelSurface): void => {
     if (isRightPanelSurface(surface)) prefetchWorkspaceTool(surface);
     else delegatedAgents?.onPrefetch?.();
@@ -470,7 +479,6 @@ export function WorkspacePanel({
                     onClick={() => activateSurface(surface, true)}
                   >
                     {surfaceIcon(surface)}
-                    {agent && <span className="delegated-agent-tab-dot" data-agent-status={agent.status} aria-hidden="true" />}
                     <span className="panel-tab-label" data-text={label}>{label}</span>
                     {badge > 0 && <span className="workspace-panel-badge" aria-hidden="true">{badge}</span>}
                   </button>

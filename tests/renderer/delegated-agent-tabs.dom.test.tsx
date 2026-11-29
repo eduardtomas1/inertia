@@ -20,7 +20,7 @@ const childA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const childB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 const conversations = [
-  { id: childA, title: "Fix Private Connect pairing", latestTurn: { status: "running" }, pendingApproval: false, pendingInput: false },
+  { id: childA, title: "Fix Private Connect pairing", providerId: "codex", latestTurn: { status: "running" }, pendingApproval: false, pendingInput: false },
   { id: childB, title: "Review B", latestTurn: { status: "running" }, pendingApproval: true, pendingInput: false },
 ] as unknown as ConversationShell[];
 
@@ -72,7 +72,8 @@ describe("delegated agent tabs", () => {
     expect(running).toHaveAttribute("aria-selected", "true");
     expect(running).toHaveAttribute("title", "Fix Private Connect pairing");
     expect(running.closest(".panel-tab")).toHaveClass("is-delegated-agent");
-    expect(running.querySelector("svg.lucide-bot")).not.toBeNull();
+    expect(running.querySelector('.delegated-agent-tab-icon .provider-brand-icon[data-provider-id="codex"]')).not.toBeNull();
+    expect(running.querySelector("svg.lucide-bot")).toBeNull();
     expect(running.querySelector(".delegated-agent-tab-dot")).toHaveAttribute("data-agent-status", "running");
     expect(screen.getByRole("tab", { name: "Review B, needs approval" }).querySelector(".delegated-agent-tab-dot"))
       .toHaveAttribute("data-agent-status", "waiting");
@@ -123,6 +124,7 @@ describe("delegated agent tabs", () => {
       .toHaveAttribute("data-agent-status", "waiting");
     const pending = screen.getByRole("tab", { name: "Agent" });
     expect(pending.querySelector(".delegated-agent-tab-dot")).toHaveAttribute("data-agent-status", "idle");
+    expect(pending.querySelector(".delegated-agent-tab-icon [data-provider-icon-fallback]")).not.toBeNull();
     conversations.pop();
   });
 

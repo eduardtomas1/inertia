@@ -7,12 +7,13 @@ export type DelegatedAgentTabState = "running" | "approval" | "input" | null;
 
 export interface DelegatedAgentTabView {
   title: string;
+  providerId: string | null;
   status: DelegatedAgentStatus;
   state: DelegatedAgentTabState;
 }
 
 export type DelegatedAgentTabShell = Pick<ConversationShell, "id" | "title">
-  & Partial<Pick<ConversationShell, "latestTurn" | "pendingApproval" | "pendingInput">>;
+  & Partial<Pick<ConversationShell, "providerId" | "latestTurn" | "pendingApproval" | "pendingInput">>;
 
 const STATE_LABELS: Record<Exclude<DelegatedAgentTabState, null>, string> = {
   running: "running",
@@ -21,7 +22,7 @@ const STATE_LABELS: Record<Exclude<DelegatedAgentTabState, null>, string> = {
 };
 
 export function delegatedAgentTabView(shell: DelegatedAgentTabShell | null): DelegatedAgentTabView {
-  if (!shell) return { title: "Agent", status: "idle", state: null };
+  if (!shell) return { title: "Agent", providerId: null, status: "idle", state: null };
   const status = delegatedAgentStatus({
     latestTurn: shell.latestTurn ?? null,
     pendingApproval: shell.pendingApproval ?? false,
@@ -34,7 +35,7 @@ export function delegatedAgentTabView(shell: DelegatedAgentTabShell | null): Del
       : shell.latestTurn?.status === "waiting-for-approval"
         ? "approval"
         : status === "running" ? "running" : null;
-  return { title: shell.title.trim() || "Agent", status, state };
+  return { title: shell.title.trim() || "Agent", providerId: shell.providerId ?? null, status, state };
 }
 
 export function delegatedAgentTabLabel(view: DelegatedAgentTabView): string {

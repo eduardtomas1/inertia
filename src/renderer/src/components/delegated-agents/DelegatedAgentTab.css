@@ -12,10 +12,25 @@
   max-width: min(144px, 100%);
 }
 
+.delegated-agent-tab-icon {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  transition: opacity var(--dur-fast) var(--ease-fade);
+}
+
+.panel-tab:is(:hover, :has(:focus-visible)) > [role="tab"] > .delegated-agent-tab-icon {
+  opacity: 0;
+}
+
+.panel-tab[data-compact] > [role="tab"] > .delegated-agent-tab-icon {
+  display: none;
+}
+
 .delegated-agent-tab-dot {
   position: absolute;
-  top: calc(50% - 9px);
-  left: 19px;
+  top: -2px;
+  right: -2px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -35,11 +50,6 @@
 
 .delegated-agent-tab-dot[data-agent-status="failed"] {
   background: var(--status-failed);
-}
-
-.panel-tab:is(:hover, :has(:focus-visible)) .delegated-agent-tab-dot,
-.panel-tab[data-compact] .delegated-agent-tab-dot {
-  opacity: 0;
 }
 
 @media (forced-colors: active) {

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { ChatDetailsMode } from "./chatDetailsState";
 
 export const CHAT_DETAILS_CARD_WIDTH = 280;
@@ -91,11 +91,26 @@ export function chatDetailsPanelOpen(header: HTMLElement | null): boolean {
   return Boolean(frame && (frame.classList.contains("has-right-panel") || frame.classList.contains("has-right-sheet")));
 }
 
+const INITIAL_PLACEMENT: ChatDetailsPlacement = { mode: "popover", top: 0, right: CHAT_DETAILS_CARD_GAP, maxHeight: 0 };
+const lastPlacements = new WeakMap<HTMLElement, ChatDetailsPlacement>();
+
 export function useChatDetailsPlacement(
   headerRef: RefObject<HTMLElement | null>,
   onChange?: (change: ChatDetailsPlacementChange) => void,
 ): ChatDetailsPlacement {
-  const [placement, setPlacement] = useState<ChatDetailsPlacement>({ mode: "popover", top: 0, right: CHAT_DETAILS_CARD_GAP, maxHeight: 0 });
+  const [placement, setPlacementState] = useState<ChatDetailsPlacement>(() => {
+    const header = headerRef.current;
+    if (!header) return INITIAL_PLACEMENT;
+    return lastPlacements.get(header) ?? measureChatDetailsPlacement(header, window.innerHeight);
+  });
+  const setPlacement = useCallback((update: (state: ChatDetailsPlacement) => ChatDetailsPlacement) => {
+    setPlacementState((state) => {
+      const next = update(state);
+      const header = headerRef.current;
+      if (header) lastPlacements.set(header, next);
+      return next;
+    });
+  }, [headerRef]);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   useLayoutEffect(() => {
@@ -154,6 +169,6 @@ export function useChatDetailsPlacement(
       columnObserver?.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [headerRef]);
+  }, [headerRef, setPlacement]);
   return placement;
 }

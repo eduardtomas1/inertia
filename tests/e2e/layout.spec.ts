@@ -1,5 +1,6 @@
 // @inertia-e2e-resource isolated
 import { expect, test, type Locator, type TestInfo } from "@playwright/test";
+import { closeChatDetails, expectDockedLaneClearsCard } from "./support/chat-details";
 
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { ensureWorkspaceTools, openTerminalDock, rightPanelToggle, selectWorkspaceTool } from "./support/workspace-tools";
@@ -215,6 +216,7 @@ test("collapses and restores both workspace sides without losing layout", async 
     .map(([, value]) => JSON.parse(value)))).toEqual([
       expect.objectContaining({ isOpen: false, activeSurfaceId: "files", surfaces: expect.arrayContaining(["files"]) }),
     ]);
+  await closeChatDetails(page);
   const readingCanvas = await page.evaluate(() => {
     const workspaceBody = document.querySelector<HTMLElement>(".workspace-body");
     const chat = document.querySelector<HTMLElement>(".chat-workspace");
@@ -238,6 +240,15 @@ test("collapses and restores both workspace sides without losing layout", async 
   expect(readingCanvas?.hasTools).toBe(false);
   expect(readingCanvas?.chatBackground).toBe(readingCanvas?.canvasBackground);
   expect(Math.abs((readingCanvas?.chatCenter ?? 0) - (readingCanvas?.turnCenter ?? 0))).toBeLessThanOrEqual(1);
+  await expectDockedLaneClearsCard(page);
+  await closeChatDetails(page);
+  await expect.poll(() => page.evaluate(() => {
+    const chat = document.querySelector<HTMLElement>(".chat-workspace")!.getBoundingClientRect();
+    const turn = [...document.querySelectorAll<HTMLElement>(".response-turn")].find((item) => item.getBoundingClientRect().height > 0)
+      ?? document.querySelector<HTMLElement>(".empty-thread");
+    const turnBox = turn!.getBoundingClientRect();
+    return Math.round(Math.abs((chat.left + chat.width / 2) - (turnBox.left + turnBox.width / 2)));
+  })).toBeLessThanOrEqual(1);
   await page.reload();
   await page.locator('.app-shell[data-connection-status="online"]').waitFor();
   await expect(toolsToggle).toHaveAttribute("aria-pressed", "false");

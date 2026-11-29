@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen, within } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { RuntimeComposerQueuedActions } from "../../src/renderer/src/components/composer/RuntimeComposerQueuedActions";
 import type { QueueCommandRunner } from "../../src/renderer/src/components/composer/runtimeQueueClient";
@@ -26,7 +26,7 @@ describe("the composer queue across turn status changes", () => {
     const summary = renderHook(() => useRuntimeQueueSummary(conversationId));
     const list = await screen.findByRole("list", { name: "Queued messages" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
-    expect(followUps.result.current).toEqual([followUp.userMessageId]);
+    await waitFor(() => expect(followUps.result.current).toEqual([followUp.userMessageId]));
     expect(summary.result.current.held).toBe(true);
 
     view.rerender(<RuntimeComposerQueuedActions {...props} latestTurnStatus="completed" />);

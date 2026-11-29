@@ -176,6 +176,41 @@ describe("in-place queued message editing in Composer", () => {
     expect(screen.queryByRole("region", { name: "Editing queued message" })).toBeNull();
   });
 
+  it("releases a staged upload when the edit is cancelled the moment the upload appears", async () => {
+    const current = conversation("80808080-8080-4080-8080-808080808083");
+    const stagedImg = makeAttachment("83838383-8383-4383-8383-838383838383", "new.png");
+    const item = makeEntry(current.id, 1, { content: "Check image", editRevision: 3 });
+    const onReleaseAttachment = vi.fn(async () => undefined);
+    const run = vi.fn<QueueCommandRunner>(async (): Promise<MessageQueueResult> =>
+      ({ kind: "message.queue", conversationId: current.id, entries: [item], receipt: null }));
+    render(
+      <Composer
+        {...composerProps(current, {
+          running: true,
+          latestTurn: runningTurn,
+          onQueueCommand: run,
+          onReleaseAttachment,
+          onImportAttachments: async () => makeLease([stagedImg]),
+        })}
+      />,
+    );
+    const input = screen.getByRole("textbox", { name: "Message" });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit queued message" }, { timeout: 5_000 }));
+    const banner = screen.getByRole("region", { name: "Editing queued message" });
+    const cancelled = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (!screen.queryByRole("button", { name: "Remove attachment new.png" })) return;
+        observer.disconnect();
+        fireEvent.click(within(banner).getByRole("button", { name: "Cancel" }));
+        resolve();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    fireEvent.paste(input, { clipboardData: { files: [new File(["png"], "new.png", { type: "image/png" })] } });
+    await cancelled;
+    await waitFor(() => expect(onReleaseAttachment).toHaveBeenCalledExactlyOnceWith(stagedImg.id));
+  });
+
   it("shows Discard when cleared and removes the queued item", async () => {
     const current = conversation("80808080-8080-4080-8080-808080808083");
     const item = makeEntry(current.id, 1, { content: "Clear me" });

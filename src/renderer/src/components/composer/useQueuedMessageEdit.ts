@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -184,7 +185,7 @@ export function useQueuedMessageEdit({
   dirtyRef.current = dirty;
 
   // Track newly staged uploads added through any attachment entry point while editing.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!session) return;
     for (const attachment of attachments) {
       if (!session.originalAttachmentIds.has(attachment.id)) {

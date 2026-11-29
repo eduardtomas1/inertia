@@ -92,17 +92,49 @@ export function detachedContextRequestShareable(
  * Provider/model catalog data remains available for the chat composer, while
  * unrelated workspace identities and global mutation surfaces are removed.
  */
-function detachedChildShell(
-  conversation: AppSnapshot["conversations"][number],
-): AppSnapshot["conversations"][number] {
-  return { ...conversation, providerSessionId: null, continuationIdentity: null, worktreePath: null };
+type DetachedShell = AppSnapshot["conversations"][number];
+type DetachedLatestTurn = NonNullable<DetachedShell["latestTurn"]>;
+
+function detachedChildTurn(conversationId: string, turn: DetachedLatestTurn): DetachedLatestTurn {
+  const placeholder = `detached-child-${conversationId}`;
+  return {
+    id: placeholder,
+    runId: placeholder,
+    status: turn.status,
+    providerId: turn.providerId,
+    harnessId: turn.harnessId,
+    backendProfileId: turn.backendProfileId,
+    modelSelection: { ...turn.modelSelection, providerOptions: {} },
+    continuationIdentity: {
+      harnessId: turn.continuationIdentity.harnessId,
+      backendProfileId: turn.continuationIdentity.backendProfileId,
+      backendConfigurationRevision: turn.continuationIdentity.backendConfigurationRevision,
+      modelIdentity: null,
+      endpointIdentity: null,
+    },
+    model: turn.model,
+    reasoningEffort: turn.reasoningEffort,
+    requestedAt: turn.requestedAt,
+    startedAt: turn.startedAt,
+    completedAt: turn.completedAt,
+    terminalReason: null,
+    updatedAt: turn.updatedAt,
+  };
 }
 
-function delegatedChildOf(
-  conversation: AppSnapshot["conversations"][number],
-  parentConversationId: string,
-): boolean {
-  return conversation.delegatedFrom?.parentConversationId === parentConversationId;
+function detachedChildShell(conversation: DetachedShell): DetachedShell {
+  return {
+    ...conversation,
+    providerSessionId: null,
+    continuationIdentity: null,
+    worktreePath: null,
+    latestTurn: conversation.latestTurn ? detachedChildTurn(conversation.id, conversation.latestTurn) : null,
+  };
+}
+
+function delegatedChildOf(conversation: DetachedShell, parentConversationId: string): boolean {
+  return conversation.id !== parentConversationId
+    && conversation.delegatedFrom?.parentConversationId === parentConversationId;
 }
 
 export function projectDetachedChatSnapshot(
@@ -123,7 +155,7 @@ export function projectDetachedChatSnapshot(
     projects: project ? [project] : [],
     conversations: conversation
       ? [conversation, ...snapshot.conversations
-        .filter((candidate) => delegatedChildOf(candidate, conversationId))
+        .filter((candidate) => delegatedChildOf(candidate, conversationId) && candidate.projectId === conversation.projectId)
         .map(detachedChildShell)]
       : [],
     runs: snapshot.runs.filter(

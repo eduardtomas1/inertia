@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { AppSnapshot, ClientCommand, RuntimeSequencedFrame } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts/app";
+import { parseServerEvent } from "../../src/shared/contracts/server-event-schema";
+import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import {
   projectDetachedChatSnapshot,
   projectRuntimeFrameForAuthority,
@@ -25,16 +27,35 @@ const sync = { runtimeGeneration: "33333333-3333-4333-8333-333333333333", latest
 
 type Shell = AppSnapshot["conversations"][number];
 
-function shell(id: string, title: string, parentConversationId?: string): Shell {
+const SECRETS = ["https://internal-endpoint.invalid/v1", "a".repeat(64), "gpt-5-secret-identity", "Internal child failure stderr",
+  "run-child-secret", "turn-child-secret", "fast-mode-secret"];
+
+function latestTurn(): NonNullable<Shell["latestTurn"]> {
+  const modelSelection = { ...providerNativeModelSelection({ providerId: "codex", modelId: "gpt-5" }), providerOptions: { fastMode: "fast-mode-secret" } };
   return {
-    id, projectId: PROJECT, title, providerId: "codex",
-    modelSelection: { harnessId: "codex", backendProfileId: "codex-local", backendConfigurationRevision: "builtin",
-      modelId: "gpt-5", reasoningEffort: null, providerOptions: {}, capabilities: [] },
-    continuationIdentity: { kind: "secret-continuation" }, model: "gpt-5", reasoningEffort: "", interactionMode: "build",
+    id: "turn-child-secret", runId: "run-child-secret", status: "failed",
+    runState: { phase: "settled", outcome: "failed" } as never,
+    providerId: "codex", harnessId: modelSelection.harnessId, backendProfileId: modelSelection.backendProfileId, modelSelection,
+    continuationIdentity: {
+      harnessId: modelSelection.harnessId, backendProfileId: modelSelection.backendProfileId,
+      backendConfigurationRevision: modelSelection.backendConfigurationRevision,
+      modelIdentity: "gpt-5-secret-identity", endpointIdentity: "https://internal-endpoint.invalid/v1",
+      providerCompatibilityToken: "a".repeat(64),
+    },
+    model: "gpt-5", reasoningEffort: "", requestedAt: "2026-01-01T00:00:00.000Z", startedAt: "2026-01-01T00:00:01.000Z",
+    completedAt: "2026-01-01T00:13:00.000Z", terminalReason: "Internal child failure stderr", updatedAt: "2026-01-01T00:13:00.000Z",
+  };
+}
+
+function shell(id: string, title: string, parentConversationId?: string): Shell {
+  const modelSelection = providerNativeModelSelection({ providerId: "codex", modelId: "gpt-5" });
+  return {
+    id, projectId: PROJECT, title, providerId: "codex", modelSelection,
+    continuationIdentity: null, model: "gpt-5", reasoningEffort: "", interactionMode: "build",
     accessMode: "supervised", status: "running", attentionKind: null, branch: "feature/cache", worktreePath: `/worktrees/${id}`,
     providerSessionId: `session-${id}`, archivedAt: null, settledAt: null, completedAt: null, lastViewedAt: null,
     pinnedAt: null, snoozedUntil: null, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
-    latestTurn: null, pendingApproval: true, pendingInput: false,
+    latestTurn: parentConversationId ? latestTurn() : null, pendingApproval: true, pendingInput: false,
     ...(parentConversationId ? { delegatedFrom: { parentConversationId } } : {}),
   } as unknown as Shell;
 }
@@ -95,11 +116,25 @@ describe("detached parent windows and their delegated children", () => {
     expect(JSON.stringify(projected)).not.toContain(GRANDCHILD);
     expect(JSON.stringify(projected)).not.toContain(OTHER_CHILD);
     expect(JSON.stringify(projected)).not.toContain(`session-${CHILD}`);
+    for (const secret of SECRETS) expect(JSON.stringify(projected), secret).not.toContain(secret);
+    expect(child.latestTurn).toMatchObject({ status: "failed", startedAt: "2026-01-01T00:00:01.000Z",
+      completedAt: "2026-01-01T00:13:00.000Z", providerId: "codex", model: "gpt-5", terminalReason: null,
+      modelSelection: { modelId: "gpt-5" } });
+    expect(() => parseServerEvent({ type: "conversation.shell.updated", conversation: child, runs: [] })).not.toThrow();
+  });
+
+  it("never lists a malformed self-parented or cross-project row", () => {
+    const current = snapshot();
+    current.conversations.push({ ...shell(OTHER_CHILD, "Self parented", PARENT), id: PARENT } as Shell);
+    current.conversations.push({ ...shell("ffffffff-ffff-4fff-8fff-ffffffffffff", "Other project child", PARENT), projectId: "other-project" });
+    expect(projectDetachedChatSnapshot(current, PARENT).conversations.map(({ id }) => id)).toEqual([PARENT, CHILD]);
   });
 
   it("forwards live shell updates of direct children only, without their runs", () => {
     const frame = (conversation: Shell) => projectRuntimeFrameForAuthority(shellFrame(conversation), { conversationIds: [PARENT] }, authority);
-    expect(frame(shell(CHILD, "Renamed probe", PARENT))).toMatchObject({
+    const live = frame(shell(CHILD, "Renamed probe", PARENT));
+    for (const secret of SECRETS) expect(JSON.stringify(live), secret).not.toContain(secret);
+    expect(live).toMatchObject({
       type: "runtime.event",
       event: { type: "conversation.shell.updated", runs: [],
         conversation: { id: CHILD, title: "Renamed probe", providerSessionId: null, worktreePath: null, continuationIdentity: null } },

@@ -15,6 +15,7 @@ import { projectNameFromPath } from "../lib/format";
 import { resultEvent, type CommandWithoutId, type ResultEvent } from "../lib/runtimeCommands";
 import { IconButton, LoadingMark } from "./ui";
 import "./ScheduledTasksView.css";
+import { isListedConversation } from "@shared/conversation-listing";
 
 export interface ScheduledTasksViewProps {
   snapshot: AppSnapshot | null;
@@ -246,8 +247,9 @@ export function ScheduledTasksView({
   }, [projectsById]);
 
   const projectConversations = useMemo(
-    () => draft.projectId ? conversations.filter((c) => c.projectId === draft.projectId && c.archivedAt === null) : [],
-    [conversations, draft.projectId],
+    () => draft.projectId ? conversations.filter((c) => c.projectId === draft.projectId && c.archivedAt === null
+      && (isListedConversation(c) || c.id === draft.boundConversationId)) : [],
+    [conversations, draft.boundConversationId, draft.projectId],
   );
 
   const patchDraft = useCallback((patch: Partial<FormDraft>): void => {

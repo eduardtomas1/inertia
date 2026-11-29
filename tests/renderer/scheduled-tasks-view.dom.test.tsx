@@ -611,3 +611,38 @@ describe("ScheduledTasksView", () => {
     });
   });
 });
+
+describe("ScheduledTasksView and delegated agent chats", () => {
+  const childId = "50000000-0000-4000-8000-000000000005";
+  const delegatedSnapshot = () => snapshot([], {
+    conversations: [
+      conversation({ id: childId, projectId: firstProjectId, title: "Delegated cache probe",
+        delegatedFrom: { parentConversationId: conversationId } }),
+      conversation({ id: conversationId, projectId: firstProjectId, title: "Daily ops thread" }),
+    ],
+  });
+
+  it("offers and preselects listed chats only for a specific chat target", async () => {
+    const user = userEvent.setup();
+    mountView([], { snapshot: delegatedSnapshot() });
+    await waitFor(() => { expect(screen.getByText("No scheduled tasks yet")).toBeVisible(); });
+    await user.click(screen.getByRole("button", { name: "New schedule" }));
+    await user.selectOptions(screen.getByLabelText("Thread target"), "specific");
+    const chat = screen.getByLabelText("Chat") as HTMLSelectElement;
+    expect([...chat.options].map(({ textContent }) => textContent)).toEqual(["Daily ops thread"]);
+    expect(chat.value).toBe(conversationId);
+  });
+
+  it("keeps a delegated chat a schedule is already bound to while editing it", async () => {
+    const user = userEvent.setup();
+    mountView([{ task: makeTask({ title: "Bound to a child", boundConversationId: childId }), recentRuns: [] }],
+      { snapshot: delegatedSnapshot() });
+    await waitFor(() => { expect(screen.getByRole("heading", { name: "Bound to a child" })).toBeVisible(); });
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const chat = screen.getByLabelText("Chat") as HTMLSelectElement;
+    expect(chat.value).toBe(childId);
+    expect([...chat.options].map(({ textContent }) => textContent)).toEqual(["Delegated cache probe", "Daily ops thread"]);
+    await user.selectOptions(chat, conversationId);
+    expect([...chat.options].map(({ textContent }) => textContent)).toEqual(["Daily ops thread"]);
+  });
+});

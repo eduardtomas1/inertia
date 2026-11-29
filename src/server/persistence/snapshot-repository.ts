@@ -351,14 +351,17 @@ export class SnapshotRepository {
 
   private conversationRow(conversationId: string): ConversationShellRow | undefined {
     return cachedStatement(this.context.database, `
-      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history,
-        ${CONVERSATION_DELEGATED_PARENT_SQL} AS delegated_parent_id
+      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
       FROM conversations WHERE id = ?
     `).get(conversationId) as ConversationShellRow | undefined;
   }
 
   conversationShell(conversationId: string): ConversationShell | null {
-    const row = this.conversationRow(conversationId);
+    const row = cachedStatement(this.context.database, `
+      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history,
+        ${CONVERSATION_DELEGATED_PARENT_SQL} AS delegated_parent_id
+      FROM conversations WHERE id = ?
+    `).get(conversationId) as ConversationShellRow | undefined;
     if (!row) return null;
     const latestTurn = cachedStatement(this.context.database, `
       SELECT agent_turns.*, ${TURN_USAGE_LIMITED_SQL} AS usage_limited, ${TURN_FAILURE_KIND_SQL} AS failure_kind FROM agent_turns

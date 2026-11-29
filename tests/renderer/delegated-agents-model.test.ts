@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  compareDelegatedAgents,
   delegatedAgentElapsedMs,
   delegatedAgentGroups,
   delegatedAgentRow,
@@ -94,5 +95,38 @@ describe("delegated agent elapsed time", () => {
     expect(nextDelegatedAgentsVisibleCount(6, 13)).toBe(13);
     expect(nextDelegatedAgentsVisibleCount(6, 30)).toBe(18);
     expect(nextDelegatedAgentsVisibleCount(18, 30)).toBe(30);
+  });
+});
+
+describe("delegated agent review fixes", () => {
+  it("orders valid dates newest first, then missing or invalid dates, with the id as the last tie-break, in every input order", () => {
+    const rows = [
+      { childConversationId: "b-missing", createdAt: "" },
+      { childConversationId: "a-older", createdAt: "2026-11-29T09:00:00.000Z" },
+      { childConversationId: "c-newer", createdAt: "2026-11-29T10:00:00.000Z" },
+      { childConversationId: "a-invalid", createdAt: "not a date" },
+      { childConversationId: "d-older", createdAt: "2026-11-29T09:00:00.000Z" },
+    ];
+    const expected = ["c-newer", "a-older", "d-older", "a-invalid", "b-missing"];
+    const permutations = (items: typeof rows): (typeof rows)[] => items.length <= 1 ? [items]
+      : items.flatMap((item, index) => permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest]));
+    for (const order of permutations(rows)) {
+      expect([...order].sort(compareDelegatedAgents).map(({ childConversationId }) => childConversationId)).toEqual(expected);
+    }
+  });
+
+  it("falls back to the chat status for a shell without a latest turn", () => {
+    const base = { latestTurn: null, pendingApproval: false, pendingInput: false } as const;
+    expect(delegatedAgentStatus({ ...base, status: "running" })).toBe("running");
+    expect(delegatedAgentStatus({ ...base, status: "needs-input" })).toBe("waiting");
+    expect(delegatedAgentStatus({ ...base, status: "completed" })).toBe("completed");
+    expect(delegatedAgentStatus({ ...base, status: "failed" })).toBe("failed");
+    expect(delegatedAgentStatus({ ...base, status: "idle" })).toBe("idle");
+    expect(delegatedAgentStatus(base)).toBe("idle");
+  });
+
+  it("names a parent with a blank title as the parent chat", () => {
+    const viewing = child(1);
+    expect(delegatedAgentGroups([agentShell(PARENT, "   "), viewing], agentId(1)).parent).toEqual({ conversationId: PARENT, title: "Parent chat" });
   });
 });

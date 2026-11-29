@@ -237,7 +237,7 @@ function TaskRow({ surface, task }: { surface: DelegationSurface; task: Delegate
   </li>;
 }
 
-function ParentPanel({ surface }: { surface: DelegationSurface }) {
+function ParentPanel({ surface, variant = "panel" }: { surface: DelegationSurface; variant?: "panel" | "card" }) {
   const headingId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -263,16 +263,19 @@ function ParentPanel({ surface }: { surface: DelegationSurface }) {
     } catch (failure) { setError(failureText(failure, refusal)); }
     finally { setBusy(false); }
   };
-  return <section className="delegation-panel" aria-labelledby={headingId}>
-    <header className="delegation-panel-heading">
+  const continueButton = surface.run && (ready > 0 || resendable) && <button type="button" className="subtle-button delegation-continue"
+    disabled={busy} onClick={() => { void continueWithResults(); }}>
+    <Send size={14} aria-hidden="true" /><span>{busy ? "Sending…" : "Continue with results"}</span>
+  </button>;
+  const card = variant === "card";
+  return <section className={card ? "delegation-panel is-card" : "delegation-panel"}
+    {...(card ? { "aria-label": "Delegated tasks" } : { "aria-labelledby": headingId })}>
+    {card ? continueButton && <div className="delegation-panel-heading">{continueButton}</div> : <header className="delegation-panel-heading">
       <Split size={16} aria-hidden="true" />
       <h2 id={headingId}>Delegated work</h2>
       {counts && <span className="delegation-panel-count">{counts}</span>}
-      {surface.run && (ready > 0 || resendable) && <button type="button" className="subtle-button delegation-continue" disabled={busy}
-        onClick={() => { void continueWithResults(); }}>
-        <Send size={14} aria-hidden="true" /><span>{busy ? "Sending…" : "Continue with results"}</span>
-      </button>}
-    </header>
+      {continueButton}
+    </header>}
     {queued && <p className="delegation-panel-note">Finished results are queued to continue this chat.</p>}
     {status && <p role="status" className="delegation-panel-note">{status}</p>}
     {error && <p role="alert" className="delegation-notice">{error}</p>}
@@ -281,6 +284,14 @@ function ParentPanel({ surface }: { surface: DelegationSurface }) {
     </ul>
     {omitted > 0 && <p className="delegation-panel-note">{omitted} older {omitted === 1 ? "task is" : "tasks are"} not shown.</p>}
   </section>;
+}
+
+export function DelegatedTasksManager({ surface }: { surface: DelegationSurface }) {
+  return <ParentPanel surface={surface} variant="card" />;
+}
+
+export function DelegatedByBreadcrumbView({ surface }: { surface: DelegationSurface }) {
+  return <ChildBreadcrumb surface={surface} />;
 }
 
 export function DelegationLineage({ surface }: { surface: DelegationSurface }) {

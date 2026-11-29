@@ -1,28 +1,46 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { Bot, ChevronDown, CornerUpLeft, Plus } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Bot, ChevronDown, CornerUpLeft, ListChecks, Plus, Square } from "lucide-react";
+import type { ConversationDelegation, DelegatedTaskSummary } from "@shared/orchestration-delegation";
 import { useDocumentVisibility } from "../../hooks/useDocumentPresence";
+import { isContextMenuKey } from "../../utils/contextMenu";
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
 import { subscribeLiveElapsed } from "../SubagentElapsed";
-import type { DelegatedAgentOpenIntent, DelegatedAgentRow, OpenDelegatedAgent } from "./delegated-agents-contract";
+import { TooltipButton } from "../TooltipButton";
+import { DelegatedAgentHoverCard } from "./DelegatedAgentHoverCard";
+import { DelegatedAgentMenu, type DelegatedAgentMenuAnchor } from "./DelegatedAgentMenu";
+import { resolveDelegatedAgentOpenTarget, useDelegatedAgentOpenTarget } from "./delegated-agent-open-target";
+import type { DelegatedAgentOpenIntent, DelegatedAgentOpenTarget, OpenDelegatedAgent } from "./delegated-agents-contract";
 import {
   DELEGATED_AGENTS_INITIAL_COUNT,
   DELEGATED_AGENTS_PAGE_COUNT,
   delegatedAgentElapsedMs,
   delegatedAgentGroups,
   delegatedAgentStatusLabel,
+  delegatedTasksByChild,
   formatDelegatedAgentElapsed,
   hasDelegatedAgentLineage,
   isActiveDelegatedAgent,
   nextDelegatedAgentsVisibleCount,
+  type DelegatedAgentEntry,
   type DelegatedAgentShell,
 } from "./delegated-agents-model";
+import { delegatedTaskCounts, type DelegationCommandRunner, type DelegationSurface } from "./delegation-model";
+import { useDelegatedAgentCommands, type DelegatedAgentCommands } from "./useDelegatedAgentCommands";
 import "./delegated-agents.css";
 
 export interface DelegatedAgentsLineageProps {
   conversationId: string;
   conversations: readonly DelegatedAgentShell[];
   openAgent: OpenDelegatedAgent;
+  delegation?: ConversationDelegation | undefined;
+  run?: DelegationCommandRunner | undefined;
+  panelUnavailableReason?: string | undefined;
 }
+
+const DelegatedTasksManager = lazy(async () => ({ default: (await import("./delegation-panel")).DelegatedTasksManager }));
+
+const HOVER_DELAY_MS = 200;
+const HOVER_HANDOFF_MS = 120;
 
 function primaryModifier(event: { metaKey: boolean; ctrlKey: boolean }): boolean {
   return typeof navigator !== "undefined" && navigator.platform.includes("Mac") ? event.metaKey : event.ctrlKey;
@@ -32,7 +50,20 @@ export function delegatedAgentClickIntent(event: { button: number; metaKey: bool
   return event.button === 1 || primaryModifier(event) ? "alternate" : "primary";
 }
 
-function AgentElapsed({ row }: { row: DelegatedAgentRow }): React.JSX.Element {
+interface LineageContext {
+  parentConversationId: string;
+  tasks: Map<string, DelegatedTaskSummary>;
+  commands: DelegatedAgentCommands;
+  panelUnavailableReason: string | undefined;
+  resolve: (intent: DelegatedAgentOpenIntent) => DelegatedAgentOpenTarget;
+  open: (row: DelegatedAgentEntry, intent: DelegatedAgentOpenIntent) => void;
+  stop: (row: DelegatedAgentEntry) => void;
+  hover: (row: DelegatedAgentEntry, element: HTMLElement | null) => void;
+  menu: (row: DelegatedAgentEntry, element: HTMLElement, anchor: DelegatedAgentMenuAnchor) => void;
+  hoverCardId: (row: DelegatedAgentEntry) => string | undefined;
+}
+
+function AgentElapsed({ row }: { row: DelegatedAgentEntry }): React.JSX.Element {
   const textRef = useRef<HTMLSpanElement>(null);
   const visible = useDocumentVisibility();
   const live = isActiveDelegatedAgent(row.status);
@@ -47,32 +78,62 @@ function AgentElapsed({ row }: { row: DelegatedAgentRow }): React.JSX.Element {
   return <span ref={textRef} className="delegated-agent-trailing">{elapsed === null ? "" : formatDelegatedAgentElapsed(elapsed)}</span>;
 }
 
-function AgentTrailing({ row }: { row: DelegatedAgentRow }): React.JSX.Element {
+function showsElapsed(row: DelegatedAgentEntry): boolean {
+  return row.status !== "failed" && delegatedAgentElapsedMs(row, Date.now()) !== null;
+}
+
+function AgentTrailing({ row }: { row: DelegatedAgentEntry }): React.JSX.Element {
   if (row.status === "failed") return <span className="delegated-agent-trailing is-failed">Failed</span>;
-  if (delegatedAgentElapsedMs(row, Date.now()) === null) {
-    return <span className="delegated-agent-trailing">{delegatedAgentStatusLabel(row.status)}</span>;
-  }
+  if (!showsElapsed(row)) return <span className="delegated-agent-trailing">{delegatedAgentStatusLabel(row.status)}</span>;
   return <AgentElapsed row={row} />;
 }
 
-function AgentRow({ row, openAgent }: { row: DelegatedAgentRow; openAgent: OpenDelegatedAgent }): React.JSX.Element {
-  const open = (event: MouseEvent<HTMLButtonElement>): void => {
-    openAgent(row.childConversationId, delegatedAgentClickIntent(event));
+function AgentRow({ row, context }: { row: DelegatedAgentEntry; context: LineageContext }): React.JSX.Element {
+  const rowRef = useRef<HTMLButtonElement>(null);
+  const reasonId = useId();
+  const blocked = context.resolve("primary") === "panel" && Boolean(context.panelUnavailableReason);
+  const stoppable = context.commands.available && isActiveDelegatedAgent(row.status);
+  const stopping = context.commands.busy === `agent.stop:${row.childConversationId}`;
+  const openMenu = (anchor: DelegatedAgentMenuAnchor): void => {
+    if (rowRef.current) context.menu(row, rowRef.current, anchor);
   };
+  const open = (event: MouseEvent<HTMLButtonElement>): void => {
+    context.open(row, delegatedAgentClickIntent(event));
+  };
+  const describedBy = [context.hoverCardId(row), blocked ? reasonId : undefined].filter(Boolean).join(" ") || undefined;
   return (
-    <li className="delegated-agent-item">
+    <li className="delegated-agent-item" data-stoppable={stoppable || undefined}>
       <button
+        ref={rowRef}
         type="button"
         className="delegated-agent-row"
         data-agent-status={row.status}
         data-child-conversation-id={row.childConversationId}
+        aria-disabled={blocked || undefined}
+        aria-describedby={describedBy}
         onClick={open}
         onMouseDown={(event) => { if (event.button === 1) event.preventDefault(); }}
         onAuxClick={(event) => { if (event.button === 1) open(event); }}
+        onPointerEnter={(event) => context.hover(row, event.currentTarget)}
+        onPointerLeave={() => context.hover(row, null)}
+        onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) context.hover(row, event.currentTarget); }}
+        onBlur={() => context.hover(row, null)}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          openMenu({ x: event.clientX, y: event.clientY });
+        }}
         onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+          if (isContextMenuKey(event)) {
+            event.preventDefault();
+            const box = event.currentTarget.getBoundingClientRect();
+            openMenu({ x: box.left + 10, y: box.bottom });
+            return;
+          }
+          if (event.key === "Escape") context.hover(row, null);
           if (event.key !== "Enter" || !primaryModifier(event)) return;
           event.preventDefault();
-          openAgent(row.childConversationId, "alternate");
+          context.open(row, "alternate");
         }}
       >
         <span className="delegated-agent-icon">
@@ -80,14 +141,28 @@ function AgentRow({ row, openAgent }: { row: DelegatedAgentRow; openAgent: OpenD
           <span className="delegated-agent-dot" aria-hidden="true" />
         </span>
         <span className="delegated-agent-title">{row.title}</span>
-        <span className="visually-hidden">{delegatedAgentStatusLabel(row.status)}</span>
+        {showsElapsed(row) && <span className="visually-hidden">{delegatedAgentStatusLabel(row.status)}</span>}
         <AgentTrailing row={row} />
+        {blocked && <span id={reasonId} className="visually-hidden">{context.panelUnavailableReason}</span>}
       </button>
+      {stoppable && (
+        <TooltipButton
+          type="button"
+          className="delegated-agent-stop"
+          tooltip="Stop agent"
+          aria-label={`Stop ${row.title}`}
+          aria-busy={stopping || undefined}
+          disabled={context.commands.busy !== null}
+          onClick={() => context.stop(row)}
+        >
+          <Square size={12} aria-hidden="true" />
+        </TooltipButton>
+      )}
     </li>
   );
 }
 
-function AgentList({ rows, label, openAgent }: { rows: readonly DelegatedAgentRow[]; label: string; openAgent: OpenDelegatedAgent }): React.JSX.Element {
+function AgentList({ rows, label, context }: { rows: readonly DelegatedAgentEntry[]; label: string; context: LineageContext }): React.JSX.Element {
   const listRef = useRef<HTMLUListElement>(null);
   const [visibleCount, setVisibleCount] = useState(DELEGATED_AGENTS_INITIAL_COUNT);
   const [focusList, setFocusList] = useState(false);
@@ -101,7 +176,7 @@ function AgentList({ rows, label, openAgent }: { rows: readonly DelegatedAgentRo
   return (
     <>
       <ul ref={listRef} className="delegated-agent-list" tabIndex={-1} aria-label={label}>
-        {visible.map((row) => <AgentRow key={row.childConversationId} row={row} openAgent={openAgent} />)}
+        {visible.map((row) => <AgentRow key={row.childConversationId} row={row} context={context} />)}
       </ul>
       {hidden > 0 && (
         <button
@@ -121,7 +196,7 @@ function AgentList({ rows, label, openAgent }: { rows: readonly DelegatedAgentRo
   );
 }
 
-function PreviousAgents({ rows, openAgent }: { rows: readonly DelegatedAgentRow[]; openAgent: OpenDelegatedAgent }): React.JSX.Element {
+function PreviousAgents({ rows, context }: { rows: readonly DelegatedAgentEntry[]; context: LineageContext }): React.JSX.Element {
   const [expanded, setExpanded] = useState(false);
   const failed = rows.filter(({ status }) => status === "failed").length;
   return (
@@ -138,15 +213,134 @@ function PreviousAgents({ rows, openAgent }: { rows: readonly DelegatedAgentRow[
         {!expanded && <span className="delegated-agents-group-count">{rows.length}</span>}
         <ChevronDown size={16} className="delegated-agents-group-chevron" aria-hidden="true" />
       </button>
-      {expanded && <AgentList rows={rows} label="Previous agents" openAgent={openAgent} />}
+      {expanded && <AgentList rows={rows} label="Previous agents" context={context} />}
     </div>
   );
 }
 
-export function DelegatedAgentsLineage({ conversationId, conversations, openAgent }: DelegatedAgentsLineageProps): React.JSX.Element | null {
+function DelegatedTasksEntry({ surface }: { surface: DelegationSurface }): React.JSX.Element | null {
+  const [expanded, setExpanded] = useState(false);
+  const { total, label } = delegatedTaskCounts(surface.delegation);
+  if (total === 0) return null;
+  return (
+    <div className="delegated-agents-group delegated-tasks-entry" data-expanded={expanded}>
+      <button
+        type="button"
+        className="delegated-agents-group-toggle"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((open) => !open)}
+      >
+        <ListChecks size={16} className="delegated-agents-group-icon" aria-hidden="true" />
+        <span className="delegated-agents-group-label">Delegated tasks</span>
+        <span className="delegated-agents-group-count">{label || total}</span>
+        <ChevronDown size={16} className="delegated-agents-group-chevron" aria-hidden="true" />
+      </button>
+      {expanded && (
+        <Suspense fallback={<p role="status" className="delegated-agents-loading">Loading delegated tasks…</p>}>
+          <DelegatedTasksManager surface={surface} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
+export function DelegatedAgentsLineage({
+  conversationId,
+  conversations,
+  openAgent,
+  delegation,
+  run,
+  panelUnavailableReason,
+}: DelegatedAgentsLineageProps): React.JSX.Element | null {
   const headingId = useId();
+  const hoverIdPrefix = useId();
+  const preference = useDelegatedAgentOpenTarget();
+  const commands = useDelegatedAgentCommands(run);
   const groups = useMemo(() => delegatedAgentGroups(conversations, conversationId), [conversationId, conversations]);
-  if (!hasDelegatedAgentLineage(groups)) return null;
+  const tasks = useMemo(() => delegatedTasksByChild(delegation), [delegation]);
+  const [hovered, setHovered] = useState<{ id: string; element: HTMLElement } | null>(null);
+  const [menu, setMenu] = useState<{ id: string; element: HTMLElement; anchor: DelegatedAgentMenuAnchor } | null>(null);
+  const hoverTimer = useRef<number | null>(null);
+  const hoveredRef = useRef(hovered);
+  hoveredRef.current = hovered;
+  const menuOpenRef = useRef(false);
+  menuOpenRef.current = menu !== null;
+
+  const clearHoverTimer = useCallback(() => {
+    if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = null;
+  }, []);
+  useEffect(() => clearHoverTimer, [clearHoverTimer]);
+
+  const resolve = useCallback((intent: DelegatedAgentOpenIntent) => resolveDelegatedAgentOpenTarget(intent, preference), [preference]);
+  const openTarget = useCallback((childConversationId: string, target: DelegatedAgentOpenTarget): boolean => {
+    if (target === "panel" && panelUnavailableReason) return false;
+    openAgent(childConversationId, target);
+    return true;
+  }, [openAgent, panelUnavailableReason]);
+
+  const context = useMemo<LineageContext>(() => ({
+    parentConversationId: conversationId,
+    tasks,
+    commands,
+    panelUnavailableReason,
+    resolve,
+    open: (row, intent) => {
+      clearHoverTimer();
+      setHovered(null);
+      openTarget(row.childConversationId, resolve(intent));
+    },
+    stop: (row) => {
+      void commands.perform(`agent.stop:${row.childConversationId}`, {
+        type: "agent.stop",
+        payload: { conversationId: row.childConversationId, ...(row.turnId ? { expectedTurnId: row.turnId } : {}) },
+      }, "The agent could not be stopped.");
+    },
+    hover: (row, element) => {
+      clearHoverTimer();
+      if (menuOpenRef.current) return;
+      if (!element) {
+        if (hoveredRef.current?.id !== row.childConversationId) return;
+        hoverTimer.current = window.setTimeout(() => setHovered(null), HOVER_HANDOFF_MS);
+        return;
+      }
+      const show = (): void => setHovered({ id: row.childConversationId, element });
+      if (hoveredRef.current) show();
+      else hoverTimer.current = window.setTimeout(show, HOVER_DELAY_MS);
+    },
+    menu: (row, element, anchor) => {
+      clearHoverTimer();
+      setHovered(null);
+      setMenu({ id: row.childConversationId, element, anchor });
+    },
+    hoverCardId: (row) => hovered?.id === row.childConversationId ? `${hoverIdPrefix}-hover` : undefined,
+  }), [clearHoverTimer, commands, conversationId, hoverIdPrefix, hovered, openTarget, panelUnavailableReason, resolve, tasks]);
+
+  const allRows = useMemo(() => [...groups.active, ...groups.previous], [groups]);
+  const hoveredRow = hovered ? allRows.find(({ childConversationId }) => childConversationId === hovered.id) : undefined;
+  const menuRow = menu ? allRows.find(({ childConversationId }) => childConversationId === menu.id) : undefined;
+  const menuStateRef = useRef(menu);
+  menuStateRef.current = menu;
+  const closeMenu = useCallback((restoreFocus: boolean) => {
+    const current = menuStateRef.current;
+    menuOpenRef.current = false;
+    setMenu(null);
+    if (restoreFocus && current?.element.isConnected) current.element.focus({ preventScroll: true });
+  }, []);
+
+  const surface = useMemo<DelegationSurface>(() => ({
+    conversationId,
+    delegation,
+    conversations,
+    run,
+    openConversation: (childConversationId) => {
+      const target = resolve("primary");
+      return openTarget(childConversationId, target === "panel" && panelUnavailableReason ? "main" : target);
+    },
+  }), [conversationId, conversations, delegation, openTarget, panelUnavailableReason, resolve, run]);
+
+  const hasTasks = delegatedTaskCounts(delegation).total > 0;
+  if (!hasDelegatedAgentLineage(groups) && !hasTasks) return null;
   const running = groups.active.length;
   const showHeading = groups.parent !== null || running > 0;
   const title = running > 0 ? `Lineage · ${running} running` : "Lineage";
@@ -164,19 +358,49 @@ export function DelegatedAgentsLineage({ conversationId, conversations, openAgen
       {parent && (
         <ul className="delegated-agent-list" aria-label="Related chats">
           <li className="delegated-agent-item">
-            <button
+            <TooltipButton
               type="button"
               className="delegated-agent-row"
+              tooltip={`Delegated by ${parent.title}`}
               onClick={() => openAgent(parent.conversationId, "main")}
             >
               <span className="delegated-agent-icon"><CornerUpLeft size={16} aria-hidden="true" /></span>
               <span className="delegated-agent-title">{`Delegated by ${parent.title}`}</span>
-            </button>
+            </TooltipButton>
           </li>
         </ul>
       )}
-      {running > 0 && <AgentList rows={groups.active} label="Active agents" openAgent={openAgent} />}
-      {groups.previous.length > 0 && <PreviousAgents rows={groups.previous} openAgent={openAgent} />}
+      {running > 0 && <AgentList key={`${conversationId}:active`} rows={groups.active} label="Active agents" context={context} />}
+      {groups.previous.length > 0 && <PreviousAgents key={`${conversationId}:previous`} rows={groups.previous} context={context} />}
+      {hasTasks && <DelegatedTasksEntry key={`${conversationId}:tasks`} surface={surface} />}
+      {commands.error && (
+        <p role="alert" className="delegated-agents-notice">
+          <span>{commands.error}</span>
+          <button type="button" className="delegated-agents-notice-dismiss" onClick={commands.clearError}>Dismiss</button>
+        </p>
+      )}
+      {hoveredRow && hovered && hovered.element.isConnected && (
+        <DelegatedAgentHoverCard
+          id={`${hoverIdPrefix}-hover`}
+          row={hoveredRow}
+          anchor={hovered.element}
+          task={tasks.get(hoveredRow.childConversationId)}
+          note={context.resolve("primary") === "panel" && panelUnavailableReason ? panelUnavailableReason : null}
+        />
+      )}
+      {menuRow && menu && (
+        <DelegatedAgentMenu
+          row={menuRow}
+          task={tasks.get(menuRow.childConversationId)}
+          anchor={menu.anchor}
+          parentConversationId={conversationId}
+          panelUnavailableReason={panelUnavailableReason}
+          commands={commands}
+          onOpen={(target) => context.open(menuRow, target)}
+          onStop={() => context.stop(menuRow)}
+          onClose={closeMenu}
+        />
+      )}
     </section>
   );
 }

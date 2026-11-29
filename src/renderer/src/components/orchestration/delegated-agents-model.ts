@@ -1,18 +1,28 @@
 import type { ConversationShell } from "@shared/contracts";
+import type { ConversationDelegation, DelegatedTaskSummary } from "@shared/orchestration-delegation";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import type { DelegatedAgentRow, DelegatedAgentStatus } from "./delegated-agents-contract";
+import { delegationTaskRows } from "./delegation-model";
 
 export const DELEGATED_AGENTS_INITIAL_COUNT = 6;
 export const DELEGATED_AGENTS_PAGE_COUNT = 12;
 
 export type DelegatedAgentShell = Pick<ConversationShell,
   "id" | "title" | "providerId" | "model" | "modelSelection" | "createdAt" | "latestTurn"
-  | "pendingApproval" | "pendingInput" | "delegatedFrom">;
+  | "pendingApproval" | "pendingInput" | "delegatedFrom"> & Partial<Pick<ConversationShell, "status">>;
+
+const THREAD_STATUS: Record<NonNullable<DelegatedAgentShell["status"]>, DelegatedAgentStatus> = {
+  idle: "idle", running: "running", "needs-input": "waiting", completed: "completed", failed: "failed",
+};
+
+export interface DelegatedAgentEntry extends DelegatedAgentRow {
+  turnId: string | null;
+}
 
 export interface DelegatedAgentGroups {
   parent: { conversationId: string; title: string } | null;
-  active: DelegatedAgentRow[];
-  previous: DelegatedAgentRow[];
+  active: DelegatedAgentEntry[];
+  previous: DelegatedAgentEntry[];
 }
 
 const STATUS_LABELS: Record<DelegatedAgentStatus, string> = {
@@ -32,9 +42,9 @@ export function isActiveDelegatedAgent(status: DelegatedAgentStatus): boolean {
   return status === "running" || status === "waiting";
 }
 
-export function delegatedAgentStatus(shell: Pick<DelegatedAgentShell, "latestTurn" | "pendingApproval" | "pendingInput">): DelegatedAgentStatus {
+export function delegatedAgentStatus(shell: Pick<DelegatedAgentShell, "latestTurn" | "pendingApproval" | "pendingInput" | "status">): DelegatedAgentStatus {
   const turn = shell.latestTurn;
-  if (!turn) return shell.pendingApproval || shell.pendingInput ? "waiting" : "idle";
+  if (!turn) return shell.pendingApproval || shell.pendingInput ? "waiting" : THREAD_STATUS[shell.status ?? "idle"] ?? "idle";
   if (isAgentTurnTerminalStatus(turn.status)) {
     if (turn.status === "completed") return "completed";
     return turn.status === "failed" ? "failed" : "stopped";
@@ -48,10 +58,11 @@ function modelLabel(shell: DelegatedAgentShell): string | null {
   return model && model !== "provider-default" ? model : null;
 }
 
-export function delegatedAgentRow(shell: DelegatedAgentShell): DelegatedAgentRow {
+export function delegatedAgentRow(shell: DelegatedAgentShell): DelegatedAgentEntry {
   const turn = shell.latestTurn;
   return {
     childConversationId: shell.id,
+    turnId: turn?.id ?? null,
     title: shell.title,
     providerId: turn?.providerId ?? shell.providerId,
     modelLabel: modelLabel(shell),
@@ -62,9 +73,14 @@ export function delegatedAgentRow(shell: DelegatedAgentShell): DelegatedAgentRow
   };
 }
 
-function newestFirst(left: DelegatedAgentRow, right: DelegatedAgentRow): number {
-  const byCreation = Date.parse(right.createdAt) - Date.parse(left.createdAt);
-  if (Number.isFinite(byCreation) && byCreation !== 0) return byCreation;
+export function compareDelegatedAgents(left: Pick<DelegatedAgentRow, "createdAt" | "childConversationId">,
+  right: Pick<DelegatedAgentRow, "createdAt" | "childConversationId">): number {
+  const leftTime = Date.parse(left.createdAt);
+  const rightTime = Date.parse(right.createdAt);
+  const leftValid = Number.isFinite(leftTime);
+  const rightValid = Number.isFinite(rightTime);
+  if (leftValid !== rightValid) return leftValid ? -1 : 1;
+  if (leftValid && rightValid && leftTime !== rightTime) return rightTime - leftTime;
   return left.childConversationId < right.childConversationId ? -1 : left.childConversationId > right.childConversationId ? 1 : 0;
 }
 
@@ -72,15 +88,15 @@ export function delegatedAgentGroups(
   conversations: readonly DelegatedAgentShell[],
   conversationId: string,
 ): DelegatedAgentGroups {
-  const rows: DelegatedAgentRow[] = [];
+  const rows: DelegatedAgentEntry[] = [];
   let parentId: string | null = null;
   let parentTitle: string | null = null;
   for (const shell of conversations) {
     if (shell.id === conversationId) parentId = shell.delegatedFrom?.parentConversationId ?? null;
     else if (shell.delegatedFrom?.parentConversationId === conversationId) rows.push(delegatedAgentRow(shell));
   }
-  if (parentId) parentTitle = conversations.find(({ id }) => id === parentId)?.title ?? null;
-  rows.sort(newestFirst);
+  if (parentId) parentTitle = conversations.find(({ id }) => id === parentId)?.title.trim() || null;
+  rows.sort(compareDelegatedAgents);
   return {
     parent: parentId && parentId !== conversationId ? { conversationId: parentId, title: parentTitle ?? "Parent chat" } : null,
     active: rows.filter(({ status }) => isActiveDelegatedAgent(status)),
@@ -107,6 +123,22 @@ export function formatDelegatedAgentElapsed(milliseconds: number): string {
   if (minutes < 60) return `${minutes}m`;
   if (minutes < 600) return `${Math.floor(minutes / 6) / 10}h`;
   return `${Math.floor(minutes / 60)}h`;
+}
+
+export function formatDelegatedAgentElapsedLong(milliseconds: number): string {
+  const seconds = Math.floor(milliseconds / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+}
+
+export function delegatedTasksByChild(delegation: ConversationDelegation | undefined): Map<string, DelegatedTaskSummary> {
+  const byChild = new Map<string, DelegatedTaskSummary>();
+  for (const task of delegationTaskRows(delegation)) {
+    if (!byChild.has(task.childConversationId)) byChild.set(task.childConversationId, task);
+  }
+  return byChild;
 }
 
 export function nextDelegatedAgentsVisibleCount(visible: number, total: number): number {

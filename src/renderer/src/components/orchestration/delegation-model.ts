@@ -13,7 +13,7 @@ import { agentRequestProviderName } from "../../utils/agentInput";
 
 export type DelegationCommand = Extract<CommandWithoutId, {
   type: "delegation.task.cancel" | "delegation.delivery.dismiss" | "delegation.delivery.send" | "delegation.wake.set"
-    | "delegation.task.read" | "observed-child.read" | "agent.subagent.stop";
+    | "delegation.task.read" | "observed-child.read" | "agent.subagent.stop" | "agent.stop";
 }>;
 export type DelegationCommandRunner = (key: string, command: DelegationCommand,
   options?: { reportError?: boolean }) => Promise<ServerEvent>;
@@ -84,6 +84,14 @@ export function delegationTaskRows(delegation: ConversationDelegation | undefine
   }
   return [...byId.values()].sort((left, right) => right.createdAt.localeCompare(left.createdAt, "en")
     || left.taskId.localeCompare(right.taskId, "en"));
+}
+
+export function delegatedTaskCounts(delegation: ConversationDelegation | undefined): { total: number; label: string } {
+  const tasks = delegationTaskRows(delegation);
+  const running = tasks.filter(({ status }) => status === "running").length;
+  const ready = tasks.filter(isUndelivered).length;
+  const label = [running && `${running} working`, ready && `${ready} ready`].filter(Boolean).join(" · ");
+  return { total: Math.max(tasks.length, delegation?.asParent?.totalTasks ?? 0), label };
 }
 
 export function childStatusLabel(asChild: NonNullable<ConversationDelegation["asChild"]>): string {

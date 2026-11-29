@@ -68,6 +68,7 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
     ],
     "Delegated tasks": [
       ["delegation-automatic-wakes", "Continue chats automatically when delegated tasks finish", ["delegation", "delegated tasks", "delegate", "subagents", "agents", "wake", "automatic", "continue", "results", "orchestration"]],
+      ["open-agents-in", "Open agents in", ["delegation", "delegated agents", "subagents", "agents", "previous agents", "side panel", "main view", "open", "chat details", "orchestration"]],
     ],
     "Review and terminal": [
       ["preferred-editor", "Preferred editor", ["editor", "preferred editor", "open in editor", "vscode", "vs code", "cursor", "zed", "jetbrains", "ide", "files", "links"]],

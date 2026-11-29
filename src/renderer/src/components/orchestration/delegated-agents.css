@@ -63,7 +63,7 @@
 }
 
 .delegated-agent-more {
-  color: color-mix(in oklab, var(--text-muted) 70%, transparent);
+  color: var(--text-muted);
   font-size: calc(var(--text-sm) + 1px);
 }
 
@@ -161,11 +161,212 @@
   rotate: -90deg;
 }
 
+.delegated-agent-row[aria-disabled="true"] {
+  cursor: default;
+}
+
+.delegated-agent-row[aria-disabled="true"] .delegated-agent-title {
+  color: var(--text-muted);
+}
+
+.delegated-agent-stop {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--danger);
+  background: transparent;
+  opacity: 0;
+  translate: 0 -50%;
+  cursor: pointer;
+  pointer-events: none;
+}
+
+.delegated-agent-item:hover > .delegated-agent-stop,
+.delegated-agent-item:focus-within > .delegated-agent-stop {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.delegated-agent-stop:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.delegated-agent-stop:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.delegated-agent-stop:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.delegated-agent-stop > svg {
+  fill: currentColor;
+}
+
+.delegated-agent-item[data-stoppable]:hover .delegated-agent-trailing,
+.delegated-agent-item[data-stoppable]:focus-within .delegated-agent-trailing {
+  visibility: hidden;
+}
+
+.delegated-agents-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 10px 2px;
+  color: var(--danger);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.delegated-agents-notice > span {
+  min-width: 0;
+  flex: 1;
+}
+
+.delegated-agents-notice-dismiss {
+  flex: none;
+  padding: 0;
+  border: 0;
+  color: var(--text-muted);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.delegated-agents-notice-dismiss:hover {
+  color: var(--text);
+}
+
+.delegated-agents-loading {
+  margin: 4px 10px 6px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.delegated-tasks-entry .delegation-panel.is-card {
+  margin: 2px 0 0;
+  padding: 0 10px 4px;
+  border: 0;
+  border-radius: 0;
+}
+
+.delegated-tasks-entry .delegation-panel.is-card .delegation-tasks {
+  margin-top: 2px;
+}
+
+.delegated-tasks-entry .delegation-panel.is-card .delegation-continue {
+  margin: 0;
+}
+
+.delegated-agent-hover-card {
+  z-index: 80;
+  display: grid;
+  max-width: 320px;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-xs);
+  pointer-events: none;
+}
+
+.delegated-agent-hover-title {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.delegated-agent-hover-meta,
+.delegated-agent-hover-status {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.delegated-agent-hover-meta > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delegated-agent-hover-status > svg {
+  flex: none;
+}
+
+.delegated-agent-hover-status[data-agent-status="running"] > svg,
+.delegated-agent-hover-status[data-agent-status="waiting"] > svg {
+  color: var(--status-working);
+}
+
+.delegated-agent-hover-status[data-agent-status="completed"] > svg {
+  color: var(--status-completed);
+}
+
+.delegated-agent-hover-status[data-agent-status="failed"] > svg {
+  color: var(--status-failed);
+}
+
+.delegated-agent-hover-elapsed {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.delegated-agent-hover-note {
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.delegated-agent-menu {
+  z-index: 80;
+  width: max-content;
+  min-width: 200px;
+  max-width: 280px;
+}
+
+.delegated-agent-menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+}
+
+.delegated-agent-menu-item.is-danger {
+  color: var(--danger);
+}
+
+.delegated-agent-menu-item[aria-checked="false"] > .delegated-agent-menu-check {
+  visibility: hidden;
+}
+
+.delegated-agent-menu-note {
+  max-width: 260px;
+  margin: 4px 8px 6px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .delegated-agent-row,
   .delegated-agents-group-toggle,
-  .delegated-agents-group-chevron {
+  .delegated-agents-group-chevron,
+  .delegated-agent-menu {
     transition: none;
+    animation: none;
   }
 
   .delegated-agent-row:active,

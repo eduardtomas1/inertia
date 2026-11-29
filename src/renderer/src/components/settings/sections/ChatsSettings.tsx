@@ -12,6 +12,8 @@ import {
   type PreferredEditor,
 } from "@shared/editor-ids";
 import { useAvailableEditors } from "../../../hooks/useAvailableEditors";
+import { setDelegatedAgentOpenTarget, useDelegatedAgentOpenTarget } from "../../orchestration/delegated-agent-open-target";
+import type { DelegatedAgentOpenTarget } from "../../orchestration/delegated-agents-contract";
 import { SettingRadioGroup, SettingSelect, SettingSwitch, type SettingOption } from "../SettingControls";
 import { SettingsGroup } from "../SettingsLayout";
 import { NewChatDefaults, type NewChatDefaultsProps } from "./NewChatDefaults";
@@ -28,6 +30,11 @@ const COMPACT_LARGE_CHATS_CHOICES: readonly SettingOption<CompactLargeChats>[] =
   { value: "on-return", label: "When you return" },
   { value: "before-expiry", label: "Before the cache expires" },
   { value: "never", label: "Never" },
+];
+
+const OPEN_AGENTS_IN: readonly SettingOption<DelegatedAgentOpenTarget>[] = [
+  { value: "panel", label: "Side panel" },
+  { value: "main", label: "Main view" },
 ];
 
 const CLAUDE_DEFAULT_WINDOW = "claude-code-default";
@@ -61,6 +68,7 @@ function tokenChoiceValue(tokens: number | null, choices: readonly SettingOption
 export function ChatsSettings(props: NewChatDefaultsProps): React.JSX.Element {
   const { settings, disabled, onUpdate } = props;
   const { editors: detectedEditors } = useAvailableEditors({ refresh: true });
+  const openAgentsIn = useDelegatedAgentOpenTarget();
   const preferredEditor = settings.preferredEditor ?? DEFAULT_PREFERRED_EDITOR;
   const editorOptions = useMemo<readonly SettingOption<PreferredEditor>[]>(() => {
     const options: SettingOption<PreferredEditor>[] = [
@@ -139,12 +147,21 @@ export function ChatsSettings(props: NewChatDefaultsProps): React.JSX.Element {
           <SettingSwitch
             id="delegation-automatic-wakes"
             title="Continue chats automatically when delegated tasks finish"
-            description="When off, finished results wait in the chat's Delegated work panel until you choose Continue with results."
+            description="When off, finished results wait under Delegated tasks in the chat details until you choose Continue with results."
             checked={settings.delegationAutomaticWakes}
             disabled={disabled}
             onChange={(delegationAutomaticWakes) => onUpdate({ delegationAutomaticWakes })}
           />
         </div>
+        <SettingRadioGroup
+          id="open-agents-in"
+          title="Open agents in"
+          description="Where a delegated agent opens when you click it in the chat details. Cmd or Ctrl-click opens it in the other place."
+          value={openAgentsIn}
+          options={OPEN_AGENTS_IN}
+          disabled={disabled}
+          onChange={setDelegatedAgentOpenTarget}
+        />
       </SettingsGroup>
 
       <SettingsGroup title="Review and terminal" headingId="source-heading">

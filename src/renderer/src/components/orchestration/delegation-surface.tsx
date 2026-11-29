@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { DelegationActions, DelegationSurface } from "./delegation-model";
 
 const DelegationLineage = lazy(async () => ({ default: (await import("./delegation-panel")).DelegationLineage }));
+const Breadcrumb = lazy(async () => ({ default: (await import("./delegation-panel")).DelegatedByBreadcrumbView }));
 const Actions = createContext<DelegationActions | null>(null);
 const Data = createContext<DelegationSurface | null>(null);
 
@@ -26,4 +27,10 @@ export function DelegationLineagePanel() {
   const delegation = surface?.delegation;
   return surface && (delegation?.asChild || delegation?.asParent?.tasks.length)
     ? <Suspense fallback={null}><DelegationLineage key={surface.conversationId} surface={surface} /></Suspense> : null;
+}
+
+export function DelegatedByBreadcrumb() {
+  const surface = useContext(Data);
+  return surface?.delegation?.asChild
+    ? <Suspense fallback={null}><Breadcrumb key={surface.conversationId} surface={surface} /></Suspense> : null;
 }

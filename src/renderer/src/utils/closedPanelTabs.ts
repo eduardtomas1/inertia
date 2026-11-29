@@ -15,9 +15,12 @@ export interface PanelTabHost {
   open: (surface: WorkspacePanelSurface) => void;
 }
 
+export type ConversationPresence = "live" | "archived" | "deleted" | "unknown";
+
 export interface ReopenContext {
-  conversationExists: (conversationId: string) => boolean | null;
-  childExists: (childConversationId: string) => boolean;
+  snapshotReady: boolean;
+  known: (conversationId: string) => ConversationPresence | null;
+  read: (conversationId: string) => Promise<ConversationPresence>;
   navigate: (conversationId: string) => boolean;
 }
 
@@ -69,35 +72,65 @@ export function takePendingReopen(conversationId: string): WorkspacePanelSurface
   return surface;
 }
 
-export function reopenClosedPanelTab(context: ReopenContext): boolean {
-  const entries = readClosedPanelTabs();
-  for (let index = 0; index < entries.length; index += 1) {
-    const entry = entries[index]!;
-    const ownerExists = context.conversationExists(entry.conversationId);
-    if (ownerExists === null) return false;
-    const childId = delegatedAgentSurfaceId(entry.surface);
-    const host = hosts.get(entry.conversationId)?.[0];
-    const stale = !ownerExists
-      || (childId !== null && !context.childExists(childId))
-      || Boolean(host?.isOpen(entry.surface));
-    if (stale) continue;
-    const remaining = entries.slice(index + 1);
-    if (host) {
-      writeClosedPanelTabs(remaining);
-      host.open(entry.surface);
+function sameEntry(left: ClosedPanelTab, right: ClosedPanelTab): boolean {
+  return left.conversationId === right.conversationId && left.surface === right.surface;
+}
+
+function removeClosedPanelTab(entry: ClosedPanelTab): void {
+  writeClosedPanelTabs(readClosedPanelTabs().filter((stored) => !sameEntry(stored, entry)));
+}
+
+function deferClosedPanelTab(entry: ClosedPanelTab): void {
+  writeClosedPanelTabs([...readClosedPanelTabs().filter((stored) => !sameEntry(stored, entry)), entry]);
+}
+
+let reopening = false;
+
+export async function reopenClosedPanelTab(context: ReopenContext): Promise<boolean> {
+  if (!context.snapshotReady || reopening) return false;
+  reopening = true;
+  try {
+    const presence = async (conversationId: string): Promise<ConversationPresence> =>
+      context.known(conversationId) ?? await context.read(conversationId).catch((): ConversationPresence => "unknown");
+    for (const entry of readClosedPanelTabs()) {
+      const owner = await presence(entry.conversationId);
+      if (owner === "deleted") {
+        removeClosedPanelTab(entry);
+        continue;
+      }
+      if (owner !== "live") continue;
+      const childId = delegatedAgentSurfaceId(entry.surface);
+      if (childId !== null) {
+        const child = await presence(childId);
+        if (child === "deleted") {
+          removeClosedPanelTab(entry);
+          continue;
+        }
+        if (child === "unknown") continue;
+      }
+      const host = hosts.get(entry.conversationId)?.[0];
+      if (host?.isOpen(entry.surface)) {
+        removeClosedPanelTab(entry);
+        continue;
+      }
+      if (host) {
+        removeClosedPanelTab(entry);
+        host.open(entry.surface);
+        return true;
+      }
+      pending = entry;
+      if (!context.navigate(entry.conversationId)) {
+        pending = null;
+        deferClosedPanelTab(entry);
+        return false;
+      }
+      removeClosedPanelTab(entry);
       return true;
     }
-    pending = entry;
-    if (!context.navigate(entry.conversationId)) {
-      pending = null;
-      writeClosedPanelTabs(entries.slice(index));
-      return false;
-    }
-    writeClosedPanelTabs(remaining);
-    return true;
+    return false;
+  } finally {
+    reopening = false;
   }
-  writeClosedPanelTabs([]);
-  return false;
 }
 
 export function isReopenClosedTabChord(event: KeyboardEvent, platform: string): boolean {

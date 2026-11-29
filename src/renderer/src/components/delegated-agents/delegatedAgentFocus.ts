@@ -1,12 +1,13 @@
 const FOCUS_EVENT = "inertia:focus-delegated-agent-composer";
 const PENDING_FOCUS_MS = 30_000;
-const FOCUS_KEEPERS = "[data-delegated-agent-pane], .workspace-panel, .chat-details-card, [data-chat-details-layer]";
+const ORIGIN_SCOPES = ".chat-details-card, [data-chat-details-layer], [data-delegated-lineage]";
 
 interface PendingFocus {
   childConversationId: string;
   host: string;
   requestedAt: number;
   origin: Element | null;
+  originScope: Element | null;
 }
 
 let pending: PendingFocus | null = null;
@@ -18,10 +19,17 @@ function clearPending(): void {
   stopWatching = null;
 }
 
+function keepsFocusRequest(target: Element, request: PendingFocus): boolean {
+  if (target === request.origin) return true;
+  if (request.originScope?.isConnected && request.originScope.contains(target)) return true;
+  return Boolean(target.closest(`[data-panel-host="${request.host}"]`)
+    || target.closest(`[data-delegated-agent-pane="${request.childConversationId}"]`));
+}
+
 function watchFocusMovement(): void {
   stopWatching?.();
   const onFocusIn = (event: FocusEvent): void => {
-    if (event.target instanceof Element && event.target.closest(FOCUS_KEEPERS)) return;
+    if (pending && event.target instanceof Element && keepsFocusRequest(event.target, pending)) return;
     clearPending();
   };
   const timer = window.setTimeout(() => document.addEventListener("focusin", onFocusIn, true), 0);
@@ -32,7 +40,14 @@ function watchFocusMovement(): void {
 }
 
 export function requestDelegatedAgentComposerFocus(childConversationId: string, host: string): void {
-  pending = { childConversationId, host, requestedAt: performance.now(), origin: document.activeElement };
+  const origin = document.activeElement;
+  pending = {
+    childConversationId,
+    host,
+    requestedAt: performance.now(),
+    origin,
+    originScope: origin?.closest(ORIGIN_SCOPES) ?? null,
+  };
   watchFocusMovement();
   window.dispatchEvent(new CustomEvent<string>(FOCUS_EVENT, { detail: childConversationId }));
 }
@@ -53,8 +68,8 @@ export function hasDelegatedAgentComposerFocus(childConversationId: string, host
 export function focusMovedSinceRequest(within: Element | null): boolean {
   const active = document.activeElement;
   if (!active || active === document.body || active === document.documentElement) return false;
-  if (active === pending?.origin || within?.contains(active)) return false;
-  return !active.closest(FOCUS_KEEPERS);
+  if (within?.contains(active)) return false;
+  return !pending || !keepsFocusRequest(active, pending);
 }
 
 export function takeDelegatedAgentComposerFocus(childConversationId: string, host: string): boolean {

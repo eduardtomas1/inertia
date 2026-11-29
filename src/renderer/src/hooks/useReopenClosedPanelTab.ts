@@ -1,23 +1,37 @@
 import { useEffect, useRef } from "react";
-import type { AppSnapshot } from "@shared/contracts";
+import type { AppSnapshot, ServerEvent } from "@shared/contracts";
 
-import { isReopenClosedTabChord, reopenClosedPanelTab } from "../utils/closedPanelTabs";
+import type { CommandWithoutId } from "../lib/runtimeCommands";
+import { isReopenClosedTabChord, reopenClosedPanelTab, type ConversationPresence } from "../utils/closedPanelTabs";
 
 const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"]';
 
+export async function readConversationPresence(
+  request: (command: CommandWithoutId) => Promise<ServerEvent>,
+  conversationId: string,
+): Promise<ConversationPresence> {
+  const event = await request({ type: "conversation.detail.load", payload: { conversationId, subscribe: false } });
+  if (event.type !== "request.result" || event.result.kind !== "conversation.detail") return "unknown";
+  const { result } = event;
+  if (result.state === "deleted" || result.state === "missing") return "deleted";
+  if (result.state !== "ready") return "unknown";
+  return result.detail.conversation.archivedAt ? "archived" : "live";
+}
+
 export function useReopenClosedPanelTab(
   snapshot: AppSnapshot | null,
+  request: (command: CommandWithoutId) => Promise<ServerEvent>,
   navigate: (conversationId: string) => boolean,
   enabled: boolean,
 ): void {
-  const latest = useRef({ snapshot, navigate, enabled });
-  latest.current = { snapshot, navigate, enabled };
+  const latest = useRef({ snapshot, request, navigate, enabled });
+  latest.current = { snapshot, request, navigate, enabled };
   useEffect(() => {
     const platform = window.inertia?.getPlatform() ?? "unknown";
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || !isReopenClosedTabChord(event, platform)) return;
       if (event.ctrlKey && event.target instanceof Element && event.target.closest(".xterm")) return;
-      const { snapshot: current, navigate: go, enabled: active } = latest.current;
+      const { snapshot: current, request: send, navigate: go, enabled: active } = latest.current;
       if (!active || document.querySelector(MODAL_SELECTOR)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -27,9 +41,10 @@ export function useReopenClosedPanelTab(
         ...(current?.archivedDelegatedChildren ?? []).map(({ id }) => id),
         ...(current?.archivedConversationRefs ?? []).map(({ id }) => id),
       ]);
-      reopenClosedPanelTab({
-        conversationExists: (id) => current ? live.has(id) : null,
-        childExists: (id) => live.has(id) || archived.has(id),
+      void reopenClosedPanelTab({
+        snapshotReady: current !== null,
+        known: (id) => live.has(id) ? "live" : archived.has(id) ? "archived" : null,
+        read: (id) => readConversationPresence(send, id),
         navigate: go,
       });
     };

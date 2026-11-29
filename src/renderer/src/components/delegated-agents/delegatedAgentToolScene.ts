@@ -3,6 +3,7 @@ import type { WorkspacePanelDelegatedAgents, WorkspacePanelProps } from "../Work
 import { delegatedAgentSurface } from "../../utils/delegatedAgentPanel";
 import type { DelegatedAgentPaneProps } from "./delegatedAgentPaneTypes";
 import { delegatedAgentPaneElement, prefetchDelegatedAgentPane } from "./delegatedAgentPaneLoader";
+import { delegatedAgentFocusHost } from "./delegatedAgentFocus";
 
 export interface DelegatedAgentToolInput {
   activeAgentId: string | null;
@@ -23,6 +24,7 @@ export function withDelegatedAgentTools(
       ...tools.panel,
       activeSurface: activeAgentId ? delegatedAgentSurface(activeAgentId) : tools.panel.activeSurface,
       delegatedAgents: { ...agents, onPrefetch: prefetchDelegatedAgentPane },
+      panelHost: delegatedAgentFocusHost(pane.paneOwner, pane.parentConversationId),
       ...(onSurfacesClosed ? { onSurfacesClosed } : {}),
     },
     agentPane: shown

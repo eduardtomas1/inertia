@@ -27,23 +27,26 @@ export function useDelegatedAgentTabVerifier({
   const [verified, setVerified] = useState<ReadonlyMap<string, DelegatedAgentTabShell>>(() => new Map());
   const [generation, setGeneration] = useState(0);
   const checked = useRef(new Map<string, string>());
+  const stamps = useRef(new Map<string, number>());
   const pending = useRef(new Set<string>());
   const latest = useRef({ scope, parentConversationId, isKnown, request, drop });
   latest.current = { scope, parentConversationId, isKnown, request, drop };
   useEffect(() => subscribe?.((event) => {
     if (event.type !== "conversation.detail.invalidated") return;
     const target = event.conversationId;
+    stamps.current.set(target, (stamps.current.get(target) ?? 0) + 1);
     if (target !== latest.current.parentConversationId && !checked.current.has(target)) return;
-    checked.current.clear();
     setGeneration((current) => current + 1);
   }), [subscribe]);
   useEffect(() => {
     if (!online || scope === null) return;
     const requestScope = scope;
-    const checkKey = `${requestScope}#${generation}`;
+    const parentStamp = stamps.current.get(parentConversationId ?? "") ?? 0;
     for (const surface of panel.surfaces) {
       const childId = delegatedAgentSurfaceId(surface);
-      if (!childId || latest.current.isKnown(childId) || checked.current.get(childId) === checkKey) continue;
+      if (!childId || latest.current.isKnown(childId)) continue;
+      const checkKey = `${requestScope}#${parentStamp}#${stamps.current.get(childId) ?? 0}`;
+      if (checked.current.get(childId) === checkKey) continue;
       const pendingKey = `${checkKey}|${childId}`;
       if (pending.current.has(pendingKey)) continue;
       pending.current.add(pendingKey);
@@ -74,6 +77,6 @@ export function useDelegatedAgentTabVerifier({
         pending.current.delete(pendingKey);
       });
     }
-  }, [generation, online, panel.surfaces, scope]);
+  }, [generation, online, panel.surfaces, parentConversationId, scope]);
   return verified;
 }

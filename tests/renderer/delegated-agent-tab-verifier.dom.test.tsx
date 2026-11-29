@@ -137,4 +137,34 @@ describe("delegated agent tab verifier", () => {
     await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(drop).toHaveBeenCalledExactlyOnceWith(archived));
   });
+
+  it("re-reads a verified tab on return when its parent was invalidated while another parent was shown", async () => {
+    let state: "ready" | "deleted" = "ready";
+    const request = vi.fn(async () => state === "ready"
+      ? readyDetail(shell(archived, "Archived audit", { archivedAt: "2026-11-29T09:00:00.000Z" }))
+      : ({ type: "request.result", requestId: "load", result: { kind: "conversation.detail", conversationId: archived, state: "deleted" } } satisfies ServerEvent));
+    const listeners = new Set<(event: ServerEvent) => void>();
+    const subscribe = (listener: (event: ServerEvent) => void) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    };
+    const drop = vi.fn();
+    const panels: Record<string, RightPanelState> = {
+      a: { isOpen: true, surfaces: ["changes", delegatedAgentSurface(archived)], activeSurfaceId: "changes" },
+      b: { isOpen: true, surfaces: ["changes"], activeSurfaceId: "changes" },
+    };
+    const hook = renderHook(({ parent }: { parent: "a" | "b" }) => useDelegatedAgentTabVerifier({
+      scope: `primary:${parent}`, parentConversationId: parent, panel: panels[parent]!, isKnown: () => false, request, subscribe, online: true, drop,
+    }), { initialProps: { parent: "a" as "a" | "b" } });
+    await waitFor(() => expect(hook.result.current.has(archived)).toBe(true));
+    hook.rerender({ parent: "b" });
+    state = "deleted";
+    act(() => {
+      for (const listener of listeners) listener({ type: "conversation.detail.invalidated", conversationId: "a" });
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    hook.rerender({ parent: "a" });
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(drop).toHaveBeenCalledExactlyOnceWith(archived));
+  });
 });

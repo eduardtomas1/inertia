@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,11 +10,13 @@ import type { AppSnapshot, ServerEvent } from "../../src/shared/contracts";
 import { WorkspacePanel } from "../../src/renderer/src/components/WorkspacePanel";
 import { useReopenClosedPanelTab } from "../../src/renderer/src/hooks/useReopenClosedPanelTab";
 import { usePaneDelegatedAgents, type PaneDelegatedAgentsInput } from "../../src/renderer/src/hooks/usePaneDelegatedAgents";
+import { usePrimaryWorkspaceScene } from "../../src/renderer/src/components/workspace-scene/usePrimaryWorkspaceScene";
 import {
   readClosedPanelTabs,
   registerPanelTabHost,
   rememberClosedPanelTabs,
   reopenClosedPanelTab,
+  type ConversationPresence,
   type ReopenContext,
 } from "../../src/renderer/src/utils/closedPanelTabs";
 import { delegatedAgentSurface } from "../../src/renderer/src/utils/delegatedAgentPanel";
@@ -33,8 +35,9 @@ const gone = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 function context(overrides: Partial<ReopenContext> = {}): ReopenContext {
   return {
-    conversationExists: (id) => id === parent || id === other,
-    childExists: (id) => id === child,
+    snapshotReady: true,
+    known: (id) => id === parent || id === other || id === child ? "live" : null,
+    read: vi.fn(async (): Promise<ConversationPresence> => "deleted"),
     navigate: vi.fn(() => true),
     ...overrides,
   };
@@ -58,33 +61,61 @@ describe("closed panel tabs", () => {
     expect(readClosedPanelTabs()).toHaveLength(20);
   });
 
-  it("reopens the newest tab in the pane showing its chat and skips tabs that are open, gone or whose chat is gone", () => {
+  it("reopens the newest tab in the pane showing its chat and drops tabs that are open or confirmed deleted", async () => {
     const open = vi.fn();
     const dispose = registerPanelTabHost(parent, { isOpen: (surface) => surface === "files", open });
     rememberClosedPanelTabs(parent, [delegatedAgentSurface(child), "usage"]);
     rememberClosedPanelTabs("99999999-9999-4999-8999-999999999999", ["plan"]);
     rememberClosedPanelTabs(parent, [delegatedAgentSurface(gone), "files"]);
     const ctx = context();
-    expect(reopenClosedPanelTab(ctx)).toBe(true);
+    expect(await reopenClosedPanelTab(ctx)).toBe(true);
     expect(open).toHaveBeenCalledExactlyOnceWith("usage");
     expect(readClosedPanelTabs()).toEqual([{ conversationId: parent, surface: delegatedAgentSurface(child) }]);
-    expect(reopenClosedPanelTab(ctx)).toBe(true);
+    expect(ctx.read).toHaveBeenCalledWith(gone);
+    expect(ctx.read).toHaveBeenCalledWith("99999999-9999-4999-8999-999999999999");
+    expect(await reopenClosedPanelTab(ctx)).toBe(true);
     expect(open).toHaveBeenLastCalledWith(delegatedAgentSurface(child));
-    expect(reopenClosedPanelTab(ctx)).toBe(false);
+    expect(await reopenClosedPanelTab(ctx)).toBe(false);
     expect(ctx.navigate).not.toHaveBeenCalled();
     dispose();
   });
 
-  it("waits for the snapshot instead of dropping tabs", () => {
+  it("waits for the snapshot instead of dropping tabs", async () => {
     rememberClosedPanelTabs(parent, ["changes"]);
-    expect(reopenClosedPanelTab(context({ conversationExists: () => null }))).toBe(false);
+    expect(await reopenClosedPanelTab(context({ snapshotReady: false }))).toBe(false);
     expect(readClosedPanelTabs()).toHaveLength(1);
   });
 
-  it("navigates the main view to a chat that is not shown and opens the tab when its pane mounts", () => {
+  it("reopens an archived child missing from the bounded snapshot after reading it, and keeps tabs it cannot resolve", async () => {
+    const open = vi.fn();
+    const dispose = registerPanelTabHost(parent, { isOpen: () => false, open });
+    rememberClosedPanelTabs(parent, [delegatedAgentSurface(gone)]);
+    const read = vi.fn(async (): Promise<ConversationPresence> => "unknown");
+    expect(await reopenClosedPanelTab(context({ read }))).toBe(false);
+    expect(read).toHaveBeenCalledExactlyOnceWith(gone);
+    expect(readClosedPanelTabs()).toEqual([{ conversationId: parent, surface: delegatedAgentSurface(gone) }]);
+    read.mockResolvedValue("archived");
+    expect(await reopenClosedPanelTab(context({ read }))).toBe(true);
+    expect(open).toHaveBeenCalledExactlyOnceWith(delegatedAgentSurface(gone));
+    expect(readClosedPanelTabs()).toEqual([]);
+    dispose();
+  });
+
+  it("keeps a tab whose chat is archived and drops one whose chat is confirmed deleted", async () => {
+    const archivedOwner = "33333333-3333-4333-8333-333333333333";
+    rememberClosedPanelTabs(archivedOwner, ["files"]);
+    rememberClosedPanelTabs(gone, ["changes"]);
+    const read = vi.fn(async (id: string): Promise<ConversationPresence> => id === gone ? "deleted" : "archived");
+    const navigate = vi.fn(() => true);
+    expect(await reopenClosedPanelTab(context({ read, navigate }))).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(readClosedPanelTabs()).toEqual([{ conversationId: archivedOwner, surface: "files" }]);
+  });
+
+  it("navigates the main view to a chat that is not shown and opens the tab when its pane mounts", async () => {
     rememberClosedPanelTabs(other, ["changes"]);
     const navigate = vi.fn(() => true);
-    expect(reopenClosedPanelTab(context({ navigate }))).toBe(true);
+    expect(await reopenClosedPanelTab(context({ navigate }))).toBe(true);
     expect(navigate).toHaveBeenCalledExactlyOnceWith(other);
     let panel: RightPanelState = EMPTY_RIGHT_PANEL_STATE;
     const input = {
@@ -136,11 +167,11 @@ describe("closed panel tabs", () => {
     expect(closed).toEqual([["files"], ["changes", "usage"]]);
   });
 
-  it("reopens with Ctrl+Shift+T, but not from a focused terminal or while a dialog is open", () => {
+  it("reopens with Ctrl+Shift+T, but not from a focused terminal or while a dialog is open", async () => {
     const open = vi.fn();
     const dispose = registerPanelTabHost(parent, { isOpen: () => false, open });
     const snapshot = { conversations: [{ id: parent }], archivedDelegatedChildren: [], archivedConversationRefs: [] } as unknown as AppSnapshot;
-    renderHook(() => useReopenClosedPanelTab(snapshot, () => true, true));
+    renderHook(() => useReopenClosedPanelTab(snapshot, vi.fn(), () => true, true));
     const chord = (target: EventTarget) => {
       const event = new KeyboardEvent("keydown", { key: "T", code: "KeyT", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
       act(() => { target.dispatchEvent(event); });
@@ -160,8 +191,66 @@ describe("closed panel tabs", () => {
     dialog.remove();
     expect(open).not.toHaveBeenCalled();
     expect(chord(document.body).defaultPrevented).toBe(true);
-    expect(open).toHaveBeenCalledExactlyOnceWith("changes");
+    await waitFor(() => expect(open).toHaveBeenCalledExactlyOnceWith("changes"));
     terminal.remove();
+    dispose();
+  });
+
+  it("navigates to a chat pinned in a hidden split instead of opening the tab where nobody sees it", async () => {
+    let panel: RightPanelState = EMPTY_RIGHT_PANEL_STATE;
+    const input = {
+      paneOwner: "secondary",
+      parentConversationId: other,
+      layout: {
+        panel: EMPTY_RIGHT_PANEL_STATE, activateSurface: vi.fn(), closeSurface: vi.fn(),
+        updatePanel: (update: (current: RightPanelState) => RightPanelState) => { panel = update(panel); },
+      },
+      conversations: [{ id: other, delegatedFrom: null }],
+      delegation: null,
+      panelAvailable: true,
+      visible: false,
+      shared: { connection: { status: "online", subscribe: () => () => undefined }, request: vi.fn(async (): Promise<ServerEvent> => ({ type: "request.ok", requestId: "x" })) },
+      hostTools: { openTurnDiff: vi.fn(), compareTurnArtifacts: vi.fn(), openTurnFile: vi.fn() },
+      openInMainView: vi.fn(() => true),
+    } as unknown as PaneDelegatedAgentsInput;
+    const hook = renderHook(() => usePaneDelegatedAgents(input));
+    rememberClosedPanelTabs(other, ["changes"]);
+    const navigate = vi.fn(() => true);
+    expect(await reopenClosedPanelTab(context({ navigate }))).toBe(true);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(other);
+    expect(panel.surfaces).toEqual([]);
+    hook.unmount();
+  });
+
+  it("is installed by the primary workspace scene", async () => {
+    const open = vi.fn();
+    const dispose = registerPanelTabHost(parent, { isOpen: () => false, open });
+    rememberClosedPanelTabs(parent, ["changes"]);
+    const snapshot = { conversations: [{ id: parent, delegatedFrom: null }], archivedDelegatedChildren: [], archivedConversationRefs: [] } as unknown as AppSnapshot;
+    const hook = renderHook(() => usePrimaryWorkspaceScene({
+      scene: { chat: {}, tools: null } as never,
+      snapshot,
+      conversation: null,
+      project: null,
+      drafting: false,
+      detached: false,
+      detachedWindowOpen: false,
+      delegation: null,
+      sendingConversationIds: new Set(),
+      splitScene: null,
+      visible: true,
+      layout: { panel: EMPTY_RIGHT_PANEL_STATE, activateSurface: vi.fn(), closeSurface: vi.fn(), updatePanel: vi.fn() } as never,
+      shared: { connection: { status: "online", subscribe: () => () => undefined }, request: vi.fn() } as never,
+      hostTools: { openTurnDiff: vi.fn(), compareTurnArtifacts: vi.fn(), openTurnFile: vi.fn() },
+      openInMainView: vi.fn(() => true),
+      openWorkspaceRunPreview: vi.fn(),
+      selectConversation: vi.fn(),
+    }));
+    act(() => {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "T", code: "KeyT", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    });
+    await waitFor(() => expect(open).toHaveBeenCalledExactlyOnceWith("changes"));
+    hook.unmount();
     dispose();
   });
 });

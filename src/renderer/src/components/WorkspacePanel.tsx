@@ -78,6 +78,7 @@ export type WorkspacePanelProps = {
   maximized?: boolean;
   onToggleMaximize?: () => void;
   onSurfacesClosed?: (surfaces: readonly WorkspacePanelSurface[]) => void;
+  panelHost?: string;
 };
 
 function maximizeShortcut(): { keys: string; label: string } {
@@ -139,6 +140,7 @@ export function WorkspacePanel({
   maximized = false,
   onToggleMaximize,
   onSurfacesClosed,
+  panelHost,
 }: WorkspacePanelProps): React.JSX.Element {
   const panelId = useId();
   const panelRef = useRef<HTMLElement>(null);
@@ -184,7 +186,7 @@ export function WorkspacePanel({
   const selected = activeSurface && visibleSurfaces.includes(activeSurface)
     ? activeSurface
     : null;
-  const rangeSelection = usePanelTabSelection(visibleSurfaces, selected, visible);
+  const rangeSelection = usePanelTabSelection(visibleSurfaces, selected, visible, panelHost);
   const groupSelected = rangeSelection.selected.length > 1 ? rangeSelection.selected : [];
   const actions = surfaceActions(unavailable, badges, activeBackgroundTaskCount, hiddenSurfaces);
   const [moveAnnouncement, setMoveAnnouncement] = useState("");
@@ -460,6 +462,7 @@ export function WorkspacePanel({
       className={`workspace-panel is-${presentation}${maximized ? " is-maximized" : ""}`}
       aria-label="Workspace tools"
       data-active-workspace-tool={selected ?? "launcher"}
+      data-panel-host={panelHost}
       hidden={!visible}
       onKeyDown={(event) => {
         if (

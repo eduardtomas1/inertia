@@ -171,7 +171,7 @@ export function usePaneDelegatedAgents({
   const latestPanel = useRef(layout.panel);
   latestPanel.current = layout.panel;
   useEffect(() => {
-    if (!panelAvailable || !parentConversationId) return;
+    if (!panelAvailable || !parentConversationId || !visible) return;
     const open = (surface: WorkspacePanelSurface): void => {
       const childId = delegatedAgentSurfaceId(surface);
       updatePanel((current) => childId
@@ -184,7 +184,7 @@ export function usePaneDelegatedAgents({
       isOpen: (surface) => latestPanel.current.isOpen && latestPanel.current.surfaces.includes(surface),
       open,
     });
-  }, [panelAvailable, parentConversationId, updatePanel]);
+  }, [panelAvailable, parentConversationId, updatePanel, visible]);
   const details = useMemo(
     () => parentConversationId && conversations ? {
       conversations,

@@ -6,16 +6,23 @@ export interface PanelTabSelection<K> {
   clear: () => void;
 }
 
-export function usePanelTabSelection<K>(keys: readonly K[], active: K | null, visible: boolean): PanelTabSelection<K> {
-  const [range, setRange] = useState<{ anchor: K; end: K } | null>(null);
+export function usePanelTabSelection<K>(
+  keys: readonly K[],
+  active: K | null,
+  visible: boolean,
+  scope = "",
+): PanelTabSelection<K> {
+  const [range, setRange] = useState<{ scope: string; anchor: K; end: K } | null>(null);
   const anchorIndex = range ? keys.indexOf(range.anchor) : -1;
   const endIndex = range ? keys.indexOf(range.end) : -1;
-  const selected = range && visible && range.anchor === active && anchorIndex >= 0 && endIndex >= 0
+  const valid = range !== null && visible && range.scope === scope && range.anchor === active && anchorIndex >= 0 && endIndex >= 0;
+  if (range !== null && !valid) setRange(null);
+  const selected = valid
     ? keys.slice(Math.min(anchorIndex, endIndex), Math.max(anchorIndex, endIndex) + 1)
     : [];
   const extend = useCallback((key: K) => {
-    setRange(active === null || key === active ? null : { anchor: active, end: key });
-  }, [active]);
+    setRange(active === null || key === active ? null : { scope, anchor: active, end: key });
+  }, [active, scope]);
   const clear = useCallback(() => setRange(null), []);
   return { selected, extend, clear };
 }

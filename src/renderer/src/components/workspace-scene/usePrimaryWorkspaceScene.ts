@@ -61,7 +61,7 @@ export function usePrimaryWorkspaceScene({
     hostTools,
     openInMainView,
   });
-  useReopenClosedPanelTab(snapshot, openInMainView, !detached);
+  useReopenClosedPanelTab(snapshot, shared.request, openInMainView, !detached);
   return useMemo<WorkspaceSceneProps>(() => ({
     ...scene,
     chat: {

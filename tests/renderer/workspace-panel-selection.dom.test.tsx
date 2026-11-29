@@ -23,13 +23,16 @@ const initial: RightPanelState = {
   activeSurfaceId: "files",
 };
 
-function Host(): React.JSX.Element {
+function Host({ panelHost }: { panelHost?: string } = {}): React.JSX.Element {
   const [state, setState] = useState(initial);
   return (
+    <>
+    <button type="button" onClick={() => setState((current) => ({ ...current, isOpen: !current.isOpen }))}>Toggle tools</button>
     <WorkspacePanel
       surfaces={state.surfaces}
       activeSurface={state.activeSurfaceId}
       visible={state.isOpen}
+      {...(panelHost === undefined ? {} : { panelHost })}
       onActivateSurface={(surface) => setState((current) => activateRightPanelSurface(current, surface))}
       onOpenSurface={(surface) => setState((current) => openRightPanelSurface(current, surface))}
       onCloseSurface={(surface) => setState((current) => closeRightPanelSurface(current, surface))}
@@ -37,6 +40,7 @@ function Host(): React.JSX.Element {
     >
       <span data-testid="state">{state.surfaces.join(",")}|{state.activeSurfaceId}</span>
     </WorkspacePanel>
+    </>
   );
 }
 
@@ -97,5 +101,27 @@ describe("panel tab range selection", () => {
     fireEvent.keyDown(tab("Usage"), { key: "ArrowRight", ctrlKey: true, shiftKey: true });
     await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent(/^changes,plan,files,usage,goal\|files$/u));
     expect(rangeSelected()).toEqual(["files", "usage"]);
+  });
+
+  it("forgets the selection when the panel is hidden and shown again, or starts showing another chat", () => {
+    const view = render(<Host panelHost="primary:a" />);
+    expect(screen.getByRole("complementary", { name: "Workspace tools", hidden: true })).toHaveAttribute("data-panel-host", "primary:a");
+    fireEvent.click(tab("Plan"), { shiftKey: true });
+    expect(rangeSelected()).toEqual(["files", "usage", "plan"]);
+    fireEvent.click(screen.getByRole("button", { name: "Toggle tools" }));
+    fireEvent.click(screen.getByRole("button", { name: "Toggle tools" }));
+    expect(rangeSelected()).toEqual([]);
+    const panel = screen.getByRole("complementary", { name: "Workspace tools" });
+    let handled = false;
+    act(() => { handled = !panel.dispatchEvent(new Event(CLOSE_ACTIVE_PANEL_SURFACE_EVENT, { cancelable: true })); });
+    expect(handled).toBe(true);
+    expect(screen.getByTestId("state")).toHaveTextContent(/^changes,usage,plan,goal\|/u);
+    expect(screen.getByTestId("state")).toHaveTextContent(/\|usage$/u);
+    fireEvent.click(tab("Plan"), { shiftKey: true });
+    expect(rangeSelected()).toEqual(["usage", "plan"]);
+    view.rerender(<Host panelHost="primary:b" />);
+    expect(rangeSelected()).toEqual([]);
+    view.rerender(<Host panelHost="primary:a" />);
+    expect(rangeSelected()).toEqual([]);
   });
 });

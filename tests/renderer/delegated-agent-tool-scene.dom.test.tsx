@@ -22,6 +22,7 @@ describe("delegated agent tool scene", () => {
     expect(shown.panel.activeSurface).toBe(`agent:${child}`);
     expect(shown.panel.delegatedAgents?.resolve).toBe(agents.resolve);
     expect(shown.agentPane).toBeTypeOf("function");
+    expect(shown.panel.panelHost).toBe("primary:11111111-1111-4111-8111-111111111111");
     const hidden = withDelegatedAgentTools(tools(false), { activeAgentId: child, agents, pane })!;
     expect(hidden.agentPane).toBeNull();
     expect(withDelegatedAgentTools(tools(true), { activeAgentId: null, agents, pane })!.agentPane).toBeNull();

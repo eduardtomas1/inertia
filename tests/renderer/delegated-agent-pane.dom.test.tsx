@@ -418,6 +418,40 @@ describe("embedded delegated agent pane", () => {
     parentDraft.remove();
   });
 
+  it("does not move focus to the child after the user focuses another host's panel, but keeps it for its own panel", async () => {
+    const { props } = setup();
+    render(<DelegatedAgentPane {...props} />);
+    const chat = await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    const otherPanel = document.createElement("aside");
+    otherPanel.className = "workspace-panel";
+    otherPanel.dataset.panelHost = "secondary:other";
+    otherPanel.innerHTML = '<button type="button">Other panel control</button>';
+    const ownPanel = document.createElement("aside");
+    ownPanel.className = "workspace-panel";
+    ownPanel.dataset.panelHost = `primary:${parentId}`;
+    ownPanel.innerHTML = '<button type="button">Own panel tab</button>';
+    document.body.append(otherPanel, ownPanel);
+    try {
+      act(() => {
+        requestDelegatedAgentComposerFocus(childId, `primary:${parentId}`);
+        otherPanel.querySelector("button")!.focus();
+      });
+      expect(otherPanel.querySelector("button")).toHaveFocus();
+      for (let frame = 0; frame < 4; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(otherPanel.querySelector("button")).toHaveFocus();
+      expect(hasDelegatedAgentComposerFocus(childId, `primary:${parentId}`)).toBe(false);
+
+      act(() => {
+        ownPanel.querySelector("button")!.focus();
+        requestDelegatedAgentComposerFocus(childId, `primary:${parentId}`);
+      });
+      await waitFor(() => expect(chat.querySelector("textarea")).toHaveFocus());
+    } finally {
+      otherPanel.remove();
+      ownPanel.remove();
+    }
+  });
+
   it("leaves focus alone and retires the request while its host view is hidden", async () => {
     const { props, host } = setup();
     const store = createDelegatedAgentHostStore({ ...host, visible: false } as never);

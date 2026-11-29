@@ -92,7 +92,29 @@ function seed(store: RuntimeStore, workspace: string): { busyConversationId: str
       });
     }
   }
+  seedDelegations(store);
   return { busyConversationId };
+}
+
+function seedDelegations(store: RuntimeStore): void {
+  const database = (store as unknown as { database: Database.Database }).database;
+  const conversations = database.prepare("SELECT id FROM conversations ORDER BY created_at, id").pluck().all() as string[];
+  const turnFor = database.prepare("SELECT id, run_id FROM agent_turns WHERE conversation_id = ? ORDER BY requested_at LIMIT 1");
+  const insert = database.prepare(`INSERT INTO delegated_tasks (task_id, parent_conversation_id, source_turn_id, source_run_id,
+    child_conversation_id, operation_id, kind, original_task_id, status, completion_wake, wake_armed, delivery_state,
+    delivery_generation, result_turn_id, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, NULL, ?, ?, 'completed', 'always', 1, NULL, NULL, ?, '2030-01-01T00:00:00.000Z', '2030-01-01T00:00:00.000Z')`);
+  const taskId = (index: number, kind: string) => `${kind === "original" ? "a" : "b"}${String(index).padStart(63, "0")}`;
+  for (let index = 4; index < conversations.length; index += 1) {
+    const parentId = conversations[index % 4]!;
+    const source = turnFor.get(parentId) as { id: string; run_id: string };
+    const child = turnFor.get(conversations[index]!) as { id: string; run_id: string };
+    insert.run(taskId(index, "original"), parentId, source.id, source.run_id, conversations[index], "original", null, child.id);
+    if (index % 3 === 0) {
+      insert.run(taskId(index, "follow-up"), parentId, source.id, source.run_id, conversations[index], "follow-up",
+        taskId(index, "original"), child.id);
+    }
+  }
 }
 
 function plans(queries: readonly RecordedQuery[], statistics: "none" | "analyzed"): string[] {
@@ -111,6 +133,9 @@ function plans(queries: readonly RecordedQuery[], statistics: "none" | "analyzed
       ? database.prepare("SELECT COUNT(*) FROM sqlite_stat1").pluck().get() as number
       : 0;
     expect(analyzed > 0).toBe(statistics === "analyzed");
+    if (statistics === "analyzed") {
+      expect(database.prepare("SELECT COUNT(*) FROM sqlite_stat1 WHERE tbl = 'delegated_tasks'").pluck().get()).toBeGreaterThan(0);
+    }
     return queries.map(({ sql, parameters }) =>
       (database.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...parameters) as Array<{ detail: string }>)
         .map(({ detail }) => detail).join("\n"));

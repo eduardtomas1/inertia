@@ -404,6 +404,7 @@ test("opens the observed child panel from a turn's subagent group", async ({ bro
   await expect(answer).toBeVisible();
   // A settled turn folds its work, subagent group and Agent details behind "Worked for".
   const turn = page.locator("[data-turn-id]").filter({ has: answer }).last();
+  await expect(turn.locator('[data-turn-status="completed"]').first()).toBeVisible();
   const fold = turn.locator(".turn-fold-toggle");
   if (await fold.count() > 0 && await fold.getAttribute("aria-expanded") === "false") {
     await fold.click();

@@ -1,25 +1,23 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { SquareMenu } from "lucide-react";
 import { useNativePreviewSuspension } from "../../../hooks/useNativePreviewSuspension";
 import { IconButton } from "../../ui";
-import { chatDetailsPanelOpen, useChatDetailsPlacement, type ChatDetailsPlacementChange } from "./chatDetailsPlacement";
+import { useChatDetailsPlacement, type ChatDetailsPlacementChange } from "./chatDetailsPlacement";
 import { chatDetailsOpen, setChatDetailsOpen, useChatDetailsOpen } from "./chatDetailsState";
-import type { DelegatedAgentOpenIntent } from "../../orchestration/delegated-agents-contract";
 import type { ChatDetailsProps } from "./chatDetailsTypes";
 
 const ChatDetailsCard = lazy(() => import("./ChatDetailsCard"));
 
 const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], dialog[open]';
 const USER_INPUT_EVENTS = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
-const USER_SCROLL_EVENTS = [...USER_INPUT_EVENTS, "scroll"] as const;
 
-function onNextUserInput(callback: () => void, types: readonly string[] = USER_INPUT_EVENTS): () => void {
+function onNextUserInput(callback: () => void): () => void {
   const options = { capture: true, passive: true } as const;
   const listener = (): void => callback();
-  for (const type of types) window.addEventListener(type, listener, options);
+  for (const type of USER_INPUT_EVENTS) window.addEventListener(type, listener, options);
   return () => {
-    for (const type of types) window.removeEventListener(type, listener, options);
+    for (const type of USER_INPUT_EVENTS) window.removeEventListener(type, listener, options);
   };
 }
 
@@ -47,10 +45,8 @@ export function chatDetailsHasContent(card: Pick<ChatDetailsProps, "conversation
     && (delegatedFrom.parentConversationId === card.conversationId || id === card.conversationId));
 }
 
-export default function ChatDetails({ headerRef, toggleSlot, details: source, ...card }: ChatDetailsProps): React.JSX.Element {
+export default function ChatDetails({ headerRef, toggleSlot, details, ...card }: ChatDetailsProps): React.JSX.Element {
   const { conversationId } = card;
-  const carryOpenRef = useRef(false);
-  const carryResetRef = useRef<(() => void) | null>(null);
   const restoreDockedRef = useRef(false);
   const restoreResetRef = useRef<(() => void) | null>(null);
   const dropRestore = useCallback(() => {
@@ -59,23 +55,12 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
     restoreResetRef.current = null;
   }, []);
   useEffect(() => dropRestore, [dropRestore]);
-  const dropCarry = useCallback(() => {
-    carryOpenRef.current = false;
-    carryResetRef.current?.();
-    carryResetRef.current = null;
-  }, []);
-  useEffect(() => dropCarry, [dropCarry]);
   const placement = useChatDetailsPlacement(headerRef, (change: ChatDetailsPlacementChange) => {
-    const carry = carryOpenRef.current;
-    dropCarry();
     const popoverWasOpen = chatDetailsOpen(conversationId, "popover") || restoreDockedRef.current;
     dropRestore();
+    if (change.panelOpened) setChatDetailsOpen(conversationId, "popover", false);
     if (change.panelClosed && popoverWasOpen && !chatDetailsOpen(conversationId, "docked")) {
       setChatDetailsOpen(conversationId, "docked", true);
-    }
-    if (!carry || change.frameResized || !change.panelOpened) return;
-    if (change.previous === "docked" && change.next === "popover" && chatDetailsOpen(conversationId, "docked")) {
-      setChatDetailsOpen(conversationId, "popover", true);
     }
   });
   const mode = placement.mode;
@@ -89,21 +74,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
   const popover = open && mode === "popover";
   useNativePreviewSuspension(popover);
 
-  const details = useMemo(() => source && {
-    ...source,
-    openAgent: (childConversationId: string, intent: DelegatedAgentOpenIntent) => {
-      dropCarry();
-      if (intent === "panel" && !chatDetailsPanelOpen(headerRef.current)) {
-        carryOpenRef.current = true;
-        carryResetRef.current = onNextUserInput(dropCarry, USER_SCROLL_EVENTS);
-      }
-      const opened: unknown = source.openAgent(childConversationId, intent);
-      if (opened === false) dropCarry();
-      return opened;
-    },
-  }, [dropCarry, headerRef, source]);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (mode === "docked") setChatDetailsOpen(conversationId, "popover", false);
   }, [conversationId, mode]);
 
@@ -195,8 +166,8 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
         </IconButton>,
         toggleSlot,
       )}
-      {open && mode === "docked" && chatDetailsHasContent({ ...card, details: source }) && <span hidden data-chat-details-docked="" />}
-      {open && layer && chatDetailsHasContent({ ...card, details: source }) && createPortal(
+      {open && mode === "docked" && chatDetailsHasContent({ ...card, details }) && <span hidden data-chat-details-docked="" />}
+      {open && layer && chatDetailsHasContent({ ...card, details }) && createPortal(
         <div
           ref={(node) => {
             cardRef.current = node;

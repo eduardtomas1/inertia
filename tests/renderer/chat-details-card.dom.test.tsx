@@ -237,7 +237,7 @@ describe("docked chat details card", () => {
     expect(JSON.parse(window.localStorage.getItem(CHAT_DETAILS_STORAGE_KEY)!)).toEqual([PARENT]);
   });
 
-  it("reopens as a popover when opening an agent opens the side panel and narrows the chat", async () => {
+  it("closes the card when opening an agent opens the side panel and narrows the chat", async () => {
     const user = userEvent.setup();
     mockLayout(1200);
     const openAgent = vi.fn<OpenDelegatedAgent>(() => {
@@ -248,73 +248,95 @@ describe("docked chat details card", () => {
     const card = await screen.findByRole("complementary", { name: "Chat details" });
     await user.click(await within(card).findByText("Agent 1"));
     expect(openAgent).toHaveBeenCalledExactlyOnceWith(agentId(1), "panel");
-    const popover = await screen.findByRole("dialog", { name: "Chat details" });
-    expect(popover).toHaveAttribute("data-chat-details-placement", "popover");
-    expect(popover).not.toHaveFocus();
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+    act(() => {
+      mockLayout(1200);
+      document.querySelector(".workspace-frame")!.classList.remove("has-right-panel");
+    });
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
   });
 
-  it("follows the normal rules when a window resize lands with the panel opening", async () => {
+  it("shows no card when a chat opens with its side panel already open, and docks it once the panel closes", async () => {
+    mockLayout(900);
+    const view = frame(props());
+    document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    view.rerender(
+      <div className="workspace-frame has-right-panel">
+        <WorkspaceHeader {...props({ conversation: otherChat })} />
+        <div className="workspace-body">
+          <div className="workspace-chat-column" style={{ "--transcript-max-width": "720px" } as React.CSSProperties}>
+            <main className="chat-workspace"><div className="message-scroll" style={{ paddingLeft: "88px" }} /></main>
+          </div>
+        </div>
+      </div>,
+    );
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    act(() => {
+      mockLayout(1200);
+      document.querySelector(".workspace-frame")!.classList.remove("has-right-panel");
+    });
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("opens the popover from the toggle, closes it when the side panel opens, and drops it when the card docks", async () => {
     const user = userEvent.setup();
-    mockLayout(1200);
-    const openAgent = vi.fn<OpenDelegatedAgent>(() => {
-      mockLayout(900, 800, 1300);
-      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
-    });
-    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
-    await user.click(await within(await screen.findByRole("complementary", { name: "Chat details" })).findByText("Agent 1"));
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
+    mockLayout(900);
+    frame(props());
+    const toggle = await toggleButton();
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toHaveAttribute("data-chat-details-placement", "popover");
+    act(() => { document.querySelector(".workspace-frame")!.classList.add("has-right-panel"); });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull());
+    act(() => { document.querySelector(".workspace-frame")!.classList.remove("has-right-panel"); });
     expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
-  });
-
-  it("does not carry over when a resize comes before the panel opens, when the panel was already open, or later", async () => {
-    const user = userEvent.setup();
-    mockLayout(1200);
-    let onOpen = (): void => undefined;
-    const openAgent = vi.fn<OpenDelegatedAgent>(() => onOpen());
-    const frameElement = (): Element => document.querySelector(".workspace-frame")!;
-    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
-    onOpen = () => {
-      mockLayout(1200, 800, 1500);
-      window.dispatchEvent(new Event("resize"));
-    };
-    await user.click(await within(await screen.findByRole("complementary", { name: "Chat details" })).findByText("Agent 1"));
+    await user.click(toggle);
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
     act(() => {
-      mockLayout(900, 800, 1500);
-      frameElement().classList.add("has-right-panel");
+      mockLayout(1200);
       window.dispatchEvent(new Event("resize"));
     });
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
-    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
-
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
     act(() => {
-      mockLayout(1200, 800, 1500);
-      window.dispatchEvent(new Event("resize"));
-    });
-    onOpen = () => undefined;
-    const card = await screen.findByRole("complementary", { name: "Chat details" });
-    await user.click(within(card).getByText("Agent 1"));
-    act(() => {
-      mockLayout(900, 800, 1500);
-      window.dispatchEvent(new Event("resize"));
-    });
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
-    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
-  });
-
-  it("does not carry over when the agent opens in the main view", async () => {
-    mockLayout(1200);
-    const openAgent = vi.fn<OpenDelegatedAgent>(() => {
       mockLayout(900);
-      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+      window.dispatchEvent(new Event("resize"));
     });
-    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
-    const row = await within(await screen.findByRole("complementary", { name: "Chat details" })).findByText("Agent 1");
-    fireEvent.click(row.closest("button")!, { ctrlKey: true });
-    expect(openAgent).toHaveBeenCalledExactlyOnceWith(agentId(1), "main");
     await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
     expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("persists only a closed docked card, never an open popover", async () => {
+    const user = userEvent.setup();
+    mockLayout(900);
+    const view = frame(props());
+    await user.click(await toggleButton());
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    expect(window.localStorage.getItem(CHAT_DETAILS_STORAGE_KEY)).toBeNull();
+    view.unmount();
+    resetChatDetailsStateForTests();
+    mockLayout(900);
+    frame(props());
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    cleanup();
+    mockLayout(1200);
+    frame(props());
+    await user.click(await toggleButton());
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem(CHAT_DETAILS_STORAGE_KEY)!)).toEqual([PARENT]);
+    cleanup();
+    resetChatDetailsStateForTests();
+    mockLayout(1200);
+    frame(props());
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+  });
   it("switches to a popover that starts closed when the chat gets too narrow, and ignores Escape while docked", async () => {
     const user = userEvent.setup();
     mockLayout(1200);
@@ -560,54 +582,6 @@ describe("milestone 2 review fixes for the card", () => {
     expect(raised).toBeLessThan(corner);
   });
 
-  it("drops the carry-over when the open does nothing, before a later panel open", async () => {
-    const user = userEvent.setup();
-    mockLayout(1200);
-    const openAgent = vi.fn(() => undefined);
-    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
-    await user.click(await within(await screen.findByRole("complementary", { name: "Chat details" })).findByText("Agent 1"));
-    fireEvent.pointerDown(document.body);
-    act(() => {
-      mockLayout(900);
-      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
-    });
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
-    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
-  });
-
-  it("drops the carry-over when the opener refuses the open", async () => {
-    const user = userEvent.setup();
-    mockLayout(1200);
-    const openAgent = vi.fn(() => false);
-    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
-    await user.click(await within(await screen.findByRole("complementary", { name: "Chat details" })).findByText("Agent 1"));
-    act(() => {
-      mockLayout(900);
-      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
-    });
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
-    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
-  });
-
-  it("treats a vertical frame resize during the open as a resize", async () => {
-    const user = userEvent.setup();
-    mockLayout(1200);
-    const openAgent = vi.fn(() => {
-      vi.restoreAllMocks();
-      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-        if (this.classList.contains("workspace-frame")) return rect(280, 0, 1600, 700);
-        if (this.classList.contains("workspace-header")) return rect(280, 0, 1020, 48);
-        if (this.classList.contains("workspace-chat-column") || this.classList.contains("chat-workspace")) return rect(280, 49, 900, 600);
-        return rect(0, 0, 0, 0);
-      });
-      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
-    });
-    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
-    await user.click(await within(await screen.findByRole("complementary", { name: "Chat details" })).findByText("Agent 1"));
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
-    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
-  });
-
   it("brings the docked card back when the right panel closes with only the popover open", async () => {
     const user = userEvent.setup();
     mockLayout(1200);
@@ -686,26 +660,6 @@ describe("re-check fixes for the card", () => {
     });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull());
     expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
-  });
-
-  it("ends the carry-over on wheel and scroll input", async () => {
-    for (const input of ["wheel", "scroll"] as const) {
-      cleanup();
-      resetChatDetailsStateForTests();
-      const user = userEvent.setup();
-      mockLayout(1200);
-      const openAgent = vi.fn(() => undefined);
-      frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
-      await user.click(await within(await screen.findByRole("complementary", { name: "Chat details" })).findByText("Agent 1"));
-      if (input === "wheel") fireEvent.wheel(document.querySelector(".chat-workspace")!, { deltaY: 120 });
-      else fireEvent.scroll(window);
-      act(() => {
-        mockLayout(900);
-        document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
-      });
-      await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
-      expect(screen.queryByRole("dialog", { name: "Chat details" }), input).toBeNull();
-    }
   });
 
   it("shows a refused agent open in the card", async () => {

@@ -220,7 +220,8 @@ function PreviousAgents({ rows, context }: { rows: readonly DelegatedAgentEntry[
 
 function DelegatedTasksEntry({ surface }: { surface: DelegationSurface }): React.JSX.Element | null {
   const [expanded, setExpanded] = useState(false);
-  const { total, label } = delegatedTaskCounts(surface.delegation);
+  const descriptionId = useId();
+  const { total, label, description } = delegatedTaskCounts(surface.delegation);
   if (total === 0) return null;
   return (
     <div className="delegated-agents-group delegated-tasks-entry" data-expanded={expanded}>
@@ -228,11 +229,13 @@ function DelegatedTasksEntry({ surface }: { surface: DelegationSurface }): React
         type="button"
         className="delegated-agents-group-toggle"
         aria-expanded={expanded}
+        aria-describedby={description ? descriptionId : undefined}
         onClick={() => setExpanded((open) => !open)}
       >
         <ListChecks size={16} className="delegated-agents-group-icon" aria-hidden="true" />
         <span className="delegated-agents-group-label">Delegated tasks</span>
-        <span className="delegated-agents-group-count">{label || total}</span>
+        <span className="delegated-agents-group-count">{label}</span>
+        {description && <span id={descriptionId} className="visually-hidden">{description}</span>}
         <ChevronDown size={16} className="delegated-agents-group-chevron" aria-hidden="true" />
       </button>
       {expanded && (

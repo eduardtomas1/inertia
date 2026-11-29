@@ -86,12 +86,14 @@ export function delegationTaskRows(delegation: ConversationDelegation | undefine
     || left.taskId.localeCompare(right.taskId, "en"));
 }
 
-export function delegatedTaskCounts(delegation: ConversationDelegation | undefined): { total: number; label: string } {
+export function delegatedTaskCounts(delegation: ConversationDelegation | undefined): { total: number; label: string; description: string } {
   const tasks = delegationTaskRows(delegation);
   const running = tasks.filter(({ status }) => status === "running").length;
   const ready = tasks.filter(isUndelivered).length;
-  const label = [running && `${running} working`, ready && `${ready} ready`].filter(Boolean).join(" · ");
-  return { total: Math.max(tasks.length, delegation?.asParent?.totalTasks ?? 0), label };
+  const total = Math.max(tasks.length, delegation?.asParent?.totalTasks ?? 0);
+  const label = ready > 0 ? `${ready} ready` : running > 0 ? `${running} working` : String(total);
+  const description = [running && `${running} working`, ready && `${ready} ready`].filter(Boolean).join(" · ");
+  return { total, label, description };
 }
 
 export function childStatusLabel(asChild: NonNullable<ConversationDelegation["asChild"]>): string {

@@ -234,7 +234,8 @@ describe("Delegated tasks entry", () => {
   it("summarises the tasks, expands to manage them and opens a task's chat through the resolved target", async () => {
     const { run, openAgent } = render_({ delegation: parentDelegation([summary(1, { childConversationId: child(1).id }), finished(2, { childConversationId: childId(9) })]) });
     const entry = screen.getByRole("button", { name: /Delegated tasks/u });
-    expect(entry).toHaveTextContent("1 working · 1 ready");
+    expect(entry.querySelector(".delegated-agents-group-count")).toHaveTextContent("1 ready");
+    expect(entry).toHaveAccessibleDescription("1 working · 1 ready");
     expect(entry).toHaveAttribute("aria-expanded", "false");
     await user().click(entry);
     const manager = await screen.findByRole("region", { name: "Delegated tasks" });

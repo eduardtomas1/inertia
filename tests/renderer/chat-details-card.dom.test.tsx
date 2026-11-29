@@ -359,7 +359,9 @@ describe("version control section", () => {
     await user.click(branch);
     expect(onRefreshBranches).toHaveBeenCalledOnce();
     view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus(), onRefreshBranches, onOpenPullRequest })} />);
-    expect(within(section).getByRole("button", { name: "Branch feat/previous-agents" })).toHaveTextContent("Up to date with last fetch");
+    const upToDate = within(section).getByRole("button", { name: "Branch feat/previous-agents" });
+    expect(upToDate.querySelector(".chat-details-row-trailing")).toBeNull();
+    expect(upToDate).toHaveAccessibleDescription("Up to date with last fetch · Switch or create a branch");
     await user.click(within(section).getByRole("button", { name: "Pull request" }));
     expect(onOpenPullRequest).toHaveBeenCalledOnce();
   });

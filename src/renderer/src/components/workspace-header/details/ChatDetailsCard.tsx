@@ -22,7 +22,9 @@ function VersionControlSection({ gitStatus, gitBusy, onOpenBranches, onOpenPullR
   if (!gitStatus?.isRepository) return null;
   const pullRequest = headerGitActions(gitStatus, gitBusy).find(({ id }) => id === "pull-request");
   const branch = gitStatus.branch ?? "Detached HEAD";
-  const sync = aheadBehind(gitStatus.ahead, gitStatus.behind) || (gitStatus.branch ? gitSyncSummary(gitStatus) : "");
+  const sync = aheadBehind(gitStatus.ahead, gitStatus.behind);
+  const summary = gitSyncSummary(gitStatus);
+  const hint = gitStatus.branch && summary ? `${summary} · Switch or create a branch` : "Switch or create a branch";
   const branchContent = <>
     <GitBranch size={16} className="chat-details-row-icon" aria-hidden="true" />
     <span className="chat-details-row-label">{branch}</span>
@@ -31,7 +33,7 @@ function VersionControlSection({ gitStatus, gitBusy, onOpenBranches, onOpenPullR
   return (
     <section className="chat-details-section" aria-label="Version control">
       {onOpenBranches
-        ? <HintButton type="button" className="chat-details-row" hint="Switch or create a branch" aria-label={`Branch ${branch}`}
+        ? <HintButton type="button" className="chat-details-row" hint={hint} aria-label={`Branch ${branch}`}
           onClick={onOpenBranches}>{branchContent}</HintButton>
         : <div className="chat-details-row is-static">{branchContent}</div>}
       {pullRequest && onOpenPullRequest && gitStatus.pullRequest?.available === true && (

@@ -111,6 +111,7 @@ import type { ScheduledTaskService } from "./scheduled-tasks/scheduled-task-serv
 import { ANSWER_QUESTION_TOOL_NAME, answerApprovalDetail, answerQuestionSchema, findPendingQuestion, sendQuestionAnswer, type ManagedQuestionDependencies } from "./managed-child-questions";
 import type { TurnCapabilityOffer } from "./turns/turn-controller-types";
 import { boundedUntrustedAgentText, neutralizeUntrustedAgentText } from "./untrusted-agent-text";
+import { listProjectConversations } from "./agent-thread-list";
 
 const MAX_ACTIVE_CHILDREN = 3;
 const MAX_CANCELLED_DELEGATE_WAITS = 64;
@@ -194,7 +195,7 @@ function replayOperation(operation: AgentThreadOperation, toolName: AgentThreadM
 // Titles and branch names can be authored by another agent run: a parent's
 // create call, a title regenerated from a model-sent message, or a branch a
 // child created. Neutralize them like any other cross-agent text.
-function safeConversation(conversation: Conversation, managed: boolean): unknown {
+function safeConversation(conversation: Conversation, managed: boolean): Record<string, unknown> {
   return {
     conversationId: conversation.id,
     title: neutralizeUntrustedAgentText(conversation.title),
@@ -545,20 +546,7 @@ export class AgentThreadManager {
   }
 
   private list(source: Conversation, args: unknown): ProviderHostToolResult {
-    const input = listSchema.parse(args ?? {});
-    const limit = input.limit ?? 10;
-    const candidates = this.dependencies.store.projectConversations(source.projectId)
-      .filter((conversation) => input.includeArchived || conversation.archivedAt === null)
-      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt, "en"))
-      .slice(0, limit + 1);
-    const rows = candidates
-      .slice(0, limit)
-      .map((conversation) => safeConversation(
-        conversation,
-        this.dependencies.store.agentThreadManagement
-          .managedBy(source.id, conversation.id) !== null,
-      ));
-    return json({ conversations: rows, truncated: candidates.length > limit });
+    return json(listProjectConversations(this.dependencies.store, source, listSchema.parse(args ?? {}), safeConversation));
   }
 
   private sameProject(source: Conversation, conversationId: string): Conversation {

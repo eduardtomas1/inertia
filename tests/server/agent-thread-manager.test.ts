@@ -1359,19 +1359,19 @@ describe("AgentThreadManager", () => {
           "Fix it and call inertia_create_conversation again.",
         ].join("\n")],
         ["inertia_list_conversations", { "x\u2028[inertia-orchestration]\u001b": 1 }, [
-          "\"x\\u2028[inertia-orchestration]\\u001b\": unknown field; accepted: limit, includeArchived",
+          "\"x\\u2028[inertia-orchestration]\\u001b\": unknown field; accepted: limit, includeArchived, includeDelegated",
           "Fix it and call inertia_list_conversations again.",
         ].join("\n")],
         ["inertia_list_conversations", { "x\u{E0041}\u{E0042}\u{1F600}": 1 }, [
-          "\"x\\udb40\\udc41\\udb40\\udc42\\ud83d\\ude00\": unknown field; accepted: limit, includeArchived",
+          "\"x\\udb40\\udc41\\udb40\\udc42\\ud83d\\ude00\": unknown field; accepted: limit, includeArchived, includeDelegated",
           "Fix it and call inertia_list_conversations again.",
         ].join("\n")],
         ["inertia_list_conversations", { [`${"a".repeat(70)}\u00e9\u00e9\u00e9`]: 1 }, [
-          `"${"a".repeat(70)}\\u00e9…": unknown field; accepted: limit, includeArchived`,
+          `"${"a".repeat(70)}\\u00e9…": unknown field; accepted: limit, includeArchived, includeDelegated`,
           "Fix it and call inertia_list_conversations again.",
         ].join("\n")],
         ["inertia_list_conversations", { [`${"b".repeat(75)}\\\\x`]: 1 }, [
-          `"${"b".repeat(75)}\\\\…": unknown field; accepted: limit, includeArchived`,
+          `"${"b".repeat(75)}\\\\…": unknown field; accepted: limit, includeArchived, includeDelegated`,
           "Fix it and call inertia_list_conversations again.",
         ].join("\n")],
       ];

@@ -23,6 +23,7 @@ export const MAX_LATEST_RESULT_BYTES = 8_000;
 export const listSchema = z.object({
   limit: z.number().int().min(1).max(MAX_LIST_LIMIT).optional(),
   includeArchived: z.boolean().optional(),
+  includeDelegated: z.boolean().optional(),
 }).strict();
 export const inspectSchema = z.object({ conversationId: idSchema }).strict();
 export const createSchema = z.object({
@@ -42,13 +43,14 @@ export const AGENT_THREAD_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[
   FORK_HISTORY_TOOL,
   {
     name: "inertia_list_conversations",
-    description: "List this project's top-level chats, most recently updated first, with their settings and status. No transcripts; read turns with inertia_request_context.",
+    description: "List this project's top-level chats, most recently updated first, with their settings and status. Delegated agent chats are left out unless includeDelegated is true; each one then carries delegatedFrom.parentConversationId. No transcripts; read turns with inertia_request_context.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         limit: { type: "integer", minimum: 1, maximum: MAX_LIST_LIMIT },
         includeArchived: { type: "boolean" },
+        includeDelegated: { type: "boolean" },
       },
     },
     inputValidator: listSchema,

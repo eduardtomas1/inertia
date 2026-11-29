@@ -279,10 +279,9 @@ export function createConversationCommandHandler(
         return "mutation";
       case "conversation.detail.load": {
         const { conversationId } = command.payload;
-        dependencies.runtimeSync.ensureConversationSubscription(
-          socket,
-          conversationId,
-        );
+        if (command.payload.subscribe !== false) {
+          dependencies.runtimeSync.ensureConversationSubscription(socket, conversationId);
+        }
         const sync = dependencies.runtimeSync.cursor();
         if (dependencies.deletedConversationIds.has(conversationId)) {
           dependencies.send(socket, {

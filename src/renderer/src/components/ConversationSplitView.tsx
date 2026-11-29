@@ -211,6 +211,7 @@ export function ConversationSplitView({
                     details.title
                   }`}
                   aria-pressed={details.toolsOpen}
+                  data-split-tools-toggle=""
                   onClick={details.onToggleTools}
                 >
                   <PanelBottom size={14} />

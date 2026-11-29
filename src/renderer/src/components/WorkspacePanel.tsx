@@ -141,9 +141,15 @@ export function WorkspacePanel({
   const visibleSurfaces = surfaces.filter((surface) => isRightPanelSurface(surface)
     ? !unavailable[surface] && !hiddenSurfaces.includes(surface)
     : delegatedAgents !== null && delegatedAgentSurfaceId(surface) !== null);
+  const agentViews = new Map<string, DelegatedAgentTabView>();
   const agentView = (surface: WorkspacePanelSurface): DelegatedAgentTabView | null => {
     const childId = delegatedAgentSurfaceId(surface);
-    return childId ? delegatedAgentTabView(delegatedAgents?.resolve(childId) ?? null) : null;
+    if (!childId) return null;
+    const known = agentViews.get(childId);
+    if (known) return known;
+    const view = delegatedAgentTabView(delegatedAgents?.resolve(childId) ?? null);
+    agentViews.set(childId, view);
+    return view;
   };
   const surfaceLabel = (surface: WorkspacePanelSurface): string =>
     isRightPanelSurface(surface) ? RIGHT_PANEL_SURFACE_META[surface].label : agentView(surface)?.title ?? "Agent";
@@ -153,7 +159,11 @@ export function WorkspacePanel({
     return (
       <span className="delegated-agent-tab-icon" aria-hidden="true">
         <DelegatedAgentIcon providerId={agent?.providerId ?? ""} size={14} />
-        <span className="delegated-agent-tab-dot" data-agent-status={agent?.status ?? "idle"} />
+        <span
+          className="delegated-agent-tab-dot"
+          data-agent-status={agent?.status ?? "idle"}
+          data-waiting-for={agent?.waitingFor ?? undefined}
+        />
       </span>
     );
   };
@@ -300,11 +310,19 @@ export function WorkspacePanel({
           launcher.focus();
           return;
         }
-        (document.querySelector<HTMLElement>("[data-panel-layout-controls] [data-right-panel-toggle]")
-          ?? document.querySelector<HTMLElement>(".workspace-chat-column textarea[aria-label=Message]"))
-          ?.focus({ preventScroll: true });
+        focusPanelFallback();
       });
     }
+  };
+
+  const focusPanelFallback = (): void => {
+    const pane = panelRef.current?.closest<HTMLElement>("[data-split-pane-owner]");
+    const target = pane
+      ? pane.querySelector<HTMLElement>("[data-split-tools-toggle]")
+        ?? pane.querySelector<HTMLElement>("textarea[aria-label=Message]")
+      : document.querySelector<HTMLElement>("[data-panel-layout-controls] [data-right-panel-toggle]")
+        ?? document.querySelector<HTMLElement>(".workspace-chat-column textarea[aria-label=Message]");
+    target?.focus({ preventScroll: true });
   };
 
   const closeSurfaces = (targets: readonly WorkspacePanelSurface[], keyboard: boolean): void => {
@@ -317,11 +335,7 @@ export function WorkspacePanel({
       focusTab(fallback);
       return;
     }
-    window.requestAnimationFrame(() => {
-      (document.querySelector<HTMLElement>("[data-panel-layout-controls] [data-right-panel-toggle]")
-        ?? document.querySelector<HTMLElement>(".workspace-chat-column textarea[aria-label=Message]"))
-        ?.focus({ preventScroll: true });
-    });
+    window.requestAnimationFrame(focusPanelFallback);
   };
 
   const openTabMenu = (surface: WorkspacePanelSurface, anchor: { x: number; y: number }): void => {
@@ -427,9 +441,7 @@ export function WorkspacePanel({
         ) {
           event.preventDefault();
           onClosePanel();
-          window.requestAnimationFrame(() => {
-            document.querySelector<HTMLElement>('[data-panel-layout-controls] [data-right-panel-toggle]')?.focus();
-          });
+          window.requestAnimationFrame(focusPanelFallback);
         }
       }}
     >

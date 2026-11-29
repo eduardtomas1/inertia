@@ -1,7 +1,12 @@
 import type { ConversationShell } from "@shared/contracts";
 
 import type { DelegatedAgentStatus } from "../orchestration/delegated-agents-contract";
-import { delegatedAgentStatus } from "../orchestration/delegated-agents-model";
+import {
+  delegatedAgentStatus,
+  delegatedAgentWaitingFor,
+  isActiveDelegatedAgent,
+  type DelegatedAgentWaitingFor,
+} from "../orchestration/delegated-agents-model";
 
 export type DelegatedAgentTabState = "running" | "approval" | "input" | null;
 
@@ -9,11 +14,12 @@ export interface DelegatedAgentTabView {
   title: string;
   providerId: string | null;
   status: DelegatedAgentStatus;
+  waitingFor: DelegatedAgentWaitingFor | null;
   state: DelegatedAgentTabState;
 }
 
 export type DelegatedAgentTabShell = Pick<ConversationShell, "id" | "title">
-  & Partial<Pick<ConversationShell, "providerId" | "latestTurn" | "pendingApproval" | "pendingInput">>;
+  & Partial<Pick<ConversationShell, "providerId" | "latestTurn" | "pendingApproval" | "pendingInput" | "pendingUserInput" | "status">>;
 
 const STATE_LABELS: Record<Exclude<DelegatedAgentTabState, null>, string> = {
   running: "running",
@@ -22,20 +28,20 @@ const STATE_LABELS: Record<Exclude<DelegatedAgentTabState, null>, string> = {
 };
 
 export function delegatedAgentTabView(shell: DelegatedAgentTabShell | null): DelegatedAgentTabView {
-  if (!shell) return { title: "Agent", providerId: null, status: "idle", state: null };
-  const status = delegatedAgentStatus({
+  if (!shell) return { title: "Agent", providerId: null, status: "idle", waitingFor: null, state: null };
+  const lineage = {
     latestTurn: shell.latestTurn ?? null,
     pendingApproval: shell.pendingApproval ?? false,
     pendingInput: shell.pendingInput ?? false,
-  });
-  const state: DelegatedAgentTabState = shell.pendingApproval
-    ? "approval"
-    : shell.pendingInput || shell.latestTurn?.status === "waiting-for-input"
-      ? "input"
-      : shell.latestTurn?.status === "waiting-for-approval"
-        ? "approval"
-        : status === "running" ? "running" : null;
-  return { title: shell.title.trim() || "Agent", providerId: shell.providerId ?? null, status, state };
+    ...(shell.pendingUserInput === undefined ? {} : { pendingUserInput: shell.pendingUserInput }),
+    ...(shell.status === undefined ? {} : { status: shell.status }),
+  };
+  const status = delegatedAgentStatus(lineage);
+  const waitingFor = delegatedAgentWaitingFor(lineage);
+  const state: DelegatedAgentTabState = waitingFor === "approval" || waitingFor === "input"
+    ? waitingFor
+    : isActiveDelegatedAgent(status) ? "running" : null;
+  return { title: shell.title.trim() || "Agent", providerId: shell.providerId ?? null, status, waitingFor, state };
 }
 
 export function delegatedAgentTabLabel(view: DelegatedAgentTabView): string {

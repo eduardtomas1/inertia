@@ -6,6 +6,7 @@ interface PendingFocus {
   childConversationId: string;
   host: string;
   requestedAt: number;
+  origin: Element | null;
 }
 
 let pending: PendingFocus | null = null;
@@ -31,18 +32,33 @@ function watchFocusMovement(): void {
 }
 
 export function requestDelegatedAgentComposerFocus(childConversationId: string, host: string): void {
-  pending = { childConversationId, host, requestedAt: performance.now() };
+  pending = { childConversationId, host, requestedAt: performance.now(), origin: document.activeElement };
   watchFocusMovement();
   window.dispatchEvent(new CustomEvent<string>(FOCUS_EVENT, { detail: childConversationId }));
 }
 
-export function takeDelegatedAgentComposerFocus(childConversationId: string, host: string): boolean {
+export function delegatedAgentFocusHost(paneOwner: string, parentConversationId: string | null): string {
+  return `${paneOwner}:${parentConversationId ?? ""}`;
+}
+
+export function hasDelegatedAgentComposerFocus(childConversationId: string, host: string): boolean {
   if (!pending) return false;
   if (performance.now() - pending.requestedAt > PENDING_FOCUS_MS) {
     clearPending();
     return false;
   }
-  if (pending.childConversationId !== childConversationId || pending.host !== host) return false;
+  return pending.childConversationId === childConversationId && pending.host === host;
+}
+
+export function focusMovedSinceRequest(within: Element | null): boolean {
+  const active = document.activeElement;
+  if (!active || active === document.body || active === document.documentElement) return false;
+  if (active === pending?.origin || within?.contains(active)) return false;
+  return !active.closest(FOCUS_KEEPERS);
+}
+
+export function takeDelegatedAgentComposerFocus(childConversationId: string, host: string): boolean {
+  if (!hasDelegatedAgentComposerFocus(childConversationId, host)) return false;
   clearPending();
   return true;
 }

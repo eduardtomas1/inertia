@@ -24,14 +24,30 @@ export function isDelegatedDescendantOf(
   if (!hostConversationId || conversationId === hostConversationId) return false;
   const byId = new Map((conversations ?? []).map((shell) => [shell.id, shell]));
   if (!byId.get(conversationId)?.delegatedFrom) return knownChildIds.includes(conversationId);
-  const visited = new Set([conversationId]);
+  const chain = new Set([conversationId]);
   let current = byId.get(conversationId);
-  for (let hops = 0; hops <= MAX_LISTED_ANCESTOR_HOPS && current; hops += 1) {
+  for (let edges = 1; edges <= MAX_LISTED_ANCESTOR_HOPS && current; edges += 1) {
     const parentId = current.delegatedFrom?.parentConversationId;
-    if (!parentId || visited.has(parentId)) return false;
-    if (parentId === hostConversationId) return true;
-    visited.add(parentId);
+    if (!parentId || chain.has(parentId)) return false;
+    if (parentId === hostConversationId) return !hostLoopsBack(hostConversationId, chain, byId);
+    chain.add(parentId);
     current = byId.get(parentId);
+  }
+  return false;
+}
+
+function hostLoopsBack(
+  hostConversationId: string,
+  chain: ReadonlySet<string>,
+  byId: ReadonlyMap<string, Pick<ConversationShell, "id" | "delegatedFrom">>,
+): boolean {
+  const seen = new Set([hostConversationId]);
+  let parentId = byId.get(hostConversationId)?.delegatedFrom?.parentConversationId;
+  for (let edges = 1; edges <= MAX_LISTED_ANCESTOR_HOPS && parentId; edges += 1) {
+    if (chain.has(parentId)) return true;
+    if (seen.has(parentId)) return false;
+    seen.add(parentId);
+    parentId = byId.get(parentId)?.delegatedFrom?.parentConversationId;
   }
   return false;
 }

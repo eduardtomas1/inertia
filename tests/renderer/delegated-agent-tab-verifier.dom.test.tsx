@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { act } from "@testing-library/react";
 import type { ServerEvent } from "../../src/shared/contracts";
 import { useDelegatedAgentTabVerifier } from "../../src/renderer/src/hooks/useDelegatedAgentTabVerifier";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
@@ -31,7 +32,7 @@ describe("delegated agent tab verifier", () => {
       result(command.type === "conversation.detail.load" ? command.payload.conversationId : ""));
     const drop = vi.fn();
     const hook = renderHook(() => useDelegatedAgentTabVerifier({
-      scope: "primary:a", panel, isKnown: (id) => id === live, request, online: true, drop,
+      scope: "primary:a", parentConversationId: "a", panel, isKnown: (id) => id === live, request, online: true, drop,
     }));
     await waitFor(() => expect(hook.result.current.get(archived)).toEqual({ id: archived, title: "Archived audit" }));
     expect(drop).toHaveBeenCalledExactlyOnceWith(deleted);
@@ -45,7 +46,7 @@ describe("delegated agent tab verifier", () => {
 
   it("waits until the runtime is online", () => {
     const request = vi.fn();
-    renderHook(() => useDelegatedAgentTabVerifier({ scope: "primary:a", panel, isKnown: () => false, request, online: false, drop: vi.fn() }));
+    renderHook(() => useDelegatedAgentTabVerifier({ scope: "primary:a", parentConversationId: "a", panel, isKnown: () => false, request, online: false, drop: vi.fn() }));
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -58,7 +59,7 @@ describe("delegated agent tab verifier", () => {
     });
     const single: RightPanelState = { isOpen: true, surfaces: [delegatedAgentSurface(archived)], activeSurfaceId: null };
     const hook = renderHook(({ online }: { online: boolean }) => useDelegatedAgentTabVerifier({
-      scope: "primary:a", panel: single, isKnown: () => false, request, online, drop: vi.fn(),
+      scope: "primary:a", parentConversationId: "a", panel: single, isKnown: () => false, request, online, drop: vi.fn(),
     }), { initialProps: { online: true } });
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
     hook.rerender({ online: false });
@@ -72,7 +73,7 @@ describe("delegated agent tab verifier", () => {
     const drop = vi.fn();
     const single: RightPanelState = { isOpen: true, surfaces: [delegatedAgentSurface(deleted)], activeSurfaceId: null };
     const hook = renderHook(({ scope }: { scope: string }) => useDelegatedAgentTabVerifier({
-      scope, panel: single, isKnown: () => false, request, online: true, drop,
+      scope, parentConversationId: scope.slice(-1), panel: single, isKnown: () => false, request, online: true, drop,
     }), { initialProps: { scope: "primary:a" } });
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
     const first = answer!;
@@ -85,5 +86,55 @@ describe("delegated agent tab verifier", () => {
     await waitFor(() => expect(drop).toHaveBeenCalledTimes(1));
     hook.rerender({ scope: "primary:a" });
     await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+  });
+
+  it("drops a verified tab once its parent is invalidated by the child's deletion", async () => {
+    let state: "ready" | "deleted" = "ready";
+    const request = vi.fn(async () => state === "ready"
+      ? readyDetail(shell(archived, "Archived audit", { archivedAt: "2026-11-29T09:00:00.000Z" }))
+      : ({ type: "request.result", requestId: "load", result: { kind: "conversation.detail", conversationId: archived, state: "deleted" } } satisfies ServerEvent));
+    const listeners = new Set<(event: ServerEvent) => void>();
+    const subscribe = (listener: (event: ServerEvent) => void) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    };
+    const drop = vi.fn();
+    const single: RightPanelState = { isOpen: true, surfaces: ["changes", delegatedAgentSurface(archived)], activeSurfaceId: "changes" };
+    const hook = renderHook(() => useDelegatedAgentTabVerifier({
+      scope: "primary:a", parentConversationId: "a", panel: single, isKnown: () => false, request, subscribe, online: true, drop,
+    }));
+    await waitFor(() => expect(hook.result.current.get(archived)?.title).toBe("Archived audit"));
+    state = "deleted";
+    act(() => {
+      for (const listener of listeners) listener({ type: "conversation.detail.invalidated", conversationId: "unrelated" });
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    act(() => {
+      for (const listener of listeners) listener({ type: "conversation.detail.invalidated", conversationId: "a" });
+    });
+    await waitFor(() => expect(drop).toHaveBeenCalledExactlyOnceWith(archived));
+    expect(hook.result.current.has(archived)).toBe(false);
+  });
+
+  it("reads a verified tab again when its parent becomes current again", async () => {
+    let state: "ready" | "deleted" = "ready";
+    const request = vi.fn(async () => state === "ready"
+      ? readyDetail(shell(archived, "Archived audit", { archivedAt: "2026-11-29T09:00:00.000Z" }))
+      : ({ type: "request.result", requestId: "load", result: { kind: "conversation.detail", conversationId: archived, state: "deleted" } } satisfies ServerEvent));
+    const drop = vi.fn();
+    const single: RightPanelState = { isOpen: true, surfaces: [delegatedAgentSurface(archived)], activeSurfaceId: null };
+    const hook = renderHook(({ scope }: { scope: string }) => useDelegatedAgentTabVerifier({
+      scope, parentConversationId: scope.slice(-1), panel: single, isKnown: () => false, request, online: true, drop,
+    }), { initialProps: { scope: "primary:a" } });
+    await waitFor(() => expect(hook.result.current.has(archived)).toBe(true));
+    hook.rerender({ scope: "primary:a" });
+    expect(request).toHaveBeenCalledTimes(1);
+    state = "deleted";
+    hook.rerender({ scope: "primary:b" });
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    drop.mockClear();
+    hook.rerender({ scope: "primary:a" });
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(drop).toHaveBeenCalledExactlyOnceWith(archived));
   });
 });

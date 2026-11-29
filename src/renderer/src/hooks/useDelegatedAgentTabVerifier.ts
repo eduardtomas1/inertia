@@ -7,58 +7,73 @@ import { delegatedAgentSurfaceId, type RightPanelState } from "../utils/rightPan
 
 export function useDelegatedAgentTabVerifier({
   scope,
+  parentConversationId,
   panel,
   isKnown,
   request,
+  subscribe,
   online,
   drop,
 }: {
   scope: string | null;
+  parentConversationId: string | null;
   panel: RightPanelState;
   isKnown: (childConversationId: string) => boolean;
   request: (command: CommandWithoutId) => Promise<ServerEvent>;
+  subscribe?: ((listener: (event: ServerEvent) => void) => () => void) | undefined;
   online: boolean;
   drop: (childConversationId: string) => void;
 }): ReadonlyMap<string, DelegatedAgentTabShell> {
   const [verified, setVerified] = useState<ReadonlyMap<string, DelegatedAgentTabShell>>(() => new Map());
-  const requested = useRef(new Map<string, Set<string>>());
-  const latest = useRef({ scope, isKnown, request, drop });
-  latest.current = { scope, isKnown, request, drop };
+  const [generation, setGeneration] = useState(0);
+  const checked = useRef(new Map<string, string>());
+  const pending = useRef(new Set<string>());
+  const latest = useRef({ scope, parentConversationId, isKnown, request, drop });
+  latest.current = { scope, parentConversationId, isKnown, request, drop };
+  useEffect(() => subscribe?.((event) => {
+    if (event.type !== "conversation.detail.invalidated") return;
+    const target = event.conversationId;
+    if (target !== latest.current.parentConversationId && !checked.current.has(target)) return;
+    checked.current.clear();
+    setGeneration((current) => current + 1);
+  }), [subscribe]);
   useEffect(() => {
     if (!online || scope === null) return;
     const requestScope = scope;
-    const pending = requested.current.get(requestScope) ?? new Set<string>();
-    requested.current.set(requestScope, pending);
+    const checkKey = `${requestScope}#${generation}`;
     for (const surface of panel.surfaces) {
       const childId = delegatedAgentSurfaceId(surface);
-      if (!childId || pending.has(childId) || verified.has(childId) || latest.current.isKnown(childId)) continue;
-      pending.add(childId);
+      if (!childId || latest.current.isKnown(childId) || checked.current.get(childId) === checkKey) continue;
+      const pendingKey = `${checkKey}|${childId}`;
+      if (pending.current.has(pendingKey)) continue;
+      pending.current.add(pendingKey);
       void latest.current.request({
         type: "conversation.detail.load",
         payload: { conversationId: childId, subscribe: false },
       }).then((event) => {
         if (event.type !== "request.result" || event.result.kind !== "conversation.detail") throw new Error("Unexpected detail response.");
+        pending.current.delete(pendingKey);
         const result = event.result;
-        if (latest.current.scope !== requestScope) {
-          pending.delete(childId);
-          if (result.state === "ready") {
-            const { id, title } = result.detail.conversation;
-            setVerified((current) => new Map(current).set(id, { id, title }));
-          }
-          return;
-        }
+        const current = latest.current.scope === requestScope;
         if (result.state === "ready") {
           const { id, title } = result.detail.conversation;
-          setVerified((current) => new Map(current).set(id, { id, title }));
+          if (current) checked.current.set(childId, checkKey);
+          setVerified((known) => new Map(known).set(id, { id, title }));
         } else if (result.state === "deleted" || result.state === "missing") {
+          setVerified((known) => {
+            if (!known.has(childId)) return known;
+            const next = new Map(known);
+            next.delete(childId);
+            return next;
+          });
+          if (!current) return;
+          checked.current.set(childId, checkKey);
           latest.current.drop(childId);
-        } else {
-          pending.delete(childId);
         }
       }).catch(() => {
-        pending.delete(childId);
+        pending.current.delete(pendingKey);
       });
     }
-  }, [online, panel.surfaces, scope, verified]);
+  }, [generation, online, panel.surfaces, scope]);
   return verified;
 }

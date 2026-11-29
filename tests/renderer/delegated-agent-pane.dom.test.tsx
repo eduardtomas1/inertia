@@ -6,6 +6,7 @@ import type { AgentInputRequest } from "../../src/shared/contracts";
 
 import type { ChatWorkspace } from "../../src/renderer/src/components/ChatWorkspace";
 import {
+  hasDelegatedAgentComposerFocus,
   requestDelegatedAgentComposerFocus,
   retireDelegatedAgentComposerFocus,
   takeDelegatedAgentComposerFocus,
@@ -387,14 +388,45 @@ describe("embedded delegated agent pane", () => {
     parentComposer.remove();
   });
 
-  it("lets an unanswered focus request lapse after the backstop", () => {
+  it("lets an unanswered focus request lapse after the 30 second backstop and not before", () => {
     const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
     requestDelegatedAgentComposerFocus(childId, `primary:${parentId}`);
-    now.mockReturnValue(32_000);
-    expect(takeDelegatedAgentComposerFocus(childId, `primary:${parentId}`)).toBe(false);
-    now.mockReturnValue(32_001);
+    now.mockReturnValue(31_000);
+    expect(hasDelegatedAgentComposerFocus(childId, `primary:${parentId}`)).toBe(true);
+    now.mockReturnValue(31_001);
     expect(takeDelegatedAgentComposerFocus(childId, `primary:${parentId}`)).toBe(false);
     now.mockRestore();
+  });
+
+  it("does not move focus back to the child when the user focuses the parent before the scheduled frame", async () => {
+    const { props } = setup();
+    render(<DelegatedAgentPane {...props} />);
+    const chat = await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    const parentComposer = document.createElement("textarea");
+    const parentDraft = document.createElement("textarea");
+    document.body.append(parentComposer, parentDraft);
+    parentComposer.focus();
+    act(() => {
+      requestDelegatedAgentComposerFocus(childId, `primary:${parentId}`);
+      parentDraft.focus();
+    });
+    for (let frame = 0; frame < 4; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(parentDraft).toHaveFocus();
+    expect(chat.querySelector("textarea")).not.toHaveFocus();
+    expect(hasDelegatedAgentComposerFocus(childId, `primary:${parentId}`)).toBe(false);
+    parentComposer.remove();
+    parentDraft.remove();
+  });
+
+  it("leaves focus alone and retires the request while its host view is hidden", async () => {
+    const { props, host } = setup();
+    const store = createDelegatedAgentHostStore({ ...host, visible: false } as never);
+    render(<DelegatedAgentPane {...props} host={store} />);
+    const chat = await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    act(() => requestDelegatedAgentComposerFocus(childId, `primary:${parentId}`));
+    for (let frame = 0; frame < 4; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(chat.querySelector("textarea")).not.toHaveFocus();
+    expect(hasDelegatedAgentComposerFocus(childId, `primary:${parentId}`)).toBe(false);
   });
 
   it("turns its open tab read-only when the child is archived while it is shown", async () => {

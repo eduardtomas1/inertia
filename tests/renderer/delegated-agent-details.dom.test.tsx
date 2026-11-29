@@ -151,6 +151,39 @@ describe("chat details source for the header card", () => {
     expect(detached.result.current.details?.archivedChildren).toBe(archivedChildren);
   });
 
+  it("resolves agent tabs, known children and main-view handoffs from one index instead of scanning the shells", () => {
+    const scans = { count: 0 };
+    class CountingShells<T> extends Array<T> {
+      override find(...args: Parameters<T[]["find"]>): T | undefined {
+        scans.count += 1;
+        return super.find(...(args as [never]));
+      }
+      override some(...args: Parameters<T[]["some"]>): boolean {
+        scans.count += 1;
+        return super.some(...(args as [never]));
+      }
+    }
+    const many = Array.from({ length: 40 }, (_, index) => ({
+      id: `${String(index).padStart(8, "0")}-0000-4000-8000-000000000000`,
+      title: `Agent ${index}`,
+      delegatedFrom: { parentConversationId: parent },
+    }));
+    const shells = CountingShells.from([{ id: parent, delegatedFrom: null }, ...many]) as unknown as ConversationShell[];
+    const panel = { isOpen: true, surfaces: many.map(({ id }) => delegatedAgentSurface(id)), activeSurfaceId: null };
+    const { input } = paneInput({ conversations: shells, layout: { panel, activateSurface: vi.fn(), closeSurface: vi.fn(), updatePanel: vi.fn() } } as never);
+    const hook = renderHook(() => usePaneDelegatedAgents(input));
+    const agents = hook.result.current.decorateTools({ panel: { surfaces: panel.surfaces, activeSurface: null, visible: true } } as never)!.panel.delegatedAgents!;
+    scans.count = 0;
+    for (let pass = 0; pass < 3; pass += 1) {
+      for (const { id, title } of many) {
+        expect(agents.resolve(id)?.title).toBe(title);
+        expect(agents.canOpenInMainView?.(id)).toBe(true);
+      }
+    }
+    hook.rerender();
+    expect(scans.count).toBe(0);
+  });
+
   it("offers no lineage before the parent chat is saved", () => {
     const { input } = paneInput({ parentConversationId: null });
     expect(renderHook(() => usePaneDelegatedAgents(input)).result.current.details).toBeNull();

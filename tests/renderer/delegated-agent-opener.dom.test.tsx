@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { availableDelegatedAgentTarget } from "../../src/renderer/src/components/orchestration/delegated-agent-open-target";
 import { takeDelegatedAgentComposerFocus } from "../../src/renderer/src/components/delegated-agents/delegatedAgentFocus";
 import {
+  isDelegatedDescendantOf,
   useDelegatedAgentOpener,
   type DelegatedAgentOpenerInput,
 } from "../../src/renderer/src/hooks/useDelegatedAgentOpener";
@@ -99,6 +100,28 @@ describe("delegated agent opener", () => {
     act(() => { hook.result.current(stranger, "panel"); });
     expect(updatePanel).not.toHaveBeenCalled();
     expect(openInMainView.mock.calls).toEqual([[a], [stranger]]);
+  });
+
+  it("hosts a descendant at most 16 lineage edges away and rejects a cycle that runs through the parent", () => {
+    const chainOf = (length: number) => Array.from({ length }, (_, index) => `${String(index).padStart(8, "0")}-0000-4000-8000-000000000000`);
+    const lineage = (ids: string[]) => ids.map((id, index) => ({ id, delegatedFrom: { parentConversationId: index === 0 ? parent : ids[index - 1]! } }));
+    expect(isDelegatedDescendantOf(chainOf(16).at(-1)!, parent, [{ id: parent, delegatedFrom: null }, ...lineage(chainOf(16))])).toBe(true);
+    expect(isDelegatedDescendantOf(chainOf(17).at(-1)!, parent, [{ id: parent, delegatedFrom: null }, ...lineage(chainOf(17))])).toBe(false);
+    expect(isDelegatedDescendantOf(child, parent, [
+      { id: parent, delegatedFrom: { parentConversationId: child } },
+      { id: child, delegatedFrom: { parentConversationId: parent } },
+    ])).toBe(false);
+    const middle = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    expect(isDelegatedDescendantOf(child, parent, [
+      { id: parent, delegatedFrom: { parentConversationId: middle } },
+      { id: middle, delegatedFrom: { parentConversationId: child } },
+      { id: child, delegatedFrom: { parentConversationId: parent } },
+    ])).toBe(false);
+    expect(isDelegatedDescendantOf(child, parent, [
+      { id: parent, delegatedFrom: { parentConversationId: stranger } },
+      { id: stranger, delegatedFrom: null },
+      { id: child, delegatedFrom: { parentConversationId: parent } },
+    ])).toBe(true);
   });
 
   it("only hosts this parent's own children in its panel", () => {

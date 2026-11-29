@@ -5,7 +5,14 @@ import { ChatWorkspace } from "../ChatWorkspace";
 import { CheckoutBranchControlProvider } from "../CheckoutBranchControl";
 import { ConversationDetailState } from "../ConversationDetailState";
 import { LoadingMark } from "../ui";
-import { subscribeDelegatedAgentComposerFocus, takeDelegatedAgentComposerFocus } from "./delegatedAgentFocus";
+import {
+  delegatedAgentFocusHost,
+  focusMovedSinceRequest,
+  hasDelegatedAgentComposerFocus,
+  retireDelegatedAgentComposerFocus,
+  subscribeDelegatedAgentComposerFocus,
+  takeDelegatedAgentComposerFocus,
+} from "./delegatedAgentFocus";
 import type { DelegatedAgentPaneProps } from "./delegatedAgentPaneTypes";
 import { useDelegatedAgentScene } from "./useDelegatedAgentScene";
 import "./DelegatedAgentPane.css";
@@ -40,7 +47,9 @@ export function DelegatedAgentPane(props: DelegatedAgentPaneProps): JSX.Element 
   const paneRef = useRef<HTMLDivElement>(null);
   const ready = scene.chat !== null;
   const { childConversationId } = props;
-  const focusHost = `${props.paneOwner}:${props.parentConversationId}`;
+  const focusHost = delegatedAgentFocusHost(props.paneOwner, props.parentConversationId);
+  const visibleRef = useRef(host.visible);
+  visibleRef.current = host.visible;
   const { dropDelegatedAgent } = host;
   const gone = scene.gone;
   useEffect(() => {
@@ -53,15 +62,21 @@ export function DelegatedAgentPane(props: DelegatedAgentPaneProps): JSX.Element 
       let attempts = 0;
       window.cancelAnimationFrame(frame);
       const focus = (): void => {
+        if (!hasDelegatedAgentComposerFocus(childConversationId, focusHost)) return;
+        if (!visibleRef.current || focusMovedSinceRequest(paneRef.current)) {
+          retireDelegatedAgentComposerFocus(focusHost, null);
+          return;
+        }
         const target = paneRef.current?.querySelector<HTMLElement>(FOCUS_TARGET);
-        if (target) target.focus({ preventScroll: true });
-        else if (attempts++ < 30) frame = window.requestAnimationFrame(focus);
+        if (target) {
+          if (takeDelegatedAgentComposerFocus(childConversationId, focusHost)) target.focus({ preventScroll: true });
+        } else if (attempts++ < 30) frame = window.requestAnimationFrame(focus);
       };
       frame = window.requestAnimationFrame(focus);
     };
-    if (takeDelegatedAgentComposerFocus(childConversationId, focusHost)) focusComposer();
+    if (hasDelegatedAgentComposerFocus(childConversationId, focusHost)) focusComposer();
     const unsubscribe = subscribeDelegatedAgentComposerFocus((requested) => {
-      if (requested === childConversationId && takeDelegatedAgentComposerFocus(childConversationId, focusHost)) focusComposer();
+      if (requested === childConversationId && hasDelegatedAgentComposerFocus(childConversationId, focusHost)) focusComposer();
     });
     return () => {
       unsubscribe();

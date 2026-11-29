@@ -44,6 +44,14 @@
   background: var(--status-working);
 }
 
+.delegated-agent-tab-dot[data-waiting-for="approval"] {
+  background: var(--status-approval);
+}
+
+.delegated-agent-tab-dot[data-waiting-for="input"] {
+  background: var(--status-input);
+}
+
 .delegated-agent-tab-dot[data-agent-status="completed"] {
   background: var(--status-completed);
 }

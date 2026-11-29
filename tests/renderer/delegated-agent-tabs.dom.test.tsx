@@ -28,9 +28,11 @@ const focusRequests: [string, boolean][] = [];
 const mainViewRequests: string[] = [];
 
 const handle: { openChild: ((childId: string) => void) | null } = { openChild: null };
+const counts = { renders: 0, resolves: 0 };
 
 function Host({ initial, agentsEnabled = true }: { initial: RightPanelState; agentsEnabled?: boolean }): React.JSX.Element {
   const [state, setState] = useState(initial);
+  counts.renders += 1;
   useEffect(() => {
     handle.openChild = (childId) => setState((current) => openDelegatedAgentPanelSurface(current, childId));
   }, []);
@@ -40,7 +42,10 @@ function Host({ initial, agentsEnabled = true }: { initial: RightPanelState; age
       activeSurface={state.activeSurfaceId}
       visible={state.isOpen}
       delegatedAgents={agentsEnabled ? {
-        resolve: (childId) => conversations.find(({ id }) => id === childId) ?? null,
+        resolve: (childId) => {
+          counts.resolves += 1;
+          return conversations.find(({ id }) => id === childId) ?? null;
+        },
         onActivate: (childId, focusComposer) => {
           focusRequests.push([childId, focusComposer]);
           setState((current) => activateRightPanelSurface(current, delegatedAgentSurface(childId)));
@@ -119,10 +124,13 @@ describe("delegated agent tabs", () => {
   it("marks a child waiting for input and names a child whose chat is not loaded yet", () => {
     const waiting = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
     const unknown = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-    conversations.push({ id: waiting, title: "Ask the user", latestTurn: { status: "running" }, pendingApproval: false, pendingInput: true } as unknown as ConversationShell);
+    conversations.push({
+      id: waiting, title: "Ask the user", latestTurn: { status: "running" }, pendingApproval: false, pendingInput: true, pendingUserInput: true,
+    } as unknown as ConversationShell);
     render(<Host initial={panel(delegatedAgentSurface(waiting), delegatedAgentSurface(waiting), delegatedAgentSurface(unknown))} />);
-    expect(screen.getByRole("tab", { name: "Ask the user, needs input" }).querySelector(".delegated-agent-tab-dot"))
-      .toHaveAttribute("data-agent-status", "waiting");
+    const dot = screen.getByRole("tab", { name: "Ask the user, needs input" }).querySelector(".delegated-agent-tab-dot");
+    expect(dot).toHaveAttribute("data-agent-status", "waiting");
+    expect(dot).toHaveAttribute("data-waiting-for", "input");
     const pending = screen.getByRole("tab", { name: "Agent" });
     expect(pending.querySelector(".delegated-agent-tab-dot")).toHaveAttribute("data-agent-status", "idle");
     expect(pending.querySelector(".delegated-agent-tab-icon [data-provider-icon-fallback]")).not.toBeNull();
@@ -220,6 +228,44 @@ describe("delegated agent tabs", () => {
     } finally {
       toggle.remove();
     }
+  });
+
+  it("returns focus to its own split pane's tools toggle after Close all, not the main window's", async () => {
+    const mainControls = document.createElement("div");
+    mainControls.dataset.panelLayoutControls = "";
+    mainControls.innerHTML = '<button type="button" data-right-panel-toggle="">Toggle panel</button>';
+    const pane = document.createElement("section");
+    pane.dataset.splitPaneOwner = "secondary";
+    pane.innerHTML = '<header><button type="button" data-split-tools-toggle="">Close tools for Review</button></header>';
+    document.body.append(mainControls, pane);
+    try {
+      render(<Host initial={panel(delegatedAgentSurface(childA), delegatedAgentSurface(childA))} />, { container: pane.appendChild(document.createElement("div")) });
+      const tab = screen.getByRole("tab", { name: "Fix Private Connect pairing, running" });
+      tab.focus();
+      fireEvent.keyDown(tab, { key: "F10", shiftKey: true });
+      await waitFor(() => expect(screen.getByRole("menuitem", { name: "Open in main view" })).toHaveFocus());
+      fireEvent.click(screen.getByRole("menuitem", { name: "Close all" }));
+      await waitFor(() => expect(pane.querySelector("[data-split-tools-toggle]")).toHaveFocus());
+      expect(mainControls.querySelector("button")).not.toHaveFocus();
+    } finally {
+      mainControls.remove();
+      pane.remove();
+    }
+  });
+
+  it("resolves each agent tab once per render", () => {
+    counts.renders = 0;
+    counts.resolves = 0;
+    render(<Host initial={panel(delegatedAgentSurface(childA), "changes", delegatedAgentSurface(childA), delegatedAgentSurface(childB))} />);
+    expect(counts.renders).toBeGreaterThan(0);
+    expect(counts.resolves).toBe(2 * counts.renders);
+  });
+
+  it("colours a tab waiting on the user's approval like the card row", () => {
+    render(<Host initial={panel(delegatedAgentSurface(childB), delegatedAgentSurface(childB))} />);
+    const dot = screen.getByRole("tab", { name: "Review B, needs approval" }).querySelector(".delegated-agent-tab-dot");
+    expect(dot).toHaveAttribute("data-agent-status", "waiting");
+    expect(dot).toHaveAttribute("data-waiting-for", "approval");
   });
 
   it("offers no main-view handoff for a child that cannot open there", () => {

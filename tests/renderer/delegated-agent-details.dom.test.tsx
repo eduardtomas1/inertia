@@ -128,6 +128,29 @@ describe("chat details source for the header card", () => {
     expect(closeSurface).toHaveBeenCalledExactlyOnceWith(delegatedAgentSurface(child));
   });
 
+  it("hands the card the archived children and opens an archived child in the panel even when agents open in the main view", () => {
+    const archived = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const archivedChildren = [{
+      id: archived, projectId: "p", title: "Archived audit", providerId: "codex" as const, modelLabel: null,
+      createdAt: "2026-11-29T08:00:00.000Z", archivedAt: "2026-11-29T09:00:00.000Z",
+      delegatedFrom: { parentConversationId: parent }, latestTurn: null,
+    }];
+    setDelegatedAgentOpenTarget("main");
+    const { input, openInMainView, panel } = paneInput({ archivedChildren } as never);
+    const hook = renderHook(() => usePaneDelegatedAgents(input));
+    expect(hook.result.current.details?.archivedChildren).toBe(archivedChildren);
+    let opened = false;
+    act(() => { opened = hook.result.current.openConversation(archived); });
+    expect(opened).toBe(true);
+    expect(panel().activeSurfaceId).toBe(delegatedAgentSurface(archived));
+    expect(openInMainView).not.toHaveBeenCalled();
+    act(() => { hook.result.current.openConversation(child); });
+    expect(openInMainView).toHaveBeenCalledExactlyOnceWith(child);
+    setDelegatedAgentOpenTarget("panel");
+    const detached = renderHook(() => useDetachedChatDetails(conversations, null, vi.fn(), vi.fn(), archivedChildren));
+    expect(detached.result.current.details?.archivedChildren).toBe(archivedChildren);
+  });
+
   it("offers no lineage before the parent chat is saved", () => {
     const { input } = paneInput({ parentConversationId: null });
     expect(renderHook(() => usePaneDelegatedAgents(input)).result.current.details).toBeNull();

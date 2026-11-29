@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { ConversationShell } from "@shared/contracts";
+import type { ArchivedDelegatedChild, ConversationShell } from "@shared/contracts";
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
 
 import type { ChatDetailsSource } from "../workspace-header/details/chatDetailsTypes";
@@ -27,6 +27,7 @@ export function useDetachedChatDetails(
   delegation: ConversationDelegation | null | undefined,
   run: DelegationCommandRunner | undefined,
   openInMain: (target: MainWindowTarget) => void,
+  archivedChildren?: readonly ArchivedDelegatedChild[],
 ): DetachedDelegatedAgents {
   const opener = useMemo(() => ({
     openAgent: (childConversationId: string) => openInMain({ kind: "conversation", conversationId: childConversationId }),
@@ -38,6 +39,7 @@ export function useDetachedChatDetails(
     panelUnavailableReason: DETACHED_PANEL_UNAVAILABLE_REASON,
     ...(delegation ? { delegation } : {}),
     ...(run ? { run, allowedDelegationCommands: DETACHED_DELEGATION_COMMANDS } : {}),
-  } : null, [conversations, delegation, opener, run]);
+    ...(archivedChildren?.length ? { archivedChildren } : {}),
+  } : null, [archivedChildren, conversations, delegation, opener, run]);
   return useMemo(() => ({ details, opener }), [details, opener]);
 }

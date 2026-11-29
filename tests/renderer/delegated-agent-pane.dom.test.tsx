@@ -186,6 +186,18 @@ describe("embedded delegated agent pane", () => {
     expect(actions.sendMessageToConversation).toHaveBeenLastCalledWith(childId, "Steer with this file", [attachment], undefined, false);
   });
 
+  it("hands the child its own lineage, with its task runner and the hosting parent's opener for grandchildren", async () => {
+    const { props, openDelegatedAgent } = setup();
+    render(<DelegatedAgentPane {...props} />);
+    await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    const latest = chatProps.at(-1)!;
+    expect(latest.lineage?.conversations.some(({ id }) => id === childId)).toBe(true);
+    expect(latest.lineage?.run).toBe(latest.onDelegationCommand);
+    expect(latest.lineage?.run).toBeTypeOf("function");
+    latest.lineage!.openAgent("cccccccc-cccc-4ccc-8ccc-cccccccccccc", "panel");
+    expect(openDelegatedAgent).toHaveBeenCalledExactlyOnceWith("cccccccc-cccc-4ccc-8ccc-cccccccccccc", "panel");
+  });
+
   it("returns whether a linked chat could be opened", async () => {
     const { props, openDelegatedAgent } = setup();
     render(<DelegatedAgentPane {...props} />);
@@ -281,6 +293,8 @@ describe("embedded delegated agent pane", () => {
     expect(latest.goal).toBeNull();
     expect(latest.onForkCommand).toBeUndefined();
     expect(latest.onQueueCommand).toBeUndefined();
+    expect(latest.lineage).toBeTruthy();
+    expect(latest.lineage!.run).toBeUndefined();
     const { unmount } = render(<>{latest.readOnlyBar}</>);
     expect(screen.getByRole("status")).toHaveTextContent("This agent's chat is archived. Its transcript is read-only.");
     fireEvent.click(screen.getByRole("button", { name: "Restore chat" }));

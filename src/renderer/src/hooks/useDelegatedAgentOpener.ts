@@ -63,8 +63,12 @@ export function useDelegatedAgentOpener({
   openInMainView,
   focusHost = `primary:${parentConversationId ?? ""}`,
 }: DelegatedAgentOpenerInput): DelegatedAgentOpener {
-  const latest = useRef({ parentConversationId, actions, conversations, knownChildIds, panelAvailable, preferredTarget, openInMainView, focusHost });
-  latest.current = { parentConversationId, actions, conversations, knownChildIds, panelAvailable, preferredTarget, openInMainView, focusHost };
+  const latest = useRef({
+    parentConversationId, actions, conversations, archivedConversationIds, knownChildIds, panelAvailable, preferredTarget, openInMainView, focusHost,
+  });
+  latest.current = {
+    parentConversationId, actions, conversations, archivedConversationIds, knownChildIds, panelAvailable, preferredTarget, openInMainView, focusHost,
+  };
   const seenRef = useRef(new Set<string>());
   useEffect(() => {
     if (!conversations) return;
@@ -79,7 +83,8 @@ export function useDelegatedAgentOpener({
   }, [actions, archivedConversationIds, conversations, panel.surfaces]);
   return useCallback((childConversationId, intent) => {
     const current = latest.current;
-    const target = availableDelegatedAgentTarget(intent, current.preferredTarget, !current.panelAvailable);
+    const archived = current.panelAvailable && Boolean(current.archivedConversationIds?.includes(childConversationId));
+    const target = archived ? "panel" : availableDelegatedAgentTarget(intent, current.preferredTarget, !current.panelAvailable);
     if (
       target === "panel"
       && isDelegatedDescendantOf(childConversationId, current.parentConversationId, current.conversations, current.knownChildIds)

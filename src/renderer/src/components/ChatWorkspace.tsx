@@ -108,6 +108,8 @@ import { ForkSurfaceProvider, ForkHistoryPanel, type ForkCommandRunner } from ".
 import { DelegatedByBreadcrumb, DelegationSurfaceProvider } from "./orchestration/delegation-surface";
 import { DelegatedAgentOpenerProvider } from "./orchestration/delegated-agent-opener";
 import type { OpenDelegatedAgent } from "./orchestration/delegated-agents-contract";
+import { DelegatedLineageSlot } from "./delegated-agents/DelegatedLineageSlot";
+import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
 import type { DelegationCommandRunner, DelegationSurface } from "./orchestration/delegation-model";
 import "./ChatWorkspace.css";
 
@@ -261,6 +263,7 @@ type ChatWorkspaceProps = {
   readOnlyBar?: ReactNode;
   sidePanel?: boolean;
   delegatedAgentOpener?: { openAgent: OpenDelegatedAgent; panelUnavailableReason?: string } | null;
+  lineage?: ChatDetailsSource | null;
 };
 
 export function ChatWorkspace({
@@ -369,7 +372,7 @@ export function ChatWorkspace({
   onPreviewMedia,
   onClearPromptContext,
   onLatestContentVisibilityChange,
-  readOnlyBar, sidePanel = false, delegatedAgentOpener = null,
+  readOnlyBar, sidePanel = false, delegatedAgentOpener = null, lineage = null,
 }: ChatWorkspaceProps): React.JSX.Element {
   const ResponseTimeline = useLoadedSurface(loadResponseTimeline, Boolean(project && conversation));
   const Root = embedded ? "section" : "main";
@@ -1035,6 +1038,7 @@ export function ChatWorkspace({
         <div ref={timelineRef} className="response-timeline">
           <ForkHistoryPanel />
           {!sidePanel && <DelegatedByBreadcrumb />}
+          <DelegatedLineageSlot conversationId={conversation.id} source={lineage} />
           {history && (history.hasOlder || history.error) && (
             <div className="conversation-history-controls">
               {history.hasOlder && <button ref={keepHistoryFocus} type="button" className="subtle-button"

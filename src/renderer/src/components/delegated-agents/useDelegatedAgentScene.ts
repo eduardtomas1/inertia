@@ -381,6 +381,15 @@ export function useDelegatedAgentScene(
       onOpenResume: openInMainView,
       onOpenTurnFile: openChildFile,
       delegatedAgentOpener: hostedOpener,
+      lineage: connection.snapshot ? {
+        conversations: connection.snapshot.conversations,
+        openAgent: openDelegatedAgent,
+        ...(model.chat.delegation ? { delegation: model.chat.delegation } : {}),
+        ...(!archived && model.chat.onDelegationCommand ? { run: model.chat.onDelegationCommand } : {}),
+        ...(connection.snapshot.archivedDelegatedChildren?.length
+          ? { archivedChildren: connection.snapshot.archivedDelegatedChildren }
+          : {}),
+      } : null,
       onPreviewMedia: onPreviewMedia ? (target: WorkspaceMediaPreviewTarget) => onPreviewMedia(target, openChildFile) : undefined,
       actions: [],
       resumeOptions: [],
@@ -416,6 +425,7 @@ export function useDelegatedAgentScene(
     model,
     onPreviewMedia,
     openChildFile,
+    openDelegatedAgent,
     openInMainView,
     projection.detailState,
     projection.refreshDetail,

@@ -158,3 +158,28 @@ it("hands the secondary pane its own checkout so a detached HEAD shows in its co
   expect(screen.getByRole("group", { name: "Chat checkout context" })).toHaveAttribute("data-checkout-context", "branch");
   expect(await screen.findByRole("button", { name: "Detached HEAD, create or check out a branch" })).toBeInTheDocument();
 });
+
+it("gives a pinned split chat its own lineage with the task controls and the pane's opener", () => {
+  const delegated = { ...conversation("secondary-child"), delegatedFrom: { parentConversationId: secondary.id } };
+  const archivedChildren = [{
+    id: "secondary-archived", projectId: project.id, title: "Archived audit", providerId: "codex" as const, modelLabel: null,
+    createdAt: now, archivedAt: now, delegatedFrom: { parentConversationId: secondary.id }, latestTurn: null,
+  }];
+  const snapshot = {
+    projects: [project], conversations: [primary, secondary, delegated], archivedDelegatedChildren: archivedChildren,
+    runs: [], providers: [], backendProfiles: [], backendDefaults: [], settings: defaultSettings,
+    activeProjectId: project.id, activeConversationId: primary.id,
+  };
+  const withSnapshot = { ...shared, connection: { ...connection, snapshot } } as unknown as typeof shared;
+  const hook = renderHook(() => {
+    const primaryLayout = useConversationPaneLayout(primary.id);
+    return useSplitPaneScenes({
+      split, shared: withSnapshot, visible: true, conversation: primary, project, primaryLayout,
+      openConversationInWindow: vi.fn(), openPrimaryWorkspaceRunPreview: vi.fn(), openInMainView: vi.fn(() => true),
+    });
+  });
+  const chat = hook.result.current.splitScene!.panes.find((entry) => entry.owner === "secondary")!.scene!.chat;
+  expect(chat.lineage).toMatchObject({ conversations: snapshot.conversations, archivedChildren });
+  expect(chat.lineage!.openAgent).toBe(chat.delegatedAgentOpener!.openAgent);
+  expect(chat.lineage!.run).toBe(chat.onDelegationCommand);
+});

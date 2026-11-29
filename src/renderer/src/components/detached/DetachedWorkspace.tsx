@@ -86,6 +86,7 @@ export function DetachedWorkspace({
     projection.detail?.delegation,
     scene.chat.onDelegationCommand,
     openInMain,
+    connection.snapshot?.archivedDelegatedChildren,
   );
   const openUsageLimits = useCallback(
     () => openInMain({ kind: "usage-limits" }),

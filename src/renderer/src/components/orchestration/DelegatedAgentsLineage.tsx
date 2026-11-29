@@ -50,6 +50,7 @@ export interface DelegatedAgentsLineageProps {
   panelUnavailableReason?: string | undefined;
   allowedCommands?: readonly DelegatedAgentCommandType[] | undefined;
   archivedChildren?: readonly ArchivedDelegatedChild[] | undefined;
+  showParent?: boolean;
 }
 
 const NO_ARCHIVED_CHILDREN: readonly ArchivedDelegatedChild[] = [];
@@ -304,6 +305,7 @@ export function DelegatedAgentsLineage({
   panelUnavailableReason,
   allowedCommands,
   archivedChildren = NO_ARCHIVED_CHILDREN,
+  showParent = true,
 }: DelegatedAgentsLineageProps): React.JSX.Element | null {
   const headingId = useId();
   const hoverIdPrefix = useId();
@@ -432,11 +434,11 @@ export function DelegatedAgentsLineage({
   }), [allowedCommands, conversationId, conversations, delegation, openTarget, panelUnavailableReason, preference, run]);
 
   const hasTasks = delegatedTaskCounts(delegation).total > 0;
-  if (!hasDelegatedAgentLineage(groups) && !hasTasks) return null;
+  const parent = showParent ? groups.parent : null;
+  if (!hasDelegatedAgentLineage({ ...groups, parent }) && !hasTasks) return null;
   const running = groups.active.length;
-  const showHeading = groups.parent !== null || running > 0;
+  const showHeading = parent !== null || running > 0;
   const title = running > 0 ? `Lineage · ${running} running` : "Lineage";
-  const parent = groups.parent;
   return (
     <section
       className="chat-details-section delegated-agents"

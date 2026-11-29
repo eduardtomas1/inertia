@@ -128,7 +128,12 @@ export function useSplitPaneScenes({
         onOpenInWindow: () => openConversationInWindow(target),
         scene: pane.scene && tools ? {
           ...pane.scene,
-          chat: { ...pane.scene.chat, onOpenConversation: delegated.openConversation, delegatedAgentOpener: delegated.opener },
+          chat: {
+            ...pane.scene.chat,
+            onOpenConversation: delegated.openConversation,
+            delegatedAgentOpener: delegated.opener,
+            lineage: delegated.details,
+          },
           tools: delegated.decorateTools({
             ...tools,
             runs: {

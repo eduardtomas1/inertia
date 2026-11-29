@@ -317,11 +317,16 @@ export interface Conversation {
  * conversation because they never contain transcript, reasoning, plan, or
  * artifact payloads.
  */
+export interface ConversationDelegatedFrom {
+  parentConversationId: string;
+}
+
 export type ConversationShell = Conversation & {
   latestTurn: ConversationLatestTurnSummary | null;
   pendingApproval: boolean;
   pendingInput: boolean;
   compaction?: ConversationCompactionState;
+  delegatedFrom?: ConversationDelegatedFrom | null;
 };
 
 export interface WorkspaceRun {

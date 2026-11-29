@@ -48,6 +48,7 @@ export interface DelegatedAgentOpenerInput {
   panelAvailable: boolean;
   preferredTarget?: DelegatedAgentOpenTarget;
   openInMainView: (childConversationId: string) => boolean;
+  focusHost?: string;
 }
 
 export function useDelegatedAgentOpener({
@@ -60,9 +61,10 @@ export function useDelegatedAgentOpener({
   panelAvailable,
   preferredTarget = "panel",
   openInMainView,
+  focusHost = `primary:${parentConversationId ?? ""}`,
 }: DelegatedAgentOpenerInput): DelegatedAgentOpener {
-  const latest = useRef({ parentConversationId, actions, conversations, knownChildIds, panelAvailable, preferredTarget, openInMainView });
-  latest.current = { parentConversationId, actions, conversations, knownChildIds, panelAvailable, preferredTarget, openInMainView };
+  const latest = useRef({ parentConversationId, actions, conversations, knownChildIds, panelAvailable, preferredTarget, openInMainView, focusHost });
+  latest.current = { parentConversationId, actions, conversations, knownChildIds, panelAvailable, preferredTarget, openInMainView, focusHost };
   const seenRef = useRef(new Set<string>());
   useEffect(() => {
     if (!conversations) return;
@@ -82,7 +84,7 @@ export function useDelegatedAgentOpener({
       target === "panel"
       && isDelegatedDescendantOf(childConversationId, current.parentConversationId, current.conversations, current.knownChildIds)
     ) {
-      requestDelegatedAgentComposerFocus(childConversationId);
+      requestDelegatedAgentComposerFocus(childConversationId, current.focusHost);
       current.actions.updatePanel((state) => openDelegatedAgentPanelSurface(state, childConversationId));
       return true;
     }

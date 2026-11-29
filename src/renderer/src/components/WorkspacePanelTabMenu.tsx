@@ -1,6 +1,5 @@
-import type { CSSProperties, JSX } from "react";
+import { useEffect, useRef, type CSSProperties, type JSX } from "react";
 
-import { FocusFirstMenuItem } from "./workspace-header/FocusFirstMenuItem";
 import { navigateMenuItems } from "../utils/menuKeyboard";
 
 export interface WorkspacePanelTabMenuItem {
@@ -23,9 +22,18 @@ export function WorkspacePanelTabMenu({
   setPopover: (node: HTMLDivElement | null) => void;
 }): JSX.Element {
   const style = { top: position.top, left: position.left, right: "auto" } satisfies CSSProperties;
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    menuRef.current
+      ?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')
+      ?.focus({ preventScroll: true });
+  }, []);
   return (
     <div
-      ref={setPopover}
+      ref={(node) => {
+        menuRef.current = node;
+        setPopover(node);
+      }}
       id={id}
       className="header-popover workspace-panel-add-menu workspace-panel-tab-menu"
       role="menu"
@@ -46,7 +54,6 @@ export function WorkspacePanelTabMenu({
           <span>{item.label}</span>
         </button>
       ))}
-      <FocusFirstMenuItem menuId={id} />
     </div>
   );
 }

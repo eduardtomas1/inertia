@@ -53,6 +53,7 @@ export interface WorkspacePanelDelegatedAgents {
   resolve: (childConversationId: string) => DelegatedAgentTabShell | null;
   onActivate: (childConversationId: string, focusComposer: boolean) => void;
   onOpenInMainView: (childConversationId: string) => void;
+  canOpenInMainView?: (childConversationId: string) => boolean;
   onPrefetch?: () => void;
 }
 
@@ -307,7 +308,20 @@ export function WorkspacePanel({
   };
 
   const closeSurfaces = (targets: readonly WorkspacePanelSurface[], keyboard: boolean): void => {
-    for (const target of targets) closeSurface(target, keyboard && target === targets.at(-1));
+    const firstIndex = Math.min(...targets.map((target) => visibleSurfaces.indexOf(target)));
+    for (const target of targets) onCloseSurface(target);
+    if (!keyboard) return;
+    const remaining = visibleSurfaces.filter((entry) => !targets.includes(entry));
+    const fallback = remaining[Math.min(Math.max(firstIndex, 0), remaining.length - 1)];
+    if (fallback) {
+      focusTab(fallback);
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      (document.querySelector<HTMLElement>("[data-panel-layout-controls] [data-right-panel-toggle]")
+        ?? document.querySelector<HTMLElement>(".workspace-chat-column textarea[aria-label=Message]"))
+        ?.focus({ preventScroll: true });
+    });
   };
 
   const openTabMenu = (surface: WorkspacePanelSurface, anchor: { x: number; y: number }): void => {
@@ -336,11 +350,12 @@ export function WorkspacePanel({
     return [
       ...(childId && delegatedAgents ? [{
         label: "Open in main view",
+        disabled: delegatedAgents.canOpenInMainView ? !delegatedAgents.canOpenInMainView(childId) : false,
         onSelect: select(() => delegatedAgents.onOpenInMainView(childId)),
       }] : []),
       { label: "Close", onSelect: select(() => closeSurface(surface, true)) },
-      { label: "Close others", disabled: others.length === 0, onSelect: select(() => closeSurfaces(others, false)) },
-      { label: "Close to the right", disabled: toRight.length === 0, onSelect: select(() => closeSurfaces(toRight, false)) },
+      { label: "Close others", disabled: others.length === 0, onSelect: select(() => closeSurfaces(others, true)) },
+      { label: "Close to the right", disabled: toRight.length === 0, onSelect: select(() => closeSurfaces(toRight, true)) },
       { label: "Close all", onSelect: select(() => closeSurfaces(visibleSurfaces, true)) },
     ];
   };

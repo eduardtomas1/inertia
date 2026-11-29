@@ -55,8 +55,9 @@ describe("delegated agent opener", () => {
     act(() => { hook.result.current(child, "primary"); });
     expect(updates).toEqual([{ isOpen: true, surfaces: [delegatedAgentSurface(child)], activeSurfaceId: delegatedAgentSurface(child) }]);
     expect(openInMainView).not.toHaveBeenCalled();
-    expect(takeDelegatedAgentComposerFocus(child)).toBe(true);
-    expect(takeDelegatedAgentComposerFocus(child)).toBe(false);
+    expect(takeDelegatedAgentComposerFocus(child, "secondary:" + parent)).toBe(false);
+    expect(takeDelegatedAgentComposerFocus(child, "primary:" + parent)).toBe(true);
+    expect(takeDelegatedAgentComposerFocus(child, "primary:" + parent)).toBe(false);
   });
 
   it("opens the child in the main view for the alternate intent or the main view preference", () => {

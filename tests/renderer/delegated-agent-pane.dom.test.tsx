@@ -7,6 +7,7 @@ import type { AgentInputRequest } from "../../src/shared/contracts";
 import type { ChatWorkspace } from "../../src/renderer/src/components/ChatWorkspace";
 import {
   requestDelegatedAgentComposerFocus,
+  retireDelegatedAgentComposerFocus,
   takeDelegatedAgentComposerFocus,
 } from "../../src/renderer/src/components/delegated-agents/delegatedAgentFocus";
 import { createDelegatedAgentHostStore } from "../../src/renderer/src/components/delegated-agents/delegatedAgentHostStore";
@@ -35,7 +36,7 @@ vi.mock("../../src/renderer/src/components/ChatWorkspace", () => ({
 }));
 
 import { DelegatedAgentPane } from "../../src/renderer/src/components/delegated-agents/DelegatedAgentPane";
-import { approval, childId, projectId, setupPane } from "./delegated-agent-pane-fixture";
+import { approval, childId, parentId, projectId, setupPane } from "./delegated-agent-pane-fixture";
 
 const setup = setupPane;
 
@@ -248,7 +249,7 @@ describe("embedded delegated agent pane", () => {
     document.body.append(parentComposer);
     parentComposer.focus();
     const { props } = setup();
-    requestDelegatedAgentComposerFocus(childId);
+    requestDelegatedAgentComposerFocus(childId, `primary:${parentId}`);
     render(<DelegatedAgentPane {...props} />);
     const chat = await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
     const childComposer = chat.querySelector("textarea")!;
@@ -314,20 +315,64 @@ describe("embedded delegated agent pane", () => {
     const parentComposer = document.createElement("textarea");
     document.body.append(parentComposer);
     parentComposer.focus();
-    act(() => requestDelegatedAgentComposerFocus(childId));
+    act(() => requestDelegatedAgentComposerFocus(childId, `primary:${parentId}`));
     await waitFor(() => expect(chat.querySelector("textarea")).toHaveFocus());
-    expect(takeDelegatedAgentComposerFocus(childId)).toBe(false);
+    expect(takeDelegatedAgentComposerFocus(childId, `primary:${parentId}`)).toBe(false);
     parentComposer.remove();
   });
 
-  it("lets an unanswered focus request lapse", () => {
+  it("lets an unanswered focus request lapse after the backstop", () => {
     const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
-    requestDelegatedAgentComposerFocus(childId);
-    now.mockReturnValue(7_000);
-    expect(takeDelegatedAgentComposerFocus(childId)).toBe(false);
-    now.mockReturnValue(7_001);
-    expect(takeDelegatedAgentComposerFocus(childId)).toBe(false);
+    requestDelegatedAgentComposerFocus(childId, `primary:${parentId}`);
+    now.mockReturnValue(32_000);
+    expect(takeDelegatedAgentComposerFocus(childId, `primary:${parentId}`)).toBe(false);
+    now.mockReturnValue(32_001);
+    expect(takeDelegatedAgentComposerFocus(childId, `primary:${parentId}`)).toBe(false);
     now.mockRestore();
+  });
+
+  it("turns its open tab read-only when the child is archived while it is shown", async () => {
+    const { props, host, dropDelegatedAgent } = setupPane({}, { ready: {} });
+    const store = createDelegatedAgentHostStore(host as never);
+    render(<DelegatedAgentPane {...props} host={store} />);
+    await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    await waitFor(() => expect(chatProps.at(-1)!.detailLoading).toBe(false));
+    expect(chatProps.at(-1)!.readOnlyBar).toBeUndefined();
+    const snapshot = host.shared.connection.snapshot;
+    const child = snapshot.conversations.find(({ id }) => id === childId)!;
+    const archivedSnapshot = {
+      ...snapshot,
+      conversations: snapshot.conversations.filter(({ id }) => id !== childId),
+      archivedDelegatedChildren: [{
+        id: childId, projectId: child.projectId, title: child.title, providerId: child.providerId, modelLabel: null,
+        createdAt: child.createdAt, archivedAt: "2026-11-29T10:00:00.000Z",
+        delegatedFrom: { parentConversationId: parentId }, latestTurn: null,
+      }],
+    };
+    store.set({ ...host, shared: { ...host.shared, connection: { ...host.shared.connection, snapshot: archivedSnapshot } } } as never);
+    act(() => store.publish());
+    await waitFor(() => expect(chatProps.at(-1)!.readOnlyBar).toBeTruthy());
+    expect(chatProps.at(-1)!.conversation?.archivedAt).toBe("2026-11-29T10:00:00.000Z");
+    expect(dropDelegatedAgent).not.toHaveBeenCalled();
+  });
+
+  it("retires a focus request when focus moves elsewhere, when another tab activates, or for another host", async () => {
+    const host = `primary:${parentId}`;
+    const elsewhere = document.createElement("textarea");
+    document.body.append(elsewhere);
+    requestDelegatedAgentComposerFocus(childId, host);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    elsewhere.focus();
+    expect(takeDelegatedAgentComposerFocus(childId, host)).toBe(false);
+    requestDelegatedAgentComposerFocus(childId, host);
+    retireDelegatedAgentComposerFocus(host, "cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+    expect(takeDelegatedAgentComposerFocus(childId, host)).toBe(false);
+    requestDelegatedAgentComposerFocus(childId, host);
+    retireDelegatedAgentComposerFocus("secondary:other", null);
+    retireDelegatedAgentComposerFocus(host, childId);
+    expect(takeDelegatedAgentComposerFocus(childId, "secondary:other")).toBe(false);
+    expect(takeDelegatedAgentComposerFocus(childId, host)).toBe(true);
+    elsewhere.remove();
   });
 
   it("does not steal focus when a tab is restored", async () => {

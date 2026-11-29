@@ -947,7 +947,7 @@ export function createWorkspaceSceneModel({
         onCloseSurface: layout.closeSurface,
         onMoveSurface: layout.moveSurface,
         onClosePanel: layout.toggleWorkspaceTools,
-        ...(stackedTools || sheetPanel ? {} : { maximized: panelState.maximized === true, onToggleMaximize: layout.toggleMaximized }),
+        ...(stackedTools ? {} : { maximized: panelState.maximized === true, onToggleMaximize: layout.toggleMaximized }),
       },
       usage: {
         usage: environmentSummary.usage,

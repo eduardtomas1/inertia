@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { ArchivedConversationRef, ArchivedDelegatedChild, ConversationShell } from "@shared/contracts";
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
 import type { DelegationCommandRunner } from "../components/orchestration/delegation-model";
@@ -15,7 +15,10 @@ import {
   delegatedAgentSurface,
   retainDelegatedAgentPanelSurfaces,
 } from "../utils/delegatedAgentPanel";
-import { requestDelegatedAgentComposerFocus } from "../components/delegated-agents/delegatedAgentFocus";
+import {
+  requestDelegatedAgentComposerFocus,
+  retireDelegatedAgentComposerFocus,
+} from "../components/delegated-agents/delegatedAgentFocus";
 import type { DelegatedAgentTabShell } from "../components/delegated-agents/delegatedAgentTabs";
 import type { SplitPaneOwner } from "../utils/splitLayout";
 import { useDelegatedAgentOpener, type DelegatedAgentOpener } from "./useDelegatedAgentOpener";
@@ -23,6 +26,10 @@ import { useDelegatedAgentTabVerifier } from "./useDelegatedAgentTabVerifier";
 import type { WorkspacePanelActions } from "./useWorkspaceLayout";
 
 const NO_CHILD_IDS: readonly string[] = [];
+
+export function delegatedAgentFocusHost(paneOwner: SplitPaneOwner, parentConversationId: string | null): string {
+  return `${paneOwner}:${parentConversationId ?? ""}`;
+}
 const NO_ARCHIVED: readonly ArchivedConversationRef[] = [];
 const NO_ARCHIVED_CHILDREN: readonly ArchivedDelegatedChild[] = [];
 
@@ -75,16 +82,21 @@ export function usePaneDelegatedAgents({
     () => tasks?.map(({ childConversationId }) => childConversationId) ?? NO_CHILD_IDS,
     [tasks],
   );
+  const lineage = useMemo(
+    () => conversations ? [...conversations, ...archivedChildren] : undefined,
+    [archivedChildren, conversations],
+  );
   const openDelegatedAgent = useDelegatedAgentOpener({
     parentConversationId,
     panel: layout.panel,
     actions: layout,
-    conversations,
+    conversations: lineage,
     archivedConversationIds,
     knownChildIds,
     panelAvailable,
     preferredTarget: useDelegatedAgentOpenTarget(),
     openInMainView,
+    focusHost: delegatedAgentFocusHost(paneOwner, parentConversationId),
   });
   const openConversation = useCallback(
     (conversationId: string): boolean => openDelegatedAgent(conversationId, "primary"),
@@ -99,6 +111,7 @@ export function usePaneDelegatedAgents({
       || archivedConversations.some(({ id }) => id === childConversationId),
   [archivedConversations, conversations]);
   const verified = useDelegatedAgentTabVerifier({
+    scope: parentConversationId ? `${paneOwner}:${parentConversationId}` : null,
     panel: layout.panel,
     isKnown,
     request: shared.request,
@@ -114,14 +127,22 @@ export function usePaneDelegatedAgents({
   useLayoutEffect(() => host.publish());
   const { activateSurface } = layout;
   const activeAgentId = activeRightPanelAgentId(layout.panel);
+  const focusHost = delegatedAgentFocusHost(paneOwner, parentConversationId);
+  useEffect(() => {
+    retireDelegatedAgentComposerFocus(focusHost, activeAgentId);
+  }, [activeAgentId, focusHost]);
+  useEffect(() => () => retireDelegatedAgentComposerFocus(focusHost, null), [focusHost]);
   const onActivate = useCallback((childConversationId: string, focusComposer: boolean) => {
-    if (focusComposer) requestDelegatedAgentComposerFocus(childConversationId);
+    if (focusComposer) requestDelegatedAgentComposerFocus(childConversationId, delegatedAgentFocusHost(paneOwner, parentConversationId));
     activateSurface(delegatedAgentSurface(childConversationId));
-  }, [activateSurface]);
+  }, [activateSurface, paneOwner, parentConversationId]);
   const onOpenInMainView = useCallback((childConversationId: string) => {
-    closeSurface(delegatedAgentSurface(childConversationId));
-    openInMainView(childConversationId);
+    if (openInMainView(childConversationId)) closeSurface(delegatedAgentSurface(childConversationId));
   }, [closeSurface, openInMainView]);
+  const canOpenInMainView = useCallback(
+    (childConversationId: string) => Boolean(conversations?.some(({ id }) => id === childConversationId)),
+    [conversations],
+  );
   const resolve = useCallback((childConversationId: string): DelegatedAgentTabShell | null =>
     conversations?.find(({ id }) => id === childConversationId)
       ?? archivedConversations.find(({ id }) => id === childConversationId)
@@ -130,9 +151,9 @@ export function usePaneDelegatedAgents({
   [archivedConversations, conversations, verified]);
   const decorateTools = useCallback((tools: WorkspaceToolScene | null) => withDelegatedAgentTools(tools, {
     activeAgentId,
-    agents: { resolve, onActivate, onOpenInMainView },
+    agents: { resolve, onActivate, onOpenInMainView, canOpenInMainView },
     pane: panelAvailable && parentConversationId ? { paneOwner, parentConversationId, host } : null,
-  }), [activeAgentId, host, onActivate, onOpenInMainView, panelAvailable, paneOwner, parentConversationId, resolve]);
+  }), [activeAgentId, canOpenInMainView, host, onActivate, onOpenInMainView, panelAvailable, paneOwner, parentConversationId, resolve]);
   const details = useMemo(
     () => parentConversationId && conversations ? {
       conversations,

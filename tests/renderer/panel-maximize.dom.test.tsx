@@ -136,6 +136,40 @@ describe("maximized panel in the workspace", () => {
     expect(hook.result.current.panel.maximized).toBeUndefined();
   });
 
+  it("stays maximized inline at widths that would otherwise show a sheet", () => {
+    vi.stubGlobal("innerWidth", 700);
+    const hook = renderHook(() => useWorkspaceLayout("workspace", true, { startupReady: true, workspaceId: "project:narrow" }));
+    act(() => hook.result.current.openSurface("changes"));
+    expect(hook.result.current.panelPresentation).toBe("sheet");
+    act(() => hook.result.current.toggleMaximized());
+    expect(hook.result.current.panelPresentation).toBe("inline");
+    act(() => hook.result.current.toggleMaximized());
+    expect(hook.result.current.panelPresentation).toBe("sheet");
+  });
+
+  it("leaves Ctrl+Alt+E to a focused terminal", () => {
+    render(<PanelHost />);
+    const actions = { current: {
+      keybindings: DEFAULT_APP_KEYBINDINGS, createConversation: vi.fn(), mobileNavigation: false, suspended: false,
+      toggleTerminal: vi.fn(), openSurfaceChooser: vi.fn(), setPaletteOpen: vi.fn(), setSidebarCollapsed: vi.fn(),
+      setSidebarOpen: vi.fn(), toggleSettings: vi.fn(), openTasks: vi.fn(),
+    } };
+    const terminal = document.createElement("div");
+    terminal.className = "xterm";
+    terminal.innerHTML = '<textarea aria-label="Shell input"></textarea>';
+    document.body.append(terminal);
+    const dispose = installGlobalShortcuts(window, actions, "linux");
+    try {
+      const chord = new KeyboardEvent("keydown", { key: "e", code: "KeyE", ctrlKey: true, altKey: true, bubbles: true, cancelable: true });
+      act(() => { terminal.querySelector("textarea")!.dispatchEvent(chord); });
+      expect(chord.defaultPrevented).toBe(false);
+      expect(screen.getByRole("button", { name: "Maximize panel" })).toBeInTheDocument();
+    } finally {
+      dispose();
+      terminal.remove();
+    }
+  });
+
   it("makes the parent transcript inert while the inline panel is maximized", () => {
     const noop = (): void => undefined;
     const scene = (maximized: boolean, presentation: "inline" | "sheet" = "inline"): React.JSX.Element => {

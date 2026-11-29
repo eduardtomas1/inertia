@@ -245,16 +245,21 @@ export function useConversationProjection({
     [conversationId, snapshotConversations],
   );
   const history = useConversationHistory({ conversationId, online: status === "online", detailState, setDetailState, request });
+  const archivedAt = targetConversationId !== undefined && !persistedConversation && conversationId
+    ? snapshot?.archivedDelegatedChildren?.find(({ id }) => id === conversationId)?.archivedAt
+      ?? snapshot?.archivedConversationRefs?.find(({ id }) => id === conversationId)?.archivedAt
+      ?? null
+    : null;
   const archivedDetail = targetConversationId !== undefined
     && !persistedConversation
     && detailState?.state === "ready"
     && detailState.conversationId === conversationId
-    && detailState.detail.conversation.archivedAt !== null
+    && (detailState.detail.conversation.archivedAt !== null || archivedAt !== null)
     ? detailState.detail.conversation
     : null;
   const archivedShell = useMemo(
-    () => archivedDetail ? archivedConversationShell(archivedDetail) : null,
-    [archivedDetail],
+    () => archivedDetail ? archivedConversationShell(archivedDetail, archivedAt) : null,
+    [archivedAt, archivedDetail],
   );
   const conversation = useMemo(() => projectConversationTerminal(
     persistedConversation ?? archivedShell,

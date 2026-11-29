@@ -81,6 +81,53 @@ describe("chat details source for the header card", () => {
     expect(input.layout.updatePanel).not.toHaveBeenCalled();
   });
 
+  it("opens an archived child and an archived grandchild in the parent's panel from archived lineage alone", () => {
+    const archivedChild = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const archivedGrandchild = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const archived = (id: string, parentConversationId: string) => ({
+      id, projectId: "p", title: id, providerId: "codex", modelLabel: null,
+      createdAt: "2026-11-29T08:00:00.000Z", archivedAt: "2026-11-29T09:00:00.000Z",
+      delegatedFrom: { parentConversationId }, latestTurn: null,
+    });
+    const { input, openInMainView, panel } = paneInput({
+      archivedChildren: [archived(archivedChild, parent), archived(archivedGrandchild, archivedChild)],
+    } as never);
+    const hook = renderHook(() => usePaneDelegatedAgents(input));
+    let opened = false;
+    act(() => { opened = hook.result.current.openDelegatedAgent(archivedGrandchild, "panel"); });
+    expect(opened).toBe(true);
+    expect(panel().activeSurfaceId).toBe(delegatedAgentSurface(archivedGrandchild));
+    act(() => { opened = hook.result.current.openDelegatedAgent(archivedChild, "panel"); });
+    expect(panel().activeSurfaceId).toBe(delegatedAgentSurface(archivedChild));
+    expect(openInMainView).not.toHaveBeenCalled();
+  });
+
+  it("keeps an agent tab when the main view refuses the handoff and offers no handoff for an archived child", () => {
+    const archived = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const closeSurface = vi.fn();
+    const panel = { isOpen: true, surfaces: [delegatedAgentSurface(child), delegatedAgentSurface(archived)], activeSurfaceId: delegatedAgentSurface(child) };
+    const openInMainView = vi.fn(() => false);
+    const { input } = paneInput({
+      layout: { panel, activateSurface: vi.fn(), closeSurface, updatePanel: vi.fn() },
+      openInMainView,
+      archivedChildren: [{
+        id: archived, projectId: "p", title: "Archived audit", providerId: "codex", modelLabel: null,
+        createdAt: "2026-11-29T08:00:00.000Z", archivedAt: "2026-11-29T09:00:00.000Z",
+        delegatedFrom: { parentConversationId: parent }, latestTurn: null,
+      }],
+    } as never);
+    const hook = renderHook(() => usePaneDelegatedAgents(input));
+    const agents = hook.result.current.decorateTools({ panel: { surfaces: panel.surfaces, activeSurface: null, visible: true } } as never)!.panel.delegatedAgents!;
+    expect(agents.canOpenInMainView?.(child)).toBe(true);
+    expect(agents.canOpenInMainView?.(archived)).toBe(false);
+    agents.onOpenInMainView(child);
+    expect(openInMainView).toHaveBeenCalledExactlyOnceWith(child);
+    expect(closeSurface).not.toHaveBeenCalled();
+    openInMainView.mockReturnValue(true);
+    agents.onOpenInMainView(child);
+    expect(closeSurface).toHaveBeenCalledExactlyOnceWith(delegatedAgentSurface(child));
+  });
+
   it("offers no lineage before the parent chat is saved", () => {
     const { input } = paneInput({ parentConversationId: null });
     expect(renderHook(() => usePaneDelegatedAgents(input)).result.current.details).toBeNull();

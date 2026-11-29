@@ -40,6 +40,7 @@ export function DelegatedAgentPane(props: DelegatedAgentPaneProps): JSX.Element 
   const paneRef = useRef<HTMLDivElement>(null);
   const ready = scene.chat !== null;
   const { childConversationId } = props;
+  const focusHost = `${props.paneOwner}:${props.parentConversationId}`;
   const { dropDelegatedAgent } = host;
   const gone = scene.gone;
   useEffect(() => {
@@ -58,15 +59,15 @@ export function DelegatedAgentPane(props: DelegatedAgentPaneProps): JSX.Element 
       };
       frame = window.requestAnimationFrame(focus);
     };
-    if (takeDelegatedAgentComposerFocus(childConversationId)) focusComposer();
+    if (takeDelegatedAgentComposerFocus(childConversationId, focusHost)) focusComposer();
     const unsubscribe = subscribeDelegatedAgentComposerFocus((requested) => {
-      if (requested === childConversationId && takeDelegatedAgentComposerFocus(childConversationId)) focusComposer();
+      if (requested === childConversationId && takeDelegatedAgentComposerFocus(childConversationId, focusHost)) focusComposer();
     });
     return () => {
       unsubscribe();
       window.cancelAnimationFrame(frame);
     };
-  }, [childConversationId, ready]);
+  }, [childConversationId, focusHost, ready]);
   return (
     <div
       ref={paneRef}

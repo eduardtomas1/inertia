@@ -31,7 +31,7 @@ describe("delegated agent tab verifier", () => {
       result(command.type === "conversation.detail.load" ? command.payload.conversationId : ""));
     const drop = vi.fn();
     const hook = renderHook(() => useDelegatedAgentTabVerifier({
-      panel, isKnown: (id) => id === live, request, online: true, drop,
+      scope: "primary:a", panel, isKnown: (id) => id === live, request, online: true, drop,
     }));
     await waitFor(() => expect(hook.result.current.get(archived)).toEqual({ id: archived, title: "Archived audit" }));
     expect(drop).toHaveBeenCalledExactlyOnceWith(deleted);
@@ -45,7 +45,7 @@ describe("delegated agent tab verifier", () => {
 
   it("waits until the runtime is online", () => {
     const request = vi.fn();
-    renderHook(() => useDelegatedAgentTabVerifier({ panel, isKnown: () => false, request, online: false, drop: vi.fn() }));
+    renderHook(() => useDelegatedAgentTabVerifier({ scope: "primary:a", panel, isKnown: () => false, request, online: false, drop: vi.fn() }));
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -58,11 +58,32 @@ describe("delegated agent tab verifier", () => {
     });
     const single: RightPanelState = { isOpen: true, surfaces: [delegatedAgentSurface(archived)], activeSurfaceId: null };
     const hook = renderHook(({ online }: { online: boolean }) => useDelegatedAgentTabVerifier({
-      panel: single, isKnown: () => false, request, online, drop: vi.fn(),
+      scope: "primary:a", panel: single, isKnown: () => false, request, online, drop: vi.fn(),
     }), { initialProps: { online: true } });
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
     hook.rerender({ online: false });
     hook.rerender({ online: true });
     await waitFor(() => expect(hook.result.current.has(archived)).toBe(true));
+  });
+
+  it("ignores an answer that arrives after the parent changed and reads again on return", async () => {
+    let answer: ((event: ServerEvent) => void) | null = null;
+    const request = vi.fn((_command: CommandWithoutId) => new Promise<ServerEvent>((resolve) => { answer = resolve; }));
+    const drop = vi.fn();
+    const single: RightPanelState = { isOpen: true, surfaces: [delegatedAgentSurface(deleted)], activeSurfaceId: null };
+    const hook = renderHook(({ scope }: { scope: string }) => useDelegatedAgentTabVerifier({
+      scope, panel: single, isKnown: () => false, request, online: true, drop,
+    }), { initialProps: { scope: "primary:a" } });
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    const first = answer!;
+    hook.rerender({ scope: "primary:b" });
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    first(result(deleted));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(drop).not.toHaveBeenCalled();
+    answer!(result(deleted));
+    await waitFor(() => expect(drop).toHaveBeenCalledTimes(1));
+    hook.rerender({ scope: "primary:a" });
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
   });
 });

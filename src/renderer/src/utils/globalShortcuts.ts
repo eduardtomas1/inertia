@@ -150,6 +150,7 @@ export function installGlobalShortcuts(
       return;
     }
     if (event.altKey && !event.shiftKey && !event.isComposing && key === "e") {
+      if (event.ctrlKey && typeof Element !== "undefined" && event.target instanceof Element && event.target.closest(".xterm")) return;
       const panelDocument = typeof Node !== "undefined" && event.target instanceof Node
         ? event.target.ownerDocument
         : typeof document !== "undefined" ? document : null;

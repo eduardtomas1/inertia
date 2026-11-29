@@ -74,6 +74,12 @@ export function resolveConversationDetail(
   return result;
 }
 
-export function archivedConversationShell(conversation: Conversation): ConversationShell {
-  return { ...conversation, latestTurn: null, pendingApproval: false, pendingInput: false };
+export function archivedConversationShell(conversation: Conversation, archivedAt: string | null = null): ConversationShell {
+  return {
+    ...conversation,
+    archivedAt: conversation.archivedAt ?? archivedAt,
+    latestTurn: null,
+    pendingApproval: false,
+    pendingInput: false,
+  };
 }

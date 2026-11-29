@@ -318,7 +318,7 @@ export function useWorkspaceLayout(
   const inlineBodyWidth = workspaceBodySize.width + (mobileNavigation
     ? 0
     : Math.max(0, renderedSidebarWidthRef.current - inlineSidebarWidth));
-  const panelPresentation = stackedTools
+  const panelPresentation = stackedTools || panelState.maximized
     ? "inline"
     : rightPanelPresentation({
         containerWidth: inlineBodyWidth,
@@ -328,6 +328,7 @@ export function useWorkspaceLayout(
   const minimumWorkspaceWidth = !stackedTools
     && toolsVisible
     && panelPresentation === "inline"
+    && !panelState.maximized
     ? inlineMinimumWorkspaceWidth
     : 440;
   const sidebarDynamicMax = Math.max(

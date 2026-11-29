@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -49,6 +49,7 @@ function Host({ initial, agentsEnabled = true }: { initial: RightPanelState; age
           mainViewRequests.push(childId);
           setState((current) => closeRightPanelSurface(current, delegatedAgentSurface(childId)));
         },
+        canOpenInMainView: (childId) => childId !== childB,
       } : null}
       onActivateSurface={(surface) => setState((current) => activateRightPanelSurface(current, surface))}
       onOpenSurface={(surface) => setState((current) => openRightPanelSurface(current, surface))}
@@ -184,10 +185,52 @@ describe("delegated agent tabs", () => {
     expect(screen.getByTestId("content")).toHaveTextContent("false:");
   });
 
-  it("opens the tab menu from the keyboard", () => {
+  it("moves keyboard focus into the tab menu and through it like a menu, returning to the tab on Escape", async () => {
     render(<Host initial={panel(delegatedAgentSurface(childA), delegatedAgentSurface(childA))} />);
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Fix Private Connect pairing, running" }), { key: "F10", shiftKey: true });
-    expect(screen.getByRole("menu", { name: "Fix Private Connect pairing tab" })).toBeInTheDocument();
+    const tab = screen.getByRole("tab", { name: "Fix Private Connect pairing, running" });
+    tab.focus();
+    fireEvent.keyDown(tab, { key: "F10", shiftKey: true });
+    const menu = screen.getByRole("menu", { name: "Fix Private Connect pairing tab" });
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Open in main view" })).toHaveFocus());
+    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(screen.getByRole("menuitem", { name: "Close" })).toHaveFocus();
+    fireEvent.keyDown(menu, { key: "End" });
+    expect(screen.getByRole("menuitem", { name: "Close all" })).toHaveFocus();
+    fireEvent.keyDown(menu, { key: "Home" });
+    expect(screen.getByRole("menuitem", { name: "Open in main view" })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(tab).toHaveFocus());
+  });
+
+  it("returns focus to the panel toggle after Close all from the keyboard", async () => {
+    const toggle = document.createElement("div");
+    toggle.dataset.panelLayoutControls = "";
+    toggle.innerHTML = '<button type="button" data-right-panel-toggle="">Toggle panel</button>';
+    document.body.append(toggle);
+    try {
+      render(<Host initial={panel(delegatedAgentSurface(childA), delegatedAgentSurface(childA), delegatedAgentSurface(childB))} />);
+      const tab = screen.getByRole("tab", { name: "Fix Private Connect pairing, running" });
+      tab.focus();
+      fireEvent.keyDown(tab, { key: "F10", shiftKey: true });
+      await waitFor(() => expect(screen.getByRole("menuitem", { name: "Open in main view" })).toHaveFocus());
+      fireEvent.click(screen.getByRole("menuitem", { name: "Close all" }));
+      expect(screen.getByTestId("content")).toHaveTextContent("false:");
+      await waitFor(() => expect(toggle.querySelector("button")).toHaveFocus());
+    } finally {
+      toggle.remove();
+    }
+  });
+
+  it("offers no main-view handoff for a child that cannot open there", () => {
+    mainViewRequests.length = 0;
+    render(<Host initial={panel(delegatedAgentSurface(childB), delegatedAgentSurface(childB))} />);
+    fireEvent.contextMenu(screen.getByRole("tab", { name: "Review B, needs approval" }).closest(".panel-tab")!);
+    const item = screen.getByRole("menuitem", { name: "Open in main view" });
+    expect(item).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(item);
+    expect(mainViewRequests).toEqual([]);
+    expect(screen.getByRole("tab", { name: "Review B, needs approval" })).toBeInTheDocument();
   });
 
   it("cancels the middle-click paste on Linux and keeps the click from reaching outer handlers", () => {

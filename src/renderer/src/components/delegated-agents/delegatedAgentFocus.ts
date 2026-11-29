@@ -1,19 +1,54 @@
 const FOCUS_EVENT = "inertia:focus-delegated-agent-composer";
-const PENDING_FOCUS_MS = 5_000;
+const PENDING_FOCUS_MS = 30_000;
+const FOCUS_KEEPERS = "[data-delegated-agent-pane], .workspace-panel, .chat-details-card, [data-chat-details-layer]";
 
-let pending: { childConversationId: string; requestedAt: number } | null = null;
+interface PendingFocus {
+  childConversationId: string;
+  host: string;
+  requestedAt: number;
+}
 
-export function requestDelegatedAgentComposerFocus(childConversationId: string): void {
-  pending = { childConversationId, requestedAt: performance.now() };
+let pending: PendingFocus | null = null;
+let stopWatching: (() => void) | null = null;
+
+function clearPending(): void {
+  pending = null;
+  stopWatching?.();
+  stopWatching = null;
+}
+
+function watchFocusMovement(): void {
+  stopWatching?.();
+  const onFocusIn = (event: FocusEvent): void => {
+    if (event.target instanceof Element && event.target.closest(FOCUS_KEEPERS)) return;
+    clearPending();
+  };
+  const timer = window.setTimeout(() => document.addEventListener("focusin", onFocusIn, true), 0);
+  stopWatching = () => {
+    window.clearTimeout(timer);
+    document.removeEventListener("focusin", onFocusIn, true);
+  };
+}
+
+export function requestDelegatedAgentComposerFocus(childConversationId: string, host: string): void {
+  pending = { childConversationId, host, requestedAt: performance.now() };
+  watchFocusMovement();
   window.dispatchEvent(new CustomEvent<string>(FOCUS_EVENT, { detail: childConversationId }));
 }
 
-export function takeDelegatedAgentComposerFocus(childConversationId: string): boolean {
+export function takeDelegatedAgentComposerFocus(childConversationId: string, host: string): boolean {
   if (!pending) return false;
-  const expired = performance.now() - pending.requestedAt > PENDING_FOCUS_MS;
-  const matches = pending.childConversationId === childConversationId;
-  if (expired || matches) pending = null;
-  return matches && !expired;
+  if (performance.now() - pending.requestedAt > PENDING_FOCUS_MS) {
+    clearPending();
+    return false;
+  }
+  if (pending.childConversationId !== childConversationId || pending.host !== host) return false;
+  clearPending();
+  return true;
+}
+
+export function retireDelegatedAgentComposerFocus(host: string, keepChildConversationId: string | null): void {
+  if (pending?.host === host && pending.childConversationId !== keepChildConversationId) clearPending();
 }
 
 export function subscribeDelegatedAgentComposerFocus(listener: (childConversationId: string) => void): () => void {

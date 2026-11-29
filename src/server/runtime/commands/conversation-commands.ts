@@ -152,7 +152,9 @@ export interface ConversationCommandDependencies {
 }
 
 function delegationNeighbours(store: RuntimeStore, conversationId: string): string[] {
-  return store.orchestration.delegation.reads
+  const reads = store.orchestration?.delegation.reads;
+  if (!reads) return [];
+  return reads
     .tasks("parent_conversation_id = ? OR child_conversation_id = ?", conversationId, conversationId)
     .flatMap(({ parentConversationId, childConversationId }) => [parentConversationId, childConversationId])
     .filter((id) => id !== conversationId);

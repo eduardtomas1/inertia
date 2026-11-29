@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
-import type { ArchivedConversationRef, ConversationShell } from "@shared/contracts";
+import type { ArchivedConversationRef, ArchivedDelegatedChild, ConversationShell } from "@shared/contracts";
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
 import type { DelegationCommandRunner } from "../components/orchestration/delegation-model";
 import { useDelegatedAgentOpenTarget } from "../components/orchestration/delegated-agent-open-target";
@@ -24,6 +24,7 @@ import type { WorkspacePanelActions } from "./useWorkspaceLayout";
 
 const NO_CHILD_IDS: readonly string[] = [];
 const NO_ARCHIVED: readonly ArchivedConversationRef[] = [];
+const NO_ARCHIVED_CHILDREN: readonly ArchivedDelegatedChild[] = [];
 
 export interface PaneDelegatedAgentsInput {
   paneOwner: SplitPaneOwner;
@@ -31,6 +32,7 @@ export interface PaneDelegatedAgentsInput {
   layout: Pick<WorkspacePanelActions, "panel" | "activateSurface" | "closeSurface" | "updatePanel">;
   conversations: readonly ConversationShell[] | undefined;
   archivedConversations?: readonly ArchivedConversationRef[] | undefined;
+  archivedChildren?: readonly ArchivedDelegatedChild[] | undefined;
   delegation: ConversationDelegation | null | undefined;
   run?: DelegationCommandRunner | undefined;
   panelAvailable: boolean;
@@ -53,7 +55,8 @@ export function usePaneDelegatedAgents({
   parentConversationId,
   layout,
   conversations,
-  archivedConversations = NO_ARCHIVED,
+  archivedConversations: archivedRefs = NO_ARCHIVED,
+  archivedChildren = NO_ARCHIVED_CHILDREN,
   delegation,
   run,
   panelAvailable,
@@ -62,6 +65,10 @@ export function usePaneDelegatedAgents({
   hostTools,
   openInMainView,
 }: PaneDelegatedAgentsInput): PaneDelegatedAgents {
+  const archivedConversations = useMemo<readonly DelegatedAgentTabShell[]>(
+    () => [...archivedChildren, ...archivedRefs],
+    [archivedChildren, archivedRefs],
+  );
   const archivedConversationIds = useMemo(() => archivedConversations.map(({ id }) => id), [archivedConversations]);
   const tasks = delegation?.asParent?.tasks;
   const knownChildIds = useMemo(

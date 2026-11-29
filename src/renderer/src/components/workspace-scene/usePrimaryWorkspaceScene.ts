@@ -51,6 +51,7 @@ export function usePrimaryWorkspaceScene({
     layout,
     conversations: snapshot?.conversations,
     archivedConversations: snapshot?.archivedConversationRefs,
+    archivedChildren: snapshot?.archivedDelegatedChildren,
     delegation,
     run: scene.chat.onDelegationCommand,
     panelAvailable: Boolean(project && conversation && !detached && !drafting),

@@ -59,6 +59,28 @@ describe("chat details source for the header card", () => {
     expect(openInMainView.mock.calls).toEqual([[child], [parent]]);
   });
 
+  it("names an archived child's tab from the snapshot without reading its detail", async () => {
+    const archived = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const request = vi.fn(async (): Promise<ServerEvent> => ({ type: "request.ok", requestId: "verify" }));
+    const panel = { isOpen: true, surfaces: [delegatedAgentSurface(archived)], activeSurfaceId: delegatedAgentSurface(archived) };
+    const { input } = paneInput({
+      layout: { panel, activateSurface: vi.fn(), closeSurface: vi.fn(), updatePanel: vi.fn() },
+      archivedChildren: [{
+        id: archived, projectId: "p", title: "Archived audit", providerId: "codex", modelLabel: null,
+        createdAt: "2026-11-29T08:00:00.000Z", archivedAt: "2026-11-29T09:00:00.000Z",
+        delegatedFrom: { parentConversationId: parent },
+        latestTurn: { status: "completed", startedAt: "2026-11-29T08:00:00.000Z", completedAt: "2026-11-29T08:10:00.000Z" },
+      }],
+      shared: { connection: { status: "online" }, request },
+    } as never);
+    const hook = renderHook(() => usePaneDelegatedAgents(input));
+    const tools = hook.result.current.decorateTools({ panel: { surfaces: panel.surfaces, activeSurface: null, visible: true } } as never)!;
+    expect(tools.panel.delegatedAgents?.resolve(archived)).toMatchObject({ id: archived, title: "Archived audit" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(request).not.toHaveBeenCalled();
+    expect(input.layout.updatePanel).not.toHaveBeenCalled();
+  });
+
   it("offers no lineage before the parent chat is saved", () => {
     const { input } = paneInput({ parentConversationId: null });
     expect(renderHook(() => usePaneDelegatedAgents(input)).result.current.details).toBeNull();

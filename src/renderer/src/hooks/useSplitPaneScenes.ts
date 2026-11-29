@@ -82,6 +82,7 @@ export function useSplitPaneScenes({
     layout,
     conversations: shared.connection.snapshot?.conversations,
     archivedConversations: shared.connection.snapshot?.archivedConversationRefs,
+    archivedChildren: shared.connection.snapshot?.archivedDelegatedChildren,
     delegation: pane?.scene?.chat.delegation,
     run: pane?.scene?.chat.onDelegationCommand,
     panelAvailable: Boolean(pane?.scene),

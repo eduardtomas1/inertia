@@ -255,3 +255,56 @@ describe("Delegated tasks entry", () => {
     expect(openAgent).toHaveBeenCalledExactlyOnceWith(childId(2), "main");
   });
 });
+
+describe("allowed delegation commands", () => {
+  const DETACHED = ["delegation.task.read", "delegation.task.cancel", "delegation.delivery.send", "delegation.delivery.dismiss", "delegation.wake.set"] as const;
+  const delegation = () => parentDelegation([
+    summary(1, { childConversationId: child(1).id, needsAction: { kind: "approval", turnId: "60606060-6060-4060-8060-606060606060" } }),
+    finished(2, { childConversationId: child(2).id }),
+  ]);
+  const menuItems = (title: string): string[] => {
+    fireEvent.contextMenu(agentRow(title));
+    const items = [...screen.getByRole("menu").querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]')].map((item) => item.textContent ?? "");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    return items;
+  };
+  const managerControls = async (): Promise<string[]> => {
+    await user().click(screen.getByRole("button", { name: /Delegated tasks/u }));
+    const manager = await screen.findByRole("region", { name: "Delegated tasks" });
+    return [
+      ...within(manager).queryAllByRole("button").map((button) => button.textContent ?? ""),
+      ...within(manager).queryAllByRole("checkbox").map(() => "wake"),
+    ];
+  };
+
+  it("offers every control when the list is omitted", async () => {
+    render_({ delegation: delegation() });
+    expect(screen.getByRole("button", { name: "Stop Agent 1" })).toBeInTheDocument();
+    expect(menuItems("Agent 1")).toEqual(["Open in side panel", "Open in main view", "Review the approval", "Stop agent", "Cancel task…",
+      "Continue this chat when it finishes"]);
+    const controls = await managerControls();
+    expect(controls).toEqual(expect.arrayContaining(["Continue with results", "Cancel task", "Full result", "Dismiss result", "wake"]));
+  });
+
+  it("hides the child commands a detached window cannot send and keeps the parent task commands", async () => {
+    render_({ delegation: delegation(), allowedCommands: DETACHED });
+    expect(screen.queryByRole("button", { name: "Stop Agent 1" })).toBeNull();
+    expect(menuItems("Agent 1")).toEqual(["Open in side panel", "Open in main view", "Cancel task…", "Continue this chat when it finishes"]);
+    await user().click(screen.getByRole("button", { name: /Previous agents/u }));
+    expect(menuItems("Agent 2")).toEqual(["Open in side panel", "Open in main view", "Continue with results", "Dismiss result",
+      "Continue this chat when it finishes"]);
+    const controls = await managerControls();
+    expect(controls).toEqual(expect.arrayContaining(["Continue with results", "Cancel task", "Full result", "Dismiss result", "wake"]));
+  });
+
+  it("keeps only Full result when only task reads are allowed", async () => {
+    const { run } = render_({ delegation: delegation(), allowedCommands: ["delegation.task.read"] });
+    expect(screen.queryByRole("button", { name: "Stop Agent 1" })).toBeNull();
+    expect(menuItems("Agent 1")).toEqual(["Open in side panel", "Open in main view"]);
+    const controls = await managerControls();
+    expect(controls).toContain("Full result");
+    expect(controls).not.toEqual(expect.arrayContaining(["Continue with results"]));
+    for (const hidden of ["Cancel task", "Dismiss result", "wake", "Continue with results"]) expect(controls).not.toContain(hidden);
+    expect(run).not.toHaveBeenCalled();
+  });
+});

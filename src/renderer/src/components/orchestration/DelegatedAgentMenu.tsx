@@ -99,6 +99,11 @@ export function DelegatedAgentMenu({ row, task, anchor, parentConversationId, pa
   const undelivered = task && isUndelivered(task) ? task : undefined;
   const canCommand = commands.available && commands.busy === null;
   const active = isActiveDelegatedAgent(row.status);
+  const stoppable = active && commands.can("agent.stop");
+  const cancellable = Boolean(runningTask) && commands.can("delegation.task.cancel");
+  const sendable = Boolean(undelivered) && commands.can("delegation.delivery.send");
+  const dismissable = Boolean(undelivered) && commands.can("delegation.delivery.dismiss");
+  const wakeable = Boolean(task && wakeAdjustable(task)) && commands.can("delegation.wake.set");
 
   return createPortal(
     <div
@@ -128,37 +133,37 @@ export function DelegatedAgentMenu({ row, task, anchor, parentConversationId, pa
           <Item onSelect={() => { onClose(false); onOpen("main"); }}>
             <SquareArrowOutUpRight size={14} aria-hidden="true" />Open in main view
           </Item>
-          {runningTask?.needsAction && (
+          {runningTask?.needsAction && commands.can(runningTask.needsAction.kind === "approval" ? "agent.approval.respond" : "agent.input.respond") && (
             <Item onSelect={() => { onClose(false); onOpen("primary"); }}>
               <MessageCircleQuestion size={14} aria-hidden="true" />
               {runningTask.needsAction.kind === "approval" ? "Review the approval" : "Answer the question"}
             </Item>
           )}
-          {commands.available && (active || task) && <div role="separator" />}
-          {commands.available && active && (
+          {(stoppable || cancellable || sendable || dismissable || wakeable) && <div role="separator" />}
+          {stoppable && (
             <Item danger disabled={!canCommand} onSelect={() => { onClose(true); onStop(); }}>
               <CircleStop size={14} aria-hidden="true" />Stop agent
             </Item>
           )}
-          {commands.available && runningTask && (
+          {cancellable && runningTask && (
             <Item danger disabled={!canCommand} onSelect={() => setConfirming(true)}>
               <X size={14} aria-hidden="true" />Cancel task…
             </Item>
           )}
-          {commands.available && undelivered && (
+          {sendable && (
             <Item disabled={!canCommand} onSelect={() => act(`delegation.delivery.send:${parentConversationId}`,
               { type: "delegation.delivery.send", payload: { parentConversationId } }, "The results could not be sent to this chat.")}>
               <Send size={14} aria-hidden="true" />Continue with results
             </Item>
           )}
-          {commands.available && undelivered && (
+          {dismissable && undelivered && (
             <Item disabled={!canCommand} onSelect={() => act(`delegation.delivery.dismiss:${undelivered.taskId}`,
               { type: "delegation.delivery.dismiss", payload: { parentConversationId, taskIds: [undelivered.taskId] } },
               "The result could not be dismissed.")}>
               <Trash2 size={14} aria-hidden="true" />Dismiss result
             </Item>
           )}
-          {commands.available && task && wakeAdjustable(task) && (
+          {wakeable && task && (
             <Item role="menuitemcheckbox" checked={task.wakeArmed} disabled={!canCommand} onSelect={() => act(`delegation.wake.set:${task.taskId}`,
               { type: "delegation.wake.set", payload: { taskId: task.taskId, armed: !task.wakeArmed } },
               "The automatic continue could not be changed.")}>

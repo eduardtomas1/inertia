@@ -4,7 +4,7 @@ import type { DetectedEditor, EditorId, PreferredEditor } from "@shared/editor-i
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
 import type { OpenDelegatedAgent } from "../../orchestration/delegated-agents-contract";
 import type { DelegatedAgentShell } from "../../orchestration/delegated-agents-model";
-import type { DelegationCommandRunner } from "../../orchestration/delegation-model";
+import type { DelegatedAgentCommandType, DelegationCommandRunner } from "../../orchestration/delegation-model";
 
 export interface ChatDetailsSource {
   conversations: readonly DelegatedAgentShell[];
@@ -12,6 +12,7 @@ export interface ChatDetailsSource {
   delegation?: ConversationDelegation | undefined;
   run?: DelegationCommandRunner | undefined;
   panelUnavailableReason?: string | undefined;
+  allowedDelegationCommands?: readonly DelegatedAgentCommandType[] | undefined;
 }
 
 export interface ChatDetailsCardProps {

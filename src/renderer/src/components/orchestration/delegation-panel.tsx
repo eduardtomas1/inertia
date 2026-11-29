@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 import { CornerUpLeft, ExternalLink, Send, Split, X } from "lucide-react";
 import type { DelegatedTaskSummary } from "@shared/orchestration-delegation";
 import {
+  canRunDelegatedCommand,
   childStatusLabel,
   delegationTaskRows,
   failureText,
@@ -200,7 +201,7 @@ function TaskRow({ surface, task }: { surface: DelegationSurface; task: Delegate
     <div className="delegation-task-actions">
       <OpenChat surface={surface} conversationId={task.childConversationId} label={`Open chat for ${task.title}`}
         onMissing={setError} />
-      {surface.run && task.status === "running" && (cancel.confirming
+      {canRunDelegatedCommand(surface, "delegation.task.cancel") && task.status === "running" && (cancel.confirming
         ? <span className="delegation-confirm" role="group" aria-label={`Confirm cancelling ${task.title}`}
           onFocus={() => { cancel.focusInConfirm.current = true; }}
           onBlur={(event) => {
@@ -219,14 +220,14 @@ function TaskRow({ surface, task }: { surface: DelegationSurface; task: Delegate
           disabled={busy !== null} onClick={() => { setError(null); cancel.open(); }}>
           <X size={14} aria-hidden="true" /><span>Cancel task</span>
         </button>)}
-      {surface.run && task.resultTurnId && <FullResult surface={surface} task={task} />}
-      {surface.run && undelivered && <button type="button" className="turn-run-details-toggle" disabled={busy !== null}
+      {canRunDelegatedCommand(surface, "delegation.task.read") && task.resultTurnId && <FullResult surface={surface} task={task} />}
+      {canRunDelegatedCommand(surface, "delegation.delivery.dismiss") && undelivered && <button type="button" className="turn-run-details-toggle" disabled={busy !== null}
         aria-label={`Dismiss result of ${task.title}`}
         onClick={() => { void act("dismiss", `delegation.delivery.dismiss:${task.taskId}`, { type: "delegation.delivery.dismiss",
           payload: { parentConversationId: surface.conversationId, taskIds: [task.taskId] } }, "The result could not be dismissed."); }}>
         {busy === "dismiss" ? "Dismissing…" : "Dismiss result"}
       </button>}
-      {surface.run && wakeAdjustable(task) && <label className="delegation-wake-toggle">
+      {canRunDelegatedCommand(surface, "delegation.wake.set") && wakeAdjustable(task) && <label className="delegation-wake-toggle">
         <input type="checkbox" checked={task.wakeArmed} disabled={busy !== null} aria-describedby={titleId}
           onChange={(event) => { void act("wake", `delegation.wake.set:${task.taskId}`, { type: "delegation.wake.set",
             payload: { taskId: task.taskId, armed: event.currentTarget.checked } }, "The automatic continue could not be changed."); }} />
@@ -263,7 +264,7 @@ function ParentPanel({ surface, variant = "panel" }: { surface: DelegationSurfac
     } catch (failure) { setError(failureText(failure, refusal)); }
     finally { setBusy(false); }
   };
-  const continueButton = surface.run && (ready > 0 || resendable) && <button type="button" className="subtle-button delegation-continue"
+  const continueButton = canRunDelegatedCommand(surface, "delegation.delivery.send") && (ready > 0 || resendable) && <button type="button" className="subtle-button delegation-continue"
     disabled={busy} onClick={() => { void continueWithResults(); }}>
     <Send size={14} aria-hidden="true" /><span>{busy ? "Sending…" : "Continue with results"}</span>
   </button>;

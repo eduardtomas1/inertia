@@ -24,7 +24,12 @@ import {
   type DelegatedAgentEntry,
   type DelegatedAgentShell,
 } from "./delegated-agents-model";
-import { delegatedTaskCounts, type DelegationCommandRunner, type DelegationSurface } from "./delegation-model";
+import {
+  delegatedTaskCounts,
+  type DelegatedAgentCommandType,
+  type DelegationCommandRunner,
+  type DelegationSurface,
+} from "./delegation-model";
 import { useDelegatedAgentCommands, type DelegatedAgentCommands } from "./useDelegatedAgentCommands";
 import "./delegated-agents.css";
 
@@ -35,6 +40,7 @@ export interface DelegatedAgentsLineageProps {
   delegation?: ConversationDelegation | undefined;
   run?: DelegationCommandRunner | undefined;
   panelUnavailableReason?: string | undefined;
+  allowedCommands?: readonly DelegatedAgentCommandType[] | undefined;
 }
 
 const DelegatedTasksManager = lazy(async () => ({ default: (await import("./delegation-panel")).DelegatedTasksManager }));
@@ -92,7 +98,7 @@ function AgentRow({ row, context }: { row: DelegatedAgentEntry; context: Lineage
   const rowRef = useRef<HTMLButtonElement>(null);
   const reasonId = useId();
   const blocked = context.resolve("primary") === "panel" && Boolean(context.panelUnavailableReason);
-  const stoppable = context.commands.available && isActiveDelegatedAgent(row.status);
+  const stoppable = context.commands.can("agent.stop") && isActiveDelegatedAgent(row.status);
   const stopping = context.commands.busy === `agent.stop:${row.childConversationId}`;
   const openMenu = (anchor: DelegatedAgentMenuAnchor): void => {
     if (rowRef.current) context.menu(row, rowRef.current, anchor);
@@ -254,11 +260,12 @@ export function DelegatedAgentsLineage({
   delegation,
   run,
   panelUnavailableReason,
+  allowedCommands,
 }: DelegatedAgentsLineageProps): React.JSX.Element | null {
   const headingId = useId();
   const hoverIdPrefix = useId();
   const preference = useDelegatedAgentOpenTarget();
-  const commands = useDelegatedAgentCommands(run);
+  const commands = useDelegatedAgentCommands(run, allowedCommands);
   const groups = useMemo(() => delegatedAgentGroups(conversations, conversationId), [conversationId, conversations]);
   const tasks = useMemo(() => delegatedTasksByChild(delegation), [delegation]);
   const [hovered, setHovered] = useState<{ id: string; element: HTMLElement } | null>(null);
@@ -336,11 +343,12 @@ export function DelegatedAgentsLineage({
     delegation,
     conversations,
     run,
+    allowedCommands,
     openConversation: (childConversationId) => {
       const target = resolve("primary");
       return openTarget(childConversationId, target === "panel" && panelUnavailableReason ? "main" : target);
     },
-  }), [conversationId, conversations, delegation, openTarget, panelUnavailableReason, resolve, run]);
+  }), [allowedCommands, conversationId, conversations, delegation, openTarget, panelUnavailableReason, resolve, run]);
 
   const hasTasks = delegatedTaskCounts(delegation).total > 0;
   if (!hasDelegatedAgentLineage(groups) && !hasTasks) return null;

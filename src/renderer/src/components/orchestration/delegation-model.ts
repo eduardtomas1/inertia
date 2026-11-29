@@ -19,10 +19,18 @@ export type DelegationCommandRunner = (key: string, command: DelegationCommand,
   options?: { reportError?: boolean }) => Promise<ServerEvent>;
 export type ObservedChildCommandRunner = DelegationCommandRunner;
 
+export type DelegatedAgentCommandType = "agent.stop" | "agent.approval.respond" | "agent.input.respond" | "delegation.task.read"
+  | "delegation.task.cancel" | "delegation.delivery.send" | "delegation.delivery.dismiss" | "delegation.wake.set";
+
 export interface DelegationActions {
   conversationId: string;
   run: DelegationCommandRunner | undefined;
   openConversation: ((conversationId: string) => boolean) | undefined;
+  allowedCommands?: readonly DelegatedAgentCommandType[] | undefined;
+}
+
+export function canRunDelegatedCommand(actions: Pick<DelegationActions, "run" | "allowedCommands">, type: DelegatedAgentCommandType): boolean {
+  return Boolean(actions.run) && (!actions.allowedCommands || actions.allowedCommands.includes(type));
 }
 
 export interface DelegationSurface extends DelegationActions {

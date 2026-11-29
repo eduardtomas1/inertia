@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ArchivedConversationRef, ArchivedDelegatedChild, ConversationShell } from "@shared/contracts";
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
 import type { DelegationCommandRunner } from "../components/orchestration/delegation-model";
@@ -13,6 +13,7 @@ import type { ChatDetailsSource } from "../components/workspace-header/details/c
 import {
   activeRightPanelAgentId,
   delegatedAgentSurface,
+  openDelegatedAgentPanelSurface,
   retainDelegatedAgentPanelSurfaces,
 } from "../utils/delegatedAgentPanel";
 import {
@@ -22,6 +23,9 @@ import {
 } from "../components/delegated-agents/delegatedAgentFocus";
 import type { DelegatedAgentTabShell } from "../components/delegated-agents/delegatedAgentTabs";
 import type { SplitPaneOwner } from "../utils/splitLayout";
+import type { WorkspacePanelSurface } from "../components/workspacePanelTypes";
+import { registerPanelTabHost, rememberClosedPanelTabs, takePendingReopen } from "../utils/closedPanelTabs";
+import { delegatedAgentSurfaceId, isRightPanelSurface, openRightPanelSurface } from "../utils/rightPanelSurfaces";
 import { useDelegatedAgentOpener, type DelegatedAgentOpener } from "./useDelegatedAgentOpener";
 import { useDelegatedAgentTabVerifier } from "./useDelegatedAgentTabVerifier";
 import type { WorkspacePanelActions } from "./useWorkspaceLayout";
@@ -160,7 +164,27 @@ export function usePaneDelegatedAgents({
     activeAgentId,
     agents: { resolve, onActivate, onOpenInMainView, canOpenInMainView },
     pane: panelAvailable && parentConversationId ? { paneOwner, parentConversationId, host } : null,
+    ...(parentConversationId ? {
+      onSurfacesClosed: (surfaces: readonly WorkspacePanelSurface[]) => rememberClosedPanelTabs(parentConversationId, surfaces),
+    } : {}),
   }), [activeAgentId, canOpenInMainView, host, onActivate, onOpenInMainView, panelAvailable, paneOwner, parentConversationId, resolve]);
+  const latestPanel = useRef(layout.panel);
+  latestPanel.current = layout.panel;
+  useEffect(() => {
+    if (!panelAvailable || !parentConversationId) return;
+    const open = (surface: WorkspacePanelSurface): void => {
+      const childId = delegatedAgentSurfaceId(surface);
+      updatePanel((current) => childId
+        ? openDelegatedAgentPanelSurface(current, childId)
+        : isRightPanelSurface(surface) ? openRightPanelSurface(current, surface) : current);
+    };
+    const reopened = takePendingReopen(parentConversationId);
+    if (reopened) open(reopened);
+    return registerPanelTabHost(parentConversationId, {
+      isOpen: (surface) => latestPanel.current.isOpen && latestPanel.current.surfaces.includes(surface),
+      open,
+    });
+  }, [panelAvailable, parentConversationId, updatePanel]);
   const details = useMemo(
     () => parentConversationId && conversations ? {
       conversations,

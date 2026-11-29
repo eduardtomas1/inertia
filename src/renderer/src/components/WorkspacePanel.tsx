@@ -77,6 +77,7 @@ export type WorkspacePanelProps = {
   onClosePanel?: () => void;
   maximized?: boolean;
   onToggleMaximize?: () => void;
+  onSurfacesClosed?: (surfaces: readonly WorkspacePanelSurface[]) => void;
 };
 
 function maximizeShortcut(): { keys: string; label: string } {
@@ -137,6 +138,7 @@ export function WorkspacePanel({
   onClosePanel,
   maximized = false,
   onToggleMaximize,
+  onSurfacesClosed,
 }: WorkspacePanelProps): React.JSX.Element {
   const panelId = useId();
   const panelRef = useRef<HTMLElement>(null);
@@ -316,6 +318,7 @@ export function WorkspacePanel({
   const closeSurface = (surface: WorkspacePanelSurface, keyboard: boolean): void => {
     const index = visibleSurfaces.indexOf(surface);
     onCloseSurface(surface);
+    onSurfacesClosed?.([surface]);
     if (!keyboard) return;
     const remaining = visibleSurfaces.filter((entry) => entry !== surface);
     const fallback = remaining[Math.min(index, remaining.length - 1)];
@@ -345,6 +348,7 @@ export function WorkspacePanel({
   const closeSurfaces = (targets: readonly WorkspacePanelSurface[], keyboard: boolean): void => {
     const firstIndex = Math.min(...targets.map((target) => visibleSurfaces.indexOf(target)));
     for (const target of targets) onCloseSurface(target);
+    onSurfacesClosed?.(targets);
     if (!keyboard) return;
     const remaining = visibleSurfaces.filter((entry) => !targets.includes(entry));
     const fallback = remaining[Math.min(Math.max(firstIndex, 0), remaining.length - 1)];

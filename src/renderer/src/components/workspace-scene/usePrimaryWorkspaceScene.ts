@@ -5,6 +5,7 @@ import type { ConversationDelegation } from "@shared/orchestration-delegation";
 import type { WorkspaceSceneProps } from "../WorkspaceScene";
 import type { PreviewWorkspaceRun } from "../../hooks/useActivityActions";
 import { usePaneDelegatedAgents, type PaneDelegatedAgentsInput } from "../../hooks/usePaneDelegatedAgents";
+import { useReopenClosedPanelTab } from "../../hooks/useReopenClosedPanelTab";
 
 export interface PrimaryWorkspaceSceneInput {
   scene: WorkspaceSceneProps;
@@ -60,6 +61,7 @@ export function usePrimaryWorkspaceScene({
     hostTools,
     openInMainView,
   });
+  useReopenClosedPanelTab(snapshot, openInMainView, !detached);
   return useMemo<WorkspaceSceneProps>(() => ({
     ...scene,
     chat: {

@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { AgentInputRequest } from "../../src/shared/contracts";
+
 import type { ChatWorkspace } from "../../src/renderer/src/components/ChatWorkspace";
 import {
   requestDelegatedAgentComposerFocus,
@@ -133,6 +135,19 @@ describe("embedded delegated agent pane", () => {
     expect(actions.respondToApproval).not.toHaveBeenCalled();
     expect(actions.respondToInput).not.toHaveBeenCalled();
     expect(host.shared.setBusyAction).not.toHaveBeenCalled();
+  });
+
+  it("shows approvals and questions the child raised before its tab opened", async () => {
+    const input = { ...approval, id: "child-input" } as unknown as AgentInputRequest;
+    const other = { ...approval, id: "parent-approval", conversationId: "11111111-1111-4111-8111-111111111111" };
+    const { props } = setupPane({ pendingApproval: true, pendingInput: true }, {
+      pending: { approvals: [approval, other], inputs: [input] },
+    });
+    render(<DelegatedAgentPane {...props} />);
+    await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    const latest = chatProps.at(-1)!;
+    expect(latest.approvals.map(({ id }) => id)).toEqual(["child-approval"]);
+    expect(latest.inputRequests.map(({ id }) => id)).toEqual(["child-input"]);
   });
 
   it("keeps its busy state to itself so the parent's controls stay enabled", async () => {

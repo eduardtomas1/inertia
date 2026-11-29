@@ -63,6 +63,7 @@ import { createStreamingAgentStore } from "./useStreamingAgentState";
 import { useConversationHistory } from "./useConversationHistory";
 import { materializeActivityEvent, withFullActivityDetail } from "../utils/activityDetailStream";
 import type { RuntimeDetailSubscriptionOwner } from "@shared/runtime-detail-subscriptions";
+import type { PendingInteractionSource } from "../utils/pendingInteractionStore";
 
 // A chat that is listed but unreadable is retried at these intervals before
 // its pane reports a failure the user can retry (issue #410).
@@ -120,6 +121,7 @@ export interface ConversationProjectionOptions {
    */
   targetConversationId?: string | null;
   subscriptionOwner?: RuntimeDetailSubscriptionOwner;
+  pendingInteractions?: PendingInteractionSource;
   /** Keeps a split pane dormant until a conversation exists. */
   enabled?: boolean;
   /**
@@ -140,6 +142,7 @@ export function useConversationProjection({
   subscribe,
   targetConversationId,
   subscriptionOwner = targetConversationId === undefined ? "primary" : "secondary",
+  pendingInteractions,
   enabled = true,
   missingDetailRetryDelaysMs = MISSING_DETAIL_RETRY_DELAYS_MS,
   autoOpenPlan,
@@ -164,9 +167,9 @@ export function useConversationProjection({
   const [liveSubagents, setLiveSubagents] =
     useState<Record<string, SubagentTrace[]>>({});
   const [pendingApprovals, setPendingApprovals] =
-    useState<AgentApprovalRequest[]>([]);
+    useState<AgentApprovalRequest[]>(() => pendingInteractions?.approvals() ?? []);
   const [pendingInputs, setPendingInputs] =
-    useState<AgentInputRequest[]>([]);
+    useState<AgentInputRequest[]>(() => pendingInteractions?.inputs() ?? []);
   const [nativePlans, setNativePlans] =
     useState<Record<string, AgentPlan>>({});
   const [terminalProjections, setTerminalProjections] =

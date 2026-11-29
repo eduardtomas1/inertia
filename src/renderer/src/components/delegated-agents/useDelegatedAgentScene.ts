@@ -110,6 +110,7 @@ export function useDelegatedAgentScene(
     subscribe: connection.subscribe,
     targetConversationId: childConversationId,
     subscriptionOwner: companionDetailSubscriptionOwner(paneOwner),
+    pendingInteractions: connection.pendingInteractions,
     enabled: true,
     autoOpenPlan: false,
     onOpenPlan: noop,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PendingInteractionStore, type PendingInteractionSource } from "../utils/pendingInteractionStore";
 import type {
   AppSnapshot,
   ClientCommand,
@@ -56,6 +57,7 @@ export interface InertiaConnection {
   clearError: () => void;
   sendCommand: (command: ClientCommand) => Promise<ServerEvent>;
   subscribe: (listener: EventListener) => () => void;
+  pendingInteractions?: PendingInteractionSource;
 }
 
 export function useInertiaConnection(
@@ -64,6 +66,9 @@ export function useInertiaConnection(
   const socketRef = useRef<WebSocket | null>(null);
   const pendingRef = useRef(new Map<string, PendingConnectionRequest>());
   const listenersRef = useRef(new Set<EventListener>());
+  const pendingInteractionsRef = useRef<PendingInteractionStore | null>(null);
+  pendingInteractionsRef.current ??= new PendingInteractionStore();
+  const pendingInteractions = pendingInteractionsRef.current;
   const projectionRef = useRef(new RuntimeProjectionSequence());
   const detailSubscriptionsRef = useRef(new RuntimeDetailSubscriptions());
   const reconnectRef = useRef<(() => void) | null>(null);
@@ -335,6 +340,7 @@ export function useInertiaConnection(
                 requireAuthoritativeRefresh();
               }
 
+              pendingInteractionsRef.current?.apply(event);
               notifyConnectionListeners(event, listenersRef.current);
             },
             () => {
@@ -512,5 +518,6 @@ export function useInertiaConnection(
     clearError: useCallback(() => setError(null), []),
     sendCommand,
     subscribe,
+    pendingInteractions,
   };
 }

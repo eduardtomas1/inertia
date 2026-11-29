@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import {
   defaultSettings,
   type AgentApprovalRequest,
+  type AgentInputRequest,
   type AppSnapshot,
   type ConversationDetail,
   type ConversationShell,
@@ -108,7 +109,12 @@ export function readyDetail(conversation: ConversationShell, extra: Partial<Conv
   } satisfies ServerEvent;
 }
 
-export function setupPane(child: Partial<ConversationShell> = {}, options: { archived?: boolean; detail?: "deleted"; ready?: Partial<ConversationDetail> } = {}) {
+export function setupPane(child: Partial<ConversationShell> = {}, options: {
+  archived?: boolean;
+  detail?: "deleted";
+  ready?: Partial<ConversationDetail>;
+  pending?: { approvals: AgentApprovalRequest[]; inputs: AgentInputRequest[] };
+} = {}) {
   const requests: CommandWithoutId[] = [];
   const sent: CommandWithoutId[] = [];
   const archivedChild = shell(childId, "Fix Private Connect pairing", {
@@ -177,6 +183,9 @@ export function setupPane(child: Partial<ConversationShell> = {}, options: { arc
         status: "online",
         subscribe: () => () => undefined,
         sendCommand,
+        ...(options.pending ? {
+          pendingInteractions: { approvals: () => options.pending!.approvals, inputs: () => options.pending!.inputs },
+        } : {}),
       },
       providerMaintenance: { statuses: new Map(), operations: new Map(), refresh: vi.fn(), update: vi.fn(), cancel: vi.fn() },
       backendProfileActions: { probeBackendProfile: vi.fn() },

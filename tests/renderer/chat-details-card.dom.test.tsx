@@ -258,6 +258,20 @@ describe("docked chat details card", () => {
     expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
   });
 
+  it("leaves focus for the opened agent instead of returning it to the toggle when the side panel closes the card", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    const openAgent = vi.fn<OpenDelegatedAgent>(() => {
+      mockLayout(900);
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
+    const card = await screen.findByRole("complementary", { name: "Chat details" });
+    await user.click(await within(card).findByText("Agent 1"));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
+    expect(await toggleButton()).not.toHaveFocus();
+  });
+
   it("shows no card when a chat opens with its side panel already open, and docks it once the panel closes", async () => {
     mockLayout(900);
     const view = frame(props());

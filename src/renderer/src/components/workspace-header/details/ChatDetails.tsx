@@ -48,6 +48,7 @@ export function chatDetailsHasContent(card: Pick<ChatDetailsProps, "conversation
 export default function ChatDetails({ headerRef, toggleSlot, details, ...card }: ChatDetailsProps): React.JSX.Element {
   const { conversationId } = card;
   const restoreDockedRef = useRef(false);
+  const closedByPanelRef = useRef(false);
   const restoreResetRef = useRef<(() => void) | null>(null);
   const dropRestore = useCallback(() => {
     restoreDockedRef.current = false;
@@ -58,6 +59,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details, ...card }:
   const placement = useChatDetailsPlacement(headerRef, (change: ChatDetailsPlacementChange) => {
     const popoverWasOpen = chatDetailsOpen(conversationId, "popover") || restoreDockedRef.current;
     dropRestore();
+    closedByPanelRef.current = Boolean(change.panelOpened);
     if (change.panelOpened) setChatDetailsOpen(conversationId, "popover", false);
     if (change.panelClosed && popoverWasOpen && !chatDetailsOpen(conversationId, "docked")) {
       setChatDetailsOpen(conversationId, "docked", true);
@@ -128,11 +130,18 @@ export default function ChatDetails({ headerRef, toggleSlot, details, ...card }:
   }, [conversationId, dropRestore, popover]);
 
   useLayoutEffect(() => {
-    if (open || !focusInsideRef.current) return;
+    if (open) {
+      closedByPanelRef.current = false;
+      return;
+    }
+    const closedByPanel = closedByPanelRef.current;
+    closedByPanelRef.current = false;
+    if (!focusInsideRef.current) return;
     focusInsideRef.current = false;
+    if (closedByPanel) return;
     const active = document.activeElement;
     if (!active || active === document.body || !active.isConnected) toggleRef.current?.focus({ preventScroll: true });
-  }, [open]);
+  }, [open, mode]);
 
   const focusCard = (node: HTMLDivElement | null): void => {
     if (!node || !focusCardRef.current) return;

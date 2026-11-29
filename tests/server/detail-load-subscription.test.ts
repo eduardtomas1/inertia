@@ -31,7 +31,7 @@ describe("conversation.detail.load subscription opt-out", () => {
         rememberDeletedConversation: () => undefined,
         forgetRemoteTranscript: () => undefined,
         broadcastSnapshot: () => undefined,
-        publicError: (error) => String(error),
+        publicError: (error: unknown) => String(error),
         send: (_socket: unknown, event: ServerEvent) => { sent.push(event); },
       } as never);
       const load = (payload: Record<string, unknown>) => handle({} as WebSocket, clientCommandSchema.parse({

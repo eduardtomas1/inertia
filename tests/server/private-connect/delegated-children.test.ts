@@ -49,10 +49,10 @@ function fixture() {
   recordDelegation(store, parent.id, child.id);
   recordDelegation(store, child.id, grandchild.id);
   const childRun = store.createWorkspaceRun({
-    kind: "agent", projectId: project.id, conversationId: child.id, label: "Child run", status: "running", port: null,
+    kind: "agent", projectId: project.id, conversationId: child.id, label: "Child run", detail: null, status: "running", port: null,
   });
   const parentRun = store.createWorkspaceRun({
-    kind: "agent", projectId: project.id, conversationId: parent.id, label: "Parent run", status: "running", port: null,
+    kind: "agent", projectId: project.id, conversationId: parent.id, label: "Parent run", detail: null, status: "running", port: null,
   });
   const gateway = new PrivateConnectRuntimeGateway({
     shell: () => store.shellSnapshot(),

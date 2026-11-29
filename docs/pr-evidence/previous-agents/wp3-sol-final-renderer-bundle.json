@@ -1,0 +1,52 @@
+{
+  "baseline": "d96aad89",
+  "platform": "Linux x64 (Ubuntu), Node 22.23.2, the same node_modules for both builds",
+  "note": "WP3 fixes for the final Sol review and the T3 parity features, measured by scripts/check-renderer-bundle.mjs against a build of feat/previous-agents at the baseline commit. Main first load and core grow by Shift-range tab selection, the reopen-closed-tab store and chord, the verifier invalidation, the frame-time focus checks, the tab id index and the model-derived tab state. Detached first load grows by the stacked maximize wiring and the pane chunk by the focus checks. Only the caps that overflowed rise, each by exactly its measured delta; transcript grows 6 bytes within its cap.",
+  "measurements": {
+    "mainWorkbenchFirstLoadJavaScript": {
+      "baselineBytes": 1031786,
+      "baselineCapBytes": 1031810,
+      "afterBytes": 1035501,
+      "deltaFromBaselineBytes": 3715,
+      "capBytes": 1035525,
+      "capChangeBytes": 3715,
+      "withinCap": true
+    },
+    "detachedChatFirstLoadJavaScript": {
+      "baselineBytes": 905594,
+      "baselineCapBytes": 905648,
+      "afterBytes": 905661,
+      "deltaFromBaselineBytes": 67,
+      "capBytes": 905715,
+      "capChangeBytes": 67,
+      "withinCap": true
+    },
+    "deferredDelegatedAgentPaneJavaScript": {
+      "baselineBytes": 9229,
+      "baselineCapBytes": 9258,
+      "afterBytes": 9370,
+      "deltaFromBaselineBytes": 141,
+      "capBytes": 9399,
+      "capChangeBytes": 141,
+      "withinCap": true
+    },
+    "coreJavaScript": {
+      "baselineBytes": 2887189,
+      "baselineCapBytes": 2887325,
+      "afterBytes": 2892246,
+      "deltaFromBaselineBytes": 5057,
+      "capBytes": 2892382,
+      "capChangeBytes": 5057,
+      "withinCap": true
+    },
+    "transcriptJavaScript": {
+      "baselineBytes": 730467,
+      "baselineCapBytes": 732317,
+      "afterBytes": 730473,
+      "deltaFromBaselineBytes": 6,
+      "capBytes": 732317,
+      "capChangeBytes": 0,
+      "withinCap": true
+    }
+  }
+}

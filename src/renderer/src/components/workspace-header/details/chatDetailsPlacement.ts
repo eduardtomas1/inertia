@@ -37,6 +37,10 @@ function chatSurface(column: HTMLElement | null): HTMLElement | null {
   return column?.querySelector<HTMLElement>(":scope > .chat-workspace") ?? column;
 }
 
+function composerRegion(surface: HTMLElement | null): HTMLElement | null {
+  return surface?.querySelector<HTMLElement>(":scope > .composer-region") ?? null;
+}
+
 function pixels(value: string | undefined): number {
   const parsed = Number.parseFloat(value ?? "");
   return Number.isFinite(parsed) ? parsed : 0;
@@ -66,11 +70,13 @@ export function measureChatDetailsPlacement(header: HTMLElement, viewportHeight:
       maxHeight: surfaceBox.height - CHAT_DETAILS_CARD_GAP * 2,
     };
   }
+  const composerTop = composerRegion(surface)?.getBoundingClientRect().top ?? viewportHeight;
+  const bottom = Math.min(viewportHeight, composerTop) - POPOVER_OFFSET;
   return {
     mode,
     top: headerBox.bottom - frameBox.top + POPOVER_OFFSET,
     right,
-    maxHeight: Math.max(0, viewportHeight - headerBox.bottom - POPOVER_OFFSET * 2),
+    maxHeight: Math.max(0, bottom - headerBox.bottom - POPOVER_OFFSET),
   };
 }
 
@@ -120,6 +126,7 @@ export function useChatDetailsPlacement(
     const body = frame?.querySelector<HTMLElement>(":scope > .workspace-body") ?? null;
     let observedColumn: HTMLElement | null = null;
     let observedSurface: HTMLElement | null = null;
+    let observedComposer: HTMLElement | null = null;
     let last: { mode: ChatDetailsMode; panelOpen: boolean; frameWidth: number; frameHeight: number } | null = null;
     const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => update());
     const columnObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => update());
@@ -136,8 +143,17 @@ export function useChatDetailsPlacement(
       const surface = chatSurface(column);
       if (surface !== observedSurface) {
         if (observedSurface && observedSurface !== observedColumn) resizeObserver?.unobserve(observedSurface);
-        if (surface && surface !== column) resizeObserver?.observe(surface);
+        if (surface && surface !== column) {
+          resizeObserver?.observe(surface);
+          columnObserver?.observe(surface, { childList: true });
+        }
         observedSurface = surface;
+      }
+      const composer = composerRegion(surface);
+      if (composer !== observedComposer) {
+        if (observedComposer) resizeObserver?.unobserve(observedComposer);
+        if (composer) resizeObserver?.observe(composer);
+        observedComposer = composer;
       }
       const next = measureChatDetailsPlacement(header, window.innerHeight);
       const frameBox = frame?.getBoundingClientRect();

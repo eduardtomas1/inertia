@@ -330,6 +330,42 @@ describe("docked chat details card", () => {
     await user.click(await toggleButton());
     expect(screen.getByRole("dialog", { name: "Chat details" })).toHaveAttribute("data-chat-details-placement", "popover");
   });
+
+  it("ends the popover above the composer so its queued actions stay reachable", async () => {
+    const user = userEvent.setup();
+    let composerTop = 600;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("composer-region")) return rect(280, composerTop, 900, 900 - composerTop);
+      if (this.classList.contains("workspace-frame")) return rect(280, 0, 1600, 900);
+      if (this.classList.contains("workspace-header")) return rect(280, 0, 1020, 48);
+      if (this.classList.contains("workspace-chat-column") || this.classList.contains("chat-workspace")) return rect(280, 49, 900, 800);
+      return rect(0, 0, 0, 0);
+    });
+    render(
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props()} />
+        <div className="workspace-body">
+          <div className="workspace-chat-column" style={{ "--transcript-max-width": "720px" } as React.CSSProperties}>
+            <main className="chat-workspace">
+              <div className="message-scroll" style={{ paddingLeft: "88px" }} />
+              <div className="composer-region" />
+            </main>
+          </div>
+        </div>
+      </div>,
+    );
+    await user.click(await toggleButton());
+    const card = screen.getByRole("dialog", { name: "Chat details" });
+    expect(card).toHaveAttribute("data-chat-details-placement", "popover");
+    expect(card.style.top).toBe("56px");
+    expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("536px");
+    composerTop = 420;
+    act(() => { window.dispatchEvent(new Event("resize")); });
+    expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("356px");
+    composerTop = 60;
+    act(() => { window.dispatchEvent(new Event("resize")); });
+    expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("0px");
+  });
 });
 
 function gitStatus(overrides: Partial<GitStatusSnapshot> = {}): GitStatusSnapshot {

@@ -27,5 +27,48 @@
       "capChangeBytes": 1189,
       "withinCap": true
     }
+  },
+  "milestone2": {
+    "baseline": "24c70344",
+    "after": "7b237162",
+    "platform": "Linux x64 (Ubuntu), Node 22.23.2, the same node_modules for both builds",
+    "note": "Measured with the closure measurements of the current scripts/check-renderer-bundle.mjs from a build of feat/previous-agents at 24c70344 and from a build of the WP1 milestone 2 commits rebased on it. The renderer bytes are the user-only question roll-up and the stable listing selectors in the sidebar, the pendingUserInput and strict parent id checks in the shell event validator, the listed-chat filter in the scheduled task chat picker, and the delegated mark on chat mention sources with the terminal resume filter. None of it can be deferred: the sidebar and the validator run on first load, and the pickers already live in deferred chunks. Only coreJavaScript exceeded its cap, so only that cap rises, by exactly this delta. The other closures that grew stay within their existing headroom.",
+    "measurements": {
+      "coreJavaScript": {
+        "baselineBytes": 2869833,
+        "baselineCapBytes": 2869880,
+        "afterBytes": 2870616,
+        "deltaFromBaselineBytes": 783,
+        "capBytes": 2870663,
+        "capChangeBytes": 783,
+        "withinCap": true
+      },
+      "mainWorkbenchFirstLoadJavaScript": {
+        "baselineBytes": 1019717,
+        "afterBytes": 1019817,
+        "deltaFromBaselineBytes": 100,
+        "capBytes": 1019908,
+        "capChangeBytes": 0
+      },
+      "detachedChatFirstLoadJavaScript": {
+        "baselineBytes": 897465,
+        "afterBytes": 897584,
+        "deltaFromBaselineBytes": 119,
+        "capBytes": 897675,
+        "capChangeBytes": 0
+      },
+      "deferredScheduledTasksJavaScript": {
+        "baselineBytes": 22880,
+        "afterBytes": 22955,
+        "deltaFromBaselineBytes": 75,
+        "capChangeBytes": 0
+      },
+      "deferredTerminalJavaScript": {
+        "baselineBytes": 68564,
+        "afterBytes": 68569,
+        "deltaFromBaselineBytes": 5,
+        "capChangeBytes": 0
+      }
+    }
   }
 }

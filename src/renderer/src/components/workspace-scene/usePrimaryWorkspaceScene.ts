@@ -25,6 +25,7 @@ export interface PrimaryWorkspaceSceneInput {
   openInMainView: (conversationId: string) => boolean;
   openWorkspaceRunPreview: (run: PreviewWorkspaceRun) => void;
   selectConversation: (conversation: Conversation) => void;
+  detachedConversationIds?: ReadonlySet<string>;
 }
 
 export function usePrimaryWorkspaceScene({
@@ -45,6 +46,7 @@ export function usePrimaryWorkspaceScene({
   openInMainView,
   openWorkspaceRunPreview,
   selectConversation,
+  detachedConversationIds,
 }: PrimaryWorkspaceSceneInput): WorkspaceSceneProps {
   const agents = usePaneDelegatedAgents({
     paneOwner: "primary",
@@ -61,7 +63,7 @@ export function usePrimaryWorkspaceScene({
     hostTools,
     openInMainView,
   });
-  useReopenClosedPanelTab(snapshot, shared.request, openInMainView, !detached);
+  useReopenClosedPanelTab(snapshot, shared.request, openInMainView, !detached, detachedConversationIds);
   return useMemo<WorkspaceSceneProps>(() => ({
     ...scene,
     chat: {

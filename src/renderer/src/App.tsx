@@ -1047,6 +1047,7 @@ export default function App(): React.JSX.Element {
     openInMainView: workspaceSceneActions.openConversation,
     openWorkspaceRunPreview,
     selectConversation,
+    detachedConversationIds: detachedChats.conversationIds,
   });
   const watchers = useWatcherSurfaceController({
     snapshot: connection.snapshot,

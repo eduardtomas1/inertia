@@ -22,6 +22,7 @@ export interface ReopenContext {
   known: (conversationId: string) => ConversationPresence | null;
   read: (conversationId: string) => Promise<ConversationPresence>;
   navigate: (conversationId: string) => boolean;
+  unreachable?: (conversationId: string) => boolean;
 }
 
 const hosts = new Map<string, PanelTabHost[]>();
@@ -67,9 +68,10 @@ export function registerPanelTabHost(conversationId: string, host: PanelTabHost)
 
 export function takePendingReopen(conversationId: string): WorkspacePanelSurface | null {
   if (pending?.conversationId !== conversationId) return null;
-  const { surface } = pending;
+  const entry = pending;
   pending = null;
-  return surface;
+  removeClosedPanelTab(entry);
+  return entry.surface;
 }
 
 function sameEntry(left: ClosedPanelTab, right: ClosedPanelTab): boolean {
@@ -98,7 +100,7 @@ export async function reopenClosedPanelTab(context: ReopenContext): Promise<bool
         removeClosedPanelTab(entry);
         continue;
       }
-      if (owner !== "live") continue;
+      if (owner !== "live" || context.unreachable?.(entry.conversationId)) continue;
       const childId = delegatedAgentSurfaceId(entry.surface);
       if (childId !== null) {
         const child = await presence(childId);
@@ -124,7 +126,6 @@ export async function reopenClosedPanelTab(context: ReopenContext): Promise<bool
         deferClosedPanelTab(entry);
         return false;
       }
-      removeClosedPanelTab(entry);
       return true;
     }
     return false;

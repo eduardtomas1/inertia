@@ -11,11 +11,14 @@ import { WorkspacePanel } from "../../src/renderer/src/components/WorkspacePanel
 import { useReopenClosedPanelTab } from "../../src/renderer/src/hooks/useReopenClosedPanelTab";
 import { usePaneDelegatedAgents, type PaneDelegatedAgentsInput } from "../../src/renderer/src/hooks/usePaneDelegatedAgents";
 import { usePrimaryWorkspaceScene } from "../../src/renderer/src/components/workspace-scene/usePrimaryWorkspaceScene";
+import { useConversationNavigation } from "../../src/renderer/src/hooks/useConversationNavigation";
+import { shell } from "./delegated-agent-pane-fixture";
 import {
   readClosedPanelTabs,
   registerPanelTabHost,
   rememberClosedPanelTabs,
   reopenClosedPanelTab,
+  takePendingReopen,
   type ConversationPresence,
   type ReopenContext,
 } from "../../src/renderer/src/utils/closedPanelTabs";
@@ -44,6 +47,8 @@ function context(overrides: Partial<ReopenContext> = {}): ReopenContext {
 }
 
 beforeEach(() => {
+  takePendingReopen(parent);
+  takePendingReopen(other);
   window.localStorage.clear();
 });
 
@@ -252,5 +257,54 @@ describe("closed panel tabs", () => {
     await waitFor(() => expect(open).toHaveBeenCalledExactlyOnceWith("changes"));
     hook.unmount();
     dispose();
+  });
+
+  it("keeps the history of a chat open in a detached window and sets no pending reopen for it", async () => {
+    const target = { ...shell(other, "Detached split"), archivedAt: null };
+    const focus = vi.fn(async () => true);
+    const select = vi.fn();
+    const detachedIds = new Set([other]);
+    const navigation = renderHook(() => useConversationNavigation({
+      snapshot: null,
+      conversation: null,
+      splitConversation: target,
+      detachedChats: { conversationIds: detachedIds, focus },
+      exitGlobalChat: vi.fn(),
+      conversationSelectionGenerationRef: { current: 0 },
+      splitSelectionTransitionsRef: { current: 0 },
+      setSuppressedMainConversationIds: vi.fn(),
+      setSecondaryPaneFirst: vi.fn(),
+      selectConversationCommand: select,
+      updateSplitConversationId: vi.fn(),
+      request: vi.fn(),
+      setActionError: vi.fn(),
+    } as unknown as Parameters<typeof useConversationNavigation>[0]));
+    const navigate = (id: string): boolean => {
+      if (id !== target.id) return false;
+      navigation.result.current.selectConversation(target as never);
+      return true;
+    };
+    rememberClosedPanelTabs(other, ["files"]);
+    rememberClosedPanelTabs(other, ["changes"]);
+    const snapshot = { conversations: [{ id: other, delegatedFrom: null }], archivedDelegatedChildren: [], archivedConversationRefs: [] } as unknown as AppSnapshot;
+    renderHook(() => useReopenClosedPanelTab(snapshot, vi.fn(), navigate, true, detachedIds));
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      act(() => {
+        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "T", code: "KeyT", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+      });
+      await act(async () => { await Promise.resolve(); });
+    }
+    expect(focus).not.toHaveBeenCalled();
+    expect(select).not.toHaveBeenCalled();
+    expect(readClosedPanelTabs()).toEqual([{ conversationId: other, surface: "changes" }, { conversationId: other, surface: "files" }]);
+    expect(takePendingReopen(other)).toBeNull();
+  });
+
+  it("keeps a navigated entry until the destination pane consumes it", async () => {
+    rememberClosedPanelTabs(other, ["changes"]);
+    expect(await reopenClosedPanelTab(context({ navigate: vi.fn(() => true) }))).toBe(true);
+    expect(readClosedPanelTabs()).toEqual([{ conversationId: other, surface: "changes" }]);
+    expect(takePendingReopen(other)).toBe("changes");
+    expect(readClosedPanelTabs()).toEqual([]);
   });
 });

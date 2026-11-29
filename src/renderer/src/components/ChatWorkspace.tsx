@@ -105,7 +105,9 @@ import { notifyComposerStopRestore } from "../utils/composerStopRestore";
 import { composerFocusRestorer } from "../utils/composerFocusRestore";
 import { StreamingResponseTimeline } from "./response-timeline/streaming-timeline";
 import { ForkSurfaceProvider, ForkHistoryPanel, type ForkCommandRunner } from "./orchestration/fork-surface";
-import { DelegationLineagePanel, DelegationSurfaceProvider } from "./orchestration/delegation-surface";
+import { DelegatedByBreadcrumb, DelegationSurfaceProvider } from "./orchestration/delegation-surface";
+import { DelegatedAgentOpenerProvider } from "./orchestration/delegated-agent-opener";
+import type { OpenDelegatedAgent } from "./orchestration/delegated-agents-contract";
 import type { DelegationCommandRunner, DelegationSurface } from "./orchestration/delegation-model";
 import "./ChatWorkspace.css";
 
@@ -258,6 +260,7 @@ type ChatWorkspaceProps = {
   onLatestContentVisibilityChange?: (visible: boolean) => void;
   readOnlyBar?: ReactNode;
   sidePanel?: boolean;
+  delegatedAgentOpener?: { openAgent: OpenDelegatedAgent; panelUnavailableReason?: string } | null;
 };
 
 export function ChatWorkspace({
@@ -366,7 +369,7 @@ export function ChatWorkspace({
   onPreviewMedia,
   onClearPromptContext,
   onLatestContentVisibilityChange,
-  readOnlyBar, sidePanel = false,
+  readOnlyBar, sidePanel = false, delegatedAgentOpener = null,
 }: ChatWorkspaceProps): React.JSX.Element {
   const ResponseTimeline = useLoadedSurface(loadResponseTimeline, Boolean(project && conversation));
   const Root = embedded ? "section" : "main";
@@ -997,6 +1000,7 @@ export function ChatWorkspace({
   return (
     <ForkSurfaceProvider projectId={project.id} conversationId={conversation.id} run={onForkCommand}
       rolledBackTurnIds={rolledBackTurnIds} canRollBackToStart={canRollBackToStart}>
+    <DelegatedAgentOpenerProvider value={delegatedAgentOpener?.openAgent} panelUnavailableReason={delegatedAgentOpener?.panelUnavailableReason}>
     <DelegationSurfaceProvider conversationId={conversation.id} delegation={delegation}
       conversations={conversations} run={onDelegationCommand} openConversation={onOpenConversation}>
     <Root
@@ -1030,7 +1034,7 @@ export function ChatWorkspace({
         </span>
         <div ref={timelineRef} className="response-timeline">
           <ForkHistoryPanel />
-          {!sidePanel && <DelegationLineagePanel />}
+          {!sidePanel && <DelegatedByBreadcrumb />}
           {history && (history.hasOlder || history.error) && (
             <div className="conversation-history-controls">
               {history.hasOlder && <button ref={keepHistoryFocus} type="button" className="subtle-button"
@@ -1222,6 +1226,7 @@ export function ChatWorkspace({
       </div>
     </Root>
     </DelegationSurfaceProvider>
+    </DelegatedAgentOpenerProvider>
     </ForkSurfaceProvider>
   );
 }

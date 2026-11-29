@@ -388,3 +388,35 @@ test("an archived child opens read-only after a restart and can be restored", as
   await expect(agentPane(page, "a").getByRole("textbox", { name: "Message" })).toBeVisible();
   await expect(sidebar(page).getByText(TASKS.a.title, { exact: true })).toHaveCount(0);
 });
+
+test("a detached parent window lists its agents but leaves side-panel opening to the main window", async ({ browserName: _browserName }, info) => {
+  test.setTimeout(150_000);
+  const { page } = app;
+  await focusAppWindow(app.electronApp, page);
+  await expect(parentHeading(page)).toBeVisible();
+  await page.locator(".workspace-header").getByRole("button", { name: TITLE, exact: true }).click();
+  const opened = app.electronApp.waitForEvent("window");
+  await page.getByRole("menuitem", { name: "Open chat in new window" }).click();
+  const popup = await opened;
+  await popup.locator(".detached-chat-shell").waitFor();
+  const toggle = popup.getByRole("button", { name: "Toggle chat details" });
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
+  const card = popup.getByLabel("Chat details");
+  const previous = card.getByRole("button", { name: /^Previous agents/u });
+  if (await previous.count() > 0 && await previous.getAttribute("aria-expanded") === "false") await previous.click();
+  const row = card.locator(".delegated-agent-row").filter({ hasText: TASKS.a.title });
+  await expect(row).toHaveAttribute("aria-disabled", "true");
+  await expect(row).toHaveAccessibleDescription("Open this chat in the main window to open its agents in the side panel.");
+  await row.hover();
+  await expect(popup.getByRole("tooltip")).toContainText("Open this chat in the main window to open its agents in the side panel.");
+  await capture(popup, info, "previous-agents-detached-disabled", async () => {
+    await row.hover();
+    await expect(popup.getByRole("tooltip")).toBeVisible();
+  });
+  await row.click();
+  await expect(popup.locator("[data-delegated-agent-pane]")).toHaveCount(0);
+  await expect(parentHeading(page)).toBeVisible();
+  await row.click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] });
+  await expect(page.getByRole("heading", { name: TASKS.a.title, level: 1 })).toBeVisible();
+  await popup.close();
+});

@@ -83,6 +83,7 @@ export function useSplitPaneScenes({
     conversations: shared.connection.snapshot?.conversations,
     archivedConversations: shared.connection.snapshot?.archivedConversationRefs,
     delegation: pane?.scene?.chat.delegation,
+    run: pane?.scene?.chat.onDelegationCommand,
     panelAvailable: Boolean(pane?.scene),
     visible: visible && visibleOwners.includes(owner),
     shared: paneShared,
@@ -126,7 +127,7 @@ export function useSplitPaneScenes({
         onOpenInWindow: () => openConversationInWindow(target),
         scene: pane.scene && tools ? {
           ...pane.scene,
-          chat: { ...pane.scene.chat, onOpenConversation: delegated.openConversation },
+          chat: { ...pane.scene.chat, onOpenConversation: delegated.openConversation, delegatedAgentOpener: delegated.opener },
           tools: delegated.decorateTools({
             ...tools,
             runs: {

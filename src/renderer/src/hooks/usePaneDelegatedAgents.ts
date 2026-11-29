@@ -1,6 +1,8 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import type { ArchivedConversationRef, ConversationShell } from "@shared/contracts";
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
+import type { DelegationCommandRunner } from "../components/orchestration/delegation-model";
+import { useDelegatedAgentOpenTarget } from "../components/orchestration/delegated-agent-open-target";
 
 import type { WorkspaceToolScene } from "../components/WorkspaceScene";
 import type { DelegatedAgentHostTools } from "../components/delegated-agents/delegatedAgentHostTools";
@@ -30,6 +32,7 @@ export interface PaneDelegatedAgentsInput {
   conversations: readonly ConversationShell[] | undefined;
   archivedConversations?: readonly ArchivedConversationRef[] | undefined;
   delegation: ConversationDelegation | null | undefined;
+  run?: DelegationCommandRunner | undefined;
   panelAvailable: boolean;
   visible: boolean;
   shared: DelegatedAgentSceneShared;
@@ -40,6 +43,7 @@ export interface PaneDelegatedAgentsInput {
 export interface PaneDelegatedAgents {
   openDelegatedAgent: DelegatedAgentOpener;
   details: ChatDetailsSource | null;
+  opener: { openAgent: DelegatedAgentOpener };
   openConversation: (conversationId: string) => boolean;
   decorateTools: (tools: WorkspaceToolScene | null) => WorkspaceToolScene | null;
 }
@@ -51,6 +55,7 @@ export function usePaneDelegatedAgents({
   conversations,
   archivedConversations = NO_ARCHIVED,
   delegation,
+  run,
   panelAvailable,
   visible,
   shared,
@@ -71,6 +76,7 @@ export function usePaneDelegatedAgents({
     archivedConversationIds,
     knownChildIds,
     panelAvailable,
+    preferredTarget: useDelegatedAgentOpenTarget(),
     openInMainView,
   });
   const openConversation = useCallback(
@@ -121,11 +127,17 @@ export function usePaneDelegatedAgents({
     pane: panelAvailable && parentConversationId ? { paneOwner, parentConversationId, host } : null,
   }), [activeAgentId, host, onActivate, onOpenInMainView, panelAvailable, paneOwner, parentConversationId, resolve]);
   const details = useMemo(
-    () => parentConversationId && conversations ? { conversations, openAgent: openDelegatedAgent } : null,
-    [conversations, openDelegatedAgent, parentConversationId],
+    () => parentConversationId && conversations ? {
+      conversations,
+      openAgent: openDelegatedAgent,
+      ...(delegation ? { delegation } : {}),
+      ...(run ? { run } : {}),
+    } : null,
+    [conversations, delegation, openDelegatedAgent, parentConversationId, run],
   );
+  const opener = useMemo(() => ({ openAgent: openDelegatedAgent }), [openDelegatedAgent]);
   return useMemo(
-    () => ({ openDelegatedAgent, openConversation, decorateTools, details }),
-    [decorateTools, details, openConversation, openDelegatedAgent],
+    () => ({ openDelegatedAgent, openConversation, decorateTools, details, opener }),
+    [decorateTools, details, openConversation, openDelegatedAgent, opener],
   );
 }

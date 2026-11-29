@@ -204,6 +204,7 @@ export function useDelegatedAgentScene(
     projection.streaming,
     runningTurnPlanMode(projection.turns, child?.interactionMode ?? null, projection.latestTurnSummary?.id ?? null),
   );
+  const hostedOpener = useMemo(() => ({ openAgent: openDelegatedAgent }), [openDelegatedAgent]);
   const openInMainView = useCallback(() => {
     openDelegatedAgent(childConversationId, "main");
   }, [childConversationId, openDelegatedAgent]);
@@ -378,6 +379,7 @@ export function useDelegatedAgentScene(
       onOpenSurface: undefined,
       onOpenResume: openInMainView,
       onOpenTurnFile: openChildFile,
+      delegatedAgentOpener: hostedOpener,
       onPreviewMedia: onPreviewMedia ? (target: WorkspaceMediaPreviewTarget) => onPreviewMedia(target, openChildFile) : undefined,
       actions: [],
       resumeOptions: [],
@@ -409,6 +411,7 @@ export function useDelegatedAgentScene(
     childConversationId,
     childProject,
     connection.snapshot,
+    hostedOpener,
     model,
     onPreviewMedia,
     openChildFile,

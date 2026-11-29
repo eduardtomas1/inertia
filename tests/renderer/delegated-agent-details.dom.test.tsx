@@ -2,7 +2,11 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ConversationShell } from "../../src/shared/contracts";
-import { useDetachedChatDetails } from "../../src/renderer/src/components/detached/useDetachedChatDetails";
+import {
+  DETACHED_PANEL_UNAVAILABLE_REASON,
+  useDetachedChatDetails,
+} from "../../src/renderer/src/components/detached/useDetachedChatDetails";
+import { setDelegatedAgentOpenTarget } from "../../src/renderer/src/components/orchestration/delegated-agent-open-target";
 import { usePaneDelegatedAgents, type PaneDelegatedAgentsInput } from "../../src/renderer/src/hooks/usePaneDelegatedAgents";
 import { delegatedAgentSurface } from "../../src/renderer/src/utils/delegatedAgentPanel";
 import { EMPTY_RIGHT_PANEL_STATE, type RightPanelState } from "../../src/renderer/src/utils/rightPanelSurfaces";
@@ -35,12 +39,18 @@ function paneInput(overrides: Partial<PaneDelegatedAgentsInput> = {}) {
 }
 
 describe("chat details source for the header card", () => {
-  it("hands the card the snapshot shells and the pane's own opener", () => {
-    const { input, openInMainView, panel } = paneInput();
+  it("hands the card the snapshot shells, the delegation, the task runner and the pane's own opener", () => {
+    const delegation = { asParent: null, asChild: null };
+    const run = vi.fn();
+    const { input, openInMainView, panel } = paneInput({ delegation, run } as never);
     const hook = renderHook(() => usePaneDelegatedAgents(input));
     const details = hook.result.current.details!;
     expect(details.conversations).toBe(conversations);
     expect(details.openAgent).toBe(hook.result.current.openDelegatedAgent);
+    expect(details.delegation).toBe(delegation);
+    expect(details.run).toBe(run);
+    expect(details.panelUnavailableReason).toBeUndefined();
+    expect(hook.result.current.opener.openAgent).toBe(hook.result.current.openDelegatedAgent);
     act(() => { details.openAgent(child, "primary"); });
     expect(panel().activeSurfaceId).toBe(delegatedAgentSurface(child));
     act(() => { details.openAgent(child, "alternate"); });
@@ -53,15 +63,30 @@ describe("chat details source for the header card", () => {
     expect(renderHook(() => usePaneDelegatedAgents(input)).result.current.details).toBeNull();
   });
 
-  it("opens a child from a detached window in the main window, whatever the intent", () => {
+  it("follows the Open agents in setting for transcript links", () => {
+    const { input, openInMainView, panel } = paneInput();
+    setDelegatedAgentOpenTarget("main");
+    const hook = renderHook(() => usePaneDelegatedAgents(input));
+    act(() => { hook.result.current.openConversation(child); });
+    expect(openInMainView).toHaveBeenCalledExactlyOnceWith(child);
+    expect(panel().surfaces).toEqual([]);
+    setDelegatedAgentOpenTarget("panel");
+  });
+
+  it("gives a detached window a card that opens chats in the main window and no side panel", () => {
     const openInMain = vi.fn();
-    const hook = renderHook(() => useDetachedChatDetails(conversations, openInMain));
-    hook.result.current!.openAgent(child, "primary");
-    hook.result.current!.openAgent(child, "main");
+    const delegation = { asParent: null, asChild: null } as never;
+    const hook = renderHook(() => useDetachedChatDetails(conversations, delegation, openInMain));
+    const { details, opener } = hook.result.current;
+    expect(details).toMatchObject({ conversations, delegation, panelUnavailableReason: DETACHED_PANEL_UNAVAILABLE_REASON });
+    expect(details?.run).toBeUndefined();
+    expect(opener.panelUnavailableReason).toBe("Open this chat in the main window to open its agents in the side panel.");
+    details!.openAgent(child, "main");
+    opener.openAgent(child, "main");
     expect(openInMain.mock.calls).toEqual([
       [{ kind: "conversation", conversationId: child }],
       [{ kind: "conversation", conversationId: child }],
     ]);
-    expect(renderHook(() => useDetachedChatDetails(undefined, openInMain)).result.current).toBeNull();
+    expect(renderHook(() => useDetachedChatDetails(undefined, null, openInMain)).result.current.details).toBeNull();
   });
 });

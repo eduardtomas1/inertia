@@ -81,7 +81,7 @@ export function DetachedWorkspace({
     refresh: documentPresence,
   });
   const openInMain = handoff.openInMain;
-  const chatDetails = useDetachedChatDetails(connection.snapshot?.conversations, openInMain);
+  const delegatedAgents = useDetachedChatDetails(connection.snapshot?.conversations, projection.detail?.delegation, openInMain);
   const openUsageLimits = useCallback(
     () => openInMain({ kind: "usage-limits" }),
     [openInMain],
@@ -102,8 +102,9 @@ export function DetachedWorkspace({
       agentContextRequestEnabled: true,
       contextSources: contextRequests.contextSources,
       inputRequests: contextRequests.inputRequests,
+      delegatedAgentOpener: delegatedAgents.opener,
     },
-  }), [contextRequests, scene]);
+  }), [contextRequests, delegatedAgents.opener, scene]);
   const detailState = projection.detailState?.conversationId === conversationId
     ? projection.detailState
     : null;
@@ -169,7 +170,7 @@ export function DetachedWorkspace({
           openProjectPath={runtimeActions.openProjectPath}
           setActionError={setActionError}
           onCornerControlsWidthChange={setCornerControlsWidth}
-          details={chatDetails}
+          details={delegatedAgents.details}
           {...windowActions}
         />
         {contextRequests.mainWindowReviewPending && (

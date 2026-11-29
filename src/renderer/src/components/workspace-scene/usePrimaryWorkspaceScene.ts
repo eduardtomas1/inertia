@@ -52,6 +52,7 @@ export function usePrimaryWorkspaceScene({
     conversations: snapshot?.conversations,
     archivedConversations: snapshot?.archivedConversationRefs,
     delegation,
+    run: scene.chat.onDelegationCommand,
     panelAvailable: Boolean(project && conversation && !detached && !drafting),
     visible,
     shared,
@@ -64,6 +65,7 @@ export function usePrimaryWorkspaceScene({
       ...scene.chat,
       sending: conversation ? sendingConversationIds.has(conversation.id) : false,
       onOpenConversation: agents.openConversation,
+      delegatedAgentOpener: agents.opener,
     },
     tools: agents.decorateTools(scene.tools && !detached ? {
       ...scene.tools,

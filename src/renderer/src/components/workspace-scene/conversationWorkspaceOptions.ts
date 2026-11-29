@@ -10,6 +10,7 @@ import { providerTerminalResumeAvailability } from "@shared/provider-terminal-re
 import type { ConversationContextSourceOption } from "../conversation-context/types";
 import type { ProviderTerminalResumeOption } from "../providerResumeOptions";
 import { compareIsoTextDesc as compareUpdatedAtDesc } from "../../utils/fastCompare";
+import { isListedConversation } from "@shared/conversation-listing";
 
 export function workspaceDirectoryIdentity(path: string): string {
   const normalized = path.replaceAll("\\", "/").replace(/\/+$/u, "");
@@ -104,9 +105,10 @@ export function conversationWorkspaceOptions(input: {
           : "different-workspace",
         archived: candidate.archivedAt !== null,
         latestTurnCompletedAt: candidate.latestTurn?.completedAt ?? null,
+        ...(isListedConversation(candidate) ? {} : { delegated: true }),
       });
     }
-    if (sameWorkspace) {
+    if (sameWorkspace && (isListedConversation(candidate) || candidate.id === input.persistedConversationId)) {
       resumeOptions.push({
         projectId: candidateProject.id,
         projectName: candidateProject.name,

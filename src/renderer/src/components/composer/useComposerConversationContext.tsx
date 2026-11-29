@@ -130,7 +130,7 @@ export function useComposerConversationContext(input: {
   const chatSuggestions = useMemo(() => {
     if (!canReferenceChat) return [];
     const referenced = new Set(draftContextPackets.map(({ sourceConversationId }) => sourceConversationId));
-    return contextSources.filter(({ conversationId: source }) => !referenced.has(source));
+    return contextSources.filter(({ conversationId: source, delegated }) => !delegated && !referenced.has(source));
   }, [canReferenceChat, contextSources, draftContextPackets]);
 
   const remove = async (packetId: string, keepPreview = false): Promise<void> => {

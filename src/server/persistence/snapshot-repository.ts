@@ -97,6 +97,7 @@ import {
   archivedDelegatedChildFromShell,
   compareArchivedDelegatedChildren,
   MAX_ARCHIVED_DELEGATED_CHILDREN,
+  MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT,
 } from "../../shared/archived-delegated-children";
 
 type ConversationShellRow = ConversationRow & { has_history: number; delegated_parent_id?: string | null };
@@ -311,14 +312,30 @@ export class SnapshotRepository {
 
   private archivedDelegatedChildren(activeConversationId: string | null): ArchivedDelegatedChild[] {
     const ids = cachedStatement(this.context.database, `
-      SELECT child_conversation_id AS id,
-        (SELECT archived_at FROM conversations WHERE conversations.id = delegated_tasks.child_conversation_id) AS archived_at
-      FROM delegated_tasks
-      GROUP BY child_conversation_id
-      HAVING archived_at IS NOT NULL AND id <> ?
-      ORDER BY archived_at DESC, id ASC
+      WITH archived AS (
+        SELECT child_conversation_id AS id,
+          (SELECT archived_at FROM conversations WHERE conversations.id = delegated_tasks.child_conversation_id) AS archived_at
+        FROM delegated_tasks
+        GROUP BY child_conversation_id
+        HAVING archived_at IS NOT NULL AND id <> ?
+      ), parented AS (
+        SELECT id, archived_at, (
+          SELECT origin.parent_conversation_id FROM delegated_tasks AS origin
+          WHERE origin.child_conversation_id = archived.id
+          ORDER BY CASE origin.kind WHEN 'original' THEN 0 ELSE 1 END, origin.created_at ASC, origin.task_id ASC
+          LIMIT 1
+        ) AS parent_id
+        FROM archived
+      ), ranked AS (
+        SELECT id, archived_at,
+          ROW_NUMBER() OVER (PARTITION BY parent_id ORDER BY archived_at DESC, id ASC) AS parent_rank
+        FROM parented
+      )
+      SELECT id FROM ranked
+      WHERE parent_rank <= ?
+      ORDER BY parent_rank ASC, archived_at DESC, id ASC
       LIMIT ?
-    `).pluck().all(activeConversationId ?? "", MAX_ARCHIVED_DELEGATED_CHILDREN) as string[];
+    `).pluck().all(activeConversationId ?? "", MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT, MAX_ARCHIVED_DELEGATED_CHILDREN) as string[];
     if (ids.length === 0) return [];
     return this.conversationShells("conversations.id IN (SELECT value FROM json_each(?))", [JSON.stringify(ids)])
       .flatMap((shell) => archivedDelegatedChildFromShell(shell) ?? [])

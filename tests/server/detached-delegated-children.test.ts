@@ -131,7 +131,9 @@ describe("detached parent windows and their delegated children", () => {
   });
 
   it("forwards live shell updates of direct children only, without their runs", () => {
-    const frame = (conversation: Shell) => projectRuntimeFrameForAuthority(shellFrame(conversation), { conversationIds: [PARENT] }, authority);
+    const records = { conversation: (id: string) => snapshot().conversations.find((entry) => entry.id === id) ?? null, project: () => null };
+    const frame = (conversation: Shell) =>
+      projectRuntimeFrameForAuthority(shellFrame(conversation), { conversationIds: [PARENT] }, authority, undefined, records);
     const live = frame(shell(CHILD, "Renamed probe", PARENT));
     for (const secret of SECRETS) expect(JSON.stringify(live), secret).not.toContain(secret);
     expect(live).toMatchObject({
@@ -142,6 +144,9 @@ describe("detached parent windows and their delegated children", () => {
     expect(frame(shell(GRANDCHILD, "Grandchild", CHILD))).toEqual({ type: "runtime.cursor", sync });
     expect(frame(shell(OTHER_CHILD, "Other child", OTHER))).toEqual({ type: "runtime.cursor", sync });
     expect(frame(shell(CHILD, "No longer delegated"))).toEqual({ type: "runtime.cursor", sync });
+    expect(frame({ ...shell(CHILD, "Other project child", PARENT), projectId: "other-project" })).toEqual({ type: "runtime.cursor", sync });
+    expect(projectRuntimeFrameForAuthority(shellFrame(shell(CHILD, "Unverifiable parent", PARENT)), { conversationIds: [PARENT] }, authority))
+      .toEqual({ type: "runtime.cursor", sync });
     expect(projectRuntimeFrameForAuthority({
       type: "runtime.event", sync, scope: { kind: "conversation-detail", conversationId: CHILD },
       event: { type: "agent.text", conversationId: CHILD, runId: "run", turnId: "turn", text: "child stream" },

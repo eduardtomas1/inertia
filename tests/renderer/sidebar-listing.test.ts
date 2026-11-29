@@ -111,4 +111,17 @@ describe("sidebar listing", () => {
     expect(selectors.attention([parent, { ...renamedChild, pendingApproval: false }, plain]).size).toBe(0);
     expect(selectors.listed([plain, parent])).not.toBe(listed);
   });
+  it("walks through an archived intermediate child to reach the live root", () => {
+    const archivedChild = { id: CHILD, delegatedFrom: { parentConversationId: PARENT }, archivedAt: ARCHIVED_AT };
+    const live = [shell(PARENT), shell(GRANDCHILD, { ...under(CHILD), pendingApproval: true })];
+    expect(sidebarHighlightedConversationId(live, GRANDCHILD, [archivedChild])).toBe(PARENT);
+    expect(delegatedAttentionByConversation(live, [archivedChild])).toEqual(new Map([[PARENT, "approval"]]));
+    const selectors = createSidebarListingSelectors<ConversationShell>();
+    expect(selectors.attention(live, [archivedChild])).toEqual(new Map([[PARENT, "approval"]]));
+    expect(sidebarHighlightedConversationId([shell(GRANDCHILD, under(CHILD))], GRANDCHILD, [archivedChild])).toBeNull();
+    expect(sidebarHighlightedConversationId([shell(PARENT, { archivedAt: ARCHIVED_AT }), shell(GRANDCHILD, under(CHILD))],
+      GRANDCHILD, [archivedChild])).toBeNull();
+    expect(sidebarHighlightedConversationId([shell(PARENT), shell(CHILD, under(OTHER)), shell(GRANDCHILD, under(CHILD))],
+      GRANDCHILD, [archivedChild])).toBeNull();
+  });
 });

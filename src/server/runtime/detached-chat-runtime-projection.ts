@@ -217,7 +217,10 @@ export function projectRuntimeFrameForAuthority(
       };
     case "conversation.shell.updated":
       if (delegatedChildOf(frame.event.conversation, authority.conversationId)) {
-        return { ...frame, event: { ...frame.event, conversation: detachedChildShell(frame.event.conversation), runs: [] } };
+        const parent = records ? lookedUp(() => records.conversation(authority.conversationId)) : null;
+        return parent?.id === authority.conversationId && parent.projectId === frame.event.conversation.projectId
+          ? { ...frame, event: { ...frame.event, conversation: detachedChildShell(frame.event.conversation), runs: [] } }
+          : runtimeCursorFrame(frame);
       }
       return frame.event.conversation.id === authority.conversationId
         ? {

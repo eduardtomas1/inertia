@@ -3,12 +3,32 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { projectDetachedChatSnapshot } from "../../src/server/runtime/detached-chat-runtime-projection";
-import { MAX_ARCHIVED_DELEGATED_CHILDREN } from "../../src/shared/archived-delegated-children";
+import {
+  MAX_ARCHIVED_DELEGATED_CHILDREN,
+  MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT,
+} from "../../src/shared/archived-delegated-children";
 import { parseServerEvent } from "../../src/shared/contracts/server-event-schema";
 import { cleanupTurnControllerTestDirectories } from "../support/turn-controller-runtime";
 import { createDelegationFixture } from "../support/delegation-fixture";
 
 afterEach(() => cleanupTurnControllerTestDirectories());
+
+function archivedChildWriter(fixture: Awaited<ReturnType<typeof createDelegationFixture>>) {
+  const store = fixture.runtime.store;
+  const projectId = store.conversation(fixture.parentId).projectId;
+  const insert = fixture.database.prepare(`INSERT INTO delegated_tasks (task_id, parent_conversation_id, source_turn_id,
+    source_run_id, child_conversation_id, operation_id, kind, original_task_id, status, completion_wake, wake_armed,
+    delivery_state, delivery_generation, result_turn_id, created_at, updated_at)
+    VALUES (?, ?, NULL, 'source-run', ?, NULL, 'original', NULL, 'running', 'never', 0, NULL, NULL, NULL, ?, ?)`);
+  const archive = fixture.database.prepare("UPDATE conversations SET archived_at = ? WHERE id = ?");
+  return (parentId: string, title: string, minute: number): string => {
+    const id = store.createConversation(projectId, title, { activate: false }).id;
+    const at = new Date(Date.UTC(2030, 0, 1) + minute * 60_000).toISOString();
+    insert.run(createHash("sha256").update(randomUUID()).digest("hex"), parentId, id, at, at);
+    archive.run(at, id);
+    return id;
+  };
+}
 
 const SYNC = { runtimeGeneration: "11111111-1111-4111-8111-111111111111", latestSequence: 0 };
 
@@ -66,27 +86,56 @@ describe("archived delegated children in the snapshot", () => {
     } finally { fixture.close(); }
   });
 
-  it("caps the list at the newest archived children", async () => {
+  it("bounds archived children per parent, so an old child of a quiet parent survives a busy parent's newer ones", async () => {
     const fixture = await createDelegationFixture();
     try {
       const store = fixture.runtime.store;
-      const source = fixture.queue(fixture.parentId, "Delegate");
       const projectId = store.conversation(fixture.parentId).projectId;
-      const insert = fixture.database.prepare(`INSERT INTO delegated_tasks (task_id, parent_conversation_id, source_turn_id,
-        source_run_id, child_conversation_id, operation_id, kind, original_task_id, status, completion_wake, wake_armed,
-        delivery_state, delivery_generation, result_turn_id, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, NULL, 'original', NULL, 'running', 'always', 1, NULL, NULL, NULL, ?, ?)`);
-      const archive = fixture.database.prepare("UPDATE conversations SET archived_at = ? WHERE id = ?");
-      for (let index = 0; index <= MAX_ARCHIVED_DELEGATED_CHILDREN; index += 1) {
-        const id = store.createConversation(projectId, `Archived child ${index}`, { activate: false }).id;
-        const at = new Date(Date.UTC(2030, 0, 1) + index * 60_000).toISOString();
-        insert.run(createHash("sha256").update(randomUUID()).digest("hex"), fixture.parentId, source.id, source.runId, id, at, at);
-        archive.run(at, id);
+      const archive = archivedChildWriter(fixture);
+      const quiet = store.createConversation(projectId, "Quiet parent", { activate: false }).id;
+      archive(quiet, "Quiet parent's only child", 0);
+      for (let index = 1; index <= MAX_ARCHIVED_DELEGATED_CHILDREN; index += 1) archive(fixture.parentId, `Busy child ${index}`, index);
+      const children = store.shellSnapshot().archivedDelegatedChildren!;
+      expect(children.filter(({ delegatedFrom }) => delegatedFrom.parentConversationId === quiet).map(({ title }) => title))
+        .toEqual(["Quiet parent's only child"]);
+      const busy = children.filter(({ delegatedFrom }) => delegatedFrom.parentConversationId === fixture.parentId);
+      expect(busy).toHaveLength(MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT);
+      expect(busy[0]!.title).toBe(`Busy child ${MAX_ARCHIVED_DELEGATED_CHILDREN}`);
+      expect(busy.at(-1)!.title).toBe(`Busy child ${MAX_ARCHIVED_DELEGATED_CHILDREN - MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT + 1}`);
+      expect(children.at(-1)!.title).toBe("Quiet parent's only child");
+      expect(projectDetachedChatSnapshot(store.shellSnapshot(), quiet).archivedDelegatedChildren?.map(({ title }) => title))
+        .toEqual(["Quiet parent's only child"]);
+    } finally { fixture.close(); }
+  });
+
+  it("keeps the whole list bounded and still gives every parent its newest archived children first", async () => {
+    const fixture = await createDelegationFixture();
+    try {
+      const store = fixture.runtime.store;
+      const projectId = store.conversation(fixture.parentId).projectId;
+      const archive = archivedChildWriter(fixture);
+      const parentCount = Math.floor(MAX_ARCHIVED_DELEGATED_CHILDREN / MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT) + 1;
+      const parents = Array.from({ length: parentCount }, (_, index) =>
+        store.createConversation(projectId, `Parent ${index}`, { activate: false }).id);
+      let minute = 0;
+      for (const [index, parent] of parents.entries()) {
+        for (let child = 0; child < MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT; child += 1) {
+          archive(parent, `Parent ${index} child ${child}`, minute += 1);
+        }
       }
       const children = store.shellSnapshot().archivedDelegatedChildren!;
       expect(children).toHaveLength(MAX_ARCHIVED_DELEGATED_CHILDREN);
-      expect(children[0]!.title).toBe(`Archived child ${MAX_ARCHIVED_DELEGATED_CHILDREN}`);
-      expect(children.at(-1)!.title).toBe("Archived child 1");
+      const perParent = new Map<string, string[]>();
+      for (const child of children) {
+        perParent.set(child.delegatedFrom.parentConversationId,
+          [...perParent.get(child.delegatedFrom.parentConversationId) ?? [], child.title]);
+      }
+      expect([...perParent.keys()].sort()).toEqual([...parents].sort());
+      for (const [index, parent] of parents.entries()) {
+        const titles = perParent.get(parent)!;
+        expect(titles[0]).toBe(`Parent ${index} child ${MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT - 1}`);
+        expect(titles.length).toBeGreaterThanOrEqual(Math.floor(MAX_ARCHIVED_DELEGATED_CHILDREN / parentCount));
+      }
     } finally { fixture.close(); }
   });
 

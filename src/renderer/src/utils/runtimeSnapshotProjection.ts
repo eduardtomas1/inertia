@@ -5,8 +5,7 @@ import type {
 
 import {
   archivedDelegatedChildFromShell,
-  compareArchivedDelegatedChildren,
-  MAX_ARCHIVED_DELEGATED_CHILDREN,
+  boundArchivedDelegatedChildren,
 } from "@shared/archived-delegated-children";
 import { EN_COLLATOR, compareTimestampsAsc } from "./fastCompare";
 import { structurallyEqual } from "./structuralEquality";
@@ -68,7 +67,7 @@ function withArchivedDelegatedChild(
   if (!child && !listed) return snapshot;
   const others = (current ?? []).filter(({ id }) => id !== conversation.id);
   const next = child
-    ? [child, ...others].sort(compareArchivedDelegatedChildren).slice(0, MAX_ARCHIVED_DELEGATED_CHILDREN)
+    ? boundArchivedDelegatedChildren([child, ...others])
     : others;
   const existing = current?.find(({ id }) => id === conversation.id);
   if (child && existing && structurallyEqual(existing, child)) return snapshot;

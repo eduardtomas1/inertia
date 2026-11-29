@@ -10,14 +10,24 @@ type ListingShell = Pick<
 
 export type DelegatedAttention = "approval" | "input";
 
+export type ArchivedLineageShell = Pick<ConversationShell, "id" | "delegatedFrom"> & { archivedAt: string | null };
+type LineageShell = Pick<ListingShell, "id" | "delegatedFrom" | "archivedAt">;
+
+const NO_ARCHIVED_LINEAGE: readonly ArchivedLineageShell[] = [];
+
 const EMPTY_ATTENTION: ReadonlyMap<string, DelegatedAttention> = new Map();
 const attentionViews = new WeakMap<SidebarThreadView, Partial<Record<DelegatedAttention, SidebarThreadView>>>();
 
-function shellsById<Shell extends ListingShell>(conversations: readonly Shell[]): ReadonlyMap<string, Shell> {
-  return new Map(conversations.map((conversation) => [conversation.id, conversation]));
+function lineageById(
+  conversations: readonly LineageShell[],
+  archived: readonly ArchivedLineageShell[],
+): ReadonlyMap<string, LineageShell> {
+  const byId = new Map<string, LineageShell>(archived.map((child) => [child.id, child]));
+  for (const conversation of conversations) byId.set(conversation.id, conversation);
+  return byId;
 }
 
-function liveListedAncestor(conversationId: string, byId: ReadonlyMap<string, ListingShell>): string | null {
+function liveListedAncestor(conversationId: string, byId: ReadonlyMap<string, LineageShell>): string | null {
   const target = nearestListedConversationId(conversationId, byId);
   if (target === null || target === conversationId) return null;
   return byId.get(target)?.archivedAt ? null : target;
@@ -32,22 +42,24 @@ function childAttention(conversation: ListingShell): DelegatedAttention | null {
 export function sidebarHighlightedConversationId(
   conversations: readonly ListingShell[],
   activeConversationId: string | null,
+  archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
 ): string | null {
   if (activeConversationId === null) return null;
   const active = conversations.find(({ id }) => id === activeConversationId);
   if (!active || isListedConversation(active)) return activeConversationId;
-  return liveListedAncestor(activeConversationId, shellsById(conversations));
+  return liveListedAncestor(activeConversationId, lineageById(conversations, archived));
 }
 
 export function delegatedAttentionByConversation(
   conversations: readonly ListingShell[],
+  archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
 ): ReadonlyMap<string, DelegatedAttention> {
-  let byId: ReadonlyMap<string, ListingShell> | undefined;
+  let byId: ReadonlyMap<string, LineageShell> | undefined;
   let flagged: Map<string, DelegatedAttention> | undefined;
   for (const conversation of conversations) {
     const attention = childAttention(conversation);
     if (attention === null) continue;
-    byId ??= shellsById(conversations);
+    byId ??= lineageById(conversations, archived);
     const target = liveListedAncestor(conversation.id, byId);
     if (target === null) continue;
     flagged ??= new Map();
@@ -80,8 +92,11 @@ export function createSidebarListingSelectors<Shell extends ListingShell>() {
       if (!sameItems(listed, next)) listed = next;
       return listed;
     },
-    attention(conversations: readonly Shell[]): ReadonlyMap<string, DelegatedAttention> {
-      const next = delegatedAttentionByConversation(conversations);
+    attention(
+      conversations: readonly Shell[],
+      archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
+    ): ReadonlyMap<string, DelegatedAttention> {
+      const next = delegatedAttentionByConversation(conversations, archived);
       if (!sameAttention(attention, next)) attention = next;
       return attention;
     },

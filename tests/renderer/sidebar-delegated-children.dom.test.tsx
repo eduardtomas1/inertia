@@ -16,7 +16,7 @@ vi.mock("../../src/renderer/src/utils/sidebarModel", async (importOriginal) => {
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
-import type { AppSnapshot, ConversationShell, Project, WorkspaceRun } from "../../src/shared/contracts";
+import type { AppSnapshot, ArchivedDelegatedChild, ConversationShell, Project, WorkspaceRun } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 
@@ -82,8 +82,14 @@ function under(parentConversationId: string): Partial<ConversationShell> {
   return { delegatedFrom: { parentConversationId } };
 }
 
-function snapshot(conversations: ConversationShell[], activeConversationId: string | null, runs: WorkspaceRun[] = []): AppSnapshot {
+function snapshot(
+  conversations: ConversationShell[],
+  activeConversationId: string | null,
+  runs: WorkspaceRun[] = [],
+  archivedDelegatedChildren: ArchivedDelegatedChild[] = [],
+): AppSnapshot {
   return {
+    archivedDelegatedChildren,
     projects: PROJECTS,
     conversations,
     runs,
@@ -136,8 +142,9 @@ function renderSidebar(conversations: ConversationShell[], activeConversationId:
   return {
     ...view,
     props,
-    rerenderSnapshot(conversationsNext: ConversationShell[], active: string | null, runsNext: WorkspaceRun[] = runs) {
-      view.rerender(<Sidebar {...props} snapshot={snapshot(conversationsNext, active, runsNext)} />);
+    rerenderSnapshot(conversationsNext: ConversationShell[], active: string | null, runsNext: WorkspaceRun[] = runs,
+      archived: ArchivedDelegatedChild[] = []) {
+      view.rerender(<Sidebar {...props} snapshot={snapshot(conversationsNext, active, runsNext, archived)} />);
     },
   };
 }
@@ -231,6 +238,24 @@ describe("delegated children in the sidebar", () => {
     ], "loop-a");
     expect(document.querySelector('[aria-current="page"]')).toBeNull();
     expect(rowTitles()).toEqual(["Plain chat"]);
+  });
+
+  it("highlights the root and rolls up a grandchild's approval through an archived intermediate child", () => {
+    const parent = shell("parent", "Coordinate the release", { updatedAt: earlier });
+    const plain = shell("plain", "Plain chat", { updatedAt: later });
+    const grandchild = shell("grandchild", "Delegated grandchild", { ...under("child"), status: "needs-input", attentionKind: "approval" });
+    const archivedChild: ArchivedDelegatedChild = {
+      id: "child", projectId: project.id, title: "Archived child", providerId: "codex", modelLabel: null,
+      createdAt: NOW.toISOString(), archivedAt: NOW.toISOString(), delegatedFrom: { parentConversationId: "parent" }, latestTurn: null,
+    };
+    const view = renderSidebar([parent, plain, grandchild]);
+    view.rerenderSnapshot([parent, plain, grandchild], "grandchild", [], [archivedChild]);
+    const parentRow = () => screen.getByRole("button", { name: /^Coordinate the release,/u });
+    expect(parentRow()).toHaveAttribute("aria-current", "page");
+    view.rerenderSnapshot([parent, plain, { ...grandchild, pendingApproval: true }], "plain", [], [archivedChild]);
+    expect(parentRow()).toHaveAccessibleName(/, Approval/u);
+    expect(rowTitles()).toEqual(["Coordinate the release", "Plain chat"]);
+    expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "attention");
   });
 
   it("moves keyboard focus between listed rows only", () => {

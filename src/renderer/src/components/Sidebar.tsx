@@ -65,6 +65,7 @@ import {
 } from "../utils/sidebarModel";
 import {
   createSidebarListingSelectors,
+  type ArchivedLineageShell,
   listedThreadViews,
   sidebarHighlightedConversationId,
   withDelegatedAttention,
@@ -107,6 +108,7 @@ const INITIAL_DONE_VISIBLE: Readonly<Record<PaginatedWorkSectionId, number>> = {
 };
 const WORK_SECTIONS_STORAGE_KEY = "inertia:sidebar:work-sections:v1";
 const EMPTY_CONVERSATIONS: readonly ConversationShell[] = [];
+const EMPTY_ARCHIVED_LINEAGE: readonly ArchivedLineageShell[] = [];
 
 const statusLabels: Record<SidebarThreadStatus, string> = {
   working: "Working",
@@ -237,12 +239,13 @@ function SidebarView({
     } catch { return new Set(); }
   });
   const allConversations = snapshot?.conversations ?? EMPTY_CONVERSATIONS;
+  const archivedLineage = snapshot?.archivedDelegatedChildren ?? EMPTY_ARCHIVED_LINEAGE;
   const [listing] = useState(createSidebarListingSelectors<ConversationShell>);
   const conversations = useMemo(() => listing.listed(allConversations), [allConversations, listing]);
   const activeConversationId = snapshot?.activeConversationId ?? null;
   const highlightedConversationId = useMemo(
-    () => sidebarHighlightedConversationId(allConversations, activeConversationId),
-    [activeConversationId, allConversations],
+    () => sidebarHighlightedConversationId(allConversations, activeConversationId, archivedLineage),
+    [activeConversationId, allConversations, archivedLineage],
   );
   const preview = useThreadPreview(conversations, snapshot?.projects ?? [], Boolean(menu));
   const snoozeNow = useSnoozeClock(conversations);
@@ -339,7 +342,10 @@ function SidebarView({
     () => new Set((snapshot?.projects ?? []).filter(({ workspaceKind }) => workspaceKind === "scratch").map(({ id }) => id)),
     [snapshot?.projects],
   );
-  const delegatedAttention = useMemo(() => listing.attention(allConversations), [allConversations, listing]);
+  const delegatedAttention = useMemo(
+    () => listing.attention(allConversations, archivedLineage),
+    [allConversations, archivedLineage, listing],
+  );
   const ownThreadViewsById = useMemo(
     () => sidebarThreadViewMap(conversations, activeConversationId, snapshot?.runs ?? []),
     [activeConversationId, conversations, snapshot?.runs],

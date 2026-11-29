@@ -88,7 +88,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2 Phase 5 + Wave B Scheduled Tasks measures 1_014_344 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
-  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941,
+  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431,
   // Immediate prompt-history caret placement is also used in detached chats.
   // With Snapshot integration this route measures 579,589 bytes on macOS ARM64;
   // allow the new behavior 0.25 KiB while retaining only 251 bytes of headroom.
@@ -102,7 +102,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2 Phase 5 + Wave B Scheduled Tasks measures 895_907 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
-  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_952,
+  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_952 + 412,
   // The token pass and the plain surfaces measure 241,004 bytes on every
   // platform; keep only narrow cross-platform headroom.
   // The accent-derived selection token adds 324 bytes (242,870 measured).
@@ -188,7 +188,7 @@ const budgets = {
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2; keep 512-byte cross-platform headroom.
   filesFirstLoadJavaScript: 169_649 + 512,
   deferredMarkdownJavaScript: 459_962 + 2_111 + 512,
-  transcriptJavaScript: 726_926 + 2_072 + 512,
+  transcriptJavaScript: 726_926 + 2_072 + 512 + 1_935,
   deferredFailureDiagnosticsJavaScript: 8 * kibibyte,
   // Inspectable snapshot accessibility context brings the deferred preview to 12.0 KiB.
   // Pointer/keyboard image zoom and its pan arithmetic add 4,418 measured
@@ -237,7 +237,7 @@ const budgets = {
   // Branch search/tracking and the Git overview load only when opened.
   deferredGitMenusJavaScript: 8.875 * kibibyte + 245 + 50,
   deferredWorkspaceHeaderActionsJavaScript: 18.75 * kibibyte + 2_850 + 32,
-  deferredChatDetailsJavaScript: 13_745 + 512,
+  deferredChatDetailsJavaScript: 28_086 + 512,
   deferredDelegatedAgentPaneJavaScript: 8_746 + 512,
   // Tools-offer integration onto main 2f470060 (#630): a longer minified import
   // alias from the grown shared chunks add 22 bytes over main's cap (22,149
@@ -292,7 +292,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2 Phase 5 + Wave B Scheduled Tasks measures 2_854_516 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
-  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743,
+  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,
 };

@@ -14,6 +14,9 @@ import {
 } from "./useConversationPaneLayout";
 import type { SplitPanes } from "./useSplitPanes";
 import { useSplitWorkspaceScene } from "./useSplitWorkspaceScene";
+import { useStableActions, useStableController } from "./useStableController";
+import { usePaneDelegatedAgents } from "./usePaneDelegatedAgents";
+import type { DelegatedAgentHostTools } from "../components/delegated-agents/delegatedAgentHostTools";
 
 type SharedPaneOptions = Omit<
   Parameters<typeof useSplitWorkspaceScene>[0],
@@ -29,6 +32,7 @@ export function useSplitPaneScenes({
   primaryLayout,
   openConversationInWindow,
   openPrimaryWorkspaceRunPreview,
+  openInMainView,
 }: {
   split: SplitPanes;
   shared: SharedPaneOptions;
@@ -38,11 +42,14 @@ export function useSplitPaneScenes({
   primaryLayout: ConversationPaneLayout;
   openConversationInWindow: (conversation: Conversation) => void;
   openPrimaryWorkspaceRunPreview: (run: PreviewWorkspaceRun) => void;
+  openInMainView: (conversationId: string) => boolean;
 }) {
   const { pinned, visibleOwners } = split;
+  const stableActions = useStableActions(shared.actions);
+  const paneShared = useStableController({ ...shared, actions: stableActions });
   const secondaryLayout = useConversationPaneLayout(pinned.secondary?.id ?? null);
   const secondary = useSplitWorkspaceScene({
-    ...shared,
+    ...paneShared,
     owner: "secondary",
     splitConversation: pinned.secondary,
     visible: visible && visibleOwners.includes("secondary"),
@@ -50,7 +57,7 @@ export function useSplitPaneScenes({
   });
   const tertiaryLayout = useConversationPaneLayout(pinned.tertiary?.id ?? null);
   const tertiary = useSplitWorkspaceScene({
-    ...shared,
+    ...paneShared,
     owner: "tertiary",
     splitConversation: pinned.tertiary,
     visible: visible && visibleOwners.includes("tertiary"),
@@ -58,13 +65,32 @@ export function useSplitPaneScenes({
   });
   const quaternaryLayout = useConversationPaneLayout(pinned.quaternary?.id ?? null);
   const quaternary = useSplitWorkspaceScene({
-    ...shared,
+    ...paneShared,
     owner: "quaternary",
     splitConversation: pinned.quaternary,
     visible: visible && visibleOwners.includes("quaternary"),
     layout: quaternaryLayout,
   });
 
+  const paneAgents = (
+    owner: "secondary" | "tertiary" | "quaternary",
+    layout: ConversationPaneLayout,
+    { pane, tools }: { pane: SplitPaneDetails | null; tools: DelegatedAgentHostTools },
+  ) => ({
+    paneOwner: owner,
+    parentConversationId: pinned[owner]?.id ?? null,
+    layout,
+    conversations: shared.connection.snapshot?.conversations,
+    delegation: pane?.scene?.chat.delegation,
+    panelAvailable: Boolean(pane?.scene),
+    visible: visible && visibleOwners.includes(owner),
+    shared: paneShared,
+    hostTools: tools,
+    openInMainView,
+  });
+  const secondaryAgents = usePaneDelegatedAgents(paneAgents("secondary", secondaryLayout, secondary));
+  const tertiaryAgents = usePaneDelegatedAgents(paneAgents("tertiary", tertiaryLayout, tertiary));
+  const quaternaryAgents = usePaneDelegatedAgents(paneAgents("quaternary", quaternaryLayout, quaternary));
   const openWorkspaceRunPreview = useCallback((run: PreviewWorkspaceRun) => {
     routeWorkspaceRunPreview(run, [
       [pinned.secondary?.id ?? null, secondary.openWorkspaceRunPreview],
@@ -93,18 +119,20 @@ export function useSplitPaneScenes({
       const target = pinned[owner];
       if (!pane || !target || !visibleOwners.includes(owner)) return [];
       const tools = pane.scene?.tools;
+      const delegated = owner === "secondary" ? secondaryAgents : owner === "tertiary" ? tertiaryAgents : quaternaryAgents;
       return [{
         ...pane,
         onOpenInWindow: () => openConversationInWindow(target),
         scene: pane.scene && tools ? {
           ...pane.scene,
-          tools: {
+          chat: { ...pane.scene.chat, onOpenConversation: delegated.openConversation },
+          tools: delegated.decorateTools({
             ...tools,
             runs: {
               ...tools.runs,
               onOpenRunPreview: openWorkspaceRunPreview,
             },
-          },
+          }),
         } : pane.scene,
       }];
     });
@@ -139,13 +167,16 @@ export function useSplitPaneScenes({
     primaryLayout.toggleWorkspaceTools,
     project,
     quaternary.pane,
+    quaternaryAgents,
     secondary.pane,
+    secondaryAgents,
     split.closePane,
     split.commitLayout,
     split.layout,
     tertiary.pane,
+    tertiaryAgents,
     visibleOwners,
   ]);
 
-  return { splitScene, openWorkspaceRunPreview };
+  return { splitScene, openWorkspaceRunPreview, shared: paneShared };
 }

@@ -84,7 +84,7 @@ it.each(["primary", "secondary"] as const)("reports the open launcher for the %s
     const primaryLayout = useConversationPaneLayout(primary.id);
     return useSplitPaneScenes({
       split, shared, visible: true, conversation: primary, project, primaryLayout,
-      openConversationInWindow: vi.fn(), openPrimaryWorkspaceRunPreview: vi.fn(),
+      openConversationInWindow: vi.fn(), openPrimaryWorkspaceRunPreview: vi.fn(), openInMainView: vi.fn(() => true),
     });
   });
   const pane = () => hook.result.current.splitScene!.panes.find((entry) => entry.owner === owner)!;
@@ -117,7 +117,7 @@ it("marks a split chat's finished run seen only while its window is focused and 
     return useSplitPaneScenes({
       split, visible: true, conversation: primary, project, primaryLayout,
       shared: { ...shared, request, connection: { ...connection, snapshot: { runs: [run], conversations: [], projects: [project], providers: [] } as never }, attentionObstructed: false, attentionVisibilityVersion: version },
-      openConversationInWindow: vi.fn(), openPrimaryWorkspaceRunPreview: vi.fn(),
+      openConversationInWindow: vi.fn(), openPrimaryWorkspaceRunPreview: vi.fn(), openInMainView: vi.fn(() => true),
     });
   }, { initialProps: { version: 0 } });
   const pane = () => hook.result.current.splitScene!.panes.find((entry) => entry.owner === "secondary")!;
@@ -143,7 +143,7 @@ it("hands the secondary pane its own checkout so a detached HEAD shows in its co
     const primaryLayout = useConversationPaneLayout(primary.id);
     return useSplitPaneScenes({
       split, shared: online, visible: true, conversation: primary, project, primaryLayout,
-      openConversationInWindow: vi.fn(), openPrimaryWorkspaceRunPreview: vi.fn(),
+      openConversationInWindow: vi.fn(), openPrimaryWorkspaceRunPreview: vi.fn(), openInMainView: vi.fn(() => true),
     });
   });
   const scene = () => hook.result.current.splitScene!.panes.find((entry) => entry.owner === "secondary")!.scene!;

@@ -1,0 +1,135 @@
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { takeDelegatedAgentComposerFocus } from "../../src/renderer/src/components/delegated-agents/delegatedAgentFocus";
+import {
+  resolveDelegatedAgentTarget,
+  useDelegatedAgentOpener,
+  type DelegatedAgentOpenerInput,
+} from "../../src/renderer/src/hooks/useDelegatedAgentOpener";
+import { EMPTY_RIGHT_PANEL_STATE, type RightPanelState } from "../../src/renderer/src/utils/rightPanelSurfaces";
+import { delegatedAgentSurface } from "../../src/renderer/src/utils/delegatedAgentPanel";
+
+const parent = "11111111-1111-4111-8111-111111111111";
+const child = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const stranger = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+
+function setup(overrides: Partial<DelegatedAgentOpenerInput> = {}) {
+  const updates: RightPanelState[] = [];
+  let state: RightPanelState = overrides.panel ?? EMPTY_RIGHT_PANEL_STATE;
+  const updatePanel = vi.fn((update: (current: RightPanelState) => RightPanelState) => {
+    state = update(state);
+    updates.push(state);
+  });
+  const openInMainView = vi.fn(() => true);
+  const input: DelegatedAgentOpenerInput = {
+    parentConversationId: parent,
+    panel: EMPTY_RIGHT_PANEL_STATE,
+    actions: { updatePanel },
+    conversations: [
+      { id: parent, delegatedFrom: null },
+      { id: child, delegatedFrom: { parentConversationId: parent } },
+      { id: stranger, delegatedFrom: null },
+    ],
+    panelAvailable: true,
+    openInMainView,
+    ...overrides,
+  };
+  const hook = renderHook((props: DelegatedAgentOpenerInput) => useDelegatedAgentOpener(props), { initialProps: input });
+  const openedPanels = () => updates.filter((next) => next.activeSurfaceId?.startsWith("agent:"));
+  return { hook, input, updates, updatePanel, openedPanels, openInMainView };
+}
+
+describe("delegated agent opener", () => {
+  it("maps intents onto the side panel and main view preference", () => {
+    expect(resolveDelegatedAgentTarget("primary", "panel")).toBe("panel");
+    expect(resolveDelegatedAgentTarget("alternate", "panel")).toBe("main");
+    expect(resolveDelegatedAgentTarget("primary", "main")).toBe("main");
+    expect(resolveDelegatedAgentTarget("alternate", "main")).toBe("panel");
+    expect(resolveDelegatedAgentTarget("panel", "main")).toBe("panel");
+    expect(resolveDelegatedAgentTarget("main", "panel")).toBe("main");
+  });
+
+  it("opens a child in the parent's side panel without navigating the parent away", () => {
+    const { hook, updates, openInMainView } = setup();
+    act(() => hook.result.current(child, "primary"));
+    expect(updates).toEqual([{ isOpen: true, surfaces: [delegatedAgentSurface(child)], activeSurfaceId: delegatedAgentSurface(child) }]);
+    expect(openInMainView).not.toHaveBeenCalled();
+    expect(takeDelegatedAgentComposerFocus(child)).toBe(true);
+    expect(takeDelegatedAgentComposerFocus(child)).toBe(false);
+  });
+
+  it("opens the child in the main view for the alternate intent or the main view preference", () => {
+    const { hook, input, updatePanel, openInMainView } = setup();
+    act(() => hook.result.current(child, "alternate"));
+    expect(openInMainView).toHaveBeenCalledExactlyOnceWith(child);
+    hook.rerender({ ...input, preferredTarget: "main" });
+    act(() => hook.result.current(child, "primary"));
+    expect(openInMainView).toHaveBeenCalledTimes(2);
+    expect(updatePanel).not.toHaveBeenCalled();
+  });
+
+  it("only hosts this parent's own children in its panel", () => {
+    const { hook, updatePanel, openInMainView } = setup();
+    act(() => hook.result.current(stranger, "panel"));
+    act(() => hook.result.current(parent, "panel"));
+    expect(updatePanel).not.toHaveBeenCalled();
+    expect(openInMainView.mock.calls).toEqual([[stranger], [parent]]);
+  });
+
+  it("accepts a child known from the parent's delegated tasks before its shell carries the lineage", () => {
+    const { hook, openedPanels } = setup({
+      conversations: [{ id: parent, delegatedFrom: null }, { id: child, delegatedFrom: null }],
+      knownChildIds: [child],
+    });
+    act(() => hook.result.current(child, "primary"));
+    expect(openedPanels()).toHaveLength(1);
+  });
+
+  it("falls back to the main view where the panel is unavailable", () => {
+    const { hook, updatePanel, openInMainView } = setup({ panelAvailable: false });
+    act(() => hook.result.current(child, "panel"));
+    expect(updatePanel).not.toHaveBeenCalled();
+    expect(openInMainView).toHaveBeenCalledExactlyOnceWith(child);
+  });
+
+  it("drops restored tabs whose chat no longer exists, and only then", () => {
+    const panel: RightPanelState = {
+      isOpen: true,
+      surfaces: ["changes", delegatedAgentSurface(child)],
+      activeSurfaceId: delegatedAgentSurface(child),
+    };
+    const kept = setup({ panel });
+    expect(kept.updatePanel).not.toHaveBeenCalled();
+    const gone = setup({ panel, conversations: [{ id: parent, delegatedFrom: null }] });
+    expect(gone.updates).toEqual([{ isOpen: true, surfaces: ["changes"], activeSurfaceId: "changes" }]);
+    const unloaded = setup({ panel, conversations: undefined });
+    expect(unloaded.updatePanel).not.toHaveBeenCalled();
+  });
+});
+
+describe("delegated agent tabs per parent", () => {
+  it("keeps each parent's child tabs in its own saved layout", async () => {
+    const { useWorkspaceLayout } = await import("../../src/renderer/src/hooks/useWorkspaceLayout");
+    const { openDelegatedAgentPanelSurface } = await import("../../src/renderer/src/utils/delegatedAgentPanel");
+    const otherParent = "22222222-2222-4222-8222-222222222222";
+    const hook = renderHook(
+      ({ workspaceId }: { workspaceId: string }) => useWorkspaceLayout("workspace", true, { startupReady: true, workspaceId }),
+      { initialProps: { workspaceId: `project:${parent}` } },
+    );
+    act(() => hook.result.current.updatePanel((state) => openDelegatedAgentPanelSurface(state, child)));
+    expect(hook.result.current.panel.surfaces).toEqual([delegatedAgentSurface(child)]);
+    expect(hook.result.current.activeTool).toBeNull();
+    hook.rerender({ workspaceId: `project:${otherParent}` });
+    expect(hook.result.current.panel.surfaces).toEqual([]);
+    hook.rerender({ workspaceId: `project:${parent}` });
+    expect(hook.result.current.panel).toEqual({
+      isOpen: true,
+      surfaces: [delegatedAgentSurface(child)],
+      activeSurfaceId: delegatedAgentSurface(child),
+    });
+    hook.unmount();
+    const restored = renderHook(() => useWorkspaceLayout("workspace", true, { startupReady: true, workspaceId: `project:${parent}` }));
+    expect(restored.result.current.panel.activeSurfaceId).toBe(delegatedAgentSurface(child));
+  });
+});

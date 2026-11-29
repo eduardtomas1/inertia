@@ -25,6 +25,27 @@ afterEach(() => {
 });
 
 describe("focusing the composer of a new chat", () => {
+  it("never picks the composer of a child agent open in the side panel", async () => {
+    const panel = document.createElement("div");
+    panel.dataset.delegatedAgentPane = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    panel.className = "chat-workspace";
+    const childEditor = document.createElement("textarea");
+    childEditor.setAttribute("aria-label", "Message");
+    panel.append(childEditor);
+    document.body.append(panel);
+    focusNewChatComposer();
+    await frames(3);
+    expect(document.activeElement).not.toBe(childEditor);
+    const chat = document.createElement("main");
+    chat.className = "chat-workspace";
+    const editor = document.createElement("textarea");
+    editor.setAttribute("aria-label", "Message");
+    chat.append(editor);
+    document.body.append(chat);
+    await frames(3);
+    expect(document.activeElement).toBe(editor);
+  });
+
   it("puts the caret in the composer, including one that mounts a few frames later", async () => {
     focusNewChatComposer();
     await frames(3);

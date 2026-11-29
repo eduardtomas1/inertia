@@ -53,6 +53,7 @@ import { useWorkspaceTools } from "./hooks/useWorkspaceTools";
 import { useConversationPaneLayout } from "./hooks/useConversationPaneLayout";
 import { useSplitPanes } from "./hooks/useSplitPanes";
 import { useSplitPaneScenes } from "./hooks/useSplitPaneScenes";
+import { usePaneDelegatedAgents } from "./hooks/usePaneDelegatedAgents";
 import { useMultiSpawn } from "./hooks/useMultiSpawn";
 import { DuoJudgeNoticeContext } from "./components/DuoJudgeNoticeContext";
 import {
@@ -1014,6 +1015,7 @@ export default function App(): React.JSX.Element {
     primaryLayout: primaryPaneLayout,
     openConversationInWindow,
     openPrimaryWorkspaceRunPreview,
+    openInMainView: workspaceSceneActions.openConversation,
   });
   const openWorkspaceRunPreview = splitPanes.openWorkspaceRunPreview;
   const primaryConversationSuppressed = Boolean(
@@ -1023,6 +1025,10 @@ export default function App(): React.JSX.Element {
     ),
   );
   const primaryChatDetached = primaryConversationSuppressed && !draftConversation.conversation;
+  const primaryAgents = usePaneDelegatedAgents({ paneOwner: "primary", parentConversationId: conversation?.id ?? null,
+    layout: primarySceneLayout, conversations: connection.snapshot?.conversations, delegation: conversationProjection.detail?.delegation,
+    panelAvailable: Boolean(project && conversation && !primaryChatDetached && !draftConversation.conversation),
+    visible: browserWorkspaceVisible, shared: splitPanes.shared, hostTools: workspaceTools, openInMainView: workspaceSceneActions.openConversation });
   useDockedTerminalOpen(
     detachedChats,
     view === "workspace" && !primaryChatDetached ? conversation?.id ?? null : null,
@@ -1035,14 +1041,15 @@ export default function App(): React.JSX.Element {
       sending: conversation
         ? sendingConversationIds.has(conversation.id)
         : false,
+      onOpenConversation: primaryAgents.openConversation,
     },
-    tools: workspaceScene.tools && !primaryChatDetached ? {
+    tools: primaryAgents.decorateTools(workspaceScene.tools && !primaryChatDetached ? {
       ...workspaceScene.tools,
       runs: {
         ...workspaceScene.tools.runs,
         onOpenRunPreview: openWorkspaceRunPreview,
       },
-    } : null,
+    } : null),
     detachedChat: conversation && primaryChatDetached ? {
       title: conversation.title,
       windowOpen: detachedChats.conversationIds.has(conversation.id),
@@ -1053,6 +1060,7 @@ export default function App(): React.JSX.Element {
     conversation,
     detachedChats.conversationIds,
     openWorkspaceRunPreview,
+    primaryAgents,
     primaryChatDetached,
     selectConversation,
     sendingConversationIds,

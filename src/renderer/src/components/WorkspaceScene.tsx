@@ -12,6 +12,7 @@ import {
   type CSSProperties,
   type JSX,
   type LazyExoticComponent,
+  type ReactNode,
   type RefObject,
 } from "react";
 
@@ -131,6 +132,7 @@ export interface WorkspaceToolScene {
   goal: ComponentProps<typeof GoalPanel>;
   plan: ComponentProps<typeof PlanPanel>;
   preview: Omit<ComponentProps<typeof PreviewPanel>, "owner">;
+  agentPane?: ReactNode;
 }
 
 export interface ConversationPaneScene {
@@ -241,6 +243,7 @@ function WorkspaceToolSurface({
               {tools.activeTool === "preview" && (
                 <PreviewPanel owner={owner} {...tools.preview} />
               )}
+              {tools.activeTool === null && tools.agentPane}
             </Suspense>
           </WorkspacePanel>
         </Suspense>

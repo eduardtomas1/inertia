@@ -13,6 +13,18 @@ import {
 } from "../../lib/runtimeCommands";
 import type { LoadWorkspaceGit } from "./useWorkspaceGit";
 
+export type TurnFileOpener = (
+  path: string,
+  location?: WorkspaceFileLocation,
+  literalPath?: boolean,
+  headingId?: string,
+) => void;
+
+export interface TurnArtifactTarget {
+  conversationId: string;
+  openFile: TurnFileOpener;
+}
+
 interface TurnArtifactsOptions {
   project: Project | null;
   conversation: Conversation | null;
@@ -42,6 +54,7 @@ export function useTurnArtifacts({
   const [historicalSelectedPath, setHistoricalSelectedPath] =
     useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const historicalFileOpenerRef = useRef<TurnFileOpener | null>(null);
   const authority = `${project?.id ?? ""}:${conversation?.id ?? ""}`;
   const authorityRef = useRef(authority);
   const requestGenerationRef = useRef(0);
@@ -52,11 +65,13 @@ export function useTurnArtifacts({
     setHistoricalDiff(null);
     setHistoricalSelectedPath(null);
     setLoading(false);
+    historicalFileOpenerRef.current = null;
   }, [conversation?.id, project?.id]);
 
   const openTurnDiff = useCallback(async (
     turnId: string,
     path?: string,
+    target?: TurnArtifactTarget,
   ) => {
     if (!project || !conversation) return;
     const owner = `${project.id}:${conversation.id}`;
@@ -71,7 +86,7 @@ export function useTurnArtifacts({
         type: "git.turn.diff",
         payload: {
           projectId: project.id,
-          conversationId: conversation.id,
+          conversationId: target?.conversationId ?? conversation.id,
           turnId,
           ...(path ? { path } : {}),
         },
@@ -82,6 +97,7 @@ export function useTurnArtifacts({
         );
       }
       if (!ownsResponse()) return;
+      historicalFileOpenerRef.current = target?.openFile ?? null;
       setHistoricalDiff(event.result.diff);
       setHistoricalSelectedPath(
         path && event.result.diff.files.some((file) => file.path === path)
@@ -103,6 +119,7 @@ export function useTurnArtifacts({
   const compareTurnArtifacts = useCallback(async (
     earlierTurnId: string,
     laterTurnId: string,
+    target?: TurnArtifactTarget,
   ) => {
     if (!project || !conversation) return;
     const owner = `${project.id}:${conversation.id}`;
@@ -117,7 +134,7 @@ export function useTurnArtifacts({
         type: "git.turn.compare",
         payload: {
           projectId: project.id,
-          conversationId: conversation.id,
+          conversationId: target?.conversationId ?? conversation.id,
           earlierTurnId,
           laterTurnId,
         },
@@ -128,6 +145,7 @@ export function useTurnArtifacts({
         );
       }
       if (!ownsResponse()) return;
+      historicalFileOpenerRef.current = target?.openFile ?? null;
       setHistoricalDiff(event.result.diff);
       setHistoricalSelectedPath(event.result.diff.files[0]?.path ?? null);
       setActiveTool("changes");
@@ -153,7 +171,14 @@ export function useTurnArtifacts({
     else openWorkspaceFile(path, location, literalPath);
   }, [conversation, openWorkspaceFile, project]);
 
+  const openHistoricalDiffFile = useCallback<TurnFileOpener>((path, location, literalPath, headingId) => {
+    const open = historicalFileOpenerRef.current ?? openTurnFile;
+    if (headingId) open(path, location, literalPath, headingId);
+    else open(path, location, literalPath);
+  }, [openTurnFile]);
+
   const showCurrentChanges = useCallback(() => {
+    historicalFileOpenerRef.current = null;
     setHistoricalDiff(null);
     setHistoricalSelectedPath(null);
     void loadGit({ authoritative: true }).catch((error) => {
@@ -173,6 +198,7 @@ export function useTurnArtifacts({
     openTurnDiff,
     compareTurnArtifacts,
     openTurnFile,
+    openHistoricalDiffFile,
     showCurrentChanges,
   };
 }

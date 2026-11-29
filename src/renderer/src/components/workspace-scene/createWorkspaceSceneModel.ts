@@ -997,7 +997,7 @@ export function createWorkspaceSceneModel({
         selectedPath: workspaceTools.historicalSelectedPath,
         wrapLines: settings.wrapDiffs,
         onSelectFile: workspaceTools.setHistoricalSelectedPath,
-        onOpenFile: workspaceTools.openTurnFile,
+        onOpenFile: workspaceTools.openHistoricalDiffFile,
         onShowCurrentChanges: workspaceTools.showCurrentChanges,
       } : null,
       changes: {

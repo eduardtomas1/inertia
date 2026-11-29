@@ -204,7 +204,7 @@ export default defineConfig({
               "LifecycleIntegritySettings", "failurePanel", "evidence", "morphicons", "iconRegion", "pdf", "xlsx",
               "WorkspaceBranchMenu", "WorkspaceGitActionMenu", "application-diagnostics", "LegacyPromptStash", "UsageLimitsPanel", "ReviewNoteDialog",
               "WelcomeGuide", "SnapshotSettings", "SnapshotControl", "AttachmentStorageSettings", "WorkspaceHeaderActions", "OrbCanvas", "ProjectCustomizePanel", "project-color-contrast",
-              "WatcherDock", "WatcherAttachDialog",
+              "WatcherDock", "WatcherAttachDialog", "ChatDetails", "ChatDetailsCard",
               "WorkspaceMediaPreviewDialog", "FilesPanelMediaPreview", "WorkspaceMediaViewer",
             ]);
             const label = compactNames[name] ?? (budgetedChunks.has(name) ? name : null);

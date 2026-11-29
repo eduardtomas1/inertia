@@ -12,7 +12,11 @@
   background: var(--surface-raised);
   contain: paint;
   isolation: isolate;
-  outline: none;
+}
+
+.chat-details-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .workspace-header:has(.header-popover:not([hidden])) {

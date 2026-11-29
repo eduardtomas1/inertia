@@ -89,6 +89,7 @@ export default function ChatDetailsCard(props: ChatDetailsCardProps): React.JSX.
           run={details.run}
           panelUnavailableReason={details.panelUnavailableReason}
           allowedCommands={details.allowedDelegationCommands}
+          archivedChildren={details.archivedChildren}
         />
       )}
     </div>

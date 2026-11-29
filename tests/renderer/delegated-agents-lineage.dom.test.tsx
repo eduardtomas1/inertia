@@ -171,11 +171,13 @@ describe("delegated agent rows", () => {
       parentShell,
       child(1),
       child(2, { latestTurn: turn("running", minutesAgo(13)) }),
-      child(3, { latestTurn: turn("running", minutesAgo(1)), pendingApproval: true }),
+      child(3, { latestTurn: turn("running", minutesAgo(1)), pendingInput: true }),
+      child(4, { latestTurn: turn("running", minutesAgo(1)), pendingApproval: true }),
     ]);
-    const section = screen.getByRole("region", { name: "Lineage · 2 running" });
+    const section = screen.getByRole("region", { name: "Lineage · 3 running" });
     const active = within(section).getByRole("list", { name: "Active agents" });
-    expect(rowTitles(active)).toEqual(["Agent 3", "Agent 2"]);
+    expect(rowTitles(active)).toEqual(["Agent 4", "Agent 3", "Agent 2"]);
+    const approval = within(active).getByText("Agent 4").closest("button")!;
     const running = within(active).getByText("Agent 2").closest("button")!;
     const waiting = within(active).getByText("Agent 3").closest("button")!;
     expect(waiting).toHaveAttribute("data-agent-status", "waiting");
@@ -184,6 +186,7 @@ describe("delegated agent rows", () => {
     act(() => { vi.advanceTimersByTime(60_000); });
     expect(running.querySelector(".delegated-agent-trailing")).toHaveTextContent("14m");
     expect(waiting.querySelector(".delegated-agent-trailing")).toHaveTextContent("2m");
+    expect(approval.querySelector(".delegated-agent-trailing")).toHaveTextContent(/^Approval$/u);
   });
 
   it("opens with the primary intent and the alternate intent on Mod-click, Mod-Enter and middle click", async () => {

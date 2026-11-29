@@ -42,6 +42,7 @@ export function chatDetailsHasContent(card: Pick<ChatDetailsProps, "conversation
   const details = card.details;
   if (!details) return false;
   if ((details.delegation?.asParent?.tasks.length ?? 0) > 0) return true;
+  if (details.archivedChildren?.some(({ delegatedFrom }) => delegatedFrom.parentConversationId === card.conversationId)) return true;
   return details.conversations.some(({ id, delegatedFrom }) => delegatedFrom
     && (delegatedFrom.parentConversationId === card.conversationId || id === card.conversationId));
 }

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Check, CircleDashed, CircleX, Folder, GitBranch, Terminal } from "lucide-react";
+import { Check, CircleDashed, CircleX, Folder, GitBranch, MessageCircleQuestion, ShieldAlert, Terminal } from "lucide-react";
 import type { DelegatedTaskSummary } from "@shared/orchestration-delegation";
 import { useDocumentVisibility } from "../../hooks/useDocumentPresence";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
@@ -27,9 +27,9 @@ const STATUS_WORDS: Record<DelegatedAgentStatus, string> = {
 };
 
 function StatusIcon({ status }: { status: DelegatedAgentStatus }): React.JSX.Element {
-  if (status === "completed") return <Check size={12} aria-hidden="true" />;
-  if (status === "failed") return <CircleX size={12} aria-hidden="true" />;
-  return <CircleDashed size={12} aria-hidden="true" />;
+  if (status === "completed") return <Check size={14} aria-hidden="true" />;
+  if (status === "failed") return <CircleX size={14} aria-hidden="true" />;
+  return <CircleDashed size={14} aria-hidden="true" />;
 }
 
 function LongElapsed({ row }: { row: DelegatedAgentEntry }): React.JSX.Element | null {
@@ -103,32 +103,39 @@ export function DelegatedAgentHoverCard({ id, row, anchor, task, note }: {
     >
       <strong className="delegated-agent-hover-title">{row.title}</strong>
       <span className="delegated-agent-hover-meta">
-        <DelegatedAgentIcon providerId={row.providerId} size={12} />
+        <DelegatedAgentIcon providerId={row.providerId} size={14} />
         <span>{delegatedAgentModelLine(row, agentRequestProviderName(row.providerId))}</span>
       </span>
       <span className="delegated-agent-hover-status-line">
-        <span className="delegated-agent-hover-status" data-agent-status={row.status}>
-          <StatusIcon status={row.status} />
-          {STATUS_WORDS[row.status]}
-        </span>
+        {row.waitingFor === "approval" || row.waitingFor === "input" ? (
+          <span className="delegated-agent-hover-status" data-agent-status={row.status} data-waiting-for={row.waitingFor}>
+            {row.waitingFor === "approval" ? <ShieldAlert size={14} aria-hidden="true" /> : <MessageCircleQuestion size={14} aria-hidden="true" />}
+            {row.waitingFor === "approval" ? "Waiting for your approval" : "Waiting for your input"}
+          </span>
+        ) : (
+          <span className="delegated-agent-hover-status" data-agent-status={row.status}>
+            <StatusIcon status={row.status} />
+            {STATUS_WORDS[row.status]}
+          </span>
+        )}
         <LongElapsed row={row} />
       </span>
       {workspace && (
         <span className="delegated-agent-hover-meta">
-          {workspace.kind === "branch" ? <GitBranch size={12} aria-hidden="true" /> : <Folder size={12} aria-hidden="true" />}
+          {workspace.kind === "branch" ? <GitBranch size={14} aria-hidden="true" /> : <Folder size={14} aria-hidden="true" />}
           <span className="visually-hidden">{workspace.kind === "branch" ? "Branch" : "Folder"}</span>
           <span>{workspace.value}</span>
         </span>
       )}
       {preview && (
         <span className="delegated-agent-hover-meta">
-          <Terminal size={12} aria-hidden="true" />
+          <Terminal size={14} aria-hidden="true" />
           <span>{preview}</span>
         </span>
       )}
       {progress && (
         <span className="delegated-agent-hover-meta">
-          <Terminal size={12} aria-hidden="true" />
+          <Terminal size={14} aria-hidden="true" />
           <span>{progress}</span>
         </span>
       )}

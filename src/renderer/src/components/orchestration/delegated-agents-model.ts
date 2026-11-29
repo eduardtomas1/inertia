@@ -1,4 +1,4 @@
-import type { ConversationShell } from "@shared/contracts";
+import type { ArchivedDelegatedChild, ConversationShell } from "@shared/contracts";
 import type { ConversationDelegation, DelegatedTaskSummary } from "@shared/orchestration-delegation";
 import { fastModeProviderValue } from "@shared/model-routing";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
@@ -10,13 +10,17 @@ export const DELEGATED_AGENTS_PAGE_COUNT = 12;
 
 export type DelegatedAgentShell = Pick<ConversationShell,
   "id" | "title" | "providerId" | "model" | "modelSelection" | "createdAt" | "latestTurn"
-  | "pendingApproval" | "pendingInput" | "delegatedFrom"> & Partial<Pick<ConversationShell, "status" | "branch" | "worktreePath">>;
+  | "pendingApproval" | "pendingInput" | "delegatedFrom"> & Partial<Pick<ConversationShell, "status" | "branch" | "worktreePath" | "pendingUserInput">>;
+
+export type DelegatedAgentWaitingFor = "approval" | "input" | "agent";
 
 const THREAD_STATUS: Record<NonNullable<DelegatedAgentShell["status"]>, DelegatedAgentStatus> = {
   idle: "idle", running: "running", "needs-input": "waiting", completed: "completed", failed: "failed",
 };
 
 export interface DelegatedAgentEntry extends DelegatedAgentRow {
+  archived: boolean;
+  waitingFor: DelegatedAgentWaitingFor | null;
   turnId: string | null;
   reasoningEffort: string | null;
   fast: boolean;
@@ -45,6 +49,17 @@ export function delegatedAgentStatusLabel(status: DelegatedAgentStatus): string 
 
 export function isActiveDelegatedAgent(status: DelegatedAgentStatus): boolean {
   return status === "running" || status === "waiting";
+}
+
+export function delegatedAgentWaitingFor(
+  shell: Pick<DelegatedAgentShell, "latestTurn" | "pendingApproval" | "pendingInput" | "pendingUserInput">,
+): DelegatedAgentWaitingFor | null {
+  const turn = shell.latestTurn;
+  if (turn && isAgentTurnTerminalStatus(turn.status)) return null;
+  if (shell.pendingApproval || turn?.status === "waiting-for-approval") return "approval";
+  if (shell.pendingUserInput) return "input";
+  if (shell.pendingInput || turn?.status === "waiting-for-input") return "agent";
+  return null;
 }
 
 export function delegatedAgentStatus(shell: Pick<DelegatedAgentShell, "latestTurn" | "pendingApproval" | "pendingInput" | "status">): DelegatedAgentStatus {
@@ -80,6 +95,8 @@ export function delegatedAgentRow(shell: DelegatedAgentShell): DelegatedAgentEnt
   const turn = shell.latestTurn;
   return {
     childConversationId: shell.id,
+    archived: false,
+    waitingFor: delegatedAgentWaitingFor(shell),
     turnId: turn?.id ?? null,
     reasoningEffort: reasoningEffort(shell),
     fast: fastMode(shell),
@@ -106,16 +123,53 @@ export function compareDelegatedAgents(left: Pick<DelegatedAgentRow, "createdAt"
   return left.childConversationId < right.childConversationId ? -1 : left.childConversationId > right.childConversationId ? 1 : 0;
 }
 
+export function archivedDelegatedAgentStatus(turn: ArchivedDelegatedChild["latestTurn"]): DelegatedAgentStatus {
+  if (!turn) return "idle";
+  if (turn.status === "completed") return "completed";
+  return turn.status === "failed" ? "failed" : "stopped";
+}
+
+export function archivedDelegatedAgentRow(child: ArchivedDelegatedChild): DelegatedAgentEntry {
+  const status = archivedDelegatedAgentStatus(child.latestTurn);
+  return {
+    childConversationId: child.id,
+    archived: true,
+    waitingFor: null,
+    turnId: null,
+    reasoningEffort: null,
+    fast: false,
+    branch: null,
+    worktreePath: null,
+    title: child.title,
+    providerId: child.providerId,
+    modelLabel: child.modelLabel && child.modelLabel !== "provider-default" ? child.modelLabel : null,
+    status,
+    createdAt: child.createdAt,
+    startedAt: child.latestTurn?.startedAt ?? null,
+    completedAt: child.latestTurn?.completedAt ?? null,
+  };
+}
+
 export function delegatedAgentGroups(
   conversations: readonly DelegatedAgentShell[],
   conversationId: string,
+  archivedChildren: readonly ArchivedDelegatedChild[] = [],
 ): DelegatedAgentGroups {
   const rows: DelegatedAgentEntry[] = [];
+  const listed = new Set<string>();
   let parentId: string | null = null;
   let parentTitle: string | null = null;
   for (const shell of conversations) {
     if (shell.id === conversationId) parentId = shell.delegatedFrom?.parentConversationId ?? null;
-    else if (shell.delegatedFrom?.parentConversationId === conversationId) rows.push(delegatedAgentRow(shell));
+    else if (shell.delegatedFrom?.parentConversationId === conversationId) {
+      listed.add(shell.id);
+      rows.push(delegatedAgentRow(shell));
+    }
+  }
+  for (const child of archivedChildren) {
+    if (child.delegatedFrom.parentConversationId !== conversationId || child.id === conversationId || listed.has(child.id)) continue;
+    listed.add(child.id);
+    rows.push(archivedDelegatedAgentRow(child));
   }
   if (parentId) parentTitle = conversations.find(({ id }) => id === parentId)?.title.trim() || null;
   rows.sort(compareDelegatedAgents);
@@ -157,10 +211,26 @@ export function formatDelegatedAgentElapsedLong(milliseconds: number): string {
 
 export const DELEGATED_AGENT_PREVIEW_LIMIT = 280;
 
+export function plainDelegatedAgentText(text: string): string {
+  return text
+    .replace(/^[ \t]*(?:```|~~~).*$/gmu, "")
+    .replace(/!?\[([^\]]+)\]\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)/gu, "$1")
+    .replace(/`+/gu, "")
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gmu, "")
+    .replace(/^[ \t]*>[ \t]?/gmu, "")
+    .replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/gmu, "")
+    .replace(/(\*\*|__|~~)(?=\S)([\s\S]*?\S)\1/gu, "$2")
+    .replace(/(^|[^\w*])([*_])(?=\S)([^*_\n]*?\S)\2(?![\w*])/gu, "$1$3")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
 export function delegatedAgentPreview(text: string | null | undefined): string | null {
-  const compact = text?.trim().replace(/\s+/gu, " ") ?? "";
-  if (!compact) return null;
-  return compact.length <= DELEGATED_AGENT_PREVIEW_LIMIT ? compact : `${compact.slice(0, DELEGATED_AGENT_PREVIEW_LIMIT - 1)}…`;
+  const plain = text ? plainDelegatedAgentText(text) : "";
+  if (!plain) return null;
+  const characters = Array.from(plain);
+  if (characters.length <= DELEGATED_AGENT_PREVIEW_LIMIT) return plain;
+  return `${characters.slice(0, DELEGATED_AGENT_PREVIEW_LIMIT - 1).join("").trimEnd()}…`;
 }
 
 export function delegatedAgentModelLine(row: Pick<DelegatedAgentEntry, "modelLabel" | "reasoningEffort" | "fast">,

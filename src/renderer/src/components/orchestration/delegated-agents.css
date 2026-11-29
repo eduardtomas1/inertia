@@ -99,6 +99,14 @@
   background: var(--status-working);
 }
 
+[data-waiting-for="approval"] .delegated-agent-dot {
+  background: var(--status-approval);
+}
+
+[data-waiting-for="input"] .delegated-agent-dot {
+  background: var(--status-input);
+}
+
 [data-agent-status="completed"] .delegated-agent-dot {
   background: var(--status-completed);
 }
@@ -133,6 +141,27 @@
 
 .delegated-agent-trailing {
   font-size: calc(var(--text-xs) - 1px);
+}
+
+.delegated-agent-trailing.is-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.delegated-agent-trailing.is-waiting > svg {
+  flex: none;
+}
+
+.delegated-agent-trailing[data-waiting-for="approval"],
+.delegated-agent-hover-status[data-agent-status][data-waiting-for="approval"] {
+  color: var(--status-approval);
+}
+
+.delegated-agent-trailing[data-waiting-for="input"],
+.delegated-agent-hover-status[data-agent-status][data-waiting-for="input"] {
+  color: var(--status-input);
 }
 
 .delegated-agent-trailing.is-failed,

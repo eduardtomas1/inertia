@@ -74,6 +74,14 @@ export function isUndelivered(task: Pick<DelegatedTaskSummary, "status" | "deliv
   return task.status !== "running" && (state === null || state === "pending");
 }
 
+export function isDeliverable(task: Pick<DelegatedTaskSummary, "status" | "delivery" | "resultTurnId">): boolean {
+  return isUndelivered(task) && task.resultTurnId !== null;
+}
+
+export function isResendable(task: Pick<DelegatedTaskSummary, "status" | "delivery" | "resultTurnId">): boolean {
+  return task.status !== "running" && task.resultTurnId !== null && task.delivery.state === "disposed";
+}
+
 const NEEDS_YOU: Record<NonNullable<DelegatedTaskSummary["needsAction"]>["kind"], string> = {
   question: "Needs your answer", approval: "Needs your approval",
 };
@@ -117,10 +125,11 @@ export function delegationTaskRows(delegation: ConversationDelegation | undefine
 export function delegatedTaskCounts(delegation: ConversationDelegation | undefined): { total: number; label: string; description: string } {
   const tasks = delegationTaskRows(delegation);
   const running = tasks.filter(({ status }) => status === "running").length;
-  const ready = tasks.filter(isUndelivered).length;
+  const ready = tasks.filter(isDeliverable).length;
   const total = Math.max(tasks.length, delegation?.asParent?.totalTasks ?? 0);
-  const label = ready > 0 ? `${ready} ready` : running > 0 ? `${running} working` : String(total);
-  const description = [running && `${running} working`, ready && `${ready} ready`].filter(Boolean).join(" · ");
+  const label = ready > 0 ? `${ready} to send` : running > 0 ? `${running} working` : String(total);
+  const description = [running && `${running} ${running === 1 ? "task" : "tasks"} working`,
+    ready && `${ready} ${ready === 1 ? "result" : "results"} ready to send`].filter(Boolean).join(" · ");
   return { total, label, description };
 }
 

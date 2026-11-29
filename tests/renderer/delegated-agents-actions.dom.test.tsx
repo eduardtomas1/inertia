@@ -247,8 +247,8 @@ describe("Delegated tasks entry", () => {
   it("summarises the tasks, expands to manage them and opens a task's chat through the resolved target", async () => {
     const { run, openAgent } = render_({ delegation: parentDelegation([summary(1, { childConversationId: child(1).id }), finished(2, { childConversationId: childId(9) })]) });
     const entry = screen.getByRole("button", { name: /Delegated tasks/u });
-    expect(entry.querySelector(".delegated-agents-group-count")).toHaveTextContent("1 ready");
-    expect(entry).toHaveAccessibleDescription("1 working · 1 ready");
+    expect(entry.querySelector(".delegated-agents-group-count")).toHaveTextContent("1 to send");
+    expect(entry).toHaveAccessibleDescription("1 task working · 1 result ready to send");
     expect(entry).toHaveAttribute("aria-expanded", "false");
     await user().click(entry);
     const manager = await screen.findByRole("region", { name: "Delegated tasks" });
@@ -380,7 +380,7 @@ describe("milestone 2 review and parity fixes", () => {
     expect(preview.startsWith("Fixed the pairing flow. All tests pass.")).toBe(true);
     expect(preview).toHaveLength(280);
     expect(preview.endsWith("…")).toBe(true);
-    expect(agentRow("Agent 3").querySelector('[data-provider-icon-fallback="bot"]')).not.toBeNull();
+    expect(agentRow("Agent 3").querySelector('[data-provider-icon-fallback="agent"]')).not.toBeNull();
     expect(agentRow("Agent 1").querySelector(".provider-brand-icon")).not.toBeNull();
   });
 
@@ -532,5 +532,79 @@ describe("re-check fixes for the lineage", () => {
     const card = screen.getByRole("tooltip");
     expect(card.querySelector(".delegated-agent-hover-meta")).toHaveTextContent(/^GPT-5\.5 · high · Fast$/u);
     expect(card).toHaveTextContent("Waiting for its own agents");
+  });
+});
+
+describe("CI screenshot fixes", () => {
+  it("marks agents waiting on the user with the sidebar's approval and input cues", () => {
+    fakeHoverTimers();
+    render_({ conversations: [parentShell,
+      child(1, { latestTurn: turn("running", minutesAgo(4)), pendingApproval: true }),
+      child(2, { latestTurn: turn("running", minutesAgo(3)), pendingInput: true, pendingUserInput: true }),
+      child(3, { latestTurn: turn("running", minutesAgo(2)), pendingInput: true }),
+      child(4, { latestTurn: turn("waiting-for-approval", minutesAgo(1)) }),
+    ] });
+    const approval = agentRow("Agent 1");
+    expect(approval).toHaveAttribute("data-waiting-for", "approval");
+    expect(approval.querySelector(".delegated-agent-trailing")).toHaveTextContent(/^Approval$/u);
+    expect(approval.querySelector(".delegated-agent-trailing .lucide-shield-alert")).not.toBeNull();
+    expect(approval).toHaveAccessibleName("Agent 1 Approval");
+    const input = agentRow("Agent 2");
+    expect(input).toHaveAttribute("data-waiting-for", "input");
+    expect(input.querySelector(".delegated-agent-trailing")).toHaveTextContent(/^Input$/u);
+    expect(input.querySelector(".lucide-message-circle-question")).not.toBeNull();
+    const agentAnswerable = agentRow("Agent 3");
+    expect(agentAnswerable).not.toHaveAttribute("data-waiting-for");
+    expect(agentAnswerable.querySelector(".delegated-agent-trailing")).toHaveTextContent("2m");
+    expect(agentRow("Agent 4")).toHaveAttribute("data-waiting-for", "approval");
+    fireEvent.pointerEnter(approval);
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(screen.getByRole("tooltip").querySelector(".delegated-agent-hover-status")).toHaveTextContent("Waiting for your approval");
+    const css = readFileSync(join(process.cwd(), "src/renderer/src/components/orchestration/delegated-agents.css"), "utf8");
+    expect(css).toMatch(/\[data-waiting-for="approval"\] \.delegated-agent-dot \{\s*background: var\(--status-approval\);/u);
+    expect(css).toMatch(/\[data-waiting-for="input"\] \.delegated-agent-dot \{\s*background: var\(--status-input\);/u);
+  });
+
+  it("shows the result preview as plain text without markdown", () => {
+    fakeHoverTimers();
+    render_({
+      conversations: [parentShell, child(2)],
+      delegation: parentDelegation([finished(2, { childConversationId: child(2).id,
+        resultPreview: "**Keep mine** and _Use server_ ship.\n\n- See `docs/sync.md` and [the spec](https://example.com/spec)." })]),
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Previous agents/u }));
+    fireEvent.pointerEnter(agentRow("Agent 2"));
+    act(() => { vi.advanceTimersByTime(200); });
+    const preview = screen.getByRole("tooltip").querySelector(".lucide-terminal")!.nextElementSibling!;
+    expect(preview).toHaveTextContent(/^Keep mine and Use server ship\. See docs\/sync\.md and the spec\.$/u);
+  });
+
+  it("offers delivery actions only for a settled agent with a deliverable result", async () => {
+    render_({
+      conversations: [parentShell,
+        child(1, { latestTurn: turn("running", minutesAgo(1)) }),
+        child(2),
+        child(3)],
+      delegation: parentDelegation([
+        finished(1, { childConversationId: child(1).id }),
+        finished(2, { childConversationId: child(2).id }),
+        finished(3, { childConversationId: child(3).id, resultTurnId: null }),
+      ]),
+    });
+    const items = (title: string): string[] => {
+      fireEvent.contextMenu(agentRow(title));
+      const names = [...screen.getByRole("menu").querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]')].map((item) => item.textContent ?? "");
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      return names;
+    };
+    expect(items("Agent 1")).not.toEqual(expect.arrayContaining(["Continue with results"]));
+    expect(items("Agent 1")).not.toContain("Dismiss result");
+    await user().click(screen.getByRole("button", { name: /Previous agents/u }));
+    expect(items("Agent 2")).toEqual(expect.arrayContaining(["Continue with results", "Dismiss result"]));
+    expect(items("Agent 3")).not.toContain("Dismiss result");
+    expect(items("Agent 3")).not.toContain("Continue with results");
+    const entry = screen.getByRole("button", { name: /Delegated tasks/u });
+    expect(entry.querySelector(".delegated-agents-group-count")).toHaveTextContent("2 to send");
+    expect(entry).toHaveAccessibleDescription("2 results ready to send");
   });
 });

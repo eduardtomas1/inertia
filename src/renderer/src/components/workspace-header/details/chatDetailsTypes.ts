@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import type { GitStatusSnapshot } from "@shared/contracts";
+import type { ArchivedDelegatedChild, GitStatusSnapshot } from "@shared/contracts";
 import type { DetectedEditor, EditorId, PreferredEditor } from "@shared/editor-ids";
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
 import type { OpenDelegatedAgent } from "../../orchestration/delegated-agents-contract";
@@ -13,6 +13,7 @@ export interface ChatDetailsSource {
   run?: DelegationCommandRunner | undefined;
   panelUnavailableReason?: string | undefined;
   allowedDelegationCommands?: readonly DelegatedAgentCommandType[] | undefined;
+  archivedChildren?: readonly ArchivedDelegatedChild[] | undefined;
 }
 
 export interface ChatDetailsCardProps {

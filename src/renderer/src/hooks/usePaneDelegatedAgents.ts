@@ -139,8 +139,9 @@ export function usePaneDelegatedAgents({
       openAgent: openDelegatedAgent,
       ...(delegation ? { delegation } : {}),
       ...(run ? { run } : {}),
+      ...(archivedChildren.length > 0 ? { archivedChildren } : {}),
     } : null,
-    [conversations, delegation, openDelegatedAgent, parentConversationId, run],
+    [archivedChildren, conversations, delegation, openDelegatedAgent, parentConversationId, run],
   );
   const opener = useMemo(() => ({ openAgent: openDelegatedAgent }), [openDelegatedAgent]);
   return useMemo(

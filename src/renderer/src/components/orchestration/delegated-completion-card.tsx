@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ChevronDown, SquareArrowOutUpRight, Split } from "lucide-react";
+import { ChevronDown, ExternalLink, Split } from "lucide-react";
 import clsx from "clsx";
 import type { ChatMessage } from "@shared/contracts";
 import { completionSummary, taskChip, taskOutcomeLabel } from "./delegation-model";
@@ -83,7 +83,7 @@ export function DelegatedCompletionCard({ message, turnId, followUp = false, onB
               onClick={(event) => openAgent(summary.childConversationId, delegatedAgentClickIntent(event))}
               onMouseDown={(event) => { if (event.button === 1) event.preventDefault(); }}
               onAuxClick={(event) => { if (event.button === 1) openAgent(summary.childConversationId, "alternate"); }}>
-              <SquareArrowOutUpRight size={14} aria-hidden="true" /><span>Open agent</span>
+              <ExternalLink size={14} aria-hidden="true" /><span>Open agent</span>
             </button>}
           </span>
           {summary?.resultPreview && <p>{summary.resultPreview}</p>}

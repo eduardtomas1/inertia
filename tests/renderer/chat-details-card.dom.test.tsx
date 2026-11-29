@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ComponentProps } from "react";
-import type { GitStatusSnapshot } from "../../src/shared/contracts";
+import { useLayoutEffect, type ComponentProps } from "react";
+import type { ArchivedDelegatedChild, GitStatusSnapshot } from "../../src/shared/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WorkspaceHeader } from "../../src/renderer/src/components/WorkspaceHeader";
@@ -689,5 +689,116 @@ describe("re-check fixes for the card", () => {
     expect(document.querySelector(".workspace-header .header-popover:not([hidden])")).not.toBeNull();
     act(() => { window.dispatchEvent(new Event("blur")); });
     expect(document.querySelector(".workspace-header .header-popover:not([hidden])")).toBeNull();
+  });
+});
+
+describe("chat switch layout", () => {
+  it("keeps the docked marker in the same commit that swaps the chat, so the transcript never measures an unshifted lane", async () => {
+    mockLayout(1200);
+    const seen: { chat: string; docked: boolean }[] = [];
+    function Probe({ chat }: { chat: string }) {
+      useLayoutEffect(() => {
+        seen.push({ chat, docked: document.querySelector(".workspace-header > [data-chat-details-docked]") !== null });
+      });
+      return <main className="chat-workspace" />;
+    }
+    const tree = (chatValue: typeof chat) => (
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props({ conversation: chatValue })} />
+        <div className="workspace-body"><div className="workspace-chat-column"><Probe chat={chatValue.id} /></div></div>
+      </div>
+    );
+    const view = render(tree(chat));
+    await screen.findByRole("complementary", { name: "Chat details" });
+    seen.length = 0;
+    view.rerender(tree(otherChat));
+    expect(seen[0]).toEqual({ chat: otherChat.id, docked: true });
+    await screen.findByRole("complementary", { name: "Chat details" });
+    seen.length = 0;
+    view.rerender(tree(chat));
+    expect(seen[0]).toEqual({ chat: chat.id, docked: true });
+  });
+});
+
+describe("archived delegated children", () => {
+  function archived(index: number, overrides: Partial<ArchivedDelegatedChild> = {}): ArchivedDelegatedChild {
+    return {
+      id: agentId(index), projectId: chat.projectId, title: `Agent ${index}`, providerId: "codex", modelLabel: "gpt-test",
+      createdAt: minutesAgo(1000 - index), archivedAt: minutesAgo(1), delegatedFrom: { parentConversationId: PARENT },
+      latestTurn: { status: "completed", startedAt: minutesAgo(30), completedAt: minutesAgo(17) }, ...overrides,
+    };
+  }
+
+  it("keeps an archived child under Previous agents, ordered and counted, through archive and restore with the card open", async () => {
+    const user = userEvent.setup();
+    const openAgent = vi.fn<OpenDelegatedAgent>();
+    const header = (conversations: ReturnType<typeof child>[], archivedChildren: ArchivedDelegatedChild[]) =>
+      <WorkspaceHeader {...props({ details: { conversations: [parentShell, ...conversations], openAgent, archivedChildren } })} />;
+    const view = render(header([child(1), child(2), child(3)], []));
+    await user.click(await toggleButton());
+    const previous = await screen.findByRole("button", { name: /Previous agents/u });
+    expect(previous).toHaveTextContent("3");
+    await user.click(previous);
+    const titles = () => within(screen.getByRole("list", { name: "Previous agents" })).getAllByRole("button")
+      .map((button) => button.querySelector(".delegated-agent-title")!.textContent);
+    expect(titles()).toEqual(["Agent 3", "Agent 2", "Agent 1"]);
+
+    view.rerender(header([child(1), child(3)], [archived(2)]));
+    expect(titles()).toEqual(["Agent 3", "Agent 2", "Agent 1"]);
+    const archivedRow = screen.getByText("Agent 2").closest("button")!;
+    expect(archivedRow).toHaveAttribute("data-agent-status", "completed");
+    expect(archivedRow.querySelector(".delegated-agent-trailing")).toHaveTextContent("13m");
+    expect(screen.queryByRole("button", { name: "Stop Agent 2" })).toBeNull();
+    await user.click(archivedRow);
+    expect(openAgent).toHaveBeenLastCalledWith(agentId(2), "panel");
+
+    view.rerender(header([child(1), child(2), child(3)], [archived(2)]));
+    expect(titles()).toEqual(["Agent 3", "Agent 2", "Agent 1"]);
+    view.rerender(header([child(1), child(2), child(3)], []));
+    expect(titles()).toEqual(["Agent 3", "Agent 2", "Agent 1"]);
+  });
+
+  it("opens an archived child only in the side panel and explains why the main view is unavailable", async () => {
+    const user = userEvent.setup();
+    const openAgent = vi.fn<OpenDelegatedAgent>();
+    const reason = "Open this chat in the main window to open its agents in the side panel.";
+    const view = render(<WorkspaceHeader {...props({ details: { conversations: [parentShell], openAgent, archivedChildren: [archived(2)] } })} />);
+    await user.click(await toggleButton());
+    await user.click(await screen.findByRole("button", { name: /Previous agents/u }));
+    const row = () => screen.getByText("Agent 2").closest("button")!;
+    fireEvent.click(row(), { ctrlKey: true });
+    fireEvent(row(), new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    expect(openAgent.mock.calls).toEqual([[agentId(2), "panel"], [agentId(2), "panel"]]);
+    fireEvent.contextMenu(row());
+    const main = within(screen.getByRole("menu")).getByRole("menuitem", { name: /Open in main view/u });
+    expect(main).toHaveAttribute("aria-disabled", "true");
+    expect(main).toHaveAccessibleDescription("Archived chats open read-only in the side panel.");
+    fireEvent.click(main);
+    expect(openAgent).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    view.rerender(<WorkspaceHeader {...props({ details: { conversations: [parentShell], openAgent, archivedChildren: [archived(2)], panelUnavailableReason: reason } })} />);
+    expect(row()).toHaveAttribute("aria-disabled", "true");
+    expect(row()).toHaveAccessibleDescription(reason);
+    fireEvent.click(row(), { ctrlKey: true });
+    expect(openAgent).toHaveBeenCalledTimes(2);
+  });
+
+  it("never lists an archived child as active and ignores other parents' archived children", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props({ details: { conversations: [parentShell], openAgent: vi.fn(),
+      archivedChildren: [
+        archived(4, { latestTurn: { status: "running", startedAt: minutesAgo(5), completedAt: null } }),
+        archived(5, { latestTurn: null }),
+        archived(6, { delegatedFrom: { parentConversationId: "50000000-0000-4000-8000-000000000000" } }),
+      ] } })} />);
+    await user.click(await toggleButton());
+    const card = await screen.findByRole("dialog", { name: "Chat details" });
+    expect(within(card).queryByRole("list", { name: "Active agents" })).toBeNull();
+    const previous = await within(card).findByRole("button", { name: /Previous agents/u });
+    expect(previous).toHaveTextContent("2");
+    await user.click(previous);
+    expect(screen.getByText("Agent 4").closest("button")).toHaveAttribute("data-agent-status", "stopped");
+    expect(screen.getByText("Agent 5").closest("button")).toHaveAttribute("data-agent-status", "idle");
+    expect(screen.queryByText("Agent 6")).toBeNull();
   });
 });

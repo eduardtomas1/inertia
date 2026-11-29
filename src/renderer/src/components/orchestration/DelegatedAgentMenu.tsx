@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, CircleStop, MessageCircleQuestion, PanelRight, Send, SquareArrowOutUpRight, Trash2, X } from "lucide-react";
+import { Check, CircleStop, MessageCircleQuestion, PanelRight, Send, ExternalLink, Trash2, X } from "lucide-react";
 import type { DelegatedTaskSummary } from "@shared/orchestration-delegation";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
 import { navigateMenuItems } from "../../utils/menuKeyboard";
 import { HintButton } from "../HintButton";
 import type { DelegatedAgentOpenTarget } from "./delegated-agents-contract";
 import { isActiveDelegatedAgent, type DelegatedAgentEntry } from "./delegated-agents-model";
-import { isUndelivered, wakeAdjustable, type DelegationCommand } from "./delegation-model";
+import { isDeliverable, isResendable, wakeAdjustable, type DelegationCommand } from "./delegation-model";
 import type { DelegatedAgentCommands } from "./useDelegatedAgentCommands";
 
 export interface DelegatedAgentMenuAnchor {
@@ -43,12 +43,13 @@ function Item({ children, onSelect, disabled, hint, role = "menuitem", checked, 
   );
 }
 
-export function DelegatedAgentMenu({ row, task, anchor, parentConversationId, panelUnavailableReason, commands, onOpen, onStop, onClose }: {
+export function DelegatedAgentMenu({ row, task, anchor, parentConversationId, panelUnavailableReason, mainUnavailableReason, commands, onOpen, onStop, onClose }: {
   row: DelegatedAgentEntry;
   task: DelegatedTaskSummary | undefined;
   anchor: DelegatedAgentMenuAnchor;
   parentConversationId: string;
   panelUnavailableReason: string | undefined;
+  mainUnavailableReason?: string | undefined;
   commands: DelegatedAgentCommands;
   onOpen: (target: DelegatedAgentOpenTarget | "primary") => void;
   onStop: () => void;
@@ -96,12 +97,13 @@ export function DelegatedAgentMenu({ row, task, anchor, parentConversationId, pa
     navigateMenuItems(event, ITEMS);
   };
   const runningTask = task?.status === "running" ? task : undefined;
-  const undelivered = task && isUndelivered(task) ? task : undefined;
+  const settled = !isActiveDelegatedAgent(row.status);
+  const undelivered = settled && task && isDeliverable(task) ? task : undefined;
   const canCommand = commands.available && commands.busy === null;
   const active = isActiveDelegatedAgent(row.status);
   const stoppable = active && commands.can("agent.stop");
   const cancellable = Boolean(runningTask) && commands.can("delegation.task.cancel");
-  const resendable = Boolean(task && task.status !== "running" && task.resultTurnId !== null && task.delivery.state === "disposed");
+  const resendable = settled && Boolean(task && isResendable(task));
   const sendable = (Boolean(undelivered) || resendable) && commands.can("delegation.delivery.send");
   const dismissable = Boolean(undelivered) && commands.can("delegation.delivery.dismiss");
   const wakeable = Boolean(task && wakeAdjustable(task)) && commands.can("delegation.wake.set");
@@ -131,8 +133,8 @@ export function DelegatedAgentMenu({ row, task, anchor, parentConversationId, pa
           <Item disabled={Boolean(panelUnavailableReason)} hint={panelUnavailableReason} onSelect={() => { onClose(false); onOpen("panel"); }}>
             <PanelRight size={14} aria-hidden="true" />Open in side panel
           </Item>
-          <Item onSelect={() => { onClose(false); onOpen("main"); }}>
-            <SquareArrowOutUpRight size={14} aria-hidden="true" />Open in main view
+          <Item disabled={Boolean(mainUnavailableReason)} hint={mainUnavailableReason} onSelect={() => { onClose(false); onOpen("main"); }}>
+            <ExternalLink size={14} aria-hidden="true" />Open in main view
           </Item>
           {runningTask?.needsAction && commands.can(runningTask.needsAction.kind === "approval" ? "agent.approval.respond" : "agent.input.respond") && (
             <Item onSelect={() => { onClose(false); onOpen("primary"); }}>

@@ -8,6 +8,7 @@ import {
   delegatedCommandSucceeded,
   delegationTaskRows,
   failureText,
+  isDeliverable,
   isUndelivered,
   routeLabel,
   taskChip,
@@ -247,7 +248,7 @@ function ParentPanel({ surface, variant = "panel" }: { surface: DelegationSurfac
   const tasks = delegationTaskRows(surface.delegation);
   if (tasks.length === 0) return null;
   const asParent = surface.delegation?.asParent;
-  const ready = tasks.filter(isUndelivered).length;
+  const ready = tasks.filter(isDeliverable).length;
   const resendable = tasks.some((task) => task.status !== "running" && task.resultTurnId !== null && task.delivery.state === "disposed");
   const running = tasks.filter(({ status: taskStatus }) => taskStatus === "running").length;
   const queued = asParent?.mailbox?.phase === "queued" && asParent.mailbox.taskIds.length > 0;

@@ -74,3 +74,11 @@ export function privateConnectRuntimeGrantAllowsConversation(
     || grant.legacyProjectWide
     || grant.conversationIds.includes(conversationId);
 }
+
+export function privateConnectRuntimeGrantNamesConversation(
+  grants: readonly PrivateConnectRuntimeGrant[],
+  projectId: string,
+  conversationId: string,
+): boolean {
+  return grants.some((grant) => grant.projectId === projectId && grant.conversationIds.includes(conversationId));
+}

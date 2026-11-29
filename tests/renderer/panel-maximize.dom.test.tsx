@@ -14,6 +14,7 @@ import { WorkspacePanel } from "../../src/renderer/src/components/WorkspacePanel
 import { WorkspaceScene, type WorkspaceSceneProps, type WorkspaceToolScene } from "../../src/renderer/src/components/WorkspaceScene";
 import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
 import { installGlobalShortcuts } from "../../src/renderer/src/utils/globalShortcuts";
+import { readSourceText } from "../helpers/source-text";
 import { useWorkspaceLayout } from "../../src/renderer/src/hooks/useWorkspaceLayout";
 import {
   closeOtherRightPanelSurfaces,
@@ -237,8 +238,7 @@ describe("maximized stacked panel in a split chat", () => {
   });
 
   it("fills the pane with the panel and hides that pane's chat", async () => {
-    const { readFileSync } = await import("node:fs");
-    const css = readFileSync("src/renderer/src/components/WorkspacePanelMaximize.css", "utf8");
+    const css = readSourceText("src/renderer/src/components/WorkspacePanelMaximize.css");
     expect(css).toContain(".conversation-pane-workspace > .workspace-panel.is-maximized:not([hidden]) {\n  height: auto;\n  flex: 1 1 auto;\n}");
     expect(css).toContain(".conversation-pane-workspace:has(> .workspace-panel.is-maximized:not([hidden])) > :is(.conversation-pane-chat,");
   });

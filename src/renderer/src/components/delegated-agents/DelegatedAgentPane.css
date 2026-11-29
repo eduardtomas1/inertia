@@ -11,3 +11,25 @@
   min-height: 0;
   flex: 1;
 }
+
+.delegated-agent-read-only {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 12px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  background: var(--fill);
+  font-size: var(--text-sm);
+}
+
+.delegated-agent-read-only > span {
+  min-width: 0;
+  flex: 1;
+}
+
+.delegated-agent-read-only > .secondary-button {
+  flex: 0 0 auto;
+}

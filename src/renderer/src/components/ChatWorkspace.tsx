@@ -12,6 +12,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { FolderPlus, SquarePen } from "lucide-react";
 import clsx from "clsx";
@@ -255,6 +256,7 @@ type ChatWorkspaceProps = {
   onPreviewMedia?: (target: WorkspaceMediaPreviewTarget) => void;
   onClearPromptContext?: () => void;
   onLatestContentVisibilityChange?: (visible: boolean) => void;
+  readOnlyBar?: ReactNode;
 };
 
 export function ChatWorkspace({
@@ -363,6 +365,7 @@ export function ChatWorkspace({
   onPreviewMedia,
   onClearPromptContext,
   onLatestContentVisibilityChange,
+  readOnlyBar,
 }: ChatWorkspaceProps): React.JSX.Element {
   const ResponseTimeline = useLoadedSurface(loadResponseTimeline, Boolean(project && conversation));
   const Root = embedded ? "section" : "main";
@@ -1109,7 +1112,7 @@ export function ChatWorkspace({
               onReaderNavigationIntent={noteResponseTimelineNavigationIntent}
               scrollElementRef={scrollRef}
               timelineElementRef={timelineRef}
-              checkpointRestoreDisabled={conversation.status === "running"
+              checkpointRestoreDisabled={Boolean(readOnlyBar) || conversation.status === "running"
                 || conversation.status === "needs-input"}
               onRespondToApproval={onRespondToApproval}
               onRespondToInput={onRespondToInput}
@@ -1149,7 +1152,7 @@ export function ChatWorkspace({
             />
           </Suspense>
         )}
-        <Composer
+        {readOnlyBar ?? <Composer
           conversation={conversation}
           checkoutBranch={checkoutBranch}
           showCheckoutContext={showCheckoutContext}
@@ -1214,7 +1217,7 @@ export function ChatWorkspace({
           onUsageDisplayModeChange={onUsageDisplayModeChange}
           onStop={stopWithPromptRestore}
           onClearPromptContext={onClearPromptContext}
-        />
+        />}
       </div>
     </Root>
     </DelegationSurfaceProvider>

@@ -68,11 +68,13 @@ const EMBEDDED_AGENT_LAYOUT: WorkspaceSceneModelInput["layout"] = {
   closeSurface: noop,
   moveSurface: noop,
   toggleWorkspaceTools: noop,
+  toggleMaximized: noop,
 };
 
 export interface DelegatedAgentScene {
   detailState: ComponentProps<typeof ConversationDetailState> | null;
   chat: ComponentProps<typeof ChatWorkspace> | null;
+  restoreArchived: (() => Promise<unknown>) | null;
 }
 
 export function useDelegatedAgentScene(
@@ -97,16 +99,6 @@ export function useDelegatedAgentScene(
   } = shared;
   const busyPrefix = `agent:${paneOwner}:`;
   const [latestContentVisible, setLatestContentVisible] = useState(false);
-  const child = useMemo(
-    () => connection.snapshot?.conversations.find(({ id }) => id === childConversationId) ?? null,
-    [childConversationId, connection.snapshot?.conversations],
-  );
-  const childProject = useMemo(
-    () => child
-      ? connection.snapshot?.projects.find(({ id }) => id === child.projectId) ?? null
-      : null,
-    [child, connection.snapshot?.projects],
-  );
   const projection = useStableController(useConversationProjection({
     snapshot: connection.snapshot,
     status: connection.status,
@@ -119,6 +111,14 @@ export function useDelegatedAgentScene(
     onOpenPlan: noop,
     onTerminal: shared.onTerminal,
   }));
+  const child = projection.conversation?.id === childConversationId ? projection.conversation : null;
+  const archived = child?.archivedAt != null;
+  const childProject = useMemo(
+    () => child
+      ? connection.snapshot?.projects.find(({ id }) => id === child.projectId) ?? null
+      : null,
+    [child, connection.snapshot?.projects],
+  );
   useMarkRunSeen({
     request,
     runs: connection.snapshot?.runs,
@@ -351,25 +351,43 @@ export function useDelegatedAgentScene(
     workspaceOptions,
   ]);
   return useMemo((): DelegatedAgentScene => {
-    if (model.detailState) return { detailState: model.detailState, chat: null };
+    if (model.detailState) return { detailState: model.detailState, chat: null, restoreArchived: null };
     if (!child || !childProject) {
-      return projection.detailState?.state === "loading" || !connection.snapshot
-        ? { detailState: null, chat: null }
-        : { detailState: { state: "missing", onRetry: projection.refreshDetail }, chat: null };
+      return !projection.detailState || projection.detailState.state === "loading" || !connection.snapshot
+        ? { detailState: null, chat: null, restoreArchived: null }
+        : { detailState: { state: "missing", onRetry: projection.refreshDetail }, chat: null, restoreArchived: null };
     }
+    const chat = {
+      ...model.chat,
+      sending: sendingConversationIds.has(childConversationId),
+      onOpenSurface: undefined,
+      onOpenResume: openInMainView,
+      onOpenTurnFile: openChildFile,
+      actions: [],
+      resumeOptions: [],
+    };
+    if (!archived) return { detailState: null, chat, restoreArchived: null };
     return {
       detailState: null,
       chat: {
-        ...model.chat,
-        sending: sendingConversationIds.has(childConversationId),
-        onOpenSurface: undefined,
-        onOpenResume: openInMainView,
-        onOpenTurnFile: openChildFile,
-        actions: [],
-        resumeOptions: [],
+        ...chat,
+        approvals: [],
+        inputRequests: [],
+        goal: null,
+        onDelegationCommand: undefined,
+        onForkCommand: undefined,
+        onQueueCommand: undefined,
+        onSecretRequestCommand: undefined,
+        onStopSubagent: undefined,
+        onCompactAndSendMessage: undefined,
       },
+      restoreArchived: () => run("conversation.unarchive", {
+        type: "conversation.unarchive",
+        payload: { conversationId: childConversationId },
+      }),
     };
   }, [
+    archived,
     child,
     childConversationId,
     childProject,
@@ -377,8 +395,9 @@ export function useDelegatedAgentScene(
     model,
     openChildFile,
     openInMainView,
-    projection.detailState?.state,
+    projection.detailState,
     projection.refreshDetail,
+    run,
     sendingConversationIds,
   ]);
 }

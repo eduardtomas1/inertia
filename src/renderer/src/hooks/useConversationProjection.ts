@@ -18,6 +18,7 @@ import type {
   TurnGitArtifact,
 } from "@shared/contracts";
 import {
+  archivedConversationShell,
   mergeConversationShell,
   resolveConversationDetail,
 } from "../utils/conversationDetail";
@@ -241,10 +242,21 @@ export function useConversationProjection({
     [conversationId, snapshotConversations],
   );
   const history = useConversationHistory({ conversationId, online: status === "online", detailState, setDetailState, request });
+  const archivedDetail = targetConversationId !== undefined
+    && !persistedConversation
+    && detailState?.state === "ready"
+    && detailState.conversationId === conversationId
+    && detailState.detail.conversation.archivedAt !== null
+    ? detailState.detail.conversation
+    : null;
+  const archivedShell = useMemo(
+    () => archivedDetail ? archivedConversationShell(archivedDetail) : null,
+    [archivedDetail],
+  );
   const conversation = useMemo(() => projectConversationTerminal(
-    persistedConversation,
+    persistedConversation ?? archivedShell,
     terminalProjections,
-  ), [persistedConversation, terminalProjections]);
+  ), [archivedShell, persistedConversation, terminalProjections]);
   conversationRef.current = conversation;
   useEffect(() => {
     if (enabled) return;

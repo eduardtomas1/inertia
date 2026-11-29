@@ -118,11 +118,35 @@ const approval = {
   detail: "npm test",
 } as unknown as AgentApprovalRequest;
 
-function setup(child: Partial<ConversationShell> = {}) {
+function readyDetail(conversation: ConversationShell): ServerEvent {
+  const { latestTurn: _turn, pendingApproval: _approval, pendingInput: _input, delegatedFrom: _from, ...plain } = conversation;
+  return {
+    type: "request.result",
+    requestId: "load",
+    result: {
+      kind: "conversation.detail",
+      conversationId: conversation.id,
+      state: "ready",
+      detail: {
+        conversation: plain,
+        agentTurns: [], turnGitArtifacts: [], messages: [], activities: [], subagents: [], reasonings: [],
+        usage: [], plans: [], goals: [], checkpoints: [], reviewSummaries: [], reviewStates: [], reviewNotes: [],
+      },
+    },
+  } as unknown as ServerEvent;
+}
+
+function setup(child: Partial<ConversationShell> = {}, options: { archived?: boolean } = {}) {
   const requests: CommandWithoutId[] = [];
   const sent: CommandWithoutId[] = [];
+  const archivedChild = shell(childId, "Fix Private Connect pairing", {
+    status: "completed",
+    archivedAt: "2026-11-29T09:00:00.000Z",
+    delegatedFrom: { parentConversationId: parentId },
+  });
   const request = vi.fn((command: CommandWithoutId): Promise<ServerEvent> => {
     requests.push(command);
+    if (options.archived && command.type === "conversation.detail.load") return Promise.resolve(readyDetail(archivedChild));
     return new Promise<ServerEvent>(() => undefined);
   });
   const sendCommand = vi.fn(async (command: CommandWithoutId): Promise<ServerEvent> => {
@@ -161,7 +185,9 @@ function setup(child: Partial<ConversationShell> = {}) {
       snapshotProjects: [project],
       settings: { ...defaultSettings },
       connection: {
-        snapshot: snapshot(child),
+        snapshot: options.archived
+          ? { ...snapshot(child), conversations: snapshot(child).conversations.filter(({ id }) => id !== childId) }
+          : snapshot(child),
         status: "online",
         subscribe: () => () => undefined,
         sendCommand,
@@ -319,6 +345,44 @@ describe("embedded delegated agent pane", () => {
     expect(chatProps.at(-1)!.sending).toBe(false);
     act(() => store.publish());
     expect(chatProps.at(-1)!.sending).toBe(true);
+  });
+
+  it("shows an archived child read-only with a way to restore it", async () => {
+    const { props, sent } = setup({}, { archived: true });
+    render(<DelegatedAgentPane {...props} />);
+    await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    const latest = chatProps.at(-1)!;
+    expect(latest.readOnlyBar).toBeTruthy();
+    expect(latest.conversation?.archivedAt).toBe("2026-11-29T09:00:00.000Z");
+    expect(latest.approvals).toEqual([]);
+    expect(latest.goal).toBeNull();
+    expect(latest.onForkCommand).toBeUndefined();
+    expect(latest.onQueueCommand).toBeUndefined();
+    const { unmount } = render(<>{latest.readOnlyBar}</>);
+    expect(screen.getByRole("status")).toHaveTextContent("This agent's chat is archived. Its transcript is read-only.");
+    fireEvent.click(screen.getByRole("button", { name: "Restore chat" }));
+    await waitFor(() => expect(sent).toContainEqual({
+      type: "conversation.unarchive",
+      payload: { conversationId: childId },
+      requestId: expect.any(String),
+    }));
+    unmount();
+  });
+
+  it("keeps a live child writable", async () => {
+    const { props } = setup();
+    render(<DelegatedAgentPane {...props} />);
+    await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    expect(chatProps.at(-1)!.readOnlyBar).toBeUndefined();
+  });
+
+  it("routes a descendant opened inside the child to the hosting parent's opener", async () => {
+    const { props, openDelegatedAgent } = setup();
+    render(<DelegatedAgentPane {...props} />);
+    await screen.findByRole("region", { name: "Chat Fix Private Connect pairing" });
+    const grandchild = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    act(() => { chatProps.at(-1)!.onOpenConversation?.(grandchild); });
+    expect(openDelegatedAgent).toHaveBeenCalledExactlyOnceWith(grandchild, "primary");
   });
 
   it("does not steal focus when a tab is restored", async () => {

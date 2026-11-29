@@ -1,4 +1,5 @@
-import { useEffect, useRef, useSyncExternalStore, type JSX } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from "react";
+import { Archive, ArchiveRestore } from "lucide-react";
 
 import { ChatWorkspace } from "../ChatWorkspace";
 import { CheckoutBranchControlProvider } from "../CheckoutBranchControl";
@@ -10,6 +11,28 @@ import { useDelegatedAgentScene } from "./useDelegatedAgentScene";
 import "./DelegatedAgentPane.css";
 
 const COMPOSER = 'textarea[aria-label="Message"]';
+
+function ArchivedAgentBar({ onRestore }: { onRestore: () => Promise<unknown> }): JSX.Element {
+  const [restoring, setRestoring] = useState(false);
+  return (
+    <div className="delegated-agent-read-only" role="status">
+      <Archive size={14} aria-hidden="true" />
+      <span>This agent's chat is archived. Its transcript is read-only.</span>
+      <button
+        type="button"
+        className="secondary-button"
+        disabled={restoring}
+        onClick={() => {
+          setRestoring(true);
+          void onRestore().catch(() => undefined).finally(() => setRestoring(false));
+        }}
+      >
+        <ArchiveRestore size={14} aria-hidden="true" />
+        <span>{restoring ? "Restoring…" : "Restore chat"}</span>
+      </button>
+    </div>
+  );
+}
 
 export function DelegatedAgentPane(props: DelegatedAgentPaneProps): JSX.Element {
   const host = useSyncExternalStore(props.host.subscribe, props.host.get);
@@ -38,7 +61,11 @@ export function DelegatedAgentPane(props: DelegatedAgentPaneProps): JSX.Element 
         <ConversationDetailState {...scene.detailState} embedded />
       ) : scene.chat ? (
         <CheckoutBranchControlProvider value={null}>
-          <ChatWorkspace {...scene.chat} embedded />
+          <ChatWorkspace
+            {...scene.chat}
+            embedded
+            readOnlyBar={scene.restoreArchived ? <ArchivedAgentBar onRestore={scene.restoreArchived} /> : undefined}
+          />
         </CheckoutBranchControlProvider>
       ) : (
         <div className="workspace-tool-loading" aria-busy="true">

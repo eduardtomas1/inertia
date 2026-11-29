@@ -2,6 +2,62 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.87 — 2026-11-29
+
+Delegated agents now live under the chat that started them, the way T3 Code
+handles subagents. They no longer fill the chat list: you see them in a chat
+details card and open them beside the chat in the right panel, each with its
+own composer.
+
+### Delegated agents
+
+- Chats an agent delegates to are no longer listed as separate chats. They stay
+  out of the sidebar, its search, shelves and counts, the Cmd+K palette,
+  message search, the `@` chat picker, the terminal resume picker and the
+  scheduled-task chat picker. Forks and chats an agent creates directly stay
+  listed.
+- When a delegated agent needs you, its parent chat says so: the parent's row
+  shows **Approval** or **Input**, even if it was already in Done. While a
+  delegated chat is open in the main view, the sidebar highlights its parent.
+- The new **chat details** card (header button, Cmd/Ctrl+Shift+B) shows the
+  chat's workspace, branch and agents. Running agents sit at the top, and
+  finished ones go under a collapsed **Previous agents** list with their
+  provider, status and how long they ran. Hover a row for its details and a
+  preview of its result, or right-click it to stop it, open it, or manage its
+  task.
+- **Delegated tasks**, at the end of the card, replaces the "Delegated work"
+  list above the transcript: continue with results, dismiss a result, cancel a
+  task or change whether the chat continues when it finishes.
+- Click an agent to open it as a tab in the right panel. Its transcript and
+  composer are its own, so you can send, steer, stop and answer it without
+  leaving the parent. Cmd/Ctrl-click opens it in the main view instead, and
+  **Settings → Chats → Open agents in** swaps the two.
+- An agent's own agents open as more tabs in the same panel. Archived agents
+  stay listed and open read-only, with **Restore chat**.
+- Chats pinned in split view and detached chat windows show their agents too.
+  A detached window can manage its tasks; opening an agent beside the chat
+  needs the main window.
+
+### Panels
+
+- The right panel can be maximized (Ctrl+Alt+E, ⌘⌥E on macOS), including in
+  stacked split view.
+- Shift-click selects a range of panel tabs to close together, and
+  Cmd/Ctrl+Shift+T reopens the last closed tab.
+
+### Private Connect and agents
+
+- Private Connect no longer lists delegated chats under a project-wide grant.
+  A delegated chat you shared directly stays listed.
+- `inertia_list_conversations` hides delegated chats unless asked for them.
+
+### Fixes
+
+- Cancelling an edit to a queued message right as a pasted file appeared could
+  leave that upload unreleased.
+- Switching chats with the details card docked no longer restores the
+  transcript scroll position at the wrong width.
+
 ## 0.0.86 — 2026-11-28
 
 Orchestrator V2: durable queues, forks with rollback and merge-back, managed

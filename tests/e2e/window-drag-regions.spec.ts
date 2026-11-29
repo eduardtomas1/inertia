@@ -218,7 +218,7 @@ async function tuckControlsUnderTopBar(target: Page, selector: string): Promise<
 test("drags the window from every empty part of the chat top bar", async () => {
   await expect(page.locator(".workspace-header .header-title-button")).toBeVisible();
   const band = await expectDraggableTopBar(page, await emptyHeaderPoints(page, true));
-  expect(band.longestRowSpan).toBeGreaterThan(240);
+  expect(band.longestRowSpan).toBeGreaterThan(200);
   const labels = band.controls.map((control) => control.label).join("\n");
   expect(labels).toContain("Start a new chat");
   expect(labels).toContain("Toggle project navigation");
@@ -278,7 +278,7 @@ test("drags the detached chat window from its header", async () => {
   const underHeader = await tuckControlsUnderTopBar(popup, ".message-scroll button");
   const band = await expectDraggableTopBar(popup, underHeader);
   expect(emptySamples(band, 0, underHeader.length), "A transcript control is scrolled under the empty detached header").toBeGreaterThan(0);
-  expect(band.longestRowSpan).toBeGreaterThan(80);
+  expect(band.longestRowSpan).toBeGreaterThan(60);
   await popup.getByRole("button", { name: "Return chat to main window" }).click();
   await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
 });

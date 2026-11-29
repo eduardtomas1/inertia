@@ -2,8 +2,9 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { DelegatedTasksManager } from "../../src/renderer/src/components/orchestration/delegation-panel";
 import {
-  DelegationLineagePanel,
+  DelegatedByBreadcrumb,
   DelegationSurfaceProvider,
 } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import type {
@@ -24,11 +25,8 @@ function delivery(action: "dismissed" | "sent", taskIds: string[]) {
 function panel(delegation: ConversationDelegation, overrides: Partial<DelegationSurface> = {}) {
   const run = vi.fn<DelegationCommandRunner>();
   const open = vi.fn<(conversationId: string) => boolean>(() => true);
-  render(<DelegationSurfaceProvider conversationId={PARENT_ID} delegation={delegation}
-    conversations={undefined} run={run} openConversation={open} {...overrides}>
-    <button type="button">Before</button>
-    <DelegationLineagePanel />
-  </DelegationSurfaceProvider>);
+  render(<DelegatedTasksManager surface={{ conversationId: PARENT_ID, delegation, conversations: undefined, run,
+    openConversation: open, ...overrides }} />);
   return { run, open };
 }
 
@@ -38,7 +36,7 @@ function row(title: string): HTMLElement {
 
 afterEach(cleanup);
 
-describe("delegated work lineage section", () => {
+describe("delegated tasks manager", () => {
   it("labels each task's status, work state and wake state", async () => {
     panel(parentDelegation([
       summary(1),
@@ -48,8 +46,7 @@ describe("delegated work lineage section", () => {
       finished(5, { delivery: { state: "delivered", generation: 1 } }),
       finished(6, { status: "failed", delivery: { state: "disposed", generation: 1 } }),
     ]));
-    const section = await screen.findByRole("region", { name: "Delegated work" });
-    expect(within(section).getByText("3 working · 1 ready")).toBeTruthy();
+    const section = await screen.findByRole("region", { name: "Delegated tasks" });
     const chip = (title: string) => row(title).querySelector(".delegation-chip")?.textContent;
     expect(chip("Task 1")).toBe("Working");
     expect(chip("Task 2")).toBe("Waiting for its own agents");
@@ -78,7 +75,7 @@ describe("delegated work lineage section", () => {
       summary(3, { needsAction: null }),
       finished(4),
     ]), { conversations: needsInput });
-    await screen.findByRole("region", { name: "Delegated work" });
+    await screen.findByRole("region", { name: "Delegated tasks" });
     const chip = (title: string) => row(title).querySelector(".delegation-chip");
     expect(chip("Task 1")).toHaveTextContent("Needs your answer");
     expect(chip("Task 1")).toHaveAttribute("data-tone", "attention");
@@ -141,9 +138,8 @@ describe("delegated work lineage section", () => {
       finished(1, { wakeArmed: false, delivery: { state: "disposed", generation: 1 } }),
       finished(2, { delivery: { state: "delivered", generation: 1 } }),
     ]));
-    const section = await screen.findByRole("region", { name: "Delegated work" });
+    const section = await screen.findByRole("region", { name: "Delegated tasks" });
     expect(row("Task 1").querySelector(".delegation-chip")).toHaveTextContent("Dismissed");
-    expect(within(section).queryByText(/ready/u)).toBeNull();
     run.mockResolvedValueOnce(delivery("sent", [taskId(1)]));
     await userEvent.setup().click(within(section).getByRole("button", { name: "Continue with results" }));
     expect(run).toHaveBeenLastCalledWith(`delegation.delivery.send:${PARENT_ID}`, { type: "delegation.delivery.send",
@@ -151,7 +147,7 @@ describe("delegated work lineage section", () => {
     expect((await screen.findByRole("status")).textContent).toBe("Sent 1 result to this chat.");
     cleanup();
     panel(parentDelegation([finished(3, { delivery: { state: "delivered", generation: 1 } })]));
-    await screen.findByRole("region", { name: "Delegated work" });
+    await screen.findByRole("region", { name: "Delegated tasks" });
     expect(screen.queryByRole("button", { name: "Continue with results" })).toBeNull();
   });
 
@@ -159,7 +155,7 @@ describe("delegated work lineage section", () => {
     const { run } = panel(parentDelegation([summary(1), summary(2, { completionWake: "never", wakeArmed: false }),
       finished(3, { delivery: { state: "delivered", generation: 1 } })]));
     const user = userEvent.setup();
-    await screen.findByRole("region", { name: "Delegated work" });
+    await screen.findByRole("region", { name: "Delegated tasks" });
     expect(within(row("Task 2")).queryByRole("checkbox")).toBeNull();
     expect(within(row("Task 3")).queryByRole("checkbox")).toBeNull();
     const toggle = within(row("Task 1")).getByRole("checkbox", { name: "Continue this chat when it finishes" });
@@ -202,35 +198,34 @@ describe("delegated work lineage section", () => {
     const open = vi.fn(() => true);
     const chats = [{ id: childId(1), title: "Child chat 1", status: "needs-input" }];
     render(<DelegationSurfaceProvider conversationId={childId(1)} delegation={delegation}
-      conversations={chats} run={undefined} openConversation={open}><DelegationLineagePanel /></DelegationSurfaceProvider>);
+      conversations={chats} run={undefined} openConversation={open}><DelegatedByBreadcrumb /></DelegationSurfaceProvider>);
     const crumb = await screen.findByRole("navigation", { name: "Delegation lineage" });
     expect(crumb).toHaveTextContent("Delegated by Release parser plan · Waiting for its own agents");
     await userEvent.setup().click(within(crumb).getByRole("button", { name: "Open parent chat Release parser plan" }));
     expect(open).toHaveBeenCalledWith(PARENT_ID);
-    expect(screen.queryByRole("region", { name: "Delegated work" })).toBeNull();
   });
 
   it("keeps one row per task when a reconnect replays tasks or delivers a new generation", async () => {
     const run = vi.fn<DelegationCommandRunner>();
-    const surface = (delegation: ConversationDelegation) => <DelegationSurfaceProvider conversationId={PARENT_ID}
-      delegation={delegation} conversations={undefined} run={run} openConversation={undefined}>
-      <DelegationLineagePanel />
-    </DelegationSurfaceProvider>;
+    const surface = (delegation: ConversationDelegation) => <DelegatedTasksManager surface={{ conversationId: PARENT_ID,
+      delegation, conversations: undefined, run, openConversation: undefined }} />;
     const view = render(surface(parentDelegation([summary(1), summary(2), summary(1)],
       { generation: 1, phase: "queued", taskIds: [] })));
-    const section = await screen.findByRole("region", { name: "Delegated work" });
+    const section = await screen.findByRole("region", { name: "Delegated tasks" });
     expect(within(section).getAllByRole("listitem")).toHaveLength(2);
     view.rerender(surface(parentDelegation([finished(1, { updatedAt: "2026-10-31T11:00:00.000Z",
       delivery: { state: "delivered", generation: 2 } }), finished(2, { delivery: { state: "delivered", generation: 2 } }),
     summary(1)], { generation: 2, phase: "dispatched", taskIds: [taskId(1), taskId(2)] })));
-    const rows = within(screen.getByRole("region", { name: "Delegated work" })).getAllByRole("listitem");
+    const rows = within(screen.getByRole("region", { name: "Delegated tasks" })).getAllByRole("listitem");
     expect(rows.map((item) => item.dataset.taskId)).toEqual([taskId(2), taskId(1)]);
     expect(rows.map((item) => item.querySelector(".delegation-chip")?.textContent)).toEqual(["Delivered", "Delivered"]);
   });
 
-  it("renders nothing without delegated work", () => {
+  it("renders nothing without delegated tasks or a delegating parent", () => {
     panel(conversationDelegationSchema.parse({ asParent: { tasks: [], totalTasks: 0, mailbox: null }, asChild: null }));
-    expect(screen.queryByRole("region", { name: "Delegated work" })).toBeNull();
+    expect(document.body.querySelector(".delegation-panel")).toBeNull();
+    render(<DelegationSurfaceProvider conversationId={PARENT_ID} delegation={parentDelegation([summary(1)])}
+      conversations={undefined} run={undefined} openConversation={undefined}><DelegatedByBreadcrumb /></DelegationSurfaceProvider>);
     expect(screen.queryByRole("navigation", { name: "Delegation lineage" })).toBeNull();
   });
 });

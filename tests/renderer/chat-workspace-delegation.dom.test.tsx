@@ -165,7 +165,7 @@ describe("delegation in the chat transcript", () => {
     />);
     const breadcrumb = await screen.findByRole("navigation", { name: "Delegation lineage" });
     expect(breadcrumb).toHaveTextContent("Delegated by");
-    expect(screen.queryByRole("region", { name: "Delegated work" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Delegated tasks" })).toBeNull();
     expect(screen.queryByText("Grandchild task")).toBeNull();
     expect(openerProps.at(-1)).toEqual({ value: openAgent });
   });

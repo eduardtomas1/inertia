@@ -31,9 +31,6 @@
   font-size: var(--text-sm);
 }
 .delegation-panel-heading { display: flex; min-height: var(--control-height-small); flex-wrap: wrap; align-items: center; gap: 8px; }
-.delegation-panel-heading > svg { color: var(--text-faint); }
-.delegation-panel-heading > h2 { margin: 0; color: var(--text); font-size: var(--text-sm); font-weight: 500; }
-.delegation-panel-count { color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .delegation-continue { margin: -2px -8px -2px auto; }
 .delegation-panel-note { margin: 6px 0; font-size: var(--text-xs); }
 .delegation-tasks { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }

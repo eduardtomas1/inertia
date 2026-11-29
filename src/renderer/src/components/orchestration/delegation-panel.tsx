@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { CornerUpLeft, ExternalLink, Send, Split, X } from "lucide-react";
+import { CornerUpLeft, ExternalLink, Send, X } from "lucide-react";
 import type { DelegatedTaskSummary } from "@shared/orchestration-delegation";
 import {
   canRunDelegatedCommand,
@@ -39,7 +39,7 @@ function OpenChat({ surface, conversationId, label, onMissing }: {
   </button>;
 }
 
-function ChildBreadcrumb({ surface }: { surface: DelegationSurface }) {
+export function DelegatedByBreadcrumbView({ surface }: { surface: DelegationSurface }) {
   const asChild = surface.delegation?.asChild;
   const [error, setError] = useState<string | null>(null);
   if (!asChild) return null;
@@ -240,8 +240,7 @@ function TaskRow({ surface, task }: { surface: DelegationSurface; task: Delegate
   </li>;
 }
 
-function ParentPanel({ surface, variant = "panel" }: { surface: DelegationSurface; variant?: "panel" | "card" }) {
-  const headingId = useId();
+export function DelegatedTasksManager({ surface }: { surface: DelegationSurface }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -250,10 +249,8 @@ function ParentPanel({ surface, variant = "panel" }: { surface: DelegationSurfac
   const asParent = surface.delegation?.asParent;
   const ready = tasks.filter(isDeliverable).length;
   const resendable = tasks.some((task) => task.status !== "running" && task.resultTurnId !== null && task.delivery.state === "disposed");
-  const running = tasks.filter(({ status: taskStatus }) => taskStatus === "running").length;
   const queued = asParent?.mailbox?.phase === "queued" && asParent.mailbox.taskIds.length > 0;
   const omitted = Math.max(0, (asParent?.totalTasks ?? tasks.length) - tasks.length);
-  const counts = [running && `${running} working`, ready && `${ready} ready`].filter(Boolean).join(" · ");
   const continueWithResults = async () => {
     if (busy) return;
     setBusy(true); setError(null); setStatus(null);
@@ -270,15 +267,8 @@ function ParentPanel({ surface, variant = "panel" }: { surface: DelegationSurfac
     disabled={busy} onClick={() => { void continueWithResults(); }}>
     <Send size={14} aria-hidden="true" /><span>{busy ? "Sending…" : "Continue with results"}</span>
   </button>;
-  const card = variant === "card";
-  return <section className={card ? "delegation-panel is-card" : "delegation-panel"}
-    {...(card ? { "aria-label": "Delegated tasks" } : { "aria-labelledby": headingId })}>
-    {card ? continueButton && <div className="delegation-panel-heading">{continueButton}</div> : <header className="delegation-panel-heading">
-      <Split size={16} aria-hidden="true" />
-      <h2 id={headingId}>Delegated work</h2>
-      {counts && <span className="delegation-panel-count">{counts}</span>}
-      {continueButton}
-    </header>}
+  return <section className="delegation-panel is-card" aria-label="Delegated tasks">
+    {continueButton && <div className="delegation-panel-heading">{continueButton}</div>}
     {queued && <p className="delegation-panel-note">Finished results are queued to continue this chat.</p>}
     {status && <p role="status" className="delegation-panel-note">{status}</p>}
     {error && <p role="alert" className="delegation-notice">{error}</p>}
@@ -287,16 +277,4 @@ function ParentPanel({ surface, variant = "panel" }: { surface: DelegationSurfac
     </ul>
     {omitted > 0 && <p className="delegation-panel-note">{omitted} older {omitted === 1 ? "task is" : "tasks are"} not shown.</p>}
   </section>;
-}
-
-export function DelegatedTasksManager({ surface }: { surface: DelegationSurface }) {
-  return <ParentPanel surface={surface} variant="card" />;
-}
-
-export function DelegatedByBreadcrumbView({ surface }: { surface: DelegationSurface }) {
-  return <ChildBreadcrumb surface={surface} />;
-}
-
-export function DelegationLineage({ surface }: { surface: DelegationSurface }) {
-  return <><ChildBreadcrumb surface={surface} /><ParentPanel surface={surface} /></>;
 }

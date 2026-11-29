@@ -7,7 +7,6 @@ import { setDelegatedAgentOpenTarget } from "../../src/renderer/src/components/o
 import type { OpenDelegatedAgent } from "../../src/renderer/src/components/orchestration/delegated-agents-contract";
 import {
   DelegatedByBreadcrumb,
-  DelegationLineagePanel,
   DelegationSurfaceProvider,
 } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import type { ChatMessage } from "../../src/shared/contracts";
@@ -86,9 +85,7 @@ describe("delegated-by breadcrumb", () => {
     view.rerender(<DelegationSurfaceProvider conversationId={PARENT_ID} delegation={parentDelegation([finished(1)])}
       conversations={undefined} run={undefined} openConversation={openConversation}>
       <DelegatedByBreadcrumb />
-      <DelegationLineagePanel />
     </DelegationSurfaceProvider>);
     await waitFor(() => expect(screen.queryByRole("navigation", { name: "Delegation lineage" })).toBeNull());
-    expect(await screen.findByRole("region", { name: "Delegated work" })).toBeInTheDocument();
   });
 });

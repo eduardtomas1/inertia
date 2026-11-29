@@ -388,6 +388,41 @@ describe("docked chat details card", () => {
     act(() => { window.dispatchEvent(new Event("resize")); });
     expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("0px");
   });
+
+  it("ends the popover above the primary chat's composer in split view", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("composer-region")) return rect(0, 310, 720, 490);
+      if (this.classList.contains("workspace-frame")) return rect(0, 0, 1440, 800);
+      if (this.classList.contains("workspace-header")) return rect(0, 0, 1200, 48);
+      if (this.classList.contains("conversation-pane-chat") || this.classList.contains("chat-workspace")) return rect(0, 48, 720, 390);
+      return rect(0, 0, 0, 0);
+    });
+    render(
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props()} />
+        <div className="workspace-body">
+          <main className="conversation-split-view">
+            <section className="conversation-split-pane is-primary-position" id="primary-conversation-pane">
+              <div className="conversation-split-content">
+                <div className="conversation-pane-workspace" data-pane-owner="primary">
+                  <div className="conversation-pane-chat">
+                    <main className="chat-workspace">
+                      <div className="message-scroll" />
+                      <div className="composer-region" />
+                    </main>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </main>
+        </div>
+      </div>,
+    );
+    await user.click(await toggleButton());
+    const card = screen.getByRole("dialog", { name: "Chat details" });
+    expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("246px");
+  });
 });
 
 function gitStatus(overrides: Partial<GitStatusSnapshot> = {}): GitStatusSnapshot {

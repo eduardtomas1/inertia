@@ -41,6 +41,13 @@ function composerRegion(surface: HTMLElement | null): HTMLElement | null {
   return surface?.querySelector<HTMLElement>(":scope > .composer-region") ?? null;
 }
 
+function headerComposer(header: HTMLElement, surface: HTMLElement | null): HTMLElement | null {
+  const splitChat = surface ? null : header.parentElement?.querySelector<HTMLElement>(
+    ":scope > .workspace-body [data-pane-owner=\"primary\"] > .conversation-pane-chat",
+  ) ?? null;
+  return composerRegion(surface ?? chatSurface(splitChat));
+}
+
 function pixels(value: string | undefined): number {
   const parsed = Number.parseFloat(value ?? "");
   return Number.isFinite(parsed) ? parsed : 0;
@@ -70,7 +77,7 @@ export function measureChatDetailsPlacement(header: HTMLElement, viewportHeight:
       maxHeight: surfaceBox.height - CHAT_DETAILS_CARD_GAP * 2,
     };
   }
-  const composerTop = composerRegion(surface)?.getBoundingClientRect().top ?? viewportHeight;
+  const composerTop = headerComposer(header, surface)?.getBoundingClientRect().top ?? viewportHeight;
   const bottom = Math.min(viewportHeight, composerTop) - POPOVER_OFFSET;
   return {
     mode,
@@ -149,7 +156,7 @@ export function useChatDetailsPlacement(
         }
         observedSurface = surface;
       }
-      const composer = composerRegion(surface);
+      const composer = headerComposer(header, surface);
       if (composer !== observedComposer) {
         if (observedComposer) resizeObserver?.unobserve(observedComposer);
         if (composer) resizeObserver?.observe(composer);

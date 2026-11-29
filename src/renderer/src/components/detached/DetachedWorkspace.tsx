@@ -81,7 +81,12 @@ export function DetachedWorkspace({
     refresh: documentPresence,
   });
   const openInMain = handoff.openInMain;
-  const delegatedAgents = useDetachedChatDetails(connection.snapshot?.conversations, projection.detail?.delegation, openInMain);
+  const delegatedAgents = useDetachedChatDetails(
+    connection.snapshot?.conversations,
+    projection.detail?.delegation,
+    scene.chat.onDelegationCommand,
+    openInMain,
+  );
   const openUsageLimits = useCallback(
     () => openInMain({ kind: "usage-limits" }),
     [openInMain],

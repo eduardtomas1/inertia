@@ -39,7 +39,7 @@ function paneInput(overrides: Partial<PaneDelegatedAgentsInput> = {}) {
 }
 
 describe("chat details source for the header card", () => {
-  it("hands the card the snapshot shells, the delegation, the task runner and the pane's own opener", () => {
+  it("hands the card the snapshot shells, the delegation, the task runner and the pane's own opener, with every command allowed", () => {
     const delegation = { asParent: null, asChild: null };
     const run = vi.fn();
     const { input, openInMainView, panel } = paneInput({ delegation, run } as never);
@@ -50,6 +50,7 @@ describe("chat details source for the header card", () => {
     expect(details.delegation).toBe(delegation);
     expect(details.run).toBe(run);
     expect(details.panelUnavailableReason).toBeUndefined();
+    expect(details.allowedDelegationCommands).toBeUndefined();
     expect(hook.result.current.opener.openAgent).toBe(hook.result.current.openDelegatedAgent);
     act(() => { details.openAgent(child, "primary"); });
     expect(panel().activeSurfaceId).toBe(delegatedAgentSurface(child));
@@ -73,13 +74,20 @@ describe("chat details source for the header card", () => {
     setDelegatedAgentOpenTarget("panel");
   });
 
-  it("gives a detached window a card that opens chats in the main window and no side panel", () => {
+  it("gives a detached window a card that opens chats in the main window and only the task commands it may send", () => {
     const openInMain = vi.fn();
+    const run = vi.fn();
     const delegation = { asParent: null, asChild: null } as never;
-    const hook = renderHook(() => useDetachedChatDetails(conversations, delegation, openInMain));
+    const hook = renderHook(() => useDetachedChatDetails(conversations, delegation, run, openInMain));
     const { details, opener } = hook.result.current;
-    expect(details).toMatchObject({ conversations, delegation, panelUnavailableReason: DETACHED_PANEL_UNAVAILABLE_REASON });
-    expect(details?.run).toBeUndefined();
+    expect(details).toMatchObject({ conversations, delegation, run, panelUnavailableReason: DETACHED_PANEL_UNAVAILABLE_REASON });
+    expect(details?.allowedDelegationCommands).toEqual([
+      "delegation.task.read",
+      "delegation.task.cancel",
+      "delegation.delivery.send",
+      "delegation.delivery.dismiss",
+      "delegation.wake.set",
+    ]);
     expect(opener.panelUnavailableReason).toBe("Open this chat in the main window to open its agents in the side panel.");
     details!.openAgent(child, "main");
     opener.openAgent(child, "main");
@@ -87,6 +95,6 @@ describe("chat details source for the header card", () => {
       [{ kind: "conversation", conversationId: child }],
       [{ kind: "conversation", conversationId: child }],
     ]);
-    expect(renderHook(() => useDetachedChatDetails(undefined, null, openInMain)).result.current.details).toBeNull();
+    expect(renderHook(() => useDetachedChatDetails(undefined, null, run, openInMain)).result.current.details).toBeNull();
   });
 });

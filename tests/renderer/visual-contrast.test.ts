@@ -434,9 +434,13 @@ describe("glass surfaces", () => {
   });
 
   it("backs every fill row inside a glass layer with the solid raised surface at the shared ink weights", () => {
-    const rules = parseCssRules([css, readRendererCss("components/TasksView.css")].join("\n"))
+    const rules = parseCssRules([
+      css,
+      readRendererCss("components/TasksView.css"),
+      readRendererCss("components/workspace-header/details/ChatDetailsCard.css"),
+    ].join("\n"))
       .filter(({ context, declarations }) => context === "@supports (backdrop-filter: blur(1px))" && declarations.has("backdrop-filter"));
-    expect(rules.map(({ selectors }) => selectors[0]!.startsWith(":where(") ? ":where()" : selectors[0])).toEqual([":where()", ".tasks-toast"]);
+    expect(rules.map(({ selectors }) => selectors[0]!.startsWith(":where(") ? ":where()" : selectors[0])).toEqual([":where()", ".tasks-toast", ".chat-details-card"]);
     const root = tokenDeclarations(cssBlock(":root"));
     for (const fill of ["fill", "fill-strong"] as const) {
       expect(root.get(`${fill}-raised`), `--${fill}-raised`)

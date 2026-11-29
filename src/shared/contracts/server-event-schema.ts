@@ -47,6 +47,7 @@ import { duoResultValidators } from "./duo-results-schema";
 import { scheduledTaskRunSchema, scheduledTaskSchema, MAX_SCHEDULED_TASKS_TOTAL, MAX_SCHEDULED_TASK_RUN_HISTORY } from "../scheduled-tasks";
 import { syncCursor } from "./server-event-discriminants";
 import { record, stringField, nonemptyStringField, nullableStringField, booleanField, numberField, integerField, integerFieldAtLeast, nullableNumberField, optionalStringField, optionalNullableStringField, optionalBooleanField, oneOf, recordWithStrings, arrayOf, type UnknownRecord } from "./server-event-fields";
+import { MAX_ARCHIVED_DELEGATED_CHILDREN } from "../archived-delegated-children";
 const UTF8_ENCODER = new TextEncoder(); const PROVIDER_IDS = ["codex", "claude", "cursor", "kimi", "opencode", "antigravity", "grok", "pi"] as const; const USAGE_SCOPES = ["thread", "session", "run"] as const; const ACCESS_MODES = ["supervised", "auto-edit", "full"] as const; const WORKSPACE_RELATIONS = ["same-workspace", "different-workspace"] as const; const PROJECT_GROUPING = ["repository", "repository-path", "separate"] as const; const PATCH_STATES = ["none", "available", "truncated", "expired", "failed"] as const; const COMPLETENESS = ["complete", "truncated", "partial", "unavailable"] as const; const INTERACTION_MODES = ["build", "plan"] as const;
 const utf8Length = (value: string): number => UTF8_ENCODER.encode(value).byteLength;
 function providerId(value: UnknownRecord, key: string): boolean {
@@ -342,6 +343,8 @@ function appSnapshot(value: unknown): boolean {
     && arrayOf(value.projects, project)
     && arrayOf(value.conversations, conversationShell)
     && (value.archivedConversationRefs === undefined || arrayOf(value.archivedConversationRefs, archivedConversationRef))
+    && (value.archivedDelegatedChildren === undefined || (arrayOf(value.archivedDelegatedChildren, archivedDelegatedChild)
+      && (value.archivedDelegatedChildren as unknown[]).length <= MAX_ARCHIVED_DELEGATED_CHILDREN))
     && (value.archivedConversationCount === undefined || integerFieldAtLeast(value, "archivedConversationCount"))
     && arrayOf(value.runs, workspaceRun)
     && arrayOf(value.providers, providerInfo)
@@ -406,6 +409,16 @@ function activityDetailPatch(value: unknown): boolean {
 
 function archivedConversationRef(value: unknown): boolean {
   return recordWithStrings(value, "id", "projectId", "title", "archivedAt") && providerId(value, "providerId");
+}
+
+function archivedDelegatedChild(value: unknown): boolean {
+  if (!recordWithStrings(value, "id", "projectId", "title", "createdAt", "archivedAt") || !providerId(value, "providerId")) return false;
+  const turn = value.latestTurn;
+  return nullableStringField(value, "modelLabel")
+    && record(value.delegatedFrom) && nonemptyStringField(value.delegatedFrom, "parentConversationId")
+    && value.delegatedFrom.parentConversationId !== value.id
+    && (turn === null || (record(turn) && oneOf(turn, "status", AGENT_TURN_STATUSES)
+      && nullableStringField(turn, "startedAt") && nullableStringField(turn, "completedAt")));
 }
 
 function archivedConversationsPage(value: UnknownRecord): boolean {

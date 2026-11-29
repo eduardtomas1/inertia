@@ -1,6 +1,7 @@
 import type {
   AppSnapshot,
   ArchivedConversationRef,
+  ArchivedDelegatedChild,
   ConversationShell,
   Project,
   ConversationDetail,
@@ -92,6 +93,11 @@ import {
   buildActivityPreviewQuery,
   type ProjectedActivityRow,
 } from "./activity-detail-preview";
+import {
+  archivedDelegatedChildFromShell,
+  compareArchivedDelegatedChildren,
+  MAX_ARCHIVED_DELEGATED_CHILDREN,
+} from "../../shared/archived-delegated-children";
 
 type ConversationShellRow = ConversationRow & { has_history: number; delegated_parent_id?: string | null };
 type UsageLimitedTurnRow = AgentTurnRow & { usage_limited: number; failure_kind: string | null };
@@ -224,6 +230,7 @@ export class SnapshotRepository {
       projects: this.projects(),
       conversations: this.conversationShells("conversations.archived_at IS NULL OR conversations.id = ?", [state.active_conversation_id ?? ""]),
       archivedConversationRefs: this.referencedArchivedConversations(state.active_conversation_id),
+      archivedDelegatedChildren: this.archivedDelegatedChildren(state.active_conversation_id),
       archivedConversationCount: this.archivedConversationCount(),
       runs: (cachedStatement(
         this.context.database,
@@ -300,6 +307,22 @@ export class SnapshotRepository {
     if (!row) return null;
     return { kind: "activity.detail", conversationId: row.conversation_id, activityId: row.id, turnId: row.turn_id,
       detail: row.detail === null ? null : row.detail.slice(0, MAX_ACTIVITY_DETAIL_READ_CHARS) };
+  }
+
+  private archivedDelegatedChildren(activeConversationId: string | null): ArchivedDelegatedChild[] {
+    const ids = cachedStatement(this.context.database, `
+      SELECT child_conversation_id AS id,
+        (SELECT archived_at FROM conversations WHERE conversations.id = delegated_tasks.child_conversation_id) AS archived_at
+      FROM delegated_tasks
+      GROUP BY child_conversation_id
+      HAVING archived_at IS NOT NULL AND id <> ?
+      ORDER BY archived_at DESC, id ASC
+      LIMIT ?
+    `).pluck().all(activeConversationId ?? "", MAX_ARCHIVED_DELEGATED_CHILDREN) as string[];
+    if (ids.length === 0) return [];
+    return this.conversationShells("conversations.id IN (SELECT value FROM json_each(?))", [JSON.stringify(ids)])
+      .flatMap((shell) => archivedDelegatedChildFromShell(shell) ?? [])
+      .sort(compareArchivedDelegatedChildren);
   }
 
   private archivedConversationCount(): number {

@@ -158,6 +158,10 @@ export function projectDetachedChatSnapshot(
         .filter((candidate) => delegatedChildOf(candidate, conversationId) && candidate.projectId === conversation.projectId)
         .map(detachedChildShell)]
       : [],
+    ...(conversation && snapshot.archivedDelegatedChildren ? {
+      archivedDelegatedChildren: snapshot.archivedDelegatedChildren.filter((child) =>
+        child.delegatedFrom.parentConversationId === conversationId && child.projectId === conversation.projectId),
+    } : {}),
     runs: snapshot.runs.filter(
       (run) => run.conversationId === conversationId,
     ),

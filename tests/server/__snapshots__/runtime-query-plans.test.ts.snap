@@ -81,6 +81,18 @@ exports[`hot query plans on a seeded runtime database > snapshots every app snap
     ],
   },
   {
+    "query": "SELECT child_conversation_id AS id, (SELECT archived_at FROM conversations WHERE conversations.id = delegated_tasks.child_conversation_id) AS archived_at FROM d…",
+    "withStatistics": "same",
+    "withoutStatistics": [
+      "SCAN delegated_tasks USING COVERING INDEX delegated_tasks_child_status_idx",
+      "CORRELATED SCALAR SUBQUERY 1",
+      "SEARCH conversations USING INDEX sqlite_autoindex_conversations_1 (id=?)",
+      "CORRELATED SCALAR SUBQUERY 1",
+      "SEARCH conversations USING INDEX sqlite_autoindex_conversations_1 (id=?)",
+      "USE TEMP B-TREE FOR ORDER BY",
+    ],
+  },
+  {
     "query": "SELECT COUNT(*) AS count FROM conversations WHERE archived_at IS NOT NULL",
     "withStatistics": "same",
     "withoutStatistics": [

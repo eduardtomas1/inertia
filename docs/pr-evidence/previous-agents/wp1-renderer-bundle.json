@@ -87,5 +87,31 @@
         "withinCap": true
       }
     }
+  },
+  "archivedDelegatedChildren": {
+    "baseline": "dedd1ff1",
+    "after": "b061db40",
+    "platform": "Linux x64 (Ubuntu), Node 22.23.2, the same node_modules for both builds",
+    "note": "Measured from builds of this branch with and without the archived delegated children change. The bytes are the archivedDelegatedChildren snapshot validator and coherence check, the shell-event projection that moves a child in and out of the list on archive and restore, and the shared converter. All of them run on first load in both the main and the detached window, so none can be deferred. Each exceeded cap rises by exactly its measured delta.",
+    "measurements": {
+      "mainWorkbenchFirstLoadJavaScript": {
+        "baselineBytes": 1025169,
+        "afterBytes": 1026107,
+        "deltaFromBaselineBytes": 938,
+        "capChangeBytes": 938
+      },
+      "detachedChatFirstLoadJavaScript": {
+        "baselineBytes": 899928,
+        "afterBytes": 900866,
+        "deltaFromBaselineBytes": 938,
+        "capChangeBytes": 938
+      },
+      "coreJavaScript": {
+        "baselineBytes": 2878866,
+        "afterBytes": 2880382,
+        "deltaFromBaselineBytes": 1516,
+        "capChangeBytes": 1516
+      }
+    }
   }
 }

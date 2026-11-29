@@ -56,6 +56,7 @@ export function createDelegationRuntime(dependencies: DelegationRuntimeDependenc
         dependencies.broadcast({ type: "conversation.detail.invalidated", conversationId });
       }
     },
+    lineageChanged: (childConversationId) => dependencies.broadcastConversationShell?.(childConversationId),
     automaticWakes: () => store.appSettings().delegationAutomaticWakes,
     ...(dependencies.pollMs === undefined ? {} : { pollMs: dependencies.pollMs }),
   });

@@ -54,6 +54,7 @@ import type {
 } from "./rows";
 import type { RuntimeStoreSnapshot } from "./types";
 import { CONVERSATION_HAS_HISTORY_SQL } from "./conversation-provider-policy";
+import { CONVERSATION_DELEGATED_PARENT_SQL } from "./conversation-lineage";
 import { MAX_CONVERSATION_HISTORY_BYTES, type ConversationHistoryRequest } from "../../shared/conversation-history";
 import {
   conversationStoredBytes,
@@ -92,7 +93,7 @@ import {
   type ProjectedActivityRow,
 } from "./activity-detail-preview";
 
-type ConversationShellRow = ConversationRow & { has_history: number };
+type ConversationShellRow = ConversationRow & { has_history: number; delegated_parent_id?: string | null };
 type UsageLimitedTurnRow = AgentTurnRow & { usage_limited: number; failure_kind: string | null };
 const TURN_USAGE_LIMITED_SQL = "EXISTS (SELECT 1 FROM usage_limited_turns WHERE usage_limited_turns.turn_id = agent_turns.id)";
 const TURN_FAILURE_KIND_SQL = "(SELECT failure_kind FROM turn_failure_kinds WHERE turn_failure_kinds.turn_id = agent_turns.id)";
@@ -341,7 +342,8 @@ export class SnapshotRepository {
         .map((row) => [row.conversation_id, latestTurnSummaryFromRow(row)] as const),
     );
     return (cachedStatement(this.context.database, `
-      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
+      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history,
+        ${CONVERSATION_DELEGATED_PARENT_SQL} AS delegated_parent_id
       FROM conversations WHERE ${where} ORDER BY updated_at DESC, id ASC
     `).all(...parameters) as ConversationShellRow[]).map((row) =>
       conversationShellFromRow(row, latestTurns.get(row.id) ?? null));
@@ -349,7 +351,8 @@ export class SnapshotRepository {
 
   private conversationRow(conversationId: string): ConversationShellRow | undefined {
     return cachedStatement(this.context.database, `
-      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
+      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history,
+        ${CONVERSATION_DELEGATED_PARENT_SQL} AS delegated_parent_id
       FROM conversations WHERE id = ?
     `).get(conversationId) as ConversationShellRow | undefined;
   }

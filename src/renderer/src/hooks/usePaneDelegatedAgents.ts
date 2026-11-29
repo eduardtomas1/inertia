@@ -17,6 +17,7 @@ import { requestDelegatedAgentComposerFocus } from "../components/delegated-agen
 import type { DelegatedAgentTabShell } from "../components/delegated-agents/delegatedAgentTabs";
 import type { SplitPaneOwner } from "../utils/splitLayout";
 import { useDelegatedAgentOpener, type DelegatedAgentOpener } from "./useDelegatedAgentOpener";
+import { useDelegatedAgentTabVerifier } from "./useDelegatedAgentTabVerifier";
 import type { WorkspacePanelActions } from "./useWorkspaceLayout";
 
 const NO_CHILD_IDS: readonly string[] = [];
@@ -80,6 +81,17 @@ export function usePaneDelegatedAgents({
   const dropDelegatedAgent = useCallback((childConversationId: string) => {
     updatePanel((current) => retainDelegatedAgentPanelSurfaces(current, (childId) => childId !== childConversationId));
   }, [updatePanel]);
+  const isKnown = useCallback((childConversationId: string) =>
+    Boolean(conversations?.some(({ id }) => id === childConversationId))
+      || archivedConversations.some(({ id }) => id === childConversationId),
+  [archivedConversations, conversations]);
+  const verified = useDelegatedAgentTabVerifier({
+    panel: layout.panel,
+    isKnown,
+    request: shared.request,
+    online: shared.connection.status === "online" && conversations !== undefined,
+    drop: dropDelegatedAgent,
+  });
   const hostValue = useMemo(
     () => ({ shared, hostTools, visible, openDelegatedAgent, dropDelegatedAgent }),
     [dropDelegatedAgent, hostTools, openDelegatedAgent, shared, visible],
@@ -100,8 +112,9 @@ export function usePaneDelegatedAgents({
   const resolve = useCallback((childConversationId: string): DelegatedAgentTabShell | null =>
     conversations?.find(({ id }) => id === childConversationId)
       ?? archivedConversations.find(({ id }) => id === childConversationId)
+      ?? verified.get(childConversationId)
       ?? null,
-  [archivedConversations, conversations]);
+  [archivedConversations, conversations, verified]);
   const decorateTools = useCallback((tools: WorkspaceToolScene | null) => withDelegatedAgentTools(tools, {
     activeAgentId,
     agents: { resolve, onActivate, onOpenInMainView },

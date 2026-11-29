@@ -26,7 +26,7 @@ function paneInput(overrides: Partial<PaneDelegatedAgentsInput> = {}) {
     delegation: null,
     panelAvailable: true,
     visible: true,
-    shared: {},
+    shared: { connection: { status: "online" }, request: vi.fn(async () => ({ type: "request.ok" })) },
     hostTools: { openTurnDiff: vi.fn(), compareTurnArtifacts: vi.fn(), openTurnFile: vi.fn() },
     openInMainView,
     ...overrides,

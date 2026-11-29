@@ -23,7 +23,7 @@ function keepsFocusRequest(target: Element, request: PendingFocus): boolean {
   if (target === request.origin) return true;
   if (request.originScope?.isConnected && request.originScope.contains(target)) return true;
   return Boolean(target.closest(`[data-panel-host="${request.host}"]`)
-    || target.closest(`[data-delegated-agent-pane="${request.childConversationId}"]`));
+    || target.closest(`[data-delegated-agent-pane="${request.childConversationId}"][data-pane-host="${request.host}"]`));
 }
 
 function watchFocusMovement(): void {

@@ -88,6 +88,7 @@ export function DelegatedAgentPane(props: DelegatedAgentPaneProps): JSX.Element 
       ref={paneRef}
       className="delegated-agent-pane"
       data-delegated-agent-pane={props.childConversationId}
+      data-pane-host={focusHost}
     >
       {scene.detailState ? (
         <ConversationDetailState {...scene.detailState} embedded />

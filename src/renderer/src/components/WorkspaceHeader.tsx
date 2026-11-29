@@ -543,6 +543,10 @@ export function WorkspaceHeader({
             onOpenFolder={onOpenFolder}
             onOpenInEditor={onOpenInEditor}
             onAddAction={onAddAction}
+            gitStatus={showGit ? gitStatus : null}
+            gitBusy={busy}
+            onOpenBranches={showGit ? openBranches : undefined}
+            onOpenPullRequest={onOpenPullRequest}
           />
         </Suspense>
       )}

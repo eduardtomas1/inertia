@@ -1,11 +1,17 @@
 import type { RefObject } from "react";
+import type { GitStatusSnapshot } from "@shared/contracts";
 import type { DetectedEditor, EditorId, PreferredEditor } from "@shared/editor-ids";
+import type { ConversationDelegation } from "@shared/orchestration-delegation";
 import type { OpenDelegatedAgent } from "../../orchestration/delegated-agents-contract";
 import type { DelegatedAgentShell } from "../../orchestration/delegated-agents-model";
+import type { DelegationCommandRunner } from "../../orchestration/delegation-model";
 
 export interface ChatDetailsSource {
   conversations: readonly DelegatedAgentShell[];
   openAgent: OpenDelegatedAgent;
+  delegation?: ConversationDelegation | undefined;
+  run?: DelegationCommandRunner | undefined;
+  panelUnavailableReason?: string | undefined;
 }
 
 export interface ChatDetailsCardProps {
@@ -17,6 +23,10 @@ export interface ChatDetailsCardProps {
   onOpenFolder: () => void;
   onOpenInEditor: ((editor: EditorId) => void) | undefined;
   onAddAction: (() => void) | undefined;
+  gitStatus: GitStatusSnapshot | null;
+  gitBusy: boolean;
+  onOpenBranches: (() => void) | undefined;
+  onOpenPullRequest: (() => void) | undefined;
 }
 
 export interface ChatDetailsProps extends ChatDetailsCardProps {

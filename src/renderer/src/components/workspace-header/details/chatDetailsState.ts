@@ -53,9 +53,19 @@ export function resetChatDetailsStateForTests(): void {
   notify();
 }
 
+function onStorage(event: StorageEvent): void {
+  if (event.key !== null && event.key !== CHAT_DETAILS_STORAGE_KEY) return;
+  dockedClosed = null;
+  notify();
+}
+
 function subscribe(listener: () => void): () => void {
+  if (listeners.size === 0) window.addEventListener("storage", onStorage);
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
+  };
 }
 
 export function useChatDetailsOpen(conversationId: string, mode: ChatDetailsMode): [boolean, (open: boolean) => void] {

@@ -469,6 +469,46 @@ describe("glass surfaces", () => {
 });
 
 // Stylesheets that can style the composer primary action, in bundle order.
+const CHAT_DETAILS_ICON_SELECTOR = /svg|icon|dot|chevron|check|stop/u;
+
+function chatDetailsColor(value: string, tokens: Map<string, string>, background: string): string | null {
+  const token = /^var\(--(?<name>[\w-]+)\)$/u.exec(value)?.groups?.name;
+  if (token) return tokens.get(token) ?? null;
+  const mix = /^color-mix\(in (?:oklab|srgb), var\(--(?<name>[\w-]+)\) (?<weight>[\d.]+)%, transparent\)$/u.exec(value)?.groups;
+  if (mix) return blend(tokens.get(mix.name!)!, background, Number(mix.weight) / 100);
+  return null;
+}
+
+describe("chat details text contrast", () => {
+  const rules = parseCssRules(readRendererCss(
+    "components/workspace-header/details/ChatDetailsCard.css",
+    "components/orchestration/delegated-agents.css",
+  )).filter(({ context, declarations }) => !context.includes("forced-colors") && declarations.has("color"));
+
+  it("declares every card text colour as a verified token or a token mix", () => {
+    const tokens = themeTokens("light");
+    expect(rules.some(({ selectors }) => selectors.includes(".delegated-agent-more"))).toBe(true);
+    for (const { selectors, declarations } of rules) {
+      expect(chatDetailsColor(declarations.get("color")!, tokens, "#ffffff"), selectors.join(", ")).not.toBeNull();
+    }
+  });
+
+  it.each(themeCases)("keeps %s %s card text at 4.5:1 and card icons at 3:1 on its glass", (colorTheme, theme) => {
+    const tokens = themeTokens(theme, colorTheme);
+    const backdrops = [tokens.get("bg")!, tokens.get("surface")!, ...EXTREME_BACKDROPS.map(([, hex]) => hex)];
+    for (const backdrop of backdrops) {
+      for (const [layer, background] of glassLayers(tokens, backdrop, glassWeight(theme))) {
+        for (const { selectors, declarations } of rules) {
+          const color = chatDetailsColor(declarations.get("color")!, tokens, background)!;
+          const icon = selectors.every((selector) => CHAT_DETAILS_ICON_SELECTOR.test(selector));
+          expect(contrast(color, background), `${colorTheme} ${theme} ${layer} over ${backdrop}: ${selectors.join(", ")}`)
+            .toBeGreaterThanOrEqual(icon ? 3 : 4.5);
+        }
+      }
+    }
+  });
+});
+
 const composerCascadeCss = [
   "../../src/renderer/src/styles.css",
   "../../src/renderer/src/components/composer/ComposerSurface.css",

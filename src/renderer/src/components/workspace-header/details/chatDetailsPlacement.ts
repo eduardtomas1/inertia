@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { ChatDetailsMode } from "./chatDetailsState";
 
 export const CHAT_DETAILS_CARD_WIDTH = 280;
@@ -33,6 +33,10 @@ function chatColumn(header: HTMLElement): HTMLElement | null {
   return header.parentElement?.querySelector<HTMLElement>(":scope > .workspace-body .workspace-chat-column") ?? null;
 }
 
+function chatSurface(column: HTMLElement | null): HTMLElement | null {
+  return column?.querySelector<HTMLElement>(":scope > .chat-workspace") ?? column;
+}
+
 function pixels(value: string | undefined): number {
   const parsed = Number.parseFloat(value ?? "");
   return Number.isFinite(parsed) ? parsed : 0;
@@ -40,29 +44,31 @@ function pixels(value: string | undefined): number {
 
 export function measureChatDetailsPlacement(header: HTMLElement, viewportHeight: number): ChatDetailsPlacement {
   const headerBox = header.getBoundingClientRect();
+  const frameBox = header.parentElement?.getBoundingClientRect() ?? headerBox;
   const column = chatColumn(header);
-  const columnBox = column?.getBoundingClientRect() ?? null;
-  const right = Math.max(CHAT_DETAILS_CARD_GAP, (columnBox ? headerBox.right - columnBox.right : 0) + CHAT_DETAILS_CARD_GAP);
+  const surface = chatSurface(column);
+  const surfaceBox = surface?.getBoundingClientRect() ?? null;
+  const right = Math.max(CHAT_DETAILS_CARD_GAP, frameBox.right - (surfaceBox?.right ?? headerBox.right) + CHAT_DETAILS_CARD_GAP);
   const scroll = column?.querySelector<HTMLElement>(":scope > .chat-workspace > .message-scroll") ?? null;
   const transcriptWidth = column ? pixels(getComputedStyle(column).getPropertyValue("--transcript-max-width")) : 0;
-  const lane = column && columnBox ? {
-    width: columnBox.width,
-    height: columnBox.height,
+  const lane = surface && surfaceBox ? {
+    width: surfaceBox.width,
+    height: surfaceBox.height,
     padding: scroll ? pixels(getComputedStyle(scroll).paddingLeft) : 0,
     minWidth: transcriptWidth > 0 ? Math.min(CHAT_DETAILS_MIN_LANE_WIDTH, transcriptWidth) : CHAT_DETAILS_MIN_LANE_WIDTH,
   } : null;
   const mode = resolveChatDetailsMode(lane);
-  if (mode === "docked" && columnBox) {
+  if (mode === "docked" && surfaceBox) {
     return {
       mode,
-      top: columnBox.top - headerBox.top + CHAT_DETAILS_CARD_GAP,
+      top: surfaceBox.top - frameBox.top + CHAT_DETAILS_CARD_GAP,
       right,
-      maxHeight: columnBox.height - CHAT_DETAILS_CARD_GAP * 2,
+      maxHeight: surfaceBox.height - CHAT_DETAILS_CARD_GAP * 2,
     };
   }
   return {
     mode,
-    top: headerBox.height + POPOVER_OFFSET,
+    top: headerBox.bottom - frameBox.top + POPOVER_OFFSET,
     right,
     maxHeight: Math.max(0, viewportHeight - headerBox.bottom - POPOVER_OFFSET * 2),
   };
@@ -72,33 +78,76 @@ function samePlacement(left: ChatDetailsPlacement, right: ChatDetailsPlacement):
   return left.mode === right.mode && left.top === right.top && left.right === right.right && left.maxHeight === right.maxHeight;
 }
 
-export function useChatDetailsPlacement(headerRef: RefObject<HTMLElement | null>): ChatDetailsPlacement {
+export interface ChatDetailsPlacementChange {
+  previous: ChatDetailsMode;
+  next: ChatDetailsMode;
+  panelOpened: boolean;
+  frameResized: boolean;
+}
+
+export function chatDetailsPanelOpen(header: HTMLElement | null): boolean {
+  const frame = header?.parentElement;
+  return Boolean(frame && (frame.classList.contains("has-right-panel") || frame.classList.contains("has-right-sheet")));
+}
+
+export function useChatDetailsPlacement(
+  headerRef: RefObject<HTMLElement | null>,
+  onChange?: (change: ChatDetailsPlacementChange) => void,
+): ChatDetailsPlacement {
   const [placement, setPlacement] = useState<ChatDetailsPlacement>({ mode: "popover", top: 0, right: CHAT_DETAILS_CARD_GAP, maxHeight: 0 });
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
   useLayoutEffect(() => {
     const header = headerRef.current;
     if (!header) return;
-    const body = header.parentElement?.querySelector<HTMLElement>(":scope > .workspace-body") ?? null;
+    const frame = header.parentElement;
+    const body = frame?.querySelector<HTMLElement>(":scope > .workspace-body") ?? null;
     let observedColumn: HTMLElement | null = null;
+    let observedSurface: HTMLElement | null = null;
+    let last: { mode: ChatDetailsMode; panelOpen: boolean; frameWidth: number } | null = null;
     const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => update());
+    const columnObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => update());
     const update = (): void => {
       const column = chatColumn(header);
       if (column !== observedColumn) {
         if (observedColumn) resizeObserver?.unobserve(observedColumn);
-        if (column) resizeObserver?.observe(column);
+        if (column) {
+          resizeObserver?.observe(column);
+          columnObserver?.observe(column, { childList: true });
+        }
         observedColumn = column;
       }
+      const surface = chatSurface(column);
+      if (surface !== observedSurface) {
+        if (observedSurface && observedSurface !== observedColumn) resizeObserver?.unobserve(observedSurface);
+        if (surface && surface !== column) resizeObserver?.observe(surface);
+        observedSurface = surface;
+      }
       const next = measureChatDetailsPlacement(header, window.innerHeight);
-      setPlacement((current) => samePlacement(current, next) ? current : next);
+      const current = { mode: next.mode, panelOpen: chatDetailsPanelOpen(header), frameWidth: frame?.getBoundingClientRect().width ?? 0 };
+      const previous = last;
+      last = current;
+      if (previous && (previous.mode !== current.mode || previous.panelOpen !== current.panelOpen || previous.frameWidth !== current.frameWidth)) {
+        onChangeRef.current?.({
+          previous: previous.mode,
+          next: current.mode,
+          panelOpened: !previous.panelOpen && current.panelOpen,
+          frameResized: previous.frameWidth !== current.frameWidth,
+        });
+      }
+      setPlacement((state) => samePlacement(state, next) ? state : next);
     };
     resizeObserver?.observe(header);
     if (body) resizeObserver?.observe(body);
-    const mutationObserver = body && typeof MutationObserver !== "undefined" ? new MutationObserver(update) : null;
+    const mutationObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(update);
     if (body) mutationObserver?.observe(body, { childList: true });
+    if (frame) mutationObserver?.observe(frame, { attributes: true, attributeFilter: ["class"] });
     window.addEventListener("resize", update);
     update();
     return () => {
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
+      columnObserver?.disconnect();
       window.removeEventListener("resize", update);
     };
   }, [headerRef]);

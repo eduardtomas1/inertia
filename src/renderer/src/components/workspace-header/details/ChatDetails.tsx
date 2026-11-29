@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { SquareMenu } from "lucide-react";
 import { useNativePreviewSuspension } from "../../../hooks/useNativePreviewSuspension";
 import { IconButton } from "../../ui";
-import { useChatDetailsPlacement } from "./chatDetailsPlacement";
+import { chatDetailsPanelOpen, useChatDetailsPlacement, type ChatDetailsPlacementChange } from "./chatDetailsPlacement";
 import { chatDetailsOpen, setChatDetailsOpen, useChatDetailsOpen } from "./chatDetailsState";
 import type { DelegatedAgentOpenIntent } from "../../orchestration/delegated-agents-contract";
 import type { ChatDetailsProps } from "./chatDetailsTypes";
@@ -11,7 +11,6 @@ import type { ChatDetailsProps } from "./chatDetailsTypes";
 const ChatDetailsCard = lazy(() => import("./ChatDetailsCard"));
 
 const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], dialog[open]';
-const KEEP_OPEN_AFTER_AGENT_OPEN_MS = 1500;
 
 function isMac(): boolean {
   return typeof navigator !== "undefined" && navigator.platform.includes("Mac");
@@ -29,14 +28,21 @@ export function chatDetailsShortcutLabel(mac: boolean): string {
 
 export default function ChatDetails({ headerRef, toggleSlot, details: source, ...card }: ChatDetailsProps): React.JSX.Element {
   const { conversationId } = card;
-  const keepOpenUntilRef = useRef(0);
-  const previousModeRef = useRef<string | null>(null);
-  const placement = useChatDetailsPlacement(headerRef);
+  const carryOpenRef = useRef(false);
+  const placement = useChatDetailsPlacement(headerRef, (change: ChatDetailsPlacementChange) => {
+    const carry = carryOpenRef.current;
+    carryOpenRef.current = false;
+    if (!carry || change.frameResized || !change.panelOpened) return;
+    if (change.previous === "docked" && change.next === "popover" && chatDetailsOpen(conversationId, "docked")) {
+      setChatDetailsOpen(conversationId, "popover", true);
+    }
+  });
   const mode = placement.mode;
   const [open, setOpen] = useChatDetailsOpen(conversationId, mode);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const focusCardRef = useRef(false);
+  const focusInsideRef = useRef(false);
   const toggleRefState = useRef({ open, setOpen });
   toggleRefState.current = { open, setOpen };
   const popover = open && mode === "popover";
@@ -45,21 +51,13 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
   const details = useMemo(() => source && {
     ...source,
     openAgent: (childConversationId: string, intent: DelegatedAgentOpenIntent) => {
-      keepOpenUntilRef.current = Date.now() + KEEP_OPEN_AFTER_AGENT_OPEN_MS;
+      carryOpenRef.current = intent === "panel" && !chatDetailsPanelOpen(headerRef.current);
       source.openAgent(childConversationId, intent);
     },
-  }, [source]);
+  }, [headerRef, source]);
 
   useEffect(() => {
-    const previous = previousModeRef.current;
-    previousModeRef.current = mode;
-    if (mode === "docked") {
-      setChatDetailsOpen(conversationId, "popover", false);
-      return;
-    }
-    if (previous === "docked" && Date.now() < keepOpenUntilRef.current && chatDetailsOpen(conversationId, "docked")) {
-      setChatDetailsOpen(conversationId, "popover", true);
-    }
+    if (mode === "docked") setChatDetailsOpen(conversationId, "popover", false);
   }, [conversationId, mode]);
 
   const toggle = (): void => {
@@ -89,6 +87,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (cardRef.current?.contains(target) || toggleRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest("[data-chat-details-layer]")) return;
       setChatDetailsOpen(conversationId, "popover", false);
     };
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -108,8 +107,10 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
   }, [conversationId, popover]);
 
   useLayoutEffect(() => {
-    if (open) return;
-    if (cardRef.current?.contains(document.activeElement)) toggleRef.current?.focus();
+    if (open || !focusInsideRef.current) return;
+    focusInsideRef.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected) toggleRef.current?.focus({ preventScroll: true });
   }, [open]);
 
   const focusCard = (node: HTMLDivElement | null): void => {
@@ -118,6 +119,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
     node.focus({ preventScroll: true });
   };
 
+  const layer = headerRef.current?.parentElement ?? null;
   const style = {
     position: "absolute",
     top: placement.top,
@@ -143,7 +145,8 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
         </IconButton>,
         toggleSlot,
       )}
-      {open && (
+      {open && mode === "docked" && <span hidden data-chat-details-docked="" />}
+      {open && layer && createPortal(
         <div
           ref={(node) => {
             cardRef.current = node;
@@ -156,11 +159,19 @@ export default function ChatDetails({ headerRef, toggleSlot, details: source, ..
           aria-label="Chat details"
           tabIndex={-1}
           style={style}
+          onFocus={() => { focusInsideRef.current = true; }}
+          onBlur={(event) => {
+            const next = event.relatedTarget;
+            if (next instanceof Node && !event.currentTarget.contains(next) && !(next instanceof Element && next.closest("[data-chat-details-layer]"))) {
+              focusInsideRef.current = false;
+            }
+          }}
         >
           <Suspense fallback={null}>
             <ChatDetailsCard {...card} details={details} />
           </Suspense>
-        </div>
+        </div>,
+        layer,
       )}
     </>
   );

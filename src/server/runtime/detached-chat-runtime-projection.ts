@@ -92,6 +92,19 @@ export function detachedContextRequestShareable(
  * Provider/model catalog data remains available for the chat composer, while
  * unrelated workspace identities and global mutation surfaces are removed.
  */
+function detachedChildShell(
+  conversation: AppSnapshot["conversations"][number],
+): AppSnapshot["conversations"][number] {
+  return { ...conversation, providerSessionId: null, continuationIdentity: null, worktreePath: null };
+}
+
+function delegatedChildOf(
+  conversation: AppSnapshot["conversations"][number],
+  parentConversationId: string,
+): boolean {
+  return conversation.delegatedFrom?.parentConversationId === parentConversationId;
+}
+
 export function projectDetachedChatSnapshot(
   snapshot: AppSnapshot,
   conversationId: string,
@@ -108,7 +121,11 @@ export function projectDetachedChatSnapshot(
 
   return {
     projects: project ? [project] : [],
-    conversations: conversation ? [conversation] : [],
+    conversations: conversation
+      ? [conversation, ...snapshot.conversations
+        .filter((candidate) => delegatedChildOf(candidate, conversationId))
+        .map(detachedChildShell)]
+      : [],
     runs: snapshot.runs.filter(
       (run) => run.conversationId === conversationId,
     ),
@@ -163,6 +180,9 @@ export function projectRuntimeFrameForAuthority(
         },
       };
     case "conversation.shell.updated":
+      if (delegatedChildOf(frame.event.conversation, authority.conversationId)) {
+        return { ...frame, event: { ...frame.event, conversation: detachedChildShell(frame.event.conversation), runs: [] } };
+      }
       return frame.event.conversation.id === authority.conversationId
         ? {
             ...frame,

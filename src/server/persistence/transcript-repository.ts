@@ -38,6 +38,7 @@ import {
   replaceMessageContent,
 } from "./stream-text-storage";
 import type { CreateMessageOptions } from "./types";
+import { listedConversationSql } from "./conversation-lineage";
 
 type TranscriptPersistenceContext = Pick<
   PersistenceContext,
@@ -497,7 +498,7 @@ export class TranscriptRepository {
         m.turn_id AS turnId, m.id AS messageId
       FROM messages m JOIN conversations c ON c.id = m.conversation_id
       LEFT JOIN agent_turns t ON t.id = m.turn_id AND t.conversation_id = c.id
-      WHERE m.id = ? AND c.archived_at IS NULL AND (
+      WHERE m.id = ? AND c.archived_at IS NULL AND ${listedConversationSql("c")} AND (
         m.role = 'user' OR (m.role = 'assistant' AND t.terminal_assistant_message_id = m.id)
         OR (m.role = 'system' AND t.id IS NOT NULL AND (m.html_render_json IS NOT NULL OR m.sent_to_user = 1))
       )

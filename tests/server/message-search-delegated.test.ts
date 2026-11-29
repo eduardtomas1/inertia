@@ -40,6 +40,10 @@ describe("message search eligibility for delegated children", () => {
       expect(all.some(({ conversationId }) => conversationId === childId)).toBe(false);
       expect(new Set(all.map(({ conversationId }) => conversationId))).toEqual(new Set([fixture.parentId, managed]));
       expect(searchMessages(fixture.database, "child needle").hits).toEqual([]);
+      const childMessage = store.createMessage(childId, "child target", "user", [], null, at(90));
+      const plainMessage = store.createMessage(managed, "managed target", "user", [], null, at(91));
+      expect(store.messageSearchTarget(childMessage.id)).toBeNull();
+      expect(store.messageSearchTarget(plainMessage.id)).toMatchObject({ conversationId: managed, messageId: plainMessage.id });
     } finally { fixture.close(); }
   });
 

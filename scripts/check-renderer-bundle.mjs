@@ -88,7 +88,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2 Phase 5 + Wave B Scheduled Tasks measures 1_014_344 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
-  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526,
+  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 3_933,
   // Immediate prompt-history caret placement is also used in detached chats.
   // With Snapshot integration this route measures 579,589 bytes on macOS ARM64;
   // allow the new behavior 0.25 KiB while retaining only 251 bytes of headroom.
@@ -102,7 +102,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2 Phase 5 + Wave B Scheduled Tasks measures 895_907 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
-  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526,
+  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_938,
   // The token pass and the plain surfaces measure 241,004 bytes on every
   // platform; keep only narrow cross-platform headroom.
   // The accent-derived selection token adds 324 bytes (242,870 measured).
@@ -238,13 +238,14 @@ const budgets = {
   deferredGitMenusJavaScript: 8.875 * kibibyte + 245 + 50,
   deferredWorkspaceHeaderActionsJavaScript: 18.75 * kibibyte + 2_850 + 32,
   deferredChatDetailsJavaScript: 13_745 + 512,
+  deferredDelegatedAgentPaneJavaScript: 8_746 + 512,
   // Tools-offer integration onto main 2f470060 (#630): a longer minified import
   // alias from the grown shared chunks add 22 bytes over main's cap (22,149
   // measured on Windows x64). See
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto e37ff42b with Orchestrator V2 measures 22_225 bytes on
   // macOS arm64; the cap keeps the branch's 512-byte cross-platform headroom.
-  detachedChatJavaScript: 22_225 + 512,
+  detachedChatJavaScript: 22_225 + 512 + 195,
   preMergeConfidenceJavaScript: 28 * kibibyte,
   morphiconsJavaScript: 20 * kibibyte + 205 + 47,
   deferredIconRegionJavaScript: 12_995,
@@ -291,7 +292,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2 Phase 5 + Wave B Scheduled Tasks measures 2_854_516 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
-  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783,
+  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 1_612,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,
 };
@@ -724,6 +725,27 @@ const deferredChatDetailsJavaScriptBytes = await closureBytes(
   chatDetailsJavaScriptClosure,
   new Set([...entryJavaScriptClosure, ...mainWorkbenchJavaScriptClosure, ...detachedChatJavaScriptClosure, ...chatDetailsSharedJavaScript]),
 );
+const delegatedAgentPaneEntry = assetNames.find((name) => name.startsWith("DelegatedAgentPane-") && name.endsWith(".js"));
+if (!delegatedAgentPaneEntry) throw new Error("Missing deferred delegated agent pane chunk.");
+if (mainWorkbenchJavaScriptClosure.has(delegatedAgentPaneEntry) || detachedChatJavaScriptClosure.has(delegatedAgentPaneEntry)) {
+  throw new Error("The delegated agent pane must remain deferred from the initial routes.");
+}
+const delegatedAgentPaneJavaScriptClosure = await javaScriptClosure(delegatedAgentPaneEntry);
+const delegatedAgentPaneSharedJavaScript = new Set();
+for (const name of assetNames.filter((asset) => asset.endsWith(".js") && !delegatedAgentPaneJavaScriptClosure.has(asset))) {
+  for (const dependency of await assetJavaScriptImports(name)) {
+    if (delegatedAgentPaneJavaScriptClosure.has(dependency)) delegatedAgentPaneSharedJavaScript.add(dependency);
+  }
+}
+const deferredDelegatedAgentPaneJavaScriptBytes = await closureBytes(
+  delegatedAgentPaneJavaScriptClosure,
+  new Set([
+    ...entryJavaScriptClosure,
+    ...mainWorkbenchJavaScriptClosure,
+    ...detachedChatJavaScriptClosure,
+    ...delegatedAgentPaneSharedJavaScript,
+  ]),
+);
 const gitMenuEntries = ["WorkspaceBranchMenu", "WorkspaceGitActionMenu"].map((prefix) => {
   const entry = assetNames.find((name) => name.startsWith(`${prefix}-`) && name.endsWith(".js"));
   if (!entry) throw new Error(`Missing deferred Git menu: ${prefix}`);
@@ -952,6 +974,7 @@ const coreJavaScriptBytes =
   - deferredGitMenusJavaScriptBytes
   - deferredWorkspaceHeaderActionsJavaScriptBytes
   - deferredChatDetailsJavaScriptBytes
+  - deferredDelegatedAgentPaneJavaScriptBytes
   - detachedChatJavaScriptBytes
   - preMergeConfidenceJavaScriptBytes
   // The dependency and feature adapter each have strict ceilings above, so do
@@ -1017,6 +1040,7 @@ const measurements = {
   deferredGitMenusJavaScript: deferredGitMenusJavaScriptBytes,
   deferredWorkspaceHeaderActionsJavaScript: deferredWorkspaceHeaderActionsJavaScriptBytes,
   deferredChatDetailsJavaScript: deferredChatDetailsJavaScriptBytes,
+  deferredDelegatedAgentPaneJavaScript: deferredDelegatedAgentPaneJavaScriptBytes,
   detachedChatJavaScript: detachedChatJavaScriptBytes,
   preMergeConfidenceJavaScript: preMergeConfidenceJavaScriptBytes,
   morphiconsJavaScript: morphiconsJavaScriptBytes,

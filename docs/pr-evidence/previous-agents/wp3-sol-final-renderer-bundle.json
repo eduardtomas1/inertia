@@ -1,24 +1,25 @@
 {
-  "baseline": "d96aad89",
+  "baseline": "2f43be91",
   "platform": "Linux x64 (Ubuntu), Node 22.23.2, the same node_modules for both builds",
-  "note": "WP3 fixes for the final Sol review and the T3 parity features, measured by scripts/check-renderer-bundle.mjs against a build of feat/previous-agents at the baseline commit. Main first load and core grow by Shift-range tab selection, the reopen-closed-tab store and chord, the verifier invalidation, the frame-time focus checks, the tab id index and the model-derived tab state. Detached first load grows by the stacked maximize wiring and the pane chunk by the focus checks. Only the caps that overflowed rise, each by exactly its measured delta; transcript grows 6 bytes within its cap.",
+  "reproduction": "Fresh detached worktrees of the baseline and of the WP3 tip, built with npm run build:bundle and measured by scripts/check-renderer-bundle.mjs. Two clean builds of the WP3 tip gave identical measurements.",
+  "note": "WP3 fixes for the final Sol review, its re-check and the T3 parity features, measured against 2f43be91, the commit just before them. Main first load and core grow by Shift-range tab selection, the reopen-closed-tab store, chord and detail reads, verifier invalidation stamps, scoped frame-time focus checks, the tab id index and the model-derived tab state; the pane chunk grows by its focus checks. Detached first load grows 67 bytes and transcript 6 bytes, both within their existing caps, so they get no raise. Only the caps that overflowed rise, each by exactly its measured delta. Measured from d96aad89 instead, the deltas look smaller because WP2's three commits in between shrank main and detached first load by 242 bytes and core by 1,037.",
   "measurements": {
     "mainWorkbenchFirstLoadJavaScript": {
-      "baselineBytes": 1031786,
+      "baselineBytes": 1031544,
       "baselineCapBytes": 1031810,
-      "afterBytes": 1035501,
-      "deltaFromBaselineBytes": 3715,
-      "capBytes": 1035525,
-      "capChangeBytes": 3715,
+      "afterBytes": 1036383,
+      "deltaFromBaselineBytes": 4839,
+      "capBytes": 1036649,
+      "capChangeBytes": 4839,
       "withinCap": true
     },
     "detachedChatFirstLoadJavaScript": {
-      "baselineBytes": 905594,
+      "baselineBytes": 905352,
       "baselineCapBytes": 905648,
-      "afterBytes": 905661,
+      "afterBytes": 905419,
       "deltaFromBaselineBytes": 67,
-      "capBytes": 905715,
-      "capChangeBytes": 67,
+      "capBytes": 905648,
+      "capChangeBytes": 0,
       "withinCap": true
     },
     "deferredDelegatedAgentPaneJavaScript": {
@@ -31,18 +32,18 @@
       "withinCap": true
     },
     "coreJavaScript": {
-      "baselineBytes": 2887189,
+      "baselineBytes": 2886152,
       "baselineCapBytes": 2887325,
-      "afterBytes": 2892246,
-      "deltaFromBaselineBytes": 5057,
-      "capBytes": 2892382,
-      "capChangeBytes": 5057,
+      "afterBytes": 2892431,
+      "deltaFromBaselineBytes": 6279,
+      "capBytes": 2893604,
+      "capChangeBytes": 6279,
       "withinCap": true
     },
     "transcriptJavaScript": {
-      "baselineBytes": 730467,
+      "baselineBytes": 730377,
       "baselineCapBytes": 732317,
-      "afterBytes": 730473,
+      "afterBytes": 730383,
       "deltaFromBaselineBytes": 6,
       "capBytes": 732317,
       "capChangeBytes": 0,

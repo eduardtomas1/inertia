@@ -246,7 +246,9 @@ describe("sent citation cards", () => {
     expect(card).toHaveTextContent("…Recommendation: Cache the parsed config per worktree. It avoids rereads.…");
     expect(card.querySelector("mark")).toHaveTextContent("Cache the parsed config per worktree.");
     expect(screen.getByText("Why?")).toBeInTheDocument();
-    expect(screen.getByText("Please apply it.")).toBeInTheDocument();
+    const prose = screen.getByText("Please apply it.");
+    expect(prose.tagName).toBe("SPAN");
+    expect(prose.textContent).toBe("Please apply it.");
     expect(screen.queryByText(/inertia-citation/u)).not.toBeInTheDocument();
     fireEvent.click(card);
     expect(open).toHaveBeenCalledWith(quoted);

@@ -76,13 +76,15 @@ export function UserMessageText({
     return (
       <>
         {segments.citations.map((citation, index) => <AssistantCitationCard key={index} citation={citation} />)}
-        {collapsedText}
+        <span className="assistant-citation-message-text">{collapsedText}</span>
       </>
     );
   }
   return segments.parts.map((part, index) => (
     <Fragment key={index}>
-      {part.kind === "citation" ? <AssistantCitationCard citation={part.citation} /> : part.text}
+      {part.kind === "citation"
+        ? <AssistantCitationCard citation={part.citation} />
+        : <span className="assistant-citation-message-text">{part.text}</span>}
     </Fragment>
   ));
 }

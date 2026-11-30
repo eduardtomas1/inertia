@@ -338,6 +338,16 @@ function seedFixture(app: AppFixture): Seed {
   }
 }
 
+function deleteChat(app: AppFixture, conversationId: string): void {
+  const store = openStore(app);
+  try {
+    store.selectConversation(seed.codex.conversationId);
+    store.deleteConversation(conversationId);
+  } finally {
+    store.close();
+  }
+}
+
 async function showChat(app: AppFixture, chat: SeededChat): Promise<Locator> {
   const store = openStore(app);
   try {
@@ -689,15 +699,7 @@ test("shows each turn's agents as one group row whose agents open in the side pa
     await attachFailure(info);
     throw error;
   } finally {
-    if (settledConversationId) {
-      const store = openStore(app);
-      try {
-        store.selectConversation(seed.codex.conversationId);
-        store.deleteConversation(settledConversationId);
-      } finally {
-        store.close();
-      }
-    }
+    if (settledConversationId) deleteChat(app, settledConversationId);
   }
 });
 
@@ -739,8 +741,11 @@ test("keeps the whole chat's tasks in the panel when the transcript loads only i
     await expect(group).toBeInViewport({ ratio: 1 });
     await group.click();
     await page.getByRole("button", { name: "Open Target writer in side panel, Done" }).click();
-    await expect(page.getByRole("tab", { name: "Target writer" })).toHaveAttribute("aria-selected", "true"); await expect(page.locator("[data-native-agent-pane] .native-agent-answer")).toHaveText("Done.");
-    await openBackgroundTasks(page); await openFinished(region); await card(region, "Target writer").scrollIntoViewIfNeeded();
+    await expect(page.getByRole("tab", { name: "Target writer" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("[data-native-agent-pane] .native-agent-answer")).toHaveText("Done.");
+    await openBackgroundTasks(page);
+    await openFinished(region);
+    await card(region, "Target writer").scrollIntoViewIfNeeded();
     await expect(card(region, "Target writer")).toBeInViewport();
     expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 
@@ -762,15 +767,7 @@ test("keeps the whole chat's tasks in the panel when the transcript loads only i
     throw error;
   } finally {
     await app.resizeWindow(1440, 1100);
-    if (longConversationId) {
-      const store = openStore(app);
-      try {
-        store.selectConversation(seed.codex.conversationId);
-        store.deleteConversation(longConversationId);
-      } finally {
-        store.close();
-      }
-    }
+    if (longConversationId) deleteChat(app, longConversationId);
   }
 });
 

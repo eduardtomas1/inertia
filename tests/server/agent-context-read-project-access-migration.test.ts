@@ -109,7 +109,8 @@ describe("RecordProjectAgentContextReads migration", () => {
     upgraded.close();
     const inspected = new Database(databasePath);
     try {
-      expect(AGENT_CONTEXT_READ_PROJECT_ACCESS_SCHEMA_VERSION).toBe(CURRENT_DATABASE_SCHEMA_VERSION);
+      expect(AGENT_CONTEXT_READ_PROJECT_ACCESS_SCHEMA_VERSION).toBe(134);
+      expect(AGENT_CONTEXT_READ_PROJECT_ACCESS_SCHEMA_VERSION).toBeLessThanOrEqual(CURRENT_DATABASE_SCHEMA_VERSION);
       expect(inspected.prepare("SELECT 1 AS applied FROM schema_migrations WHERE version = ?")
         .get(AGENT_CONTEXT_READ_PROJECT_ACCESS_SCHEMA_VERSION))
         .toEqual({ applied: 1 });

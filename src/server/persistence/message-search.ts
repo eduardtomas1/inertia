@@ -4,8 +4,8 @@ import {
   type MessageSearchContinuation, type MessageSearchHit, type MessageSearchResult,
 } from "../../shared/message-search";
 import { messageSearchContinuationSchema, messageSearchQuerySchema } from "../../shared/message-search-schema";
-import { assistantCitationsToPlainText } from "../../shared/assistant-citations";
 import { messageSearchIndexQuery } from "./message-search-terms";
+import { messageSearchIndexText } from "./message-search-indexer";
 import { listedConversationSql } from "./conversation-lineage";
 
 const MAX_MESSAGE_BYTES = 16 * 1_048_576;
@@ -278,7 +278,7 @@ export function searchMessages(
           break;
         }
         if (content === null) continue;
-        const excerpt = messageSearchExcerpt(assistantCitationsToPlainText(content), pattern);
+        const excerpt = messageSearchExcerpt(messageSearchIndexText(hit.role, content), pattern);
         if (!excerpt) continue;
         if (result.hits.length === MESSAGE_SEARCH_LIMIT) {
           result.hasMore = true;

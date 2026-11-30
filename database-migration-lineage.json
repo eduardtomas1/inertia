@@ -982,6 +982,11 @@
       "version": 134,
       "name": "RecordProjectAgentContextReads",
       "digest": "07dd5cf5c3edf65ada1306f6850b86042892e3a9c419e008c1fe1ff969422467"
+    },
+    {
+      "version": 135,
+      "name": "ReindexMessagesWithAssistantCitations",
+      "digest": "7ed6a9b26e27fcacf303da6497c104649c5eee861ee0581a361289254b0c59f3"
     }
   ]
 }

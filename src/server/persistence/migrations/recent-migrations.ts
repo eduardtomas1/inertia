@@ -7,6 +7,7 @@ import { queueItemsMigration } from "./queue-items";
 import { scheduledTasksMigration } from "./scheduled-tasks";
 import { incoherentContinuationIdentitiesMigration } from "./incoherent-continuation-identities";
 import { agentContextReadProjectAccessMigration } from "./agent-context-read-project-access";
+import { assistantCitationSearchTextMigration } from "./assistant-citation-search-text";
 import { limitResetMigration } from "./limit-reset";
 import { orchestrationV2Migration } from "./orchestration-v2";
 import { nativePiProviderMigration } from "./native-pi-provider";
@@ -119,4 +120,5 @@ export const recentMigrationDefinitions: readonly DatabaseMigrationDefinition[] 
   scheduledTasksMigration,
   incoherentContinuationIdentitiesMigration,
   agentContextReadProjectAccessMigration,
+  assistantCitationSearchTextMigration,
 ];

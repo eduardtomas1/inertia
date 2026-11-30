@@ -83,6 +83,8 @@ export interface ComposerInputZoneProps {
   onRemoveAttachment: (attachment: ChatAttachment) => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   message: string;
+  reservedCharacters?: number;
+  citationChips?: ReactNode;
   onMessageChange: (message: string) => void;
   onNavigatePromptHistory: (
     direction: ComposerPromptHistoryDirection,
@@ -157,6 +159,8 @@ export function ComposerInputZone({
   onRemoveAttachment,
   textareaRef,
   message,
+  reservedCharacters = 0,
+  citationChips,
   onMessageChange,
   onNavigatePromptHistory,
   onImportAttachments,
@@ -570,6 +574,7 @@ export function ComposerInputZone({
             </span>
           </div>
         )}
+        {citationChips}
         <textarea
           ref={textareaRef}
           value={message}
@@ -590,7 +595,7 @@ export function ComposerInputZone({
               return;
             }
             const text = event.clipboardData.getData("text/plain");
-            const exceedsLimit = message.length - (event.currentTarget.selectionEnd - event.currentTarget.selectionStart) + text.length > MAX_CHAT_MESSAGE_CHARS;
+            const exceedsLimit = reservedCharacters + message.length - (event.currentTarget.selectionEnd - event.currentTarget.selectionStart) + text.length > MAX_CHAT_MESSAGE_CHARS;
             setPasteError(null);
             if (!running && !disabled && !attachmentsDisabled && !pasteAsText.current && text && (new TextEncoder().encode(text).byteLength >= PASTED_TEXT_ATTACHMENT_BYTES
               || exceedsLimit)) {

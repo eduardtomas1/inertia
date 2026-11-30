@@ -69,6 +69,8 @@ import { turnFoldOpen } from "./turn-fold-store";
 import { usePublishedTurnSubagents } from "./subagent-trace-store";
 import { subagentGroupFoldable, turnAgentStatus } from "../../utils/turnAgentStatus";
 import type { ResponseTimelineProps } from "./types";
+import { useAssistantCitationFocus } from "./useAssistantCitationFocus";
+import { AssistantCitationLayer } from "../citations/AssistantCitationLayer";
 
 export { TimelineMinimap, type TimelineMarker } from "./minimap";
 
@@ -1142,6 +1144,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
   const restoreLayoutAnchor = useCallback(() => restoreLayoutAnchorRef.current(), []);
   useMessageSearchFocus(props, timeline, beginReaderTimelineNavigation, focusTimelineItem,
     virtualized ? undefined : captureLayoutAnchor, restoreLayoutAnchor);
+  useAssistantCitationFocus(props, timeline, beginReaderTimelineNavigation, focusTimelineItem);
 
   const navigateTimelineFromKeyboard = useEffectEvent((
     event: KeyboardEvent,
@@ -1196,6 +1199,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
 
   return (
     <>
+      <AssistantCitationLayer conversationId={props.conversationId} scrollElementRef={props.scrollElementRef} />
       {shouldShowTimelineMinimap(timeline.length, gutter.available) && (
         <TimelineMinimap
           activeIndex={activeIndex}

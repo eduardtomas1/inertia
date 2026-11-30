@@ -3,6 +3,7 @@ import type { SentToUserMessage } from "@shared/send-to-user";
 import type { WorkspaceMediaPreviewTarget } from "@shared/workspace-media-preview";
 import type { WorkspaceFileLocation } from "../../utils/workspaceFileReference";
 import { ResponseMarkdown } from "../ResponseMarkdown";
+import { AssistantCitationSource } from "../citations/AssistantCitationSource";
 import { useTaskCreator } from "../tasks/taskCreation";
 import { messageContextMenu } from "./messageContextMenu";
 import { TurnBlockTime } from "./TurnFold";
@@ -49,16 +50,18 @@ export const SentMessageRow = memo(function SentMessageRow({
       {...messageContextMenu({ conversationId: message.conversationId, role: "assistant" }, message.content, taskCreator)}
     >
       <p className="turn-sent-message-label">Sent mid-turn</p>
-      <ResponseMarkdown
-        content={message.content}
-        projectRoot={projectRoot}
-        projectBaseRoot={projectBaseRoot}
-        projectId={projectId}
-        conversationId={conversationId}
-        defaultCodeWrap={defaultCodeWrap}
-        onOpenProjectFile={onOpenProjectFile}
-        onPreviewMedia={onPreviewMedia}
-      />
+      <AssistantCitationSource conversationId={message.conversationId} messageId={message.id}>
+        <ResponseMarkdown
+          content={message.content}
+          projectRoot={projectRoot}
+          projectBaseRoot={projectBaseRoot}
+          projectId={projectId}
+          conversationId={conversationId}
+          defaultCodeWrap={defaultCodeWrap}
+          onOpenProjectFile={onOpenProjectFile}
+          onPreviewMedia={onPreviewMedia}
+        />
+      </AssistantCitationSource>
       {showTime && <TurnBlockTime createdAt={message.createdAt} />}
     </article>
   );

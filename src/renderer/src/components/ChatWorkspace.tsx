@@ -111,6 +111,7 @@ import type { OpenDelegatedAgent } from "./orchestration/delegated-agents-contra
 import { DelegatedLineageSlot } from "./delegated-agents/DelegatedLineageSlot";
 import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
 import type { DelegationCommandRunner, DelegationSurface } from "./orchestration/delegation-model";
+import { AssistantCitationNavigationContext, useAssistantCitationOpener } from "./citations/AssistantCitationNavigation";
 import "./ChatWorkspace.css";
 
 const ProviderMaintenanceNotice = lazy(async () => ({
@@ -383,6 +384,7 @@ export function ChatWorkspace({
   const stopRestoreSequenceRef = useRef(0);
   const stopsInFlightRef = useRef(new Map<string, Promise<void>>());
   const scrollRef = useRef<HTMLDivElement>(null);
+  const openAssistantCitation = useAssistantCitationOpener(conversation?.id ?? null, onOpenConversation);
   const keepHistoryFocus = useCallback((button: HTMLButtonElement | null) => () => {
     if (button && document.activeElement === button) queueMicrotask(() => {
       if (!button.isConnected && document.activeElement === document.body) scrollRef.current?.focus({ preventScroll: true });
@@ -1006,6 +1008,7 @@ export function ChatWorkspace({
     <DelegatedAgentOpenerProvider value={delegatedAgentOpener?.openAgent} panelUnavailableReason={delegatedAgentOpener?.panelUnavailableReason}>
     <DelegationSurfaceProvider conversationId={conversation.id} delegation={delegation}
       conversations={conversations} run={onDelegationCommand} openConversation={onOpenConversation}>
+    <AssistantCitationNavigationContext.Provider value={openAssistantCitation}>
     <Root
       className={clsx(
         "chat-workspace",
@@ -1018,6 +1021,7 @@ export function ChatWorkspace({
       <div
         ref={scrollRef}
         className="message-scroll"
+        data-assistant-citation-viewport={conversation.id}
         aria-label="Thread transcript"
         aria-describedby={keyboardHelpId}
         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+Home Alt+End Alt+G"
@@ -1229,6 +1233,7 @@ export function ChatWorkspace({
         />}
       </div>
     </Root>
+    </AssistantCitationNavigationContext.Provider>
     </DelegationSurfaceProvider>
     </DelegatedAgentOpenerProvider>
     </ForkSurfaceProvider>

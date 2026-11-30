@@ -280,6 +280,7 @@ export const claudeHandledStartupFailureReasons = {
   config_file_invalid: true,
   managed_settings_not_delivered: true,
   initialize_fields_not_delivered: true,
+  sideload_flags_disabled: true,
 } as const satisfies Record<SDKStartupFailureReason, true>;
 
 type ClaudeSystemMessageSurface = Extract<SDKMessage, { type: "system" }>;

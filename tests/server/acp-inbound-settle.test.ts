@@ -59,4 +59,16 @@ describe("ACP inbound update settling", () => {
       vi.useRealTimers();
     }
   });
+
+  it("completes from the stored response only after a clean close of a healthy turn", async () => {
+    const updates = new AcpInboundUpdates<{ stopReason: string }>();
+    const complete = (response: { stopReason: string }) => response.stopReason;
+    const closed = new Error("ACP connection closed");
+    expect(updates.afterCleanClose(closed, true, complete)).toBeUndefined();
+    await expect(updates.finish({ stopReason: "end_turn" }, false, complete)).resolves.toBe("end_turn");
+    expect(updates.afterCleanClose(closed, true, complete)).toBe("end_turn");
+    expect(updates.afterCleanClose(closed, false, complete)).toBeUndefined();
+    expect(updates.afterCleanClose(new Error("read failed"), true, complete)).toBeUndefined();
+    expect(updates.afterCleanClose(new TypeError("ACP connection closed"), true, complete)).toBeUndefined();
+  });
 });

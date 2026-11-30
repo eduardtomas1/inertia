@@ -74,7 +74,7 @@ import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
 } from "./acp-command-advertisement";
-import { AcpInboundUpdates, acpClosedCleanly } from "./acp-inbound-settle";
+import { AcpInboundUpdates } from "./acp-inbound-settle";
 import { AcpPromptFrames } from "./acp-prompt-frames";
 import {
   cursorQuestions,
@@ -237,7 +237,7 @@ function startCursorRun(
   });
   const contextUsage: CursorContextUsage = { usedTokens: null, maxTokens: null };
   const compactions = new AcpCompactionProjection("Cursor", "cursor", emitter);
-  const inboundUpdates = new AcpInboundUpdates();
+  const inboundUpdates = new AcpInboundUpdates<acp.PromptResponse>();
   const commandAdvertisements = new AcpCommandAdvertisements("cursor", emitter, options.input.sessionId);
   const inbandErrors = new CursorInbandErrors();
   let subagentSequence = 0;
@@ -574,7 +574,6 @@ function startCursorRun(
     withCursorRpcDeadline(request, controlRpcTimeoutMs, method, () => requestProcessTermination(true))
       .then(redactHostMcpPayload);
 
-  let terminalResponse: acp.PromptResponse | undefined;
   const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
     if (providerEventError) throw providerEventError;
     if (response.usage) emitCursorPromptUsage(response.usage, contextUsage, emitter);
@@ -604,6 +603,10 @@ function startCursorRun(
         : turnFailure
           ? finish("failed", turnFailure.message, turnFailure)
           : finish("completed");
+    naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
+    // Arm owned termination before returning control to connectWith, which may
+    // close/reap the ACP transport before the public-result continuation runs.
+    if (!naturalCloseRequested) requestProcessTermination(true);
     return outcome;
   };
   const providerResult = client.connectWith(stream, async (context): Promise<ProviderRunResult> => {
@@ -730,21 +733,10 @@ function startCursorRun(
     ).finally(() => {
       promptInFlight = false;
     }));
-    terminalResponse = response;
-    if (!cancelRequested) await inboundUpdates.settle();
-    const outcome = completeTurn(response);
-    naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
-    // Arm owned termination before returning control to connectWith, which may
-    // close/reap the ACP transport before the public-result continuation runs.
-    if (!naturalCloseRequested) requestProcessTermination(true);
-    return outcome;
+    return await inboundUpdates.finish(response, !cancelRequested, completeTurn);
   }).catch((error: unknown) => {
-    if (terminalResponse && !providerEventError && !cancelRequested && acpClosedCleanly(error)) {
-      const outcome = completeTurn(terminalResponse);
-      naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
-      if (!naturalCloseRequested) requestProcessTermination(true);
-      return outcome;
-    }
+    const completed = inboundUpdates.afterCleanClose(error, !providerEventError && !cancelRequested, completeTurn);
+    if (completed) return completed;
     secretRedactor.discardStreams();
     requestProcessTermination(true);
     if (cancelRequested) return finish("cancelled");

@@ -30,7 +30,7 @@ import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
 } from "./acp-command-advertisement";
-import { AcpInboundUpdates, acpClosedCleanly } from "./acp-inbound-settle";
+import { AcpInboundUpdates } from "./acp-inbound-settle";
 import { acpPermissionDetail } from "./acp-permission-detail";
 import { AcpPromptFrames } from "./acp-prompt-frames";
 import { AcpSecretRedactor } from "./acp-redaction";
@@ -259,7 +259,7 @@ function startAntigravityRun(
   };
   const turnEvidence: TurnEvidence = { seen: false };
   const assistantSegment: AssistantSegment = { open: false, afterTool: false };
-  const inboundUpdates = new AcpInboundUpdates();
+  const inboundUpdates = new AcpInboundUpdates<acp.PromptResponse>();
   const commandAdvertisements = new AcpCommandAdvertisements(
     "antigravity",
     emitter,
@@ -482,7 +482,6 @@ function startAntigravityRun(
       () => requestProcessTermination(true),
     ).then(redactHostMcpPayload);
 
-  let terminalResponse: acp.PromptResponse | undefined;
   const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
     if (wireError) throw wireError;
     if (response.usage) {
@@ -516,6 +515,11 @@ function startAntigravityRun(
             const failure = antigravityStopFailure(response.stopReason);
             return finish("failed", failure.message, failure);
           })();
+    return outcome;
+  };
+  const armTermination = (outcome: ProviderRunResult): ProviderRunResult => {
+    naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
+    if (!naturalCloseRequested) requestProcessTermination(true);
     return outcome;
   };
   const providerResult = client.connectWith(
@@ -659,21 +663,13 @@ function startAntigravityRun(
       ).finally(() => {
         promptInFlight = false;
       }));
-      terminalResponse = response;
-      if (!cancelRequested) await inboundUpdates.settle();
-      const outcome = completeTurn(response);
+      const outcome = await inboundUpdates.finish(response, !cancelRequested, completeTurn);
       await closeSessionIfAdvertised(context);
-      naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
-      if (!naturalCloseRequested) requestProcessTermination(true);
-      return outcome;
+      return armTermination(outcome);
     },
   ).catch(async (error: unknown) => {
-    if (terminalResponse && !wireError && !processError && !cancelRequested && acpClosedCleanly(error)) {
-      const outcome = completeTurn(terminalResponse);
-      naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
-      if (!naturalCloseRequested) requestProcessTermination(true);
-      return outcome;
-    }
+    const completed = inboundUpdates.afterCleanClose(error, !wireError && !processError && !cancelRequested, completeTurn);
+    if (completed) return armTermination(completed);
     secretRedactor.discardStreams();
     if (cancelRequested) {
       requestProcessTermination(true);

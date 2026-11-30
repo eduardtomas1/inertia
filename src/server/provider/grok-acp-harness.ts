@@ -84,7 +84,7 @@ import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
 } from "./acp-command-advertisement";
-import { AcpInboundUpdates, acpClosedCleanly } from "./acp-inbound-settle";
+import { AcpInboundUpdates } from "./acp-inbound-settle";
 import {
   endProviderInput,
   providerNaturalCloseFirst,
@@ -241,7 +241,7 @@ function startGrokRun(
     "grok",
     emitter,
   );
-  const inboundUpdates = new AcpInboundUpdates();
+  const inboundUpdates = new AcpInboundUpdates<acp.PromptResponse>();
   const commandAdvertisements = new AcpCommandAdvertisements("grok", emitter, options.input.sessionId);
   const hostToolRuntime = options.hostTools && options.input.turnId
     ? new ProviderHostToolRuntime({
@@ -517,7 +517,6 @@ function startGrokRun(
       () => requestProcessTermination(true),
     ).then(redactHostMcpPayload);
 
-  let terminalResponse: acp.PromptResponse | undefined;
   const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
     if (wireError) throw wireError;
     if (response.usage) {
@@ -551,6 +550,8 @@ function startGrokRun(
             const failure = grokStopFailure(response.stopReason);
             return finish("failed", failure.message, failure);
           })();
+    naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
+    if (!naturalCloseRequested) requestProcessTermination(true);
     return outcome;
   };
   const providerResult = client.connectWith(
@@ -690,20 +691,11 @@ function startGrokRun(
       ).finally(() => {
         promptInFlight = false;
       }));
-      terminalResponse = response;
-      if (!cancelRequested) await inboundUpdates.settle();
-      const outcome = completeTurn(response);
-      naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
-      if (!naturalCloseRequested) requestProcessTermination(true);
-      return outcome;
+      return await inboundUpdates.finish(response, !cancelRequested, completeTurn);
     },
   ).catch(async (error: unknown) => {
-    if (terminalResponse && !wireError && !processError && !cancelRequested && acpClosedCleanly(error)) {
-      const outcome = completeTurn(terminalResponse);
-      naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
-      if (!naturalCloseRequested) requestProcessTermination(true);
-      return outcome;
-    }
+    const completed = inboundUpdates.afterCleanClose(error, !wireError && !processError && !cancelRequested, completeTurn);
+    if (completed) return completed;
     secretRedactor.discardStreams();
     if (cancelRequested) {
       requestProcessTermination(true);

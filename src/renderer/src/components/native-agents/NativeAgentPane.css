@@ -86,22 +86,6 @@
   white-space: nowrap;
 }
 
-.native-agent-step-spinner {
-  animation: native-agent-spin 900ms linear infinite;
-}
-
-@keyframes native-agent-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .native-agent-step-spinner {
-    animation: none;
-  }
-}
-
 .native-agent-child {
   display: flex;
   width: 100%;

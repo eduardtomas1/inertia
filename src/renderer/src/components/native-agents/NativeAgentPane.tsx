@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore, type JSX } from "react";
-import { ArrowUpLeft, Check, CircleX, LoaderCircle } from "lucide-react";
+import { ArrowUpLeft, Check, CircleX } from "lucide-react";
 import type { SubagentTrace } from "@shared/contracts";
 import { companionDetailSubscriptionOwner } from "@shared/runtime-detail-subscriptions";
 
@@ -92,7 +92,7 @@ function ChildElapsed({ trace, ownerConversationId }: { trace: SubagentTrace; ow
 function StepIcon({ status }: { status: "running" | "completed" | "failed" }): JSX.Element {
   if (status === "completed") return <Check size={14} aria-hidden="true" />;
   if (status === "failed") return <CircleX size={14} aria-hidden="true" />;
-  return <LoaderCircle size={14} aria-hidden="true" className="native-agent-step-spinner" />;
+  return <LoadingMark size={14} aria-hidden="true" />;
 }
 
 const STEP_WORDS = { running: "Running", completed: "Done", failed: "Failed" } as const;

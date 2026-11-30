@@ -9,7 +9,7 @@ vi.mock("../../src/server/provider/cursor-sdk-installation", () => ({ inspectCur
 
 beforeEach(() => {
   vi.resetAllMocks();
-  service.status.mockResolvedValue({ available: true, hasCredential: true, sdkVersion: "1.0.38" });
+  service.status.mockResolvedValue({ available: true, hasCredential: true, sdkVersion: "1.5.2" });
   service.models.mockResolvedValue([{ id: "fixture-model", displayName: "Fixture model" }]);
   service.login.mockResolvedValue({ expiresAt: Date.now() + 60_000 });
   service.installation.mockReturnValue({ fingerprint: "fixture-installation" });

@@ -7,7 +7,7 @@ describe("Cursor SDK private login contracts", () => {
   it("exposes runtime availability and vault presence without claiming remote authentication", () => {
     const requestId = randomUUID();
     expect(clientCommandSchema.safeParse({ type: "provider.cursor-sdk.status", requestId }).success).toBe(true);
-    const result = { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: "1.0.38" };
+    const result = { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: "1.5.2" };
     expect(serverEventSchema.safeParse({ type: "request.result", requestId, result }).success).toBe(true);
     expect(serverEventSchema.safeParse({ type: "request.result", requestId, result: { ...result, apiKey: "fixture-value" } }).success).toBe(false);
     expect(serverEventSchema.safeParse({ type: "request.result", requestId, result: { ...result, authenticated: true } }).success).toBe(false);

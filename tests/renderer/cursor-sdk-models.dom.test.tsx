@@ -9,7 +9,7 @@ function setup(available = true, hasCredential = true) {
   const sendCommand = vi.fn(async (command: ClientCommand): Promise<ServerEvent> => {
     if (command.type === "provider.cursor-sdk.status") return {
       type: "request.result", requestId: command.requestId,
-      result: { kind: "provider.cursor-sdk.status", available, hasCredential, sdkVersion: "1.0.38" },
+      result: { kind: "provider.cursor-sdk.status", available, hasCredential, sdkVersion: "1.5.2" },
     };
     if (command.type === "provider.cursor-sdk.models") return {
       type: "request.result", requestId: command.requestId,

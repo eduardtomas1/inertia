@@ -287,7 +287,8 @@ describe("Cursor SDK turn that ends before its first checkpoint (T3 c5fa33b27)",
   it("never reports a drop for a run during which Cursor summarized the conversation, as T3 does after compaction", async () => {
     const summarized: Body = async (input, handle) => {
       await streamed(input, handle);
-      await handle("event", { authority: input.authority, message: { type: "task", agent_id: "native-session", run_id: "native-run", text: "Summary of the conversation so far" } });
+      await handle("event", { authority: input.authority, message: { type: "summary", agent_id: "native-session", run_id: "native-run", status: "running" } });
+      await handle("event", { authority: input.authority, message: { type: "summary", agent_id: "native-session", run_id: "native-run", status: "completed", fallback: true } });
       return unverified(false);
     };
     const f = await fixture(summarized);
@@ -297,6 +298,28 @@ describe("Cursor SDK turn that ends before its first checkpoint (T3 c5fa33b27)",
     const plain = await fixture(answering(unverified(false)));
     await plain.start().result;
     expect(terminal(plain.events)).toMatchObject({ promptDropped: true });
+  });
+
+  it.each(["running", "error"] as const)("still reports a drop when Cursor's summary ended %s instead of completing", async (summaryStatus) => {
+    const unfinished: Body = async (input, handle) => {
+      await streamed(input, handle);
+      await handle("event", { authority: input.authority, message: { type: "summary", agent_id: "native-session", run_id: "native-run", status: summaryStatus } });
+      return unverified(false);
+    };
+    const f = await fixture(unfinished);
+    expect(await f.start().result).toMatchObject({ status: "failed", cleanupConfirmed: true });
+    expect(terminal(f.events)).toMatchObject({ promptDropped: true });
+  });
+
+  it("no longer reads a task message as a summary", async () => {
+    const tasked: Body = async (input, handle) => {
+      await streamed(input, handle);
+      await handle("event", { authority: input.authority, message: { type: "task", agent_id: "native-session", run_id: "native-run", text: "Subagent finished" } });
+      return unverified(false);
+    };
+    const f = await fixture(tasked);
+    expect(await f.start().result).toMatchObject({ status: "failed", cleanupConfirmed: true });
+    expect(terminal(f.events)).toMatchObject({ promptDropped: true });
   });
 
   it("keeps a run that checkpointed before it failed delivered", async () => {

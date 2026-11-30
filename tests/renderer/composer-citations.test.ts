@@ -72,3 +72,19 @@ describe("composer citation drafts", () => {
     expect(userMessageSegments("No quote").parts).toEqual([{ kind: "text", text: "No quote" }]);
   });
 });
+
+describe("citation comment popover placement", () => {
+  it("opens below cited transcript text, above a chip, and flips or clamps to stay on screen", async () => {
+    const { placeCitationCommentPopover } = await import("../../src/renderer/src/components/citations/ComposerCitationChips");
+    const viewport = { width: 1000, height: 800 };
+    const popover = { width: 360, height: 140 };
+    expect(placeCitationCommentPopover({ left: 100, right: 500, top: 200, bottom: 220 }, popover, viewport, "bottom"))
+      .toEqual({ left: 140, top: 226, side: "bottom" });
+    expect(placeCitationCommentPopover({ left: 100, right: 300, top: 700, bottom: 726 }, popover, viewport, "top"))
+      .toEqual({ left: 8, top: 554, side: "top" });
+    expect(placeCitationCommentPopover({ left: 100, right: 990, top: 740, bottom: 760 }, popover, viewport, "bottom"))
+      .toEqual({ left: 630, top: 594, side: "top" });
+    expect(placeCitationCommentPopover({ left: 0, right: 100, top: 40, bottom: 60 }, popover, viewport, "top"))
+      .toEqual({ left: 8, top: 66, side: "bottom" });
+  });
+});

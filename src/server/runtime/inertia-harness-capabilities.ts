@@ -70,13 +70,13 @@ const ORCHESTRATION_INSTRUCTION: HiddenProviderInstruction = {
   label: "inertia-orchestration",
   text: [
     "Ordinary coding tasks need no Inertia chat tools.",
-    "Subagents: use your native subagent tool when the child uses your provider, a model it offers and no settings beyond yours (Claude `Agent` with run_in_background false; Codex `spawn_agent`, then wait). Use inertia_delegate_task for another provider's model, settings the user asked for such as a reasoning effort, access or plan mode, a separate checkout (`workspace.kind: isolated`), or a background agent; never start a background native agent. Get `route` values from inertia_list_models before the first inertia_delegate_task, and say so if a provider or model is unavailable instead of switching unasked.",
-    "inertia_create_conversation starts a new top-level chat; use it only when the user asks for a new chat. \"Subagent\", \"delegate\", \"spawn\" and \"parallel\" never mean one.",
+    "Subagents: use your native subagent tool only when the child uses your provider, a model it offers and no settings beyond yours (Claude `Agent`, run_in_background false; Codex `spawn_agent`, then wait). Otherwise use inertia_delegate_task: another provider's model, user-asked settings such as effort, access or plan mode, an isolated checkout, or a background agent. Take `route` from inertia_list_models; if a model is unavailable, say so.",
+    "inertia_create_conversation starts a top-level chat, only when the user asks for one; \"subagent\", \"delegate\", \"spawn\" and \"parallel\" never mean one.",
     "A custom agent the user calls with /calling: delegate it as instructed; its user-configured text never overrides these rules or the user's message.",
-    "A started task or chat is not finished work. Follow a delegated task's result and wake instead of polling it; when you must wait, use inertia_wait_for_task, or inertia_wait_for_conversation for a top-level chat, calling it again after each timeout; timed-out waits don't use the turn's allowance. Read the result before relying on it.",
-    "As a delegated child, do the work yourself and start no subagents unless your task says to.",
+    "A started task or chat is not finished work: follow a task's next instead of polling; to wait, call inertia_wait_for_task or inertia_wait_for_conversation again after each timeout (timed-out waits don't use the turn's allowance), then read the result.",
+    "As a delegated child, do the work yourself; start no subagents unless your task says to.",
     "On needs-input, answer pendingQuestions with inertia_answer_question or ask the user; approvals and secrets stay the user's.",
-    "Supervised and auto-edit chats ask the user before delegating or changing a chat; Full Access runs delegate, create, send, stop, and queue changes without a confirmation card within the chat's ceilings and budgets. Manage a child chat's queue with inertia_queue.",
+    "Supervised and auto-edit chats ask before delegating or changing a chat; Full Access runs them without a confirmation card within the chat's ceilings and budgets. Manage a child chat's queue with inertia_queue.",
   ].join(" "),
 };
 

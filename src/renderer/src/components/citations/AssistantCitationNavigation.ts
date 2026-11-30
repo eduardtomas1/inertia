@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext } from "react";
 import type { AssistantCitation } from "@shared/assistant-citations";
 import {
-  ASSISTANT_CITATION_COPY,
   requestAssistantCitationFocus,
   showAssistantCitationNotice,
 } from "../../utils/assistantCitationFocus";
@@ -21,7 +20,7 @@ export function useAssistantCitationOpener(
   return useCallback((citation: AssistantCitation) => {
     if (!citingConversationId) return;
     if (citation.conversationId !== citingConversationId && !(openConversation?.(citation.conversationId) ?? false)) {
-      showAssistantCitationNotice([citingConversationId], ASSISTANT_CITATION_COPY.unavailable);
+      showAssistantCitationNotice([citingConversationId], "unavailable");
       return;
     }
     requestAssistantCitationFocus(citation, citingConversationId);

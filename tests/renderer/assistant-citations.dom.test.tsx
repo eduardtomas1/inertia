@@ -15,7 +15,6 @@ import { AssistantCitationNotices } from "../../src/renderer/src/components/cita
 import { AssistantSelectionToolbar } from "../../src/renderer/src/components/citations/AssistantSelectionToolbar";
 import { requestComposerCitation, registerComposerPrefillTarget } from "../../src/renderer/src/utils/composerPrefill";
 import {
-  ASSISTANT_CITATION_COPY,
   dismissAssistantCitationNotice,
   failAssistantCitationFocus,
   pendingAssistantCitationFocus,
@@ -23,6 +22,7 @@ import {
   requestAssistantCitationFocus,
   showAssistantCitationNotice,
 } from "../../src/renderer/src/utils/assistantCitationFocus";
+import { ASSISTANT_CITATION_COPY } from "../../src/renderer/src/utils/assistantCitationCopy";
 import { composeComposerCitations } from "../../src/renderer/src/utils/composerCitations";
 import { composerProps, conversation } from "./composer-fixtures";
 
@@ -219,21 +219,21 @@ describe("citation navigation notices", () => {
     expect(pendingAssistantCitationFocus(cited.conversationId)).toBe(cited);
     failAssistantCitationFocus(cited.conversationId, cited.messageId, "unavailable");
     expect(pendingAssistantCitationFocus(cited.conversationId)).toBeNull();
-    expect(readAssistantCitationNotices()).toEqual([expect.objectContaining(ASSISTANT_CITATION_COPY.unavailable)]);
+    expect(readAssistantCitationNotices()).toEqual([expect.objectContaining({ kind: "unavailable" })]);
 
     requestAssistantCitationFocus(cited, "origin-chat");
     vi.advanceTimersByTime(10_000);
-    expect(readAssistantCitationNotices()).toEqual([expect.objectContaining(ASSISTANT_CITATION_COPY.couldNotOpen)]);
+    expect(readAssistantCitationNotices()).toEqual([expect.objectContaining({ kind: "couldNotOpen" })]);
   });
 
   it("maps load and role failures to their messages", () => {
     const cited = citation();
     requestAssistantCitationFocus(cited, "origin-chat");
     failAssistantCitationFocus(cited.conversationId, cited.messageId, "load-failed");
-    expect(readAssistantCitationNotices().at(-1)).toMatchObject(ASSISTANT_CITATION_COPY.couldNotLoad);
+    expect(readAssistantCitationNotices().at(-1)).toMatchObject({ kind: "couldNotLoad" });
     requestAssistantCitationFocus(cited, "origin-chat");
     failAssistantCitationFocus(cited.conversationId, cited.messageId, "not-assistant");
-    expect(readAssistantCitationNotices().at(-1)).toMatchObject(ASSISTANT_CITATION_COPY.notAssistant);
+    expect(readAssistantCitationNotices().at(-1)).toMatchObject({ kind: "notAssistant" });
   });
 
   it("shows the notice in the chat's workspace and dismisses it", () => {
@@ -244,8 +244,8 @@ describe("citation navigation notices", () => {
         <AssistantCitationNotices conversationId="chat-cite" scrollElementRef={scroll} />
       </div>,
     );
-    act(() => showAssistantCitationNotice(["chat-cite"], ASSISTANT_CITATION_COPY.changed));
-    expect(screen.getByRole("status")).toHaveTextContent("The quoted text has changed");
+    act(() => showAssistantCitationNotice(["chat-cite"], "changed"));
+    expect(screen.getByRole("status")).toHaveTextContent(ASSISTANT_CITATION_COPY.changed.title);
     expect(screen.getByRole("status")).toHaveTextContent("Showing the source response. The saved quote is unchanged.");
     fireEvent.click(screen.getByRole("button", { name: "Dismiss citation notice" }));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -311,7 +311,7 @@ describe("Cite action on selected assistant text", () => {
     renderViewport("Recommendation: Cache the parsed config per worktree. It avoids rereads.");
     selectAnswerText(16, 53);
     fireEvent.click(await screen.findByRole("button", { name: "Cite selection in composer" }));
-    expect(readAssistantCitationNotices().at(-1)).toMatchObject(ASSISTANT_CITATION_COPY.composerUnavailable);
+    expect(readAssistantCitationNotices().at(-1)).toMatchObject({ kind: "composerUnavailable" });
     vi.restoreAllMocks();
   });
 });

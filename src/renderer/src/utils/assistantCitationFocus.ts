@@ -3,43 +3,20 @@ import type { AssistantCitation } from "@shared/assistant-citations";
 export const ASSISTANT_CITATION_FOCUS_EVENT = "inertia:assistant-citation-focus";
 const FOCUS_LIFETIME_MS = 10_000;
 
-export interface AssistantCitationNoticeCopy {
-  title: string;
-  description: string;
-}
-
-export const ASSISTANT_CITATION_COPY = {
-  composerUnavailable: {
-    title: "The composer is not ready",
-    description: "Try citing the selection after the connection or pending input is resolved.",
-  },
-  couldNotOpen: {
-    title: "Could not open the cited response",
-    description: "Click the citation to try again.",
-  },
-  couldNotLoad: {
-    title: "Could not load the cited response",
-    description: "Load earlier turns, then click the citation to try again. Your saved quote is unchanged.",
-  },
-  unavailable: {
-    title: "The cited response is unavailable",
-    description: "It may have been removed. The selected text is still saved in your citation.",
-  },
-  notAssistant: {
-    title: "The citation does not refer to an assistant response",
-    description: "The selected text is still saved in your citation.",
-  },
-  changed: {
-    title: "The quoted text has changed",
-    description: "Showing the source response. The saved quote is unchanged.",
-  },
-} as const satisfies Record<string, AssistantCitationNoticeCopy>;
+export type AssistantCitationNoticeKind =
+  | "composerUnavailable"
+  | "couldNotOpen"
+  | "couldNotLoad"
+  | "unavailable"
+  | "notAssistant"
+  | "changed";
 
 export type AssistantCitationFailure = "load-failed" | "unavailable" | "not-assistant";
 
-export interface AssistantCitationNotice extends AssistantCitationNoticeCopy {
+export interface AssistantCitationNotice {
   id: number;
   conversationId: string;
+  kind: AssistantCitationNoticeKind;
 }
 
 let notices: readonly AssistantCitationNotice[] = [];
@@ -67,11 +44,11 @@ function mountedViewport(conversationId: string): boolean {
 
 export function showAssistantCitationNotice(
   conversationIds: readonly string[],
-  copy: AssistantCitationNoticeCopy,
+  kind: AssistantCitationNoticeKind,
 ): void {
   const conversationId = conversationIds.find(mountedViewport) ?? conversationIds[0];
   if (!conversationId) return;
-  const notice = { id: nextNoticeId++, conversationId, ...copy };
+  const notice = { id: nextNoticeId++, conversationId, kind };
   publishNotices([...notices.filter((current) => current.conversationId !== conversationId), notice]);
 }
 
@@ -105,7 +82,7 @@ export function requestAssistantCitationFocus(citation: AssistantCitation, origi
   request.timer = window.setTimeout(() => {
     if (pending !== request) return;
     pending = null;
-    showAssistantCitationNotice([citation.conversationId, origin], ASSISTANT_CITATION_COPY.couldNotOpen);
+    showAssistantCitationNotice([citation.conversationId, origin], "couldNotOpen");
   }, FOCUS_LIFETIME_MS);
   pending = request;
   window.dispatchEvent(new Event(ASSISTANT_CITATION_FOCUS_EVENT));
@@ -130,10 +107,6 @@ export function failAssistantCitationFocus(
   settle();
   showAssistantCitationNotice(
     [conversationId, request.origin],
-    failure === "load-failed"
-      ? ASSISTANT_CITATION_COPY.couldNotLoad
-      : failure === "not-assistant"
-        ? ASSISTANT_CITATION_COPY.notAssistant
-        : ASSISTANT_CITATION_COPY.unavailable,
+    failure === "load-failed" ? "couldNotLoad" : failure === "not-assistant" ? "notAssistant" : "unavailable",
   );
 }

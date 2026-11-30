@@ -6,6 +6,7 @@ import {
   readAssistantCitationNotices,
   subscribeAssistantCitationNotices,
 } from "../../utils/assistantCitationFocus";
+import { ASSISTANT_CITATION_COPY } from "../../utils/assistantCitationCopy";
 import { IconButton } from "../ui";
 
 const NOTICE_LIFETIME_MS = 8_000;
@@ -33,8 +34,8 @@ export function AssistantCitationNotices({
     <div className="assistant-citation-notice error-toast" role="status" aria-live="polite">
       <CircleAlert size={16} aria-hidden="true" />
       <span>
-        <strong>{notice.title}</strong>
-        <small>{notice.description}</small>
+        <strong>{ASSISTANT_CITATION_COPY[notice.kind].title}</strong>
+        <small>{ASSISTANT_CITATION_COPY[notice.kind].description}</small>
       </span>
       <IconButton label="Dismiss citation notice" onClick={() => dismissAssistantCitationNotice(notice.id)}>
         <X size={14} />

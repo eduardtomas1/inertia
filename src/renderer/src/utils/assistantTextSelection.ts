@@ -1,9 +1,9 @@
+import type { AssistantCitation } from "@shared/assistant-citations";
 import {
   createAssistantTextSelector,
   findAssistantCitationText,
-  type AssistantCitation,
   type AssistantTextSelector,
-} from "@shared/assistant-citations";
+} from "@shared/assistant-citation-selectors";
 
 export { createAssistantTextSelector, findAssistantCitationText };
 export type { AssistantTextSelector };

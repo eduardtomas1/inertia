@@ -3,7 +3,6 @@ import type { AssistantCitation } from "@shared/assistant-citations";
 import type { ChatMessage } from "@shared/contracts";
 import type { ResponseTimelineItem } from "../../utils/responseTimeline";
 import {
-  ASSISTANT_CITATION_COPY,
   ASSISTANT_CITATION_FOCUS_EVENT,
   clearAssistantCitationFocus,
   failAssistantCitationFocus,
@@ -68,7 +67,7 @@ export function revealAssistantCitationOnArrival(
       const source = target.isConnected ? findCitedSource(target, citation) : null;
       const range = source ? resolveAssistantCitationRange(source, citation) : null;
       if (!source || !range) {
-        showAssistantCitationNotice([citation.conversationId], ASSISTANT_CITATION_COPY.changed);
+        showAssistantCitationNotice([citation.conversationId], "changed");
         return;
       }
       highlightAssistantCitationRange(source, range, scrollElement());
@@ -76,7 +75,7 @@ export function revealAssistantCitationOnArrival(
   }
   const timer = window.setTimeout(() => {
     finish();
-    showAssistantCitationNotice([citation.conversationId], ASSISTANT_CITATION_COPY.couldNotOpen);
+    showAssistantCitationNotice([citation.conversationId], "couldNotOpen");
   }, ARRIVAL_WAIT_MS);
   document.addEventListener("focusin", arrive);
   cancelArrival = cancel;

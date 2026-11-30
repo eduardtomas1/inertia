@@ -18,7 +18,7 @@ import {
   type SelectionActionPoint,
 } from "../../utils/selectionActions";
 import { requestComposerCitation } from "../../utils/composerPrefill";
-import { ASSISTANT_CITATION_COPY, showAssistantCitationNotice } from "../../utils/assistantCitationFocus";
+import { showAssistantCitationNotice } from "../../utils/assistantCitationFocus";
 import "./AssistantCitations.css";
 
 export function assistantCitationTooLong(citation: AssistantCitation): boolean {
@@ -180,7 +180,7 @@ export function AssistantSelectionToolbar({
       sourceAnchor: selection.sourceAnchor,
     });
     if (!inserted) {
-      showAssistantCitationNotice([conversationId], ASSISTANT_CITATION_COPY.composerUnavailable);
+      showAssistantCitationNotice([conversationId], "composerUnavailable");
       return;
     }
     window.getSelection()?.removeAllRanges();

@@ -8,7 +8,6 @@ import {
 } from "../../src/renderer/src/components/response-timeline/useAssistantCitationFocus";
 import { dismissAssistantCitationHighlight } from "../../src/renderer/src/utils/assistantCitationHighlight";
 import {
-  ASSISTANT_CITATION_COPY,
   dismissAssistantCitationNotice,
   readAssistantCitationNotices,
 } from "../../src/renderer/src/utils/assistantCitationFocus";
@@ -61,7 +60,7 @@ describe("arriving at a cited response", () => {
     revealAssistantCitationOnArrival(citation, () => null);
     screen.getByRole("article", { name: "Final assistant answer" }).focus();
     await waitFor(() => expect(readAssistantCitationNotices()).toEqual([
-      expect.objectContaining({ conversationId: "chat-arrival", ...ASSISTANT_CITATION_COPY.changed }),
+      expect.objectContaining({ conversationId: "chat-arrival", kind: "changed" }),
     ]));
   });
 

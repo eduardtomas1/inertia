@@ -122,7 +122,7 @@ export interface ConversationContextSourceTranscript {
  * chat a watcher watches, or a chat this chat directly manages (created with
  * the user's approval).
  */
-export type AgentContextReadAccess = "own" | "referenced" | "approved" | "watched" | "managed";
+export type AgentContextReadAccess = "own" | "referenced" | "approved" | "watched" | "managed" | "project";
 
 /** What an agent read from one chat during one turn, through the context tool. */
 export interface AgentContextReadSummary {

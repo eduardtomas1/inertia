@@ -69,7 +69,8 @@ function storedContinuation(database: Database.Database, id: string): { provider
 
 describe("incoherent continuation identity repair migration", () => {
   it("is registered as schema 133 after the scheduled tasks migration", () => {
-    expect(INCOHERENT_CONTINUATION_IDENTITIES_SCHEMA_VERSION).toBe(CURRENT_DATABASE_SCHEMA_VERSION);
+    expect(INCOHERENT_CONTINUATION_IDENTITIES_SCHEMA_VERSION).toBe(133);
+    expect(INCOHERENT_CONTINUATION_IDENTITIES_SCHEMA_VERSION).toBeLessThanOrEqual(CURRENT_DATABASE_SCHEMA_VERSION);
     const catalog = runtimeMigrationCatalog();
     expect(catalog.find(({ version }) => version === INCOHERENT_CONTINUATION_IDENTITIES_SCHEMA_VERSION - 1)?.name)
       .toBe("PersistScheduledTasks");

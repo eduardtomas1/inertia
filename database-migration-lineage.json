@@ -977,6 +977,11 @@
       "version": 133,
       "name": "ClearIncoherentConversationContinuationIdentities",
       "digest": "47fcf508bebaa670762e805bd465d27a43d5c02b8a4743fd8e2b2fe87082116c"
+    },
+    {
+      "version": 134,
+      "name": "RecordProjectAgentContextReads",
+      "digest": "07dd5cf5c3edf65ada1306f6850b86042892e3a9c419e008c1fe1ff969422467"
     }
   ]
 }

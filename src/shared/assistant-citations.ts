@@ -199,7 +199,27 @@ export function assistantCitationsToPlainText(prompt: string): string {
   });
 }
 
-export function expandAssistantCitationsForProvider(prompt: string): string {
+export type AssistantCitationFieldSanitizer = (value: string) => string;
+
+function sanitizedCitation(
+  citation: AssistantCitation,
+  sanitize: AssistantCitationFieldSanitizer | undefined,
+): AssistantCitation {
+  if (!sanitize) return citation;
+  const sanitized: AssistantCitation = {
+    ...citation,
+    text: sanitize(citation.text),
+    prefix: sanitize(citation.prefix),
+    suffix: sanitize(citation.suffix),
+  };
+  if (citation.comment !== undefined) sanitized.comment = sanitize(citation.comment);
+  return sanitized;
+}
+
+export function expandAssistantCitationsForProvider(
+  prompt: string,
+  sanitize?: AssistantCitationFieldSanitizer,
+): string {
   const matches = collectAssistantCitations(prompt);
   if (matches.length === 0) return prompt;
   const citations: { id: string; citation: AssistantCitation }[] = [];
@@ -211,7 +231,7 @@ export function expandAssistantCitationsForProvider(prompt: string): string {
     if (!id) {
       id = `assistant-quote-${citations.length + 1}`;
       idsBySource.set(match.source, id);
-      citations.push({ id, citation: match.citation });
+      citations.push({ id, citation: sanitizedCitation(match.citation, sanitize) });
     }
     text += `${prompt.slice(cursor, match.start)}[${id}]`;
     cursor = match.end;

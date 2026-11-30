@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { orchestrationIdSchema } from "../../shared/orchestration-v2";
-import { assistantCitationsToPlainText } from "../../shared/assistant-citations";
+import { projectHistoricalCitations } from "../runtime/historical-citations";
 import type { ProviderHistoryResponseItem } from "../provider/contracts";
 
 /** Audited T3 handoff policy: bounded intact entries, deterministic priorities, no model summarizer. */
@@ -94,7 +94,7 @@ export function portableHistoryBudget(input: {
 
 function itemText(item: PortableHistoryItem): string {
   const { text, ...provenance } = item;
-  return `Historical item ${JSON.stringify(provenance)}\n${item.role === "user" ? assistantCitationsToPlainText(text) : text}`;
+  return `Historical item ${JSON.stringify(provenance)}\n${item.role === "user" ? projectHistoricalCitations(text) : text}`;
 }
 
 export function renderPortableHistory(items: readonly PortableHistoryItem[], context: string): string {

@@ -10,6 +10,7 @@ export interface ComposerCitationDraft {
 }
 
 const NO_CITATIONS: AssistantCitation[] = [];
+const CITATION_TEXT_SEPARATOR = "\n\n";
 
 export function splitComposerCitations(value: string): ComposerCitationDraft {
   const matches = collectAssistantCitations(value);
@@ -22,7 +23,8 @@ export function splitComposerCitations(value: string): ComposerCitationDraft {
     cursor = match.end;
   }
   if (citations.length === 0) return { citations: NO_CITATIONS, text: value };
-  return { citations, text: value.slice(cursor).replace(/^\s+/u, "") };
+  const rest = value.slice(cursor);
+  return { citations, text: rest.startsWith(CITATION_TEXT_SEPARATOR) ? rest.slice(CITATION_TEXT_SEPARATOR.length) : rest };
 }
 
 export function composeComposerCitations(
@@ -31,7 +33,7 @@ export function composeComposerCitations(
 ): string {
   if (citations.length === 0) return text;
   const markers = citations.map(serializeAssistantCitation).join("\n\n");
-  return text ? `${markers}\n\n${text}` : markers;
+  return text ? `${markers}${CITATION_TEXT_SEPARATOR}${text}` : markers;
 }
 
 export function sameAssistantCitationSource(

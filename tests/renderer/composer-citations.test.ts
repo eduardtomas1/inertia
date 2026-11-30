@@ -36,6 +36,17 @@ describe("composer citation drafts", () => {
     expect(composeComposerCitations([first], "")).toBe(serializeAssistantCitation(first));
   });
 
+  it.each([
+    "    indented();\n  return value;",
+    "\n\nAfter two blank lines",
+    "\tTabbed first line",
+    "   ",
+  ])("keeps the typed text's own leading whitespace through a draft round trip: %j", (text) => {
+    const value = composeComposerCitations([first], text);
+    expect(splitComposerCitations(value)).toEqual({ citations: [first], text });
+    expect(replaceComposerCitationText(value, text)).toBe(value);
+  });
+
   it("leaves plain drafts and citations written after the text alone", () => {
     const inline = `Compare ${serializeAssistantCitation(first)} with this.`;
     expect(splitComposerCitations("Plain draft")).toEqual({ citations: [], text: "Plain draft" });

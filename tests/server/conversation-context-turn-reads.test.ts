@@ -79,7 +79,7 @@ function readsWithPaths(databasePath: string, path: (conversationId: string) => 
 }
 
 describe("ConversationContextTurnReads", () => {
-  it("pre-authorises a reference only while its confirmed workspace relation still holds", async () => {
+  it("pre-authorises a reference only while its confirmed workspace relation still holds, then reads it as a project chat", async () => {
     const { databasePath, source, store, target, turn, workspace } = await fixture();
     try {
       const scope = {
@@ -92,7 +92,7 @@ describe("ConversationContextTurnReads", () => {
       const moved = readsWithPaths(databasePath, (id) => id === source.id ? join(workspace, "..", "elsewhere") : workspace);
       try {
         expect(unchanged.reads.access(scope)).toBe("referenced");
-        expect(moved.reads.access(scope)).toBeNull();
+        expect(moved.reads.access(scope)).toBe("project");
         expect(unchanged.reads.access({ ...scope, sourceConversationId: target.id })).toBe("own");
       } finally {
         unchanged.database.close();
@@ -106,7 +106,7 @@ describe("ConversationContextTurnReads", () => {
   it.each([
     ["is read without asking on a retry after the referencing turn failed to start", "failed", undefined, "referenced"],
     ["is read without asking after a handoff restores the referencing message", "completed", { restoredMessageCount: 2, omittedMessageCount: 0 }, "referenced"],
-    ["still asks in a later turn that only resumes the provider session", "completed", undefined, null],
+    ["is read as a project chat in a later turn that only resumes the provider session", "completed", undefined, "project"],
   ] as const)("a chat this chat referenced earlier %s", async (_case, ending, sessionRecovery, expected) => {
     const { begin, databasePath, source, store, target, turn, workspace } = await fixture();
     try {
@@ -135,7 +135,7 @@ describe("ConversationContextTurnReads", () => {
     }
   });
 
-  it("still asks before reading a chat this chat never sent as a reference", async () => {
+  it("reads a chat this chat never sent as a reference as a project chat, without asking", async () => {
     const { begin, databasePath, store, target, turn, workspace } = await fixture();
     try {
       const other = store.createConversation(target.projectId, "Unrelated", { activate: false });
@@ -161,7 +161,7 @@ describe("ConversationContextTurnReads", () => {
           targetTurnId: next.id,
           targetUserMessageId: next.userMessageId,
           sourceConversationId: other.id,
-        })).toBeNull();
+        })).toBe("project");
       } finally {
         database.close();
       }
@@ -170,7 +170,7 @@ describe("ConversationContextTurnReads", () => {
     }
   });
 
-  it("grants managed access only to a direct child in the same project", async () => {
+  it("grants managed access only to a direct child, project access to other chats in the project, and none outside it", async () => {
     const { begin, databasePath, store, target, turn, workspace } = await fixture();
     try {
       const attach = (child: string, parent: string, parentTurn: { id: string; runId: string }) =>
@@ -199,9 +199,9 @@ describe("ConversationContextTurnReads", () => {
       });
       try {
         expect(access(target.id, child.id)).toBe("managed");
-        expect(access(target.id, grandchild.id)).toBeNull();
+        expect(access(target.id, grandchild.id)).toBe("project");
         expect(access(target.id, foreign.id)).toBeNull();
-        expect(access(child.id, target.id, childTurn)).toBeNull();
+        expect(access(child.id, target.id, childTurn)).toBe("project");
         expect(access(child.id, grandchild.id, childTurn)).toBe("managed");
       } finally {
         database.close();

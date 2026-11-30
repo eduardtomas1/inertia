@@ -187,7 +187,8 @@ export class ConversationContextTurnReads {
     }>;
     if (approved.some(({ workspace_relation }) =>
       sameWorkspace || workspace_relation === "different-workspace")) return "approved";
-    return this.managesDirectly(target, source) ? "managed" : null;
+    if (this.managesDirectly(target, source)) return "managed";
+    return source.project_id === target.project_id ? "project" : null;
   }
 
   /**

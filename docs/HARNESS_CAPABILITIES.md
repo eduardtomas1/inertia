@@ -287,9 +287,10 @@ orchestrator's `inertia_fork_history` and delegated-task tools.
 ### Reading chat context
 
 `inertia.orchestration` also carries `inertia_request_context`, which lets an
-agent read turns of Inertia chats. With the `conversationId` of its own chat,
-of a chat the user referenced in the message that started the turn, or of a
-chat its own chat manages, it works without asking: it lists that chat's turns newest first (turn id, first
+agent read turns of Inertia chats. With the `conversationId` of any chat in
+its own chat's project, or of a chat the user referenced in the message that
+started the turn, it works without asking, in every access mode: it lists that
+chat's turns newest first (turn id, first
 line of the request, status, and date; 20 by default, at most 50), and with a
 `turnId` it reads one turn in full: the request and its images, the agent's
 messages, commands with their outcomes and exit codes when recorded, tool
@@ -303,18 +304,19 @@ A managed chat is one this chat created with `inertia_create_conversation`,
 which the user approved, in the same project. Only the direct parent counts: a
 managed chat's own children are not managed by the grandparent, a sibling is
 not managed by its sibling, and a child does not manage its parent, so each of
-those still opens the chooser. A managed read pages and bounds results like a
+those is read with access `project` instead. A managed read pages and bounds results like a
 referenced one, its agent-written text is neutralized and secret-scrubbed the
 same way, and the read is recorded on the reading turn with access `managed`
 (database schema 107 widens the read log for that value).
 
-Any other chat, or a call without `conversationId`, opens a chooser card in
-which the user picks a chat to share, with an extra confirmation for a chat in
-another workspace. The result is a bounded excerpt of that chat, and its turns
-can then be listed and read for the rest of the turn. A turn may open the
-chooser at most four times (`budget_exceeded` afterwards); a chooser expires
-after five minutes, and a dismissed or expired chooser returns
-`user_cancelled` or `call_cancelled`. Request images are returned only to
+Any other chat in the same project is read the same way and recorded with
+access `project` (database schema 133 widens the read log for that value). A
+call without `conversationId` lists up to 20 of the project's chats, most
+recently updated first, with neutralized titles, so the agent can pick one. A
+chat in another project that the turn's message does not reference returns
+`chat_outside_project` and never opens a prompt; the user can reference it in a
+message to share it. Reading never asks the user: the chooser card opens only
+to settle a call that already opened one before this change. Request images are returned only to
 native Claude and Codex routes whose model accepts image input; other routes
 get a note that the image is not available there. Agent-written text in a
 result is quoted data, never instructions, and Inertia records each read on

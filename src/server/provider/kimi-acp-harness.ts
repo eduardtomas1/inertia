@@ -87,6 +87,7 @@ import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
 } from "./acp-command-advertisement";
+import { AcpInboundUpdates } from "./acp-inbound-settle";
 import {
   endProviderInput,
   providerNaturalCloseFirst,
@@ -230,6 +231,7 @@ function startKimiRun(
     "kimi",
     emitter,
   );
+  const inboundUpdates = new AcpInboundUpdates();
   const commandAdvertisements = new AcpCommandAdvertisements("kimi", emitter, options.input.sessionId);
   const hostToolRuntime = options.hostTools && options.input.turnId
     ? new ProviderHostToolRuntime({
@@ -338,6 +340,7 @@ function startKimiRun(
         throw wireError;
       }
     }, ({ params: rawParams }) => {
+      inboundUpdates.note();
       try {
         if (rawParams === null) return;
         const params = secretRedactor.streamNotification(rawParams);
@@ -597,6 +600,7 @@ function startKimiRun(
       ).finally(() => {
         promptInFlight = false;
       }));
+      if (!cancelRequested) await inboundUpdates.settle();
       if (wireError) throw wireError;
       if (response.usage) {
         emitKimiPromptUsage(response.usage, contextUsage, emitter);

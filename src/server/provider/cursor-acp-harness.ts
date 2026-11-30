@@ -74,6 +74,7 @@ import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
 } from "./acp-command-advertisement";
+import { AcpInboundUpdates } from "./acp-inbound-settle";
 import { AcpPromptFrames } from "./acp-prompt-frames";
 import {
   cursorQuestions,
@@ -236,6 +237,7 @@ function startCursorRun(
   });
   const contextUsage: CursorContextUsage = { usedTokens: null, maxTokens: null };
   const compactions = new AcpCompactionProjection("Cursor", "cursor", emitter);
+  const inboundUpdates = new AcpInboundUpdates();
   const commandAdvertisements = new AcpCommandAdvertisements("cursor", emitter, options.input.sessionId);
   const inbandErrors = new CursorInbandErrors();
   let subagentSequence = 0;
@@ -348,6 +350,7 @@ function startCursorRun(
         () => parseAcpSessionNotificationOrIgnoredCommands(value) as SessionNotification | null,
         "Cursor ACP sent an invalid session update.",
       ), ({ params }) => {
+      inboundUpdates.note();
       if (params === null) return;
       const safeParams = secretRedactor.streamNotification(params);
       if (!cancelRequested && safeParams.update.sessionUpdate === "available_commands_update") {
@@ -695,6 +698,7 @@ function startCursorRun(
     ).finally(() => {
       promptInFlight = false;
     }));
+    if (!cancelRequested) await inboundUpdates.settle();
     if (providerEventError) throw providerEventError;
     if (response.usage) emitCursorPromptUsage(response.usage, contextUsage, emitter);
     const turnFailure = inbandErrors.failure(redactHostMcpPayload, options.input.cwd)

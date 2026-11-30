@@ -84,6 +84,7 @@ import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
 } from "./acp-command-advertisement";
+import { AcpInboundUpdates } from "./acp-inbound-settle";
 import {
   endProviderInput,
   providerNaturalCloseFirst,
@@ -240,6 +241,7 @@ function startGrokRun(
     "grok",
     emitter,
   );
+  const inboundUpdates = new AcpInboundUpdates();
   const commandAdvertisements = new AcpCommandAdvertisements("grok", emitter, options.input.sessionId);
   const hostToolRuntime = options.hostTools && options.input.turnId
     ? new ProviderHostToolRuntime({
@@ -347,6 +349,7 @@ function startGrokRun(
         throw wireError;
       }
     }, ({ params: rawParams }) => {
+      inboundUpdates.note();
       try {
         if (rawParams === null) return;
         const params = secretRedactor.streamNotification(rawParams);
@@ -651,6 +654,7 @@ function startGrokRun(
       ).finally(() => {
         promptInFlight = false;
       }));
+      if (!cancelRequested) await inboundUpdates.settle();
       if (wireError) throw wireError;
       if (response.usage) {
         emitGrokPromptUsage(response.usage, contextUsage, emitter);

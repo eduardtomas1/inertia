@@ -30,6 +30,7 @@ import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
 } from "./acp-command-advertisement";
+import { AcpInboundUpdates } from "./acp-inbound-settle";
 import { acpPermissionDetail } from "./acp-permission-detail";
 import { AcpPromptFrames } from "./acp-prompt-frames";
 import { AcpSecretRedactor } from "./acp-redaction";
@@ -258,6 +259,7 @@ function startAntigravityRun(
   };
   const turnEvidence: TurnEvidence = { seen: false };
   const assistantSegment: AssistantSegment = { open: false, afterTool: false };
+  const inboundUpdates = new AcpInboundUpdates();
   const commandAdvertisements = new AcpCommandAdvertisements(
     "antigravity",
     emitter,
@@ -368,6 +370,7 @@ function startAntigravityRun(
         throw wireError;
       }
     }, ({ params: frame }) => {
+      inboundUpdates.note();
       try {
         if (frame === null) return;
         const params = secretRedactor.streamNotification(frame.notification);
@@ -620,6 +623,7 @@ function startAntigravityRun(
       ).finally(() => {
         promptInFlight = false;
       }));
+      if (!cancelRequested) await inboundUpdates.settle();
       if (wireError) throw wireError;
       if (response.usage) {
         emitAntigravityPromptUsage(response.usage, contextUsage, emitter);

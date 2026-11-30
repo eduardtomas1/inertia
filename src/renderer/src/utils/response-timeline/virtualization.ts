@@ -1,3 +1,4 @@
+import { assistantCitationsToPlainText } from "@shared/assistant-citations";
 import type {
   AgentActivity,
   AgentApprovalRequest,
@@ -599,11 +600,10 @@ function estimateTurnRowSize(
   );
   const requestColumns = estimatedTextColumns((requestWidth - 28) / typographyScale, 86);
 
-  const estimatedRequestContent = shouldCollapseUserRequest(
-    turn.userMessage.content,
-  )
-    ? collapsedUserRequestPreview(turn.userMessage.content)
-    : turn.userMessage.content;
+  const requestText = assistantCitationsToPlainText(turn.userMessage.content);
+  const estimatedRequestContent = shouldCollapseUserRequest(requestText)
+    ? collapsedUserRequestPreview(requestText)
+    : requestText;
   const requestLines = Math.max(
     1,
     estimatedWrappedLines(estimatedRequestContent, requestColumns),
@@ -621,7 +621,7 @@ function estimateTurnRowSize(
     + requestActionsHeight
     + requestLines * 22
     + attachmentRows * 25
-    + (estimatedRequestContent === turn.userMessage.content ? 0 : 28));
+    + (estimatedRequestContent === requestText ? 0 : 28));
 
   const transcriptActivities = turn.activities.filter(isTranscriptActivity);
   const activeActivityGroups = turn.isActive
@@ -874,7 +874,7 @@ export function buildTimelineMinimapMarkers(
         ? DELEGATED_RESULTS_REQUEST_LABEL
         : turn.userMessage.duoComparison
           ? DUO_COMPARISON_REQUEST_LABEL
-          : turn.userMessage.content.replace(/\s+/gu, " ").trim();
+          : assistantCitationsToPlainText(turn.userMessage.content).replace(/\s+/gu, " ").trim();
     return {
       index,
       id: turn.id,

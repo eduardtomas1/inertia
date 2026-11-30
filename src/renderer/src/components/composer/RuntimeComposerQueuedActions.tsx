@@ -1,3 +1,4 @@
+import { assistantCitationsToPlainText } from "@shared/assistant-citations";
 import "./RuntimeComposerQueuedActions.css";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -516,7 +517,7 @@ export function RuntimeComposerQueuedActions({
           >
             <CornerDownRight size={14} aria-hidden="true" />
             {chipLabel && <small className="composer-queue-chip">{chipLabel}</small>}
-            <span className="composer-queue-copy" title={entry.content}>{entry.content}</span>
+            <span className="composer-queue-copy" title={assistantCitationsToPlainText(entry.content)}>{assistantCitationsToPlainText(entry.content)}</span>
             {modelLabel && !repeatsModel && (
               <small className="composer-queue-chip composer-queue-model" title={modelLabel}>
                 {modelLabel}

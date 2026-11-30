@@ -1,3 +1,4 @@
+import { assistantCitationsToPlainText } from "@shared/assistant-citations";
 import { Archive, ArchiveRestore, Repeat, Trash2 } from "lucide-react";
 import { lazy, Suspense, useRef } from "react";
 import { COMPOSER_LABELS } from "../../lib/interfaceLabels";
@@ -45,7 +46,7 @@ export function PromptStashMenu({
   const focusLegacy = useRef(false);
   const legacyEntries = menu === "stash" ? readPromptStash(window.localStorage) : [];
   const entryDeleteLabel = (entry: PromptStashEntry): string => {
-    const content = entry.content.replace(/\s+/gu, " ").trim();
+    const content = assistantCitationsToPlainText(entry.content).replace(/\s+/gu, " ").trim();
     const summary = content.length > 80
       ? `${content.slice(0, 77)}…`
       : content;
@@ -123,7 +124,7 @@ export function PromptStashMenu({
                     type="button"
                     role="menuitem"
                     aria-disabled={restoreReason !== null}
-                    title={entry.content}
+                    title={assistantCitationsToPlainText(entry.content)}
                     onClick={() => {
                       if (restoreReason) return;
                       onRestore(entry);
@@ -133,7 +134,7 @@ export function PromptStashMenu({
                     <ArchiveRestore size={14} />
                     <span className="prompt-stash-entry-copy">
                       <strong className="prompt-stash-entry-preview">
-                        {entry.content}
+                        {assistantCitationsToPlainText(entry.content)}
                       </strong>
                       <small>
                         {restoreReason ?? (
@@ -156,7 +157,7 @@ export function PromptStashMenu({
                   <TooltipButton
                     role="menuitem"
                     className="prompt-stash-recurrence"
-                    aria-label={`${recurrenceLabel}: ${entry.content}`}
+                    aria-label={`${recurrenceLabel}: ${assistantCitationsToPlainText(entry.content)}`}
                     tooltip={entry.recurrence
                       ? `${recurrenceLabel}; activate to ${nextRecurrence ? "change cadence" : "turn off"}`
                       : "Keep this prompt recurring; it will never run automatically"}

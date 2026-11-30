@@ -2,10 +2,17 @@ import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 
 import type { AppSnapshot, Conversation, ServerEvent } from "@shared/contracts";
 import type { MessageSearchTarget } from "@shared/message-search";
 import type { MessageNavigationCopy } from "../utils/openMessageSearchResult";
+import type { AssistantCitation } from "@shared/assistant-citations";
+import { requestAssistantCitationFocus, showAssistantCitationNotice } from "../utils/assistantCitationFocus";
 import type { DetachedChatWindowsController } from "./useDetachedChatWindows";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import { splitConversationAfterPrimaryChange } from "../utils/splitConversation";
 import type { SplitPaneOwner } from "../utils/splitLayout";
+
+const ASSISTANT_CITATION_NAVIGATION_COPY: MessageNavigationCopy = {
+  unavailable: "The cited response is unavailable. The selected text is still saved in your citation.",
+  failed: "Could not open the cited response. Click the citation to try again.",
+};
 
 export function useConversationNavigation({
   snapshot, conversation, splitConversation, detachedChats, exitGlobalChat,
@@ -142,5 +149,32 @@ export function useConversationNavigation({
       return false;
     });
   }, [snapshot, conversationSelectionGenerationRef, detachedChats, request, selectConversationInMain, setActionError]);
-  return { selectConversation, selectMessage };
+  const openAssistantCitation = useCallback((
+    citation: AssistantCitation,
+    origin: string,
+    openInPane?: (conversationId: string) => boolean,
+    onReady?: () => void,
+  ): Promise<boolean> => {
+    const target = snapshot?.conversations.find(({ id, archivedAt }) => id === citation.conversationId && archivedAt === null);
+    if (!target) {
+      showAssistantCitationNotice([origin], "unavailable");
+      return Promise.resolve(false);
+    }
+    if (target.delegatedFrom && !detachedChats.conversationIds.has(target.id) && openInPane?.(target.id)) {
+      requestAssistantCitationFocus(citation, origin);
+      return Promise.resolve(true);
+    }
+    const intent = ++conversationSelectionGenerationRef.current;
+    const hit = { projectId: target.projectId, conversationId: target.id, turnId: null, messageId: citation.messageId };
+    return import("../utils/openMessageSearchResult").then(({ openMessageSearchResult }) => openMessageSearchResult(hit, {
+      snapshot, conversationSelectionGenerationRef, intent, detachedChats, request, selectConversationInMain, setActionError,
+      ...(onReady ? { onReady } : {}),
+      copy: ASSISTANT_CITATION_NAVIGATION_COPY,
+      citation: { value: citation, origin },
+    })).catch(() => {
+      if (intent === conversationSelectionGenerationRef.current) setActionError(ASSISTANT_CITATION_NAVIGATION_COPY.failed);
+      return false;
+    });
+  }, [snapshot, conversationSelectionGenerationRef, detachedChats, request, selectConversationInMain, setActionError]);
+  return { selectConversation, selectMessage, openAssistantCitation };
 }

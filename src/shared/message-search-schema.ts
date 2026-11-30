@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MESSAGE_SEARCH_LIMIT, MESSAGE_SEARCH_QUERY_MAX, MESSAGE_SEARCH_SNIPPET_MAX } from "./message-search";
+import { isAssistantCitation, type AssistantCitation } from "./assistant-citations";
 
 export const messageSearchQuerySchema = z.string().trim().min(2)
   .max(MESSAGE_SEARCH_QUERY_MAX).refine((query) => !query.includes("\0"));
@@ -15,6 +16,8 @@ export const messageSearchTargetSchema = z.strictObject({
   turnId: z.string().min(1).max(200).nullable(),
   messageId: z.string().min(1).max(200),
 });
+
+export const assistantCitationSchema = z.custom<AssistantCitation>(isAssistantCitation);
 
 export const messageSearchHitSchema = messageSearchTargetSchema.extend({
   role: z.enum(["user", "assistant"]),

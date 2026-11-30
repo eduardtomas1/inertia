@@ -1,4 +1,5 @@
 import type { ChatAttachmentMimeType } from "./attachments";
+import { isAssistantCitation, type AssistantCitation } from "./assistant-citations";
 import type { AppShortcutKey } from "./keybindings";
 import type { AgentBrowserViewport, AgentBrowserViewportRequest } from "./agent-browser";
 import { MAX_CHAT_MESSAGE_CHARS } from "./diff-review";
@@ -405,7 +406,8 @@ export type MainWindowTarget =
   | { kind: "provider-setup"; providerId: ProviderId; method?: ProviderAuthMethod }
   | { kind: "backend-setup"; profileId?: string; panel?: "key" | "models" }
   | { kind: "diagnostics"; incidentId?: string; turnId?: string }
-  | { kind: "usage-limits" };
+  | { kind: "usage-limits" }
+  | { kind: "assistant-citation"; citation: AssistantCitation };
 
 export interface MainWindowTargetRequest {
   sourceConversationId: string;
@@ -560,6 +562,12 @@ export function parseMainWindowTarget(value: unknown): MainWindowTarget | null {
     case "conversation":
       return exactTargetKeys(value, ["kind", "conversationId"]) && uuidValue(value.conversationId)
         ? { kind: "conversation", conversationId: value.conversationId }
+        : null;
+    case "assistant-citation":
+      return exactTargetKeys(value, ["kind", "citation"])
+        && isAssistantCitation(value.citation)
+        && uuidValue(value.citation.conversationId)
+        ? { kind: "assistant-citation", citation: value.citation }
         : null;
     case "new-chat": {
       if (!exactTargetKeys(value, ["kind", "projectId"], ["checkout"]) || !uuidValue(value.projectId)) return null;

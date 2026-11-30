@@ -53,7 +53,7 @@ describe("message search runtime ownership", () => {
     const worker = vi.fn(async (_path: string, query: string, _signal: AbortSignal, _continuation?: MessageSearchContinuation | null) => result(query));
     const searches = new MessageSearchController("private.sqlite", worker);
     const send = vi.fn();
-    const handler = createMessageSearchCommandHandler({ searches, store: { messageSearchTarget: () => null }, reveal: vi.fn(), send });
+    const handler = createMessageSearchCommandHandler({ searches, store: { messageSearchTarget: () => null, assistantCitationTarget: () => null }, reveal: vi.fn(), send });
     const client = socket();
     const continuation = { createdAt: "2026-09-07T00:00:00.000Z", messageId: "message-1" };
     await handler(client, { type: "conversation.messages.search", requestId: "older", payload: { query: "needle", continuation } });
@@ -66,7 +66,7 @@ describe("message search runtime ownership", () => {
   it("revalidates all result identities and archive state before routing focus", async () => {
     const target: MessageSearchTarget = { projectId: "project", conversationId: "chat", turnId: "legacy-turn", messageId: "message" };
     let current: MessageSearchTarget | null = target;
-    const store: Pick<RuntimeStore, "messageSearchTarget"> = { messageSearchTarget: () => current };
+    const store: Pick<RuntimeStore, "messageSearchTarget" | "assistantCitationTarget"> = { messageSearchTarget: () => current, assistantCitationTarget: () => null };
     const reveal = vi.fn();
     const send = vi.fn();
     const searches = new MessageSearchController("unused", async (_path, query) => result(query));

@@ -1033,6 +1033,16 @@ describe("search focus routing", () => {
     expect(runtime.events.get("reconnected")?.some(({ type }) => type === "conversation.message.focus")).toBe(false);
   });
 
+  it("carries a cited quote to the detached window that owns its chat", () => {
+    const runtime = fixture();
+    const context = { snapshot, approvals: [], inputs: [], plans: [] };
+    const target = { projectId: GENERATION, conversationId: CONVERSATION_A, turnId: "turn", messageId: "answer" };
+    const citation = { version: 1 as const, conversationId: CONVERSATION_A, messageId: "answer", text: "Quoted", start: 0, end: 6, prefix: "", suffix: "" };
+    runtime.hub.focusDetachedMessage(target, citation);
+    runtime.hub.connect("owner", { kind: "none" }, context, { kind: "detached-chat", conversationId: CONVERSATION_A, clientId: "owner" });
+    expect(runtime.events.get("owner")?.slice(-1)).toEqual([{ type: "conversation.message.focus", target, citation }]);
+  });
+
   it("bounds pending targets and expires undelivered navigation", () => {
     const clock = vi.spyOn(Date, "now").mockReturnValue(0);
     try {

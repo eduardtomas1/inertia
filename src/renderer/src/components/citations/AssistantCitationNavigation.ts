@@ -13,16 +13,33 @@ export function useOpenAssistantCitation(): OpenAssistantCitation | null {
   return useContext(AssistantCitationNavigationContext);
 }
 
+export type OpenAssistantCitationAcrossChats = (
+  citation: AssistantCitation,
+  origin: string,
+  openInPane: ((conversationId: string) => boolean) | undefined,
+) => void;
+
+export const AssistantCitationAppNavigationContext = createContext<OpenAssistantCitationAcrossChats | null>(null);
+
 export function useAssistantCitationOpener(
   citingConversationId: string | null,
   openConversation: ((conversationId: string) => boolean) | undefined,
 ): OpenAssistantCitation {
+  const openAcrossChats = useContext(AssistantCitationAppNavigationContext);
   return useCallback((citation: AssistantCitation) => {
     if (!citingConversationId) return;
-    if (citation.conversationId !== citingConversationId && !(openConversation?.(citation.conversationId) ?? false)) {
+    if (citation.conversationId === citingConversationId) {
+      requestAssistantCitationFocus(citation, citingConversationId);
+      return;
+    }
+    if (openAcrossChats) {
+      openAcrossChats(citation, citingConversationId, openConversation);
+      return;
+    }
+    if (!(openConversation?.(citation.conversationId) ?? false)) {
       showAssistantCitationNotice([citingConversationId], "unavailable");
       return;
     }
     requestAssistantCitationFocus(citation, citingConversationId);
-  }, [citingConversationId, openConversation]);
+  }, [citingConversationId, openAcrossChats, openConversation]);
 }

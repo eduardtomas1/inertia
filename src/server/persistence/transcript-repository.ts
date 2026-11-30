@@ -505,6 +505,16 @@ export class TranscriptRepository {
     `).get(messageId) as MessageSearchTarget | undefined ?? null;
   }
 
+  assistantCitationTarget(messageId: string): MessageSearchTarget | null {
+    return cachedStatement(this.context.database, `
+      SELECT c.project_id AS projectId, m.conversation_id AS conversationId,
+        m.turn_id AS turnId, m.id AS messageId
+      FROM messages m JOIN conversations c ON c.id = m.conversation_id
+      WHERE m.id = ? AND c.archived_at IS NULL
+        AND (m.role = 'assistant' OR (m.role = 'system' AND m.sent_to_user = 1))
+    `).get(messageId) as MessageSearchTarget | undefined ?? null;
+  }
+
   message(messageId: string): ChatMessage {
     const row = cachedStatement(this.context.database, `
       SELECT ${MESSAGE_PROJECTION_COLUMNS}

@@ -1,4 +1,5 @@
 import { cliConversationPreviewSchema, cliConversationScanSchema } from "../cli-conversations";
+import { isAssistantCitation } from "../assistant-citations";
 import { serverEventBoundary } from "./server-event-boundary";
 import { isAttachmentStorageResult, validAttachmentStorageSettings } from "../attachment-storage";
 import { isPreferredEditor } from "../editor-ids";
@@ -1152,7 +1153,10 @@ function isServerEvent(value: unknown): value is ServerEvent {
     case "provider.cursor-sdk.login.updated":
       return cursorSdkLoginEventSchema.safeParse(value).success;
     case "conversation.message.focus":
-      return messageSearchTargetSchema.safeParse(value.target).success;
+      return messageSearchTargetSchema.safeParse(value.target).success
+        && (value.citation === undefined || (isAssistantCitation(value.citation)
+          && value.citation.conversationId === (value.target as { conversationId: unknown }).conversationId
+          && value.citation.messageId === (value.target as { messageId: unknown }).messageId));
     case "server.welcome":
       return value.protocolVersion === 1
         && appSnapshot(value.snapshot)

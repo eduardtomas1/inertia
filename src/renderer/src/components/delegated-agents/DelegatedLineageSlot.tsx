@@ -17,6 +17,7 @@ export function DelegatedLineageSlot({ conversationId, source }: {
 }
 
 function hasLineage(conversationId: string, source: ChatDetailsSource): boolean {
+  if ((source.nativeAgents?.traces.length ?? 0) > 0) return true;
   if ((source.delegation?.asParent?.tasks.length ?? 0) > 0) return true;
   if (source.archivedChildren?.some(({ delegatedFrom }) => delegatedFrom.parentConversationId === conversationId)) return true;
   return source.conversations.some(({ delegatedFrom }) => delegatedFrom?.parentConversationId === conversationId);

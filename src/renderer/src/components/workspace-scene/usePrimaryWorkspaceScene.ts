@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { AppSnapshot, Conversation, Project } from "@shared/contracts";
+import type { AppSnapshot, Conversation, Project, SubagentTrace } from "@shared/contracts";
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
 
 import type { WorkspaceSceneProps } from "../WorkspaceScene";
@@ -16,6 +16,8 @@ export interface PrimaryWorkspaceSceneInput {
   detached: boolean;
   detachedWindowOpen: boolean;
   delegation: ConversationDelegation | null | undefined;
+  agentTraces?: readonly SubagentTrace[] | undefined;
+  detailConversationId?: string | undefined;
   sendingConversationIds: ReadonlySet<string>;
   splitScene: WorkspaceSceneProps["splitScene"];
   visible: boolean;
@@ -37,6 +39,8 @@ export function usePrimaryWorkspaceScene({
   detached,
   detachedWindowOpen,
   delegation,
+  agentTraces,
+  detailConversationId,
   sendingConversationIds,
   splitScene,
   visible,
@@ -62,6 +66,12 @@ export function usePrimaryWorkspaceScene({
     shared,
     hostTools,
     openInMainView,
+    nativeSource: {
+      listed: agentTraces,
+      traces: scene.chat.subagents,
+      turns: scene.chat.turns,
+      loaded: Boolean(conversation && detailConversationId === conversation.id),
+    },
   });
   useReopenClosedPanelTab(snapshot, shared.request, openInMainView, !detached, detachedConversationIds);
   return useMemo<WorkspaceSceneProps>(() => ({

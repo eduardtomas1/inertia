@@ -12,7 +12,7 @@ export interface CursorSdkStatusResult {
   kind: "provider.cursor-sdk.status";
   available: boolean;
   hasCredential: boolean;
-  sdkVersion: "1.0.38";
+  sdkVersion: "1.5.2";
 }
 
 export interface CursorSdkModelsResult {

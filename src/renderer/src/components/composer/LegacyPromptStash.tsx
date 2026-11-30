@@ -1,3 +1,4 @@
+import { assistantCitationsToPlainText } from "@shared/assistant-citations";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArchiveRestore } from "lucide-react";
 import type { PromptStashEntry } from "../../utils/promptStash";
@@ -24,9 +25,9 @@ export default function LegacyPromptStash({ entries, focusOnMount }: {
   const label = "Prompts saved before this update";
   return entries.length === 0 ? null : <div ref={root} className="prompt-stash-list" role="group" aria-label={label}>
     {entries.map((entry) => <div className="prompt-stash-entry" key={entry.id}>
-      <button type="button" role="menuitem" title={entry.content} onClick={() => { void copy(entry); }}>
+      <button type="button" role="menuitem" title={assistantCitationsToPlainText(entry.content)} onClick={() => { void copy(entry); }}>
         <ArchiveRestore size={14} /><span className="prompt-stash-entry-copy">
-          <strong className="prompt-stash-entry-preview">{entry.content}</strong>
+          <strong className="prompt-stash-entry-preview">{assistantCitationsToPlainText(entry.content)}</strong>
           <small>Copy prompt · {entry.route.modelId}</small>
         </span>
       </button>

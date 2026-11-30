@@ -14,7 +14,6 @@ export const CODEX_APP_SERVER_REQUEST_DISPOSITIONS = {
   "item/tool/call": "handled",
   "account/chatgptAuthTokens/refresh": "unsupported",
   "attestation/generate": "disabled",
-  "currentTime/read": "handled",
   applyPatchApproval: "handled",
   execCommandApproval: "handled",
 } as const;

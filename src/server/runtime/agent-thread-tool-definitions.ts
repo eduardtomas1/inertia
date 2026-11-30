@@ -72,7 +72,7 @@ export const AGENT_THREAD_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[
   MODEL_LIST_TOOL_DEFINITION,
   {
     name: "inertia_create_conversation",
-    description: `Start a top-level chat with \`prompt\`; Inertia asks the user first. Get \`route\` values from ${MODEL_LIST_TOOL_NAME}. \`workspace.kind\`: project (default), reuse-current (this chat's worktree), isolated (new).`,
+    description: `Start a new top-level chat with \`prompt\`, listed in the sidebar like any chat. Only when the user asks for a new chat; for subagents use inertia_delegate_task. Supervised and auto-edit chats ask the user first. Get \`route\` values from ${MODEL_LIST_TOOL_NAME}. \`workspace.kind\`: project (default), reuse-current (this chat's worktree), isolated (new).`,
     inputSchema: {
       type: "object",
       additionalProperties: false,

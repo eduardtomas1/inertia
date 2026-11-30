@@ -18,6 +18,9 @@ import {
   useDelegatedAgentOpenTarget,
 } from "./delegated-agent-open-target";
 import type { DelegatedAgentOpenIntent, DelegatedAgentOpenTarget, OpenDelegatedAgent } from "./delegated-agents-contract";
+import type { OpenNativeAgent } from "../native-agents/native-agents-contract";
+import type { NativeAgentSource } from "../native-agents/nativeAgentsModel";
+import { nativeAgentRows } from "../native-agents/nativeAgentRows";
 import {
   DELEGATED_AGENTS_INITIAL_COUNT,
   DELEGATED_AGENTS_PAGE_COUNT,
@@ -50,6 +53,8 @@ export interface DelegatedAgentsLineageProps {
   panelUnavailableReason?: string | undefined;
   allowedCommands?: readonly DelegatedAgentCommandType[] | undefined;
   archivedChildren?: readonly ArchivedDelegatedChild[] | undefined;
+  nativeAgents?: NativeAgentSource | undefined;
+  openNativeAgent?: OpenNativeAgent | undefined;
   showParent?: boolean;
 }
 
@@ -59,6 +64,8 @@ const DelegatedTasksManager = lazy(async () => ({ default: (await import("./dele
 
 const HOVER_DELAY_MS = 200;
 export const ARCHIVED_AGENT_MAIN_VIEW_REASON = "Archived chats open read-only in the side panel.";
+export const NATIVE_AGENT_MAIN_VIEW_REASON = "Agents the provider runs on its own open in the side panel.";
+export const NATIVE_AGENT_PANEL_UNAVAILABLE_REASON = "This chat has no side panel to open the agent in.";
 const HOVER_HANDOFF_MS = 120;
 
 interface LineageContext {
@@ -66,6 +73,7 @@ interface LineageContext {
   tasks: Map<string, DelegatedTaskSummary>;
   commands: DelegatedAgentCommands;
   panelUnavailableReason: string | undefined;
+  nativeUnavailableReason: string | undefined;
   resolve: (intent: DelegatedAgentOpenIntent) => DelegatedAgentOpenTarget;
   open: (row: DelegatedAgentEntry, intent: DelegatedAgentOpenIntent) => void;
   openAvailable: (row: DelegatedAgentEntry, intent: DelegatedAgentOpenIntent) => void;
@@ -116,6 +124,20 @@ function AgentTrailing({ row }: { row: DelegatedAgentEntry }): React.JSX.Element
   return <AgentElapsed row={row} />;
 }
 
+function unavailableReason(row: DelegatedAgentEntry, context: LineageContext): string | undefined {
+  if (row.native) return context.nativeUnavailableReason;
+  return row.archived || context.resolve("primary") === "panel" ? context.panelUnavailableReason : undefined;
+}
+
+export function agentStopKey(row: DelegatedAgentEntry): string {
+  return row.native ? `agent.subagent.stop:${row.native.traceId}` : `agent.stop:${row.childConversationId}`;
+}
+
+function canStopRow(row: DelegatedAgentEntry, commands: DelegatedAgentCommands): boolean {
+  if (row.native) return row.native.canStop && isActiveDelegatedAgent(row.status) && commands.can("agent.subagent.stop");
+  return commands.can("agent.stop") && isActiveDelegatedAgent(row.status);
+}
+
 function AgentRow({ row, context }: { row: DelegatedAgentEntry; context: LineageContext }): React.JSX.Element {
   const rowRef = useRef<HTMLButtonElement>(null);
   const reasonId = useId();
@@ -124,9 +146,10 @@ function AgentRow({ row, context }: { row: DelegatedAgentEntry; context: Lineage
   const rowIdentity = useRef(row);
   rowIdentity.current = row;
   useEffect(() => () => contextRef.current.release(rowIdentity.current), []);
-  const blocked = (row.archived || context.resolve("primary") === "panel") && Boolean(context.panelUnavailableReason);
-  const stoppable = context.commands.can("agent.stop") && isActiveDelegatedAgent(row.status);
-  const stopping = context.commands.busy === `agent.stop:${row.childConversationId}`;
+  const reason = unavailableReason(row, context);
+  const blocked = Boolean(reason);
+  const stoppable = canStopRow(row, context.commands);
+  const stopping = context.commands.busy === agentStopKey(row);
   const openMenu = (anchor: DelegatedAgentMenuAnchor): void => {
     if (rowRef.current) context.menu(row, rowRef.current, anchor);
   };
@@ -142,7 +165,8 @@ function AgentRow({ row, context }: { row: DelegatedAgentEntry; context: Lineage
         className="delegated-agent-row"
         data-agent-status={row.status}
         data-waiting-for={userWaiting(row) ?? undefined}
-        data-child-conversation-id={row.childConversationId}
+        data-child-conversation-id={row.native ? undefined : row.childConversationId}
+        data-native-agent-id={row.native?.traceId}
         aria-disabled={blocked || undefined}
         aria-describedby={describedBy}
         aria-haspopup="menu"
@@ -184,13 +208,13 @@ function AgentRow({ row, context }: { row: DelegatedAgentEntry; context: Lineage
         <span className="delegated-agent-title">{row.title}</span>
         {showsElapsed(row) && <span className="visually-hidden">{delegatedAgentStatusLabel(row.status)}</span>}
         <AgentTrailing row={row} />
-        {blocked && <span id={reasonId} className="visually-hidden">{context.panelUnavailableReason}</span>}
+        {blocked && <span id={reasonId} className="visually-hidden">{reason}</span>}
       </button>
       {stoppable && (
         <TooltipButton
           type="button"
           className="delegated-agent-stop"
-          tooltip="Stop agent"
+          tooltip={row.native ? "Stop subagent" : "Stop agent"}
           aria-label={`Stop ${row.title}`}
           aria-busy={stopping || undefined}
           data-stopping={stopping || undefined}
@@ -305,14 +329,17 @@ export function DelegatedAgentsLineage({
   panelUnavailableReason,
   allowedCommands,
   archivedChildren = NO_ARCHIVED_CHILDREN,
+  nativeAgents,
+  openNativeAgent,
   showParent = true,
 }: DelegatedAgentsLineageProps): React.JSX.Element | null {
   const headingId = useId();
   const hoverIdPrefix = useId();
   const preference = useDelegatedAgentOpenTarget();
   const commands = useDelegatedAgentCommands(run, allowedCommands);
-  const groups = useMemo(() => delegatedAgentGroups(conversations, conversationId, archivedChildren),
-    [archivedChildren, conversationId, conversations]);
+  const nativeRows = useMemo(() => nativeAgentRows(nativeAgents), [nativeAgents]);
+  const groups = useMemo(() => delegatedAgentGroups(conversations, conversationId, archivedChildren, nativeRows),
+    [archivedChildren, conversationId, conversations, nativeRows]);
   const tasks = useMemo(() => delegatedTasksByChild(delegation), [delegation]);
   const [hovered, setHovered] = useState<{ id: string; element: HTMLElement } | null>(null);
   const [menu, setMenu] = useState<{ id: string; element: HTMLElement; anchor: DelegatedAgentMenuAnchor } | null>(null);
@@ -348,22 +375,34 @@ export function DelegatedAgentsLineage({
     }
     return true;
   }, [openAgent, panelUnavailableReason]);
+  const nativeUnavailableReason = openNativeAgent ? undefined : NATIVE_AGENT_PANEL_UNAVAILABLE_REASON;
+  const openNative = useCallback((row: DelegatedAgentEntry): void => {
+    const native = row.native;
+    if (!native || !openNativeAgent) return;
+    setOpenError(null);
+    if (!openNativeAgent({ ownerConversationId: native.ownerConversationId, traceId: native.traceId })) {
+      setOpenError("That agent could not be opened. It may no longer be available.");
+    }
+  }, [openNativeAgent]);
 
   const context = useMemo<LineageContext>(() => ({
     parentConversationId: conversationId,
     tasks,
     commands,
     panelUnavailableReason,
+    nativeUnavailableReason,
     resolve,
     open: (row, intent) => {
       clearHoverTimer();
       setHovered(null);
-      openTarget(row.childConversationId, row.archived ? "panel" : resolve(intent));
+      if (row.native) openNative(row);
+      else openTarget(row.childConversationId, row.archived ? "panel" : resolve(intent));
     },
     openAvailable: (row, intent) => {
       clearHoverTimer();
       setHovered(null);
-      openTarget(row.childConversationId, row.archived ? "panel"
+      if (row.native) openNative(row);
+      else openTarget(row.childConversationId, row.archived ? "panel"
         : availableDelegatedAgentTarget(intent, preference, Boolean(panelUnavailableReason)));
     },
     isHovered: (row) => hoveredRef.current?.id === row.childConversationId,
@@ -379,7 +418,14 @@ export function DelegatedAgentsLineage({
       setHovered(null);
     },
     stop: (row) => {
-      void commands.perform(`agent.stop:${row.childConversationId}`, {
+      if (row.native) {
+        void commands.perform(agentStopKey(row), {
+          type: "agent.subagent.stop",
+          payload: { conversationId: row.native.ownerConversationId, traceId: row.native.traceId },
+        }, "The subagent could not be stopped.");
+        return;
+      }
+      void commands.perform(agentStopKey(row), {
         type: "agent.stop",
         payload: { conversationId: row.childConversationId, ...(row.turnId ? { expectedTurnId: row.turnId } : {}) },
       }, "The agent could not be stopped.");
@@ -409,7 +455,7 @@ export function DelegatedAgentsLineage({
       setMenu({ id: row.childConversationId, element, anchor });
     },
     hoverCardId: (row) => hovered?.id === row.childConversationId ? `${hoverIdPrefix}-hover` : undefined,
-  }), [clearHoverTimer, commands, conversationId, hoverIdPrefix, hovered, openTarget, panelUnavailableReason, preference, resolve, tasks]);
+  }), [clearHoverTimer, commands, conversationId, hoverIdPrefix, hovered, nativeUnavailableReason, openNative, openTarget, panelUnavailableReason, preference, resolve, tasks]);
 
   const allRows = useMemo(() => [...groups.active, ...groups.previous], [groups]);
   const hoveredRow = hovered ? allRows.find(({ childConversationId }) => childConversationId === hovered.id) : undefined;
@@ -481,18 +527,19 @@ export function DelegatedAgentsLineage({
           id={`${hoverIdPrefix}-hover`}
           row={hoveredRow}
           anchor={hovered.element}
-          task={tasks.get(hoveredRow.childConversationId)}
-          note={(hoveredRow.archived || context.resolve("primary") === "panel") && panelUnavailableReason ? panelUnavailableReason : null}
+          task={hoveredRow.native ? undefined : tasks.get(hoveredRow.childConversationId)}
+          note={unavailableReason(hoveredRow, context) ?? null}
         />
       )}
       {menuRow && menu && (
         <DelegatedAgentMenu
           row={menuRow}
-          task={tasks.get(menuRow.childConversationId)}
+          task={menuRow.native ? undefined : tasks.get(menuRow.childConversationId)}
           anchor={menu.anchor}
           parentConversationId={conversationId}
-          panelUnavailableReason={panelUnavailableReason}
-          mainUnavailableReason={menuRow.archived ? ARCHIVED_AGENT_MAIN_VIEW_REASON : undefined}
+          panelUnavailableReason={menuRow.native ? nativeUnavailableReason : panelUnavailableReason}
+          mainUnavailableReason={menuRow.native ? NATIVE_AGENT_MAIN_VIEW_REASON : menuRow.archived ? ARCHIVED_AGENT_MAIN_VIEW_REASON : undefined}
+          stoppable={canStopRow(menuRow, commands)}
           commands={commands}
           onOpen={(target) => target === "primary" ? context.openAvailable(menuRow, target) : context.open(menuRow, target)}
           onStop={() => context.stop(menuRow)}

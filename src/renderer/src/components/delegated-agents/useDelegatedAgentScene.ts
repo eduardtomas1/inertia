@@ -42,6 +42,7 @@ import { runningTurnPlanMode } from "../../utils/planFromText";
 import { requestSubagentFollowUp, SUBAGENT_FOLLOW_UP_UNAVAILABLE } from "../../utils/subagentFollowUp";
 import type { TurnArtifactTarget, TurnFileOpener } from "../../hooks/workspace-tools/useTurnArtifacts";
 import type { DelegatedAgentHost, DelegatedAgentPaneProps } from "./delegatedAgentPaneTypes";
+import { mergeNativeAgentTraces, type NativeAgentSource } from "../native-agents/nativeAgentsModel";
 
 const noop = (): void => undefined;
 const childArtifactsStayInHost = async (): Promise<void> => undefined;
@@ -85,7 +86,7 @@ export interface DelegatedAgentScene {
 
 export function useDelegatedAgentScene(
   { childConversationId, parentConversationId, paneOwner, onPreviewMedia }: DelegatedAgentPaneProps,
-  { hostTools, visible, shared, openDelegatedAgent }: DelegatedAgentHost,
+  { hostTools, visible, shared, openDelegatedAgent, openNativeAgent }: DelegatedAgentHost,
 ): DelegatedAgentScene {
   const {
     connection,
@@ -205,7 +206,13 @@ export function useDelegatedAgentScene(
     projection.streaming,
     runningTurnPlanMode(projection.turns, child?.interactionMode ?? null, projection.latestTurnSummary?.id ?? null),
   );
-  const hostedOpener = useMemo(() => ({ openAgent: openDelegatedAgent }), [openDelegatedAgent]);
+  const hostedOpener = useMemo(() => ({ openAgent: openDelegatedAgent, ...(openNativeAgent ? { openNativeAgent } : {}) }),
+    [openDelegatedAgent, openNativeAgent]);
+  const nativeAgents = useMemo<NativeAgentSource>(() => ({
+    ownerConversationId: childConversationId,
+    ...mergeNativeAgentTraces(childConversationId, projection.detail?.agentTraces, projection.subagents),
+    turns: projection.turns,
+  }), [childConversationId, projection.detail?.agentTraces, projection.subagents, projection.turns]);
   const openInMainView = useCallback(() => {
     openDelegatedAgent(childConversationId, "main");
   }, [childConversationId, openDelegatedAgent]);
@@ -389,6 +396,8 @@ export function useDelegatedAgentScene(
         ...(connection.snapshot.archivedDelegatedChildren?.length
           ? { archivedChildren: connection.snapshot.archivedDelegatedChildren }
           : {}),
+        ...(nativeAgents.traces.length > 0 ? { nativeAgents } : {}),
+        ...(openNativeAgent ? { openNativeAgent } : {}),
       } : null,
       onPreviewMedia: onPreviewMedia ? (target: WorkspaceMediaPreviewTarget) => onPreviewMedia(target, openChildFile) : undefined,
       actions: [],
@@ -423,6 +432,8 @@ export function useDelegatedAgentScene(
     connection.snapshot,
     hostedOpener,
     model,
+    nativeAgents,
+    openNativeAgent,
     onPreviewMedia,
     openChildFile,
     openDelegatedAgent,

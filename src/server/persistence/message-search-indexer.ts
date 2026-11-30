@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { assistantCitationsToPlainText } from "../../shared/assistant-citations";
 import { cachedStatement } from "./statement-cache";
 
 export const MESSAGE_SEARCH_INDEXED_MESSAGE_MAX_BYTES = 256 * 1_024;
@@ -12,15 +13,34 @@ const MESSAGE_BYTES_SQL = `
   ), 0)
   FROM messages WHERE id = ?
 `;
-const INDEX_MESSAGE_SQL = `
-  INSERT INTO message_search_index (rowid, content)
-  SELECT ?, m.content || COALESCE((
+const MESSAGE_TEXT_SQL = `
+  SELECT m.role AS role, m.content || COALESCE((
     SELECT group_concat(ordered_chunks.content, '') FROM (
       SELECT content FROM message_content_chunks WHERE message_id = m.id ORDER BY sequence ASC
     ) AS ordered_chunks
-  ), '')
+  ), '') AS content
   FROM messages m WHERE m.id = ?
 `;
+const INDEX_MESSAGE_SQL = "INSERT INTO message_search_index (rowid, content) VALUES (?, ?)";
+
+export function messageSearchIndexText(role: string, content: string): string {
+  return role === "user" ? assistantCitationsToPlainText(content) : content;
+}
+
+interface MessageSearchIndexWriter {
+  run(documentId: number | bigint, messageId: string): void;
+}
+
+function messageSearchIndexWriter(database: Database.Database): MessageSearchIndexWriter {
+  const read = cachedStatement(database, MESSAGE_TEXT_SQL);
+  const insert = cachedStatement(database, INDEX_MESSAGE_SQL);
+  return {
+    run: (documentId, messageId) => {
+      const row = read.get(messageId) as { role: string; content: string } | undefined;
+      if (row) insert.run(documentId, messageSearchIndexText(row.role, row.content));
+    },
+  };
+}
 
 export interface MessageSearchIndexProgress {
   remaining: boolean;
@@ -60,7 +80,7 @@ function indexMessageSearchDocuments(
 ): MessageSearchIndexProgress {
   return database.transaction((): MessageSearchIndexProgress => {
     const bytes = cachedStatement(database, MESSAGE_BYTES_SQL).pluck();
-    const index = cachedStatement(database, INDEX_MESSAGE_SQL);
+    const index = messageSearchIndexWriter(database);
     const indexable = (messageId: string): boolean =>
       (bytes.get(messageId) as number | null ?? 0) <= MESSAGE_SEARCH_INDEXED_MESSAGE_MAX_BYTES;
     let worked = false;
@@ -96,7 +116,7 @@ function backfillBatch(
   spent: () => boolean,
   work: () => void,
   indexable: (messageId: string) => boolean,
-  index: Database.Statement,
+  index: MessageSearchIndexWriter,
 ): { remaining: boolean; complete: boolean } {
   const backfill = cachedStatement(database, `
     SELECT complete, before_created_at AS createdAt, before_message_id AS messageId

@@ -1,3 +1,6 @@
+import type { AssistantCitation } from "@shared/assistant-citations";
+import type { AssistantCitationSourceAnchor } from "./assistantTextSelection";
+
 export const COMPOSER_PREFILL_EVENT = "inertia:composer-prefill";
 
 export interface ComposerPrefillDetail {
@@ -13,6 +16,7 @@ export interface ComposerPrefillTarget {
   /** Read at delivery time: a message box can switch chats while mounted. */
   conversationId(): string;
   receive(text: string): void;
+  receiveCitation?(citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor | null): boolean;
 }
 
 const targets: ComposerPrefillTarget[] = [];
@@ -48,4 +52,13 @@ export function requestComposerPrefill(detail: ComposerPrefillDetail): boolean {
   if (!target) return false;
   target.receive(detail.text);
   return true;
+}
+
+export function requestComposerCitation(detail: {
+  conversationId: string;
+  citation: AssistantCitation;
+  sourceAnchor: AssistantCitationSourceAnchor | null;
+}): boolean {
+  const target = currentTarget(detail.conversationId);
+  return target?.receiveCitation?.(detail.citation, detail.sourceAnchor) ?? false;
 }

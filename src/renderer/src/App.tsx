@@ -61,6 +61,8 @@ import {
   savedAnswersByMessage,
   type LibraryAnswerController,
 } from "./components/library/LibraryAnswerContext";
+import { AssistantCitationAppNavigationContext, type OpenAssistantCitationAcrossChats } from "./components/citations/AssistantCitationNavigation";
+import type { AssistantCitation } from "@shared/assistant-citations";
 import { useProjectChatNavigation } from "./hooks/useProjectChatNavigation";
 import { useAppRuntimeActions } from "./hooks/useAppRuntimeActions";
 import { useTheme } from "./hooks/useTheme";
@@ -523,7 +525,7 @@ export default function App(): React.JSX.Element {
 
   // Navigation actions retain their identity across overlay state changes,
   // while dispatching against the latest workspace and draft ownership.
-  const { selectConversation, selectMessage } = useStableActions(useConversationNavigation({
+  const { selectConversation, selectMessage, openAssistantCitation } = useStableActions(useConversationNavigation({
     snapshot: connection.snapshot, conversation, splitConversation, detachedChats, exitGlobalChat,
     conversationSelectionGenerationRef, splitSelectionTransitionsRef,
     setSuppressedMainConversationIds, setSecondaryPaneFirst,
@@ -1038,6 +1040,8 @@ export default function App(): React.JSX.Element {
     detached: primaryChatDetached,
     detachedWindowOpen: Boolean(conversation && detachedChats.conversationIds.has(conversation.id)),
     delegation: conversationProjection.detail?.delegation,
+    agentTraces: conversationProjection.detail?.agentTraces,
+    detailConversationId: conversationProjection.detail?.conversation.id,
     sendingConversationIds,
     splitScene: splitPanes.splitScene,
     visible: browserWorkspaceVisible,
@@ -1139,7 +1143,11 @@ export default function App(): React.JSX.Element {
   });
   const mainWindowTargetActions = useStableActions({
     selectConversation, createConversation, openSettings, connectProvider, openBackendSetup, reportUnavailable: setActionError,
+    openAssistantCitation: (citation: AssistantCitation, origin: string) => void openAssistantCitation(citation, origin, undefined, () => setView("workspace")),
   });
+  const openCitationAcrossChats = useCallback<OpenAssistantCitationAcrossChats>((citation, origin, openInPane) => {
+    void openAssistantCitation(citation, origin, openInPane, () => setView("workspace"));
+  }, [openAssistantCitation, setView]);
   const multiSpawnActions = useStableActions({
     openDialog: multiSpawn.openDialog,
     closeDialog: multiSpawn.closeDialog,
@@ -1181,6 +1189,7 @@ export default function App(): React.JSX.Element {
     <TimelineRuntimeProviders status={connection.status} request={request}>
     <DuoJudgeNoticeContext.Provider value={duoJudgeNotices}>
     <LibraryAnswerContext.Provider value={libraryAnswers}>
+    <AssistantCitationAppNavigationContext.Provider value={openCitationAcrossChats}>
     <Suspense fallback={null}><DialogPresence open={addProjectOpen}><AddProjectDialog onClose={() => setAddProjectOpen(false)} onImport={confirmProjectImport} /></DialogPresence></Suspense>
     <WatcherContext.Provider value={watchers.surface}>
     <WatcherAttachHost target={watchers.attach.target} snapshot={connection.snapshot} settings={settings} request={request}
@@ -1218,6 +1227,7 @@ export default function App(): React.JSX.Element {
       actions={layoutActions}
     />
     </WatcherContext.Provider>
+    </AssistantCitationAppNavigationContext.Provider>
     </LibraryAnswerContext.Provider>
     </DuoJudgeNoticeContext.Provider>
     </TimelineRuntimeProviders>

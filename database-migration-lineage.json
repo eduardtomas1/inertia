@@ -972,6 +972,21 @@
       "version": 132,
       "name": "PersistScheduledTasks",
       "digest": "2382286c694e06c27cfb994f97a8f369f8a83ff5f178cb3b4c23aa5ab405a962"
+    },
+    {
+      "version": 133,
+      "name": "ClearAntigravityCliContinuationsOnAcpChats",
+      "digest": "4c146c1be1c23721a707f4043e3a938c3bb358a5d2ac5df43d91a5a5541e2b07"
+    },
+    {
+      "version": 134,
+      "name": "RecordProjectAgentContextReads",
+      "digest": "07dd5cf5c3edf65ada1306f6850b86042892e3a9c419e008c1fe1ff969422467"
+    },
+    {
+      "version": 135,
+      "name": "ReindexMessagesWithAssistantCitations",
+      "digest": "7ed6a9b26e27fcacf303da6497c104649c5eee861ee0581a361289254b0c59f3"
     }
   ]
 }

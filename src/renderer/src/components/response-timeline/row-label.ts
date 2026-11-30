@@ -1,3 +1,4 @@
+import { assistantCitationsToPlainText } from "@shared/assistant-citations";
 import type { ResponseTimelineItem } from "../../utils/responseTimeline";
 import { contextCompactionRowLabel } from "./ContextCompactionRow";
 import type { ProviderIdentityLabels } from "@shared/provider-identities";
@@ -22,7 +23,7 @@ export function responseTimelineArticleLabel(
   if (wake) return `Turn ${item.turn.index}: ${watcherCheckTitle(wake)}`;
   if (item.turn.userMessage.delegatedCompletion) return `Turn ${item.turn.index}: ${DELEGATED_RESULTS_REQUEST_LABEL}`;
   if (item.turn.userMessage.duoComparison) return `Turn ${item.turn.index}: ${DUO_COMPARISON_REQUEST_LABEL}`;
-  const request = item.turn.userMessage.content.trim().replace(/\s+/gu, " ");
+  const request = assistantCitationsToPlainText(item.turn.userMessage.content).trim().replace(/\s+/gu, " ");
   const requestLabel = request
     ? request.length > TIMELINE_ARTICLE_REQUEST_LABEL_MAX_CHARS
       ? `${request.slice(0, TIMELINE_ARTICLE_REQUEST_LABEL_MAX_CHARS - 1)}…`

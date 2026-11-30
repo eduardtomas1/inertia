@@ -71,6 +71,8 @@ import { backendRouteKind } from "../../utils/backendRouteState";
 import { DEFAULT_COMPACT_ON_RETURN } from "@shared/compact-on-return";
 import { useCompactOnReturn } from "./useCompactOnReturn";
 import { CompactOnReturnFailure } from "./CompactOnReturnFailure";
+import { composeComposerCitations } from "../../utils/composerCitations";
+import { useComposerCitations } from "./useComposerCitations";
 /*
  * The resume surface only matters once /resume runs, and the composer sits in
  * the entry chunk. Loading it on demand keeps the picker and its list rendering
@@ -155,6 +157,10 @@ export const Composer = memo(function Composer({
   const [message, setMessage] = useState(
     () => readComposerDraft(conversation.id),
   );
+  const conversationIdRef = useRef(conversation.id);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const citations = useComposerCitations(message, { disabled, conversationIdRef, textareaRef });
+  const { messageText, reset: resetCitations } = citations;
   const [promptStash, setPromptStash] = useComposerPromptStash(
     promptStashEnabled,
     conversation.id,
@@ -189,7 +195,6 @@ export const Composer = memo(function Composer({
     onResume: onQueueCommand ? async () => { await resumeRuntimeQueue(onQueueCommand, conversation.id); } : undefined,
   });
   const mountedRef = useRef(true);
-  const conversationIdRef = useRef(conversation.id);
   const attachmentAuthorityKey = `${conversation.id}\0${running ? "1" : "0"}\0${latestKnownTurn?.id ?? ""}\0${latestKnownTurn?.harnessId ?? ""}`; const attachmentAuthorityRef = useRef({ key: attachmentAuthorityKey, conversationId: conversation.id });
   const submissionSequenceRef = useRef(0);
   const activeSubmissionsRef = useRef(new Map<string, number>());
@@ -216,9 +221,8 @@ export const Composer = memo(function Composer({
   const { menu, dismissMenu } = menuController;
   useNativePreviewSuspension(menu !== null || conversationContext.previewPacketId !== null || conversationContext.confirmation !== null || agentContextRequest !== null);
   const composerRef = useRef<HTMLElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const focusInput = useCallback(() => textareaRef.current?.focus(), []);
-  const skillCompletion = useComposerSkillCompletion(skills, message, menu === "skills");
+  const skillCompletion = useComposerSkillCompletion(skills, messageText, menu === "skills");
   const { setMenuTrigger } = menuController;
   useLayoutEffect(() => {
     setMenuTrigger("skills", textareaRef.current);
@@ -316,6 +320,7 @@ export const Composer = memo(function Composer({
   useComposerPrefill({
     conversationIdRef, draftValueRef, markEditorChanged, persistDraftChange, setMessage, textareaRef,
     skipDraftPersistenceRef: editingQueuedRef,
+    receiveCitation: (citation, sourceAnchor) => citations.receiveCitation(citation, sourceAnchor),
   });
 
   releaseAttachmentRef.current = onReleaseAttachment;
@@ -361,6 +366,7 @@ export const Composer = memo(function Composer({
     const nextDraft = readComposerDraft(conversation.id);
     draftValueRef.current = nextDraft;
     setMessage(nextDraft);
+    resetCitations();
     const ownerId = conversation.id;
     const restored = takeComposerDraftAttachments(ownerId);
     attachmentsRef.current = restored;
@@ -386,6 +392,7 @@ export const Composer = memo(function Composer({
     conversation.id,
     dismissMenu,
     flushDraftPersistence,
+    resetCitations,
   ]);
 
   const dismissMenuForRun = useEffectEvent(() => {
@@ -431,7 +438,7 @@ export const Composer = memo(function Composer({
     };
   }, []);
 
-  useTextareaAutosize(textareaRef, message);
+  useTextareaAutosize(textareaRef, messageText);
 
   const applyMessage = (next: string): void => {
     const previous = draftValueRef.current;
@@ -447,7 +454,8 @@ export const Composer = memo(function Composer({
     canRestoreStoppedPrompt: () => draftValueRef.current.length === 0 && attachmentsRef.current.length === 0 && pendingAttachmentIdsRef.current.size === 0 && !attachmentImportingRef.current && !submittingRef.current && !promptContext && selectedPreviewUrlRef.current === null && fileReferences.length === 0 && contextPacketIds.length === 0, textareaRef,
   });
   const updateMessage = promptHistoryController.replaceMessage;
-  const agentCall = useComposerAgentCall({ conversationId: conversation.id, providerId: conversation.providerId, message, customAgents, replaceMessage: updateMessage, textareaRef, onOpenSettings: onOpenCustomAgentSettings });
+  const updateMessageText = citations.updateMessageText;
+  const agentCall = useComposerAgentCall({ conversationId: conversation.id, providerId: conversation.providerId, message: messageText, customAgents, replaceMessage: updateMessageText, textareaRef, onOpenSettings: onOpenCustomAgentSettings });
 
   const addFileReference = (path: string): void => {
     if (editingQueuedRef.current || fileReferences.includes(path)) return;
@@ -495,7 +503,7 @@ export const Composer = memo(function Composer({
       setAttachmentError("Follow-ups while the agent is working cannot include a referenced chat. Send this after the turn ends, or remove the reference.");
       return;
     }
-    const call = agentCall.resolveSubmit(message, running);
+    const call = agentCall.resolveSubmit(messageText, running);
     if (call.kind === "hold") { if (call.error) setAttachmentError(call.error); return; }
     const request = running
       ? {
@@ -503,7 +511,7 @@ export const Composer = memo(function Composer({
           context: undefined,
         }
       : buildComposerTurnRequest(
-          call.content,
+          composeComposerCitations(citations.draft.citations, call.content),
           attachments,
           promptContext,
           fileReferences,
@@ -727,6 +735,7 @@ export const Composer = memo(function Composer({
     setMessage, setAttachments, setFileReferences, setPreviewContextSelected, setAttachmentError,
     flushDraftPersistence, markEditorChanged, visiblePreviewContextUrl,
   });
+  citations.connect({ replaceMessage: updateMessage, submit: queuedEdit.isEditing ? queuedEdit.save : submit });
   const handleRemoveAttachment = (attachment: ChatAttachment): void => {
     if (!queuedEdit.handleRemoveAttachment(attachment)) removeAttachment(attachment);
   };
@@ -967,13 +976,13 @@ export const Composer = memo(function Composer({
     const textarea = textareaRef.current;
     const { insertPromptPreset } = await import("../../utils/promptPresets");
     const insertion = insertPromptPreset(
-      message,
+      messageText,
       preset.body,
-      textarea?.selectionStart ?? message.length,
-      textarea?.selectionEnd ?? message.length,
+      textarea?.selectionStart ?? messageText.length,
+      textarea?.selectionEnd ?? messageText.length,
     );
     if (!insertion) return false;
-    updateMessage(insertion.value);
+    updateMessageText(insertion.value);
     window.requestAnimationFrame(() => {
       textareaRef.current?.focus();
       textareaRef.current?.setSelectionRange(
@@ -986,13 +995,13 @@ export const Composer = memo(function Composer({
   const insertSkill = (skill: (typeof skills)[number]): void => {
     const textarea = textareaRef.current;
     const insertion = insertComposerSkillToken(
-      message,
+      messageText,
       skill.name,
-      textarea?.selectionStart ?? message.length,
-      textarea?.selectionEnd ?? message.length,
+      textarea?.selectionStart ?? messageText.length,
+      textarea?.selectionEnd ?? messageText.length,
     );
     skillCompletion.markSkillAccepted(insertion.value, insertion.selectionStart);
-    if (insertion.inserted) updateMessage(insertion.value);
+    if (insertion.inserted) updateMessageText(insertion.value);
     window.requestAnimationFrame(() => {
       textareaRef.current?.focus();
       textareaRef.current?.setSelectionRange(
@@ -1122,8 +1131,10 @@ export const Composer = memo(function Composer({
           onTogglePreviewContext={togglePreviewContext} onDismissPreviewContext={dismissPreviewContext}
           attachments={attachments} attachmentsDisabled={attachmentImporting || submitting || queuedEdit.saving}
           pendingAttachmentIds={pendingAttachmentIds} onRemoveAttachment={handleRemoveAttachment}
-          textareaRef={textareaRef} message={message}
-          onMessageChange={promptHistoryController.onMessageChange} onNavigatePromptHistory={promptHistoryController.navigate}
+          textareaRef={textareaRef} message={messageText}
+          reservedCharacters={message.length - messageText.length}
+          citationChips={citations.renderChips(queuedEdit.isEditing)}
+          onMessageChange={(text) => promptHistoryController.onMessageChange(citations.textChanged(text))} onNavigatePromptHistory={promptHistoryController.navigate}
           onImportAttachments={importAttachments} onSubmit={submit} canQueue={canQueue}
           onQueue={() => void queueCurrentMessage()}
           editingQueued={queuedEdit.isEditing} onSaveEdit={queuedEdit.save} onCancelEdit={queuedEdit.cancel}
@@ -1173,7 +1184,7 @@ export const Composer = memo(function Composer({
           skillQuery={skillCompletion.skillQuery} skillListboxId={skillCompletion.skillListboxId}
           activeSkillId={skillCompletion.activeSkill?.id ?? null} onListSkills={onListSkills} onInsertSkill={toolbarActions.insertSkill}
           promptPresets={promptPresets} promptPresetsEnabled={promptPresetsEnabled} promptStashEnabled={promptStashEnabled}
-          currentPrompt={menu === "presets" ? message : ""} onApplyPromptPreset={toolbarActions.applyPromptPreset}
+          currentPrompt={menu === "presets" ? messageText : ""} onApplyPromptPreset={toolbarActions.applyPromptPreset}
           onPromptPresetCommand={onPromptPresetCommand} promptStash={promptStash}
           canStashPrompt={canStashPrompt} promptStashBlockedReason={promptStashBlockedReason}
           promptRestoreBlockedReason={promptRestoreBlockedReason}

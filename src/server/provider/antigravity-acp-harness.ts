@@ -30,6 +30,7 @@ import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
 } from "./acp-command-advertisement";
+import { AcpInboundUpdates } from "./acp-inbound-settle";
 import { acpPermissionDetail } from "./acp-permission-detail";
 import { AcpPromptFrames } from "./acp-prompt-frames";
 import { AcpSecretRedactor } from "./acp-redaction";
@@ -258,6 +259,7 @@ function startAntigravityRun(
   };
   const turnEvidence: TurnEvidence = { seen: false };
   const assistantSegment: AssistantSegment = { open: false, afterTool: false };
+  const inboundUpdates = new AcpInboundUpdates<acp.PromptResponse>();
   const commandAdvertisements = new AcpCommandAdvertisements(
     "antigravity",
     emitter,
@@ -368,6 +370,7 @@ function startAntigravityRun(
         throw wireError;
       }
     }, ({ params: frame }) => {
+      inboundUpdates.note();
       try {
         if (frame === null) return;
         const params = secretRedactor.streamNotification(frame.notification);
@@ -479,6 +482,46 @@ function startAntigravityRun(
       () => requestProcessTermination(true),
     ).then(redactHostMcpPayload);
 
+  const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
+    if (wireError) throw wireError;
+    if (response.usage) {
+      emitAntigravityPromptUsage(response.usage, contextUsage, emitter);
+    }
+    if (
+      !cancelRequested
+      && response.stopReason === "end_turn"
+      && turnEvidence.seen
+    ) {
+      finishOutputStreams();
+    } else {
+      secretRedactor.discardStreams();
+    }
+    const outcome = cancelRequested || response.stopReason === "cancelled"
+      ? finish("cancelled")
+      : response.stopReason === "end_turn"
+        ? turnEvidence.seen
+          ? finish("completed")
+          : (() => {
+              const failure: ProviderRunFailure = {
+                reason: "provider-error",
+                message:
+                  "Antigravity ACP ended without returning any turn output; the underlying Antigravity turn may have failed.",
+                phase: "turn",
+                terminalEvent: "session/prompt:empty-end-turn",
+              };
+              return finish("failed", failure.message, failure);
+            })()
+        : (() => {
+            const failure = antigravityStopFailure(response.stopReason);
+            return finish("failed", failure.message, failure);
+          })();
+    return outcome;
+  };
+  const armTermination = (outcome: ProviderRunResult): ProviderRunResult => {
+    naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
+    if (!naturalCloseRequested) requestProcessTermination(true);
+    return outcome;
+  };
   const providerResult = client.connectWith(
     stream,
     async (context): Promise<ProviderRunResult> => {
@@ -620,44 +663,13 @@ function startAntigravityRun(
       ).finally(() => {
         promptInFlight = false;
       }));
-      if (wireError) throw wireError;
-      if (response.usage) {
-        emitAntigravityPromptUsage(response.usage, contextUsage, emitter);
-      }
-      if (
-        !cancelRequested
-        && response.stopReason === "end_turn"
-        && turnEvidence.seen
-      ) {
-        finishOutputStreams();
-      } else {
-        secretRedactor.discardStreams();
-      }
-      const outcome = cancelRequested || response.stopReason === "cancelled"
-        ? finish("cancelled")
-        : response.stopReason === "end_turn"
-          ? turnEvidence.seen
-            ? finish("completed")
-            : (() => {
-                const failure: ProviderRunFailure = {
-                  reason: "provider-error",
-                  message:
-                    "Antigravity ACP ended without returning any turn output; the underlying Antigravity turn may have failed.",
-                  phase: "turn",
-                  terminalEvent: "session/prompt:empty-end-turn",
-                };
-                return finish("failed", failure.message, failure);
-              })()
-          : (() => {
-              const failure = antigravityStopFailure(response.stopReason);
-              return finish("failed", failure.message, failure);
-            })();
+      const outcome = await inboundUpdates.finish(response, !cancelRequested, completeTurn);
       await closeSessionIfAdvertised(context);
-      naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
-      if (!naturalCloseRequested) requestProcessTermination(true);
-      return outcome;
+      return armTermination(outcome);
     },
   ).catch(async (error: unknown) => {
+    const completed = inboundUpdates.afterCleanClose(error, !wireError && !processError && !cancelRequested, completeTurn);
+    if (completed) return armTermination(completed);
     secretRedactor.discardStreams();
     if (cancelRequested) {
       requestProcessTermination(true);

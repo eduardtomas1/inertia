@@ -4,6 +4,8 @@ import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { DetachedChatWindowsController } from "../hooks/useDetachedChatWindows";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import { requestMessageSearchFocus } from "./messageSearchFocus";
+import type { AssistantCitation } from "@shared/assistant-citations";
+import { requestAssistantCitationFocus } from "./assistantCitationFocus";
 
 export interface MessageNavigationCopy {
   unavailable: string;
@@ -17,7 +19,7 @@ export const MESSAGE_SEARCH_NAVIGATION_COPY: MessageNavigationCopy = {
 
 export async function openMessageSearchResult(hit: MessageSearchTarget, {
   snapshot, conversationSelectionGenerationRef, intent, detachedChats, request,
-  selectConversationInMain, setActionError, onReady, signal, copy = MESSAGE_SEARCH_NAVIGATION_COPY,
+  selectConversationInMain, setActionError, onReady, signal, copy = MESSAGE_SEARCH_NAVIGATION_COPY, citation,
 }: {
   snapshot: AppSnapshot | null;
   conversationSelectionGenerationRef: RefObject<number>;
@@ -29,6 +31,7 @@ export async function openMessageSearchResult(hit: MessageSearchTarget, {
   onReady?: () => void;
   signal?: AbortSignal;
   copy?: MessageNavigationCopy;
+  citation?: { value: AssistantCitation; origin: string };
 }): Promise<boolean> {
   if (signal?.aborted || intent !== conversationSelectionGenerationRef.current) return false;
   const nextConversation = snapshot?.conversations.find(({ id, projectId, archivedAt }) =>
@@ -40,6 +43,7 @@ export async function openMessageSearchResult(hit: MessageSearchTarget, {
   const target: MessageSearchTarget = {
     projectId: hit.projectId, conversationId: hit.conversationId, turnId: hit.turnId, messageId: hit.messageId,
   };
+  const reveal = citation ? { ...target, citation: citation.value } : target;
   let navigationGeneration = intent;
   const cancel = () => {
     if (navigationGeneration === conversationSelectionGenerationRef.current) conversationSelectionGenerationRef.current += 1;
@@ -49,11 +53,11 @@ export async function openMessageSearchResult(hit: MessageSearchTarget, {
   try {
     // Validate persisted ownership before changing the selected chat or window.
     // A stale result must leave the user's current workspace in place.
-    await request({ type: "conversation.message.reveal", payload: target });
+    await request({ type: "conversation.message.reveal", payload: reveal });
     if (signal?.aborted || intent !== conversationSelectionGenerationRef.current) return false;
     if (detachedChats.conversationIds.has(hit.conversationId) && await detachedChats.focus(hit.conversationId)) {
       if (!signal?.aborted && intent === conversationSelectionGenerationRef.current) {
-        await request({ type: "conversation.message.reveal", payload: { ...target, focusDetached: true } });
+        await request({ type: "conversation.message.reveal", payload: { ...reveal, focusDetached: true } });
         if (signal?.aborted || intent !== conversationSelectionGenerationRef.current) return false;
         // Native focus proved liveness only before the asynchronous reveal.
         // Recheck without stealing focus again; a docked/closed owner needs main.
@@ -74,7 +78,8 @@ export async function openMessageSearchResult(hit: MessageSearchTarget, {
     navigationGeneration = committedGeneration;
     if (signal?.aborted || committedGeneration !== conversationSelectionGenerationRef.current) return false;
     onReady?.();
-    requestMessageSearchFocus(target, () => committedGeneration === conversationSelectionGenerationRef.current);
+    if (citation) requestAssistantCitationFocus(citation.value, citation.origin);
+    else requestMessageSearchFocus(target, () => committedGeneration === conversationSelectionGenerationRef.current);
     return true;
   } catch {
     if (!signal?.aborted && navigationGeneration === conversationSelectionGenerationRef.current) {

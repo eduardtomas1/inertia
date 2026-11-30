@@ -84,6 +84,7 @@ import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
 } from "./acp-command-advertisement";
+import { AcpInboundUpdates } from "./acp-inbound-settle";
 import {
   endProviderInput,
   providerNaturalCloseFirst,
@@ -240,6 +241,7 @@ function startGrokRun(
     "grok",
     emitter,
   );
+  const inboundUpdates = new AcpInboundUpdates<acp.PromptResponse>();
   const commandAdvertisements = new AcpCommandAdvertisements("grok", emitter, options.input.sessionId);
   const hostToolRuntime = options.hostTools && options.input.turnId
     ? new ProviderHostToolRuntime({
@@ -347,6 +349,7 @@ function startGrokRun(
         throw wireError;
       }
     }, ({ params: rawParams }) => {
+      inboundUpdates.note();
       try {
         if (rawParams === null) return;
         const params = secretRedactor.streamNotification(rawParams);
@@ -514,6 +517,43 @@ function startGrokRun(
       () => requestProcessTermination(true),
     ).then(redactHostMcpPayload);
 
+  const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
+    if (wireError) throw wireError;
+    if (response.usage) {
+      emitGrokPromptUsage(response.usage, contextUsage, emitter);
+    }
+    if (
+      !cancelRequested
+      && response.stopReason === "end_turn"
+      && turnEvidence.seen
+    ) {
+      finishOutputStreams();
+    } else {
+      secretRedactor.discardStreams();
+    }
+    const outcome = cancelRequested || response.stopReason === "cancelled"
+      ? finish("cancelled")
+      : response.stopReason === "end_turn"
+        ? turnEvidence.seen
+          ? finish("completed")
+          : (() => {
+              const failure: ProviderRunFailure = {
+                reason: "provider-error",
+                message:
+                  "Grok ACP ended without returning any turn output; the underlying Grok turn may have failed.",
+                phase: "turn",
+                terminalEvent: "session/prompt:empty-end-turn",
+              };
+              return finish("failed", failure.message, failure);
+            })()
+        : (() => {
+            const failure = grokStopFailure(response.stopReason);
+            return finish("failed", failure.message, failure);
+          })();
+    naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
+    if (!naturalCloseRequested) requestProcessTermination(true);
+    return outcome;
+  };
   const providerResult = client.connectWith(
     stream,
     async (context): Promise<ProviderRunResult> => {
@@ -651,43 +691,11 @@ function startGrokRun(
       ).finally(() => {
         promptInFlight = false;
       }));
-      if (wireError) throw wireError;
-      if (response.usage) {
-        emitGrokPromptUsage(response.usage, contextUsage, emitter);
-      }
-      if (
-        !cancelRequested
-        && response.stopReason === "end_turn"
-        && turnEvidence.seen
-      ) {
-        finishOutputStreams();
-      } else {
-        secretRedactor.discardStreams();
-      }
-      const outcome = cancelRequested || response.stopReason === "cancelled"
-        ? finish("cancelled")
-        : response.stopReason === "end_turn"
-          ? turnEvidence.seen
-            ? finish("completed")
-            : (() => {
-                const failure: ProviderRunFailure = {
-                  reason: "provider-error",
-                  message:
-                    "Grok ACP ended without returning any turn output; the underlying Grok turn may have failed.",
-                  phase: "turn",
-                  terminalEvent: "session/prompt:empty-end-turn",
-                };
-                return finish("failed", failure.message, failure);
-              })()
-          : (() => {
-              const failure = grokStopFailure(response.stopReason);
-              return finish("failed", failure.message, failure);
-            })();
-      naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
-      if (!naturalCloseRequested) requestProcessTermination(true);
-      return outcome;
+      return await inboundUpdates.finish(response, !cancelRequested, completeTurn);
     },
   ).catch(async (error: unknown) => {
+    const completed = inboundUpdates.afterCleanClose(error, !wireError && !processError && !cancelRequested, completeTurn);
+    if (completed) return completed;
     secretRedactor.discardStreams();
     if (cancelRequested) {
       requestProcessTermination(true);

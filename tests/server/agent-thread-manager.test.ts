@@ -579,92 +579,50 @@ describe("AgentThreadManager", () => {
     }
   });
 
-  it("returns only the exact user-selected bounded context and replays it verbatim", async () => {
-    const {
-      contextRequests,
-      manager,
-      pendingInputs,
-      project,
-      source,
-      sourceTurn,
-      store,
-    } = await runtime();
+  it("reads a sibling chat in the project directly, without a chooser, a shared packet, or an approval", async () => {
+    const { manager, pendingInputs, project, source, sourceTurn, store } = await runtime();
     try {
       const sibling = store.createConversation(project.id, "Prior design", {
         activate: false,
       });
-      const selected = store.createMessage(
-        sibling.id,
-        "Use token sk-secret-value-123456789 only in this test.",
-        "assistant",
-      );
-      store.createMessage(sibling.id, "This must stay unselected.", "user");
+      store.createMessage(sibling.id, "Use token sk-secret-value-123456789 only in this test.", "assistant");
       const bridge = manager.bridgeFor({ conversation: source, turn: sourceTurn })!;
       expect(bridge.definitions.map(({ name }) => name))
         .toContain("inertia_request_context");
-      const requestCall = call("inertia_request_context", {
-        conversationId: sibling.id,
-      });
-      const resultPromise = bridge.invoke(requestCall);
-      const chooser = [...pendingInputs.values()][0];
-      expect(chooser?.conversationContextRequest).toMatchObject({
-        targetConversationId: source.id,
-        requestedSourceConversationId: sibling.id,
-      });
-      expect(contextRequests.respond({
-        requestId: chooser!.id,
-        targetConversationId: source.id,
-        selection: {
-          sourceConversationId: sibling.id,
-          sourceMessageIds: [selected.id],
-          acknowledgedWorkspaceDifference: false,
-        },
-      })).toBe(true);
-
-      const result = await resultPromise;
-      expect(result.success).toBe(true);
-      expect(result.text).toContain("[redacted]");
+      const requestCall = call("inertia_request_context", { conversationId: sibling.id }, "deny");
+      const result = await bridge.invoke(requestCall);
+      expect(result.success, result.text).toBe(true);
+      expect(JSON.parse(result.text).chat).toMatchObject({ conversationId: sibling.id, access: "project" });
       expect(result.text).not.toContain("sk-secret-value");
-      expect(result.text).not.toContain("This must stay unselected");
-      const durable = store.contextPackets.agentRequest(chooser!.id);
-      expect(durable).toMatchObject({
-        status: "completed",
-        targetTurnId: sourceTurn.id,
-        selectedSourceConversationId: sibling.id,
-      });
-      expect(store.contextPackets.get(durable!.packetId!, source.id))
-        .toMatchObject({ consumedMessageId: sourceTurn.userMessageId });
-
-      const replay = await bridge.invoke(call("inertia_request_context", {
-        conversationId: sibling.id,
-      }));
-      expect(replay).toEqual(result);
-      expect(store.conversationDetail(source.id)?.contextPackets).toHaveLength(1);
+      expect(requestCall.requestApproval).not.toHaveBeenCalled();
+      expect(pendingInputs.size).toBe(0);
+      expect(store.conversationDetail(source.id)?.contextPackets ?? []).toHaveLength(0);
     } finally {
       store.close();
     }
   });
 
-  it("interrupts a pending context chooser when its exact source turn settles", async () => {
+  it("lists the project's chats instead of opening a chooser when no chat is named", async () => {
     const { manager, pendingInputs, source, sourceTurn, store } = await runtime();
     try {
       const bridge = manager.bridgeFor({ conversation: source, turn: sourceTurn })!;
-      const resultPromise = bridge.invoke(call("inertia_request_context", {}));
-      const chooser = [...pendingInputs.values()][0]!;
-
-      await manager.onSourceTurnSettled({ ...sourceTurn, status: "failed" });
-
-      await expect(resultPromise).resolves.toMatchObject({ success: false });
+      const listCall = call("inertia_request_context", {});
+      const result = await bridge.invoke(listCall);
+      expect(result.success, result.text).toBe(true);
+      expect(JSON.parse(result.text).projectChats).toContainEqual(expect.objectContaining({
+        conversationId: source.id,
+        thisChat: true,
+      }));
+      expect(listCall.requestApproval).not.toHaveBeenCalled();
       expect(pendingInputs.size).toBe(0);
-      expect(store.contextPackets.agentRequest(chooser.id)).toMatchObject({
-        status: "interrupted",
-      });
+      await manager.onSourceTurnSettled({ ...sourceTurn, status: "failed" });
+      expect(pendingInputs.size).toBe(0);
     } finally {
       store.close();
     }
   });
 
-  it("never accepts provider-authored message selection and durably expires silence", async () => {
+  it("never accepts provider-authored message selection", async () => {
     const { manager, pendingInputs, source, sourceTurn, store } = await runtime();
     try {
       const bridge = manager.bridgeFor({ conversation: source, turn: sourceTurn })!;
@@ -673,15 +631,6 @@ describe("AgentThreadManager", () => {
       }));
       expect(forged.success).toBe(false);
       expect(pendingInputs.size).toBe(0);
-
-      vi.useFakeTimers();
-      const expiration = bridge.invoke(call("inertia_request_context", {}));
-      const chooser = [...pendingInputs.values()][0]!;
-      await vi.advanceTimersByTimeAsync(5 * 60_000);
-      await expect(expiration).resolves.toMatchObject({ success: false });
-      expect(store.contextPackets.agentRequest(chooser.id)).toMatchObject({
-        status: "expired",
-      });
     } finally {
       store.close();
     }
@@ -1624,7 +1573,7 @@ describe("inertia_wait_for_conversation", () => {
       expect(definition.description).toMatch(/after a timeout, call again, which doesn't use the allowance/u);
       expect(definition.description).toMatch(/remainingToolCalls/u);
       expect(definition.description.length).toBeLessThanOrEqual(300);
-      expect(env.manager.capabilityManifest().packs.find(({ id }) => id === "inertia.orchestration")?.revision).toBe(7);
+      expect(env.manager.capabilityManifest().packs.find(({ id }) => id === "inertia.orchestration")?.revision).toBe(8);
     } finally { env.store.close(); }
   });
 

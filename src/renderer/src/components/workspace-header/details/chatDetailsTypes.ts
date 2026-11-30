@@ -4,6 +4,8 @@ import type { DetectedEditor, EditorId, PreferredEditor } from "@shared/editor-i
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
 import type { OpenDelegatedAgent } from "../../orchestration/delegated-agents-contract";
 import type { DelegatedAgentShell } from "../../orchestration/delegated-agents-model";
+import type { NativeAgentSource } from "../../native-agents/nativeAgentsModel";
+import type { OpenNativeAgent } from "../../native-agents/native-agents-contract";
 import type { DelegatedAgentCommandType, DelegationCommandRunner } from "../../orchestration/delegation-model";
 
 export interface ChatDetailsSource {
@@ -14,6 +16,8 @@ export interface ChatDetailsSource {
   panelUnavailableReason?: string | undefined;
   allowedDelegationCommands?: readonly DelegatedAgentCommandType[] | undefined;
   archivedChildren?: readonly ArchivedDelegatedChild[] | undefined;
+  nativeAgents?: NativeAgentSource | undefined;
+  openNativeAgent?: OpenNativeAgent | undefined;
 }
 
 export interface ChatDetailsCardProps {

@@ -881,6 +881,16 @@ export function resolveHarnessBackendCompatibility(
   };
 }
 
+export function continuationIdentityMatchesRoute(
+  identity: Pick<ContinuationIdentity, "harnessId" | "backendProfileId" | "backendConfigurationRevision" | "modelIdentity">,
+  selection: Pick<ModelSelection, "harnessId" | "backendProfileId" | "backendConfigurationRevision" | "modelId">,
+): boolean {
+  return identity.harnessId === selection.harnessId
+    && identity.backendProfileId === selection.backendProfileId
+    && identity.backendConfigurationRevision === selection.backendConfigurationRevision
+    && (identity.modelIdentity === null || identity.modelIdentity === selection.modelId);
+}
+
 export function continuationIdentityForSelection(
   selection: ModelSelection,
   endpointIdentity: string | null = null,

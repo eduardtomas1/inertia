@@ -439,6 +439,75 @@ describe("docked chat details card", () => {
   });
 });
 
+function SplitFrame({ composer, panel }: { composer: boolean; panel: "none" | "hidden" | "open" }): React.JSX.Element {
+  return (
+    <div className="workspace-frame">
+      <WorkspaceHeader {...props()} />
+      <div className="workspace-body">
+        <main className="conversation-split-view">
+          <section className="conversation-split-pane is-primary-position" id="primary-conversation-pane">
+            <div className="conversation-split-content">
+              <div className={`conversation-pane-workspace${panel === "none" ? "" : " has-tools"}`} data-pane-owner="primary">
+                <div className="conversation-pane-chat">
+                  <main className="chat-workspace">
+                    <div className="message-scroll" />
+                    {composer && <div className="composer-region" />}
+                  </main>
+                </div>
+                {panel !== "none" && <aside className="workspace-panel is-inline" aria-label="Workspace tools" hidden={panel === "hidden"} />}
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function mockSplitLayout(): void {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.classList.contains("composer-region")) return rect(0, 310, 720, 490);
+    if (this.classList.contains("workspace-frame")) return rect(0, 0, 1440, 800);
+    if (this.classList.contains("workspace-header")) return rect(0, 0, 1200, 48);
+    if (this.classList.contains("conversation-pane-chat") || this.classList.contains("chat-workspace")) return rect(0, 48, 720, 390);
+    return rect(0, 0, 0, 0);
+  });
+}
+
+describe("split view chat details follow-ups", () => {
+  it("closes the split popover when an agent opens the primary pane's stacked side panel, as it does outside split view", async () => {
+    const user = userEvent.setup();
+    mockSplitLayout();
+    const view = render(<SplitFrame composer panel="none" />);
+    await user.click(await toggleButton());
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    view.rerender(<SplitFrame composer panel="open" />);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull());
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("closes the split popover when a hidden stacked side panel is shown for an agent", async () => {
+    const user = userEvent.setup();
+    mockSplitLayout();
+    const view = render(<SplitFrame composer panel="hidden" />);
+    await user.click(await toggleButton());
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    view.rerender(<SplitFrame composer panel="open" />);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull());
+  });
+
+  it("caps the split popover above a composer that mounts after the popover opened", async () => {
+    const user = userEvent.setup();
+    mockSplitLayout();
+    const view = render(<SplitFrame composer={false} panel="none" />);
+    await user.click(await toggleButton());
+    const card = screen.getByRole("dialog", { name: "Chat details" });
+    expect(card.style.getPropertyValue("--chat-details-max-height")).not.toBe("246px");
+    view.rerender(<SplitFrame composer panel="none" />);
+    await waitFor(() => expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("246px"));
+  });
+});
+
 function gitStatus(overrides: Partial<GitStatusSnapshot> = {}): GitStatusSnapshot {
   return {
     isRepository: true, root: "/home/me/pcetomas", branch: "feat/previous-agents", upstream: "origin/feat/previous-agents",

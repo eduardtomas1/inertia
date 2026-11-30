@@ -5,6 +5,8 @@ import {
   type SetStateAction,
 } from "react";
 
+import type { AssistantCitation } from "@shared/assistant-citations";
+import type { AssistantCitationSourceAnchor } from "../../utils/assistantTextSelection";
 import { registerComposerPrefillTarget } from "../../utils/composerPrefill";
 import { insertComposerSkillToken } from "../../utils/composerSkillToken";
 
@@ -24,6 +26,7 @@ interface ComposerPrefillOptions {
   setMessage: Dispatch<SetStateAction<string>>;
   textareaRef: CurrentValue<HTMLTextAreaElement | null>;
   skipDraftPersistenceRef?: CurrentValue<boolean>;
+  receiveCitation?: (citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor | null) => boolean;
 }
 
 function mergeComposerPrefill(current: string, text: string): string {
@@ -47,6 +50,7 @@ export function useComposerPrefill({
   setMessage,
   textareaRef,
   skipDraftPersistenceRef,
+  receiveCitation,
 }: ComposerPrefillOptions): void {
   const applyPrefill = useEffectEvent((text: string): void => {
     setMessage((current) => {
@@ -63,8 +67,14 @@ export function useComposerPrefill({
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   });
 
+  const applyCitation = useEffectEvent((
+    citation: AssistantCitation,
+    sourceAnchor: AssistantCitationSourceAnchor | null,
+  ): boolean => receiveCitation?.(citation, sourceAnchor) ?? false);
+
   useEffect(() => registerComposerPrefillTarget({
     conversationId: () => conversationIdRef.current,
     receive: (text) => applyPrefill(text),
+    receiveCitation: (citation, sourceAnchor) => applyCitation(citation, sourceAnchor),
   }), [conversationIdRef]);
 }

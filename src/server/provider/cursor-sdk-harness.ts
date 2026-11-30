@@ -27,7 +27,7 @@ export function createCursorSdkHarness(): AgentHarness {
 }
 
 const eventSchema = z.object({ authority: cursorSdkAuthoritySchema, message: z.object({
-  type: z.enum(["system", "assistant", "user", "thinking", "status", "request", "tool_call", "task", "usage"]),
+  type: z.enum(["system", "assistant", "user", "thinking", "status", "request", "tool_call", "task", "summary", "usage"]),
   agent_id: z.string().min(1).max(512), run_id: z.string().min(1).max(512),
 }).passthrough() }).strict();
 const hostSchema = z.object({ authority: cursorSdkAuthoritySchema, callId: z.string().uuid(), tool: z.string().min(1).max(128), arguments: z.unknown() }).strict();
@@ -70,9 +70,8 @@ export function startCursorSdkRun(options: AgentHarnessStartOptions, dependencie
   /** The worker's answer to whether Cursor saved a checkpoint for its run (`cursorSdkStartResultSchema`). */
   let checkpoint: { agentId: string; runId: string; checkpointed: boolean } | undefined;
   /**
-   * Cursor summarized the conversation during the run (T3 `context.compacted`, set on `summary-completed`). SDK 1.0.38
-   * keeps `summary-started` and `summary-completed` out of `run.stream()` and surfaces only the summary itself, as a
-   * `task` message (its only source of `task` messages), so that message is the signal here.
+   * Cursor summarized the conversation during the run (T3 `context.compacted`, set on `summary-completed`). SDK 1.5.2
+   * streams `summary-started` and `summary-completed` as `summary` messages, and a completed one is the signal here.
    */
   let compacted = false;
   let text = "";
@@ -169,8 +168,9 @@ export function startCursorSdkRun(options: AgentHarnessStartOptions, dependencie
             const thought = z.string().max(1024 * 1024).parse(message.text);
             const safe = redact.reasoningChunk(thought);
             if (safe) emit.activity("reasoning", "info", "Thinking", { outputDelta: safe });
-          } else if (message.type === "task") {
-            compacted = true;
+          } else if (message.type === "summary") {
+            const summary = z.object({ status: z.enum(["running", "completed", "error"]) }).passthrough().parse(message);
+            if (summary.status === "completed") compacted = true;
           } else if (message.type === "tool_call") {
             const tool = z.object({ name: z.string().max(128), status: z.enum(["running", "completed", "error"]), call_id: z.string().max(512) }).parse(message);
             emit.activity("tool", tool.status === "running" ? "started" : tool.status === "completed" ? "completed" : "failed", redact.payload(tool.name));

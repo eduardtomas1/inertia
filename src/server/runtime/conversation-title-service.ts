@@ -1,4 +1,5 @@
 import type { AgentTurn, Conversation } from "../../shared/contracts";
+import { assistantCitationsToPlainText } from "../../shared/assistant-citations";
 import { importedResumeCwd } from "../cli-import/resume-cwd";
 import { generateCodexThreadTitle } from "../codex/thread-title";
 import type { RuntimeStore } from "../database";
@@ -83,10 +84,11 @@ export function createConversationTitleService(
       || dependencies.isExternalTurn(turn)
     ) return null;
     generated.add(turn.conversationId);
+    const prompt = assistantCitationsToPlainText(current.message.content);
     return () => dependencies.sources.codex({
       conversationId: turn.conversationId,
       ...(turn.model === "provider-default" ? {} : { model: turn.model }),
-      prompt: dependencies.redactTitle ? dependencies.redactTitle(current.message.content) : current.message.content,
+      prompt: dependencies.redactTitle ? dependencies.redactTitle(prompt) : prompt,
       signal: dependencies.signal,
     });
   };

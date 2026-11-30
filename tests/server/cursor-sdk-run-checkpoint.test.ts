@@ -6,7 +6,7 @@ import { executeCursorSdkRun } from "../../src/server/provider/cursor-sdk-sessio
 import { CursorSdkStoreRecords } from "../../src/server/provider/cursor-sdk-store-records";
 
 /**
- * The records Cursor SDK 1.0.38 writes through a custom store: `createFollowUpRun` starts a run at the agent's latest
+ * The records Cursor SDK 1.5.2 writes through a custom store: `createFollowUpRun` starts a run at the agent's latest
  * checkpoint (`startCheckpointRef` = `latestCheckpointRef`), `saveCheckpoint` moves the agent pointer, then
  * `patchCheckpoint` moves the run's and the agent's (T3 c5fa33b27).
  */

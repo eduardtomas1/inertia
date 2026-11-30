@@ -1,4 +1,5 @@
 import type WebSocket from "ws";
+import type { AssistantCitation } from "../../../shared/assistant-citations";
 import type { ServerEvent } from "../../../shared/contracts";
 import type { MessageSearchContinuation, MessageSearchResult, MessageSearchTarget } from "../../../shared/message-search";
 import type { RuntimeStore } from "../../database";
@@ -65,9 +66,9 @@ export class MessageSearchController {
 
 export function createMessageSearchCommandHandler(input: {
   searches: MessageSearchController;
-  store: Pick<RuntimeStore, "messageSearchTarget">;
+  store: Pick<RuntimeStore, "messageSearchTarget" | "assistantCitationTarget">;
   send(socket: WebSocket, event: ServerEvent): void;
-  reveal(target: MessageSearchTarget): void;
+  reveal(target: MessageSearchTarget, citation?: AssistantCitation): void;
 }): RuntimeCommandHandler {
   return defineRuntimeCommandHandler([
     "conversation.messages.search", "conversation.messages.search.cancel", "conversation.message.reveal",
@@ -84,6 +85,18 @@ export function createMessageSearchCommandHandler(input: {
         return "handled";
       case "conversation.message.reveal": {
         const target = command.payload;
+        if (target.citation) {
+          const citation = target.citation;
+          const cited = citation.conversationId === target.conversationId && citation.messageId === target.messageId
+            ? input.store.assistantCitationTarget(target.messageId)
+            : null;
+          if (!cited || cited.projectId !== target.projectId || cited.conversationId !== target.conversationId) {
+            throw new RuntimeRequestError("The cited response is unavailable.");
+          }
+          if (target.focusDetached) input.reveal(cited, citation);
+          input.send(socket, { type: "request.ok", requestId: command.requestId });
+          return "handled";
+        }
         const current = input.store.messageSearchTarget(target.messageId);
         if (!current || current.projectId !== target.projectId
           || current.conversationId !== target.conversationId || current.turnId !== target.turnId) {

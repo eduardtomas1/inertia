@@ -2,6 +2,8 @@ import { memo, useContext, useEffect, useId, useMemo, useRef } from "react";
 import { ChevronRight } from "lucide-react";
 import clsx from "clsx";
 import type { SubagentTrace } from "@shared/contracts";
+import { isListedAgentTrace } from "@shared/listed-agent-traces";
+import { useNativeAgentOpenerContext } from "../orchestration/delegated-agent-opener";
 import type { WorkspacePanelTab } from "../workspacePanelTypes";
 import { requestBackgroundTaskReveal } from "../../utils/backgroundTaskReveal";
 import { subagentReportedElapsedMs } from "../../utils/subagentDisclosure";
@@ -101,12 +103,16 @@ function SubagentRowElapsed({ trace }: { trace: SubagentTrace }): React.JSX.Elem
   return elapsed === null ? null : <span className="subagent-elapsed">{formatElapsed(elapsed)}</span>;
 }
 
+type SubagentRowDestination = "panel" | "background";
+
 function SubagentRow({
   trace,
   onOpen,
+  destination,
 }: {
   trace: SubagentTrace;
-  onOpen?: (trace: SubagentTrace) => void;
+  onOpen?: ((trace: SubagentTrace) => void) | undefined;
+  destination: SubagentRowDestination | null;
 }): React.JSX.Element {
   const detailId = useId();
   const name = subagentRowName(trace);
@@ -119,10 +125,10 @@ function SubagentRow({
         {detail && <span id={detailId} className="subagent-group-agent-detail">{detail}</span>}
       </span>
       <SubagentRowElapsed trace={trace} />
-      {onOpen && <ChevronRight size={14} className="subagent-group-agent-chevron" aria-hidden="true" />}
+      {onOpen && destination && <ChevronRight size={14} className="subagent-group-agent-chevron" aria-hidden="true" />}
     </>
   );
-  if (!onOpen) {
+  if (!onOpen || !destination) {
     return (
       <div className="subagent-group-agent" data-subagent-tone={subagentTone(trace)}>
         {content}
@@ -135,9 +141,10 @@ function SubagentRow({
       type="button"
       className="subagent-group-agent"
       data-subagent-tone={subagentTone(trace)}
-      aria-label={`Open ${name} in Background tasks, ${subagentStatusWord(trace)}`}
+      aria-label={`Open ${name} in ${destination === "panel" ? "side panel" : "Background tasks"}, ${subagentStatusWord(trace)}`}
       aria-describedby={detail ? detailId : undefined}
-      data-background-task-origin=""
+      data-background-task-origin={destination === "background" ? "" : undefined}
+      data-native-agent-origin={destination === "panel" ? "" : undefined}
       onClick={() => onOpen(trace)}
     >
       {content}
@@ -168,6 +175,7 @@ function SubagentGroupComponent({
   const panelId = useId();
   const open = useSubagentGroupOpen(groupId);
   const subagents = useLatestTurnSubagents(turnId, renderedSubagents, open);
+  const openNativeAgent = useNativeAgentOpenerContext();
   const status = turnAgentStatus(subagents);
   if (!status) return null;
   const count = subagentCountLabel(status);
@@ -178,12 +186,14 @@ function SubagentGroupComponent({
     setSubagentGroupOpen(groupId, !open);
     if (onAfterToggle) window.requestAnimationFrame(onAfterToggle);
   };
-  const openTrace = onOpenSurface
-    ? (trace: SubagentTrace): void => {
-        requestBackgroundTaskReveal({ conversationId, turnId, traceId: trace.id });
-        onOpenSurface("agents");
-      }
-    : undefined;
+  const destination = (trace: SubagentTrace): SubagentRowDestination | null =>
+    openNativeAgent && isListedAgentTrace(trace) ? "panel" : onOpenSurface ? "background" : null;
+  const openTrace = (trace: SubagentTrace): void => {
+    if (destination(trace) === "panel" && openNativeAgent?.({ ownerConversationId: trace.conversationId, traceId: trace.id })) return;
+    if (!onOpenSurface) return;
+    requestBackgroundTaskReveal({ conversationId, turnId, traceId: trace.id });
+    onOpenSurface("agents");
+  };
   return (
     <div
       ref={keepFocusInTurnOnRemoval}
@@ -223,7 +233,7 @@ function SubagentGroupComponent({
           <ul className="subagent-group-list" aria-label="Subagents">
             {subagents.map((trace) => (
               <li key={trace.id}>
-                <SubagentRow trace={trace} onOpen={openTrace} />
+                <SubagentRow trace={trace} onOpen={openTrace} destination={destination(trace)} />
               </li>
             ))}
           </ul>

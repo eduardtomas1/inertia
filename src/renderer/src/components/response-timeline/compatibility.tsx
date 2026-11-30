@@ -3,6 +3,8 @@ import {
   RotateCcw,
   TriangleAlert,
 } from "lucide-react";
+import { AssistantCitationSource } from "../citations/AssistantCitationSource";
+import { UserMessageText } from "../citations/UserMessageText";
 import clsx from "clsx";
 import type { ChatMessage } from "@shared/contracts";
 import { MessageOrigin } from "./MessageOrigin";
@@ -130,8 +132,8 @@ function CompatibilityDisclosure({
                         ? <div className="message-meta"><span>System</span>{props.showTimestamps && <TooltipText tooltip={formatFullDateTime(message.createdAt)}><time dateTime={message.createdAt}>{formatMessageTime(message.createdAt)}</time></TooltipText>}</div>
                         : message.privateConnectDeviceId && <div className="message-meta"><MessageOrigin message={message} /></div>}
                       {message.role === "assistant"
-                        ? <ResponseMarkdown content={message.content} projectRoot={props.projectRoot} projectBaseRoot={props.projectBaseRoot} projectId={props.projectId} conversationId={props.conversationId} defaultCodeWrap={props.defaultCodeWrap} onOpenProjectFile={props.onOpenTurnFile} onPreviewMedia={props.onPreviewMedia} />
-                        : <div className="message-body">{message.content}</div>}
+                        ? <AssistantCitationSource conversationId={message.conversationId} messageId={message.id}><ResponseMarkdown content={message.content} projectRoot={props.projectRoot} projectBaseRoot={props.projectBaseRoot} projectId={props.projectId} conversationId={props.conversationId} defaultCodeWrap={props.defaultCodeWrap} onOpenProjectFile={props.onOpenTurnFile} onPreviewMedia={props.onPreviewMedia} /></AssistantCitationSource>
+                        : <div className="message-body">{message.role === "user" ? <UserMessageText content={message.content} /> : message.content}</div>}
                       <SentMessageAttachmentList attachments={message.attachments} />
                     </article>
                   ))}

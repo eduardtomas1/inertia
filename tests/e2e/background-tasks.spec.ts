@@ -338,6 +338,16 @@ function seedFixture(app: AppFixture): Seed {
   }
 }
 
+function deleteChat(app: AppFixture, conversationId: string): void {
+  const store = openStore(app);
+  try {
+    store.selectConversation(seed.codex.conversationId);
+    store.deleteConversation(conversationId);
+  } finally {
+    store.close();
+  }
+}
+
 async function showChat(app: AppFixture, chat: SeededChat): Promise<Locator> {
   const store = openStore(app);
   try {
@@ -594,7 +604,7 @@ test("shows what each harness reports and nothing more", async ({ browserName: _
   }
 });
 
-test("shows each turn's agents as one group row whose agents open their cards in Background tasks", async ({ browserName: _browserName }, info) => {
+test("shows each turn's agents as one group row whose agents open in the side panel", async ({ browserName: _browserName }, info) => {
   let settledConversationId: string | null = null;
   try {
     await app.resizeWindow(1440, 1100);
@@ -610,18 +620,19 @@ test("shows each turn's agents as one group row whose agents open their cards in
 
     await working.focus();
     await page.keyboard.press("Enter");
-    const explorerRow = page.getByRole("button", { name: "Open Explorer in Background tasks, Working" });
+    const explorerRow = page.getByRole("button", { name: "Open Explorer in side panel, Working" });
     await capture(page, info, "after-chat-subagent-group-expanded-dark");
     await explorerRow.focus();
     await page.keyboard.press("Enter");
-    const agentsTab = page.locator('[data-workspace-tab="agents"]');
-    await expect(agentsTab).toHaveAttribute("aria-selected", "true");
-    const region = page.getByRole("region", { name: "Background tasks" });
-    await expect(card(region, "Write fixtures for the parsers the explorer finds.")).toBeVisible();
-    await expect(toggle(region, "Explorer")).toBeFocused();
+    const tools = page.getByRole("complementary", { name: "Workspace tools" });
+    await expect(tools.getByRole("tab", { name: "Map every place that parses provider token usage., running" })).toHaveAttribute("aria-selected", "true");
+    const agentPane = page.locator("[data-native-agent-pane]");
+    await expect(agentPane).toContainText("Mapping the token usage pipeline");
+    await expect(agentPane.locator("[data-native-agent-bar]")).toContainText("Runs on its own");
+    await expect(agentPane.getByRole("textbox")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Jump to latest", exact: true })).toHaveCount(0);
     await expect(page.locator(".composer-region > .timeline-jump")).toHaveCount(0);
-    await expectLayoutHolds(app, region);
+    await app.expectNoViewportOverflow();
     await capture(page, info, "after-chat-subagent-group-opened-dark");
 
     await closeWorkspaceTools(page);
@@ -678,30 +689,21 @@ test("shows each turn's agents as one group row whose agents open their cards in
     await finished.focus();
     await page.keyboard.press("Space");
     await expect(finished).toHaveAttribute("aria-expanded", "true");
-    await page.getByRole("button", { name: "Open Migration verifier in Background tasks, Failed" }).click();
-    await expect(region.getByRole("button", { name: /^Finished/u })).toHaveAttribute("aria-expanded", "true");
-    await expect(card(region, "Migration verifier")).toBeInViewport();
-    await expect(toggle(region, "Migration verifier")).toBeFocused();
-    await expect(card(region, "Migration verifier")).toContainText("Agent · Migration verifier · Failed");
+    await page.getByRole("button", { name: "Open Migration verifier in side panel, Failed" }).click();
+    await expect(tools.getByRole("tab", { name: "Migration verifier" })).toHaveAttribute("aria-selected", "true");
+    await expect(agentPane.locator(".native-agent-answer[data-failed]")).toContainText("The migration check stopped early.");
+    await expect(agentPane.locator(".native-agent-bar-status")).toHaveText("Failed");
     await capture(page, info, "after-chat-subagent-group-finished-opened-dark");
     expect(app.rendererErrors).toEqual([]);
   } catch (error) {
     await attachFailure(info);
     throw error;
   } finally {
-    if (settledConversationId) {
-      const store = openStore(app);
-      try {
-        store.selectConversation(seed.codex.conversationId);
-        store.deleteConversation(settledConversationId);
-      } finally {
-        store.close();
-      }
-    }
+    if (settledConversationId) deleteChat(app, settledConversationId);
   }
 });
 
-test("keeps the whole chat's tasks in the panel when the transcript loads only its newest turns", async ({ browserName: _browserName }, info) => {
+test("keeps the whole chat's tasks in the panel when the transcript loads only its newest turns and opens one agent beside it", async ({ browserName: _browserName }, info) => {
   let longConversationId: string | null = null;
   try {
     await app.resizeWindow(1000, 1000); // Room for the two newest turns, opened, at the latest content.
@@ -738,9 +740,13 @@ test("keeps the whole chat's tasks in the panel when the transcript loads only i
     const group = page.getByRole("button", { name: "2 subagents, 2 done" });
     await expect(group).toBeInViewport({ ratio: 1 });
     await group.click();
-    await page.getByRole("button", { name: "Open Target writer in Background tasks, Done" }).click();
+    await page.getByRole("button", { name: "Open Target writer in side panel, Done" }).click();
+    await expect(page.getByRole("tab", { name: "Target writer" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("[data-native-agent-pane] .native-agent-answer")).toHaveText("Done.");
+    await openBackgroundTasks(page);
+    await openFinished(region);
+    await card(region, "Target writer").scrollIntoViewIfNeeded();
     await expect(card(region, "Target writer")).toBeInViewport();
-    await expect(toggle(region, "Target writer")).toBeFocused();
     expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 
     await region.getByRole("button", { name: "Show 18 more finished tasks" }).click();
@@ -761,15 +767,7 @@ test("keeps the whole chat's tasks in the panel when the transcript loads only i
     throw error;
   } finally {
     await app.resizeWindow(1440, 1100);
-    if (longConversationId) {
-      const store = openStore(app);
-      try {
-        store.selectConversation(seed.codex.conversationId);
-        store.deleteConversation(longConversationId);
-      } finally {
-        store.close();
-      }
-    }
+    if (longConversationId) deleteChat(app, longConversationId);
   }
 });
 

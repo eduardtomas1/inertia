@@ -41,10 +41,22 @@ function composerRegion(surface: HTMLElement | null): HTMLElement | null {
   return surface?.querySelector<HTMLElement>(":scope > .composer-region") ?? null;
 }
 
-function headerComposer(header: HTMLElement, surface: HTMLElement | null): HTMLElement | null {
-  const splitChat = surface ? null : header.parentElement?.querySelector<HTMLElement>(
-    ":scope > .workspace-body [data-pane-owner=\"primary\"] > .conversation-pane-chat",
+function primarySplitPane(header: HTMLElement): HTMLElement | null {
+  return header.parentElement?.querySelector<HTMLElement>(
+    ":scope > .workspace-body [data-pane-owner=\"primary\"]",
   ) ?? null;
+}
+
+function splitPaneChat(pane: HTMLElement | null): HTMLElement | null {
+  return pane?.querySelector<HTMLElement>(":scope > .conversation-pane-chat") ?? null;
+}
+
+function splitPanePanel(pane: HTMLElement | null): HTMLElement | null {
+  return pane?.querySelector<HTMLElement>(":scope > .workspace-panel") ?? null;
+}
+
+function headerComposer(header: HTMLElement, surface: HTMLElement | null): HTMLElement | null {
+  const splitChat = surface ? null : splitPaneChat(primarySplitPane(header));
   return composerRegion(surface ?? chatSurface(splitChat));
 }
 
@@ -101,7 +113,10 @@ export interface ChatDetailsPlacementChange {
 
 export function chatDetailsPanelOpen(header: HTMLElement | null): boolean {
   const frame = header?.parentElement;
-  return Boolean(frame && (frame.classList.contains("has-right-panel") || frame.classList.contains("has-right-sheet")));
+  if (!header || !frame) return false;
+  if (frame.classList.contains("has-right-panel") || frame.classList.contains("has-right-sheet")) return true;
+  const panel = chatColumn(header) ? null : splitPanePanel(primarySplitPane(header));
+  return Boolean(panel && !panel.hidden);
 }
 
 const INITIAL_PLACEMENT: ChatDetailsPlacement = { mode: "popover", top: 0, right: CHAT_DETAILS_CARD_GAP, maxHeight: 0 };
@@ -134,9 +149,17 @@ export function useChatDetailsPlacement(
     let observedColumn: HTMLElement | null = null;
     let observedSurface: HTMLElement | null = null;
     let observedComposer: HTMLElement | null = null;
+    const observedSplitNodes = new WeakSet<HTMLElement>();
     let last: { mode: ChatDetailsMode; panelOpen: boolean; frameWidth: number; frameHeight: number } | null = null;
     const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => update());
     const columnObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => update());
+    const panelObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => update());
+    const observeSplit = (node: HTMLElement | null, panel: boolean): void => {
+      if (!node || observedSplitNodes.has(node)) return;
+      observedSplitNodes.add(node);
+      if (panel) panelObserver?.observe(node, { attributes: true, attributeFilter: ["hidden"] });
+      else columnObserver?.observe(node, { childList: true });
+    };
     const update = (): void => {
       const column = chatColumn(header);
       if (column !== observedColumn) {
@@ -155,6 +178,14 @@ export function useChatDetailsPlacement(
           columnObserver?.observe(surface, { childList: true });
         }
         observedSurface = surface;
+      }
+      if (!column) {
+        const pane = primarySplitPane(header);
+        const splitChat = splitPaneChat(pane);
+        observeSplit(pane, false);
+        observeSplit(splitChat, false);
+        observeSplit(chatSurface(splitChat), false);
+        observeSplit(splitPanePanel(pane), true);
       }
       const composer = headerComposer(header, surface);
       if (composer !== observedComposer) {
@@ -190,6 +221,7 @@ export function useChatDetailsPlacement(
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
       columnObserver?.disconnect();
+      panelObserver?.disconnect();
       window.removeEventListener("resize", update);
     };
   }, [headerRef, setPlacement]);

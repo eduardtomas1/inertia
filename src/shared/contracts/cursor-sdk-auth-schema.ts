@@ -11,7 +11,7 @@ export const cursorSdkStatusResultSchema = z.strictObject({
   kind: z.literal("provider.cursor-sdk.status"),
   available: z.boolean(),
   hasCredential: z.boolean(),
-  sdkVersion: z.literal("1.0.38"),
+  sdkVersion: z.literal("1.5.2"),
 });
 
 export const cursorSdkModelsResultSchema = z.strictObject({

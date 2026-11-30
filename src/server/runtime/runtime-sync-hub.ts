@@ -9,6 +9,7 @@ import {
   type RuntimeSyncCursor,
   type ServerEvent,
 } from "../../shared/contracts";
+import type { AssistantCitation } from "../../shared/assistant-citations";
 import {
   RuntimeSequencer,
   type RuntimeDetailSubscription,
@@ -42,6 +43,7 @@ export interface RuntimeSyncHydration {
 
 interface PendingMessageFocus {
   target: MessageSearchTarget;
+  citation?: AssistantCitation;
   expires: number;
 }
 
@@ -109,13 +111,13 @@ export class RuntimeSyncHub<Socket> {
   }
 
   /** Ephemeral navigation only reaches the native window owning this chat. */
-  focusDetachedMessage(target: MessageSearchTarget): void {
+  focusDetachedMessage(target: MessageSearchTarget, citation?: AssistantCitation): void {
     const now = Date.now();
     for (const [id, pending] of this.pendingMessageFocus) {
       if (pending.expires <= now) this.pendingMessageFocus.delete(id);
     }
     this.pendingMessageFocus.delete(target.conversationId);
-    const pending = { target, expires: now + 10_000 };
+    const pending: PendingMessageFocus = { target, ...(citation ? { citation } : {}), expires: now + 10_000 };
     this.pendingMessageFocus.set(target.conversationId, pending);
     for (const [socket, { authority }] of this.clients) {
       if (authority.kind === "detached-chat" && authority.conversationId === target.conversationId) {
@@ -128,7 +130,11 @@ export class RuntimeSyncHub<Socket> {
   }
 
   private sendMessageFocus(socket: Socket, pending: PendingMessageFocus): void {
-    this.send(socket, { type: "conversation.message.focus", target: pending.target }, (sent) => {
+    this.send(socket, {
+      type: "conversation.message.focus",
+      target: pending.target,
+      ...(pending.citation ? { citation: pending.citation } : {}),
+    }, (sent) => {
       // A closing socket or failed write leaves the target for reconnect. A
       // late successful write must never consume a newer navigation intent.
       if (sent && this.pendingMessageFocus.get(pending.target.conversationId) === pending) {

@@ -5,6 +5,11 @@ import type { CommandWithoutId } from "../lib/runtimeCommands";
 import { mergeConversationHistory } from "../utils/conversationHistory";
 import { prepareConversationHistoryPrepend } from "../utils/conversationHistoryNavigation";
 import { MESSAGE_SEARCH_FOCUS_EVENT, pendingMessageSearchFocus } from "../utils/messageSearchFocus";
+import {
+  ASSISTANT_CITATION_FOCUS_EVENT,
+  failAssistantCitationFocus,
+  pendingAssistantCitationFocus,
+} from "../utils/assistantCitationFocus";
 import { pendingTimelineFocus, TIMELINE_FOCUS_EVENT } from "../utils/timelineFocus";
 
 interface PrefetchedOlderPage {
@@ -125,13 +130,17 @@ export function useConversationHistory({ conversationId, online, detailState, se
         return;
       }
       if (targetKey && !detail.messages.some(({ id }) => id === targetKey)
-        && !detail.agentTurns.some(({ id }) => id === targetKey)) failedTarget.current = targetKey;
+        && !detail.agentTurns.some(({ id }) => id === targetKey)) {
+        failedTarget.current = targetKey;
+        failAssistantCitationFocus(conversationId, targetKey, "unavailable");
+      }
       setDetailState((previous) => previous?.state === "ready" && previous.conversationId === conversationId
         ? { ...previous, detail: mergeConversationHistory(previous.detail, detail, mode) }
         : previous);
     } catch (failure) {
       if (owner === generation.current) {
         failedTarget.current = targetKey;
+        if (targetKey) failAssistantCitationFocus(conversationId, targetKey, "load-failed");
         setError(failure instanceof Error ? failure.message : "Earlier messages could not be loaded.");
       }
     } finally {
@@ -151,12 +160,16 @@ export function useConversationHistory({ conversationId, online, detailState, se
   useEffect(() => {
     const focusMessage = () => {
       if (!conversationId) return;
-      const target = pendingMessageSearchFocus(conversationId);
+      const messageId = pendingMessageSearchFocus(conversationId)?.messageId
+        ?? pendingAssistantCitationFocus(conversationId)?.messageId;
       const state = current.current;
-      if (!target || state?.state !== "ready" || state.conversationId !== conversationId
-        || target.messageId === failedTarget.current
-        || state.detail.messages.some(({ id }) => id === target.messageId)) return;
-      void load({ messageId: target.messageId }, "target");
+      if (!messageId || state?.state !== "ready" || state.conversationId !== conversationId
+        || state.detail.messages.some(({ id }) => id === messageId)) return;
+      if (messageId === failedTarget.current) {
+        failAssistantCitationFocus(conversationId, messageId, "unavailable");
+        return;
+      }
+      void load({ messageId }, "target");
     };
     const focusTurn = () => {
       if (!conversationId) return;
@@ -169,11 +182,13 @@ export function useConversationHistory({ conversationId, online, detailState, se
     const retryMessage = () => { failedTarget.current = null; focusMessage(); };
     const retryTurn = () => { failedTarget.current = null; focusTurn(); };
     window.addEventListener(MESSAGE_SEARCH_FOCUS_EVENT, retryMessage);
+    window.addEventListener(ASSISTANT_CITATION_FOCUS_EVENT, retryMessage);
     window.addEventListener(TIMELINE_FOCUS_EVENT, retryTurn);
     focusMessage();
     focusTurn();
     return () => {
       window.removeEventListener(MESSAGE_SEARCH_FOCUS_EVENT, retryMessage);
+      window.removeEventListener(ASSISTANT_CITATION_FOCUS_EVENT, retryMessage);
       window.removeEventListener(TIMELINE_FOCUS_EVENT, retryTurn);
     };
   }, [conversationId, detailState?.state, load, loading]);

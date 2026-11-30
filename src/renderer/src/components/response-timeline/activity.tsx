@@ -10,6 +10,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { AssistantCitationSource } from "../citations/AssistantCitationSource";
+import { UserMessageText } from "../citations/UserMessageText";
 import {
   Brain,
   Check,
@@ -407,19 +409,24 @@ export const CommentaryRow = memo(function CommentaryRow({
               />
             </div>
           )
-        : (
-            <ResponseMarkdown
-              content={entry.content}
-              projectRoot={projectRoot}
-              projectBaseRoot={projectBaseRoot}
-              projectId={projectId}
-              conversationId={conversationId}
-              defaultCodeWrap={defaultCodeWrap}
-              announceCopyFeedback={entry.message !== null}
-              onOpenProjectFile={onOpenProjectFile}
-              onPreviewMedia={onPreviewMedia}
-            />
-          )}
+        : (() => {
+            const markdown = (
+              <ResponseMarkdown
+                content={entry.content}
+                projectRoot={projectRoot}
+                projectBaseRoot={projectBaseRoot}
+                projectId={projectId}
+                conversationId={conversationId}
+                defaultCodeWrap={defaultCodeWrap}
+                announceCopyFeedback={entry.message !== null}
+                onOpenProjectFile={onOpenProjectFile}
+                onPreviewMedia={onPreviewMedia}
+              />
+            );
+            return entry.message
+              ? <AssistantCitationSource conversationId={entry.message.conversationId} messageId={entry.message.id}>{markdown}</AssistantCitationSource>
+              : markdown;
+          })()}
       {timed && <TurnBlockTime createdAt={entry.createdAt} />}
     </article>
   );
@@ -441,7 +448,7 @@ export function FollowUpRow({
       {...messageContextMenu(entry.message, entry.message.content, taskCreator)}
     >
       {entry.message.watcherNote && <div className="message-meta"><MessageOrigin message={entry.message} /></div>}
-      <p>{entry.message.content}</p>
+      <p><UserMessageText content={entry.message.content} /></p>
       <SentMessageAttachmentList
         attachments={entry.message.attachments}
         label="Follow-up attachments"

@@ -1,13 +1,11 @@
 import type { Conversation, ConversationShell } from "../../shared/contracts";
 import { isListedConversation } from "../../shared/conversation-listing";
 import type { RuntimeStore } from "../database";
-import type { listSchema } from "./agent-thread-tool-definitions";
-import type { z } from "zod";
 
 export function listProjectConversations(
   store: RuntimeStore,
   source: Conversation,
-  input: z.infer<typeof listSchema>,
+  input: { limit?: number; includeArchived?: boolean; includeDelegated?: boolean },
   row: (conversation: ConversationShell, managed: boolean) => Record<string, unknown>,
 ): { conversations: Record<string, unknown>[]; truncated: boolean } {
   const limit = input.limit ?? 10;

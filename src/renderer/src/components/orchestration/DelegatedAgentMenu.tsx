@@ -43,13 +43,14 @@ function Item({ children, onSelect, disabled, hint, role = "menuitem", checked, 
   );
 }
 
-export function DelegatedAgentMenu({ row, task, anchor, parentConversationId, panelUnavailableReason, mainUnavailableReason, commands, onOpen, onStop, onClose }: {
+export function DelegatedAgentMenu({ row, task, anchor, parentConversationId, panelUnavailableReason, mainUnavailableReason, stoppable, commands, onOpen, onStop, onClose }: {
   row: DelegatedAgentEntry;
   task: DelegatedTaskSummary | undefined;
   anchor: DelegatedAgentMenuAnchor;
   parentConversationId: string;
   panelUnavailableReason: string | undefined;
   mainUnavailableReason?: string | undefined;
+  stoppable: boolean;
   commands: DelegatedAgentCommands;
   onOpen: (target: DelegatedAgentOpenTarget | "primary") => void;
   onStop: () => void;
@@ -100,8 +101,6 @@ export function DelegatedAgentMenu({ row, task, anchor, parentConversationId, pa
   const settled = !isActiveDelegatedAgent(row.status);
   const undelivered = settled && task && isDeliverable(task) ? task : undefined;
   const canCommand = commands.available && commands.busy === null;
-  const active = isActiveDelegatedAgent(row.status);
-  const stoppable = active && commands.can("agent.stop");
   const cancellable = Boolean(runningTask) && commands.can("delegation.task.cancel");
   const resendable = settled && Boolean(task && isResendable(task));
   const sendable = (Boolean(undelivered) || resendable) && commands.can("delegation.delivery.send");
@@ -145,7 +144,7 @@ export function DelegatedAgentMenu({ row, task, anchor, parentConversationId, pa
           {(stoppable || cancellable || sendable || dismissable || wakeable) && <div role="separator" />}
           {stoppable && (
             <Item danger disabled={!canCommand} onSelect={() => { onClose(true); onStop(); }}>
-              <CircleStop size={14} aria-hidden="true" />Stop agent
+              <CircleStop size={14} aria-hidden="true" />{row.native ? "Stop subagent" : "Stop agent"}
             </Item>
           )}
           {cancellable && runningTask && (

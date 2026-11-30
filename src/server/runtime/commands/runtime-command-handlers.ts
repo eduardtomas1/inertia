@@ -173,7 +173,7 @@ export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServ
         url: usagePriceListUrl(process.env),
       }),
       lifetimeSignal,
-      reveal: (target) => services.runtimeSync.focusDetachedMessage(target),
+      reveal: (target, citation) => services.runtimeSync.focusDetachedMessage(target, citation),
       canStopWorkspaceRun: services.canStopWorkspaceRun,
     }),
     createConversationCommandHandler({

@@ -948,6 +948,7 @@ export class RuntimeStore {
   evictableAttachmentIds(conversationIds?: ReadonlySet<string>): string[] { return this.queuedMessages.excludeQueuedAttachments(this.transcriptRepository.evictableAttachmentIds(conversationIds)); }
   attachmentConversationIds(attachmentIds: readonly string[], options?: { includeUnreadable?: boolean }): string[] { return this.transcriptRepository.attachmentConversationIds(attachmentIds, options); }
   messageSearchTarget(messageId: string): MessageSearchTarget | null { return this.transcriptRepository.messageSearchTarget(messageId); }
+  assistantCitationTarget(messageId: string): MessageSearchTarget | null { return this.transcriptRepository.assistantCitationTarget(messageId); }
   indexMessageSearchBatch(budgetMs: number): MessageSearchIndexProgress { return indexMessageSearchBatch(this.database, { budgetMs }); }
   mergeMessageSearchIndex(budgetMs: number): boolean { return mergeMessageSearchIndex(this.database, { budgetMs }); }
   message(messageId: string): ChatMessage { return this.transcriptRepository.message(messageId); }

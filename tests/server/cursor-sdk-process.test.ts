@@ -48,8 +48,8 @@ describe("Cursor SDK owned worker", () => {
         handle: async () => { throw new Error("unexpected"); } }, { workerPath });
       expect(runtimeOwnedProcessStopConfirmation(worker.child)).toBe(false);
       const hello = await worker.channel.request("hello", null);
-      expect(hello).toMatchObject({ version: "1.0.38", node: process.versions.node });
-      await expect(worker.channel.request("inspect", null)).resolves.toEqual({ sdkVersion: "1.0.38", nativeStore: true, storeKind: "inertia-journal-v1" });
+      expect(hello).toMatchObject({ version: "1.5.2", node: process.versions.node });
+      await expect(worker.channel.request("inspect", null)).resolves.toEqual({ sdkVersion: "1.5.2", nativeStore: true, storeKind: "inertia-journal-v1" });
       await worker.close(); expect(runtimeOwnedProcessStopConfirmation(worker.child)).toBe(true);
     } finally { deactivate?.(); await rm(root, { recursive: true, force: true }); }
   }, 20_000);

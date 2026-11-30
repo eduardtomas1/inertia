@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import type { Conversation, Project } from "@shared/contracts";
+import type { Conversation, Project, SubagentTrace } from "@shared/contracts";
 
 import type {
   SplitPaneDetails,
@@ -75,7 +75,12 @@ export function useSplitPaneScenes({
   const paneAgents = (
     owner: "secondary" | "tertiary" | "quaternary",
     layout: ConversationPaneLayout,
-    { pane, tools }: { pane: SplitPaneDetails | null; tools: DelegatedAgentHostTools },
+    { pane, tools, agentTraces, detailConversationId }: {
+      pane: SplitPaneDetails | null;
+      tools: DelegatedAgentHostTools;
+      agentTraces?: readonly SubagentTrace[] | undefined;
+      detailConversationId?: string | undefined;
+    },
   ) => ({
     paneOwner: owner,
     parentConversationId: pinned[owner]?.id ?? null,
@@ -90,6 +95,12 @@ export function useSplitPaneScenes({
     shared: paneShared,
     hostTools: tools,
     openInMainView,
+    nativeSource: {
+      listed: agentTraces,
+      traces: pane?.scene?.chat.subagents,
+      turns: pane?.scene?.chat.turns,
+      loaded: Boolean(pinned[owner] && detailConversationId === pinned[owner]?.id),
+    },
   });
   const secondaryAgents = usePaneDelegatedAgents(paneAgents("secondary", secondaryLayout, secondary));
   const tertiaryAgents = usePaneDelegatedAgents(paneAgents("tertiary", tertiaryLayout, tertiary));

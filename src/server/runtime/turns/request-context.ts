@@ -1,4 +1,5 @@
 import { snapshotPromptContext } from "../../../shared/snapshots";
+import { expandAssistantCitationsForProvider } from "../../../shared/assistant-citations";
 import { previewAnnotationContextLabel, previewAnnotationPromptContext } from "../../../shared/preview-annotation";
 import { createHash } from "node:crypto";
 import {
@@ -58,8 +59,8 @@ const EXECUTION_CONTEXT_SECTION_OVERHEAD_BYTES = 256;
 export const BUILD_MODE_INSTRUCTION = [
   "Build mode: inspect enough to act safely, then implement and validate.",
   "Keep planning brief; number a plan only when asked, for an ambiguous task, or for staged work.",
-  "Before finishing, wait for background commands you started and read the status and latest result of any chat you dispatched.",
-  "Nothing runs after your final reply; if blocked, say so.",
+  "Before finishing, wait for commands you started and read each dispatched chat's latest result unless it wakes this chat.",
+  "Nothing else runs after your final reply; if blocked, say so.",
 ].join(" ");
 
 export type TurnExecutionContextKind =
@@ -797,8 +798,15 @@ export function assembleTurnRequest(input: AssembleTurnRequestInput): AssembledT
   )) {
     throw new Error("A provider command is sent on its own, without attachments, context, or restored history.");
   }
+  const providerVisibleContent = providerCommand
+    ? visibleContent
+    : boundedText(
+        expandAssistantCitationsForProvider(visibleContent),
+        "Visible user message",
+        MAX_VISIBLE_MESSAGE_BYTES,
+      );
   const buildPrompt = (selectedContexts: typeof providerContexts): string => {
-    const sections = [visibleContent];
+    const sections = [providerVisibleContent];
     if (fileReferences) sections.push(fileReferences);
     if (selectedContexts.length > 0) {
       sections.push([

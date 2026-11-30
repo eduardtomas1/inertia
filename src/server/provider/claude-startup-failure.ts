@@ -35,6 +35,7 @@ const STARTUP_FAILURE_MESSAGES: Record<SDKStartupFailureReason, string> = {
   config_file_invalid: "A Claude Code configuration file isn't valid JSON. Repair the file named in the details, then try again.",
   managed_settings_not_delivered: "Claude Code couldn't read the managed settings Inertia sends when it starts. If Claude Code runs through a wrapper script, make sure it passes Inertia's arguments and input through unchanged.",
   initialize_fields_not_delivered: "Claude Code couldn't read the settings Inertia sends when it starts. If Claude Code runs through a wrapper script, make sure it passes Inertia's arguments and input through unchanged.",
+  sideload_flags_disabled: "Your organization's Claude Code settings don't allow the tools, agents and plugins Inertia adds to a chat. Ask your administrator to allow them.",
 };
 
 export function claudeSessionUnavailable(message: SDKMessage): boolean {

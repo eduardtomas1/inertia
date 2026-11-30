@@ -1,0 +1,316 @@
+@property --assistant-citation-highlight-opacity {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+::highlight(inertia-assistant-citation) {
+  background-color: color-mix(
+    in oklab,
+    var(--accent) calc(var(--assistant-citation-highlight-opacity) * 100%),
+    transparent
+  );
+}
+
+::highlight(inertia-assistant-citation-comment) {
+  background-color: color-mix(in oklab, var(--accent) 32%, transparent);
+}
+
+.assistant-citation-source {
+  display: contents;
+}
+
+.assistant-citation-action {
+  position: fixed;
+  z-index: 60;
+  display: inline-flex;
+  max-width: calc(100vw - 16px);
+  min-height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-float);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: assistant-citation-action-in var(--dur-fast) var(--ease) backwards;
+}
+
+.assistant-citation-action:hover:not([aria-disabled="true"]) {
+  background: color-mix(in oklab, var(--surface-raised) 86%, var(--text));
+}
+
+.assistant-citation-action > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.assistant-citation-action[aria-disabled="true"] {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.assistant-citation-action[aria-disabled="true"] > svg {
+  color: var(--text-muted);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .assistant-citation-action {
+    border: var(--glass-edge);
+    background: var(--glass-surface);
+    backdrop-filter: var(--glass-filter);
+  }
+}
+
+@keyframes assistant-citation-action-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+
+.assistant-citation-card {
+  display: block;
+  max-width: 100%;
+  margin: 2px 0 10px;
+  white-space: normal;
+}
+
+.assistant-citation-card:last-child {
+  margin-bottom: 2px;
+}
+
+.assistant-citation-card-quote {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-left: 2px solid color-mix(in oklab, var(--accent) 55%, transparent);
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  background: var(--fill-strong);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--leading-prose);
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.assistant-citation-card-quote:hover:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.assistant-citation-card-quote[aria-disabled="true"] {
+  cursor: default;
+}
+
+.assistant-citation-card-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.assistant-citation-card-text mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  color: var(--text);
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+}
+
+.assistant-citation-card-comment {
+  display: block;
+  margin-top: 6px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.composer-citations {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.composer-citation {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 26px;
+  align-items: center;
+  gap: 1px;
+  padding: 0 2px 0 0;
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  background: var(--fill);
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+
+.composer-citation-source {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 8px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.composer-citation-source > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.composer-citation-label {
+  min-width: 0;
+  max-width: 22em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-citation-source:hover > .composer-citation-label {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.composer-citation-action {
+  display: grid;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.composer-citation-action:hover:not([aria-disabled="true"]),
+.composer-citation-action[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--fill-strong);
+}
+
+.composer-citation[data-commented="true"] .composer-citation-action[data-citation-comment-trigger] {
+  color: var(--accent);
+}
+
+.assistant-citation-comment-popover {
+  position: fixed;
+  z-index: 70;
+  width: min(360px, calc(100vw - 16px));
+  padding: 8px;
+}
+
+.assistant-citation-comment-input {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  max-height: 160px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--leading-prose);
+  resize: none;
+  field-sizing: content;
+}
+
+.assistant-citation-comment-input::placeholder {
+  color: var(--text-muted);
+}
+
+.assistant-citation-comment-limit {
+  margin: 6px 0 0;
+  color: var(--danger);
+  font-size: var(--text-xs);
+}
+
+.assistant-citation-comment-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.assistant-citation-notice {
+  position: absolute;
+  z-index: 40;
+  top: 12px;
+  left: 50%;
+  width: min(440px, calc(100% - 32px));
+  transform: translateX(-50%);
+  animation: assistant-citation-notice-in var(--dur) var(--ease) backwards;
+}
+
+.assistant-citation-notice > svg {
+  color: var(--warning);
+}
+
+.assistant-citation-notice > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.assistant-citation-notice strong {
+  font-weight: 500;
+}
+
+.assistant-citation-notice small {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+@keyframes assistant-citation-notice-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-citation-action,
+  .assistant-citation-notice {
+    animation: none;
+  }
+
+  .assistant-citation-card-quote {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .assistant-citation-card-quote {
+    border: 1px solid CanvasText;
+  }
+
+  .assistant-citation-card-text mark {
+    color: HighlightText;
+    background: Highlight;
+  }
+}

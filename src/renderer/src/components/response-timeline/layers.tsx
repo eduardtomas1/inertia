@@ -37,6 +37,8 @@ import { ApprovalCard, InputRequestCard } from "../AgentRequestCard";
 import { messageContextMenu } from "./messageContextMenu";
 import { useTaskCreator } from "../tasks/taskCreation";
 import { ResponseMarkdown } from "../ResponseMarkdown";
+import { AssistantCitationSource } from "../citations/AssistantCitationSource";
+import { UserMessageText, userMessageSegments } from "../citations/UserMessageText";
 import { TooltipButton } from "../TooltipButton";
 import { ContextCompactionIcon } from "../ContextCompactionIcon";
 import { AgentPixelGrid } from "../AgentPixelGrid";
@@ -134,8 +136,9 @@ export function UserRequestLayer({
   onAfterToggle?: () => void;
 }): React.JSX.Element {
   const taskCreator = useTaskCreator();
-  const isDocumentLike = turn.userMessage.content.length >= 280;
-  const collapsible = shouldCollapseUserRequest(turn.userMessage.content);
+  const segments = useMemo(() => userMessageSegments(turn.userMessage.content), [turn.userMessage.content]);
+  const isDocumentLike = segments.text.length + segments.citations.reduce((total, { text }) => total + text.length, 0) >= 280;
+  const collapsible = shouldCollapseUserRequest(segments.text);
   const [expanded, setExpanded] = useState(false);
   const [openPacketId, setOpenPacketId] = useState<string | null>(null);
   const fresh = useFreshRequest(turn.userMessage.conversationId, turn.userMessage.content);
@@ -143,9 +146,9 @@ export function UserRequestLayer({
   const turnCheckpoint = turn.checkpoint && !revertsRolledBackTurn(turn.checkpoint, turn.agentTurn, rolledBack)
     ? turn.checkpoint
     : null;
-  const content = collapsible && !expanded
-    ? collapsedUserRequestPreview(turn.userMessage.content)
-    : turn.userMessage.content;
+  const collapsedText = collapsible && !expanded
+    ? collapsedUserRequestPreview(segments.text)
+    : undefined;
   const toggleExpanded = (): void => {
     onBeforeToggle?.();
     setExpanded((current) => !current);
@@ -247,7 +250,7 @@ export function UserRequestLayer({
         className={clsx("message-body", collapsible && !expanded && "is-collapsed")}
         data-request-content={collapsible ? "collapsible" : "complete"}
       >
-        {content}
+        <UserMessageText content={turn.userMessage.content} collapsedText={collapsedText} />
       </div>
       {collapsible && (
         <button
@@ -637,16 +640,18 @@ export function FinalAnswerDocument({
           </span>
         </header>
       )}
-      <ResponseMarkdown
-        content={presentation.content}
-        projectRoot={props.projectRoot}
-        projectBaseRoot={props.projectBaseRoot}
-        projectId={props.projectId}
-        conversationId={props.conversationId}
-        defaultCodeWrap={props.defaultCodeWrap}
-        onOpenProjectFile={props.onOpenTurnFile}
-        onPreviewMedia={props.onPreviewMedia}
-      />
+      <AssistantCitationSource conversationId={presentation.terminalAnswer.conversationId} messageId={presentation.terminalAnswer.id}>
+        <ResponseMarkdown
+          content={presentation.content}
+          projectRoot={props.projectRoot}
+          projectBaseRoot={props.projectBaseRoot}
+          projectId={props.projectId}
+          conversationId={props.conversationId}
+          defaultCodeWrap={props.defaultCodeWrap}
+          onOpenProjectFile={props.onOpenTurnFile}
+          onPreviewMedia={props.onPreviewMedia}
+        />
+      </AssistantCitationSource>
     </article>
   );
 }

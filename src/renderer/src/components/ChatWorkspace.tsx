@@ -110,7 +110,9 @@ import { DelegatedAgentOpenerProvider } from "./orchestration/delegated-agent-op
 import type { OpenDelegatedAgent } from "./orchestration/delegated-agents-contract";
 import { DelegatedLineageSlot } from "./delegated-agents/DelegatedLineageSlot";
 import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
+import type { OpenNativeAgent } from "./native-agents/native-agents-contract";
 import type { DelegationCommandRunner, DelegationSurface } from "./orchestration/delegation-model";
+import { AssistantCitationNavigationContext, useAssistantCitationOpener } from "./citations/AssistantCitationNavigation";
 import "./ChatWorkspace.css";
 
 const ProviderMaintenanceNotice = lazy(async () => ({
@@ -262,7 +264,7 @@ type ChatWorkspaceProps = {
   onLatestContentVisibilityChange?: (visible: boolean) => void;
   readOnlyBar?: ReactNode;
   sidePanel?: boolean;
-  delegatedAgentOpener?: { openAgent: OpenDelegatedAgent; panelUnavailableReason?: string } | null;
+  delegatedAgentOpener?: { openAgent: OpenDelegatedAgent; openNativeAgent?: OpenNativeAgent | undefined; panelUnavailableReason?: string } | null;
   lineage?: ChatDetailsSource | null;
 };
 
@@ -383,6 +385,7 @@ export function ChatWorkspace({
   const stopRestoreSequenceRef = useRef(0);
   const stopsInFlightRef = useRef(new Map<string, Promise<void>>());
   const scrollRef = useRef<HTMLDivElement>(null);
+  const openAssistantCitation = useAssistantCitationOpener(conversation?.id ?? null, onOpenConversation);
   const keepHistoryFocus = useCallback((button: HTMLButtonElement | null) => () => {
     if (button && document.activeElement === button) queueMicrotask(() => {
       if (!button.isConnected && document.activeElement === document.body) scrollRef.current?.focus({ preventScroll: true });
@@ -1003,9 +1006,10 @@ export function ChatWorkspace({
   return (
     <ForkSurfaceProvider projectId={project.id} conversationId={conversation.id} run={onForkCommand}
       rolledBackTurnIds={rolledBackTurnIds} canRollBackToStart={canRollBackToStart}>
-    <DelegatedAgentOpenerProvider value={delegatedAgentOpener?.openAgent} panelUnavailableReason={delegatedAgentOpener?.panelUnavailableReason}>
+    <DelegatedAgentOpenerProvider value={delegatedAgentOpener?.openAgent} openNativeAgent={delegatedAgentOpener?.openNativeAgent} panelUnavailableReason={delegatedAgentOpener?.panelUnavailableReason}>
     <DelegationSurfaceProvider conversationId={conversation.id} delegation={delegation}
       conversations={conversations} run={onDelegationCommand} openConversation={onOpenConversation}>
+    <AssistantCitationNavigationContext.Provider value={openAssistantCitation}>
     <Root
       className={clsx(
         "chat-workspace",
@@ -1018,6 +1022,7 @@ export function ChatWorkspace({
       <div
         ref={scrollRef}
         className="message-scroll"
+        data-assistant-citation-viewport={conversation.id}
         aria-label="Thread transcript"
         aria-describedby={keyboardHelpId}
         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+Home Alt+End Alt+G"
@@ -1229,6 +1234,7 @@ export function ChatWorkspace({
         />}
       </div>
     </Root>
+    </AssistantCitationNavigationContext.Provider>
     </DelegationSurfaceProvider>
     </DelegatedAgentOpenerProvider>
     </ForkSurfaceProvider>

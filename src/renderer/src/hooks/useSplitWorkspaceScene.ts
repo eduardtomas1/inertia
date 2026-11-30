@@ -510,9 +510,13 @@ export function useSplitWorkspaceScene({
     splitConversation,
     splitProject,
   ]);
+  const agentTraces = projection.detail?.agentTraces;
+  const detailConversationId = projection.detail?.conversation.id;
   return useMemo(() => ({
     pane,
     tools,
+    agentTraces,
+    detailConversationId,
     openWorkspaceRunPreview: activityActions.openWorkspaceRunPreview,
-  }), [activityActions.openWorkspaceRunPreview, pane, tools]);
+  }), [activityActions.openWorkspaceRunPreview, agentTraces, detailConversationId, pane, tools]);
 }

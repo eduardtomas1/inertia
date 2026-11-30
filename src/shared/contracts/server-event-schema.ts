@@ -1,4 +1,5 @@
 import { cliConversationPreviewSchema, cliConversationScanSchema } from "../cli-conversations";
+import { isAssistantCitation } from "../assistant-citations";
 import { serverEventBoundary } from "./server-event-boundary";
 import { isAttachmentStorageResult, validAttachmentStorageSettings } from "../attachment-storage";
 import { isPreferredEditor } from "../editor-ids";
@@ -39,6 +40,7 @@ import { forkHistoryResultSchema } from "../orchestration-forks";
 import { conversationRollbackResultSchema, rolledBackTurnIdsCoherent } from "../orchestration-history";
 import { mergeBackResultSchema } from "../orchestration-merge-back";
 import { conversationDelegationSchema } from "../orchestration-delegation";
+import { listedAgentTracesCoherent } from "../listed-agent-traces-schema";
 import { observedChildReadResultSchema } from "../observed-child-thread";
 import { delegationCancelResultSchema, delegationDeliveryResultSchema, delegationTaskResultSchema } from "./client-command/delegation";
 import { cursorSdkLoginEventSchema, cursorSdkStatusResultSchema, cursorSdkModelsResultSchema } from "./cursor-sdk-auth-schema";
@@ -481,7 +483,7 @@ function conversationContextPacketSummary(value: unknown): value is UnknownRecor
 }
 function agentContextReadSummary(value: unknown): boolean {
   return recordWithStrings(value, "targetMessageId", "targetTurnId", "sourceConversationId", "sourceConversationTitle", "sourceState", "access", "firstReadAt", "lastReadAt")
-    && oneOf(value, "sourceState", ["available", "deleted"]) && oneOf(value, "access", ["own", "referenced", "approved", "watched", "managed"])
+    && oneOf(value, "sourceState", ["available", "deleted"]) && oneOf(value, "access", ["own", "referenced", "approved", "watched", "managed", "project"])
     && booleanField(value, "listedTurns") && arrayOf(value.turnIds, (entry) => typeof entry === "string");
 }
 function conversationContextPacket(value: unknown): boolean {
@@ -954,6 +956,7 @@ function conversationDetail(
       || (typeof value.rollbackRevision === "number" && Number.isSafeInteger(value.rollbackRevision) && value.rollbackRevision >= 0))
     && watcherWakeSummariesCoherent(value.watcherWakes, value.agentTurns)
     && (value.delegation === undefined || conversationDelegationSchema.safeParse(value.delegation).success)
+    && listedAgentTracesCoherent(value.agentTraces, conversationId)
     && conversationDetailCollectionsCoherent(value, conversationId);
 }
 
@@ -1152,7 +1155,10 @@ function isServerEvent(value: unknown): value is ServerEvent {
     case "provider.cursor-sdk.login.updated":
       return cursorSdkLoginEventSchema.safeParse(value).success;
     case "conversation.message.focus":
-      return messageSearchTargetSchema.safeParse(value.target).success;
+      return messageSearchTargetSchema.safeParse(value.target).success
+        && (value.citation === undefined || (isAssistantCitation(value.citation)
+          && value.citation.conversationId === (value.target as { conversationId: unknown }).conversationId
+          && value.citation.messageId === (value.target as { messageId: unknown }).messageId));
     case "server.welcome":
       return value.protocolVersion === 1
         && appSnapshot(value.snapshot)

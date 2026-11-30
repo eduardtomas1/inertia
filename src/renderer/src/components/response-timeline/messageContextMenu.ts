@@ -9,6 +9,7 @@ import {
   type ContextMenuHandlers,
 } from "../../utils/contextMenu";
 import { renderedAnswerText } from "../../utils/answerPlainText";
+import { assistantCitationsToPlainText } from "@shared/assistant-citations";
 import type { TaskCreator } from "../tasks/taskCreation";
 
 export function messageContextMenu(
@@ -23,7 +24,7 @@ export function messageContextMenu(
       ? null
       : { kind: "message", conversationId, role, hasSelection: selectionInside(surface) },
     (action, surface) => {
-      const plainText = (): string => role === "assistant" ? renderedAnswerText(surface, content) : content;
+      const plainText = (): string => role === "assistant" ? renderedAnswerText(surface, content) : assistantCitationsToPlainText(content);
       if (action === "copy-message") {
         void copyFromMenu(plainText());
       } else if (action === "copy-markdown") {

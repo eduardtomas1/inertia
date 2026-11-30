@@ -71,6 +71,7 @@ function actions() {
     openSettings: vi.fn(),
     connectProvider: vi.fn(),
     openBackendSetup: vi.fn(),
+    openAssistantCitation: vi.fn(),
     reportUnavailable: vi.fn(),
   };
 }

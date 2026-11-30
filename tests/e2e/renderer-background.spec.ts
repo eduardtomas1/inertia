@@ -9,6 +9,7 @@ import { createAppFixture } from "./support/app-fixture";
 import { seedBackgroundHistoryProfile } from "../helpers/renderer-background-history";
 import { loadSeededConversationTurns } from "./support/conversation-history";
 import { elapseObservationWindow } from "./support/stable-sample";
+import { ensureWorkspaceTools, selectWorkspaceTool } from "./support/workspace-tools";
 
 declare global {
   interface Window {
@@ -229,10 +230,8 @@ test(`keeps visible motion live while unfocused for ${turns} turns${mature ? " i
       const jump = page.getByRole("button", { name: "Jump to latest", exact: true });
       if (await jump.isVisible()) await jump.click();
       await expect(jump).toBeHidden();
-      const agents = page.getByRole("button", { name: "6 subagents, 6 working" });
-      await agents.click();
-      await page.getByRole("button", { name: /^Open .+ in Background tasks, Working$/u }).first().click();
-      await agents.click();
+      await expect(page.getByRole("button", { name: "6 subagents, 6 working" })).toBeVisible();
+      await selectWorkspaceTool(await ensureWorkspaceTools(page), "Background tasks");
       await expect(page.getByRole("region", { name: "Background tasks" }).locator(".subagent-elapsed")).toHaveCount(6);
     }
     await expect(page.locator(".composer")).toHaveAttribute("data-maximum-reasoning", "true");

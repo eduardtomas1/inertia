@@ -3,12 +3,13 @@ import { createBackgroundTaskCommandHandler, type BackgroundTaskCommandDependenc
 import { createMessageSearchCommandHandler, MessageSearchController } from "./message-search-commands";
 import { createConversationReadCommandHandler } from "./conversation-read-commands";
 import type { MessageSearchTarget } from "../../../shared/message-search";
+import type { AssistantCitation } from "../../../shared/assistant-citations";
 import type { RuntimeCommandHandler } from "./command-router";
 
 export function createReadCommandHandlers(input: UsageCommandDependencies & {
   databasePath: string;
   lifetimeSignal: AbortSignal;
-  reveal(target: MessageSearchTarget): void;
+  reveal(target: MessageSearchTarget, citation?: AssistantCitation): void;
   canStopWorkspaceRun?: BackgroundTaskCommandDependencies["canStopWorkspaceRun"];
 }): RuntimeCommandHandler[] {
   const searches = new MessageSearchController(input.databasePath);

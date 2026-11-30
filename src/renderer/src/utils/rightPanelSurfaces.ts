@@ -3,6 +3,7 @@ import type {
   WorkspacePanelTab,
 } from "../components/workspacePanelTypes";
 import { delegatedAgentIdFromTab } from "../components/orchestration/delegated-agents-contract";
+import { nativeAgentRefFromTab, type NativeAgentRef } from "../components/native-agents/native-agents-contract";
 
 export const RIGHT_PANEL_SURFACES = [
   "changes",
@@ -79,9 +80,18 @@ export function delegatedAgentSurfaceId(
   return id && DELEGATED_AGENT_ID.test(id) ? id : null;
 }
 
+export function nativeAgentSurfaceRef(
+  surface: WorkspacePanelSurface | null,
+): NativeAgentRef | null {
+  return nativeAgentRefFromTab(surface);
+}
+
 export function isWorkspacePanelSurface(value: unknown): value is WorkspacePanelSurface {
   return isRightPanelSurface(value)
-    || (typeof value === "string" && delegatedAgentSurfaceId(value as WorkspacePanelSurface) !== null);
+    || (typeof value === "string" && (
+      delegatedAgentSurfaceId(value as WorkspacePanelSurface) !== null
+      || nativeAgentRefFromTab(value) !== null
+    ));
 }
 
 const workspaceBoundSet = new Set<string>(WORKSPACE_BOUND_SURFACES);

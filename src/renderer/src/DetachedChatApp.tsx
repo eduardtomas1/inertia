@@ -37,6 +37,8 @@ import { useDuoLaunchWatch } from "./hooks/useDuoLaunchWatch";
 import { useWatcherSurfaceController } from "./hooks/useWatcherSurface";
 import { TimelineRuntimeProviders } from "./components/response-timeline/TimelineRuntimeProviders";
 import { loadResponseTimeline } from "./components/chatSurfaceLoaders";
+import { AssistantCitationAppNavigationContext, type OpenAssistantCitationAcrossChats } from "./components/citations/AssistantCitationNavigation";
+import { requestAssistantCitationFocus } from "./utils/assistantCitationFocus";
 
 type DetachedWindowContext = Extract<
   DesktopWindowContext,
@@ -112,7 +114,8 @@ export default function DetachedChatApp({
   useEffect(() => {
     const unsubscribe = subscribe((event) => {
       if (event.type === "conversation.message.focus" && event.target.conversationId === conversationId) {
-        requestMessageSearchFocus(event.target);
+        if (event.citation) requestAssistantCitationFocus(event.citation, conversationId);
+        else requestMessageSearchFocus(event.target);
       }
     });
     return () => { unsubscribe(); clearMessageSearchFocus(); };
@@ -257,6 +260,15 @@ export default function DetachedChatApp({
     primaryConversationId: conversationId,
   });
   const duoVisibleConversationIds = useMemo(() => [conversationId], [conversationId]);
+  const snapshotConversations = connection.snapshot?.conversations;
+  const openCitationAcrossChats = useCallback<OpenAssistantCitationAcrossChats>((citation, origin, openInPane) => {
+    const target = snapshotConversations?.find(({ id }) => id === citation.conversationId);
+    if (target?.delegatedFrom && openInPane?.(target.id)) {
+      requestAssistantCitationFocus(citation, origin);
+      return;
+    }
+    openInMain({ kind: "assistant-citation", citation });
+  }, [openInMain, snapshotConversations]);
   const openDuoConversation = useCallback((targetId: string): void => {
     openInMain({ kind: "conversation", conversationId: targetId });
   }, [openInMain]);
@@ -289,6 +301,7 @@ export default function DetachedChatApp({
     <WatcherContext.Provider value={watchers.surface}>
     <DuoJudgeNoticeContext.Provider value={duoLaunches.notices}>
     <LibraryAnswerContext.Provider value={libraryAnswers}>
+    <AssistantCitationAppNavigationContext.Provider value={openCitationAcrossChats}>
     <div
       className={`detached-chat-shell platform-${platform}`}
       data-interface-scale={settings.interfaceScale}
@@ -319,6 +332,7 @@ export default function DetachedChatApp({
         </div>
       )}
     </div>
+    </AssistantCitationAppNavigationContext.Provider>
     </LibraryAnswerContext.Provider>
     </DuoJudgeNoticeContext.Provider>
     </WatcherContext.Provider>

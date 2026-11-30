@@ -20,7 +20,8 @@ export type DelegationCommandRunner = (key: string, command: DelegationCommand,
 export type ObservedChildCommandRunner = DelegationCommandRunner;
 
 export type DelegatedAgentCommandType = "agent.stop" | "agent.approval.respond" | "agent.input.respond" | "delegation.task.read"
-  | "delegation.task.cancel" | "delegation.delivery.send" | "delegation.delivery.dismiss" | "delegation.wake.set";
+  | "delegation.task.cancel" | "delegation.delivery.send" | "delegation.delivery.dismiss" | "delegation.wake.set"
+  | "agent.subagent.stop" | "observed-child.read";
 
 export interface DelegationActions {
   conversationId: string;
@@ -40,6 +41,8 @@ const EXPECTED_RESPONSES: Record<DelegatedAgentCommandType, "request.ok" | Reque
   "delegation.delivery.send": "delegation.delivery",
   "delegation.delivery.dismiss": "delegation.delivery",
   "delegation.wake.set": "delegation.task",
+  "agent.subagent.stop": "request.ok",
+  "observed-child.read": "observed-child.read",
 };
 
 export function delegatedCommandSucceeded(type: DelegationCommand["type"], response: ServerEvent): boolean {

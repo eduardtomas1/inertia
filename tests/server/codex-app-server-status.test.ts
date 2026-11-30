@@ -45,7 +45,7 @@ describe("Codex App Server generated lifecycle surfaces", () => {
   });
 
   it("keeps an explicit disposition for every reviewed 0.161.0 notification", () => {
-    expect(Object.keys(CODEX_APP_SERVER_NOTIFICATION_DISPOSITIONS)).toHaveLength(88);
+    expect(Object.keys(CODEX_APP_SERVER_NOTIFICATION_DISPOSITIONS)).toHaveLength(89);
     expect(CODEX_APP_SERVER_NOTIFICATION_DISPOSITIONS).toMatchObject({
       "account/gatewayOAuth/changed": "ignored",
       "autoApprovalReview/strictReviewRequired": "projected",
@@ -65,6 +65,7 @@ describe("Codex App Server generated lifecycle surfaces", () => {
       "thread/project/updated": "ignored",
       "thread/realtime/transcript/delta": "ignored",
       "thread/section/changed": "ignored",
+      "thread/search/partial": "ignored",
       "thread/realtime/item/started": "ignored",
       "thread/realtime/item/transcript/delta": "ignored",
       "thread/realtime/item/completed": "ignored",
@@ -76,7 +77,7 @@ describe("Codex App Server generated lifecycle surfaces", () => {
   });
 
   it("keeps an explicit disposition for every reviewed 0.160.0 server request", () => {
-    expect(Object.keys(CODEX_APP_SERVER_REQUEST_DISPOSITIONS)).toHaveLength(11);
+    expect(Object.keys(CODEX_APP_SERVER_REQUEST_DISPOSITIONS)).toHaveLength(10);
     expect(CODEX_APP_SERVER_REQUEST_DISPOSITIONS).toMatchObject({
       "item/commandExecution/requestApproval": "handled",
       "item/fileChange/requestApproval": "handled",
@@ -86,9 +87,9 @@ describe("Codex App Server generated lifecycle surfaces", () => {
       "item/tool/call": "handled",
       "account/chatgptAuthTokens/refresh": "unsupported",
       "attestation/generate": "disabled",
-      "currentTime/read": "handled",
       applyPatchApproval: "handled",
       execCommandApproval: "handled",
     });
+    expect(CODEX_APP_SERVER_REQUEST_DISPOSITIONS).not.toHaveProperty("currentTime/read");
   });
 });

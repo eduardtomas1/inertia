@@ -321,6 +321,13 @@ exports[`hot query plans on a seeded runtime database > snapshots every history 
     ],
   },
   {
+    "query": "SELECT id, conversation_id, run_id, turn_id, provider_id, provider_task_id, provider_agent_id, parent_trace_id, parent_provider_agent_id, parent_provider_tool_u…",
+    "withStatistics": "same",
+    "withoutStatistics": [
+      "SEARCH subagent_traces USING INDEX subagents_conversation_created_idx (conversation_id=?)",
+    ],
+  },
+  {
     "query": "SELECT COALESCE(SUM(COALESCE(octet_length("id"), 0) + COALESCE(octet_length("conversation_id"), 0) + COALESCE(octet_length("run_id"), 0) + COALESCE(octet_length…",
     "withStatistics": "same",
     "withoutStatistics": [

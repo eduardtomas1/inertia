@@ -91,7 +91,8 @@ export function DelegatedAgentHoverCard({ id, row, anchor, task, note }: {
   }, [anchor, row]);
   const progress = task?.status === "running" && isActiveDelegatedAgent(row.status) ? taskChip(task).label : null;
   const workspace = delegatedAgentWorkspace(row);
-  const preview = isActiveDelegatedAgent(row.status) ? null : delegatedAgentPreview(task?.resultPreview);
+  const preview = row.native ? row.native.preview
+    : isActiveDelegatedAgent(row.status) ? null : delegatedAgentPreview(task?.resultPreview);
   return createPortal(
     <div
       ref={cardRef}

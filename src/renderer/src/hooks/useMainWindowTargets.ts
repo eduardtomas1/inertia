@@ -6,6 +6,7 @@ import type {
   MainWindowTargetRequest,
 } from "@shared/desktop";
 import type { ProviderAuthMethod, ProviderId } from "@shared/provider";
+import type { AssistantCitation } from "@shared/assistant-citations";
 import { useUsageLimitsContext } from "../components/usage-limits-state";
 import type { NewConversationLocation } from "../lib/newConversation";
 import type { SettingsProfilePanel, SettingsTarget } from "../lib/settingsTarget";
@@ -17,6 +18,7 @@ export interface MainWindowTargetActions {
   connectProvider: (providerId: ProviderId, method: ProviderAuthMethod) => void;
   openBackendSetup: (profileId: string, panel?: SettingsProfilePanel) => void;
   openUsageLimits: () => void;
+  openAssistantCitation: (citation: AssistantCitation, sourceConversationId: string) => void;
   reportUnavailable: (message: string) => void;
 }
 
@@ -84,6 +86,8 @@ export function performMainWindowTarget(
     }
     case "usage-limits":
       return actions.openUsageLimits();
+    case "assistant-citation":
+      return actions.openAssistantCitation(target.citation, sourceConversationId);
   }
 }
 

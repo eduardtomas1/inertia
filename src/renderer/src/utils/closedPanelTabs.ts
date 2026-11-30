@@ -1,5 +1,5 @@
 import type { WorkspacePanelSurface } from "../components/workspacePanelTypes";
-import { delegatedAgentSurfaceId, isWorkspacePanelSurface } from "./rightPanelSurfaces";
+import { delegatedAgentSurfaceId, isWorkspacePanelSurface, nativeAgentSurfaceRef } from "./rightPanelSurfaces";
 import { layoutStorage } from "./layoutStorage";
 
 const STORAGE_KEY = "inertia:layout:closed-panel-tabs:v1";
@@ -101,7 +101,9 @@ export async function reopenClosedPanelTab(context: ReopenContext): Promise<bool
         continue;
       }
       if (owner !== "live" || context.unreachable?.(entry.conversationId)) continue;
-      const childId = delegatedAgentSurfaceId(entry.surface);
+      const nativeOwner = nativeAgentSurfaceRef(entry.surface)?.ownerConversationId ?? null;
+      const childId = delegatedAgentSurfaceId(entry.surface)
+        ?? (nativeOwner !== null && nativeOwner !== entry.conversationId ? nativeOwner : null);
       if (childId !== null) {
         const child = await presence(childId);
         if (child === "deleted") {

@@ -18,7 +18,15 @@ const THREAD_STATUS: Record<NonNullable<DelegatedAgentShell["status"]>, Delegate
   idle: "idle", running: "running", "needs-input": "waiting", completed: "completed", failed: "failed",
 };
 
+export interface NativeAgentRowInfo {
+  ownerConversationId: string;
+  traceId: string;
+  canStop: boolean;
+  preview: string | null;
+}
+
 export interface DelegatedAgentEntry extends DelegatedAgentRow {
+  native?: NativeAgentRowInfo;
   archived: boolean;
   waitingFor: DelegatedAgentWaitingFor | null;
   turnId: string | null;
@@ -154,8 +162,9 @@ export function delegatedAgentGroups(
   conversations: readonly DelegatedAgentShell[],
   conversationId: string,
   archivedChildren: readonly ArchivedDelegatedChild[] = [],
+  nativeRows: readonly DelegatedAgentEntry[] = [],
 ): DelegatedAgentGroups {
-  const rows: DelegatedAgentEntry[] = [];
+  const rows: DelegatedAgentEntry[] = [...nativeRows];
   const listed = new Set<string>();
   let parentId: string | null = null;
   let parentTitle: string | null = null;

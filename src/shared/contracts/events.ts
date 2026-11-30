@@ -200,7 +200,7 @@ export type RuntimeSequencedFrame =
 
 export type ServerEvent =
   | import("../cursor-sdk-auth").CursorSdkLoginEvent
-  | { type: "conversation.message.focus"; target: MessageSearchTarget }
+  | { type: "conversation.message.focus"; target: MessageSearchTarget; citation?: import("../assistant-citations").AssistantCitation }
   | {
       type: "server.welcome";
       protocolVersion: typeof PROTOCOL_VERSION;

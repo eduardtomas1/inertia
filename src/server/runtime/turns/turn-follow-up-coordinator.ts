@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { snapshotPromptContext } from "../../../shared/snapshots";
+import { expandAssistantCitationsForProvider } from "../../../shared/assistant-citations";
 import { previewAnnotationPromptContext } from "../../../shared/preview-annotation";
 import { supportsActiveParentFollowUp } from "../../../shared/follow-up-steer";
 import { MAX_DOCUMENT_CONTEXT_TOTAL_BYTES } from "../attachments/document-attachment-context";
@@ -340,7 +341,7 @@ export class TurnFollowUpCoordinator {
     if (active?.runState.awaitingProviderTurn()) await providerTurnStarted(active, signal);
     const current = this.options.activeForConversation(lease.conversationId);
     const followUp = input.content.trim();
-    const providerContent = options.providerContent?.trim() ?? followUp;
+    const providerContent = options.providerContent?.trim() ?? expandAssistantCitationsForProvider(followUp);
     const messageOptions = options.watcherNote || options.delegatedCompletion ? [{
       ...(options.watcherNote ? { watcherNote: options.watcherNote } : {}),
       ...(options.delegatedCompletion ? { delegatedCompletion: options.delegatedCompletion } : {}),

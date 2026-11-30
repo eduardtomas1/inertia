@@ -59,6 +59,7 @@ import { parseCompletionSoundJson } from "../../shared/completion-sound";
 import { DEFAULT_QUOTA_WARNINGS, isQuotaWarningThreshold } from "../../shared/quota-warnings";
 import {
   continuationIdentityForSelection,
+  continuationIdentityMatchesRoute,
   currentKnownHarnessIdSchema,
   providerIdForHarness,
   modelSelectionSchema,
@@ -229,11 +230,22 @@ function parseConversationContinuationIdentity(
   return legacyNativeContinuationIdentity(selection);
 }
 
+function projectedConversation(conversation: Conversation): Conversation {
+  const identity = conversation.continuationIdentity;
+  return identity && !continuationIdentityMatchesRoute(identity, conversation.modelSelection)
+    ? { ...conversation, continuationIdentity: null }
+    : conversation;
+}
+
 export function parseAgentTurnContinuationIdentity(
   value: string | null,
   selection: ModelSelection,
 ): ContinuationIdentity {
   const parsed = parseConversationContinuationIdentity(value, selection);
+  if (parsed && parsed.modelIdentity !== null && parsed.modelIdentity !== selection.modelId
+    && continuationIdentityMatchesRoute({ ...parsed, modelIdentity: null }, selection)) {
+    return { ...parsed, modelIdentity: null };
+  }
   if (parsed) return parsed;
   throw new Error(
     "An agent turn requires a valid, explicit continuation identity.",
@@ -442,7 +454,7 @@ export function conversationDetailFromRow(
   row: ConversationRow & { has_history: number },
 ): Conversation {
   return {
-    ...conversationFromRow(row),
+    ...projectedConversation(conversationFromRow(row)),
     hasHistory: row.has_history === 1,
   };
 }
@@ -452,7 +464,7 @@ export function conversationShellFromRow(
   latestTurn: AgentTurn | ConversationLatestTurnSummary | null,
   latestTurnUsageLimited = false,
 ): ConversationShell {
-  const conversation = conversationFromRow(row);
+  const conversation = projectedConversation(conversationFromRow(row));
   return {
     id: conversation.id,
     projectId: conversation.projectId,

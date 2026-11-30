@@ -19,7 +19,7 @@ import {
   runtimeMigrationCatalog,
 } from "../../src/server/persistence/migrations/runtime-catalog";
 import { parseServerEvent } from "../../src/shared/contracts/server-event-schema";
-import { providerNativeModelSelection } from "../../src/shared/model-routing";
+import { continuationIdentityForSelection, providerNativeModelSelection } from "../../src/shared/model-routing";
 
 const TIMESTAMP = "2026-11-24T14:27:37.324Z";
 const directories: string[] = [];
@@ -157,6 +157,19 @@ describe("incoherent continuation identity repair migration", () => {
       }),
       continuation: null,
     };
+    const undecodableSelectionClaude: ConversationSeed = {
+      id: randomUUID(),
+      providerId: "claude",
+      model: "opus",
+      reasoningEffort: "",
+      sessionId: "fallback-route-session",
+      selection: {},
+      continuation: continuationIdentityForSelection(providerNativeModelSelection({
+        providerId: "claude",
+        modelId: "opus",
+        alias: "opus",
+      })),
+    };
     const projectId = randomUUID();
 
     const database = new Database(databasePath);
@@ -167,7 +180,7 @@ describe("incoherent continuation identity repair migration", () => {
         INSERT INTO projects (id, name, path, color, status, created_at, updated_at)
         VALUES (?, 'Logs', ?, '#2563eb', 'ready', ?, ?)
       `).run(projectId, workspacePath, TIMESTAMP, TIMESTAMP);
-      for (const seed of [legacyAntigravity, coherentClaude, otherModelClaude, freshCodex]) {
+      for (const seed of [legacyAntigravity, coherentClaude, otherModelClaude, freshCodex, undecodableSelectionClaude]) {
         insertConversation(database, projectId, seed);
       }
 
@@ -192,6 +205,10 @@ describe("incoherent continuation identity repair migration", () => {
         provider_session_id: coherentClaude.sessionId,
         continuation_identity_json: JSON.stringify(coherentClaude.continuation),
       });
+      expect(storedContinuation(database, undecodableSelectionClaude.id)).toEqual({
+        provider_session_id: undecodableSelectionClaude.sessionId,
+        continuation_identity_json: JSON.stringify(undecodableSelectionClaude.continuation),
+      });
       expect(storedContinuation(database, freshCodex.id)).toEqual({
         provider_session_id: null,
         continuation_identity_json: null,
@@ -207,7 +224,7 @@ describe("incoherent continuation identity repair migration", () => {
       expect(store.databaseRecoveryReport().outcome).toBe("healthy");
       const snapshot = store.shellSnapshot([]);
       expect(snapshot.conversations.map(({ id }) => id).sort())
-        .toEqual([legacyAntigravity.id, coherentClaude.id, otherModelClaude.id, freshCodex.id].sort());
+        .toEqual([legacyAntigravity.id, coherentClaude.id, otherModelClaude.id, freshCodex.id, undecodableSelectionClaude.id].sort());
       expect(() => parseServerEvent({ type: "snapshot.updated", snapshot })).not.toThrow();
     } finally {
       store.close();

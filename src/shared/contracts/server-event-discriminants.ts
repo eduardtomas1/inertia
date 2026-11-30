@@ -26,8 +26,10 @@ import type {
   ProviderMaintenanceVersionStatus,
 } from "../provider-maintenance";
 import {
+  continuationIdentityMatchesRoute,
   providerIdForHarness,
   providerNativeBackendProfile,
+  type ContinuationIdentity,
   type ModelSelection,
 } from "../model-routing";
 import {
@@ -392,10 +394,7 @@ export function modelRouteIdentityCoherent(
       ? null
       : `fast:${expectedFastMode}`)
   ) return false;
-  if (identity != null && !(identity.harnessId === selection.harnessId
-      && identity.backendProfileId === selection.backendProfileId
-      && identity.backendConfigurationRevision === selection.backendConfigurationRevision
-      && (identity.modelIdentity === null || identity.modelIdentity === selection.modelId)
+  if (identity != null && !(continuationIdentityMatchesRoute(identity as unknown as ContinuationIdentity, selection)
       && (allowPendingPerformanceMode
         || (identity.performanceModeIdentity ?? null) === performanceModeIdentity))) return false;
   if (value.model !== undefined

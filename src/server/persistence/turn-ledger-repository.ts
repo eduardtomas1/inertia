@@ -11,6 +11,7 @@ import {
 } from "../../shared/contracts";
 import {
   continuationIdentityForSelection,
+  continuationIdentityMatchesRoute,
   providerIdForHarness,
   modelSelectionSchema,
   versionedContinuationIdentitySchema,
@@ -149,10 +150,7 @@ export class TurnLedgerRepository {
       ? versionedContinuationIdentitySchema.parse(input.continuationIdentity)
       : continuationIdentityForSelection(modelSelection);
     if (
-      continuationIdentity.harnessId !== modelSelection.harnessId
-      || continuationIdentity.backendProfileId !== modelSelection.backendProfileId
-      || continuationIdentity.backendConfigurationRevision
-        !== modelSelection.backendConfigurationRevision
+      !continuationIdentityMatchesRoute(continuationIdentity, modelSelection)
       || (continuationIdentity.performanceModeIdentity ?? null)
         !== (continuationIdentityForSelection(modelSelection).performanceModeIdentity ?? null)
     ) {

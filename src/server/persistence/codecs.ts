@@ -59,6 +59,7 @@ import { parseCompletionSoundJson } from "../../shared/completion-sound";
 import { DEFAULT_QUOTA_WARNINGS, isQuotaWarningThreshold } from "../../shared/quota-warnings";
 import {
   continuationIdentityForSelection,
+  continuationIdentityMatchesRoute,
   currentKnownHarnessIdSchema,
   providerIdForHarness,
   modelSelectionSchema,
@@ -229,11 +230,23 @@ function parseConversationContinuationIdentity(
   return legacyNativeContinuationIdentity(selection);
 }
 
+function routedConversationContinuationIdentity(
+  value: string | null,
+  selection: ModelSelection,
+): ContinuationIdentity | null {
+  const identity = parseConversationContinuationIdentity(value, selection);
+  return identity && continuationIdentityMatchesRoute(identity, selection) ? identity : null;
+}
+
 export function parseAgentTurnContinuationIdentity(
   value: string | null,
   selection: ModelSelection,
 ): ContinuationIdentity {
   const parsed = parseConversationContinuationIdentity(value, selection);
+  if (parsed && parsed.modelIdentity !== null && parsed.modelIdentity !== selection.modelId
+    && continuationIdentityMatchesRoute({ ...parsed, modelIdentity: null }, selection)) {
+    return { ...parsed, modelIdentity: null };
+  }
   if (parsed) return parsed;
   throw new Error(
     "An agent turn requires a valid, explicit continuation identity.",
@@ -257,7 +270,7 @@ export function conversationFromRow(row: ConversationRow): Conversation {
     providerId: row.provider_id,
     modelSelection,
     continuationIdentity: row.provider_session_id
-      ? parseConversationContinuationIdentity(
+      ? routedConversationContinuationIdentity(
         row.continuation_identity_json,
         modelSelection,
       )

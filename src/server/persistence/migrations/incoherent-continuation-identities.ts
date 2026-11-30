@@ -7,10 +7,17 @@ export const incoherentContinuationIdentitiesMigration: DatabaseMigrationDefinit
   up: `
     UPDATE conversations
     SET provider_session_id = NULL, continuation_identity_json = NULL
-    WHERE continuation_identity_json IS NOT NULL
+    WHERE provider_session_id IS NOT NULL
+      AND continuation_identity_json IS NOT NULL
       AND model_selection_json IS NOT NULL
       AND json_valid(continuation_identity_json)
       AND json_valid(model_selection_json)
+      AND json_type(model_selection_json) = 'object'
+      AND json_type(model_selection_json, '$.harnessId') = 'text'
+      AND json_type(model_selection_json, '$.backendProfileId') = 'text'
+      AND json_type(model_selection_json, '$.modelId') = 'text'
+      AND json_type(model_selection_json, '$.backendConfigurationRevision') = 'integer'
+      AND json_type(continuation_identity_json) = 'object'
       AND (
         json_extract(continuation_identity_json, '$.harnessId') IS NOT json_extract(model_selection_json, '$.harnessId')
         OR json_extract(continuation_identity_json, '$.backendProfileId') IS NOT json_extract(model_selection_json, '$.backendProfileId')

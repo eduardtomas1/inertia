@@ -59,8 +59,8 @@ const EXECUTION_CONTEXT_SECTION_OVERHEAD_BYTES = 256;
 export const BUILD_MODE_INSTRUCTION = [
   "Build mode: inspect enough to act safely, then implement and validate.",
   "Keep planning brief; number a plan only when asked, for an ambiguous task, or for staged work.",
-  "Before finishing, wait for background commands you started and read the status and latest result of any chat you dispatched.",
-  "Nothing runs after your final reply; if blocked, say so.",
+  "Before finishing, wait for commands you started and read each dispatched chat's latest result unless it wakes this chat.",
+  "Nothing else runs after your final reply; if blocked, say so.",
 ].join(" ");
 
 export type TurnExecutionContextKind =

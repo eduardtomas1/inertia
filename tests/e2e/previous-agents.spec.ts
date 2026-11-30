@@ -10,6 +10,7 @@ import { sendRuntimeCommandInPlace, setAppearanceInPlace } from "./support/appea
 import { focusAppWindow } from "./support/window-focus";
 
 const TITLE = "Release coordination";
+const COMPANION_TITLE = "Release notes draft";
 const TASKS = {
   a: { title: "Audit changelog", task: "Audit the changelog entries for the 2.4 release. [child-a]",
     result: "The changelog lists 14 entries; two are missing issue links." },
@@ -162,6 +163,7 @@ test.beforeAll(async () => {
         const conversationId = store.shellSnapshot().activeConversationId;
         if (!conversationId) throw new Error("The previous agents fixture requires an active chat.");
         store.updateConversation(conversationId, { title: TITLE });
+        store.createConversation(store.conversation(conversationId).projectId, COMPANION_TITLE, { activate: false });
       } finally {
         store.close();
       }
@@ -464,15 +466,17 @@ test("in split view the Chat details popover closes when an agent opens in the s
   const { page } = app;
   await focusAppWindow(app.electronApp, page);
   await app.resizeWindow(1440, 960);
-  await expect(page.getByRole("heading", { name: TASKS.a.title, level: 1 })).toBeVisible();
+  await sidebar(page).locator(".activity-thread-select").filter({ hasText: TITLE }).click();
+  await expect(parentHeading(page)).toBeVisible();
 
-  await sidebar(page).locator(".activity-thread-select").filter({ hasText: TITLE }).click({ button: "right" });
+  await sidebar(page).locator(".activity-thread-select").filter({ hasText: COMPANION_TITLE }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Add this chat to split view" }).click();
   const split = page.getByRole("main", { name: "Split conversation workspace" });
   await expect(split).toBeVisible();
-  await split.getByRole("button", { name: `Move ${TITLE} to the primary position` }).click();
   const primary = page.locator("#primary-conversation-pane");
-  await expect(page.getByRole("region", { name: new RegExp(`^Primary chat: .* · ${TITLE}$`, "u") })).toBeVisible();
+  await expect(primary).toHaveAccessibleName(new RegExp(`^Primary chat: .* · ${TITLE}$`, "u"));
+  await expect(page.locator("#secondary-conversation-pane")).toHaveAccessibleName(new RegExp(`^Second chat: .* · ${COMPANION_TITLE}$`, "u"));
+  await expect(parentHeading(page)).toBeVisible();
 
   const toggle = page.getByRole("button", { name: "Toggle chat details" });
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();

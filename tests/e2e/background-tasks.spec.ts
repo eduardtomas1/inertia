@@ -701,7 +701,7 @@ test("shows each turn's agents as one group row whose agents open in the side pa
   }
 });
 
-test("keeps the whole chat's tasks in the panel when the transcript loads only its newest turns", async ({ browserName: _browserName }, info) => {
+test("keeps the whole chat's tasks in the panel when the transcript loads only its newest turns and opens one agent beside it", async ({ browserName: _browserName }, info) => {
   let longConversationId: string | null = null;
   try {
     await app.resizeWindow(1000, 1000); // Room for the two newest turns, opened, at the latest content.
@@ -738,9 +738,10 @@ test("keeps the whole chat's tasks in the panel when the transcript loads only i
     const group = page.getByRole("button", { name: "2 subagents, 2 done" });
     await expect(group).toBeInViewport({ ratio: 1 });
     await group.click();
-    await page.getByRole("button", { name: "Open Target writer in Background tasks, Done" }).click();
+    await page.getByRole("button", { name: "Open Target writer in side panel, Done" }).click();
+    await expect(page.getByRole("tab", { name: "Target writer" })).toHaveAttribute("aria-selected", "true"); await expect(page.locator("[data-native-agent-pane] .native-agent-answer")).toHaveText("Done.");
+    await openBackgroundTasks(page); await openFinished(region); await card(region, "Target writer").scrollIntoViewIfNeeded();
     await expect(card(region, "Target writer")).toBeInViewport();
-    await expect(toggle(region, "Target writer")).toBeFocused();
     expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 
     await region.getByRole("button", { name: "Show 18 more finished tasks" }).click();

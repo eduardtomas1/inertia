@@ -252,7 +252,7 @@ test("keeps preview and failed-run actions in the Run menu", async () => {
   }
 });
 
-test("shows a turn's delegated agents as one group row whose agents open Background tasks while the composer accepts a parent follow-up", async ({ browserName: _browserName }, testInfo) => {
+test("shows a turn's delegated agents as one group row whose agents open in the side panel while the composer accepts a parent follow-up", async ({ browserName: _browserName }, testInfo) => {
   await resizeWindow(1440, 920);
   const databasePath = join(testDirectory, "data", "inertia.sqlite");
   const store = new RuntimeStore(databasePath, workspaceDirectory, {
@@ -504,14 +504,19 @@ test("shows a turn's delegated agents as one group row whose agents open Backgro
     await agentsGroup.click();
     await expect(agentsGroup).toHaveAttribute("aria-expanded", "true");
     await page.locator(`[data-turn-id="${turn.id}"]`).getByRole("button", {
-      name: "Open Verifier in Background tasks, Failed",
+      name: "Open Verifier in side panel, Failed",
     }).click();
+    await expect(page.getByRole("tab", { name: "Run the optional provider check." })).toHaveAttribute("aria-selected", "true");
+    const verifierPane = page.locator("[data-native-agent-pane]");
+    await expect(verifierPane.locator(".native-agent-answer")).toHaveText("The optional check ended without changing the parent run.");
+    await expect(verifierPane.locator(".native-agent-bar-status")).toHaveText("Failed");
+    await selectWorkspaceTool(await ensureWorkspaceTools(page), "Background tasks");
     const agentsTab = page.locator('[data-workspace-tab="agents"]');
     await expect(agentsTab).toHaveAttribute("aria-selected", "true");
     const backgroundTasks = page.getByRole("region", { name: "Background tasks" });
-    await expect(backgroundTasks.getByRole("button", {
-      name: "View transcript for Verifier",
-    })).toBeFocused();
+    const finishedTasks = backgroundTasks.getByRole("button", { name: /^Finished/u });
+    if (await finishedTasks.getAttribute("aria-expanded") === "false") await finishedTasks.click();
+    await backgroundTasks.getByRole("button", { name: "View transcript for Verifier" }).click();
     await expect(backgroundTasks.getByRole("button", {
       name: "View transcript for Verifier",
     })).toHaveAttribute("aria-expanded", "true");

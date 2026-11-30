@@ -446,12 +446,16 @@ test("a detached parent window lists its agents but leaves side-panel opening to
   const row = agentRow(card, "a");
   await expect(row).toHaveAttribute("aria-disabled", "true");
   await expect(row).toHaveAccessibleDescription("Open this chat in the main window to open its agents in the side panel.");
-  await row.hover();
+  const hoverRow = async (): Promise<void> => {
+    await expect(async () => {
+      await popup.mouse.move(1, 1);
+      await row.hover();
+      await expect(popup.getByRole("tooltip")).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+  };
+  await hoverRow();
   await expect(popup.getByRole("tooltip")).toContainText("Open this chat in the main window to open its agents in the side panel.");
-  await capture(popup, info, "previous-agents-detached-disabled", async () => {
-    await row.hover();
-    await expect(popup.getByRole("tooltip")).toBeVisible();
-  });
+  await capture(popup, info, "previous-agents-detached-disabled", hoverRow);
   await row.dispatchEvent("click");
   await expect(popup.locator("[data-delegated-agent-pane]")).toHaveCount(0);
   await expect(parentHeading(page)).toBeVisible();

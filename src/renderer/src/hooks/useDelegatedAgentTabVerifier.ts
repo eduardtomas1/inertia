@@ -40,6 +40,7 @@ export function useDelegatedAgentTabVerifier({
     setGeneration((current) => current + 1);
   }), [subscribe]);
   useEffect(() => {
+    if (scope === null) visit.current = { scope: null, count: visit.current.count };
     if (!online || scope === null) return;
     const requestScope = scope;
     if (visit.current.scope !== requestScope) visit.current = { scope: requestScope, count: visit.current.count + 1 };

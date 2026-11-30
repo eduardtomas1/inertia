@@ -139,6 +139,25 @@ describe("delegated agent tab verifier", () => {
     await waitFor(() => expect(drop).toHaveBeenCalledExactlyOnceWith(archived));
   });
 
+  it("re-reads a verified tab when the same split chat is pinned again after being unpinned", async () => {
+    let state: "ready" | "deleted" = "ready";
+    const request = vi.fn(async () => state === "ready"
+      ? readyDetail(shell(archived, "Archived audit", { archivedAt: "2026-11-29T09:00:00.000Z" }))
+      : ({ type: "request.result", requestId: "load", result: { kind: "conversation.detail", conversationId: archived, state: "deleted" } } satisfies ServerEvent));
+    const drop = vi.fn();
+    const single: RightPanelState = { isOpen: true, surfaces: [delegatedAgentSurface(archived)], activeSurfaceId: null };
+    const hook = renderHook(({ parent }: { parent: string | null }) => useDelegatedAgentTabVerifier({
+      scope: parent === null ? null : `secondary:${parent}`, parentConversationId: parent, panel: single, isKnown: () => false, request, online: true, drop,
+    }), { initialProps: { parent: "a" as string | null } });
+    await waitFor(() => expect(hook.result.current.has(archived)).toBe(true));
+    hook.rerender({ parent: null });
+    state = "deleted";
+    hook.rerender({ parent: "a" });
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(drop).toHaveBeenCalledExactlyOnceWith(archived));
+    expect(hook.result.current.has(archived)).toBe(false);
+  });
+
   it("re-reads a verified tab on return when its parent was invalidated while another parent was shown", async () => {
     let state: "ready" | "deleted" = "ready";
     const request = vi.fn(async () => state === "ready"

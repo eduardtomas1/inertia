@@ -304,7 +304,7 @@
     "@anthropic-ai/claude-agent-sdk": "0.3.329",
     "@crowecawcaw/xa11y": "0.16.1",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@napi-rs/canvas": "1.1.1",
+    "@napi-rs/canvas": "1.2.1",
     "@opencode-ai/sdk": "1.19.6",
     "@tanstack/react-virtual": "3.14.26",
     "@xterm/addon-fit": "^0.11.0",

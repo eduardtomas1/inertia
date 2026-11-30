@@ -92,7 +92,9 @@ const budgets = {
   // state and the citation focus request add 7,458 bytes; the selection, card,
   // highlight and comment UI stay deferred. See
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
-  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250 + 282 + 4_839 + 383 + 7_458,
+  // The cross-window citation opener and its main-window target add 1,445
+  // bytes. See docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
+  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250 + 282 + 4_839 + 383 + 7_458 + 1_445,
   // Immediate prompt-history caret placement is also used in detached chats.
   // With Snapshot integration this route measures 579,589 bytes on macOS ARM64;
   // allow the new behavior 0.25 KiB while retaining only 251 bytes of headroom.
@@ -108,7 +110,9 @@ const budgets = {
   // Linux x64; keep 512-byte cross-platform headroom.
   // Assistant citations add the same 7,458 composer and focus bytes here.
   // See docs/pr-evidence/assistant-citations/renderer-bundle.json.
-  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_952 + 412 + 3_231 + 938 + 1_158 + 282 + 7_458,
+  // The cross-window citation opener adds 481 bytes. See
+  // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
+  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_952 + 412 + 3_231 + 938 + 1_158 + 282 + 7_458 + 481,
   // The token pass and the plain surfaces measure 241,004 bytes on every
   // platform; keep only narrow cross-platform headroom.
   // The accent-derived selection token adds 324 bytes (242,870 measured).
@@ -256,7 +260,9 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto e37ff42b with Orchestrator V2 measures 22_225 bytes on
   // macOS arm64; the cap keeps the branch's 512-byte cross-platform headroom.
-  detachedChatJavaScript: 22_225 + 512 + 195 + 531 + 84,
+  // A detached window hands cited quotes to the main window: 278 bytes. See
+  // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
+  detachedChatJavaScript: 22_225 + 512 + 195 + 531 + 84 + 278,
   preMergeConfidenceJavaScript: 28 * kibibyte,
   morphiconsJavaScript: 20 * kibibyte + 205 + 47,
   deferredIconRegionJavaScript: 12_995,
@@ -305,7 +311,9 @@ const budgets = {
   // Linux x64; keep 512-byte cross-platform headroom.
   // Assistant citations add 33,767 bytes across all renderer chunks. See
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
-  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973,
+  // Citation review fixes add 1,954 bytes. See
+  // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
+  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,
 };

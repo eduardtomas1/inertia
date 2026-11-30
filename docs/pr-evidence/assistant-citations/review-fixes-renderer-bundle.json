@@ -1,0 +1,45 @@
+{
+  "baseline": "8147379c",
+  "after": "9d27a67f",
+  "platform": "Linux x64 (Ubuntu), Node 22.23.2, the same node_modules for both builds",
+  "reproduction": "Detached worktree of 8147379c and the rebased citation review fixes, each built from an empty out/ with node scripts/build-runtime-process-guardian.mjs and npx electron-vite build, then measured by scripts/check-renderer-bundle.mjs with every closure reported.",
+  "note": "Fixes for the Sol 6.2 review of Cite (findings 5-8, 11), measured against 8147379c, the commit just before them. The renderer bytes come from finding 8: the app-level citation opener that validates a quote through conversation.message.reveal and hands it to a detached window, the detached window's hand-off to the main window, and the assistant-citation main-window target. Only the four overflowing caps rise, each by exactly its measured delta. At 8147379c the main and detached first-load closures already exceed their caps by 22 and 2 bytes; those overflows predate these commits and are not covered by these raises.",
+  "measurements": {
+    "mainWorkbenchFirstLoadJavaScript": {
+      "baselineBytes": 1044512,
+      "baselineCapBytes": 1044490,
+      "afterBytes": 1045957,
+      "deltaFromBaselineBytes": 1445,
+      "capBytes": 1045935,
+      "capChangeBytes": 1445,
+      "withinCap": false
+    },
+    "detachedChatFirstLoadJavaScript": {
+      "baselineBytes": 913108,
+      "baselineCapBytes": 913106,
+      "afterBytes": 913589,
+      "deltaFromBaselineBytes": 481,
+      "capBytes": 913587,
+      "capChangeBytes": 481,
+      "withinCap": false
+    },
+    "detachedChatJavaScript": {
+      "baselineBytes": 23490,
+      "baselineCapBytes": 23547,
+      "afterBytes": 23768,
+      "deltaFromBaselineBytes": 278,
+      "capBytes": 23825,
+      "capChangeBytes": 278,
+      "withinCap": true
+    },
+    "coreJavaScript": {
+      "baselineBytes": 2928678,
+      "baselineCapBytes": 2929344,
+      "afterBytes": 2930632,
+      "deltaFromBaselineBytes": 1954,
+      "capBytes": 2931298,
+      "capChangeBytes": 1954,
+      "withinCap": true
+    }
+  }
+}

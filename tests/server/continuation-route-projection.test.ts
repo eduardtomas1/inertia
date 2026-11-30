@@ -80,7 +80,7 @@ describe("continuation identities against the chat's model route", () => {
     expect(store.hasConversationTurns(conversation.id)).toBe(false);
   });
 
-  it("projects a chat whose saved session belongs to another route as having none, so the snapshot still loads", () => {
+  it("keeps a pending route change for the runtime but shows the window no session, so the snapshot still loads", () => {
     const { conversation, databasePath, reopen } = fixture();
     const stale = continuationIdentityForSelection(providerNativeModelSelection({ providerId: "codex", modelId: "gpt-5.4" }));
     const database = new Database(databasePath);
@@ -97,8 +97,9 @@ describe("continuation identities against the chat's model route", () => {
     const store = reopen();
     expect(store.conversation(conversation.id)).toMatchObject({
       providerSessionId: "stale-session",
-      continuationIdentity: null,
+      continuationIdentity: stale,
     });
+    expect(store.shellSnapshot([]).conversations.find(({ id }) => id === conversation.id)?.continuationIdentity).toBeNull();
     snapshotLoads(store);
   });
 

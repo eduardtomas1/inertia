@@ -199,8 +199,8 @@ describe("incoherent continuation identity repair migration", () => {
         continuation_identity_json: null,
       });
       expect(storedContinuation(database, otherModelClaude.id)).toEqual({
-        provider_session_id: null,
-        continuation_identity_json: null,
+        provider_session_id: otherModelClaude.sessionId,
+        continuation_identity_json: JSON.stringify(otherModelClaude.continuation),
       });
       expect(storedContinuation(database, coherentClaude.id)).toEqual({
         provider_session_id: coherentClaude.sessionId,

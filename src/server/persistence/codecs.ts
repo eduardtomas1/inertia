@@ -230,12 +230,11 @@ function parseConversationContinuationIdentity(
   return legacyNativeContinuationIdentity(selection);
 }
 
-function routedConversationContinuationIdentity(
-  value: string | null,
-  selection: ModelSelection,
-): ContinuationIdentity | null {
-  const identity = parseConversationContinuationIdentity(value, selection);
-  return identity && continuationIdentityMatchesRoute(identity, selection) ? identity : null;
+function projectedConversation(conversation: Conversation): Conversation {
+  const identity = conversation.continuationIdentity;
+  return identity && !continuationIdentityMatchesRoute(identity, conversation.modelSelection)
+    ? { ...conversation, continuationIdentity: null }
+    : conversation;
 }
 
 export function parseAgentTurnContinuationIdentity(
@@ -270,7 +269,7 @@ export function conversationFromRow(row: ConversationRow): Conversation {
     providerId: row.provider_id,
     modelSelection,
     continuationIdentity: row.provider_session_id
-      ? routedConversationContinuationIdentity(
+      ? parseConversationContinuationIdentity(
         row.continuation_identity_json,
         modelSelection,
       )
@@ -455,7 +454,7 @@ export function conversationDetailFromRow(
   row: ConversationRow & { has_history: number },
 ): Conversation {
   return {
-    ...conversationFromRow(row),
+    ...projectedConversation(conversationFromRow(row)),
     hasHistory: row.has_history === 1,
   };
 }
@@ -465,7 +464,7 @@ export function conversationShellFromRow(
   latestTurn: AgentTurn | ConversationLatestTurnSummary | null,
   latestTurnUsageLimited = false,
 ): ConversationShell {
-  const conversation = conversationFromRow(row);
+  const conversation = projectedConversation(conversationFromRow(row));
   return {
     id: conversation.id,
     projectId: conversation.projectId,

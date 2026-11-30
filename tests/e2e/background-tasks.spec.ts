@@ -594,7 +594,7 @@ test("shows what each harness reports and nothing more", async ({ browserName: _
   }
 });
 
-test("shows each turn's agents as one group row whose agents open their cards in Background tasks", async ({ browserName: _browserName }, info) => {
+test("shows each turn's agents as one group row whose agents open in the side panel", async ({ browserName: _browserName }, info) => {
   let settledConversationId: string | null = null;
   try {
     await app.resizeWindow(1440, 1100);
@@ -610,18 +610,20 @@ test("shows each turn's agents as one group row whose agents open their cards in
 
     await working.focus();
     await page.keyboard.press("Enter");
-    const explorerRow = page.getByRole("button", { name: "Open Explorer in Background tasks, Working" });
+    const explorerRow = page.getByRole("button", { name: "Open Explorer in side panel, Working" });
     await capture(page, info, "after-chat-subagent-group-expanded-dark");
     await explorerRow.focus();
     await page.keyboard.press("Enter");
-    const agentsTab = page.locator('[data-workspace-tab="agents"]');
-    await expect(agentsTab).toHaveAttribute("aria-selected", "true");
-    const region = page.getByRole("region", { name: "Background tasks" });
-    await expect(card(region, "Write fixtures for the parsers the explorer finds.")).toBeVisible();
-    await expect(toggle(region, "Explorer")).toBeFocused();
+    const tools = page.getByRole("complementary", { name: "Workspace tools" });
+    const explorerTab = tools.getByRole("tab", { name: "Map every place that parses provider token usage., running" });
+    await expect(explorerTab).toHaveAttribute("aria-selected", "true");
+    const explorerPane = page.locator("[data-native-agent-pane]");
+    await expect(explorerPane).toContainText("Mapping the token usage pipeline");
+    await expect(explorerPane.locator("[data-native-agent-bar]")).toContainText("Runs on its own");
+    await expect(explorerPane.getByRole("textbox")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Jump to latest", exact: true })).toHaveCount(0);
     await expect(page.locator(".composer-region > .timeline-jump")).toHaveCount(0);
-    await expectLayoutHolds(app, region);
+    await app.expectNoViewportOverflow();
     await capture(page, info, "after-chat-subagent-group-opened-dark");
 
     await closeWorkspaceTools(page);
@@ -678,11 +680,12 @@ test("shows each turn's agents as one group row whose agents open their cards in
     await finished.focus();
     await page.keyboard.press("Space");
     await expect(finished).toHaveAttribute("aria-expanded", "true");
-    await page.getByRole("button", { name: "Open Migration verifier in Background tasks, Failed" }).click();
-    await expect(region.getByRole("button", { name: /^Finished/u })).toHaveAttribute("aria-expanded", "true");
-    await expect(card(region, "Migration verifier")).toBeInViewport();
-    await expect(toggle(region, "Migration verifier")).toBeFocused();
-    await expect(card(region, "Migration verifier")).toContainText("Agent · Migration verifier · Failed");
+    await page.getByRole("button", { name: "Open Migration verifier in side panel, Failed" }).click();
+    const verifierTab = page.getByRole("complementary", { name: "Workspace tools" }).getByRole("tab", { name: "Migration verifier" });
+    await expect(verifierTab).toHaveAttribute("aria-selected", "true");
+    const verifierPane = page.locator("[data-native-agent-pane]");
+    await expect(verifierPane.locator(".native-agent-answer[data-failed]")).toContainText("The migration check stopped early.");
+    await expect(verifierPane.locator(".native-agent-bar-status")).toHaveText("Failed");
     await capture(page, info, "after-chat-subagent-group-finished-opened-dark");
     expect(app.rendererErrors).toEqual([]);
   } catch (error) {

@@ -17,6 +17,7 @@ export const CODEX_APP_SERVER_NOTIFICATION_DISPOSITIONS = {
   "skills/changed": "ignored",
   "thread/name/updated": "ignored",
   "thread/section/changed": "ignored",
+  "thread/search/partial": "ignored",
   // Codex 0.155: thread attachment bookkeeping; Inertia owns its own
   // attachment store and never reads Codex's copy.
   "thread/attachment/updated": "ignored",

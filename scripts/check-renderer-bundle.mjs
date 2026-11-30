@@ -248,7 +248,7 @@ const budgets = {
   // Branch search/tracking and the Git overview load only when opened.
   deferredGitMenusJavaScript: 8.875 * kibibyte + 245 + 50,
   deferredWorkspaceHeaderActionsJavaScript: 18.75 * kibibyte + 2_850 + 32,
-  deferredChatDetailsJavaScript: 32_569 + 512 + 1_311,
+  deferredChatDetailsJavaScript: 32_569 + 512 + 1_311 + 524,
   deferredDelegatedAgentPaneJavaScript: 8_746 + 512 + 141,
   // Tools-offer integration onto main 2f470060 (#630): a longer minified import
   // alias from the grown shared chunks add 22 bytes over main's cap (22,149

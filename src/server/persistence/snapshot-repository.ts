@@ -72,6 +72,7 @@ import { PromptPresetRepository } from "./prompt-preset-repository";
 import { TodoRepository } from "./todo-repository";
 import { CustomAgentRepository } from "./custom-agent-repository";
 import { LibraryRepository } from "./library-repository";
+import { listedAgentTracesField } from "./listed-agent-traces";
 import { cachedStatement } from "./statement-cache";
 import { withLatestPlanDocument } from "./latest-plan-document";
 import { conversationAttachmentGallery } from "./conversation-attachment-gallery";
@@ -429,6 +430,7 @@ export class SnapshotRepository {
       rollbackRevision: rollbackRevision(this.context.database, conversationId),
       ...(latest ? this.conversationRecords(conversationId) : EMPTY_CONVERSATION_RECORDS),
       ...(latest ? delegationField(this.context.database, conversationId) : {}),
+      ...(latest ? listedAgentTracesField(this.context.database, conversationId) : {}),
     };
     const fastByteBudget = Math.floor(MAX_CONVERSATION_HISTORY_BYTES * 0.9);
     const page = (records: HistoryPageRecords, omittedTurnIds: string[] = []): ConversationDetail | null => {

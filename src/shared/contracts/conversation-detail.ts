@@ -56,6 +56,7 @@ export interface ConversationDetail {
   rolledBackTurnIds?: string[];
   rollbackRevision?: number;
   delegation?: ConversationDelegation;
+  agentTraces?: SubagentTrace[];
 }
 
 export type ConversationDetailResult =

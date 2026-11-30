@@ -40,6 +40,7 @@ import { forkHistoryResultSchema } from "../orchestration-forks";
 import { conversationRollbackResultSchema, rolledBackTurnIdsCoherent } from "../orchestration-history";
 import { mergeBackResultSchema } from "../orchestration-merge-back";
 import { conversationDelegationSchema } from "../orchestration-delegation";
+import { listedAgentTracesCoherent } from "../listed-agent-traces";
 import { observedChildReadResultSchema } from "../observed-child-thread";
 import { delegationCancelResultSchema, delegationDeliveryResultSchema, delegationTaskResultSchema } from "./client-command/delegation";
 import { cursorSdkLoginEventSchema, cursorSdkStatusResultSchema, cursorSdkModelsResultSchema } from "./cursor-sdk-auth-schema";
@@ -955,6 +956,7 @@ function conversationDetail(
       || (typeof value.rollbackRevision === "number" && Number.isSafeInteger(value.rollbackRevision) && value.rollbackRevision >= 0))
     && watcherWakeSummariesCoherent(value.watcherWakes, value.agentTurns)
     && (value.delegation === undefined || conversationDelegationSchema.safeParse(value.delegation).success)
+    && listedAgentTracesCoherent(value.agentTraces, conversationId)
     && conversationDetailCollectionsCoherent(value, conversationId);
 }
 

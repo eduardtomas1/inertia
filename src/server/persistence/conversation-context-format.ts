@@ -4,6 +4,7 @@ import {
   type ConversationContextPacket,
 } from "../../shared/conversation-context";
 import { conversationContextCheckpointLine, conversationContextHandoffLine } from "../../shared/conversation-context-supplement";
+import { assistantCitationsToPlainText } from "../../shared/assistant-citations";
 
 export type ContextEntry =
   | [string, string]
@@ -32,9 +33,10 @@ export function entryForExcerpt(
     details.attachments = excerpt.attachments.map(({ name, mimeType }) => `${name} (${mimeType})`);
   }
   if (excerpt.turn) details.turn = excerpt.turn;
+  const content = excerpt.role === "user" ? assistantCitationsToPlainText(excerpt.content) : excerpt.content;
   return Object.keys(details).length > 0
-    ? [author, excerpt.content, details]
-    : [author, excerpt.content];
+    ? [author, content, details]
+    : [author, content];
 }
 
 function source(packet: ConversationContextPacket): Record<string, string> {

@@ -1,3 +1,4 @@
+import { assistantCitationsToPlainText } from "../../shared/assistant-citations";
 import { withoutPotentialSkillInvocations } from "./agent-skill-invocation";
 
 export const QUICK_TITLE_SCANNED_CHARS = 16_384;
@@ -52,7 +53,7 @@ function proseLines(text: string): string[] {
 }
 
 export function quickConversationTitle(content: string): string {
-  for (const line of proseLines(content.slice(0, QUICK_TITLE_SCANNED_CHARS))) {
+  for (const line of proseLines(assistantCitationsToPlainText(content).slice(0, QUICK_TITLE_SCANNED_CHARS))) {
     const text = plainLine(withoutPotentialSkillInvocations(
       line
         .replace(/`([^`]*)`/gu, "$1")

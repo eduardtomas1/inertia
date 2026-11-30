@@ -1,4 +1,5 @@
 import { snapshotPromptContext } from "../../../shared/snapshots";
+import { expandAssistantCitationsForProvider } from "../../../shared/assistant-citations";
 import { previewAnnotationContextLabel, previewAnnotationPromptContext } from "../../../shared/preview-annotation";
 import { createHash } from "node:crypto";
 import {
@@ -797,8 +798,15 @@ export function assembleTurnRequest(input: AssembleTurnRequestInput): AssembledT
   )) {
     throw new Error("A provider command is sent on its own, without attachments, context, or restored history.");
   }
+  const providerVisibleContent = providerCommand
+    ? visibleContent
+    : boundedText(
+        expandAssistantCitationsForProvider(visibleContent),
+        "Visible user message",
+        MAX_VISIBLE_MESSAGE_BYTES,
+      );
   const buildPrompt = (selectedContexts: typeof providerContexts): string => {
-    const sections = [visibleContent];
+    const sections = [providerVisibleContent];
     if (fileReferences) sections.push(fileReferences);
     if (selectedContexts.length > 0) {
       sections.push([

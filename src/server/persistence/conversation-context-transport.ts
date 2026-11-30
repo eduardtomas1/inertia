@@ -14,6 +14,7 @@ import {
   type ContextEntry,
   type ContextOmissions,
 } from "./conversation-context-format";
+import { assistantCitationsToPlainText } from "../../shared/assistant-citations";
 
 export const CONVERSATION_CONTEXT_TRANSPORT_VERSION = 3;
 
@@ -195,9 +196,10 @@ function legacyEntryFor(excerpt: ConversationContextExcerpt): ContextEntry {
       id, name, type: mimeType, bytes: size,
     }));
   }
+  const content = excerpt.role === "user" ? assistantCitationsToPlainText(excerpt.content) : excerpt.content;
   return Object.keys(details).length > 0
-    ? [author, excerpt.content, details]
-    : [author, excerpt.content];
+    ? [author, content, details]
+    : [author, content];
 }
 
 function blockContent(

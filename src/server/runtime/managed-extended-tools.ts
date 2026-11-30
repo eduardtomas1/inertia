@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { assistantCitationsToPlainText } from "../../shared/assistant-citations";
 import { z } from "zod";
 
 import type {
@@ -987,7 +988,7 @@ function executeSearchMessages(
     }
     const content = readBoundedMessageContent(db, candidate.messageId, MAX_SEARCH_MESSAGE_BYTES);
     scannedBytes += utf8Bytes(content);
-    const excerpt = messageSearchExcerpt(content, pattern);
+    const excerpt = messageSearchExcerpt(assistantCitationsToPlainText(content), pattern);
     if (!excerpt) continue;
     if (hits.length >= limit) {
       hasMore = true;

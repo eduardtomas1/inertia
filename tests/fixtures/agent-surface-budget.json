@@ -189,22 +189,22 @@
       "opencode": 410
     },
     "inertia_request_context": {
-      "claude": 1021,
-      "codex": 915,
-      "cursorKimi": 1021,
-      "opencode": 1021
+      "claude": 986,
+      "codex": 882,
+      "cursorKimi": 986,
+      "opencode": 986
     },
     "inertia_list_models": {
-      "claude": 536,
-      "codex": 432,
-      "cursorKimi": 536,
-      "opencode": 536
+      "claude": 608,
+      "codex": 504,
+      "cursorKimi": 608,
+      "opencode": 608
     },
     "inertia_create_conversation": {
-      "claude": 1459,
-      "codex": 1353,
-      "cursorKimi": 1459,
-      "opencode": 1459
+      "claude": 1603,
+      "codex": 1497,
+      "cursorKimi": 1603,
+      "opencode": 1603
     },
     "inertia_send_message": {
       "claude": 796,
@@ -255,10 +255,10 @@
       "opencode": 484
     },
     "inertia_delegate_task": {
-      "claude": 1824,
-      "codex": 1718,
-      "cursorKimi": 1824,
-      "opencode": 1824
+      "claude": 2062,
+      "codex": 1956,
+      "cursorKimi": 2062,
+      "opencode": 2062
     },
     "inertia_get_task_status": {
       "claude": 421,
@@ -303,10 +303,10 @@
       "opencode": 673
     },
     "inertia_read_conversation": {
-      "claude": 591,
-      "codex": 487,
-      "cursorKimi": 591,
-      "opencode": 591
+      "claude": 587,
+      "codex": 483,
+      "cursorKimi": 587,
+      "opencode": 587
     },
     "inertia_list_scheduled_tasks": {
       "claude": 452,
@@ -396,7 +396,7 @@
   "instructions": {
     "inertia-cad": 433,
     "inertia-frontend-workbench": 541,
-    "inertia-orchestration": 900,
+    "inertia-orchestration": 1465,
     "inertia-secrets": 318,
     "inertia-workspace": 509,
     "mcp-initialize:claude": 0,
@@ -404,24 +404,24 @@
   },
   "totals": {
     "claude": {
-      "withBrowser": 41917,
-      "withoutBrowser": 28920,
-      "withCad": 64281
+      "withBrowser": 42897,
+      "withoutBrowser": 29900,
+      "withCad": 65261
     },
     "codex": {
-      "withBrowser": 36180,
-      "withoutBrowser": 24965,
-      "withCad": 57395
+      "withBrowser": 37162,
+      "withoutBrowser": 25947,
+      "withCad": 58377
     },
     "cursorKimi": {
-      "withBrowser": 41853,
-      "withoutBrowser": 28846,
-      "withCad": 64218
+      "withBrowser": 42833,
+      "withoutBrowser": 29826,
+      "withCad": 65198
     },
     "opencode": {
-      "withBrowser": 41841,
-      "withoutBrowser": 28844,
-      "withCad": 64205
+      "withBrowser": 42821,
+      "withoutBrowser": 29824,
+      "withCad": 65185
     }
   }
 }

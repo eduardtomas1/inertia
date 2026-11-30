@@ -39,10 +39,22 @@ export function revealAssistantCitationOnArrival(
 ): void {
   cancelArrival?.();
   let cancelSettle: (() => void) | null = null;
+  let frame = 0;
   const finish = (): void => {
     document.removeEventListener("focusin", arrive);
     window.clearTimeout(timer);
+    if (frame !== 0) window.cancelAnimationFrame(frame);
+    frame = 0;
     if (cancelArrival === cancel) cancelArrival = null;
+  };
+  const watchActiveElement = (): void => {
+    frame = 0;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && identifies(active, citation.messageId)) {
+      arrive({ target: active });
+      return;
+    }
+    frame = window.requestAnimationFrame(watchActiveElement);
   };
   const cancel = (): void => {
     finish();
@@ -68,8 +80,7 @@ export function revealAssistantCitationOnArrival(
   }, ARRIVAL_WAIT_MS);
   document.addEventListener("focusin", arrive);
   cancelArrival = cancel;
-  const active = document.activeElement;
-  if (active instanceof HTMLElement && identifies(active, citation.messageId)) arrive({ target: active });
+  watchActiveElement();
 }
 
 export function useAssistantCitationFocus(

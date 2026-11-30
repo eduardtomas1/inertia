@@ -18,7 +18,7 @@ export function AssistantCitationNotices({
   conversationId: string;
   scrollElementRef: RefObject<HTMLDivElement | null> | undefined;
 }): React.JSX.Element | null {
-  const notices = useSyncExternalStore(subscribeAssistantCitationNotices, readAssistantCitationNotices);
+  const notices = useSyncExternalStore(subscribeAssistantCitationNotices, readAssistantCitationNotices, readAssistantCitationNotices);
   const notice = notices.find((candidate) => candidate.conversationId === conversationId) ?? null;
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => {

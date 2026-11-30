@@ -2,6 +2,63 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.88 — 2026-11-30
+
+A fix for installs that showed no projects or chats after updating, agents that
+now actually delegate their subagents so they appear under the chat, and Cite:
+quote part of an agent's answer back to it.
+
+### Fixes
+
+- Updating straight from a build older than the Antigravity ACP change could
+  leave the window empty with "Inertia received an unreadable response from
+  its local service". One Antigravity chat whose saved session still named
+  the old harness made the whole app state unreadable. That session is now
+  cleared on upgrade, and a chat whose saved session no longer matches its
+  model is read as having none, so one chat can never hide the others again.
+  The chat itself and its messages are kept; its next message starts a fresh
+  session with the earlier messages as context.
+
+### Agents and subagents
+
+- Asked to "spawn" or "start a subagent", agents now delegate the work, so it
+  shows under the chat's **Previous agents** and opens beside it. They use
+  their own built-in subagent only for the same provider and model with no
+  extra settings, and start a separate top-level chat only when you ask for a
+  new chat.
+- Claude's and Codex's own built-in subagents are listed under **Previous
+  agents** too, with their status and how long they ran. Click one, or its
+  row in the transcript, to open it as a read-only tab beside the chat with
+  its task, steps and live activity. This works in the main window, split
+  view and detached windows.
+- Agents read any chat in the same project without asking you first, in
+  every access mode. Changing a chat (sending, creating, delegating,
+  stopping) still asks where it did before.
+
+### Cite
+
+- Select text in an agent's answer and press **Cite** to quote it in the
+  composer, optionally with a comment. The sent message shows the quote as a
+  card; click it to jump back to the highlighted text, also in another chat,
+  a delegated agent or a detached window. The agent receives each quote and
+  comment as labelled reference material.
+- Quotes survive drafts, the queue and queued-message edits, and message
+  search finds words inside them.
+
+### Split view
+
+- Opening an agent from the chat details popover in split view closes the
+  popover, re-pinning a chat no longer brings back a deleted agent's tab, and
+  the popover's height follows a composer that appears later.
+
+### Dependencies
+
+- Electron 45.5.0, Claude Agent SDK 0.3.332, Agent Client Protocol SDK 2.12.0,
+  Cursor SDK 1.5.2, Anthropic SDK 1.14.0, @napi-rs/canvas 1.2.1, Vitest 5.1.2
+  and smaller updates. Cursor runs that compact their context keep working,
+  ACP agents that close their output right after answering no longer fail
+  the turn, and Claude's new sideload startup failure has a clear message.
+
 ## 0.0.87 — 2026-11-29
 
 Delegated agents now live under the chat that started them, the way T3 Code

@@ -1,0 +1,81 @@
+{
+  "baseline": "2088c2a8",
+  "after": "66a01705",
+  "platform": "Linux x64 (Ubuntu), Node 22.23.2, the same node_modules for both builds",
+  "reproduction": "Fresh detached worktree of 2088c2a8 and the citation branch, each built from an empty out/ with node scripts/build-runtime-process-guardian.mjs and npx electron-vite build, then measured by scripts/check-renderer-bundle.mjs.",
+  "note": "Assistant citations (the T3 Code Cite feature) measured against 2088c2a8, the commit just before them. First load carries only what the composer needs on every chat: parsing and writing the quote markers in a draft, the chip state hook, and the pending reveal request. The selection capture, selectors, highlight, quote cards, notices and their copy live in the transcript chunk, and the chip and comment editor in a lazy composer chunk. Only the five caps that overflowed rise, each by exactly its measured delta. Entry CSS, the legacy stash and the markdown chunk moved within their existing caps.",
+  "measurements": {
+    "mainWorkbenchFirstLoadJavaScript": {
+      "baselineBytes": 1036766,
+      "baselineCapBytes": 1037032,
+      "afterBytes": 1044224,
+      "deltaFromBaselineBytes": 7458,
+      "capBytes": 1044490,
+      "capChangeBytes": 7458,
+      "withinCap": true
+    },
+    "detachedChatFirstLoadJavaScript": {
+      "baselineBytes": 905419,
+      "baselineCapBytes": 905648,
+      "afterBytes": 912877,
+      "deltaFromBaselineBytes": 7458,
+      "capBytes": 913106,
+      "capChangeBytes": 7458,
+      "withinCap": true
+    },
+    "transcriptJavaScript": {
+      "baselineBytes": 730383,
+      "baselineCapBytes": 732317,
+      "afterBytes": 750067,
+      "deltaFromBaselineBytes": 19684,
+      "capBytes": 752001,
+      "capChangeBytes": 19684,
+      "withinCap": true
+    },
+    "deferredComposerQueueJavaScript": {
+      "baselineBytes": 21067,
+      "baselineCapBytes": 21067,
+      "afterBytes": 21086,
+      "deltaFromBaselineBytes": 19,
+      "capBytes": 21086,
+      "capChangeBytes": 19,
+      "withinCap": true
+    },
+    "coreJavaScript": {
+      "baselineBytes": 2892814,
+      "baselineCapBytes": 2893604,
+      "afterBytes": 2926581,
+      "deltaFromBaselineBytes": 33767,
+      "capBytes": 2927371,
+      "capChangeBytes": 33767,
+      "withinCap": true
+    },
+    "entryCss": {
+      "baselineBytes": 259481,
+      "baselineCapBytes": 259805,
+      "afterBytes": 259674,
+      "deltaFromBaselineBytes": 193,
+      "capBytes": 259805,
+      "capChangeBytes": 0,
+      "withinCap": true
+    },
+    "deferredLegacyPromptStashJavaScript": {
+      "baselineBytes": 1155,
+      "baselineCapBytes": 1536,
+      "afterBytes": 1174,
+      "deltaFromBaselineBytes": 19,
+      "capBytes": 1536,
+      "capChangeBytes": 0,
+      "withinCap": true
+    },
+    "deferredMarkdownJavaScript": {
+      "baselineBytes": 462055,
+      "baselineCapBytes": 462585,
+      "afterBytes": 462050,
+      "deltaFromBaselineBytes": -5,
+      "capBytes": 462585,
+      "capChangeBytes": 0,
+      "withinCap": true
+    }
+  }
+}

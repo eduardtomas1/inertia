@@ -483,7 +483,6 @@ export const Composer = memo(function Composer({
   };
 
   const submit = (): Promise<void> => submitWith(undefined);
-  citations.connect({ replaceMessage: updateMessage, submit });
   const submitWith = async (historyOverride: "compact" | "full" | undefined): Promise<void> => {
     if (attachmentImportingRef.current || conversationContext.isReferencing()) return;
     const compactCommand = parseCompactComposerCommand(message);
@@ -736,6 +735,7 @@ export const Composer = memo(function Composer({
     setMessage, setAttachments, setFileReferences, setPreviewContextSelected, setAttachmentError,
     flushDraftPersistence, markEditorChanged, visiblePreviewContextUrl,
   });
+  citations.connect({ replaceMessage: updateMessage, submit: queuedEdit.isEditing ? queuedEdit.save : submit });
   const handleRemoveAttachment = (attachment: ChatAttachment): void => {
     if (!queuedEdit.handleRemoveAttachment(attachment)) removeAttachment(attachment);
   };
@@ -1133,7 +1133,7 @@ export const Composer = memo(function Composer({
           pendingAttachmentIds={pendingAttachmentIds} onRemoveAttachment={handleRemoveAttachment}
           textareaRef={textareaRef} message={messageText}
           reservedCharacters={message.length - messageText.length}
-          citationChips={citations.chips}
+          citationChips={citations.renderChips(queuedEdit.isEditing)}
           onMessageChange={(text) => promptHistoryController.onMessageChange(citations.textChanged(text))} onNavigatePromptHistory={promptHistoryController.navigate}
           onImportAttachments={importAttachments} onSubmit={submit} canQueue={canQueue}
           onQueue={() => void queueCurrentMessage()}

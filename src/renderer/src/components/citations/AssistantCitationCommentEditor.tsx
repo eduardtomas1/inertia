@@ -7,6 +7,7 @@ import { INTERFACE_LOCALE } from "../../lib/locale";
 
 export function AssistantCitationCommentEditor({
   citation,
+  editingQueued = false,
   inputRef,
   onSubmit,
   onSubmitAndSend,
@@ -14,6 +15,7 @@ export function AssistantCitationCommentEditor({
   onDraftChange,
 }: {
   citation: AssistantCitation;
+  editingQueued?: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   onSubmit: (comment: string) => boolean;
   onSubmitAndSend?: (comment: string) => boolean;
@@ -64,7 +66,9 @@ export function AssistantCitationCommentEditor({
         }}
       />
       <span id={descriptionId} className="visually-hidden">
-        Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.
+        {editingQueued
+          ? "Enter to save the citation comment; Command/Ctrl+Enter to save it and update the queued message; Shift+Enter for a new line."
+          : "Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line."}
       </span>
       {tooLong ? (
         <p role="status" className="assistant-citation-comment-limit">

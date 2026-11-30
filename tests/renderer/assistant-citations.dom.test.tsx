@@ -25,6 +25,8 @@ import {
 import { ASSISTANT_CITATION_COPY } from "../../src/renderer/src/utils/assistantCitationCopy";
 import { composeComposerCitations } from "../../src/renderer/src/utils/composerCitations";
 import { composerProps, conversation } from "./composer-fixtures";
+import type { MessageQueueResult, QueuedMessage } from "../../src/shared/queued-messages";
+import type { QueueCommand, QueueCommandRunner } from "../../src/renderer/src/components/composer/runtimeQueueClient";
 
 function citation(overrides: Partial<AssistantCitation> = {}): AssistantCitation {
   return {
@@ -120,6 +122,53 @@ describe("citing into the composer", () => {
     let received = true;
     act(() => { received = requestComposerCitation({ conversationId: current.id, citation: citation({ conversationId: current.id }), sourceAnchor: null }); });
     expect(received).toBe(false);
+  });
+});
+
+describe("citing inside a queued message edit", () => {
+  it("saves a comment with Command or Control plus Enter as a queue edit instead of sending a new turn", async () => {
+    const current = conversation("83838383-8383-4383-8383-838383838383");
+    const quoted = citation({ conversationId: current.id });
+    const item: QueuedMessage = {
+      id: "84848484-8484-4484-8484-848484848484",
+      conversationId: current.id,
+      content: composeComposerCitations([quoted], "Original question"),
+      attachments: [],
+      state: "waiting",
+      createdAt: "2026-11-30T00:00:00.000Z",
+      editRevision: 2,
+      error: null,
+      turnId: null,
+      userMessageId: null,
+    };
+    const edits: QueueCommand[] = [];
+    let entries = [item];
+    const run = vi.fn<QueueCommandRunner>(async (command): Promise<MessageQueueResult> => {
+      if (command.type === "message.queue.edit") {
+        edits.push(command);
+        const payload = command.payload as { content: string };
+        entries = [{ ...item, content: payload.content, editRevision: 3 }];
+      }
+      return { kind: "message.queue", conversationId: current.id, entries, receipt: null };
+    });
+    const onSend = vi.fn(async () => undefined);
+    render(<Composer {...composerProps(current, { running: false, onQueueCommand: run, onSend })} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit queued message" }, { timeout: 5_000 }));
+    await screen.findByRole("region", { name: "Editing queued message" });
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Original question");
+    fireEvent.click(await screen.findByRole("button", { name: "Add comment to citation" }));
+    const comment = await screen.findByRole("textbox", { name: "Comment on selected text" });
+    expect(comment).toHaveAccessibleDescription(
+      "Enter to save the citation comment; Command/Ctrl+Enter to save it and update the queued message; Shift+Enter for a new line.",
+    );
+    fireEvent.change(comment, { target: { value: "Still valid?" } });
+    fireEvent.keyDown(comment, { key: "Enter", ctrlKey: true });
+
+    await waitFor(() => expect(edits).toHaveLength(1));
+    expect((edits[0]!.payload as { content: string }).content)
+      .toBe(composeComposerCitations([{ ...quoted, comment: "Still valid?" }], "Original question"));
+    expect(onSend).not.toHaveBeenCalled();
   });
 });
 

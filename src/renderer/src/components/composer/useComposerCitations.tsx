@@ -25,7 +25,7 @@ export interface ComposerCitations {
   textChanged: (text: string) => string;
   receiveCitation: (citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor | null) => boolean;
   reset: () => void;
-  chips: ReactNode;
+  renderChips: (editingQueued: boolean) => ReactNode;
 }
 
 export function useComposerCitations(message: string, {
@@ -98,10 +98,11 @@ export function useComposerCitations(message: string, {
       return true;
     },
     reset,
-    chips: draft.citations.length > 0 ? (
+    renderChips: (editingQueued) => draft.citations.length > 0 ? (
       <Suspense fallback={null}>
         <ComposerCitationChips
           citations={draft.citations}
+          editingQueued={editingQueued}
           openComment={openComment && openComment.index < draft.citations.length ? openComment : null}
           disabled={disabled}
           onOpenCommentChange={setOpenComment}

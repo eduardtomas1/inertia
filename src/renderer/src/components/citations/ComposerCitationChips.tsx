@@ -35,6 +35,7 @@ export interface ComposerCitationChipsProps {
   citations: readonly AssistantCitation[];
   openComment: ComposerCitationCommentTarget | null;
   disabled?: boolean;
+  editingQueued?: boolean;
   onOpenCommentChange: (target: ComposerCitationCommentTarget | null) => void;
   onSaveComment: (index: number, comment: string) => boolean;
   onSaveCommentAndSend: (index: number, comment: string) => boolean;
@@ -81,6 +82,7 @@ function CitationCommentPopover({
   citation,
   index,
   target,
+  editingQueued,
   triggerRef,
   settleRef,
   onOpenCommentChange,
@@ -92,6 +94,7 @@ function CitationCommentPopover({
   citation: AssistantCitation;
   index: number;
   target: ComposerCitationCommentTarget;
+  editingQueued: boolean;
   triggerRef: React.RefObject<HTMLElement | null>;
   settleRef: React.RefObject<((reason: AssistantCitationCommentDismissalReason) => boolean) | null>;
 } & Pick<ComposerCitationChipsProps, "onOpenCommentChange" | "onSaveComment" | "onSaveCommentAndSend" | "onRemove" | "onRestoreFocus">): React.JSX.Element {
@@ -215,6 +218,7 @@ function CitationCommentPopover({
       <AssistantCitationCommentEditor
         key={serializeAssistantCitation(citation)}
         citation={citation}
+        editingQueued={editingQueued}
         inputRef={inputRef}
         onDraftChange={(comment) => { draftRef.current = comment; }}
         onSubmit={(comment) => {
@@ -239,6 +243,7 @@ function ComposerCitationChip({
   index,
   openComment,
   disabled,
+  editingQueued = false,
   onOpenCommentChange,
   ...actions
 }: {
@@ -309,6 +314,7 @@ function ComposerCitationChip({
           citation={citation}
           index={index}
           target={commentTarget}
+          editingQueued={editingQueued}
           triggerRef={triggerRef}
           settleRef={settleRef}
           onOpenCommentChange={onOpenCommentChange}

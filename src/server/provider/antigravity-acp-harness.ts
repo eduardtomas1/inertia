@@ -30,7 +30,7 @@ import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
 } from "./acp-command-advertisement";
-import { AcpInboundUpdates } from "./acp-inbound-settle";
+import { AcpInboundUpdates, acpClosedCleanly } from "./acp-inbound-settle";
 import { acpPermissionDetail } from "./acp-permission-detail";
 import { AcpPromptFrames } from "./acp-prompt-frames";
 import { AcpSecretRedactor } from "./acp-redaction";
@@ -482,6 +482,42 @@ function startAntigravityRun(
       () => requestProcessTermination(true),
     ).then(redactHostMcpPayload);
 
+  let terminalResponse: acp.PromptResponse | undefined;
+  const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
+    if (wireError) throw wireError;
+    if (response.usage) {
+      emitAntigravityPromptUsage(response.usage, contextUsage, emitter);
+    }
+    if (
+      !cancelRequested
+      && response.stopReason === "end_turn"
+      && turnEvidence.seen
+    ) {
+      finishOutputStreams();
+    } else {
+      secretRedactor.discardStreams();
+    }
+    const outcome = cancelRequested || response.stopReason === "cancelled"
+      ? finish("cancelled")
+      : response.stopReason === "end_turn"
+        ? turnEvidence.seen
+          ? finish("completed")
+          : (() => {
+              const failure: ProviderRunFailure = {
+                reason: "provider-error",
+                message:
+                  "Antigravity ACP ended without returning any turn output; the underlying Antigravity turn may have failed.",
+                phase: "turn",
+                terminalEvent: "session/prompt:empty-end-turn",
+              };
+              return finish("failed", failure.message, failure);
+            })()
+        : (() => {
+            const failure = antigravityStopFailure(response.stopReason);
+            return finish("failed", failure.message, failure);
+          })();
+    return outcome;
+  };
   const providerResult = client.connectWith(
     stream,
     async (context): Promise<ProviderRunResult> => {
@@ -623,45 +659,21 @@ function startAntigravityRun(
       ).finally(() => {
         promptInFlight = false;
       }));
+      terminalResponse = response;
       if (!cancelRequested) await inboundUpdates.settle();
-      if (wireError) throw wireError;
-      if (response.usage) {
-        emitAntigravityPromptUsage(response.usage, contextUsage, emitter);
-      }
-      if (
-        !cancelRequested
-        && response.stopReason === "end_turn"
-        && turnEvidence.seen
-      ) {
-        finishOutputStreams();
-      } else {
-        secretRedactor.discardStreams();
-      }
-      const outcome = cancelRequested || response.stopReason === "cancelled"
-        ? finish("cancelled")
-        : response.stopReason === "end_turn"
-          ? turnEvidence.seen
-            ? finish("completed")
-            : (() => {
-                const failure: ProviderRunFailure = {
-                  reason: "provider-error",
-                  message:
-                    "Antigravity ACP ended without returning any turn output; the underlying Antigravity turn may have failed.",
-                  phase: "turn",
-                  terminalEvent: "session/prompt:empty-end-turn",
-                };
-                return finish("failed", failure.message, failure);
-              })()
-          : (() => {
-              const failure = antigravityStopFailure(response.stopReason);
-              return finish("failed", failure.message, failure);
-            })();
+      const outcome = completeTurn(response);
       await closeSessionIfAdvertised(context);
       naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
       if (!naturalCloseRequested) requestProcessTermination(true);
       return outcome;
     },
   ).catch(async (error: unknown) => {
+    if (terminalResponse && !wireError && !processError && !cancelRequested && acpClosedCleanly(error)) {
+      const outcome = completeTurn(terminalResponse);
+      naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
+      if (!naturalCloseRequested) requestProcessTermination(true);
+      return outcome;
+    }
     secretRedactor.discardStreams();
     if (cancelRequested) {
       requestProcessTermination(true);

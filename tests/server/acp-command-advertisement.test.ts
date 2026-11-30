@@ -22,6 +22,7 @@ type Scenario =
   | "before-load-response"
   | "during-prompt"
   | "after-prompt"
+  | "after-prompt-eof"
   | "other-session"
   | "malformed"
   | "oversized";
@@ -80,7 +81,8 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done" },
     } } });
     burst += frame({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
-    if (scenario === "after-prompt") burst += advertise(sessionId, review);
+    if (scenario === "after-prompt" || scenario === "after-prompt-eof") burst += advertise(sessionId, review);
+    if (scenario === "after-prompt-eof") return process.stdout.write(burst, () => process.exit(0));
     return process.stdout.write(burst);
   }
   if (message.id !== undefined && message.method) {
@@ -137,7 +139,7 @@ async function runScenario(providerId: AcpProvider, scenario: Scenario) {
 }
 
 describe.each(["cursor", "grok", "kimi"] as const)("%s ACP command advertisements", (providerId) => {
-  it.each(["before-new-response", "before-load-response", "during-prompt", "after-prompt"] as const)(
+  it.each(["before-new-response", "before-load-response", "during-prompt", "after-prompt", "after-prompt-eof"] as const)(
     "publishes the run's own session commands sent %s and completes the turn",
     async (scenario) => {
       const { result, advertised } = await runScenario(providerId, scenario);

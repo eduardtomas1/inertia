@@ -359,6 +359,46 @@ describe("Antigravity ACP harness", { concurrent: false }, () => {
     expect(executableProcessExists(captured.pid)).toBe(false);
   });
 
+  it("completes a turn whose agent advertises commands after its prompt response and then closes its output", async () => {
+    rememberEnv();
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.AGY_ADC_AUTH;
+    const root = makeRoot("antigravity ACP command advertisement before EOF");
+    const command = writeFakeAgy(root, null, `
+      if (message.method === "initialize") return send({ jsonrpc: "2.0", id: message.id, result: ${initReply({ loadSession: true })} });
+      if (message.method === "session/new") return send({ jsonrpc: "2.0", id: message.id, result: {
+        sessionId: "agy-eof",
+        modes: ${JSON.stringify(DEFAULT_MODES)},
+        configOptions: [],
+      } });
+      if (message.method === "session/set_mode") return send({ jsonrpc: "2.0", id: message.id, result: {} });
+      if (message.method === "session/prompt") {
+        const frame = (value) => JSON.stringify(value) + "\\n";
+        const burst = frame({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "agy-eof", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done" } } } })
+          + frame({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } })
+          + frame({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "agy-eof", update: { sessionUpdate: "available_commands_update", availableCommands: [{ name: "review", description: "Review the diff" }] } } });
+        return process.stdout.write(burst, () => process.exit(0));
+      }
+    `);
+    const advertised: unknown[] = [];
+
+    const result = await managerFor(command).run(nativeProviderRunInput({
+      providerId: "antigravity",
+      conversationId: "agy-eof",
+      cwd: root,
+      prompt: "Say done",
+      interactionMode: "build",
+      access: "supervised",
+    }), {
+      onEvent: (event: ProviderEvent) => {
+        if (event.type === "metadata" && event.metadata.commands) advertised.push(event.metadata.commands);
+      },
+    });
+
+    expect(result).toMatchObject({ status: "completed", sessionId: "agy-eof", text: "Done", cleanupConfirmed: true });
+    expect(advertised).toEqual([[{ name: "review", description: "Review the diff", argumentHint: null }]]);
+  });
+
   it("authenticates with gemini-api-key when GEMINI_API_KEY is set and redacts it from streamed output and stderr", async () => {
     rememberEnv();
     process.env.GEMINI_API_KEY = "AIzaSy-SecretAntigravityKey-99999";

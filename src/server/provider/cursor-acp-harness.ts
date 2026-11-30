@@ -74,7 +74,7 @@ import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
 } from "./acp-command-advertisement";
-import { AcpInboundUpdates } from "./acp-inbound-settle";
+import { AcpInboundUpdates, acpClosedCleanly } from "./acp-inbound-settle";
 import { AcpPromptFrames } from "./acp-prompt-frames";
 import {
   cursorQuestions,
@@ -574,6 +574,38 @@ function startCursorRun(
     withCursorRpcDeadline(request, controlRpcTimeoutMs, method, () => requestProcessTermination(true))
       .then(redactHostMcpPayload);
 
+  let terminalResponse: acp.PromptResponse | undefined;
+  const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
+    if (providerEventError) throw providerEventError;
+    if (response.usage) emitCursorPromptUsage(response.usage, contextUsage, emitter);
+    const turnFailure = inbandErrors.failure(redactHostMcpPayload, options.input.cwd)
+      ?? (options.input.operation?.kind === "compact"
+        && compactions.completionEvidence() !== "completed"
+        ? unconfirmedAcpCompactionFailure("Cursor")
+        : undefined);
+    if (!cancelRequested && response.stopReason === "end_turn" && !turnFailure) {
+      finishOutputStreams();
+    } else {
+      secretRedactor.discardStreams();
+    }
+    const outcome = cancelRequested || response.stopReason === "cancelled"
+      ? finish("cancelled")
+      : response.stopReason !== "end_turn"
+        ? (() => {
+            const message = acpStopReasonMessage("Cursor", response.stopReason);
+            return finish("failed", message, {
+              reason: "provider-error",
+              message,
+              technicalDetail: `Stop reason: ${response.stopReason}`,
+              phase: "turn",
+              terminalEvent: `session/prompt:${response.stopReason}`,
+            });
+          })()
+        : turnFailure
+          ? finish("failed", turnFailure.message, turnFailure)
+          : finish("completed");
+    return outcome;
+  };
   const providerResult = client.connectWith(stream, async (context): Promise<ProviderRunResult> => {
     activeContext = context;
     const initialized = await requestControl(context.request(acp.methods.agent.initialize, {
@@ -698,41 +730,21 @@ function startCursorRun(
     ).finally(() => {
       promptInFlight = false;
     }));
+    terminalResponse = response;
     if (!cancelRequested) await inboundUpdates.settle();
-    if (providerEventError) throw providerEventError;
-    if (response.usage) emitCursorPromptUsage(response.usage, contextUsage, emitter);
-    const turnFailure = inbandErrors.failure(redactHostMcpPayload, options.input.cwd)
-      ?? (options.input.operation?.kind === "compact"
-        && compactions.completionEvidence() !== "completed"
-        ? unconfirmedAcpCompactionFailure("Cursor")
-        : undefined);
-    if (!cancelRequested && response.stopReason === "end_turn" && !turnFailure) {
-      finishOutputStreams();
-    } else {
-      secretRedactor.discardStreams();
-    }
-    const outcome = cancelRequested || response.stopReason === "cancelled"
-      ? finish("cancelled")
-      : response.stopReason !== "end_turn"
-        ? (() => {
-            const message = acpStopReasonMessage("Cursor", response.stopReason);
-            return finish("failed", message, {
-              reason: "provider-error",
-              message,
-              technicalDetail: `Stop reason: ${response.stopReason}`,
-              phase: "turn",
-              terminalEvent: `session/prompt:${response.stopReason}`,
-            });
-          })()
-        : turnFailure
-          ? finish("failed", turnFailure.message, turnFailure)
-          : finish("completed");
+    const outcome = completeTurn(response);
     naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
     // Arm owned termination before returning control to connectWith, which may
     // close/reap the ACP transport before the public-result continuation runs.
     if (!naturalCloseRequested) requestProcessTermination(true);
     return outcome;
   }).catch((error: unknown) => {
+    if (terminalResponse && !providerEventError && !cancelRequested && acpClosedCleanly(error)) {
+      const outcome = completeTurn(terminalResponse);
+      naturalCloseRequested = outcome.status !== "cancelled" && providerNaturalCloseFirst();
+      if (!naturalCloseRequested) requestProcessTermination(true);
+      return outcome;
+    }
     secretRedactor.discardStreams();
     requestProcessTermination(true);
     if (cancelRequested) return finish("cancelled");

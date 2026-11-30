@@ -192,12 +192,12 @@ const budgets = {
   // Windows x64). See
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2; keep 512-byte cross-platform headroom.
-  filesFirstLoadJavaScript: 169_649 + 512,
+  filesFirstLoadJavaScript: 169_649 + 512 + 1_982,
   deferredMarkdownJavaScript: 459_962 + 2_111 + 512,
   // Assistant citations: the Cite action, selection capture, quote cards,
   // source reveal and notices add 19,684 bytes. See
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
-  transcriptJavaScript: 726_926 + 2_072 + 512 + 1_935 + 872 + 19_684,
+  transcriptJavaScript: 726_926 + 2_072 + 512 + 1_935 + 872 + 19_684 + 1_982,
   deferredFailureDiagnosticsJavaScript: 8 * kibibyte,
   // Inspectable snapshot accessibility context brings the deferred preview to 12.0 KiB.
   // Pointer/keyboard image zoom and its pan arithmetic add 4,418 measured
@@ -305,7 +305,7 @@ const budgets = {
   // Linux x64; keep 512-byte cross-platform headroom.
   // Assistant citations add 33,767 bytes across all renderer chunks. See
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
-  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767,
+  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,
 };

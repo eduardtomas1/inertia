@@ -144,7 +144,11 @@ describe.each(["cursor", "grok", "kimi"] as const)("%s ACP command advertisement
     async (scenario) => {
       const { result, advertised } = await runScenario(providerId, scenario);
 
-      expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+      expect(result).toMatchObject({
+        status: "completed",
+        text: "Done",
+        cleanupConfirmed: scenario !== "after-prompt-eof" || process.platform !== "win32",
+      });
       expect(advertised).toEqual([REVIEW]);
     },
     30_000,

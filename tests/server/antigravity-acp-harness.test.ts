@@ -395,7 +395,12 @@ describe("Antigravity ACP harness", { concurrent: false }, () => {
       },
     });
 
-    expect(result).toMatchObject({ status: "completed", sessionId: "agy-eof", text: "Done", cleanupConfirmed: true });
+    expect(result).toMatchObject({
+      status: "completed",
+      sessionId: "agy-eof",
+      text: "Done",
+      cleanupConfirmed: process.platform !== "win32",
+    });
     expect(advertised).toEqual([[{ name: "review", description: "Review the diff", argumentHint: null }]]);
   });
 

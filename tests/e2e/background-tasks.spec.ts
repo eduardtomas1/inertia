@@ -615,12 +615,11 @@ test("shows each turn's agents as one group row whose agents open in the side pa
     await explorerRow.focus();
     await page.keyboard.press("Enter");
     const tools = page.getByRole("complementary", { name: "Workspace tools" });
-    const explorerTab = tools.getByRole("tab", { name: "Map every place that parses provider token usage., running" });
-    await expect(explorerTab).toHaveAttribute("aria-selected", "true");
-    const explorerPane = page.locator("[data-native-agent-pane]");
-    await expect(explorerPane).toContainText("Mapping the token usage pipeline");
-    await expect(explorerPane.locator("[data-native-agent-bar]")).toContainText("Runs on its own");
-    await expect(explorerPane.getByRole("textbox")).toHaveCount(0);
+    await expect(tools.getByRole("tab", { name: "Map every place that parses provider token usage., running" })).toHaveAttribute("aria-selected", "true");
+    const agentPane = page.locator("[data-native-agent-pane]");
+    await expect(agentPane).toContainText("Mapping the token usage pipeline");
+    await expect(agentPane.locator("[data-native-agent-bar]")).toContainText("Runs on its own");
+    await expect(agentPane.getByRole("textbox")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Jump to latest", exact: true })).toHaveCount(0);
     await expect(page.locator(".composer-region > .timeline-jump")).toHaveCount(0);
     await app.expectNoViewportOverflow();
@@ -681,11 +680,9 @@ test("shows each turn's agents as one group row whose agents open in the side pa
     await page.keyboard.press("Space");
     await expect(finished).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("button", { name: "Open Migration verifier in side panel, Failed" }).click();
-    const verifierTab = page.getByRole("complementary", { name: "Workspace tools" }).getByRole("tab", { name: "Migration verifier" });
-    await expect(verifierTab).toHaveAttribute("aria-selected", "true");
-    const verifierPane = page.locator("[data-native-agent-pane]");
-    await expect(verifierPane.locator(".native-agent-answer[data-failed]")).toContainText("The migration check stopped early.");
-    await expect(verifierPane.locator(".native-agent-bar-status")).toHaveText("Failed");
+    await expect(tools.getByRole("tab", { name: "Migration verifier" })).toHaveAttribute("aria-selected", "true");
+    await expect(agentPane.locator(".native-agent-answer[data-failed]")).toContainText("The migration check stopped early.");
+    await expect(agentPane.locator(".native-agent-bar-status")).toHaveText("Failed");
     await capture(page, info, "after-chat-subagent-group-finished-opened-dark");
     expect(app.rendererErrors).toEqual([]);
   } catch (error) {

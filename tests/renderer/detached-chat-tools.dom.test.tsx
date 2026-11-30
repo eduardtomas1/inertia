@@ -120,7 +120,7 @@ describe("detached chat tools panel", () => {
     expect(screen.queryByRole("complementary", { name: "Workspace tools" })).toBeNull();
   });
 
-  it("opens Background tasks from an agent in a turn's subagent group", async () => {
+  it("opens a turn's agent in the window's own side panel and a background command in Background tasks", async () => {
     const turn = taskTurn({
       id: "detached-turn",
       conversationId,
@@ -128,6 +128,7 @@ describe("detached chat tools panel", () => {
       status: "completed",
       completedAt: "2030-01-01T00:02:00.000Z",
     });
+    const agentId = "50000000-0000-4000-8000-000000000001";
     const live = recordingConnection(detachedSnapshot(), undefined, {
       ...detail,
       agentTurns: [turn],
@@ -141,17 +142,30 @@ describe("detached chat tools panel", () => {
         createdAt: turn.requestedAt,
       }],
       subagents: [
-        taskTrace({ id: "done", conversationId, turnId: turn.id, runId: turn.runId, status: "completed" }),
+        taskTrace({ id: agentId, conversationId, turnId: turn.id, runId: turn.runId, status: "completed", result: "The lifecycle holds." }),
+        taskTrace({ id: "command", conversationId, turnId: turn.id, runId: turn.runId, status: "completed", taskKind: "shell",
+          providerName: null, description: "Run the unit tests", command: "npm test", background: true, sequence: 2 }),
       ],
     });
     await renderWindow(live);
     fireEvent.click(await screen.findByRole("button", { name: /^Worked/u }));
-    fireEvent.click(await screen.findByRole("button", { name: "1 subagent, 1 done" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Open Evidence scout in Background tasks/u }));
+    fireEvent.click(await screen.findByRole("button", { name: "1 subagent · 1 background command, 2 done" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Open Evidence scout in side panel/u }));
     await act(async () => { await vi.dynamicImportSettled(); });
     const panel = await screen.findByRole("complementary", { name: "Workspace tools" });
-    expect(within(panel).getByRole("tab", { name: /^Background tasks/u }))
-      .toHaveAttribute("aria-selected", "true");
+    expect(within(panel).getByRole("tab", { name: "Inspect the provider lifecycle." })).toHaveAttribute("aria-selected", "true");
+    const pane = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>(`[data-native-agent-pane="${agentId}"]`);
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    expect(pane).toHaveTextContent("The lifecycle holds.");
+    expect(pane).toHaveTextContent("Runs on its own");
+    expect(within(pane).queryByRole("textbox")).toBeNull();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Open .* in Background tasks/u }));
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(within(panel).getByRole("tab", { name: /^Background tasks/u })).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(live.types()).toContain("conversation.background-tasks.get"));
     expect(live.commands.find(({ type }) => type === "conversation.background-tasks.get"))
       .toMatchObject({ payload: { conversationId } });

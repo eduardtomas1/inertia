@@ -41,10 +41,18 @@ function composerRegion(surface: HTMLElement | null): HTMLElement | null {
   return surface?.querySelector<HTMLElement>(":scope > .composer-region") ?? null;
 }
 
-function headerComposer(header: HTMLElement, surface: HTMLElement | null): HTMLElement | null {
-  const splitChat = surface ? null : header.parentElement?.querySelector<HTMLElement>(
-    ":scope > .workspace-body [data-pane-owner=\"primary\"] > .conversation-pane-chat",
+function primarySplitPane(header: HTMLElement): HTMLElement | null {
+  return header.parentElement?.querySelector<HTMLElement>(
+    ":scope > .workspace-body [data-pane-owner=\"primary\"]",
   ) ?? null;
+}
+
+function splitPaneChat(pane: HTMLElement | null): HTMLElement | null {
+  return pane?.querySelector<HTMLElement>(":scope > .conversation-pane-chat") ?? null;
+}
+
+function headerComposer(header: HTMLElement, surface: HTMLElement | null): HTMLElement | null {
+  const splitChat = surface ? null : splitPaneChat(primarySplitPane(header));
   return composerRegion(surface ?? chatSurface(splitChat));
 }
 
@@ -134,9 +142,15 @@ export function useChatDetailsPlacement(
     let observedColumn: HTMLElement | null = null;
     let observedSurface: HTMLElement | null = null;
     let observedComposer: HTMLElement | null = null;
+    const observedSplitNodes = new WeakSet<HTMLElement>();
     let last: { mode: ChatDetailsMode; panelOpen: boolean; frameWidth: number; frameHeight: number } | null = null;
     const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => update());
     const columnObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => update());
+    const observeSplit = (node: HTMLElement | null): void => {
+      if (!node || observedSplitNodes.has(node)) return;
+      observedSplitNodes.add(node);
+      columnObserver?.observe(node, { childList: true });
+    };
     const update = (): void => {
       const column = chatColumn(header);
       if (column !== observedColumn) {
@@ -155,6 +169,11 @@ export function useChatDetailsPlacement(
           columnObserver?.observe(surface, { childList: true });
         }
         observedSurface = surface;
+      }
+      if (!column) {
+        const splitChat = splitPaneChat(primarySplitPane(header));
+        observeSplit(splitChat);
+        observeSplit(chatSurface(splitChat));
       }
       const composer = headerComposer(header, surface);
       if (composer !== observedComposer) {

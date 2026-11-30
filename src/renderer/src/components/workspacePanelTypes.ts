@@ -11,4 +11,6 @@ export type WorkspacePanelTab =
 
 export type DelegatedAgentSurface = `agent:${string}`;
 
-export type WorkspacePanelSurface = WorkspacePanelTab | DelegatedAgentSurface;
+export type NativeAgentSurface = `subagent:${string}`;
+
+export type WorkspacePanelSurface = WorkspacePanelTab | DelegatedAgentSurface | NativeAgentSurface;

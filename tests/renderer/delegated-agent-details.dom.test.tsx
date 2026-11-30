@@ -212,6 +212,8 @@ describe("chat details source for the header card", () => {
       "delegation.delivery.send",
       "delegation.delivery.dismiss",
       "delegation.wake.set",
+      "agent.subagent.stop",
+      "observed-child.read",
     ]);
     expect(opener.panelUnavailableReason).toBe("Open this chat in the main window to open its agents in the side panel.");
     details!.openAgent(child, "main");

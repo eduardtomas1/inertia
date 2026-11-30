@@ -21,6 +21,7 @@ import { LoadingMark } from "../ui";
 import { WorkspaceScene } from "../WorkspaceScene";
 import type { useInertiaConnection } from "../../hooks/useInertiaConnection";
 import { useMarkRunSeen } from "../../hooks/useMarkRunSeen";
+import { useNativeAgentPanel } from "../../hooks/useNativeAgentPanel";
 
 type Connection = ReturnType<typeof useInertiaConnection>;
 
@@ -81,12 +82,30 @@ export function DetachedWorkspace({
     refresh: documentPresence,
   });
   const openInMain = handoff.openInMain;
+  const openConversationInMain = useCallback((targetId: string) => {
+    void openInMain({ kind: "conversation", conversationId: targetId });
+    return true;
+  }, [openInMain]);
+  const nativeAgents = useNativeAgentPanel({
+    hostConversationId: conversationId,
+    listed: projection.detail?.agentTraces,
+    traces: scene.chat.subagents,
+    turns: scene.chat.turns,
+    loaded: projection.detail?.conversation.id === conversationId,
+    layout,
+    panelAvailable: Boolean(scene.tools),
+    visible: documentPresence > 0,
+    request,
+    openConversation: openConversationInMain,
+    foreign: null,
+  });
   const delegatedAgents = useDetachedChatDetails(
     connection.snapshot?.conversations,
     projection.detail?.delegation,
     scene.chat.onDelegationCommand,
     openInMain,
     connection.snapshot?.archivedDelegatedChildren,
+    nativeAgents,
   );
   const openUsageLimits = useCallback(
     () => openInMain({ kind: "usage-limits" }),
@@ -99,8 +118,10 @@ export function DetachedWorkspace({
   const namedContextRequestId = [...contextRequests.inputRequests].reverse().find(
     ({ conversationContextRequest }) => conversationContextRequest !== undefined,
   )?.id ?? null;
+  const decorateNativeTools = nativeAgents.decorateTools;
   const visibleScene = useMemo(() => ({
     ...scene,
+    tools: decorateNativeTools(scene.tools),
     chat: {
       ...scene.chat,
       promptStashEnabled: false,
@@ -110,7 +131,7 @@ export function DetachedWorkspace({
       inputRequests: contextRequests.inputRequests,
       delegatedAgentOpener: delegatedAgents.opener,
     },
-  }), [contextRequests, delegatedAgents.opener, scene]);
+  }), [contextRequests, decorateNativeTools, delegatedAgents.opener, scene]);
   const detailState = projection.detailState?.conversationId === conversationId
     ? projection.detailState
     : null;
@@ -145,7 +166,7 @@ export function DetachedWorkspace({
       </DetachedChromeFallback>
     );
   }
-  const toolScene = scene.tools;
+  const toolScene = visibleScene.tools;
   const panelOpen = Boolean(toolScene && layout.toolsVisible);
   const inlinePanel = panelOpen && layout.panelPresentation === "inline";
   const sheetPanel = panelOpen && layout.panelPresentation === "sheet";

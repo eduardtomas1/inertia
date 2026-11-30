@@ -1,6 +1,7 @@
 import type { useSplitWorkspaceScene } from "../../hooks/useSplitWorkspaceScene";
 import type { SplitPaneOwner } from "../../utils/splitLayout";
 import type { DelegatedAgentOpenIntent } from "../orchestration/delegated-agents-contract";
+import type { OpenNativeAgent } from "../native-agents/native-agents-contract";
 import type { DelegatedAgentHostTools } from "./delegatedAgentHostTools";
 import type { MediaPreviewHandler } from "../WorkspaceScene";
 
@@ -16,6 +17,7 @@ export interface DelegatedAgentHost {
   hostTools: DelegatedAgentHostTools;
   visible: boolean;
   openDelegatedAgent: (childConversationId: string, intent: DelegatedAgentOpenIntent) => boolean;
+  openNativeAgent?: OpenNativeAgent | undefined;
   dropDelegatedAgent: (childConversationId: string) => void;
 }
 

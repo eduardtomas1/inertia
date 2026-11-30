@@ -1040,6 +1040,8 @@ export default function App(): React.JSX.Element {
     detached: primaryChatDetached,
     detachedWindowOpen: Boolean(conversation && detachedChats.conversationIds.has(conversation.id)),
     delegation: conversationProjection.detail?.delegation,
+    agentTraces: conversationProjection.detail?.agentTraces,
+    detailConversationId: conversationProjection.detail?.conversation.id,
     sendingConversationIds,
     splitScene: splitPanes.splitScene,
     visible: browserWorkspaceVisible,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ArchivedConversationRef, ArchivedDelegatedChild, ConversationShell } from "@shared/contracts";
+import type { AgentTurn, ArchivedConversationRef, ArchivedDelegatedChild, ConversationShell, SubagentTrace } from "@shared/contracts";
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
 import type { DelegationCommandRunner } from "../components/orchestration/delegation-model";
 import { useDelegatedAgentOpenTarget } from "../components/orchestration/delegated-agent-open-target";
@@ -25,7 +25,10 @@ import type { DelegatedAgentTabShell } from "../components/delegated-agents/dele
 import type { SplitPaneOwner } from "../utils/splitLayout";
 import type { WorkspacePanelSurface } from "../components/workspacePanelTypes";
 import { registerPanelTabHost, rememberClosedPanelTabs, takePendingReopen } from "../utils/closedPanelTabs";
-import { delegatedAgentSurfaceId, isRightPanelSurface, openRightPanelSurface } from "../utils/rightPanelSurfaces";
+import { delegatedAgentSurfaceId, isRightPanelSurface, nativeAgentSurfaceRef, openRightPanelSurface } from "../utils/rightPanelSurfaces";
+import { openNativeAgentPanelSurface } from "../utils/nativeAgentPanel";
+import type { OpenNativeAgent } from "../components/native-agents/native-agents-contract";
+import { useNativeAgentPanel } from "./useNativeAgentPanel";
 import { useDelegatedAgentOpener, type DelegatedAgentOpener } from "./useDelegatedAgentOpener";
 import { useDelegatedAgentTabVerifier } from "./useDelegatedAgentTabVerifier";
 import type { WorkspacePanelActions } from "./useWorkspaceLayout";
@@ -34,6 +37,13 @@ const NO_CHILD_IDS: readonly string[] = [];
 
 const NO_ARCHIVED: readonly ArchivedConversationRef[] = [];
 const NO_ARCHIVED_CHILDREN: readonly ArchivedDelegatedChild[] = [];
+
+export interface PaneNativeAgentSource {
+  listed: readonly SubagentTrace[] | undefined;
+  traces: readonly SubagentTrace[] | undefined;
+  turns: readonly AgentTurn[] | undefined;
+  loaded: boolean;
+}
 
 export interface PaneDelegatedAgentsInput {
   paneOwner: SplitPaneOwner;
@@ -49,12 +59,13 @@ export interface PaneDelegatedAgentsInput {
   shared: DelegatedAgentSceneShared;
   hostTools: DelegatedAgentHostTools;
   openInMainView: (conversationId: string) => boolean;
+  nativeSource?: PaneNativeAgentSource | undefined;
 }
 
 export interface PaneDelegatedAgents {
   openDelegatedAgent: DelegatedAgentOpener;
   details: ChatDetailsSource | null;
-  opener: { openAgent: DelegatedAgentOpener };
+  opener: { openAgent: DelegatedAgentOpener; openNativeAgent?: OpenNativeAgent | undefined };
   openConversation: (conversationId: string) => boolean;
   decorateTools: (tools: WorkspaceToolScene | null) => WorkspaceToolScene | null;
 }
@@ -73,6 +84,7 @@ export function usePaneDelegatedAgents({
   shared,
   hostTools,
   openInMainView,
+  nativeSource,
 }: PaneDelegatedAgentsInput): PaneDelegatedAgents {
   const archivedConversations = useMemo<readonly DelegatedAgentTabShell[]>(
     () => [...archivedChildren, ...archivedRefs],
@@ -129,9 +141,24 @@ export function usePaneDelegatedAgents({
     online: shared.connection.status === "online" && conversations !== undefined,
     drop: dropDelegatedAgent,
   });
+  const nativeForeign = useMemo(() => ({ shared, paneOwner }), [paneOwner, shared]);
+  const native = useNativeAgentPanel({
+    hostConversationId: parentConversationId,
+    listed: nativeSource?.listed,
+    traces: nativeSource?.traces,
+    turns: nativeSource?.turns,
+    loaded: nativeSource?.loaded ?? false,
+    layout,
+    panelAvailable: panelAvailable && Boolean(parentConversationId),
+    visible,
+    request: shared.request,
+    openConversation: openInMainView,
+    foreign: nativeForeign,
+  });
+  const openNativeAgent = native.open;
   const hostValue = useMemo(
-    () => ({ shared, hostTools, visible, openDelegatedAgent, dropDelegatedAgent }),
-    [dropDelegatedAgent, hostTools, openDelegatedAgent, shared, visible],
+    () => ({ shared, hostTools, visible, openDelegatedAgent, openNativeAgent, dropDelegatedAgent }),
+    [dropDelegatedAgent, hostTools, openDelegatedAgent, openNativeAgent, shared, visible],
   );
   const [host] = useState(() => createDelegatedAgentHostStore(hostValue));
   host.set(hostValue);
@@ -160,23 +187,26 @@ export function usePaneDelegatedAgents({
   const resolve = useCallback((childConversationId: string): DelegatedAgentTabShell | null =>
     tabIndex.get(childConversationId) ?? verified.get(childConversationId) ?? null,
   [tabIndex, verified]);
-  const decorateTools = useCallback((tools: WorkspaceToolScene | null) => withDelegatedAgentTools(tools, {
+  const decorateNative = native.decorateTools;
+  const decorateTools = useCallback((tools: WorkspaceToolScene | null) => decorateNative(withDelegatedAgentTools(tools, {
     activeAgentId,
     agents: { resolve, onActivate, onOpenInMainView, canOpenInMainView },
     pane: panelAvailable && parentConversationId ? { paneOwner, parentConversationId, host } : null,
     ...(parentConversationId ? {
       onSurfacesClosed: (surfaces: readonly WorkspacePanelSurface[]) => rememberClosedPanelTabs(parentConversationId, surfaces),
     } : {}),
-  }), [activeAgentId, canOpenInMainView, host, onActivate, onOpenInMainView, panelAvailable, paneOwner, parentConversationId, resolve]);
+  })), [activeAgentId, canOpenInMainView, decorateNative, host, onActivate, onOpenInMainView, panelAvailable, paneOwner, parentConversationId, resolve]);
   const latestPanel = useRef(layout.panel);
   latestPanel.current = layout.panel;
   useEffect(() => {
     if (!panelAvailable || !parentConversationId || !visible) return;
     const open = (surface: WorkspacePanelSurface): void => {
       const childId = delegatedAgentSurfaceId(surface);
+      const nativeRef = nativeAgentSurfaceRef(surface);
       updatePanel((current) => childId
         ? openDelegatedAgentPanelSurface(current, childId)
-        : isRightPanelSurface(surface) ? openRightPanelSurface(current, surface) : current);
+        : nativeRef ? openNativeAgentPanelSurface(current, nativeRef)
+          : isRightPanelSurface(surface) ? openRightPanelSurface(current, surface) : current);
     };
     const reopened = takePendingReopen(parentConversationId);
     if (reopened) open(reopened);
@@ -192,10 +222,13 @@ export function usePaneDelegatedAgents({
       ...(delegation ? { delegation } : {}),
       ...(run ? { run } : {}),
       ...(archivedChildren.length > 0 ? { archivedChildren } : {}),
+      ...(native.rows.length > 0 ? { nativeAgents: native.rows } : {}),
+      ...(openNativeAgent ? { openNativeAgent } : {}),
     } : null,
-    [archivedChildren, conversations, delegation, openDelegatedAgent, parentConversationId, run],
+    [archivedChildren, conversations, delegation, native.rows, openDelegatedAgent, openNativeAgent, parentConversationId, run],
   );
-  const opener = useMemo(() => ({ openAgent: openDelegatedAgent }), [openDelegatedAgent]);
+  const opener = useMemo(() => ({ openAgent: openDelegatedAgent, ...(openNativeAgent ? { openNativeAgent } : {}) }),
+    [openDelegatedAgent, openNativeAgent]);
   return useMemo(
     () => ({ openDelegatedAgent, openConversation, decorateTools, details, opener }),
     [decorateTools, details, openConversation, openDelegatedAgent, opener],

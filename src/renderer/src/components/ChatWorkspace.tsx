@@ -110,6 +110,7 @@ import { DelegatedAgentOpenerProvider } from "./orchestration/delegated-agent-op
 import type { OpenDelegatedAgent } from "./orchestration/delegated-agents-contract";
 import { DelegatedLineageSlot } from "./delegated-agents/DelegatedLineageSlot";
 import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
+import type { OpenNativeAgent } from "./native-agents/native-agents-contract";
 import type { DelegationCommandRunner, DelegationSurface } from "./orchestration/delegation-model";
 import { AssistantCitationNavigationContext, useAssistantCitationOpener } from "./citations/AssistantCitationNavigation";
 import "./ChatWorkspace.css";
@@ -263,7 +264,7 @@ type ChatWorkspaceProps = {
   onLatestContentVisibilityChange?: (visible: boolean) => void;
   readOnlyBar?: ReactNode;
   sidePanel?: boolean;
-  delegatedAgentOpener?: { openAgent: OpenDelegatedAgent; panelUnavailableReason?: string } | null;
+  delegatedAgentOpener?: { openAgent: OpenDelegatedAgent; openNativeAgent?: OpenNativeAgent | undefined; panelUnavailableReason?: string } | null;
   lineage?: ChatDetailsSource | null;
 };
 
@@ -1005,7 +1006,7 @@ export function ChatWorkspace({
   return (
     <ForkSurfaceProvider projectId={project.id} conversationId={conversation.id} run={onForkCommand}
       rolledBackTurnIds={rolledBackTurnIds} canRollBackToStart={canRollBackToStart}>
-    <DelegatedAgentOpenerProvider value={delegatedAgentOpener?.openAgent} panelUnavailableReason={delegatedAgentOpener?.panelUnavailableReason}>
+    <DelegatedAgentOpenerProvider value={delegatedAgentOpener?.openAgent} openNativeAgent={delegatedAgentOpener?.openNativeAgent} panelUnavailableReason={delegatedAgentOpener?.panelUnavailableReason}>
     <DelegationSurfaceProvider conversationId={conversation.id} delegation={delegation}
       conversations={conversations} run={onDelegationCommand} openConversation={onOpenConversation}>
     <AssistantCitationNavigationContext.Provider value={openAssistantCitation}>

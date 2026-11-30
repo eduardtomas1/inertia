@@ -18,6 +18,7 @@ import {
   CLOSE_ACTIVE_PANEL_SURFACE_EVENT,
   delegatedAgentSurfaceId,
   isRightPanelSurface,
+  nativeAgentSurfaceRef,
   OPEN_PANEL_SURFACE_CHOOSER_EVENT,
   RIGHT_PANEL_SURFACE_META,
   RIGHT_PANEL_SURFACES,
@@ -31,6 +32,7 @@ import {
   type DelegatedAgentTabView,
 } from "./delegated-agents/delegatedAgentTabs";
 import { WorkspacePanelTabMenu, type WorkspacePanelTabMenuItem } from "./WorkspacePanelTabMenu";
+import type { NativeAgentRef } from "./native-agents/native-agents-contract";
 import "./delegated-agents/DelegatedAgentTab.css";
 import "./WorkspacePanelMaximize.css";
 import "./WorkspacePanelSelection.css";
@@ -59,10 +61,17 @@ export interface WorkspacePanelDelegatedAgents {
   onPrefetch?: () => void;
 }
 
+export interface WorkspacePanelNativeAgents {
+  resolve: (ref: NativeAgentRef) => DelegatedAgentTabView;
+  onActivate: (ref: NativeAgentRef) => void;
+  onPrefetch?: () => void;
+}
+
 export type WorkspacePanelProps = {
   surfaces: readonly WorkspacePanelSurface[];
   activeSurface: WorkspacePanelSurface | null;
   delegatedAgents?: WorkspacePanelDelegatedAgents | null;
+  nativeAgents?: WorkspacePanelNativeAgents | null;
   unavailable?: Partial<Record<WorkspacePanelTab, string>>;
   hiddenSurfaces?: readonly WorkspacePanelTab[];
   badges?: Partial<Record<WorkspacePanelTab, number>>;
@@ -125,6 +134,7 @@ export function WorkspacePanel({
   surfaces,
   activeSurface,
   delegatedAgents = null,
+  nativeAgents = null,
   unavailable = {},
   hiddenSurfaces = NO_HIDDEN_SURFACES,
   badges = {},
@@ -146,15 +156,19 @@ export function WorkspacePanel({
   const panelRef = useRef<HTMLElement>(null);
   const visibleSurfaces = surfaces.filter((surface) => isRightPanelSurface(surface)
     ? !unavailable[surface] && !hiddenSurfaces.includes(surface)
-    : delegatedAgents !== null && delegatedAgentSurfaceId(surface) !== null);
+    : (delegatedAgents !== null && delegatedAgentSurfaceId(surface) !== null)
+      || (nativeAgents !== null && nativeAgentSurfaceRef(surface) !== null));
   const agentViews = new Map<string, DelegatedAgentTabView>();
   const agentView = (surface: WorkspacePanelSurface): DelegatedAgentTabView | null => {
-    const childId = delegatedAgentSurfaceId(surface);
-    if (!childId) return null;
-    const known = agentViews.get(childId);
+    const known = agentViews.get(surface);
     if (known) return known;
-    const view = delegatedAgentTabView(delegatedAgents?.resolve(childId) ?? null);
-    agentViews.set(childId, view);
+    const childId = delegatedAgentSurfaceId(surface);
+    const nativeRef = childId ? null : nativeAgentSurfaceRef(surface);
+    if (!childId && !nativeRef) return null;
+    const view = nativeRef
+      ? nativeAgents?.resolve(nativeRef) ?? delegatedAgentTabView(null)
+      : delegatedAgentTabView(delegatedAgents?.resolve(childId!) ?? null);
+    agentViews.set(surface, view);
     return view;
   };
   const surfaceLabel = (surface: WorkspacePanelSurface): string =>
@@ -175,12 +189,15 @@ export function WorkspacePanel({
   };
   const prefetchSurface = (surface: WorkspacePanelSurface): void => {
     if (isRightPanelSurface(surface)) prefetchWorkspaceTool(surface);
+    else if (nativeAgentSurfaceRef(surface)) nativeAgents?.onPrefetch?.();
     else delegatedAgents?.onPrefetch?.();
   };
   const activateSurface = (surface: WorkspacePanelSurface, focusComposer = false): void => {
     rangeSelection.clear();
     const childId = delegatedAgentSurfaceId(surface);
+    const nativeRef = nativeAgentSurfaceRef(surface);
     if (childId) delegatedAgents?.onActivate(childId, focusComposer);
+    else if (nativeRef) nativeAgents?.onActivate(nativeRef);
     else if (isRightPanelSurface(surface)) onActivateSurface(surface);
   };
   const selected = activeSurface && visibleSurfaces.includes(activeSurface)

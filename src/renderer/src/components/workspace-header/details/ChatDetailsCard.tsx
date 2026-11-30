@@ -90,6 +90,8 @@ export default function ChatDetailsCard(props: ChatDetailsCardProps): React.JSX.
           panelUnavailableReason={details.panelUnavailableReason}
           allowedCommands={details.allowedDelegationCommands}
           archivedChildren={details.archivedChildren}
+          nativeAgents={details.nativeAgents}
+          openNativeAgent={details.openNativeAgent}
         />
       )}
     </div>

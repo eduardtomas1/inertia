@@ -20,6 +20,8 @@ export default function DelegatedLineageSection({ conversationId, source }: {
         panelUnavailableReason={source.panelUnavailableReason}
         allowedCommands={source.allowedDelegationCommands}
         archivedChildren={source.archivedChildren}
+        nativeAgents={source.nativeAgents}
+        openNativeAgent={source.openNativeAgent}
         showParent={false}
       />
     </div>

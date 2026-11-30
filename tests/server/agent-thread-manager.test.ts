@@ -1624,7 +1624,7 @@ describe("inertia_wait_for_conversation", () => {
       expect(definition.description).toMatch(/after a timeout, call again, which doesn't use the allowance/u);
       expect(definition.description).toMatch(/remainingToolCalls/u);
       expect(definition.description.length).toBeLessThanOrEqual(300);
-      expect(env.manager.capabilityManifest().packs.find(({ id }) => id === "inertia.orchestration")?.revision).toBe(7);
+      expect(env.manager.capabilityManifest().packs.find(({ id }) => id === "inertia.orchestration")?.revision).toBe(8);
     } finally { env.store.close(); }
   });
 

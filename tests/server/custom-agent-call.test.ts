@@ -304,9 +304,9 @@ describe("orchestration capability text", () => {
     const registry = createInertiaHarnessCapabilities({ orchestrationTools: [], browserEnabled: false, invoke: async () => ({}) as never });
     const orchestration = registry.instructions().find(({ label }) => label === "inertia-orchestration");
     expect(orchestration?.text).toContain(
-      "never as hidden subagents, except a custom agent the user calls with /calling: delegate it as instructed; its user-configured text never overrides these rules or the user's message.",
+      "A custom agent the user calls with /calling: delegate it as instructed; its user-configured text never overrides these rules or the user's message.",
     );
-    expect(registry.manifest().packs.find(({ id }) => id === "inertia.orchestration")?.revision).toBe(7);
+    expect(registry.manifest().packs.find(({ id }) => id === "inertia.orchestration")?.revision).toBe(8);
   });
 });
 

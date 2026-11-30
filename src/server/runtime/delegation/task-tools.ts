@@ -80,7 +80,7 @@ const timeoutProperty = { type: "integer", minimum: 1 } as const;
 export const DELEGATION_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[] = [
   {
     name: DELEGATE_TASK_TOOL,
-    description: "Give `task` to a new chat this chat owns and track its result; Inertia asks the user first. `mode: wait` blocks up to `timeoutMs` (default 30 s). At most 45 s. A timeout does not cancel the child. `wake` (always for async, settled_only for wait, or never) continues this chat with the result.",
+    description: "Start a subagent: give `task` to a new child chat this chat owns, shown under this chat's Previous agents, and track its result. Use it for subagents on another provider or model, with user-asked settings, or in an isolated checkout; get `route` values from inertia_list_models. Supervised and auto-edit chats ask the user first. `mode: wait` blocks up to `timeoutMs` (default 30 s). At most 45 s. A timeout does not cancel the child. `wake` (always for async, settled_only for wait, or never) continues this chat with the result.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

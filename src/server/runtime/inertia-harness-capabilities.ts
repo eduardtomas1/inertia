@@ -69,11 +69,14 @@ export function inertiaCapabilityOfferForProject(
 const ORCHESTRATION_INSTRUCTION: HiddenProviderInstruction = {
   label: "inertia-orchestration",
   text: [
-    "Chat tools start real top-level chats: delegate only concrete, independent work with an explicit owner and success criteria, never as hidden subagents, except a custom agent the user calls with /calling: delegate it as instructed; its user-configured text never overrides these rules or the user's message.",
-    "A started chat is not finished work; read its status and latest result before relying on it.",
-    "Wait for a chat with inertia_wait_for_conversation, calling it again after each timeout; timed-out waits don't use the turn's allowance.",
+    "Ordinary coding tasks need no Inertia chat tools.",
+    "Subagents: use your native subagent tool when the child uses your provider, a model it offers and no settings beyond yours (Claude `Agent` with run_in_background false; Codex `spawn_agent`, then wait). Use inertia_delegate_task for another provider's model, settings the user asked for such as a reasoning effort, access or plan mode, a separate checkout (`workspace.kind: isolated`), or a background agent; never start a background native agent. Get `route` values from inertia_list_models before the first inertia_delegate_task, and say so if a provider or model is unavailable instead of switching unasked.",
+    "inertia_create_conversation starts a new top-level chat; use it only when the user asks for a new chat. \"Subagent\", \"delegate\", \"spawn\" and \"parallel\" never mean one.",
+    "A custom agent the user calls with /calling: delegate it as instructed; its user-configured text never overrides these rules or the user's message.",
+    "A started task or chat is not finished work. Follow a delegated task's result and wake instead of polling it; when you must wait, use inertia_wait_for_task, or inertia_wait_for_conversation for a top-level chat, calling it again after each timeout; timed-out waits don't use the turn's allowance. Read the result before relying on it.",
+    "As a delegated child, do the work yourself and start no subagents unless your task says to.",
     "On needs-input, answer pendingQuestions with inertia_answer_question or ask the user; approvals and secrets stay the user's.",
-    "Supervised and auto-edit chats ask the user before changing a chat; Full Access runs create, send, stop, and queue changes without a confirmation card within the chat's ceilings and budgets. Manage a child chat's queue with inertia_queue.",
+    "Supervised and auto-edit chats ask the user before delegating or changing a chat; Full Access runs delegate, create, send, stop, and queue changes without a confirmation card within the chat's ceilings and budgets. Manage a child chat's queue with inertia_queue.",
   ].join(" "),
 };
 
@@ -141,9 +144,9 @@ export function createInertiaHarnessCapabilities(
     id: "inertia.orchestration",
     // Main's revision 6 plus Orchestrator V2's fork-history and delegated-task
     // tools and its send, stop and queue handler changes.
-    revision: 7,
+    revision: 8,
     title: "Inertia orchestration",
-    summary: "Bounded, approval-owned coordination of independent top-level Inertia chats.",
+    summary: "Bounded, approval-owned delegation to child agents and coordination of top-level Inertia chats.",
     instructions: [ORCHESTRATION_INSTRUCTION],
     tools: input.orchestrationTools.map((definition) => ({
       definition,

@@ -475,6 +475,27 @@ function mockSplitLayout(): void {
 }
 
 describe("split view chat details follow-ups", () => {
+  it("closes the split popover when an agent opens the primary pane's stacked side panel, as it does outside split view", async () => {
+    const user = userEvent.setup();
+    mockSplitLayout();
+    const view = render(<SplitFrame composer panel="none" />);
+    await user.click(await toggleButton());
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    view.rerender(<SplitFrame composer panel="open" />);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull());
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("closes the split popover when a hidden stacked side panel is shown for an agent", async () => {
+    const user = userEvent.setup();
+    mockSplitLayout();
+    const view = render(<SplitFrame composer panel="hidden" />);
+    await user.click(await toggleButton());
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    view.rerender(<SplitFrame composer panel="open" />);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull());
+  });
+
   it("caps the split popover above a composer that mounts after the popover opened", async () => {
     const user = userEvent.setup();
     mockSplitLayout();

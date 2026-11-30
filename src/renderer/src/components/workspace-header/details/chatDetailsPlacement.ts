@@ -51,6 +51,10 @@ function splitPaneChat(pane: HTMLElement | null): HTMLElement | null {
   return pane?.querySelector<HTMLElement>(":scope > .conversation-pane-chat") ?? null;
 }
 
+function splitPanePanel(pane: HTMLElement | null): HTMLElement | null {
+  return pane?.querySelector<HTMLElement>(":scope > .workspace-panel") ?? null;
+}
+
 function headerComposer(header: HTMLElement, surface: HTMLElement | null): HTMLElement | null {
   const splitChat = surface ? null : splitPaneChat(primarySplitPane(header));
   return composerRegion(surface ?? chatSurface(splitChat));
@@ -109,7 +113,10 @@ export interface ChatDetailsPlacementChange {
 
 export function chatDetailsPanelOpen(header: HTMLElement | null): boolean {
   const frame = header?.parentElement;
-  return Boolean(frame && (frame.classList.contains("has-right-panel") || frame.classList.contains("has-right-sheet")));
+  if (!header || !frame) return false;
+  if (frame.classList.contains("has-right-panel") || frame.classList.contains("has-right-sheet")) return true;
+  const panel = chatColumn(header) ? null : splitPanePanel(primarySplitPane(header));
+  return Boolean(panel && !panel.hidden);
 }
 
 const INITIAL_PLACEMENT: ChatDetailsPlacement = { mode: "popover", top: 0, right: CHAT_DETAILS_CARD_GAP, maxHeight: 0 };
@@ -146,10 +153,12 @@ export function useChatDetailsPlacement(
     let last: { mode: ChatDetailsMode; panelOpen: boolean; frameWidth: number; frameHeight: number } | null = null;
     const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => update());
     const columnObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => update());
-    const observeSplit = (node: HTMLElement | null): void => {
+    const panelObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => update());
+    const observeSplit = (node: HTMLElement | null, panel: boolean): void => {
       if (!node || observedSplitNodes.has(node)) return;
       observedSplitNodes.add(node);
-      columnObserver?.observe(node, { childList: true });
+      if (panel) panelObserver?.observe(node, { attributes: true, attributeFilter: ["hidden"] });
+      else columnObserver?.observe(node, { childList: true });
     };
     const update = (): void => {
       const column = chatColumn(header);
@@ -171,9 +180,12 @@ export function useChatDetailsPlacement(
         observedSurface = surface;
       }
       if (!column) {
-        const splitChat = splitPaneChat(primarySplitPane(header));
-        observeSplit(splitChat);
-        observeSplit(chatSurface(splitChat));
+        const pane = primarySplitPane(header);
+        const splitChat = splitPaneChat(pane);
+        observeSplit(pane, false);
+        observeSplit(splitChat, false);
+        observeSplit(chatSurface(splitChat), false);
+        observeSplit(splitPanePanel(pane), true);
       }
       const composer = headerComposer(header, surface);
       if (composer !== observedComposer) {
@@ -209,6 +221,7 @@ export function useChatDetailsPlacement(
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
       columnObserver?.disconnect();
+      panelObserver?.disconnect();
       window.removeEventListener("resize", update);
     };
   }, [headerRef, setPlacement]);

@@ -458,3 +458,46 @@ test("a detached parent window lists its agents but leaves side-panel opening to
   await expect(page.getByRole("heading", { name: TASKS.a.title, level: 1 })).toBeVisible();
   await popup.close();
 });
+
+test("in split view the Chat details popover closes when an agent opens in the stacked side panel and stays above the primary composer", async ({ browserName: _browserName }, info) => {
+  test.setTimeout(150_000);
+  const { page } = app;
+  await focusAppWindow(app.electronApp, page);
+  await app.resizeWindow(1440, 960);
+  await expect(page.getByRole("heading", { name: TASKS.a.title, level: 1 })).toBeVisible();
+
+  await sidebar(page).locator(".activity-thread-select").filter({ hasText: TITLE }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Add this chat to split view" }).click();
+  const split = page.getByRole("main", { name: "Split conversation workspace" });
+  await expect(split).toBeVisible();
+  await split.getByRole("button", { name: `Move ${TITLE} to the primary position` }).click();
+  const primary = page.locator("#primary-conversation-pane");
+  await expect(page.getByRole("region", { name: new RegExp(`^Primary chat: .* · ${TITLE}$`, "u") })).toBeVisible();
+
+  const toggle = page.getByRole("button", { name: "Toggle chat details" });
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
+  const popover = page.getByRole("dialog", { name: "Chat details" });
+  await expect(popover).toHaveAttribute("data-chat-details-placement", "popover");
+  const composer = primary.locator(".composer-region").first();
+  await expect(composer).toBeVisible();
+  await expect.poll(async () => {
+    const card = await popover.boundingBox();
+    const region = await composer.boundingBox();
+    return card && region ? card.y + card.height <= region.y : false;
+  }).toBe(true);
+  await expandPreviousAgents(popover);
+  const row = agentRow(popover, "b");
+  await expect(row).toHaveCount(1);
+  childIds.b = await row.getAttribute("data-child-conversation-id") ?? undefined;
+  await row.click();
+
+  await expect(popover).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  const stacked = primary.getByRole("complementary", { name: "Workspace tools" });
+  await expect(stacked.getByRole("tab", { name: new RegExp(`^${TASKS.b.title}`, "u") })).toHaveAttribute("aria-selected", "true");
+  await expect(primary.locator(`[data-delegated-agent-pane="${childIds.b}"]`)).toBeVisible();
+  await capture(page, info, "previous-agents-split-popover-closed", async () => {
+    await expect(popover).toHaveCount(0);
+    await expect(primary.locator(`[data-delegated-agent-pane="${childIds.b}"]`)).toBeVisible();
+  });
+});

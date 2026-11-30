@@ -33,6 +33,8 @@ import {
 } from "./delegated-agents/delegatedAgentTabs";
 import { WorkspacePanelTabMenu, type WorkspacePanelTabMenuItem } from "./WorkspacePanelTabMenu";
 import type { NativeAgentRef } from "./native-agents/native-agents-contract";
+import { nativeAgentTabView } from "./native-agents/nativeAgentRows";
+import type { SubagentTrace } from "@shared/contracts";
 import "./delegated-agents/DelegatedAgentTab.css";
 import "./WorkspacePanelMaximize.css";
 import "./WorkspacePanelSelection.css";
@@ -61,8 +63,13 @@ export interface WorkspacePanelDelegatedAgents {
   onPrefetch?: () => void;
 }
 
+export interface NativeAgentTabSource {
+  trace: SubagentTrace | null;
+  view: DelegatedAgentTabView | null;
+}
+
 export interface WorkspacePanelNativeAgents {
-  resolve: (ref: NativeAgentRef) => DelegatedAgentTabView;
+  resolve: (ref: NativeAgentRef) => NativeAgentTabSource;
   onActivate: (ref: NativeAgentRef) => void;
   onPrefetch?: () => void;
 }
@@ -165,8 +172,9 @@ export function WorkspacePanel({
     const childId = delegatedAgentSurfaceId(surface);
     const nativeRef = childId ? null : nativeAgentSurfaceRef(surface);
     if (!childId && !nativeRef) return null;
+    const native = nativeRef ? nativeAgents?.resolve(nativeRef) ?? null : null;
     const view = nativeRef
-      ? nativeAgents?.resolve(nativeRef) ?? delegatedAgentTabView(null)
+      ? native?.view ?? nativeAgentTabView(native?.trace ?? null)
       : delegatedAgentTabView(delegatedAgents?.resolve(childId!) ?? null);
     agentViews.set(surface, view);
     return view;

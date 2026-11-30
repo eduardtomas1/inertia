@@ -32,9 +32,9 @@ export function useDetachedChatDetails(
   run: DelegationCommandRunner | undefined,
   openInMain: (target: MainWindowTarget) => void,
   archivedChildren?: readonly ArchivedDelegatedChild[],
-  native?: Pick<NativeAgentPanel, "rows" | "open">,
+  native?: Pick<NativeAgentPanel, "source" | "open">,
 ): DetachedDelegatedAgents {
-  const nativeRows = native?.rows;
+  const nativeSource = native?.source;
   const openNativeAgent = native?.open;
   const opener = useMemo(() => ({
     openAgent: (childConversationId: string) => openInMain({ kind: "conversation", conversationId: childConversationId }),
@@ -48,8 +48,8 @@ export function useDetachedChatDetails(
     ...(delegation ? { delegation } : {}),
     ...(run ? { run, allowedDelegationCommands: DETACHED_DELEGATION_COMMANDS } : {}),
     ...(archivedChildren?.length ? { archivedChildren } : {}),
-    ...(nativeRows?.length ? { nativeAgents: nativeRows } : {}),
+    ...(nativeSource ? { nativeAgents: nativeSource } : {}),
     ...(openNativeAgent ? { openNativeAgent } : {}),
-  } : null, [archivedChildren, conversations, delegation, nativeRows, openNativeAgent, opener, run]);
+  } : null, [archivedChildren, conversations, delegation, nativeSource, openNativeAgent, opener, run]);
   return useMemo(() => ({ details, opener }), [details, opener]);
 }

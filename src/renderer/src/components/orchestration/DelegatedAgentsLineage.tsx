@@ -19,6 +19,8 @@ import {
 } from "./delegated-agent-open-target";
 import type { DelegatedAgentOpenIntent, DelegatedAgentOpenTarget, OpenDelegatedAgent } from "./delegated-agents-contract";
 import type { OpenNativeAgent } from "../native-agents/native-agents-contract";
+import type { NativeAgentSource } from "../native-agents/nativeAgentsModel";
+import { nativeAgentRows } from "../native-agents/nativeAgentRows";
 import {
   DELEGATED_AGENTS_INITIAL_COUNT,
   DELEGATED_AGENTS_PAGE_COUNT,
@@ -51,13 +53,12 @@ export interface DelegatedAgentsLineageProps {
   panelUnavailableReason?: string | undefined;
   allowedCommands?: readonly DelegatedAgentCommandType[] | undefined;
   archivedChildren?: readonly ArchivedDelegatedChild[] | undefined;
-  nativeAgents?: readonly DelegatedAgentEntry[] | undefined;
+  nativeAgents?: NativeAgentSource | undefined;
   openNativeAgent?: OpenNativeAgent | undefined;
   showParent?: boolean;
 }
 
 const NO_ARCHIVED_CHILDREN: readonly ArchivedDelegatedChild[] = [];
-const NO_NATIVE_AGENTS: readonly DelegatedAgentEntry[] = [];
 
 const DelegatedTasksManager = lazy(async () => ({ default: (await import("./delegation-panel")).DelegatedTasksManager }));
 
@@ -328,7 +329,7 @@ export function DelegatedAgentsLineage({
   panelUnavailableReason,
   allowedCommands,
   archivedChildren = NO_ARCHIVED_CHILDREN,
-  nativeAgents = NO_NATIVE_AGENTS,
+  nativeAgents,
   openNativeAgent,
   showParent = true,
 }: DelegatedAgentsLineageProps): React.JSX.Element | null {
@@ -336,8 +337,9 @@ export function DelegatedAgentsLineage({
   const hoverIdPrefix = useId();
   const preference = useDelegatedAgentOpenTarget();
   const commands = useDelegatedAgentCommands(run, allowedCommands);
-  const groups = useMemo(() => delegatedAgentGroups(conversations, conversationId, archivedChildren, nativeAgents),
-    [archivedChildren, conversationId, conversations, nativeAgents]);
+  const nativeRows = useMemo(() => nativeAgentRows(nativeAgents), [nativeAgents]);
+  const groups = useMemo(() => delegatedAgentGroups(conversations, conversationId, archivedChildren, nativeRows),
+    [archivedChildren, conversationId, conversations, nativeRows]);
   const tasks = useMemo(() => delegatedTasksByChild(delegation), [delegation]);
   const [hovered, setHovered] = useState<{ id: string; element: HTMLElement } | null>(null);
   const [menu, setMenu] = useState<{ id: string; element: HTMLElement; anchor: DelegatedAgentMenuAnchor } | null>(null);

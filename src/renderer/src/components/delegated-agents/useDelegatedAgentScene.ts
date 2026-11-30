@@ -42,7 +42,7 @@ import { runningTurnPlanMode } from "../../utils/planFromText";
 import { requestSubagentFollowUp, SUBAGENT_FOLLOW_UP_UNAVAILABLE } from "../../utils/subagentFollowUp";
 import type { TurnArtifactTarget, TurnFileOpener } from "../../hooks/workspace-tools/useTurnArtifacts";
 import type { DelegatedAgentHost, DelegatedAgentPaneProps } from "./delegatedAgentPaneTypes";
-import { mergeNativeAgentTraces, nativeAgentRows } from "../native-agents/nativeAgentsModel";
+import { mergeNativeAgentTraces, type NativeAgentSource } from "../native-agents/nativeAgentsModel";
 
 const noop = (): void => undefined;
 const childArtifactsStayInHost = async (): Promise<void> => undefined;
@@ -208,7 +208,7 @@ export function useDelegatedAgentScene(
   );
   const hostedOpener = useMemo(() => ({ openAgent: openDelegatedAgent, ...(openNativeAgent ? { openNativeAgent } : {}) }),
     [openDelegatedAgent, openNativeAgent]);
-  const nativeAgents = useMemo(() => nativeAgentRows({
+  const nativeAgents = useMemo<NativeAgentSource>(() => ({
     ownerConversationId: childConversationId,
     ...mergeNativeAgentTraces(childConversationId, projection.detail?.agentTraces, projection.subagents),
     turns: projection.turns,
@@ -396,7 +396,7 @@ export function useDelegatedAgentScene(
         ...(connection.snapshot.archivedDelegatedChildren?.length
           ? { archivedChildren: connection.snapshot.archivedDelegatedChildren }
           : {}),
-        ...(nativeAgents.length > 0 ? { nativeAgents } : {}),
+        ...(nativeAgents.traces.length > 0 ? { nativeAgents } : {}),
         ...(openNativeAgent ? { openNativeAgent } : {}),
       } : null,
       onPreviewMedia: onPreviewMedia ? (target: WorkspaceMediaPreviewTarget) => onPreviewMedia(target, openChildFile) : undefined,

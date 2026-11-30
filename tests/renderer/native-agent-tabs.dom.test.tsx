@@ -8,7 +8,6 @@ vi.mock("../../src/renderer/src/components/lazySurfaceLoaders", () => ({
 
 import { WorkspacePanel } from "../../src/renderer/src/components/WorkspacePanel";
 import type { NativeAgentRef } from "../../src/renderer/src/components/native-agents/native-agents-contract";
-import { nativeAgentTabView } from "../../src/renderer/src/components/native-agents/nativeAgentsModel";
 import { nativeAgentSurface } from "../../src/renderer/src/utils/nativeAgentPanel";
 import { delegatedAgentSurface } from "../../src/renderer/src/utils/delegatedAgentPanel";
 import {
@@ -42,7 +41,7 @@ function Host({ initial, native = true, onActivate = vi.fn() }: {
       visible={state.isOpen}
       delegatedAgents={{ resolve: () => null, onActivate: vi.fn(), onOpenInMainView: vi.fn() }}
       nativeAgents={native ? {
-        resolve: (ref) => nativeAgentTabView(traces.get(ref.traceId) ?? null),
+        resolve: (ref) => ({ trace: traces.get(ref.traceId) ?? null, view: null }),
         onActivate: (ref) => {
           onActivate(ref);
           setState((current) => activateRightPanelSurface(current, nativeAgentSurface(ref)));

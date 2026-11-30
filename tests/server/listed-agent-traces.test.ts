@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentTurn, ConversationDetail, SubagentTrace } from "../../src/shared/contracts";
 import type { UpsertSubagentTraceInput } from "../../src/server/persistence/types";
 import {
-  listedAgentTracesCoherent,
   MAX_LISTED_AGENT_DESCRIPTION_CHARS,
   MAX_LISTED_AGENT_TRACES,
 } from "../../src/shared/listed-agent-traces";
+import { listedAgentTracesCoherent } from "../../src/shared/listed-agent-traces-schema";
 import { CONVERSATION_HISTORY_PAGE_SIZE } from "../../src/shared/conversation-history";
 import { serverEventSchema } from "../../src/shared/contracts/server-event-schema";
 import { cleanupTurnControllerTestDirectories, createTurnControllerTestRuntime, flushTurnControllerTestPromises,

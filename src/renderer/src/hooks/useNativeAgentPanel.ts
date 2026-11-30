@@ -3,18 +3,13 @@ import type { AgentTurn, ServerEvent, SubagentTrace } from "@shared/contracts";
 
 import type { WorkspaceToolScene } from "../components/WorkspaceScene";
 import type { DelegatedAgentTabView } from "../components/delegated-agents/delegatedAgentTabs";
-import type { DelegatedAgentEntry } from "../components/orchestration/delegated-agents-model";
+import type { NativeAgentTabSource } from "../components/WorkspacePanel";
 import {
   createNativeAgentHostStore,
   type NativeAgentForeignHost,
   type NativeAgentHost,
 } from "../components/native-agents/nativeAgentHost";
-import {
-  mergeNativeAgentTraces,
-  nativeAgentRows,
-  nativeAgentTabView,
-  type NativeAgentSource,
-} from "../components/native-agents/nativeAgentsModel";
+import { mergeNativeAgentTraces, type NativeAgentSource } from "../components/native-agents/nativeAgentsModel";
 import { withNativeAgentTools } from "../components/native-agents/nativeAgentToolScene";
 import {
   isNativeAgentRef,
@@ -44,7 +39,7 @@ export interface NativeAgentPanelInput {
 }
 
 export interface NativeAgentPanel {
-  rows: readonly DelegatedAgentEntry[];
+  source: NativeAgentSource | null;
   open: OpenNativeAgent | undefined;
   decorateTools: (tools: WorkspaceToolScene | null) => WorkspaceToolScene | null;
 }
@@ -67,7 +62,7 @@ export function useNativeAgentPanel({
     ...mergeNativeAgentTraces(hostConversationId ?? "", hostConversationId ? listed : NO_TRACES, hostConversationId ? traces : NO_TRACES),
     turns,
   }), [hostConversationId, listed, traces, turns]);
-  const rows = useMemo(() => hostConversationId ? nativeAgentRows(source) : [], [hostConversationId, source]);
+  const listedSource = hostConversationId && source.traces.length > 0 ? source : null;
   const { updatePanel, activateSurface } = layout;
   const latest = useRef({ panelAvailable, updatePanel });
   latest.current = { panelAvailable, updatePanel };
@@ -86,12 +81,9 @@ export function useNativeAgentPanel({
     });
   }, []);
   const byId = useMemo(() => new Map(source.traces.map((trace) => [trace.id, trace])), [source]);
-  const resolve = useCallback((ref: NativeAgentRef): DelegatedAgentTabView => {
-    if (ref.ownerConversationId === hostConversationId) {
-      const trace = byId.get(ref.traceId);
-      if (trace) return nativeAgentTabView(trace);
-    }
-    return described.get(nativeAgentTabId(ref)) ?? nativeAgentTabView(null);
+  const resolve = useCallback((ref: NativeAgentRef): NativeAgentTabSource => {
+    const trace = ref.ownerConversationId === hostConversationId ? byId.get(ref.traceId) ?? null : null;
+    return { trace, view: trace ? null : described.get(nativeAgentTabId(ref)) ?? null };
   }, [byId, described, hostConversationId]);
   const onActivate = useCallback((ref: NativeAgentRef) => activateSurface(nativeAgentSurface(ref)), [activateSurface]);
   const hostValue = useMemo<NativeAgentHost>(() => ({
@@ -115,8 +107,8 @@ export function useNativeAgentPanel({
     host: panelAvailable && hostConversationId ? host : null,
   }), [activeAgent, host, hostConversationId, onActivate, panelAvailable, resolve]);
   return useMemo(() => ({
-    rows,
+    source: listedSource,
     open: panelAvailable ? open : undefined,
     decorateTools,
-  }), [decorateTools, open, panelAvailable, rows]);
+  }), [decorateTools, listedSource, open, panelAvailable]);
 }

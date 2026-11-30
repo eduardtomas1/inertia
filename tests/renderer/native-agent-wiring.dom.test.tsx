@@ -70,10 +70,12 @@ describe("native agents in a chat pane", () => {
     const { input, panel } = paneInput();
     const hook = renderHook(() => usePaneDelegatedAgents(input));
     const details = hook.result.current.details!;
-    expect(details.nativeAgents?.map(({ title, native }) => [title, native?.traceId])).toEqual([
-      ["Older survey", LISTED],
-      ["Say hi from Opus", TRACE],
+    expect(details.nativeAgents?.ownerConversationId).toBe(parent);
+    expect(details.nativeAgents?.traces.map(({ id, description }) => [id, description])).toEqual([
+      [LISTED, "Older survey"],
+      [TRACE, "Say hi from Opus"],
     ]);
+    expect([...details.nativeAgents!.fullTraceIds]).toEqual([TRACE]);
     expect(details.openNativeAgent).toBe(hook.result.current.opener.openNativeAgent);
     let opened = false;
     act(() => { opened = details.openNativeAgent!({ ownerConversationId: parent, traceId: TRACE }); });
@@ -90,7 +92,7 @@ describe("native agents in a chat pane", () => {
     const hook = renderHook(() => usePaneDelegatedAgents(input));
     const tools = hook.result.current.decorateTools({ panel: { surfaces: panel.surfaces, activeSurface: null, visible: true }, agentPane: null } as never)!;
     expect(tools.panel.activeSurface).toBe(surface);
-    expect(tools.panel.nativeAgents?.resolve({ ownerConversationId: parent, traceId: TRACE })).toMatchObject({ title: "Say hi from Opus", state: "running" });
+    expect(tools.panel.nativeAgents?.resolve({ ownerConversationId: parent, traceId: TRACE })).toEqual({ trace: live, view: null });
     expect(tools.agentPane).toEqual(expect.any(Function));
     tools.panel.nativeAgents?.onActivate({ ownerConversationId: parent, traceId: TRACE });
     expect(input.layout.activateSurface).toHaveBeenCalledWith(surface);
@@ -141,23 +143,23 @@ describe("native agents in a chat pane", () => {
     });
     const hook = renderHook(() => useNativeAgentPanel(input()));
     const scene = () => hook.result.current.decorateTools({ panel: { surfaces: panel.surfaces, activeSurface: null, visible: true }, agentPane: null } as never)!;
-    expect(scene().panel.nativeAgents!.resolve(ref).title).toBe("Subagent");
+    expect(scene().panel.nativeAgents!.resolve(ref)).toEqual({ trace: null, view: null });
     act(() => { expect(hook.result.current.open?.(ref)).toBe(true); });
     hook.rerender();
     expect(panel.activeSurfaceId).toBe(nativeAgentSurface(ref));
     const pane = scene().agentPane!(undefined) as { props: { agent: typeof ref; host: { get: () => { describe: (r: typeof ref, view: unknown) => void } } } };
     expect(pane.props.agent).toEqual(ref);
     act(() => pane.props.host.get().describe(ref, { title: "Check the spelling", providerId: "claude", status: "running", waitingFor: null, state: "running" }));
-    expect(scene().panel.nativeAgents!.resolve(ref)).toMatchObject({ title: "Check the spelling", state: "running" });
+    expect(scene().panel.nativeAgents!.resolve(ref)).toMatchObject({ trace: null, view: { title: "Check the spelling", state: "running" } });
   });
 });
 
 describe("native agents in a detached chat window", () => {
   it("lets the window open its own native agents and stop them", () => {
     const open = vi.fn<OpenNativeAgent>(() => true);
-    const rows = [{ childConversationId: TRACE, title: "Say hi" }] as never;
-    const hook = renderHook(() => useDetachedChatDetails(conversations, null, vi.fn(), vi.fn(), [], { rows, open }));
-    expect(hook.result.current.details?.nativeAgents).toBe(rows);
+    const source = { ownerConversationId: parent, traces: [live], fullTraceIds: new Set([TRACE]), turns: [] };
+    const hook = renderHook(() => useDetachedChatDetails(conversations, null, vi.fn(), vi.fn(), [], { source, open }));
+    expect(hook.result.current.details?.nativeAgents).toBe(source);
     expect(hook.result.current.details?.openNativeAgent).toBe(open);
     expect(hook.result.current.opener.openNativeAgent).toBe(open);
     expect(DETACHED_DELEGATION_COMMANDS).toEqual(expect.arrayContaining(["agent.subagent.stop", "observed-child.read"]));

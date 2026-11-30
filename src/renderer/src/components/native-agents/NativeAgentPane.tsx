@@ -11,13 +11,8 @@ import { DelegatedAgentIcon } from "../orchestration/DelegatedAgentIcon";
 import { delegatedAgentElapsedMs, formatDelegatedAgentElapsed } from "../orchestration/delegated-agents-model";
 import type { NativeAgentForeignHost, NativeAgentHost, NativeAgentPaneProps } from "./nativeAgentHost";
 import type { NativeAgentRef } from "./native-agents-contract";
-import {
-  mergeNativeAgentTraces,
-  nativeAgentChildren,
-  nativeAgentRow,
-  nativeAgentTabView,
-  type NativeAgentSource,
-} from "./nativeAgentsModel";
+import { mergeNativeAgentTraces, nativeAgentChildren, type NativeAgentSource } from "./nativeAgentsModel";
+import { nativeAgentRow, nativeAgentTabView } from "./nativeAgentRows";
 import {
   nativeAgentAnnouncement,
   nativeAgentBarStatus,

@@ -7,15 +7,15 @@ import { DelegatedAgentsLineage, NATIVE_AGENT_MAIN_VIEW_REASON, NATIVE_AGENT_PAN
 import type { OpenDelegatedAgent } from "../../src/renderer/src/components/orchestration/delegated-agents-contract";
 import type { OpenNativeAgent } from "../../src/renderer/src/components/native-agents/native-agents-contract";
 import type { DelegationCommandRunner } from "../../src/renderer/src/components/orchestration/delegation-model";
-import { mergeNativeAgentTraces, nativeAgentRows } from "../../src/renderer/src/components/native-agents/nativeAgentsModel";
+import { mergeNativeAgentTraces, type NativeAgentSource } from "../../src/renderer/src/components/native-agents/nativeAgentsModel";
 import { taskTrace, taskTurn } from "./background-task-fixtures";
 import { NOW, PARENT, child, minutesAgo, parentShell } from "./delegated-agents-fixtures";
 
 const TRACE_LIVE = "50000000-0000-4000-8000-000000000001";
 const TRACE_DONE = "50000000-0000-4000-8000-000000000002";
 
-function nativeRows(stoppable = true) {
-  return nativeAgentRows({
+function nativeSource(stoppable = true): NativeAgentSource {
+  return {
     ownerConversationId: PARENT,
     ...mergeNativeAgentTraces(PARENT, [], [
       taskTrace({ id: TRACE_LIVE, conversationId: PARENT, providerId: "claude", description: "Say hi from Opus", status: "running",
@@ -24,7 +24,7 @@ function nativeRows(stoppable = true) {
         isLive: false, result: "Found three parsers.", durationMs: 95_000, createdAt: minutesAgo(30), updatedAt: minutesAgo(28) }),
     ]),
     turns: stoppable ? [taskTurn({ status: "running", startedAt: minutesAgo(3) })] : [],
-  });
+  };
 }
 
 function lineage({ openNativeAgent = vi.fn<OpenNativeAgent>(() => true), noPanel = false, run, stoppable = true }: {
@@ -39,7 +39,7 @@ function lineage({ openNativeAgent = vi.fn<OpenNativeAgent>(() => true), noPanel
       conversationId={PARENT}
       conversations={[parentShell, child(1)]}
       openAgent={openAgent}
-      nativeAgents={nativeRows(stoppable)}
+      nativeAgents={nativeSource(stoppable)}
       openNativeAgent={noPanel ? undefined : openNativeAgent}
       run={run}
     />,

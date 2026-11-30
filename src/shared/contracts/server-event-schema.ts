@@ -40,7 +40,7 @@ import { forkHistoryResultSchema } from "../orchestration-forks";
 import { conversationRollbackResultSchema, rolledBackTurnIdsCoherent } from "../orchestration-history";
 import { mergeBackResultSchema } from "../orchestration-merge-back";
 import { conversationDelegationSchema } from "../orchestration-delegation";
-import { listedAgentTracesCoherent } from "../listed-agent-traces";
+import { listedAgentTracesCoherent } from "../listed-agent-traces-schema";
 import { observedChildReadResultSchema } from "../observed-child-thread";
 import { delegationCancelResultSchema, delegationDeliveryResultSchema, delegationTaskResultSchema } from "./client-command/delegation";
 import { cursorSdkLoginEventSchema, cursorSdkStatusResultSchema, cursorSdkModelsResultSchema } from "./cursor-sdk-auth-schema";

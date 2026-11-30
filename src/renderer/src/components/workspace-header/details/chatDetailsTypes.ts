@@ -3,7 +3,8 @@ import type { ArchivedDelegatedChild, GitStatusSnapshot } from "@shared/contract
 import type { DetectedEditor, EditorId, PreferredEditor } from "@shared/editor-ids";
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
 import type { OpenDelegatedAgent } from "../../orchestration/delegated-agents-contract";
-import type { DelegatedAgentEntry, DelegatedAgentShell } from "../../orchestration/delegated-agents-model";
+import type { DelegatedAgentShell } from "../../orchestration/delegated-agents-model";
+import type { NativeAgentSource } from "../../native-agents/nativeAgentsModel";
 import type { OpenNativeAgent } from "../../native-agents/native-agents-contract";
 import type { DelegatedAgentCommandType, DelegationCommandRunner } from "../../orchestration/delegation-model";
 
@@ -15,7 +16,7 @@ export interface ChatDetailsSource {
   panelUnavailableReason?: string | undefined;
   allowedDelegationCommands?: readonly DelegatedAgentCommandType[] | undefined;
   archivedChildren?: readonly ArchivedDelegatedChild[] | undefined;
-  nativeAgents?: readonly DelegatedAgentEntry[] | undefined;
+  nativeAgents?: NativeAgentSource | undefined;
   openNativeAgent?: OpenNativeAgent | undefined;
 }
 

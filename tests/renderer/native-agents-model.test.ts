@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  canStopNativeAgent,
   mergeNativeAgentTraces,
   nativeAgentChildren,
+  nativeAgentStatus,
+} from "../../src/renderer/src/components/native-agents/nativeAgentsModel";
+import {
+  canStopNativeAgent,
   nativeAgentCompletedAt,
   nativeAgentRow,
   nativeAgentRows,
-  nativeAgentStatus,
   nativeAgentTabView,
-} from "../../src/renderer/src/components/native-agents/nativeAgentsModel";
+} from "../../src/renderer/src/components/native-agents/nativeAgentRows";
 import {
   nativeAgentBarStatus,
   nativeAgentEffortLabel,

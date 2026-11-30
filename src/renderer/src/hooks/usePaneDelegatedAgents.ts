@@ -222,10 +222,10 @@ export function usePaneDelegatedAgents({
       ...(delegation ? { delegation } : {}),
       ...(run ? { run } : {}),
       ...(archivedChildren.length > 0 ? { archivedChildren } : {}),
-      ...(native.rows.length > 0 ? { nativeAgents: native.rows } : {}),
+      ...(native.source ? { nativeAgents: native.source } : {}),
       ...(openNativeAgent ? { openNativeAgent } : {}),
     } : null,
-    [archivedChildren, conversations, delegation, native.rows, openDelegatedAgent, openNativeAgent, parentConversationId, run],
+    [archivedChildren, conversations, delegation, native.source, openDelegatedAgent, openNativeAgent, parentConversationId, run],
   );
   const opener = useMemo(() => ({ openAgent: openDelegatedAgent, ...(openNativeAgent ? { openNativeAgent } : {}) }),
     [openDelegatedAgent, openNativeAgent]);

@@ -34,7 +34,7 @@ function tabElements(list: HTMLElement): HTMLElement[] {
 
 function fitActiveTab(list: HTMLElement, tab: HTMLElement): void {
   const label = tab.querySelector<HTMLElement>(".panel-tab-label");
-  const icon = tab.querySelector<SVGElement>('[role="tab"] > svg:first-child');
+  const icon = tab.querySelector<Element>('[role="tab"] > :is(svg, .delegated-agent-tab-icon):first-child');
   if (!label || !icon) return;
   const width = tab.getBoundingClientRect().width;
   const rowBound = width >= list.clientWidth - 0.5;

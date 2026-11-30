@@ -172,7 +172,7 @@ describe("sidebar aurora", () => {
 
   it("keeps the sidebar passing motion and work state to the light", () => {
     const sidebar = readSource("components/Sidebar.tsx");
-    expect(sidebar).toContain("const auroraActivity = useMemo(() => sidebarAuroraActivity(threadViewsById.values()), [threadViewsById]);");
+    expect(sidebar).toContain("const auroraActivity = useMemo(() => sidebarAuroraActivity(listedThreadViews(conversations, threadViewsById)), [conversations, threadViewsById]);");
     expect(sidebar).toContain("<SidebarAurora moving={!reducedMotion && (!mobile || open)} activity={auroraActivity} />");
   });
 });

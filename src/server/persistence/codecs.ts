@@ -448,7 +448,7 @@ export function conversationDetailFromRow(
 }
 
 export function conversationShellFromRow(
-  row: ConversationRow & { has_history: number },
+  row: ConversationRow & { has_history: number; delegated_parent_id?: string | null },
   latestTurn: AgentTurn | ConversationLatestTurnSummary | null,
   latestTurnUsageLimited = false,
 ): ConversationShell {
@@ -482,6 +482,7 @@ export function conversationShellFromRow(
     latestTurn: conversationTurnSummary(latestTurn, latestTurnUsageLimited),
     pendingApproval: false,
     pendingInput: false,
+    ...(row.delegated_parent_id ? { delegatedFrom: { parentConversationId: row.delegated_parent_id } } : {}),
   };
 }
 

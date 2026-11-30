@@ -1,4 +1,5 @@
 import type {
+  Conversation,
   ConversationDetail,
   ConversationDetailResult,
   ConversationDetailViewState,
@@ -71,4 +72,14 @@ export function resolveConversationDetail(
     return { ...result, detail: mergeConversationShell(detail, shell) };
   }
   return result;
+}
+
+export function archivedConversationShell(conversation: Conversation, archivedAt: string | null = null): ConversationShell {
+  return {
+    ...conversation,
+    archivedAt: conversation.archivedAt ?? archivedAt,
+    latestTurn: null,
+    pendingApproval: false,
+    pendingInput: false,
+  };
 }

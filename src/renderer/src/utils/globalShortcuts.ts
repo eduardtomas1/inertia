@@ -101,6 +101,16 @@ function closeActivePanelSurface(ownerDocument: Document, target: EventTarget | 
   return !panel.dispatchEvent(new Event(CLOSE_ACTIVE_PANEL_SURFACE_EVENT, { cancelable: true }));
 }
 
+function toggleFocusedPanelMaximized(ownerDocument: Document, target: EventTarget | null): boolean {
+  const origin = panelShortcutOrigin(ownerDocument, target);
+  const pane = origin?.closest(PANE_SELECTOR) ?? null;
+  const panel = pane
+    ? paneOwnPanel(pane)
+    : ownerDocument.querySelector<HTMLElement>(".workspace-panel:not([hidden])");
+  if (!panel || panel.hidden) return false;
+  return !panel.dispatchEvent(new Event(TOGGLE_PANEL_MAXIMIZED_EVENT, { cancelable: true }));
+}
+
 export function installWindowCloseShortcut(
   target: Window,
   platform: string,
@@ -137,6 +147,19 @@ export function installGlobalShortcuts(
       : event.ctrlKey && !event.metaKey;
     if (!primaryModifier) {
       ownedKeyUps.delete(key);
+      return;
+    }
+    if (event.altKey && !event.shiftKey && !event.isComposing && key === "e") {
+      if (event.ctrlKey && typeof Element !== "undefined" && event.target instanceof Element && event.target.closest(".xterm")) return;
+      const panelDocument = typeof Node !== "undefined" && event.target instanceof Node
+        ? event.target.ownerDocument
+        : typeof document !== "undefined" ? document : null;
+      if (event.repeat || actions.current.suspended || !panelDocument) return;
+      if (panelDocument.querySelector(MODAL_SELECTOR)) return;
+      if (!toggleFocusedPanelMaximized(panelDocument, event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      ownedKeyUps.add(key);
       return;
     }
     if (event.altKey || event.shiftKey || event.isComposing) return;
@@ -236,4 +259,5 @@ import type {
 import {
   CLOSE_ACTIVE_PANEL_SURFACE_EVENT,
   OPEN_PANEL_SURFACE_CHOOSER_EVENT,
+  TOGGLE_PANEL_MAXIMIZED_EVENT,
 } from "./rightPanelSurfaces";

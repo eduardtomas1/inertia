@@ -3,6 +3,10 @@ import type {
   RuntimeMutationEvent,
 } from "@shared/contracts";
 
+import {
+  archivedDelegatedChildFromShell,
+  boundArchivedDelegatedChildren,
+} from "@shared/archived-delegated-children";
 import { EN_COLLATOR, compareTimestampsAsc } from "./fastCompare";
 import { structurallyEqual } from "./structuralEquality";
 
@@ -52,6 +56,24 @@ function upsertSortedConversation<
   return sorted ? next : sortDescendingTimestamp(next);
 }
 
+function withArchivedDelegatedChild(
+  snapshot: AppSnapshot,
+  conversation: ConversationShellEvent["conversation"],
+  archived: boolean,
+): AppSnapshot {
+  const current = snapshot.archivedDelegatedChildren;
+  const child = archived ? archivedDelegatedChildFromShell(conversation) : null;
+  const listed = current?.some(({ id }) => id === conversation.id) ?? false;
+  if (!child && !listed) return snapshot;
+  const others = (current ?? []).filter(({ id }) => id !== conversation.id);
+  const next = child
+    ? boundArchivedDelegatedChildren([child, ...others])
+    : others;
+  const existing = current?.find(({ id }) => id === conversation.id);
+  if (child && existing && structurallyEqual(existing, child)) return snapshot;
+  return { ...snapshot, archivedDelegatedChildren: next };
+}
+
 /**
  * Applies one bounded conversation projection to the renderer's shell.
  * Transcript and execution-detail payloads remain on their subscribed stream.
@@ -60,10 +82,10 @@ export function applyConversationShellEvent(
   shell: AppSnapshot,
   event: ConversationShellEvent,
 ): AppSnapshot {
-  let snapshot = shell;
   const conversationId = event.conversation.id;
   const archived = event.conversation.archivedAt !== null
-    && conversationId !== snapshot.activeConversationId;
+    && conversationId !== shell.activeConversationId;
+  let snapshot = withArchivedDelegatedChild(shell, event.conversation, archived);
   const refs = snapshot.archivedConversationRefs ?? [];
   if (archived || refs.some(({ id }) => id === conversationId)) {
     const { id, projectId, title, providerId, archivedAt } = event.conversation;

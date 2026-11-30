@@ -76,6 +76,7 @@ import { createQueuedMessageRuntime } from "./runtime/queued-message-runtime";
 import { createCachedAccountUsageLimitHold } from "./runtime/queued-message-runtime-helpers";
 import { registerRunControlEffectHandlers } from "./runtime/run-control-effect-handlers";
 import { createDelegationRuntime, type DelegationRuntime } from "./runtime/delegation/delegation-runtime";
+import { pendingInteractionFlags } from "./runtime/pending-interaction-flags";
 import { createScheduledTaskRuntime, type ScheduledTaskRuntime } from "./runtime/scheduled-tasks/scheduled-task-runtime";
 import type { ConversationCompactionCommandDependencies } from "./runtime/commands/conversation-compaction-commands"; import { startIdleCompaction } from "./runtime/idle-compaction-scheduler";
 import { ConversationCompactionStates } from "./runtime/conversation-compaction-states";
@@ -454,15 +455,13 @@ export async function startRuntime(options: RuntimeOptions): Promise<RunningRunt
       return { ...cachedSnapshot, sync };
     }
     const snapshot = store.shellSnapshot(providerInfo);
-    const approvalConversationIds = new Set([...pendingApprovals.values()].map(({ conversationId }) => conversationId));
-    const inputConversationIds = new Set([...[...pendingInputs.values()].map(({ conversationId }) => conversationId), ...(agentThreads?.secrets.pendingConversationIds() ?? [])]);
+    const pendingFlags = pendingInteractionFlags(pendingApprovals.values(), pendingInputs, agentThreads?.secrets.pendingConversationIds() ?? [], store.appSettings().delegationAutomaticWakes);
     const maintenanceOperations = providerMaintenance.activeOperations();
     const providerMaintenanceStates = providerMaintenance.diagnosticStates();
     const providerRunOwnership = store.providerRunOwnership.all();
     const conversations = snapshot.conversations.map((conversation) => ({
       ...(turns?.withProviderActivity(conversation) ?? conversation),
-      pendingApproval: approvalConversationIds.has(conversation.id),
-      pendingInput: inputConversationIds.has(conversation.id),
+      ...pendingFlags(conversation.id),
       compaction: compactions.state(conversation.id),
     }));
     mascotStatus.replace(conversations, snapshot.projects, snapshot.runs);
@@ -512,12 +511,8 @@ export async function startRuntime(options: RuntimeOptions): Promise<RunningRunt
       type: "conversation.shell.updated",
       conversation: {
         ...(turns?.withProviderActivity(conversation) ?? conversation),
-        pendingApproval: [...pendingApprovals.values()].some(
-          (request) => request.conversationId === conversationId,
-        ),
-        pendingInput: [...pendingInputs.values()].some(
-          (request) => request.conversationId === conversationId,
-        ) || Boolean(agentThreads?.secrets.hasPending(conversationId)),
+        ...pendingInteractionFlags(pendingApprovals.values(), pendingInputs,
+          agentThreads?.secrets.hasPending(conversationId) ? [conversationId] : [], store.appSettings().delegationAutomaticWakes)(conversationId),
         compaction: compactions.state(conversationId),
       },
       runs: store.workspaceRunsForConversation(conversationId).map((run) => ({

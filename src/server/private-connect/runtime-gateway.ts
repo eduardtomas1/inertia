@@ -19,7 +19,11 @@ import {
   PRIVATE_CONNECT_QUESTION_LIMITS,
   type PrivateConnectSafeQuestion,
 } from "../../shared/private-connect/questions";
-import { privateConnectRuntimeGrantAllowsConversation } from "../../shared/private-connect/runtime-grants";
+import {
+  privateConnectRuntimeGrantAllowsConversation,
+  privateConnectRuntimeGrantNamesConversation,
+} from "../../shared/private-connect/runtime-grants";
+import { isListedConversation } from "../../shared/conversation-listing";
 import { isTurnCheckpointUnavailableActivity } from "../../shared/turn-checkpoint";
 import { htmlRenderContextLine } from "../../shared/html-render-reference";
 import { secretRequestRemoteLine } from "../../node/agent-secrets";
@@ -724,7 +728,8 @@ export class PrivateConnectRuntimeGateway {
       return null;
     }
     const inherited = this.dependencies.shell().conversations.find(
-      (conversation) => conversation.projectId === task.projectId && conversation.archivedAt === null,
+      (conversation) => conversation.projectId === task.projectId && conversation.archivedAt === null
+        && isListedConversation(conversation),
     );
     if (inherited) {
       const safety = this.promptSafety(inherited);
@@ -915,6 +920,14 @@ function unavailableConversationResponse(requestId: string): PrivateConnectRunti
   );
 }
 
+function listedForPrivateConnect(
+  subject: PrivateConnectRuntimeAuthorization,
+  conversation: AppSnapshot["conversations"][number],
+): boolean {
+  return isListedConversation(conversation)
+    || privateConnectRuntimeGrantNamesConversation(subject.grants, conversation.projectId, conversation.id);
+}
+
 function projectShell(
   snapshot: AppSnapshot,
   subject: PrivateConnectRuntimeAuthorization,
@@ -927,7 +940,8 @@ function projectShell(
   const conversationIds = new Set(
     snapshot.conversations
       .filter((conversation) =>
-        authorizedConversation(subject, conversation, watcherParent, (id) => byId.get(id) ?? null))
+        listedForPrivateConnect(subject, conversation)
+        && authorizedConversation(subject, conversation, watcherParent, (id) => byId.get(id) ?? null))
       .map(({ id }) => id),
   );
   return {

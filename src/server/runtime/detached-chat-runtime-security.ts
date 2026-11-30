@@ -107,6 +107,8 @@ export function createDetachedChatRuntimeSecurity(
       const task = options.store.orchestration?.delegation.get(taskId) ?? null;
       return task ? [task.parentConversationId, task.childConversationId] : null;
     },
+    delegatedTaskParentConversationId: (taskId) =>
+      options.store.orchestration?.delegation.get(taskId)?.parentConversationId ?? null,
     pendingApproval: (conversationId, requestId) =>
       pendingInteractionForConversation(
         options.pendingApprovals,

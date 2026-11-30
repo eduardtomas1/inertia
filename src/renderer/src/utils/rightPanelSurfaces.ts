@@ -1,4 +1,8 @@
-import type { WorkspacePanelTab } from "../components/workspacePanelTypes";
+import type {
+  WorkspacePanelSurface,
+  WorkspacePanelTab,
+} from "../components/workspacePanelTypes";
+import { delegatedAgentIdFromTab } from "../components/orchestration/delegated-agents-contract";
 
 export const RIGHT_PANEL_SURFACES = [
   "changes",
@@ -44,10 +48,13 @@ export const CLOSE_ACTIVE_PANEL_SURFACE_EVENT = "inertia:close-active-panel-surf
  */
 export const OPEN_PANEL_SURFACE_CHOOSER_EVENT = "inertia:open-panel-surface-chooser";
 
+export const TOGGLE_PANEL_MAXIMIZED_EVENT = "inertia:toggle-panel-maximized";
+
 export interface RightPanelState {
   isOpen: boolean;
-  activeSurfaceId: WorkspacePanelTab | null;
-  surfaces: WorkspacePanelTab[];
+  activeSurfaceId: WorkspacePanelSurface | null;
+  surfaces: WorkspacePanelSurface[];
+  maximized?: true;
 }
 
 export const EMPTY_RIGHT_PANEL_STATE: RightPanelState = {
@@ -62,18 +69,34 @@ export function isRightPanelSurface(value: unknown): value is WorkspacePanelTab 
   return typeof value === "string" && surfaceSet.has(value);
 }
 
+export const DELEGATED_AGENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+export function delegatedAgentSurfaceId(
+  surface: WorkspacePanelSurface | null,
+): string | null {
+  if (!surface) return null;
+  const id = delegatedAgentIdFromTab(surface);
+  return id && DELEGATED_AGENT_ID.test(id) ? id : null;
+}
+
+export function isWorkspacePanelSurface(value: unknown): value is WorkspacePanelSurface {
+  return isRightPanelSurface(value)
+    || (typeof value === "string" && delegatedAgentSurfaceId(value as WorkspacePanelSurface) !== null);
+}
+
 const workspaceBoundSet = new Set<string>(WORKSPACE_BOUND_SURFACES);
 
-export function isWorkspaceBoundSurface(value: WorkspacePanelTab | null): boolean {
+export function isWorkspaceBoundSurface(value: WorkspacePanelSurface | null): boolean {
   return value !== null && workspaceBoundSet.has(value);
 }
 
 function upsertSurface(
   current: RightPanelState,
-  surface: WorkspacePanelTab,
+  surface: WorkspacePanelSurface,
   activate = true,
 ): RightPanelState {
   return {
+    ...current,
     isOpen: true,
     surfaces: current.surfaces.includes(surface)
       ? current.surfaces
@@ -101,7 +124,7 @@ export function toggleRightPanelSurface(
 
 export function activateRightPanelSurface(
   current: RightPanelState,
-  surface: WorkspacePanelTab,
+  surface: WorkspacePanelSurface,
 ): RightPanelState {
   return current.surfaces.includes(surface)
     ? { ...current, isOpen: true, activeSurfaceId: surface }
@@ -110,7 +133,7 @@ export function activateRightPanelSurface(
 
 export function closeRightPanelSurface(
   current: RightPanelState,
-  surface: WorkspacePanelTab,
+  surface: WorkspacePanelSurface,
 ): RightPanelState {
   const index = current.surfaces.indexOf(surface);
   if (index < 0) return current;
@@ -129,7 +152,7 @@ export function closeRightPanelSurface(
 
 export function moveRightPanelSurface(
   current: RightPanelState,
-  surface: WorkspacePanelTab,
+  surface: WorkspacePanelSurface,
   toIndex: number,
 ): RightPanelState {
   const from = current.surfaces.indexOf(surface);
@@ -142,12 +165,12 @@ export function moveRightPanelSurface(
 
 export function closeOtherRightPanelSurfaces(
   current: RightPanelState,
-  surface: WorkspacePanelTab,
+  surface: WorkspacePanelSurface,
 ): RightPanelState {
   if (!current.surfaces.includes(surface) || current.surfaces.length === 1) {
     return current;
   }
-  return { isOpen: true, surfaces: [surface], activeSurfaceId: surface };
+  return { ...current, isOpen: true, surfaces: [surface], activeSurfaceId: surface };
 }
 
 export function closeAllRightPanelSurfaces(
@@ -156,6 +179,18 @@ export function closeAllRightPanelSurfaces(
   return current.surfaces.length === 0
     ? current
     : { isOpen: false, surfaces: [], activeSurfaceId: null };
+}
+
+export function toggleRightPanelMaximized(current: RightPanelState): RightPanelState {
+  if (current.maximized) return restoreRightPanelSize(current);
+  return { ...current, maximized: true };
+}
+
+export function restoreRightPanelSize(current: RightPanelState): RightPanelState {
+  if (!current.maximized) return current;
+  const restored = { ...current };
+  delete restored.maximized;
+  return restored;
 }
 
 export function showRightPanel(current: RightPanelState): RightPanelState {
@@ -172,12 +207,19 @@ export function toggleRightPanelVisibility(
   return { ...current, isOpen: !current.isOpen };
 }
 
-export function selectedRightPanelSurface(
+export function selectedRightPanelEntry(
   state: RightPanelState,
-): WorkspacePanelTab | null {
+): WorkspacePanelSurface | null {
   return state.activeSurfaceId && state.surfaces.includes(state.activeSurfaceId)
     ? state.activeSurfaceId
     : null;
+}
+
+export function selectedRightPanelSurface(
+  state: RightPanelState,
+): WorkspacePanelTab | null {
+  const selected = selectedRightPanelEntry(state);
+  return isRightPanelSurface(selected) ? selected : null;
 }
 
 export function activeRightPanelSurface(
@@ -204,9 +246,9 @@ export function parseRightPanelState(raw: string | null): RightPanelState | null
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const candidate = value as Partial<Record<keyof RightPanelState, unknown>>;
   const surfaces = Array.isArray(candidate.surfaces)
-    ? [...new Set(candidate.surfaces.filter(isRightPanelSurface))]
+    ? [...new Set(candidate.surfaces.filter(isWorkspacePanelSurface))]
     : [];
-  const persistedActive = isRightPanelSurface(candidate.activeSurfaceId)
+  const persistedActive = isWorkspacePanelSurface(candidate.activeSurfaceId)
     && surfaces.includes(candidate.activeSurfaceId)
     ? candidate.activeSurfaceId
     : null;
@@ -217,6 +259,7 @@ export function parseRightPanelState(raw: string | null): RightPanelState | null
     isOpen,
     surfaces,
     activeSurfaceId: persistedActive ?? (surfaces[0] ?? null),
+    ...(candidate.maximized === true ? { maximized: true as const } : {}),
   };
 }
 
@@ -225,6 +268,7 @@ export function serializeRightPanelState(state: RightPanelState): string {
     isOpen: state.isOpen,
     activeSurfaceId: state.activeSurfaceId,
     surfaces: state.surfaces,
+    ...(state.maximized ? { maximized: true } : {}),
   });
 }
 

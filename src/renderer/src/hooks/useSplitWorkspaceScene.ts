@@ -21,6 +21,7 @@ import type {
 
 import type { useAppUpdate } from "../app-update";
 import type { SplitPaneDetails } from "../components/WorkspaceScene";
+import type { DelegatedAgentHostTools } from "../components/delegated-agents/delegatedAgentHostTools";
 import {
   createWorkspaceSceneModel,
   type WorkspaceSceneActions,
@@ -73,10 +74,11 @@ const unavailableBackgroundTasks: ConversationBackgroundTasksLoader = async () =
 
 export interface SplitWorkspaceSceneController {
   pane: SplitPaneDetails | null;
+  tools: DelegatedAgentHostTools;
   openWorkspaceRunPreview: (run: PreviewWorkspaceRun) => void;
 }
 
-interface SplitWorkspaceActions
+export interface SplitWorkspaceActions
   extends Pick<
     WorkspaceSceneActions,
     | "runQueueCommand"
@@ -510,6 +512,7 @@ export function useSplitWorkspaceScene({
   ]);
   return useMemo(() => ({
     pane,
+    tools,
     openWorkspaceRunPreview: activityActions.openWorkspaceRunPreview,
-  }), [activityActions.openWorkspaceRunPreview, pane]);
+  }), [activityActions.openWorkspaceRunPreview, pane, tools]);
 }

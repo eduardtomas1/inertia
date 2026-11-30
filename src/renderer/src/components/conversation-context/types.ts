@@ -10,6 +10,7 @@ export interface ConversationContextSourceOption {
   workspaceRelation: "same-workspace" | "different-workspace";
   archived: boolean;
   latestTurnCompletedAt?: string | null;
+  delegated?: boolean;
 }
 
 export type ConversationContextCommand = Extract<

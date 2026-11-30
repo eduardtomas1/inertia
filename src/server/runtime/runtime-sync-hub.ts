@@ -47,10 +47,30 @@ interface PendingMessageFocus {
 
 interface RuntimeClientSubscription extends RuntimeDetailSubscription {
   authority: RuntimeClientAuthority;
+  explicitOwners: boolean;
   mountedConversations: Record<
     RuntimeDetailSubscriptionOwner,
     string | null
   >;
+}
+
+function mountedConversationsFor(
+  conversationFor: (owner: RuntimeDetailSubscriptionOwner) => string | null,
+): Record<RuntimeDetailSubscriptionOwner, string | null> {
+  const mounted = {} as Record<RuntimeDetailSubscriptionOwner, string | null>;
+  for (const owner of RUNTIME_DETAIL_SUBSCRIPTION_OWNERS) mounted[owner] = conversationFor(owner);
+  return mounted;
+}
+
+function mountConversation(
+  subscription: RuntimeClientSubscription,
+  owner: RuntimeDetailSubscriptionOwner,
+  conversationId: string | null,
+): void {
+  subscription.mountedConversations[owner] = conversationId;
+  subscription.conversationIds = RUNTIME_DETAIL_SUBSCRIPTION_OWNERS.map((paneOwner) =>
+    subscription.mountedConversations[paneOwner]).filter((id, index, ids): id is string =>
+    id !== null && ids.indexOf(id) === index);
 }
 
 /**
@@ -139,13 +159,10 @@ export class RuntimeSyncHub<Socket> {
       resumedConversationIds[resumedOwners.indexOf(owner)] ?? null;
     const subscription: RuntimeClientSubscription = {
       authority,
-      conversationIds: resumedConversationIds,
-      mountedConversations: {
-        primary: resumedConversationFor("primary"),
-        secondary: resumedConversationFor("secondary"),
-        tertiary: resumedConversationFor("tertiary"),
-        quaternary: resumedConversationFor("quaternary"),
-      },
+      explicitOwners: authority.kind === "main" && resumeRequest.kind === "resume"
+        && resumeRequest.conversationOwners !== undefined,
+      conversationIds: [...new Set(resumedConversationIds)],
+      mountedConversations: mountedConversationsFor(resumedConversationFor),
     };
     const replay = resumeRequest.kind === "resume"
       ? this.sequencer.replay(
@@ -246,21 +263,16 @@ export class RuntimeSyncHub<Socket> {
     const subscription = this.clients.get(socket);
     if (!subscription) return;
     if (subscription.authority.kind === "detached-chat") {
-      subscription.mountedConversations = {
-        primary: subscription.authority.conversationId,
-        secondary: null,
-        tertiary: null,
-        quaternary: null,
-      };
+      const owned = subscription.authority.conversationId;
+      subscription.mountedConversations = mountedConversationsFor((paneOwner) =>
+        paneOwner === "primary" ? owned : null);
       subscription.conversationIds = [
         subscription.authority.conversationId,
       ];
       return;
     }
-    subscription.mountedConversations[owner] = conversationId;
-    subscription.conversationIds = RUNTIME_DETAIL_SUBSCRIPTION_OWNERS.map((paneOwner) =>
-      subscription.mountedConversations[paneOwner]).filter((id, index, ids): id is string =>
-      id !== null && ids.indexOf(id) === index);
+    subscription.explicitOwners = true;
+    mountConversation(subscription, owner, conversationId);
   }
 
   /**
@@ -277,12 +289,13 @@ export class RuntimeSyncHub<Socket> {
     if (
       !subscription
       || subscription.authority.kind === "detached-chat"
+      || subscription.explicitOwners
       || subscription.conversationIds.includes(conversationId)
     ) return;
     const owner = subscription.mountedConversations.primary === null
       ? "primary"
       : "secondary";
-    this.setConversationSubscription(socket, owner, conversationId);
+    mountConversation(subscription, owner, conversationId);
   }
 
   disconnect(socket: Socket): void {

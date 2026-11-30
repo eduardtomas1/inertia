@@ -6,6 +6,7 @@ import type {
 } from "../../shared/contracts";
 import { detachedContextRequestShareable } from "./detached-chat-runtime-projection";
 import type { RuntimeClientAuthority } from "./runtime-client-authority";
+import { isCompanionDetailSubscriptionOwner } from "../../shared/runtime-detail-subscriptions";
 
 const REJECTION = "That request is unavailable in a detached chat.";
 
@@ -18,6 +19,7 @@ export interface DetachedChatRuntimePolicyResources {
   savedAnswerConversationId(savedAnswerId: string): string | null;
   duoLaunchConversationIds(launchId: string): readonly string[] | null;
   delegatedTaskConversationIds?(taskId: string): readonly string[] | null;
+  delegatedTaskParentConversationId?(taskId: string): string | null;
   pendingApproval(
     conversationId: string,
     requestId: string,
@@ -71,6 +73,8 @@ export function detachedChatCommandRejection(
       && owns(payload.conversationId),
     );
   };
+  const ownsDelegatedTask = (taskId: string): boolean => Boolean(shell())
+    && resources.delegatedTaskParentConversationId?.(taskId) === authority.conversationId;
   const ownsTurn = (turnId: string): boolean =>
     resources.turnConversationId(turnId) === authority.conversationId;
   const ownsSavedAnswer = (savedAnswerId: string): boolean =>
@@ -82,6 +86,7 @@ export function detachedChatCommandRejection(
 
   switch (command.type) {
     case "conversation.detail.subscription":
+      if (isCompanionDetailSubscriptionOwner(command.payload.owner)) return REJECTION;
       return command.payload.conversationId === null
         || owns(command.payload.conversationId)
         ? null
@@ -93,6 +98,16 @@ export function detachedChatCommandRejection(
     case "delegation.task.read":
       return shell() && resources.delegatedTaskConversationIds?.(command.payload.taskId)
         ?.includes(authority.conversationId)
+        ? null
+        : REJECTION;
+    case "delegation.task.cancel":
+    case "delegation.wake.set":
+      return ownsDelegatedTask(command.payload.taskId) ? null : REJECTION;
+    case "delegation.delivery.send":
+      return ownsExistingConversation(command.payload.parentConversationId) ? null : REJECTION;
+    case "delegation.delivery.dismiss":
+      return ownsExistingConversation(command.payload.parentConversationId)
+        && (command.payload.taskIds ?? []).every(ownsDelegatedTask)
         ? null
         : REJECTION;
     case "agent.commands.list":

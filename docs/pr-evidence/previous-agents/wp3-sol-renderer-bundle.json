@@ -1,0 +1,61 @@
+{
+  "baseline": "67db4ddf",
+  "platform": "Linux x64 (Ubuntu), Node 22.23.2, the same node_modules for both builds",
+  "note": "WP3 Sol review fixes, measured by scripts/check-renderer-bundle.mjs against a build of feat/previous-agents at the baseline commit. The inline lineage for split panes and the side pane is a lazy DelegatedLineageSection chunk that reuses WP2's DelegatedAgentsLineage; the gate now counts it, and the shared lineage chunk Rollup names after ChatDetailsCard.css, as chat details, so the lineage moved between chunks is not charged to core. Main and detached first load grow by the lineage slot and ChatWorkspace prop, the scoped tab verifier, host-keyed focus retirement, the tab menu focus handling, archived metadata in the projection and the opener's archived lineage. Chat details grows by the section. Only the caps that overflowed rise, each by exactly its measured delta.",
+  "measurements": {
+    "mainWorkbenchFirstLoadJavaScript": {
+      "baselineBytes": 1029254,
+      "baselineCapBytes": 1029278,
+      "afterBytes": 1031504,
+      "deltaFromBaselineBytes": 2250,
+      "capBytes": 1031528,
+      "capChangeBytes": 2250,
+      "withinCap": true
+    },
+    "detachedChatFirstLoadJavaScript": {
+      "baselineBytes": 904154,
+      "baselineCapBytes": 904208,
+      "afterBytes": 905312,
+      "deltaFromBaselineBytes": 1158,
+      "capBytes": 905366,
+      "capChangeBytes": 1158,
+      "withinCap": true
+    },
+    "deferredChatDetailsJavaScript": {
+      "baselineBytes": 32569,
+      "baselineCapBytes": 33081,
+      "afterBytes": 33880,
+      "deltaFromBaselineBytes": 1311,
+      "capBytes": 34392,
+      "capChangeBytes": 1311,
+      "withinCap": true
+    },
+    "deferredDelegatedAgentPaneJavaScript": {
+      "baselineBytes": 8858,
+      "baselineCapBytes": 9258,
+      "afterBytes": 9229,
+      "deltaFromBaselineBytes": 371,
+      "capBytes": 9258,
+      "capChangeBytes": 0,
+      "withinCap": true
+    },
+    "detachedChatJavaScript": {
+      "baselineBytes": 23406,
+      "baselineCapBytes": 23463,
+      "afterBytes": 23490,
+      "deltaFromBaselineBytes": 84,
+      "capBytes": 23547,
+      "capChangeBytes": 84,
+      "withinCap": true
+    },
+    "coreJavaScript": {
+      "baselineBytes": 2883810,
+      "baselineCapBytes": 2883946,
+      "afterBytes": 2886783,
+      "deltaFromBaselineBytes": 2973,
+      "capBytes": 2886919,
+      "capChangeBytes": 2973,
+      "withinCap": true
+    }
+  }
+}

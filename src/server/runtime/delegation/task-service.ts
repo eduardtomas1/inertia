@@ -59,6 +59,7 @@ export interface DelegationTaskServiceDependencies {
   interactions: DelegationInteractions;
   queue(): DelegationQueue | undefined;
   changed?(conversationIds: readonly string[]): void;
+  lineageChanged?(childConversationId: string): void;
   automaticWakes?(): boolean;
   pollMs?: number;
   offerRetryDelayMs?(attempt: number): number;
@@ -151,6 +152,7 @@ export class DelegationTaskService {
       this.holdWakesWhileOff(created.parentConversationId, created.taskId);
       return created;
     });
+    this.dependencies.lineageChanged?.(task.childConversationId);
     this.changed([task.parentConversationId, task.childConversationId]);
     return task;
   }

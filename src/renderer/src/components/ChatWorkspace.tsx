@@ -12,6 +12,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { FolderPlus, SquarePen } from "lucide-react";
 import clsx from "clsx";
@@ -104,7 +105,11 @@ import { notifyComposerStopRestore } from "../utils/composerStopRestore";
 import { composerFocusRestorer } from "../utils/composerFocusRestore";
 import { StreamingResponseTimeline } from "./response-timeline/streaming-timeline";
 import { ForkSurfaceProvider, ForkHistoryPanel, type ForkCommandRunner } from "./orchestration/fork-surface";
-import { DelegationLineagePanel, DelegationSurfaceProvider } from "./orchestration/delegation-surface";
+import { DelegatedByBreadcrumb, DelegationSurfaceProvider } from "./orchestration/delegation-surface";
+import { DelegatedAgentOpenerProvider } from "./orchestration/delegated-agent-opener";
+import type { OpenDelegatedAgent } from "./orchestration/delegated-agents-contract";
+import { DelegatedLineageSlot } from "./delegated-agents/DelegatedLineageSlot";
+import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
 import type { DelegationCommandRunner, DelegationSurface } from "./orchestration/delegation-model";
 import "./ChatWorkspace.css";
 
@@ -255,6 +260,10 @@ type ChatWorkspaceProps = {
   onPreviewMedia?: (target: WorkspaceMediaPreviewTarget) => void;
   onClearPromptContext?: () => void;
   onLatestContentVisibilityChange?: (visible: boolean) => void;
+  readOnlyBar?: ReactNode;
+  sidePanel?: boolean;
+  delegatedAgentOpener?: { openAgent: OpenDelegatedAgent; panelUnavailableReason?: string } | null;
+  lineage?: ChatDetailsSource | null;
 };
 
 export function ChatWorkspace({
@@ -363,6 +372,7 @@ export function ChatWorkspace({
   onPreviewMedia,
   onClearPromptContext,
   onLatestContentVisibilityChange,
+  readOnlyBar, sidePanel = false, delegatedAgentOpener = null, lineage = null,
 }: ChatWorkspaceProps): React.JSX.Element {
   const ResponseTimeline = useLoadedSurface(loadResponseTimeline, Boolean(project && conversation));
   const Root = embedded ? "section" : "main";
@@ -984,7 +994,7 @@ export function ChatWorkspace({
   const projectPromptName = project.name.trim();
   const emptyThreadProject = projectPromptName || "this project";
   const emptyThreadTitle = `What should we build in ${emptyThreadProject}?`;
-  const isEmptyThread = !detailLoading
+  const isEmptyThread = !sidePanel && !detailLoading
     && ownedMessages.length === 0
     && ownedTurns.length === 0;
   const canRollBackToStart = (!stopTurnStatus || isAgentTurnTerminalStatus(stopTurnStatus))
@@ -993,6 +1003,7 @@ export function ChatWorkspace({
   return (
     <ForkSurfaceProvider projectId={project.id} conversationId={conversation.id} run={onForkCommand}
       rolledBackTurnIds={rolledBackTurnIds} canRollBackToStart={canRollBackToStart}>
+    <DelegatedAgentOpenerProvider value={delegatedAgentOpener?.openAgent} panelUnavailableReason={delegatedAgentOpener?.panelUnavailableReason}>
     <DelegationSurfaceProvider conversationId={conversation.id} delegation={delegation}
       conversations={conversations} run={onDelegationCommand} openConversation={onOpenConversation}>
     <Root
@@ -1026,7 +1037,8 @@ export function ChatWorkspace({
         </span>
         <div ref={timelineRef} className="response-timeline">
           <ForkHistoryPanel />
-          <DelegationLineagePanel />
+          {!sidePanel && <DelegatedByBreadcrumb />}
+          <DelegatedLineageSlot conversationId={conversation.id} source={lineage} />
           {history && (history.hasOlder || history.error) && (
             <div className="conversation-history-controls">
               {history.hasOlder && <button ref={keepHistoryFocus} type="button" className="subtle-button"
@@ -1109,7 +1121,7 @@ export function ChatWorkspace({
               onReaderNavigationIntent={noteResponseTimelineNavigationIntent}
               scrollElementRef={scrollRef}
               timelineElementRef={timelineRef}
-              checkpointRestoreDisabled={conversation.status === "running"
+              checkpointRestoreDisabled={Boolean(readOnlyBar) || conversation.status === "running"
                 || conversation.status === "needs-input"}
               onRespondToApproval={onRespondToApproval}
               onRespondToInput={onRespondToInput}
@@ -1149,7 +1161,7 @@ export function ChatWorkspace({
             />
           </Suspense>
         )}
-        <Composer
+        {readOnlyBar ?? <Composer
           conversation={conversation}
           checkoutBranch={checkoutBranch}
           showCheckoutContext={showCheckoutContext}
@@ -1214,10 +1226,11 @@ export function ChatWorkspace({
           onUsageDisplayModeChange={onUsageDisplayModeChange}
           onStop={stopWithPromptRestore}
           onClearPromptContext={onClearPromptContext}
-        />
+        />}
       </div>
     </Root>
     </DelegationSurfaceProvider>
+    </DelegatedAgentOpenerProvider>
     </ForkSurfaceProvider>
   );
 }

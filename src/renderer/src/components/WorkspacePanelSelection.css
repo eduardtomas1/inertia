@@ -1,0 +1,16 @@
+.panel-tab[data-range-selected] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.panel-tab[data-range-selected]:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+@media (forced-colors: active) {
+  .panel-tab[data-range-selected] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

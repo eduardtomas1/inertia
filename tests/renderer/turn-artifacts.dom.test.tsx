@@ -214,4 +214,54 @@ describe("useTurnArtifacts", () => {
     expect(hook.result.current.historicalDiff).toBeNull();
     expect(hook.result.current.loading).toBe(false);
   });
+
+  it("shows a hosted child's turn diff in the parent's Changes tab and opens its files with the child's opener", async () => {
+    const childId = "66666666-6666-4666-8666-666666666666";
+    const request = vi.fn(async (_command: CommandWithoutId): Promise<ServerEvent> => turnDiffResult());
+    const openWorkspaceFile = vi.fn();
+    const childFile = vi.fn();
+    const setActiveTool = vi.fn();
+    const hook = renderHook(() => useTurnArtifacts({
+      project,
+      conversation: primaryConversation,
+      request,
+      setActionError: vi.fn(),
+      setActiveTool,
+      openWorkspaceFile,
+      loadGit: vi.fn(async () => undefined),
+    }));
+    await act(async () => {
+      await hook.result.current.openTurnDiff("child-turn", "src/a.ts", { conversationId: childId, openFile: childFile });
+    });
+    expect(request).toHaveBeenLastCalledWith({
+      type: "git.turn.diff",
+      payload: { projectId: project.id, conversationId: childId, turnId: "child-turn", path: "src/a.ts" },
+    });
+    expect(setActiveTool).toHaveBeenLastCalledWith("changes");
+    act(() => hook.result.current.openHistoricalDiffFile("src/a.ts"));
+    expect(childFile).toHaveBeenCalledExactlyOnceWith("src/a.ts", undefined, undefined);
+    expect(openWorkspaceFile).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await hook.result.current.compareTurnArtifacts("child-a", "child-b", { conversationId: childId, openFile: childFile });
+    });
+    expect(request).toHaveBeenLastCalledWith({
+      type: "git.turn.compare",
+      payload: { projectId: project.id, conversationId: childId, earlierTurnId: "child-a", laterTurnId: "child-b" },
+    });
+
+    act(() => hook.result.current.showCurrentChanges());
+    act(() => hook.result.current.openHistoricalDiffFile("src/b.ts"));
+    expect(openWorkspaceFile).toHaveBeenCalledExactlyOnceWith("src/b.ts", undefined, undefined);
+
+    await act(async () => {
+      await hook.result.current.openTurnDiff("own-turn");
+    });
+    expect(request).toHaveBeenLastCalledWith({
+      type: "git.turn.diff",
+      payload: { projectId: project.id, conversationId: primaryConversation.id, turnId: "own-turn" },
+    });
+    act(() => hook.result.current.openHistoricalDiffFile("src/c.ts"));
+    expect(openWorkspaceFile).toHaveBeenLastCalledWith("src/c.ts", undefined, undefined);
+  });
 });

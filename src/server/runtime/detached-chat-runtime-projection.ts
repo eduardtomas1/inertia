@@ -92,6 +92,51 @@ export function detachedContextRequestShareable(
  * Provider/model catalog data remains available for the chat composer, while
  * unrelated workspace identities and global mutation surfaces are removed.
  */
+type DetachedShell = AppSnapshot["conversations"][number];
+type DetachedLatestTurn = NonNullable<DetachedShell["latestTurn"]>;
+
+function detachedChildTurn(conversationId: string, turn: DetachedLatestTurn): DetachedLatestTurn {
+  const placeholder = `detached-child-${conversationId}`;
+  return {
+    id: placeholder,
+    runId: placeholder,
+    status: turn.status,
+    providerId: turn.providerId,
+    harnessId: turn.harnessId,
+    backendProfileId: turn.backendProfileId,
+    modelSelection: { ...turn.modelSelection, providerOptions: {} },
+    continuationIdentity: {
+      harnessId: turn.continuationIdentity.harnessId,
+      backendProfileId: turn.continuationIdentity.backendProfileId,
+      backendConfigurationRevision: turn.continuationIdentity.backendConfigurationRevision,
+      modelIdentity: null,
+      endpointIdentity: null,
+    },
+    model: turn.model,
+    reasoningEffort: turn.reasoningEffort,
+    requestedAt: turn.requestedAt,
+    startedAt: turn.startedAt,
+    completedAt: turn.completedAt,
+    terminalReason: null,
+    updatedAt: turn.updatedAt,
+  };
+}
+
+function detachedChildShell(conversation: DetachedShell): DetachedShell {
+  return {
+    ...conversation,
+    providerSessionId: null,
+    continuationIdentity: null,
+    worktreePath: null,
+    latestTurn: conversation.latestTurn ? detachedChildTurn(conversation.id, conversation.latestTurn) : null,
+  };
+}
+
+function delegatedChildOf(conversation: DetachedShell, parentConversationId: string): boolean {
+  return conversation.id !== parentConversationId
+    && conversation.delegatedFrom?.parentConversationId === parentConversationId;
+}
+
 export function projectDetachedChatSnapshot(
   snapshot: AppSnapshot,
   conversationId: string,
@@ -108,7 +153,15 @@ export function projectDetachedChatSnapshot(
 
   return {
     projects: project ? [project] : [],
-    conversations: conversation ? [conversation] : [],
+    conversations: conversation
+      ? [conversation, ...snapshot.conversations
+        .filter((candidate) => delegatedChildOf(candidate, conversationId) && candidate.projectId === conversation.projectId)
+        .map(detachedChildShell)]
+      : [],
+    ...(conversation && snapshot.archivedDelegatedChildren ? {
+      archivedDelegatedChildren: snapshot.archivedDelegatedChildren.filter((child) =>
+        child.delegatedFrom.parentConversationId === conversationId && child.projectId === conversation.projectId),
+    } : {}),
     runs: snapshot.runs.filter(
       (run) => run.conversationId === conversationId,
     ),
@@ -163,6 +216,12 @@ export function projectRuntimeFrameForAuthority(
         },
       };
     case "conversation.shell.updated":
+      if (delegatedChildOf(frame.event.conversation, authority.conversationId)) {
+        const parent = records ? lookedUp(() => records.conversation(authority.conversationId)) : null;
+        return parent?.id === authority.conversationId && parent.projectId === frame.event.conversation.projectId
+          ? { ...frame, event: { ...frame.event, conversation: detachedChildShell(frame.event.conversation), runs: [] } }
+          : runtimeCursorFrame(frame);
+      }
       return frame.event.conversation.id === authority.conversationId
         ? {
             ...frame,

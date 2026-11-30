@@ -8,3 +8,7 @@ export type WorkspacePanelTab =
   | "usage"
   | "goal"
   | "plan";
+
+export type DelegatedAgentSurface = `agent:${string}`;
+
+export type WorkspacePanelSurface = WorkspacePanelTab | DelegatedAgentSurface;

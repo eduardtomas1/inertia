@@ -18,6 +18,7 @@ import type {
   TurnGitArtifact,
 } from "@shared/contracts";
 import {
+  archivedConversationShell,
   mergeConversationShell,
   resolveConversationDetail,
 } from "../utils/conversationDetail";
@@ -62,6 +63,7 @@ import { createStreamingAgentStore } from "./useStreamingAgentState";
 import { useConversationHistory } from "./useConversationHistory";
 import { materializeActivityEvent, withFullActivityDetail } from "../utils/activityDetailStream";
 import type { RuntimeDetailSubscriptionOwner } from "@shared/runtime-detail-subscriptions";
+import type { PendingInteractionSource } from "../utils/pendingInteractionStore";
 
 // A chat that is listed but unreadable is retried at these intervals before
 // its pane reports a failure the user can retry (issue #410).
@@ -119,6 +121,7 @@ export interface ConversationProjectionOptions {
    */
   targetConversationId?: string | null;
   subscriptionOwner?: RuntimeDetailSubscriptionOwner;
+  pendingInteractions?: PendingInteractionSource;
   /** Keeps a split pane dormant until a conversation exists. */
   enabled?: boolean;
   /**
@@ -139,6 +142,7 @@ export function useConversationProjection({
   subscribe,
   targetConversationId,
   subscriptionOwner = targetConversationId === undefined ? "primary" : "secondary",
+  pendingInteractions,
   enabled = true,
   missingDetailRetryDelaysMs = MISSING_DETAIL_RETRY_DELAYS_MS,
   autoOpenPlan,
@@ -163,9 +167,9 @@ export function useConversationProjection({
   const [liveSubagents, setLiveSubagents] =
     useState<Record<string, SubagentTrace[]>>({});
   const [pendingApprovals, setPendingApprovals] =
-    useState<AgentApprovalRequest[]>([]);
+    useState<AgentApprovalRequest[]>(() => pendingInteractions?.approvals() ?? []);
   const [pendingInputs, setPendingInputs] =
-    useState<AgentInputRequest[]>([]);
+    useState<AgentInputRequest[]>(() => pendingInteractions?.inputs() ?? []);
   const [nativePlans, setNativePlans] =
     useState<Record<string, AgentPlan>>({});
   const [terminalProjections, setTerminalProjections] =
@@ -241,10 +245,26 @@ export function useConversationProjection({
     [conversationId, snapshotConversations],
   );
   const history = useConversationHistory({ conversationId, online: status === "online", detailState, setDetailState, request });
+  const archivedAt = targetConversationId !== undefined && !persistedConversation && conversationId
+    ? snapshot?.archivedDelegatedChildren?.find(({ id }) => id === conversationId)?.archivedAt
+      ?? snapshot?.archivedConversationRefs?.find(({ id }) => id === conversationId)?.archivedAt
+      ?? null
+    : null;
+  const archivedDetail = targetConversationId !== undefined
+    && !persistedConversation
+    && detailState?.state === "ready"
+    && detailState.conversationId === conversationId
+    && (detailState.detail.conversation.archivedAt !== null || archivedAt !== null)
+    ? detailState.detail.conversation
+    : null;
+  const archivedShell = useMemo(
+    () => archivedDetail ? archivedConversationShell(archivedDetail, archivedAt) : null,
+    [archivedAt, archivedDetail],
+  );
   const conversation = useMemo(() => projectConversationTerminal(
-    persistedConversation,
+    persistedConversation ?? archivedShell,
     terminalProjections,
-  ), [persistedConversation, terminalProjections]);
+  ), [archivedShell, persistedConversation, terminalProjections]);
   conversationRef.current = conversation;
   useEffect(() => {
     if (enabled) return;

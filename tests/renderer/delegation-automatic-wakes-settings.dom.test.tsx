@@ -28,7 +28,7 @@ describe("Automatic delegated wakes setting", () => {
     const toggle = within(group).getByRole("switch", { name: TITLE });
     expect(defaultSettings.delegationAutomaticWakes).toBe(true);
     expect(toggle).toHaveAttribute("aria-checked", "true");
-    expect(within(group).getByText("When off, finished results wait in the chat's Delegated work panel until you choose Continue with results."))
+    expect(within(group).getByText("When off, finished results wait under Delegated tasks in the chat details until you choose Continue with results."))
       .toBeInTheDocument();
 
     toggle.focus();

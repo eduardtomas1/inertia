@@ -1,8 +1,10 @@
 import { useId, useState } from "react";
-import { ChevronDown, Split } from "lucide-react";
+import { ChevronDown, ExternalLink, Split } from "lucide-react";
 import clsx from "clsx";
 import type { ChatMessage } from "@shared/contracts";
 import { completionSummary, taskChip, taskOutcomeLabel } from "./delegation-model";
+import { delegatedAgentClickIntent } from "./delegated-agent-open-target";
+import { useDelegatedAgentOpenerContext } from "./delegated-agent-opener";
 import { useDelegationSurface } from "./delegation-surface";
 import "./delegation-panel.css";
 
@@ -30,6 +32,7 @@ export function DelegatedCompletionCard({ message, turnId, followUp = false, onB
   message: ChatMessage; turnId?: string; followUp?: boolean; onBeforeToggle?: () => void; onAfterToggle?: () => void;
 }): React.JSX.Element | null {
   const surface = useDelegationSurface();
+  const openAgent = useDelegatedAgentOpenerContext();
   const stateKey = `${message.conversationId}:${message.id}`;
   const [trackedKey, setTrackedKey] = useState(stateKey);
   const [expanded, setExpanded] = useState(() => readExpanded(stateKey));
@@ -75,6 +78,13 @@ export function DelegatedCompletionCard({ message, turnId, followUp = false, onB
             <strong>{label ?? "Delegated task"}</strong>
             <span>{status ? taskOutcomeLabel(status) : "Details unavailable"}</span>
             {summary && <span className="delegation-chip" data-tone={taskChip(summary).tone}>{taskChip(summary).label}</span>}
+            {summary && openAgent && <button type="button" className="turn-run-details-toggle delegated-completion-open"
+              aria-label={`Open agent for ${label ?? "delegated task"}`}
+              onClick={(event) => openAgent(summary.childConversationId, delegatedAgentClickIntent(event))}
+              onMouseDown={(event) => { if (event.button === 1) event.preventDefault(); }}
+              onAuxClick={(event) => { if (event.button === 1) openAgent(summary.childConversationId, "alternate"); }}>
+              <ExternalLink size={14} aria-hidden="true" /><span>Open agent</span>
+            </button>}
           </span>
           {summary?.resultPreview && <p>{summary.resultPreview}</p>}
         </li>)}

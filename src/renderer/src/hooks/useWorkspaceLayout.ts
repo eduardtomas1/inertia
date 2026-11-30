@@ -12,24 +12,16 @@ import type { WorkspacePanelTab } from "../components/workspacePanelTypes";
 import { useTerminalDock, type TerminalDockActions } from "./useTerminalDock";
 import {
   activeRightPanelSurface,
-  activateRightPanelSurface,
-  applyRightPanelTool,
-  closeAllRightPanelSurfaces,
-  closeOtherRightPanelSurfaces,
-  closeRightPanelSurface,
   EMPTY_RIGHT_PANEL_STATE,
   legacyRightPanelState,
-  moveRightPanelSurface,
-  openRightPanelSurface,
   parseRightPanelState,
   RIGHT_PANEL_SIBLING_MIN_WIDTH,
   rightPanelPresentation,
   serializeRightPanelState,
-  toggleRightPanelSurface,
-  toggleRightPanelVisibility,
   type RightPanelPresentation,
   type RightPanelState,
 } from "../utils/rightPanelSurfaces";
+import { createRightPanelActions, type RightPanelActions } from "./rightPanelActions";
 import { useMediaQuery } from "./useMediaQuery";
 import { usePersistedSize } from "./usePersistedSize";
 import type { AppView } from "../appView";
@@ -152,18 +144,9 @@ export interface WorkspaceLayoutOptions {
   forceStackedTools?: boolean;
 }
 
-export interface WorkspacePanelActions extends TerminalDockActions {
+export interface WorkspacePanelActions extends TerminalDockActions, RightPanelActions {
   panel: RightPanelState;
   activeTool: WorkspacePanelTab | null;
-  setActiveTool: React.Dispatch<React.SetStateAction<WorkspacePanelTab | null>>;
-  openSurface: (surface: WorkspacePanelTab) => void;
-  toggleSurface: (surface: WorkspacePanelTab) => void;
-  activateSurface: (surface: WorkspacePanelTab) => void;
-  closeSurface: (surface: WorkspacePanelTab) => void;
-  closeOtherSurfaces: (surface: WorkspacePanelTab) => void;
-  moveSurface: (surface: WorkspacePanelTab, toIndex: number) => void;
-  closeAllSurfaces: () => void;
-  toggleWorkspaceTools: () => void;
 }
 
 export interface WorkspaceLayout extends WorkspacePanelActions {
@@ -290,31 +273,20 @@ export function useWorkspaceLayout(
     });
   }, [panelStorageKey, workspaceScope]);
 
-  const panelActions = useMemo(() => ({
-    setActiveTool: ((update) => {
-      updatePanel((current) => applyRightPanelTool(
-        current,
-        typeof update === "function"
-          ? update(activeRightPanelSurface(current))
-          : update,
-      ));
-    }) as React.Dispatch<React.SetStateAction<WorkspacePanelTab | null>>,
-    openSurface: (surface: WorkspacePanelTab) =>
-      updatePanel((current) => openRightPanelSurface(current, surface)),
-    toggleSurface: (surface: WorkspacePanelTab) =>
-      updatePanel((current) => toggleRightPanelSurface(current, surface)),
-    activateSurface: (surface: WorkspacePanelTab) =>
-      updatePanel((current) => activateRightPanelSurface(current, surface)),
-    closeSurface: (surface: WorkspacePanelTab) =>
-      updatePanel((current) => closeRightPanelSurface(current, surface)),
-    closeOtherSurfaces: (surface: WorkspacePanelTab) =>
-      updatePanel((current) => closeOtherRightPanelSurfaces(current, surface)),
-    moveSurface: (surface: WorkspacePanelTab, toIndex: number) =>
-      updatePanel((current) => moveRightPanelSurface(current, surface, toIndex)),
-    closeAllSurfaces: () => updatePanel(closeAllRightPanelSurfaces),
-    toggleWorkspaceTools: () => updatePanel(toggleRightPanelVisibility),
-  }), [updatePanel]);
-  const terminalDock = useTerminalDock(workspaceScope, activeRightPanelSurface(panelState) === "terminal", panelActions.setActiveTool);
+  const panelActions = useMemo(() => createRightPanelActions(updatePanel), [updatePanel]);
+  const dock = useTerminalDock(workspaceScope, activeRightPanelSurface(panelState) === "terminal", panelActions.setActiveTool);
+  const panelMaximized = panelState.maximized === true;
+  const terminalDock = useMemo(() => ({
+    ...dock,
+    openTerminal: () => {
+      if (panelMaximized && !dock.terminalOpen) panelActions.restorePanelSize();
+      dock.openTerminal();
+    },
+    toggleTerminal: () => {
+      if (panelMaximized && !dock.terminalOpen) panelActions.restorePanelSize();
+      dock.toggleTerminal();
+    },
+  }), [dock, panelActions, panelMaximized]);
 
   useResizeObserverTarget(appShellRef, (entry) => {
     setShellWidth(entry.contentRect.width);
@@ -346,7 +318,7 @@ export function useWorkspaceLayout(
   const inlineBodyWidth = workspaceBodySize.width + (mobileNavigation
     ? 0
     : Math.max(0, renderedSidebarWidthRef.current - inlineSidebarWidth));
-  const panelPresentation = stackedTools
+  const panelPresentation = stackedTools || panelState.maximized
     ? "inline"
     : rightPanelPresentation({
         containerWidth: inlineBodyWidth,
@@ -356,6 +328,7 @@ export function useWorkspaceLayout(
   const minimumWorkspaceWidth = !stackedTools
     && toolsVisible
     && panelPresentation === "inline"
+    && !panelState.maximized
     ? inlineMinimumWorkspaceWidth
     : 440;
   const sidebarDynamicMax = Math.max(

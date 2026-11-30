@@ -151,6 +151,15 @@ export interface ConversationCommandDependencies {
   onConversationDeleted?(conversationId: string, projectId: string): void;
 }
 
+function delegationNeighbours(store: RuntimeStore, conversationId: string): string[] {
+  const reads = store.orchestration?.delegation.reads;
+  if (!reads) return [];
+  return reads
+    .tasks("parent_conversation_id = ? OR child_conversation_id = ?", conversationId, conversationId)
+    .flatMap(({ parentConversationId, childConversationId }) => [parentConversationId, childConversationId])
+    .filter((id) => id !== conversationId);
+}
+
 export function createConversationCommandHandler(
   dependencies: ConversationCommandDependencies,
 ): RuntimeCommandHandler {
@@ -272,10 +281,9 @@ export function createConversationCommandHandler(
         return "mutation";
       case "conversation.detail.load": {
         const { conversationId } = command.payload;
-        dependencies.runtimeSync.ensureConversationSubscription(
-          socket,
-          conversationId,
-        );
+        if (command.payload.subscribe !== false) {
+          dependencies.runtimeSync.ensureConversationSubscription(socket, conversationId);
+        }
         const sync = dependencies.runtimeSync.cursor();
         if (dependencies.deletedConversationIds.has(conversationId)) {
           dependencies.send(socket, {
@@ -912,6 +920,7 @@ export function createConversationCommandHandler(
             .map(({ id }) => id);
           const contextTargetConversationIds = dependencies.store.contextPackets
             .targetConversationIdsForSource(finalConversation.id);
+          const delegationNeighbourIds = delegationNeighbours(dependencies.store, finalConversation.id);
           dependencies.contextRequests?.cancelForSource(finalConversation.id);
           dependencies.agentSecrets?.revokeForConversation(finalConversation.id);
           const publishDeletedWatcherLinks = dependencies.watchers?.beforeConversationDelete?.(finalConversation.id);
@@ -928,7 +937,7 @@ export function createConversationCommandHandler(
             dependencies.reportIncident?.(providerCleanupIncident(identity));
           }
           publishDeletedWatcherLinks?.();
-          for (const targetConversationId of contextTargetConversationIds) {
+          for (const targetConversationId of new Set([...contextTargetConversationIds, ...delegationNeighbourIds])) {
             dependencies.runtimeSync.broadcast({
               type: "conversation.detail.invalidated",
               conversationId: targetConversationId,

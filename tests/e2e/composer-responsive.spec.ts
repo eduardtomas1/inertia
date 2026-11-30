@@ -5,6 +5,7 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { expectComposerEndsAtDock, expectComposerReadinessContained, verifyMobileNavigationControls } from "./support/layout-assertions";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { closeChatDetails } from "./support/chat-details";
 import { waitForStableSample } from "./support/stable-sample";
 import { attachRuntimeConnectionEvidence, createRuntimeConnectionEvidence } from "./support/runtime-connection-evidence";
 import {
@@ -122,6 +123,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     await page.reload();
     const textbox = page.getByRole("textbox", { name: "Message" });
     await expect(textbox).toBeVisible();
+    await closeChatDetails(page);
     await expect(page.getByRole("heading", {
       name: "What should we build in Inertia?",
       level: 3,
@@ -783,6 +785,8 @@ test("folds the longest chips into More at Large scale on narrower composers and
   try {
     helpers.updateAppearance("dark", "large", "comfortable");
     await recycleRuntimeAndWait(app);
+    await resizeWindow(1440, 920);
+    await closeChatDetails(page);
     await expectLongestChipsFoldAtLarge(page, resizeWindow, helpers);
   } finally {
     restoreLabels();

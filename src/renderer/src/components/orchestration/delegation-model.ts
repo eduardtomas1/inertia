@@ -13,16 +13,44 @@ import { agentRequestProviderName } from "../../utils/agentInput";
 
 export type DelegationCommand = Extract<CommandWithoutId, {
   type: "delegation.task.cancel" | "delegation.delivery.dismiss" | "delegation.delivery.send" | "delegation.wake.set"
-    | "delegation.task.read" | "observed-child.read" | "agent.subagent.stop";
+    | "delegation.task.read" | "observed-child.read" | "agent.subagent.stop" | "agent.stop";
 }>;
 export type DelegationCommandRunner = (key: string, command: DelegationCommand,
   options?: { reportError?: boolean }) => Promise<ServerEvent>;
 export type ObservedChildCommandRunner = DelegationCommandRunner;
 
+export type DelegatedAgentCommandType = "agent.stop" | "agent.approval.respond" | "agent.input.respond" | "delegation.task.read"
+  | "delegation.task.cancel" | "delegation.delivery.send" | "delegation.delivery.dismiss" | "delegation.wake.set";
+
 export interface DelegationActions {
   conversationId: string;
   run: DelegationCommandRunner | undefined;
   openConversation: ((conversationId: string) => boolean) | undefined;
+  allowedCommands?: readonly DelegatedAgentCommandType[] | undefined;
+}
+
+type RequestResultKind = Extract<ServerEvent, { type: "request.result" }>["result"]["kind"];
+
+const EXPECTED_RESPONSES: Record<DelegatedAgentCommandType, "request.ok" | RequestResultKind | null> = {
+  "agent.stop": "request.ok",
+  "agent.approval.respond": null,
+  "agent.input.respond": null,
+  "delegation.task.read": "delegation.task",
+  "delegation.task.cancel": "delegation.task.cancel",
+  "delegation.delivery.send": "delegation.delivery",
+  "delegation.delivery.dismiss": "delegation.delivery",
+  "delegation.wake.set": "delegation.task",
+};
+
+export function delegatedCommandSucceeded(type: DelegationCommand["type"], response: ServerEvent): boolean {
+  const expected = (EXPECTED_RESPONSES as Partial<Record<DelegationCommand["type"], string | null>>)[type];
+  if (!expected) return false;
+  if (expected === "request.ok") return response.type === "request.ok";
+  return response.type === "request.result" && response.result.kind === expected;
+}
+
+export function canRunDelegatedCommand(actions: Pick<DelegationActions, "run" | "allowedCommands">, type: DelegatedAgentCommandType): boolean {
+  return Boolean(actions.run) && (!actions.allowedCommands || actions.allowedCommands.includes(type));
 }
 
 export interface DelegationSurface extends DelegationActions {
@@ -44,6 +72,14 @@ export function taskOutcomeLabel(status: DelegatedTaskSummary["status"]): string
 export function isUndelivered(task: Pick<DelegatedTaskSummary, "status" | "delivery">): boolean {
   const state = task.delivery.state;
   return task.status !== "running" && (state === null || state === "pending");
+}
+
+export function isDeliverable(task: Pick<DelegatedTaskSummary, "status" | "delivery" | "resultTurnId">): boolean {
+  return isUndelivered(task) && task.resultTurnId !== null;
+}
+
+export function isResendable(task: Pick<DelegatedTaskSummary, "status" | "delivery" | "resultTurnId">): boolean {
+  return task.status !== "running" && task.resultTurnId !== null && task.delivery.state === "disposed";
 }
 
 const NEEDS_YOU: Record<NonNullable<DelegatedTaskSummary["needsAction"]>["kind"], string> = {
@@ -84,6 +120,17 @@ export function delegationTaskRows(delegation: ConversationDelegation | undefine
   }
   return [...byId.values()].sort((left, right) => right.createdAt.localeCompare(left.createdAt, "en")
     || left.taskId.localeCompare(right.taskId, "en"));
+}
+
+export function delegatedTaskCounts(delegation: ConversationDelegation | undefined): { total: number; label: string; description: string } {
+  const tasks = delegationTaskRows(delegation);
+  const running = tasks.filter(({ status }) => status === "running").length;
+  const ready = tasks.filter(isDeliverable).length;
+  const total = Math.max(tasks.length, delegation?.asParent?.totalTasks ?? 0);
+  const label = ready > 0 ? `${ready} to send` : running > 0 ? `${running} working` : String(total);
+  const description = [running && `${running} ${running === 1 ? "task" : "tasks"} working`,
+    ready && `${ready} ${ready === 1 ? "result" : "results"} ready to send`].filter(Boolean).join(" · ");
+  return { total, label, description };
 }
 
 export function childStatusLabel(asChild: NonNullable<ConversationDelegation["asChild"]>): string {

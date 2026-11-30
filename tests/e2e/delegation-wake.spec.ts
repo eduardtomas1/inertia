@@ -209,12 +209,19 @@ async function capture(info: TestInfo, name: string, assertStage: () => Promise<
   }
 }
 
-function panel(): Locator {
-  return app.page.getByRole("region", { name: "Delegated work" });
+async function panel(): Promise<Locator> {
+  const toggle = app.page.getByRole("button", { name: "Toggle chat details" });
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  const card = app.page.getByLabel("Chat details");
+  const entry = card.getByRole("button", { name: /Delegated tasks/u });
+  if (await entry.getAttribute("aria-expanded") !== "true") await entry.click();
+  await expect(entry).toHaveAttribute("aria-expanded", "true");
+  return card.getByRole("region", { name: "Delegated tasks" });
 }
 
-function taskRow(title: string): Locator {
-  return panel().locator("li.delegation-task").filter({ has: app.page.getByText(title, { exact: true }) });
+async function taskRow(title: string): Promise<Locator> {
+  return (await panel()).locator("li.delegation-task").filter({ has: app.page.getByText(title, { exact: true }) });
 }
 
 function queue(): Locator {
@@ -259,8 +266,8 @@ test("delegates a task, pins its result first in the queue and continues the par
   await approveDelegation(info, "a", "delegation-approval");
   await expect(page.getByText("Delegated audit changelog.", { exact: true })).toBeVisible();
   await expect.poll(() => captured().some(({ kind, key }) => kind === "child" && key === "a")).toBe(true);
-  await expect(taskRow(TASKS.a.title)).toContainText("Working");
-  await expect(taskRow(TASKS.a.title)).toContainText("Will continue this chat");
+  await expect(await taskRow(TASKS.a.title)).toContainText("Working");
+  await expect(await taskRow(TASKS.a.title)).toContainText("Will continue this chat");
 
   const composer = page.getByRole("textbox", { name: "Message" });
   await composer.fill(QUEUED_PROMPT);
@@ -268,7 +275,7 @@ test("delegates a task, pins its result first in the queue and continues the par
   await expect(queue()).toContainText(QUEUED_PROMPT);
 
   await open("child-a");
-  await expect(taskRow(TASKS.a.title)).toContainText("Result ready");
+  await expect(await taskRow(TASKS.a.title)).toContainText("Result ready");
   await expect(queue()).toContainText("Delegated results");
   await expect(queue()).toContainText("1 of 2");
   await expect(queue().getByRole("button", { name: "Send queued message now" })).toHaveCount(0);
@@ -288,7 +295,7 @@ test("delegates a task, pins its result first in the queue and continues the par
   await expect(card).toHaveCount(1);
   await expect(card).toContainText(`Delegated task "${TASKS.a.title}" finished`);
   expect(wakes()).toEqual([`Delegated task "${TASKS.a.title}" finished`]);
-  await expect(taskRow(TASKS.a.title)).toContainText("Delivered");
+  await expect(await taskRow(TASKS.a.title)).toContainText("Delivered");
   await card.getByRole("button", { name: "Show results" }).click();
   await expect(card.getByRole("list", { name: "Delivered delegated tasks" })).toContainText(TASKS.a.result);
   await capture(info, "delegation-completion-card", async () => {
@@ -306,40 +313,40 @@ test("Stop dismisses a waiting delivery and Continue with results sends it by ha
   await sendPrompt(PARENT_PROMPTS.b);
   await approveDelegation(null, "b", null);
   await expect.poll(() => captured().some(({ kind, key }) => kind === "child" && key === "b")).toBe(true);
-  await expect(taskRow(TASKS.b.title)).toContainText("Working");
-  await expect(taskRow(TASKS.a.title)).toContainText("Delivered");
+  await expect(await taskRow(TASKS.b.title)).toContainText("Working");
+  await expect(await taskRow(TASKS.a.title)).toContainText("Delivered");
   await capture(info, "delegation-panel-running-delivered", async () => {
-    await panel().scrollIntoViewIfNeeded();
-    await expect(taskRow(TASKS.b.title)).toContainText("Working");
-    await expect(taskRow(TASKS.a.title)).toContainText("Delivered");
+    await (await panel()).scrollIntoViewIfNeeded();
+    await expect(await taskRow(TASKS.b.title)).toContainText("Working");
+    await expect(await taskRow(TASKS.a.title)).toContainText("Delivered");
   });
 
   await open("child-b");
-  await expect(taskRow(TASKS.b.title)).toContainText("Result ready");
+  await expect(await taskRow(TASKS.b.title)).toContainText("Result ready");
   await expect(queue()).toContainText("Delegated results");
   await page.getByRole("button", { name: "Stop agent", exact: true }).click();
   await expect(page.getByRole("button", { name: "Stop agent", exact: true })).toHaveCount(0);
   await expect(queue()).toHaveCount(0);
-  await expect(taskRow(TASKS.b.title)).toContainText("Dismissed");
-  await expect(taskRow(TASKS.b.title)).not.toContainText("Will continue this chat");
-  await expect(panel().getByRole("button", { name: "Continue with results" })).toBeVisible();
+  await expect(await taskRow(TASKS.b.title)).toContainText("Dismissed");
+  await expect(await taskRow(TASKS.b.title)).not.toContainText("Will continue this chat");
+  await expect((await panel()).getByRole("button", { name: "Continue with results" })).toBeVisible();
   await page.waitForTimeout(2_000);
   expect(wakes()).toHaveLength(1);
   await expect(completionCards()).toHaveCount(1);
   await capture(info, "delegation-stop-dismissed", async () => {
-    await panel().scrollIntoViewIfNeeded();
-    await expect(taskRow(TASKS.b.title)).toContainText("Dismissed");
+    await (await panel()).scrollIntoViewIfNeeded();
+    await expect(await taskRow(TASKS.b.title)).toContainText("Dismissed");
   });
 
-  await panel().getByRole("button", { name: "Continue with results" }).click();
-  await expect(panel().getByRole("status")).toContainText("Sent 1 result to this chat.");
+  await (await panel()).getByRole("button", { name: "Continue with results" }).click();
+  await expect((await panel()).getByRole("status")).toContainText("Sent 1 result to this chat.");
   await expect.poll(() => wakes()).toEqual([
     `Delegated task "${TASKS.a.title}" finished`,
     `Delegated task "${TASKS.b.title}" finished`,
   ]);
   await expect(completionCards()).toHaveCount(2);
   await expect(completionCards().nth(1)).toContainText(`Delegated task "${TASKS.b.title}" finished`);
-  await expect(taskRow(TASKS.b.title)).toContainText("Delivered");
+  await expect(await taskRow(TASKS.b.title)).toContainText("Delivered");
 });
 
 test("a restart keeps a held delivery and sending it continues the parent once", async ({ browserName: _browserName }, info) => {
@@ -348,28 +355,28 @@ test("a restart keeps a held delivery and sending it continues the parent once",
   await approveDelegation(null, "c", null);
   await expect.poll(() => captured().some(({ kind, key }) => kind === "child" && key === "c")).toBe(true);
   await open("child-c");
-  await expect(taskRow(TASKS.c.title)).toContainText("Result ready");
+  await expect(await taskRow(TASKS.c.title)).toContainText("Result ready");
   await expect(queue()).toContainText("Delegated results");
   expect(wakes()).toHaveLength(2);
 
   await app.restart();
   await focusAppWindow(app.electronApp, app.page);
   await expect(app.page.getByRole("heading", { name: TITLE, level: 1 })).toBeVisible();
-  await expect(taskRow(TASKS.c.title)).toContainText("Result ready");
+  await expect(await taskRow(TASKS.c.title)).toContainText("Result ready");
   await expect(queue()).toContainText("Delegated results");
-  await expect(panel()).toContainText("Finished results are queued to continue this chat.");
+  await expect((await panel())).toContainText("Finished results are queued to continue this chat.");
   await app.page.waitForTimeout(3_000);
   expect(wakes()).toHaveLength(2);
   await capture(info, "delegation-restart-held", async () => {
     await expect(queue().getByRole("button", { name: "Send delegated results now" })).toBeVisible();
-    await expect(taskRow(TASKS.c.title)).toContainText("Result ready");
+    await expect(await taskRow(TASKS.c.title)).toContainText("Result ready");
   });
 
   await queue().getByRole("button", { name: "Send delegated results now" }).click();
   await expect.poll(() => wakes()).toHaveLength(3);
   expect(wakes()[2]).toBe(`Delegated task "${TASKS.c.title}" finished`);
   await expect(completionCards()).toHaveCount(3);
-  await expect(taskRow(TASKS.c.title)).toContainText("Delivered");
+  await expect(await taskRow(TASKS.c.title)).toContainText("Delivered");
   await expect(queue()).toHaveCount(0);
   await app.page.waitForTimeout(1_500);
   expect(wakes()).toHaveLength(3);
@@ -397,6 +404,7 @@ test("opens the observed child panel from a turn's subagent group", async ({ bro
   await expect(answer).toBeVisible();
   // A settled turn folds its work, subagent group and Agent details behind "Worked for".
   const turn = page.locator("[data-turn-id]").filter({ has: answer }).last();
+  await expect(turn.locator('[data-turn-status="completed"]').first()).toBeVisible();
   const fold = turn.locator(".turn-fold-toggle");
   if (await fold.count() > 0 && await fold.getAttribute("aria-expanded") === "false") {
     await fold.click();

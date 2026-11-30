@@ -1,4 +1,5 @@
 import type { LimitResetCommandRunner } from "../components/composer/limitResetClient";
+import { conversationUpdateCommand } from "../lib/conversationUpdateCommand";
 import {
   useCallback,
   useState,
@@ -299,25 +300,7 @@ export function useAppRuntimeActions(options: {
     targetConversationId: string,
     update: Parameters<AppRuntimeActions["updateConversationById"]>[1],
   ): Promise<void> => {
-    const { modelSelection, ...legacyUpdate } = update;
-    await run(`conversation.update:${targetConversationId}`, {
-      type: "conversation.update",
-      payload: {
-        conversationId: targetConversationId,
-        ...legacyUpdate,
-        ...(modelSelection
-          ? {
-              modelSelection: {
-                ...modelSelection,
-                providerOptions: { ...modelSelection.providerOptions },
-                capabilities: modelSelection.capabilities.map(
-                  (capability) => ({ ...capability }),
-                ),
-              },
-            }
-          : {}),
-      },
-    });
+    await run(`conversation.update:${targetConversationId}`, conversationUpdateCommand(targetConversationId, update));
   }, [run]);
   const compactConversation = useCallback(async (
     targetConversationId: string,

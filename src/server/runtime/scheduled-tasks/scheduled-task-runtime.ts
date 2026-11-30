@@ -19,6 +19,7 @@ import {
   ScheduledTaskService,
   type ScheduledTaskMessageQueueLike,
 } from "./scheduled-task-service";
+import { isListedConversation } from "../../../shared/conversation-listing";
 
 export interface ScheduledTaskRuntimeDependencies {
   store: RuntimeStore;
@@ -41,7 +42,8 @@ export interface ScheduledTaskRuntime {
 }
 
 function projectDefaultModelSelection(store: RuntimeStore, projectId: string): ModelSelection | undefined {
-  const existing = store.projectConversations(projectId).find((conversation) => conversation.archivedAt === null);
+  const existing = store.projectConversations(projectId)
+    .find((conversation) => conversation.archivedAt === null && isListedConversation(conversation));
   return existing?.modelSelection;
 }
 

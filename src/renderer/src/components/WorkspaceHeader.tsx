@@ -42,7 +42,9 @@ import { loadThreadActions } from "./sidebar/threadActionLoader";
 import { TooltipButton } from "./TooltipButton";
 import { IconButton } from "./ui";
 import { useFocusOutDismiss } from "./workspace-header/useFocusOutDismiss";
+import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
 
+const ChatDetails = lazy(() => import("./workspace-header/details/ChatDetails"));
 const WorkspaceBranchMenu = lazy(() => import("./WorkspaceBranchMenu"));
 const WorkspaceHeaderActions = lazy(async () => ({
   default: (await import("./workspace-header/WorkspaceHeaderActions")).WorkspaceHeaderActions,
@@ -128,6 +130,7 @@ type WorkspaceHeaderProps = {
   onRefreshGitStatus?: () => void;
   onOpenGitHistory?: () => void;
   onRunAction: (action: ProjectAction) => void;
+  details?: ChatDetailsSource | null;
 };
 
 export function WorkspaceHeader({
@@ -178,6 +181,7 @@ export function WorkspaceHeader({
   onRefreshGitStatus,
   onOpenGitHistory,
   onRunAction,
+  details,
 }: WorkspaceHeaderProps): React.JSX.Element {
   const headerRef = useRef<HTMLElement>(null);
   const titleButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -193,6 +197,7 @@ export function WorkspaceHeader({
   useFocusOutDismiss(overflowAnchorRef, menu === "overflow", dismissOnFocusOut);
   useFocusOutDismiss(branchAnchorRef, menu === "branches", dismissOnFocusOut);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
+  const [detailsSlot, setDetailsSlot] = useState<HTMLSpanElement | null>(null);
   const renameCommittedRef = useRef(false);
   const [actionsContainer] = useState(() => {
     const container = document.createElement("div");
@@ -242,6 +247,7 @@ export function WorkspaceHeader({
 
   const workspaceActions = view === "workspace" && project !== null;
   const showGit = workspaceActions && gitStatus?.isRepository === true;
+  const detailsChatId = workspaceActions && isServerConversation ? conversation?.id : undefined;
   const presentation = collapsed ? "menu" : "toolbar";
   const closeOverflow = (): void => {
     if (menu === "overflow") dismissMenu("selection");
@@ -516,12 +522,34 @@ export function WorkspaceHeader({
             </Suspense>
           </div>
         )}
+        {detailsChatId && <span ref={setDetailsSlot} style={{ display: "contents" }} />}
         {view === "settings" ? (
           <IconButton label="Close settings" onClick={onCloseSettings}><Settings size={16} /></IconButton>
         ) : view !== "workspace" ? (
           <IconButton label="Open settings" onClick={onOpenSettings}><Settings size={16} /></IconButton>
         ) : null}
       </div>
+      {detailsChatId && detailsSlot && (
+        <Suspense fallback={null}>
+          <ChatDetails
+            key={detailsChatId}
+            headerRef={headerRef}
+            toggleSlot={detailsSlot}
+            conversationId={detailsChatId}
+            checkoutPath={checkoutPath ?? project?.name}
+            preferredEditor={preferredEditor}
+            detectedEditors={detectedEditors}
+            details={details}
+            onOpenFolder={onOpenFolder}
+            onOpenInEditor={onOpenInEditor}
+            onAddAction={onAddAction}
+            gitStatus={showGit ? gitStatus : null}
+            gitBusy={busy}
+            onOpenBranches={showGit ? openBranches : undefined}
+            onOpenPullRequest={onOpenPullRequest}
+          />
+        </Suspense>
+      )}
       {menu === "title" && ConversationActionsMenu && conversation && conversationMenu && (
         <ConversationActionsMenu
           {...conversationMenu}

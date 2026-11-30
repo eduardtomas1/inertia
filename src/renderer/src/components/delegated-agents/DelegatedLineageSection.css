@@ -1,0 +1,14 @@
+.delegated-lineage-inline {
+  margin: 0 0 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  color: var(--text);
+}
+
+.delegated-lineage-inline:empty {
+  display: none;
+}
+
+.delegated-lineage-inline > .chat-details-section {
+  padding: 4px 4px 6px;
+}

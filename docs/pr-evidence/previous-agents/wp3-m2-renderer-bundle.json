@@ -1,0 +1,49 @@
+{
+  "baseline": "269005d3",
+  "platform": "Linux x64 (Ubuntu), Node 22.23.2, the same node_modules for both builds",
+  "note": "Milestone 2 of the child agent tabs, measured by scripts/check-renderer-bundle.mjs from a build of feat/previous-agents at the baseline commit and from a build with the milestone 2 work on top. The child pane chunk is now named DelegatedAgentPane and has its own deferred budget, deferredDelegatedAgentPaneJavaScript, measured at 8,746 bytes and capped with 512 bytes of headroom; core excludes it. Re-measured after rebasing onto WP1 milestone 2 (269005d3), including the restored-tab verifier. Main first load: maximize, the descendant opener, the tab context menu wiring, the per-pane host store and focus request, the archived detail fallback, the shared conversation update builder, the hosted media preview and the details card source. Detached first load: maximize and its shortcut, the archived detail fallback, the side-panel ChatWorkspace options, the hosted media preview and the detached card source. Every other cap rises by exactly the measured delta, keeping its previous headroom; entryCss is unchanged because the tab, pane and maximize styles load with their lazy chunks.",
+  "measurements": {
+    "mainWorkbenchFirstLoadJavaScript": {
+      "baselineBytes": 1019817,
+      "baselineCapBytes": 1019908,
+      "afterBytes": 1024758,
+      "deltaFromBaselineBytes": 4941,
+      "capBytes": 1024849,
+      "capChangeBytes": 4941,
+      "withinCap": true
+    },
+    "detachedChatFirstLoadJavaScript": {
+      "baselineBytes": 897584,
+      "baselineCapBytes": 897675,
+      "afterBytes": 899536,
+      "deltaFromBaselineBytes": 1952,
+      "capBytes": 899627,
+      "capChangeBytes": 1952,
+      "withinCap": true
+    },
+    "detachedChatJavaScript": {
+      "baselineBytes": 22680,
+      "baselineCapBytes": 22737,
+      "afterBytes": 22875,
+      "deltaFromBaselineBytes": 195,
+      "capBytes": 22932,
+      "capChangeBytes": 195,
+      "withinCap": true
+    },
+    "coreJavaScript": {
+      "baselineBytes": 2870616,
+      "baselineCapBytes": 2870663,
+      "afterBytes": 2873359,
+      "deltaFromBaselineBytes": 2743,
+      "capBytes": 2873406,
+      "capChangeBytes": 2743,
+      "withinCap": true
+    },
+    "deferredDelegatedAgentPaneJavaScript": {
+      "baselineBytes": null,
+      "afterBytes": 8746,
+      "capBytes": 9258,
+      "withinCap": true
+    }
+  }
+}

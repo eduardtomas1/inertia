@@ -108,6 +108,7 @@ type WorkspaceSceneLayout = Pick<
   | "closeSurface"
   | "moveSurface"
   | "toggleWorkspaceTools"
+  | "toggleMaximized"
 >;
 
 type WorkspaceTools = ReturnType<typeof useWorkspaceTools>;
@@ -906,7 +907,7 @@ export function createWorkspaceSceneModel({
       onCreateConversationInIsolatedWorktree: () =>
         actions.createConversation(project, { kind: "isolated-worktree" }),
     } : null,
-    resizeHandle: project && toolsVisible && !globalChatActive && !sheetPanel ? {
+    resizeHandle: project && toolsVisible && !globalChatActive && !sheetPanel && !panelState.maximized ? {
       label: "Resize workspace tools",
       controls: "workspace-content",
       containerRef: workspaceBodyRef,
@@ -946,6 +947,8 @@ export function createWorkspaceSceneModel({
         onCloseSurface: layout.closeSurface,
         onMoveSurface: layout.moveSurface,
         onClosePanel: layout.toggleWorkspaceTools,
+        maximized: panelState.maximized === true,
+        onToggleMaximize: layout.toggleMaximized,
       },
       usage: {
         usage: environmentSummary.usage,
@@ -997,7 +1000,7 @@ export function createWorkspaceSceneModel({
         selectedPath: workspaceTools.historicalSelectedPath,
         wrapLines: settings.wrapDiffs,
         onSelectFile: workspaceTools.setHistoricalSelectedPath,
-        onOpenFile: workspaceTools.openTurnFile,
+        onOpenFile: workspaceTools.openHistoricalDiffFile,
         onShowCurrentChanges: workspaceTools.showCurrentChanges,
       } : null,
       changes: {

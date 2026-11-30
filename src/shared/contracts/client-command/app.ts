@@ -279,7 +279,11 @@ export const appCommandSchemas = [
     .object({
       ...requestBase,
       type: z.literal("conversation.detail.load"),
-      payload: z.object({ conversationId: z.string().uuid(), history: conversationHistoryRequestSchema.optional() }).strict(),
+      payload: z.object({
+        conversationId: z.string().uuid(),
+        history: conversationHistoryRequestSchema.optional(),
+        subscribe: z.boolean().optional(),
+      }).strict(),
     })
     .strict(),
   z.strictObject({

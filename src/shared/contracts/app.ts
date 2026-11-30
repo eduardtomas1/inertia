@@ -317,11 +317,17 @@ export interface Conversation {
  * conversation because they never contain transcript, reasoning, plan, or
  * artifact payloads.
  */
+export interface ConversationDelegatedFrom {
+  parentConversationId: string;
+}
+
 export type ConversationShell = Conversation & {
   latestTurn: ConversationLatestTurnSummary | null;
   pendingApproval: boolean;
   pendingInput: boolean;
+  pendingUserInput?: boolean;
   compaction?: ConversationCompactionState;
+  delegatedFrom?: ConversationDelegatedFrom | null;
 };
 
 export interface WorkspaceRun {
@@ -352,10 +358,23 @@ export type ArchivedConversationRef = Pick<Conversation, "id" | "projectId" | "t
   archivedAt: string;
 };
 
+export interface ArchivedDelegatedChild {
+  id: string;
+  projectId: string;
+  title: string;
+  providerId: ProviderId;
+  modelLabel: string | null;
+  createdAt: string;
+  archivedAt: string;
+  delegatedFrom: ConversationDelegatedFrom;
+  latestTurn: { status: AgentTurnStatus; startedAt: string | null; completedAt: string | null } | null;
+}
+
 export interface AppSnapshot {
   projects: Project[];
   conversations: ConversationShell[];
   archivedConversationRefs?: ArchivedConversationRef[];
+  archivedDelegatedChildren?: ArchivedDelegatedChild[];
   archivedConversationCount?: number;
   runs: WorkspaceRun[];
   providers: ProviderInfo[];

@@ -177,10 +177,10 @@
       "opencode": 586
     },
     "inertia_list_conversations": {
-      "claude": 477,
-      "codex": 373,
-      "cursorKimi": 477,
-      "opencode": 477
+      "claude": 515,
+      "codex": 411,
+      "cursorKimi": 515,
+      "opencode": 515
     },
     "inertia_inspect_conversation": {
       "claude": 410,
@@ -404,24 +404,24 @@
   },
   "totals": {
     "claude": {
-      "withBrowser": 41879,
-      "withoutBrowser": 28882,
-      "withCad": 64243
+      "withBrowser": 41917,
+      "withoutBrowser": 28920,
+      "withCad": 64281
     },
     "codex": {
-      "withBrowser": 36142,
-      "withoutBrowser": 24927,
-      "withCad": 57357
+      "withBrowser": 36180,
+      "withoutBrowser": 24965,
+      "withCad": 57395
     },
     "cursorKimi": {
-      "withBrowser": 41815,
-      "withoutBrowser": 28808,
-      "withCad": 64180
+      "withBrowser": 41853,
+      "withoutBrowser": 28846,
+      "withCad": 64218
     },
     "opencode": {
-      "withBrowser": 41803,
-      "withoutBrowser": 28806,
-      "withCad": 64167
+      "withBrowser": 41841,
+      "withoutBrowser": 28844,
+      "withCad": 64205
     }
   }
 }

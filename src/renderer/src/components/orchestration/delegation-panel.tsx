@@ -1,11 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { CornerUpLeft, ExternalLink, Send, Split, X } from "lucide-react";
+import { CornerUpLeft, ExternalLink, Send, X } from "lucide-react";
 import type { DelegatedTaskSummary } from "@shared/orchestration-delegation";
 import {
+  canRunDelegatedCommand,
   childStatusLabel,
+  delegatedCommandSucceeded,
   delegationTaskRows,
   failureText,
+  isDeliverable,
   isUndelivered,
   routeLabel,
   taskChip,
@@ -22,7 +25,7 @@ const QUIET = { reportError: false } as const;
 async function send(surface: DelegationSurface, key: string, command: DelegationCommand, refusal: string) {
   if (!surface.run) throw new Error(refusal);
   const response = await surface.run(key, command, QUIET);
-  if (response.type !== "request.result" || !response.result.kind.startsWith("delegation.")) throw new Error(refusal);
+  if (response.type !== "request.result" || !delegatedCommandSucceeded(command.type, response)) throw new Error(refusal);
   return response.result;
 }
 
@@ -36,7 +39,7 @@ function OpenChat({ surface, conversationId, label, onMissing }: {
   </button>;
 }
 
-function ChildBreadcrumb({ surface }: { surface: DelegationSurface }) {
+export function DelegatedByBreadcrumbView({ surface }: { surface: DelegationSurface }) {
   const asChild = surface.delegation?.asChild;
   const [error, setError] = useState<string | null>(null);
   if (!asChild) return null;
@@ -200,7 +203,7 @@ function TaskRow({ surface, task }: { surface: DelegationSurface; task: Delegate
     <div className="delegation-task-actions">
       <OpenChat surface={surface} conversationId={task.childConversationId} label={`Open chat for ${task.title}`}
         onMissing={setError} />
-      {surface.run && task.status === "running" && (cancel.confirming
+      {canRunDelegatedCommand(surface, "delegation.task.cancel") && task.status === "running" && (cancel.confirming
         ? <span className="delegation-confirm" role="group" aria-label={`Confirm cancelling ${task.title}`}
           onFocus={() => { cancel.focusInConfirm.current = true; }}
           onBlur={(event) => {
@@ -219,14 +222,14 @@ function TaskRow({ surface, task }: { surface: DelegationSurface; task: Delegate
           disabled={busy !== null} onClick={() => { setError(null); cancel.open(); }}>
           <X size={14} aria-hidden="true" /><span>Cancel task</span>
         </button>)}
-      {surface.run && task.resultTurnId && <FullResult surface={surface} task={task} />}
-      {surface.run && undelivered && <button type="button" className="turn-run-details-toggle" disabled={busy !== null}
+      {canRunDelegatedCommand(surface, "delegation.task.read") && task.resultTurnId && <FullResult surface={surface} task={task} />}
+      {canRunDelegatedCommand(surface, "delegation.delivery.dismiss") && undelivered && <button type="button" className="turn-run-details-toggle" disabled={busy !== null}
         aria-label={`Dismiss result of ${task.title}`}
         onClick={() => { void act("dismiss", `delegation.delivery.dismiss:${task.taskId}`, { type: "delegation.delivery.dismiss",
           payload: { parentConversationId: surface.conversationId, taskIds: [task.taskId] } }, "The result could not be dismissed."); }}>
         {busy === "dismiss" ? "Dismissing…" : "Dismiss result"}
       </button>}
-      {surface.run && wakeAdjustable(task) && <label className="delegation-wake-toggle">
+      {canRunDelegatedCommand(surface, "delegation.wake.set") && wakeAdjustable(task) && <label className="delegation-wake-toggle">
         <input type="checkbox" checked={task.wakeArmed} disabled={busy !== null} aria-describedby={titleId}
           onChange={(event) => { void act("wake", `delegation.wake.set:${task.taskId}`, { type: "delegation.wake.set",
             payload: { taskId: task.taskId, armed: event.currentTarget.checked } }, "The automatic continue could not be changed."); }} />
@@ -237,20 +240,17 @@ function TaskRow({ surface, task }: { surface: DelegationSurface; task: Delegate
   </li>;
 }
 
-function ParentPanel({ surface }: { surface: DelegationSurface }) {
-  const headingId = useId();
+export function DelegatedTasksManager({ surface }: { surface: DelegationSurface }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const tasks = delegationTaskRows(surface.delegation);
   if (tasks.length === 0) return null;
   const asParent = surface.delegation?.asParent;
-  const ready = tasks.filter(isUndelivered).length;
+  const ready = tasks.filter(isDeliverable).length;
   const resendable = tasks.some((task) => task.status !== "running" && task.resultTurnId !== null && task.delivery.state === "disposed");
-  const running = tasks.filter(({ status: taskStatus }) => taskStatus === "running").length;
   const queued = asParent?.mailbox?.phase === "queued" && asParent.mailbox.taskIds.length > 0;
   const omitted = Math.max(0, (asParent?.totalTasks ?? tasks.length) - tasks.length);
-  const counts = [running && `${running} working`, ready && `${ready} ready`].filter(Boolean).join(" · ");
   const continueWithResults = async () => {
     if (busy) return;
     setBusy(true); setError(null); setStatus(null);
@@ -263,16 +263,12 @@ function ParentPanel({ surface }: { surface: DelegationSurface }) {
     } catch (failure) { setError(failureText(failure, refusal)); }
     finally { setBusy(false); }
   };
-  return <section className="delegation-panel" aria-labelledby={headingId}>
-    <header className="delegation-panel-heading">
-      <Split size={16} aria-hidden="true" />
-      <h2 id={headingId}>Delegated work</h2>
-      {counts && <span className="delegation-panel-count">{counts}</span>}
-      {surface.run && (ready > 0 || resendable) && <button type="button" className="subtle-button delegation-continue" disabled={busy}
-        onClick={() => { void continueWithResults(); }}>
-        <Send size={14} aria-hidden="true" /><span>{busy ? "Sending…" : "Continue with results"}</span>
-      </button>}
-    </header>
+  const continueButton = canRunDelegatedCommand(surface, "delegation.delivery.send") && (ready > 0 || resendable) && <button type="button" className="subtle-button delegation-continue"
+    disabled={busy} onClick={() => { void continueWithResults(); }}>
+    <Send size={14} aria-hidden="true" /><span>{busy ? "Sending…" : "Continue with results"}</span>
+  </button>;
+  return <section className="delegation-panel is-card" aria-label="Delegated tasks">
+    {continueButton && <div className="delegation-panel-heading">{continueButton}</div>}
     {queued && <p className="delegation-panel-note">Finished results are queued to continue this chat.</p>}
     {status && <p role="status" className="delegation-panel-note">{status}</p>}
     {error && <p role="alert" className="delegation-notice">{error}</p>}
@@ -281,8 +277,4 @@ function ParentPanel({ surface }: { surface: DelegationSurface }) {
     </ul>
     {omitted > 0 && <p className="delegation-panel-note">{omitted} older {omitted === 1 ? "task is" : "tasks are"} not shown.</p>}
   </section>;
-}
-
-export function DelegationLineage({ surface }: { surface: DelegationSurface }) {
-  return <><ChildBreadcrumb surface={surface} /><ParentPanel surface={surface} /></>;
 }

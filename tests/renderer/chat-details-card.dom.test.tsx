@@ -1,0 +1,843 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useLayoutEffect, type ComponentProps } from "react";
+import type { ArchivedDelegatedChild, GitStatusSnapshot } from "../../src/shared/contracts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { WorkspaceHeader } from "../../src/renderer/src/components/WorkspaceHeader";
+import type { OpenDelegatedAgent } from "../../src/renderer/src/components/orchestration/delegated-agents-contract";
+import {
+  CHAT_DETAILS_STORAGE_KEY,
+  resetChatDetailsStateForTests,
+} from "../../src/renderer/src/components/workspace-header/details/chatDetailsState";
+import { resolveChatDetailsMode } from "../../src/renderer/src/components/workspace-header/details/chatDetailsPlacement";
+import { isChatDetailsShortcut } from "../../src/renderer/src/components/workspace-header/details/ChatDetails";
+import { conversation } from "./composer-fixtures";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PARENT, agentId, child, minutesAgo, parentShell, turn } from "./delegated-agents-fixtures";
+
+type HeaderProps = ComponentProps<typeof WorkspaceHeader>;
+
+function rendererCss(path: string): string {
+  return readFileSync(join(process.cwd(), "src/renderer/src", path), "utf8");
+}
+
+const chat = { ...conversation(PARENT), title: "Release review" };
+const otherChat = conversation("40000000-0000-4000-8000-000000000000");
+
+function props(overrides: Partial<HeaderProps> = {}): HeaderProps {
+  return {
+    project: {
+      id: "11111111-1111-4111-8111-111111111111", name: "Studio", path: "/studio",
+      normalizedPath: "/studio", repositoryIdentity: null, repositoryRoot: null,
+      repositoryRelativePath: "", groupingMode: null, gitRepositoryLimit: 64,
+      color: "#6366f1", status: "ready", createdAt: "2026-09-09T00:00:00.000Z",
+      updatedAt: "2026-09-09T00:00:00.000Z",
+    },
+    conversation: chat, view: "workspace", checkoutPath: "/home/me/pcetomas",
+    sidebarCollapsed: false, gitStatus: null, branches: [], actions: [], busy: false,
+    onOpenSidebar: vi.fn(), onOpenSettings: vi.fn(), onCloseSettings: vi.fn(),
+    onOpenFolder: vi.fn(), onRevealFolder: vi.fn(), onOpenFiles: vi.fn(),
+    onRefreshBranches: vi.fn(), onSwitchBranch: vi.fn(),
+    onCreateBranch: vi.fn(), onCreateConversationOnBranch: vi.fn(),
+    onCreateConversationInWorktree: vi.fn(), onCreateConversationInIsolatedWorktree: vi.fn(),
+    onCommit: vi.fn(), onOpenPullRequest: vi.fn(), onPull: vi.fn(), onPush: vi.fn(),
+    onRunAction: vi.fn(),
+    ...overrides,
+  };
+}
+
+function rect(left: number, top: number, width: number, height: number): DOMRect {
+  return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) } as DOMRect;
+}
+
+function frame(header: HeaderProps) {
+  return render(
+    <div className="workspace-frame">
+      <WorkspaceHeader {...header} />
+      <div className="workspace-body">
+        <div className="workspace-chat-column" style={{ "--transcript-max-width": "720px" } as React.CSSProperties}>
+          <main className="chat-workspace"><div className="message-scroll" style={{ paddingLeft: "88px" }} /></main>
+        </div>
+      </div>
+    </div>,
+  );
+}
+
+function mockLayout(columnWidth: number, columnHeight = 800, frameWidth = 1600, chatHeight = columnHeight): void {
+  vi.restoreAllMocks();
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.classList.contains("workspace-frame")) return rect(280, 0, frameWidth, 900);
+    if (this.classList.contains("workspace-header")) return rect(280, 0, columnWidth + 120, 48);
+    if (this.classList.contains("workspace-chat-column")) return rect(280, 49, columnWidth, columnHeight);
+    if (this.classList.contains("chat-workspace")) return rect(280, 49, columnWidth, chatHeight);
+    return rect(0, 0, 0, 0);
+  });
+}
+
+async function toggleButton(): Promise<HTMLElement> {
+  return screen.findByRole("button", { name: "Toggle chat details" });
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  resetChatDetailsStateForTests();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("chat details placement", () => {
+  it("docks beside a transcript that keeps its minimum width, otherwise anchors a popover", () => {
+    const lane = { padding: 88, minWidth: 640, height: 800 };
+    expect(resolveChatDetailsMode(null)).toBe("popover");
+    expect(resolveChatDetailsMode({ ...lane, width: 280 + 12 + 32 + 88 + 640 })).toBe("docked");
+    expect(resolveChatDetailsMode({ ...lane, width: 280 + 12 + 32 + 88 + 639 })).toBe("popover");
+    expect(resolveChatDetailsMode({ ...lane, width: 1600, height: 184 })).toBe("docked");
+    expect(resolveChatDetailsMode({ ...lane, width: 1600, height: 183 })).toBe("popover");
+  });
+
+  it("recognises Mod+Shift+B only with the platform modifier", () => {
+    const base = { key: "B", code: "KeyB", metaKey: false, ctrlKey: true, shiftKey: true, altKey: false, isComposing: false };
+    expect(isChatDetailsShortcut(base, false)).toBe(true);
+    expect(isChatDetailsShortcut({ ...base, key: "ü" }, false)).toBe(true);
+    expect(isChatDetailsShortcut(base, true)).toBe(false);
+    expect(isChatDetailsShortcut({ ...base, ctrlKey: false, metaKey: true }, true)).toBe(true);
+    expect(isChatDetailsShortcut({ ...base, shiftKey: false }, false)).toBe(false);
+    expect(isChatDetailsShortcut({ ...base, altKey: true }, false)).toBe(false);
+    expect(isChatDetailsShortcut({ ...base, code: "KeyN", key: "n" }, false)).toBe(false);
+  });
+});
+
+describe("chat details toggle", () => {
+  it("sits at the end of the header actions only for a saved chat in the workspace", async () => {
+    const view = render(<WorkspaceHeader {...props()} />);
+    const toggle = await toggleButton();
+    expect(toggle).toHaveClass("corner-toggle");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(toggle.querySelector(".lucide-square-menu")).not.toBeNull();
+    expect(toggle.closest("[data-chat-header-actions]")).not.toBeNull();
+    view.rerender(<WorkspaceHeader {...props({ view: "tasks" })} />);
+    expect(screen.queryByRole("button", { name: "Toggle chat details" })).toBeNull();
+    view.rerender(<WorkspaceHeader {...props({ conversation: null })} />);
+    expect(screen.queryByRole("button", { name: "Toggle chat details" })).toBeNull();
+    view.rerender(<WorkspaceHeader {...props({ isServerConversation: false })} />);
+    expect(screen.queryByRole("button", { name: "Toggle chat details" })).toBeNull();
+  });
+
+  it("opens a focused popover with the workspace and lineage, and Escape closes it back to the toggle", async () => {
+    const user = userEvent.setup();
+    const openAgent = vi.fn<OpenDelegatedAgent>();
+    const onOpenFolder = vi.fn();
+    const onOpenInEditor = vi.fn();
+    const onAddAction = vi.fn();
+    render(<WorkspaceHeader {...props({
+      preferredEditor: "vscode", onOpenFolder, onOpenInEditor, onAddAction,
+      details: { conversations: [parentShell, child(1), child(2, { latestTurn: turn("running", minutesAgo(4)) })], openAgent },
+    })} />);
+    const toggle = await toggleButton();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const card = screen.getByRole("dialog", { name: "Chat details" });
+    expect(card).toHaveAttribute("data-chat-details-placement", "popover");
+    expect(card).toHaveFocus();
+    const workspace = await within(card).findByRole("region", { name: "Workspace" });
+    expect(within(workspace).getByText("pcetomas")).toBeVisible();
+    await user.click(within(workspace).getByRole("button", { name: "Open folder" }));
+    await user.click(within(workspace).getByRole("button", { name: "Open in VS Code" }));
+    await user.click(within(workspace).getByRole("button", { name: "Add project action" }));
+    expect(onOpenFolder).toHaveBeenCalledOnce();
+    expect(onOpenInEditor).toHaveBeenCalledExactlyOnceWith("vscode");
+    expect(onAddAction).toHaveBeenCalledOnce();
+    const lineage = within(card).getByRole("region", { name: "Lineage · 1 running" });
+    await user.click(within(lineage).getByText("Agent 2"));
+    expect(openAgent).toHaveBeenCalledExactlyOnceWith(agentId(2), "panel");
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(toggle).toHaveFocus();
+  });
+
+  it("closes the popover on an outside press but not on presses inside it", async () => {
+    const user = userEvent.setup();
+    render(<><WorkspaceHeader {...props()} /><button type="button">Elsewhere</button></>);
+    await user.click(await toggleButton());
+    const card = screen.getByRole("dialog", { name: "Chat details" });
+    await user.click(await within(card).findByText("pcetomas"));
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+  });
+
+  it("keeps the popover open per chat for the session and toggles with Mod+Shift+B", async () => {
+    const user = userEvent.setup();
+    const view = render(<WorkspaceHeader {...props()} />);
+    fireEvent.keyDown(window, { key: "B", code: "KeyB", ctrlKey: true, shiftKey: true });
+    expect(await screen.findByRole("dialog", { name: "Chat details" })).toHaveFocus();
+    view.rerender(<WorkspaceHeader {...props({ conversation: otherChat })} />);
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    view.rerender(<WorkspaceHeader {...props()} />);
+    expect(await screen.findByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    const xterm = document.createElement("div");
+    xterm.className = "xterm";
+    document.body.append(xterm);
+    fireEvent.keyDown(xterm, { key: "B", code: "KeyB", ctrlKey: true, shiftKey: true });
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    xterm.remove();
+    await user.keyboard("{Control>}{Shift>}B{/Shift}{/Control}");
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    expect(window.localStorage.getItem(CHAT_DETAILS_STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe("docked chat details card", () => {
+  it("opens docked by default beside a wide chat, without taking focus, and positions against the chat column", async () => {
+    mockLayout(1200);
+    frame(props());
+    const card = await screen.findByRole("complementary", { name: "Chat details" });
+    expect(card).toHaveAttribute("data-chat-details-placement", "docked");
+    expect(card.parentElement).toHaveClass("workspace-frame");
+    expect(document.querySelector(".workspace-header > [data-chat-details-docked]")).not.toBeNull();
+    expect(card.style.top).toBe("61px");
+    expect(card.style.right).toBe("412px");
+    expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("776px");
+    expect(card).not.toHaveFocus();
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "true");
+    expect(await toggleButton()).not.toHaveAttribute("aria-expanded");
+  });
+
+  it("remembers a closed docked card per chat across remounts", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    const view = frame(props());
+    await screen.findByRole("complementary", { name: "Chat details" });
+    await user.click(await toggleButton());
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem(CHAT_DETAILS_STORAGE_KEY)!)).toEqual([PARENT]);
+    view.unmount();
+    resetChatDetailsStateForTests();
+    const next = frame(props());
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    next.rerender(
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props({ conversation: otherChat })} />
+        <div className="workspace-body"><div className="workspace-chat-column" /></div>
+      </div>,
+    );
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+    await user.click(await toggleButton());
+    await user.click(await toggleButton());
+    expect(screen.getByRole("complementary", { name: "Chat details" })).toHaveFocus();
+    expect(JSON.parse(window.localStorage.getItem(CHAT_DETAILS_STORAGE_KEY)!)).toEqual([PARENT]);
+  });
+
+  it("closes the card when opening an agent opens the side panel and narrows the chat", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    const openAgent = vi.fn<OpenDelegatedAgent>(() => {
+      mockLayout(900);
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
+    const card = await screen.findByRole("complementary", { name: "Chat details" });
+    await user.click(await within(card).findByText("Agent 1"));
+    expect(openAgent).toHaveBeenCalledExactlyOnceWith(agentId(1), "panel");
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+    act(() => {
+      mockLayout(1200);
+      document.querySelector(".workspace-frame")!.classList.remove("has-right-panel");
+    });
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+  });
+
+  it("leaves focus for the opened agent instead of returning it to the toggle when the side panel closes the card", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    const openAgent = vi.fn<OpenDelegatedAgent>(() => {
+      mockLayout(900);
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    frame(props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } }));
+    const card = await screen.findByRole("complementary", { name: "Chat details" });
+    await user.click(await within(card).findByText("Agent 1"));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
+    expect(await toggleButton()).not.toHaveFocus();
+  });
+
+  it("shows no card when a chat opens with its side panel already open, and docks it once the panel closes", async () => {
+    mockLayout(900);
+    const view = frame(props());
+    document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    view.rerender(
+      <div className="workspace-frame has-right-panel">
+        <WorkspaceHeader {...props({ conversation: otherChat })} />
+        <div className="workspace-body">
+          <div className="workspace-chat-column" style={{ "--transcript-max-width": "720px" } as React.CSSProperties}>
+            <main className="chat-workspace"><div className="message-scroll" style={{ paddingLeft: "88px" }} /></main>
+          </div>
+        </div>
+      </div>,
+    );
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    act(() => {
+      mockLayout(1200);
+      document.querySelector(".workspace-frame")!.classList.remove("has-right-panel");
+    });
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("opens the popover from the toggle, closes it when the side panel opens, and drops it when the card docks", async () => {
+    const user = userEvent.setup();
+    mockLayout(900);
+    frame(props());
+    const toggle = await toggleButton();
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toHaveAttribute("data-chat-details-placement", "popover");
+    act(() => { document.querySelector(".workspace-frame")!.classList.add("has-right-panel"); });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull());
+    act(() => { document.querySelector(".workspace-frame")!.classList.remove("has-right-panel"); });
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    await user.click(toggle);
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    act(() => {
+      mockLayout(1200);
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+    act(() => {
+      mockLayout(900);
+      window.dispatchEvent(new Event("resize"));
+    });
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("persists only a closed docked card, never an open popover", async () => {
+    const user = userEvent.setup();
+    mockLayout(900);
+    const view = frame(props());
+    await user.click(await toggleButton());
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    expect(window.localStorage.getItem(CHAT_DETAILS_STORAGE_KEY)).toBeNull();
+    view.unmount();
+    resetChatDetailsStateForTests();
+    mockLayout(900);
+    frame(props());
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    cleanup();
+    mockLayout(1200);
+    frame(props());
+    await user.click(await toggleButton());
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem(CHAT_DETAILS_STORAGE_KEY)!)).toEqual([PARENT]);
+    cleanup();
+    resetChatDetailsStateForTests();
+    mockLayout(1200);
+    frame(props());
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+  });
+  it("switches to a popover that starts closed when the chat gets too narrow, and ignores Escape while docked", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    frame(props());
+    await screen.findByRole("complementary", { name: "Chat details" });
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+    vi.restoreAllMocks();
+    mockLayout(900);
+    act(() => { window.dispatchEvent(new Event("resize")); });
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+    await user.click(await toggleButton());
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toHaveAttribute("data-chat-details-placement", "popover");
+  });
+
+  it("ends the popover above the composer so its queued actions stay reachable", async () => {
+    const user = userEvent.setup();
+    let composerTop = 600;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("composer-region")) return rect(280, composerTop, 900, 900 - composerTop);
+      if (this.classList.contains("workspace-frame")) return rect(280, 0, 1600, 900);
+      if (this.classList.contains("workspace-header")) return rect(280, 0, 1020, 48);
+      if (this.classList.contains("workspace-chat-column") || this.classList.contains("chat-workspace")) return rect(280, 49, 900, 800);
+      return rect(0, 0, 0, 0);
+    });
+    render(
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props()} />
+        <div className="workspace-body">
+          <div className="workspace-chat-column" style={{ "--transcript-max-width": "720px" } as React.CSSProperties}>
+            <main className="chat-workspace">
+              <div className="message-scroll" style={{ paddingLeft: "88px" }} />
+              <div className="composer-region" />
+            </main>
+          </div>
+        </div>
+      </div>,
+    );
+    await user.click(await toggleButton());
+    const card = screen.getByRole("dialog", { name: "Chat details" });
+    expect(card).toHaveAttribute("data-chat-details-placement", "popover");
+    expect(card.style.top).toBe("56px");
+    expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("536px");
+    composerTop = 420;
+    act(() => { window.dispatchEvent(new Event("resize")); });
+    expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("356px");
+    composerTop = 60;
+    act(() => { window.dispatchEvent(new Event("resize")); });
+    expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("0px");
+  });
+
+  it("ends the popover above the primary chat's composer in split view", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("composer-region")) return rect(0, 310, 720, 490);
+      if (this.classList.contains("workspace-frame")) return rect(0, 0, 1440, 800);
+      if (this.classList.contains("workspace-header")) return rect(0, 0, 1200, 48);
+      if (this.classList.contains("conversation-pane-chat") || this.classList.contains("chat-workspace")) return rect(0, 48, 720, 390);
+      return rect(0, 0, 0, 0);
+    });
+    render(
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props()} />
+        <div className="workspace-body">
+          <main className="conversation-split-view">
+            <section className="conversation-split-pane is-primary-position" id="primary-conversation-pane">
+              <div className="conversation-split-content">
+                <div className="conversation-pane-workspace" data-pane-owner="primary">
+                  <div className="conversation-pane-chat">
+                    <main className="chat-workspace">
+                      <div className="message-scroll" />
+                      <div className="composer-region" />
+                    </main>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </main>
+        </div>
+      </div>,
+    );
+    await user.click(await toggleButton());
+    const card = screen.getByRole("dialog", { name: "Chat details" });
+    expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("246px");
+  });
+});
+
+function gitStatus(overrides: Partial<GitStatusSnapshot> = {}): GitStatusSnapshot {
+  return {
+    isRepository: true, root: "/home/me/pcetomas", branch: "feat/previous-agents", upstream: "origin/feat/previous-agents",
+    ahead: 0, behind: 0, hasRemote: true,
+    pullRequest: { available: true, remoteName: "origin", forge: "github", unavailableReason: null },
+    files: [], insertions: 0, deletions: 0, ...overrides,
+  };
+}
+
+describe("version control section", () => {
+  it("shows the branch with its sync state and reuses the branch menu and the pull request action", async () => {
+    const user = userEvent.setup();
+    const onRefreshBranches = vi.fn();
+    const onOpenPullRequest = vi.fn();
+    const view = render(<WorkspaceHeader {...props({ gitStatus: gitStatus({ ahead: 2, behind: 1 }), onRefreshBranches, onOpenPullRequest })} />);
+    await user.click(await toggleButton());
+    const section = await screen.findByRole("region", { name: "Version control" });
+    const branch = within(section).getByRole("button", { name: "Branch feat/previous-agents" });
+    expect(branch).toHaveTextContent("↑2 ↓1");
+    const pullRequest = within(section).getByRole("button", { name: "Pull request" });
+    expect(pullRequest).toHaveAttribute("aria-disabled", "true");
+    expect(pullRequest).toHaveAccessibleDescription("Reconcile this diverged branch before creating a pull request.");
+    await user.click(pullRequest);
+    expect(onOpenPullRequest).not.toHaveBeenCalled();
+    await user.click(branch);
+    expect(onRefreshBranches).toHaveBeenCalledOnce();
+    view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus(), onRefreshBranches, onOpenPullRequest })} />);
+    const upToDate = within(section).getByRole("button", { name: "Branch feat/previous-agents" });
+    expect(upToDate.querySelector(".chat-details-row-trailing")).toBeNull();
+    expect(upToDate).toHaveAccessibleDescription("Up to date with last fetch · Switch or create a branch");
+    await user.click(within(section).getByRole("button", { name: "Pull request" }));
+    expect(onOpenPullRequest).toHaveBeenCalledOnce();
+  });
+
+  it("names a detached head, hides the pull request row without a supported forge and leaves non-repositories out", async () => {
+    const user = userEvent.setup();
+    const view = render(<WorkspaceHeader {...props({ gitStatus: gitStatus({ branch: null, upstream: null,
+      pullRequest: { available: false, remoteName: "origin", forge: null, unavailableReason: "unsupported-forge" } }) })} />);
+    await user.click(await toggleButton());
+    const section = await screen.findByRole("region", { name: "Version control" });
+    const detached = within(section).getByRole("button", { name: "Branch Detached HEAD" });
+    expect(detached.querySelector(".chat-details-row-label")).toHaveTextContent("Detached HEAD");
+    expect(detached.querySelector(".chat-details-row-trailing")).toBeNull();
+    expect(within(section).queryByRole("button", { name: "Pull request" })).toBeNull();
+    view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus({ isRepository: false }) })} />);
+    expect(screen.queryByRole("region", { name: "Version control" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Workspace" })).toBeInTheDocument();
+  });
+});
+
+describe("chat details review fixes", () => {
+  it("returns focus to the toggle when Mod+Shift+B or a narrowing resize closes the card with focus inside", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props()} />);
+    const toggle = await toggleButton();
+    await user.keyboard("{Control>}{Shift>}B{/Shift}{/Control}");
+    expect(await screen.findByRole("dialog", { name: "Chat details" })).toHaveFocus();
+    await user.keyboard("{Control>}{Shift>}B{/Shift}{/Control}");
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    expect(toggle).toHaveFocus();
+    cleanup();
+
+    mockLayout(1200);
+    frame(props());
+    const card = await screen.findByRole("complementary", { name: "Chat details" });
+    within(card).getByRole("button", { name: "Open folder" }).focus();
+    fireEvent.keyDown(window, { key: "B", code: "KeyB", ctrlKey: true, shiftKey: true });
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    expect(await toggleButton()).toHaveFocus();
+    fireEvent.keyDown(window, { key: "B", code: "KeyB", ctrlKey: true, shiftKey: true });
+    within(await screen.findByRole("complementary", { name: "Chat details" })).getByRole("button", { name: "Open folder" }).focus();
+    act(() => {
+      mockLayout(900);
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    expect(await toggleButton()).toHaveFocus();
+  });
+
+  it("leaves focus where the user moved it when the card closes afterwards", async () => {
+    mockLayout(1200);
+    render(<>
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props()} />
+        <div className="workspace-body"><div className="workspace-chat-column"><main className="chat-workspace" /></div></div>
+      </div>
+      <button type="button">Composer</button>
+    </>);
+    const card = await screen.findByRole("complementary", { name: "Chat details" });
+    within(card).getByRole("button", { name: "Open folder" }).focus();
+    screen.getByRole("button", { name: "Composer" }).focus();
+    fireEvent.keyDown(window, { key: "B", code: "KeyB", ctrlKey: true, shiftKey: true });
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Composer" })).toHaveFocus();
+  });
+
+  it("renders the card in the workspace frame, outside the header stacking context, with a docked marker in the header", async () => {
+    const user = userEvent.setup();
+    mockLayout(900);
+    frame(props());
+    await user.click(await toggleButton());
+    const popover = screen.getByRole("dialog", { name: "Chat details" });
+    expect(popover.parentElement).toHaveClass("workspace-frame");
+    expect(popover.closest(".workspace-header")).toBeNull();
+    expect(popover.style.top).toBe("56px");
+    expect(document.querySelector("[data-chat-details-docked]")).toBeNull();
+    const css = rendererCss("components/workspace-header/details/ChatDetailsCard.css");
+    const zIndex = Number(/\.chat-details-card \{[^}]*z-index: (?<z>\d+);/u.exec(css)?.groups?.z);
+    const styles = rendererCss("styles.css");
+    const sheet = Number(/\.workspace-body > \.workspace-panel\.is-sheet \{\s*position: absolute;\s*z-index: (?<z>\d+);/u.exec(styles)?.groups?.z);
+    const corner = Number(/\.workspace-corner-controls \{[^}]*z-index: (?<z>\d+);/u.exec(styles)?.groups?.z);
+    expect(sheet).toBeGreaterThan(0);
+    expect(zIndex).toBeGreaterThan(sheet);
+    expect(zIndex).toBeLessThan(corner);
+    expect(css).toContain(".workspace-header:has(> [data-chat-details-docked]) ~ .workspace-body");
+  });
+
+  it("measures the chat above the terminal dock for the docked floor and height", async () => {
+    mockLayout(1200, 440, 1600, 180);
+    const view = frame(props());
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    view.unmount();
+    mockLayout(1200, 800, 1600, 600);
+    frame(props());
+    const card = await screen.findByRole("complementary", { name: "Chat details" });
+    expect(card.style.getPropertyValue("--chat-details-max-height")).toBe("576px");
+  });
+
+  it("re-measures the transcript padding when the chat mounts inside an existing column", async () => {
+    mockLayout(1000);
+    render(
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props()} />
+        <div className="workspace-body"><div className="workspace-chat-column" style={{ "--transcript-max-width": "720px" } as React.CSSProperties}>
+          <div className="conversation-detail-state" />
+        </div></div>
+      </div>,
+    );
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+    const column = document.querySelector(".workspace-chat-column")!;
+    await act(async () => {
+      column.innerHTML = '<main class="chat-workspace"><div class="message-scroll" style="padding-left: 88px"></div></main>';
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull());
+  });
+
+  it("picks up a docked card closed in another window", async () => {
+    mockLayout(1200);
+    frame(props());
+    await screen.findByRole("complementary", { name: "Chat details" });
+    act(() => {
+      window.localStorage.setItem(CHAT_DETAILS_STORAGE_KEY, JSON.stringify([PARENT]));
+      window.dispatchEvent(new StorageEvent("storage", { key: CHAT_DETAILS_STORAGE_KEY }));
+    });
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    act(() => {
+      window.localStorage.removeItem(CHAT_DETAILS_STORAGE_KEY);
+      window.dispatchEvent(new StorageEvent("storage", { key: CHAT_DETAILS_STORAGE_KEY }));
+    });
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+  });
+
+  it("names a root checkout by its path", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props({ checkoutPath: "/" })} />);
+    await user.click(await toggleButton());
+    expect(await within(screen.getByRole("dialog")).findByText("/")).toBeInTheDocument();
+  });
+
+  it("fades the card's scroll edges only while there is more to scroll", () => {
+    const css = rendererCss("components/workspace-header/details/ChatDetailsCard.css");
+    expect(css).toMatch(/@property --chat-details-fade-top \{[^}]*initial-value: 0px;/u);
+    expect(css).toMatch(/@property --chat-details-fade-bottom \{[^}]*initial-value: 0px;/u);
+    expect(css).toContain("animation-timeline: scroll(self), scroll(self);");
+    expect(css).toContain("animation-range: 0 16px, calc(100% - 16px) 100%;");
+    expect(css).toMatch(/@keyframes chat-details-fade-bottom \{\s*from \{\s*--chat-details-fade-bottom: 16px;/u);
+  });
+});
+
+describe("milestone 2 review fixes for the card", () => {
+  it("lifts the header above the card while one of its menus is open, and keeps both under the corner controls", () => {
+    const css = rendererCss("components/workspace-header/details/ChatDetailsCard.css");
+    const styles = rendererCss("styles.css");
+    const raised = Number(/\.workspace-header:has\(\.header-popover:not\(\[hidden\]\)\) \{\s*z-index: (?<z>\d+);/u.exec(css)?.groups?.z);
+    const card = Number(/\.chat-details-card \{[^}]*z-index: (?<z>\d+);/u.exec(css)?.groups?.z);
+    const corner = Number(/\.workspace-corner-controls \{[^}]*z-index: (?<z>\d+);/u.exec(styles)?.groups?.z);
+    expect(raised).toBeGreaterThan(card);
+    expect(raised).toBeLessThan(corner);
+  });
+
+  it("brings the docked card back when the right panel closes with only the popover open", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    frame(props());
+    await user.click(await toggleButton());
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+    act(() => {
+      mockLayout(900);
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    await user.click(await toggleButton());
+    expect(await screen.findByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    act(() => {
+      mockLayout(1200);
+      document.querySelector(".workspace-frame")!.classList.remove("has-right-panel");
+    });
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+    expect(window.localStorage.getItem(CHAT_DETAILS_STORAGE_KEY)).toBeNull();
+  });
+
+  it("shows no card when it would have no section", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props({ checkoutPath: " ", project: { ...props().project!, name: " " }, gitStatus: null, details: null })} />);
+    await user.click(await toggleButton());
+    expect(await toggleButton()).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+  });
+});
+
+describe("re-check fixes for the card", () => {
+  it("brings the docked card back when the corner button closes the right panel under an open popover", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    render(
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props()} />
+        <button type="button" data-right-panel-toggle onClick={() => {
+          mockLayout(1200);
+          document.querySelector(".workspace-frame")!.classList.remove("has-right-panel");
+        }}>Toggle right panel</button>
+        <div className="workspace-body"><div className="workspace-chat-column"><main className="chat-workspace" /></div></div>
+      </div>,
+    );
+    await user.click(await toggleButton());
+    act(() => {
+      mockLayout(900);
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    await user.click(await toggleButton());
+    expect(await screen.findByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Toggle right panel" }));
+    expect(await screen.findByRole("complementary", { name: "Chat details" })).toBeInTheDocument();
+  });
+
+  it("does not restore the docked card when a later, separate press closes the panel", async () => {
+    const user = userEvent.setup();
+    mockLayout(1200);
+    render(
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props()} />
+        <button type="button">Elsewhere</button>
+        <div className="workspace-body"><div className="workspace-chat-column"><main className="chat-workspace" /></div></div>
+      </div>,
+    );
+    await user.click(await toggleButton());
+    act(() => {
+      mockLayout(900);
+      document.querySelector(".workspace-frame")!.classList.add("has-right-panel");
+    });
+    await user.click(await toggleButton());
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    act(() => {
+      mockLayout(1200);
+      document.querySelector(".workspace-frame")!.classList.remove("has-right-panel");
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull());
+    expect(screen.queryByRole("complementary", { name: "Chat details" })).toBeNull();
+  });
+
+  it("shows a refused agent open in the card", async () => {
+    const user = userEvent.setup();
+    const openAgent = vi.fn(() => false);
+    render(<WorkspaceHeader {...props({ details: { conversations: [parentShell, child(1, { latestTurn: turn("running", minutesAgo(3)) })], openAgent } })} />);
+    await user.click(await toggleButton());
+    await user.click(await within(screen.getByRole("dialog")).findByText("Agent 1"));
+    expect(openAgent).toHaveBeenCalledExactlyOnceWith(agentId(1), "panel");
+    expect(screen.getByRole("alert")).toHaveTextContent("That agent's chat could not be opened.");
+  });
+
+  it("closes an open header menu when the window loses focus", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props({ gitStatus: gitStatus() })} />);
+    await user.click(await screen.findByRole("button", { name: "Choose where to open" }));
+    expect(document.querySelector(".workspace-header .header-popover:not([hidden])")).not.toBeNull();
+    act(() => { window.dispatchEvent(new Event("blur")); });
+    expect(document.querySelector(".workspace-header .header-popover:not([hidden])")).toBeNull();
+  });
+});
+
+describe("chat switch layout", () => {
+  it("keeps the docked marker in the same commit that swaps the chat, so the transcript never measures an unshifted lane", async () => {
+    mockLayout(1200);
+    const seen: { chat: string; docked: boolean }[] = [];
+    function Probe({ chat }: { chat: string }) {
+      useLayoutEffect(() => {
+        seen.push({ chat, docked: document.querySelector(".workspace-header > [data-chat-details-docked]") !== null });
+      });
+      return <main className="chat-workspace" />;
+    }
+    const tree = (chatValue: typeof chat) => (
+      <div className="workspace-frame">
+        <WorkspaceHeader {...props({ conversation: chatValue })} />
+        <div className="workspace-body"><div className="workspace-chat-column"><Probe chat={chatValue.id} /></div></div>
+      </div>
+    );
+    const view = render(tree(chat));
+    await screen.findByRole("complementary", { name: "Chat details" });
+    seen.length = 0;
+    view.rerender(tree(otherChat));
+    expect(seen[0]).toEqual({ chat: otherChat.id, docked: true });
+    await screen.findByRole("complementary", { name: "Chat details" });
+    seen.length = 0;
+    view.rerender(tree(chat));
+    expect(seen[0]).toEqual({ chat: chat.id, docked: true });
+  });
+});
+
+describe("archived delegated children", () => {
+  function archived(index: number, overrides: Partial<ArchivedDelegatedChild> = {}): ArchivedDelegatedChild {
+    return {
+      id: agentId(index), projectId: chat.projectId, title: `Agent ${index}`, providerId: "codex", modelLabel: "gpt-test",
+      createdAt: minutesAgo(1000 - index), archivedAt: minutesAgo(1), delegatedFrom: { parentConversationId: PARENT },
+      latestTurn: { status: "completed", startedAt: minutesAgo(30), completedAt: minutesAgo(17) }, ...overrides,
+    };
+  }
+
+  it("keeps an archived child under Previous agents, ordered and counted, through archive and restore with the card open", async () => {
+    const user = userEvent.setup();
+    const openAgent = vi.fn<OpenDelegatedAgent>();
+    const header = (conversations: ReturnType<typeof child>[], archivedChildren: ArchivedDelegatedChild[]) =>
+      <WorkspaceHeader {...props({ details: { conversations: [parentShell, ...conversations], openAgent, archivedChildren } })} />;
+    const view = render(header([child(1), child(2), child(3)], []));
+    await user.click(await toggleButton());
+    const previous = await screen.findByRole("button", { name: /Previous agents/u });
+    expect(previous).toHaveTextContent("3");
+    await user.click(previous);
+    const titles = () => within(screen.getByRole("list", { name: "Previous agents" })).getAllByRole("button")
+      .map((button) => button.querySelector(".delegated-agent-title")!.textContent);
+    expect(titles()).toEqual(["Agent 3", "Agent 2", "Agent 1"]);
+
+    view.rerender(header([child(1), child(3)], [archived(2)]));
+    expect(titles()).toEqual(["Agent 3", "Agent 2", "Agent 1"]);
+    const archivedRow = screen.getByText("Agent 2").closest("button")!;
+    expect(archivedRow).toHaveAttribute("data-agent-status", "completed");
+    expect(archivedRow.querySelector(".delegated-agent-trailing")).toHaveTextContent("13m");
+    expect(screen.queryByRole("button", { name: "Stop Agent 2" })).toBeNull();
+    await user.click(archivedRow);
+    expect(openAgent).toHaveBeenLastCalledWith(agentId(2), "panel");
+
+    view.rerender(header([child(1), child(2), child(3)], [archived(2)]));
+    expect(titles()).toEqual(["Agent 3", "Agent 2", "Agent 1"]);
+    view.rerender(header([child(1), child(2), child(3)], []));
+    expect(titles()).toEqual(["Agent 3", "Agent 2", "Agent 1"]);
+  });
+
+  it("opens an archived child only in the side panel and explains why the main view is unavailable", async () => {
+    const user = userEvent.setup();
+    const openAgent = vi.fn<OpenDelegatedAgent>();
+    const reason = "Open this chat in the main window to open its agents in the side panel.";
+    const view = render(<WorkspaceHeader {...props({ details: { conversations: [parentShell], openAgent, archivedChildren: [archived(2)] } })} />);
+    await user.click(await toggleButton());
+    await user.click(await screen.findByRole("button", { name: /Previous agents/u }));
+    const row = () => screen.getByText("Agent 2").closest("button")!;
+    fireEvent.click(row(), { ctrlKey: true });
+    fireEvent(row(), new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    expect(openAgent.mock.calls).toEqual([[agentId(2), "panel"], [agentId(2), "panel"]]);
+    fireEvent.contextMenu(row());
+    const main = within(screen.getByRole("menu")).getByRole("menuitem", { name: /Open in main view/u });
+    expect(main).toHaveAttribute("aria-disabled", "true");
+    expect(main).toHaveAccessibleDescription("Archived chats open read-only in the side panel.");
+    fireEvent.click(main);
+    expect(openAgent).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    view.rerender(<WorkspaceHeader {...props({ details: { conversations: [parentShell], openAgent, archivedChildren: [archived(2)], panelUnavailableReason: reason } })} />);
+    expect(row()).toHaveAttribute("aria-disabled", "true");
+    expect(row()).toHaveAccessibleDescription(reason);
+    fireEvent.click(row(), { ctrlKey: true });
+    expect(openAgent).toHaveBeenCalledTimes(2);
+  });
+
+  it("never lists an archived child as active and ignores other parents' archived children", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props({ details: { conversations: [parentShell], openAgent: vi.fn(),
+      archivedChildren: [
+        archived(4, { latestTurn: { status: "running", startedAt: minutesAgo(5), completedAt: null } }),
+        archived(5, { latestTurn: null }),
+        archived(6, { delegatedFrom: { parentConversationId: "50000000-0000-4000-8000-000000000000" } }),
+      ] } })} />);
+    await user.click(await toggleButton());
+    const card = await screen.findByRole("dialog", { name: "Chat details" });
+    expect(within(card).queryByRole("list", { name: "Active agents" })).toBeNull();
+    const previous = await within(card).findByRole("button", { name: /Previous agents/u });
+    expect(previous).toHaveTextContent("2");
+    await user.click(previous);
+    expect(screen.getByText("Agent 4").closest("button")).toHaveAttribute("data-agent-status", "stopped");
+    expect(screen.getByText("Agent 5").closest("button")).toHaveAttribute("data-agent-status", "idle");
+    expect(screen.queryByText("Agent 6")).toBeNull();
+  });
+});

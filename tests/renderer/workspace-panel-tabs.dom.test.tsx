@@ -7,6 +7,7 @@ vi.mock("../../src/renderer/src/components/lazySurfaceLoaders", () => ({
 }));
 
 import { WorkspacePanel, type WorkspacePanelTab } from "../../src/renderer/src/components/WorkspacePanel";
+import type { WorkspacePanelSurface } from "../../src/renderer/src/components/workspacePanelTypes";
 import {
   activateRightPanelSurface,
   CLOSE_ACTIVE_PANEL_SURFACE_EVENT,
@@ -25,7 +26,7 @@ function Host({
   unavailable = {},
 }: {
   initial: RightPanelState;
-  onMove?: (surface: WorkspacePanelTab, toIndex: number) => void;
+  onMove?: (surface: WorkspacePanelSurface, toIndex: number) => void;
   unavailable?: Partial<Record<WorkspacePanelTab, string>>;
 }): React.JSX.Element {
   const [state, setState] = useState(initial);

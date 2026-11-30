@@ -17,6 +17,7 @@ import type { CommandWithoutId } from "../../lib/runtimeCommands";
 import { rootGitMutationScope } from "../../utils/workspaceGit";
 import { loadCommitDialog } from "../lazySurfaceLoaders";
 import { WorkspaceHeader, type HeaderConversationMenu } from "../WorkspaceHeader";
+import type { ChatDetailsSource } from "../workspace-header/details/chatDetailsTypes";
 import type { WorkspaceToolScene } from "../WorkspaceScene";
 import { PanelLayoutControls } from "../workspace-header/PanelLayoutControls";
 import { DetachedWindowActions, type DetachedWindowActionsProps } from "./DetachedWindowChrome";
@@ -52,6 +53,7 @@ export interface DetachedChatHeaderProps extends DetachedWindowActionsProps {
   openProjectPath: (request: Parameters<typeof window.inertia.openProjectPath>[0]) => void;
   setActionError: (message: string | null) => void;
   onCornerControlsWidthChange: (width: number) => void;
+  details?: ChatDetailsSource | null;
 }
 
 export function DetachedChatHeader({
@@ -70,6 +72,7 @@ export function DetachedChatHeader({
   openProjectPath,
   setActionError,
   onCornerControlsWidthChange,
+  details = null,
   ...windowActions
 }: DetachedChatHeaderProps): React.JSX.Element {
   const [commitDialogOpen, setCommitDialogOpen] = useState(false);
@@ -134,6 +137,7 @@ export function DetachedChatHeader({
       <WorkspaceHeader
         project={project}
         conversation={conversation}
+        details={details}
         view="workspace"
         sidebarCollapsed={false}
         gitStatus={gitStatus}

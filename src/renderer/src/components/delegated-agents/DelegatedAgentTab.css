@@ -1,0 +1,67 @@
+.workspace-panel.is-stacked {
+  position: relative;
+}
+
+.panel-tab.is-delegated-agent {
+  min-width: calc-size(max-content, min(size, 144px));
+  max-width: 144px;
+}
+
+.panel-tab.is-delegated-agent:is(.is-active, .active) {
+  min-width: 0;
+  max-width: min(144px, 100%);
+}
+
+.delegated-agent-tab-icon {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  transition: opacity var(--dur-fast) var(--ease-fade);
+}
+
+.panel-tab:is(:hover, :has(:focus-visible)) > [role="tab"] > .delegated-agent-tab-icon {
+  opacity: 0;
+}
+
+.panel-tab[data-compact] > [role="tab"] > .delegated-agent-tab-icon {
+  display: none;
+}
+
+.delegated-agent-tab-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-muted) 45%, var(--surface));
+  box-shadow: 0 0 0 1.5px var(--surface);
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-fade);
+}
+
+.delegated-agent-tab-dot:is([data-agent-status="running"], [data-agent-status="waiting"]) {
+  background: var(--status-working);
+}
+
+.delegated-agent-tab-dot[data-waiting-for="approval"] {
+  background: var(--status-approval);
+}
+
+.delegated-agent-tab-dot[data-waiting-for="input"] {
+  background: var(--status-input);
+}
+
+.delegated-agent-tab-dot[data-agent-status="completed"] {
+  background: var(--status-completed);
+}
+
+.delegated-agent-tab-dot[data-agent-status="failed"] {
+  background: var(--status-failed);
+}
+
+@media (forced-colors: active) {
+  .delegated-agent-tab-dot {
+    background: CanvasText;
+  }
+}

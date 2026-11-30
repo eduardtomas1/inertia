@@ -10,7 +10,7 @@ import {
   clearDelegatedCompletionCardState,
   DelegatedCompletionCard,
 } from "../../src/renderer/src/components/orchestration/delegated-completion-card";
-import { DelegationLineage } from "../../src/renderer/src/components/orchestration/delegation-panel";
+import { DelegatedTasksManager } from "../../src/renderer/src/components/orchestration/delegation-panel";
 import type { DelegationCommandRunner } from "../../src/renderer/src/components/orchestration/delegation-model";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import { ForkHistoryView } from "../../src/renderer/src/components/orchestration/fork-history-view";
@@ -247,7 +247,7 @@ describe("orchestration UI fixes (Bugs #1-#10)", () => {
   it("Bug #3: resets cancel confirmation and restores focus to the row when task leaves running, and keeps confirmation open on cancel error", async () => {
     const run = vi.fn<DelegationCommandRunner>();
     const renderPanel = (tasks: ReturnType<typeof summary>[]) => (
-      <DelegationLineage surface={{
+      <DelegatedTasksManager surface={{
         conversationId: PARENT_ID,
         delegation: parentDelegation(tasks),
         conversations: undefined,
@@ -439,7 +439,7 @@ describe("orchestration UI fixes (Bugs #1-#10)", () => {
 
     const taskV1 = finished(1, { resultTurnId: "turn-old" });
     const renderPanel = (task: typeof taskV1) => (
-      <DelegationLineage surface={{
+      <DelegatedTasksManager surface={{
         conversationId: PARENT_ID,
         delegation: parentDelegation([task]),
         conversations: undefined,

@@ -1,0 +1,28 @@
+.workspace-panel-maximize.icon-button {
+  flex: 0 0 auto;
+}
+
+.workspace-body > .workspace-panel.is-inline.is-maximized {
+  left: 0;
+  width: auto;
+  box-shadow: none;
+}
+
+.workspace-frame:has(> .workspace-body > .workspace-panel.is-inline.is-maximized:not([hidden])) > .workspace-header,
+.workspace-body:has(> .workspace-panel.is-inline.is-maximized:not([hidden])) > :is(.workspace-chat-column, .watcher-dock, .watcher-dock-scrim, .watcher-dock-resize-handle) {
+  visibility: hidden;
+}
+
+.workspace-frame:has(> .workspace-body > .workspace-panel.is-inline.is-maximized:not([hidden])) > .status-overlay-stack {
+  right: 12px;
+  width: min(440px, calc(100% - 24px));
+}
+
+.conversation-pane-workspace > .workspace-panel.is-maximized:not([hidden]) {
+  height: auto;
+  flex: 1 1 auto;
+}
+
+.conversation-pane-workspace:has(> .workspace-panel.is-maximized:not([hidden])) > :is(.conversation-pane-chat, .watcher-dock, .watcher-dock-scrim, .watcher-dock-resize-handle, .workspace-tools-resize-handle) {
+  display: none;
+}

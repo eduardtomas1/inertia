@@ -2,6 +2,29 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.89 — 2026-12-01
+
+Delegated agents now sit next to the chat's own subagents, stay out of the
+chat list, and the Cite comment box opens where you cited.
+
+### Fixes
+
+- The comment box for a citation opened at the far left of the window, over
+  the chat list, squashed into a thin bar with its text box and buttons
+  spilling out underneath. It now opens at full size just below the text you
+  cited, inside the conversation.
+- A chat started by an agent's delegated task could show up in the chat list
+  for a moment while it was being set up, and for longer when it got its own
+  worktree. It is now linked to its parent from the moment it exists, so it
+  only ever appears under that chat's **Previous agents**.
+
+### Agents and subagents
+
+- A turn's subagent summary in the conversation now lists delegated tasks
+  alongside the provider's own subagents, so "spawn an Opus and a Sol" shows
+  **2 subagents** with both rows: name, model and effort, status and how long
+  each ran. Click a delegated row to open its chat beside the conversation.
+
 ## 0.0.88 — 2026-11-30
 
 A fix for installs that showed no projects or chats after updating, agents that

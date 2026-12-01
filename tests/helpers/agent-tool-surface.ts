@@ -35,6 +35,7 @@ import type { RuntimeMutationEvent } from "../../src/shared/contracts";
 import { ConversationContextRequestCoordinator } from "../../src/server/runtime/conversation-context-request-coordinator";
 import type { AccessMode } from "../../src/shared/contracts";
 import { removeTemporaryDirectory } from "./temporary-directory";
+import { storeConversationCreation } from "../support/store-conversation-creation";
 
 export interface SurfaceRuntimeOptions {
   browser?: RuntimeAgentBrowserBroker;
@@ -154,12 +155,7 @@ export async function createSurfaceRuntime(options: SurfaceRuntimeOptions = {}) 
       validateSelection: (selection: unknown) => selection,
       readiness: async () => null,
     } as never,
-    creation: {
-      create: async (payload: Parameters<RuntimeStore["createConversation"]>[2] & {
-        projectId: string;
-        title: string;
-      }) => store.createConversation(payload.projectId, payload.title, { ...payload, activate: false }),
-    } as never,
+    creation: storeConversationCreation(store) as never,
     turns: turns as never,
     providerTerminalResumes: {
       isActive: () => false,

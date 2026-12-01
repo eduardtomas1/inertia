@@ -218,7 +218,12 @@ export class ScratchWorkspace {
     }
   }
 
-  async createConversation(projectId: string, title: string, options: NewConversationOptions): Promise<Conversation> {
+  async createConversation(
+    projectId: string,
+    title: string,
+    options: NewConversationOptions,
+    inserted?: (conversation: Conversation) => void,
+  ): Promise<Conversation> {
     const project = await this.ensureProject();
     if (project.id !== projectId) throw new RuntimeRequestError("The chat's managed workspace changed.");
     const root = this.store.projectPath(project.id);
@@ -229,7 +234,14 @@ export class ScratchWorkspace {
     }
     const { folder, claimed } = this.claimFolder(project.id, root, id, title);
     try {
-      return this.store.createConversation(project.id, title, { ...options, id, branch: null, worktreePath: folder });
+      const conversation = this.store.createConversation(project.id, title, { ...options, id, branch: null, worktreePath: folder });
+      try {
+        inserted?.(conversation);
+      } catch (error) {
+        this.store.deleteConversation(conversation.id);
+        throw error;
+      }
+      return conversation;
     } catch (error) {
       releaseClaimedFolder(folder, claimed);
       throw error;

@@ -98,13 +98,22 @@ export class ConversationCreationService {
     projectId: string,
     title: string,
     options: NewConversationOptions,
+    inserted?: (conversation: Conversation) => void,
   ): Conversation {
-    return this.dependencies.store.createConversation(projectId, title, options);
+    const conversation = this.dependencies.store.createConversation(projectId, title, options);
+    try {
+      inserted?.(conversation);
+    } catch (error) {
+      this.dependencies.store.deleteConversation(conversation.id);
+      throw error;
+    }
+    return conversation;
   }
 
   async create(
     payload: ConversationCreatePayload,
     requestId: string,
+    inserted?: (conversation: Conversation) => void,
   ): Promise<Conversation> {
     if (payload.accessMode === undefined) {
       const accessMode = this.dependencies.store.project(payload.projectId).preferences?.defaultAccessMode;
@@ -118,6 +127,7 @@ export class ConversationCreationService {
       return new ScratchWorkspace(this.dependencies.store, this.dependencies.dataDirectory).createConversation(
         payload.projectId, payload.title,
         { ...payload, id: payload.draftConversationId, providerId, modelSelection: selection },
+        inserted,
       );
     }
     if (payload.useWorktree === undefined && !payload.worktreePath && !payload.branch) {
@@ -173,6 +183,7 @@ export class ConversationCreationService {
           branch: status.branch,
           worktreePath: status.root,
         },
+        inserted,
       );
     }
 
@@ -206,6 +217,7 @@ export class ConversationCreationService {
         branch: projectStatus?.branch ?? null,
         worktreePath: null,
       },
+      inserted,
     );
     if (!payload.useWorktree) return conversation;
 

@@ -26,6 +26,7 @@ import {
   SEARCH_MESSAGES_TOOL_NAME,
 } from "../../src/server/runtime/managed-extended-tools";
 import { registerPendingInteraction } from "../../src/server/runtime/pending-interaction-registry";
+import { storeConversationCreation } from "../support/store-conversation-creation";
 
 const roots: string[] = [];
 
@@ -294,15 +295,7 @@ async function setup(options: SetupOptions = {}) {
     store,
     providers: providers as never,
     backendProfileController: backendProfileController as never,
-    creation: {
-      create: async (payload: Parameters<RuntimeStore["createConversation"]>[2] & {
-        projectId: string;
-        title: string;
-      }) => store.createConversation(payload.projectId, payload.title, {
-        ...payload,
-        activate: false,
-      }),
-    } as never,
+    creation: storeConversationCreation(store) as never,
     turns: turns as never,
     providerTerminalResumes,
     contextRequests,

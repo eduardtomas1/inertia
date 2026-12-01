@@ -11,6 +11,7 @@ import { RuntimeRequestError } from "../../src/server/runtime-errors";
 import { AgentThreadManager } from "../../src/server/runtime/agent-thread-manager";
 import { ConversationContextRequestCoordinator } from "../../src/server/runtime/conversation-context-request-coordinator";
 import { reconcileQueueOnBoot } from "../../src/server/runtime/queue-boot-reconciliation";
+import { storeConversationCreation } from "../support/store-conversation-creation";
 
 const roots: string[] = [];
 
@@ -176,10 +177,7 @@ async function setup(options: { orchestrated?: boolean } = {}) {
       validateSelection: (selection: typeof source.modelSelection) => selection,
       readiness: async () => null,
     } as never,
-    creation: {
-      create: async (payload: Parameters<RuntimeStore["createConversation"]>[2] & { projectId: string; title: string }) =>
-        store.createConversation(payload.projectId, payload.title, { ...payload, activate: false }),
-    } as never,
+    creation: storeConversationCreation(store) as never,
     turns: turns as never,
     providerTerminalResumes: { isActive: () => false, acquire: () => true, release: () => undefined },
     contextRequests: new ConversationContextRequestCoordinator({

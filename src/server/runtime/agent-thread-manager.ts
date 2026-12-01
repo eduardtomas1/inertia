@@ -757,6 +757,9 @@ export class AgentThreadManager {
           { failureMessage: error instanceof Error ? error.message.slice(0, 1_000) : "The chat action failed." },
           this.now(),
         );
+        if (operation.toolName === DELEGATE_TASK_TOOL && operation.childConversationId) {
+          this.dependencies.broadcastSnapshot();
+        }
       }
       throw error;
     }
@@ -1066,15 +1069,16 @@ export class AgentThreadManager {
       worktreePath: workspace.kind === "reuse-current"
         ? current.worktreePath
         : undefined,
-    }, `agent-thread:${operationId}`);
-    this.dependencies.store.agentThreadManagement.attachManaged({
-      childConversationId: child.id,
-      sourceConversationId: current.id,
-      sourceTurnId: source.turn.id,
-      sourceRunId: source.turn.runId,
-      sourceHarnessId: source.turn.harnessId,
-      now: this.now(),
-    }, operationId);
+    }, `agent-thread:${operationId}`, (inserted) => {
+      this.dependencies.store.agentThreadManagement.attachManaged({
+        childConversationId: inserted.id,
+        sourceConversationId: current.id,
+        sourceTurnId: source.turn.id,
+        sourceRunId: source.turn.runId,
+        sourceHarnessId: source.turn.harnessId,
+        now: this.now(),
+      }, operationId);
+    });
     if (signal.aborted) {
       throw new Error(
         "The parent turn ended after chat creation; the child remains visible but was not dispatched.",

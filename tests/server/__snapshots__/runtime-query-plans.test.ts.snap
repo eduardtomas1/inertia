@@ -300,7 +300,7 @@ exports[`hot query plans on a seeded runtime database > snapshots every history 
     ],
   },
   {
-    "query": "SELECT task_id FROM delegated_tasks WHERE parent_conversation_id = ? ORDER BY created_at DESC, task_id DESC LIMIT ?",
+    "query": "SELECT task_id FROM delegated_tasks WHERE parent_conversation_id = ? ORDER BY CASE status WHEN 'running' THEN 0 ELSE 1 END, created_at DESC, task_id DESC LIMIT …",
     "withStatistics": "same",
     "withoutStatistics": [
       "SEARCH delegated_tasks USING INDEX delegated_tasks_parent_delivery_idx (parent_conversation_id=?)",

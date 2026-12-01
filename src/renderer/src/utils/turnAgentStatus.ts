@@ -1,4 +1,6 @@
 import type { SubagentTrace } from "@shared/contracts";
+import type { DelegatedTaskSummary } from "@shared/orchestration-delegation";
+import { agentRequestProviderName } from "./agentInput";
 import { middleTruncate } from "./fileChipReference";
 import { isBackgroundCommandTrace, subagentIdentityLabel, subagentKindLabel } from "./subagentTaskPresentation";
 
@@ -14,6 +16,7 @@ export interface TurnAgentStatus {
   remote: number;
   agents: number;
   commands: number;
+  held: number;
 }
 
 export type SubagentTone =
@@ -45,6 +48,18 @@ export function subagentTone(trace: SubagentToneTrace): SubagentTone {
   return trace.status === "cancelled" ? "stopped" : "done";
 }
 
+export type TurnDelegatedTask = Pick<DelegatedTaskSummary,
+  "taskId" | "childConversationId" | "sourceTurnId" | "title" | "route" | "status" | "workState" | "createdAt" | "updatedAt">
+  & Partial<Pick<DelegatedTaskSummary, "needsAction" | "finishedAt">>;
+
+const NO_TASKS: readonly TurnDelegatedTask[] = [];
+
+export function delegatedTaskTone(task: Pick<TurnDelegatedTask, "status" | "needsAction">): SubagentTone {
+  if (task.status === "running") return task.needsAction ? "waiting" : "working";
+  if (task.status === "completed") return "done";
+  return task.status === "cancelled" ? "stopped" : "failed";
+}
+
 const STATUS_KEYS: Record<SubagentTone, Exclude<keyof TurnAgentStatus, "total" | "agents" | "commands">> = {
   working: "live",
   waiting: "waiting",
@@ -56,13 +71,16 @@ const STATUS_KEYS: Record<SubagentTone, Exclude<keyof TurnAgentStatus, "total" |
   remote: "remote",
 };
 
-export function turnAgentStatus(traces: readonly SubagentTrace[]): TurnAgentStatus | null {
-  if (traces.length === 0) return null;
+export function turnAgentStatus(
+  traces: readonly SubagentTrace[],
+  tasks: readonly TurnDelegatedTask[] = NO_TASKS,
+): TurnAgentStatus | null {
+  if (traces.length === 0 && tasks.length === 0) return null;
   const status: TurnAgentStatus = {
     live: 0,
     waiting: 0,
     queued: 0,
-    total: traces.length,
+    total: traces.length + tasks.length,
     done: 0,
     stopped: 0,
     failed: 0,
@@ -70,11 +88,17 @@ export function turnAgentStatus(traces: readonly SubagentTrace[]): TurnAgentStat
     remote: 0,
     agents: 0,
     commands: 0,
+    held: 0,
   };
   for (const trace of traces) {
     status[STATUS_KEYS[subagentTone(trace)]] += 1;
     if (isBackgroundCommandTrace(trace)) status.commands += 1;
     else status.agents += 1;
+  }
+  for (const task of tasks) {
+    status[STATUS_KEYS[delegatedTaskTone(task)]] += 1;
+    status.agents += 1;
+    if (task.status === "running") status.held += 1;
   }
   return status;
 }
@@ -97,7 +121,7 @@ export function subagentGroupNeedsReview(status: TurnAgentStatus): boolean {
 }
 
 export function subagentGroupFoldable(status: TurnAgentStatus | null): boolean {
-  return status !== null && status.live === 0 && !subagentGroupNeedsReview(status);
+  return status !== null && status.live === 0 && status.held === 0 && !subagentGroupNeedsReview(status);
 }
 
 export function subagentGroupSettledDone(status: TurnAgentStatus): boolean {
@@ -144,6 +168,34 @@ export function sameSubagentPanelTraces(
   next: readonly SubagentTrace[] | undefined,
 ): boolean {
   return sameTraces(previous, next, samePanelTrace);
+}
+
+function sameDelegatedTask(left: TurnDelegatedTask, right: TurnDelegatedTask): boolean {
+  return left === right || (
+    left.taskId === right.taskId
+    && left.childConversationId === right.childConversationId
+    && left.title === right.title
+    && left.status === right.status
+    && left.workState === right.workState
+    && (left.needsAction?.kind ?? null) === (right.needsAction?.kind ?? null)
+    && left.route.providerId === right.route.providerId
+    && left.route.modelId === right.route.modelId
+    && left.route.reasoningEffort === right.route.reasoningEffort
+    && left.createdAt === right.createdAt
+    && left.updatedAt === right.updatedAt
+    && (left.finishedAt ?? null) === (right.finishedAt ?? null)
+  );
+}
+
+export function sameDelegatedTasks(
+  previous: readonly TurnDelegatedTask[] | undefined,
+  next: readonly TurnDelegatedTask[] | undefined,
+): boolean {
+  if (previous === next) return true;
+  const left = previous ?? NO_TASKS;
+  const right = next ?? NO_TASKS;
+  return left.length === right.length
+    && left.every((task, index) => sameDelegatedTask(task, right[index]!));
 }
 
 export function subagentCountLabel(status: Pick<TurnAgentStatus, "agents" | "commands">): string {
@@ -197,6 +249,17 @@ export function subagentStatusWord(trace: SubagentToneTrace): string {
     : SETTLED_WORDS[trace.status] ?? "Finished";
 }
 
+export function delegatedTaskStatusWord(task: Pick<TurnDelegatedTask, "status" | "needsAction">): string {
+  if (task.status === "running") return task.needsAction ? "Waiting" : "Working";
+  return SETTLED_WORDS[task.status] ?? "Finished";
+}
+
+export function delegatedTaskRowDetail(task: Pick<TurnDelegatedTask, "route">): string {
+  const { providerId, modelId, reasoningEffort } = task.route;
+  const model = modelId === "provider-default" ? agentRequestProviderName(providerId) : modelId;
+  return [model, reasoningEffort].filter(Boolean).join(" · ");
+}
+
 export function subagentRowName(trace: SubagentTrace): string {
   if (isBackgroundCommandTrace(trace)) return subagentKindLabel(trace);
   return subagentIdentityLabel(trace) ?? subagentKindLabel(trace);
@@ -233,19 +296,33 @@ function traceEnd(trace: SubagentTrace, startedAt: number): number {
   return trace.status === "lost" ? Number.NaN : Date.parse(trace.updatedAt);
 }
 
-export function subagentGroupSpan(traces: readonly SubagentTrace[]): SubagentGroupSpan | null {
+export function delegatedTaskSpan(task: TurnDelegatedTask): SubagentGroupSpan | null {
+  return subagentGroupSpan([], [task]);
+}
+
+export function subagentGroupSpan(
+  traces: readonly SubagentTrace[],
+  tasks: readonly TurnDelegatedTask[] = NO_TASKS,
+): SubagentGroupSpan | null {
   let startedAt = Number.POSITIVE_INFINITY;
   let endedAt = Number.NEGATIVE_INFINITY;
   let live = false;
+  const include = (start: number, working: boolean, end: () => number): void => {
+    if (!Number.isFinite(start)) return;
+    startedAt = Math.min(startedAt, start);
+    if (working) live = true;
+    else {
+      const ended = end();
+      if (Number.isFinite(ended)) endedAt = Math.max(endedAt, ended);
+    }
+  };
   for (const trace of traces) {
     const start = Date.parse(trace.createdAt);
-    if (!Number.isFinite(start)) continue;
-    startedAt = Math.min(startedAt, start);
-    if (subagentTone(trace) === "working") live = true;
-    else {
-      const end = traceEnd(trace, start);
-      if (Number.isFinite(end)) endedAt = Math.max(endedAt, end);
-    }
+    include(start, subagentTone(trace) === "working", () => traceEnd(trace, start));
+  }
+  for (const task of tasks) {
+    include(Date.parse(task.createdAt), task.status === "running",
+      () => Date.parse(task.finishedAt ?? task.updatedAt));
   }
   if (!Number.isFinite(startedAt)) return null;
   if (live) return { startedAt, endedAt: null };

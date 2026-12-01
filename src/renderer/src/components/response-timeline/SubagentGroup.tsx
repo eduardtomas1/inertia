@@ -3,12 +3,19 @@ import { ChevronRight } from "lucide-react";
 import clsx from "clsx";
 import type { SubagentTrace } from "@shared/contracts";
 import { isListedAgentTrace } from "@shared/listed-agent-traces";
-import { useNativeAgentOpenerContext } from "../orchestration/delegated-agent-opener";
+import { useDelegatedAgentOpenerContext, useNativeAgentOpenerContext } from "../orchestration/delegated-agent-opener";
+import { delegatedAgentClickIntent, isDelegatedAgentAlternateKey } from "../orchestration/delegated-agent-open-target";
+import type { DelegatedAgentOpenIntent } from "../orchestration/delegated-agents-contract";
 import type { WorkspacePanelTab } from "../workspacePanelTypes";
 import { requestBackgroundTaskReveal } from "../../utils/backgroundTaskReveal";
 import { subagentReportedElapsedMs } from "../../utils/subagentDisclosure";
 import { formatElapsed } from "../../utils/responseTimeline";
 import {
+  delegatedTaskRowDetail,
+  delegatedTaskSpan,
+  delegatedTaskStatusWord,
+  delegatedTaskTone,
+  sameDelegatedTasks,
   sameSubagentPanelTraces,
   subagentCountLabel,
   subagentGroupElapsedMs,
@@ -21,6 +28,9 @@ import {
   turnAgentStatus,
   turnAgentStatusParts,
   turnAgentStatusText,
+  type SubagentGroupSpan,
+  type SubagentTone,
+  type TurnDelegatedTask,
 } from "../../utils/turnAgentStatus";
 import type { SubagentGroupEntry } from "../../utils/response-timeline/subagentGroups";
 import { useDocumentVisibility } from "../../hooks/useDocumentPresence";
@@ -33,6 +43,31 @@ import { setSubagentGroupOpen, useSubagentGroupOpen } from "./turn-fold-store";
 import "./SubagentGroup.css";
 
 const MAX_AVATARS = 3;
+const NO_TASKS: readonly TurnDelegatedTask[] = [];
+
+type DelegatedTaskOpener = (childConversationId: string, intent?: DelegatedAgentOpenIntent) => void;
+
+type SubagentGroupRow =
+  | { kind: "trace"; key: string; trace: SubagentTrace }
+  | { kind: "task"; key: string; task: TurnDelegatedTask };
+
+function subagentGroupRows(traces: readonly SubagentTrace[], tasks: readonly TurnDelegatedTask[]): SubagentGroupRow[] {
+  const rows: SubagentGroupRow[] = [];
+  let next = 0;
+  const tasksBefore = (time: number): void => {
+    while (next < tasks.length && Date.parse(tasks[next]!.createdAt) < time) {
+      const task = tasks[next]!;
+      rows.push({ kind: "task", key: `task:${task.taskId}`, task });
+      next += 1;
+    }
+  };
+  for (const trace of traces) {
+    tasksBefore(Date.parse(trace.createdAt));
+    rows.push({ kind: "trace", key: `trace:${trace.id}`, trace });
+  }
+  for (const task of tasks.slice(next)) rows.push({ kind: "task", key: `task:${task.taskId}`, task });
+  return rows;
+}
 
 function focusFoldToggleAfterRemoval(turn: HTMLElement): void {
   queueMicrotask(() => {
@@ -54,29 +89,50 @@ function keepFocusInTurnOnRemoval(node: HTMLElement | null): (() => void) | unde
 }
 
 function SubagentAvatar({
-  trace,
-  withStatus = false,
+  providerId,
+  status,
 }: {
-  trace: SubagentTrace;
-  withStatus?: boolean;
+  providerId: string;
+  status?: { tone: SubagentTone; word: string };
 }): React.JSX.Element {
   return (
-    <span className="subagent-avatar" data-subagent-tone={withStatus ? subagentTone(trace) : undefined}>
-      <ProviderBrandIcon providerId={trace.providerId} size={16} decorative />
-      {withStatus && (
+    <span className="subagent-avatar" data-subagent-tone={status?.tone}>
+      <ProviderBrandIcon providerId={providerId} size={16} decorative />
+      {status && (
         <>
           <span className="subagent-avatar-dot" aria-hidden="true" />
-          <span className="visually-hidden">{subagentStatusWord(trace)}</span>
+          <span className="visually-hidden">{status.word}</span>
         </>
       )}
     </span>
   );
 }
 
-function SubagentGroupElapsed({ traces }: { traces: readonly SubagentTrace[] }): React.JSX.Element | null {
+function SubagentGroupElapsed({
+  traces,
+  tasks,
+}: {
+  traces: readonly SubagentTrace[];
+  tasks: readonly TurnDelegatedTask[];
+}): React.JSX.Element | null {
+  const span = useMemo(() => subagentGroupSpan(traces, tasks), [tasks, traces]);
+  return <SpanElapsed span={span} className="subagent-group-elapsed" />;
+}
+
+function DelegatedTaskElapsed({ task }: { task: TurnDelegatedTask }): React.JSX.Element | null {
+  const span = useMemo(() => delegatedTaskSpan(task), [task]);
+  return <SpanElapsed span={span} className="subagent-elapsed" />;
+}
+
+function SpanElapsed({
+  span,
+  className,
+}: {
+  span: SubagentGroupSpan | null;
+  className: string;
+}): React.JSX.Element | null {
   const textRef = useRef<HTMLSpanElement>(null);
   const documentVisible = useDocumentVisibility();
-  const span = useMemo(() => subagentGroupSpan(traces), [traces]);
   const startedAt = span?.startedAt ?? null;
   const live = span !== null && span.endedAt === null;
   useEffect(() => {
@@ -91,7 +147,7 @@ function SubagentGroupElapsed({ traces }: { traces: readonly SubagentTrace[] }):
   }, [documentVisible, live, startedAt]);
   if (!span) return null;
   return (
-    <span ref={textRef} className="subagent-group-elapsed">
+    <span key={live ? "live" : "settled"} ref={textRef} className={className}>
       {formatElapsed(subagentGroupElapsedMs(span, Date.now()))}
     </span>
   );
@@ -119,7 +175,7 @@ function SubagentRow({
   const detail = subagentRowDetail(trace);
   const content = (
     <>
-      <SubagentAvatar trace={trace} withStatus />
+      <SubagentAvatar providerId={trace.providerId} status={{ tone: subagentTone(trace), word: subagentStatusWord(trace) }} />
       <span className="subagent-group-agent-copy">
         <span className="subagent-group-agent-name">{name}</span>
         {detail && <span id={detailId} className="subagent-group-agent-detail">{detail}</span>}
@@ -152,12 +208,69 @@ function SubagentRow({
   );
 }
 
+function DelegatedTaskRow({
+  task,
+  onOpen,
+}: {
+  task: TurnDelegatedTask;
+  onOpen: DelegatedTaskOpener | null;
+}): React.JSX.Element {
+  const detailId = useId();
+  const tone = delegatedTaskTone(task);
+  const word = delegatedTaskStatusWord(task);
+  const detail = delegatedTaskRowDetail(task);
+  const content = (
+    <>
+      <SubagentAvatar providerId={task.route.providerId} status={{ tone, word }} />
+      <span className="subagent-group-agent-copy">
+        <span className="subagent-group-agent-name">{task.title}</span>
+        {detail && <span id={detailId} className="subagent-group-agent-detail">{detail}</span>}
+      </span>
+      <DelegatedTaskElapsed task={task} />
+      {onOpen && <ChevronRight size={14} className="subagent-group-agent-chevron" aria-hidden="true" />}
+    </>
+  );
+  if (!onOpen) {
+    return (
+      <div className="subagent-group-agent" data-subagent-tone={tone} data-delegated-task="">
+        {content}
+      </div>
+    );
+  }
+  return (
+    <button
+      ref={keepFocusInTurnOnRemoval}
+      type="button"
+      className="subagent-group-agent"
+      data-subagent-tone={tone}
+      data-delegated-task=""
+      aria-label={`Open agent for ${task.title}, ${word}`}
+      aria-describedby={detail ? detailId : undefined}
+      onClick={(event) => onOpen(task.childConversationId, delegatedAgentClickIntent(event))}
+      onMouseDown={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
+      onAuxClick={(event) => {
+        if (event.button === 1) onOpen(task.childConversationId, "alternate");
+      }}
+      onKeyDown={(event) => {
+        if (!isDelegatedAgentAlternateKey(event)) return;
+        event.preventDefault();
+        onOpen(task.childConversationId, "alternate");
+      }}
+    >
+      {content}
+    </button>
+  );
+}
+
 interface SubagentGroupProps {
   conversationId: string;
   turnId: string;
   /** Keeps the open choice for one of a turn's groups; defaults to the turn. */
   groupId?: string;
   subagents: readonly SubagentTrace[];
+  tasks?: readonly TurnDelegatedTask[];
   onOpenSurface?: (surface: WorkspacePanelTab) => void;
   onBeforeToggle?: () => void;
   onAfterToggle?: () => void;
@@ -168,6 +281,7 @@ function SubagentGroupComponent({
   turnId,
   groupId = turnId,
   subagents: renderedSubagents,
+  tasks = NO_TASKS,
   onOpenSurface,
   onBeforeToggle,
   onAfterToggle,
@@ -176,7 +290,9 @@ function SubagentGroupComponent({
   const open = useSubagentGroupOpen(groupId);
   const subagents = useLatestTurnSubagents(turnId, renderedSubagents, open);
   const openNativeAgent = useNativeAgentOpenerContext();
-  const status = turnAgentStatus(subagents);
+  const openDelegatedAgent = useDelegatedAgentOpenerContext();
+  const rows = useMemo(() => subagentGroupRows(subagents, tasks), [subagents, tasks]);
+  const status = turnAgentStatus(subagents, tasks);
   if (!status) return null;
   const count = subagentCountLabel(status);
   const statusText = turnAgentStatusText(status);
@@ -209,8 +325,8 @@ function SubagentGroupComponent({
         onClick={toggle}
       >
         <span className="subagent-group-avatars" aria-hidden="true">
-          {subagents.slice(0, MAX_AVATARS).map((trace) => (
-            <SubagentAvatar key={trace.id} trace={trace} />
+          {rows.slice(0, MAX_AVATARS).map((row) => (
+            <SubagentAvatar key={row.key} providerId={row.kind === "trace" ? row.trace.providerId : row.task.route.providerId} />
           ))}
           {hidden > 0 && <span className="subagent-avatar is-overflow">{`+${hidden}`}</span>}
         </span>
@@ -225,15 +341,17 @@ function SubagentGroupComponent({
             ))}
           </span>
         </span>
-        <SubagentGroupElapsed traces={subagents} />
+        <SubagentGroupElapsed traces={subagents} tasks={tasks} />
         <ChevronRight size={14} className="subagent-group-chevron" aria-hidden="true" />
       </button>
       <div id={panelId} className="subagent-group-panel" hidden={!open}>
         {open && (
           <ul className="subagent-group-list" aria-label="Subagents">
-            {subagents.map((trace) => (
-              <li key={trace.id}>
-                <SubagentRow trace={trace} onOpen={openTrace} destination={destination(trace)} />
+            {rows.map((row) => (
+              <li key={row.key}>
+                {row.kind === "trace"
+                  ? <SubagentRow trace={row.trace} onOpen={openTrace} destination={destination(row.trace)} />
+                  : <DelegatedTaskRow task={row.task} onOpen={openDelegatedAgent} />}
               </li>
             ))}
           </ul>
@@ -250,7 +368,8 @@ function sameSubagentGroupProps(previous: SubagentGroupProps, next: SubagentGrou
     && previous.onOpenSurface === next.onOpenSurface
     && previous.onBeforeToggle === next.onBeforeToggle
     && previous.onAfterToggle === next.onAfterToggle
-    && sameSubagentPanelTraces(previous.subagents, next.subagents);
+    && sameSubagentPanelTraces(previous.subagents, next.subagents)
+    && sameDelegatedTasks(previous.tasks, next.tasks);
 }
 
 export const SubagentGroup = memo(SubagentGroupComponent, sameSubagentGroupProps);
@@ -276,6 +395,7 @@ export function SubagentGroupBlock({
         turnId={entry.turnId}
         groupId={entry.id}
         subagents={entry.traces}
+        tasks={entry.tasks}
         onOpenSurface={onOpenSurface}
         onBeforeToggle={onBeforeToggle}
         onAfterToggle={onAfterToggle}

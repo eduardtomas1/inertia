@@ -224,6 +224,23 @@ async function taskRow(title: string): Promise<Locator> {
   return (await panel()).locator("li.delegation-task").filter({ has: app.page.getByText(title, { exact: true }) });
 }
 
+function navigation(): Locator {
+  return app.page.getByRole("complementary", { name: "Project navigation", exact: true });
+}
+
+async function expandedSubagentGroup(name: string): Promise<Locator> {
+  const group = app.page.locator(".workspace-chat-column").first().getByRole("button", { name, exact: true });
+  if (await group.count() === 0) {
+    const turn = app.page.locator("[data-turn-id]").filter({ has: app.page.getByText("Delegated audit changelog.", { exact: true }) }).last();
+    const fold = turn.locator(".turn-fold-toggle");
+    if (await fold.count() > 0 && await fold.getAttribute("aria-expanded") === "false") await fold.click();
+  }
+  await expect(group).toBeVisible();
+  if (await group.getAttribute("aria-expanded") !== "true") await group.click();
+  await expect(group).toHaveAttribute("aria-expanded", "true");
+  return group;
+}
+
 function queue(): Locator {
   return app.page.getByRole("list", { name: "Queued messages" });
 }
@@ -233,8 +250,9 @@ function completionCards(): Locator {
 }
 
 async function sendPrompt(text: string): Promise<void> {
-  await app.page.getByRole("textbox", { name: "Message" }).fill(text);
-  await app.page.getByRole("button", { name: "Send message", exact: true }).click();
+  const column = app.page.locator(".workspace-chat-column").first();
+  await column.getByRole("textbox", { name: "Message" }).fill(text);
+  await column.getByRole("button", { name: "Send message", exact: true }).click();
 }
 
 async function approveDelegation(info: TestInfo | null, key: keyof typeof TASKS, screenshot: string | null): Promise<void> {
@@ -268,6 +286,15 @@ test("delegates a task, pins its result first in the queue and continues the par
   await expect.poll(() => captured().some(({ kind, key }) => kind === "child" && key === "a")).toBe(true);
   await expect(await taskRow(TASKS.a.title)).toContainText("Working");
   await expect(await taskRow(TASKS.a.title)).toContainText("Will continue this chat");
+  await expect(navigation().getByText(TASKS.a.title, { exact: true })).toHaveCount(0);
+  await expandedSubagentGroup("1 subagent, 1 working");
+  const runningRow = page.locator(".workspace-chat-column").first()
+    .getByRole("button", { name: `Open agent for ${TASKS.a.title}, Working`, exact: true });
+  await expect(runningRow).toBeVisible();
+  await capture(info, "delegation-subagent-group-running", async () => {
+    await runningRow.scrollIntoViewIfNeeded();
+    await expect(runningRow).toBeVisible();
+  });
 
   const composer = page.getByRole("textbox", { name: "Message" });
   await composer.fill(QUEUED_PROMPT);
@@ -305,6 +332,24 @@ test("delegates a task, pins its result first in the queue and continues the par
   await page.waitForTimeout(1_500);
   expect(wakes()).toHaveLength(1);
   await expect(completionCards()).toHaveCount(1);
+
+  await expect(navigation().getByText(TASKS.a.title, { exact: true })).toHaveCount(0);
+  await expandedSubagentGroup("1 subagent, 1 done");
+  const doneRow = page.locator(".workspace-chat-column").first()
+    .getByRole("button", { name: `Open agent for ${TASKS.a.title}, Done`, exact: true });
+  await expect(doneRow).toBeVisible();
+  await capture(info, "delegation-subagent-group-done", async () => {
+    await doneRow.scrollIntoViewIfNeeded();
+    await expect(doneRow).toBeVisible();
+  });
+  await doneRow.click();
+  const tools = page.getByRole("complementary", { name: "Workspace tools" });
+  const childTab = tools.getByRole("tab", { name: new RegExp(`^${TASKS.a.title}`, "u") });
+  await expect(childTab).toBeVisible();
+  await expect(navigation().getByText(TASKS.a.title, { exact: true })).toHaveCount(0);
+  await childTab.hover();
+  await tools.getByRole("button", { name: `Close ${TASKS.a.title}` }).click();
+  await expect(childTab).toHaveCount(0);
 });
 
 test("Stop dismisses a waiting delivery and Continue with results sends it by hand", async ({ browserName: _browserName }, info) => {

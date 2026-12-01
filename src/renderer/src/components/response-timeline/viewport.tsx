@@ -66,8 +66,8 @@ import {
 import { startTimelineItemFocus } from "./timeline-item-focus";
 import { TurnTimeline } from "./turn";
 import { turnFoldOpen } from "./turn-fold-store";
-import { usePublishedTurnSubagents } from "./subagent-trace-store";
-import { subagentGroupFoldable, turnAgentStatus } from "../../utils/turnAgentStatus";
+import { delegatedTaskEstimateSignature, foldableSubagentTurnKey, usePublishedTurnSubagents, useTurnDelegatedTaskMap,
+  withTurnDelegatedTasks } from "./subagent-trace-store";
 import type { ResponseTimelineProps } from "./types";
 import { useAssistantCitationFocus } from "./useAssistantCitationFocus";
 import { AssistantCitationLayer } from "../citations/AssistantCitationLayer";
@@ -457,10 +457,8 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     [],
   );
   const subagentsByTurn = usePublishedTurnSubagents(props.subagents);
-  const subagentFoldKey = useMemo(() => [...subagentsByTurn]
-    .flatMap(([turnId, traces]) => subagentGroupFoldable(turnAgentStatus(traces)) ? [turnId] : [])
-    .sort()
-    .join("\n"), [subagentsByTurn]);
+  const tasksByTurn = useTurnDelegatedTaskMap();
+  const subagentFoldKey = useMemo(() => foldableSubagentTurnKey(subagentsByTurn, tasksByTurn), [subagentsByTurn, tasksByTurn]);
   const subagentFoldTurns = useMemo(() => new Set(subagentFoldKey.split("\n")), [subagentFoldKey]);
   const estimateSize = useCallback((index: number) => {
     const item = timeline[index];
@@ -469,7 +467,8 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     const foldExpanded = item.kind === "turn" && turnFoldOpen(item.turn.id, !props.autoCollapseWorkLog);
     const subagentsFold = item.kind === "turn" && subagentFoldTurns.has(item.turn.id);
     const itemKey = `${estimateKey}:${foldExpanded ? "fold-open" : "fold-closed"}:${subagentsFold ? "agents-fold" : "agents-apart"}`
-      + `:${subagents ? subagentEstimateSignature(subagents) : "no-agents"}`;
+      + `:${subagents ? subagentEstimateSignature(subagents) : "no-agents"}`
+      + `:${delegatedTaskEstimateSignature(item.kind === "turn" ? tasksByTurn.get(item.turn.id) : undefined)}`;
     const cachedByLayout = rowEstimateCache.current.get(item);
     const cached = cachedByLayout?.get(itemKey);
     if (cached !== undefined) return cached;
@@ -501,6 +500,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     estimateKey,
     subagentsByTurn,
     subagentFoldTurns,
+    tasksByTurn,
     timeline,
   ]);
   const [virtualizer, measureVirtualRow] = useViewportSyncedVirtualizer({
@@ -1245,5 +1245,5 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
   );
 }
 
-export const ResponseTimeline = memo(ResponseTimelineView);
+export const ResponseTimeline = memo(withTurnDelegatedTasks(ResponseTimelineView));
 ResponseTimeline.displayName = "ResponseTimeline";

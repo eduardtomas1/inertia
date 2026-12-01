@@ -213,6 +213,22 @@ describe("delegated task core", () => {
     } finally { fixture.close(); }
   });
 
+  it("keeps an older running task in the bounded summary ahead of newer settled ones", async () => {
+    const fixture = await createDelegationFixture();
+    try {
+      const source = fixture.queue(fixture.parentId, "Delegate");
+      const delegated = Array.from({ length: MAX_DELEGATED_TASK_SUMMARIES + 1 }, (_value, index) =>
+        fixture.delegate(source, { title: `Task ${index}`, wake: "never" }));
+      const oldest = delegated[0]!;
+      const settle = fixture.database.prepare("UPDATE delegated_tasks SET status = 'completed', result_turn_id = ? WHERE task_id = ?");
+      for (const { task, childTurn } of delegated.slice(1)) settle.run(childTurn.id, task.taskId);
+      const lineage = conversationDelegationSchema.parse(fixture.runtime.store.conversationDetail(fixture.parentId)!.delegation);
+      expect(lineage.asParent!.tasks).toHaveLength(MAX_DELEGATED_TASK_SUMMARIES);
+      expect(lineage.asParent!.tasks.map(({ taskId }) => taskId)).toContain(oldest.task.taskId);
+      expect(lineage.asParent!.tasks.map(({ taskId }) => taskId)).not.toContain(delegated[1]!.task.taskId);
+    } finally { fixture.close(); }
+  });
+
   it("assembles bounded detail lineage and keeps it out of Private Connect", async () => {
     const fixture = await createDelegationFixture();
     try {
@@ -319,13 +335,16 @@ describe("delegated task core", () => {
       expect(view.next).toBeUndefined();
       const summary = conversationDelegationSchema.parse(fixture.runtime.store.conversationDetail(fixture.parentId)!.delegation)
         .asParent!.tasks[0]!;
-      expect(summary).toMatchObject({ status: "failed", workState: "result_available", resultTurnId: childTurn.id });
+      expect(summary).toMatchObject({ status: "failed", workState: "result_available", resultTurnId: childTurn.id,
+        finishedAt: null });
       expect(summary.resultPreview).toContain("The delegated turn failed");
       expect(conversationDelegationSchema.parse(fixture.runtime.store.conversationDetail(childId)!.delegation).asChild)
         .toMatchObject({ status: "failed", workState: "result_available" });
 
       fixture.delegation.finalizeIfReady(task.taskId);
       expect(fixture.delegation.get(task.taskId)!.result).toMatchObject({ turnId: childTurn.id, status: "failed" });
+      expect(conversationDelegationSchema.parse(fixture.runtime.store.conversationDetail(fixture.parentId)!.delegation)
+        .asParent!.tasks[0]!.finishedAt).toBe(fixture.delegation.get(task.taskId)!.result!.finalizedAt);
       expect(fixture.delegation.read(task.taskId)).toMatchObject({ status: "failed", latest: null });
     } finally { fixture.close(); }
   });

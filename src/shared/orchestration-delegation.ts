@@ -233,6 +233,7 @@ export const delegatedTaskSummarySchema = z.strictObject({
   needsAction: delegatedTaskNeedsActionSchema.nullable().optional(),
   createdAt: timestamp,
   updatedAt: timestamp,
+  finishedAt: timestamp.nullable().optional(),
 });
 
 export const conversationDelegationSchema = z.strictObject({

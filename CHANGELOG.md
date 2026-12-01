@@ -17,6 +17,9 @@ chat list, and the Cite comment box opens where you cited.
   for a moment while it was being set up, and for longer when it got its own
   worktree. It is now linked to its parent from the moment it exists, so it
   only ever appears under that chat's **Previous agents**.
+- The process launcher used by the MCP and OpenCode integrations is updated
+  for a security advisory about running batch files on Windows
+  (GHSA-ghv9-86vm-4v8m).
 
 ### Agents and subagents
 

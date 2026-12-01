@@ -125,6 +125,13 @@ export function delegationTaskRows(delegation: ConversationDelegation | undefine
     || left.taskId.localeCompare(right.taskId, "en"));
 }
 
+const NO_TURN_TASKS: readonly DelegatedTaskSummary[] = [];
+
+export function turnDelegatedTasks(delegation: ConversationDelegation | undefined, turnId: string): readonly DelegatedTaskSummary[] {
+  const tasks = delegationTaskRows(delegation).filter(({ sourceTurnId }) => sourceTurnId === turnId);
+  return tasks.length === 0 ? NO_TURN_TASKS : tasks.reverse();
+}
+
 export function delegatedTaskCounts(delegation: ConversationDelegation | undefined): { total: number; label: string; description: string } {
   const tasks = delegationTaskRows(delegation);
   const running = tasks.filter(({ status }) => status === "running").length;

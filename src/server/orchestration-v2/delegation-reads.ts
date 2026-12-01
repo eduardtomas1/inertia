@@ -364,7 +364,7 @@ export class DelegationReads {
     const total = (this.database.prepare("SELECT COUNT(*) AS count FROM delegated_tasks WHERE parent_conversation_id = ?")
       .get(conversationId) as { count: number }).count;
     const newest = (this.database.prepare(`SELECT task_id FROM delegated_tasks WHERE parent_conversation_id = ?
-      ORDER BY created_at DESC, task_id DESC LIMIT ?`).all(conversationId, MAX_DELEGATED_TASK_SUMMARIES) as { task_id: string }[])
+      ORDER BY CASE status WHEN 'running' THEN 0 ELSE 1 END, created_at DESC, task_id DESC LIMIT ?`).all(conversationId, MAX_DELEGATED_TASK_SUMMARIES) as { task_id: string }[])
       .flatMap(({ task_id }) => {
         const task = this.task(task_id);
         return task ? [this.summary(task)] : [];
@@ -399,7 +399,7 @@ export class DelegationReads {
       delivery: { state: task.delivery.state, generation: task.delivery.generation },
       resultTurnId: outcome?.turnId ?? null,
       resultPreview: delegatedResultPreview(outcome ? this.outcomeView(outcome).text : null),
-      createdAt: task.createdAt, updatedAt: task.updatedAt };
+      createdAt: task.createdAt, updatedAt: task.updatedAt, finishedAt: task.result?.finalizedAt ?? null };
   }
 
   private title(conversationId: string): string | null {

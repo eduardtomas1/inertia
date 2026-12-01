@@ -216,10 +216,12 @@
   color: var(--accent);
 }
 
-.assistant-citation-comment-popover {
+.composer-popover.assistant-citation-comment-popover {
   position: fixed;
   z-index: 70;
+  bottom: auto;
   width: min(360px, calc(100vw - 16px));
+  max-width: none;
   padding: 8px;
 }
 

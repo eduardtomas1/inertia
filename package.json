@@ -1,6 +1,6 @@
 {
   "name": "inertia",
-  "version": "0.0.88",
+  "version": "0.0.89",
   "description": "A calm local workspace for coding with agents.",
   "desktopName": "dev.inertia.app.desktop",
   "inertiaReleaseChannel": "stable",
@@ -367,6 +367,7 @@
     "@hono/node-server": "2.1.8",
     "hono": "4.13.18",
     "minimatch@>=7.0.0 <11.0.1": "11.0.8",
+    "cross-spawn": "7.1.2",
     "app-builder-lib": {
       "global-agent": "4.1.3"
     }

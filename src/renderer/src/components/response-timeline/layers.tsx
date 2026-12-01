@@ -56,6 +56,7 @@ import { SubagentCallList } from "./SubagentCallBlock";
 import { SecretRequestList } from "./SecretRequestCard";
 import { customAgentsById, partitionSubagentCalls } from "../../utils/response-timeline/subagentCalls";
 import type { DelegatedWork } from "../../utils/response-timeline/subagentGroups";
+import type { TurnDelegatedTask } from "../../utils/turnAgentStatus";
 import { SubagentGroup } from "./SubagentGroup";
 import { ObservedAgentsDetails } from "../orchestration/observed-agents-details";
 import { UnlinkedSubagentRows } from "./SubagentActivityRow";
@@ -326,6 +327,7 @@ export function AgentExecutionLayer({
   turn,
   props,
   subagents,
+  delegatedTasks,
   providerLabel,
   reasoningContent,
   liveContent,
@@ -340,6 +342,7 @@ export function AgentExecutionLayer({
   turn: ResponseTurn;
   props: ResponseTimelineProps;
   subagents: SubagentTrace[];
+  delegatedTasks: readonly TurnDelegatedTask[];
   providerLabel: string;
   reasoningContent: string;
   liveContent: string;
@@ -401,8 +404,9 @@ export function AgentExecutionLayer({
     calls: subagentCalls.entries,
     traces: subagentCalls.remaining,
     compact: unlinkedSubagents,
+    tasks: delegatedTasks,
     foldable: groupInFold,
-  }), [groupInFold, subagentCalls, unlinkedSubagents]);
+  }), [delegatedTasks, groupInFold, subagentCalls, unlinkedSubagents]);
   // Observed native children of the turn's subagents, once per turn: below the
   // work log, inside a settled fold's region when the agents fold with the work
   // (kept mounted there, so it keeps its state), or below a quiet settled turn.
@@ -429,6 +433,7 @@ export function AgentExecutionLayer({
         conversationId={props.conversationId}
         turnId={turn.id}
         subagents={subagentCalls.remaining}
+        tasks={delegatedTasks}
         onOpenSurface={props.onOpenSurface}
         onBeforeToggle={onBeforeToggle}
         onAfterToggle={onAfterToggle}

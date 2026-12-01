@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { subagentNeedsReview } from "../../src/renderer/src/utils/subagentDisclosure";
 import {
+  delegatedTaskRowDetail,
+  delegatedTaskStatusWord,
+  delegatedTaskTone,
+  sameDelegatedTasks,
   sameSubagentPanelTraces,
   sameSubagentRevisions,
   subagentCountLabel,
@@ -19,6 +23,7 @@ import {
   type TurnAgentStatus,
 } from "../../src/renderer/src/utils/turnAgentStatus";
 import { taskTrace } from "./background-task-fixtures";
+import { finished, summary } from "./delegation-fixtures";
 
 function status(overrides: Partial<TurnAgentStatus>): TurnAgentStatus {
   return {
@@ -33,6 +38,7 @@ function status(overrides: Partial<TurnAgentStatus>): TurnAgentStatus {
     remote: 0,
     agents: 0,
     commands: 0,
+    held: 0,
     ...overrides,
   };
 }
@@ -242,5 +248,71 @@ describe("turn agent status", () => {
     expect(sameSubagentPanelTraces(traces, [traces[0]!, { ...traces[1]!, result: "Done." }])).toBe(false);
     expect(sameSubagentPanelTraces(traces, [traces[0]!, { ...traces[1]!, providerName: "Renamed" }])).toBe(false);
     expect(sameSubagentPanelTraces(traces, [{ ...traces[0]!, description: "New task" }, traces[1]!])).toBe(false);
+  });
+
+  it("maps a delegated task's status to the tones and words of native agents", () => {
+    const cases = [
+      [summary(1), "working", "Working"],
+      [summary(1, { needsAction: { kind: "question", turnId: "turn-q" } }), "waiting", "Waiting"],
+      [finished(1), "done", "Done"],
+      [finished(1, { status: "failed" }), "failed", "Failed"],
+      [finished(1, { status: "interrupted" }), "failed", "Interrupted"],
+      [finished(1, { status: "cancelled" }), "stopped", "Stopped"],
+    ] as const;
+    for (const [task, tone, word] of cases) {
+      expect(delegatedTaskTone(task), task.status).toBe(tone);
+      expect(delegatedTaskStatusWord(task), task.status).toBe(word);
+    }
+  });
+
+  it("counts delegated tasks as subagents beside the native ones", () => {
+    const value = turnAgentStatus([taskTrace({ id: "native", status: "completed" })], [summary(1), finished(2, { status: "failed" })]);
+    expect(value).toEqual(status({ total: 3, agents: 3, done: 1, live: 1, failed: 1, held: 1 }));
+    expect(subagentCountLabel(value!)).toBe("3 subagents");
+    expect(turnAgentStatus([], [finished(1)])).toEqual(status({ total: 1, agents: 1, done: 1 }));
+    expect(subagentGroupFoldable(turnAgentStatus([], [summary(1)]))).toBe(false);
+    const waiting = turnAgentStatus([taskTrace({ id: "native", status: "completed" })],
+      [summary(2, { needsAction: { kind: "approval", turnId: "turn-a" } })]);
+    expect(waiting).toEqual(status({ total: 2, agents: 2, done: 1, waiting: 1, held: 1 }));
+    expect(subagentGroupFoldable(waiting)).toBe(false);
+  });
+
+  it("describes a delegated task by its model and effort, or its provider for the default model", () => {
+    expect(delegatedTaskRowDetail(summary(1, {
+      route: { providerId: "codex", harnessId: "codex-app-server", modelId: "gpt-6.2-sol", reasoningEffort: "low" },
+    }))).toBe("gpt-6.2-sol · low");
+    expect(delegatedTaskRowDetail(summary(1, {
+      route: { providerId: "claude", harnessId: "claude-agent-sdk", modelId: "provider-default", reasoningEffort: null },
+    }))).toBe("Claude");
+  });
+
+  it("spans delegated tasks from their start to when they finished, not to later delivery updates", () => {
+    const running = summary(1, { createdAt: "2030-01-01T00:00:00.000Z" });
+    expect(subagentGroupSpan([], [running])).toEqual({ startedAt: Date.parse("2030-01-01T00:00:00.000Z"), endedAt: null });
+    const waiting = summary(2, { createdAt: "2030-01-01T00:00:00.000Z", needsAction: { kind: "question", turnId: "turn-q" } });
+    expect(subagentGroupSpan([], [waiting])).toEqual({ startedAt: Date.parse("2030-01-01T00:00:00.000Z"), endedAt: null });
+    const done = finished(1, {
+      createdAt: "2030-01-01T00:00:00.000Z",
+      finishedAt: "2030-01-01T00:00:20.000Z",
+      updatedAt: "2030-01-01T00:05:00.000Z",
+    });
+    const native = taskTrace({ id: "n", status: "completed", createdAt: "2030-01-01T00:00:10.000Z", durationMs: 5_000 });
+    expect(subagentGroupSpan([native], [done])).toEqual({
+      startedAt: Date.parse("2030-01-01T00:00:00.000Z"),
+      endedAt: Date.parse("2030-01-01T00:00:20.000Z"),
+    });
+    expect(subagentGroupSpan([], [finished(1, { finishedAt: null, createdAt: "2030-01-01T00:00:00.000Z", updatedAt: "2030-01-01T00:00:30.000Z" })]))
+      .toEqual({ startedAt: Date.parse("2030-01-01T00:00:00.000Z"), endedAt: Date.parse("2030-01-01T00:00:30.000Z") });
+  });
+
+  it("re-renders a group when a delegated task's status, route or times change", () => {
+    const task = summary(1);
+    expect(sameDelegatedTasks([task], [{ ...task }])).toBe(true);
+    expect(sameDelegatedTasks([task], [{ ...task, status: "completed" }])).toBe(false);
+    expect(sameDelegatedTasks([task], [{ ...task, needsAction: { kind: "approval", turnId: "turn-a" } }])).toBe(false);
+    expect(sameDelegatedTasks([task], [{ ...task, route: { ...task.route, modelId: "other" } }])).toBe(false);
+    expect(sameDelegatedTasks([task], [{ ...task, finishedAt: "2030-01-01T00:00:20.000Z" }])).toBe(false);
+    expect(sameDelegatedTasks([task], [])).toBe(false);
+    expect(sameDelegatedTasks(undefined, [])).toBe(true);
   });
 });

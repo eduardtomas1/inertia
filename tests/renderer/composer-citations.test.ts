@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { serializeAssistantCitation, type AssistantCitation } from "../../src/shared/assistant-citations";
@@ -97,5 +99,40 @@ describe("citation comment popover placement", () => {
       .toEqual({ left: 630, top: 594, side: "top" });
     expect(placeCitationCommentPopover({ left: 0, right: 100, top: 40, bottom: 60 }, popover, viewport, "top"))
       .toEqual({ left: 8, top: 66, side: "bottom" });
+  });
+
+  it("anchors to the end of the cited text inside the transcript, not the left edge of the window", async () => {
+    const { citationAnchorBox, placeCitationCommentPopover } = await import("../../src/renderer/src/components/citations/ComposerCitationChips");
+    const transcript = { left: 300, right: 1500 };
+    const lines = [
+      { left: 880, right: 1460, top: 166, bottom: 186 },
+      { left: 745, right: 1460, top: 189, bottom: 209 },
+      { left: 745, right: 940, top: 212, bottom: 232 },
+      { left: 940, right: 940, top: 212, bottom: 232 },
+    ];
+    const fallback = { left: 745, right: 1460, top: 166, bottom: 232 };
+    const anchor = citationAnchorBox(lines, fallback, transcript);
+    expect(anchor).toEqual({ left: 745, right: 940, top: 212, bottom: 232 });
+    expect(placeCitationCommentPopover(anchor, { width: 360, height: 120 }, { width: 1600, height: 900 }, "bottom"))
+      .toEqual({ left: 580, top: 238, side: "bottom" });
+    expect(citationAnchorBox([{ left: 1400, right: 1700, top: 10, bottom: 30 }], fallback, transcript))
+      .toEqual({ left: 1400, right: 1500, top: 10, bottom: 30 });
+    expect(citationAnchorBox([], fallback, transcript)).toEqual(fallback);
+    expect(placeCitationCommentPopover({ left: 320, right: 420, top: 200, bottom: 220 }, { width: 360, height: 120 },
+      { width: 1600, height: 900 }, "bottom", transcript)).toEqual({ left: 308, top: 226, side: "bottom" });
+    expect(placeCitationCommentPopover({ left: 1400, right: 1700, top: 200, bottom: 220 }, { width: 360, height: 120 },
+      { width: 1600, height: 900 }, "bottom", transcript)).toEqual({ left: 1132, top: 226, side: "bottom" });
+    expect(placeCitationCommentPopover({ left: 300, right: 540, top: 200, bottom: 220 }, { width: 360, height: 120 },
+      { width: 1200, height: 800 }, "bottom", { left: 250, right: 570 })).toEqual({ left: 258, top: 226, side: "bottom" });
+    expect(placeCitationCommentPopover({ left: 300, right: 340, top: 200, bottom: 220 }, { width: 360, height: 120 },
+      { width: 500, height: 800 }, "bottom", { left: 250, right: 360 })).toEqual({ left: 132, top: 226, side: "bottom" });
+  });
+
+  it("keeps the comment popover fixed and full height over the shared composer popover rule", () => {
+    const css = readFileSync("src/renderer/src/components/citations/AssistantCitations.css", "utf8").replace(/\r\n?/gu, "\n");
+    const rule = /\n\.composer-popover\.assistant-citation-comment-popover \{\n(?<body>[^}]*)\}/u.exec(css)?.groups?.body ?? "";
+    expect(rule).toContain("position: fixed;");
+    expect(rule).toContain("bottom: auto;");
+    expect(rule).toContain("max-width: none;");
   });
 });

@@ -17,6 +17,7 @@ import { ConversationContextRequestCoordinator } from "../../src/server/runtime/
 import { DelegationTaskService } from "../../src/server/runtime/delegation/task-service";
 import type { ScheduledTaskService } from "../../src/server/runtime/scheduled-tasks/scheduled-task-service";
 import type { ManagedMessageQueue } from "../../src/server/runtime/managed-send-modes";
+import { storeConversationCreation } from "./store-conversation-creation";
 
 const roots: string[] = [];
 let callSequence = 0;
@@ -194,10 +195,7 @@ export async function createDelegationManagerFixture(
     store,
     providers: { resolveModelRoute: () => ({ providerId: "codex" }) } as never,
     backendProfileController: { validateSelection: (selection: unknown) => selection, readiness: async () => null } as never,
-    creation: {
-      create: async (payload: Parameters<RuntimeStore["createConversation"]>[2] & { projectId: string; title: string }) =>
-        store.createConversation(payload.projectId, payload.title, { ...payload, activate: false }),
-    } as never,
+    creation: storeConversationCreation(store) as never,
     turns: turns as never,
     providerTerminalResumes: { isActive: () => false, acquire: () => true, release: () => undefined },
     contextRequests: new ConversationContextRequestCoordinator({ pendingInputs: inputs, contextPackets: store.contextPackets,

@@ -159,6 +159,35 @@ async function selectQuote(page: Page): Promise<void> {
   }, QUOTE);
 }
 
+async function commentEditorPlacement(page: Page) {
+  return await page.evaluate((quote) => {
+    const popover = document.querySelector<HTMLElement>(".assistant-citation-comment-popover");
+    const column = document.querySelector<HTMLElement>(".workspace-chat-column");
+    const source = [...document.querySelectorAll<HTMLElement>("[data-assistant-citation-source]")]
+      .find((element) => element.textContent?.includes(quote));
+    if (!popover || !column || !source) throw new Error("The comment editor or its source is not rendered.");
+    const walker = document.createTreeWalker(source, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const index = node.textContent?.indexOf(quote) ?? -1;
+      if (index === -1) continue;
+      range.setStart(node, index);
+      range.setEnd(node, index + quote.length);
+      break;
+    }
+    const box = popover.getBoundingClientRect();
+    const text = range.getBoundingClientRect();
+    const chat = column.getBoundingClientRect();
+    return {
+      position: getComputedStyle(popover).position,
+      collapsed: popover.scrollHeight > popover.clientHeight + 1,
+      insideChat: box.left >= chat.left && box.right <= chat.right,
+      gapBelowQuote: box.top - text.bottom,
+      overlapsQuote: box.left < text.right && box.right > text.left,
+    };
+  }, QUOTE);
+}
+
 function citeAction(page: Page): Locator {
   return page.getByRole("button", { name: "Cite selection in composer" });
 }
@@ -204,6 +233,10 @@ test("cites selected assistant text with a comment, sends it, and returns to the
   const commentBox = editor.getByRole("textbox", { name: "Comment on selected text" });
   await expect(commentBox).toBeVisible();
   await expect(citeAction(page)).toHaveCount(0);
+  const placement = await commentEditorPlacement(page);
+  expect(placement).toMatchObject({ position: "fixed", collapsed: false, insideChat: true, overlapsQuote: true });
+  expect(placement.gapBelowQuote).toBeGreaterThanOrEqual(0);
+  expect(placement.gapBelowQuote).toBeLessThanOrEqual(12);
   await capture(page, info, "cite-comment-editor", async () => {
     await expect(commentBox).toBeVisible();
     await expect(editor.getByRole("button", { name: "Save" })).toBeVisible();

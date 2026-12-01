@@ -47,6 +47,7 @@ import {
 } from "../../utils/response-timeline/subagentCalls";
 import { turnCompletionAnnouncement } from "./metadata";
 import { useTurnRolledBack } from "../orchestration/fork-surface";
+import { useTurnDelegatedTasks } from "./subagent-trace-store";
 import type { TurnFoldControl } from "./TurnFold";
 import { setTurnFoldOpen, useTurnFoldOpen } from "./turn-fold-store";
 import { UserRequestMeta } from "./UserRequestMeta";
@@ -216,8 +217,9 @@ function TurnTimelineComponent({
     () => partitionSubagentCalls(subagents ?? NO_SUBAGENTS, NO_CUSTOM_AGENTS, undefined, props.turns).remaining,
     [props.turns, subagents],
   );
-  const agentStatus = turnAgentStatus(groupedSubagents);
-  const agentsLive = (agentStatus?.live ?? 0) > 0;
+  const delegatedTasks = useTurnDelegatedTasks(turn.id);
+  const agentStatus = turnAgentStatus(groupedSubagents, delegatedTasks);
+  const agentsLive = (agentStatus?.live ?? 0) + (agentStatus?.held ?? 0) > 0;
   const [agentsHeldOutside, setAgentsHeldOutside] = useState(agentsLive);
   if (agentsLive && !agentsHeldOutside) setAgentsHeldOutside(true);
   const agentsFoldable = !agentsHeldOutside && subagentGroupFoldable(agentStatus);
@@ -340,6 +342,7 @@ function TurnTimelineComponent({
                   turn={railTurn}
                   props={props}
                   subagents={subagents ?? NO_SUBAGENTS}
+                  delegatedTasks={delegatedTasks}
                   providerLabel={providerLabel}
                   reasoningContent={reasoningContent}
                   liveContent={liveContent}

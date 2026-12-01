@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -108,5 +109,72 @@ describe("new chat default access", () => {
 
     store.updateProject(project.id, { preferences: { ...defaultProjectPreferences(), defaultAccessMode: null } });
     expect((await create()).accessMode).toBe("auto-edit");
+  });
+});
+
+describe("new chat insert hook", () => {
+  it("hands the stored chat to the caller before creation returns, so a parent link lands with the row", async () => {
+    const { store, project } = fixture([ready("codex")]);
+    const creation = new ConversationCreationService({
+      store,
+      providers: { resolveModelRoute: () => ({ providerId: "codex" }) } as never,
+      backendProfileController: { validateSelection: (selection: unknown) => selection } as never,
+      workspaceRuns: {} as never,
+      dataDirectory: project.path,
+      broadcastSnapshot: () => undefined,
+      providerInfo: () => [ready("codex")] as ProviderInfo[],
+    });
+    const seen: string[] = [];
+    const conversation = await creation.create({ projectId: project.id, title: "Child" }, crypto.randomUUID(), (inserted) => {
+      expect(store.conversation(inserted.id).title).toBe("Child");
+      seen.push(inserted.id);
+    });
+    expect(seen).toEqual([conversation.id]);
+  });
+
+  it("removes the chat again when the hook refuses it", async () => {
+    const { store, project } = fixture([ready("codex")]);
+    const creation = new ConversationCreationService({
+      store,
+      providers: { resolveModelRoute: () => ({ providerId: "codex" }) } as never,
+      backendProfileController: { validateSelection: (selection: unknown) => selection } as never,
+      workspaceRuns: {} as never,
+      dataDirectory: project.path,
+      broadcastSnapshot: () => undefined,
+      providerInfo: () => [ready("codex")] as ProviderInfo[],
+    });
+    const seen: string[] = [];
+    await expect(creation.create({ projectId: project.id, title: "Refused child" }, crypto.randomUUID(), (inserted) => {
+      seen.push(inserted.id);
+      throw new Error("The parent chat no longer exists.");
+    })).rejects.toThrow("The parent chat no longer exists.");
+    expect(seen).toHaveLength(1);
+    expect(store.conversationShell(seen[0]!)).toBeNull();
+  });
+
+  it("runs the hook before an isolated worktree is prepared and still cleans the chat up when that fails", async () => {
+    const { store, project: defaults } = fixture([ready("codex")]);
+    const repository = join(defaults.path, "repository");
+    mkdirSync(repository);
+    execFileSync("git", ["init", "-q", "-b", "main", repository]);
+    writeFileSync(join(repository, "tracked.txt"), "main\n");
+    execFileSync("git", ["-C", repository, "add", "tracked.txt"]);
+    execFileSync("git", ["-C", repository, "-c", "user.name=Inertia Test", "-c", "user.email=inertia@example.invalid",
+      "commit", "-q", "-m", "initial"]);
+    const project = store.createProject("Repository", repository);
+    const creation = new ConversationCreationService({
+      store,
+      providers: { resolveModelRoute: () => ({ providerId: "codex" }) } as never,
+      backendProfileController: { validateSelection: (selection: unknown) => selection } as never,
+      workspaceRuns: {} as never,
+      dataDirectory: defaults.path,
+      broadcastSnapshot: () => undefined,
+      providerInfo: () => [ready("codex")] as ProviderInfo[],
+    });
+    const seen: string[] = [];
+    await expect(creation.create({ projectId: project.id, title: "Isolated child", useWorktree: true }, crypto.randomUUID(),
+      (inserted) => { seen.push(inserted.id); })).rejects.toThrow();
+    expect(seen).toHaveLength(1);
+    expect(store.conversationShell(seen[0]!)).toBeNull();
   });
 });

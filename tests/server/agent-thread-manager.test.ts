@@ -20,6 +20,7 @@ import type { AgentApprovalDecision } from "../../src/server/provider/interactio
 import type { AgentApprovalRequest, AgentInputQuestion, AgentInputRequest } from "../../src/shared/contracts";
 import { queuedIntentDigest } from "../../src/server/persistence/queued-message-repository";
 import { registerPendingInteraction } from "../../src/server/runtime/pending-interaction-registry";
+import { storeConversationCreation } from "../support/store-conversation-creation";
 
 const roots: string[] = [];
 
@@ -174,15 +175,7 @@ async function runtime(agentBrowser?: { perform: ReturnType<typeof vi.fn> }, opt
     workspaceRuns: {} as never,
     dataDirectory: root,
     broadcastSnapshot: () => undefined,
-  }) : {
-    create: async (payload: Parameters<RuntimeStore["createConversation"]>[2] & {
-      projectId: string;
-      title: string;
-    }) => store.createConversation(payload.projectId, payload.title, {
-      ...payload,
-      activate: false,
-    }),
-  };
+  }) : storeConversationCreation(store);
   const pendingInputs = new Map<string, AgentInputRequest>();
   const pendingApprovals = new Map<string, AgentApprovalRequest>();
   const messageQueue = {

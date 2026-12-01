@@ -54,6 +54,22 @@ describe("delegated conversation lineage projection", () => {
     } finally { fixture.close(); }
   });
 
+  it("lists a child again once its delegate operation failed or was interrupted before the task was recorded", async () => {
+    const fixture = await createDelegationFixture();
+    try {
+      const source = fixture.queue(fixture.parentId, "Delegate");
+      for (const status of ["failed", "interrupted"] as const) {
+        const childId = fixture.conversation(`Orphan after ${status}`);
+        const childTurn = fixture.queue(childId, "Work");
+        const operationId = fixture.operation(source, childId, "inertia_delegate_task", childTurn);
+        expect(isListedConversation(batchShell(fixture, childId)!)).toBe(false);
+        fixture.database.prepare("UPDATE agent_thread_operations SET status = ? WHERE id = ?").run(status, operationId);
+        expect(lineage(fixture, childId)).toBeNull();
+        expect(isListedConversation(batchShell(fixture, childId)!)).toBe(true);
+      }
+    } finally { fixture.close(); }
+  });
+
   it("keeps the original task's parent when a follow-up or a stray older row exists", async () => {
     const fixture = await createDelegationFixture();
     try {
@@ -93,7 +109,7 @@ describe("delegated conversation lineage projection", () => {
     } finally { fixture.close(); }
   });
 
-  it("re-publishes the child shell with its lineage once the delegated task row commits", async () => {
+  it("hides the child from the moment its delegate operation names it and re-publishes it once the task row commits", async () => {
     const fixture = await createDelegationFixture();
     const published: (ConversationShell | null)[] = [];
     const events: RuntimeMutationEvent[] = [];
@@ -113,8 +129,11 @@ describe("delegated conversation lineage projection", () => {
         VALUES (?, ?, ?, ?, ?, 'codex-app-server', 1, ?)`)
         .run(childId, fixture.parentId, source.id, source.runId, fixture.parentId, new Date().toISOString());
       const childTurn = fixture.queue(childId, "Work");
-      const operationId = fixture.operation(source, childId, "inertia_delegate_task", childTurn);
       expect(lineage(fixture, childId)).toBeNull();
+      expect(isListedConversation(batchShell(fixture, childId)!)).toBe(true);
+      const operationId = fixture.operation(source, childId, "inertia_delegate_task", childTurn);
+      expect(lineage(fixture, childId)).toEqual({ parentConversationId: fixture.parentId });
+      expect(isListedConversation(batchShell(fixture, childId)!)).toBe(false);
       await delegation.service.create({ operationId, kind: "original", originalTaskId: null,
         parentConversationId: fixture.parentId, sourceTurnId: source.id, sourceRunId: source.runId,
         childConversationId: childId, firstChildTurnId: childTurn.id, firstChildRunId: childTurn.runId,

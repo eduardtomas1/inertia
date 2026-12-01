@@ -55,6 +55,23 @@ describe("chats without a project", () => {
     expect(store.conversationPath(second.id)).toBe(second.worktreePath);
   });
 
+  it("hands the stored chat to the insert hook and removes the chat and its folder when the hook refuses it", async () => {
+    const project = await scratch.ensureProject();
+    const seen: string[] = [];
+    const kept = await scratch.createConversation(project.id, "Kept chat", {}, (inserted) => {
+      expect(store.conversationPath(inserted.id)).toBe(inserted.worktreePath);
+      seen.push(inserted.id);
+    });
+    expect(seen).toEqual([kept.id]);
+    await expect(scratch.createConversation(project.id, "Refused chat", {}, (inserted) => {
+      seen.push(inserted.id);
+      throw new Error("The parent chat no longer exists.");
+    })).rejects.toThrow("The parent chat no longer exists.");
+    expect(seen).toHaveLength(2);
+    expect(store.conversationShell(seen[1]!)).toBeNull();
+    expect(readdirSync(project.path)).toEqual([basename(kept.worktreePath!)]);
+  });
+
   it("rejects an inherited Git repository and lookup failures", async () => {
     vi.mocked(runGitInspection).mockResolvedValue({} as Awaited<ReturnType<typeof runGitInspection>>);
     await expect(scratch.ensureProject()).rejects.toThrow("outside a Git repository");

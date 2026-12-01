@@ -46,13 +46,25 @@ export interface ComposerCitationChipsProps {
 const POPOVER_GAP = 6;
 const VIEWPORT_PADDING = 8;
 
-function anchorRect(anchor: AssistantCitationSourceAnchor): DOMRect {
-  const rects = anchor.range.getClientRects();
-  const rect = rects.item(rects.length - 1) ?? anchor.range.getBoundingClientRect();
-  const bounds = anchor.source.getBoundingClientRect();
+type ClientBox = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
+
+export function citationAnchorBox(
+  rects: readonly ClientBox[],
+  fallback: ClientBox,
+  bounds: Pick<DOMRect, "left" | "right">,
+): ClientBox {
+  const rect = rects.filter((candidate) => candidate.right > candidate.left).at(-1) ?? fallback;
   const left = Math.min(Math.max(rect.left, bounds.left), bounds.right);
   const right = Math.max(Math.min(rect.right, bounds.right), left);
-  return new DOMRect(left, rect.top, right - left, rect.height);
+  return { left, right, top: rect.top, bottom: rect.bottom };
+}
+
+function anchorRect(anchor: AssistantCitationSourceAnchor): ClientBox {
+  return citationAnchorBox(
+    Array.from(anchor.range.getClientRects()),
+    anchor.range.getBoundingClientRect(),
+    anchor.viewport.getBoundingClientRect(),
+  );
 }
 
 export function placeCitationCommentPopover(
@@ -60,6 +72,7 @@ export function placeCitationCommentPopover(
   popover: { width: number; height: number },
   viewport: { width: number; height: number },
   side: "top" | "bottom",
+  bounds: Pick<DOMRect, "left" | "right"> = { left: 0, right: viewport.width },
 ): { left: number; top: number; side: "top" | "bottom" } {
   const fitsBelow = trigger.bottom + POPOVER_GAP + popover.height <= viewport.height - VIEWPORT_PADDING;
   const fitsAbove = trigger.top - POPOVER_GAP - popover.height >= VIEWPORT_PADDING;
@@ -67,9 +80,14 @@ export function placeCitationCommentPopover(
   const top = resolved === "bottom"
     ? trigger.bottom + POPOVER_GAP
     : trigger.top - POPOVER_GAP - popover.height;
+  const minLeft = Math.max(VIEWPORT_PADDING, bounds.left + VIEWPORT_PADDING);
+  const maxLeft = Math.max(minLeft, Math.min(viewport.width, bounds.right) - popover.width - VIEWPORT_PADDING);
   const left = Math.max(
     VIEWPORT_PADDING,
-    Math.min(trigger.right - popover.width, viewport.width - popover.width - VIEWPORT_PADDING),
+    Math.min(
+      Math.min(Math.max(trigger.right - popover.width, minLeft), maxLeft),
+      viewport.width - popover.width - VIEWPORT_PADDING,
+    ),
   );
   return {
     left,
@@ -102,7 +120,12 @@ function CitationCommentPopover({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const draftRef = useRef<string | null>(null);
   const [unavailableAnchor, setUnavailableAnchor] = useState<AssistantCitationSourceAnchor | null>(null);
-  const [position, setPosition] = useState<{ left: number; top: number; side: "top" | "bottom" } | null>(null);
+  const [position, setPosition] = useState<{
+    left: number;
+    top: number;
+    side: "top" | "bottom";
+    anchored: "source" | "chip";
+  } | null>(null);
   const activeAnchor = target.sourceAnchor && target.sourceAnchor !== unavailableAnchor ? target.sourceAnchor : null;
 
   const close = (restoreFocus: boolean) => {
@@ -146,15 +169,25 @@ function CitationCommentPopover({
 
   const reposition = useEffectEvent(() => {
     const popup = popupRef.current;
-    const trigger = activeAnchor ? anchorRect(activeAnchor) : triggerRef.current?.getBoundingClientRect();
-    if (!popup || !trigger) return;
+    if (!popup) return;
+    const transcript = activeAnchor?.viewport.getBoundingClientRect();
+    const source = activeAnchor && transcript ? anchorRect(activeAnchor) : null;
+    const onSource = source !== null && transcript !== undefined
+      && source.bottom > transcript.top && source.top < transcript.bottom;
+    const chip = triggerRef.current;
+    const trigger = onSource ? source : chip?.getBoundingClientRect();
+    if (!trigger) return;
     const size = popup.getBoundingClientRect();
-    setPosition(placeCitationCommentPopover(
-      trigger,
-      { width: size.width, height: size.height },
-      { width: window.innerWidth, height: window.innerHeight },
-      activeAnchor ? "bottom" : "top",
-    ));
+    setPosition({
+      ...placeCitationCommentPopover(
+        trigger,
+        { width: size.width, height: size.height },
+        { width: window.innerWidth, height: window.innerHeight },
+        onSource ? "bottom" : "top",
+        onSource ? transcript : chip?.closest(".workspace-chat-column")?.getBoundingClientRect(),
+      ),
+      anchored: onSource ? "source" : "chip",
+    });
   });
   useLayoutEffect(() => {
     reposition();
@@ -205,7 +238,7 @@ function CitationCommentPopover({
       role="dialog"
       aria-label="Edit citation comment"
       data-side={position?.side ?? (activeAnchor ? "bottom" : "top")}
-      data-anchored={activeAnchor ? "source" : "chip"}
+      data-anchored={position?.anchored ?? (activeAnchor ? "source" : "chip")}
       style={position
         ? { left: position.left, top: position.top }
         : { left: 0, top: 0, visibility: "hidden" }}

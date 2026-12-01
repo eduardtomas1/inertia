@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sorts = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../../src/renderer/src/utils/sidebarModel", async (importOriginal) => {
@@ -27,6 +27,11 @@ afterEach(() => {
 });
 
 const NOW = new Date(2026, 10, 29, 12);
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
 
 const project: Project = {
   id: "project-studio",

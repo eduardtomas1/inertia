@@ -97,7 +97,7 @@ describe("listed agent traces on the latest history page", () => {
       const turns: AgentTurn[] = [];
       for (let index = 0; index < CONVERSATION_HISTORY_PAGE_SIZE + 2; index += 1) turns.push(await finish(runtime, `turn-${index}`));
       const early = trace(runtime, turns[0]!, 1, { description: "Survey the oldest parsers" });
-      const recent = trace(runtime, turns.at(-1)!, 1, { status: "running", isLive: true, description: "Check the newest parsers" });
+      const recent = trace(runtime, turns.at(-1)!, 2, { status: "running", isLive: true, description: "Check the newest parsers" });
       const page = latest(runtime);
       expect(page.history?.older).not.toBeNull();
       expect(page.subagents.map(({ id }) => id)).not.toContain(early.id);

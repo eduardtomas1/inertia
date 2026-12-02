@@ -287,6 +287,22 @@ describe("CI trigger, planner, and merge-ready wiring", () => {
     expect(muslIndex).toBeLessThan(bundleIndex);
     expect(gateSteps[muslIndex]?.if).toBe(gateSteps[bundleIndex]?.if);
   });
+
+  it("checks out full tag history (fetch-depth: 0) in every job that runs the full unit suite", () => {
+    const unitJobs: Array<[string, WorkflowJob | undefined]> = [
+      ["ci.yml:pr-linux-core", ciWorkflow.jobs["pr-linux-core"]],
+      ["ci.yml:test", ciWorkflow.jobs.test],
+      ["ci.yml:windows-unit", ciWorkflow.jobs["windows-unit"]],
+      ["ci.yml:macos-arm64-unit", ciWorkflow.jobs["macos-arm64-unit"]],
+      ["ci.yml:macos-x64-unit", ciWorkflow.jobs["macos-x64-unit"]],
+      ["release-platforms.yml:unit", releaseWorkflow.jobs.unit],
+    ];
+    for (const [label, job] of unitJobs) {
+      const checkout = (job?.steps ?? []).find((step) => step.uses?.startsWith("actions/checkout@"));
+      expect(checkout, label).toBeDefined();
+      expect(checkout?.with?.["fetch-depth"], label).toBe(0);
+    }
+  });
 });
 
 describe("Release and provider-drift workflow contracts", () => {

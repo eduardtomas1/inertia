@@ -18,7 +18,21 @@ const QUEUE_ACTION_DETAIL = /(?:"action"\s*:\s*"|action\s*[:=]\s*"?)(list|read|e
 const QUEUE_ACTION_SUFFIX = /^(list|read|edit|cancel|reorder|promote_to_steer)\b/u;
 const SCHEDULE_TASK_UPDATE_DETAIL = /(?:"scheduledTaskId"\s*:\s*"[^"]+"|scheduledTaskId\s*[:=]\s*[^\s,}]+)/u;
 const SCHEDULE_TASK_UPDATE_SUFFIX = /^update\b/iu;
-const PROXY_CALL_TARGET_DETAIL = /"name"\s*:\s*"(inertia_[a-z0-9_]+)"/u;
+const PROXY_CALL_TARGET_DETAIL = /^\s*\{\s*"name"\s*:\s*"(inertia_[a-z0-9_]+)"/u;
+const PROXY_CALL_TARGET_NAME = /^inertia_[a-z0-9_]+$/u;
+
+function proxyCallTarget(detail: string): string | undefined {
+  try {
+    const parsed = JSON.parse(detail) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const name = (parsed as { name?: unknown }).name;
+      return typeof name === "string" && PROXY_CALL_TARGET_NAME.test(name) ? name : undefined;
+    }
+  } catch {
+    return PROXY_CALL_TARGET_DETAIL.exec(detail)?.[1];
+  }
+  return undefined;
+}
 
 /** T3's title for the notice that shows why the provider stopped a run (a Codex hook stop). */
 export const PROVIDER_STOP_NOTICE_TITLE = "Stopped by the provider";
@@ -70,7 +84,7 @@ export function hostToolActivityTitle(
   const detail = activity.detail ?? "";
   let spec: HostToolLabelSpec | undefined;
   if (key === "tool_call") {
-    const target = PROXY_CALL_TARGET_DETAIL.exec(detail)?.[1]?.slice(8);
+    const target = proxyCallTarget(detail)?.slice(8);
     spec = (target && target !== "tool_call" && target !== "tool_search" ? hostToolSpec(target, detail, "") : undefined)
       ?? HOST_TOOL_LABEL_SPECS[key];
   } else {

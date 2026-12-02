@@ -100,8 +100,8 @@ describe("pending interaction flags on conversation shells", () => {
 
   it("builds both the snapshot and single-shell pending flags with the same rule", () => {
     const source = readFileSync(resolve("src/server/index.ts"), "utf8");
-    expect(source.match(/pendingInteractionFlags\(/gu)).toHaveLength(2);
-    expect(source.match(/store\.appSettings\(\)\.delegationAutomaticWakes\)/gu)?.length).toBeGreaterThanOrEqual(2);
+    expect(source.match(/rolledUpPendingFlags\(/gu)).toHaveLength(2);
+    expect(source.match(/store\.appSettings\(\)\.delegationAutomaticWakes,/gu)?.length).toBeGreaterThanOrEqual(2);
     expect(source).not.toMatch(/pendingInput: \[\.\.\.pendingInputs/u);
   });
 });

@@ -139,7 +139,7 @@ export function annotateExposure(bridge: ProviderHostToolBridge): ProviderHostTo
   const innerByName = new Map(bridge.definitions.map((definition) => [definition.name, definition]));
   const wrapped: ProviderHostToolBridge = {
     definitions: Object.freeze(bridge.definitions.map(withExposureAnnotation)),
-    ...(bridge.retiredToolNames ? { retiredToolNames: bridge.retiredToolNames } : {}),
+    retiredToolNames: new Set([...(bridge.retiredToolNames ?? []), INERTIA_TOOL_SEARCH, INERTIA_TOOL_CALL]),
     ...(bridge.instructions ? { instructions: bridge.instructions } : {}),
     invoke: async (call) => {
       if (!innerByName.has(call.tool)) {

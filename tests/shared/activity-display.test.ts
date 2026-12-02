@@ -83,6 +83,9 @@ describe("hostToolActivityTitle", () => {
     expect(proxied("completed", JSON.stringify({ name: "inertia_not_a_tool" }))).toBe("Ran an Inertia tool");
     expect(proxied("completed", JSON.stringify({ name: "inertia_tool_call" }))).toBe("Ran an Inertia tool");
     expect(proxied("completed", null)).toBe("Ran an Inertia tool");
+    expect(proxied("completed", JSON.stringify({ arguments: { name: "inertia_create_conversation" }, name: "inertia_list_conversations" })))
+      .toBe("Listed chats");
+    expect(proxied("completed", JSON.stringify({ arguments: { name: "inertia_create_conversation" } }))).toBe("Ran an Inertia tool");
   });
 
   it("supports per-action labels for inertia_queue and create vs update for inertia_schedule_task", () => {

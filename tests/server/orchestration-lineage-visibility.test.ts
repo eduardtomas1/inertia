@@ -231,6 +231,23 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
       expect(deleteConversation).not.toHaveBeenCalled();
       expect(store.conversationShell(child.id)).not.toBeNull();
       expect(runtime.controller.isActive(child.id)).toBe(true);
+
+      terminals.release(parent.id);
+      const idleChild = store.createConversation(parent.projectId, "Idle child with a run", {
+        activate: false,
+        lineage: { parentConversationId: parent.id, relationshipToParent: "subagent" },
+      });
+      store.createWorkspaceRun({
+        kind: "agent", projectId: parent.projectId, conversationId: idleChild.id, label: "Child run", detail: null, status: "running", port: null,
+      });
+      await expect(handler({} as never, {
+        type: "conversation.delete",
+        requestId: "req-delete-blocked-run",
+        payload: { conversationId: parent.id },
+      })).rejects.toThrow("Stop the active run or review before deleting this thread.");
+      expect(deleteConversation).not.toHaveBeenCalled();
+      expect(runtime.controller.isActive(child.id)).toBe(true);
+      expect(store.conversationShell(idleChild.id)).not.toBeNull();
     } finally {
       runtime.store.close();
     }

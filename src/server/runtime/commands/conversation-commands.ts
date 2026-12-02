@@ -175,7 +175,11 @@ export async function sweepOrphanedSubagents(dependencies: ConversationCommandDe
         continue;
       }
       try {
-        await deleteConversationWithCleanup(dependencies, orphanId, `orphan-sweep:${orphanId}`);
+        await deleteConversationWithCleanup(dependencies, orphanId, `orphan-sweep:${orphanId}`, () => {
+          if (dependencies.turns?.isActive(orphanId) || dependencies.turns?.isReleasing(orphanId)) {
+            throw new RuntimeRequestError("An orphaned subagent started work during the sweep.");
+          }
+        });
         deleted += 1;
       } catch {
         skipped.add(orphanId);
@@ -201,6 +205,7 @@ export async function deleteConversationWithCleanup(
   dependencies: ConversationCommandDependencies,
   targetConversationId: string,
   requestId: string,
+  assertStillIdle?: () => void,
 ): Promise<void> {
   const conversation = dependencies.store.conversation(
     targetConversationId,
@@ -396,6 +401,7 @@ export async function deleteConversationWithCleanup(
         await runGitMutations();
       }
     }
+    assertStillIdle?.();
     const finalConversation = dependencies.store.conversation(
       targetConversationId,
     );
@@ -447,6 +453,56 @@ export async function deleteConversationWithCleanup(
       dependencies.store.conversationWork?.release(exclusiveReservationHeld);
     }
     dependencies.providerTerminalResumes.release(conversation.id);
+  }
+}
+
+async function preflightConversationDelete(
+  dependencies: ConversationCommandDependencies,
+  conversationId: string,
+  stoppedByCascade: boolean,
+): Promise<void> {
+  assertConversationDeletable(dependencies, conversationId);
+  if (dependencies.providerTerminalResumes.isActive(conversationId)) {
+    throw new RuntimeRequestError("End the resumed provider terminal before deleting this thread.");
+  }
+  try {
+    dependencies.store.assertConversationDeletionAllowed(conversationId);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Cancel the active Duo launch")) {
+      throw new RuntimeRequestError(error.message);
+    }
+    throw error;
+  }
+  if (!stoppedByCascade) {
+    if (liveProviderRunOwnership(
+      dependencies.store,
+      dependencies.store.providerRunOwnership.forConversation(conversationId),
+    ).length > 0) {
+      throw new RuntimeRequestError(
+        "Provider process cleanup is unconfirmed. Keep this thread and its checkout until Inertia confirms the prior runtime process tree stopped.",
+      );
+    }
+    if (dependencies.store.hasRecordedActiveWorkspaceRunForConversation(conversationId)) {
+      throw new RuntimeRequestError("Stop the active run or review before deleting this thread.");
+    }
+  }
+  const conversation = dependencies.store.conversation(conversationId);
+  const ownership = dependencies.store.conversationWorktrees.get(conversationId);
+  if (ownership?.creationState === "creating" && await inspectUnacknowledgedWorktreeCreation(
+    dependencies.store.projectPath(conversation.projectId),
+    ownership.path,
+    ownership.branch,
+  ) !== "absent") {
+    throw new RuntimeRequestError(
+      "Worktree creation was interrupted and Git artifacts remain. Inertia preserved this thread and its ownership receipt. Remove the retained linked worktree and generated branch manually with Git, then delete the thread again.",
+    );
+  }
+  if (
+    ownership?.ownsWorktree
+    && ownership.creationState !== "creating"
+    && (conversation.worktreePath === null || resolve(conversation.worktreePath) !== resolve(ownership.path))
+  ) {
+    throw new RuntimeRequestError("The isolated worktree no longer matches this thread's ownership receipt.");
   }
 }
 
@@ -1022,9 +1078,6 @@ export function createConversationCommandHandler(
         );
         return "mutation";
       case "conversation.delete": {
-        const assertDeletable = (conversationId: string): void => {
-          assertConversationDeletable(dependencies, conversationId);
-        };
         const deleteOne = (targetConversationId: string, requestId: string): Promise<void> =>
           deleteConversationWithCleanup(dependencies, targetConversationId, requestId);
         const root = dependencies.store.conversation(
@@ -1033,28 +1086,12 @@ export function createConversationCommandHandler(
         const descendants = dependencies.store.subagentSubtreeIds(root.id);
         if (descendants.length > 0) {
           for (const conversationId of [root.id, ...descendants]) {
-            assertDeletable(conversationId);
-            if (dependencies.providerTerminalResumes.isActive(conversationId)) {
-              throw new RuntimeRequestError(
-                "End the resumed provider terminal before deleting this thread.",
-              );
-            }
-            try {
-              dependencies.store.assertConversationDeletionAllowed(conversationId);
-            } catch (error) {
-              if (
-                error instanceof Error
-                && error.message.includes("Cancel the active Duo launch")
-              ) throw new RuntimeRequestError(error.message);
-              throw error;
-            }
-          }
-          if (
-            dependencies.store.hasRecordedActiveWorkspaceRunForConversation(root.id)
-          ) {
-            throw new RuntimeRequestError(
-              "Stop the active run or review before deleting this thread.",
+            const stoppedByCascade = conversationId !== root.id && (
+              dependencies.turns?.isActive(conversationId) === true
+              || dependencies.turns?.isReleasing(conversationId) === true
+              || dependencies.isolatedRuns?.has(conversationId) === true
             );
+            await preflightConversationDelete(dependencies, conversationId, stoppedByCascade);
           }
           await delegationSubtreeCancelFor(dependencies.store)?.(root.id, "user-delete");
         }

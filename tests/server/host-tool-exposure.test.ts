@@ -462,13 +462,22 @@ describe("host-tool exposure tiers and deferred proxy", () => {
       invoke,
     });
     expect(annotated.definitions.map(({ name }) => name)).toEqual(["inertia_list_models", "inertia_create_conversation"]);
-    const called = await annotated.invoke(makeCall(INERTIA_TOOL_CALL, { name: "inertia_create_conversation", arguments: { value: "x" } }));
+    const runtime = new ProviderHostToolRuntime({
+      bridge: annotated,
+      conversationId: "conv-1",
+      turnId: "turn-1",
+      cwd: "/project",
+      onApproval: (request) => { queueMicrotask(() => runtime.respondToApproval(request.requestId, "approve")); },
+      onApprovalResolved: () => undefined,
+    });
+    const called = await runtime.invoke({ callId: "p-1", tool: INERTIA_TOOL_CALL, arguments: { name: "inertia_create_conversation", arguments: { value: "x" } } });
     expect(JSON.parse(called.text)).toEqual({ ran: "inertia_create_conversation", args: { value: "x" } });
-    const searched = await annotated.invoke(makeCall(INERTIA_TOOL_SEARCH, { query: "chat" }));
+    const searched = await runtime.invoke({ callId: "p-2", tool: INERTIA_TOOL_SEARCH, arguments: { query: "chat" } });
     expect(JSON.parse(searched.text).tools.map(({ name }: { name: string }) => name)).toEqual(["inertia_create_conversation"]);
-    const unknown = await annotated.invoke(makeCall(INERTIA_TOOL_CALL, { name: "inertia_missing" }));
+    const unknown = await runtime.invoke({ callId: "p-3", tool: INERTIA_TOOL_CALL, arguments: { name: "inertia_missing" } });
     expect(unknown.success).toBe(false);
     expect(invoke).toHaveBeenCalledTimes(1);
+    runtime.settle();
   });
 
   it("forwards the inner bridge's retired names through inertia_tool_call like a direct call", async () => {

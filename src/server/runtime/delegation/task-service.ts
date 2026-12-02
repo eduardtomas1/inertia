@@ -47,9 +47,7 @@ import {
 
 export type DelegationTaskErrorCode =
   | "task_not_cancellable"
-  | "nothing_to_send"
-  | "access_mode_escalation_denied"
-  | "interaction_mode_escalation_denied";
+  | "nothing_to_send";
 
 export class DelegationTaskError extends Error {
   constructor(readonly code: DelegationTaskErrorCode, message: string) {
@@ -337,18 +335,19 @@ export class DelegationTaskService {
     visited: Set<string> = new Set(),
   ): Promise<string[]> {
     const deleting = actor === "user-delete";
-    const tasks = this.delegation.tasksForParent(parentConversationId);
     const cancelled: string[] = [];
-    for (const task of tasks) {
-      if (visited.has(task.taskId)) continue;
+    for (const snapshot of this.delegation.tasksForParent(parentConversationId)) {
+      if (visited.has(snapshot.taskId)) continue;
+      const task = this.delegation.get(snapshot.taskId) ?? snapshot;
       const undelivered = task.result !== null && !isTerminalDelegatedDeliveryState(task.delivery.state);
       if (task.status !== "running" && !(deleting && undelivered)) continue;
+      if (!deleting && task.result !== null) continue;
       await this.cancel(this.cancelTarget(task), actor, visited);
       cancelled.push(task.taskId);
     }
     if (!deleting) {
-      const finished = tasks.filter((task) => task.status !== "running" && task.wakeArmed
-        && !isTerminalDelegatedDeliveryState(task.delivery.state));
+      const finished = this.delegation.tasksForParent(parentConversationId).filter((task) => task.status !== "running"
+        && task.wakeArmed && !isTerminalDelegatedDeliveryState(task.delivery.state));
       if (finished.length) {
         await this.lane(parentConversationId, () => {
           for (const task of finished) this.delegation.setWakeArmed(task.taskId, false, actor);

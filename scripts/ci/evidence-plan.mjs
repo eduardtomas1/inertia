@@ -116,7 +116,7 @@ export function createEvidencePlan({
   const jobs = {
     gate: true,
     "node-22-minimum": lane !== "main-reused" && lane !== "draft"
-      && (completeSiblings || tier === "native" || tier === "primary"),
+      && (completeSiblings || tier === "native" || tier === "primary" || tier === "os_packaging"),
     "cad-sketchup": lane !== "main-reused" && (completeSiblings || changes.cad),
     "cad-autocad": lane !== "main-reused" && (completeSiblings || changes.cad),
     "pr-linux-core": code && !platforms.includes("linux-x64"),
@@ -125,12 +125,12 @@ export function createEvidencePlan({
     "pr-windows-lifecycle": code && !platforms.includes("windows-x64")
       && lane !== "draft" && (changes.provider || changes.cad),
     "pr-macos-lifecycle": code && !platforms.includes("macos-arm64")
-      && lane !== "draft" && changes.provider,
+      && lane !== "draft" && (changes.provider || changes.cad),
     test: selectedPlatforms.length > 0,
     electron: electronInclude.length > 0,
     "windows-unit": platforms.includes("windows-x64"),
     "macos-arm64-unit": platforms.includes("macos-arm64"),
-    "macos-x64-unit": platforms.includes("macos-x64") && (completeSiblings || lane === "main"),
+    "macos-x64-unit": platforms.includes("macos-x64"),
   };
 
   const requiredJobs = Object.keys(jobs).filter((job) => jobs[job]);

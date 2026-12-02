@@ -27,8 +27,8 @@ comparisons fail open to full native evidence. Mixed changes take the union.
 | `gate_only` | `.github/dependabot.yml` or synchronized version-only `package.json`/`package-lock.json` bumps | `gate` only (no native matrices, no `node-22-minimum`). |
 | `renderer` | Renderer source and renderer DOM tests | `gate`, canonical Linux coverage (`pr-linux-core`), and Linux Electron interaction/recovery sentinels (`pr-linux-lifecycle`). |
 | `provider` | Provider adapters and harnesses | `gate`, canonical Linux coverage (`pr-linux-core`), Linux/Windows/macOS lifecycle sentinels, portable conformance (`npm run test:portable`), and Windows native Codex checks. |
-| `cad` | CAD bridge sources, sync script, and CAD tests | `gate`, `cad-sketchup`, `cad-autocad`, canonical Linux coverage (`pr-linux-core`), and Linux/Windows lifecycle sentinels. |
-| `os_packaging` | OS-specific packaging/installer assets | `gate`, canonical Linux coverage (`pr-linux-core` when Linux is not in the selected matrix), and both architectures of the affected OS. |
+| `cad` | CAD bridge sources, sync script, and CAD tests | `gate`, `cad-sketchup`, `cad-autocad`, canonical Linux coverage (`pr-linux-core`), and Linux/Windows/macOS lifecycle sentinels. |
+| `os_packaging` | OS-specific packaging/installer assets | `gate`, `node-22-minimum`, canonical Linux coverage (`pr-linux-core` when Linux is not in the selected matrix), and both architectures of the affected OS. |
 | `primary` | Shared lifecycle, runtime, migrations, contracts, E2E helpers, benchmarks, or unmodeled `src/`/`tests/` files | `gate`, `node-22-minimum`, and primary targets (Linux x64, Windows x64, macOS arm64). |
 | `native` | Workflows, CI scripts, dependency graphs, native/ABI, updater, guardian, or unknown root changes | `gate`, `node-22-minimum`, and all six native targets (Linux x64/ARM64, Windows x64/ARM64, macOS arm64/x64); `.github/workflows/ci.yml` edits also run `cad-sketchup` and `cad-autocad`. |
 
@@ -43,7 +43,7 @@ desynchronized version, or build-config edit expands to `native`.
 ```text
 classify
   └─► gate
-        ├─► node-22-minimum            (primary, native, and nightly/main runs)
+        ├─► node-22-minimum            (primary, native, os_packaging, and nightly/main runs)
         ├─► cad-sketchup / cad-autocad (CAD tier, ci.yml edits, and nightly)
         ├─► PR sentinels               (narrow renderer / provider / cad / os_packaging tiers)
         ├─► test (matrix)              (packaging, units/portable, fuses, guardian, smoke;
@@ -52,7 +52,7 @@ classify
         │                               Windows & macOS arm64 split isolated into 1/2 and 2/2)
         ├─► windows-unit ×4            (duration-balanced LPT shards, single-worker)
         ├─► macos-arm64-unit ×2        (sharded macOS arm64 unit runs)
-        └─► macos-x64-unit ×2          (nightly & main sharded macOS x64 unit runs)
+        └─► macos-x64-unit ×2          (sharded macOS x64 unit runs whenever macOS x64 is planned)
               └─► merge-ready          (if: !cancelled(); fail-closed needs.*.result gate)
                     └─► report-nightly (nightly certification summary)
 ```

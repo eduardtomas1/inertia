@@ -39,7 +39,6 @@ function isDocumentationPath(path) {
     || path === "SECURITY.md"
     || path === "AGENTS.md"
     || path === "CHANGELOG.md"
-    || path === "LICENSE"
     || (!path.includes("/") && path.endsWith(".md"))
     || path.startsWith(".github/ISSUE_TEMPLATE/")
     || path === ".github/PULL_REQUEST_TEMPLATE.md";

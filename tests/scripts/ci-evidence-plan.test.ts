@@ -101,6 +101,7 @@ describe("evidence plan tiers and lanes", () => {
       "pr-linux-core",
       "pr-linux-lifecycle",
       "pr-windows-lifecycle",
+      "pr-macos-lifecycle",
     ]);
   });
 
@@ -108,7 +109,7 @@ describe("evidence plan tiers and lanes", () => {
     const linuxPkg = plan(["scripts/validate-linux-package.mjs"]);
     expect(linuxPkg.tier).toBe("os_packaging");
     expect(linuxPkg.platforms).toEqual(["linux-x64", "linux-arm64"]);
-    expect(linuxPkg.requiredJobs).toEqual(["gate", "test", "electron"]);
+    expect(linuxPkg.requiredJobs).toEqual(["gate", "node-22-minimum", "test", "electron"]);
     expect(linuxPkg.matrix.include.map((entry) => [entry.artifact, entry.run_recovery_e2e])).toEqual([
       ["linux-x64", false],
       ["linux-arm64", true],
@@ -123,6 +124,7 @@ describe("evidence plan tiers and lanes", () => {
     expect(winPlusProvider.platforms).toEqual(["windows-x64", "windows-arm64"]);
     expect(winPlusProvider.requiredJobs).toEqual([
       "gate",
+      "node-22-minimum",
       "pr-linux-core",
       "pr-linux-lifecycle",
       "pr-macos-lifecycle",
@@ -160,7 +162,6 @@ describe("evidence plan tiers and lanes", () => {
       "macos-arm64",
       "macos-x64",
     ]);
-    // PRs skip the two slow Intel unit shards (macos-x64-unit); Nightly and full main run them.
     expect(nativePr.requiredJobs).toEqual([
       "gate",
       "node-22-minimum",
@@ -168,6 +169,7 @@ describe("evidence plan tiers and lanes", () => {
       "electron",
       "windows-unit",
       "macos-arm64-unit",
+      "macos-x64-unit",
     ]);
     expect(nativePr.matrix.include.map((entry) => [entry.artifact, entry.run_recovery_e2e])).toEqual([
       ["linux-x64", false],

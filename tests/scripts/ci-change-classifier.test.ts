@@ -64,7 +64,6 @@ describe("CI change classifier", () => {
       "SECURITY.md",
       "AGENTS.md",
       "CHANGELOG.md",
-      "LICENSE",
       ".github/ISSUE_TEMPLATE/bug_report.yml",
       ".github/PULL_REQUEST_TEMPLATE.md",
     ]);
@@ -90,6 +89,12 @@ describe("CI change classifier", () => {
 
     expect(classifyChangedPaths(["docs/CI_EVIDENCE.md", "src/renderer/src/App.tsx"]).documentationOnly)
       .toBe(false);
+  });
+
+  it("keeps the shipped LICENSE out of documentation-only changes", () => {
+    const license = classifyChangedPaths(["LICENSE"]);
+    expect(license.documentationOnly).toBe(false);
+    expect(license.tier).not.toBe("docs");
   });
 
   it("classifies dependabot config and version-only package diffs as gate_only", () => {

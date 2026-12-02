@@ -26,7 +26,7 @@ import { orchestrationAttemptSchema, orchestrationRunSchema, orchestrationThread
 import { RuntimeStartupBlockerError } from "../../src/shared/runtime-startup-diagnostics";
 import { runtimeStartupErrorEvent } from "../../src/server/runtime-worker-startup-failure";
 import { createDelegationFixture } from "../support/delegation-fixture";
-import { removeDelegatedTasksFromFixture } from "../support/legacy-project-settings-schema";
+import { removeDelegatedTasksFromFixture, removeSubagentLineageFromFixture } from "../support/legacy-project-settings-schema";
 import {
   cleanupTurnControllerTestDirectories,
   createTurnControllerTestRuntime,
@@ -431,6 +431,7 @@ describe("Orchestrator V2 receipt status migration", () => {
       ALTER TABLE orchestration_v2_receipts DROP COLUMN error;
       ALTER TABLE orchestration_v2_receipts DROP COLUMN status;
     `);
+    removeSubagentLineageFromFixture(db);
     db.prepare("DELETE FROM schema_migrations WHERE version > 128").run();
     if (version === 126) removeDelegatedTasksFromFixture(db);
     expect((db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get() as { version: number }).version)

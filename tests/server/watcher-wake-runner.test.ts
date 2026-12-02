@@ -72,8 +72,10 @@ describe("watcher wake runner", () => {
       expect(input.prompt).not.toContain("Capability pack.");
       expect(f.provider.runs.get(watcherId)!.callbacks.hostTools?.definitions.map(({ name }) => name))
         .toEqual(["inertia_request_context"]);
-      expect(f.provider.runs.get(f.watched.id)!.callbacks.hostTools?.definitions.map(({ name }) => name))
-        .toContain("inertia_spawn_agent");
+      const watchedTools = f.provider.runs.get(f.watched.id)!.callbacks.hostTools!;
+      expect(watchedTools.definitions.map(({ name }) => name))
+        .toEqual(["inertia_tool_search", "inertia_tool_call"]);
+      expect(watchedTools.retiredToolNames).toContain("inertia_spawn_agent");
       expect(f.store.watcherLinks.get(link.id)!.status).toBe("waking");
       expect(f.store.watcherLinks.wakeForTurn(input.turnId)).toMatchObject({ state: "running", trigger: "activity" });
       expect(f.watcherEvents().some((event) => event.type === "watcher.live" && event.phase === "starting")).toBe(true);

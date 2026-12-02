@@ -100,6 +100,8 @@ function conversationDependencies(
       project: vi.fn(() => ({ id: projectId, path: "/workspace" }) as never),
       attachments: vi.fn(() => []),
       referencedAttachmentIds: vi.fn(() => new Set<string>()),
+      subagentSubtreeIds: vi.fn(() => []),
+      orphanedSubagentIds: vi.fn(() => []),
       providerRunOwnership: { forConversation: vi.fn(() => []) },
       contextPackets: {
         targetConversationIdsForSource: vi.fn(() => []),

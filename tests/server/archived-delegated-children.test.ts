@@ -22,7 +22,9 @@ function archivedChildWriter(fixture: Awaited<ReturnType<typeof createDelegation
     VALUES (?, ?, NULL, 'source-run', ?, NULL, 'original', NULL, 'running', 'never', 0, NULL, NULL, NULL, ?, ?)`);
   const archive = fixture.database.prepare("UPDATE conversations SET archived_at = ? WHERE id = ?");
   return (parentId: string, title: string, minute: number): string => {
-    const id = store.createConversation(projectId, title, { activate: false }).id;
+    const id = store.createConversation(projectId, title, {
+      activate: false, lineage: { parentConversationId: parentId, relationshipToParent: "subagent" },
+    }).id;
     const at = new Date(Date.UTC(2030, 0, 1) + minute * 60_000).toISOString();
     insert.run(createHash("sha256").update(randomUUID()).digest("hex"), parentId, id, at, at);
     archive.run(at, id);
@@ -105,6 +107,27 @@ describe("archived delegated children in the snapshot", () => {
       expect(children.at(-1)!.title).toBe("Quiet parent's only child");
       expect(projectDetachedChatSnapshot(store.shellSnapshot(), quiet).archivedDelegatedChildren?.map(({ title }) => title))
         .toEqual(["Quiet parent's only child"]);
+    } finally { fixture.close(); }
+  });
+
+  it("keeps an archived child a recent run still names past the per-parent bound, so the snapshot stays coherent", async () => {
+    const fixture = await createDelegationFixture();
+    try {
+      const store = fixture.runtime.store;
+      const projectId = store.conversation(fixture.parentId).projectId;
+      const archive = archivedChildWriter(fixture);
+      const ids = Array.from({ length: MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT + 1 }, (_, index) =>
+        archive(fixture.parentId, `Busy child ${index + 1}`, index + 1));
+      const oldest = ids[0]!;
+      fixture.database.prepare(`INSERT INTO workspace_runs (id, kind, project_id, conversation_id, label, detail, status, port,
+        started_at, finished_at) VALUES (?, 'agent', ?, ?, 'Old child run', NULL, 'succeeded', NULL, ?, ?)`)
+        .run(randomUUID(), projectId, oldest, "2031-01-01T00:00:00.000Z", "2031-01-01T00:01:00.000Z");
+      const snapshot = store.shellSnapshot();
+      expect(snapshot.runs.some(({ conversationId }) => conversationId === oldest)).toBe(true);
+      expect(snapshot.archivedConversationRefs?.map(({ id }) => id)).not.toContain(oldest);
+      expect(snapshot.archivedDelegatedChildren).toHaveLength(MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT + 1);
+      expect(snapshot.archivedDelegatedChildren!.at(-1)!.id).toBe(oldest);
+      expect(() => parseServerEvent({ type: "snapshot.updated", snapshot: { ...snapshot, sync: SYNC } })).not.toThrow();
     } finally { fixture.close(); }
   });
 

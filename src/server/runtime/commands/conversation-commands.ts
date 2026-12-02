@@ -1080,9 +1080,7 @@ export function createConversationCommandHandler(
       case "conversation.delete": {
         const deleteOne = (targetConversationId: string, requestId: string): Promise<void> =>
           deleteConversationWithCleanup(dependencies, targetConversationId, requestId);
-        const root = dependencies.store.conversation(
-          command.payload.conversationId,
-        );
+        const root = { id: command.payload.conversationId };
         const descendants = dependencies.store.subagentSubtreeIds(root.id);
         if (descendants.length > 0) {
           for (const conversationId of [root.id, ...descendants]) {

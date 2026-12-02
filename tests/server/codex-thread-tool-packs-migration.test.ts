@@ -74,7 +74,8 @@ describe("PersistCodexThreadToolPacks migration", () => {
         .get(CODEX_THREAD_TOOL_PACKS_SCHEMA_VERSION)).toEqual({ applied: 1 });
       expect(tableExists(inspected, "table", "codex_thread_tool_packs")).toBe(true);
       expect(tableExists(inspected, "index", "codex_thread_tool_packs_registered_idx")).toBe(true);
-      expect(inspected.prepare("SELECT * FROM conversations ORDER BY id").all()).toEqual(before);
+      expect(inspected.prepare("SELECT * FROM conversations ORDER BY id").all())
+        .toEqual(before.map((row) => ({ ...(row as Record<string, unknown>), parent_conversation_id: null, relationship_to_parent: null })));
       expect(() => runMigration(inspected)).not.toThrow();
       expect(inspected.prepare("PRAGMA integrity_check").pluck().get()).toBe("ok");
     } finally {

@@ -399,7 +399,6 @@ export interface ProviderStatusEvent extends ProviderEventBase {
    * emits before its result, so it arrives even when a Stop already asked for the turn's end.
    */
   promptDropped?: true;
-  executedModel?: string;
 }
 
 export interface ProviderSessionEvent extends ProviderEventBase {
@@ -507,6 +506,7 @@ export interface ProviderMetadataEvent extends ProviderEventBase {
     models?: ProviderModel[];
     rateLimits?: ProviderRateLimit[];
     commands?: ProviderSlashCommand[];
+    executedModel?: string;
   };
   source: "provider" | "session";
   /** False denotes a sparse update that must merge by stable item id. */

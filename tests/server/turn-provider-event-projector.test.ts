@@ -123,9 +123,10 @@ describe("TurnProviderEventProjector delegated-agent state", () => {
   it("records an executed model without changing the turn's run state", () => {
     const recordExecutedModel = vi.fn();
     const transition = vi.fn(() => true);
+    const applyProviderMetadata = vi.fn();
     const projector = new TurnProviderEventProjector({
       store: { turnLedgerRepository: { recordExecutedModel } } as unknown as RuntimeStore,
-      hooks: { broadcast: vi.fn(), broadcastSnapshot: vi.fn() } as unknown as TurnControllerHooks,
+      hooks: { broadcast: vi.fn(), broadcastSnapshot: vi.fn(), applyProviderMetadata } as unknown as TurnControllerHooks,
       agentPlans: new Map(),
       streams: {} as never,
       activities: {} as never,
@@ -146,13 +147,15 @@ describe("TurnProviderEventProjector delegated-agent state", () => {
       conversationId: "conversation-1",
       runId: "run-1",
       turnId: "turn-1",
-      type: "status",
-      status: "running",
-      executedModel: "gpt-5-mini-rerouted",
+      type: "metadata",
+      metadata: { executedModel: "gpt-5-mini-rerouted" },
+      source: "provider",
+      complete: false,
     });
 
     expect(recordExecutedModel).toHaveBeenCalledWith("turn-1", "gpt-5-mini-rerouted");
     expect(transition).not.toHaveBeenCalled();
+    expect(applyProviderMetadata).not.toHaveBeenCalled();
   });
 
   it("records nothing for a session reported by an attempt that is no longer current", () => {

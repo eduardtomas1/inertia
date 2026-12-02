@@ -6,6 +6,7 @@ import { KIMI_CLAUDE_BUILTIN_PROFILE_ID } from "../../../shared/claude-backend-p
 import type { ProviderId } from "../../../shared/contracts";
 import type { ModelBackendProfile } from "../../../shared/model-routing";
 import type { ProviderHostToolBridge } from "../../provider/contracts";
+import { AGENT_CONTEXT_TOOL_NAME } from "../agent-context-tool";
 import {
   annotateExposure,
   claudeProfileUsesNativeToolSearch,
@@ -25,6 +26,7 @@ export function applyTurnHostToolExposure(
     installedVersion?: string | null;
   },
 ): ProviderHostToolBridge {
+  if (bridge.definitions.every(({ name }) => name === AGENT_CONTEXT_TOOL_NAME)) return bridge;
   if (input.harnessId === "claude-agent-sdk") {
     return claudeProfileUsesNativeToolSearch(input.backendProfile.id)
       ? annotateExposure(bridge)

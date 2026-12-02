@@ -285,15 +285,7 @@ function startCodexRun(
         const trimmed = model.trim();
         if (!trimmed || trimmed.length > 256) return;
         executedModel = trimmed;
-        options.callbacks?.onEvent?.({
-          providerId,
-          conversationId,
-          runId: options.input.runId,
-          turnId: options.input.turnId,
-          type: "status",
-          status: "running",
-          executedModel,
-        });
+        emitter.codex({ type: "metadata", metadata: { executedModel }, source: "provider", complete: false });
       },
       onSubagent: emitter.subagent,
     });

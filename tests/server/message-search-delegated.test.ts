@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { searchMessages } from "../../src/server/persistence/message-search";
+import { isListedConversation } from "../../src/shared/conversation-listing";
 import { MESSAGE_SEARCH_LIMIT } from "../../src/shared/message-search";
 import { cleanupTurnControllerTestDirectories } from "../support/turn-controller-runtime";
 import { createDelegationFixture } from "../support/delegation-fixture";
@@ -47,18 +48,28 @@ describe("message search eligibility for delegated children", () => {
     } finally { fixture.close(); }
   });
 
-  it("finds a child's messages again once its parent is deleted and it is listed", async () => {
+  it("never re-lists a child whose parent is deleted, and its messages leave search with the orphan sweep", async () => {
     const fixture = await createDelegationFixture();
     try {
       const store = fixture.runtime.store;
       const parent = fixture.conversation("Disposable parent");
       const { childId } = fixture.delegate(fixture.queue(parent, "Delegate"));
+      const listed = fixture.conversation("Listed chat");
       store.createMessage(childId, "orphaned needle", "user", [], null, at(1));
+      store.createMessage(listed, "orphaned needle", "user", [], null, at(2));
       while (store.indexMessageSearchBatch(1_000).remaining) continue;
-      expect(searchMessages(fixture.database, "orphaned needle").hits).toEqual([]);
+      const hitConversations = () => searchMessages(fixture.database, "orphaned needle").hits.map(({ conversationId }) => conversationId);
+      expect(hitConversations()).toEqual([listed]);
       store.deleteConversation(parent);
-      expect(searchMessages(fixture.database, "orphaned needle").hits.map(({ conversationId }) => conversationId))
-        .toEqual([childId]);
+      expect(store.orphanedSubagentIds()).toEqual([childId]);
+      expect(isListedConversation(store.conversationShell(childId)!)).toBe(false);
+      while (store.indexMessageSearchBatch(1_000).remaining) continue;
+      expect(hitConversations()).toEqual([listed]);
+      store.deleteConversation(childId);
+      expect(store.conversationIds()).not.toContain(childId);
+      expect(fixture.database.prepare("SELECT COUNT(*) FROM messages WHERE conversation_id = ?").pluck().get(childId)).toBe(0);
+      while (store.indexMessageSearchBatch(1_000).remaining) continue;
+      expect(hitConversations()).toEqual([listed]);
     } finally { fixture.close(); }
   });
 });

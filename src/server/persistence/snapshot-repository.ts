@@ -105,6 +105,15 @@ type ConversationShellRow = ConversationRow & { has_history: number };
 type UsageLimitedTurnRow = AgentTurnRow & { usage_limited: number; failure_kind: string | null };
 const TURN_USAGE_LIMITED_SQL = "EXISTS (SELECT 1 FROM usage_limited_turns WHERE usage_limited_turns.turn_id = agent_turns.id)";
 const TURN_FAILURE_KIND_SQL = "(SELECT failure_kind FROM turn_failure_kinds WHERE turn_failure_kinds.turn_id = agent_turns.id)";
+const ARCHIVED_CONVERSATION_REFERENCED_SQL = `(
+  EXISTS (SELECT 1 FROM saved_answers WHERE saved_answers.conversation_id = conversations.id)
+  OR EXISTS (SELECT 1 FROM todos WHERE todos.conversation_id = conversations.id OR todos.source_conversation_id = conversations.id)
+  OR EXISTS (SELECT 1 FROM watcher_links WHERE watcher_links.watcher_conversation_id = conversations.id)
+  OR EXISTS (SELECT 1 FROM watcher_links WHERE watcher_links.watched_conversation_id = conversations.id
+    AND watcher_links.status <> 'detached')
+  OR EXISTS (SELECT 1 FROM html_renders WHERE html_renders.conversation_id = conversations.id)
+  OR conversations.id IN (SELECT conversation_id FROM workspace_runs WHERE conversation_id IS NOT NULL ORDER BY started_at DESC LIMIT 200)
+)`;
 type ConversationRecords = Pick<ConversationDetail, "usage" | "goals" | "reviewSummaries" | "reviewStates" | "reviewNotes">;
 type HistoryPageRecords = Omit<ConversationDetail, "conversation" | "history" | "attachmentGallery" | keyof ConversationRecords>;
 const EMPTY_CONVERSATION_RECORDS: ConversationRecords = { usage: [], goals: [], reviewSummaries: [], reviewStates: [], reviewNotes: [] };
@@ -314,7 +323,7 @@ export class SnapshotRepository {
   private archivedDelegatedChildren(activeConversationId: string | null): ArchivedDelegatedChild[] {
     const ids = cachedStatement(this.context.database, `
       WITH ranked AS (
-        SELECT id, archived_at,
+        SELECT id, archived_at, ${ARCHIVED_CONVERSATION_REFERENCED_SQL} AS referenced,
           ROW_NUMBER() OVER (PARTITION BY parent_conversation_id ORDER BY archived_at DESC, id ASC) AS parent_rank
         FROM conversations
         WHERE parent_conversation_id IS NOT NULL
@@ -323,8 +332,8 @@ export class SnapshotRepository {
           AND id <> ?
       )
       SELECT id FROM ranked
-      WHERE parent_rank <= ?
-      ORDER BY parent_rank ASC, archived_at DESC, id ASC
+      WHERE parent_rank <= ? OR referenced
+      ORDER BY referenced DESC, parent_rank ASC, archived_at DESC, id ASC
       LIMIT ?
     `).pluck().all(activeConversationId ?? "", MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT, MAX_ARCHIVED_DELEGATED_CHILDREN) as string[];
     if (ids.length === 0) return [];
@@ -342,15 +351,7 @@ export class SnapshotRepository {
   private referencedArchivedConversations(activeConversationId: string | null): ArchivedConversationRef[] {
     return (cachedStatement(this.context.database, `
       SELECT id, project_id, title, provider_id, archived_at FROM conversations
-      WHERE archived_at IS NOT NULL AND ${listedConversationSql()} AND id <> ? AND (
-        EXISTS (SELECT 1 FROM saved_answers WHERE saved_answers.conversation_id = conversations.id)
-        OR EXISTS (SELECT 1 FROM todos WHERE todos.conversation_id = conversations.id OR todos.source_conversation_id = conversations.id)
-        OR EXISTS (SELECT 1 FROM watcher_links WHERE watcher_links.watcher_conversation_id = conversations.id)
-        OR EXISTS (SELECT 1 FROM watcher_links WHERE watcher_links.watched_conversation_id = conversations.id
-          AND watcher_links.status <> 'detached')
-        OR EXISTS (SELECT 1 FROM html_renders WHERE html_renders.conversation_id = conversations.id)
-        OR id IN (SELECT conversation_id FROM workspace_runs WHERE conversation_id IS NOT NULL ORDER BY started_at DESC LIMIT 200)
-      )
+      WHERE archived_at IS NOT NULL AND ${listedConversationSql()} AND id <> ? AND ${ARCHIVED_CONVERSATION_REFERENCED_SQL}
       ORDER BY archived_at DESC, id ASC
     `).all(activeConversationId ?? "") as Pick<ConversationRow, "id" | "project_id" | "title" | "provider_id" | "archived_at">[])
       .map((row) => ({ id: row.id, projectId: row.project_id, title: row.title, providerId: row.provider_id, archivedAt: row.archived_at! }));

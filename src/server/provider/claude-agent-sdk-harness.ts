@@ -648,8 +648,7 @@ function startClaudeRun(
           const initModel = typeof record.model === "string" ? record.model.trim() : "";
           if (initModel.length > 0 && initModel.length <= 256) {
             executedModel = initModel;
-            options.callbacks?.onEvent?.({ providerId: "claude", conversationId, runId: options.input.runId,
-              turnId: options.input.turnId, type: "status", status: "running", executedModel });
+            emitter.rich({ type: "metadata", metadata: { executedModel }, source: "provider", complete: false });
           }
           if (requestedFastModeState === "on"
             && record.fast_mode_state !== requestedFastModeState

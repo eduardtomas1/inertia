@@ -115,10 +115,10 @@
       "codex": 433
     },
     "inertia_list_models": {
-      "claude": 810,
-      "codex": 668,
-      "cursorKimi": 772,
-      "opencode": 772
+      "claude": 764,
+      "codex": 622,
+      "cursorKimi": 726,
+      "opencode": 726
     },
     "inertia_delegate_task": {
       "claude": 2127,
@@ -165,8 +165,8 @@
       "codex": 396
     },
     "inertia_wait_for_conversation": {
-      "claude": 870,
-      "codex": 786
+      "claude": 669,
+      "codex": 585
     },
     "inertia_answer_question": {
       "claude": 920,
@@ -284,7 +284,7 @@
   "instructions": {
     "inertia-cad": 433,
     "inertia-frontend-workbench": 541,
-    "inertia-orchestration": 1344,
+    "inertia-orchestration": 1492,
     "inertia-secrets": 318,
     "inertia-workspace": 509,
     "inertia-orchestration:subagent": 1284,
@@ -293,28 +293,28 @@
   },
   "totals": {
     "claude": {
-      "withBrowser": 8235,
-      "withoutBrowser": 7694,
-      "withCad": 8668,
-      "subagent": 8175
+      "withBrowser": 8337,
+      "withoutBrowser": 7796,
+      "withCad": 8770,
+      "subagent": 8129
     },
     "codex": {
-      "withBrowser": 7521,
-      "withoutBrowser": 6980,
-      "withCad": 7954,
-      "subagent": 7461
+      "withBrowser": 7623,
+      "withoutBrowser": 7082,
+      "withCad": 8056,
+      "subagent": 7415
     },
     "cursorKimi": {
-      "withBrowser": 8934,
-      "withoutBrowser": 8393,
-      "withCad": 9367,
-      "subagent": 8874
+      "withBrowser": 9036,
+      "withoutBrowser": 8495,
+      "withCad": 9469,
+      "subagent": 8828
     },
     "opencode": {
-      "withBrowser": 8934,
-      "withoutBrowser": 8393,
-      "withCad": 9367,
-      "subagent": 8874
+      "withBrowser": 9036,
+      "withoutBrowser": 8495,
+      "withCad": 9469,
+      "subagent": 8828
     }
   }
 }

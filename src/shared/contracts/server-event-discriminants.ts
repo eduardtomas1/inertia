@@ -308,14 +308,15 @@ export function snapshotIdentityCollectionsCoherent(value: IdentityRecord): bool
   const archivedRefs = (value.archivedConversationRefs ?? []) as IdentityRecord[];
   const archivedChildren = (value.archivedDelegatedChildren ?? []) as IdentityRecord[];
   const listedIds = new Set(conversations.map((conversation) => conversation.id));
-  const conversationProjects = new Map([...archivedRefs, ...conversations].map((conversation) => [
+  const conversationProjects = new Map([...archivedChildren, ...archivedRefs, ...conversations].map((conversation) => [
     conversation.id, conversation.projectId,
   ]));
+  const topLevelIds = new Set([...archivedRefs, ...conversations].map((conversation) => conversation.id));
   const defaultKeys = defaults.map((entry) => `${String(entry.scope)}:${String(entry.projectId)}`);
   return uniqueIdentity(projects)
     && uniqueIdentity(conversations)
     && uniqueIdentity(archivedRefs)
-    && conversationProjects.size === conversations.length + archivedRefs.length
+    && topLevelIds.size === conversations.length + archivedRefs.length
     && archivedRefs.every((ref) => projectIds.has(ref.projectId))
     && uniqueIdentity(archivedChildren)
     && archivedChildren.every((child) => projectIds.has(child.projectId) && !listedIds.has(child.id))

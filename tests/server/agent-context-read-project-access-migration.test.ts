@@ -11,6 +11,7 @@ import { agentContextReadManagedAccessMigration } from "../../src/server/persist
 import { AGENT_CONTEXT_READ_PROJECT_ACCESS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/agent-context-read-project-access";
 import { CURRENT_DATABASE_SCHEMA_VERSION } from "../../src/server/persistence/migrations/catalog";
 import type { Conversation } from "../../src/shared/contracts";
+import { removeSubagentLineageFromFixture } from "../support/legacy-project-settings-schema";
 
 const roots: string[] = [];
 
@@ -94,6 +95,7 @@ describe("RecordProjectAgentContextReads migration", () => {
       DROP INDEX agent_context_reads_target_idx;
     `);
     legacy.exec(agentContextReadManagedAccessMigration.up as string);
+    removeSubagentLineageFromFixture(legacy);
     legacy.prepare("DELETE FROM schema_migrations WHERE version >= ?").run(AGENT_CONTEXT_READ_PROJECT_ACCESS_SCHEMA_VERSION);
     const before = readRows(legacy);
     expect(before).toEqual([

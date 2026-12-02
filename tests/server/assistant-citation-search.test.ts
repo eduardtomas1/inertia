@@ -57,7 +57,7 @@ function hits(reader: Database.Database, query: string): string[] {
 describe("searching quoted assistant text", () => {
   it("is registered as schema 135 after the project agent context reads", () => {
     expect(ASSISTANT_CITATION_SEARCH_TEXT_SCHEMA_VERSION).toBe(135);
-    expect(ASSISTANT_CITATION_SEARCH_TEXT_SCHEMA_VERSION).toBe(CURRENT_DATABASE_SCHEMA_VERSION);
+    expect(CURRENT_DATABASE_SCHEMA_VERSION).toBeGreaterThan(ASSISTANT_CITATION_SEARCH_TEXT_SCHEMA_VERSION);
     const catalog = runtimeMigrationCatalog();
     expect(catalog.find(({ version }) => version === 134)?.name).toBe("RecordProjectAgentContextReads");
     expect(catalog.find(({ version }) => version === 135)).toMatchObject({

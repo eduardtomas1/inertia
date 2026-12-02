@@ -293,9 +293,10 @@ describe("host-tool exposure tiers and deferred proxy", () => {
         runtimeOptions: { enableToolSearch: true },
       }),
     });
-    expect(claudeCustomSearch.definitions.map(({ name, exposure }) => [name, exposure])).toEqual([
-      ["inertia_list_models", "eager"],
-      ["inertia_create_conversation", "deferred"],
+    expect(claudeCustomSearch.definitions.map(({ name }) => name)).toEqual([
+      "inertia_list_models",
+      INERTIA_TOOL_SEARCH,
+      INERTIA_TOOL_CALL,
     ]);
 
     const codexNew = applyTurnHostToolExposure(inner, {
@@ -449,6 +450,25 @@ describe("host-tool exposure tiers and deferred proxy", () => {
         }
       }
     }
+  });
+
+  it("keeps the proxy pair callable on an annotated bridge without advertising it", async () => {
+    const invoke = vi.fn(async (call: ProviderHostToolCall) => ({ success: true, text: JSON.stringify({ ran: call.tool, args: call.arguments }) }));
+    const annotated = annotateExposure({
+      definitions: [
+        makeDefinition("inertia_list_models", "List models."),
+        makeDefinition("inertia_create_conversation", "Create a chat."),
+      ],
+      invoke,
+    });
+    expect(annotated.definitions.map(({ name }) => name)).toEqual(["inertia_list_models", "inertia_create_conversation"]);
+    const called = await annotated.invoke(makeCall(INERTIA_TOOL_CALL, { name: "inertia_create_conversation", arguments: { value: "x" } }));
+    expect(JSON.parse(called.text)).toEqual({ ran: "inertia_create_conversation", args: { value: "x" } });
+    const searched = await annotated.invoke(makeCall(INERTIA_TOOL_SEARCH, { query: "chat" }));
+    expect(JSON.parse(searched.text).tools.map(({ name }: { name: string }) => name)).toEqual(["inertia_create_conversation"]);
+    const unknown = await annotated.invoke(makeCall(INERTIA_TOOL_CALL, { name: "inertia_missing" }));
+    expect(unknown.success).toBe(false);
+    expect(invoke).toHaveBeenCalledTimes(1);
   });
 
   it("annotates definitions without losing pack metadata", () => {

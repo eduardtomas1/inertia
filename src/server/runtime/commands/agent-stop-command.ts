@@ -32,6 +32,10 @@ export function registerDelegationSubtreeCancel(
   };
 }
 
+export function delegationSubtreeCancelFor(store: object): DelegationSubtreeCancel | undefined {
+  return subtreeCancelsByStore.get(store);
+}
+
 type StopDependencies = Pick<TurnInteractionCommandDependencies, "store" | "turns">
   & Partial<Pick<TurnInteractionCommandDependencies, "isolatedRuns" | "broadcast">>
   & { delegation?: { cancelSubtree: DelegationSubtreeCancel } };

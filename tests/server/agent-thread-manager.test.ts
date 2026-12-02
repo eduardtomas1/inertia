@@ -330,7 +330,7 @@ describe("AgentThreadManager", () => {
       const created = await bridge.invoke(call("inertia_create_conversation", { title: "Child", prompt: "Original work" }));
       const { conversationId, turnId } = JSON.parse(created.text) as { conversationId: string; turnId: string };
       const runId = store.agentTurn(turnId).runId;
-      const stopCall = call("inertia_stop_conversation", { conversationId });
+      const stopCall = call("inertia_stop_conversation", { conversationId, clientRequestId: "stop-once" });
       expect(await bridge.invoke(stopCall)).toMatchObject({ success: true });
       expect(turns.cancelExact).toHaveBeenCalledWith(conversationId, { turnId, runId });
       expect(turns.isActive(conversationId)).toBe(false);

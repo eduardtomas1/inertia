@@ -15,7 +15,7 @@ import type {
   ProviderHostToolResult,
 } from "../provider/contracts";
 import { hostToolDigest as digest } from "./host-tool-digest";
-import { archiveSchema, createSchema, inspectSchema } from "./agent-thread-tool-definitions";
+import { archiveSchema, createSchema, inspectSchema, stopSchema } from "./agent-thread-tool-definitions";
 import { ManagedMutationQueue } from "./managed-mutation-queue";
 import type { DelegationTaskService } from "./delegation/task-service";
 import {
@@ -282,7 +282,9 @@ export class AgentThreadMutationGate {
     }
     const input = toolName === "inertia_archive_conversation"
       ? archiveSchema.parse(args)
-      : inspectSchema.parse(args);
+      : toolName === "inertia_stop_conversation"
+        ? stopSchema.parse(args)
+        : inspectSchema.parse(args);
     const target = managedTarget(this.dependencies.store, current, input.conversationId);
     if (
       toolName === "inertia_stop_conversation"
@@ -332,7 +334,9 @@ export class AgentThreadMutationGate {
     }
     const input = toolName === "inertia_archive_conversation"
       ? archiveSchema.parse(args)
-      : inspectSchema.parse(args);
+      : toolName === "inertia_stop_conversation"
+        ? stopSchema.parse(args)
+        : inspectSchema.parse(args);
     return {
       title: toolName === "inertia_stop_conversation"
         ? "Stop a managed chat"

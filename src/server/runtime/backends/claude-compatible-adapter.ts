@@ -297,9 +297,7 @@ export function resolveClaudeCompatibleLaunch(
       positiveInteger(profile.contextWindowTokens),
     );
   }
-  if (profile.runtimeOptions.enableToolSearch) {
-    setEnvironmentValue(environment, "ENABLE_TOOL_SEARCH", "true");
-  }
+  setEnvironmentValue(environment, "ENABLE_TOOL_SEARCH", profile.runtimeOptions.enableToolSearch ? "true" : "false");
   if (profile.runtimeOptions.alwaysEnableEffort) {
     setEnvironmentValue(environment, "CLAUDE_CODE_ALWAYS_ENABLE_EFFORT", "1");
   }

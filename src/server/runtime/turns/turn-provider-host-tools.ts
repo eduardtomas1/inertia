@@ -2,29 +2,19 @@ import {
   providerNativeBackendProfile,
   providerNativeHarnessId,
 } from "../../../shared/model-routing";
-import {
-  KIMI_CLAUDE_BUILTIN_PROFILE_ID,
-  NATIVE_ANTHROPIC_PROFILE_ID,
-} from "../../../shared/claude-backend-profiles";
+import { KIMI_CLAUDE_BUILTIN_PROFILE_ID } from "../../../shared/claude-backend-profiles";
 import type { ProviderId } from "../../../shared/contracts";
 import type { ModelBackendProfile } from "../../../shared/model-routing";
 import type { ProviderHostToolBridge } from "../../provider/contracts";
 import {
   annotateExposure,
+  claudeProfileUsesNativeToolSearch,
   codexSupportsDeferLoading,
   withDeferredProxy,
 } from "../../provider/host-tool-exposure";
 import type { RuntimeStore } from "../../database";
 import { importedSession } from "../../cli-import/resume-cwd";
 import type { ActiveTurn, TurnControllerHooks } from "./turn-controller-types";
-
-function claudeBackendEnablesToolSearch(profile: ModelBackendProfile): boolean {
-  const runtimeOptions = (profile as { runtimeOptions?: { enableToolSearch?: unknown } }).runtimeOptions;
-  if (typeof runtimeOptions?.enableToolSearch === "boolean") {
-    return runtimeOptions.enableToolSearch;
-  }
-  return profile.id === NATIVE_ANTHROPIC_PROFILE_ID;
-}
 
 export function applyTurnHostToolExposure(
   bridge: ProviderHostToolBridge,
@@ -36,7 +26,7 @@ export function applyTurnHostToolExposure(
   },
 ): ProviderHostToolBridge {
   if (input.harnessId === "claude-agent-sdk") {
-    return claudeBackendEnablesToolSearch(input.backendProfile)
+    return claudeProfileUsesNativeToolSearch(input.backendProfile.id)
       ? annotateExposure(bridge)
       : withDeferredProxy(bridge);
   }

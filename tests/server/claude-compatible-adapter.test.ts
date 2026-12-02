@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { claudeRunEnvironment } from "../../src/server/provider/claude-agent-sdk-errors";
 import { CLAUDE_CLOUD_ROUTING_ENVIRONMENT_KEYS } from "../../src/node/provider-routing-environment";
 import { backendSecretReferenceForProfile } from "../../src/node/backend-secret-reference";
 import { backendEndpointIdentity } from "../../src/shared/backend-endpoint-identity";
@@ -301,6 +302,8 @@ describe("Claude-compatible process adapter", () => {
     });
     expect(result.environment.ANTHROPIC_AUTH_TOKEN).toBeUndefined();
     expect(result.environment.CLAUDE_CODE_USE_BEDROCK).toBeUndefined();
+    expect(result.environment.ENABLE_TOOL_SEARCH).toBe(profile.runtimeOptions.enableToolSearch ? "true" : "false");
+    expect(claudeRunEnvironment(result.environment).ENABLE_TOOL_SEARCH).toBe(result.environment.ENABLE_TOOL_SEARCH);
     expect(baseEnvironment.ANTHROPIC_API_KEY).toBe("inherited-anthropic-key");
 
     result.releaseSecrets();

@@ -36,7 +36,7 @@ function invalidated(events: RuntimeMutationEvent[]): string[] {
 }
 
 describe("deleting a chat that delegated or was delegated", () => {
-  it("invalidates every orphaned child of a deleted parent once", async () => {
+  it("deletes a deleted parent's delegated children with it and invalidates nothing else", async () => {
     const fixture = await createDelegationFixture();
     try {
       const parent = fixture.conversation("Disposable parent");
@@ -52,9 +52,12 @@ describe("deleting a chat that delegated or was delegated", () => {
         type: "conversation.delete", requestId: randomUUID(), payload: { conversationId: parent },
       });
       expect(outcome).toBe("mutation");
-      expect(invalidated(events)).toEqual([first.childId, second.childId].sort());
+      expect(fixture.runtime.store.conversationShell(first.childId)).toBeNull();
+      expect(fixture.runtime.store.conversationShell(second.childId)).toBeNull();
+      expect(fixture.runtime.store.conversationShell(parent)).toBeNull();
+      expect(fixture.runtime.store.conversationShell(plain)).not.toBeNull();
       expect(invalidated(events)).not.toContain(plain);
-      expect(fixture.runtime.store.conversationShell(first.childId)?.delegatedFrom).toBeUndefined();
+      expect(invalidated(events).every((id) => id === parent)).toBe(true);
     } finally { fixture.close(); }
   });
 

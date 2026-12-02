@@ -45,7 +45,7 @@ import type { RuntimeSyncHub } from "../runtime-sync-hub";
 import type { TurnController } from "../turns/turn-controller";
 import type { WorkspaceRunController } from "../workspace-run-controller";
 import { liveProviderRunOwnership, providerRecoveryRecords } from "../turns/turn-checkout-activity";
-import { requestAgentStop } from "./agent-stop-command";
+import { delegationSubtreeCancelFor, requestAgentStop } from "./agent-stop-command";
 import {
   defineRuntimeCommandHandler,
   type RuntimeCommandHandler,
@@ -786,6 +786,14 @@ export function createConversationCommandHandler(
         );
         return "mutation";
       case "conversation.delete": {
+        const assertDeletable = (conversationId: string): void => {
+          dependencies.watchers?.assertConversationDeletable?.(conversationId);
+          if (dependencies.store.contextPackets.hasDraftForTargetWithoutMessages(conversationId)) {
+            throw new RuntimeRequestError(
+              "A new chat continues from this one. Send its first message or remove the context first.",
+            );
+          }
+        };
         const deleteOne = async (
           targetConversationId: string,
           requestId: string,
@@ -793,12 +801,7 @@ export function createConversationCommandHandler(
           const conversation = dependencies.store.conversation(
             targetConversationId,
           );
-          dependencies.watchers?.assertConversationDeletable?.(conversation.id);
-          if (dependencies.store.contextPackets.hasDraftForTargetWithoutMessages(conversation.id)) {
-            throw new RuntimeRequestError(
-              "A new chat continues from this one. Send its first message or remove the context first.",
-            );
-          }
+          assertDeletable(conversation.id);
           let ownership = dependencies.store.conversationWorktrees.get(
             conversation.id,
           );
@@ -1046,6 +1049,33 @@ export function createConversationCommandHandler(
           command.payload.conversationId,
         );
         const descendants = dependencies.store.subagentSubtreeIds(root.id);
+        if (descendants.length > 0) {
+          for (const conversationId of [root.id, ...descendants]) {
+            assertDeletable(conversationId);
+            if (dependencies.providerTerminalResumes.isActive(conversationId)) {
+              throw new RuntimeRequestError(
+                "End the resumed provider terminal before deleting this thread.",
+              );
+            }
+            try {
+              dependencies.store.assertConversationDeletionAllowed(conversationId);
+            } catch (error) {
+              if (
+                error instanceof Error
+                && error.message.includes("Cancel the active Duo launch")
+              ) throw new RuntimeRequestError(error.message);
+              throw error;
+            }
+          }
+          if (
+            dependencies.store.hasRecordedActiveWorkspaceRunForConversation(root.id)
+          ) {
+            throw new RuntimeRequestError(
+              "Stop the active run or review before deleting this thread.",
+            );
+          }
+          await delegationSubtreeCancelFor(dependencies.store)?.(root.id, "user-delete");
+        }
         if (descendants.length > 0 && dependencies.turns) {
           const stoppedIds: string[] = [];
           for (const childId of descendants) {

@@ -120,6 +120,41 @@ describe("TurnProviderEventProjector delegated-agent state", () => {
     });
   });
 
+  it("records an executed model without changing the turn's run state", () => {
+    const recordExecutedModel = vi.fn();
+    const transition = vi.fn(() => true);
+    const projector = new TurnProviderEventProjector({
+      store: { turnLedgerRepository: { recordExecutedModel } } as unknown as RuntimeStore,
+      hooks: { broadcast: vi.fn(), broadcastSnapshot: vi.fn() } as unknown as TurnControllerHooks,
+      agentPlans: new Map(),
+      streams: {} as never,
+      activities: {} as never,
+      interactions: {} as never,
+      scheduler: defaultTurnScheduler(),
+      now: () => "2030-01-01T00:00:01.000Z",
+      transition,
+      observeSubagent: () => false,
+      failReusedSession: () => undefined,
+    });
+    const active = {
+      conversation: { id: "conversation-1" },
+      turn: { id: "turn-1", runId: "run-1", providerId: "codex" },
+    } as ActiveTurn;
+
+    projector.project(active, {
+      providerId: "codex",
+      conversationId: "conversation-1",
+      runId: "run-1",
+      turnId: "turn-1",
+      type: "status",
+      status: "running",
+      executedModel: "gpt-5-mini-rerouted",
+    });
+
+    expect(recordExecutedModel).toHaveBeenCalledWith("turn-1", "gpt-5-mini-rerouted");
+    expect(transition).not.toHaveBeenCalled();
+  });
+
   it("records nothing for a session reported by an attempt that is no longer current", () => {
     const stale = { reason: "attempt-superseded", runId: "run-1", observedAttemptId: "old", currentAttemptId: "new" };
     const observeSession = vi.fn((_turn: unknown, sessionId: string) => sessionId === "late-session" ? stale : null);

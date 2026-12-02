@@ -8,7 +8,6 @@ import type {
   ProviderInfo,
   RuntimeMutationEvent,
 } from "../../shared/contracts";
-import { KIMI_CLAUDE_BUILTIN_PROFILE_ID } from "../../shared/claude-backend-profiles";
 import type { ModelSelection } from "../../shared/model-routing";
 import type { RuntimeStore } from "../database";
 import type { AgentThreadMutationTool } from "../persistence/agent-thread-management-repository";
@@ -18,6 +17,7 @@ import type {
   ProviderHostToolResult,
 } from "../provider/contracts";
 import {
+  claudeProfileUsesNativeToolSearch,
   codexSupportsDeferLoading,
   SUBAGENT_WITHHELD_TOOLS,
   SUBAGENT_WITHHOLDING,
@@ -282,9 +282,9 @@ export class AgentThreadManager {
     const nativeSubagents = harnessId === "claude-agent-sdk" || harnessId === "codex-app-server";
     let exposure: OrchestrationInstructionOptions["exposure"] = "proxy";
     if (harnessId === "claude-agent-sdk") {
-      exposure = conversation.modelSelection?.backendProfileId === KIMI_CLAUDE_BUILTIN_PROFILE_ID
-        ? "proxy"
-        : "claude";
+      exposure = claudeProfileUsesNativeToolSearch(conversation.modelSelection?.backendProfileId)
+        ? "claude"
+        : "proxy";
     } else if (harnessId === "codex-app-server") {
       const codex = this.dependencies.providerInfo().find(({ id }) => id === "codex");
       const codexVersion = codex?.capabilityContract?.installedVersion ?? codex?.version;

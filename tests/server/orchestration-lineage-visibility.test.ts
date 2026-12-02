@@ -189,6 +189,52 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
     }
   });
 
+  it("refuses a parent delete before touching its subagents when the parent cannot be deleted", async () => {
+    const runtime = await createTurnControllerTestRuntime({}, { id: randomUUID });
+    try {
+      const store = runtime.store;
+      const parent = store.conversation(runtime.conversationId);
+      const child = store.createConversation(parent.projectId, "Child agent", {
+        activate: false,
+        lineage: { parentConversationId: parent.id, relationshipToParent: "subagent" },
+      });
+      const childTurn = runtime.controller.queue({ conversationId: child.id, content: "Keep working" }).turn;
+      runtime.controller.start(childTurn.id);
+      const terminals = new ProviderTerminalResumeRegistry();
+      expect(terminals.acquire(parent.id)).toBe(true);
+      const deleteConversation = vi.spyOn(store, "deleteConversation");
+
+      const handler = createConversationCommandHandler({
+        store,
+        conversationAttachments: { release: vi.fn(async () => undefined) } as never,
+        providers: {} as never,
+        backendProfileController: {} as never,
+        workspaceRuns: {} as never,
+        providerTerminalResumes: terminals,
+        runtimeSync: { broadcast: vi.fn() } as never,
+        deletedConversationIds: new Set(),
+        dataDirectory: runtime.directory,
+        rememberDeletedConversation: vi.fn(),
+        forgetRemoteTranscript: vi.fn(),
+        broadcastSnapshot: vi.fn(),
+        publicError: (error) => String(error),
+        send: vi.fn(),
+        turns: runtime.controller,
+      });
+
+      await expect(handler({} as never, {
+        type: "conversation.delete",
+        requestId: "req-delete-blocked",
+        payload: { conversationId: parent.id },
+      })).rejects.toThrow("End the resumed provider terminal before deleting this thread.");
+      expect(deleteConversation).not.toHaveBeenCalled();
+      expect(store.conversationShell(child.id)).not.toBeNull();
+      expect(runtime.controller.isActive(child.id)).toBe(true);
+    } finally {
+      runtime.store.close();
+    }
+  });
+
   it("sweeps orphaned subagent conversations at startup while keeping listed chats and parented subagents", async () => {
     const { store, dir } = makeStore("inertia-orphan-sweep-");
     const project = store.createProject("Repo", dir);

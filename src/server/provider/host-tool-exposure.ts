@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { NATIVE_ANTHROPIC_PROFILE_ID } from "../../shared/claude-backend-profiles";
+
 import {
   copyHarnessCapabilityMetadata,
   harnessCapabilityWithheldToolsOf,
@@ -10,6 +12,7 @@ import {
   INERTIA_TOOL_SEARCH,
   unknownProviderHostToolMessage,
   type ProviderHostToolBridge,
+  type ProviderHostToolCall,
   type ProviderHostToolDefinition,
   type ProviderHostToolResult,
 } from "./contracts";
@@ -101,6 +104,10 @@ export function toolExposure(name: string): "eager" | "deferred" {
   return EAGER_TOOLS.has(name) ? "eager" : "deferred";
 }
 
+export function claudeProfileUsesNativeToolSearch(backendProfileId: string | null | undefined): boolean {
+  return (backendProfileId ?? NATIVE_ANTHROPIC_PROFILE_ID) === NATIVE_ANTHROPIC_PROFILE_ID;
+}
+
 export function codexSupportsDeferLoading(version: string | null | undefined): boolean {
   if (!version) return false;
   const match = SEMVER_IN_VERSION.exec(version);
@@ -129,11 +136,18 @@ function withExposureAnnotation(
 }
 
 export function annotateExposure(bridge: ProviderHostToolBridge): ProviderHostToolBridge {
+  const innerByName = new Map(bridge.definitions.map((definition) => [definition.name, definition]));
   const wrapped: ProviderHostToolBridge = {
     definitions: Object.freeze(bridge.definitions.map(withExposureAnnotation)),
     ...(bridge.retiredToolNames ? { retiredToolNames: bridge.retiredToolNames } : {}),
     ...(bridge.instructions ? { instructions: bridge.instructions } : {}),
-    invoke: (call) => bridge.invoke(call),
+    invoke: async (call) => {
+      if (!innerByName.has(call.tool)) {
+        const proxied = await invokeProxyTool(bridge, innerByName, call);
+        if (proxied) return proxied;
+      }
+      return await bridge.invoke(call);
+    },
   };
   copyHarnessCapabilityMetadata(bridge, wrapped, withExposureAnnotation);
   return wrapped;
@@ -223,6 +237,43 @@ function searchDefinitions(
   };
 }
 
+async function invokeProxyTool(
+  bridge: ProviderHostToolBridge,
+  innerByName: ReadonlyMap<string, ProviderHostToolDefinition>,
+  call: ProviderHostToolCall,
+): Promise<ProviderHostToolResult | null> {
+  if (call.tool === INERTIA_TOOL_SEARCH) {
+    const parsed = toolSearchSchema.safeParse(call.arguments);
+    if (!parsed.success) {
+      return proxyError("invalid_arguments", "inertia_tool_search requires a non-empty query (at most 200 characters) and optional limit (1-10).");
+    }
+    return searchDefinitions(
+      bridge.definitions,
+      parsed.data.query,
+      parsed.data.limit ?? MAX_PROXY_SEARCH_RESULTS,
+    );
+  }
+  if (call.tool !== INERTIA_TOOL_CALL) return null;
+  const parsed = toolCallSchema.safeParse(call.arguments);
+  if (!parsed.success) {
+    return proxyError("invalid_arguments", "inertia_tool_call requires a tool name and an optional arguments object.");
+  }
+  const { name, arguments: innerArguments } = parsed.data;
+  if (name === INERTIA_TOOL_SEARCH || name === INERTIA_TOOL_CALL) {
+    return proxyError("invalid_arguments", `Cannot invoke '${name}' via inertia_tool_call.`);
+  }
+  if (innerByName.has(name)) {
+    return await bridge.invoke({
+      ...call,
+      tool: name,
+      arguments: innerArguments ?? {},
+    });
+  }
+  const withheld = harnessCapabilityWithheldToolsOf(bridge)?.get(name);
+  if (withheld) return withheld;
+  return proxyError("unknown_tool", unknownProviderHostToolMessage(bridge, name));
+}
+
 export function withDeferredProxy(bridge: ProviderHostToolBridge): ProviderHostToolBridge {
   if (isDeferredProxyBridge(bridge)) return bridge;
   const eager: ProviderHostToolDefinition[] = [];
@@ -246,40 +297,7 @@ export function withDeferredProxy(bridge: ProviderHostToolBridge): ProviderHostT
     definitions,
     retiredToolNames,
     ...(bridge.instructions ? { instructions: bridge.instructions } : {}),
-    invoke: async (call) => {
-      if (call.tool === INERTIA_TOOL_SEARCH) {
-        const parsed = toolSearchSchema.safeParse(call.arguments);
-        if (!parsed.success) {
-          return proxyError("invalid_arguments", "inertia_tool_search requires a non-empty query (at most 200 characters) and optional limit (1-10).");
-        }
-        return searchDefinitions(
-          bridge.definitions,
-          parsed.data.query,
-          parsed.data.limit ?? MAX_PROXY_SEARCH_RESULTS,
-        );
-      }
-      if (call.tool === INERTIA_TOOL_CALL) {
-        const parsed = toolCallSchema.safeParse(call.arguments);
-        if (!parsed.success) {
-          return proxyError("invalid_arguments", "inertia_tool_call requires a tool name and an optional arguments object.");
-        }
-        const { name, arguments: innerArguments } = parsed.data;
-        if (name === INERTIA_TOOL_SEARCH || name === INERTIA_TOOL_CALL) {
-          return proxyError("invalid_arguments", `Cannot invoke '${name}' via inertia_tool_call.`);
-        }
-        if (innerByName.has(name)) {
-          return await bridge.invoke({
-            ...call,
-            tool: name,
-            arguments: innerArguments ?? {},
-          });
-        }
-        const withheld = harnessCapabilityWithheldToolsOf(bridge)?.get(name);
-        if (withheld) return withheld;
-        return proxyError("unknown_tool", unknownProviderHostToolMessage(bridge, name));
-      }
-      return await bridge.invoke(call);
-    },
+    invoke: async (call) => await invokeProxyTool(bridge, innerByName, call) ?? await bridge.invoke(call),
   };
   copyHarnessCapabilityMetadata(bridge, wrapped);
   return wrapped;

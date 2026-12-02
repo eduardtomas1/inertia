@@ -94,11 +94,6 @@ const budgets = {
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
   // The cross-window citation opener and its main-window target add 1,445
   // bytes. See docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
-  // T3 Code orchestration parity: subagent lineage filtering (`listedConversations`,
-  // `openLineageAware`), notification ancestor roll-up, `waiting_for_children` status,
-  // lineage Stop -> `delegation.task.cancel`, and compact host tool labels add 6,036 bytes
-  // on Linux x64 (1,057,469 measured). See
-  // docs/pr-evidence/t3code-orchestration-layer/renderer-bundle.json.
   mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250 + 282 + 4_839 + 383 + 7_458 + 1_445 + 5_440 + 22 + 36 + 6_036,
   // Immediate prompt-history caret placement is also used in detached chats.
   // With Snapshot integration this route measures 579,589 bytes on macOS ARM64;
@@ -117,8 +112,6 @@ const budgets = {
   // See docs/pr-evidence/assistant-citations/renderer-bundle.json.
   // The cross-window citation opener adds 481 bytes. See
   // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
-  // T3 Code orchestration parity adds 5,061 bytes here (923,626 measured on Linux x64).
-  // See docs/pr-evidence/t3code-orchestration-layer/renderer-bundle.json.
   detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_952 + 412 + 3_231 + 938 + 1_158 + 282 + 7_458 + 481 + 4_942 + 36 + 5_061,
   // The token pass and the plain surfaces measure 241,004 bytes on every
   // platform; keep only narrow cross-platform headroom.
@@ -320,8 +313,6 @@ const budgets = {
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
   // Citation review fixes add 1,954 bytes. See
   // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
-  // T3 Code orchestration parity adds 8,207 core bytes (2,959,859 measured on Linux x64).
-  // See docs/pr-evidence/t3code-orchestration-layer/renderer-bundle.json.
   coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,

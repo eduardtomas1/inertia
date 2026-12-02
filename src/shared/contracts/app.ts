@@ -358,6 +358,7 @@ export interface RuntimeSyncCursor {
 
 export type ArchivedConversationRef = Pick<Conversation, "id" | "projectId" | "title" | "providerId"> & {
   archivedAt: string;
+  relationshipToParent?: "subagent";
 };
 
 export interface ArchivedDelegatedChild {
@@ -370,6 +371,7 @@ export interface ArchivedDelegatedChild {
   archivedAt: string;
   delegatedFrom: ConversationDelegatedFrom;
   latestTurn: { status: AgentTurnStatus; startedAt: string | null; completedAt: string | null } | null;
+  referenced?: true;
 }
 
 export interface AppSnapshot {

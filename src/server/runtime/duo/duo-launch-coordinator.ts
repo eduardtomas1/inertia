@@ -33,6 +33,7 @@ import {
   withWorktreeSourceReservations,
 } from "../worktree-source-identity";
 import { buildDuoComparisonInput } from "./duo-comparison-brief";
+import { canReconcileDuoConversationDeletion } from "./duo-deletion-preflight";
 import {
   JUDGE_CHECKOUT_BUSY_NOTICE,
   JudgeRetrySchedule,
@@ -352,6 +353,10 @@ export class DuoLaunchCoordinator {
       related,
       [authorizedCheckoutReservationId],
     );
+  }
+
+  canReconcileConversationDeletion(conversationId: string): boolean {
+    return canReconcileDuoConversationDeletion(this.store, this.turns, conversationId, MAX_DUO_DELETION_RECOVERIES);
   }
 
   async reconcileProjectDeletion(

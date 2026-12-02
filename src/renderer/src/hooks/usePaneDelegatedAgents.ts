@@ -86,7 +86,7 @@ export function usePaneDelegatedAgents({
   openInMainView,
   nativeSource,
 }: PaneDelegatedAgentsInput): PaneDelegatedAgents {
-  const archivedConversations = useMemo<readonly DelegatedAgentTabShell[]>(
+  const archivedConversations = useMemo<readonly ArchivedConversationRef[]>(
     () => [...archivedChildren, ...archivedRefs],
     [archivedChildren, archivedRefs],
   );

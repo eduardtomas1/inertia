@@ -304,9 +304,8 @@ export class DelegationTaskService {
     }
     visited.add(task.taskId);
     const child = task.childConversationId;
-    await this.lane(task.parentConversationId, () => {
-      this.delegation.requestCancel(task.taskId, target.identity?.runId ?? null, actor);
-    });
+    const cancelRecorded = await this.lane(task.parentConversationId, () =>
+      this.delegation.requestCancel(task.taskId, target.identity?.runId ?? null, actor));
     if (target.identity && sameTurnOwner(this.dependencies.turns.activeIdentity(child), target.identity)) {
       await this.stopChildTurn(child, target.identity, actor);
     }
@@ -319,6 +318,11 @@ export class DelegationTaskService {
       await this.cancel(this.cancelTarget(nested), actor, visited);
     }
     await this.lane(task.parentConversationId, () => {
+      const result = this.delegation.get(task.taskId)?.result ?? null;
+      if (actor !== "user-delete" && result !== null && (!cancelRecorded || result.status !== "cancelled")) {
+        this.delegation.setWakeArmed(task.taskId, false, actor);
+        return;
+      }
       this.delegation.dispose(task.taskId, "cancelled", actor);
       this.delegation.finalizeIfReady(task.taskId);
     });
@@ -338,7 +342,8 @@ export class DelegationTaskService {
     const cancelled: string[] = [];
     for (const snapshot of this.delegation.tasksForParent(parentConversationId)) {
       if (visited.has(snapshot.taskId)) continue;
-      const task = this.delegation.get(snapshot.taskId) ?? snapshot;
+      const task = this.delegation.get(snapshot.taskId);
+      if (!task) continue;
       const undelivered = task.result !== null && !isTerminalDelegatedDeliveryState(task.delivery.state);
       if (task.status !== "running" && !(deleting && undelivered)) continue;
       if (!deleting && task.result !== null) continue;

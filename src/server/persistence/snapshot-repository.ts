@@ -321,24 +321,40 @@ export class SnapshotRepository {
   }
 
   private archivedDelegatedChildren(activeConversationId: string | null): ArchivedDelegatedChild[] {
-    const ids = cachedStatement(this.context.database, `
-      WITH ranked AS (
-        SELECT id, archived_at, ${ARCHIVED_CONVERSATION_REFERENCED_SQL} AS referenced,
-          ROW_NUMBER() OVER (PARTITION BY parent_conversation_id ORDER BY archived_at DESC, id ASC) AS parent_rank
+    const rows = cachedStatement(this.context.database, `
+      WITH candidates AS MATERIALIZED (
+        SELECT id, parent_conversation_id, archived_at, ${ARCHIVED_CONVERSATION_REFERENCED_SQL} AS referenced
         FROM conversations
         WHERE parent_conversation_id IS NOT NULL
           AND relationship_to_parent = 'subagent'
           AND archived_at IS NOT NULL
           AND id <> ?
+      ),
+      ranked AS (
+        SELECT id, archived_at, referenced,
+          ROW_NUMBER() OVER (PARTITION BY parent_conversation_id, referenced ORDER BY archived_at DESC, id ASC) AS parent_rank
+        FROM candidates
+      ),
+      bounded AS (
+        SELECT id, referenced FROM ranked
+        WHERE NOT referenced AND parent_rank <= ?
+        ORDER BY parent_rank ASC, archived_at DESC, id ASC
+        LIMIT ?
       )
-      SELECT id FROM ranked
-      WHERE parent_rank <= ? OR referenced
-      ORDER BY referenced DESC, parent_rank ASC, archived_at DESC, id ASC
-      LIMIT ?
-    `).pluck().all(activeConversationId ?? "", MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT, MAX_ARCHIVED_DELEGATED_CHILDREN) as string[];
-    if (ids.length === 0) return [];
-    return this.conversationShells("conversations.id IN (SELECT value FROM json_each(?))", [JSON.stringify(ids)])
-      .flatMap((shell) => archivedDelegatedChildFromShell(shell) ?? [])
+      SELECT id, referenced FROM ranked WHERE referenced
+      UNION ALL
+      SELECT id, referenced FROM bounded
+    `).all(activeConversationId ?? "", MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT, MAX_ARCHIVED_DELEGATED_CHILDREN) as {
+      id: string; referenced: number;
+    }[];
+    if (rows.length === 0) return [];
+    const referenced = new Set(rows.filter((row) => row.referenced).map(({ id }) => id));
+    return this.conversationShells("conversations.id IN (SELECT value FROM json_each(?))", [JSON.stringify(rows.map(({ id }) => id))])
+      .flatMap((shell) => {
+        const child = archivedDelegatedChildFromShell(shell);
+        if (!child) return [];
+        return referenced.has(child.id) ? [{ ...child, referenced: true as const }] : [child];
+      })
       .sort(compareArchivedDelegatedChildren);
   }
 
@@ -350,11 +366,17 @@ export class SnapshotRepository {
 
   private referencedArchivedConversations(activeConversationId: string | null): ArchivedConversationRef[] {
     return (cachedStatement(this.context.database, `
-      SELECT id, project_id, title, provider_id, archived_at FROM conversations
-      WHERE archived_at IS NOT NULL AND ${listedConversationSql()} AND id <> ? AND ${ARCHIVED_CONVERSATION_REFERENCED_SQL}
+      SELECT id, project_id, title, provider_id, archived_at, relationship_to_parent FROM conversations
+      WHERE archived_at IS NOT NULL
+        AND (${listedConversationSql()} OR (relationship_to_parent = 'subagent' AND parent_conversation_id IS NULL))
+        AND id <> ? AND ${ARCHIVED_CONVERSATION_REFERENCED_SQL}
       ORDER BY archived_at DESC, id ASC
-    `).all(activeConversationId ?? "") as Pick<ConversationRow, "id" | "project_id" | "title" | "provider_id" | "archived_at">[])
-      .map((row) => ({ id: row.id, projectId: row.project_id, title: row.title, providerId: row.provider_id, archivedAt: row.archived_at! }));
+    `).all(activeConversationId ?? "") as Pick<ConversationRow,
+      "id" | "project_id" | "title" | "provider_id" | "archived_at" | "relationship_to_parent">[])
+      .map((row) => ({
+        id: row.id, projectId: row.project_id, title: row.title, providerId: row.provider_id, archivedAt: row.archived_at!,
+        ...(row.relationship_to_parent === "subagent" ? { relationshipToParent: "subagent" as const } : {}),
+      }));
   }
 
   private conversationShells(where: string, parameters: readonly string[]): ConversationShell[] {

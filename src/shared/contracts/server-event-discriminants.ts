@@ -307,19 +307,20 @@ export function snapshotIdentityCollectionsCoherent(value: IdentityRecord): bool
   const projectIds = new Set(projects.map((project) => project.id));
   const archivedRefs = (value.archivedConversationRefs ?? []) as IdentityRecord[];
   const archivedChildren = (value.archivedDelegatedChildren ?? []) as IdentityRecord[];
-  const listedIds = new Set(conversations.map((conversation) => conversation.id));
   const conversationProjects = new Map([...archivedChildren, ...archivedRefs, ...conversations].map((conversation) => [
     conversation.id, conversation.projectId,
   ]));
-  const topLevelIds = new Set([...archivedRefs, ...conversations].map((conversation) => conversation.id));
+  const topLevelProjects = new Map([...archivedRefs, ...conversations].map((conversation) => [
+    conversation.id, conversation.projectId,
+  ]));
   const defaultKeys = defaults.map((entry) => `${String(entry.scope)}:${String(entry.projectId)}`);
   return uniqueIdentity(projects)
     && uniqueIdentity(conversations)
     && uniqueIdentity(archivedRefs)
-    && topLevelIds.size === conversations.length + archivedRefs.length
+    && topLevelProjects.size === conversations.length + archivedRefs.length
     && archivedRefs.every((ref) => projectIds.has(ref.projectId))
     && uniqueIdentity(archivedChildren)
-    && archivedChildren.every((child) => projectIds.has(child.projectId) && !listedIds.has(child.id))
+    && archivedChildren.every((child) => projectIds.has(child.projectId) && !topLevelProjects.has(child.id))
     && uniqueIdentity(runs)
     && uniqueIdentity(providers)
     && uniqueIdentity(operations)
@@ -332,7 +333,7 @@ export function snapshotIdentityCollectionsCoherent(value: IdentityRecord): bool
     && defaults.every((entry) => entry.scope !== "project" || projectIds.has(entry.projectId))
     && (value.activeProjectId === null || projectIds.has(value.activeProjectId))
     && (value.activeConversationId === null
-      || conversationProjects.get(value.activeConversationId) === value.activeProjectId)
+      || topLevelProjects.get(value.activeConversationId) === value.activeProjectId)
     && promptPresetCollectionCoherent(value.promptPresets)
     && todoCollectionCoherent(value.todos)
     && customAgentCollectionCoherent(value.customAgents)

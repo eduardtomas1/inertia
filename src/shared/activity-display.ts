@@ -18,18 +18,48 @@ const QUEUE_ACTION_DETAIL = /(?:"action"\s*:\s*"|action\s*[:=]\s*"?)(list|read|e
 const QUEUE_ACTION_SUFFIX = /^(list|read|edit|cancel|reorder|promote_to_steer)\b/u;
 const SCHEDULE_TASK_UPDATE_DETAIL = /(?:"scheduledTaskId"\s*:\s*"[^"]+"|scheduledTaskId\s*[:=]\s*[^\s,}]+)/u;
 const SCHEDULE_TASK_UPDATE_SUFFIX = /^update\b/iu;
-const PROXY_CALL_TARGET_DETAIL = /^\s*\{\s*"name"\s*:\s*"(inertia_[a-z0-9_]+)"/u;
 const PROXY_CALL_TARGET_NAME = /^inertia_[a-z0-9_]+$/u;
+const PROXY_CALL_TARGET_VALUE = /^\s*:\s*"(inertia_[a-z0-9_]+)"/u;
 
 function proxyCallTarget(detail: string): string | undefined {
+  const trimmed = detail.trimStart();
+  if (!trimmed.startsWith("{")) return undefined;
   try {
-    const parsed = JSON.parse(detail) as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      const name = (parsed as { name?: unknown }).name;
-      return typeof name === "string" && PROXY_CALL_TARGET_NAME.test(name) ? name : undefined;
-    }
+    const name = (JSON.parse(trimmed) as { name?: unknown } | null)?.name;
+    return typeof name === "string" && PROXY_CALL_TARGET_NAME.test(name) ? name : undefined;
   } catch {
-    return PROXY_CALL_TARGET_DETAIL.exec(detail)?.[1];
+    return truncatedTopLevelName(trimmed);
+  }
+}
+
+function jsonStringEnd(text: string, start: number): number {
+  for (let index = start + 1; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === "\\") index += 1;
+    else if (char === "\"") return index;
+  }
+  return -1;
+}
+
+function truncatedTopLevelName(text: string): string | undefined {
+  let depth = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === "\"") {
+      const end = jsonStringEnd(text, index);
+      if (end < 0) return undefined;
+      if (depth === 1 && text.slice(index + 1, end) === "name") {
+        const value = PROXY_CALL_TARGET_VALUE.exec(text.slice(end + 1));
+        if (value) return value[1];
+        if (/^\s*:/u.test(text.slice(end + 1))) return undefined;
+      }
+      index = end;
+    } else if (char === "{" || char === "[") {
+      depth += 1;
+    } else if (char === "}" || char === "]") {
+      depth -= 1;
+      if (depth <= 0) return undefined;
+    }
   }
   return undefined;
 }

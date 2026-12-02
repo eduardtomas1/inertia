@@ -11,6 +11,9 @@ import { listModelRoutes, resolveRouteSelection } from "../../src/server/runtime
 import { requestAgentStop, stopAgentCommand } from "../../src/server/runtime/commands/agent-stop-command";
 import { ChildQuestionWakeCoordinator } from "../../src/server/runtime/delegation/child-question-wake";
 import { TASK_NEEDS_USER_NEXT } from "../../src/server/runtime/delegation/task-view";
+import { defaultTurnScheduler } from "../../src/server/runtime/turns/turn-controller-support";
+import type { ActiveTurn, TurnControllerHooks } from "../../src/server/runtime/turns/turn-controller-types";
+import { TurnProviderEventProjector } from "../../src/server/runtime/turns/turn-provider-event-projector";
 import { createDelegationManagerFixture, errorCode, parsed, settleTurnRow } from "../support/delegation-manager-fixture";
 
 const TASK = { task: "Audit the orchestration lifecycle and summarize findings.", title: "Lifecycle audit" };
@@ -782,6 +785,56 @@ describe("WS-C orchestration lifecycle parity", () => {
       f.store.turnLedgerRepository.recordExecutedModel(delegated.firstTurnId, "gpt-5-mini-rerouted");
       await f.settle(delegated.firstTurnId, "completed", "Actual answer.");
 
+      const taskView = f.service.view(delegated.taskId);
+      expect(taskView.result?.executedModel).toBe("gpt-5-mini-rerouted");
+      expect(taskView.result?.text).toBe(
+        "Requested gpt-5; the provider reported running gpt-5-mini-rerouted.\n\nActual answer.",
+      );
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("C6: carries a harness metadata executedModel event through the projector and ledger into the delegated task view", async () => {
+    const f = await createDelegationManagerFixture();
+    try {
+      f.store.updateConversation(f.source.id, {
+        modelSelection: providerNativeModelSelection({ providerId: "codex", modelId: "gpt-5" }),
+      });
+      const delegated = parsed<DelegatedTaskView>(await f.invoke("inertia_delegate_task", TASK));
+      const turn = f.store.agentTurn(delegated.firstTurnId);
+      const transition = vi.fn(() => true);
+      const applyProviderMetadata = vi.fn();
+      const projector = new TurnProviderEventProjector({
+        store: f.store,
+        hooks: { broadcast: vi.fn(), broadcastSnapshot: vi.fn(), applyProviderMetadata } as unknown as TurnControllerHooks,
+        agentPlans: new Map(),
+        streams: {} as never,
+        activities: {} as never,
+        interactions: {} as never,
+        scheduler: defaultTurnScheduler(),
+        now: () => new Date().toISOString(),
+        transition,
+        observeSubagent: () => false,
+        failReusedSession: () => undefined,
+      });
+      projector.project({
+        conversation: f.store.conversation(delegated.conversationId),
+        turn,
+      } as unknown as ActiveTurn, {
+        providerId: "codex",
+        conversationId: delegated.conversationId,
+        runId: turn.runId,
+        turnId: turn.id,
+        type: "metadata",
+        metadata: { executedModel: "gpt-5-mini-rerouted" },
+        source: "provider",
+        complete: false,
+      });
+      expect(transition).not.toHaveBeenCalled();
+      expect(applyProviderMetadata).not.toHaveBeenCalled();
+
+      await f.settle(delegated.firstTurnId, "completed", "Actual answer.");
       const taskView = f.service.view(delegated.taskId);
       expect(taskView.result?.executedModel).toBe("gpt-5-mini-rerouted");
       expect(taskView.result?.text).toBe(

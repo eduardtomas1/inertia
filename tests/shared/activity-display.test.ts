@@ -88,6 +88,23 @@ describe("hostToolActivityTitle", () => {
     expect(proxied("completed", JSON.stringify({ arguments: { name: "inertia_create_conversation" } }))).toBe("Ran an Inertia tool");
   });
 
+  it("labels a proxied call from a truncated detail by its top-level name only", () => {
+    const proxied = (detail: string) => hostToolActivityTitle({
+      kind: "tool", title: "mcp__inertia__inertia_tool_call", status: "completed", detail,
+    });
+    const long = "x".repeat(400);
+    const truncate = (value: unknown) => JSON.stringify(value).slice(0, -20);
+    expect(proxied(truncate({ name: "inertia_create_conversation", arguments: { title: long } }))).toBe("Started a chat");
+    expect(proxied(truncate({ arguments: { name: "inertia_create_conversation", note: "{\"name\":\"inertia_queue\"" },
+      name: "inertia_list_conversations", extra: long }))).toBe("Listed chats");
+    expect(proxied(truncate({ arguments: { name: "inertia_create_conversation", title: long }, name: "inertia_list_conversations" })))
+      .toBe("Ran an Inertia tool");
+    expect(proxied(truncate({ arguments: { items: [{ name: "inertia_create_conversation" }], title: long } }))).toBe("Ran an Inertia tool");
+    expect(proxied('{"name":"inertia_create_conv')).toBe("Ran an Inertia tool");
+    expect(proxied('name: "inertia_create_conversation"')).toBe("Ran an Inertia tool");
+    expect(proxied('  {"name": "inertia_list_conversations", "arguments": {"a": 1')).toBe("Listed chats");
+  });
+
   it("supports per-action labels for inertia_queue and create vs update for inertia_schedule_task", () => {
     const cases = [
       ["list", "Listing queued messages", "Listed queued messages", "Could not list queued messages"],

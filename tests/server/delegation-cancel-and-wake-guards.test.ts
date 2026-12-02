@@ -137,6 +137,33 @@ describe("parent Stop and delete keep finished results apart from running work",
     } finally { await f.close(); }
   });
 
+  it("on Stop keeps a result the child finished on its own while the cancel was starting", async () => {
+    const f = await createDelegationManagerFixture();
+    try {
+      const view = parsed<DelegatedTaskView>(await f.invoke("inertia_delegate_task", TASK));
+      const delegation = f.store.orchestration.delegation;
+      const requestCancel = delegation.requestCancel.bind(delegation);
+      vi.spyOn(delegation, "requestCancel").mockImplementation((taskId, runId, actor) => {
+        f.turns.active.delete(view.conversationId);
+        settleTurnRow(f.store, f.database, view.firstTurnId, "completed", "Finished on its own.");
+        delegation.finalizeIfReady(taskId);
+        return requestCancel(taskId, runId, actor);
+      });
+
+      const cancelled = await f.service.cancelSubtree(f.source.id, "user-stop");
+      await f.drain();
+      expect(cancelled).toEqual([view.taskId]);
+      expect(f.turns.stopped).toEqual([]);
+      expect(f.service.view(view.taskId)).toMatchObject({
+        status: "completed",
+        wakeArmed: false,
+        result: { turnId: view.firstTurnId, status: "completed" },
+        delivery: { state: "pending" },
+      });
+      expect(f.store.queuedMessages.activeDelegatedDelivery(f.source.id)).toBeNull();
+    } finally { await f.close(); }
+  });
+
   it("on delete disposes finished results too, so nothing wakes the deleted parent", async () => {
     const f = await createDelegationManagerFixture();
     try {

@@ -102,7 +102,7 @@ function releaseVersion(tag, channel) {
   return VERSION_PATTERN.test(version) ? version : null;
 }
 
-export function resolveRepository(value = process.env.GITHUB_REPOSITORY || DEFAULT_REPOSITORY) {
+export function resolveRepository(value = DEFAULT_REPOSITORY) {
   if (
     typeof value !== "string"
     || !REPOSITORY_PATTERN.test(value)

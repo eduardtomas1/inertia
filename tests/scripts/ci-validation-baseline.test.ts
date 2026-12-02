@@ -74,6 +74,7 @@ function responses(overrides: Responses = {}): Responses {
         status: "completed",
         conclusion: "success",
       }],
+      total_count: 1,
     },
     ...overrides,
   };
@@ -177,14 +178,32 @@ describe("resolveCertifiedPullRequest", () => {
     expect(await resolve({
       [jobsEndpoint]: {
         jobs: [jobRecord, { ...jobRecord, id: 1000 }],
+        total_count: 2,
       },
     })).toEqual({ reused: null, reason: "no-successful-merge-ready" });
 
     expect(await resolve({
       [jobsEndpoint]: {
         jobs: [{ ...jobRecord, run_id: 8 }],
+        total_count: 1,
       },
     })).toEqual({ reused: null, reason: "no-successful-merge-ready" });
+  });
+
+  it("pages through more than 100 latest jobs and requires every page to be complete", async () => {
+    const page2Endpoint = jobsEndpoint.replace(/&page=1$/u, "&page=2");
+    const fillers = Array.from({ length: 100 }, (_, index) => ({ ...jobRecord, id: 2000 + index, name: `job ${index}` }));
+    expect((await resolve({
+      [jobsEndpoint]: { jobs: fillers, total_count: 101 },
+      [page2Endpoint]: { jobs: [jobRecord], total_count: 101 },
+    })).reused).toEqual({ runId: 7, pullRequest: 12, sourceHead });
+    expect(await resolve({
+      [jobsEndpoint]: { jobs: fillers, total_count: 101 },
+      [page2Endpoint]: { jobs: [jobRecord], total_count: 102 },
+    })).toEqual({ reused: null, reason: "run-jobs-invalid" });
+    expect(await resolve({
+      [jobsEndpoint]: { jobs: fillers.slice(0, 99), total_count: 101 },
+    })).toEqual({ reused: null, reason: "run-jobs-invalid" });
   });
 
   it.each([
@@ -205,8 +224,11 @@ describe("resolveCertifiedPullRequest", () => {
     ["no-successful-merge-ready", { [runsEndpoint]: { workflow_runs: [{ ...runRecord, head_repository: { full_name: "fork/ci" } }] } }],
     ["no-successful-merge-ready", { [runsEndpoint]: { workflow_runs: [{ ...runRecord, id: runId }] } }],
     ["run-jobs-invalid", { [jobsEndpoint]: {} }],
-    ["no-successful-merge-ready", { [jobsEndpoint]: { jobs: [{ ...jobRecord, conclusion: "failure" }] } }],
-    ["no-successful-merge-ready", { [jobsEndpoint]: { jobs: [{ ...jobRecord, head_sha: parent }] } }],
+    ["run-jobs-invalid", { [jobsEndpoint]: { jobs: [jobRecord] } }],
+    ["run-jobs-invalid", { [jobsEndpoint]: { jobs: [jobRecord], total_count: 2 } }],
+    ["run-jobs-invalid", { [jobsEndpoint]: { jobs: [jobRecord], total_count: 301 } }],
+    ["no-successful-merge-ready", { [jobsEndpoint]: { jobs: [{ ...jobRecord, conclusion: "failure" }], total_count: 1 } }],
+    ["no-successful-merge-ready", { [jobsEndpoint]: { jobs: [{ ...jobRecord, head_sha: parent }], total_count: 1 } }],
     ["api-command-failed", { [pullsEndpoint]: Object.assign(new Error("private output"), { code: "api-command-failed" }) }],
     ["api-timeout", { [`repos/${repository}/compare/${parent}...${sourceHead}`]: Object.assign(new Error("private"), { code: "api-timeout" }) }],
   ])("falls back to the complete plan: %s", async (reason, overrides) => {

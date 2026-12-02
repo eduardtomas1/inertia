@@ -426,7 +426,7 @@ test("paginates past 100 releases and stops early once found or at the 500-relea
   const temporaryRoot = await mkdtemp(join(tmpdir(), "inertia-n-minus-one-pages-"));
   const installer = Buffer.from("paginated N-1 fixture", "utf8");
   const digest = createHash("sha256").update(installer).digest("hex");
-  const customRepo = "acme/inertia-fork";
+  const customRepo = "eduardtomas1/inertia";
   const installerUrl = `https://github.com/${customRepo}/releases/download/v0.0.47/Inertia.Setup.0.0.47.exe`;
   const checksumsUrl = `https://github.com/${customRepo}/releases/download/v0.0.47/SHA256SUMS.txt`;
   const requestedUrls: string[] = [];
@@ -455,7 +455,7 @@ test("paginates past 100 releases and stops early once found or at the 500-relea
     },
   ];
 
-  vi.stubEnv("GITHUB_REPOSITORY", customRepo);
+  vi.stubEnv("GITHUB_REPOSITORY", "acme/inertia-fork");
   vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
     const url = String(input);
     requestedUrls.push(url);
@@ -523,7 +523,7 @@ test("paginates past 100 releases and stops early once found or at the 500-relea
   }
 });
 
-test("validates GITHUB_REPOSITORY identifiers and completes short file writes", async () => {
+test("validates repository identifiers and completes short file writes", async () => {
   const { resolveRepository, writeAllBytes } = await releaseModule();
 
   expect(resolveRepository("acme/inertia-fork")).toBe("acme/inertia-fork");

@@ -125,16 +125,25 @@ function runMatchesPullRequest(run, pull, mergedAtMs) {
 
 function fetchLatestRunJobs(api, repository, runId, remaining) {
   const jobs = [];
+  let total;
   for (let page = 1; page <= MAX_JOB_PAGES; page += 1) {
     const response = api(
       `repos/${repository}/actions/runs/${runId}/jobs?filter=latest&per_page=${JOBS_PER_PAGE}&page=${page}`,
       remaining(),
     );
-    if (!Array.isArray(response?.jobs)) return null;
+    if (
+      !Array.isArray(response?.jobs)
+      || !Number.isSafeInteger(response.total_count)
+      || response.total_count < 0
+      || response.total_count > MAX_JOB_PAGES * JOBS_PER_PAGE
+      || (total !== undefined && total !== response.total_count)
+    ) return null;
+    total = response.total_count;
     jobs.push(...response.jobs);
-    if (response.jobs.length < JOBS_PER_PAGE) return jobs;
+    if (jobs.length === total) return jobs;
+    if (jobs.length > total || response.jobs.length !== JOBS_PER_PAGE) return null;
   }
-  return jobs;
+  return null;
 }
 
 function hasUniqueSuccessfulMergeReadyJob(jobs, run, sourceHead) {

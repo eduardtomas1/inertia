@@ -52,14 +52,6 @@ function assertExactKeys(value, expected, label) {
   }
 }
 
-function isValidWorkflowRunUrl(url, workflowRunId) {
-  if (typeof url !== "string") return false;
-  const match = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/actions\/runs\/([1-9]\d*)$/u.exec(url);
-  if (!match) return false;
-  const [, owner, repo, runId] = match;
-  return owner !== "." && owner !== ".." && repo !== "." && repo !== ".." && runId === String(workflowRunId);
-}
-
 export function validateWindowsDurationManifest(input) {
   assertExactKeys(
     input,
@@ -89,7 +81,7 @@ export function validateWindowsDurationManifest(input) {
     || manifest.source.jobIds.length > MAX_SHARDS
     || manifest.source.jobIds.some((jobId) => !Number.isSafeInteger(jobId) || jobId <= 0)
     || new Set(manifest.source.jobIds).size !== manifest.source.jobIds.length
-    || !isValidWorkflowRunUrl(manifest.source.workflowUrl, manifest.source.workflowRunId)
+    || manifest.source.workflowUrl !== `https://github.com/eduardtomas1/inertia/actions/runs/${manifest.source.workflowRunId}`
   ) {
     throw new Error("Windows duration manifest requires one bounded successful-run provenance record.");
   }

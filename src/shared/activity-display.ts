@@ -18,6 +18,7 @@ const QUEUE_ACTION_DETAIL = /(?:"action"\s*:\s*"|action\s*[:=]\s*"?)(list|read|e
 const QUEUE_ACTION_SUFFIX = /^(list|read|edit|cancel|reorder|promote_to_steer)\b/u;
 const SCHEDULE_TASK_UPDATE_DETAIL = /(?:"scheduledTaskId"\s*:\s*"[^"]+"|scheduledTaskId\s*[:=]\s*[^\s,}]+)/u;
 const SCHEDULE_TASK_UPDATE_SUFFIX = /^update\b/iu;
+const PROXY_CALL_TARGET_DETAIL = /"name"\s*:\s*"(inertia_[a-z0-9_]+)"/u;
 
 /** T3's title for the notice that shows why the provider stopped a run (a Codex hook stop). */
 export const PROVIDER_STOP_NOTICE_TITLE = "Stopped by the provider";
@@ -68,16 +69,26 @@ export function hostToolActivityTitle(
   const suffix = match?.[2]?.trim() ?? "";
   const detail = activity.detail ?? "";
   let spec: HostToolLabelSpec | undefined;
-  if (key === "queue") {
-    const action = QUEUE_ACTION_DETAIL.exec(detail)?.[1] ?? QUEUE_ACTION_SUFFIX.exec(suffix)?.[1];
-    spec = (action ? INERTIA_QUEUE_ACTION_SPECS[action] : undefined) ?? HOST_TOOL_LABEL_SPECS[key];
-  } else if (key === "schedule_task") {
-    const isUpdate = SCHEDULE_TASK_UPDATE_DETAIL.test(detail) || SCHEDULE_TASK_UPDATE_SUFFIX.test(suffix);
-    spec = isUpdate ? INERTIA_SCHEDULE_TASK_UPDATE_SPEC : HOST_TOOL_LABEL_SPECS[key];
+  if (key === "tool_call") {
+    const target = PROXY_CALL_TARGET_DETAIL.exec(detail)?.[1]?.slice(8);
+    spec = (target && target !== "tool_call" && target !== "tool_search" ? hostToolSpec(target, detail, "") : undefined)
+      ?? HOST_TOOL_LABEL_SPECS[key];
   } else {
-    spec = HOST_TOOL_LABEL_SPECS[key];
+    spec = hostToolSpec(key, detail, suffix);
   }
   return spec ? formatHostToolLabel(spec, activity.status) : null;
+}
+
+function hostToolSpec(key: string, detail: string, suffix: string): HostToolLabelSpec | undefined {
+  if (key === "queue") {
+    const action = QUEUE_ACTION_DETAIL.exec(detail)?.[1] ?? QUEUE_ACTION_SUFFIX.exec(suffix)?.[1];
+    return (action ? INERTIA_QUEUE_ACTION_SPECS[action] : undefined) ?? HOST_TOOL_LABEL_SPECS[key];
+  }
+  if (key === "schedule_task") {
+    const isUpdate = SCHEDULE_TASK_UPDATE_DETAIL.test(detail) || SCHEDULE_TASK_UPDATE_SUFFIX.test(suffix);
+    return isUpdate ? INERTIA_SCHEDULE_TASK_UPDATE_SPEC : HOST_TOOL_LABEL_SPECS[key];
+  }
+  return HOST_TOOL_LABEL_SPECS[key];
 }
 
 export type ActivityExecutionCategory =

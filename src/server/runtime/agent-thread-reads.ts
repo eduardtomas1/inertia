@@ -170,8 +170,10 @@ export async function latestManagedConversationResult(
   if (!latest?.terminalAssistantMessageId) {
     const running = dependencies.turns.isActive(target.id)
       || (latest !== null && !TERMINAL_TURN_STATUSES.has(latest.status));
+    const delegationService = dependencies.delegation ?? delegationTaskServiceForStore(dependencies.store);
+    const task = running ? delegationService?.latestTaskFor(source.id, target.id) ?? null : null;
     const next = running
-      ? LATEST_RESULT_RUNNING_NEXT
+      ? (task?.status === "running" ? task.next : undefined) ?? LATEST_RESULT_RUNNING_NEXT
       : latest
         ? `The latest turn ended (${latest.status}) without a reply; read inertia_get_conversation_status for its terminal reason.`
         : undefined;

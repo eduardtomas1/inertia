@@ -167,6 +167,25 @@ export function formatChildQuestionWakePrompt(
  * the question is answered/withdrawn before delivery.
  */
 const coordinatorsByStore = new WeakMap<object, ChildQuestionWakeCoordinator>();
+const delegatedWaitsByStore = new WeakMap<object, Map<string, number>>();
+
+export function beginDelegatedWait(store: object, taskId: string): () => void {
+  const waits = delegatedWaitsByStore.get(store) ?? new Map<string, number>();
+  delegatedWaitsByStore.set(store, waits);
+  waits.set(taskId, (waits.get(taskId) ?? 0) + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const remaining = (waits.get(taskId) ?? 1) - 1;
+    if (remaining > 0) waits.set(taskId, remaining);
+    else waits.delete(taskId);
+  };
+}
+
+export function delegatedWaitInProgress(store: object, taskId: string): boolean {
+  return (delegatedWaitsByStore.get(store)?.get(taskId) ?? 0) > 0;
+}
 
 export function childQuestionWakeCoordinatorForStore(store: object): ChildQuestionWakeCoordinator | undefined {
   return coordinatorsByStore.get(store);
@@ -220,18 +239,13 @@ export class ChildQuestionWakeCoordinator {
       return { kind: "skipped", reason: "parent-unavailable" };
     }
 
-    const unresolved = this.dependencies.store.orchestration.delegation.reads.unresolvedTaskForChild(request.conversationId);
-    if (
-      unresolved
-      && unresolved.parentConversationId === parent.id
-      && unresolved.completionWake === "settled_only"
-      && unresolved.wakeArmed
-    ) {
-      const activeParentTurnId = this.dependencies.turns.activeIdentity(parent.id)?.turnId
-        ?? this.dependencies.store.orchestration.delegation.reads.activeTurnId(parent.id);
-      if (activeParentTurnId === unresolved.sourceTurnId) {
-        return { kind: "skipped", reason: "parent-waiting" };
-      }
+    const waitedOn = this.dependencies.store.orchestration.delegation.reads.taskIds(
+      "parent_conversation_id = ? AND child_conversation_id = ? AND status = 'running'",
+      parent.id,
+      request.conversationId,
+    ).some((taskId) => delegatedWaitInProgress(this.dependencies.store, taskId));
+    if (waitedOn) {
+      return { kind: "skipped", reason: "parent-waiting" };
     }
 
     const initialLive = this.readLiveChildRequest(request);
@@ -330,7 +344,7 @@ export class ChildQuestionWakeCoordinator {
     const childIds = new Set(
       this.dependencies.store.orchestration.delegation
         .tasksForParent(parentConversationId)
-        .filter((task) => task.status === "running")
+        .filter((task) => task.status === "running" && task.delivery.state !== "disposed")
         .map((task) => task.childConversationId),
     );
     if (childIds.size === 0) return [];

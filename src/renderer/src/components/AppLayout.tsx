@@ -563,11 +563,10 @@ export const AppLayout = memo(function AppLayout({
     },
     openTurn: ({ conversationId, turnId }: LibraryTurnTarget) => {
       const target = connection.snapshot?.conversations.find(({ id }) => id === conversationId);
-      if (!target) {
+      if (!target || !openLineageAware(target, connection.snapshot, actions.selectConversation)) {
         setActionError("This chat is no longer available.");
         return;
       }
-      openLineageAware(target, connection.snapshot, actions.selectConversation);
       setView("workspace");
       requestTimelineFocus({ conversationId, turnId });
     },
@@ -1095,9 +1094,8 @@ export const AppLayout = memo(function AppLayout({
               const selected = connection.snapshot?.conversations.find(
                 (candidate) => candidate.id === conversationId,
               );
-              if (!selected) return;
+              if (!selected || !openLineageAware(selected, connection.snapshot, actions.selectConversation)) return;
               setDailyWorkOpen(false);
-              openLineageAware(selected, connection.snapshot, actions.selectConversation);
               setView("workspace");
               setSidebarOpen(false);
             }}

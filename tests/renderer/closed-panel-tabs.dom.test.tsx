@@ -18,6 +18,8 @@ import {
   registerPanelTabHost,
   rememberClosedPanelTabs,
   reopenClosedPanelTab,
+  openPanelTabSurface,
+  PENDING_PANEL_OPEN_TTL_MS,
   takePendingReopen,
   type ConversationPresence,
   type ReopenContext,
@@ -298,6 +300,20 @@ describe("closed panel tabs", () => {
     expect(select).not.toHaveBeenCalled();
     expect(readClosedPanelTabs()).toEqual([{ conversationId: other, surface: "changes" }, { conversationId: other, surface: "files" }]);
     expect(takePendingReopen(other)).toBeNull();
+  });
+
+  it("drops a lineage open whose panel host never registered once it expires", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      openPanelTabSurface(parent, delegatedAgentSurface(child));
+      vi.setSystemTime(Date.now() + PENDING_PANEL_OPEN_TTL_MS - 1);
+      expect(takePendingReopen(parent)).toBe(delegatedAgentSurface(child));
+      openPanelTabSurface(parent, delegatedAgentSurface(child));
+      vi.setSystemTime(Date.now() + PENDING_PANEL_OPEN_TTL_MS + 1);
+      expect(takePendingReopen(parent)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps a navigated entry until the destination pane consumes it", async () => {

@@ -1,4 +1,4 @@
-import type { AccessMode, AgentTurn, Conversation } from "../../../shared/contracts";
+import type { AgentTurn } from "../../../shared/contracts";
 import {
   isTerminalDelegatedDeliveryState,
   MAX_DELEGATED_TASK_TITLE_CHARS,
@@ -35,7 +35,7 @@ import {
 import { liveProviderRunOwnership } from "../turns/turn-checkout-activity";
 import type { TurnController } from "../turns/turn-controller";
 import { sameTurnOwner, type TurnOwnerIdentity } from "../turns/turn-ownership";
-import { childQuestionWakeCoordinatorForStore } from "./child-question-wake";
+import { beginDelegatedWait, childQuestionWakeCoordinatorForStore } from "./child-question-wake";
 import { activeTaskTurn, decorateDelegationNeedsAction, delegatedTaskView, type DelegationInteractions } from "./task-view";
 import {
   clampDelegatedWaitTimeout,
@@ -50,34 +50,6 @@ export type DelegationTaskErrorCode =
   | "nothing_to_send"
   | "access_mode_escalation_denied"
   | "interaction_mode_escalation_denied";
-
-function accessModeRank(mode: AccessMode): number {
-  return mode === "supervised" ? 0 : mode === "auto-edit" ? 1 : 2;
-}
-
-function narrowCallerByTurn(
-  conversation: Pick<Conversation, "accessMode" | "interactionMode">,
-  turn: Pick<AgentTurn, "accessMode" | "interactionMode"> | null | undefined,
-): Pick<Conversation, "accessMode" | "interactionMode"> {
-  if (!turn) return conversation;
-  const accessMode: AccessMode = accessModeRank(turn.accessMode) < accessModeRank(conversation.accessMode)
-    ? turn.accessMode : conversation.accessMode;
-  const interactionMode = conversation.interactionMode === "plan" || turn.interactionMode === "plan"
-    ? "plan" : "build";
-  return { accessMode, interactionMode };
-}
-
-function assertCancelTargetCeiling(
-  caller: Pick<Conversation, "accessMode" | "interactionMode">,
-  target: Pick<Conversation, "accessMode" | "interactionMode">,
-): void {
-  if (accessModeRank(target.accessMode) > accessModeRank(caller.accessMode)) {
-    throw new DelegationTaskError("access_mode_escalation_denied", "A managed chat cannot exceed its parent chat's access mode.");
-  }
-  if (caller.interactionMode === "plan" && target.interactionMode === "build") {
-    throw new DelegationTaskError("interaction_mode_escalation_denied", "A delegated task cannot exceed its parent chat's interaction mode.");
-  }
-}
 
 export class DelegationTaskError extends Error {
   constructor(readonly code: DelegationTaskErrorCode, message: string) {
@@ -265,6 +237,7 @@ export class DelegationTaskService {
     Promise<DelegatedTaskView> {
     const task = this.owned(caller.conversationId, taskId);
     let outcome: DelegatedWaitOutcome;
+    const releaseWait = beginDelegatedWait(this.dependencies.store, taskId);
     try {
       ({ outcome } = await waitForDelegatedTask({
         read: () => this.view(taskId),
@@ -285,6 +258,8 @@ export class DelegationTaskService {
         this.changed([task.parentConversationId]);
       }
       throw error;
+    } finally {
+      releaseWait();
     }
     const view = await this.lane(task.parentConversationId, () => {
       if (outcome === "terminal") {
@@ -303,38 +278,11 @@ export class DelegationTaskService {
     return view;
   }
 
-  assertCancelSubtreeCeiling(
-    caller: Pick<Conversation, "accessMode" | "interactionMode">,
-    task: DelegatedTask,
-    visited: Set<string> = new Set(),
-  ): void {
-    if (visited.has(task.taskId)) return;
-    visited.add(task.taskId);
-    assertCancelTargetCeiling(caller, this.dependencies.store.conversation(task.childConversationId));
-    for (const nested of this.nestedUnresolved(task)) {
-      this.assertCancelSubtreeCeiling(caller, nested, visited);
-    }
-  }
-
-  unresolvedDescendantChildIds(task: DelegatedTask, visited: Set<string> = new Set()): string[] {
-    if (visited.has(task.taskId)) return [];
-    visited.add(task.taskId);
-    const ids = [task.childConversationId];
-    for (const nested of this.nestedUnresolved(task)) {
-      ids.push(...this.unresolvedDescendantChildIds(nested, visited));
-    }
-    return ids;
-  }
-
   prepareCancel(
     callerConversationId: string | null,
     taskId: string,
-    callerOverride?: Pick<Conversation, "accessMode" | "interactionMode">,
   ): DelegationCancelTarget {
     const task = callerConversationId === null ? this.requireTask(taskId) : this.owned(callerConversationId, taskId);
-    if (callerConversationId !== null) {
-      this.assertCancelSubtreeCeiling(callerOverride ?? this.liveCallerCeiling(callerConversationId), task);
-    }
     const target = this.cancelTarget(task);
     const evaluation = this.delegation.reads.evaluate(task);
     const isOrphan = !evaluation.hasPendingChildTurns && !evaluation.resultTurn;
@@ -351,7 +299,6 @@ export class DelegationTaskService {
     target: DelegationCancelTarget,
     actor: string,
     visited: Set<string> = new Set(),
-    rootCaller?: Pick<Conversation, "accessMode" | "interactionMode">,
   ): Promise<{ taskId: string; status: "cancel_requested" | Exclude<DelegatedTask["status"], "running"> }> {
     const { task } = target;
     if (visited.has(task.taskId)) {
@@ -359,13 +306,7 @@ export class DelegationTaskService {
     }
     visited.add(task.taskId);
     const child = task.childConversationId;
-    const enforceCeiling = !actor.startsWith("user-");
-    let ceiling = rootCaller;
     await this.lane(task.parentConversationId, () => {
-      if (enforceCeiling) {
-        ceiling = rootCaller ?? this.liveCallerCeiling(task.parentConversationId, actor);
-        this.assertCancelSubtreeCeiling(ceiling, task);
-      }
       this.delegation.requestCancel(task.taskId, target.identity?.runId ?? null, actor);
     });
     if (target.identity && sameTurnOwner(this.dependencies.turns.activeIdentity(child), target.identity)) {
@@ -377,7 +318,7 @@ export class DelegationTaskService {
     const continuation = this.pendingContinuation(task);
     if (continuation) this.dependencies.store.restartContinuations.cancel(continuation, CONTINUATION_DISMISSED);
     for (const nested of this.nestedUnresolved(task)) {
-      await this.cancel(this.cancelTarget(nested), actor, visited, ceiling);
+      await this.cancel(this.cancelTarget(nested), actor, visited);
     }
     await this.lane(task.parentConversationId, () => {
       this.delegation.dispose(task.taskId, "cancelled", actor);
@@ -395,14 +336,26 @@ export class DelegationTaskService {
     actor: string,
     visited: Set<string> = new Set(),
   ): Promise<string[]> {
-    const unresolved = this.delegation.tasksForParent(parentConversationId).filter((task) =>
-      task.status === "running" || (task.result !== null && !isTerminalDelegatedDeliveryState(task.delivery.state)),
-    );
+    const deleting = actor === "user-delete";
+    const tasks = this.delegation.tasksForParent(parentConversationId);
     const cancelled: string[] = [];
-    for (const task of unresolved) {
+    for (const task of tasks) {
       if (visited.has(task.taskId)) continue;
+      const undelivered = task.result !== null && !isTerminalDelegatedDeliveryState(task.delivery.state);
+      if (task.status !== "running" && !(deleting && undelivered)) continue;
       await this.cancel(this.cancelTarget(task), actor, visited);
       cancelled.push(task.taskId);
+    }
+    if (!deleting) {
+      const finished = tasks.filter((task) => task.status !== "running" && task.wakeArmed
+        && !isTerminalDelegatedDeliveryState(task.delivery.state));
+      if (finished.length) {
+        await this.lane(parentConversationId, () => {
+          for (const task of finished) this.delegation.setWakeArmed(task.taskId, false, actor);
+        });
+        this.changed([parentConversationId]);
+        this.signals.notify();
+      }
     }
     return cancelled;
   }
@@ -463,9 +416,11 @@ export class DelegationTaskService {
         this.delegation.settleDelivery(conversationId, turn.id);
         this.delegation.planDelivery(conversationId);
       });
-      const catchUp = this.dependencies.onParentTurnSettled
-        ?? ((parentId: string) => childQuestionWakeCoordinatorForStore(this.dependencies.store)?.onParentTurnSettled(parentId));
-      await Promise.resolve(catchUp(conversationId)).catch(() => undefined);
+      if (turn.status !== "cancelled") {
+        const catchUp = this.dependencies.onParentTurnSettled
+          ?? ((parentId: string) => childQuestionWakeCoordinatorForStore(this.dependencies.store)?.onParentTurnSettled(parentId));
+        await Promise.resolve(catchUp(conversationId)).catch(() => undefined);
+      }
       affected.add(conversationId);
     }
     for (const parent of await this.propagate(conversationId)) affected.add(parent);
@@ -695,26 +650,6 @@ export class DelegationTaskService {
     if (this.delegation.get(taskId)?.status === "running") this.delegation.finalizeIfReady(taskId);
     const task = this.delegation.get(taskId);
     if (task?.result && !isTerminalDelegatedDeliveryState(task.delivery.state)) this.delegation.acknowledge(taskId, observerTurnId);
-  }
-
-  private liveCallerCeiling(
-    parentConversationId: string,
-    actor?: string,
-  ): Pick<Conversation, "accessMode" | "interactionMode"> {
-    const parent = this.dependencies.store.conversation(parentConversationId);
-    let turnId = this.dependencies.turns.activeIdentity(parentConversationId)?.turnId ?? null;
-    if (!turnId && actor) {
-      const operation = this.dependencies.store.agentThreadManagement.operation(actor);
-      if (operation?.sourceConversationId === parentConversationId && operation.sourceTurnId) {
-        turnId = operation.sourceTurnId;
-      }
-    }
-    if (!turnId) return parent;
-    try {
-      return narrowCallerByTurn(parent, this.dependencies.store.agentTurn(turnId));
-    } catch {
-      return parent;
-    }
   }
 
   private requireTask(taskId: string): DelegatedTask {

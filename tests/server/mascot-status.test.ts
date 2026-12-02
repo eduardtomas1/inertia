@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AgentActivity, AgentApprovalRequest, AgentInputRequest, ChatMessage } from "../../src/shared/contracts/agent";
-import type { WorkspaceRun } from "../../src/shared/contracts/app";
+import type { ConversationShell, WorkspaceRun } from "../../src/shared/contracts/app";
 import type { SecretRequestReference } from "../../src/shared/agent-secrets";
 import { AGENT_RUN_STATES } from "../../src/shared/run-state";
 import { emptyMascotStatus, MASCOT_CHAT_LIMIT, MASCOT_ROW_LIMIT, parseMascotStatus } from "../../src/shared/mascot";
@@ -487,6 +487,32 @@ describe("mascot bubble words", () => {
     expect(feed().status.message).toBe(second.questions[0]!.question);
     publisher.observe({ type: "agent.input.resolved", ...owner, requestId: "second" });
     expect(feed().status.message).toBeNull();
+  });
+
+  it("rolls a subagent's approval and question up to its listed root and clears them when resolved or finished", () => {
+    const root = conversation("chat", "running");
+    const child = conversation("child", "waiting-for-approval", { relationshipToParent: "subagent", delegatedFrom: { parentConversationId: "chat" } } as Partial<ConversationShell>);
+    const grandchild = conversation("grand", "waiting-for-input", { relationshipToParent: "subagent", delegatedFrom: { parentConversationId: "child" } } as Partial<ConversationShell>);
+    const shells = new Map([root, child, grandchild].map((shell) => [shell.id, shell]));
+    const { publisher, feed, clock } = mascotPublisher({ lookup: (id) => shells.get(id) ?? null });
+    publisher.replace([...shells.values()]);
+    expect(feed().status).toMatchObject({ conversationId: "chat", phase: "running" });
+    const childOwner = { conversationId: "child", runId: "child-run", turnId: "child-turn" };
+    const approval: AgentApprovalRequest = { ...childOwner, id: "approve", providerId: "codex", kind: "command",
+      title: "Approve command", reason: "Run the child's tests", detail: null, command: "npm test",
+      cwd: null, networkScope: null, permissionRoots: [], availableDecisions: ["approve", "deny"] };
+    publisher.observe({ type: "agent.approval.requested", request: approval });
+    expect(feed().status).toMatchObject({ conversationId: "chat", phase: "waiting-for-approval", message: "Run npm test? — Run the child's tests" });
+    expect(feed().counts).toMatchObject({ chats: 1, attention: 1 });
+    expect(ids(feed().chats)).toEqual(["chat"]);
+    publisher.observe({ type: "agent.input.requested", request: { ...input("deep"), conversationId: "grand", runId: "grand-run", turnId: "grand-turn" } });
+    publisher.observe({ type: "agent.approval.resolved", ...childOwner, requestId: "approve", decision: "approve" });
+    expect(feed().status).toMatchObject({ conversationId: "chat", phase: "waiting-for-input", message: input().questions[0]!.question });
+    publisher.observe({ type: "agent.completed", conversationId: "grand", runId: "grand-run", turnId: "grand-turn", status: "completed", terminalReason: "completed" });
+    expect(feed().status).toMatchObject({ conversationId: "chat", phase: "running" });
+    clock.advance(1_500);
+    expect(feed().status).toMatchObject({ conversationId: "chat", phase: "running", message: null });
+    expect(feed().counts).toMatchObject({ attention: 0 });
   });
 
   it("rejects stale turn/run context, clears old previews on a new turn, and bounds plain text", () => {

@@ -80,7 +80,7 @@ describe("WS-C orchestration lifecycle parity", () => {
     }
   });
 
-  it("C2: suppresses child-question wake while parent is in settled_only wait, then catches up once when parent settles", async () => {
+  it("C2: suppresses child-question wake while the parent waits on the task, then catches up once when parent settles", async () => {
     const f = await createDelegationManagerFixture({ pollMs: 60_000 });
     try {
       const coordinator = new ChildQuestionWakeCoordinator({
@@ -92,12 +92,17 @@ describe("WS-C orchestration lifecycle parity", () => {
       const view = parsed<DelegatedTaskView>(await f.invoke("inertia_delegate_task", { ...TASK, wake: "settled_only" }));
       const childTurn = f.store.agentTurn(view.firstTurnId);
       const request = makeQuestion(view.conversationId, childTurn.id, childTurn.runId);
+      const abort = new AbortController();
+      const waiting = f.service.wait({ conversationId: f.source.id, turnId: f.sourceTurn.id }, view.taskId, 30_000, abort.signal);
+      await vi.waitFor(() => expect(f.service.signals.size).toBe(1));
       f.inputs.set(request.id, request);
 
       const skipped = await coordinator.onChildQuestion(request);
       expect(skipped).toEqual({ kind: "skipped", reason: "parent-waiting" });
       expect(coordinator.hasWoken(view.conversationId, request.id)).toBe(false);
       expect(f.turns.steers).toHaveLength(0);
+      abort.abort();
+      await expect(waiting).rejects.toThrow();
 
       f.active.delete(f.source.id);
       settleTurnRow(f.store, f.database, f.sourceTurn.id, "completed", "Done for now.");
@@ -333,18 +338,10 @@ describe("WS-C orchestration lifecycle parity", () => {
     }
   });
 
-  it("C3: refuses inertia_cancel_task when a child or descendant exceeds caller mode ceilings (at preflight and inside lane)", async () => {
+  it("C3: lets a parent cancel children that run above its lowered access mode, at preflight and at execution", async () => {
     const f = await createDelegationManagerFixture();
     try {
       const parentChild = parsed<DelegatedTaskView>(await f.invoke("inertia_delegate_task", { ...TASK, title: "Elevated child" }));
-      f.store.updateConversation(f.source.id, { accessMode: "supervised" });
-      f.store.updateConversation(parentChild.conversationId, { accessMode: "full" });
-      const approval = vi.fn(async (): Promise<AgentApprovalDecision> => "approve");
-      const refusedDirect = await f.invoke("inertia_cancel_task", { taskId: parentChild.taskId }, { approval });
-      expect(errorCode(refusedDirect)).toBe("access_mode_escalation_denied");
-      expect(approval).not.toHaveBeenCalled();
-
-      f.store.updateConversation(parentChild.conversationId, { accessMode: "supervised" });
       const childCtx = {
         conversation: f.store.conversation(parentChild.conversationId),
         turn: f.store.agentTurn(parentChild.firstTurnId),
@@ -352,17 +349,20 @@ describe("WS-C orchestration lifecycle parity", () => {
       const grandchild = parsed<DelegatedTaskView>(
         await f.invokeAs(childCtx, "inertia_delegate_task", { ...TASK, title: "Nested grandchild" }),
       );
+      f.store.updateConversation(f.source.id, { accessMode: "supervised" });
+      f.store.updateConversation(parentChild.conversationId, { accessMode: "full" });
 
-      const refusedAtExecution = await f.invoke("inertia_cancel_task", { taskId: parentChild.taskId }, {
+      const cancelled = await f.invoke("inertia_cancel_task", { taskId: parentChild.taskId }, {
         approval: async () => {
           f.store.updateConversation(grandchild.conversationId, { accessMode: "full" });
           return "approve";
         },
       });
-      expect(errorCode(refusedAtExecution)).toBe("access_mode_escalation_denied");
-      expect(f.turns.stopped).toEqual([]);
-      expect(f.active.has(parentChild.conversationId)).toBe(true);
-      expect(f.active.has(grandchild.conversationId)).toBe(true);
+      expect(parsed(cancelled)).toEqual({ taskId: parentChild.taskId, status: "cancel_requested" });
+      await f.drain();
+      expect(f.turns.stopped).toEqual([parentChild.firstTurnId, grandchild.firstTurnId]);
+      expect(f.active.has(parentChild.conversationId)).toBe(false);
+      expect(f.active.has(grandchild.conversationId)).toBe(false);
     } finally {
       await f.close();
     }

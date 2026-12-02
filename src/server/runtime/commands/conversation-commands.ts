@@ -117,6 +117,7 @@ function requestedConversationModelSelection(
 }
 
 export interface ConversationCommandDependencies {
+  orphanSweepAfter?: Promise<unknown>;
   store: RuntimeStore;
   conversationAttachments: ConversationAttachmentStore;
   providers: ProviderManager;
@@ -159,69 +160,303 @@ export interface ConversationCommandDependencies {
   onConversationDeleted?(conversationId: string, projectId: string): void;
 }
 
-export async function sweepOrphanedSubagents(
-  store: RuntimeStore,
-  conversationAttachments?: Pick<ConversationAttachmentStore, "release">,
-): Promise<number> {
-  const orphanIds = store.orphanedSubagentIds();
+const MAX_ORPHAN_SWEEP_PASSES = 32;
+const orphanSweepsByStore = new WeakMap<object, Promise<number>>();
+
+export async function sweepOrphanedSubagents(dependencies: ConversationCommandDependencies): Promise<number> {
+  const skipped = new Set<string>();
   let deleted = 0;
-  for (const orphanId of orphanIds) {
-    try {
-      const conversation = store.conversation(orphanId);
-      if (liveProviderRunOwnership(
-        store,
-        store.providerRunOwnership.forConversation(orphanId),
-      ).length > 0) {
+  for (let pass = 0; pass < MAX_ORPHAN_SWEEP_PASSES; pass += 1) {
+    const orphanIds = dependencies.store.orphanedSubagentIds().filter((id) => !skipped.has(id));
+    if (orphanIds.length === 0) break;
+    for (const orphanId of orphanIds) {
+      if (dependencies.turns?.isActive(orphanId) || dependencies.turns?.isReleasing(orphanId)) {
+        skipped.add(orphanId);
         continue;
       }
-      const ownership = store.conversationWorktrees.get(orphanId);
-      if (ownership?.ownsWorktree) {
-        const projectPath = store.projectPath(conversation.projectId);
-        const sharedCheckout = store.projectConversations(conversation.projectId)
-          .find((candidate) => (
-            candidate.id !== orphanId
-            && candidate.worktreePath !== null
-            && conversation.worktreePath !== null
-            && resolve(candidate.worktreePath) === resolve(conversation.worktreePath)
-          ));
-        if (sharedCheckout) {
-          store.conversationWorktrees.transfer(orphanId, sharedCheckout.id);
-        } else if (ownership.creationState === "created") {
-          const removal = await removeOwnedWorktree(
-            projectPath,
-            ownership.path,
-            ownership.branch,
-            ownership.branchHead,
-            ownership.worktreeId,
-            ownership.repositoryIdentity,
-            ownership.ownershipToken,
-            ownership.filesystemReceipt,
-          );
-          if (removal !== "absent") continue;
-        }
+      try {
+        await deleteConversationWithCleanup(dependencies, orphanId, `orphan-sweep:${orphanId}`);
+        deleted += 1;
+      } catch {
+        skipped.add(orphanId);
       }
-      const attachmentIds = store.attachments(orphanId).map(({ id }) => id);
-      const recoveryRecords = providerRecoveryRecords(
-        store,
-        store.providerRunOwnership.forConversation(orphanId),
-      );
-      store.deleteConversation(orphanId, recoveryRecords);
-      deleted += 1;
-      if (conversationAttachments && attachmentIds.length > 0) {
-        try {
-          const referenced = store.referencedAttachmentIds(attachmentIds);
-          await conversationAttachments.release(
-            attachmentIds.filter((attachmentId) => !referenced.has(attachmentId)),
-          );
-        } catch {
-          void 0;
-        }
-      }
-    } catch {
-      continue;
     }
   }
   return deleted;
+}
+
+export function orphanSweepFor(store: object): Promise<number> | undefined {
+  return orphanSweepsByStore.get(store);
+}
+
+function startOrphanSweep(dependencies: ConversationCommandDependencies): void {
+  if (orphanSweepsByStore.has(dependencies.store)) return;
+  const sweep = (dependencies.orphanSweepAfter ?? new Promise<void>((resolve) => { setImmediate(resolve); }))
+    .then(() => sweepOrphanedSubagents(dependencies))
+    .catch(() => 0);
+  orphanSweepsByStore.set(dependencies.store, sweep);
+}
+
+export async function deleteConversationWithCleanup(
+  dependencies: ConversationCommandDependencies,
+  targetConversationId: string,
+  requestId: string,
+): Promise<void> {
+  const conversation = dependencies.store.conversation(
+    targetConversationId,
+  );
+  assertConversationDeletable(dependencies, conversation.id);
+  let ownership = dependencies.store.conversationWorktrees.get(
+    conversation.id,
+  );
+  const checkoutPath = conversation.worktreePath
+    ?? ownership?.path
+    ?? dependencies.store.projectPath(conversation.projectId);
+  const deletionReservationId = `conversation-delete:${requestId}`;
+  if (!dependencies.providerTerminalResumes.acquireAtCheckout(
+    conversation.id,
+    conversation.projectId,
+    checkoutPath,
+    deletionReservationId,
+  )) {
+    throw new RuntimeRequestError(
+      "End the resumed provider terminal before deleting this thread.",
+    );
+  }
+  const goalReadHolds: Array<() => void> = [];
+  let exclusiveReservationHeld: string | null = null;
+  const holdGoalReads = async (scope: NativeGoalReadScope): Promise<void> => {
+    const release = await dependencies.nativeGoalReads?.quiesce(scope);
+    if (release) goalReadHolds.push(release);
+  };
+  try {
+    if (liveProviderRunOwnership(
+      dependencies.store,
+      dependencies.store.providerRunOwnership.forConversation(conversation.id),
+    ).length > 0) {
+      throw new RuntimeRequestError(
+        "Provider process cleanup is unconfirmed. Keep this thread and its checkout until Inertia confirms the prior runtime process tree stopped.",
+      );
+    }
+    if (
+      dependencies.store.hasRecordedActiveWorkspaceRunForConversation(
+        conversation.id,
+      )
+    ) {
+      throw new RuntimeRequestError(
+        "Stop the active run or review before deleting this thread.",
+      );
+    }
+    if (ownership?.creationState === "creating") {
+      const creation = await inspectUnacknowledgedWorktreeCreation(
+        dependencies.store.projectPath(conversation.projectId),
+        ownership.path,
+        ownership.branch,
+      );
+      if (creation === "absent") {
+        dependencies.store.conversationWorktrees.rejectCreation(
+          conversation.id,
+        );
+        ownership = null;
+      } else {
+        throw new RuntimeRequestError(
+          "Worktree creation was interrupted and Git artifacts remain. Inertia preserved this thread and its ownership receipt. Remove the retained linked worktree and generated branch manually with Git, then delete the thread again.",
+        );
+      }
+    }
+    if (
+      ownership?.ownsWorktree
+      && (
+        conversation.worktreePath === null
+        || resolve(conversation.worktreePath) !== resolve(ownership.path)
+      )
+    ) {
+      throw new RuntimeRequestError(
+        "The isolated worktree no longer matches this thread's ownership receipt.",
+      );
+    }
+    if (
+      dependencies.duoLaunches
+      && !await dependencies.duoLaunches.reconcileConversationDeletion(
+        conversation.id,
+        deletionReservationId,
+      )
+    ) {
+      throw new RuntimeRequestError(
+        "This chat belongs to a Duo that is still running or needs attention. Let its chats finish or stop them, or resolve it from the Duo dialog (the two-chats button in the sidebar), then delete again.",
+      );
+    }
+    try {
+      dependencies.store.assertConversationDeletionAllowed(
+        conversation.id,
+      );
+    } catch (error) {
+      if (
+        error instanceof Error
+        && error.message.includes("Cancel the active Duo launch")
+      ) throw new RuntimeRequestError(error.message);
+      throw error;
+    }
+    await holdGoalReads({ conversationId: conversation.id });
+    const ownedWorktree = ownership?.ownsWorktree ? ownership : null;
+    let removeOwnedCheckout = false;
+    if (ownedWorktree) {
+      const sharedCheckout = dependencies.store.projectConversations(conversation.projectId)
+        .find((candidate) => (
+          candidate.id !== conversation.id
+          && candidate.worktreePath !== null
+          && resolve(candidate.worktreePath)
+            === resolve(conversation.worktreePath!)
+        ));
+      if (sharedCheckout) {
+        dependencies.store.conversationWorktrees.transfer(
+          conversation.id,
+          sharedCheckout.id,
+        );
+      } else {
+        removeOwnedCheckout = true;
+      }
+    }
+    const isScratchProject = dependencies.store.project(conversation.projectId).workspaceKind === "scratch";
+    const projectPath = dependencies.store.projectPath(conversation.projectId);
+    const shouldDeleteCheckpoints = !isScratchProject && await mayBeInsideGitRepository(projectPath);
+    if (removeOwnedCheckout || shouldDeleteCheckpoints) {
+      const serializationRoot = await repositoryRoot(projectPath).catch(() => null);
+      const runGitMutations = async (): Promise<void> => {
+        if (removeOwnedCheckout && ownedWorktree) {
+          if (typeof dependencies.store.conversationWork?.upgradeToExclusiveCheckout === "function") {
+            if (!dependencies.store.conversationWork.upgradeToExclusiveCheckout(
+              deletionReservationId,
+              conversation.projectId,
+              ownedWorktree.path,
+            )) {
+              throw new RuntimeRequestError(
+                "Stop active work before deleting this thread.",
+              );
+            }
+            exclusiveReservationHeld = deletionReservationId;
+          }
+          await holdGoalReads({ checkoutPath: ownedWorktree.path });
+          const removal = await removeOwnedWorktree(
+            projectPath,
+            ownedWorktree.path,
+            ownedWorktree.branch,
+            ownedWorktree.branchHead,
+            ownedWorktree.worktreeId,
+            ownedWorktree.repositoryIdentity,
+            ownedWorktree.ownershipToken,
+            ownedWorktree.filesystemReceipt,
+          );
+          if (removal === "conflict") {
+            throw new RuntimeRequestError(
+              "The isolated worktree was replaced or changed ownership, so it was preserved.",
+            );
+          }
+          if (removal === "retained") {
+            throw new RuntimeRequestError(
+              "The isolated worktree is still registered. Inertia preserved it because Git cannot atomically verify ownership during removal. Remove this linked worktree manually with Git, then delete the thread again.",
+            );
+          }
+        }
+        if (shouldDeleteCheckpoints) {
+          try {
+            await deleteCheckpoints(projectPath, conversation.id);
+          } catch (error) {
+            if (
+              !(error instanceof CheckpointError
+                && (error.message === "not-repository" || error.message === "not-found"))
+            ) {
+              console.warn("Conversation checkpoint ref cleanup failed.", {
+                projectId: conversation.projectId,
+                conversationId: conversation.id,
+                reason: error instanceof Error ? error.message.slice(0, 240) : String(error).slice(0, 240),
+              });
+              dependencies.reportIncident?.({
+                code: "git.command-failed",
+                outcome: "failed",
+                context: {
+                  projectId: conversation.projectId,
+                  conversationId: conversation.id,
+                  commandType: "conversation.delete",
+                },
+              });
+            }
+          }
+        }
+      };
+      if (
+        serializationRoot
+        && typeof dependencies.workspaceRuns?.serializeRepositoryMutation === "function"
+      ) {
+        await dependencies.workspaceRuns.serializeRepositoryMutation(
+          serializationRoot,
+          runGitMutations,
+        );
+      } else {
+        await runGitMutations();
+      }
+    }
+    const finalConversation = dependencies.store.conversation(
+      targetConversationId,
+    );
+    const attachmentIds = dependencies.store
+      .attachments(finalConversation.id)
+      .map(({ id }) => id);
+    const contextTargetConversationIds = dependencies.store.contextPackets
+      .targetConversationIdsForSource(finalConversation.id);
+    const delegationNeighbourIds = delegationNeighbours(dependencies.store, finalConversation.id);
+    dependencies.contextRequests?.cancelForSource(finalConversation.id);
+    dependencies.agentSecrets?.revokeForConversation(finalConversation.id);
+    const publishDeletedWatcherLinks = dependencies.watchers?.beforeConversationDelete?.(finalConversation.id);
+    const recoveryRecords = providerRecoveryRecords(
+      dependencies.store,
+      dependencies.store.providerRunOwnership.forConversation(finalConversation.id),
+    );
+    dependencies.store.deleteConversation(
+      finalConversation.id,
+      recoveryRecords,
+    );
+    dependencies.onConversationDeleted?.(finalConversation.id, finalConversation.projectId);
+    for (const identity of recoveryRecords) {
+      dependencies.reportIncident?.(providerCleanupIncident(identity));
+    }
+    publishDeletedWatcherLinks?.();
+    for (const targetId of new Set([...contextTargetConversationIds, ...delegationNeighbourIds])) {
+      dependencies.runtimeSync.broadcast({
+        type: "conversation.detail.invalidated",
+        conversationId: targetId,
+      });
+    }
+    try {
+      const referencedAttachmentIds = dependencies.store
+        .referencedAttachmentIds(attachmentIds);
+      await dependencies.conversationAttachments.release(
+        attachmentIds.filter((attachmentId) =>
+          !referencedAttachmentIds.has(attachmentId)),
+      );
+    } catch {
+      void 0;
+    }
+    dependencies.rememberDeletedConversation(
+      finalConversation.id,
+    );
+    dependencies.forgetRemoteTranscript(finalConversation.id);
+  } finally {
+    for (const release of goalReadHolds) release();
+    if (exclusiveReservationHeld) {
+      dependencies.store.conversationWork?.release(exclusiveReservationHeld);
+    }
+    dependencies.providerTerminalResumes.release(conversation.id);
+  }
+}
+
+function assertConversationDeletable(dependencies: ConversationCommandDependencies, conversationId: string): void {
+  dependencies.watchers?.assertConversationDeletable?.(conversationId);
+  if (dependencies.store.contextPackets.hasDraftForTargetWithoutMessages(conversationId)) {
+    throw new RuntimeRequestError(
+      "A new chat continues from this one. Send its first message or remove the context first.",
+    );
+  }
 }
 
 function delegationNeighbours(store: RuntimeStore, conversationId: string): string[] {
@@ -236,6 +471,7 @@ function delegationNeighbours(store: RuntimeStore, conversationId: string): stri
 export function createConversationCommandHandler(
   dependencies: ConversationCommandDependencies,
 ): RuntimeCommandHandler {
+  startOrphanSweep(dependencies);
   const creation = dependencies.creation
     ?? new ConversationCreationService(dependencies);
   return defineRuntimeCommandHandler([
@@ -787,264 +1023,10 @@ export function createConversationCommandHandler(
         return "mutation";
       case "conversation.delete": {
         const assertDeletable = (conversationId: string): void => {
-          dependencies.watchers?.assertConversationDeletable?.(conversationId);
-          if (dependencies.store.contextPackets.hasDraftForTargetWithoutMessages(conversationId)) {
-            throw new RuntimeRequestError(
-              "A new chat continues from this one. Send its first message or remove the context first.",
-            );
-          }
+          assertConversationDeletable(dependencies, conversationId);
         };
-        const deleteOne = async (
-          targetConversationId: string,
-          requestId: string,
-        ): Promise<void> => {
-          const conversation = dependencies.store.conversation(
-            targetConversationId,
-          );
-          assertDeletable(conversation.id);
-          let ownership = dependencies.store.conversationWorktrees.get(
-            conversation.id,
-          );
-          const checkoutPath = conversation.worktreePath
-            ?? ownership?.path
-            ?? dependencies.store.projectPath(conversation.projectId);
-          const deletionReservationId = `conversation-delete:${requestId}`;
-          if (!dependencies.providerTerminalResumes.acquireAtCheckout(
-            conversation.id,
-            conversation.projectId,
-            checkoutPath,
-            deletionReservationId,
-          )) {
-            throw new RuntimeRequestError(
-              "End the resumed provider terminal before deleting this thread.",
-            );
-          }
-          const goalReadHolds: Array<() => void> = [];
-          let exclusiveReservationHeld: string | null = null;
-          const holdGoalReads = async (scope: NativeGoalReadScope): Promise<void> => {
-            const release = await dependencies.nativeGoalReads?.quiesce(scope);
-            if (release) goalReadHolds.push(release);
-          };
-          try {
-            if (liveProviderRunOwnership(
-              dependencies.store,
-              dependencies.store.providerRunOwnership.forConversation(conversation.id),
-            ).length > 0) {
-              throw new RuntimeRequestError(
-                "Provider process cleanup is unconfirmed. Keep this thread and its checkout until Inertia confirms the prior runtime process tree stopped.",
-              );
-            }
-            if (
-              dependencies.store.hasRecordedActiveWorkspaceRunForConversation(
-                conversation.id,
-              )
-            ) {
-              throw new RuntimeRequestError(
-                "Stop the active run or review before deleting this thread.",
-              );
-            }
-            if (ownership?.creationState === "creating") {
-              const creation = await inspectUnacknowledgedWorktreeCreation(
-                dependencies.store.projectPath(conversation.projectId),
-                ownership.path,
-                ownership.branch,
-              );
-              if (creation === "absent") {
-                dependencies.store.conversationWorktrees.rejectCreation(
-                  conversation.id,
-                );
-                ownership = null;
-              } else {
-                throw new RuntimeRequestError(
-                  "Worktree creation was interrupted and Git artifacts remain. Inertia preserved this thread and its ownership receipt. Remove the retained linked worktree and generated branch manually with Git, then delete the thread again.",
-                );
-              }
-            }
-            if (
-              ownership?.ownsWorktree
-              && (
-                conversation.worktreePath === null
-                || resolve(conversation.worktreePath) !== resolve(ownership.path)
-              )
-            ) {
-              throw new RuntimeRequestError(
-                "The isolated worktree no longer matches this thread's ownership receipt.",
-              );
-            }
-            if (
-              dependencies.duoLaunches
-              && !await dependencies.duoLaunches.reconcileConversationDeletion(
-                conversation.id,
-                deletionReservationId,
-              )
-            ) {
-              throw new RuntimeRequestError(
-                "This chat belongs to a Duo that is still running or needs attention. Let its chats finish or stop them, or resolve it from the Duo dialog (the two-chats button in the sidebar), then delete again.",
-              );
-            }
-            try {
-              dependencies.store.assertConversationDeletionAllowed(
-                conversation.id,
-              );
-            } catch (error) {
-              if (
-                error instanceof Error
-                && error.message.includes("Cancel the active Duo launch")
-              ) throw new RuntimeRequestError(error.message);
-              throw error;
-            }
-            await holdGoalReads({ conversationId: conversation.id });
-            const ownedWorktree = ownership?.ownsWorktree ? ownership : null;
-            let removeOwnedCheckout = false;
-            if (ownedWorktree) {
-              const sharedCheckout = dependencies.store.projectConversations(conversation.projectId)
-                .find((candidate) => (
-                  candidate.id !== conversation.id
-                  && candidate.worktreePath !== null
-                  && resolve(candidate.worktreePath)
-                    === resolve(conversation.worktreePath!)
-                ));
-              if (sharedCheckout) {
-                dependencies.store.conversationWorktrees.transfer(
-                  conversation.id,
-                  sharedCheckout.id,
-                );
-              } else {
-                removeOwnedCheckout = true;
-              }
-            }
-            const isScratchProject = dependencies.store.project(conversation.projectId).workspaceKind === "scratch";
-            const projectPath = dependencies.store.projectPath(conversation.projectId);
-            const shouldDeleteCheckpoints = !isScratchProject && await mayBeInsideGitRepository(projectPath);
-            if (removeOwnedCheckout || shouldDeleteCheckpoints) {
-              const serializationRoot = await repositoryRoot(projectPath).catch(() => null);
-              const runGitMutations = async (): Promise<void> => {
-                if (removeOwnedCheckout && ownedWorktree) {
-                  if (typeof dependencies.store.conversationWork?.upgradeToExclusiveCheckout === "function") {
-                    if (!dependencies.store.conversationWork.upgradeToExclusiveCheckout(
-                      deletionReservationId,
-                      conversation.projectId,
-                      ownedWorktree.path,
-                    )) {
-                      throw new RuntimeRequestError(
-                        "Stop active work before deleting this thread.",
-                      );
-                    }
-                    exclusiveReservationHeld = deletionReservationId;
-                  }
-                  await holdGoalReads({ checkoutPath: ownedWorktree.path });
-                  const removal = await removeOwnedWorktree(
-                    projectPath,
-                    ownedWorktree.path,
-                    ownedWorktree.branch,
-                    ownedWorktree.branchHead,
-                    ownedWorktree.worktreeId,
-                    ownedWorktree.repositoryIdentity,
-                    ownedWorktree.ownershipToken,
-                    ownedWorktree.filesystemReceipt,
-                  );
-                  if (removal === "conflict") {
-                    throw new RuntimeRequestError(
-                      "The isolated worktree was replaced or changed ownership, so it was preserved.",
-                    );
-                  }
-                  if (removal === "retained") {
-                    throw new RuntimeRequestError(
-                      "The isolated worktree is still registered. Inertia preserved it because Git cannot atomically verify ownership during removal. Remove this linked worktree manually with Git, then delete the thread again.",
-                    );
-                  }
-                }
-                if (shouldDeleteCheckpoints) {
-                  try {
-                    await deleteCheckpoints(projectPath, conversation.id);
-                  } catch (error) {
-                    if (
-                      !(error instanceof CheckpointError
-                        && (error.message === "not-repository" || error.message === "not-found"))
-                    ) {
-                      console.warn("Conversation checkpoint ref cleanup failed.", {
-                        projectId: conversation.projectId,
-                        conversationId: conversation.id,
-                        reason: error instanceof Error ? error.message.slice(0, 240) : String(error).slice(0, 240),
-                      });
-                      dependencies.reportIncident?.({
-                        code: "git.command-failed",
-                        outcome: "failed",
-                        context: {
-                          projectId: conversation.projectId,
-                          conversationId: conversation.id,
-                          commandType: "conversation.delete",
-                        },
-                      });
-                    }
-                  }
-                }
-              };
-              if (
-                serializationRoot
-                && typeof dependencies.workspaceRuns?.serializeRepositoryMutation === "function"
-              ) {
-                await dependencies.workspaceRuns.serializeRepositoryMutation(
-                  serializationRoot,
-                  runGitMutations,
-                );
-              } else {
-                await runGitMutations();
-              }
-            }
-            const finalConversation = dependencies.store.conversation(
-              targetConversationId,
-            );
-            const attachmentIds = dependencies.store
-              .attachments(finalConversation.id)
-              .map(({ id }) => id);
-            const contextTargetConversationIds = dependencies.store.contextPackets
-              .targetConversationIdsForSource(finalConversation.id);
-            const delegationNeighbourIds = delegationNeighbours(dependencies.store, finalConversation.id);
-            dependencies.contextRequests?.cancelForSource(finalConversation.id);
-            dependencies.agentSecrets?.revokeForConversation(finalConversation.id);
-            const publishDeletedWatcherLinks = dependencies.watchers?.beforeConversationDelete?.(finalConversation.id);
-            const recoveryRecords = providerRecoveryRecords(
-              dependencies.store,
-              dependencies.store.providerRunOwnership.forConversation(finalConversation.id),
-            );
-            dependencies.store.deleteConversation(
-              finalConversation.id,
-              recoveryRecords,
-            );
-            dependencies.onConversationDeleted?.(finalConversation.id, finalConversation.projectId);
-            for (const identity of recoveryRecords) {
-              dependencies.reportIncident?.(providerCleanupIncident(identity));
-            }
-            publishDeletedWatcherLinks?.();
-            for (const targetId of new Set([...contextTargetConversationIds, ...delegationNeighbourIds])) {
-              dependencies.runtimeSync.broadcast({
-                type: "conversation.detail.invalidated",
-                conversationId: targetId,
-              });
-            }
-            try {
-              const referencedAttachmentIds = dependencies.store
-                .referencedAttachmentIds(attachmentIds);
-              await dependencies.conversationAttachments.release(
-                attachmentIds.filter((attachmentId) =>
-                  !referencedAttachmentIds.has(attachmentId)),
-              );
-            } catch {
-              void 0;
-            }
-            dependencies.rememberDeletedConversation(
-              finalConversation.id,
-            );
-            dependencies.forgetRemoteTranscript(finalConversation.id);
-          } finally {
-            for (const release of goalReadHolds) release();
-            if (exclusiveReservationHeld) {
-              dependencies.store.conversationWork?.release(exclusiveReservationHeld);
-            }
-            dependencies.providerTerminalResumes.release(conversation.id);
-          }
-        };
+        const deleteOne = (targetConversationId: string, requestId: string): Promise<void> =>
+          deleteConversationWithCleanup(dependencies, targetConversationId, requestId);
         const root = dependencies.store.conversation(
           command.payload.conversationId,
         );

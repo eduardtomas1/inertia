@@ -169,7 +169,7 @@ describe("WS-A renderer subagent visibility and lineage-aware navigation", () =>
     }
   });
 
-  it("excludes subagents from completion sounds, update-everything running counts, and sidebar task counts", () => {
+  it("excludes subagents from completion sounds and sidebar task counts but counts them as running chats for update-everything", () => {
     const root = makeShell({ id: "root-1", status: "running" });
     const subagent = makeShell({
       id: "sub-1",
@@ -223,8 +223,8 @@ describe("WS-A renderer subagent visibility and lineage-aware navigation", () =>
       operations: new Map(),
       appStatus: null,
     });
-    expect(plan?.runningChats).toBe(0);
-    expect(plan?.continuingChats).toBe(0);
+    expect(plan?.runningChats).toBe(1);
+    expect(plan?.continuingChats).toBe(1);
 
     const count = tasksNeedingYou({
       todos: [{

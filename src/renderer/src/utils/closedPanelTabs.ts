@@ -4,6 +4,7 @@ import { layoutStorage } from "./layoutStorage";
 
 const STORAGE_KEY = "inertia:layout:closed-panel-tabs:v1";
 const MAX_CLOSED_TABS = 20;
+export const PENDING_PANEL_OPEN_TTL_MS = 10_000;
 
 interface ClosedPanelTab {
   conversationId: string;
@@ -28,6 +29,7 @@ export interface ReopenContext {
 const hosts = new Map<string, PanelTabHost[]>();
 let pending: ClosedPanelTab | null = null;
 let pendingFromReopen = false;
+let pendingExpiresAt: number | null = null;
 
 function isClosedPanelTab(value: unknown): value is ClosedPanelTab {
   const entry = value as Partial<ClosedPanelTab> | null;
@@ -75,14 +77,21 @@ export function openPanelTabSurface(conversationId: string, surface: WorkspacePa
   }
   pending = { conversationId, surface };
   pendingFromReopen = false;
+  pendingExpiresAt = Date.now() + PENDING_PANEL_OPEN_TTL_MS;
 }
 
 export function takePendingReopen(conversationId: string): WorkspacePanelSurface | null {
+  if (pendingExpiresAt !== null && Date.now() > pendingExpiresAt) {
+    pending = null;
+    pendingFromReopen = false;
+    pendingExpiresAt = null;
+  }
   if (pending?.conversationId !== conversationId) return null;
   const entry = pending;
   const fromReopen = pendingFromReopen;
   pending = null;
   pendingFromReopen = false;
+  pendingExpiresAt = null;
   if (fromReopen) removeClosedPanelTab(entry);
   return entry.surface;
 }
@@ -137,9 +146,11 @@ export async function reopenClosedPanelTab(context: ReopenContext): Promise<bool
       }
       pending = entry;
       pendingFromReopen = true;
+      pendingExpiresAt = null;
       if (!context.navigate(entry.conversationId)) {
         pending = null;
         pendingFromReopen = false;
+        pendingExpiresAt = null;
         deferClosedPanelTab(entry);
         return false;
       }

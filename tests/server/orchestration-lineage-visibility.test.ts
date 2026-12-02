@@ -16,6 +16,7 @@ import {
 import { PrivateConnectRuntimeGateway } from "../../src/server/private-connect/runtime-gateway";
 import {
   createConversationCommandHandler,
+  orphanSweepFor,
   sweepOrphanedSubagents,
 } from "../../src/server/runtime/commands/conversation-commands";
 import { MascotStatusPublisher } from "../../src/server/runtime/mascot-status";
@@ -235,7 +236,7 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
     }
   });
 
-  it("sweeps orphaned subagent conversations at startup while keeping listed chats and parented subagents", async () => {
+  it("sweeps orphaned subagent conversations with full delete cleanup, including orphans the sweep itself leaves", async () => {
     const { store, dir } = makeStore("inertia-orphan-sweep-");
     const project = store.createProject("Repo", dir);
     const listed = store.createConversation(project.id, "Listed chat", { activate: false });
@@ -243,6 +244,10 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
     const orphan = store.createConversation(project.id, "Orphaned child", {
       activate: false,
       lineage: { parentConversationId: doomedParent.id, relationshipToParent: "subagent" },
+    });
+    const orphanChild = store.createConversation(project.id, "Orphan's child", {
+      activate: false,
+      lineage: { parentConversationId: orphan.id, relationshipToParent: "subagent" },
     });
     const liveChild = store.createConversation(project.id, "Live child", {
       activate: false,
@@ -253,14 +258,79 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
     expect(store.orphanedSubagentIds()).toEqual([orphan.id]);
     expect(isListedConversation(store.conversationShell(orphan.id)!)).toBe(false);
 
-    const removed = await sweepOrphanedSubagents(store);
-    expect(removed).toBe(1);
+    const revokeForConversation = vi.fn();
+    const rememberDeletedConversation = vi.fn();
+    const onConversationDeleted = vi.fn();
+    const beforeConversationDelete = vi.fn(() => () => undefined);
+    const removed = await sweepOrphanedSubagents({
+      store,
+      conversationAttachments: { release: vi.fn(async () => undefined) } as never,
+      providers: {} as never,
+      backendProfileController: {} as never,
+      workspaceRuns: {} as never,
+      providerTerminalResumes: new ProviderTerminalResumeRegistry(),
+      runtimeSync: { broadcast: vi.fn() } as never,
+      deletedConversationIds: new Set(),
+      dataDirectory: dir,
+      rememberDeletedConversation,
+      forgetRemoteTranscript: vi.fn(),
+      broadcastSnapshot: vi.fn(),
+      publicError: (error) => String(error),
+      send: vi.fn(),
+      agentSecrets: { revokeForConversation },
+      watchers: { onConversationArchived: vi.fn(), beforeConversationDelete },
+      onConversationDeleted,
+    });
+    expect(removed).toBe(2);
     expect(store.conversationShell(orphan.id)).toBeNull();
+    expect(store.conversationShell(orphanChild.id)).toBeNull();
+    expect(store.orphanedSubagentIds()).toEqual([]);
     expect(store.conversationShell(listed.id)).not.toBeNull();
     expect(store.conversationShell(liveChild.id)).not.toBeNull();
+    for (const id of [orphan.id, orphanChild.id]) {
+      expect(revokeForConversation).toHaveBeenCalledWith(id);
+      expect(rememberDeletedConversation).toHaveBeenCalledWith(id);
+      expect(beforeConversationDelete).toHaveBeenCalledWith(id);
+      expect(onConversationDeleted).toHaveBeenCalledWith(id, project.id);
+    }
   });
 
-  it("excludes subagents from archived count, archived page, referenced archived refs, Daily Work, and idle compaction", () => {
+  it("starts the orphan sweep once when the conversation command handler is created", async () => {
+    const { store, dir } = makeStore("inertia-orphan-sweep-start-");
+    const project = store.createProject("Repo", dir);
+    const doomedParent = store.createConversation(project.id, "Doomed parent", { activate: false });
+    const orphan = store.createConversation(project.id, "Orphaned child", {
+      activate: false,
+      lineage: { parentConversationId: doomedParent.id, relationshipToParent: "subagent" },
+    });
+    store.deleteConversation(doomedParent.id);
+    const rememberDeletedConversation = vi.fn();
+    const dependencies = {
+      store,
+      conversationAttachments: { release: vi.fn(async () => undefined) } as never,
+      providers: {} as never,
+      backendProfileController: {} as never,
+      workspaceRuns: {} as never,
+      providerTerminalResumes: new ProviderTerminalResumeRegistry(),
+      runtimeSync: { broadcast: vi.fn() } as never,
+      deletedConversationIds: new Set<string>(),
+      dataDirectory: dir,
+      rememberDeletedConversation,
+      forgetRemoteTranscript: vi.fn(),
+      broadcastSnapshot: vi.fn(),
+      publicError: (error: unknown) => String(error),
+      send: vi.fn(),
+    };
+    createConversationCommandHandler(dependencies);
+    const sweep = orphanSweepFor(store);
+    createConversationCommandHandler(dependencies);
+    expect(orphanSweepFor(store)).toBe(sweep);
+    await expect(sweep).resolves.toBe(1);
+    expect(store.conversationShell(orphan.id)).toBeNull();
+    expect(rememberDeletedConversation).toHaveBeenCalledWith(orphan.id);
+  });
+
+  it("excludes subagents from archived count, archived page, referenced archived refs and idle compaction, and rolls their Daily Work into the root", () => {
     const { store, dir, db } = makeStore("inertia-visibility-sql-");
     const project = store.createProject("Work", dir);
     const parent = store.createConversation(project.id, "Parent chat", {
@@ -357,7 +427,8 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
     expect(daily.conversations.map(({ conversationId }) => conversationId)).toContain(parent.id);
     expect(daily.conversations.map(({ conversationId }) => conversationId)).not.toContain(subagentActive.id);
     expect(daily.conversations.map(({ conversationId }) => conversationId)).not.toContain(subagentArchived.id);
-    expect(daily.totals.turnCount).toBe(1);
+    expect(daily.totals.turnCount).toBe(2);
+    expect(daily.conversations.find(({ conversationId }) => conversationId === parent.id)).toMatchObject({ turnCount: 2 });
 
     const idleCandidates = new IdleCompactionCandidateRepository(() => db).candidates({
       startedSince: dayStart.toISOString(),
@@ -367,7 +438,7 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
     expect(idleCandidates.map(({ conversationId }) => conversationId)).toEqual([parent.id]);
   });
 
-  it("ignores subagents in MascotStatusPublisher and refuses subagent access in PrivateConnectRuntimeGateway", async () => {
+  it("ignores subagents in MascotStatusPublisher and keeps them out of PrivateConnectRuntimeGateway listings while their root grants access", async () => {
     const { store, dir } = makeStore("inertia-mascot-pc-");
     const project = store.createProject("App", dir);
     const parent = store.createConversation(project.id, "Parent chat", { activate: false });
@@ -441,7 +512,8 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
       type: "conversation.get",
       requestId: "44444444-4444-4444-8444-444444444444",
       conversationId: child.id,
-    })).toMatchObject({ ok: false, code: "not-found" });
+    })).toMatchObject({ ok: true });
+    store.archiveConversation(parent.id, true);
     expect(await gateway.request(subject, {
       type: "run.stop",
       requestId: "55555555-5555-4555-8555-555555555555",
@@ -450,7 +522,7 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
     })).toMatchObject({ ok: false, code: "not-found" });
   });
 
-  it("round-trips parent-child-grandchild lineage through recovery export/import and promotes missing-parent chats to top-level", async () => {
+  it("round-trips parent-child-grandchild lineage through recovery export/import and skips subagents whose parent is missing", async () => {
     const source = makeStore("inertia-recovery-src-");
     const project = source.store.createProject("Recovery Repo", source.dir);
     const parent = source.store.createConversation(project.id, "Root chat", { activate: false });
@@ -489,14 +561,12 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
       .filter(({ title }) => title !== "Root chat");
     const dest2 = makeStore("inertia-recovery-dst2-");
     const destRoot2 = makeTempDir("inertia-recovery-dst2-root-");
-    await dest2.store.importRecoveryData(JSON.stringify(missingParentExport), destRoot2);
+    const skipped = await dest2.store.importRecoveryData(JSON.stringify(missingParentExport), destRoot2);
+    expect(skipped.conversations).toBe(0);
     const recovered = dest2.store.shellSnapshot().conversations;
-    const promotedChild = recovered.find(({ title }) => title === "Child agent")!;
-    const keptGrandchild = recovered.find(({ title }) => title === "Grandchild agent")!;
-    expect(isListedConversation(promotedChild)).toBe(true);
-    expect(promotedChild.relationshipToParent).toBeUndefined();
-    expect(keptGrandchild.relationshipToParent).toBe("subagent");
-    expect(keptGrandchild.delegatedFrom).toEqual({ parentConversationId: promotedChild.id });
+    expect(recovered.some(({ title }) => title === "Child agent" || title === "Grandchild agent")).toBe(false);
+    expect(dest2.db.prepare("SELECT COUNT(*) AS count FROM conversations WHERE title IN ('Child agent', 'Grandchild agent')").get())
+      .toEqual({ count: 0 });
   });
 
   it("enforces migration 136 backfill, triggers, and orphan SET NULL behaviour", () => {

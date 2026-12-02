@@ -262,7 +262,7 @@ async function invokeProxyTool(
   if (name === INERTIA_TOOL_SEARCH || name === INERTIA_TOOL_CALL) {
     return proxyError("invalid_arguments", `Cannot invoke '${name}' via inertia_tool_call.`);
   }
-  if (innerByName.has(name)) {
+  if (innerByName.has(name) || bridge.retiredToolNames?.has(name) === true) {
     return await bridge.invoke({
       ...call,
       tool: name,

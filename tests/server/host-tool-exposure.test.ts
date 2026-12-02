@@ -471,6 +471,27 @@ describe("host-tool exposure tiers and deferred proxy", () => {
     expect(invoke).toHaveBeenCalledTimes(1);
   });
 
+  it("forwards the inner bridge's retired names through inertia_tool_call like a direct call", async () => {
+    const invoke = vi.fn(async (call: ProviderHostToolCall) => ({
+      success: false,
+      text: JSON.stringify({ error: { code: "retired", message: `${call.tool} was retired.` } }),
+    }));
+    const inner: ProviderHostToolBridge = {
+      definitions: [makeDefinition("inertia_list_models", "List models."), makeDefinition("inertia_create_conversation", "Create a chat.")],
+      retiredToolNames: new Set(["inertia_old_tool"]),
+      invoke,
+    };
+    for (const bridge of [withDeferredProxy(inner), annotateExposure(inner)]) {
+      invoke.mockClear();
+      const direct = await bridge.invoke(makeCall("inertia_old_tool", {}));
+      const proxied = await bridge.invoke(makeCall(INERTIA_TOOL_CALL, { name: "inertia_old_tool", arguments: { value: "x" } }));
+      expect(proxied).toEqual(direct);
+      expect(invoke).toHaveBeenLastCalledWith(expect.objectContaining({ tool: "inertia_old_tool", arguments: { value: "x" } }));
+      const missing = await bridge.invoke(makeCall(INERTIA_TOOL_CALL, { name: "inertia_never_existed" }));
+      expect(JSON.parse(missing.text)).toMatchObject({ error: { code: "unknown_tool" } });
+    }
+  });
+
   it("annotates definitions without losing pack metadata", () => {
     const registry = createInertiaHarnessCapabilities({
       orchestrationTools: AGENT_THREAD_TOOL_DEFINITIONS,

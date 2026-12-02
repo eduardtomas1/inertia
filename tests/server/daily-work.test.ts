@@ -306,4 +306,61 @@ describe("daily work repository", () => {
     expect(JSON.stringify(dashboard)).not.toContain("private prompt");
     expect(dailyWorkDashboardSchema(dashboard)).toBe(true);
   });
+
+  it("attributes subagent turns, runtime and tokens to their listed root chat", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-16T20:00:00.000Z"));
+    const directory = await mkdtemp(join(tmpdir(), "inertia-daily-work-subagent-"));
+    directories.push(directory);
+    const workspace = join(directory, "workspace");
+    await mkdir(workspace);
+    const store = new RuntimeStore(join(directory, "inertia.sqlite"), workspace, { recoverInterruptedRuns: false });
+    const project = store.createProject("Daily", workspace);
+    const root = store.createConversation(project.id, "Root chat", { providerId: "codex", activate: false });
+    const child = store.createConversation(project.id, "Child agent", {
+      providerId: "claude", activate: false, lineage: { parentConversationId: root.id, relationshipToParent: "subagent" },
+    });
+    const grandchild = store.createConversation(project.id, "Grandchild agent", {
+      providerId: "codex", activate: false, lineage: { parentConversationId: child.id, relationshipToParent: "subagent" },
+    });
+    const settle = (conversationId: string, providerId: ProviderId, tokens: number) => {
+      const prompt = store.createMessage(conversationId, "Work", "user", [], null, "2026-08-17T10:00:00.000Z");
+      const turn = store.createAgentTurn({
+        conversationId,
+        runId: crypto.randomUUID(),
+        userMessageId: prompt.id,
+        providerId,
+        modelSelection: providerNativeModelSelection({ providerId }),
+        reasoningEffort: "",
+        interactionMode: "build",
+        accessMode: "supervised",
+        requestedAt: "2026-08-17T10:00:00.000Z",
+        usageAtStart: null,
+        configurationRevision: 0,
+        association: "authoritative",
+      });
+      store.updateAgentTurnLifecycle(turn.id, {
+        status: "completed",
+        startedAt: "2026-08-17T10:00:00.000Z",
+        completedAt: "2026-08-17T10:05:00.000Z",
+        updatedAt: "2026-08-17T10:05:00.000Z",
+        usageAtCompletion: usage("2026-08-17T10:05:00.000Z", { totalProcessedTokens: tokens, totalProcessedScope: "run" }),
+      });
+    };
+    settle(child.id, "claude", 300);
+    settle(grandchild.id, "codex", 200);
+    vi.setSystemTime(new Date("2026-08-17T12:00:00.000Z"));
+    const dashboard = store.dailyWork(range);
+    store.close();
+
+    expect(dashboard.conversations.map(({ conversationId }) => conversationId)).toEqual([root.id]);
+    expect(dashboard.conversations[0]).toMatchObject({
+      turnCount: 2,
+      providerIds: ["claude", "codex"],
+      runtime: { value: 10 * 60_000, coverage: "complete" },
+      processedTokens: { value: 500, coverage: "complete" },
+    });
+    expect(dashboard.totals).toMatchObject({ turnCount: 2, processedTokens: { value: 500, coverage: "complete" } });
+    expect(dailyWorkDashboardSchema(dashboard)).toBe(true);
+  });
 });

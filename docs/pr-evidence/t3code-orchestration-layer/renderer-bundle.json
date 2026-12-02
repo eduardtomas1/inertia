@@ -1,33 +1,33 @@
 {
   "baseline": "5bec5065",
   "platform": "Linux x64, Node 22.23.2, package-lock.json identical on both builds",
-  "note": "Measured by scripts/check-renderer-bundle.mjs on origin/main 5bec5065 vs feat/t3code-orchestration-layer in the same worktree with identical dependencies. Only the three closures that exceeded their zero-headroom baseline caps are raised by their exact measured deltas (zero added headroom): mainWorkbenchFirstLoadJavaScript (+6,036 B, subagent lineage filtering via listedConversations, openLineageAware, notification root-ancestor roll-up, deletion agent-count copy, waiting_for_children active state, Previous-agents Stop -> delegation.task.cancel, and compact host-tool labels), detachedChatFirstLoadJavaScript (+5,061 B, shared lineage/status/host-tool helpers used by detached chats), and coreJavaScript (+8,207 B, combined renderer additions across core chunks). Every other closure remains within its existing cap.",
+  "note": "Measured by scripts/check-renderer-bundle.mjs on origin/main 5bec5065 vs feat/t3code-orchestration-layer in the same worktree with identical dependencies. Only the three closures that exceeded their zero-headroom baseline caps are raised by their exact measured deltas (zero added headroom): mainWorkbenchFirstLoadJavaScript (+6,385 B, subagent lineage filtering via listedConversations, openLineageAware, notification root-ancestor roll-up, deletion agent-count copy, waiting_for_children active state, Previous-agents Stop -> delegation.task.cancel, compact host-tool labels, proxied-call labels by inner tool, and lineage-open result checks with an expiring pending panel open), detachedChatFirstLoadJavaScript (+5,263 B, shared lineage/status/host-tool helpers used by detached chats), and coreJavaScript (+8,542 B, combined renderer additions across core chunks). Every other closure remains within its existing cap.",
   "measurements": {
     "mainWorkbenchFirstLoadJavaScript": {
       "baselineBytes": 1051433,
       "baselineCapBytes": 1051433,
-      "afterBytes": 1057469,
-      "deltaFromBaselineBytes": 6036,
-      "capBytes": 1057469,
-      "capChangeBytes": 6036,
+      "afterBytes": 1057818,
+      "deltaFromBaselineBytes": 6385,
+      "capBytes": 1057818,
+      "capChangeBytes": 6385,
       "withinCap": true
     },
     "detachedChatFirstLoadJavaScript": {
       "baselineBytes": 918565,
       "baselineCapBytes": 918565,
-      "afterBytes": 923626,
-      "deltaFromBaselineBytes": 5061,
-      "capBytes": 923626,
-      "capChangeBytes": 5061,
+      "afterBytes": 923828,
+      "deltaFromBaselineBytes": 5263,
+      "capBytes": 923828,
+      "capChangeBytes": 5263,
       "withinCap": true
     },
     "coreJavaScript": {
       "baselineBytes": 2951652,
       "baselineCapBytes": 2951652,
-      "afterBytes": 2959859,
-      "deltaFromBaselineBytes": 8207,
-      "capBytes": 2959859,
-      "capChangeBytes": 8207,
+      "afterBytes": 2960194,
+      "deltaFromBaselineBytes": 8542,
+      "capBytes": 2960194,
+      "capChangeBytes": 8542,
       "withinCap": true
     }
   }

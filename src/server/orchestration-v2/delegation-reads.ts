@@ -143,10 +143,6 @@ export class DelegationReads {
       .get(childTurnId) as { task_id: string } | undefined)?.task_id ?? null;
   }
 
-  unresolvedTaskForChild(childConversationId: string): DelegatedTask | null {
-    return this.tasks("child_conversation_id = ? AND status = 'running'", childConversationId).at(-1) ?? null;
-  }
-
   turn(turnId: string): DelegationTurnRow | null {
     return this.database.prepare(`SELECT ${TURN_COLUMNS} FROM agent_turns AS turn WHERE turn.id = ?`)
       .get(turnId) as DelegationTurnRow | undefined ?? null;
@@ -194,15 +190,18 @@ export class DelegationReads {
   evaluate(task: DelegatedTask): DelegatedWorkEvaluation {
     const child = task.childConversationId;
     const own = this.ownTurn(task);
-    const taskTurns = `FROM agent_turns AS turn WHERE turn.conversation_id = ? AND ${own.sql}`;
-    const parameters = [child, ...own.parameters];
+    const cancelRequested = Boolean(task.cancelRequestedAt || task.cancelRequestedRunId);
+    const cancelCutoff = cancelRequested ? task.cancelRequestedAt ?? null : null;
+    const taskTurns = `FROM agent_turns AS turn WHERE turn.conversation_id = ? AND ${own.sql}${
+      cancelCutoff === null ? "" : " AND turn.requested_at <= ?"}`;
+    const parameters = [child, ...own.parameters, ...(cancelCutoff === null ? [] : [cancelCutoff])];
     const latestTurn = this.database.prepare(`SELECT ${TURN_COLUMNS} ${taskTurns}
       ORDER BY turn.requested_at DESC, turn.id DESC LIMIT 1`).get(...parameters) as DelegationTurnRow | undefined ?? null;
     const latestTerminalTurn = this.database.prepare(`SELECT ${TURN_COLUMNS} ${taskTurns} AND turn.status IN ${TERMINAL}
       AND ${NOT_ROLLED_BACK} ${BY_END} LIMIT 1`).get(...parameters) as DelegationTurnRow | undefined ?? null;
     const pendingTurns = this.database.prepare(`SELECT 1 ${taskTurns} AND turn.status NOT IN ${TERMINAL} AND ${NOT_WATCHER_WAKE}
       LIMIT 1`).get(...parameters) !== undefined;
-    const pendingQueue = this.database.prepare(`SELECT 1 FROM queued_messages
+    const pendingQueue = !cancelRequested && this.database.prepare(`SELECT 1 FROM queued_messages
       WHERE conversation_id = ? AND kind = 'message'
         AND (state IN ('waiting','dispatching') OR (state = 'blocked' AND created_by = 'user'))
         AND (
@@ -225,7 +224,6 @@ export class DelegationReads {
       JOIN agent_turns AS turn ON turn.id = plan.interrupted_turn_id
       WHERE plan.conversation_id = ? AND plan.state IN ('waiting','dispatching') AND turn.conversation_id = ? AND ${own.sql}
       LIMIT 1`).get(child, child, ...own.parameters) !== undefined;
-    const cancelRequested = Boolean(task.cancelRequestedAt || task.cancelRequestedRunId);
     if (pending || (!resultTurn && !cancelRequested) || continuation || this.limitResetHeld(child, latestTurn)) {
       return evaluation("working");
     }

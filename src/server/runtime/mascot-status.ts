@@ -1,5 +1,6 @@
 import type { RuntimeMutationEvent } from "../../shared/contracts/events";
 import type { ConversationShell, Project, WorkspaceRun } from "../../shared/contracts/app";
+import { MAX_LISTED_ANCESTOR_HOPS } from "../../shared/conversation-ancestry";
 import { isListedConversation } from "../../shared/conversation-listing";
 import { agentRunStateForTurn } from "../../shared/run-state";
 import { isTurnCheckpointUnavailableActivity } from "../../shared/turn-checkpoint";
@@ -133,6 +134,7 @@ export class MascotStatusPublisher {
   observe(event: RuntimeMutationEvent): void {
     if (!this.publish) return;
     if (event.type === "conversation.shell.updated") { this.update(event.conversation); return; }
+    if (this.rollUp(event)) return;
     if (event.type === "agent.text" || event.type === "agent.reasoning" || event.type === "agent.subagent.updated") {
       const owner = event.type === "agent.subagent.updated" ? event.trace : event;
       const entry = this.conversations.get(owner.conversationId);
@@ -239,6 +241,65 @@ export class MascotStatusPublisher {
     this.emit();
   }
 
+  private rollUp(event: RuntimeMutationEvent): boolean {
+    const childId = event.type === "agent.input.requested" || event.type === "agent.approval.requested"
+      ? event.request.conversationId
+      : event.type === "agent.input.resolved" || event.type === "agent.approval.resolved"
+        || event.type === "agent.completed" || event.type === "agent.failed" ? event.conversationId : null;
+    if (childId === null || this.conversations.has(childId) || !this.lookup) return false;
+    const child = this.lookup(childId);
+    if (!child || isListedConversation(child)) return false;
+    const rootId = this.listedRootOf(child);
+    if (rootId === null) return true;
+    const rootShell = this.lookup(rootId);
+    if (rootShell) this.store(rootShell);
+    const root = this.conversations.get(rootId);
+    if (!root || root.status.activeCount === 0) return true;
+    const prefix = `child:${childId}:`;
+    switch (event.type) {
+      case "agent.input.requested": {
+        const first = event.request.questions[0];
+        const message = first?.isSecret ? SENSITIVE_INPUT
+          : mascotPreview(first?.question) ?? "Choose which conversation context to share in the chat.";
+        root.requests.set(`${prefix}input:${event.request.id}`, { phase: "waiting-for-input", message, at: this.clock.now(),
+          progress: event.request.questions.length > 1 ? `${event.request.questions.length} questions to answer` : null });
+        break;
+      }
+      case "agent.approval.requested":
+        root.requests.set(`${prefix}approval:${event.request.id}`, {
+          phase: "waiting-for-approval", message: mascotApprovalLine(event.request), progress: null, at: this.clock.now(),
+        });
+        break;
+      case "agent.input.resolved": root.requests.delete(`${prefix}input:${event.requestId}`); break;
+      case "agent.approval.resolved": root.requests.delete(`${prefix}approval:${event.requestId}`); break;
+      default:
+        for (const key of root.requests.keys()) if (key.startsWith(prefix)) root.requests.delete(key);
+    }
+    if (root.requests.size > 32) root.requests.delete(root.requests.keys().next().value!);
+    this.emit();
+    return true;
+  }
+
+  private listedRootOf(conversation: ConversationShell): string | null {
+    const visited = new Set<string>();
+    let current: ConversationShell | null = conversation;
+    for (let hops = 0; current && hops <= MAX_LISTED_ANCESTOR_HOPS; hops += 1) {
+      if (isListedConversation(current)) return current.id;
+      visited.add(current.id);
+      const parentId: string | undefined = current.delegatedFrom?.parentConversationId;
+      if (parentId === undefined || visited.has(parentId)) return null;
+      current = this.lookup?.(parentId) ?? null;
+    }
+    return null;
+  }
+
+  private phase(entry: Candidate): MascotStatus["phase"] {
+    const own = entry.status.phase;
+    if (isMascotAttention(own) || entry.status.activeCount === 0) return own;
+    for (const [key, request] of entry.requests) if (key.startsWith("child:") && isMascotAttention(request.phase)) return request.phase;
+    return own;
+  }
+
   private store(conversation: ConversationShell): void {
     if (!isListedConversation(conversation)) { this.conversations.delete(conversation.id); return; }
     const { projectId } = conversation;
@@ -292,18 +353,20 @@ export class MascotStatusPublisher {
   }
 
   private quiet(entry: Candidate, now: number): boolean {
-    return entry.status.activeCount > 0 && !isMascotAttention(entry.status.phase) && now - entry.heardAt >= MASCOT_QUIET_AFTER_MS;
+    return entry.status.activeCount > 0 && !isMascotAttention(this.phase(entry)) && now - entry.heardAt >= MASCOT_QUIET_AFTER_MS;
   }
 
   private tier(entry: Candidate, now: number): number {
-    const tier = mascotTier(entry.status.phase);
+    const phase = this.phase(entry);
+    if (phase !== entry.status.phase) return mascotTier(phase);
+    const tier = mascotTier(phase);
     if (tier === 1) return 1;
     if (tier === 0 || (tier < 4 && entry.seen)) return 0;
     return now - entry.changedAt < LIFETIME[tier]! ? tier : 0;
   }
 
   private wanted(entry: Candidate): { text: string | null; weight: number } {
-    const { phase } = entry.status;
+    const phase = this.phase(entry);
     if (isMascotAttention(phase)) {
       return { text: [...entry.requests.values()].find((request) => request.phase === phase)?.message ?? null, weight: 4 };
     }
@@ -322,10 +385,11 @@ export class MascotStatusPublisher {
       if (hold) this.wakeAtMost(current.at + MASCOT_DWELL_MS);
       else entry.line = { text: next.text, weight: next.weight, at: now };
     }
-    const request = isMascotAttention(entry.status.phase)
-      ? [...entry.requests.values()].find(({ phase }) => phase === entry.status.phase) : undefined;
-    const status: MascotStatus = { ...entry.status, activeCount, message: entry.line.text,
-      ...(isMascotAttention(entry.status.phase)
+    const effective = this.phase(entry);
+    const request = isMascotAttention(effective)
+      ? [...entry.requests.values()].find(({ phase }) => phase === effective) : undefined;
+    const status: MascotStatus = { ...entry.status, phase: effective, activeCount, message: entry.line.text,
+      ...(isMascotAttention(effective)
         ? { progress: request?.progress ?? null, since: new Date(request?.at ?? entry.changedAt).toISOString() } : {}),
       quietSince: this.quiet(entry, now) ? new Date(entry.heardAt).toISOString() : null,
     };

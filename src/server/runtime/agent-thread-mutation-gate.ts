@@ -254,10 +254,7 @@ export class AgentThreadMutationGate {
       return await preflightCreateConversation(this.dependencies, current, created);
     }
     if (toolName === CANCEL_TASK_TOOL) {
-      const target = this.tasks().prepareCancel(current.id, taskCancelSchema.parse(args).taskId, current);
-      for (const childId of this.tasks().unresolvedDescendantChildIds(target.task)) {
-        assertManagedDispatchCeiling(current, this.dependencies.store.conversation(childId));
-      }
+      this.tasks().prepareCancel(current.id, taskCancelSchema.parse(args).taskId);
       return;
     }
     if (toolName === "inertia_create_conversation") {

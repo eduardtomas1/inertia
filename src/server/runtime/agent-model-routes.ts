@@ -57,7 +57,7 @@ const modelListSchema = z.object({
 
 export const MODEL_LIST_TOOL_DEFINITION: ProviderHostToolDefinition = {
   name: MODEL_LIST_TOOL_NAME,
-  description: "List backends and models for the `route` of inertia_delegate_task (subagents) and inertia_create_conversation (a new chat the user asked for): backendProfileId, modelId, reasoning efforts, providerId. Marks this chat's route, caller ceilings, provider capabilities, and what can't run now, with why.",
+  description: "List backends and models to pass as `route` when starting a subagent with inertia_delegate_task: backendProfileId, modelId, reasoning efforts, providerId. Marks this chat's route, caller ceilings, provider capabilities, and what can't run now, with why.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -391,7 +391,9 @@ export async function listModelRoutes(
         ? input.backendProfileId === undefined
           ? `Some backends or models are cut; call ${MODEL_LIST_TOOL_NAME} with a backendProfileId or search to narrow the list.`
           : "This backend's models were cut at the result size limit."
-        : "Pass backendProfileId and modelId, and optionally reasoningEffort and providerId, as route to inertia_delegate_task for a subagent, or to inertia_create_conversation only when the user asked for a new chat; modelId defaults to primaryModelId. Choose a usable backend and model.",
+        : current.relationshipToParent === "subagent"
+          ? "Pass backendProfileId and modelId, and optionally reasoningEffort and providerId, as route to inertia_delegate_task for a subagent; modelId defaults to primaryModelId. Choose a usable backend and model."
+          : "Pass backendProfileId and modelId, and optionally reasoningEffort and providerId, as route to inertia_delegate_task for a subagent, or to inertia_create_conversation only when the user asked for a new chat; modelId defaults to primaryModelId. Choose a usable backend and model.",
     };
   };
   const included: ListedBackend[] = [];

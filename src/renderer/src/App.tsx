@@ -656,8 +656,9 @@ export default function App(): React.JSX.Element {
       if (!targetProject || (activity.conversationId && !targetConversation)) {
         return false;
       }
-      if (targetConversation) openLineageAware(targetConversation, connection.snapshot, selectConversation);
-      else selectProject(targetProject);
+      if (targetConversation) {
+        if (!openLineageAware(targetConversation, connection.snapshot, selectConversation)) return false;
+      } else selectProject(targetProject);
       setView("workspace");
       setSidebarOpen(false);
       sceneSetActiveTool(tool);

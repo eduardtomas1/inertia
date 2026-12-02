@@ -482,6 +482,8 @@ export async function importPreparedDatabaseRecovery(options: {
         const mappedParentId = entry.parentExportId
           ? importedIdByExportId.get(entry.parentExportId)
           : undefined;
+        if (!mappedParentId && "relationshipToParent" in entry.conversation
+          && entry.conversation.relationshipToParent === "subagent") continue;
         const lineage = mappedParentId
           ? { parentConversationId: mappedParentId, relationshipToParent: "subagent" as const }
           : undefined;

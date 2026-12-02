@@ -18,8 +18,6 @@ import { RuntimeStore } from "./database.js";
 import { reconcileRecoveryAttachmentStaging } from "./persistence/database-recovery-bundle.js";
 import { reconcileInterruptedDuoLaunches } from
   "./runtime/duo/duo-launch-coordinator.js";
-import { sweepOrphanedSubagents } from
-  "./runtime/commands/conversation-commands.js";
 import { recoverInterruptedTurns } from
   "./runtime/turns/turn-recovery.js";
 import { ProviderMaintenanceJournal } from "./provider/maintenance-journal.js";
@@ -135,7 +133,6 @@ export async function initializeRuntimePersistence(
         }
       }
       await reconcileInterruptedDuoLaunches(store);
-      await sweepOrphanedSubagents(store, conversationAttachments);
       store.watcherLinks.recoverInterruptedWakes(new Date().toISOString());
       try {
         providerMaintenanceJournal.reconcile({

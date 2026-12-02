@@ -157,6 +157,15 @@ describe("update everything plan", () => {
       .toMatchObject({ runningChats: 6, continuingChats: 3 });
   });
 
+  it("counts running subagent chats so the interrupt warning and continue option stay", () => {
+    const conversations = [
+      chat("root", "codex", "completed"),
+      chat("child", "codex", "running", { relationshipToParent: "subagent", parentConversationId: "root" } as Partial<ConversationShell>),
+    ];
+    expect(updateEverythingPlan({ snapshot: snapshot(conversations), statuses: statusMap(maintenance("codex")), operations: NO_OPERATIONS, appStatus: updateStatus() }))
+      .toMatchObject({ runningChats: 1, continuingChats: 1 });
+  });
+
   it("counts workspace runs that would refuse the restart and then expects only updated providers' chats to stop", () => {
     const conversations = [chat("a", "codex", "running"), chat("b", "claude", "running")];
     const runs = [

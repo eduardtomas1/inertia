@@ -20,6 +20,10 @@ const TEST_FILE = /\.test\.(?:ts|tsx)$/u;
 const MAX_TEST_FILES = 4_096;
 const MAX_TEST_BYTES = 8 * 1024 * 1024;
 
+function compareCodePoints(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 function repositoryPath(repositoryRoot, absolutePath) {
   const path = relative(repositoryRoot, absolutePath).replaceAll("\\", "/");
   if (
@@ -34,7 +38,7 @@ function repositoryPath(repositoryRoot, absolutePath) {
 
 async function discoverFiles(directory, result) {
   const entries = await readdir(directory, { withFileTypes: true });
-  entries.sort((left, right) => left.name.localeCompare(right.name));
+  entries.sort((left, right) => compareCodePoints(left.name, right.name));
   for (const entry of entries) {
     const path = resolve(directory, entry.name);
     if (entry.isSymbolicLink()) {
@@ -45,6 +49,26 @@ async function discoverFiles(directory, result) {
     if (result.length > MAX_TEST_FILES) {
       throw new Error(`Portable test discovery exceeds ${MAX_TEST_FILES} files.`);
     }
+  }
+}
+
+export async function verifyExplicitPortableTestsExist(repositoryRoot = process.cwd()) {
+  const root = resolve(repositoryRoot);
+  const missing = [];
+  for (const relativePath of [...EXPLICIT_PORTABLE_TESTS].sort(compareCodePoints)) {
+    const absolutePath = resolve(root, relativePath);
+    repositoryPath(root, absolutePath);
+    try {
+      const metadata = await lstat(absolutePath);
+      if (!metadata.isFile()) missing.push(relativePath);
+    } catch {
+      missing.push(relativePath);
+    }
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `Explicit portable test entries are missing on disk: ${missing.join(", ")}`,
+    );
   }
 }
 
@@ -83,6 +107,7 @@ export async function discoverPortableTests(repositoryRoot = process.cwd()) {
       harnessTests[markers.harnessId] = path;
     }
   }
+  files.sort(compareCodePoints);
   if (files.length === 0) throw new Error("Portable test discovery found no marked tests.");
   return { files, harnessTests };
 }

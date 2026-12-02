@@ -1,3 +1,7 @@
 tests/fixtures/database/manifest.json text eol=lf
 src/renderer/src/assets/provider-icons/*.svg binary
 src/renderer/public/color-themes.css text eol=lf
+package.json text eol=lf
+package-lock.json text eol=lf
+.github/** text=auto eol=lf
+scripts/** text=auto eol=lf

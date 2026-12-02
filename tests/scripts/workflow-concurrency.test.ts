@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { validateWorkflowConcurrencyQueue } from "../../scripts/check-workflow-concurrency.mjs";
@@ -14,6 +14,15 @@ describe("supported GitHub concurrency queue declarations", () => {
     { queue: "max", "cancel-in-progress": "${{ github.ref == 'main' }}" }])("rejects %j at either workflow or job scope", (concurrency) => {
     expect(() => validateWorkflowConcurrencyQueue({ concurrency })).toThrow();
     expect(() => validateWorkflowConcurrencyQueue({ jobs: { upload: { concurrency } } })).toThrow();
+  });
+
+  it("validates every workflow file under .github/workflows on disk", () => {
+    const workflowFiles = readdirSync(".github/workflows").filter((name) => /\.ya?ml$/u.test(name));
+    expect(workflowFiles.length).toBeGreaterThan(0);
+    for (const name of workflowFiles) {
+      const workflow = parse(readFileSync(`.github/workflows/${name}`, "utf8"));
+      expect(() => validateWorkflowConcurrencyQueue(workflow)).not.toThrow();
+    }
   });
 
   it("keeps the exception limited to the unsupported key and runs its replacement check in the quality gate", () => {

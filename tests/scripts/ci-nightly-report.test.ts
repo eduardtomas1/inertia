@@ -51,7 +51,7 @@ function fakeGitHub({
     return [];
   });
   const github: NightlyReportGitHub = { paginate, rest };
-  return { github, rest };
+  return { github, rest, paginate };
 }
 
 function commentBody(rest: ReturnType<typeof fakeGitHub>["rest"]): string {
@@ -59,13 +59,20 @@ function commentBody(rest: ReturnType<typeof fakeGitHub>["rest"]): string {
   return parameters.body;
 }
 
-it("closes the tracked issue only when the previous scheduled nightly also passed", async () => {
-  const { github, rest } = fakeGitHub({ runs: [
+it("closes the tracked issue only when the previous scheduled nightly also passed and filters issues by creator", async () => {
+  const { github, rest, paginate } = fakeGitHub({ runs: [
     { id: 880, run_number: 48, conclusion: "failure" },
     { id: 890, run_number: 49, conclusion: "success" },
   ] });
   expect(await reportNightly({ github, context, mergeReadyResult: "success", workflowId: "ci.yml" }))
     .toBe("closed");
+  expect(paginate).toHaveBeenCalledWith(rest.issues.listForRepo, expect.objectContaining({
+    owner: "eduardtomas1",
+    repo: "inertia",
+    creator: "github-actions[bot]",
+    state: "all",
+    per_page: 100,
+  }));
   expect(rest.actions.listWorkflowRuns).toHaveBeenCalledWith(expect.objectContaining({
     owner: "eduardtomas1", repo: "inertia", workflow_id: "ci.yml",
     event: "schedule", status: "completed", per_page: 20,
@@ -136,14 +143,27 @@ it.each([["closed" as const], [null]])("does nothing on a green night when the t
   expect(rest.issues.update).not.toHaveBeenCalled();
 });
 
+it("ignores cancelled nightly runs without opening, reopening, or commenting on any issue (M3)", async () => {
+  const { github, rest, paginate } = fakeGitHub({ issueState: null });
+  expect(await reportNightly({ github, context, mergeReadyResult: "cancelled", workflowId: "ci.yml" }))
+    .toBe("ignored-cancelled");
+  expect(paginate).not.toHaveBeenCalled();
+  expect(rest.issues.create).not.toHaveBeenCalled();
+  expect(rest.issues.createComment).not.toHaveBeenCalled();
+  expect(rest.issues.update).not.toHaveBeenCalled();
+});
+
 it("reopens and comments on the tracked issue when the nightly fails", async () => {
-  const { github, rest } = fakeGitHub({
+  const { github, rest, paginate } = fakeGitHub({
     issueState: "closed",
     jobs: [{ name: "macOS x64 unit tests (1/2)", conclusion: "failure",
       steps: [{ name: "Run macOS x64 unit-test shard", conclusion: "failure" }] }],
   });
   expect(await reportNightly({ github, context, mergeReadyResult: "failure", workflowId: "ci.yml" }))
     .toBe("reopened");
+  expect(paginate).toHaveBeenCalledWith(rest.issues.listForRepo, expect.objectContaining({
+    creator: "github-actions[bot]",
+  }));
   expect(rest.issues.update).toHaveBeenCalledWith(expect.objectContaining({ issue_number: 272, state: "open" }));
   expect(commentBody(rest)).toContain("- macOS x64 unit tests (1/2): Run macOS x64 unit-test shard");
   expect(rest.actions.listWorkflowRuns).not.toHaveBeenCalled();
@@ -151,7 +171,7 @@ it("reopens and comments on the tracked issue when the nightly fails", async () 
 
 it("opens the tracked issue on the first failed nightly", async () => {
   const { github, rest } = fakeGitHub({ issueState: null });
-  expect(await reportNightly({ github, context, mergeReadyResult: "cancelled", workflowId: "ci.yml" }))
+  expect(await reportNightly({ github, context, mergeReadyResult: "failure", workflowId: "ci.yml" }))
     .toBe("created");
   expect(rest.issues.create).toHaveBeenCalledWith(expect.objectContaining({ title: "Nightly certification failed" }));
 });

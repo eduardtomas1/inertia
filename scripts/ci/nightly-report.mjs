@@ -1,4 +1,4 @@
-export const PREVIOUS_NIGHTLY_TIMEOUT_MS = 15_000;
+const PREVIOUS_NIGHTLY_TIMEOUT_MS = 15_000;
 const TITLE = "Nightly certification failed";
 const MARKER = "<!-- inertia-nightly-lifecycle-certification -->";
 const CONCLUSION = /^[a-z_]{1,32}$/u;
@@ -10,6 +10,7 @@ function runUrl(context) {
 async function trackedIssue(github, context) {
   const issues = await github.paginate(github.rest.issues.listForRepo, {
     ...context.repo,
+    creator: "github-actions[bot]",
     state: "all",
     per_page: 100,
   });
@@ -151,6 +152,7 @@ async function reportFailedNightly({ github, context }) {
 export async function reportNightly({
   github, context, mergeReadyResult, workflowId, timeoutMs = PREVIOUS_NIGHTLY_TIMEOUT_MS,
 }) {
+  if (mergeReadyResult === "cancelled") return "ignored-cancelled";
   return mergeReadyResult === "success"
     ? reportGreenNightly({ github, context, workflowId, timeoutMs })
     : reportFailedNightly({ github, context });

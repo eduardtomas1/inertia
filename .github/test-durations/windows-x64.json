@@ -961,7 +961,6 @@
     "tests/scripts/bounded-process-group-resignal.test.ts": 0,
     "tests/scripts/ci-change-classifier.test.ts": 12,
     "tests/scripts/ci-evidence-plan.test.ts": 30,
-    "tests/scripts/ci-job-evidence-poll.test.ts": 6,
     "tests/scripts/ci-nightly-report.test.ts": 26,
     "tests/scripts/ci-validation-baseline.test.ts": 705,
     "tests/scripts/ci-workflow-contract.test.ts": 203,

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const MANIFEST_PATH = "database-migration-lineage.json";
@@ -150,4 +151,15 @@ function main() {
   console.log(`Verified ${current.migrations.length} immutable database migration lineage entries.`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+function isDirectEntry(metaUrl) {
+  if (!process.argv[1]) return false;
+  const scriptPath = fileURLToPath(metaUrl);
+  const invokedPath = resolve(process.argv[1]);
+  try {
+    return realpathSync(invokedPath) === realpathSync(scriptPath);
+  } catch {
+    return invokedPath === resolve(scriptPath);
+  }
+}
+
+if (isDirectEntry(import.meta.url)) main();

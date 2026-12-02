@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_MANIFEST_PATH = ".github/test-durations/windows-x64.json";
@@ -51,6 +52,14 @@ function assertExactKeys(value, expected, label) {
   }
 }
 
+function isValidWorkflowRunUrl(url, workflowRunId) {
+  if (typeof url !== "string") return false;
+  const match = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/actions\/runs\/([1-9]\d*)$/u.exec(url);
+  if (!match) return false;
+  const [, owner, repo, runId] = match;
+  return owner !== "." && owner !== ".." && repo !== "." && repo !== ".." && runId === String(workflowRunId);
+}
+
 export function validateWindowsDurationManifest(input) {
   assertExactKeys(
     input,
@@ -80,7 +89,7 @@ export function validateWindowsDurationManifest(input) {
     || manifest.source.jobIds.length > MAX_SHARDS
     || manifest.source.jobIds.some((jobId) => !Number.isSafeInteger(jobId) || jobId <= 0)
     || new Set(manifest.source.jobIds).size !== manifest.source.jobIds.length
-    || manifest.source.workflowUrl !== `https://github.com/eduardtomas1/inertia/actions/runs/${manifest.source.workflowRunId}`
+    || !isValidWorkflowRunUrl(manifest.source.workflowUrl, manifest.source.workflowRunId)
   ) {
     throw new Error("Windows duration manifest requires one bounded successful-run provenance record.");
   }
@@ -206,7 +215,12 @@ export async function loadWindowsDurationManifest(
   const root = resolve(repositoryRoot);
   const absolutePath = resolve(root, manifestPath);
   const relativePath = relative(root, absolutePath);
-  if (relativePath.startsWith("../") || relativePath === ".." || relativePath.startsWith("..\\")) {
+  if (
+    isAbsolute(relativePath)
+    || relativePath.startsWith("../")
+    || relativePath === ".."
+    || relativePath.startsWith("..\\")
+  ) {
     throw new Error("Windows duration manifest path escaped the repository root.");
   }
   const metadata = await lstat(absolutePath);
@@ -217,16 +231,15 @@ export async function loadWindowsDurationManifest(
 }
 
 function parseArguments(args) {
-  const parsed = { shardIndex: 0, shardCount: 0, planOnly: false, manifestPath: DEFAULT_MANIFEST_PATH };
-  for (let index = 0; index < args.length; index += 1) {
-    const argument = args[index];
+  const parsed = { shardIndex: 0, shardCount: 0 };
+  for (const argument of args) {
     const shardMatch = argument.match(/^--shard=([1-9]\d*)\/([1-9]\d*)$/u);
     if (shardMatch) {
       parsed.shardIndex = Number(shardMatch[1]);
       parsed.shardCount = Number(shardMatch[2]);
-    } else if (argument === "--plan-only") parsed.planOnly = true;
-    else if (argument === "--manifest") parsed.manifestPath = args[++index] ?? "";
-    else throw new Error(`Unknown Windows shard argument '${argument}'.`);
+    } else {
+      throw new Error(`Unknown Windows shard argument '${argument}'.`);
+    }
   }
   assertBoundedInteger(parsed.shardCount, "shard count", 1, MAX_SHARDS);
   assertBoundedInteger(parsed.shardIndex, "shard index", 1, parsed.shardCount);
@@ -238,7 +251,7 @@ async function main() {
   const args = parseArguments(process.argv.slice(2));
   const [files, manifest] = await Promise.all([
     discoverVitestFiles(repositoryRoot),
-    loadWindowsDurationManifest(repositoryRoot, args.manifestPath),
+    loadWindowsDurationManifest(repositoryRoot),
   ]);
   const shards = createDurationAwareShards(
     files,
@@ -254,10 +267,6 @@ async function main() {
     totalFiles: files.length,
     shards,
   };
-  if (args.planOnly) {
-    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
-    return;
-  }
   process.stdout.write(
     `Windows LPT shard ${args.shardIndex}/${args.shardCount}: ${selected.files.length} files, `
       + `${selected.measuredFiles} measured, ${selected.unknownFiles} conservative fallbacks, `
@@ -282,8 +291,18 @@ async function main() {
   process.exitCode = result.status ?? 1;
 }
 
-const invokedPath = process.argv[1] ? resolve(process.argv[1]) : "";
-if (invokedPath === fileURLToPath(import.meta.url)) {
+function isDirectEntry(metaUrl) {
+  if (!process.argv[1]) return false;
+  const scriptPath = fileURLToPath(metaUrl);
+  const invokedPath = resolve(process.argv[1]);
+  try {
+    return realpathSync(invokedPath) === realpathSync(scriptPath);
+  } catch {
+    return invokedPath === resolve(scriptPath);
+  }
+}
+
+if (isDirectEntry(import.meta.url)) {
   main().catch((error) => {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;

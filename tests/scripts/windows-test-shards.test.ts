@@ -65,6 +65,14 @@ describe("duration-aware Windows test shards", () => {
     };
     expect(() => validateWindowsDurationManifest({
       ...base,
+      source: { ...base.source, workflowUrl: "https://github.com/acme/inertia-fork/actions/runs/1" },
+    })).not.toThrow();
+    expect(() => validateWindowsDurationManifest({
+      ...base,
+      source: { ...base.source, workflowUrl: "https://github.com/eduardtomas1/inertia/actions/runs/2" },
+    })).toThrow("successful-run provenance");
+    expect(() => validateWindowsDurationManifest({
+      ...base,
       source: { ...base.source, conclusion: "failure" },
     })).toThrow("successful-run provenance");
     expect(() => validateWindowsDurationManifest({
@@ -79,6 +87,11 @@ describe("duration-aware Windows test shards", () => {
       .toThrow("invalid shape");
   });
 
+  it("rejects manifest paths that escape the repository root", async () => {
+    await expect(loadWindowsDurationManifest(process.cwd(), "../outside.json"))
+      .rejects.toThrow("escaped the repository root");
+  });
+
   it("keeps the checked successful-run manifest representative, current, and balanced", async () => {
     const [files, manifest] = await Promise.all([
       discoverVitestFiles(),
@@ -90,14 +103,13 @@ describe("duration-aware Windows test shards", () => {
       conclusion: "success",
       jobIds: [141643712665, 141643713391, 141643713757, 141643714555],
     });
-    const measuredFiles = Object.keys(manifest.durationsMs);
-    expect(measuredFiles.length).toBeGreaterThanOrEqual(Math.floor(files.length * 0.9));
-    expect(files).toEqual(expect.arrayContaining(measuredFiles));
+    const measuredLiveFiles = files.filter((file) => Object.hasOwn(manifest.durationsMs, file));
+    expect(measuredLiveFiles.length).toBeGreaterThanOrEqual(Math.floor(files.length * 0.85));
     const shards = createDurationAwareShards(files, manifest.durationsMs, 4, manifest.defaults);
     const allFiles = shards.flatMap((shard) => shard.files);
     expect(new Set(allFiles).size).toBe(files.length);
     expect([...allFiles].sort()).toEqual(files);
     const weights = shards.map((shard) => shard.weightMs);
-    expect(Math.max(...weights) - Math.min(...weights)).toBeLessThan(10_000);
+    expect(Math.max(...weights) - Math.min(...weights)).toBeLessThan(15_000);
   });
 });

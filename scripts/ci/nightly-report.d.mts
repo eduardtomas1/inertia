@@ -19,8 +19,13 @@ export interface NightlyReportContext {
   sha: string;
   serverUrl: string;
 }
-export type NightlyReportAction = "none" | "created" | "reopened" | "commented" | "closed";
-export const PREVIOUS_NIGHTLY_TIMEOUT_MS: number;
+export type NightlyReportAction =
+  | "none"
+  | "created"
+  | "reopened"
+  | "commented"
+  | "closed"
+  | "ignored-cancelled";
 export function previousNightlyConclusion(options: {
   github: NightlyReportGitHub;
   context: NightlyReportContext;

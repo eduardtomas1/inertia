@@ -1,8 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BLOCKING_SEVERITIES = new Set(["high", "critical"]);
+const SHIPPED_BLOCKING_SEVERITIES = new Set(["moderate", "high", "critical"]);
+const ALWAYS_SHIPPED_PACKAGES = new Set(["electron"]);
 const MAX_EXCEPTION_DAYS = 92;
 const DAY_MS = 86_400_000;
 const ADVISORY_ID = /^GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}$/u;
@@ -57,6 +60,9 @@ export function validateExceptions(document, today) {
     }
     if (typeof advisory !== "string" || !ADVISORY_ID.test(advisory)) throw new Error(`${label} needs a GHSA advisory id.`);
     if (typeof name !== "string" || name.trim() === "") throw new Error(`${label} needs a package name.`);
+    if (ALWAYS_SHIPPED_PACKAGES.has(name)) {
+      throw new Error(`${label} for ${advisory} in ${name} cannot cover a shipped dependency.`);
+    }
     if (typeof reason !== "string" || reason.trim().length < 20) throw new Error(`${label} needs a written reason.`);
     const expiry = typeof expires === "string" ? utcDay(expires) : null;
     if (expiry === null) throw new Error(`${label} needs an expires date as YYYY-MM-DD.`);
@@ -76,16 +82,18 @@ export function evaluateDependencyAudit({ fullReport, productionReport, exceptio
   const used = new Set();
   const production = new Set(auditAdvisories(productionReport).map((entry) => `${entry.package}\u0000${entry.id}`));
   for (const advisory of auditAdvisories(fullReport)) {
-    if (!BLOCKING_SEVERITIES.has(advisory.severity)) continue;
     const key = `${advisory.package}\u0000${advisory.id}`;
+    const shipped = production.has(key) || ALWAYS_SHIPPED_PACKAGES.has(advisory.package);
+    const blockingSeverities = shipped ? SHIPPED_BLOCKING_SEVERITIES : BLOCKING_SEVERITIES;
+    if (!blockingSeverities.has(advisory.severity)) continue;
     const exception = accepted.find((entry) => `${entry.package}\u0000${entry.advisory}` === key);
     const description = `${advisory.severity} ${advisory.id} in ${advisory.package}${advisory.title ? `: ${advisory.title}` : ""}`;
     if (!exception) {
       failures.push(`Unreviewed ${description}`);
+    } else if (shipped) {
+      failures.push(`Exception for ${description} cannot cover a shipped dependency`);
     } else if (exception.expired) {
       failures.push(`Expired exception (${exception.expires}) for ${description}`);
-    } else if (production.has(key)) {
-      failures.push(`Exception for ${description} cannot cover a shipped dependency`);
     } else {
       used.add(key);
     }
@@ -94,6 +102,17 @@ export function evaluateDependencyAudit({ fullReport, productionReport, exceptio
     .filter((entry) => !used.has(`${entry.package}\u0000${entry.advisory}`))
     .map((entry) => `${entry.advisory} in ${entry.package}`);
   return { failures, accepted: [...used].map((key) => key.replace("\u0000", " ")), unused };
+}
+
+function isDirectEntry(metaUrl) {
+  if (!process.argv[1]) return false;
+  const scriptPath = fileURLToPath(metaUrl);
+  const invokedPath = resolve(process.argv[1]);
+  try {
+    return realpathSync(invokedPath) === realpathSync(scriptPath);
+  } catch {
+    return invokedPath === resolve(scriptPath);
+  }
 }
 
 function runAudit(npmCli, args) {
@@ -111,7 +130,7 @@ function runAudit(npmCli, args) {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isDirectEntry(import.meta.url)) {
   const npmCli = process.env.npm_execpath;
   if (!npmCli) throw new Error("Run this check through npm run check:dependency-audit.");
   const { failures, accepted, unused } = evaluateDependencyAudit({
@@ -126,6 +145,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     for (const failure of failures) console.error(failure);
     process.exitCode = 1;
   } else {
-    console.log("No unreviewed high or critical advisories in the full dependency tree.");
+    console.log("No unreviewed blocking advisories in the dependency tree.");
   }
 }

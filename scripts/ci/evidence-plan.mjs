@@ -3,11 +3,13 @@ import { classifyChangedPaths } from "./change-classifier.mjs";
 
 export const PLATFORMS = Object.freeze(JSON.parse(
   readFileSync(new URL("./platforms.json", import.meta.url), "utf8"),
-));
+).map((platform) => Object.freeze(platform)));
+
 export const EVIDENCE_JOBS = Object.freeze({
   gate: "Quality gate",
-  lineage: "Migration lineage / Reject released migration tamper",
   "node-22-minimum": "Node 22.13 minimum runtime",
+  "cad-sketchup": "CAD SketchUp bridge",
+  "cad-autocad": "CAD AutoCAD bridge",
   "pr-linux-core": "Linux core and portable conformance",
   "pr-linux-lifecycle": "Linux interaction and lifecycle",
   "pr-windows-lifecycle": "Windows x64 lifecycle sentinel",
@@ -15,197 +17,259 @@ export const EVIDENCE_JOBS = Object.freeze({
   test: "native matrix",
   electron: "native Electron matrix",
   "windows-unit": "Windows unit shards",
+  "macos-arm64-unit": "macOS arm64 unit shards",
   "macos-x64-unit": "macOS x64 unit shards",
 });
-export const ELECTRON_CHECK_SUFFIX = " Electron";
 
-export const PRIMARY_PLATFORM_ARTIFACTS = Object.freeze(["linux-x64", "windows-x64", "macos-arm64"]);
-const UNIT_SHARD_PLATFORM_ARTIFACTS = Object.freeze(["windows-x64", "macos-x64"]);
-const SINGLE_WORKER_ISOLATED_ARTIFACTS = Object.freeze(["windows-", "macos-arm64"]);
+const PRIMARY_PLATFORM_ARTIFACTS = Object.freeze(["linux-x64", "windows-x64", "macos-arm64"]);
+const SHARDED_ISOLATED_PREFIXES = Object.freeze(["windows-", "macos-arm64"]);
 const SHA = /^[0-9a-f]{40}$/u;
 
 function validReusedRun(reusedRun) {
-  return Boolean(reusedRun) && Number.isSafeInteger(reusedRun.runId) && reusedRun.runId > 0
+  return Boolean(reusedRun)
+    && Number.isSafeInteger(reusedRun.runId) && reusedRun.runId > 0
     && Number.isSafeInteger(reusedRun.pullRequest) && reusedRun.pullRequest > 0
     && SHA.test(reusedRun.sourceHead ?? "");
 }
 
+function isolatedShards(platform) {
+  return SHARDED_ISOLATED_PREFIXES.some((prefix) => platform.artifact.startsWith(prefix))
+    ? ["1/2", "2/2"]
+    : [null];
+}
+
+function phaseEntry(platform, phase, shard = null) {
+  const shardSlug = shard ? `-${shard.replace("/", "-of-")}` : "";
+  return {
+    ...platform,
+    phase,
+    ...(shard && { shard }),
+    check: `${platform.label} Electron (${shard ? `${phase} ${shard}` : phase})`,
+    evidence_artifact: `${platform.artifact}-${phase}${shardSlug}`,
+  };
+}
+
 export function createEvidencePlan({
-  head, sourceHead = head, base = null, baselineReason = "comparison-base",
-  event = "pull_request", draft = false, paths = [], reusedRun = null,
+  head,
+  sourceHead = head,
+  base = null,
+  baselineReason = "comparison-base",
+  event = "pull_request",
+  draft = false,
+  paths = [],
+  versionOnlyPackageFiles = [],
+  reusedRun = null,
 }) {
   if (!SHA.test(head) || !SHA.test(sourceHead)) {
     throw new Error("CI requires the exact tested and source commit identities.");
   }
   if (!base || !SHA.test(base)) base = null;
-  const changes = classifyChangedPaths(base ? paths : []);
-  const certifiedRun = event === "push" && base !== null && validReusedRun(reusedRun) ? {
-    runId: reusedRun.runId, pullRequest: reusedRun.pullRequest, sourceHead: reusedRun.sourceHead,
-  } : null;
-  const reused = certifiedRun && !changes.measuredPerformance ? certifiedRun : null;
-  const reuseReasons = certifiedRun && !reused ? ["performance-change-measured-on-main"] : [];
-  const lane = event === "schedule" ? "nightly"
-    : event === "push" ? (reused ? "main-reused" : "main")
-      : event === "merge_group" ? "merge"
-        : event === "pull_request" ? (draft ? "draft" : "merge") : "unknown";
-  const completeSiblings = lane === "nightly" || lane === "unknown";
-  const full = lane !== "draft" && lane !== "main-reused"
-    && (changes.fullCertification || completeSiblings);
-  const domains = new Set(changes.domains);
-  const selectedPlatforms = full
-    ? (changes.nativeArchitecture || completeSiblings ? PLATFORMS
-      : PLATFORMS.filter(({ artifact }) => PRIMARY_PLATFORM_ARTIFACTS.includes(artifact)))
-    : lane === "draft" || lane === "main-reused" ? []
-      : PLATFORMS.filter(({ artifact }) => (
-        (domains.has("linux_appimage") && artifact.startsWith("linux-"))
-        || (domains.has("windows_packaging") && artifact.startsWith("windows-"))
-        || (domains.has("macos_packaging") && artifact.startsWith("macos-"))
-      ));
-  const platforms = selectedPlatforms.map(({ artifact }) => artifact);
-  const shardSlug = (shard) => (shard ? `-${shard.replace("/", "-of-")}` : "");
-  const phaseEntry = (platform, phase, shard = null) => ({
-    ...platform, phase, ...(shard && { shard }),
-    check: `${platform.label}${ELECTRON_CHECK_SUFFIX} (${shard ? `${phase} ${shard}` : phase})`,
-    evidence_artifact: `${platform.artifact}-${phase}${shardSlug(shard)}`,
+
+  const changes = classifyChangedPaths(base ? paths : [], {
+    versionOnlyPackageFiles: base ? versionOnlyPackageFiles : [],
   });
-  const isolatedShards = (platform) => (SINGLE_WORKER_ISOLATED_ARTIFACTS.some((prefix) => platform.artifact.startsWith(prefix)) ? ["1/2", "2/2"] : [null]);
-  const recoveryOnly = (platform) => !completeSiblings
-    && !PRIMARY_PLATFORM_ARTIFACTS.includes(platform.artifact);
-  const electronPlatforms = [
-    ...(completeSiblings ? [...selectedPlatforms].reverse() : selectedPlatforms)
-      .filter((platform) => !recoveryOnly(platform)).flatMap((platform) => {
-        const display = phaseEntry(platform, "display-sensitive");
-        const isolated = isolatedShards(platform).map((shard) => phaseEntry(platform, "isolated", shard));
-        return completeSiblings ? [...isolated, display] : [display, ...isolated];
-      }),
-    ...selectedPlatforms.filter(recoveryOnly).map((platform) => phaseEntry(platform, "runtime-recovery")),
-  ];
-  const code = lane !== "main-reused" && (!changes.documentationOnly || full);
-  const provider = domains.has("provider_common");
-  const critical = !full && code;
+
+  const reused = event === "push" && base !== null && validReusedRun(reusedRun)
+    ? { runId: reusedRun.runId, pullRequest: reusedRun.pullRequest, sourceHead: reusedRun.sourceHead }
+    : null;
+
+  const lane = event === "schedule"
+    ? "nightly"
+    : event === "push"
+      ? (reused ? "main-reused" : "main")
+      : event === "pull_request"
+        ? (draft ? "draft" : "merge")
+        : "unknown";
+
+  const completeSiblings = lane === "nightly" || lane === "unknown";
+  const tier = changes.tier;
+
+  const selectedPlatforms = (lane === "draft" || lane === "main-reused"
+    || (!completeSiblings && (tier === "docs" || tier === "gate_only")))
+    ? []
+    : (completeSiblings || tier === "native")
+      ? [...PLATFORMS]
+      : tier === "primary"
+        ? PLATFORMS.filter(({ artifact }) => PRIMARY_PLATFORM_ARTIFACTS.includes(artifact))
+        : tier === "os_packaging"
+          ? PLATFORMS.filter(({ artifact }) => changes.osPackaging.some((os) => artifact.startsWith(`${os}-`)))
+          : [];
+
+  const platforms = selectedPlatforms.map(({ artifact }) => artifact);
+
+  const matrixInclude = selectedPlatforms.map((platform) => ({
+    ...platform,
+    run_recovery_e2e: !completeSiblings && !PRIMARY_PLATFORM_ARTIFACTS.includes(platform.artifact),
+  }));
+
+  const electronTargetPlatforms = completeSiblings
+    ? selectedPlatforms
+    : selectedPlatforms.filter(({ artifact }) => PRIMARY_PLATFORM_ARTIFACTS.includes(artifact));
+
+  const electronInclude = electronTargetPlatforms.flatMap((platform) => [
+    phaseEntry(platform, "display-sensitive"),
+    ...isolatedShards(platform).map((shard) => phaseEntry(platform, "isolated", shard)),
+  ]);
+
+  const code = lane !== "main-reused" && tier !== "docs" && tier !== "gate_only";
+
   const jobs = {
     gate: true,
-    lineage: true,
-    "node-22-minimum": full || (code && domains.has("ci_test_infrastructure")),
+    "node-22-minimum": lane !== "main-reused" && lane !== "draft"
+      && (completeSiblings || tier === "native" || tier === "primary"),
+    "cad-sketchup": lane !== "main-reused" && (completeSiblings || changes.cad),
+    "cad-autocad": lane !== "main-reused" && (completeSiblings || changes.cad),
     "pr-linux-core": code && !platforms.includes("linux-x64"),
-    "pr-linux-lifecycle": critical && !platforms.includes("linux-x64")
-      && (provider || domains.has("renderer_ui") || lane === "draft"),
-    "pr-windows-lifecycle": critical && provider && !platforms.includes("windows-x64"),
-    "pr-macos-lifecycle": critical && provider && !platforms.includes("macos-arm64"),
-    test: platforms.length > 0,
-    // Desktop Electron projects run beside, not after, the same platform's
-    // units and package proof. Both jobs build the same candidate from source.
-    electron: platforms.length > 0,
+    "pr-linux-lifecycle": code && !platforms.includes("linux-x64")
+      && (changes.renderer || changes.provider || changes.cad || lane === "draft"),
+    "pr-windows-lifecycle": code && !platforms.includes("windows-x64")
+      && lane !== "draft" && (changes.provider || changes.cad),
+    "pr-macos-lifecycle": code && !platforms.includes("macos-arm64")
+      && lane !== "draft" && changes.provider,
+    test: selectedPlatforms.length > 0,
+    electron: electronInclude.length > 0,
     "windows-unit": platforms.includes("windows-x64"),
-    "macos-x64-unit": platforms.includes("macos-x64"),
+    "macos-arm64-unit": platforms.includes("macos-arm64"),
+    "macos-x64-unit": platforms.includes("macos-x64") && (completeSiblings || lane === "main"),
   };
+
   const requiredJobs = Object.keys(jobs).filter((job) => jobs[job]);
-  const requiredChecks = requiredJobs.flatMap((job) => job === "test"
-    ? selectedPlatforms.map(({ label }) => label)
-    : job === "electron"
-      ? electronPlatforms.map(({ check }) => check)
-    : job === "windows-unit"
-      ? [1, 2, 3, 4].map((shard) => `Windows unit tests (${shard}/4)`)
-    : job === "macos-x64-unit"
-      ? [1, 2].map((shard) => `macOS x64 unit tests (${shard}/2)`)
-      : [EVIDENCE_JOBS[job]]);
+  const renderer = jobs["pr-linux-lifecycle"] && changes.renderer;
+  const benchmarks = lane === "nightly";
+  const performanceSmoke = code && lane !== "draft" && changes.performanceSmoke;
+  const userDocs = lane !== "main-reused" && (changes.userDocs || completeSiblings);
+
+  const fullCertification = lane !== "draft" && lane !== "main-reused"
+    && (completeSiblings || changes.fullCertification);
+
   return {
-    schemaVersion: 1, head, sourceHead, base, baselineReason, event, lane, reusedRun: certifiedRun,
-    paths: [...paths], domains: changes.domains,
-    reasons: [baselineReason, ...reuseReasons, ...changes.reasons,
-      lane === "main-reused" ? "certified-identical-tree-in-pull-request-run"
-        : changes.documentationOnly ? "documentation-only" : full ? "full-native-contract"
-          : "affected-contracts-without-unrelated-installers"],
-    fullCertification: full, requiredJobs, requiredChecks, platforms,
-    omittedPlatforms: PLATFORMS.filter(({ artifact }) => !platforms.includes(artifact))
-      .map(({ artifact }) => ({ platform: artifact, reason: lane === "main-reused"
+    schemaVersion: 2,
+    head,
+    sourceHead,
+    base,
+    baselineReason,
+    event,
+    lane,
+    tier,
+    changedFileCount: paths.length,
+    reusedRun: reused,
+    paths: [...paths],
+    reasons: [
+      baselineReason,
+      ...changes.reasons,
+      lane === "main-reused"
         ? "certified-identical-tree-in-pull-request-run"
-        : full ? "sibling-architecture-certified-nightly-and-release"
-          : "no-installer-obligation-in-this-lane" })),
-    suites: ["shared-quality", "migration-lineage",
-      ...(lane === "main-reused" ? ["reused-pull-request-certification"] : []),
-      ...(code ? ["linux-all-source-coverage", "portable-provider-contracts"] : []),
-      ...(jobs["pr-linux-lifecycle"] ? [domains.has("renderer_ui") ? "linux-full-electron" : "linux-core-bridge", "linux-recovery"] : []),
-      ...(jobs["pr-windows-lifecycle"] ? ["windows-portable-and-lifecycle", "windows-codex-discovery"] : []),
-      ...(jobs["pr-macos-lifecycle"] ? ["macos-portable-and-lifecycle"] : []),
-      ...platforms.flatMap((platform) => UNIT_SHARD_PLATFORM_ARTIFACTS.includes(platform)
-        ? [`${platform}:unit-shards`, `${platform}:native-package-smoke`]
-        : [`${platform}:native-units-package-smoke`]),
-      ...selectedPlatforms.flatMap((platform) => recoveryOnly(platform)
-        ? [`${platform.artifact}:electron-recovery`]
-        : [`${platform.artifact}:electron-display-sensitive`, ...isolatedShards(platform).map((shard) => (
-          `${platform.artifact}:electron-isolated${shardSlug(shard)}${shard === "2/2" ? "" : "-recovery"}`))]),
-      ...platforms.filter((platform) => platform.startsWith("windows-"))
-        .map((platform) => `${platform}:published-N-1-installed-upgrade`)],
-    matrix: { include: selectedPlatforms },
-    electronMatrix: { include: electronPlatforms },
-    renderer: critical && domains.has("renderer_ui"),
-    benchmarks: lane === "nightly" || (lane === "main" && domains.has("performance")),
-    performanceSmoke: code && lane !== "draft" && ["performance", "renderer_ui", "turn_session",
-      "runtime_supervisor", "database_migrations"].some((domain) => domains.has(domain)),
-    omissions: Object.keys(jobs).filter((job) => !jobs[job]).map((job) => ({
-      job, reason: lane === "main-reused" ? "certified-identical-tree-in-pull-request-run"
-        : full ? "covered-by-full-native-matrix"
-          : changes.documentationOnly ? "documentation-does-not-change-runtime"
-            : lane === "draft" ? "draft-feedback-is-not-merge-certification"
-              : "outside-affected-contracts-or-covered-by-selected-native-target",
-    })),
+        : tier === "docs"
+          ? "documentation-only"
+          : tier === "gate_only"
+            ? "gate-only"
+            : fullCertification
+              ? "full-native-contract"
+              : "scoped-tier-evidence",
+    ],
+    fullCertification,
+    requiredJobs,
+    platforms,
+    matrix: { include: matrixInclude },
+    electronMatrix: { include: electronInclude },
+    renderer,
+    benchmarks,
+    performanceSmoke,
+    userDocs,
+  };
+}
+
+export function planForGate(plan) {
+  return {
+    schemaVersion: 2,
+    head: plan.head,
+    sourceHead: plan.sourceHead,
+    base: plan.base,
+    baselineReason: plan.baselineReason,
+    event: plan.event,
+    lane: plan.lane,
+    tier: plan.tier,
+    changedFileCount: plan.changedFileCount,
+    requiredJobs: [...plan.requiredJobs],
+    platforms: [...plan.platforms],
+    reusedRun: plan.reusedRun,
   };
 }
 
 export function outputsForEvidencePlan(plan) {
   const outputs = {
     base_sha: plan.base ?? "",
-    plan_json: JSON.stringify(plan),
+    plan_json: JSON.stringify(planForGate(plan)),
     matrix_json: JSON.stringify(plan.matrix),
     electron_matrix_json: JSON.stringify(plan.electronMatrix),
     renderer: plan.renderer,
     benchmarks: plan.benchmarks,
     performance_smoke: plan.performanceSmoke,
+    user_docs: plan.userDocs,
   };
   for (const job of Object.keys(EVIDENCE_JOBS)) {
+    if (job === "gate") continue;
     outputs[job.replaceAll("-", "_")] = plan.requiredJobs.includes(job);
   }
   return Object.entries(outputs).map(([key, value]) => `${key}=${value}`).join("\n") + "\n";
 }
 
-// Missing evidence is never equivalent to an intentionally omitted job. The
-// REST records additionally prove every matrix member, which `needs.test`
-// alone cannot enumerate. Evidence comes only from this run, not PR artifacts.
+function isAllowedLaneForEvent(event, lane) {
+  if (event === "pull_request") return lane === "merge";
+  if (event === "push") return lane === "main" || lane === "main-reused";
+  if (event === "schedule") return lane === "nightly";
+  return lane === "unknown";
+}
+
 export function evaluateMergeEvidence(plan, {
-  head, sourceHead, event, draft, runId, needs, jobs, reusedRunJobs = [],
+  head,
+  sourceHead,
+  event,
+  draft,
+  needsResults,
 }) {
   const failures = [];
-  if (!plan || plan.schemaVersion !== 1 || plan.head !== head || plan.sourceHead !== sourceHead) {
+  if (!plan || plan.schemaVersion !== 2 || plan.head !== head || plan.sourceHead !== sourceHead) {
     return ["Plan identity does not match the exact candidate."];
   }
-  if (plan.event !== event || typeof draft !== "boolean") failures.push("Plan event does not match the workflow context.");
-  const expected = createEvidencePlan({ ...plan, event, draft });
-  if (JSON.stringify(expected) !== JSON.stringify(plan)) failures.push("Plan is not canonical.");
-  if (event === "pull_request" && draft) failures.push("Draft feedback does not authorize merge; mark ready for review.");
-  if (needs.classify?.result !== "success") failures.push("Classification did not succeed.");
+  if (plan.event !== event || typeof draft !== "boolean") {
+    failures.push("Plan event does not match the workflow context.");
+  }
+  if (event === "pull_request" && draft) {
+    failures.push("Draft pull requests cannot merge; mark ready for review.");
+  }
+  if (event === "pull_request" && plan.lane === "draft") {
+    failures.push("Draft pull requests cannot merge; mark ready for review.");
+  } else if (!isAllowedLaneForEvent(event, plan.lane)) {
+    failures.push(`Plan lane ${String(plan.lane)} is not valid for event ${event}.`);
+  }
+  if (plan.lane === "main-reused" && !validReusedRun(plan.reusedRun)) {
+    failures.push("Reused main plan is missing a valid certified pull-request run.");
+  }
+  if (!needsResults || needsResults.classify !== "success") {
+    failures.push("Classification did not succeed.");
+  }
+  if (!Array.isArray(plan.requiredJobs) || !plan.requiredJobs.includes("gate")) {
+    failures.push("Plan is missing the mandatory gate job.");
+    return failures;
+  }
+
+  const knownJobs = new Set(Object.keys(EVIDENCE_JOBS));
+  const requiredSet = new Set(plan.requiredJobs);
   for (const job of plan.requiredJobs) {
-    if (needs[job]?.result !== "success") failures.push(`Required job ${job}: ${needs[job]?.result ?? "missing"}.`);
+    if (!knownJobs.has(job)) {
+      failures.push(`Unknown required job ${String(job)}.`);
+      continue;
+    }
+    if (needsResults?.[job] !== "success") {
+      failures.push(`Required job ${job}: ${needsResults?.[job] ?? "missing"}.`);
+    }
   }
-  for (const { job } of plan.omissions) {
-    if (needs[job] && needs[job].result !== "skipped") failures.push(`Unplanned job ${job} unexpectedly ran.`);
-  }
-  for (const name of plan.requiredChecks) {
-    const matches = jobs.filter((job) => job.name === name);
-    if (matches.length !== 1 || matches[0].run_id !== runId
-      // Actions REST identifies PR jobs by the source head, not GITHUB_SHA's
-      // synthetic merge commit. Every workflow checkout uses the latter.
-      || matches[0].head_sha !== sourceHead || matches[0].status !== "completed"
-      || matches[0].conclusion !== "success") failures.push(`Required check ${name} lacks exact successful evidence.`);
-  }
-  if (plan.lane === "main-reused") {
-    const reused = plan.reusedRun;
-    const matches = validReusedRun(reused) && Array.isArray(reusedRunJobs)
-      ? reusedRunJobs.filter((job) => job?.name === "merge-ready") : [];
-    if (matches.length !== 1 || matches[0].run_id !== reused.runId
-      || matches[0].head_sha !== reused.sourceHead || matches[0].status !== "completed"
-      || matches[0].conclusion !== "success") {
-      failures.push("Reused pull-request certification lacks exact successful merge-ready evidence.");
+  for (const job of knownJobs) {
+    if (requiredSet.has(job)) continue;
+    const result = needsResults?.[job];
+    if (result !== undefined && result !== "skipped") {
+      failures.push(`Unplanned job ${job} had unexpected result: ${result}.`);
     }
   }
   return failures;

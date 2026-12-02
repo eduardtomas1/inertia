@@ -30,8 +30,7 @@ export default defineConfig({
   expect: { timeout: assertionTimeout },
   fullyParallel: false,
   workers,
-  reporter: process.env.INERTIA_CI_TIMINGS === "true"
-    ? [["line"], ["./scripts/ci/playwright-timings.mjs"]] : "line",
+  reporter: "line",
   use: {
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

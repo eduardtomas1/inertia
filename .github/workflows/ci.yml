@@ -2,12 +2,12 @@ name: CI
 
 on:
   pull_request:
+    branches:
+      - main
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   push:
     branches:
       - main
-  merge_group:
-    types: [checks_requested]
   schedule:
     - cron: "17 3 * * *"
 
@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'merge_group' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
   classify:
@@ -33,6 +33,8 @@ jobs:
       matrix_json: ${{ steps.changes.outputs.matrix_json }}
       electron_matrix_json: ${{ steps.changes.outputs.electron_matrix_json }}
       node_22_minimum: ${{ steps.changes.outputs.node_22_minimum }}
+      cad_sketchup: ${{ steps.changes.outputs.cad_sketchup }}
+      cad_autocad: ${{ steps.changes.outputs.cad_autocad }}
       pr_linux_core: ${{ steps.changes.outputs.pr_linux_core }}
       pr_linux_lifecycle: ${{ steps.changes.outputs.pr_linux_lifecycle }}
       pr_windows_lifecycle: ${{ steps.changes.outputs.pr_windows_lifecycle }}
@@ -40,10 +42,12 @@ jobs:
       test: ${{ steps.changes.outputs.test }}
       electron: ${{ steps.changes.outputs.electron }}
       windows_unit: ${{ steps.changes.outputs.windows_unit }}
+      macos_arm64_unit: ${{ steps.changes.outputs.macos_arm64_unit }}
       macos_x64_unit: ${{ steps.changes.outputs.macos_x64_unit }}
       renderer: ${{ steps.changes.outputs.renderer }}
       benchmarks: ${{ steps.changes.outputs.benchmarks }}
       performance_smoke: ${{ steps.changes.outputs.performance_smoke }}
+      user_docs: ${{ steps.changes.outputs.user_docs }}
 
     steps:
       - name: Check out complete comparison history
@@ -56,18 +60,11 @@ jobs:
       - name: Classify changed evidence domains
         id: changes
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/plan-workflow.mjs
-
-  lineage:
-    name: Migration lineage
-    needs: classify
-    uses: ./.github/workflows/database-migration-lineage.yml
-    with:
-      comparison-base: ${{ needs.classify.outputs.base_sha }}
 
   # Migrations, architecture, lint, and types are platform independent, so they
   # are proven once here instead of six times across the matrix. Every
@@ -86,14 +83,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 1
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Validate workflow syntax and expressions
         shell: bash
         env:
-          ACTIONLINT_SHA256: 023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757
-          ACTIONLINT_VERSION: 1.7.7
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          ACTIONLINT_VERSION: 1.7.12
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/actionlint.tar.gz"
@@ -108,8 +105,30 @@ jobs:
           # check:quality validates its exact values and cancellation constraint.
           "$binary" -color -ignore '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'
 
+      - name: Reject edited, removed, or reordered released migrations
+        shell: bash
+        env:
+          COMPARISON_BASE: ${{ needs.classify.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$COMPARISON_BASE" =~ ^[0-9a-f]{40}$ ]]; then
+            git merge-base --is-ancestor "$COMPARISON_BASE" HEAD
+            node scripts/verify-database-lineage.mjs --base-ref "$COMPARISON_BASE"
+          else
+            node scripts/verify-database-lineage.mjs --all-history
+          fi
+
       - name: Install locked dependencies
         uses: ./.github/actions/install-dependencies
+
+      - name: Recompute semantic migration digests
+        timeout-minutes: 3
+        run: npm exec -- vitest run --maxWorkers=1 tests/server/database-migration-lineage.test.ts tests/main/database-lineage-gate.test.ts
+
+      - name: Verify user documentation links
+        if: needs.classify.outputs.user_docs == 'true'
+        timeout-minutes: 3
+        run: npm exec -- vitest run --maxWorkers=1 tests/docs/user-docs.test.ts
 
       - name: Check provider SDK pins against the capability manifests
         timeout-minutes: 3
@@ -120,6 +139,17 @@ jobs:
 
       - name: Enforce the isolated browser-evidence CPU budget
         run: npm run test:browser-evidence-cpu-budget
+
+      - name: Install Linux guardian toolchain
+        if: needs.classify.outputs.pr_linux_core == 'true' || needs.classify.outputs.test == 'true'
+        timeout-minutes: 10
+        uses: ./.github/actions/install-linux-packages
+        with:
+          packages: binutils linux-libc-dev musl-tools=1.2.4-2
+
+      - name: Verify application bundle builds cleanly
+        if: needs.classify.outputs.pr_linux_core == 'true' || needs.classify.outputs.test == 'true'
+        run: npm run build:bundle
 
       # Operation counts and fake-clock bounds catch amplification without a
       # hosted-runner wall-time threshold. Run before buying native runners.
@@ -154,8 +184,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22.13.0
-          cache: npm
-          cache-dependency-path: package-lock.json
+          package-manager-cache: false
 
       # Deliberately uncached: proving that npm ci itself resolves and installs
       # the locked graph on exactly Node 22.13 is this job's whole purpose, and
@@ -165,6 +194,69 @@ jobs:
 
       - name: Compile and execute Node runtime entry points
         run: npm run check:node-runtime
+
+  cad-sketchup:
+    name: SketchUp bridge (Ruby)
+    runs-on: ubuntu-24.04
+    needs: [classify, gate]
+    if: needs.classify.outputs.cad_sketchup == 'true'
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: src/server/cad/hosts
+
+      - name: Test
+        run: |
+          ruby --version
+          ruby src/server/cad/hosts/sketchup/bridge_test.rb
+
+  cad-autocad:
+    name: AutoCAD bridge (PowerShell)
+    runs-on: windows-2025
+    needs: [classify, gate]
+    if: needs.classify.outputs.cad_autocad == 'true'
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: src/server/cad/hosts
+
+      # AutoCAD loads the bridge through Windows PowerShell 5.1.
+      - name: Test on Windows PowerShell 5.1
+        shell: powershell
+        run: powershell -NoProfile -File src/server/cad/hosts/autocad/InertiaCadBridge.Tests.ps1; exit $LASTEXITCODE
+
+      # The COM message filter and window capture compile at runtime with the
+      # .NET Framework C# 5 compiler; prove they still do, and that the entry
+      # point answers a missing AutoCAD with a JSON error instead of crashing.
+      - name: Compile interop and answer without AutoCAD
+        shell: powershell
+        run: |
+          $env:INERTIA_CAD_BRIDGE_TEST = '1'
+          . ./src/server/cad/hosts/autocad/InertiaCadBridge.ps1
+          Initialize-Interop
+          if ($null -eq ('InertiaCad.Window' -as [type])) { throw 'interop did not load' }
+          Remove-Item Env:INERTIA_CAD_BRIDGE_TEST
+          $raw = '{"v":1,"id":"ci","method":"documents","params":{}}' | powershell -NoProfile -NonInteractive -File src/server/cad/hosts/autocad/InertiaCadBridge.ps1
+          if ($LASTEXITCODE -ne 0) { throw "bridge exited $LASTEXITCODE" }
+          $answer = ($raw -join "`n") | ConvertFrom-Json
+          if ($answer.ok -or $answer.error.code -notin @('HOST_OFFLINE', 'NOT_INSTALLED')) { throw "unexpected answer: $($answer | ConvertTo-Json -Compress)" }
+          "interop ok; without AutoCAD the bridge answers $($answer.error.code)"
+
+      - name: Test on PowerShell 7
+        shell: pwsh
+        run: pwsh -NoProfile -File src/server/cad/hosts/autocad/InertiaCadBridge.Tests.ps1; exit $LASTEXITCODE
 
   pr-linux-core:
     name: Linux core and portable conformance
@@ -180,7 +272,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Install Linux guardian toolchain
@@ -191,8 +283,6 @@ jobs:
 
       - name: Install locked dependencies
         uses: ./.github/actions/install-dependencies
-        with:
-          electron-downloads: "true"
 
       - name: Run core suite with all-source coverage baselines
         run: npm run test:coverage
@@ -208,9 +298,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pr-linux-core-results
-          path: |
-            test-results
-            coverage/coverage-summary.json
+          path: coverage/coverage-summary.json
           if-no-files-found: ignore
           retention-days: 7
 
@@ -222,15 +310,13 @@ jobs:
     timeout-minutes: 40
     env:
       CI: "true"
-      INERTIA_CI_TIMINGS: "true"
-      INERTIA_CI_SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
 
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Install Linux guardian toolchain
@@ -242,7 +328,7 @@ jobs:
       - name: Install locked dependencies
         uses: ./.github/actions/install-dependencies
         with:
-          electron-downloads: "true"
+          electron-binary: "true"
 
       - name: Verify native dependency architecture
         env:
@@ -295,15 +381,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Keep compact Electron timing evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: electron-timings-pr-linux-lifecycle-${{ github.run_attempt }}
-          path: ci-test-timings/*.json
-          if-no-files-found: ignore
-          retention-days: 7
-
   pr-windows-lifecycle:
     name: Windows x64 lifecycle sentinel
     if: needs.classify.outputs.pr_windows_lifecycle == 'true'
@@ -312,32 +389,22 @@ jobs:
     timeout-minutes: 40
     env:
       CI: "true"
-      INERTIA_CI_TIMINGS: "true"
-      INERTIA_CI_SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
 
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
 
-      - name: Exclude the workspace from Microsoft Defender
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          # Node's os.tmpdir() follows TEMP/TMP, not RUNNER_TEMP. Keep copied
-          # provider executables and SQLite fixtures in the excluded job tree.
-          Add-Content -Path $env:GITHUB_ENV -Value "TEMP=$env:RUNNER_TEMP"
-          Add-Content -Path $env:GITHUB_ENV -Value "TMP=$env:RUNNER_TEMP"
-          Add-MpPreference -ExclusionPath "$env:GITHUB_WORKSPACE"
-          Add-MpPreference -ExclusionPath "$env:RUNNER_TEMP"
+      - name: Prepare Windows runner
+        uses: ./.github/actions/prepare-windows-runner
 
       - name: Install locked dependencies
         uses: ./.github/actions/install-dependencies
         with:
-          electron-downloads: "true"
+          electron-binary: "true"
 
       - name: Verify native dependency architecture
         env:
@@ -385,15 +452,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Keep compact Electron timing evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: electron-timings-pr-windows-lifecycle-${{ github.run_attempt }}
-          path: ci-test-timings/*.json
-          if-no-files-found: ignore
-          retention-days: 7
-
   pr-macos-lifecycle:
     name: macOS arm64 lifecycle sentinel
     if: needs.classify.outputs.pr_macos_lifecycle == 'true'
@@ -402,21 +460,19 @@ jobs:
     timeout-minutes: 25
     env:
       CI: "true"
-      INERTIA_CI_TIMINGS: "true"
-      INERTIA_CI_SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
 
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Install locked dependencies
         uses: ./.github/actions/install-dependencies
         with:
-          electron-downloads: "true"
+          electron-binary: "true"
 
       - name: Verify native dependency architecture
         env:
@@ -459,15 +515,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Keep compact Electron timing evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: electron-timings-pr-macos-lifecycle-${{ github.run_attempt }}
-          path: ci-test-timings/*.json
-          if-no-files-found: ignore
-          retention-days: 7
-
   test:
     name: ${{ matrix.label }}
     if: needs.classify.outputs.test == 'true'
@@ -477,8 +524,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.classify.outputs.matrix_json) }}
-      # Bound background certification without expanding native worker counts.
-      max-parallel: ${{ github.event_name == 'schedule' && 2 || 6 }}
+      max-parallel: 6
     env:
       CI: "true"
       INERTIA_BENCHMARK_REPORT: performance-results/platform-${{ matrix.artifact }}.json
@@ -489,23 +535,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
 
-      # Real-time scanning inspects every file npm writes and every executable
-      # the native Git, SQLite, and PTY fixtures spawn, which is the dominant
-      # cost of both installing and testing on the hosted Windows images. The
-      # runner user is an administrator and the workspace is discarded when the
-      # job ends, so the exclusion is scoped to that throwaway tree.
-      - name: Exclude the workspace from Microsoft Defender
+      - name: Prepare Windows runner
         if: runner.os == 'Windows'
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          Add-Content -Path $env:GITHUB_ENV -Value "TEMP=$env:RUNNER_TEMP"
-          Add-Content -Path $env:GITHUB_ENV -Value "TMP=$env:RUNNER_TEMP"
-          Add-MpPreference -ExclusionPath "$env:GITHUB_WORKSPACE"
-          Add-MpPreference -ExclusionPath "$env:RUNNER_TEMP"
+        uses: ./.github/actions/prepare-windows-runner
 
       - name: Install Linux guardian toolchain
         if: runner.os == 'Linux'
@@ -517,7 +552,8 @@ jobs:
       - name: Install locked dependencies
         uses: ./.github/actions/install-dependencies
         with:
-          electron-downloads: "true"
+          electron-binary: "true"
+          electron-builder-cache: "true"
 
       - name: Verify native dependency architecture
         env:
@@ -527,14 +563,6 @@ jobs:
       - name: Run cross-platform performance smoke
         if: needs.classify.outputs.benchmarks == 'true'
         run: npm run benchmark:platform:smoke
-
-      # Migrations, architecture, lint, and types are already proven by the
-      # quality gate, so each platform runs only what is genuinely platform
-      # dependent: the unit suite and the build.
-      - name: Run the unit suite
-        if: runner.os == 'macOS' && matrix.arch == 'arm64'
-        # Bound process-heavy fixture contention while retaining every deadline.
-        run: npm test -- --maxWorkers=2
 
       # Coverage runs the same suite as npm test, so Linux runs it once here
       # instead of running the suite twice.
@@ -655,11 +683,13 @@ jobs:
           set -euo pipefail
           guardian="${{ matrix.unpacked_dir }}/resources/runtime/runtime-process-guardian"
           test -x "$guardian"
-          if readelf --program-headers "$guardian" | grep -Fq 'INTERP'; then
+          phdrs="$(readelf --program-headers "$guardian")"
+          if grep -Fq 'INTERP' <<< "$phdrs"; then
             echo "The packaged Linux guardian unexpectedly has a program interpreter." >&2
             exit 1
           fi
-          if readelf --dynamic "$guardian" 2>/dev/null | grep -Fq '(NEEDED)'; then
+          dyn="$(readelf --dynamic "$guardian")"
+          if grep -Fq '(NEEDED)' <<< "$dyn"; then
             echo "The packaged Linux guardian unexpectedly has a dynamic dependency." >&2
             exit 1
           fi
@@ -750,6 +780,18 @@ jobs:
           mac_app="${{ matrix.app_path }}"
           codesign --verify --deep --strict --verbose=2 "$mac_app"
 
+      - name: Prepare Electron end-to-end binary
+        if: matrix.run_recovery_e2e == true
+        run: node scripts/ci/prepare-electron-binary.mjs
+
+      - name: Run sibling runtime-recovery Electron sentinels
+        if: matrix.run_recovery_e2e == true && runner.os != 'Linux'
+        run: npm exec -- playwright test --project=runtime-recovery --output=test-results/runtime-recovery
+
+      - name: Run sibling runtime-recovery Electron sentinels under Xvfb
+        if: matrix.run_recovery_e2e == true && runner.os == 'Linux'
+        run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=runtime-recovery --output=test-results/runtime-recovery
+
       - name: Keep failure diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -796,11 +838,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.classify.outputs.electron_matrix_json) }}
-      max-parallel: ${{ github.event_name == 'schedule' && 2 || 11 }}
+      max-parallel: ${{ github.event_name == 'schedule' && 6 || 11 }}
     env:
       CI: "true"
-      INERTIA_CI_TIMINGS: "true"
-      INERTIA_CI_SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       INERTIA_DESKTOP_BENCHMARK_REPORT: performance-results/desktop-${{ matrix.artifact }}.json
 
     steps:
@@ -808,18 +848,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
 
-      - name: Exclude the workspace from Microsoft Defender
+      - name: Prepare Windows runner
         if: runner.os == 'Windows'
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          Add-Content -Path $env:GITHUB_ENV -Value "TEMP=$env:RUNNER_TEMP"
-          Add-Content -Path $env:GITHUB_ENV -Value "TMP=$env:RUNNER_TEMP"
-          Add-MpPreference -ExclusionPath "$env:GITHUB_WORKSPACE"
-          Add-MpPreference -ExclusionPath "$env:RUNNER_TEMP"
+        uses: ./.github/actions/prepare-windows-runner
 
       - name: Install Linux guardian toolchain
         if: runner.os == 'Linux'
@@ -831,7 +865,7 @@ jobs:
       - name: Install locked dependencies
         uses: ./.github/actions/install-dependencies
         with:
-          electron-downloads: "true"
+          electron-binary: "true"
 
       - name: Verify native dependency architecture
         env:
@@ -867,7 +901,7 @@ jobs:
         run: npm exec -- playwright test --project=isolated ${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }} --output=test-results/isolated
 
       - name: Run destructive runtime-recovery tests sequentially
-        if: runner.os != 'Linux' && ((matrix.phase == 'isolated' && matrix.shard != '2/2') || matrix.phase == 'runtime-recovery')
+        if: runner.os != 'Linux' && matrix.phase == 'isolated' && matrix.shard != '2/2'
         run: npm exec -- playwright test --project=runtime-recovery --output=test-results/runtime-recovery
 
       - name: Run display-sensitive Electron end-to-end tests under Xvfb
@@ -879,26 +913,8 @@ jobs:
         run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=isolated --output=test-results/isolated
 
       - name: Run destructive runtime-recovery tests sequentially under Xvfb
-        if: runner.os == 'Linux' && (matrix.phase == 'isolated' || matrix.phase == 'runtime-recovery')
+        if: runner.os == 'Linux' && matrix.phase == 'isolated'
         run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=runtime-recovery --output=test-results/runtime-recovery
-
-      - name: Keep provider settings visual evidence
-        if: runner.os == 'Linux' && matrix.arch == 'x64' && matrix.phase == 'isolated'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: provider-settings-screenshots
-          path: test-results/**/provider-settings-*.png
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Keep CLI conversation import screenshots
-        if: always() && runner.os == 'Linux' && matrix.arch == 'x64' && matrix.phase == 'isolated'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cli-conversation-import-screenshots
-          path: test-results/**/cli-import-*.png
-          if-no-files-found: warn
-          retention-days: 14
 
       - name: Keep failure diagnostics
         if: failure()
@@ -927,15 +943,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Keep compact Electron timing evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: electron-timings-${{ matrix.evidence_artifact }}-${{ github.run_attempt }}
-          path: ci-test-timings/*.json
-          if-no-files-found: ignore
-          retention-days: 7
-
   windows-unit:
     name: Windows unit tests (${{ matrix.shard }}/4)
     if: needs.classify.outputs.windows_unit == 'true'
@@ -958,22 +965,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
 
-      - name: Exclude the workspace from Microsoft Defender
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          Add-Content -Path $env:GITHUB_ENV -Value "TEMP=$env:RUNNER_TEMP"
-          Add-Content -Path $env:GITHUB_ENV -Value "TMP=$env:RUNNER_TEMP"
-          Add-MpPreference -ExclusionPath "$env:GITHUB_WORKSPACE"
-          Add-MpPreference -ExclusionPath "$env:RUNNER_TEMP"
+      - name: Prepare Windows runner
+        uses: ./.github/actions/prepare-windows-runner
 
       - name: Install locked dependencies
         uses: ./.github/actions/install-dependencies
         with:
-          electron-downloads: "true"
+          electron-builder-cache: "true"
 
       # The guard test keeps its 90 s deadline for compile and native probes.
       # Resolve electron-builder's checksum-verified compiler before Vitest so
@@ -985,13 +986,45 @@ jobs:
         run: npm run test:windows:shard -- --shard=${{ matrix.shard }}/4
 
       - name: Keep Windows shard evidence
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-test-results-windows-unit-${{ matrix.shard }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  macos-arm64-unit:
+    name: macOS arm64 unit tests (${{ matrix.shard }}/2)
+    if: needs.classify.outputs.macos_arm64_unit == 'true'
+    runs-on: macos-15
+    needs: [classify, gate]
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      CI: "true"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install locked dependencies
+        uses: ./.github/actions/install-dependencies
+
+      - name: Verify native dependency architecture
+        env:
+          INERTIA_EXPECTED_ARCH: arm64
+        run: npm run test:native-architecture
+
+      - name: Run macOS arm64 unit-test shard
+        run: npm test -- --maxWorkers=2 --shard=${{ matrix.shard }}/2
 
   macos-x64-unit:
     name: macOS x64 unit tests (${{ matrix.shard }}/2)
@@ -1011,13 +1044,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Install locked dependencies
         uses: ./.github/actions/install-dependencies
-        with:
-          electron-downloads: "true"
 
       - name: Verify native dependency architecture
         env:
@@ -1027,43 +1058,46 @@ jobs:
       - name: Run macOS x64 unit-test shard
         run: npm test -- --maxWorkers=2 --shard=${{ matrix.shard }}/2
 
-      - name: Keep macOS x64 shard evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-test-results-macos-x64-unit-${{ matrix.shard }}
-          path: test-results
-          if-no-files-found: ignore
-          retention-days: 7
-
   merge-ready:
     name: merge-ready
-    if: always()
-    needs: [classify, gate, lineage, node-22-minimum, pr-linux-core, pr-linux-lifecycle, pr-windows-lifecycle, pr-macos-lifecycle, test, electron, windows-unit, macos-x64-unit]
+    if: ${{ !cancelled() }}
+    needs: [classify, gate, node-22-minimum, cad-sketchup, cad-autocad, pr-linux-core, pr-linux-lifecycle, pr-windows-lifecycle, pr-macos-lifecycle, test, electron, windows-unit, macos-arm64-unit, macos-x64-unit]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read
     steps:
       - name: Check out exact candidate verifier
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Require complete exact-candidate evidence
         env:
           PLAN_JSON: ${{ needs.classify.outputs.plan_json }}
-          NEEDS_JSON: ${{ toJSON(needs) }}
           SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
-          GH_TOKEN: ${{ github.token }}
+          RESULT_CLASSIFY: ${{ needs.classify.result }}
+          RESULT_GATE: ${{ needs.gate.result }}
+          RESULT_NODE_22_MINIMUM: ${{ needs.node-22-minimum.result }}
+          RESULT_CAD_SKETCHUP: ${{ needs.cad-sketchup.result }}
+          RESULT_CAD_AUTOCAD: ${{ needs.cad-autocad.result }}
+          RESULT_PR_LINUX_CORE: ${{ needs.pr-linux-core.result }}
+          RESULT_PR_LINUX_LIFECYCLE: ${{ needs.pr-linux-lifecycle.result }}
+          RESULT_PR_WINDOWS_LIFECYCLE: ${{ needs.pr-windows-lifecycle.result }}
+          RESULT_PR_MACOS_LIFECYCLE: ${{ needs.pr-macos-lifecycle.result }}
+          RESULT_TEST: ${{ needs.test.result }}
+          RESULT_ELECTRON: ${{ needs.electron.result }}
+          RESULT_WINDOWS_UNIT: ${{ needs.windows-unit.result }}
+          RESULT_MACOS_ARM64_UNIT: ${{ needs.macos-arm64-unit.result }}
+          RESULT_MACOS_X64_UNIT: ${{ needs.macos-x64-unit.result }}
         run: node scripts/ci/merge-ready.mjs
 
   report-nightly:
     name: Report nightly certification
-    if: always() && github.event_name == 'schedule'
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.merge-ready.result != 'cancelled' }}
     needs: merge-ready
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1076,6 +1110,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Open, update or close the tracked nightly failure

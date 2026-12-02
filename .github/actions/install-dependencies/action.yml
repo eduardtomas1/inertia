@@ -1,8 +1,8 @@
 name: Install dependencies
 description: >-
   Set up Node.js and provide the locked dependency graph, restoring the
-  resolved node_modules tree from cache when the lockfile is unchanged and
-  caching is enabled.
+  resolved node_modules tree from cache when the dependency graph is unchanged
+  and caching is enabled.
 
 inputs:
   cache:
@@ -17,22 +17,18 @@ inputs:
     description: Node.js version to set up.
     required: false
     default: "22.23.4"
-  npm-ci-arguments:
-    description: Extra arguments appended to npm ci when the cache misses.
-    required: false
-    default: ""
-  electron-downloads:
+  electron-binary:
     description: >-
-      Restore and save the Electron and electron-builder download caches for a
-      job that launches or packages Electron. Electron artifacts are verified
-      against the locked checksums on every cache hit.
+      Restore and save the downloaded Electron binary cache for jobs that
+      launch Electron. Artifacts are verified against locked checksums on hit.
     required: false
     default: "false"
-
-outputs:
-  cache-hit:
-    description: Whether the exact node_modules tree was restored from cache.
-    value: ${{ steps.dependencies.outputs.cache-hit }}
+  electron-builder-cache:
+    description: >-
+      Restore and save the electron-builder tool download cache for jobs that
+      package Electron or run NSIS compiler tests.
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -42,15 +38,67 @@ runs:
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: ${{ inputs.node-version }}
+        package-manager-cache: false
+
+    # Compute a version-independent dependency key so version-only bumps do not
+    # invalidate the node_modules cache across runners. Canonicalize the parsed
+    # manifests after stripping the root package version, and include this
+    # action's cache contract and the postinstall helper verbatim.
+    - name: Compute version-independent dependency cache key
+      id: dep-key
+      if: inputs.cache == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        digest="$(node -e '
+          const crypto = require("node:crypto");
+          const fs = require("node:fs");
+          const canonical = (value) => {
+            if (Array.isArray(value)) return value.map(canonical);
+            if (value && typeof value === "object") {
+              const out = {};
+              for (const key of Object.keys(value).sort()) {
+                out[key] = canonical(value[key]);
+              }
+              return out;
+            }
+            return value;
+          };
+          const hash = crypto.createHash("sha256");
+          const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+          delete lock.version;
+          if (lock.packages && lock.packages[""]) {
+            delete lock.packages[""].version;
+          }
+          hash.update("package-lock.json\0");
+          hash.update(JSON.stringify(canonical(lock)));
+          hash.update("\0");
+          const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+          delete pkg.version;
+          hash.update("package.json\0");
+          hash.update(JSON.stringify(canonical(pkg)));
+          hash.update("\0");
+          for (const file of [
+            ".github/actions/install-dependencies/action.yml",
+            "scripts/ensure-node-pty-helper.mjs",
+          ]) {
+            hash.update(`${file}\0`);
+            hash.update(fs.readFileSync(file));
+            hash.update("\0");
+          }
+          process.stdout.write(hash.digest("hex"));
+        ')"
+        printf 'hash=%s\n' "$digest" >> "$GITHUB_OUTPUT"
 
     # A partially restored dependency tree is worse than no cache at all, so
-    # this deliberately offers no fallback key. The key covers the lockfile,
-    # package and lock manifests, the postinstall helper, this action's own
-    # cache contract, the runner OS and architecture, and the resolved Node.js
-    # version. Postinstall rebuilds native modules against the pinned Electron
-    # ABI for one specific architecture. Electron itself downloads its binary
-    # lazily on first require, so that payload is excluded and left to the
-    # explicit end-to-end preparation step outside Playwright's hook deadline.
+    # this deliberately offers no fallback key. The key covers the lockfile and
+    # package manifest (minus root package version), the postinstall helper,
+    # this action's own cache contract, the runner OS and architecture, and the
+    # resolved Node.js version. Postinstall rebuilds native modules against the
+    # pinned Electron ABI for one specific architecture. Electron itself
+    # downloads its binary lazily on first require, so that payload is excluded
+    # and left to the explicit end-to-end preparation step outside Playwright's
+    # hook deadline.
     - name: Restore resolved dependency tree
       id: dependencies
       if: inputs.cache == 'true'
@@ -59,12 +107,12 @@ runs:
         path: |
           node_modules
           !node_modules/electron/dist
-        key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'package.json', '.github/actions/install-dependencies/action.yml', 'scripts/ensure-node-pty-helper.mjs') }}
+        key: node-modules-v2-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ steps.dep-key.outputs.hash }}
 
     - name: Install locked dependencies
       if: steps.dependencies.outputs.cache-hit != 'true'
       shell: bash
-      run: npm ci ${{ inputs.npm-ci-arguments }}
+      run: npm ci
 
     # The cached tree already contains the postinstall result, so npm ci is
     # skipped. Re-run only the node-pty helper: it is idempotent, costs
@@ -76,23 +124,36 @@ runs:
       run: node scripts/ensure-node-pty-helper.mjs
 
     - name: Locate Electron download caches
-      id: electron-downloads
-      if: inputs.electron-downloads == 'true'
+      id: electron-versions
+      if: inputs.electron-binary == 'true' || inputs.electron-builder-cache == 'true'
       shell: bash
       env:
         DOWNLOAD_ROOT: ${{ runner.temp }}/electron-downloads
+        ENABLE_ELECTRON_BINARY: ${{ inputs.electron-binary }}
+        ENABLE_ELECTRON_BUILDER_CACHE: ${{ inputs.electron-builder-cache }}
       run: |
         set -euo pipefail
-        {
-          echo "electron_config_cache=$DOWNLOAD_ROOT/electron"
-          echo "ELECTRON_BUILDER_CACHE=$DOWNLOAD_ROOT/electron-builder"
-        } >> "$GITHUB_ENV"
-        versions="$(node -p "['electron', 'app-builder-lib'].map((name) => name + '@' + require(name + '/package.json').version).join('-')")"
-        echo "versions=$versions" >> "$GITHUB_OUTPUT"
+        if [[ "$ENABLE_ELECTRON_BINARY" == "true" ]]; then
+          printf 'electron_config_cache=%s/electron\n' "$DOWNLOAD_ROOT" >> "$GITHUB_ENV"
+          electron_version="$(node -p "'electron@' + require('electron/package.json').version")"
+          printf 'electron=%s\n' "$electron_version" >> "$GITHUB_OUTPUT"
+        fi
+        if [[ "$ENABLE_ELECTRON_BUILDER_CACHE" == "true" ]]; then
+          printf 'ELECTRON_BUILDER_CACHE=%s/electron-builder\n' "$DOWNLOAD_ROOT" >> "$GITHUB_ENV"
+          builder_version="$(node -p "'app-builder-lib@' + require('app-builder-lib/package.json').version")"
+          printf 'builder=%s\n' "$builder_version" >> "$GITHUB_OUTPUT"
+        fi
 
-    - name: Restore Electron download caches
-      if: inputs.electron-downloads == 'true' && inputs.cache == 'true'
+    - name: Restore Electron binary cache
+      if: inputs.electron-binary == 'true' && inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ runner.temp }}/electron-downloads
-        key: electron-downloads-${{ runner.os }}-${{ runner.arch }}-${{ steps.electron-downloads.outputs.versions }}
+        path: ${{ runner.temp }}/electron-downloads/electron
+        key: electron-binary-${{ runner.os }}-${{ runner.arch }}-${{ steps.electron-versions.outputs.electron }}
+
+    - name: Restore electron-builder download cache
+      if: inputs.electron-builder-cache == 'true' && inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/electron-downloads/electron-builder
+        key: electron-builder-cache-${{ runner.os }}-${{ runner.arch }}-${{ steps.electron-versions.outputs.builder }}

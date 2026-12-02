@@ -9,6 +9,7 @@ import {
   closeRightPanelSurface,
   EMPTY_RIGHT_PANEL_STATE,
   hideRightPanel,
+  legacyRightPanelState,
   moveRightPanelSurface,
   openRightPanelSurface,
   parseRightPanelState,
@@ -129,6 +130,13 @@ describe("right panel persistence", () => {
     }))).toEqual(withSurfaces(["terminal", "files"], "terminal"));
     expect(parseRightPanelState("{broken")).toBeNull();
     expect(parseRightPanelState(null)).toBeNull();
+  });
+
+  it("migrates the single-tool layout, dropping Environment", () => {
+    expect(legacyRightPanelState("files", true)).toEqual(withSurfaces(["files"], "files"));
+    expect(legacyRightPanelState("terminal", true)).toEqual(withSurfaces(["terminal"], "terminal"));
+    expect(legacyRightPanelState("environment", true)).toEqual(withSurfaces([], null, true));
+    expect(legacyRightPanelState("files", false)).toEqual(withSurfaces(["files"], "files", false));
   });
 });
 

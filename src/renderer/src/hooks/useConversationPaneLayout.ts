@@ -9,7 +9,7 @@ import {
 
 import {
   activeRightPanelSurface,
-  EMPTY_RIGHT_PANEL_STATE,
+  legacyRightPanelState,
   parseRightPanelState,
   serializeRightPanelState,
   type RightPanelState,
@@ -49,9 +49,18 @@ interface PersistedPanePanelState {
 function storedPanePanelState(
   key: string,
   panelStorageKey: string,
+  legacyToolStorageKey: string,
+  legacyOpenStorageKey: string,
 ): PersistedPanePanelState {
   const stored = parseRightPanelState(layoutStorage.getItem(panelStorageKey));
-  return { key, panel: stored ?? EMPTY_RIGHT_PANEL_STATE };
+  if (stored) return { key, panel: stored };
+  return {
+    key,
+    panel: legacyRightPanelState(
+      layoutStorage.getItem(legacyToolStorageKey),
+      layoutStorage.getItem(legacyOpenStorageKey) === "true",
+    ),
+  };
 }
 
 /**
@@ -64,12 +73,24 @@ export function useConversationPaneLayout(
 ): ConversationPaneLayout {
   const ownerKey = conversationId ?? "empty";
   const panelStorageKey = `inertia:layout:split-pane-panel:${ownerKey}:v1`;
+  const legacyToolStorageKey = `inertia:layout:split-pane-tool:${ownerKey}:v1`;
+  const legacyOpenStorageKey = `inertia:layout:split-pane-open:${ownerKey}:v1`;
   const heightStorageKey = `inertia:layout:split-pane-height:${ownerKey}:v1`;
   const [persistedPanelState, setPersistedPanelState] = useState(() =>
-    storedPanePanelState(ownerKey, panelStorageKey));
+    storedPanePanelState(
+      ownerKey,
+      panelStorageKey,
+      legacyToolStorageKey,
+      legacyOpenStorageKey,
+    ));
   const panelState = persistedPanelState.key === ownerKey
     ? persistedPanelState.panel
-    : storedPanePanelState(ownerKey, panelStorageKey).panel;
+    : storedPanePanelState(
+      ownerKey,
+      panelStorageKey,
+      legacyToolStorageKey,
+      legacyOpenStorageKey,
+    ).panel;
   const activeTool = activeRightPanelSurface(panelState);
   const workspaceBodyRef = useRef<HTMLDivElement>(null);
   const [height, setHeight] = usePersistedSize(
@@ -80,9 +101,16 @@ export function useConversationPaneLayout(
 
   useEffect(() => {
     if (persistedPanelState.key !== ownerKey) {
-      setPersistedPanelState(storedPanePanelState(ownerKey, panelStorageKey));
+      setPersistedPanelState(storedPanePanelState(
+        ownerKey,
+        panelStorageKey,
+        legacyToolStorageKey,
+        legacyOpenStorageKey,
+      ));
     }
   }, [
+    legacyOpenStorageKey,
+    legacyToolStorageKey,
     ownerKey,
     panelStorageKey,
     persistedPanelState.key,
@@ -94,12 +122,17 @@ export function useConversationPaneLayout(
     setPersistedPanelState((current) => {
       const owned = current.key === ownerKey
         ? current.panel
-        : storedPanePanelState(ownerKey, panelStorageKey).panel;
+        : storedPanePanelState(
+          ownerKey,
+          panelStorageKey,
+          legacyToolStorageKey,
+          legacyOpenStorageKey,
+        ).panel;
       const next = update(owned);
       layoutStorage.setItem(panelStorageKey, serializeRightPanelState(next));
       return { key: ownerKey, panel: next };
     });
-  }, [ownerKey, panelStorageKey]);
+  }, [legacyOpenStorageKey, legacyToolStorageKey, ownerKey, panelStorageKey]);
 
   const panelActions = useMemo(() => createRightPanelActions(updatePanel), [updatePanel]);
   const terminalDock = useTerminalDock(

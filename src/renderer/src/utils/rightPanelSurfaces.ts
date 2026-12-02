@@ -278,6 +278,16 @@ export function serializeRightPanelState(state: RightPanelState): string {
   });
 }
 
+export function legacyRightPanelState(
+  tool: string | null,
+  open: boolean,
+): RightPanelState {
+  if (!isRightPanelSurface(tool)) {
+    return { isOpen: open, surfaces: [], activeSurfaceId: null };
+  }
+  return { isOpen: open, surfaces: [tool], activeSurfaceId: tool };
+}
+
 export type RightPanelPresentation = "inline" | "sheet";
 
 export function rightPanelPresentation(input: {

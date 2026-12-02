@@ -194,6 +194,9 @@ export class TurnProviderEventProjector {
         break;
       }
       case "status":
+        if (event.executedModel) {
+          this.options.store.turnLedgerRepository.recordExecutedModel(active.turn.id, event.executedModel);
+        }
         if (
           (event.status === "starting"
             && this.options.transition(active, "starting", event.providerState, observer))

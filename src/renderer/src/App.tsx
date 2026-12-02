@@ -1,5 +1,6 @@
 import { CursorSdkContext } from "./components/cursor-sdk/CursorSdkContext";
 import { layoutStorage } from "./utils/layoutStorage";
+import { openLineageAware } from "./utils/openLineageAware";
 import { UsageLimitsProvider } from "./components/usage-limits-context";
 import { WorkingIndicatorProvider } from "./components/working-indicator/WorkingIndicatorContext";
 import { TimelineRuntimeProviders } from "./components/response-timeline/TimelineRuntimeProviders";
@@ -655,7 +656,7 @@ export default function App(): React.JSX.Element {
       if (!targetProject || (activity.conversationId && !targetConversation)) {
         return false;
       }
-      if (targetConversation) selectConversation(targetConversation);
+      if (targetConversation) openLineageAware(targetConversation, connection.snapshot, selectConversation);
       else selectProject(targetProject);
       setView("workspace");
       setSidebarOpen(false);
@@ -876,7 +877,7 @@ export default function App(): React.JSX.Element {
       openConversation: (conversationId: string) => {
         const target = connection.snapshot?.conversations.find(({ id }) => id === conversationId);
         if (!target || target.archivedAt !== null) return false;
-        selectConversation(target);
+        if (!openLineageAware(target, connection.snapshot, selectConversation)) return false;
         setView("workspace");
         return true;
       },

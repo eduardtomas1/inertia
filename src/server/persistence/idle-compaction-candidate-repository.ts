@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 
 import type { PromptCacheFacts } from "../../shared/compact-on-return";
 import { PROMPT_CACHE_FACT_SOURCES } from "../../shared/compact-on-return";
+import { listedConversationSql } from "./conversation-lineage";
 
 const MAX_CANDIDATES = 64;
 
@@ -29,6 +30,7 @@ export class IdleCompactionCandidateRepository {
       FROM thread_usage AS usage
       JOIN conversations ON conversations.id = usage.conversation_id
       WHERE conversations.archived_at IS NULL
+        AND ${listedConversationSql()}
         AND conversations.settled_at IS NULL
         AND conversations.provider_id = 'claude'
         AND usage.used_tokens >= @minimumTokens

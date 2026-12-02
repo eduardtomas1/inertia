@@ -8,6 +8,7 @@ import type {
   ProviderInfo,
   RuntimeMutationEvent,
 } from "../../shared/contracts";
+import { KIMI_CLAUDE_BUILTIN_PROFILE_ID } from "../../shared/claude-backend-profiles";
 import type { ModelSelection } from "../../shared/model-routing";
 import type { RuntimeStore } from "../database";
 import type { AgentThreadMutationTool } from "../persistence/agent-thread-management-repository";
@@ -16,6 +17,11 @@ import type {
   ProviderHostToolCall,
   ProviderHostToolResult,
 } from "../provider/contracts";
+import {
+  codexSupportsDeferLoading,
+  SUBAGENT_WITHHELD_TOOLS,
+  SUBAGENT_WITHHOLDING,
+} from "../provider/host-tool-exposure";
 import type { ProviderTerminalResumeRegistry } from "../provider/terminal-resume";
 import type { ProviderManager } from "../providers";
 import type { BackendProfileController } from "./backends/backend-profile-controller";
@@ -35,7 +41,7 @@ import type { routeSchema } from "./agent-thread-schemas";
 import {
   AGENT_THREAD_TOOL_DEFINITIONS,
   archiveSchema,
-  inspectSchema,
+  stopSchema,
 } from "./agent-thread-tool-definitions";
 import { MODEL_LIST_TOOL_NAME, listAcceptedModelRoutes } from "./agent-model-routes";
 import { invalidHostToolArguments } from "./host-tool-argument-errors";
@@ -58,6 +64,7 @@ import {
   CAD_ACCESS_DISABLED,
   createInertiaHarnessCapabilities,
   inertiaCapabilityOfferForProject,
+  type OrchestrationInstructionOptions,
 } from "./inertia-harness-capabilities";
 import { CachedThreadToolRegistrations } from "./thread-tool-registrations";
 import { HTML_RENDER_TOOL_NAME } from "../../shared/html-render";
@@ -231,7 +238,7 @@ export class AgentThreadManager {
   }
 
   capabilityOfferForTurn(
-    conversation: Pick<Conversation, "projectId">,
+    conversation: Pick<Conversation, "projectId"> & Partial<Pick<Conversation, "relationshipToParent" | "providerId" | "modelSelection">>,
   ): TurnCapabilityOffer {
     const offer = this.currentOffer(conversation);
     return { instructions: this.capabilities.instructions(offer), offer };
@@ -248,10 +255,44 @@ export class AgentThreadManager {
     return this.capabilities.bridgeFor(source, offer);
   }
 
-  private currentOffer(conversation: Pick<Conversation, "projectId">): HarnessCapabilityTurnOffer {
+  private currentOffer(
+    conversation: Pick<Conversation, "projectId"> & Partial<Pick<Conversation, "relationshipToParent" | "providerId" | "modelSelection">>,
+  ): HarnessCapabilityTurnOffer {
+    const subagent = conversation.relationshipToParent === "subagent";
+    const orchestration = this.orchestrationOptions(conversation, subagent);
     return inertiaCapabilityOfferForProject(
       this.dependencies.store.project(conversation.projectId).preferences,
+      { subagent, ...(orchestration ? { orchestration } : {}) },
     );
+  }
+
+  private orchestrationOptions(
+    conversation: Partial<Pick<Conversation, "providerId" | "modelSelection">>,
+    subagent: boolean,
+  ): OrchestrationInstructionOptions | undefined {
+    const harnessId = conversation.modelSelection?.harnessId
+      ?? (conversation.providerId === "claude"
+        ? "claude-agent-sdk"
+        : conversation.providerId === "codex"
+          ? "codex-app-server"
+          : conversation.providerId === "pi"
+            ? "pi-rpc"
+            : conversation.providerId);
+    if (!harnessId) return undefined;
+    const nativeSubagents = harnessId === "claude-agent-sdk" || harnessId === "codex-app-server";
+    let exposure: OrchestrationInstructionOptions["exposure"] = "proxy";
+    if (harnessId === "claude-agent-sdk") {
+      exposure = conversation.modelSelection?.backendProfileId === KIMI_CLAUDE_BUILTIN_PROFILE_ID
+        ? "proxy"
+        : "claude";
+    } else if (harnessId === "codex-app-server") {
+      const codex = this.dependencies.providerInfo().find(({ id }) => id === "codex");
+      const codexVersion = codex?.capabilityContract?.installedVersion ?? codex?.version;
+      exposure = codexSupportsDeferLoading(codexVersion) ? "codex-native" : "proxy";
+    } else if (harnessId === "pi-rpc") {
+      exposure = "codex-native";
+    }
+    return { nativeSubagents, subagent, exposure };
   }
 
   contextOnlyBridgeFor(source: AgentThreadSource): ProviderHostToolBridge {
@@ -302,6 +343,9 @@ export class AgentThreadManager {
     try {
       const current = this.assertSource(source);
       if (call.signal.aborted) return agentThreadFailure("call_cancelled", "The host tool call was cancelled.");
+      if (current.relationshipToParent === "subagent" && SUBAGENT_WITHHELD_TOOLS.has(call.tool)) {
+        return agentThreadFailure(SUBAGENT_WITHHOLDING.code, SUBAGENT_WITHHOLDING.message);
+      }
       if (STORED_CONTENT_TOOLS.has(call.tool) && this.dependencies.agentSecrets?.containsSecret(call.arguments)) {
         return agentThreadFailure("secret_value_not_allowed", SECRET_VALUE_EXPOSURE_MESSAGE);
       }
@@ -428,7 +472,7 @@ export class AgentThreadManager {
             }, approval);
         }
         case "inertia_stop_conversation": {
-          const input = inspectSchema.parse(call.arguments);
+          const input = stopSchema.parse(call.arguments);
           const target = managedTarget(this.dependencies.store, current, input.conversationId);
           const identity = this.dependencies.turns.activeIdentity(target.id);
           if (!identity) throw new Error("The managed chat does not have an exact active turn to stop.");
@@ -565,7 +609,7 @@ export class AgentThreadManager {
     identity: { turnId: string; runId: string },
     operationId: string,
   ): Promise<ProviderHostToolResult> {
-    const input = inspectSchema.parse(args);
+    const input = stopSchema.parse(args);
     const current = this.assertSource(source);
     const target = managedTarget(this.dependencies.store, current, input.conversationId);
     if (signal.aborted) throw new Error("The parent turn ended before stop.");

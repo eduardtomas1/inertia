@@ -156,11 +156,13 @@ export function claudeRunEnvironment(
   environment: NodeJS.ProcessEnv | undefined,
   readOnlyProfile?: ProviderRunInput["readOnlyProfile"],
 ): NodeJS.ProcessEnv {
-  const run = {
+  const source = environment ?? process.env;
+  const run: NodeJS.ProcessEnv = {
     ...CLAUDE_SUBAGENT_LIMITS,
     ...CLAUDE_STARTUP_FAILURE_RESULTS,
     ...CLAUDE_TRANSCRIPT_FLUSH,
-    ...(environment ?? process.env),
+    ...source,
+    ...(source.ENABLE_TOOL_SEARCH === undefined ? { ENABLE_TOOL_SEARCH: "true" } : {}),
     ...CLAUDE_IDENTITY_ENVIRONMENT,
   };
   return readOnlyProfile === "watcher" ? watcherCommandEnvironment(run) : run;

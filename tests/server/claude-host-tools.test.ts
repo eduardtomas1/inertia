@@ -278,5 +278,8 @@ describe("Claude in-process Inertia chat tools", () => {
     expect(withSecrets.config.timeout).toBe(660_000);
 
     expect(claudeRunEnvironment({ MCP_TOOL_TIMEOUT: "30000" }).MCP_TOOL_TIMEOUT).toBe("30000");
+    expect(claudeRunEnvironment({}).ENABLE_TOOL_SEARCH).toBe("true");
+    expect(claudeRunEnvironment({ ENABLE_TOOL_SEARCH: "false" }).ENABLE_TOOL_SEARCH).toBe("false");
+    expect(claudeRunEnvironment({ ENABLE_TOOL_SEARCH: "auto:5" }).ENABLE_TOOL_SEARCH).toBe("auto:5");
   });
 });

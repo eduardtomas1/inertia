@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { listedConversations } from "@shared/conversation-listing";
 import type { SettingsSection } from "../lib/settingsTarget";
 import { createSurfaceLoader, type SurfaceLoader } from "../utils/surfaceLoader";
 import { AgentsSettings } from "./settings/sections/AgentsSettings";
@@ -222,7 +223,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
       onLoadArchived: context.onLoadArchived,
       databaseBackup: context.databaseBackup,
       hasActiveTurns: (context.lifecycleDiagnostics?.ownedResources.turns ?? 0) > 0
-        || context.conversations.some((conversation) => conversation.status === "running"),
+        || listedConversations(context.conversations).some((conversation) => conversation.status === "running"),
       onReportCommand: context.onSaveCommand ?? context.onReportCommand,
       onUpdate: context.onUpdate,
       onUnarchive: context.onUnarchive,

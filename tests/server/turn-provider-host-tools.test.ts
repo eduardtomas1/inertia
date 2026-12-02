@@ -15,7 +15,11 @@ import { defaultProjectPreferences } from "../../src/shared/project-preferences"
 import type { RuntimeStore } from "../../src/server/database";
 import { AgentThreadManager } from "../../src/server/runtime/agent-thread-manager";
 import { WORKSPACE_TOOL_DEFINITIONS } from "../../src/server/runtime/workspace-host-tools";
-import type { ProviderHostToolBridge } from "../../src/server/provider/contracts";
+import {
+  INERTIA_TOOL_CALL,
+  INERTIA_TOOL_SEARCH,
+  type ProviderHostToolBridge,
+} from "../../src/server/provider/contracts";
 import { FULL_HARNESS_CAPABILITY_OFFER } from "../../src/server/runtime/harness-capabilities";
 import { routeUsesTrustedHostBridge } from "../../src/server/runtime/turns/turn-provider-host-tools";
 import {
@@ -32,7 +36,7 @@ afterEach(cleanupTurnControllerTestDirectories);
  * wires it: the offer is snapshotted at prompt assembly and handed back at
  * provider start.
  */
-async function offerRuntime(providerId: "codex" | "claude" = "codex") {
+async function offerRuntime(providerId: "codex" | "claude" = "codex", codexVersion = "0.172.0") {
   let store: RuntimeStore | undefined;
   let manager: AgentThreadManager | undefined;
   const baseProvider = turnControllerTestProviderInfo();
@@ -40,20 +44,25 @@ async function offerRuntime(providerId: "codex" | "claude" = "codex") {
     capabilityOfferForTurn: ({ conversation }) => manager!.capabilityOfferForTurn(conversation),
     hostToolsForTurn: ({ conversation, turn, offer }) =>
       manager!.bridgeFor({ conversation, turn }, offer),
-    ...(providerId === "claude"
+    providerInfo: () => [providerId === "claude"
       ? {
-          providerInfo: () => [{
-            ...baseProvider,
-            id: "claude" as const,
-            label: "Claude",
-            command: "fake-claude",
-            capabilityContract: {
-              ...baseProvider.capabilityContract!,
-              harnessId: "claude-agent-sdk",
-            },
-          }],
+          ...baseProvider,
+          id: "claude" as const,
+          label: "Claude",
+          command: "fake-claude",
+          capabilityContract: {
+            ...baseProvider.capabilityContract!,
+            harnessId: "claude-agent-sdk",
+          },
         }
-      : {}),
+      : {
+          ...baseProvider,
+          version: codexVersion,
+          capabilityContract: {
+            ...baseProvider.capabilityContract!,
+            installedVersion: codexVersion,
+          },
+        }],
   }, providerId === "claude"
     ? { modelSelection: providerNativeModelSelection({ providerId: "claude", modelId: "gpt-test" }) }
     : {});
@@ -61,7 +70,16 @@ async function offerRuntime(providerId: "codex" | "claude" = "codex") {
   manager = new AgentThreadManager({
     store,
     agentBrowser: { perform: vi.fn() },
-    providerInfo: () => [],
+    providerInfo: () => [providerId === "codex"
+      ? {
+          ...baseProvider,
+          version: codexVersion,
+          capabilityContract: {
+            ...baseProvider.capabilityContract!,
+            installedVersion: codexVersion,
+          },
+        }
+      : baseProvider],
     broadcastSnapshot: vi.fn(),
     broadcastConversationShell: vi.fn(),
     broadcast: vi.fn(),
@@ -249,5 +267,24 @@ describe("turn provider host-tool route authority", () => {
         source: "custom",
       },
     })).toBe(false);
+  });
+
+  it("wraps older Codex versions in the deferred proxy instead of emitting deferLoading", async () => {
+    const { runtime } = await offerRuntime("codex", "0.161.0");
+    const queued = runtime.controller.queue({
+      conversationId: runtime.conversationId,
+      content: "Check tools on older Codex.",
+    });
+
+    expect(runtime.controller.start(queued.turn.id)).toBe(true);
+    const names = runtime.provider.callbacks?.hostTools?.definitions.map(({ name }) => name) ?? [];
+    expect(names).toContain(INERTIA_TOOL_SEARCH);
+    expect(names).toContain(INERTIA_TOOL_CALL);
+    expect(names).not.toContain("inertia_create_conversation");
+    expect(runtime.provider.input?.sessionInstruction).toContain("inertia_tool_search");
+
+    runtime.provider.resolve();
+    await flushTurnControllerTestPromises();
+    runtime.store.close();
   });
 });

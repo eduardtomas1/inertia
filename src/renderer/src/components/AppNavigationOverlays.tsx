@@ -3,6 +3,7 @@ import type {
   Conversation,
   Project,
 } from "@shared/contracts";
+import { listedConversations } from "@shared/conversation-listing";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { loadCommandPalette } from "./lazySurfaceLoaders";
@@ -73,7 +74,7 @@ export function AppNavigationOverlays({
   // above the trusted command-palette surface.
   useNativePreviewSuspension(paletteOpen);
   const projects = snapshot?.projects ?? [];
-  const conversations = snapshot?.conversations ?? [];
+  const conversations = listedConversations(snapshot);
   const CommandPalette = useLoadedSurface(loadCommandPalette, paletteOpen);
   return (
     <>

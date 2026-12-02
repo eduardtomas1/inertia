@@ -1,5 +1,6 @@
 import type { RuntimeMutationEvent } from "../../shared/contracts/events";
 import type { ConversationShell, Project, WorkspaceRun } from "../../shared/contracts/app";
+import { isListedConversation } from "../../shared/conversation-listing";
 import { agentRunStateForTurn } from "../../shared/run-state";
 import { isTurnCheckpointUnavailableActivity } from "../../shared/turn-checkpoint";
 import {
@@ -106,9 +107,10 @@ export class MascotStatusPublisher {
     this.projects = new Map(projects.map(({ id, name }) => [id, name]));
     this.seenRuns = new Set(runs.filter(({ status, attentionState }) => status !== "running" && status !== "waiting"
       && attentionState !== "unseen").map(({ id }) => id));
-    const ids = new Set(conversations.map(({ id }) => id));
+    const listed = conversations.filter(isListedConversation);
+    const ids = new Set(listed.map(({ id }) => id));
     for (const id of this.conversations.keys()) if (!ids.has(id)) this.conversations.delete(id);
-    for (const conversation of conversations) this.store(conversation);
+    for (const conversation of listed) this.store(conversation);
     this.emit();
   }
 
@@ -120,6 +122,10 @@ export class MascotStatusPublisher {
 
   update(conversation: ConversationShell): void {
     if (!this.publish) return;
+    if (!isListedConversation(conversation)) {
+      if (this.conversations.delete(conversation.id)) this.emit();
+      return;
+    }
     this.store(conversation);
     this.emit();
   }
@@ -234,6 +240,7 @@ export class MascotStatusPublisher {
   }
 
   private store(conversation: ConversationShell): void {
+    if (!isListedConversation(conversation)) { this.conversations.delete(conversation.id); return; }
     const { projectId } = conversation;
     if (!this.projects.has(projectId)) this.projects.set(projectId, this.projectName?.(projectId) ?? null);
     const turn = conversation.latestTurn;

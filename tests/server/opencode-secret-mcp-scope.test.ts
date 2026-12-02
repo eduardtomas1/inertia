@@ -2,7 +2,12 @@ import type { OpencodeClient } from "@opencode-ai/sdk/v2";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import type { ProviderHostToolBridge } from "../../src/server/provider/contracts";
+import {
+  INERTIA_TOOL_CALL,
+  INERTIA_TOOL_SEARCH,
+  type ProviderHostToolBridge,
+} from "../../src/server/provider/contracts";
+import { withDeferredProxy } from "../../src/server/provider/host-tool-exposure";
 import { createAgentHarnessEmitter, type AgentHarnessStartOptions } from "../../src/server/provider/agent-harness";
 import {
   INERTIA_HOST_MCP_NAME,
@@ -18,7 +23,12 @@ import { AGENT_CONTEXT_TOOL_DEFINITION } from "../../src/server/runtime/agent-co
 import { AGENT_THREAD_TOOL_DEFINITIONS } from "../../src/server/runtime/agent-thread-tool-definitions";
 import { DELEGATION_WAIT_MAX_MS } from "../../src/shared/orchestration-delegation";
 import { DELEGATED_WAIT_CALL_BUDGET_MS } from "../../src/server/runtime/delegation/task-wait";
-import { createOpenCodeHostTools, openCodePermissions, type OpenCodeHostTools } from "../../src/server/provider/opencode-host-tools";
+import {
+  createOpenCodeHostTools,
+  openCodeHostMcpPermissionAllowed,
+  openCodePermissions,
+  type OpenCodeHostTools,
+} from "../../src/server/provider/opencode-host-tools";
 import {
   createOpenCodeInteractionState,
   handleOpenCodeInteractionEvent,
@@ -182,10 +192,71 @@ describe("OpenCode secret request MCP scope", () => {
   });
 
   it("lists only real approval-gated or waiting host tools as long waits, and adds no wait server without them", async () => {
-    const known = new Set([...AGENT_THREAD_TOOL_DEFINITIONS.map(({ name }) => name), AGENT_CONTEXT_TOOL_DEFINITION.name]);
+    const known = new Set([
+      ...AGENT_THREAD_TOOL_DEFINITIONS.map(({ name }) => name),
+      AGENT_CONTEXT_TOOL_DEFINITION.name,
+      INERTIA_TOOL_CALL,
+    ]);
     for (const tool of OPENCODE_WAIT_HOST_TOOLS) expect(known.has(tool), tool).toBe(true);
     const plain = await install(["inertia_list_conversations", "inertia_get_task_status"]);
     expect(plain.added.map(({ name }) => name)).toEqual([INERTIA_HOST_MCP_NAME]);
+  });
+
+  it("routes proxied OpenCode 1 tools across manager, 16-minute waits, and secrets servers", async () => {
+    const proxied = withDeferredProxy(bridge([
+      "inertia_list_models",
+      "inertia_delegate_task",
+      "inertia_get_task_status",
+      "inertia_send_to_user",
+      SECRET_REQUEST_TOOL_NAME,
+      "inertia_create_conversation",
+      "inertia_wait_for_task",
+    ]));
+    const tools = createOpenCodeHostTools({
+      bridge: proxied,
+      conversationId: "conversation",
+      turnId: "turn",
+      cwd: "/project",
+      onApproval: () => undefined,
+      onApprovalResolved: () => undefined,
+    })!;
+    const added: AddedServer[] = [];
+    const client = fakeClient(added, []);
+    installed.push({ tools, client });
+    await tools.install(client, async (_label, operation) => await operation(new AbortController().signal));
+
+    expect(added.map(({ name, config }) => [name, config.timeout])).toEqual([
+      [INERTIA_HOST_MCP_NAME, 30_000],
+      [INERTIA_WAIT_MCP_NAME, OPENCODE_WAIT_MCP_TIMEOUT_MS],
+      [INERTIA_SECRET_MCP_NAME, OPENCODE_SECRET_MCP_TIMEOUT_MS],
+    ]);
+    const [main, waits, secrets] = added as [AddedServer, AddedServer, AddedServer];
+    const listNames = async (server: AddedServer) => ((await rpc(server, { jsonrpc: "2.0", id: 1, method: "tools/list" }))
+      .result as { tools: Array<{ name: string }> }).tools.map(({ name }) => name).sort();
+    expect(await listNames(main)).toEqual([
+      "inertia_get_task_status",
+      "inertia_list_models",
+      "inertia_send_to_user",
+      INERTIA_TOOL_SEARCH,
+    ]);
+    expect(await listNames(waits)).toEqual([
+      "inertia_delegate_task",
+      INERTIA_TOOL_CALL,
+    ]);
+    expect(await listNames(secrets)).toEqual([SECRET_REQUEST_TOOL_NAME]);
+
+    const proxiedCall = await rpc(waits, {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name: INERTIA_TOOL_CALL, arguments: { name: "inertia_create_conversation", arguments: {} } },
+    });
+    expect(proxiedCall).toMatchObject({
+      result: { content: [{ type: "text", text: JSON.stringify({ tool: "inertia_create_conversation" }) }] },
+    });
+    expect(openCodeHostMcpPermissionAllowed(`${INERTIA_WAIT_MCP_NAME}_${INERTIA_TOOL_CALL}`, proxied)).toBe(true);
+    expect(openCodeHostMcpPermissionAllowed(`${INERTIA_HOST_MCP_NAME}_${INERTIA_TOOL_SEARCH}`, proxied)).toBe(true);
+    expect(openCodeHostMcpPermissionAllowed(`${INERTIA_SECRET_MCP_NAME}_${SECRET_REQUEST_TOOL_NAME}`, proxied)).toBe(true);
   });
 
   it("auto-replies once in handleOpenCodeInteractionEvent for active Inertia host and secret MCP permissions only", () => {

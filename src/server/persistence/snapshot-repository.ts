@@ -55,7 +55,7 @@ import type {
 } from "./rows";
 import type { RuntimeStoreSnapshot } from "./types";
 import { CONVERSATION_HAS_HISTORY_SQL } from "./conversation-provider-policy";
-import { CONVERSATION_DELEGATED_PARENT_SQL } from "./conversation-lineage";
+import { listedConversationSql } from "./conversation-lineage";
 import { MAX_CONVERSATION_HISTORY_BYTES, type ConversationHistoryRequest } from "../../shared/conversation-history";
 import {
   conversationStoredBytes,
@@ -101,7 +101,7 @@ import {
   MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT,
 } from "../../shared/archived-delegated-children";
 
-type ConversationShellRow = ConversationRow & { has_history: number; delegated_parent_id?: string | null };
+type ConversationShellRow = ConversationRow & { has_history: number };
 type UsageLimitedTurnRow = AgentTurnRow & { usage_limited: number; failure_kind: string | null };
 const TURN_USAGE_LIMITED_SQL = "EXISTS (SELECT 1 FROM usage_limited_turns WHERE usage_limited_turns.turn_id = agent_turns.id)";
 const TURN_FAILURE_KIND_SQL = "(SELECT failure_kind FROM turn_failure_kinds WHERE turn_failure_kinds.turn_id = agent_turns.id)";
@@ -267,7 +267,7 @@ export class SnapshotRepository {
   }
 
   archivedConversations(request: ArchivedConversationsRequest): ArchivedConversationsPage {
-    const filters: string[] = ["conversations.archived_at IS NOT NULL"];
+    const filters: string[] = ["conversations.archived_at IS NOT NULL", listedConversationSql()];
     const parameters: string[] = [];
     const query = request.query?.trim() ?? "";
     if (query) {
@@ -313,24 +313,14 @@ export class SnapshotRepository {
 
   private archivedDelegatedChildren(activeConversationId: string | null): ArchivedDelegatedChild[] {
     const ids = cachedStatement(this.context.database, `
-      WITH archived AS (
-        SELECT child_conversation_id AS id,
-          (SELECT archived_at FROM conversations WHERE conversations.id = delegated_tasks.child_conversation_id) AS archived_at
-        FROM delegated_tasks
-        GROUP BY child_conversation_id
-        HAVING archived_at IS NOT NULL AND id <> ?
-      ), parented AS (
-        SELECT id, archived_at, (
-          SELECT origin.parent_conversation_id FROM delegated_tasks AS origin
-          WHERE origin.child_conversation_id = archived.id
-          ORDER BY CASE origin.kind WHEN 'original' THEN 0 ELSE 1 END, origin.created_at ASC, origin.task_id ASC
-          LIMIT 1
-        ) AS parent_id
-        FROM archived
-      ), ranked AS (
+      WITH ranked AS (
         SELECT id, archived_at,
-          ROW_NUMBER() OVER (PARTITION BY parent_id ORDER BY archived_at DESC, id ASC) AS parent_rank
-        FROM parented
+          ROW_NUMBER() OVER (PARTITION BY parent_conversation_id ORDER BY archived_at DESC, id ASC) AS parent_rank
+        FROM conversations
+        WHERE parent_conversation_id IS NOT NULL
+          AND relationship_to_parent = 'subagent'
+          AND archived_at IS NOT NULL
+          AND id <> ?
       )
       SELECT id FROM ranked
       WHERE parent_rank <= ?
@@ -345,14 +335,14 @@ export class SnapshotRepository {
 
   private archivedConversationCount(): number {
     return (cachedStatement(this.context.database,
-      "SELECT COUNT(*) AS count FROM conversations WHERE archived_at IS NOT NULL",
+      `SELECT COUNT(*) AS count FROM conversations WHERE archived_at IS NOT NULL AND ${listedConversationSql()}`,
     ).get() as { count: number }).count;
   }
 
   private referencedArchivedConversations(activeConversationId: string | null): ArchivedConversationRef[] {
     return (cachedStatement(this.context.database, `
       SELECT id, project_id, title, provider_id, archived_at FROM conversations
-      WHERE archived_at IS NOT NULL AND id <> ? AND (
+      WHERE archived_at IS NOT NULL AND ${listedConversationSql()} AND id <> ? AND (
         EXISTS (SELECT 1 FROM saved_answers WHERE saved_answers.conversation_id = conversations.id)
         OR EXISTS (SELECT 1 FROM todos WHERE todos.conversation_id = conversations.id OR todos.source_conversation_id = conversations.id)
         OR EXISTS (SELECT 1 FROM watcher_links WHERE watcher_links.watcher_conversation_id = conversations.id)
@@ -383,8 +373,7 @@ export class SnapshotRepository {
         .map((row) => [row.conversation_id, latestTurnSummaryFromRow(row)] as const),
     );
     return (cachedStatement(this.context.database, `
-      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history,
-        ${CONVERSATION_DELEGATED_PARENT_SQL} AS delegated_parent_id
+      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
       FROM conversations WHERE ${where} ORDER BY updated_at DESC, id ASC
     `).all(...parameters) as ConversationShellRow[]).map((row) =>
       conversationShellFromRow(row, latestTurns.get(row.id) ?? null));
@@ -399,8 +388,7 @@ export class SnapshotRepository {
 
   conversationShell(conversationId: string): ConversationShell | null {
     const row = cachedStatement(this.context.database, `
-      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history,
-        ${CONVERSATION_DELEGATED_PARENT_SQL} AS delegated_parent_id
+      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
       FROM conversations WHERE id = ?
     `).get(conversationId) as ConversationShellRow | undefined;
     if (!row) return null;

@@ -8,6 +8,7 @@ import {
   validateDailyWorkRange,
 } from "../daily-work";
 import { agentTurnFromRow } from "./codecs";
+import { listedConversationSql } from "./conversation-lineage";
 import type { AgentTurnRow } from "./rows";
 import { SystemSuspendRepository } from "./system-suspend-repository";
 
@@ -49,7 +50,7 @@ export class DailyWorkRepository {
         conversations.provider_id, conversations.created_at
       FROM conversations
       JOIN projects ON projects.id = conversations.project_id
-      WHERE (
+      WHERE ${listedConversationSql()} AND ((
         conversations.created_at >= @fromInclusive
         AND conversations.created_at < @toExclusive
       ) OR EXISTS (
@@ -68,13 +69,15 @@ export class DailyWorkRepository {
               AND agent_turns.requested_at < @toExclusive
             )
           )
-      )
+      ))
       ORDER BY conversations.id ASC
     `).all(parameters) as DailyWorkConversationRow[];
     const turns = this.database.prepare(`
       SELECT agent_turns.*
       FROM agent_turns
-      WHERE agent_turns.association = 'authoritative'
+      JOIN conversations ON conversations.id = agent_turns.conversation_id
+      WHERE ${listedConversationSql()}
+        AND agent_turns.association = 'authoritative'
         AND agent_turns.origin IS NULL
         AND (
           (

@@ -27,6 +27,7 @@ export interface ReopenContext {
 
 const hosts = new Map<string, PanelTabHost[]>();
 let pending: ClosedPanelTab | null = null;
+let pendingFromReopen = false;
 
 function isClosedPanelTab(value: unknown): value is ClosedPanelTab {
   const entry = value as Partial<ClosedPanelTab> | null;
@@ -66,11 +67,23 @@ export function registerPanelTabHost(conversationId: string, host: PanelTabHost)
   };
 }
 
+export function openPanelTabSurface(conversationId: string, surface: WorkspacePanelSurface): void {
+  const host = hosts.get(conversationId)?.[0];
+  if (host) {
+    host.open(surface);
+    return;
+  }
+  pending = { conversationId, surface };
+  pendingFromReopen = false;
+}
+
 export function takePendingReopen(conversationId: string): WorkspacePanelSurface | null {
   if (pending?.conversationId !== conversationId) return null;
   const entry = pending;
+  const fromReopen = pendingFromReopen;
   pending = null;
-  removeClosedPanelTab(entry);
+  pendingFromReopen = false;
+  if (fromReopen) removeClosedPanelTab(entry);
   return entry.surface;
 }
 
@@ -123,8 +136,10 @@ export async function reopenClosedPanelTab(context: ReopenContext): Promise<bool
         return true;
       }
       pending = entry;
+      pendingFromReopen = true;
       if (!context.navigate(entry.conversationId)) {
         pending = null;
+        pendingFromReopen = false;
         deferClosedPanelTab(entry);
         return false;
       }

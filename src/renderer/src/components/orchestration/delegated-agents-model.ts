@@ -1,5 +1,5 @@
 import type { ArchivedDelegatedChild, ConversationShell } from "@shared/contracts";
-import type { ConversationDelegation, DelegatedTaskSummary } from "@shared/orchestration-delegation";
+import type { ConversationDelegation, DelegatedTaskSummary, DelegatedWorkState } from "@shared/orchestration-delegation";
 import { fastModeProviderValue } from "@shared/model-routing";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import type { DelegatedAgentRow, DelegatedAgentStatus } from "./delegated-agents-contract";
@@ -27,6 +27,8 @@ export interface NativeAgentRowInfo {
 
 export interface DelegatedAgentEntry extends DelegatedAgentRow {
   native?: NativeAgentRowInfo;
+  taskId?: string | null;
+  workState?: DelegatedWorkState | null;
   archived: boolean;
   waitingFor: DelegatedAgentWaitingFor | null;
   turnId: string | null;
@@ -70,7 +72,14 @@ export function delegatedAgentWaitingFor(
   return null;
 }
 
-export function delegatedAgentStatus(shell: Pick<DelegatedAgentShell, "latestTurn" | "pendingApproval" | "pendingInput" | "status">): DelegatedAgentStatus {
+export function delegatedAgentStatus(
+  shell: Pick<DelegatedAgentShell, "latestTurn" | "pendingApproval" | "pendingInput" | "status">,
+  task?: Pick<DelegatedTaskSummary, "status" | "workState" | "needsAction"> | null,
+): DelegatedAgentStatus {
+  if (task && task.status === "running" && (task.workState === "working" || task.workState === "waiting_for_children")) {
+    if (task.needsAction || shell.pendingApproval || shell.pendingInput) return "waiting";
+    return "running";
+  }
   const turn = shell.latestTurn;
   if (!turn) return shell.pendingApproval || shell.pendingInput ? "waiting" : THREAD_STATUS[shell.status ?? "idle"] ?? "idle";
   if (isAgentTurnTerminalStatus(turn.status)) {
@@ -99,10 +108,15 @@ function fastMode(shell: DelegatedAgentShell): boolean {
   return Boolean(selection && fastModeProviderValue(selection));
 }
 
-export function delegatedAgentRow(shell: DelegatedAgentShell): DelegatedAgentEntry {
+export function delegatedAgentRow(
+  shell: DelegatedAgentShell,
+  task?: Pick<DelegatedTaskSummary, "taskId" | "status" | "workState" | "needsAction"> | null,
+): DelegatedAgentEntry {
   const turn = shell.latestTurn;
+  const status = delegatedAgentStatus(shell, task);
   return {
     childConversationId: shell.id,
+    ...(task ? { taskId: task.taskId, workState: task.workState } : {}),
     archived: false,
     waitingFor: delegatedAgentWaitingFor(shell),
     turnId: turn?.id ?? null,
@@ -113,10 +127,10 @@ export function delegatedAgentRow(shell: DelegatedAgentShell): DelegatedAgentEnt
     title: shell.title,
     providerId: turn?.providerId ?? shell.providerId,
     modelLabel: modelLabel(shell),
-    status: delegatedAgentStatus(shell),
+    status,
     createdAt: shell.createdAt,
     startedAt: turn?.startedAt ?? null,
-    completedAt: turn && isAgentTurnTerminalStatus(turn.status) ? turn.completedAt : null,
+    completedAt: !isActiveDelegatedAgent(status) && turn && isAgentTurnTerminalStatus(turn.status) ? turn.completedAt : null,
   };
 }
 
@@ -158,13 +172,24 @@ export function archivedDelegatedAgentRow(child: ArchivedDelegatedChild): Delega
   };
 }
 
+function unresolvedTasksByChild(delegation: ConversationDelegation | undefined): Map<string, DelegatedTaskSummary> {
+  const byChild = new Map<string, DelegatedTaskSummary>();
+  for (const task of delegation?.asParent?.tasks ?? []) {
+    if (task.status !== "running" && task.workState !== "working" && task.workState !== "waiting_for_children") continue;
+    if (!byChild.has(task.childConversationId)) byChild.set(task.childConversationId, task);
+  }
+  return byChild;
+}
+
 export function delegatedAgentGroups(
   conversations: readonly DelegatedAgentShell[],
   conversationId: string,
   archivedChildren: readonly ArchivedDelegatedChild[] = [],
   nativeRows: readonly DelegatedAgentEntry[] = [],
+  delegation?: ConversationDelegation,
 ): DelegatedAgentGroups {
   const rows: DelegatedAgentEntry[] = [...nativeRows];
+  const unresolvedTasks = unresolvedTasksByChild(delegation);
   const listed = new Set<string>();
   let parentId: string | null = null;
   let parentTitle: string | null = null;
@@ -172,7 +197,7 @@ export function delegatedAgentGroups(
     if (shell.id === conversationId) parentId = shell.delegatedFrom?.parentConversationId ?? null;
     else if (shell.delegatedFrom?.parentConversationId === conversationId) {
       listed.add(shell.id);
-      rows.push(delegatedAgentRow(shell));
+      rows.push(delegatedAgentRow(shell, unresolvedTasks.get(shell.id)));
     }
   }
   for (const child of archivedChildren) {

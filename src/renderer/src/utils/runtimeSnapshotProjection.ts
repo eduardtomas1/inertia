@@ -7,6 +7,7 @@ import {
   archivedDelegatedChildFromShell,
   boundArchivedDelegatedChildren,
 } from "@shared/archived-delegated-children";
+import { isListedConversation } from "@shared/conversation-listing";
 import { EN_COLLATOR, compareTimestampsAsc } from "./fastCompare";
 import { structurallyEqual } from "./structuralEquality";
 
@@ -87,9 +88,10 @@ export function applyConversationShellEvent(
     && conversationId !== shell.activeConversationId;
   let snapshot = withArchivedDelegatedChild(shell, event.conversation, archived);
   const refs = snapshot.archivedConversationRefs ?? [];
+  const listed = isListedConversation(event.conversation);
   if (archived || refs.some(({ id }) => id === conversationId)) {
     const { id, projectId, title, providerId, archivedAt } = event.conversation;
-    const nextRefs = archived
+    const nextRefs = archived && listed
       ? [...refs.filter((ref) => ref.id !== id), { id, projectId, title, providerId, archivedAt: archivedAt! }]
       : refs.filter((ref) => ref.id !== id);
     snapshot = { ...snapshot, archivedConversationRefs: nextRefs };

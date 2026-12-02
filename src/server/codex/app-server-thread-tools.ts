@@ -2,9 +2,11 @@ import type {
   ProviderHostToolBridge,
   ProviderHostToolDefinition,
 } from "../provider/contracts";
+import { isDeferredProxyBridge } from "../provider/host-tool-exposure";
 import {
   harnessCapabilityPacksOf,
   harnessCapabilityThreadRegistrationsOf,
+  harnessCapabilityWithheldToolNamesOf,
   registeredOnThreadStart,
 } from "../runtime/harness-capabilities";
 import {
@@ -25,20 +27,19 @@ function registrationsOf(bridge: ProviderHostToolBridge | undefined): ThreadTool
   return (bridge && harnessCapabilityThreadRegistrationsOf(bridge)) ?? unscopedRegistrations;
 }
 
-/**
- * The dynamic tools a new Codex thread registers: every capability pack,
- * offered or withheld, so that turning a project setting back on later does not
- * leave the thread without tools its instructions describe. A withheld pack's
- * calls answer its withholding reason. A pack registered only when offered is
- * left out while withheld.
- */
 export function codexThreadStartTools(
   bridge: ProviderHostToolBridge,
 ): readonly ProviderHostToolDefinition[] {
+  if (isDeferredProxyBridge(bridge)) return bridge.definitions;
   const packs = harnessCapabilityPacksOf(bridge);
-  return packs
-    ? packs.filter(registeredOnThreadStart).flatMap(({ definitions }) => definitions)
-    : bridge.definitions;
+  if (!packs) return bridge.definitions;
+  const withheldToolNames = harnessCapabilityWithheldToolNamesOf(bridge);
+  const definitions = packs
+    .filter(registeredOnThreadStart)
+    .flatMap(({ definitions: packDefinitions }) => packDefinitions);
+  return withheldToolNames && withheldToolNames.size > 0
+    ? definitions.filter(({ name }) => !withheldToolNames.has(name))
+    : definitions;
 }
 
 /**

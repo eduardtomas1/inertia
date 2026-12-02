@@ -218,7 +218,10 @@ function DelegatedTaskRow({
   const detailId = useId();
   const tone = delegatedTaskTone(task);
   const word = delegatedTaskStatusWord(task);
-  const detail = delegatedTaskRowDetail(task);
+  const baseDetail = delegatedTaskRowDetail(task);
+  const detail = task.status === "running" && task.workState === "waiting_for_children"
+    ? [word, baseDetail].filter(Boolean).join(" · ")
+    : baseDetail;
   const content = (
     <>
       <SubagentAvatar providerId={task.route.providerId} status={{ tone, word }} />

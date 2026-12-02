@@ -4,333 +4,229 @@
   "tools": {
     "inertia_cad_status": {
       "claude": 457,
-      "codex": 353,
-      "cursorKimi": 457,
-      "opencode": 457
+      "codex": 373
     },
     "inertia_cad_guide": {
       "claude": 511,
-      "codex": 407,
-      "cursorKimi": 511,
-      "opencode": 511
+      "codex": 427
     },
     "inertia_cad_setup": {
       "claude": 453,
-      "codex": 348,
-      "cursorKimi": 453,
-      "opencode": 453
+      "codex": 368
     },
     "inertia_cad_get_selection": {
       "claude": 623,
-      "codex": 519,
-      "cursorKimi": 623,
-      "opencode": 623
+      "codex": 539
     },
     "inertia_cad_query_objects": {
       "claude": 2244,
-      "codex": 2140,
-      "cursorKimi": 2244,
-      "opencode": 2244
+      "codex": 2160
     },
     "inertia_cad_document_info": {
       "claude": 955,
-      "codex": 851,
-      "cursorKimi": 955,
-      "opencode": 955
+      "codex": 871
     },
     "inertia_cad_capture_view": {
       "claude": 978,
-      "codex": 874,
-      "cursorKimi": 978,
-      "opencode": 978
+      "codex": 894
     },
     "inertia_cad_preview_changes": {
       "claude": 12351,
-      "codex": 12247,
-      "cursorKimi": 12351,
-      "opencode": 12351
+      "codex": 12267
     },
     "inertia_cad_apply_changes": {
       "claude": 748,
-      "codex": 644,
-      "cursorKimi": 749,
-      "opencode": 748
+      "codex": 664
     },
     "inertia_cad_export": {
       "claude": 1781,
-      "codex": 1675,
-      "cursorKimi": 1781,
-      "opencode": 1781
+      "codex": 1695
     },
     "inertia_cad_save_copy": {
       "claude": 830,
-      "codex": 724,
-      "cursorKimi": 830,
-      "opencode": 830
+      "codex": 744
     },
     "inertia_browser_navigate": {
       "claude": 873,
-      "codex": 768,
-      "cursorKimi": 874,
-      "opencode": 873
+      "codex": 788
     },
     "inertia_browser_snapshot": {
       "claude": 527,
-      "codex": 423,
-      "cursorKimi": 527,
-      "opencode": 527
+      "codex": 443
     },
     "inertia_browser_click": {
       "claude": 1019,
-      "codex": 914,
-      "cursorKimi": 1020,
-      "opencode": 1019
+      "codex": 934
     },
     "inertia_browser_type": {
       "claude": 811,
-      "codex": 706,
-      "cursorKimi": 812,
-      "opencode": 811
+      "codex": 726
     },
     "inertia_browser_press": {
       "claude": 955,
-      "codex": 850,
-      "cursorKimi": 956,
-      "opencode": 955
+      "codex": 870
     },
     "inertia_browser_scroll": {
       "claude": 887,
-      "codex": 781,
-      "cursorKimi": 887,
-      "opencode": 887
+      "codex": 801
     },
     "inertia_browser_wait_for": {
       "claude": 1228,
-      "codex": 1124,
-      "cursorKimi": 1228,
-      "opencode": 1228
+      "codex": 1144
     },
     "inertia_browser_screenshot": {
       "claude": 495,
-      "codex": 391,
-      "cursorKimi": 495,
-      "opencode": 495
+      "codex": 411
     },
     "inertia_browser_resize": {
       "claude": 1180,
-      "codex": 1075,
-      "cursorKimi": 1181,
-      "opencode": 1180
+      "codex": 1095
     },
     "inertia_browser_hover": {
       "claude": 590,
-      "codex": 485,
-      "cursorKimi": 591,
-      "opencode": 590
+      "codex": 505
     },
     "inertia_browser_select": {
       "claude": 793,
-      "codex": 688,
-      "cursorKimi": 794,
-      "opencode": 793
+      "codex": 708
     },
     "inertia_browser_drag": {
       "claude": 660,
-      "codex": 555,
-      "cursorKimi": 661,
-      "opencode": 660
+      "codex": 575
     },
     "inertia_browser_logs": {
       "claude": 477,
-      "codex": 373,
-      "cursorKimi": 477,
-      "opencode": 477
+      "codex": 393
     },
     "inertia_browser_tabs": {
       "claude": 359,
-      "codex": 255,
-      "cursorKimi": 359,
-      "opencode": 359
+      "codex": 275
     },
     "inertia_browser_open_tab": {
       "claude": 554,
-      "codex": 449,
-      "cursorKimi": 555,
-      "opencode": 554
+      "codex": 469
     },
     "inertia_browser_select_tab": {
       "claude": 530,
-      "codex": 424,
-      "cursorKimi": 530,
-      "opencode": 530
+      "codex": 444
     },
     "inertia_browser_close_tab": {
       "claude": 518,
-      "codex": 413,
-      "cursorKimi": 519,
-      "opencode": 518
-    },
-    "inertia_fork_history": {
-      "claude": 586,
-      "codex": 482,
-      "cursorKimi": 586,
-      "opencode": 586
-    },
-    "inertia_list_conversations": {
-      "claude": 515,
-      "codex": 411,
-      "cursorKimi": 515,
-      "opencode": 515
-    },
-    "inertia_inspect_conversation": {
-      "claude": 410,
-      "codex": 306,
-      "cursorKimi": 410,
-      "opencode": 410
-    },
-    "inertia_request_context": {
-      "claude": 986,
-      "codex": 882,
-      "cursorKimi": 986,
-      "opencode": 986
+      "codex": 433
     },
     "inertia_list_models": {
-      "claude": 608,
-      "codex": 504,
-      "cursorKimi": 608,
-      "opencode": 608
-    },
-    "inertia_create_conversation": {
-      "claude": 1603,
-      "codex": 1497,
-      "cursorKimi": 1603,
-      "opencode": 1603
-    },
-    "inertia_send_message": {
-      "claude": 796,
-      "codex": 690,
-      "cursorKimi": 796,
-      "opencode": 796
-    },
-    "inertia_queue": {
-      "claude": 963,
-      "codex": 857,
-      "cursorKimi": 963,
-      "opencode": 963
-    },
-    "inertia_get_conversation_status": {
-      "claude": 480,
-      "codex": 376,
-      "cursorKimi": 480,
-      "opencode": 480
-    },
-    "inertia_wait_for_conversation": {
-      "claude": 684,
-      "codex": 580,
-      "cursorKimi": 684,
-      "opencode": 684
-    },
-    "inertia_answer_question": {
-      "claude": 920,
-      "codex": 814,
-      "cursorKimi": 920,
-      "opencode": 920
-    },
-    "inertia_get_latest_result": {
-      "claude": 482,
-      "codex": 378,
-      "cursorKimi": 482,
-      "opencode": 482
-    },
-    "inertia_stop_conversation": {
-      "claude": 414,
-      "codex": 308,
-      "cursorKimi": 414,
-      "opencode": 414
-    },
-    "inertia_archive_conversation": {
-      "claude": 484,
-      "codex": 378,
-      "cursorKimi": 484,
-      "opencode": 484
+      "claude": 810,
+      "codex": 668,
+      "cursorKimi": 772,
+      "opencode": 772
     },
     "inertia_delegate_task": {
-      "claude": 2062,
-      "codex": 1956,
-      "cursorKimi": 2062,
-      "opencode": 2062
+      "claude": 2127,
+      "codex": 1983,
+      "cursorKimi": 2089,
+      "opencode": 2089
     },
     "inertia_get_task_status": {
-      "claude": 421,
+      "claude": 459,
       "codex": 317,
       "cursorKimi": 421,
       "opencode": 421
     },
+    "inertia_fork_history": {
+      "claude": 586,
+      "codex": 502
+    },
+    "inertia_list_conversations": {
+      "claude": 515,
+      "codex": 431
+    },
+    "inertia_inspect_conversation": {
+      "claude": 410,
+      "codex": 326
+    },
+    "inertia_request_context": {
+      "claude": 986,
+      "codex": 902
+    },
+    "inertia_create_conversation": {
+      "claude": 1443,
+      "codex": 1357
+    },
+    "inertia_send_message": {
+      "claude": 862,
+      "codex": 776
+    },
+    "inertia_queue": {
+      "claude": 963,
+      "codex": 877
+    },
+    "inertia_get_conversation_status": {
+      "claude": 480,
+      "codex": 396
+    },
+    "inertia_wait_for_conversation": {
+      "claude": 870,
+      "codex": 786
+    },
+    "inertia_answer_question": {
+      "claude": 920,
+      "codex": 834
+    },
+    "inertia_get_latest_result": {
+      "claude": 482,
+      "codex": 398
+    },
+    "inertia_stop_conversation": {
+      "claude": 480,
+      "codex": 394
+    },
+    "inertia_archive_conversation": {
+      "claude": 484,
+      "codex": 398
+    },
     "inertia_wait_for_task": {
       "claude": 492,
-      "codex": 388,
-      "cursorKimi": 492,
-      "opencode": 492
+      "codex": 408
     },
     "inertia_cancel_task": {
       "claude": 599,
-      "codex": 494,
-      "cursorKimi": 600,
-      "opencode": 599
+      "codex": 514
     },
     "inertia_fork_conversation": {
       "claude": 836,
-      "codex": 730,
-      "cursorKimi": 836,
-      "opencode": 836
+      "codex": 750
     },
     "inertia_merge_back_fork": {
       "claude": 530,
-      "codex": 424,
-      "cursorKimi": 530,
-      "opencode": 530
+      "codex": 444
     },
     "inertia_configure_conversation": {
       "claude": 1177,
-      "codex": 1071,
-      "cursorKimi": 1177,
-      "opencode": 1177
+      "codex": 1091
     },
     "inertia_search_messages": {
       "claude": 673,
-      "codex": 569,
-      "cursorKimi": 673,
-      "opencode": 673
+      "codex": 589
     },
     "inertia_read_conversation": {
       "claude": 587,
-      "codex": 483,
-      "cursorKimi": 587,
-      "opencode": 587
+      "codex": 503
     },
     "inertia_list_scheduled_tasks": {
       "claude": 452,
-      "codex": 348,
-      "cursorKimi": 452,
-      "opencode": 452
+      "codex": 368
     },
     "inertia_schedule_task": {
       "claude": 1713,
-      "codex": 1607,
-      "cursorKimi": 1713,
-      "opencode": 1713
+      "codex": 1627
     },
     "inertia_delete_scheduled_task": {
       "claude": 413,
-      "codex": 308,
-      "cursorKimi": 414,
-      "opencode": 413
+      "codex": 328
     },
     "inertia_run_scheduled_task_now": {
       "claude": 493,
-      "codex": 387,
-      "cursorKimi": 493,
-      "opencode": 493
+      "codex": 407
     },
     "inertia_request_secret": {
       "claude": 1428,
@@ -340,9 +236,7 @@
     },
     "inertia_render_html": {
       "claude": 1508,
-      "codex": 1403,
-      "cursorKimi": 1508,
-      "opencode": 1508
+      "codex": 1423
     },
     "inertia_send_to_user": {
       "claude": 699,
@@ -352,76 +246,75 @@
     },
     "inertia_git_status": {
       "claude": 491,
-      "codex": 387,
-      "cursorKimi": 491,
-      "opencode": 491
+      "codex": 407
     },
     "inertia_turn_diff": {
       "claude": 776,
-      "codex": 672,
-      "cursorKimi": 776,
-      "opencode": 776
+      "codex": 692
     },
     "inertia_read_plan": {
       "claude": 396,
-      "codex": 292,
-      "cursorKimi": 396,
-      "opencode": 396
+      "codex": 312
     },
     "inertia_read_goal": {
       "claude": 425,
-      "codex": 321,
-      "cursorKimi": 425,
-      "opencode": 425
+      "codex": 341
     },
     "inertia_list_tasks": {
       "claude": 563,
-      "codex": 459,
-      "cursorKimi": 563,
-      "opencode": 563
+      "codex": 479
     },
     "inertia_project_actions": {
       "claude": 469,
-      "codex": 365,
-      "cursorKimi": 469,
-      "opencode": 469
+      "codex": 385
     },
     "inertia_pull_request_status": {
       "claude": 474,
-      "codex": 370,
-      "cursorKimi": 474,
-      "opencode": 474
+      "codex": 390
+    },
+    "inertia_tool_search": {
+      "cursorKimi": 464,
+      "opencode": 464
+    },
+    "inertia_tool_call": {
+      "cursorKimi": 425,
+      "opencode": 425
     }
   },
   "instructions": {
     "inertia-cad": 433,
     "inertia-frontend-workbench": 541,
-    "inertia-orchestration": 1465,
+    "inertia-orchestration": 1344,
     "inertia-secrets": 318,
     "inertia-workspace": 509,
+    "inertia-orchestration:subagent": 1284,
     "mcp-initialize:claude": 0,
     "mcp-initialize:http": 0
   },
   "totals": {
     "claude": {
-      "withBrowser": 42897,
-      "withoutBrowser": 29900,
-      "withCad": 65261
+      "withBrowser": 8235,
+      "withoutBrowser": 7694,
+      "withCad": 8668,
+      "subagent": 8175
     },
     "codex": {
-      "withBrowser": 37162,
-      "withoutBrowser": 25947,
-      "withCad": 58377
+      "withBrowser": 7521,
+      "withoutBrowser": 6980,
+      "withCad": 7954,
+      "subagent": 7461
     },
     "cursorKimi": {
-      "withBrowser": 42833,
-      "withoutBrowser": 29826,
-      "withCad": 65198
+      "withBrowser": 8934,
+      "withoutBrowser": 8393,
+      "withCad": 9367,
+      "subagent": 8874
     },
     "opencode": {
-      "withBrowser": 42821,
-      "withoutBrowser": 29824,
-      "withCad": 65185
+      "withBrowser": 8934,
+      "withoutBrowser": 8393,
+      "withCad": 9367,
+      "subagent": 8874
     }
   }
 }

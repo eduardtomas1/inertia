@@ -421,11 +421,12 @@ describe("delegated task core", () => {
       expect(fixture.runtime.store.conversationDetail(fixture.parentId)!.delegation!.asParent!.tasks[0]!.needsAction)
         .toBeUndefined();
       expect(decorated().needsAction).toBeNull();
-      inputs.set("task-question", question(childId, childTurn));
-      expect(decorated().needsAction).toEqual({ kind: "question", turnId: childTurn.id });
+      const q = question(childId, childTurn);
+      inputs.set("task-question", q);
+      expect(decorated().needsAction).toEqual({ kind: "question", turnId: childTurn.id, requestId: q.id, agentAnswerable: true });
       expect(conversationDelegationSchema.parse(decorateDelegationNeedsAction(fixture.delegation, interactions,
         fixture.runtime.store.conversationDetail(fixture.parentId)!.delegation)).asParent!.tasks[0]!.needsAction)
-        .toEqual({ kind: "question", turnId: childTurn.id });
+        .toEqual({ kind: "question", turnId: childTurn.id, requestId: q.id, agentAnswerable: true });
       inputs.clear();
 
       await fixture.finish(childTurn, { text: "Answer" });

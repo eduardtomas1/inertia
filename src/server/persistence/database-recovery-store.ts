@@ -29,6 +29,7 @@ import {
 } from "./database-recovery-import";
 import type { ConversationRow, MessageRow, ProjectRow } from "./rows";
 import { MESSAGE_PROJECTION_COLUMNS } from "./stream-text-storage";
+import type { NewConversationOptions } from "./types";
 
 type RecoveryProject = DatabaseRecoveryExport["projects"][number];
 type RecoveryConversation = RecoveryProject["conversations"][number];
@@ -61,6 +62,7 @@ export interface DatabaseRecoveryImportWriters {
   createConversation(
     projectId: string,
     conversation: RecoveryConversation,
+    lineage?: NewConversationOptions["lineage"],
   ): string;
   createMessage(
     id: string,
@@ -68,6 +70,66 @@ export interface DatabaseRecoveryImportWriters {
     message: RecoveryMessage,
     attachments?: ChatAttachment[],
   ): void;
+}
+
+interface RecoveryImportConversationEntry {
+  readonly projectIndex: number;
+  readonly conversationIndex: number;
+  readonly projectId: string;
+  readonly conversation: RecoveryConversation;
+}
+
+function orderedRecoveryConversations(
+  entries: readonly RecoveryImportConversationEntry[],
+): Array<RecoveryImportConversationEntry & { readonly parentExportId: string | null }> {
+  const byExportId = new Map<string, RecoveryImportConversationEntry>();
+  const duplicateIds = new Set<string>();
+  for (const entry of entries) {
+    const exportId = "id" in entry.conversation ? entry.conversation.id : undefined;
+    if (!exportId) continue;
+    if (byExportId.has(exportId)) duplicateIds.add(exportId);
+    else byExportId.set(exportId, entry);
+  }
+  for (const duplicateId of duplicateIds) byExportId.delete(duplicateId);
+
+  const resolvedDepth = new Map<RecoveryImportConversationEntry, { depth: number; parentExportId: string | null }>();
+  const visiting = new Set<RecoveryImportConversationEntry>();
+
+  const resolveEntry = (
+    entry: RecoveryImportConversationEntry,
+  ): { depth: number; parentExportId: string | null } => {
+    const cached = resolvedDepth.get(entry);
+    if (cached) return cached;
+    const relationship = "relationshipToParent" in entry.conversation
+      ? entry.conversation.relationshipToParent
+      : undefined;
+    const parentId = "parentConversationId" in entry.conversation
+      ? entry.conversation.parentConversationId
+      : undefined;
+    const parentEntry = relationship === "subagent" && parentId
+      ? byExportId.get(parentId)
+      : undefined;
+    if (!parentEntry || parentEntry === entry || visiting.has(parentEntry)) {
+      const topLevel = { depth: 0, parentExportId: null };
+      resolvedDepth.set(entry, topLevel);
+      return topLevel;
+    }
+    visiting.add(entry);
+    const parentInfo = resolveEntry(parentEntry);
+    visiting.delete(entry);
+    const info = { depth: parentInfo.depth + 1, parentExportId: parentId! };
+    resolvedDepth.set(entry, info);
+    return info;
+  };
+
+  return entries
+    .map((entry) => ({ entry, ...resolveEntry(entry) }))
+    .sort((left, right) => (
+      left.depth - right.depth
+      || left.entry.projectIndex - right.entry.projectIndex
+      || left.entry.conversationIndex - right.entry.conversationIndex
+    ))
+    .map(({ entry, parentExportId }) => ({ ...entry, parentExportId }));
 }
 
 const RECOVERY_MESSAGE_ORDINAL_HEX_DIGITS = 5;
@@ -248,21 +310,24 @@ export function snapshotRecoveryExportData(
       ...(scratch ? { workspaceKind: "scratch" as const } : {}),
       conversations: (conversationsByProject.get(project.id) ?? [])
         .map((conversation, conversationIndex) => {
-          account({
+          const exportedConversationHeader = {
+            id: conversation.id,
             title: conversation.title,
             providerId: conversation.providerId,
             model: conversation.model,
             reasoningEffort: conversation.reasoningEffort,
             interactionMode: conversation.interactionMode,
             accessMode: conversation.accessMode,
-          });
+            ...(conversation.parentConversationId !== null
+              ? { parentConversationId: conversation.parentConversationId }
+              : {}),
+            ...(conversation.relationshipToParent !== null
+              ? { relationshipToParent: conversation.relationshipToParent }
+              : {}),
+          };
+          account(exportedConversationHeader);
           return {
-            title: conversation.title,
-            providerId: conversation.providerId,
-            model: conversation.model,
-            reasoningEffort: conversation.reasoningEffort,
-            interactionMode: conversation.interactionMode,
-            accessMode: conversation.accessMode,
+            ...exportedConversationHeader,
             messages: (messagesByConversation.get(conversation.id) ?? [])
               .map((message, ordinal) => {
                 for (const attachment of message.attachments) {
@@ -393,6 +458,7 @@ export async function importPreparedDatabaseRecovery(options: {
       let conversationCount = 0;
       let messageCount = 0;
       let placeholderIndex = 0;
+      const conversationEntries: RecoveryImportConversationEntry[] = [];
       for (const [projectIndex, importedProject] of recovery.projects.entries()) {
         const scratch = importedProject.workspaceKind === "scratch";
         const projectId = scratch
@@ -403,29 +469,47 @@ export async function importPreparedDatabaseRecovery(options: {
           ));
         if (!scratch) createdProjectIds.push(projectId);
         for (const [conversationIndex, importedConversation] of importedProject.conversations.entries()) {
-          const conversationId = writers.createConversation(
+          conversationEntries.push({
+            projectIndex,
+            conversationIndex,
             projectId,
-            importedConversation,
+            conversation: importedConversation,
+          });
+        }
+      }
+      const importedIdByExportId = new Map<string, string>();
+      for (const entry of orderedRecoveryConversations(conversationEntries)) {
+        const mappedParentId = entry.parentExportId
+          ? importedIdByExportId.get(entry.parentExportId)
+          : undefined;
+        const lineage = mappedParentId
+          ? { parentConversationId: mappedParentId, relationshipToParent: "subagent" as const }
+          : undefined;
+        const conversationId = writers.createConversation(
+          entry.projectId,
+          entry.conversation,
+          lineage,
+        );
+        const exportId = "id" in entry.conversation ? entry.conversation.id : undefined;
+        if (exportId) importedIdByExportId.set(exportId, conversationId);
+        createdConversationIds.push(conversationId);
+        conversationCount += 1;
+        const messageIdPrefix = randomUUID().slice(
+          0,
+          -RECOVERY_MESSAGE_ORDINAL_HEX_DIGITS,
+        );
+        for (const importedMessage of entry.conversation.messages) {
+          const messageAttachments = attachmentsByMessageKey?.get(
+            `${entry.projectIndex}:${entry.conversationIndex}:${importedMessage.ordinal}`,
           );
-          createdConversationIds.push(conversationId);
-          conversationCount += 1;
-          const messageIdPrefix = randomUUID().slice(
-            0,
-            -RECOVERY_MESSAGE_ORDINAL_HEX_DIGITS,
+          writers.createMessage(
+            recoveryMessageId(messageIdPrefix, importedMessage.ordinal),
+            conversationId,
+            importedMessage,
+            messageAttachments,
           );
-          for (const importedMessage of importedConversation.messages) {
-            const messageAttachments = attachmentsByMessageKey?.get(
-              `${projectIndex}:${conversationIndex}:${importedMessage.ordinal}`,
-            );
-            writers.createMessage(
-              recoveryMessageId(messageIdPrefix, importedMessage.ordinal),
-              conversationId,
-              importedMessage,
-              messageAttachments,
-            );
-            messageCount += 1;
-            importOptions.operations?.afterMessageCreate?.();
-          }
+          messageCount += 1;
+          importOptions.operations?.afterMessageCreate?.();
         }
       }
       database.prepare(`

@@ -462,14 +462,12 @@ export function conversationDetailFromRow(
 }
 
 export function conversationShellFromRow(
-  row: ConversationRow & { has_history: number; delegated_parent_id?: string | null },
+  row: ConversationRow & { has_history: number },
   latestTurn: AgentTurn | ConversationLatestTurnSummary | null,
   latestTurnUsageLimited = false,
 ): ConversationShell {
   const conversation = projectedConversation(conversationFromRow(row));
-  const delegatedParentId = row.relationship_to_parent === "subagent" && row.parent_conversation_id
-    ? row.parent_conversation_id
-    : row.delegated_parent_id;
+  const delegatedParentId = row.relationship_to_parent === "subagent" ? row.parent_conversation_id : null;
   return {
     id: conversation.id,
     projectId: conversation.projectId,

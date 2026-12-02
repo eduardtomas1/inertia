@@ -18,6 +18,8 @@ import type {
   WorkspaceRun,
 } from "@shared/contracts";
 import { MAC_BRAND_SAFE_INSET } from "@shared/window-chrome";
+import { subagentDescendantCount } from "@shared/conversation-ancestry";
+import { openLineageAware } from "../utils/openLineageAware";
 import type { ProjectAppearancePatch } from "@shared/project-preferences";
 
 import type { useAppUpdate } from "../app-update";
@@ -265,10 +267,12 @@ export function conversationLinkedTask(
 }
 
 export function conversationDeletionPrompt(
-  thread: Pick<Conversation, "title" | "projectId" | "worktreePath">,
+  thread: Pick<Conversation, "title" | "projectId" | "worktreePath"> & { id?: string },
   snapshot: AppSnapshot | null,
 ): string {
-  const prompt = `Delete “${thread.title}”? This cannot be undone.`;
+  const agents = thread.id && snapshot ? subagentDescendantCount(thread.id, snapshot) : 0;
+  const target = agents > 0 ? `“${thread.title}” and its ${agents} ${agents === 1 ? "agent" : "agents"}` : `“${thread.title}”`;
+  const prompt = `Delete ${target}? This cannot be undone.`;
   const scratch = snapshot?.projects.some(({ id, workspaceKind }) => (
     id === thread.projectId && workspaceKind === "scratch"
   ));
@@ -563,7 +567,7 @@ export const AppLayout = memo(function AppLayout({
         setActionError("This chat is no longer available.");
         return;
       }
-      actions.selectConversation(target);
+      openLineageAware(target, connection.snapshot, actions.selectConversation);
       setView("workspace");
       requestTimelineFocus({ conversationId, turnId });
     },
@@ -572,7 +576,7 @@ export const AppLayout = memo(function AppLayout({
     activate: (thread: Conversation) => {
       setDailyWorkOpen(false);
       activateNotificationConversation(thread, {
-        selectConversation: actions.selectConversation,
+        selectConversation: (item) => openLineageAware(item, connection.snapshot, actions.selectConversation),
         showWorkspace: () => setView("workspace"),
         closeSidebar: () => setSidebarOpen(false),
         closePalette: () => setPaletteOpen(false),
@@ -1093,7 +1097,7 @@ export const AppLayout = memo(function AppLayout({
               );
               if (!selected) return;
               setDailyWorkOpen(false);
-              actions.selectConversation(selected);
+              openLineageAware(selected, connection.snapshot, actions.selectConversation);
               setView("workspace");
               setSidebarOpen(false);
             }}

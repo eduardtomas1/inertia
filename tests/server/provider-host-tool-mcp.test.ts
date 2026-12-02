@@ -17,6 +17,11 @@ import {
   acpPromptForHostMcp,
   openCodeHostMcpConfig,
 } from "../../src/server/provider/host-tool-mcp-config";
+import {
+  annotateExposure,
+  PROXY_EXPOSURE_INSTRUCTION,
+  withDeferredProxy,
+} from "../../src/server/provider/host-tool-exposure";
 import { assembleTurnRequest } from "../../src/server/runtime/turns/request-context";
 import { ProviderHostToolRuntime } from "../../src/server/provider/host-tool-runtime";
 import type { AgentApprovalRequest } from "../../src/server/provider/interactions";
@@ -279,12 +284,48 @@ describe("provider host-tool MCP transport", () => {
       expect(acpPromptForHostMcp(withChat, offered, [], "chat-7")).toBe(assembled([interruption]));
       expect(acpPromptForHostMcp(withChat, offered, [], "chat-8")).toBe(assembled([chatLine, interruption]));
       expect(acpPromptForHostMcp(withChat, offered, server, "chat-7")).toBe(withChat);
-      // A same-labelled entry with different text is not the bridge's own.
       const changed = assembled([{ ...orchestration, text: "Coordinate chats. And more." }]);
       expect(acpPromptForHostMcp(changed, offered, [])).toBe(changed);
+
+      const proxied = withDeferredProxy(offered);
+      const withProxyLine = acpPromptForHostMcp(prompt, proxied, server);
+      expect(withProxyLine).toContain(PROXY_EXPOSURE_INSTRUCTION);
+      expect(acpPromptForHostMcp(withProxyLine, proxied, server)).toBe(withProxyLine);
+      expect(acpPromptForHostMcp(prompt, proxied, [])).toBe(assembled([interruption]));
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
+  });
+
+  it("emits inertia/exposure metadata on tools/list only when requested", async () => {
+    const owner = new ProviderHostToolRuntime({
+      bridge: annotateExposure(bridge()),
+      conversationId: "conversation-parent",
+      turnId: "turn-parent",
+      cwd: "/project",
+      onApproval: () => undefined,
+      onApprovalResolved: () => undefined,
+    });
+    const session = createProviderHostToolMcpSession(owner);
+    sessions.push(session);
+    const connection = await session.start();
+    const call = async (params: Record<string, unknown>) => await (await fetch(connection.url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${connection.bearerToken}`,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: JSON.stringify(params), method: "tools/list", params }),
+    })).json() as { result: { tools: Array<Record<string, unknown>> } };
+
+    const plain = await call({});
+    expect(plain.result.tools.every((tool) => !("_meta" in tool))).toBe(true);
+    const withMeta = await call({ includeExposureMeta: true });
+    expect(withMeta.result.tools.map((tool) => [tool.name, tool._meta])).toEqual([
+      ["inertia_list_conversations", { "inertia/exposure": "deferred" }],
+      ["inertia_create_conversation", { "inertia/exposure": "deferred" }],
+    ]);
   });
 
   it("authenticates one run and publishes bounded read/mutation annotations", async () => {

@@ -54,19 +54,30 @@ describe("delegated conversation lineage projection", () => {
     } finally { fixture.close(); }
   });
 
-  it("lists a child again once its delegate operation failed or was interrupted before the task was recorded", async () => {
+  it("keeps a delegated child unlisted when its operation fails, is interrupted, or recovers on restart", async () => {
     const fixture = await createDelegationFixture();
     try {
       const source = fixture.queue(fixture.parentId, "Delegate");
       for (const status of ["failed", "interrupted"] as const) {
-        const childId = fixture.conversation(`Orphan after ${status}`);
+        const childId = fixture.conversation(`Subagent after ${status}`, {
+          lineage: { parentConversationId: fixture.parentId, relationshipToParent: "subagent" },
+        });
         const childTurn = fixture.queue(childId, "Work");
         const operationId = fixture.operation(source, childId, "inertia_delegate_task", childTurn);
         expect(isListedConversation(batchShell(fixture, childId)!)).toBe(false);
         fixture.database.prepare("UPDATE agent_thread_operations SET status = ? WHERE id = ?").run(status, operationId);
-        expect(lineage(fixture, childId)).toBeNull();
-        expect(isListedConversation(batchShell(fixture, childId)!)).toBe(true);
+        expect(lineage(fixture, childId)).toEqual({ parentConversationId: fixture.parentId });
+        expect(batchShell(fixture, childId)?.relationshipToParent).toBe("subagent");
+        expect(isListedConversation(batchShell(fixture, childId)!)).toBe(false);
       }
+      const restartChildId = fixture.conversation("Subagent across restart", {
+        lineage: { parentConversationId: fixture.parentId, relationshipToParent: "subagent" },
+      });
+      const restartTurn = fixture.queue(restartChildId, "Work");
+      fixture.operation(source, restartChildId, "inertia_delegate_task", restartTurn);
+      fixture.runtime.store.agentThreadManagement.recoverInterrupted();
+      expect(lineage(fixture, restartChildId)).toEqual({ parentConversationId: fixture.parentId });
+      expect(isListedConversation(batchShell(fixture, restartChildId)!)).toBe(false);
     } finally { fixture.close(); }
   });
 
@@ -92,7 +103,7 @@ describe("delegated conversation lineage projection", () => {
     } finally { fixture.close(); }
   });
 
-  it("keeps a child unlisted when its parent is archived and lists it again when its parent is deleted", async () => {
+  it("keeps a child unlisted when its parent is archived and stays unlisted as an orphan if the parent row is deleted directly", async () => {
     const fixture = await createDelegationFixture();
     try {
       const parent = fixture.conversation("Disposable parent");
@@ -103,13 +114,15 @@ describe("delegated conversation lineage projection", () => {
       expect(lineage(fixture, childId)).toEqual({ parentConversationId: parent });
       fixture.runtime.store.archiveConversation(parent, false);
       fixture.runtime.store.deleteConversation(parent);
-      expect(fixture.runtime.store.conversationShell(childId)).not.toBeNull();
+      const orphanShell = batchShell(fixture, childId)!;
+      expect(orphanShell).not.toBeNull();
+      expect(orphanShell.relationshipToParent).toBe("subagent");
       expect(lineage(fixture, childId)).toBeNull();
-      expect(isListedConversation(batchShell(fixture, childId)!)).toBe(true);
+      expect(isListedConversation(orphanShell)).toBe(false);
     } finally { fixture.close(); }
   });
 
-  it("hides the child from the moment its delegate operation names it and re-publishes it once the task row commits", async () => {
+  it("hides the child from the very first shell event before any delegated_tasks row exists", async () => {
     const fixture = await createDelegationFixture();
     const published: (ConversationShell | null)[] = [];
     const events: RuntimeMutationEvent[] = [];
@@ -123,14 +136,25 @@ describe("delegated conversation lineage projection", () => {
     });
     try {
       const source = fixture.queue(fixture.parentId, "Delegate");
-      const childId = fixture.conversation("Created before its task");
+      const childId = fixture.conversation("Created before its task", {
+        lineage: { parentConversationId: fixture.parentId, relationshipToParent: "subagent" },
+      });
+      const initialShell = fixture.runtime.store.conversationShell(childId)!;
+      expect(initialShell.relationshipToParent).toBe("subagent");
+      expect(initialShell.delegatedFrom).toEqual({ parentConversationId: fixture.parentId });
+      expect(isListedConversation(initialShell)).toBe(false);
+      expect(parseServerEvent({ type: "conversation.shell.updated", conversation: initialShell, runs: [] })).toMatchObject({
+        conversation: {
+          id: childId,
+          relationshipToParent: "subagent",
+          delegatedFrom: { parentConversationId: fixture.parentId },
+        },
+      });
       fixture.database.prepare(`INSERT INTO agent_managed_conversations (child_conversation_id, source_conversation_id,
         source_turn_id, source_run_id, root_conversation_id, source_harness_id, depth, created_at)
         VALUES (?, ?, ?, ?, ?, 'codex-app-server', 1, ?)`)
         .run(childId, fixture.parentId, source.id, source.runId, fixture.parentId, new Date().toISOString());
       const childTurn = fixture.queue(childId, "Work");
-      expect(lineage(fixture, childId)).toBeNull();
-      expect(isListedConversation(batchShell(fixture, childId)!)).toBe(true);
       const operationId = fixture.operation(source, childId, "inertia_delegate_task", childTurn);
       expect(lineage(fixture, childId)).toEqual({ parentConversationId: fixture.parentId });
       expect(isListedConversation(batchShell(fixture, childId)!)).toBe(false);
@@ -140,8 +164,8 @@ describe("delegated conversation lineage projection", () => {
         title: "Investigate", role: null,
         route: { providerId: "codex", harnessId: "codex-app-server", modelId: "gpt-test", reasoningEffort: "high" },
         accessMode: "supervised", interactionMode: "build", workspace: "project", completionWake: "always" });
-      expect(published.map((shell) => [shell?.id, shell?.delegatedFrom])).toEqual([
-        [childId, { parentConversationId: fixture.parentId }],
+      expect(published.map((shell) => [shell?.id, shell?.delegatedFrom, shell?.relationshipToParent])).toEqual([
+        [childId, { parentConversationId: fixture.parentId }, "subagent"],
       ]);
       expect(events.filter(({ type }) => type === "conversation.detail.invalidated")).toHaveLength(2);
     } finally {

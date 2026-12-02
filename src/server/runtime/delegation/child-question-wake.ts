@@ -105,6 +105,7 @@ export type ChildQuestionWakeSkipReason =
   | "not-answerable"
   | "unmanaged"
   | "parent-unavailable"
+  | "parent-waiting"
   | "automatic-wakes-off"
   | "duplicate"
   | "stale";
@@ -165,12 +166,19 @@ export function formatChildQuestionWakePrompt(
  * by `(childId, requestId)`; and drops wakes silently if the child settles or
  * the question is answered/withdrawn before delivery.
  */
+const coordinatorsByStore = new WeakMap<object, ChildQuestionWakeCoordinator>();
+
+export function childQuestionWakeCoordinatorForStore(store: object): ChildQuestionWakeCoordinator | undefined {
+  return coordinatorsByStore.get(store);
+}
+
 export class ChildQuestionWakeCoordinator {
   readonly #woken = new Set<string>();
   readonly #now: () => string;
 
   constructor(private readonly dependencies: ChildQuestionWakeDependencies) {
     this.#now = dependencies.now ?? (() => new Date().toISOString());
+    coordinatorsByStore.set(dependencies.store, this);
   }
 
   hasWoken(childConversationId: string, requestId: string): boolean {
@@ -210,6 +218,20 @@ export class ChildQuestionWakeCoordinator {
     const parent = this.readActiveParent(managed.sourceConversationId);
     if (!parent) {
       return { kind: "skipped", reason: "parent-unavailable" };
+    }
+
+    const unresolved = this.dependencies.store.orchestration.delegation.reads.unresolvedTaskForChild(request.conversationId);
+    if (
+      unresolved
+      && unresolved.parentConversationId === parent.id
+      && unresolved.completionWake === "settled_only"
+      && unresolved.wakeArmed
+    ) {
+      const activeParentTurnId = this.dependencies.turns.activeIdentity(parent.id)?.turnId
+        ?? this.dependencies.store.orchestration.delegation.reads.activeTurnId(parent.id);
+      if (activeParentTurnId === unresolved.sourceTurnId) {
+        return { kind: "skipped", reason: "parent-waiting" };
+      }
     }
 
     const initialLive = this.readLiveChildRequest(request);
@@ -302,6 +324,23 @@ export class ChildQuestionWakeCoordinator {
       requestId: request.id,
       itemId,
     };
+  }
+
+  async onParentTurnSettled(parentConversationId: string): Promise<ChildQuestionWakeOutcome[]> {
+    const childIds = new Set(
+      this.dependencies.store.orchestration.delegation
+        .tasksForParent(parentConversationId)
+        .filter((task) => task.status === "running")
+        .map((task) => task.childConversationId),
+    );
+    if (childIds.size === 0) return [];
+    const outcomes: ChildQuestionWakeOutcome[] = [];
+    for (const request of this.dependencies.pendingInputs.values()) {
+      if (!childIds.has(request.conversationId)) continue;
+      if (!agentAnswerable(request)) continue;
+      outcomes.push(await this.onChildQuestion(request));
+    }
+    return outcomes;
   }
 
   isWakeLive(

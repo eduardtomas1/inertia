@@ -109,6 +109,17 @@ export function projectDelegationEvent(event: DelegationEvent, envelope: Orchest
         return write({ ...task, wakeArmed: false,
           delivery: dispose ? { ...task.delivery, state: "disposed" } : task.delivery }, envelope);
       });
+    case "delegation.task-cancel-requested": {
+      const task = readTask(read, envelope, event.payload.taskId);
+      if (task.result !== null) return [];
+      return [write({
+        ...task,
+        cancelRequestedRunId: event.payload.runId ?? task.cancelRequestedRunId ?? null,
+        cancelRequestedAt: event.payload.runId !== null
+          ? envelope.createdAt
+          : (task.cancelRequestedAt ?? envelope.createdAt),
+      }, envelope)];
+    }
     case "delegation.mailbox-changed": {
       const previousRow = read(DELEGATION_MAILBOX_PROJECTION, envelope.threadId);
       const previous = previousRow ? delegationMailboxSchema.parse(previousRow.value) : null;

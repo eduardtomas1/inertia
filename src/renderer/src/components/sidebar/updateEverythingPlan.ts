@@ -5,6 +5,7 @@ import type {
   ProviderMaintenanceStatus,
 } from "@shared/contracts";
 import type { AppUpdateStatus } from "@shared/desktop";
+import { listedConversations } from "@shared/conversation-listing";
 import { PROVIDER_MAINTENANCE_PROVIDER_IDS } from "@shared/provider-maintenance";
 import { agentRunStateForTurn, agentTurnStatusForRunState, isAgentRunTerminalState } from "@shared/run-state";
 import { pendingReleaseCount } from "./appUpdatePresentation";
@@ -70,7 +71,7 @@ export function updateEverythingPlan({ snapshot, statuses, operations, appStatus
   const providerIds = new Set(candidates.map(({ providerId }) => providerId));
   let runningChats = 0;
   let continuingChats = 0;
-  for (const conversation of snapshot?.conversations ?? []) {
+  for (const conversation of listedConversations(snapshot)) {
     const turn = conversation.latestTurn;
     if (!turn || (!restarts && !providerIds.has(turn.providerId))) continue;
     const state = agentRunStateForTurn(turn);

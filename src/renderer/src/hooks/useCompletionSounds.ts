@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { AppSnapshot, ConversationShell } from "@shared/contracts";
 import { completionSoundDue, type CompletionSoundSettings } from "@shared/completion-sound";
+import { listedConversations } from "@shared/conversation-listing";
 import { playCompletionSound } from "../utils/completionSoundPlayer";
 import { checkingWatcherIds, threadNotificationKindFor } from "./useThreadNotifications";
 
@@ -23,7 +24,8 @@ export function completionSoundTriggered(
   now = Date.now(),
 ): boolean {
   let due = false;
-  for (const conversation of snapshot.conversations) {
+  const listed = listedConversations(snapshot);
+  for (const conversation of listed) {
     const prior = previous?.get(conversation.id);
     const observedStart = runningSince.get(conversation.id);
     if (conversation.status === "running") {
@@ -37,7 +39,7 @@ export function completionSoundTriggered(
     if (conversation.snoozedUntil && Date.parse(conversation.snoozedUntil) > now) continue;
     if (completionSoundDue(settings, completedTurnDurationMs(conversation, observedStart))) due = true;
   }
-  const known = new Set(snapshot.conversations.map(({ id }) => id));
+  const known = new Set(listed.map(({ id }) => id));
   for (const id of runningSince.keys()) {
     if (!known.has(id)) runningSince.delete(id);
   }
@@ -61,7 +63,7 @@ export function useCompletionSounds(
     if (!snapshot) return;
     const previous = previousRef.current;
     const quiet = checkingWatcherIds(previousWatchersRef.current, snapshot.watchers);
-    previousRef.current = new Map(snapshot.conversations.map((conversation) => [conversation.id, conversation]));
+    previousRef.current = new Map(listedConversations(snapshot).map((conversation) => [conversation.id, conversation]));
     previousWatchersRef.current = snapshot.watchers;
     if (completionSoundTriggered(snapshot, previous, runningSinceRef.current, settingsRef.current, quiet)) {
       void Promise.resolve(playRef.current(settingsRef.current)).catch(() => undefined);

@@ -21,7 +21,9 @@ export default async function inertiaPiBridge(pi) {
   const edits = new Set(["edit", "write"]);
   let sequence = 0;
   let catalogLoaded = false;
+  let proxyActive = false;
   let loading;
+  const proxyLine = "Other Inertia tools load on demand: call \x60inertia_tool_search\x60 with what you need, then \x60inertia_tool_call({name, arguments})\x60.";
   const ownedTool = (name) => pi.getAllTools().some((tool) => tool.name === name &&
     typeof tool.sourceInfo?.path === "string" && resolve(tool.sourceInfo.path) === ownPath);
   const builtin = (name) => pi.getAllTools().some((tool) => tool.name === name &&
@@ -55,36 +57,110 @@ export default async function inertiaPiBridge(pi) {
       return result.result;
     } finally { clearTimeout(timer); }
   };
+  const invokeHost = async (toolName, params, signal) => {
+    const called = await rpc("tools/call", { name: toolName, arguments: params || {} }, signal);
+    const content = Array.isArray(called?.content) ? called.content.filter((part) =>
+      part?.type === "text" && typeof part.text === "string" ||
+      part?.type === "image" && typeof part.data === "string" && typeof part.mimeType === "string") : [];
+    return { content: content.length ? content : [{ type: "text", text: "No model-visible output." }],
+      details: { server: "inertia", tool: toolName }, isError: called?.isError === true };
+  };
+  const registerHostTool = (tool, exposure) => {
+    const name = prefix + tool.name;
+    hostNames.add(name);
+    pi.registerTool({
+      name, label: tool.name, description: tool.description || tool.name,
+      parameters: Type.Unsafe({ ...tool.inputSchema, type: "object", properties: tool.inputSchema?.properties || {} }),
+      exposure,
+      execute: (_id, params, signal) => invokeHost(tool.name, params, signal),
+    });
+  };
   const start = async (ctx) => {
     if (catalogLoaded || !endpoint) return;
     loading ??= (async () => {
       await rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "inertia-pi", version: "1" } }, ctx.signal);
-      const result = await rpc("tools/list", {}, ctx.signal);
+      const result = await rpc("tools/list", { includeExposureMeta: true }, ctx.signal);
       if (!Array.isArray(result?.tools) || result.tools.length > 128) throw new Error("Invalid Inertia tool catalog.");
+      const validTools = [];
       for (const tool of result.tools) {
         if (typeof tool.name !== "string" || !/^[a-zA-Z0-9_.-]{1,128}$/.test(tool.name)) throw new Error("Invalid Inertia tool identity.");
-        const name = prefix + tool.name;
-        hostNames.add(name);
+        validTools.push(tool);
+      }
+      const hasBuiltinToolSearch = builtin("tool_search");
+      const hasDeferred = validTools.some((tool) => tool._meta?.["inertia/exposure"] === "deferred");
+      if (!hasBuiltinToolSearch && hasDeferred) {
+        proxyActive = true;
+        const byName = new Map(validTools.map((tool) => [tool.name, tool]));
+        for (const tool of validTools) {
+          if (tool._meta?.["inertia/exposure"] !== "deferred") registerHostTool(tool, "direct");
+        }
+        const searchName = prefix + "inertia_tool_search";
+        hostNames.add(searchName);
         pi.registerTool({
-          name, label: tool.name, description: tool.description || tool.name,
-          parameters: Type.Unsafe({ ...tool.inputSchema, type: "object", properties: tool.inputSchema?.properties || {} }),
+          name: searchName, label: "inertia_tool_search",
+          description: "Search on-demand Inertia tools by name or keyword to inspect their schemas before calling inertia_tool_call.",
+          parameters: Type.Unsafe({ type: "object", additionalProperties: false, properties: { query: { type: "string", minLength: 1, maxLength: 200 }, limit: { type: "integer", minimum: 1, maximum: 10 } }, required: ["query"] }),
           exposure: "direct",
-          async execute(_id, params, signal) {
-            const result = await rpc("tools/call", { name: tool.name, arguments: params || {} }, signal);
-            const content = Array.isArray(result?.content) ? result.content.filter((part) =>
-              part?.type === "text" && typeof part.text === "string" ||
-              part?.type === "image" && typeof part.data === "string" && typeof part.mimeType === "string") : [];
-            return { content: content.length ? content : [{ type: "text", text: "No model-visible output." }],
-              details: { server: "inertia", tool: tool.name }, isError: result?.isError === true };
+          async execute(_id, params) {
+            const query = typeof params?.query === "string" ? params.query.trim() : "";
+            const limit = typeof params?.limit === "number" && Number.isInteger(params.limit) ? Math.max(1, Math.min(10, params.limit)) : 10;
+            if (!query || query.length > 200) return { content: [{ type: "text", text: JSON.stringify({ error: { code: "invalid_arguments", message: "query is required." } }) }], details: { server: "inertia", tool: "inertia_tool_search" }, isError: true };
+            const terms = query.toLowerCase().split(/[^a-z0-9_]+/u).filter(Boolean);
+            if (terms.some((term) => term === "remind" || term === "reminder" || term === "reminders")) terms.push("inertia_schedule_task");
+            const matched = validTools
+              .filter((tool) => tool.name !== "inertia_tool_search" && tool.name !== "inertia_tool_call")
+              .map((tool, index) => {
+                const name = tool.name.toLowerCase();
+                const desc = (tool.description || "").toLowerCase();
+                let score = 0;
+                for (const term of terms) {
+                  if (term === name) score += 100;
+                  else if (name.includes(term)) score += 3;
+                  else if (desc.includes(term)) score += 1;
+                }
+                return { tool, score, index };
+              })
+              .filter((entry) => entry.score > 0)
+              .sort((a, b) => b.score - a.score || a.index - b.index)
+              .slice(0, limit)
+              .map((entry) => entry.tool);
+            const results = [];
+            for (const tool of matched) {
+              const full = { name: tool.name, description: tool.description || tool.name, inputSchema: tool.inputSchema };
+              if (Buffer.byteLength(JSON.stringify({ tools: [...results, full] }), "utf8") <= 8000) { results.push(full); continue; }
+              const compact = { name: tool.name, description: tool.description || tool.name };
+              if (Buffer.byteLength(JSON.stringify({ tools: [...results, compact] }), "utf8") <= 8000) { results.push(compact); continue; }
+              if (results.length === 0) results.push({ name: tool.name, description: (tool.description || tool.name).slice(0, 200) + " (Truncated: exceeds response budget.)" });
+              break;
+            }
+            return { content: [{ type: "text", text: JSON.stringify({ tools: results }) }], details: { server: "inertia", tool: "inertia_tool_search" }, isError: false };
           },
         });
+        const callName = prefix + "inertia_tool_call";
+        hostNames.add(callName);
+        pi.registerTool({
+          name: callName, label: "inertia_tool_call",
+          description: "Invoke an on-demand Inertia tool by exact name (find schemas with inertia_tool_search first).",
+          parameters: Type.Unsafe({ type: "object", additionalProperties: false, properties: { name: { type: "string", minLength: 1, maxLength: 128 }, arguments: { type: "object" } }, required: ["name"] }),
+          exposure: "direct",
+          async execute(_id, params, signal) {
+            const target = typeof params?.name === "string" ? params.name.trim() : "";
+            if (!target || !byName.has(target)) return { content: [{ type: "text", text: JSON.stringify({ error: { code: "unknown_tool", message: "Unknown Inertia tool." } }) }], details: { server: "inertia", tool: "inertia_tool_call" }, isError: true };
+            const args = params?.arguments;
+            if (args !== undefined && (typeof args !== "object" || args === null || Array.isArray(args))) return { content: [{ type: "text", text: JSON.stringify({ error: { code: "invalid_arguments", message: "arguments must be an object." } }) }], details: { server: "inertia", tool: "inertia_tool_call" }, isError: true };
+            return await invokeHost(target, args || {}, signal);
+          },
+        });
+      } else {
+        for (const tool of validTools) {
+          const exposure = tool._meta?.["inertia/exposure"] === "deferred" && hasBuiltinToolSearch ? "deferred" : "direct";
+          registerHostTool(tool, exposure);
+        }
       }
       catalogLoaded = true;
     })();
     await loading;
   };
-  // Pi's provider process retains its native authentication. Its shell tools
-  // receive a separate, credential-free environment from the privileged host.
   pi.registerTool(createBashToolDefinition(process.cwd(), { exposeSessionEnvironment: true,
     spawnHook: (context) => ({ ...context, env: { ...toolEnvironment } }) }));
   if (process.platform === "win32") pi.registerTool(createPowerShellToolDefinition(process.cwd(), {
@@ -117,11 +193,18 @@ export default async function inertiaPiBridge(pi) {
   pi.on("model_select", () => reconcile());
   pi.on("before_agent_start", (event) => {
     reconcile();
-    if (!instructions) return;
+    const effectiveInstructions = proxyActive
+      ? (instructions.includes(proxyLine)
+        ? instructions
+        : instructions.includes("Other Inertia tools load through tool search.")
+          ? instructions.replace("Other Inertia tools load through tool search.", proxyLine)
+          : (instructions ? instructions + "\n\n" + proxyLine : proxyLine))
+      : instructions;
+    if (!effectiveInstructions) return;
     if (event.systemPromptOptions?.sections && event.systemPromptOptions.forceSystemPrompt === undefined) {
-      event.systemPromptOptions.sections.inertia = instructions; return;
+      event.systemPromptOptions.sections.inertia = effectiveInstructions; return;
     }
-    return { systemPrompt: event.systemPrompt + "\n\n" + instructions };
+    return { systemPrompt: event.systemPrompt + "\n\n" + effectiveInstructions };
   });
 }
 `;

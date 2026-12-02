@@ -844,14 +844,12 @@ export class CodexAppServerEvents {
     }
     if (method === "model/rerouted") {
       const fromModel = boundedText(params.fromModel, 160);
-      const toModel = boundedText(params.toModel, 160);
+      const toModel = boundedText(params.toModel, 256);
       const reason = boundedText(params.reason, 500);
+      if (toModel) this.host.options.onExecutedModel?.(toModel);
       this.emitActivity(
-        "system",
-        "info",
-        fromModel && toModel
-          ? `Model rerouted · ${fromModel} → ${toModel}`
-          : "Codex rerouted the model",
+        "system", "info",
+        fromModel && toModel ? `Model rerouted · ${fromModel} → ${toModel}` : "Codex rerouted the model",
         reason ? { detail: `Reason:\n${reason}` } : undefined,
       );
       return;

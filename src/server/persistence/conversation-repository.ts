@@ -359,6 +359,31 @@ export class ConversationRepository {
     }
   }
 
+  subagentSubtreeIds(rootConversationId: string): string[] {
+    return (cachedStatement(this.context.database, `
+      WITH RECURSIVE subtree(id, depth) AS (
+        SELECT id, 1
+        FROM conversations
+        WHERE parent_conversation_id = ? AND relationship_to_parent = 'subagent'
+        UNION ALL
+        SELECT c.id, s.depth + 1
+        FROM conversations c
+        JOIN subtree s ON c.parent_conversation_id = s.id
+        WHERE c.relationship_to_parent = 'subagent' AND s.depth < 64
+      )
+      SELECT id FROM subtree
+      ORDER BY depth DESC, id ASC
+    `).pluck().all(rootConversationId) as string[]);
+  }
+
+  orphanedSubagentIds(): string[] {
+    return (cachedStatement(this.context.database, `
+      SELECT id FROM conversations
+      WHERE relationship_to_parent = 'subagent' AND parent_conversation_id IS NULL
+      ORDER BY created_at ASC, id ASC
+    `).pluck().all() as string[]);
+  }
+
   delete(
     conversationId: string,
     recoveryRecords: readonly { turnId: string; runId: string }[] = [],

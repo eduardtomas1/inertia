@@ -17,7 +17,10 @@ export interface DelegationFixture {
   delegation: DelegationRepository;
   parentId: string;
   live: Map<string, number>;
-  conversation(title: string): string;
+  conversation(
+    title: string,
+    options?: { lineage?: { parentConversationId: string; relationshipToParent: "subagent" } },
+  ): string;
   queue(conversationId: string, content: string): AgentTurn;
   finish(turn: AgentTurn, result?: { text?: string; status?: "completed" | "failed" | "cancelled"; providerStopReason?: string }):
     Promise<AgentTurn>;
@@ -44,9 +47,12 @@ export async function createDelegationFixture(): Promise<DelegationFixture> {
   const parent = runtime.store.conversation(runtime.conversationId);
   const fixture: DelegationFixture = {
     runtime, database, delegation, parentId: parent.id, live,
-    conversation(title) {
-      return runtime.store.createConversation(parent.projectId, title, { providerId: "codex", model: "gpt-test",
-        reasoningEffort: "high", interactionMode: "build", accessMode: "supervised" }).id;
+    conversation(title, options) {
+      return runtime.store.createConversation(parent.projectId, title, {
+        providerId: "codex", model: "gpt-test",
+        reasoningEffort: "high", interactionMode: "build", accessMode: "supervised",
+        ...(options?.lineage ? { lineage: options.lineage } : {}),
+      }).id;
     },
     queue(conversationId, content) {
       return runtime.controller.queue({ conversationId, content }).turn;
@@ -81,7 +87,9 @@ export async function createDelegationFixture(): Promise<DelegationFixture> {
     },
     delegate(sourceTurn, options = {}) {
       const parentId = options.parentId ?? sourceTurn.conversationId;
-      const childId = fixture.conversation(options.title ?? `Child ${++sequence}`);
+      const childId = fixture.conversation(options.title ?? `Child ${++sequence}`, {
+        lineage: { parentConversationId: parentId, relationshipToParent: "subagent" },
+      });
       database.prepare(`INSERT INTO agent_managed_conversations (child_conversation_id, source_conversation_id, source_turn_id,
         source_run_id, root_conversation_id, source_harness_id, depth, created_at) VALUES (?, ?, ?, ?, ?, 'codex-app-server', ?, ?)`)
         .run(childId, parentId, sourceTurn.id, sourceTurn.runId, parentId,

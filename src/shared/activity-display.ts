@@ -1,4 +1,11 @@
 import type { AgentActivity } from "./contracts/agent";
+import {
+  formatHostToolLabel,
+  HOST_TOOL_LABEL_SPECS,
+  INERTIA_QUEUE_ACTION_SPECS,
+  INERTIA_SCHEDULE_TASK_UPDATE_SPEC,
+  type HostToolLabelSpec,
+} from "./host-tool-labels";
 
 const SHELL_WRAPPER_PATTERN =
   /^(?:(?:\/usr)?\/bin\/)?(?:ba|z|da)?sh\s+-l?c\s+([\s\S]+)$/u;
@@ -6,12 +13,11 @@ const LEADING_CD_PATTERN = /^cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*&&\s*/u;
 const SETUP_LINE_PATTERN =
   /^(?:#|export\s+[A-Za-z_][A-Za-z0-9_]*=|set\s+[-+][a-zA-Z]+|cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*$|source\s+\S+\s*$|\.\s+\S+\s*$)/u;
 const HOST_TOOL_TITLE =
-  /^(?:Tool\s*·\s*)?(?:mcp_{1,2})?(?:inertia-chat-(?:manager|secrets|waits)(?:_{1,2}|\s*:\s*)|inertia__)?(inertia_[a-z0-9_]+)(?:\s*:.*)?$/u;
-const HOST_TOOL_LABELS: Readonly<Record<string, readonly [running: string, done: string, failed: string]>> = {
-  inertia_render_html: ["Rendering a page", "Rendered a page", "Could not render a page"],
-  inertia_request_secret: ["Asking for a secret", "Secret saved", "No secret saved"],
-  inertia_send_to_user: ["Showing a message", "Showed a message", "Could not show a message"],
-};
+  /^(?:Tool\s*·\s*)?(?:(?:mcp_{1,2})?(?:inertia-chat-(?:manager|secrets|waits)(?:_{1,2}|[./]|\s*:\s*)|inertia_[0-9a-f]{32}(?:_{1,2}|[./]|\s*:\s*)|inertia(?:_{1,2}|[./]|\s*:\s*)))?(inertia_[a-z0-9_]+)(?:\s*:\s*(.*))?$/u;
+const QUEUE_ACTION_DETAIL = /(?:"action"\s*:\s*"|action\s*[:=]\s*"?)(list|read|edit|cancel|reorder|promote_to_steer)\b/u;
+const QUEUE_ACTION_SUFFIX = /^(list|read|edit|cancel|reorder|promote_to_steer)\b/u;
+const SCHEDULE_TASK_UPDATE_DETAIL = /(?:"scheduledTaskId"\s*:\s*"[^"]+"|scheduledTaskId\s*[:=]\s*[^\s,}]+)/u;
+const SCHEDULE_TASK_UPDATE_SUFFIX = /^update\b/iu;
 
 /** T3's title for the notice that shows why the provider stopped a run (a Codex hook stop). */
 export const PROVIDER_STOP_NOTICE_TITLE = "Stopped by the provider";
@@ -52,13 +58,26 @@ export function commandDisplayText(command: string): string {
 }
 
 export function hostToolActivityTitle(
-  activity: Pick<AgentActivity, "kind" | "title" | "status">,
+  activity: Pick<AgentActivity, "kind" | "title" | "status"> & Partial<Pick<AgentActivity, "detail">>,
 ): string | null {
   if (activity.kind !== "tool") return null;
-  const name = HOST_TOOL_TITLE.exec(activity.title.trim())?.[1];
-  const labels = name === undefined ? undefined : HOST_TOOL_LABELS[name];
-  if (!labels) return null;
-  return activity.status === "running" ? labels[0] : activity.status === "failed" ? labels[2] : labels[1];
+  const match = HOST_TOOL_TITLE.exec(activity.title.trim());
+  const name = match?.[1];
+  if (name === undefined) return null;
+  const key = name.slice(8);
+  const suffix = match?.[2]?.trim() ?? "";
+  const detail = activity.detail ?? "";
+  let spec: HostToolLabelSpec | undefined;
+  if (key === "queue") {
+    const action = QUEUE_ACTION_DETAIL.exec(detail)?.[1] ?? QUEUE_ACTION_SUFFIX.exec(suffix)?.[1];
+    spec = (action ? INERTIA_QUEUE_ACTION_SPECS[action] : undefined) ?? HOST_TOOL_LABEL_SPECS[key];
+  } else if (key === "schedule_task") {
+    const isUpdate = SCHEDULE_TASK_UPDATE_DETAIL.test(detail) || SCHEDULE_TASK_UPDATE_SUFFIX.test(suffix);
+    spec = isUpdate ? INERTIA_SCHEDULE_TASK_UPDATE_SPEC : HOST_TOOL_LABEL_SPECS[key];
+  } else {
+    spec = HOST_TOOL_LABEL_SPECS[key];
+  }
+  return spec ? formatHostToolLabel(spec, activity.status) : null;
 }
 
 export type ActivityExecutionCategory =

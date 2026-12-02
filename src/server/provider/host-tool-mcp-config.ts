@@ -1,8 +1,10 @@
 import type { McpServer } from "@agentclientprotocol/sdk/unstable";
 import type { McpRemoteConfig } from "@opencode-ai/sdk/v2";
 
+import { INTERNAL_PROVIDER_INSTRUCTIONS_HEADER } from "../internal-provider-instructions";
 import { chatInstruction, withoutInternalProviderInstructions } from "../runtime/turns/request-context";
-import type { ProviderHostToolBridge } from "./contracts";
+import { INERTIA_TOOL_CALL, type ProviderHostToolBridge } from "./contracts";
+import { PROXY_EXPOSURE_INSTRUCTION } from "./host-tool-exposure";
 import { SECRET_REQUEST_WAIT_MS_BY_PROVIDER } from "../../node/agent-secrets";
 import { HOST_TOOL_APPROVAL_TIMEOUT_MS } from "./host-tool-runtime";
 import {
@@ -50,6 +52,7 @@ export const OPENCODE_WAIT_HOST_TOOLS: ReadonlySet<string> = new Set([
   "inertia_wait_for_task",
   "inertia_cancel_task",
   "inertia_request_context",
+  INERTIA_TOOL_CALL,
 ]);
 
 const STDIO_PROXY_SOURCE = String.raw`
@@ -222,24 +225,30 @@ export function acpHostMcpServers(
   }];
 }
 
-/**
- * The prompt an ACP agent receives for one turn. Without HTTP MCP support and
- * without a stdio proxy runtime, no host MCP server can be attached, so the
- * instructions that exist only because the bridge was offered are withheld
- * instead of describing tools the agent cannot call, together with the
- * `inertia-chat` line that accompanies them.
- */
 export function acpPromptForHostMcp(
   prompt: string,
   bridge: ProviderHostToolBridge | undefined,
   servers: readonly McpServer[],
   conversationId?: string,
 ): string {
-  if (!bridge || servers.length > 0) return prompt;
-  return withoutInternalProviderInstructions(prompt, [
-    ...bridge.instructions ?? [],
-    ...(conversationId === undefined ? [] : [chatInstruction(conversationId)]),
-  ]);
+  if (!bridge) return prompt;
+  if (servers.length === 0) {
+    return withoutInternalProviderInstructions(prompt, [
+      ...bridge.instructions ?? [],
+      ...(conversationId === undefined ? [] : [chatInstruction(conversationId)]),
+    ]);
+  }
+  if (
+    !bridge.definitions.some(({ name }) => name === INERTIA_TOOL_CALL)
+    || prompt.includes(PROXY_EXPOSURE_INSTRUCTION)
+  ) {
+    return prompt;
+  }
+  const marker = `\n\n${INTERNAL_PROVIDER_INSTRUCTIONS_HEADER}`;
+  if (prompt.lastIndexOf(marker) >= 0) {
+    return `${prompt}\n[inertia-tool-exposure]\n${PROXY_EXPOSURE_INSTRUCTION}`;
+  }
+  return `${prompt}${marker}\n[inertia-tool-exposure]\n${PROXY_EXPOSURE_INSTRUCTION}`;
 }
 
 function stdioProxyRuntime(

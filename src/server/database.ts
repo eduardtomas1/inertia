@@ -882,6 +882,14 @@ export class RuntimeStore {
     this.conversationRepository.archive(conversationId, archived);
   }
 
+  subagentSubtreeIds(conversationId: string): string[] {
+    return this.conversationRepository.subagentSubtreeIds(conversationId);
+  }
+
+  orphanedSubagentIds(): string[] {
+    return this.conversationRepository.orphanedSubagentIds();
+  }
+
   deleteConversation(conversationId: string, recoveryRecords: readonly { turnId: string; runId: string }[] = []): void {
     this.conversationRepository.delete(conversationId, recoveryRecords);
   }

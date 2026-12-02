@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+
+import { hostToolActivityTitle } from "../../src/shared/activity-display";
+import { HOST_TOOL_LABEL_SPECS } from "../../src/shared/host-tool-labels";
+
+describe("hostToolActivityTitle", () => {
+  it("recognizes every provider prefix variant for Inertia host tools", () => {
+    const opencode2Prefix = "inertia_0123456789abcdef0123456789abcdef_";
+    const prefixes = [
+      "",
+      "Tool · ",
+      "mcp__inertia-chat-manager__",
+      "mcp_inertia-chat-manager_",
+      "inertia-chat-manager_",
+      "inertia-chat-manager.",
+      "inertia-chat-manager/",
+      "inertia-chat-manager: ",
+      "inertia-chat-secrets:",
+      "inertia-chat-secrets/",
+      "inertia-chat-secrets.",
+      "inertia-chat-waits:",
+      "inertia-chat-waits/",
+      "inertia-chat-waits.",
+      opencode2Prefix,
+      `Tool · ${opencode2Prefix}`,
+      `mcp_${opencode2Prefix}`,
+      "mcp__inertia__",
+      "mcp_inertia_",
+      "inertia__",
+      "inertia:",
+      "inertia/",
+      "inertia.",
+    ];
+
+    for (const prefix of prefixes) {
+      expect(hostToolActivityTitle({
+        kind: "tool",
+        title: `${prefix}inertia_delegate_task`,
+        status: "running",
+      }), prefix).toBe("Delegating a task");
+      expect(hostToolActivityTitle({
+        kind: "tool",
+        title: `${prefix}inertia_delegate_task`,
+        status: "completed",
+      }), prefix).toBe("Delegated a task");
+      expect(hostToolActivityTitle({
+        kind: "tool",
+        title: `${prefix}inertia_delegate_task`,
+        status: "failed",
+      }), prefix).toBe("Could not delegate a task");
+    }
+  });
+
+  it("labels proxy search and proxy call tools", () => {
+    expect(hostToolActivityTitle({
+      kind: "tool",
+      title: "mcp__inertia-chat-manager__inertia_tool_search",
+      status: "running",
+    })).toBe("Finding Inertia tools");
+    expect(hostToolActivityTitle({
+      kind: "tool",
+      title: "inertia-chat-waits/inertia_tool_call",
+      status: "running",
+    })).toBe("Running an Inertia tool");
+    expect(hostToolActivityTitle({
+      kind: "tool",
+      title: "mcp__inertia__inertia_tool_call",
+      status: "completed",
+    })).toBe("Ran an Inertia tool");
+  });
+
+  it("supports per-action labels for inertia_queue and create vs update for inertia_schedule_task", () => {
+    const cases = [
+      ["list", "Listing queued messages", "Listed queued messages", "Could not list queued messages"],
+      ["read", "Reading queued message", "Read queued message", "Could not read queued message"],
+      ["edit", "Editing queued message", "Edited queued message", "Could not edit queued message"],
+      ["cancel", "Cancelling queued message", "Cancelled queued message", "Could not cancel queued message"],
+      ["reorder", "Reordering queued messages", "Reordered queued messages", "Could not reorder queued messages"],
+      ["promote_to_steer", "Promoting queued message", "Promoted queued message", "Could not promote queued message"],
+    ] as const;
+
+    for (const [action, running, done, failed] of cases) {
+      expect(hostToolActivityTitle({
+        kind: "tool",
+        title: "inertia_queue",
+        status: "running",
+        detail: JSON.stringify({ action }),
+      })).toBe(running);
+      expect(hostToolActivityTitle({
+        kind: "tool",
+        title: `inertia_queue: ${action}`,
+        status: "completed",
+      })).toBe(done);
+      expect(hostToolActivityTitle({
+        kind: "tool",
+        title: "mcp__inertia-chat-manager__inertia_queue",
+        status: "failed",
+        detail: `action: ${action}`,
+      })).toBe(failed);
+    }
+
+    expect(hostToolActivityTitle({
+      kind: "tool",
+      title: "inertia_schedule_task",
+      status: "running",
+      detail: JSON.stringify({ title: "Daily brief" }),
+    })).toBe("Scheduling a task");
+    expect(hostToolActivityTitle({
+      kind: "tool",
+      title: "inertia_schedule_task",
+      status: "running",
+      detail: JSON.stringify({ scheduledTaskId: "11111111-1111-4111-8111-111111111111", title: "Daily brief" }),
+    })).toBe("Updating scheduled task");
+    expect(hostToolActivityTitle({
+      kind: "tool",
+      title: "inertia_schedule_task: update",
+      status: "completed",
+    })).toBe("Updated scheduled task");
+  });
+
+  it("covers every registered label entry and rejects non-Inertia tool prefixes", () => {
+    expect(Object.keys(HOST_TOOL_LABEL_SPECS).length).toBeGreaterThanOrEqual(60);
+    expect(hostToolActivityTitle({ kind: "tool", title: "mcp__other__inertia_delegate_task", status: "running" })).toBeNull();
+    expect(hostToolActivityTitle({ kind: "tool", title: "other_inertia_delegate_task", status: "running" })).toBeNull();
+    expect(hostToolActivityTitle({ kind: "tool", title: "inertia_not_a_real_tool", status: "running" })).toBeNull();
+    expect(hostToolActivityTitle({ kind: "command", title: "inertia_delegate_task", status: "running" })).toBeNull();
+  });
+});

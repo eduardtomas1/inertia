@@ -9,6 +9,7 @@ import {
 } from "../../../shared/orchestration-delegation";
 import { isAgentTurnTerminalStatus } from "../../../shared/turn-lifecycle";
 import { DelegationError, type DelegationRepository } from "../../orchestration-v2/delegation-repository";
+import { agentAnswerable } from "../managed-child-questions";
 
 export interface DelegationInteractions {
   approvals: ReadonlyMap<string, AgentApprovalRequest>;
@@ -19,6 +20,14 @@ export const TASK_RUNNING_WAKE_NEXT =
   "Still running. Its result will continue this chat automatically, so do not wait on it or poll it. Continue other work, and end your turn when none is left.";
 export const TASK_NEEDS_USER_NEXT =
   "The delegated chat is waiting for the user. Ask the user to answer in that chat; you cannot answer it.";
+
+export function taskNeedsActionNext(needsAction: DelegatedTaskNeedsAction): string {
+  if (needsAction.kind === "question" && needsAction.agentAnswerable) {
+    const requestPart = needsAction.requestId ? ` (requestId ${needsAction.requestId})` : "";
+    return `The agent asked a question. Answer it with inertia_answer_question${requestPart} if you can; otherwise ask the user to answer in that chat.`;
+  }
+  return TASK_NEEDS_USER_NEXT;
+}
 
 export function activeTaskTurn(delegation: DelegationRepository, task: DelegatedTask): { id: string; runId: string } | null {
   if (task.result) return null;
@@ -34,10 +43,24 @@ export function taskNeedsAction(delegation: DelegationRepository, interactions: 
   const child = task.childConversationId;
   for (const input of interactions.inputs.values()) {
     if (input.conversationId === child && input.turnId === turn.id && input.questions.length > 0
-      && !input.conversationContextRequest) return { kind: "question", turnId: turn.id };
+      && !input.conversationContextRequest) {
+      return {
+        kind: "question",
+        turnId: turn.id,
+        requestId: input.id,
+        agentAnswerable: agentAnswerable(input),
+      };
+    }
   }
   for (const approval of interactions.approvals.values()) {
-    if (approval.conversationId === child && approval.turnId === turn.id) return { kind: "approval", turnId: turn.id };
+    if (approval.conversationId === child && approval.turnId === turn.id) {
+      return {
+        kind: "approval",
+        turnId: turn.id,
+        requestId: approval.id,
+        agentAnswerable: false,
+      };
+    }
   }
   return null;
 }
@@ -59,7 +82,7 @@ export function delegatedTaskView(delegation: DelegationRepository, interactions
   const needsAction = taskNeedsAction(delegation, interactions, task);
   const settled = read.status !== "running" || isTerminalDelegatedDeliveryState(task.delivery.state);
   const next = settled ? undefined
-    : needsAction ? TASK_NEEDS_USER_NEXT
+    : needsAction ? taskNeedsActionNext(needsAction)
       : task.wakeArmed && task.completionWake !== "never" ? TASK_RUNNING_WAKE_NEXT : undefined;
   return delegatedTaskViewSchema.parse({
     taskId: task.taskId,

@@ -2,27 +2,64 @@ import {
   providerNativeBackendProfile,
   providerNativeHarnessId,
 } from "../../../shared/model-routing";
-import { KIMI_CLAUDE_BUILTIN_PROFILE_ID } from "../../../shared/claude-backend-profiles";
+import {
+  KIMI_CLAUDE_BUILTIN_PROFILE_ID,
+  NATIVE_ANTHROPIC_PROFILE_ID,
+} from "../../../shared/claude-backend-profiles";
 import type { ProviderId } from "../../../shared/contracts";
 import type { ModelBackendProfile } from "../../../shared/model-routing";
 import type { ProviderHostToolBridge } from "../../provider/contracts";
+import {
+  annotateExposure,
+  codexSupportsDeferLoading,
+  withDeferredProxy,
+} from "../../provider/host-tool-exposure";
 import type { RuntimeStore } from "../../database";
 import { importedSession } from "../../cli-import/resume-cwd";
 import type { ActiveTurn, TurnControllerHooks } from "./turn-controller-types";
 
-/**
- * Resolves exact-turn host authority before durable provider ownership begins.
- * A custom backend cannot inherit this provider-level native contract; it
- * needs a future dedicated host-bridge attestation before tools can be passed.
- */
+function claudeBackendEnablesToolSearch(profile: ModelBackendProfile): boolean {
+  const runtimeOptions = (profile as { runtimeOptions?: { enableToolSearch?: unknown } }).runtimeOptions;
+  if (typeof runtimeOptions?.enableToolSearch === "boolean") {
+    return runtimeOptions.enableToolSearch;
+  }
+  return profile.id === NATIVE_ANTHROPIC_PROFILE_ID;
+}
+
+export function applyTurnHostToolExposure(
+  bridge: ProviderHostToolBridge,
+  input: {
+    providerId: ProviderId;
+    harnessId: string;
+    backendProfile: ModelBackendProfile;
+    installedVersion?: string | null;
+  },
+): ProviderHostToolBridge {
+  if (input.harnessId === "claude-agent-sdk") {
+    return claudeBackendEnablesToolSearch(input.backendProfile)
+      ? annotateExposure(bridge)
+      : withDeferredProxy(bridge);
+  }
+  if (input.harnessId === "codex-app-server") {
+    return codexSupportsDeferLoading(input.installedVersion)
+      ? annotateExposure(bridge)
+      : withDeferredProxy(bridge);
+  }
+  if (input.harnessId === "pi-rpc") {
+    return annotateExposure(bridge);
+  }
+  return withDeferredProxy(bridge);
+}
+
 export function resolveTurnHostTools(
   active: ActiveTurn,
   hooks: TurnControllerHooks,
   store: Pick<RuntimeStore, "cliConversationImport">,
 ): ProviderHostToolBridge | undefined {
-  const capabilityContract = hooks.providerInfo().find(
+  const provider = hooks.providerInfo().find(
     ({ id }) => id === active.providerInput.providerId,
-  )?.capabilityContract;
+  );
+  const capabilityContract = provider?.capabilityContract;
   const hostToolsAttested = capabilityContract !== undefined
     && capabilityContract.installationVerified
     && capabilityContract.hostToolBridgeAvailable
@@ -34,10 +71,17 @@ export function resolveTurnHostTools(
     });
   if (!hostToolsAttested || !active.capabilityOffer) return undefined;
   if (active.providerInput.providerId === "codex" && importedSession(store, active.conversation.id, active.providerInput.sessionId)) return undefined;
-  return hooks.hostToolsForTurn?.({
+  const bridge = hooks.hostToolsForTurn?.({
     conversation: active.conversation,
     turn: active.turn,
     offer: active.capabilityOffer,
+  });
+  if (!bridge) return undefined;
+  return applyTurnHostToolExposure(bridge, {
+    providerId: active.providerInput.providerId,
+    harnessId: active.providerInput.harnessId,
+    backendProfile: active.providerInput.backendProfile,
+    installedVersion: capabilityContract.installedVersion ?? provider?.version,
   });
 }
 

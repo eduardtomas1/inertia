@@ -41,8 +41,8 @@ export interface SurfaceRuntimeOptions {
   browser?: RuntimeAgentBrowserBroker;
   accessMode?: AccessMode;
   secretAnswer?: "deliver" | "none";
-  /** Turns the project's Agent CAD tools on, which production leaves off. */
   cadAccess?: boolean;
+  subagent?: boolean;
 }
 
 export const SURFACE_SECRET_VALUE = "surface-secret-value-1234";
@@ -59,7 +59,15 @@ export async function createSurfaceRuntime(options: SurfaceRuntimeOptions = {}) 
   if (options.cadAccess) {
     store.updateProject(project.id, { preferences: { ...defaultProjectPreferences(), cadAccess: true } });
   }
-  const source = store.createConversation(project.id, "Parent chat", { accessMode });
+  const parent = options.subagent
+    ? store.createConversation(project.id, "Parent chat", { accessMode })
+    : undefined;
+  const source = parent
+    ? store.createConversation(project.id, "Subagent chat", {
+        accessMode,
+        lineage: { parentConversationId: parent.id, relationshipToParent: "subagent" },
+      })
+    : store.createConversation(project.id, "Parent chat", { accessMode });
   const sourceTurn = store.beginAgentTurn({
     id: randomUUID(),
     conversationId: source.id,
@@ -167,7 +175,7 @@ export async function createSurfaceRuntime(options: SurfaceRuntimeOptions = {}) 
     agentSecrets: secrets,
     // Production always wires the CAD pack; no CAD app is reachable from tests.
     cadTools: new CadHostTools(new CadService({ hosts: [], stateDirectory: join(root, "cad") })),
-    providerInfo: () => [{ id: "codex", canRun: true, statusMessage: null, models: [] }] as never,
+    providerInfo: () => [{ id: "codex", version: "0.172.0", canRun: true, statusMessage: null, models: [] }] as never,
     broadcastSnapshot: vi.fn(),
     broadcastConversationShell: vi.fn(),
     broadcast: vi.fn(),

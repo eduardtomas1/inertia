@@ -102,39 +102,73 @@ export function registeredOnThreadStart(pack: HarnessCapabilityBridgePack): bool
 
 const BRIDGE_PACKS = new WeakMap<ProviderHostToolBridge, readonly HarnessCapabilityBridgePack[]>();
 const BRIDGE_THREAD_REGISTRATIONS = new WeakMap<ProviderHostToolBridge, ThreadToolRegistrations>();
+const BRIDGE_WITHHELD_TOOLS = new WeakMap<
+  ProviderHostToolBridge,
+  ReadonlyMap<string, ProviderHostToolResult>
+>();
+const BRIDGE_WITHHELD_TOOL_NAMES = new WeakMap<
+  ProviderHostToolBridge,
+  ReadonlySet<string>
+>();
 
-/** The packs behind a bridge built by a capability registry, if it was. */
 export function harnessCapabilityPacksOf(
   bridge: ProviderHostToolBridge,
 ): readonly HarnessCapabilityBridgePack[] | undefined {
   return BRIDGE_PACKS.get(bridge);
 }
 
-/**
- * Where a thread-scoped transport records and reads what each of its threads
- * registered, when the registry that built the bridge was given one.
- */
 export function harnessCapabilityThreadRegistrationsOf(
   bridge: ProviderHostToolBridge,
 ): ThreadToolRegistrations | undefined {
   return BRIDGE_THREAD_REGISTRATIONS.get(bridge);
 }
 
-/** Why one turn does not get a compiled pack, returned to calls of its tools. */
+export function harnessCapabilityWithheldToolsOf(
+  bridge: ProviderHostToolBridge,
+): ReadonlyMap<string, ProviderHostToolResult> | undefined {
+  return BRIDGE_WITHHELD_TOOLS.get(bridge);
+}
+
+export function harnessCapabilityWithheldToolNamesOf(
+  bridge: ProviderHostToolBridge,
+): ReadonlySet<string> | undefined {
+  return BRIDGE_WITHHELD_TOOL_NAMES.get(bridge);
+}
+
+export function copyHarnessCapabilityMetadata(
+  source: ProviderHostToolBridge,
+  target: ProviderHostToolBridge,
+  transformDefinition?: (definition: ProviderHostToolDefinition) => ProviderHostToolDefinition,
+): void {
+  const packs = BRIDGE_PACKS.get(source);
+  if (packs) {
+    BRIDGE_PACKS.set(
+      target,
+      transformDefinition
+        ? Object.freeze(packs.map((pack) => Object.freeze({
+            ...pack,
+            definitions: Object.freeze(pack.definitions.map(transformDefinition)),
+          })))
+        : packs,
+    );
+  }
+  const registrations = BRIDGE_THREAD_REGISTRATIONS.get(source);
+  if (registrations) BRIDGE_THREAD_REGISTRATIONS.set(target, registrations);
+  const withheldTools = BRIDGE_WITHHELD_TOOLS.get(source);
+  if (withheldTools) BRIDGE_WITHHELD_TOOLS.set(target, withheldTools);
+  const withheldToolNames = BRIDGE_WITHHELD_TOOL_NAMES.get(source);
+  if (withheldToolNames) BRIDGE_WITHHELD_TOOL_NAMES.set(target, withheldToolNames);
+}
+
 export interface HarnessCapabilityWithholding {
   code: string;
   message: string;
 }
 
-/**
- * One turn's view of the compiled registry. A withheld pack is not instructed
- * for that turn and, on a per-turn transport, not advertised either. The
- * compiled registry, its manifest, and its definition digest stay the same for
- * every turn and project.
- */
 export interface HarnessCapabilityTurnOffer {
   withheldPacks: ReadonlyMap<string, HarnessCapabilityWithholding>;
   withheldTools?: ReadonlyMap<string, HarnessCapabilityWithholding>;
+  packInstructions?: ReadonlyMap<string, readonly HiddenProviderInstruction[]>;
 }
 
 export const FULL_HARNESS_CAPABILITY_OFFER: HarnessCapabilityTurnOffer = Object.freeze({
@@ -467,14 +501,13 @@ export class HarnessCapabilityRegistry {
     });
   }
 
-  /** Private provider instructions for the packs this turn is offered. */
   instructions(
     offer: HarnessCapabilityTurnOffer = FULL_HARNESS_CAPABILITY_OFFER,
   ): readonly HiddenProviderInstruction[] {
-    if (!this.#withholdsAny(offer)) return this.#instructions;
+    if (!this.#withholdsAny(offer) && !offer.packInstructions?.size) return this.#instructions;
     return Object.freeze(this.#packs
       .filter(({ id }) => !offer.withheldPacks.has(id))
-      .flatMap((pack) => pack.instructions));
+      .flatMap((pack) => offer.packInstructions?.get(pack.id) ?? pack.instructions));
   }
 
   manifest(): HarnessCapabilityManifest {
@@ -485,24 +518,26 @@ export class HarnessCapabilityRegistry {
     return this.#packDigests.get(packId);
   }
 
-  /**
-   * The exact-turn bridge for the packs this turn is offered. A withheld pack's
-   * tools are not advertised. They stay accepted like retired tools, because a
-   * Codex thread registers every pack when it starts and keeps those tools, and
-   * a call to one returns the pack's withholding reason without running its
-   * handler. `harnessCapabilityPacksOf` returns the packs behind the bridge.
-   */
   bridgeFor(
     context: HarnessCapabilityContext,
     offer: HarnessCapabilityTurnOffer = FULL_HARNESS_CAPABILITY_OFFER,
   ): ProviderHostToolBridge {
     const withheldTools = new Map<string, ProviderHostToolResult>();
+    const offerWithheldToolNames = new Set<string>();
     for (const pack of this.#packs) {
       const reason = offer.withheldPacks.get(pack.id);
       if (!reason) continue;
       const result = withheldFailure(reason);
       for (const { definition } of [...pack.tools, ...(pack.retiredTools ?? [])]) {
         withheldTools.set(definition.name, result);
+      }
+    }
+    if (offer.withheldTools) {
+      for (const [name, reason] of offer.withheldTools) {
+        offerWithheldToolNames.add(name);
+        if (!withheldTools.has(name)) {
+          withheldTools.set(name, withheldFailure(reason));
+        }
       }
     }
     const definitions = withheldTools.size === 0
@@ -532,11 +567,13 @@ export class HarnessCapabilityRegistry {
       digest: this.#packDigests.get(pack.id)!,
       offered: !offer.withheldPacks.has(pack.id),
       definitions: Object.freeze(pack.tools.map(({ definition }) => definition)),
-      instructions: pack.instructions,
+      instructions: offer.packInstructions?.get(pack.id) ?? pack.instructions,
       registeredOnEveryResumableThread: pack.registeredOnEveryResumableThread === true,
       registeredOnlyWhenOffered: pack.registeredOnlyWhenOffered === true,
     }))));
     if (this.#threadRegistrations) BRIDGE_THREAD_REGISTRATIONS.set(bridge, this.#threadRegistrations);
+    if (withheldTools.size > 0) BRIDGE_WITHHELD_TOOLS.set(bridge, withheldTools);
+    if (offerWithheldToolNames.size > 0) BRIDGE_WITHHELD_TOOL_NAMES.set(bridge, offerWithheldToolNames);
     return bridge;
   }
 

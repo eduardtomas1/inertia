@@ -8,7 +8,7 @@ import type { ProviderHostToolResult } from "../provider/contracts";
 import { inspectSchema, listSchema, MAX_LATEST_RESULT_BYTES } from "./agent-thread-tool-definitions";
 import type { TurnController } from "./turns/turn-controller";
 import { managedConversationStatus } from "./agent-thread-wait";
-import type { DelegationTaskService } from "./delegation/task-service";
+import { delegationTaskServiceForStore, type DelegationTaskService } from "./delegation/task-service";
 import { narrowConversationByTurn } from "./managed-send-modes";
 import { boundedUntrustedAgentText, neutralizeUntrustedAgentText } from "./untrusted-agent-text";
 import { listProjectConversations } from "./agent-thread-list";
@@ -106,7 +106,7 @@ export function managedTarget(
 ): Conversation {
   const target = sameProjectConversation(store, source, conversationId);
   if (!store.agentThreadManagement.managedBy(source.id, target.id)) {
-    throw new Error("conversationId: not a chat this chat created; only chats created with inertia_create_conversation can be managed here.");
+    throw new Error("conversationId: not a chat this chat created; only chats this chat started, with inertia_delegate_task or inertia_create_conversation, can be managed here.");
   }
   return target;
 }
@@ -159,11 +159,11 @@ export function statusManagedConversation(
   });
 }
 
-export function latestManagedConversationResult(
+export async function latestManagedConversationResult(
   dependencies: AgentThreadReadDependencies,
   source: Conversation,
   args: unknown,
-): ProviderHostToolResult {
+): Promise<ProviderHostToolResult> {
   const input = inspectSchema.parse(args);
   const target = managedTarget(dependencies.store, source, input.conversationId);
   const latest = dependencies.store.latestAgentTurnForConversation(target.id);
@@ -192,6 +192,24 @@ export function latestManagedConversationResult(
     message.content,
     MAX_LATEST_RESULT_BYTES,
   );
+  const delegationService = dependencies.delegation ?? delegationTaskServiceForStore(dependencies.store);
+  const callerTurnId = dependencies.turns.activeIdentity(source.id)?.turnId
+    ?? dependencies.store.orchestration?.delegation?.reads.activeTurnId(source.id)
+    ?? null;
+  if (!content.truncated && callerTurnId && delegationService) {
+    const tasks = dependencies.store.orchestration.delegation.reads.tasks(
+      "parent_conversation_id = ? AND child_conversation_id = ?",
+      source.id,
+      target.id,
+    );
+    for (const task of tasks) {
+      const resultMessageId = task.result?.messageId
+        ?? (task.status === "running" ? dependencies.store.orchestration.delegation.reads.outcome(task)?.messageId ?? null : null);
+      if (resultMessageId === latest.terminalAssistantMessageId) {
+        await delegationService.acknowledgeRead({ conversationId: source.id, turnId: callerTurnId }, task.taskId);
+      }
+    }
+  }
   return agentThreadJson({
     conversationId: target.id,
     turnId: latest.id,

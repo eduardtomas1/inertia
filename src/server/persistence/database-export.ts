@@ -87,6 +87,9 @@ const legacyRecoveryConversationSchema = z.object({
 
 const recoveryConversationSchema = z.object({
   ...recoveryConversationFields,
+  id: z.string().min(1).max(256).optional(),
+  parentConversationId: z.string().min(1).max(256).nullable().optional(),
+  relationshipToParent: z.literal("subagent").nullable().optional(),
   messages: z.array(recoveryMessageSchema).max(DATABASE_RECOVERY_EXPORT_MAX_MESSAGES),
 }).strict().superRefine((value, context) => {
   for (const [index, message] of value.messages.entries()) {

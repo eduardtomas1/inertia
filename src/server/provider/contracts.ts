@@ -399,6 +399,7 @@ export interface ProviderStatusEvent extends ProviderEventBase {
    * emits before its result, so it arrives even when a Stop already asked for the turn's end.
    */
   promptDropped?: true;
+  executedModel?: string;
 }
 
 export interface ProviderSessionEvent extends ProviderEventBase {
@@ -759,6 +760,7 @@ export interface ProviderRunResult extends ProviderRunIdentity {
    * set on a failed run or on one the user stopped.
    */
   providerStopReason?: string;
+  executedModel?: string;
   /** True only after authoritative complete process-tree cleanup. */
   cleanupConfirmed: boolean;
   cleanupConfirmation?: Promise<boolean>;

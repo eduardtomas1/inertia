@@ -10,6 +10,14 @@ import type { CodexAppServerOptions } from "../../src/server/codex/types";
 import type { AgentTurn, Conversation } from "../../src/shared/contracts";
 import { AGENT_BROWSER_TOOL_DEFINITIONS } from "../../src/server/runtime/agent-browser-host-tools";
 import {
+  annotateExposure,
+  EAGER_TOOLS,
+  SUBAGENT_WITHHELD_TOOL_NAMES,
+  withDeferredProxy,
+} from "../../src/server/provider/host-tool-exposure";
+import { INERTIA_TOOL_CALL, INERTIA_TOOL_SEARCH } from "../../src/server/provider/contracts";
+import { AGENT_THREAD_TOOL_DEFINITIONS } from "../../src/server/runtime/agent-thread-tool-definitions";
+import {
   createInertiaHarnessCapabilities,
   inertiaCapabilityOfferForProject,
 } from "../../src/server/runtime/inertia-harness-capabilities";
@@ -345,6 +353,59 @@ describe("Codex host-tool registration", () => {
     // Schema 65 invalidates sessions from before the current Browser tool
     // capability epoch, so persisted sessions here were provisioned with them.
     expect(resumed?.params).not.toHaveProperty("dynamicTools");
+  });
+
+  it("emits deferLoading on deferred tools only without adding type function, falls back to proxy, and omits subagent-withheld tools", async () => {
+    const registry = createInertiaHarnessCapabilities({
+      orchestrationTools: AGENT_THREAD_TOOL_DEFINITIONS,
+      browserEnabled: true,
+      invoke: async () => ({ success: true, text: "{}" }),
+    });
+    const raw = registry.bridgeFor(
+      { conversation: {} as Conversation, turn: {} as AgentTurn },
+      inertiaCapabilityOfferForProject({ browserAccess: null }),
+    );
+    const nativeHarness = turnHarness(undefined, annotateExposure(raw), { threadId: "thread-defer-native" });
+    await nativeHarness.run();
+    const nativeTools = nativeHarness.calls.find(({ method }) => method === "thread/start")?.params.dynamicTools as Array<Record<string, unknown>>;
+    expect(nativeTools.length).toBeGreaterThan(10);
+    for (const tool of nativeTools) {
+      expect(tool).not.toHaveProperty("type");
+      if (EAGER_TOOLS.has(String(tool.name))) {
+        expect(tool).not.toHaveProperty("deferLoading");
+      } else {
+        expect(tool.deferLoading).toBe(true);
+      }
+    }
+
+    const proxyHarness = turnHarness(undefined, withDeferredProxy(raw), { threadId: "thread-defer-proxy" });
+    await proxyHarness.run();
+    const proxyTools = proxyHarness.calls.find(({ method }) => method === "thread/start")?.params.dynamicTools as Array<Record<string, unknown>>;
+    expect(proxyTools.map(({ name }) => name)).toEqual([
+      "inertia_list_models",
+      "inertia_delegate_task",
+      "inertia_get_task_status",
+      "inertia_send_to_user",
+      INERTIA_TOOL_SEARCH,
+      INERTIA_TOOL_CALL,
+    ]);
+    for (const tool of proxyTools) {
+      expect(tool).not.toHaveProperty("deferLoading");
+      expect(tool).not.toHaveProperty("type");
+    }
+
+    const subagentBridge = annotateExposure(registry.bridgeFor(
+      { conversation: {} as Conversation, turn: {} as AgentTurn },
+      inertiaCapabilityOfferForProject({ browserAccess: null }, { subagent: true }),
+    ));
+    const subagentHarness = turnHarness(undefined, subagentBridge, { threadId: "thread-subagent" });
+    await subagentHarness.run();
+    const subagentNames = dynamicToolNames(subagentHarness.calls);
+    for (const withheld of SUBAGENT_WITHHELD_TOOL_NAMES) {
+      expect(subagentNames).not.toContain(withheld);
+    }
+    expect(subagentNames).toContain("inertia_delegate_task");
+    expect(subagentNames).toContain("inertia_browser_snapshot");
   });
 });
 

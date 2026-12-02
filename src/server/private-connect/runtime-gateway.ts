@@ -133,7 +133,7 @@ export class PrivateConnectRuntimeGateway {
 
   private authorized(
     subject: PrivateConnectRuntimeAuthorization,
-    conversation: Pick<Conversation, "id" | "projectId" | "archivedAt">,
+    conversation: Pick<Conversation, "id" | "projectId" | "archivedAt" | "relationshipToParent">,
   ): boolean {
     return authorizedConversation(
       subject,
@@ -897,10 +897,15 @@ function grantedConversation(
 
 function authorizedConversation(
   subject: PrivateConnectRuntimeAuthorization,
-  conversation: Pick<Conversation, "id" | "projectId" | "archivedAt">,
+  conversation: Pick<Conversation, "id" | "projectId" | "archivedAt" | "relationshipToParent"> & {
+    delegatedFrom?: AppSnapshot["conversations"][number]["delegatedFrom"];
+  },
   watcherParent: WatcherParentLookup | undefined,
-  watched: (conversationId: string) => Pick<Conversation, "id" | "projectId" | "archivedAt"> | null,
+  watched: (conversationId: string) => (Pick<Conversation, "id" | "projectId" | "archivedAt" | "relationshipToParent"> & {
+    delegatedFrom?: AppSnapshot["conversations"][number]["delegatedFrom"];
+  }) | null,
 ): boolean {
+  if (!isListedConversation(conversation)) return false;
   const parent = watcherParent?.(conversation.id) ?? null;
   if (!parent) return grantedConversation(subject, conversation);
   if (parent.privateConnect === "hidden") return false;

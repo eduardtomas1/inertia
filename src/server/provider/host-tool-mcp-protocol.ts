@@ -27,24 +27,25 @@ export interface ProviderMcpProtocolResult {
 
 export interface ProviderMcpToolOptions {
   destructiveHints?: boolean;
-  /**
-   * Marks tools that set `alwaysLoad` with `_meta["anthropic/alwaysLoad"]`,
-   * which only Claude Code reads: it never defers such a tool behind its tool
-   * search. Other clients do not defer tools, so they are not sent it.
-   */
   alwaysLoadMeta?: boolean;
+  exposureMeta?: boolean;
   includes?(tool: string): boolean;
 }
-
-const ALWAYS_LOAD_META = Object.freeze({ "anthropic/alwaysLoad": true });
 
 export function providerMcpTools(
   definitions: readonly ProviderHostToolDefinition[],
   options: ProviderMcpToolOptions = {},
 ): Tool[] {
-  return definitions.map(({ name, description, inputSchema, readOnly, destructive, idempotent, alwaysLoad }) => {
+  return definitions.map(({ name, description, inputSchema, readOnly, destructive, idempotent, alwaysLoad, exposure }) => {
     if (inputSchema.type !== "object") {
       throw new Error(`Inertia host tool '${name}' must accept an object.`);
+    }
+    const meta: Record<string, unknown> = {};
+    if (options.alwaysLoadMeta === true && (alwaysLoad === true || exposure === "eager")) {
+      meta["anthropic/alwaysLoad"] = true;
+    }
+    if (options.exposureMeta === true && exposure !== undefined) {
+      meta["inertia/exposure"] = exposure;
     }
     return {
       name,
@@ -56,7 +57,7 @@ export function providerMcpTools(
         idempotentHint: idempotent ?? readOnly,
         openWorldHint: false,
       },
-      ...(options.alwaysLoadMeta === true && alwaysLoad === true ? { _meta: { ...ALWAYS_LOAD_META } } : {}),
+      ...(Object.keys(meta).length > 0 ? { _meta: meta } : {}),
     };
   });
 }
@@ -137,7 +138,9 @@ async function handleRequest(
       return response(message.id, {
         tools: providerMcpTools(
           runtime.definitions().filter(({ name }) => options.includes?.(name) ?? true),
-          options,
+          message.params.includeExposureMeta === true
+            ? { ...options, exposureMeta: true }
+            : options,
         ),
       });
     case "tools/call": {

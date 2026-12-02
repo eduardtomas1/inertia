@@ -1,4 +1,5 @@
 import type { ConversationShell } from "@shared/contracts";
+import { listedConversations } from "@shared/conversation-listing";
 import type { Todo } from "@shared/todos";
 
 import type { SidebarThreadView } from "../../utils/sidebarModel";
@@ -12,7 +13,7 @@ export function tasksNeedingYou(input: {
   now: number;
 }): number {
   if (!input.todos?.length) return 0;
-  const shells = new Map(input.conversations.map((conversation) => [conversation.id, conversation]));
+  const shells = new Map(listedConversations(input.conversations).map((conversation) => [conversation.id, conversation]));
   return input.todos.filter((todo) => {
     if (todo.completedAt !== null || todo.conversationId === null) return false;
     if (input.projectId && todo.projectId !== null && todo.projectId !== input.projectId) return false;

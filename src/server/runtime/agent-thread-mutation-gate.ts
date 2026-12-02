@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type {
   AgentApprovalRequest,
   AgentInputRequest,
@@ -64,6 +66,15 @@ import {
 } from "./agent-thread-create";
 
 const MAX_CANCELLED_DELEGATE_WAITS = 64;
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
+const clientRequestIdSchema = z.string().min(1).max(256)
+  .refine((value) => !LONE_SURROGATE.test(value), "must be valid Unicode text");
+
+function extractOptionalClientRequestId(args: unknown): string | undefined {
+  if (typeof args !== "object" || args === null || !("clientRequestId" in args)) return undefined;
+  const raw = (args as { clientRequestId?: unknown }).clientRequestId;
+  return raw === undefined ? undefined : clientRequestIdSchema.parse(raw);
+}
 
 export interface AgentThreadMutationGateDependencies extends AgentThreadCreateDependencies {
   pendingInputs?: ReadonlyMap<string, AgentInputRequest>;
@@ -99,6 +110,7 @@ export function replayOperation(
 export class AgentThreadMutationGate {
   private readonly mutations = new ManagedMutationQueue();
   private readonly cancelledDelegateWaits = new Map<string, { taskId: string; created: string }>();
+  private readonly inFlightOperations = new Set<string>();
 
   constructor(private readonly dependencies: AgentThreadMutationGateDependencies) {}
 
@@ -133,21 +145,100 @@ export class AgentThreadMutationGate {
     return this.dependencies.store.orchestration.delegation.followUpTarget(source.id, target.id)?.kind === "follow-up";
   }
 
-  clientRequestKey(source: AgentThreadSource, toolName: AgentThreadMutationTool, args: unknown): string | undefined {
-    const clientRequestId = toolName === DELEGATE_TASK_TOOL ? delegateTaskSchema.parse(args).clientRequestId
-      : toolName === CANCEL_TASK_TOOL ? taskCancelSchema.parse(args).clientRequestId : undefined;
+  clientRequestKey(
+    source: AgentThreadSource,
+    toolName: AgentThreadMutationTool,
+    args: unknown,
+    effectiveToolName: string = toolName,
+  ): string | undefined {
+    const clientRequestId = effectiveToolName === DELEGATE_TASK_TOOL
+      ? delegateTaskSchema.parse(args).clientRequestId
+      : effectiveToolName === CANCEL_TASK_TOOL
+        ? taskCancelSchema.parse(args).clientRequestId
+        : effectiveToolName === "inertia_send_message"
+          ? sendSchema.parse(args).clientRequestId
+          : effectiveToolName === "inertia_create_conversation" || effectiveToolName === "inertia_stop_conversation"
+            ? extractOptionalClientRequestId(args)
+            : undefined;
     return clientRequestId === undefined ? undefined : agentThreadClientRequestKey({
       sourceConversationId: source.conversation.id, toolName, clientRequestId,
       providerBackingId: this.dependencies.store.agentThreadManagement.providerBackingNamespace(source.conversation.id, source.turn.runId),
     });
   }
 
-  keyedReplay(source: AgentThreadSource, call: ProviderHostToolCall, toolName: AgentThreadMutationTool):
-    ProviderHostToolResult | null {
-    const clientRequestKey = this.clientRequestKey(source, toolName, call.arguments);
+  private replayCreateResult(operation: AgentThreadOperation): ProviderHostToolResult {
+    if (!operation.resultJson) {
+      return agentThreadFailure("operation_not_replayable", `The original operation is ${operation.status}; Inertia will not repeat it.`);
+    }
+    if (!operation.childConversationId) return { success: true, text: operation.resultJson };
+    try {
+      const parsed = JSON.parse(operation.resultJson) as Record<string, unknown>;
+      const live = this.dependencies.store.conversation(operation.childConversationId);
+      return agentThreadJson({
+        ...parsed,
+        conversationId: live.id,
+        status: live.status,
+        title: live.title,
+        route: {
+          providerId: live.providerId,
+          harnessId: live.modelSelection.harnessId,
+          backendProfileId: live.modelSelection.backendProfileId,
+          modelId: live.modelSelection.modelId,
+          reasoningEffort: live.modelSelection.reasoningEffort,
+        },
+        interactionMode: live.interactionMode,
+        accessMode: live.accessMode,
+        branch: live.branch,
+        workspace: live.worktreePath ? "attached-worktree" : "project",
+      });
+    } catch {
+      return { success: true, text: operation.resultJson };
+    }
+  }
+
+  private resolveOperationReplay(
+    operation: AgentThreadOperation,
+    toolName: AgentThreadMutationTool,
+    requestFingerprint: string,
+    releaseKeyOnFailure: boolean,
+  ): ProviderHostToolResult | null {
+    if (operation.toolName !== toolName || operation.requestFingerprint !== requestFingerprint) {
+      return agentThreadFailure("idempotency_conflict", "This provider tool-call identity was reused with different input.");
+    }
+    if (toolName === DELEGATE_TASK_TOOL) {
+      const taskId = this.dependencies.store.orchestration.delegation.reads.taskIds("operation_id = ?", operation.id)[0] ?? null;
+      if (taskId !== null) {
+        return agentThreadJson(this.tasks().view(taskId));
+      }
+      if ((operation.status === "creating" || operation.status === "dispatching") && this.inFlightOperations.has(operation.id)) {
+        return agentThreadFailure(
+          "operation_in_progress",
+          "The original operation is still in progress; retry shortly with the same clientRequestId.",
+        );
+      }
+      if (releaseKeyOnFailure && (operation.status === "failed" || operation.status === "interrupted")) {
+        this.dependencies.store.orchestration.effects.connection
+          .prepare("UPDATE agent_thread_operations SET client_request_key = NULL WHERE id = ?")
+          .run(operation.id);
+        return null;
+      }
+    }
+    if (toolName === "inertia_create_conversation" && operation.status === "completed") {
+      return this.replayCreateResult(operation);
+    }
+    return replayOperation(operation, toolName, requestFingerprint);
+  }
+
+  keyedReplay(
+    source: AgentThreadSource,
+    call: ProviderHostToolCall,
+    toolName: AgentThreadMutationTool,
+    effectiveToolName: string = toolName,
+  ): ProviderHostToolResult | null {
+    const clientRequestKey = this.clientRequestKey(source, toolName, call.arguments, effectiveToolName);
     const keyed = clientRequestKey === undefined ? null
       : this.dependencies.store.agentThreadManagement.operationByClientRequestKey(source.conversation.id, clientRequestKey);
-    return keyed ? replayOperation(keyed, toolName, digest({ toolName, arguments: call.arguments })) : null;
+    return keyed ? this.resolveOperationReplay(keyed, toolName, digest({ toolName: effectiveToolName, arguments: call.arguments }), true) : null;
   }
 
   async preflightMutation(
@@ -163,7 +254,10 @@ export class AgentThreadMutationGate {
       return await preflightCreateConversation(this.dependencies, current, created);
     }
     if (toolName === CANCEL_TASK_TOOL) {
-      this.tasks().prepareCancel(current.id, taskCancelSchema.parse(args).taskId);
+      const target = this.tasks().prepareCancel(current.id, taskCancelSchema.parse(args).taskId, current);
+      for (const childId of this.tasks().unresolvedDescendantChildIds(target.task)) {
+        assertManagedDispatchCeiling(current, this.dependencies.store.conversation(childId));
+      }
       return;
     }
     if (toolName === "inertia_create_conversation") {
@@ -267,9 +361,10 @@ export class AgentThreadMutationGate {
     approval?: ApprovalDetail,
     options?: AgentThreadMutateOptions,
   ): Promise<ProviderHostToolResult> {
-    const requestFingerprint = digest({ toolName: options?.fingerprintToolName ?? toolName, arguments: call.arguments });
-    const clientRequestKey = this.clientRequestKey(source, toolName, call.arguments);
-    const replay = this.keyedReplay(source, call, toolName);
+    const effectiveToolName = options?.fingerprintToolName ?? toolName;
+    const requestFingerprint = digest({ toolName: effectiveToolName, arguments: call.arguments });
+    const clientRequestKey = this.clientRequestKey(source, toolName, call.arguments, effectiveToolName);
+    const replay = this.keyedReplay(source, call, toolName, effectiveToolName);
     if (replay) return replay;
     if (!options?.skipPreflight) {
       await (this.dependencies.runPreflightMutation
@@ -298,7 +393,10 @@ export class AgentThreadMutationGate {
       ...(clientRequestKey === undefined ? {} : { clientRequestKey }),
     });
     if (reserved.kind === "limit") return agentThreadFailure("budget_exceeded", reserved.reason);
-    if (reserved.kind !== "reserved") return replayOperation(reserved.operation, toolName, requestFingerprint);
+    if (reserved.kind !== "reserved") {
+      return this.resolveOperationReplay(reserved.operation, toolName, requestFingerprint, false)
+        ?? replayOperation(reserved.operation, toolName, requestFingerprint);
+    }
     if (target) this.dependencies.store.agentThreadManagement.transition(
       reserved.operation.id, ["approval-pending"], "approval-pending", target, this.dependencies.now(),
     );
@@ -336,6 +434,7 @@ export class AgentThreadMutationGate {
       );
       return agentThreadFailure("call_cancelled", "The parent turn ended after approval.");
     }
+    this.inFlightOperations.add(reserved.operation.id);
     try {
       const result = await this.mutations.run(
         source.conversation.id,
@@ -379,6 +478,8 @@ export class AgentThreadMutationGate {
         }
       }
       throw error;
+    } finally {
+      this.inFlightOperations.delete(reserved.operation.id);
     }
   }
 

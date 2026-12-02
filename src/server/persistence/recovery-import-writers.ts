@@ -52,13 +52,13 @@ export function recoveryImportWriters(context: RecoveryImportWriterContext): Dat
         enroll: isManagedRoot(root, dataDirectory),
       }).id;
     },
-    createConversation: (projectId, conversation) =>
+    createConversation: (projectId, conversation, lineage) =>
       context.createConversation(projectId, conversation.title, {
         ...recoveredConversationModel(conversation),
         interactionMode: conversation.interactionMode,
-        // Exported authorization is never authoritative on this device.
         accessMode: "supervised",
         activate: false,
+        ...(lineage ? { lineage } : {}),
       }).id,
     createMessage: (id, conversationId, message, attachments) => {
       context.createRecoveredMessage(

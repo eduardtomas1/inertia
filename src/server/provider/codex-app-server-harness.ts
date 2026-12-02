@@ -184,6 +184,7 @@ function startCodexRun(
   let runningEmitted = false;
   let runningTransitionRequired = false;
   let planStepsReported = false;
+  let executedModel: string | undefined;
   const emitRunning = (): void => {
     if (runningEmitted && !runningTransitionRequired) return;
     runningEmitted = true;
@@ -280,6 +281,20 @@ function startCodexRun(
         emitter.capability("rate-limits", true);
         emitter.codex({ type: "metadata", metadata: { rateLimits }, source: "provider", complete });
       },
+      onExecutedModel: (model) => {
+        const trimmed = model.trim();
+        if (!trimmed || trimmed.length > 256) return;
+        executedModel = trimmed;
+        options.callbacks?.onEvent?.({
+          providerId,
+          conversationId,
+          runId: options.input.runId,
+          turnId: options.input.turnId,
+          type: "status",
+          status: "running",
+          executedModel,
+        });
+      },
       onSubagent: emitter.subagent,
     });
   } catch (error) {
@@ -306,10 +321,13 @@ function startCodexRun(
       continuationError,
       ...publicRuntimeResult
     } = runtimeResult;
+    const resolvedExecutedModel = executedModel ?? runtimeResult.executedModel;
+    const executedModelField = resolvedExecutedModel ? { executedModel: resolvedExecutedModel } : {};
     if (runtimeResult.status === "cancelled") {
       emitter.status("cancelled");
       return {
         ...publicRuntimeResult,
+        ...executedModelField,
         ...providerRunTerminal(options.input, "cancelled"),
       };
     }
@@ -371,6 +389,7 @@ function startCodexRun(
       emitter.status("failed", message);
       return {
         ...publicRuntimeResult,
+        ...executedModelField,
         ...providerRunTerminal(options.input, "failed", failure),
         error: message,
         failure,
@@ -379,6 +398,7 @@ function startCodexRun(
     emitter.status("completed");
     return {
       ...publicRuntimeResult,
+      ...executedModelField,
       ...providerRunTerminal(options.input, "completed"),
     };
   });

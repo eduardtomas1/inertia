@@ -258,6 +258,7 @@ export async function openCodexTurn({
               name: definition.name,
               description: definition.description,
               inputSchema: definition.inputSchema,
+              ...(definition.exposure === "deferred" ? { deferLoading: true } : {}),
             })),
           }
         : {}),
@@ -285,6 +286,8 @@ export async function openCodexTurn({
   if (!options.sessionId) recordCodexThreadRegistration(openedThreadId, options.hostTools);
   setProviderThreadId(openedThreadId);
   options.onSession?.(openedThreadId);
+  const openedModel = boundedText(opened.model, 256);
+  if (openedModel) options.onExecutedModel?.(openedModel);
   await goalTurns?.settle(); // A goal turn no run owns stops before the run's turn starts.
   if (isSettled()) return;
   // Never into an active turn (T3 8b21cbdf1), nor a resumed one Codex may still continue a goal in.

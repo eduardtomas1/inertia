@@ -16,7 +16,6 @@ import {
   safeMultilineSchema,
   safeSingleLineSchema,
   SINGLE_LINE_PATTERN,
-  WORKSPACE_JSON_SCHEMA,
   workspaceSchema,
 } from "../agent-thread-schemas";
 import type { ProviderId } from "../../../shared/provider";
@@ -47,6 +46,9 @@ export class ModeEscalationError extends Error {
   }
 }
 
+export const DELEGATE_ISOLATION_MODES = ["shared", "worktree"] as const;
+export type DelegateIsolationMode = (typeof DELEGATE_ISOLATION_MODES)[number];
+
 export const delegateTaskSchema = z.object({
   task: safeMultilineSchema(MAX_MANAGED_PROMPT_CHARS),
   title: safeSingleLineSchema(120).optional(),
@@ -54,9 +56,9 @@ export const delegateTaskSchema = z.object({
   route: routeSchema.optional(),
   interactionMode: z.enum(["inherit", "build", "plan"]).optional(),
   accessMode: z.enum(["inherit", "supervised", "auto-edit", "full"]).optional(),
+  isolation: z.enum(DELEGATE_ISOLATION_MODES).optional(),
   workspace: workspaceSchema.optional(),
   mode: z.enum(["async", "wait"]).optional(),
-  // A longer wait is clamped to the maximum, as T3 does, so an agent that asks for one still gets its task handle.
   timeoutMs: z.number().int().min(1).optional(),
   wake: z.enum(DELEGATED_COMPLETION_WAKES).optional(),
   clientRequestId: clientRequestIdSchema.optional(),
@@ -80,7 +82,7 @@ const timeoutProperty = { type: "integer", minimum: 1 } as const;
 export const DELEGATION_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[] = [
   {
     name: DELEGATE_TASK_TOOL,
-    description: "Start a subagent: give `task` to a new child chat this chat owns, shown under this chat's Previous agents, and track its result. Use it for subagents on another provider or model, with user-asked settings, or in an isolated checkout; get `route` values from inertia_list_models. Supervised and auto-edit chats ask the user first. `mode: wait` blocks up to `timeoutMs` (default 30 s). At most 45 s. A timeout does not cancel the child. `wake` (always for async, settled_only for wait, or never) continues this chat with the result.",
+    description: "Start a subagent: give `task` to a new child chat this chat owns, shown under this chat's Previous agents, and track its result. Use it for subagents on another provider or model, with user-asked settings, or in a separate checkout (`isolation: \"worktree\"`); get `route` values from inertia_list_models. `isolation` defaults to `shared` (parent checkout, or its own folder for a chat without a project); a worktree starts at your last commit; commit first if the agent needs your edits. Supervised and auto-edit chats ask the user first. `mode: wait` blocks up to `timeoutMs` (default 30 s). At most 45 s. A timeout does not cancel the child. `wake` (always for async, settled_only for wait, or never) continues this chat with the result.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -91,7 +93,7 @@ export const DELEGATION_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[] 
         route: ROUTE_JSON_SCHEMA,
         interactionMode: { enum: ["inherit", "build", "plan"] },
         accessMode: { enum: ["inherit", "supervised", "auto-edit", "full"] },
-        workspace: WORKSPACE_JSON_SCHEMA,
+        isolation: { enum: [...DELEGATE_ISOLATION_MODES] },
         mode: { enum: ["async", "wait"] },
         timeoutMs: timeoutProperty,
         wake: { enum: [...DELEGATED_COMPLETION_WAKES] },
@@ -162,8 +164,14 @@ export function delegatedTaskTitle(input: Pick<DelegateTaskInput, "task" | "titl
 export function delegateCreateInput(input: DelegateTaskInput, parent: { interactionMode: "build" | "plan" }): {
   title: string; prompt: string; route?: DelegateTaskInput["route"]; interactionMode: "build" | "plan";
   accessMode?: "supervised" | "auto-edit" | "full"; workspace?: DelegateTaskInput["workspace"];
+  isolation?: DelegateIsolationMode;
 } {
   const prefix = input.role && input.role !== "general" ? `Act as the ${input.role} sub-agent for this task.\n\n` : "";
+  const checkout = input.isolation !== undefined
+    ? { isolation: input.isolation }
+    : input.workspace !== undefined
+      ? { workspace: input.workspace }
+      : { isolation: "shared" as const };
   return {
     title: delegatedTaskTitle(input),
     prompt: `${prefix}${input.task}`,
@@ -171,7 +179,7 @@ export function delegateCreateInput(input: DelegateTaskInput, parent: { interact
     interactionMode: input.interactionMode === undefined || input.interactionMode === "inherit"
       ? parent.interactionMode : input.interactionMode,
     ...(input.accessMode && input.accessMode !== "inherit" ? { accessMode: input.accessMode } : {}),
-    ...(input.workspace ? { workspace: input.workspace } : {}),
+    ...checkout,
   };
 }
 

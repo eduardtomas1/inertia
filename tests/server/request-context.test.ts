@@ -101,11 +101,10 @@ describe("bounded structured turn request context", () => {
       "gu",
     ))).toHaveLength(1);
     expect(BUILD_MODE_INSTRUCTION).toContain(
-      "Before finishing, wait for commands you started and read each dispatched chat's latest result unless it wakes this chat.",
+      "Before finishing, wait for commands you started; a delegated task's result continues this chat; read it with inertia_get_task_status only when its `next` says so.",
     );
     expect(BUILD_MODE_INSTRUCTION).toContain("Nothing else runs after your final reply");
-    expect(BUILD_MODE_INSTRUCTION).not.toContain("delegated");
-    expect(Buffer.byteLength(BUILD_MODE_INSTRUCTION, "utf8")).toBeLessThanOrEqual(350);
+    expect(Buffer.byteLength(BUILD_MODE_INSTRUCTION, "utf8")).toBeLessThanOrEqual(420);
     const injectedBuildLabelIndex = build.executionPrompt.indexOf(
       "[build-mode]",
       visibleContent.length,

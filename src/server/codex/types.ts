@@ -101,6 +101,7 @@ export interface CodexAppServerOptions {
   onReasoning?: (text: string) => void;
   onUsage?: (usage: CodexUsageSnapshot) => void;
   onRateLimits?: (rateLimits: ProviderRateLimit[], complete: boolean) => void;
+  onExecutedModel?: (model: string) => void;
   onSubagent?: (event: {
     sequence: number;
     providerTaskId: string | null;
@@ -148,6 +149,7 @@ export interface CodexAppServerResult {
   sessionInstructionApplied?: false;
   /** See `ProviderRunResult.providerStopReason`: the hook stop of the turn that ended the run. */
   providerStopReason?: string;
+  executedModel?: string;
   cleanupConfirmed: boolean;
   cleanupConfirmation?: Promise<boolean>;
   cleanupReason?: PosixCleanupFailureReason;

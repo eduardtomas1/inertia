@@ -2,13 +2,17 @@ import { z } from "zod";
 
 import type { ProviderHostToolDefinition } from "../provider/contracts";
 import { AGENT_CONTEXT_TOOL_DEFINITION } from "./agent-context-tool";
-import { MODEL_LIST_TOOL_DEFINITION, MODEL_LIST_TOOL_NAME } from "./agent-model-routes";
+import { MODEL_LIST_TOOL_DEFINITION } from "./agent-model-routes";
 import {
   idSchema, MAX_MANAGED_PROMPT_CHARS, MULTILINE_PATTERN, ROUTE_JSON_SCHEMA, routeSchema, safeMultilineSchema,
   safeSingleLineSchema, SINGLE_LINE_PATTERN, WORKSPACE_JSON_SCHEMA, workspaceSchema,
 } from "./agent-thread-schemas";
 import { AGENT_THREAD_WAIT_TOOL_DEFINITION } from "./agent-thread-wait";
-import { DELEGATION_TOOL_DEFINITIONS } from "./delegation/task-tools";
+import {
+  DELEGATE_TASK_TOOL,
+  DELEGATION_TOOL_DEFINITIONS,
+  TASK_STATUS_TOOL,
+} from "./delegation/task-tools";
 import { FORK_HISTORY_TOOL } from "./fork-history-tool";
 import { ANSWER_QUESTION_TOOL_DEFINITION, ANSWER_QUESTION_TOOL_NAME } from "./managed-child-questions";
 import { EXTENDED_MANAGED_TOOL_DEFINITIONS } from "./managed-extended-tools";
@@ -19,6 +23,10 @@ import { SCHEDULED_TASK_TOOL_DEFINITIONS } from "./scheduled-tasks/scheduled-tas
 const MAX_LIST_LIMIT = 25;
 const MAX_PROMPT_CHARS = MAX_MANAGED_PROMPT_CHARS;
 export const MAX_LATEST_RESULT_BYTES = 8_000;
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
+const clientRequestIdSchema = z.string().min(1).max(256)
+  .refine((value) => !LONE_SURROGATE.test(value), "must be valid Unicode text");
+const clientRequestIdProperty = { type: "string", minLength: 1, maxLength: 256 } as const;
 
 export const listSchema = z.object({
   limit: z.number().int().min(1).max(MAX_LIST_LIMIT).optional(),
@@ -26,6 +34,10 @@ export const listSchema = z.object({
   includeDelegated: z.boolean().optional(),
 }).strict();
 export const inspectSchema = z.object({ conversationId: idSchema }).strict();
+export const stopSchema = z.object({
+  conversationId: idSchema,
+  clientRequestId: clientRequestIdSchema.optional(),
+}).strict();
 export const createSchema = z.object({
   title: safeSingleLineSchema(120),
   prompt: safeMultilineSchema(MAX_PROMPT_CHARS),
@@ -33,13 +45,23 @@ export const createSchema = z.object({
   interactionMode: z.enum(["build", "plan"]).optional(),
   accessMode: z.enum(["supervised", "auto-edit", "full"]).optional(),
   workspace: workspaceSchema.optional(),
+  clientRequestId: clientRequestIdSchema.optional(),
 }).strict();
 export const archiveSchema = z.object({
   conversationId: idSchema,
   archived: z.boolean().default(true),
 }).strict();
 
+const EAGER_DELEGATION_TOOLS = DELEGATION_TOOL_DEFINITIONS.filter(
+  ({ name }) => name === DELEGATE_TASK_TOOL || name === TASK_STATUS_TOOL,
+);
+const DEFERRED_DELEGATION_TOOLS = DELEGATION_TOOL_DEFINITIONS.filter(
+  ({ name }) => name !== DELEGATE_TASK_TOOL && name !== TASK_STATUS_TOOL,
+);
+
 export const AGENT_THREAD_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[] = [
+  MODEL_LIST_TOOL_DEFINITION,
+  ...EAGER_DELEGATION_TOOLS,
   FORK_HISTORY_TOOL,
   {
     name: "inertia_list_conversations",
@@ -69,10 +91,9 @@ export const AGENT_THREAD_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[
     readOnly: true,
   },
   AGENT_CONTEXT_TOOL_DEFINITION,
-  MODEL_LIST_TOOL_DEFINITION,
   {
     name: "inertia_create_conversation",
-    description: `Start a new top-level chat with \`prompt\`, listed in the sidebar like any chat. Only when the user asks for a new chat; for subagents use inertia_delegate_task. Supervised and auto-edit chats ask the user first. Get \`route\` values from ${MODEL_LIST_TOOL_NAME}. \`workspace.kind\`: project (default), reuse-current (this chat's worktree), isolated (new).`,
+    description: "Starts a top-level chat in the sidebar, only when the user asks for a new chat. For subagents use inertia_delegate_task.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -83,6 +104,7 @@ export const AGENT_THREAD_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[
         interactionMode: { enum: ["build", "plan"] },
         accessMode: { enum: ["supervised", "auto-edit", "full"] },
         workspace: WORKSPACE_JSON_SCHEMA,
+        clientRequestId: clientRequestIdProperty,
       },
       required: ["title", "prompt"],
     },
@@ -123,10 +145,13 @@ export const AGENT_THREAD_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[
     inputSchema: {
       type: "object",
       additionalProperties: false,
-      properties: { conversationId: { type: "string", format: "uuid" } },
+      properties: {
+        conversationId: { type: "string", format: "uuid" },
+        clientRequestId: clientRequestIdProperty,
+      },
       required: ["conversationId"],
     },
-    inputValidator: inspectSchema,
+    inputValidator: stopSchema,
     readOnly: false,
   },
   {
@@ -144,7 +169,7 @@ export const AGENT_THREAD_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[
     inputValidator: archiveSchema,
     readOnly: false,
   },
-  ...DELEGATION_TOOL_DEFINITIONS,
+  ...DEFERRED_DELEGATION_TOOLS,
   ...EXTENDED_MANAGED_TOOL_DEFINITIONS,
   ...SCHEDULED_TASK_TOOL_DEFINITIONS,
 ] as const;

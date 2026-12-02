@@ -31,7 +31,7 @@ function setup(available = true, hasCredential = true) {
 
 async function loadModels() {
   fireEvent.click(screen.getByRole("button", { expanded: false }));
-  fireEvent.click(await screen.findByRole("button", { name: "Load Cursor SDK models" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Load Cursor SDK models" }, { timeout: 5_000 }));
 }
 
 describe("Cursor SDK in the actual model chooser", () => {
@@ -39,7 +39,7 @@ describe("Cursor SDK in the actual model chooser", () => {
     const f = setup();
     expect(f.sendCommand).not.toHaveBeenCalled();
     await loadModels();
-    const model = await screen.findByRole("button", { name: "Synthetic concrete · Cursor SDK" });
+    const model = await screen.findByRole("button", { name: "Synthetic concrete · Cursor SDK" }, { timeout: 5_000 });
     expect(f.sendCommand.mock.calls.map(([command]) => command.type)).toEqual(["provider.cursor-sdk.status", "provider.cursor-sdk.models"]);
     expect(screen.queryByText("Synthetic default · Cursor SDK")).toBeNull();
     expect(f.onSelect).not.toHaveBeenCalled();

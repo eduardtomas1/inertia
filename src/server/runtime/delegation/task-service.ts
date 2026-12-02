@@ -319,7 +319,7 @@ export class DelegationTaskService {
     }
     await this.lane(task.parentConversationId, () => {
       const result = this.delegation.get(task.taskId)?.result ?? null;
-      if (actor !== "user-delete" && result !== null && (!cancelRecorded || result.status !== "cancelled")) {
+      if (actor === "user-stop" && result !== null && (!cancelRecorded || result.status !== "cancelled")) {
         this.delegation.setWakeArmed(task.taskId, false, actor);
         return;
       }

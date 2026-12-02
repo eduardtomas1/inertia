@@ -22,7 +22,7 @@ export const SEND_TO_USER_RESULT_MESSAGE = "Shown to the user. Don't repeat it i
 // the same rule as the runtime validator, so a schema-valid message is accepted.
 const MESSAGE_PATTERN = "^[^\\u0000]*[^\\s\\u0000][^\\u0000]*$";
 
-export const sendToUserInputSchema = z.object({
+const sendToUserInputSchema = z.object({
   message: z.string()
     .min(1, { abort: true })
     .refine((value) => !value.includes("\u0000"), "must not contain NUL characters")
@@ -59,7 +59,7 @@ export const SEND_TO_USER_TOOL_DEFINITION: ProviderHostToolDefinition = {
   alwaysLoad: true,
 };
 
-export interface SendToUserHostToolDependencies {
+interface SendToUserHostToolDependencies {
   store: Pick<RuntimeStore, "sentToUser">;
   broadcast(event: RuntimeMutationEvent): void;
 }

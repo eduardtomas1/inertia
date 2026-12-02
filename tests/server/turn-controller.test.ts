@@ -1,3 +1,4 @@
+import { readTurnExecutionManifest } from "./helpers/turn-execution-manifest";
 import { join } from "node:path";
 
 import Database from "better-sqlite3";
@@ -1195,14 +1196,14 @@ describe("TurnController authoritative lifecycle", () => {
     expect(snapshotJson).not.toContain("+const enabled = true;");
     expect(snapshotJson).not.toContain("1 test passed");
     expect(snapshotJson).not.toContain("INTERNAL_SECRET_POLICY");
-    expect(runtime.store.turnExecutionManifest(queued.turn.id)).toMatchObject({
+    expect(readTurnExecutionManifest(runtime.store, queued.turn.id)).toMatchObject({
       contextReferenceCount: 2,
       uniqueContextBlobCount: 2,
       // Harness and trusted caller controls remain separate from the one
       // centralized Build-mode instruction.
       internalInstructionCount: 2,
     });
-    expect(JSON.stringify(runtime.store.turnExecutionManifest(queued.turn.id)))
+    expect(JSON.stringify(readTurnExecutionManifest(runtime.store, queued.turn.id)))
       .not.toContain("INTERNAL_SECRET_POLICY");
     expect(runtime.controller.start(queued.turn.id)).toBe(true);
     expect(runtime.provider.input?.prompt).toContain("Why is this change safe?");
@@ -1260,7 +1261,7 @@ describe("TurnController authoritative lifecycle", () => {
         }],
       },
     });
-    const expected = runtime.store.turnExecutionManifest(queued.turn.id);
+    const expected = readTurnExecutionManifest(runtime.store, queued.turn.id);
     expect(expected).toMatchObject({
       contextReferenceCount: 2,
       uniqueContextBlobCount: 1,
@@ -1281,7 +1282,7 @@ describe("TurnController authoritative lifecycle", () => {
       runtime.workspace,
       { recoverInterruptedRuns: false },
     );
-    expect(reopened.turnExecutionManifest(queued.turn.id)).toEqual(expected);
+    expect(readTurnExecutionManifest(reopened, queued.turn.id)).toEqual(expected);
     expect(JSON.stringify(reopened.snapshot())).not.toContain("shared content");
     reopened.close();
   });
@@ -1959,17 +1960,14 @@ describe("TurnController authoritative lifecycle", () => {
     ["provider process exit", "failed", "provider-process-exit"],
     ["provider process crash", "failed", "provider-process-crash"],
     ["approval cancel", "cancelled", "approval-cancelled"],
-    ["unsupported interaction", "failed", "unsupported-interaction"],
     ["runtime shutdown", "interrupted", "runtime-shutdown"],
     ["runtime crash", "interrupted", "runtime-crash"],
     ["timeout", "failed", "turn-timeout"],
-    ["owned renderer disconnect", "cancelled", "renderer-disconnected"],
   ] as const)("settles %s exactly once", async (scenario, status, reason) => {
     const runtime = await testRuntime();
     const queued = runtime.controller.queue({
       conversationId: runtime.conversationId,
       content: `Terminal scenario: ${scenario}`,
-      rendererOwnerId: scenario === "owned renderer disconnect" ? "renderer-1" : null,
     });
     runtime.controller.start(queued.turn.id);
     const base = identity(runtime);
@@ -1998,17 +1996,12 @@ describe("TurnController authoritative lifecycle", () => {
         requestId: "approval-cancel",
         decision: "cancelled",
       });
-    } else if (scenario === "unsupported interaction") {
-      runtime.controller.unsupportedInteraction(runtime.conversationId, "unsupported");
     } else if (scenario === "runtime shutdown") {
       await runtime.controller.dispose("runtime-shutdown");
     } else if (scenario === "runtime crash") {
       await runtime.controller.dispose("runtime-crash");
-    } else if (scenario === "timeout") {
-      runtime.scheduler.runAll();
     } else {
-      expect(runtime.controller.rendererDisconnected("another-renderer")).toBe(0);
-      expect(runtime.controller.rendererDisconnected("renderer-1")).toBe(1);
+      runtime.scheduler.runAll();
     }
     await flushPromises();
 

@@ -95,7 +95,7 @@ describe("offline diagnostics IPC", () => {
       code: "runtime.exited", correlationId: randomUUID(),
     })).toThrow("invalid");
     await expect(h.invoke(DIAGNOSTICS_IPC.export, { secret: "NEVER_EXPORT" })).rejects.toThrow("invalid");
-    expect(h.diagnostics.queryIncidents({}).total).toBe(0);
+    expect(h.diagnostics.query({}).total).toBe(0);
     expect(h.copyText).not.toHaveBeenCalled();
     expect(h.chooseExportPath).not.toHaveBeenCalled();
   });
@@ -134,12 +134,12 @@ describe("Discord failure-to-diagnostics integration", () => {
     const first = await h.invoke("inertia:get-backend-credential-state", request) as { diagnosticId: string };
     expect(first.diagnosticId).toBeTruthy();
     expect(await h.invoke("inertia:get-backend-credential-state", request)).toMatchObject({ diagnosticId: first.diagnosticId });
-    expect(h.diagnostics.queryIncidents({}).records[0]?.occurrences).toBe(1);
+    expect(h.diagnostics.query({}).records[0]?.occurrences).toBe(1);
     available = true;
     await h.invoke("inertia:get-backend-credential-state", request);
-    expect(h.diagnostics.queryIncidents({}).records[0]).toMatchObject({ id: first.diagnosticId, outcome: "recovered" });
+    expect(h.diagnostics.query({}).records[0]).toMatchObject({ id: first.diagnosticId, outcome: "recovered" });
     h.diagnostics.flushIncidents();
-    expect(h.diagnostics.exportIncidents({})).not.toContain("PRIVATE_VAULT_ERROR");
+    expect(h.diagnostics.exportDiagnostics({})).not.toContain("PRIVATE_VAULT_ERROR");
   });
   it.each([
     ["fetch", "discord.release-fetch-failed", "not-started"],
@@ -168,18 +168,18 @@ describe("Discord failure-to-diagnostics integration", () => {
     const result = await h.invoke("inertia:send-discord-release-info", { repositoryUrl: "https://github.com/example/project" }) as { incidentId: string };
     expect(result).toMatchObject({ sent: false, code, incidentId: expect.any(String) });
     h.diagnostics.flushIncidents();
-    const record = h.diagnostics.queryIncidents({ incidentId: result.incidentId }).records[0];
+    const record = h.diagnostics.query({ incidentId: result.incidentId }).records[0];
     expect(record).toMatchObject({ code, outcome, occurrences: 1 });
     if (stage === "reject") expect(record?.metadata.httpStatus).toBe(403);
     expect(posts).toHaveBeenCalledTimes(stage === "reject" || stage === "timeout" ? 1 : 0);
     const disk = readFileSync(join(h.root, "logs", "incidents.log"), "utf8");
-    const exported = h.diagnostics.exportIncidents({});
+    const exported = h.diagnostics.exportDiagnostics({});
     for (const output of [JSON.stringify(result), JSON.stringify(record), disk, exported]) {
       expect(output).not.toContain("NEVER_PERSIST"); expect(output).not.toContain("api/webhooks");
     }
     const restarted = new RuntimeDiagnostics(join(h.root, "logs"));
-    expect(restarted.queryIncidents({}).records[0]?.id).toBe(result.incidentId);
-    expect(restarted.queryIncidents({}).runtime).toBe("unavailable");
+    expect(restarted.query({}).records[0]?.id).toBe(result.incidentId);
+    expect(restarted.query({}).runtime).toBe("unavailable");
   });
 
   it("records credential write failures at the vault boundary, with a safe link but no raw secret", async () => {
@@ -192,7 +192,7 @@ describe("Discord failure-to-diagnostics integration", () => {
       profileId: DISCORD_RELEASE_WEBHOOK_PROFILE_ID, secret: "https://discord.com/api/webhooks/123/token",
     })).rejects.toThrow(/Secure webhook storage is unavailable\. \[incident:/u);
     h.diagnostics.flushIncidents();
-    expect(h.diagnostics.queryIncidents({}).records[0]?.code).toBe("discord.credential-unavailable");
+    expect(h.diagnostics.query({}).records[0]?.code).toBe("discord.credential-unavailable");
     expect(readFileSync(join(h.root, "logs", "incidents.log"), "utf8")).not.toContain("PRIVATE_WEBHOOK_CONTENT");
   });
 });

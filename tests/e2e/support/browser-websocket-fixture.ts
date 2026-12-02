@@ -82,6 +82,7 @@ export async function refreshCapturedRuntimeSnapshot(page: Page): Promise<void> 
     const requestId = crypto.randomUUID();
     await new Promise<void>((resolve, reject) => {
       let acknowledged = false;
+      let sawSnapshot = false;
       const finish = (error?: unknown): void => {
         clearTimeout(timeout);
         socket.removeEventListener("message", receive);
@@ -91,13 +92,18 @@ export async function refreshCapturedRuntimeSnapshot(page: Page): Promise<void> 
       const receive = (message: MessageEvent<string>): void => {
         const frame = JSON.parse(message.data) as ServerEvent;
         const event = frame.type === "runtime.event" ? frame.event : frame;
+        if (event.type === "request.error" && event.requestId === requestId) {
+          finish(new Error(event.message || "Snapshot refresh failed."));
+          return;
+        }
         if (event.type === "request.ok" && event.requestId === requestId) acknowledged = true;
-        if (acknowledged && event.type === "snapshot.updated") finish();
+        if (event.type === "snapshot.updated") sawSnapshot = true;
+        if (acknowledged && sawSnapshot) finish();
       };
       const timeout = setTimeout(() => finish(new Error("Snapshot refresh did not settle.")), 5_000);
       socket.addEventListener("message", receive);
       try {
-        socket.send(JSON.stringify({ type: "app.refresh", requestId }));
+        socket.send(JSON.stringify({ type: "settings.update", requestId, payload: {} }));
       } catch (error) {
         finish(error);
       }

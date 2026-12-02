@@ -645,5 +645,3 @@ function WorkspaceSceneView({
 
 export const WorkspaceScene = memo(WorkspaceSceneView);
 WorkspaceScene.displayName = "WorkspaceScene";
-
-export type { WorkspacePanelTab };

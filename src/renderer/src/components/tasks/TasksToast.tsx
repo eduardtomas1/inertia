@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { useDialogPresence } from "../DialogPresence";
 import { IconButton } from "../ui";
 
-export const TASK_UNDO_MS = 6_000;
+const TASK_UNDO_MS = 6_000;
 
 export interface PendingDelete {
   key: string;
@@ -14,7 +14,7 @@ export interface PendingDelete {
   clear: boolean;
 }
 
-export interface PendingDeletes {
+interface PendingDeletes {
   entries: readonly PendingDelete[];
   hiddenIds: ReadonlySet<string>;
   push: (entry: Omit<PendingDelete, "key">) => void;
@@ -22,7 +22,7 @@ export interface PendingDeletes {
   commitAll: () => void;
 }
 
-export function pendingDeletesText(entries: readonly PendingDelete[]): string {
+function pendingDeletesText(entries: readonly PendingDelete[]): string {
   if (entries.length === 1) return entries[0]!.label;
   const count = entries.reduce((total, entry) => total + entry.ids.length, 0);
   return `Deleted ${count} task${count === 1 ? "" : "s"}`;
@@ -83,7 +83,7 @@ export function usePendingDeletes(commit: (entry: PendingDelete) => void): Pendi
   return { entries, hiddenIds, push, undo, commitAll };
 }
 
-export interface TasksToastProps {
+interface TasksToastProps {
   entries: readonly PendingDelete[];
   onUndo: () => void;
   onDismiss: () => void;

@@ -47,7 +47,7 @@ export function todoInScope(todo: Pick<Todo, "projectId">, scopeId: string | nul
   return scopeId === null || todo.projectId === null || todo.projectId === scopeId;
 }
 
-export interface OrderedTask {
+interface OrderedTask {
   todo: Todo;
   status: TaskStatus;
 }

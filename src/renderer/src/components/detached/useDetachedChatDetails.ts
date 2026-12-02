@@ -21,7 +21,7 @@ export const DETACHED_DELEGATION_COMMANDS: readonly DelegatedAgentCommandType[] 
   "observed-child.read",
 ];
 
-export interface DetachedDelegatedAgents {
+interface DetachedDelegatedAgents {
   details: ChatDetailsSource | null;
   opener: { openAgent: OpenDelegatedAgent; openNativeAgent?: OpenNativeAgent | undefined; panelUnavailableReason: string };
 }

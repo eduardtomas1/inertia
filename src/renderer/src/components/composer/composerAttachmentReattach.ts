@@ -11,7 +11,7 @@ export type ComposerReattachOutcome =
   | { readonly status: "attached" }
   | { readonly status: "rejected"; readonly message: string };
 
-export type ComposerReattachTarget = (
+type ComposerReattachTarget = (
   item: ConversationAttachmentGalleryItem,
 ) => Promise<ComposerReattachOutcome>;
 

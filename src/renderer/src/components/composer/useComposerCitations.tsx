@@ -17,7 +17,7 @@ interface ComposerCitationActions {
   submit: () => Promise<void>;
 }
 
-export interface ComposerCitations {
+interface ComposerCitations {
   draft: ComposerCitationDraft;
   messageText: string;
   connect: (actions: ComposerCitationActions) => void;

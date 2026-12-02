@@ -6,11 +6,11 @@ import { FILE_OPEN_NO_FOLLOW } from "../../node/platform-file-open-flags";
 import { objectValue, type JsonObject } from "../codex/protocol";
 import { isContainedPath, plainPathComponents } from "./claude-config-files";
 
-export function isPiSessionId(value: unknown): value is string {
+function isPiSessionId(value: unknown): value is string {
   return typeof value === "string" && /^[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$/iu.test(value);
 }
 
-export async function preparePiSessionDirectory(path: string, signal?: AbortSignal): Promise<string> {
+async function preparePiSessionDirectory(path: string, signal?: AbortSignal): Promise<string> {
   signal?.throwIfAborted();
   const parent = await realpath(dirname(path));
   if (parent !== resolve(dirname(path))) throw new Error("Pi configuration directory must be canonical.");
@@ -59,7 +59,7 @@ async function openOwnedPiSessionFile(path: string, root: string, signal?: Abort
 }
 
 /** A session file whose entries Inertia cannot read within its limits; a copy of it cannot be verified (an ordinary failure). */
-export class PiSessionFormatError extends Error {
+class PiSessionFormatError extends Error {
   constructor() { super("Pi session entries are invalid or exceed their limits."); }
 }
 
@@ -120,7 +120,7 @@ export async function removeUnannouncedPiSession(root: string, sessionId: string
   } catch { return false; }
 }
 
-export async function readPiSessionHeader(path: string, root: string, signal?: AbortSignal): Promise<JsonObject> {
+async function readPiSessionHeader(path: string, root: string, signal?: AbortSignal): Promise<JsonObject> {
   const { handle } = await openOwnedPiSessionFile(path, root, signal);
   try {
     const buffer = Buffer.alloc(64 * 1024);
@@ -189,7 +189,7 @@ export async function requireUnusedPiSessionId(root: string, sessionId: string, 
   }
 }
 
-export interface PiSessionState {
+interface PiSessionState {
   id: string;
   file: string;
   streaming: boolean;

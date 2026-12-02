@@ -48,7 +48,7 @@ function interactionOwner(active: ActiveTurn): PendingInteractionOwner {
   };
 }
 
-export interface TurnInteractionCoordinatorOptions {
+interface TurnInteractionCoordinatorOptions {
   store: RuntimeStore;
   providers: TurnProviderRuntime;
   pendingApprovals: Map<string, AgentApprovalRequest>;

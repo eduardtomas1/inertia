@@ -56,7 +56,7 @@ export function parseAntigravityModels(output: string): ProviderModel[] {
   });
 }
 
-export interface AntigravityModelReadOptions {
+interface AntigravityModelReadOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   terminateProcessTree?: ProcessTreeTerminator;

@@ -298,10 +298,6 @@ export function buildDiffContext(
   return { text, selectedLineCount: lines.length, includedLineCount, truncated };
 }
 
-export function selectedDiffReference(file: DiffFile, hunk: DiffHunk, lineIds: readonly string[]): string {
-  return buildDiffContext(file, hunk, lineIds, { purpose: "prompt" }).text;
-}
-
 export function selectedLineFingerprint(file: DiffFile, hunk: DiffHunk, lineIds: readonly string[]): string {
   const selected = new Set(lineIds);
   const lines = hunk.lines.filter((line) => selected.has(line.id));

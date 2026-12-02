@@ -11,7 +11,7 @@ export type DarwinGuardianIdentity = Pick<
   "pid" | "startTimeSeconds" | "startTimeMicroseconds"
 >;
 
-export interface DarwinGuardianEscapee {
+interface DarwinGuardianEscapee {
   readonly pid: number;
   readonly startTimeSeconds: string;
   readonly startTimeMicroseconds: number;
@@ -22,7 +22,7 @@ export interface DarwinGuardianEscapeeCensus {
   readonly remaining: readonly DarwinGuardianEscapee[];
 }
 
-export interface DarwinGuardianEscapeeOptions {
+interface DarwinGuardianEscapeeOptions {
   readonly reap: boolean;
   readonly timeoutMs: number;
   readonly abortSignal?: AbortSignal;
@@ -50,7 +50,7 @@ function parseEscapee(line: string): DarwinGuardianEscapee | null {
   return { pid, startTimeSeconds: match[2]!, startTimeMicroseconds };
 }
 
-export function darwinGuardianEscapeeCensus(
+function darwinGuardianEscapeeCensus(
   result: DarwinGuardianHelperResult,
 ): DarwinGuardianEscapeeCensus {
   if (result.failed || result.signal || result.stderr.trim()) return UNKNOWN;

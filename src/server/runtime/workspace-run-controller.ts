@@ -66,14 +66,14 @@ export interface WorkspaceActionTerminalManager<Owner> {
 
 type Tail<T extends unknown[]> = T extends [unknown, ...infer Rest] ? Rest : never;
 
-export interface WorkspaceAction {
+interface WorkspaceAction {
   id: string;
   label: string;
   command: string;
   preview: boolean;
 }
 
-export interface SourceControlSerializationIdentity {
+interface SourceControlSerializationIdentity {
   canonicalPath: string;
   dev: bigint;
   ino: bigint;
@@ -111,7 +111,7 @@ function sourceControlSerializationKey(
     : `path:${identity.canonicalPath}`;
 }
 
-export interface StartWorkspaceActionInput<Owner> {
+interface StartWorkspaceActionInput<Owner> {
   owner: Owner;
   cwd: string;
   projectId: string;

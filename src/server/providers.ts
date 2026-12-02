@@ -2,7 +2,6 @@ import { acquireProviderRunInstallation } from "./provider/provider-run-installa
 import { CursorSdkController } from "./provider/cursor-sdk-controller";
 import type { CursorSdkStatus } from "./provider/cursor-sdk-service";
 import { codexUsageContext, readManagedClaudeUsage, readManagedOpenCodeAccount, type CodexControlContext } from "./provider/usage-context";
-export type { CodexControlContext } from "./provider/usage-context";
 import { randomUUID } from "node:crypto";
 
 import type { AgentApprovalDecision } from "./provider/interactions";
@@ -29,7 +28,6 @@ import type {
   ProviderCapabilityId,
 } from "./provider/capability-manifest";
 import type {
-  AgentHarnessCapabilities,
   AgentHarnessId,
   SubagentBackgroundResult,
   SubagentStopOutcome,
@@ -107,9 +105,8 @@ import {
 } from "./provider/terminal-resume";
 
 export { PROVIDERS, PROVIDER_INFO, PROVIDER_IDS, ProviderRuntimeError, detectProvider };
-export { AgentHarnessRegistry, createDefaultAgentHarnessRegistry };
+export { AgentHarnessRegistry };
 export type { OwnedProviderStopResult } from "./provider/run-coordinator";
-export type { ProviderInstallationEvent } from "./provider/provider-installation-recovery";
 export type * from "./provider/agent-harness";
 export type * from "./provider/contracts";
 export type * from "./provider/provider-manager-types";
@@ -126,7 +123,7 @@ type ProviderManagerConstructionOptions = ProviderManagerOptions & {
   installationOperationId?: () => string;
 };
 
-export type ProductionProviderManagerOptions =
+type ProductionProviderManagerOptions =
   ProviderManagerConstructionOptions & {
     installationLeases: ProviderInstallationLeaseCoordinator;
     conversationProviderGate: NonNullable<ProviderManagerOptions["conversationProviderGate"]>;
@@ -384,10 +381,6 @@ export class ProviderManager {
     return this.cursorSdkController.login(onUrl, signal);
   }
 
-  harnessCapabilities(providerId?: ProviderId): readonly AgentHarnessCapabilities[] {
-    return this.harnessRegistry.capabilities(providerId);
-  }
-
   providerCapabilityContract(
     providerId: ProviderId,
   ) {
@@ -421,18 +414,6 @@ export class ProviderManager {
     configured: readonly ProviderCapabilityId[] = [],
   ): boolean {
     return this.capabilityAuthority.available(
-      input,
-      capabilityId,
-      configured,
-    );
-  }
-
-  providerCapabilityAdmissible(
-    input: ProviderRunInput,
-    capabilityId: ProviderCapabilityId,
-    configured: readonly ProviderCapabilityId[] = [],
-  ): boolean {
-    return this.capabilityAuthority.admissible(
       input,
       capabilityId,
       configured,
@@ -931,18 +912,6 @@ export class ProviderManager {
 
   metadataReadTimedOut(providerId: ProviderId): boolean {
     return this.metadataCache.lastReadTimedOut(providerId);
-  }
-
-  cachedMetadataForSelection(selectionInput: ModelSelection): ProviderMetadata {
-    const route = this.resolveModelRoute(selectionInput);
-    const executable = this.resolvedCommands.get(route.providerId)
-      ?? this.commandFor(route.providerId);
-    const scope = this.metadataCache.scopeForSelection(
-      selectionInput,
-      route.backendProfile,
-      executable,
-    );
-    return this.metadataCache.currentScoped(scope);
   }
 
   metadata(

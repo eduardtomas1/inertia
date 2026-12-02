@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-export interface PanelTabSelection<K> {
+interface PanelTabSelection<K> {
   selected: readonly K[];
   extend: (key: K) => void;
   clear: () => void;

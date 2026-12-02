@@ -6,7 +6,7 @@ import { providerSetupAction, providerStateLabel } from "../../utils/providerSta
 
 export const ADD_PROVIDER_MENU_STEPS = ["Provider", "Identity", "Config"] as const;
 
-export const ADD_PROVIDER_MENU_ORDER = [
+const ADD_PROVIDER_MENU_ORDER = [
   "codex",
   "claude",
   "cursor",
@@ -31,30 +31,30 @@ export const ADD_PROVIDER_MENU_LABELS: Readonly<Record<ProviderId, string>> = {
 export type AddProviderMenuStep = 0 | 1 | 2;
 export type AddProviderRoute = "account" | "api-key";
 
-export interface AddProviderMenuItem {
+interface AddProviderMenuItem {
   id: ProviderId;
   label: string;
   stateLabel: string;
   ready: boolean;
 }
 
-export interface AddProviderNote {
+interface AddProviderNote {
   text: string;
   more: string | null;
 }
 
-export interface AddProviderFact {
+interface AddProviderFact {
   label: string;
   value: string;
 }
 
-export interface AddProviderRouteChoice {
+interface AddProviderRouteChoice {
   id: AddProviderRoute;
   title: string;
   description: string;
 }
 
-export interface AddProviderMethodChoice {
+interface AddProviderMethodChoice {
   method: ProviderAuthMethod;
   title: string;
   description: string;
@@ -69,7 +69,7 @@ export type AddProviderCommand =
   | { type: "api-key" }
   | { type: "done" };
 
-export interface AddProviderFooterButton {
+interface AddProviderFooterButton {
   command: AddProviderCommand;
   label: string;
   emphasis: "quiet" | "secondary" | "primary";
@@ -130,7 +130,7 @@ export function nextAddProviderMenuIndex(
   return null;
 }
 
-export function addProviderSupportsApiKey(id: ProviderId): boolean {
+function addProviderSupportsApiKey(id: ProviderId): boolean {
   return API_KEY_PRESET_FOR_PROVIDER[id] !== undefined;
 }
 

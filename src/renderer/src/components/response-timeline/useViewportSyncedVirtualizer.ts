@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useReducer, useRef } from "react";
 import { flushSync } from "react-dom";
 import { defaultRangeExtractor, useVirtualizer, type Range, type ReactVirtualizer } from "@tanstack/react-virtual";
 
-export interface RenderedVirtualWindow {
+interface RenderedVirtualWindow {
   start: number;
   end: number;
   totalSize: number;

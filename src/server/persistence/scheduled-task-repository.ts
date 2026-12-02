@@ -56,7 +56,7 @@ interface ScheduledTaskRunRow {
   finished_at: string | null;
 }
 
-export type ScheduledTaskRepositoryErrorCode =
+type ScheduledTaskRepositoryErrorCode =
   | "invalid"
   | "missing"
   | "limit"
@@ -771,37 +771,6 @@ export class ScheduledTaskRepository {
         taskId,
       );
       return updated;
-    })();
-  }
-
-  reconcileStrandedRuns(nowIso: string, errorMessage: string): ScheduledTaskRun[] {
-    const normalizedError = normalizeScheduledTaskError(errorMessage);
-    return this.database.transaction(() => {
-      const stranded = this.database.prepare(`
-        SELECT ${RUN_COLUMNS}
-        FROM scheduled_task_runs
-        WHERE state = 'claimed'
-        ORDER BY claimed_at ASC, id ASC
-      `).all() as ScheduledTaskRunRow[];
-      if (stranded.length === 0) return [];
-
-      this.database.prepare(`
-        UPDATE scheduled_task_runs
-        SET state = 'failed',
-            error = ?,
-            finished_at = ?
-        WHERE state = 'claimed'
-      `).run(normalizedError, nowIso);
-
-      return stranded.flatMap((row) => {
-        const run = runFromRow({
-          ...row,
-          state: "failed",
-          error: normalizedError,
-          finished_at: nowIso,
-        });
-        return run ? [run] : [];
-      });
     })();
   }
 

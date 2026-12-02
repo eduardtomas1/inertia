@@ -13,7 +13,7 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { FILE_OPEN_NO_FOLLOW } from "../node/platform-file-open-flags";
 
-export interface ContainedFileRead {
+interface ContainedFileRead {
   relativePath: string;
   content: Buffer;
 }

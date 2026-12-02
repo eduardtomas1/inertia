@@ -5,7 +5,7 @@ import { isSafeWorkspaceEntryPath, workspaceParentPath } from "./workspaceTree";
 // UI projection bounds are independent of the runtime's process/output bounds.
 // No content reads, diff requests, filesystem walks or per-row Git commands.
 export const FILE_GIT_LIMITS = { repositories: 128, files: 4_000, ancestors: 32 } as const;
-export interface FileGitDecoration { label: string; mark: string; kind: "modified" | "added" | "deleted" | "conflict" }
+interface FileGitDecoration { label: string; mark: string; kind: "modified" | "added" | "deleted" | "conflict" }
 export interface FileTreeGitIndex {
   files: ReadonlyMap<string, FileGitDecoration>;
   directories: ReadonlySet<string>;

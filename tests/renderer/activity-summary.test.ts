@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { commandDisplayText } from "../../src/shared/activity-display";
+import { ACTIVITY_GROUP_LIVE_WINDOW } from "../../src/renderer/src/utils/response-timeline/activity-summary";
 import {
-  ACTIVITY_GROUP_LIVE_WINDOW,
   activityAttentionSeverity,
   activityCommandLine,
   activityWorkKind,
-  commandDisplayText,
   hostToolActivityTitle,
   resolveActivityGroupWindow,
   summarizeActivities,

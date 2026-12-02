@@ -12,7 +12,7 @@ export interface ComposerPrefillDetail {
 export const COMPOSER_PREFILL_UNAVAILABLE =
   "Open this chat's message box to add the selection.";
 
-export interface ComposerPrefillTarget {
+interface ComposerPrefillTarget {
   /** Read at delivery time: a message box can switch chats while mounted. */
   conversationId(): string;
   receive(text: string): void;

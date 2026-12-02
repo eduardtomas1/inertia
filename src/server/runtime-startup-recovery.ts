@@ -25,7 +25,7 @@ import { OrchestrationEffectRuntime } from "./orchestration-v2/effect-runtime.js
 import { RuntimeStartupBlockerError } from "../shared/runtime-startup-diagnostics.js";
 import { createIncidentReporter } from "../node/application-incidents.js";
 
-export interface RuntimeStartupRecovery {
+interface RuntimeStartupRecovery {
   readonly dataDirectory: string;
   readonly runtimeGenerationLeases: RuntimeGenerationLeaseJournal;
   readonly confirmedGenerations: readonly string[];
@@ -38,7 +38,7 @@ export interface RuntimeStartupRecovery {
   readonly runtimeSafetyLock: boolean;
 }
 
-export interface InitializedRuntimePersistence {
+interface InitializedRuntimePersistence {
   readonly conversationAttachments: ConversationAttachmentStore;
   readonly recovery: ReturnType<typeof recoverInterruptedTurns>;
   readonly providerMaintenanceJournal: ProviderMaintenanceJournal;

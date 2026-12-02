@@ -303,36 +303,6 @@ function parsePullRequestObject(
   return details;
 }
 
-function parsePullRequestList(
-  source: string,
-  repositoryBaseUrl: string,
-  branch: string,
-): PullRequestDetails | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(source);
-  } catch {
-    throw new GitError("operation-failed", "GitHub returned malformed pull request evidence.");
-  }
-  if (!Array.isArray(parsed)) {
-    throw new GitError("operation-failed", "GitHub returned malformed pull request evidence.");
-  }
-  const matches = parsed
-    .map((entry) => parsePullRequest(entry, repositoryBaseUrl))
-    .filter((entry): entry is PullRequestDetails => (
-      entry !== null
-      && entry.state === "OPEN"
-      && entry.headBranch === branch
-    ));
-  if (matches.length > 1) {
-    throw new GitError(
-      "operation-failed",
-      "GitHub returned multiple open pull requests for this exact branch.",
-    );
-  }
-  return matches[0] ?? null;
-}
-
 function parseAssociatedPullRequests(
   source: string,
   sourceRepositorySlug: string,
@@ -995,7 +965,7 @@ export async function inspectGitHubPreMergeConfidence(
 export const gitHubPreMergeTestSupport = {
   affectedArea,
   parseAssociatedPullRequests,
-  parsePullRequestList,
+  parsePullRequestObject,
   parseReviewThreads,
   platformCoverage,
 };

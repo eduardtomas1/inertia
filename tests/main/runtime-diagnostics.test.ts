@@ -18,8 +18,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   RuntimeDiagnostics,
   runtimeDiagnosticsDirectory,
-  sanitizeRuntimeDiagnosticText,
 } from "../../src/main/runtime-diagnostics";
+import { sanitizeRuntimeDiagnosticText } from "../../src/main/runtime-diagnostic-records";
 
 const roots: string[] = [];
 const OWNED_PROCESS_RESTART_FAILURES = [

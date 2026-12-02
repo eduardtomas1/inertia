@@ -246,10 +246,6 @@ class MockScheduledTaskRepo implements ScheduledTaskRepositoryLike {
     return { ...updated };
   }
 
-  reconcileStrandedRuns(): ScheduledTaskRun[] {
-    return [];
-  }
-
   disableTasksForMissingOrArchivedTarget(): string[] {
     return [];
   }

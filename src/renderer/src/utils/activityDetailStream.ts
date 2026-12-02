@@ -1,7 +1,7 @@
 import type { AgentActivity } from "@shared/contracts";
 import { applyActivityDetailPatch, type ActivityDetailPatch } from "@shared/activity-detail";
 
-export interface MaterializedActivity {
+interface MaterializedActivity {
   activity: AgentActivity;
   resync: boolean;
 }

@@ -18,7 +18,7 @@ function windowsEnvironmentValue(environment: NodeJS.ProcessEnv, key: string): s
   return match ? environment[match] : undefined;
 }
 
-export function windowsCommandProcessor(environment: NodeJS.ProcessEnv): string {
+function windowsCommandProcessor(environment: NodeJS.ProcessEnv): string {
   const configured = windowsEnvironmentValue(environment, "ComSpec");
   if (configured && win32.isAbsolute(configured)) return configured;
   const systemRoot = windowsEnvironmentValue(environment, "SystemRoot");
@@ -32,18 +32,18 @@ function assertSafeCmdValue(value: string, errorMessage: string): void {
   }
 }
 
-export function escapeWindowsCmdCommand(value: string, errorMessage: string): string {
+function escapeWindowsCmdCommand(value: string, errorMessage: string): string {
   assertSafeCmdValue(value, errorMessage);
   return value.replace(CMD_META_CHARACTERS, "^$1");
 }
 
-export function escapeWindowsCmdArgument(value: string, errorMessage: string): string {
+function escapeWindowsCmdArgument(value: string, errorMessage: string): string {
   assertSafeCmdValue(value, errorMessage);
   const quoted = `"${value.replace(/(\\+)$/u, "$1$1")}"`;
   return quoted.replace(CMD_META_CHARACTERS, "^$1");
 }
 
-export function isWindowsCommandShim(
+function isWindowsCommandShim(
   executable: string,
   platform: NodeJS.Platform = process.platform,
 ): boolean {

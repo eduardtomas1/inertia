@@ -47,7 +47,7 @@ export interface EnvironmentLocalServer extends EnvironmentRunItem {
   url: string;
 }
 
-export interface EnvironmentRepositorySummary {
+interface EnvironmentRepositorySummary {
   repositoryPath: string;
   state: WorkspaceGitRepositorySnapshot["state"];
   error: string | null;
@@ -67,7 +67,7 @@ export interface EnvironmentRepositorySummary {
   pushAction: HeaderGitAction | null;
 }
 
-export type EnvironmentUsageFreshness =
+type EnvironmentUsageFreshness =
   | "current"
   | "stale"
   | "refreshing"
@@ -296,7 +296,7 @@ function usageSummary(
   };
 }
 
-export type WorkspaceSurfaceSummary = Pick<EnvironmentSummarySnapshot,
+type WorkspaceSurfaceSummary = Pick<EnvironmentSummarySnapshot,
   "runtime" | "gitNotice" | "checks" | "localServers" | "usage" | "attachments"
 >;
 

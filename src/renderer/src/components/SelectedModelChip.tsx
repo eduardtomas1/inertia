@@ -4,7 +4,6 @@ import {
 } from "lucide-react";
 import {
   forwardRef,
-  type AriaAttributes,
   type JSX,
 } from "react";
 
@@ -15,17 +14,12 @@ import {
 import { ProviderBrandIcon } from "./ProviderBrandIcon";
 import { TooltipButton } from "./TooltipButton";
 
-export interface SelectedModelChipProps {
+interface SelectedModelChipProps {
   route: SelectedModelChipRoute;
   expanded: boolean;
   controlsId: string;
   onOpen: () => void;
   disabled?: boolean;
-  showSourceGlyph?: boolean;
-  ariaHasPopup?: Extract<
-    AriaAttributes["aria-haspopup"],
-    "dialog" | "listbox"
-  >;
 }
 
 export const SelectedModelChip = forwardRef<
@@ -37,8 +31,6 @@ export const SelectedModelChip = forwardRef<
   controlsId,
   onOpen,
   disabled = false,
-  showSourceGlyph = true,
-  ariaHasPopup = "dialog",
 }, ref): JSX.Element {
   const identity = selectedModelChipIdentity(route);
 
@@ -50,7 +42,7 @@ export const SelectedModelChip = forwardRef<
       tooltip={identity.title}
       describeTooltip={false}
       aria-label={identity.accessibleName}
-      aria-haspopup={ariaHasPopup}
+      aria-haspopup="dialog"
       aria-controls={controlsId}
       aria-expanded={expanded}
       disabled={disabled}
@@ -58,13 +50,11 @@ export const SelectedModelChip = forwardRef<
       data-model-source={identity.source}
       onClick={onOpen}
     >
-      {showSourceGlyph && (
-        <span className="selected-model-chip-glyph" aria-hidden="true">
-          {identity.glyph === "custom"
-            ? <CloudCog size={14} />
-            : <ProviderBrandIcon providerId={identity.glyph} size={14} decorative />}
-        </span>
-      )}
+      <span className="selected-model-chip-glyph" aria-hidden="true">
+        {identity.glyph === "custom"
+          ? <CloudCog size={14} />
+          : <ProviderBrandIcon providerId={identity.glyph} size={14} decorative />}
+      </span>
       <span className="selected-model-chip-label">{identity.label}</span>
       <ChevronDown
         className="selected-model-chip-chevron"

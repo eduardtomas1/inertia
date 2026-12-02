@@ -40,7 +40,6 @@ import {
   canReleaseWorktreeSetupRetry,
   isResumeIntentFulfilled,
   isUserQueueFull,
-  isWatcherQueueFull,
   listQueueEntries,
   nextQueuedSelectionForConversation,
   queueItemRouteMatches,
@@ -52,7 +51,7 @@ import {
   routeIdentityForSelection,
 } from "./queued-message-runtime-helpers";
 
-export interface InPlaceEditPayload {
+interface InPlaceEditPayload {
   conversationId: string;
   id: string;
   expectedRevision: number;
@@ -68,7 +67,7 @@ export function isInPlaceEditPayload(payload: unknown): payload is InPlaceEditPa
     && typeof (payload as { expectedRevision?: unknown }).expectedRevision === "number";
 }
 
-export interface PreparedQueueAttachments {
+interface PreparedQueueAttachments {
   attachments: ChatAttachment[];
   sourceIds: string[];
   retentionId: string | null;
@@ -445,7 +444,7 @@ export async function dispatchPinnedResumePlan(
 }
 
 /** Executes the N7 continuation plan (native-first, prompted fallback, next waiting item, or noop). */
-export async function executeResumeContinuationOperation(
+async function executeResumeContinuationOperation(
   ctx: QueueOperationsContext,
   conversationId: string,
   requestId: string,
@@ -658,38 +657,6 @@ export function adoptSettledUnreadFollowUps(store: RuntimeStore, turn: AgentTurn
     adopted = true;
   }
   return adopted;
-}
-
-export function enqueueWatcherNoteOperation(
-  ctx: QueueOperationsContext,
-  input: { conversationId: string; id: string; content: string; watcherNote: WatcherNoteAttribution },
-): MessageQueueResult {
-  const { store } = ctx.dependencies;
-  const db = store.orchestration.effects.connection;
-  const conversation = ctx.requireConversation(input.conversationId);
-  if (!ctx.dependencies.enableProviders) throw new RuntimeRequestError("Message queues require an available provider runtime.");
-  const content = input.content.trim();
-  if (!content) throw new RuntimeRequestError("The watcher note is empty.");
-  if (isWatcherQueueFull(store, conversation.id, input.watcherNote.linkId)) {
-    throw new RuntimeRequestError("The main chat's queue is full. Send or remove a queued message, then try again.");
-  }
-  const worktreeIncomplete = hasIncompleteWorktreeSetup(db, conversation.id);
-  store.orchestration.queue.enqueue({
-    conversationId: conversation.id,
-    itemId: input.id,
-    content,
-    attachments: [],
-    kind: "watcher-note",
-    createdBy: "system",
-    creationSource: "server",
-    followsThreadSelection: true,
-    ...(worktreeIncomplete ? { queueHeld: true } : {}),
-    attribution: { watcherNote: input.watcherNote },
-    origin: "automatic",
-  });
-  ctx.changed(conversation.id);
-  void ctx.schedule(conversation.id).catch(() => undefined);
-  return ctx.result(conversation.id, input.id);
 }
 
 export function enqueueManagedMessageOperation(

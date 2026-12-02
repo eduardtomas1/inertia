@@ -15,7 +15,7 @@ import {
 import { TurnStreamChannel } from "./turn-stream-channel";
 import { normalizeStreamText } from "../../persistence/stream-text-storage";
 
-export interface TurnStreamProjectionOptions {
+interface TurnStreamProjectionOptions {
   store: RuntimeStore;
   hooks: TurnControllerHooks;
   scheduler: TurnTimerScheduler;

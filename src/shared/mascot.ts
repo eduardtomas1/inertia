@@ -31,7 +31,7 @@ export interface MascotCounts {
   attention: number;
   others: number;
 }
-export interface MascotSteps {
+interface MascotSteps {
   completed: number;
   total: number;
 }

@@ -9,7 +9,7 @@ function identifies(element: HTMLElement, messageId: string): boolean {
   return terminalAnswerId === messageId || messageSearchId === messageId || followUpMessageId === messageId;
 }
 
-export function showArrival(element: HTMLElement): void {
+function showArrival(element: HTMLElement): void {
   element.removeAttribute(ARRIVAL_ATTRIBUTE);
   void element.offsetWidth;
   element.setAttribute(ARRIVAL_ATTRIBUTE, "");

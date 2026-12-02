@@ -47,7 +47,7 @@ export const API_KEY_PRESET_FOR_PROVIDER: Readonly<Partial<Record<ProviderId, Ap
     : {}),
 };
 
-export type BackendStateTone = "ready" | "attention" | "unavailable" | "idle" | "checking";
+type BackendStateTone = "ready" | "attention" | "unavailable" | "idle" | "checking";
 
 export interface BackendStateLabel {
   tone: BackendStateTone;
@@ -98,7 +98,7 @@ function probeResults(
 
 type ProbeProfile = Pick<ModelBackendProfileView, "latestProbe" | "models" | "protocol" | "routing">;
 
-export function backendPrimaryModel(
+function backendPrimaryModel(
   profile: Pick<ModelBackendProfileView, "models" | "routing">,
 ): ModelBackendProfileView["models"][number] | undefined {
   return profile.models.find(({ id }) => id === profile.routing.primaryModelId) ?? profile.models[0];
@@ -185,7 +185,7 @@ export function backendKeyState(
   return { tone: "idle", label: "Not tested" };
 }
 
-export type ModelProbeOutcome = "passed" | "partial" | "failed" | "untested";
+type ModelProbeOutcome = "passed" | "partial" | "failed" | "untested";
 
 export function modelProbeOutcome(
   probe: BackendCompatibilityProbeResult | null,

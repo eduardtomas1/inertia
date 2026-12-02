@@ -17,9 +17,9 @@ const threadStatusSchema = z.enum([
  * `inertia`: inside Inertia's managed worktree folder (shown absolute).
  * `external`: anywhere else; only the folder name is shown.
  */
-export const worktreeLocationSchema = z.enum(["repository", "inertia", "external"]);
+const worktreeLocationSchema = z.enum(["repository", "inertia", "external"]);
 
-export const worktreeEntrySchema = z.object({
+const worktreeEntrySchema = z.object({
   path: z.string().min(1).max(4_096),
   location: worktreeLocationSchema,
   branch: z.string().min(1).max(4_096).nullable(),

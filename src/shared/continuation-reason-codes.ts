@@ -1,4 +1,4 @@
-export const CONTINUATION_REASON_CODES = [
+const CONTINUATION_REASON_CODES = [
   "first-turn",
   "same-continuation",
   "same-route-without-session",
@@ -26,7 +26,7 @@ export function isContinuationReasonCode(
     && CONTINUATION_REASON_CODES.includes(value as ContinuationReasonCode);
 }
 
-export const CONTINUATION_COMPATIBILITY_REJECTION_REASON_CODES = [
+const CONTINUATION_COMPATIBILITY_REJECTION_REASON_CODES = [
   "missing-continuation-identity",
   "harness-changed",
   "backend-profile-changed",

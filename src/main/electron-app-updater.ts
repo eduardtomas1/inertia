@@ -67,7 +67,7 @@ export interface AppUpdaterAdapter {
   quitAndInstall(onHandoff?: () => void): Promise<AppUpdaterInstallResult>;
 }
 
-export interface AppUpdateInstallContext {
+interface AppUpdateInstallContext {
   readonly currentVersion: string;
   readonly newVersion: string;
   readonly handoffDirectory: string;
@@ -95,7 +95,7 @@ interface ElectronAppUpdaterRuntimeOptions {
   launchWindowsSupervisor?: WindowsUpdateSupervisorLauncher;
 }
 
-export type LinuxAppUpdateCandidateLauncher = (
+type LinuxAppUpdateCandidateLauncher = (
   options: Omit<
     Parameters<typeof launchRestrictedAppUpdateCandidate>[0],
     "runtimeProcessGuardianPath"

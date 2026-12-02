@@ -29,7 +29,7 @@ export function messageSearchIndexIdle(state: MessageSearchIndexIdleState): bool
     && !state.providerMaintenanceActive && !state.backingUp && !state.compacting;
 }
 
-export interface MessageSearchIndexingDependencies {
+interface MessageSearchIndexingDependencies {
   index(budgetMs: number): MessageSearchIndexProgress;
   merge(budgetMs: number): boolean;
   writes: DatabaseWriteRunner;

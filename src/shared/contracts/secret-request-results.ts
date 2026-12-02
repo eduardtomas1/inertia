@@ -4,7 +4,7 @@ import { SECRET_REQUEST_MAX_ACTIVE, SECRET_REQUEST_STORAGES, isSecretRequestTitl
 
 const timestampSchema = z.string().datetime({ offset: true });
 
-export const secretRequestListEntrySchema = z.strictObject({
+const secretRequestListEntrySchema = z.strictObject({
   requestId: z.string().uuid(),
   conversationId: z.string().uuid(),
   conversationTitle: z.string().max(1_000),
@@ -14,17 +14,17 @@ export const secretRequestListEntrySchema = z.strictObject({
   storage: z.enum(SECRET_REQUEST_STORAGES),
 });
 
-export const secretRequestDeclineResultSchema = z.strictObject({
+const secretRequestDeclineResultSchema = z.strictObject({
   kind: z.literal("secret-request.decline"),
   status: z.literal("declined"),
 });
 
-export const secretRequestRevokeResultSchema = z.strictObject({
+const secretRequestRevokeResultSchema = z.strictObject({
   kind: z.literal("secret-request.revoke"),
   status: z.literal("revoked"),
 });
 
-export const secretRequestListResultSchema = z.strictObject({
+const secretRequestListResultSchema = z.strictObject({
   kind: z.literal("secret-request.list"),
   secrets: z.array(secretRequestListEntrySchema).max(SECRET_REQUEST_MAX_ACTIVE)
     .refine(
@@ -34,9 +34,9 @@ export const secretRequestListResultSchema = z.strictObject({
 });
 
 export type SecretRequestListEntry = z.infer<typeof secretRequestListEntrySchema>;
-export type SecretRequestDeclineResult = z.infer<typeof secretRequestDeclineResultSchema>;
-export type SecretRequestRevokeResult = z.infer<typeof secretRequestRevokeResultSchema>;
-export type SecretRequestListResult = z.infer<typeof secretRequestListResultSchema>;
+type SecretRequestDeclineResult = z.infer<typeof secretRequestDeclineResultSchema>;
+type SecretRequestRevokeResult = z.infer<typeof secretRequestRevokeResultSchema>;
+type SecretRequestListResult = z.infer<typeof secretRequestListResultSchema>;
 export type SecretRequestCommandResult =
   | SecretRequestDeclineResult
   | SecretRequestRevokeResult

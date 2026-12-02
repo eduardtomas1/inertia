@@ -25,7 +25,7 @@ import { useNativeAgentPanel } from "../../hooks/useNativeAgentPanel";
 
 type Connection = ReturnType<typeof useInertiaConnection>;
 
-export interface DetachedWorkspaceProps {
+interface DetachedWorkspaceProps {
   conversationId: string;
   terminalHandoffIds: readonly string[];
   connection: Connection;

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
 
-export type RestartContinuationState = "waiting" | "dispatching" | "blocked" | "completed" | "cancelled";
+type RestartContinuationState = "waiting" | "dispatching" | "blocked" | "completed" | "cancelled";
 
 export interface RestartContinuationPlan {
   id: string;

@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { MascotBridge, MascotSnapshot } from "../shared/mascot.js";
 
 // Sandboxed preloads cannot require a shared emitted CommonJS chunk.
-const MASCOT_IPC = { snapshot: "inertia:mascot-snapshot", configure: "inertia:mascot-configure", action: "inertia:mascot-action", changed: "inertia:mascot-changed" } as const;
+const MASCOT_IPC = { snapshot: "inertia:mascot-snapshot", action: "inertia:mascot-action", changed: "inertia:mascot-changed" } as const;
 
 const bridge: MascotBridge = {
   snapshot: () => ipcRenderer.invoke(MASCOT_IPC.snapshot) as Promise<MascotSnapshot>,

@@ -5,7 +5,7 @@ const MAX_REQUEST_BYTES = 32 * 1024 * 1024;
 const MAX_EVENT_BYTES = 2 * 1024 * 1024;
 const MAX_STREAM_BYTES = 128 * 1024 * 1024;
 
-export class OpenCode2RequestError extends Error {
+class OpenCode2RequestError extends Error {
   constructor(readonly status: number | null) {
     super(status === null ? "OpenCode 2 request failed." : `OpenCode 2 request failed (HTTP ${status}).`);
   }
@@ -17,7 +17,7 @@ export interface OpenCode2EventStream {
   close(): Promise<void>;
 }
 
-export interface OpenCode2ClientOptions {
+interface OpenCode2ClientOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   eventSilenceMs?: number;

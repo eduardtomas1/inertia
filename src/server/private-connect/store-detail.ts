@@ -3,7 +3,7 @@ import { PRIVATE_CONNECT_RUNTIME_LIMITS } from "../../shared/private-connect/run
 import { PRIVATE_CONNECT_INSPECTION_CHARACTERS } from "../../shared/private-connect/sanitizer";
 import type { RuntimeStore } from "../database";
 
-export function withoutLocalDelegation(detail: ConversationDetail): ConversationDetail {
+function withoutLocalDelegation(detail: ConversationDetail): ConversationDetail {
   const { delegation: _delegation, ...local } = detail;
   return { ...local, messages: local.messages.filter(({ delegatedCompletion }) => delegatedCompletion === undefined) };
 }

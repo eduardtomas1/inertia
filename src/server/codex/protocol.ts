@@ -30,9 +30,9 @@ export type JsonLineDecoderFailure =
   | "rate-overflow"
   | "malformed-utf8";
 
-export const JSON_LINE_DEFAULT_WINDOW_MS = 60_000;
+const JSON_LINE_DEFAULT_WINDOW_MS = 60_000;
 
-export interface JsonLineDecoderRateLimit {
+interface JsonLineDecoderRateLimit {
   /** Maximum burst capacity and bytes replenished over one window. */
   maxBytes: number;
   windowMs: number;

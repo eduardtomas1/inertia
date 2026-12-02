@@ -36,7 +36,7 @@ export interface DuoConversationComparison {
   comparison: DuoComparisonStatus;
 }
 
-export interface DuoJudgeAlert {
+interface DuoJudgeAlert {
   launchId: string;
   conversationId: string | null;
   title: string | null;
@@ -64,12 +64,11 @@ export interface DuoJudgeNotices {
   dismissAlert: (launchId: string) => void;
 }
 
-export interface DuoLaunchWatch {
+interface DuoLaunchWatch {
   statuses: Readonly<Record<string, DuoStatusResult>>;
   track: (status: DuoStatusResult) => void;
   beginMutation: (intent: DuoMutationIntent) => void;
   endMutation: (launchId: string) => void;
-  mutationFor: (launchId: string) => DuoMutationIntent | null;
   comparisonForConversation: (
     conversationId: string,
   ) => DuoConversationComparison | null;
@@ -444,11 +443,6 @@ export function useDuoLaunchWatch({
   const endMutation = useCallback((launchId: string): void => {
     mutationsRef.current.delete(launchId);
   }, []);
-  const mutationFor = useCallback(
-    (launchId: string): DuoMutationIntent | null =>
-      mutationsRef.current.get(launchId) ?? null,
-    [],
-  );
 
   const mutate = useCallback(async (
     launchId: string,
@@ -593,7 +587,6 @@ export function useDuoLaunchWatch({
     track: engine.track,
     beginMutation,
     endMutation,
-    mutationFor,
     comparisonForConversation,
     notices,
   };

@@ -140,11 +140,11 @@ function existingSubagentTaskUsage(value: string | null): SubagentTaskUsage | nu
 }
 
 const NON_AGENT_TASK_KINDS: readonly SubagentTaskKind[] = ["shell", "monitor", "mcp"];
-export const SUBAGENT_STOP_REQUESTED_PROGRESS = "Stop requested.";
+const SUBAGENT_STOP_REQUESTED_PROGRESS = "Stop requested.";
 /** What a background command still live at turn end is doing when cleanup was not confirmed. */
-export const UNCONFIRMED_BACKGROUND_PROGRESS = "May still be running: the provider did not confirm it stopped.";
+const UNCONFIRMED_BACKGROUND_PROGRESS = "May still be running: the provider did not confirm it stopped.";
 /** What a remote agent still live at turn end is doing, as far as Inertia knows. */
-export const REMOTE_SETTLED_PROGRESS = "Running in the cloud.";
+const REMOTE_SETTLED_PROGRESS = "Running in the cloud.";
 
 function subagentTaskKind(value: unknown): SubagentTaskKind | null {
   return SERVER_EVENT_OPTIONS.subagentTaskKinds.includes(value as SubagentTaskKind)
@@ -817,18 +817,6 @@ export class ExecutionLedgerRepository {
     const checkpoint: CheckpointSummary = { ...input, turnId, id: randomUUID(), createdAt: new Date().toISOString() };
     cachedStatement(this.context.database, `INSERT INTO checkpoints (id, conversation_id, turn_id, ref, label, turn_index, files_changed, insertions, deletions, created_at) VALUES (@id, @conversationId, @turnId, @ref, @label, @turnIndex, @filesChanged, @insertions, @deletions, @createdAt)`).run(checkpoint);
     return checkpoint;
-  }
-
-  removeUnassociatedCheckpoint(
-    checkpointId: string,
-    conversationId: string,
-  ): boolean {
-    this.context.requireConversation(conversationId);
-    const result = cachedStatement(this.context.database, `
-      DELETE FROM checkpoints
-      WHERE id = ? AND conversation_id = ? AND turn_id IS NULL
-    `).run(checkpointId, conversationId);
-    return result.changes === 1;
   }
 
   associateCheckpointWithTurn(checkpointId: string, conversationId: string, runId: string, turnId: string): CheckpointSummary {

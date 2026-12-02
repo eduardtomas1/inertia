@@ -27,9 +27,9 @@ interface PendingServeRemoval {
   timer: ReturnType<typeof setTimeout> | null;
 }
 
-export type PrivateConnectServeMappingOwnership = "owned" | "missing" | "unrelated";
+type PrivateConnectServeMappingOwnership = "owned" | "missing" | "unrelated";
 
-export interface PrivateConnectServeRemovalHost {
+interface PrivateConnectServeRemovalHost {
   readonly tailscale: Pick<PrivateConnectTailscaleController, "disableOwnedServe">;
   readonly retryMs?: number;
   data(): PersistedPrivateConnect | null;

@@ -3,7 +3,7 @@ import {
   type SidebarNavigationKey,
 } from "./sidebarModel";
 
-export interface ComposerSubmitKeyEvent {
+interface ComposerSubmitKeyEvent {
   key: string;
   shiftKey: boolean;
   nativeEvent: {
@@ -12,13 +12,13 @@ export interface ComposerSubmitKeyEvent {
   };
 }
 
-export interface ComposerPromptHistoryKeyEvent extends ComposerSubmitKeyEvent {
+interface ComposerPromptHistoryKeyEvent extends ComposerSubmitKeyEvent {
   ctrlKey: boolean;
   metaKey: boolean;
   altKey: boolean;
 }
 
-export interface ComposerPromptHistorySelection {
+interface ComposerPromptHistorySelection {
   value: string;
   selectionStart: number;
   selectionEnd: number;

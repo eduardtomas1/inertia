@@ -59,8 +59,7 @@ import {
   type PreviewAnnotationImportBridge,
   type PreviewPickerSessionView,
 } from "./preview-picker.js";
-export { previewAppShortcutKey } from "./preview-keyboard.js";
-export { createPreviewPartition, hardenDesktopSession } from "./preview-session.js";
+export { hardenDesktopSession } from "./preview-session.js";
 
 interface PreviewSession extends AgentOperationSession {
   partition: string;

@@ -9,10 +9,10 @@ export const CODEX_REASONING_SUMMARY_VALUES = [
   "none",
 ] as const;
 
-export type CodexReasoningSummaryValue =
+type CodexReasoningSummaryValue =
   (typeof CODEX_REASONING_SUMMARY_VALUES)[number];
 
-export function isCodexReasoningSummaryValue(
+function isCodexReasoningSummaryValue(
   value: unknown,
 ): value is CodexReasoningSummaryValue {
   return typeof value === "string"

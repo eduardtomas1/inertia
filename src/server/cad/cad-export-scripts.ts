@@ -5,7 +5,7 @@ import { CadError } from "./cad-hosts";
  * AutoCAD's console prints back. Nothing here touches the filesystem or starts a process.
  */
 
-export const EXPORT_FORMATS = ["png", "pdf", "dxf", "dwg"] as const;
+const EXPORT_FORMATS = ["png", "pdf", "dxf", "dwg"] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 /** ISO sizes in mm, landscape. */
@@ -16,7 +16,7 @@ const PAPER_DIMENSIONS = {
   A1: [841, 594],
   A0: [1189, 841],
 } as const;
-export const PAPER_SIZES = ["A4", "A3", "A2", "A1", "A0"] as const;
+const PAPER_SIZES = ["A4", "A3", "A2", "A1", "A0"] as const;
 export type PaperSize = (typeof PAPER_SIZES)[number];
 
 export interface Bounds {
@@ -49,7 +49,7 @@ export const TEMPLATE_NOTE =
 const SCRIPT_LINE = /^[\x20-\x7E]*$/u;
 
 /** A name AutoCAD listed that may be typed back at a prompt; `(`, `!` and `'` would run LISP or a transparent command. */
-export function isPromptSafe(name: string): boolean {
+function isPromptSafe(name: string): boolean {
   return /^[\x21-\x7E](?:[\x20-\x7E]*[\x21-\x7E])?$/u.test(name)
     && !/^[(!']/u.test(name)
     && !name.includes('"');
@@ -124,7 +124,7 @@ export function probeScript(): string {
   ]);
 }
 
-export interface ProbeLayout {
+interface ProbeLayout {
   index: number;
   name: string;
   plotStyle: string;
@@ -133,7 +133,7 @@ export interface ProbeLayout {
   rotation: number;
 }
 
-export interface Probe {
+interface Probe {
   namedPlotStyles: boolean;
   extents: Bounds | null;
   layouts: ProbeLayout[];

@@ -1,7 +1,7 @@
 import type { AgentInputRequest } from "../../shared/contracts";
 import { pendingInteractionForConversation } from "../runtime/pending-interaction-registry";
 
-export function privateConnectInputResponseAdmissible(
+function privateConnectInputResponseAdmissible(
   pendingInputs: ReadonlyMap<string, AgentInputRequest>,
   conversationId: string,
   requestId: string,

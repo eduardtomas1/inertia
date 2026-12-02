@@ -43,11 +43,11 @@ export interface ModelSearchRoute {
   unavailableReason: string | null;
 }
 
-export interface ModelSearchEmptyState {
+interface ModelSearchEmptyState {
   kind: "no-models" | "no-results";
 }
 
-export interface ModelSearchResult<Route extends ModelSearchRoute> {
+interface ModelSearchResult<Route extends ModelSearchRoute> {
   query: string;
   normalizedQuery: string;
   items: Route[];
@@ -155,7 +155,7 @@ function providerTier(
   return owned ? 2 : 3;
 }
 
-export interface ModelSearchOptions {
+interface ModelSearchOptions {
   pinned?: (route: ModelSearchRoute) => boolean;
 }
 

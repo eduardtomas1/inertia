@@ -43,7 +43,7 @@ function RovingRadio<T extends string>({ option, checked, focusable, disabled, i
   </>;
 }
 
-export function RovingRadioGroup<T extends string>({ label, options, value, disabled = false, inactive = false, className, onChange }: {
+function RovingRadioGroup<T extends string>({ label, options, value, disabled = false, inactive = false, className, onChange }: {
   label: string;
   options: readonly RadioOption<T>[];
   value: T;
@@ -176,16 +176,15 @@ export function ProjectEmphasisPicker({ value, disabled = false, inactive = fals
       content: PROJECT_COLOR_EMPHASIS_LABELS[emphasis], className: "project-emphasis-option" }))} />;
 }
 
-export function ProjectIconPicker({ preferences, disabled = false, onChange }: {
+export function ProjectIconPicker({ preferences, onChange }: {
   preferences: ProjectPreferences;
-  disabled?: boolean;
   onChange: (icon: ProjectPreferences["icon"]) => void;
 }): React.JSX.Element {
   const image = useRememberedValue(preferences.icon?.kind === "image" ? preferences.icon.data : null);
   const value = preferences.icon?.kind === "image" ? "image" : preferences.icon?.kind === "symbol" ? preferences.icon.name : "folder";
   const preview = (icon: ProjectPreferences["icon"]): React.JSX.Element =>
     <ProjectIcon project={{ preferences: { ...preferences, icon } }} size={16} />;
-  return <RovingRadioGroup label="Project icon" value={value} disabled={disabled} className="project-icon-choices"
+  return <RovingRadioGroup label="Project icon" value={value} className="project-icon-choices"
     onChange={(choice) => onChange(choice === "image" ? image ? { kind: "image", data: image } : null : { kind: "symbol", name: choice as typeof PROJECT_ICON_NAMES[number] })}
     options={[
       ...PROJECT_ICON_NAMES.map((name) => ({ id: name, label: `${name} icon`, content: preview({ kind: "symbol", name }), className: "project-icon-choice" })),

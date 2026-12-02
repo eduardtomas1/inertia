@@ -3,7 +3,7 @@ import type { WebContents } from "electron";
 import { agentPageIsFrozen, evaluateInFrozenAgentPage } from "./preview-agent-boundary.js";
 import { AGENT_BROWSER_WORLD_ID, PRIVACY_RUNTIME, type PreviewAgentTarget } from "./preview-agent-page.js";
 
-export interface AgentPageScroll {
+interface AgentPageScroll {
   found: boolean;
   viewport?: Record<string, number>;
 }

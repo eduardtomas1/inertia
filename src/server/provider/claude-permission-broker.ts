@@ -41,7 +41,7 @@ interface PendingInput {
   settled: boolean;
 }
 
-export interface ClaudePermissionBrokerOptions {
+interface ClaudePermissionBrokerOptions {
   input: ProviderRunInput;
   emitter: AgentHarnessEmitter;
   providerNativeToolsAvailable: boolean;

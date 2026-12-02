@@ -90,13 +90,13 @@ export interface ProviderMaintenanceJournalAuthority {
   pending(): readonly ProviderMaintenanceRecoveryRecord[];
 }
 
-export interface ProviderMaintenanceJournalOptions {
+interface ProviderMaintenanceJournalOptions {
   runtimeGenerationId: string;
   systemBootId: string;
   testHooks?: DirectRuntimeJournalTestHooks;
 }
 
-export interface ProviderMaintenanceJournalReconciliation {
+interface ProviderMaintenanceJournalReconciliation {
   confirmedRuntimeGenerationIds: ReadonlySet<string>;
   currentSystemBootId: string;
   priorBootCleanupConfirmed: boolean;

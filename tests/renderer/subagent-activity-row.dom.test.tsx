@@ -13,7 +13,7 @@ import { TurnSubagentActivities } from "../../src/renderer/src/components/respon
 import {
   linkedSubagentTraces,
   unlinkedSubagentTraces,
-} from "../../src/renderer/src/utils/subagentTaskPresentation";
+} from "../../src/renderer/src/utils/subagentTraceRows";
 import { taskTrace } from "./background-task-fixtures";
 
 function activity(update: Partial<AgentActivity> = {}): AgentActivity {

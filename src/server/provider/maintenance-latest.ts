@@ -33,7 +33,7 @@ interface LatestVersionCacheEntry {
   lastError: string | null;
 }
 
-export interface LatestVersionResult {
+interface LatestVersionResult {
   version: string | null;
   heldVersion: string | null;
   freshness: ProviderMaintenanceFreshness;
@@ -41,12 +41,12 @@ export interface LatestVersionResult {
   error: string | null;
 }
 
-export interface ProviderReleaseSelection {
+interface ProviderReleaseSelection {
   version: string;
   heldVersion: string | null;
 }
 
-export interface ProviderLatestVersionCacheOptions {
+interface ProviderLatestVersionCacheOptions {
   fetch?: typeof fetch;
   homebrewInfo?: HomebrewInfoReader;
   now?: () => number;

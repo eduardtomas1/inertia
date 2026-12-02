@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { PlanPanel } from "../../src/renderer/src/components/PlanPanel";
 
@@ -21,8 +21,6 @@ describe("Beautiful UI primitive adaptations", () => {
           },
           { id: "verify", title: "Verify the result", status: "pending" },
         ],
-        activeStepId: "build",
-        onSelectStep: vi.fn(),
       }),
     );
 
@@ -30,7 +28,6 @@ describe("Beautiful UI primitive adaptations", () => {
     expect(html).toContain("1 of 3 complete");
     expect(html).toContain('data-plan-step-status="completed"');
     expect(html).toContain('data-plan-step-status="in-progress"');
-    expect(html).toContain('aria-current="step"');
     expect(html).toContain("In progress");
   });
 });

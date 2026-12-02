@@ -22,7 +22,6 @@ import type { Conversation } from "../../src/shared/contracts";
 import {
   announceRuntimeQueueChanged,
   announceRuntimeQueueReconnected,
-  useRuntimeQueueLength,
   useRuntimeQueueSummary,
   useRuntimeQueuedFollowUps,
 } from "../../src/renderer/src/components/composer/runtimeQueueEvents";
@@ -418,7 +417,7 @@ describe("runtime queue presentation, push invalidation, and durable draft ident
     const run = vi.fn<QueueCommandRunner>().mockResolvedValue(response([unread, queued]));
     const observed: { length: number; hidden: readonly string[] } = { length: -1, hidden: [] };
     function Observer(): null {
-      observed.length = useRuntimeQueueLength(conversationId);
+      observed.length = useRuntimeQueueSummary(conversationId).userCount;
       observed.hidden = useRuntimeQueuedFollowUps(conversationId);
       return null;
     }

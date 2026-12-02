@@ -34,19 +34,19 @@ interface DetachedChatRuntimeSecurityOptions {
   pendingInputs: ReadonlyMap<string, AgentInputRequest>;
 }
 
-export interface DetachedChatCapabilityAdmission {
+interface DetachedChatCapabilityAdmission {
   conversationId: string;
   clientId: string;
   runtimeRequestUrl: string;
 }
 
-export interface DetachedChatRuntimeAuthorizationError {
+interface DetachedChatRuntimeAuthorizationError {
   type: "request.error";
   requestId: string;
   message: string;
 }
 
-export interface DetachedChatRuntimeSecurity {
+interface DetachedChatRuntimeSecurity {
   activate(websocketUrl: string): void;
   authorizationError(
     authority: RuntimeClientAuthority,

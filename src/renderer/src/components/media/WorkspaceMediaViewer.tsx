@@ -40,7 +40,7 @@ const PdfAttachmentPreview = lazy(async () => ({
   default: (await import("../PdfAttachmentPreview")).PdfAttachmentPreview,
 }));
 
-export interface WorkspaceMediaViewerProps {
+interface WorkspaceMediaViewerProps {
   readonly target: WorkspaceMediaPreviewTarget;
   readonly compact?: boolean;
   readonly onOpenExternally?: (target: WorkspaceMediaPreviewTarget) => void | Promise<void>;
@@ -801,5 +801,3 @@ export function WorkspaceMediaViewer({
     </div>
   );
 }
-
-export default WorkspaceMediaViewer;

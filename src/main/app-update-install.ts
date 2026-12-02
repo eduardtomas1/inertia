@@ -30,7 +30,7 @@ interface PrivateConnectUpdateGate {
   releaseUpdatePreparation(): Promise<void>;
 }
 
-export interface AppUpdateInstallCoordinatorOptions {
+interface AppUpdateInstallCoordinatorOptions {
   platform?: NodeJS.Platform;
   service: UpdateService;
   runtime(): RuntimeUpdateGate | null;
@@ -51,7 +51,7 @@ type InstallMode =
   | "normal-cleanup"
   | "update-handoff";
 
-export function appUpdateInstallBlocker(
+function appUpdateInstallBlocker(
   blocker: RuntimeUpdatePreparationBlocker,
 ): AppUpdateInstallBlocker {
   if (blocker === "agent-work") return "active-work";

@@ -19,7 +19,7 @@ import {
   type TailscaleStatus,
 } from "./tailscale-status";
 
-export type PrivateConnectTailscaleErrorClass =
+type PrivateConnectTailscaleErrorClass =
   | "not-installed"
   | "not-running"
   | "logged-out"
@@ -46,7 +46,7 @@ export class PrivateConnectTailscaleError extends Error {
   }
 }
 
-export interface PrivateConnectTailscaleReady {
+interface PrivateConnectTailscaleReady {
   status: TailscaleStatus;
   servePort: number;
   gatewayPort: number;
@@ -59,13 +59,13 @@ export interface PrivateConnectServeProof {
   target: string;
 }
 
-export type PrivateConnectServeRemoval = "removed" | "absent";
+type PrivateConnectServeRemoval = "removed" | "absent";
 
-export interface PrivateConnectEndpointIdentity {
+interface PrivateConnectEndpointIdentity {
   endpointId: string;
 }
 
-export interface PrivateConnectTailscaleControllerOptions {
+interface PrivateConnectTailscaleControllerOptions {
   platform?: NodeJS.Platform;
   environment?: NodeJS.ProcessEnv;
   command?: typeof runTailscaleCommand;
@@ -190,10 +190,6 @@ export class PrivateConnectTailscaleController {
     } catch (error) {
       throw classifyControllerError(error, "Inertia could not disable its Tailscale Serve mapping.");
     }
-  }
-
-  currentOwnership(): PrivateConnectServeOwnership | null {
-    return this.owned;
   }
 
   private async requireExecutable(): Promise<string> {

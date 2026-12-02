@@ -58,14 +58,14 @@ const MAX_RETAINED_PATCHES = 200;
 const MAX_RETAINED_BYTES = 128 * 1024 * 1024;
 const DIGEST = /^[0-9a-f]{64}$/u;
 
-export interface CaptureTurnGitArtifactInput {
+interface CaptureTurnGitArtifactInput {
   turn: AgentTurn;
   checkpointId: string | null;
   terminalAssistantMessageId?: string | null;
 }
 
 
-export interface TurnGitArtifactManagerOptions {
+interface TurnGitArtifactManagerOptions {
   clockMs?: () => number;
   preCaptureTimeoutMs?: number;
   finalizationTimeoutMs?: number;
@@ -77,7 +77,7 @@ export interface TurnGitArtifactManagerOptions {
   databaseWrites?: DatabaseWriteRunner;
 }
 
-export interface TurnGitArtifactOperationOptions {
+interface TurnGitArtifactOperationOptions {
   deadlineAt?: number;
   signal?: AbortSignal;
 }
@@ -96,7 +96,7 @@ export const LIVE_TURN_DIFF_TIMEOUT_MS = HOST_TOOL_GIT_READ_TIMEOUT_MS;
  */
 export const LIVE_TURN_DIFF_REUSE_MS = 5_000;
 
-export interface LiveTurnDiff {
+interface LiveTurnDiff {
   turnId: string;
   patch: string;
   truncated: boolean;

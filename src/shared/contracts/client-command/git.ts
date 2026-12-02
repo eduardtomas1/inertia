@@ -34,7 +34,7 @@ function requireRepositoryAuthority(
 }
 
 /** Upper bound for one `git.stage` / `git.unstage` request. */
-export const GIT_STAGING_MAX_PATHS = 200;
+const GIT_STAGING_MAX_PATHS = 200;
 
 /**
  * Repository-relative path in the Git form shown by status: forward slashes,

@@ -28,18 +28,18 @@ const safeLabel = z.string().max(240);
 const safeContent = z.string().max(64 * 1024);
 const projectionValidator = z.string().regex(/^[A-Za-z0-9_-]{43}$/u);
 
-export const privateConnectRuntimeScopeSchema = z.enum(["view", "prompt"]);
+const privateConnectRuntimeScopeSchema = z.enum(["view", "prompt"]);
 
-export const privateConnectRuntimeGrantsSchema = z.array(
+const privateConnectRuntimeGrantsSchema = z.array(
   privateConnectRuntimeGrantSchema,
 ).max(PRIVATE_CONNECT_RUNTIME_GRANT_LIMITS.projects);
 
-export const privateConnectRuntimeSafeProjectSchema = z.object({
+const privateConnectRuntimeSafeProjectSchema = z.object({
   id: entityId,
   name: safeLabel,
 }).strict();
 
-export const privateConnectRuntimeSafeConversationSchema = z.object({
+const privateConnectRuntimeSafeConversationSchema = z.object({
   id: entityId,
   projectId: entityId,
   title: safeLabel,
@@ -58,21 +58,21 @@ export type PrivateConnectRuntimeConversation = z.infer<
   typeof privateConnectRuntimeSafeConversationSchema
 >;
 
-export const privateConnectRuntimeSafeRunSchema = z.object({
+const privateConnectRuntimeSafeRunSchema = z.object({
   id: entityId,
   conversationId: entityId.nullable(),
   label: safeLabel,
   status: z.enum(["running", "waiting", "succeeded", "failed", "cancelled"]),
 }).strict();
 
-export const privateConnectRuntimeSafeShellSchema = z.object({
+const privateConnectRuntimeSafeShellSchema = z.object({
   generatedAt: timestamp,
   projects: z.array(privateConnectRuntimeSafeProjectSchema).max(1_000),
   conversations: z.array(privateConnectRuntimeSafeConversationSchema).max(5_000),
   runs: z.array(privateConnectRuntimeSafeRunSchema).max(PRIVATE_CONNECT_RUNTIME_LIMITS.activities),
 }).strict();
 
-export const privateConnectRuntimeSafeMessageSchema = z.object({
+const privateConnectRuntimeSafeMessageSchema = z.object({
   id: entityId,
   turnId: entityId.nullable(),
   role: z.enum(["user", "assistant"]),
@@ -80,7 +80,7 @@ export const privateConnectRuntimeSafeMessageSchema = z.object({
   createdAt: timestamp,
 }).strict();
 
-export const privateConnectRuntimeSafeActivitySchema = z.object({
+const privateConnectRuntimeSafeActivitySchema = z.object({
   id: entityId,
   turnId: entityId.nullable(),
   kind: z.enum(["status", "tool", "command", "file", "reasoning", "error"]),
@@ -100,14 +100,14 @@ export const privateConnectRuntimeSafeSubagentSchema = z.object({
   updatedAt: timestamp,
 }).strict();
 
-export const privateConnectQueueHoldReasonSchema = z.enum([
+const privateConnectQueueHoldReasonSchema = z.enum([
   "stopped", "failed", "restart", "usage-limit", "workspace-setup", "busy-session",
 ]);
 export type PrivateConnectQueueHoldReason = z.infer<
   typeof privateConnectQueueHoldReasonSchema
 >;
 
-export const privateConnectQueueItemSchema = z.object({
+const privateConnectQueueItemSchema = z.object({
   id: uuid,
   content: z.string().max(20_000),
   attachmentCount: z.number().int().min(0).max(20),
@@ -125,7 +125,7 @@ export type PrivateConnectQueueItem = z.infer<
   typeof privateConnectQueueItemSchema
 >;
 
-export const privateConnectQueueProjectionSchema = z.object({
+const privateConnectQueueProjectionSchema = z.object({
   revision: z.number().int().min(0),
   held: z.boolean(),
   holdReason: privateConnectQueueHoldReasonSchema.nullable(),
@@ -227,7 +227,7 @@ export type PrivateConnectRuntimeAuthorization = z.infer<
   typeof privateConnectRuntimeAuthorizationSchema
 >;
 
-export const privateConnectRuntimeProjectionValidatorSchema = projectionValidator;
+const privateConnectRuntimeProjectionValidatorSchema = projectionValidator;
 export type PrivateConnectRuntimeProjectionValidator = z.infer<
   typeof privateConnectRuntimeProjectionValidatorSchema
 >;

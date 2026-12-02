@@ -28,7 +28,7 @@ export interface NativeAgentHostStore {
   subscribe: (listener: () => void) => () => void;
 }
 
-export interface WritableNativeAgentHostStore extends NativeAgentHostStore {
+interface WritableNativeAgentHostStore extends NativeAgentHostStore {
   set: (host: NativeAgentHost) => void;
   publish: () => void;
 }

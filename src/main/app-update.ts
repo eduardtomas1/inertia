@@ -34,7 +34,7 @@ export type AppUpdateCapability =
   | { delivery: "in-app" }
   | { delivery: "manual"; reason: AppUpdateDeliveryReason };
 
-export interface AppUpdateServiceOptions {
+interface AppUpdateServiceOptions {
   currentVersion: string;
   channel?: InertiaReleaseChannel;
   fetch: typeof globalThis.fetch;

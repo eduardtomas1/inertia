@@ -4,7 +4,7 @@ import type { WorkspacePanelTab } from "../components/workspacePanelTypes";
 import { headerGitActions, type HeaderGitActionId } from "./headerGitActions";
 import { RIGHT_PANEL_SURFACE_META, RIGHT_PANEL_SURFACES } from "./rightPanelSurfaces";
 
-export type PaletteWorkspaceGroup = "Surfaces" | "Git" | "Window";
+type PaletteWorkspaceGroup = "Surfaces" | "Git" | "Window";
 
 export type PaletteWorkspaceIcon =
   | { kind: "surface"; surface: WorkspacePanelTab }

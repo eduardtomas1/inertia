@@ -4,12 +4,10 @@ import { isBackgroundCommandTrace } from "./subagentTraceRows";
 
 export {
   isBackgroundCommandTrace,
-  linkedSubagentTraces,
   subagentCurrentStep,
-  unlinkedSubagentTraces,
 } from "./subagentTraceRows";
 
-export interface SubagentTaskStateWord {
+interface SubagentTaskStateWord {
   word: string;
   danger: boolean;
 }

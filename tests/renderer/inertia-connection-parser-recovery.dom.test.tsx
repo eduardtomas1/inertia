@@ -66,7 +66,7 @@ describe("connection parser recovery", () => {
     const unsubscribe = hook.result.current.subscribe(listener);
     let pendingOutcome = "pending";
     void hook.result.current.sendCommand(clientCommandSchema.parse({
-      type: "app.refresh",
+      type: "database.storage.get",
       requestId: "11111111-1111-4111-8111-111111111111",
     })).then(
       () => { pendingOutcome = "resolved"; },
@@ -163,7 +163,7 @@ describe("connection parser recovery", () => {
     const listenerCallsBeforeGap = listener.mock.calls.length;
     let gapRequestOutcome = "pending";
     void hook.result.current.sendCommand(clientCommandSchema.parse({
-      type: "app.refresh",
+      type: "database.storage.get",
       requestId: "22222222-2222-4222-8222-222222222222",
     })).then(
       () => { gapRequestOutcome = "resolved"; },

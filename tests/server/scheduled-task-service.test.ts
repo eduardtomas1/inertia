@@ -293,23 +293,6 @@ class InMemoryScheduledTaskRepository implements ScheduledTaskRepositoryLike {
     return { ...updated };
   }
 
-  reconcileStrandedRuns(nowIso: string, errorMessage: string): ScheduledTaskRun[] {
-    const reconciled: ScheduledTaskRun[] = [];
-    for (const run of this.runs.values()) {
-      if (run.state === "claimed") {
-        const updated: ScheduledTaskRun = {
-          ...run,
-          state: "failed",
-          error: errorMessage,
-          finishedAt: nowIso,
-        };
-        this.runs.set(run.id, updated);
-        reconciled.push({ ...updated });
-      }
-    }
-    return reconciled;
-  }
-
   disableTasksForMissingOrArchivedTarget(nowIso: string): string[] {
     const disabled: string[] = [];
     for (const task of this.tasks.values()) {
@@ -993,7 +976,6 @@ describe("ScheduledTaskService", () => {
 
     const ran = await h.service.runNow(task.id);
     const queueItemId = ran.run.queueItemId!;
-    expect(h.service.providerContentForQueueItem(queueItemId)).toContain("scheduled task");
 
     const running = h.service.bindRunTurn(queueItemId, "turn-bound-1");
     expect(running?.state).toBe("running");
@@ -1011,7 +993,6 @@ describe("ScheduledTaskService", () => {
     });
     expect(onSettledSpy).toHaveBeenCalledTimes(1);
     expect(h.repository.get(task.id)?.lastRunStatus).toBe("completed");
-    expect(h.service.providerContentForQueueItem(queueItemId)).toBeNull();
   });
 
   it("S24: unrelated turn completing on a bound chat does not settle a waiting scheduled run or free its slot", async () => {
@@ -1691,7 +1672,6 @@ describe("ScheduledTaskService", () => {
 
       expect(repo.getRun(wedgedRun.id)?.state).toBe("failed");
       expect(repo.hasActiveQueuedOrRunningOccurrence(wedgedTask.id)).toBe(false);
-      expect(service.providerContentForQueueItem(waitingQueueItemId)).toBeNull();
       const bound = service.bindRunTurn(waitingQueueItemId, "turn-after-boot");
       expect(bound?.id).toBe(waitingRun.id);
       expect(bound?.turnId).toBe("turn-after-boot");

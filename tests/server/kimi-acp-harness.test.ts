@@ -18,12 +18,8 @@ import {
 import { activatePreparedRuntimeOwnedProcessRegistry as activateRuntimeOwnedProcessRegistry } from
   "../helpers/prepared-runtime-owned-process-registry";
 import { terminateProcessTreeAndWait } from "../../src/server/process-lifecycle";
-import {
-  createKimiAcpHarness,
-  kimiAcpProcessInvocation,
-  kimiInputOptions,
-  kimiInputRequest,
-} from "../../src/server/provider/kimi-acp-harness";
+import { createKimiAcpHarness, kimiAcpProcessInvocation } from "../../src/server/provider/kimi-acp-harness";
+import { kimiInputOptions, kimiInputRequest } from "../../src/server/provider/kimi-input-options";
 import { BoundedKimiJsonLineTransform } from "../../src/server/provider/kimi-acp-support";
 import type { ProviderHostToolBridge } from "../../src/server/provider/contracts";
 import { KIMI_EXPLICIT_COMPACTION_UNAVAILABLE_REASON } from "../../src/shared/provider";

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-export const SETTING_SAVED_MESSAGE = "Saved";
-export const SETTING_SAVE_FAILED_MESSAGE = "Couldn't save. Try again.";
+const SETTING_SAVED_MESSAGE = "Saved";
+const SETTING_SAVE_FAILED_MESSAGE = "Couldn't save. Try again.";
 export const SETTING_SAVED_VISIBLE_MS = 2_000;
 
-export type SettingNoticeTone = "saved" | "info" | "error";
+type SettingNoticeTone = "saved" | "info" | "error";
 
 export interface SettingNotice {
   tone: SettingNoticeTone;

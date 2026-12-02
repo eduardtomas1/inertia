@@ -1,3 +1,4 @@
+import { readTurnExecutionManifest } from "./helpers/turn-execution-manifest";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -63,7 +64,7 @@ async function fixture(providerId: (typeof providers)[number] = "claude", seeded
   }, { conversationId: conversation.id, content: "Continue the export.", ...request });
   const history = (capacityBytes = MAX_CONVERSATION_CONTEXT_TURN_BYTES, excludedMessageId?: string) =>
     store.continuationHistory(conversation.id, capacityBytes, capturedAt, excludedMessageId);
-  const restoredReferences = (turnId: string) => store.turnExecutionManifest(turnId)?.references
+  const restoredReferences = (turnId: string) => readTurnExecutionManifest(store, turnId)?.references
     .filter(({ label }) => label.startsWith(RESTORED_CHAT_HISTORY_LABEL)) ?? [];
   const routeOn = (endpointIdentity: string | null) => ({
     ...route,
@@ -454,7 +455,7 @@ describe("provider session continuity", () => {
     const input = resolved.adopt(queued).active.providerInput;
     expect(input.sessionId).toBe(saved ? "before-update" : undefined);
     expect(input.prompt).toContain("REFERENCE_SENTINEL");
-    expect(f.store.turnExecutionManifest(queued.turn.id)?.references.map(({ label }) => label))
+    expect(readTurnExecutionManifest(f.store, queued.turn.id)?.references.map(({ label }) => label))
       .toContain("Chat context · Export encoding · 1 message");
 
     f.store.createMessage(f.conversation.id, "Ported it.", "assistant", [], queued.turn.id);

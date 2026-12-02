@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { SETTINGS_SECTIONS } from "../../src/renderer/src/components/settingsSections";
-import { SETTINGS_ROWS, isProjectSettingsRow } from "../../src/renderer/src/components/settingsRows";
+import { SETTINGS_SECTION_ROWS, isProjectSettingsRow } from "../../src/renderer/src/components/settingsRows";
 import { ALL_PROJECTS_ROW_IDS, withRowProject } from "../../src/renderer/src/components/settings/projectRowTarget";
 import {
   HELP_COMMANDS,
@@ -16,6 +16,7 @@ import {
 } from "../../src/renderer/src/utils/rightPanelSurfaces";
 
 const SETTINGS_ARROW = "Settings → ";
+const ALL_SETTINGS_ROWS = SETTINGS_SECTION_ROWS.flatMap(({ rows }) => rows);
 
 function helpTopicProblems(topics: readonly HelpTopic[]): string[] {
   const problems: string[] = [];
@@ -43,7 +44,7 @@ function helpTopicProblems(topics: readonly HelpTopic[]): string[] {
       if (entry.anchor !== undefined) {
         const target = topic.jumps.find(({ label }) => label === entry.jump);
         const section = target && "settings" in target ? target.settings : undefined;
-        if (!SETTINGS_ROWS.some(({ id, sectionId }) => id === entry.anchor && sectionId === section)) {
+        if (!ALL_SETTINGS_ROWS.some(({ id, sectionId }) => id === entry.anchor && sectionId === section)) {
           problems.push(`${topic.id}: entry ${entry.name} anchors to missing row ${entry.anchor}`);
         }
       }
@@ -126,7 +127,7 @@ describe("help topics", () => {
     for (const [entryName, rowId] of controls) {
       const topic = HELP_TOPICS.find(({ entries }) => entries.some(({ name }) => name === entryName))!;
       const entry = topic.entries.find(({ name }) => name === entryName)!;
-      const row = SETTINGS_ROWS.find(({ id }) => id === rowId);
+      const row = ALL_SETTINGS_ROWS.find(({ id }) => id === rowId);
       if (!row) { problems.push(`${entryName}: no row ${rowId}`); continue; }
       if (!`${entry.name} ${entry.detail}`.toLocaleLowerCase().includes(row.title.toLocaleLowerCase())) {
         problems.push(`${entryName}: does not name ${row.title}`);
@@ -168,6 +169,6 @@ describe("help topics", () => {
     expect(withRowProject(target, [project("scratch", "scratch")], null)).toEqual(target);
     expect(withRowProject({ section: "projects", anchor: "project-grouping" }, projects, "website")).toEqual({ section: "projects", anchor: "project-grouping" });
     expect(withRowProject({ ...target, projectId: "studio" }, projects, "website")).toEqual({ ...target, projectId: "studio" });
-    expect([...ALL_PROJECTS_ROW_IDS].sort()).toEqual(SETTINGS_ROWS.filter((row) => row.sectionId === "projects" && !isProjectSettingsRow(row)).map(({ id }) => id).sort());
+    expect([...ALL_PROJECTS_ROW_IDS].sort()).toEqual(ALL_SETTINGS_ROWS.filter((row) => row.sectionId === "projects" && !isProjectSettingsRow(row)).map(({ id }) => id).sort());
   });
 });

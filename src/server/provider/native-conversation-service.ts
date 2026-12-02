@@ -17,7 +17,7 @@ export interface NativeConversationExecutionContext {
   timeoutMs?: number;
 }
 
-export interface NativeConversationServiceOptions {
+interface NativeConversationServiceOptions {
   registry: AgentHarnessRegistry;
   installation: ProviderManagerInstallationAuthority;
   route: ResolvedModelRoute;

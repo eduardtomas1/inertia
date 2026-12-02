@@ -1,16 +1,8 @@
 // @inertia-test-suite portable
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  AgentHarnessRegistry,
-  ProviderManager,
-  createDefaultAgentHarnessRegistry,
-  type AgentHarness,
-  type AgentHarnessEvent,
-  type AgentHarnessRun,
-  type ProviderRunInput,
-  type ProviderRunResult,
-} from "../../src/server/providers";
+import { AgentHarnessRegistry, ProviderManager, type AgentHarness, type AgentHarnessEvent, type AgentHarnessRun, type ProviderRunInput, type ProviderRunResult } from "../../src/server/providers";
+import { createDefaultAgentHarnessRegistry } from "../../src/server/provider/agent-harness-registry";
 import { createAgentHarnessEmitter } from "../../src/server/provider/agent-harness";
 import { providerRunTerminal, type ProviderEvent } from "../../src/server/provider/contracts";
 import { createProviderEmitter, providerCallbacksFromHarness } from "../../src/server/provider/emitter";
@@ -64,11 +56,11 @@ describe("agent harness architecture", () => {
   });
 
   it("advertises typed provider extensions instead of common capability booleans", () => {
-    const manager = ProviderManager.createForTests();
-    const codex = manager.harnessCapabilities("codex");
-    const claude = manager.harnessCapabilities("claude")[0];
-    const cursor = manager.harnessCapabilities("cursor")[0];
-    const opencode = manager.harnessCapabilities("opencode")[0];
+    const registry = createDefaultAgentHarnessRegistry();
+    const codex = registry.capabilities("codex");
+    const claude = registry.capabilities("claude")[0];
+    const cursor = registry.capabilities("cursor")[0];
+    const opencode = registry.capabilities("opencode")[0];
 
     expect(codex.map(({ extension }) => extension.kind)).toEqual(["codex-app-server"]);
     expect(codex[0]?.extension).toMatchObject({

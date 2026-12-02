@@ -132,14 +132,14 @@ export interface ProviderStartAttempt {
   readonly started: Promise<boolean>;
 }
 
-export interface TurnStructuredContextCapture {
+interface TurnStructuredContextCapture {
   conversation: Conversation;
   content: string;
   attachments: readonly ChatAttachment[];
   executionManifest: SanitizedTurnExecutionManifest;
 }
 
-export interface TurnStructuredContextRecord {
+interface TurnStructuredContextRecord {
   turn: AgentTurn;
   context: unknown;
 }
@@ -149,7 +149,7 @@ export interface TurnCheckpointCapture {
   failure: string | null;
 }
 
-export interface TurnGitArtifactHookInput {
+interface TurnGitArtifactHookInput {
   turn: AgentTurn;
   checkpointId: string | null;
   terminalAssistantMessageId: string | null;
@@ -163,7 +163,7 @@ export interface TurnMetadataRefreshHookInput {
   status: AgentTurnTerminalStatus;
 }
 
-export interface TurnAttachmentReleaseHookInput {
+interface TurnAttachmentReleaseHookInput {
   turn: AgentTurn;
   attachmentIds: readonly string[];
 }
@@ -392,7 +392,7 @@ export type TurnTerminalCause =
   | "stream-persistence-failed"
   | "checkpoint-association-failed";
 
-export interface NativeGoalStartAcknowledgement {
+interface NativeGoalStartAcknowledgement {
   objective?: string;
   tokenBudget?: number | null;
   latestGoal: ProviderGoalSnapshot | null;

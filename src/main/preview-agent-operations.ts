@@ -64,7 +64,7 @@ type PressCommand = Extract<AgentBrowserCommand, { action: "press" }>;
 type ScrollTarget = { deltaX?: number; deltaY?: number } | { ref: string };
 
 /** What the input guard matches trusted mouse presses against during one action. */
-export interface AgentInputExpectation {
+interface AgentInputExpectation {
   /** The ref every press must land on. */
   pressRef?: string;
   /** A drag: the press is matched; a pointer release goes where the page moved the pointer. */
@@ -98,7 +98,7 @@ export interface AgentOperationSession {
   evidence: BrowserEvidenceCapture;
 }
 
-export interface AgentOperationHost<Session extends AgentOperationSession> {
+interface AgentOperationHost<Session extends AgentOperationSession> {
   captureLocked: WeakSet<PreviewContents>;
   active(session: Session): PreviewTab;
   agentState(session: Session): AgentBrowserState;

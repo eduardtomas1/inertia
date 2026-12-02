@@ -15,7 +15,7 @@ export function windowsTerminalArguments(args: readonly string[] | string): stri
   return args.map((arg) => `"${arg.replace(/(\\*)"/gu, '$1$1\\"').replace(/(\\+)$/u, "$1$1")}"`).join(" ");
 }
 
-export interface WindowsTerminalWatch {
+interface WindowsTerminalWatch {
   requestStop(): boolean;
   confirmed(): boolean;
   wait(): Promise<boolean>;

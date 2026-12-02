@@ -1,13 +1,13 @@
 import { middleTruncate } from "../utils/middleTruncate";
 import type { CheckoutBranchControlModel } from "./checkoutBranchControlModel";
 
-export const CHECKOUT_BRANCH_CHIP_CHARACTERS = 16;
+const CHECKOUT_BRANCH_CHIP_CHARACTERS = 16;
 export const ISOLATED_WORKTREE = "Isolated worktree";
-export const DETACHED_HEAD_CHIP = "Detached HEAD · Create branch";
+const DETACHED_HEAD_CHIP = "Detached HEAD · Create branch";
 
 export type CheckoutBranchMenuOpener = () => boolean;
 
-export interface CheckoutBranchChip {
+interface CheckoutBranchChip {
   text: string;
   title: string;
   detached: boolean;

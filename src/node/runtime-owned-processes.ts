@@ -85,13 +85,9 @@ export type {
   WindowsRuntimeJobContainment,
 } from "./runtime-owned-process-journal.js";
 export {
-  darwinProcessGuardianReady,
-  darwinProcessGuardianReadyAsync,
   darwinProcessSessionEmpty,
   readDarwinProcessIdentity,
 } from "./runtime-owned-process-darwin.js";
-export type { DarwinProcessIdentity } from "./runtime-owned-process-darwin.js";
-export type { RuntimeOwnedProcessInvocation } from "./runtime-owned-process-invocation.js";
 let activeRegistry: ActiveRuntimeOwnedProcessRegistry | null = null;
 const linuxMonitorWakes = new WeakMap<ActiveRuntimeOwnedProcessClaim, () => void>();
 

@@ -37,7 +37,7 @@ export function recordAgentPageUnloadPrompt(contents: WebContents): void {
   unloadRecords.set(contents, records);
 }
 
-export interface AgentPageDialogReport {
+interface AgentPageDialogReport {
   dialogs: PreviewAgentDialog[];
   omitted: number;
   withheld: boolean;

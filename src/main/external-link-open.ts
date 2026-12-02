@@ -13,12 +13,12 @@ export interface DesktopLinkShell {
   showItemInFolder(path: string): void;
 }
 
-export type DesktopLinkEditorOpener = (
+type DesktopLinkEditorOpener = (
   path: string,
   position: EditorPosition,
 ) => Promise<boolean>;
 
-export type DesktopLinkLocalFileAuthorizer = (
+type DesktopLinkLocalFileAuthorizer = (
   path: string,
 ) => Promise<string | null>;
 

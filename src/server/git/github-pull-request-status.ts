@@ -30,11 +30,11 @@ const SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u;
 
 type UnknownRecord = Record<string, unknown>;
 
-export interface GitHubPullRequestStatusDependencies extends GitHubPullRequestDependencies {
+interface GitHubPullRequestStatusDependencies extends GitHubPullRequestDependencies {
   runCli?: typeof runRestrictedCli;
 }
 
-export interface GitHubPullRequestStatus {
+interface GitHubPullRequestStatus {
   number: number;
   url: string;
   title: string;
@@ -56,7 +56,7 @@ export type GitHubPullRequestLookup =
   | { kind: "pull-request"; branch: string; localHead: string | null; pullRequest: GitHubPullRequestStatus }
   | { kind: "none"; reason: "detached-head" | "no-github-remote" | "no-pull-request"; branch: string | null };
 
-export type GitHubPullRequestStatusErrorCode =
+type GitHubPullRequestStatusErrorCode =
   | "github_cli_unavailable"
   | "github_cli_unauthenticated"
   | "github_unavailable"

@@ -14,7 +14,7 @@ export const MAX_OPENCODE_EVENT_BYTES = 1024 * 1024;
 const MAX_RUN_EVENT_BYTES = 32 * 1024 * 1024;
 const MAX_RUN_EVENTS = 8_192;
 
-export interface OpenCodeEventPumpHandlers {
+interface OpenCodeEventPumpHandlers {
   onOwnedEvent: (
     event: Event,
     scope: Exclude<OpenCodeEventSessionScope, "unrelated">,

@@ -12,7 +12,7 @@ export const DELEGATED_SINGLE_VERBS: Readonly<Record<DelegatedTaskStatus, string
   interrupted: "was interrupted",
 };
 
-export const DELEGATED_BATCH_VERBS: Readonly<Record<DelegatedTaskStatus, string>> = {
+const DELEGATED_BATCH_VERBS: Readonly<Record<DelegatedTaskStatus, string>> = {
   running: "are still running",
   completed: "finished",
   failed: "failed",
@@ -24,7 +24,7 @@ export const DELEGATED_BATCH_VERBS: Readonly<Record<DelegatedTaskStatus, string>
 export const DELEGATED_UNKNOWN_OUTCOME_VERB = "returned";
 
 /** Worst outcome first. */
-export const DELEGATED_OUTCOME_PRECEDENCE: readonly DelegatedTaskStatus[] = ["failed", "cancelled", "interrupted", "running",
+const DELEGATED_OUTCOME_PRECEDENCE: readonly DelegatedTaskStatus[] = ["failed", "cancelled", "interrupted", "running",
   "completed"];
 
 /** The worst outcome among the statuses, "completed" when there is none. */

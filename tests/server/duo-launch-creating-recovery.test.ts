@@ -13,10 +13,8 @@ import {
 } from "../../src/shared/model-routing";
 import { RuntimeStore } from "../../src/server/database";
 import { GitError } from "../../src/server/git";
-import {
-  DuoLaunchCoordinator,
-  type DuoWorktreeOperations,
-} from "../../src/server/runtime/duo/duo-launch-coordinator";
+import { DuoLaunchCoordinator } from "../../src/server/runtime/duo/duo-launch-coordinator";
+import type { DuoWorktreeOperations } from "../../src/server/runtime/duo/duo-worktree-recovery";
 import type { TurnController } from "../../src/server/runtime/turns/turn-controller";
 import { resolveNativeModelRoute } from "./model-route-fixture";
 

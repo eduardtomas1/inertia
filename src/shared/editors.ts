@@ -6,24 +6,17 @@ import {
 } from "./editor-ids";
 
 export {
-  DEFAULT_PREFERRED_EDITOR,
-  EDITOR_IDS,
-  EDITOR_LABELS,
-  MAX_EDITOR_POSITION_VALUE,
-  PREFERRED_EDITOR_VALUES,
   editorLabel,
   isEditorId,
-  isPositiveEditorInt,
   isPreferredEditor,
   parsePreferredEditor,
   type DetectedEditor,
   type EditorId,
   type EditorPosition,
-  type GetAvailableEditorsRequest,
   type PreferredEditor,
 } from "./editor-ids";
 
-export type EditorLaunchStyle = "goto" | "direct-path" | "line-column";
+type EditorLaunchStyle = "goto" | "direct-path" | "line-column";
 
 export type EditorPlatformOs = "darwin" | "win32" | "linux";
 
@@ -327,7 +320,7 @@ export function parseSourceLocationPosition(
   };
 }
 
-export interface BuildEditorArgumentsOptions {
+interface BuildEditorArgumentsOptions {
   readonly target: string;
   readonly isDirectory?: boolean;
   readonly projectRoot?: string;

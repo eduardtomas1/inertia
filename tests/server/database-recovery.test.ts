@@ -22,13 +22,8 @@ import { removeProjectSettingsFromLegacyFixture } from "../support/legacy-projec
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RuntimeStore } from "../../src/server/database";
-import {
-  DatabaseBackupCancelledError,
-  DatabaseBackupManager,
-  DATABASE_BACKUP_INTERVAL_MS,
-  databaseRecoveryPaths,
-  recoverDatabaseOnStartup,
-} from "../../src/server/persistence/database-recovery";
+import { DatabaseBackupCancelledError, DatabaseBackupManager, databaseRecoveryPaths, recoverDatabaseOnStartup } from "../../src/server/persistence/database-recovery";
+import { DATABASE_BACKUP_INTERVAL_MS } from "../../src/shared/storage-policy";
 import { CURRENT_DATABASE_SCHEMA_VERSION } from "../../src/server/persistence/migrations/catalog";
 import { migrateRuntimeDatabase } from "../../src/server/persistence/migrations/runtime-catalog";
 

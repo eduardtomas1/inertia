@@ -25,7 +25,7 @@ const UUID_PATTERN =
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
 const CREATION_BITS_PATTERN = /^[1-9][0-9]{0,19}$/u;
 
-export interface WindowsUpdateOperationClaimPayload {
+interface WindowsUpdateOperationClaimPayload {
   readonly schemaVersion: typeof RECEIPT_SCHEMA_VERSION;
   readonly operationId: string;
   readonly handoffChecksum: string;
@@ -34,7 +34,7 @@ export interface WindowsUpdateOperationClaimPayload {
   readonly deadlineAt: string;
 }
 
-export interface WindowsUpdateOperationClaim
+interface WindowsUpdateOperationClaim
   extends WindowsUpdateOperationClaimPayload {
   readonly authenticationTag: string;
 }
@@ -54,7 +54,7 @@ export type WindowsUpdateTerminalOutcome =
   | "clean-failure"
   | "quarantined";
 
-export interface WindowsUpdateTerminalReceiptPayload {
+interface WindowsUpdateTerminalReceiptPayload {
   readonly schemaVersion: typeof RECEIPT_SCHEMA_VERSION;
   readonly operationId: string;
   readonly handoffChecksum: string;
@@ -246,20 +246,6 @@ export function windowsUpdateTerminalAuthenticationTag(
     .digest("hex");
 }
 
-export function createWindowsUpdateTerminalReceipt(
-  payload: WindowsUpdateTerminalReceiptPayload,
-  handoffToken: string,
-): WindowsUpdateTerminalReceipt {
-  const authenticationTag = windowsUpdateTerminalAuthenticationTag(
-    payload,
-    handoffToken,
-  );
-  if (!authenticationTag) {
-    throw new Error("The Windows update terminal receipt is invalid.");
-  }
-  return Object.freeze({ ...payload, authenticationTag });
-}
-
 export function parseWindowsUpdateTerminalReceipt(
   bytes: Buffer,
 ): WindowsUpdateTerminalReceipt | null {
@@ -280,15 +266,6 @@ export function parseWindowsUpdateTerminalReceipt(
   } catch {
     return null;
   }
-}
-
-export function serializeWindowsUpdateTerminalReceipt(
-  receipt: WindowsUpdateTerminalReceipt,
-): Buffer {
-  if (!parseWindowsUpdateTerminalReceipt(
-    Buffer.from(JSON.stringify(receipt), "utf8"),
-  )) throw new Error("The Windows update terminal receipt is invalid.");
-  return Buffer.from(JSON.stringify(receipt), "utf8");
 }
 
 export function windowsUpdateTerminalReceiptMatches(options: {

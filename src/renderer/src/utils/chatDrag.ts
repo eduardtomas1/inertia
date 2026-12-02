@@ -3,7 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import type { SplitDropRect } from "./splitConversation";
 import type { SplitDropPlan } from "./splitLayout";
 
-export interface ChatDragSource {
+interface ChatDragSource {
   conversationId: string;
   title: string;
 }
@@ -12,13 +12,13 @@ export interface ChatDragTarget extends SplitDropRect {
   plan: SplitDropPlan;
 }
 
-export interface ChatDrag extends ChatDragSource {
+interface ChatDrag extends ChatDragSource {
   x: number;
   y: number;
   target: ChatDragTarget | null;
 }
 
-export interface ChatDropTarget {
+interface ChatDropTarget {
   resolve: (conversationId: string, x: number, y: number) => ChatDragTarget | null;
   drop: (conversationId: string, target: ChatDragTarget) => void;
 }

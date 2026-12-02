@@ -2,7 +2,7 @@ import type { Conversation } from "@shared/contracts";
 
 import type { CommandWithoutId } from "./runtimeCommands";
 
-export type ConversationUpdate = Partial<Pick<
+type ConversationUpdate = Partial<Pick<
   Conversation,
   "providerId" | "modelSelection" | "model" | "reasoningEffort" | "interactionMode" | "accessMode"
 >>;

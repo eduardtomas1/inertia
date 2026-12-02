@@ -18,7 +18,7 @@ const MAX_STRUCTURE_RECORDS = 8_192;
 const MAX_JPEG_MARKER_FILL_BYTES = 32;
 const MAX_GIF_SUB_BLOCKS = 48_000;
 
-export interface ImageMetadata {
+interface ImageMetadata {
   readonly width: number;
   readonly height: number;
   readonly frames: number;
@@ -599,7 +599,7 @@ export async function decodedImageMatches(bytes: Buffer, metadata: ImageMetadata
   }
 }
 
-export type ImageAttachmentInspection =
+type ImageAttachmentInspection =
   | { readonly status: "safe" }
   | { readonly status: "unsafe" }
   | {

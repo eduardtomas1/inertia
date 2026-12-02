@@ -1,4 +1,4 @@
-export const EDITOR_IDS = [
+const EDITOR_IDS = [
   "cursor",
   "trae",
   "kiro",
@@ -43,9 +43,9 @@ export interface GetAvailableEditorsRequest {
   readonly refresh?: boolean;
 }
 
-export const MAX_EDITOR_POSITION_VALUE = 1_000_000_000;
+const MAX_EDITOR_POSITION_VALUE = 1_000_000_000;
 
-export const EDITOR_LABELS: Readonly<Record<EditorId, string>> = {
+const EDITOR_LABELS: Readonly<Record<EditorId, string>> = {
   cursor: "Cursor",
   trae: "Trae",
   kiro: "Kiro",

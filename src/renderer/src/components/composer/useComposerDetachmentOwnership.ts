@@ -5,7 +5,7 @@ import {
   type ComposerDetachmentPreparation,
 } from "../../utils/composerOwnership";
 
-export interface ComposerDetachmentState {
+interface ComposerDetachmentState {
   attachmentCount: number;
   conversationContextPending: boolean;
   fileReferenceCount: number;

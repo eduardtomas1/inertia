@@ -10,13 +10,13 @@ import {
 } from "./terminalLinks";
 import type { WorkspaceFileLocation } from "./workspaceFileReference";
 
-export type TerminalFileOpener = (
+type TerminalFileOpener = (
   path: string,
   location?: WorkspaceFileLocation,
   literalPath?: boolean,
 ) => void;
 
-export interface TerminalChatAddonOptions {
+interface TerminalChatAddonOptions {
   platform: string | undefined;
   onFind: () => void;
   onSelectionChange: (hasSelection: boolean) => void;
@@ -26,12 +26,12 @@ export interface TerminalChatAddonOptions {
   fileOpener: () => TerminalFileOpener | undefined;
 }
 
-export interface TerminalChatAddons {
+interface TerminalChatAddons {
   search: SearchAddon;
   dispose(): void;
 }
 
-export function openTerminalPathResolution(
+function openTerminalPathResolution(
   open: TerminalFileOpener,
   resolution: TerminalPathResolution,
 ): void {

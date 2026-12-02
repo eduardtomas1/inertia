@@ -13,7 +13,7 @@ import {
 } from "../subagentDisclosure";
 import { sameSubagentRevisions } from "../turnAgentStatus";
 
-export interface SubagentCallIdentity {
+interface SubagentCallIdentity {
   agentId: string | null;
   name: string;
   handle: string | null;
@@ -31,7 +31,7 @@ export interface SubagentCallEntry {
   children: SubagentDisclosureRow[];
 }
 
-export interface SubagentCallPartition {
+interface SubagentCallPartition {
   entries: SubagentCallEntry[];
   remaining: SubagentTrace[];
 }
@@ -128,16 +128,6 @@ export function mergeSubagentCalls<T extends { createdAt: string }>(
     merged.push(entry);
   }
   return [...merged, ...pending];
-}
-
-export function withSubagentCalls<T extends { createdAt: string }>(
-  stream: readonly T[],
-  traces: readonly SubagentTrace[],
-  agentsById: ReadonlyMap<string, CustomAgent>,
-  attribution: CustomAgentCallAttribution | undefined,
-  turns: readonly AgentTurn[] = NO_TURNS,
-): Array<T | SubagentCallEntry> {
-  return mergeSubagentCalls(stream, partitionSubagentCalls(traces, agentsById, attribution, turns).entries);
 }
 
 export function subagentCallLine(trace: SubagentTrace, live: boolean): { text: string; tone: "live" | "done" | "danger" | "muted" } | null {

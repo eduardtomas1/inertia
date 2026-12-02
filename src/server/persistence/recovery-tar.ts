@@ -66,7 +66,7 @@ function computeHeaderChecksum(header: Uint8Array): number {
   return sum;
 }
 
-export function validateRecoveryTarEntryName(name: string): string {
+function validateRecoveryTarEntryName(name: string): string {
   if (
     name.length < 1
     || Buffer.byteLength(name, "utf8") > 100
@@ -351,7 +351,7 @@ export class RecoveryTarWriter {
   }
 }
 
-export interface StreamRecoveryTarOptions {
+interface StreamRecoveryTarOptions {
   readonly maxArchiveBytes: number;
   readonly maxEntries: number;
   readonly maxEntryBytes: number;
@@ -359,7 +359,7 @@ export interface StreamRecoveryTarOptions {
   readonly signal?: AbortSignal;
 }
 
-export interface StreamedRecoveryTarEntry {
+interface StreamedRecoveryTarEntry {
   readonly name: string;
   readonly size: number;
   readonly chunks: () => AsyncGenerator<Buffer, void, void>;

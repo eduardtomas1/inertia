@@ -29,7 +29,7 @@ function watcherLinkTouches(
     || link.watchedConversationId === conversationId;
 }
 
-export function projectDetachedLibrary(
+function projectDetachedLibrary(
   library: LibrarySnapshot,
   conversationId: string,
 ): LibrarySnapshot {

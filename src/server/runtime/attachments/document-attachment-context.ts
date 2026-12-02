@@ -43,10 +43,10 @@ const MAX_PDF_SOURCE_RGBA_BYTES = MAX_PDF_SOURCE_IMAGE_PIXELS * 4;
 const MAX_RASTER_PIXELS = 2_500_000;
 const MAX_RASTER_RGBA_BYTES = MAX_RASTER_PIXELS * 4;
 const MIN_MEANINGFUL_PDF_PAGE_ALPHANUMERICS = 24;
-export const DOCUMENT_EXTRACTION_TURN_TIMEOUT_MS = 12_000;
+const DOCUMENT_EXTRACTION_TURN_TIMEOUT_MS = 12_000;
 export const PDF_MODULE_INITIALIZATION_TIMEOUT_MS = 30_000;
-export const MAX_DOCUMENT_EXTRACTION_INPUT_BYTES = 20 * 1024 * 1024;
-export const MAX_DOCUMENT_EXTRACTION_COUNT = 8;
+const MAX_DOCUMENT_EXTRACTION_INPUT_BYTES = 20 * 1024 * 1024;
+const MAX_DOCUMENT_EXTRACTION_COUNT = 8;
 const require = createRequire(import.meta.url);
 const sharedExtractionScheduler = new DocumentExtractionScheduler();
 
@@ -63,12 +63,12 @@ export interface DocumentAttachmentContext {
   truncated: boolean;
 }
 
-export interface GeneratedDocumentAttachmentSink {
+interface GeneratedDocumentAttachmentSink {
   writeJpeg(bytes: Uint8Array): Promise<string>;
   release(paths: readonly string[]): Promise<void>;
 }
 
-export interface DocumentAttachmentContextOptions {
+interface DocumentAttachmentContextOptions {
   readonly deadlineAt?: number;
   readonly groupId?: string;
   readonly now?: () => number;

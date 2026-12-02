@@ -112,7 +112,7 @@ function normalizedSecrets(values: readonly string[]): string[] {
     .sort((left, right) => right.length - left.length);
 }
 
-export interface CachedEdgePattern {
+interface CachedEdgePattern {
   readonly forward: string;
   readonly forwardFailure: Int32Array;
   readonly reverse: string;
@@ -318,7 +318,7 @@ function isLowSurrogate(text: string, index: number): boolean {
   return unit >= 0xdc00 && unit <= 0xdfff;
 }
 
-export type PartialSecretRedaction = "all" | "significant";
+type PartialSecretRedaction = "all" | "significant";
 
 interface SecretTrieNode {
   readonly children: Map<number, SecretTrieNode>;

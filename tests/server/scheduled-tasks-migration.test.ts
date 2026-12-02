@@ -443,19 +443,6 @@ describe("Migration 132 (PersistScheduledTasks) and ScheduledTaskRepository", ()
       expect(runs[0]?.id).toBe(claimedIds[totalClaims - 1]);
       expect(runs[MAX_SCHEDULED_TASK_RUN_HISTORY - 1]?.id).toBe(claimedIds[5]);
 
-      // reconcileStrandedRuns marks only 'claimed' runs as failed
-      const bootIso = "2026-11-27T12:00:00.000Z";
-      const stranded = store.scheduledTasks.reconcileStrandedRuns(bootIso, "Server restarted mid-claim.");
-      expect(stranded).toHaveLength(1);
-      expect(stranded[0]).toMatchObject({
-        id: claimedIds[totalClaims - 1],
-        state: "failed",
-        error: "Server restarted mid-claim.",
-        finishedAt: bootIso,
-      });
-      expect(store.scheduledTasks.getRun(claimedIds[totalClaims - 1]!)?.state).toBe("failed");
-      expect(store.scheduledTasks.reconcileStrandedRuns(bootIso, "Again")).toEqual([]);
-
       // disableTasksForMissingOrArchivedTarget disables enabled tasks bound to archived chats
       store.archiveConversation(convA.id, true);
       const disabledIds = store.scheduledTasks.disableTasksForMissingOrArchivedTarget("2026-11-27T12:05:00.000Z");

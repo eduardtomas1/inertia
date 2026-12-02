@@ -8,7 +8,7 @@ import { TooltipText } from "../TooltipText";
 import { anchorFromElement, type LibraryMenuAnchor } from "./LibraryMenu";
 import type { SavedAnswerEntry } from "./libraryModel";
 
-export interface LibraryAnswerCardProps {
+interface LibraryAnswerCardProps {
   entry: SavedAnswerEntry;
   disabled: boolean;
   renaming: boolean;

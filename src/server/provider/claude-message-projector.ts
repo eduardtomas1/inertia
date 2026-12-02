@@ -39,10 +39,6 @@ import {
   type PromptCacheTtl,
 } from "../../shared/compact-on-return";
 
-export {
-  MAX_CLAUDE_STREAM_CORRELATION_BLOCKS,
-  MAX_CLAUDE_STREAM_CORRELATION_CHARS,
-} from "./claude-message-projector-support";
 import { CLAUDE_COMPACTED_CONTEXT_TITLE } from "./context-compaction-activity";
 
 type ClaudeSystemMessage = Extract<SDKMessage, { type: "system" }>;

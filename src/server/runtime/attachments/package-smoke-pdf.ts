@@ -17,13 +17,13 @@ import { PrivateGeneratedAttachmentStore } from "./private-generated-attachments
 const PACKAGE_SMOKE_ATTACHMENT_ID = "00000000-0000-4000-8000-000000000017";
 const PACKAGE_SMOKE_TEXT = "Packaged PDF extraction works";
 
-export type PackagedPdfSmokeResult =
+type PackagedPdfSmokeResult =
   | { ok: true; content: string }
   | { ok: false; message: string };
-export type PackagedImageSmokeResult =
+type PackagedImageSmokeResult =
   | { ok: true }
   | { ok: false; message: string };
-export type PackagedSmokeResult = PackagedPdfSmokeResult | PackagedImageSmokeResult;
+type PackagedSmokeResult = PackagedPdfSmokeResult | PackagedImageSmokeResult;
 
 interface PackagedPdfSmokeFileOperations {
   open: typeof open;

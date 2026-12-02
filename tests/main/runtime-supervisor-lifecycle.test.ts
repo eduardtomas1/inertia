@@ -6,7 +6,8 @@ import { join, resolve } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RuntimeSupervisor, type RuntimeSupervisorOptions } from "../../src/main/runtime-supervisor";
+import { RuntimeSupervisor } from "../../src/main/runtime-supervisor";
+import type { RuntimeSupervisorOptions } from "../../src/main/runtime-supervisor-types";
 import { RuntimeConnectionUnavailableError } from
   "../../src/main/runtime-supervisor-connection";
 import { runtimeSupervisorDefaults } from

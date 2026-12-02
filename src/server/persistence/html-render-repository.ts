@@ -16,7 +16,7 @@ import { isAgentTurnTerminalStatus } from "../../shared/turn-lifecycle";
 import { requireTimestamp } from "./codecs";
 import type { CreateMessageOptions } from "./types";
 
-export interface CreateHtmlRenderInput {
+interface CreateHtmlRenderInput {
   conversationId: string;
   runId: string;
   turnId: string;
@@ -26,7 +26,7 @@ export interface CreateHtmlRenderInput {
   createdAt?: string;
 }
 
-export interface CreatedHtmlRender {
+interface CreatedHtmlRender {
   renderId: string;
   message: ChatMessage;
 }

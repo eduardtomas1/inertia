@@ -57,7 +57,7 @@ const result = z.discriminatedUnion("ok", [
   }).strict(),
 ]);
 
-export type RecoveryImportWorkerRequest = z.infer<typeof request>;
+type RecoveryImportWorkerRequest = z.infer<typeof request>;
 export type RecoveryImportWorkerFault = z.infer<typeof fault>;
 export type RecoveryImportWorkerEvent = z.infer<typeof result>;
 

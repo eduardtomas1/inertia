@@ -27,7 +27,7 @@ const UUID_PATTERN =
 
 export type LegacyRuntimeRecoveryPlatform = "darwin" | "linux" | "win32";
 
-export interface LegacyRuntimeRecoveryAuthority {
+interface LegacyRuntimeRecoveryAuthority {
   readonly runtimeGenerationId: string;
   readonly runtimeGenerationIds: readonly string[];
   readonly platform: LegacyRuntimeRecoveryPlatform;

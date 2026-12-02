@@ -95,16 +95,6 @@ import { applyFreshSessionFallback, importedSessionUnavailableMessage, providerS
 import { turnHistoryInjection } from "./turn-history-injection";
 import { persistActiveTurnConversationSession } from "./turn-session-persistence";
 
-export type {
-  QueuedTurn,
-  QueueTurnRequest,
-  TurnAdmissionLease,
-  TurnControllerHooks,
-  TurnProviderRuntime,
-  TurnTerminalCause,
-  TurnTimerScheduler,
-} from "./turn-controller-types";
-
 export class TurnController {
   private readonly activeByConversation = new Map<string, ActiveTurn>();
   private readonly activeByTurn = new Map<string, ActiveTurn>();
@@ -1030,28 +1020,6 @@ export class TurnController {
       requestId,
       answers,
     );
-  }
-
-  rendererDisconnected(ownerId: string): number {
-    let settled = 0;
-    for (const active of this.activeByConversation.values()) {
-      if (active.rendererOwnerId !== ownerId) continue;
-      requestProviderCancellation(this.providers, active.conversation.id);
-      if (this.settle(
-        active,
-        "cancelled",
-        "renderer-disconnected",
-        "The renderer that owned this isolated turn disconnected.",
-      )) settled += 1;
-    }
-    return settled;
-  }
-
-  unsupportedInteraction(conversationId: string, message: string): boolean {
-    const active = this.activeByConversation.get(conversationId);
-    if (!active || active.runState.isTerminal()) return false;
-    try { return this.settle(active, "failed", "unsupported-interaction", message); }
-    finally { requestProviderCancellation(this.providers, conversationId); }
   }
 
   async interruptForUpdate(conversationIds: readonly string[], subject: string): Promise<boolean> {

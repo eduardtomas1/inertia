@@ -25,12 +25,12 @@ const singleLineLabel = z.string().max(MAX_WATCHER_LIVE_LABEL_CHARS).refine((val
   return true;
 }, "Watcher live labels must stay on one line.");
 
-export const watcherLinkUpdatedEventSchema = z.strictObject({
+const watcherLinkUpdatedEventSchema = z.strictObject({
   type: z.literal("watcher.link.updated"),
   link: watcherLinkViewSchema,
 });
 
-export const watcherLinkRemovedEventSchema = z.strictObject({
+const watcherLinkRemovedEventSchema = z.strictObject({
   type: z.literal("watcher.link.removed"),
   linkId: z.uuid(),
   watcherConversationId: z.uuid().optional(),
@@ -40,7 +40,7 @@ export const watcherLinkRemovedEventSchema = z.strictObject({
   "A removed watcher link names both of its sides or neither.",
 );
 
-export const watcherLiveEventSchema = z.strictObject({
+const watcherLiveEventSchema = z.strictObject({
   type: z.literal("watcher.live"),
   linkId: z.uuid(),
   watcherConversationId: z.uuid(),
@@ -50,7 +50,7 @@ export const watcherLiveEventSchema = z.strictObject({
   at: timestampSchema,
 });
 
-export const watcherLinkResultSchema = z.strictObject({
+const watcherLinkResultSchema = z.strictObject({
   kind: z.literal("watcher.link"),
   link: watcherLinkViewSchema,
 });

@@ -9,7 +9,7 @@ const port = process.parentPort;
 if (port) {
   port.once("message", (event) => {
     const request = parseDocumentPreparationWorkerRequest(event.data);
-    if (!request || request.type !== "document.prepare") { process.exit(1); return; }
+    if (!request || request.type !== "document.prepare") return process.exit(1);
     const finish = (result: DocumentPreparationWorkerEvent): void => {
       port.once("message", (event) => {
         const ack = parseDocumentPreparationWorkerRequest(event.data);

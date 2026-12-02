@@ -1,7 +1,7 @@
 import { isAbsolute, normalize } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { CODEX_APP_SERVER_MAX_FRAME_BYTES } from "../../src/server/codex-app-server";
+import { CODEX_APP_SERVER_MAX_FRAME_BYTES } from "../../src/server/codex/app-server-config";
 import { parseCodexApprovalRequest } from "../../src/server/codex/approvals";
 import { parseCodexPlan } from "../../src/server/codex/plans";
 import { JsonLineDecoder } from "../../src/server/codex/protocol";

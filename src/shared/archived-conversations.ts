@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Conversation } from "./contracts/app";
 
 export const ARCHIVED_CONVERSATIONS_PAGE_SIZE = 20;
-export const MAX_ARCHIVED_CONVERSATIONS_QUERY_CHARS = 200;
+const MAX_ARCHIVED_CONVERSATIONS_QUERY_CHARS = 200;
 
 const providerIdSchema = z.enum(["codex", "claude", "cursor", "kimi", "opencode", "antigravity", "grok", "pi"]);
 

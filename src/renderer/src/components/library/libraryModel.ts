@@ -59,7 +59,7 @@ function normalized(value: string): string {
   return value.normalize("NFC").toLocaleLowerCase();
 }
 
-export function matchesLibraryQuery(fields: readonly (string | null)[], query: string): boolean {
+function matchesLibraryQuery(fields: readonly (string | null)[], query: string): boolean {
   const terms = normalized(query).split(/\s+/u).filter(Boolean);
   if (terms.length === 0) return true;
   const haystack = normalized(fields.filter((field): field is string => Boolean(field)).join(" \n "));

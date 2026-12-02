@@ -39,12 +39,12 @@ export class CheckoutMoveBackgroundWorkError extends RuntimeRequestError {
   }
 }
 
-export interface ModelContextLimits {
+interface ModelContextLimits {
   modelWindow?: number | null;
   autoCompactThreshold?: number | null;
 }
 
-export interface ProviderContextLimitsProbe {
+interface ProviderContextLimitsProbe {
   modelContextLimits?(input: {
     providerId: ProviderId;
     harnessId: string;
@@ -55,7 +55,7 @@ export interface ProviderContextLimitsProbe {
 
 export type TurnContextProbes = ProviderBackgroundWorkProbe & ProviderContextLimitsProbe;
 
-export interface HandoffContextUsage {
+interface HandoffContextUsage {
   usedTokens: number | null;
   maxTokens?: number;
   autoCompactThreshold?: number;
@@ -82,7 +82,7 @@ export function sameContextSelection(previous: ModelSelection, next: ModelSelect
     && (previous.contextWindowOverride ?? null) === (next.contextWindowOverride ?? null);
 }
 
-export interface PortableHistoryBudgetInputs {
+interface PortableHistoryBudgetInputs {
   imageCount: number;
   otherAttachmentCount: number;
   modelWindow?: number;

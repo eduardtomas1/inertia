@@ -10,8 +10,8 @@ import { mergeDiscoveredModels } from "../../utils/backendProfileDraft";
 import { backendKeyCheckProblem } from "../../utils/backendSettingsModel";
 import { failureMessage, type BackendProfileActions } from "./backendSettingsActions";
 
-export type BackendSetupStepId = "create" | "key" | "models" | "test" | "enable";
-export type BackendSetupStepState = "pending" | "running" | "done" | "failed";
+type BackendSetupStepId = "create" | "key" | "models" | "test" | "enable";
+type BackendSetupStepState = "pending" | "running" | "done" | "failed";
 
 export interface BackendSetupStep {
   id: BackendSetupStepId;
@@ -20,15 +20,15 @@ export interface BackendSetupStep {
   detail?: string;
 }
 
-export interface BackendSetupInput {
+interface BackendSetupInput {
   draft: () => ModelBackendProfileCreateDraft;
   secret: string | null;
   discover: boolean;
 }
 
-export type BackendSetupPhase = "idle" | "running" | "choose-models" | "failed" | "done";
+type BackendSetupPhase = "idle" | "running" | "choose-models" | "failed" | "done";
 
-export const SETUP_PAUSED_MESSAGE = "Setup paused: choose models to continue";
+const SETUP_PAUSED_MESSAGE = "Setup paused: choose models to continue";
 
 export type BackendSetupStatus =
   | { state: "running" }

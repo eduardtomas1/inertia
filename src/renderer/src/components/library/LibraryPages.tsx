@@ -9,7 +9,7 @@ import { useHtmlRenderFrameBridge } from "../response-timeline/html-render-bridg
 import { TooltipText } from "../TooltipText";
 import { pageThumbnailSeed } from "./libraryModel";
 
-export const MAX_MOUNTED_PAGE_PREVIEWS = 12;
+const MAX_MOUNTED_PAGE_PREVIEWS = 12;
 const PREVIEW_VIEWPORT_WIDTH = 640;
 const PREVIEW_VIEWPORT_HEIGHT = 400;
 

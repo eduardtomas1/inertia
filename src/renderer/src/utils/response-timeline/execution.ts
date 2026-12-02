@@ -23,13 +23,13 @@ import {
   compareTimestampsAsc as compareTimestamps,
 } from "../fastCompare";
 
-export interface ActivityDetailPresentation {
+interface ActivityDetailPresentation {
   preview: string | null;
   full: string | null;
   expandable: boolean;
 }
 
-export const MAX_ACTIVITY_DETAIL_PREVIEW_LINES = 3;
+const MAX_ACTIVITY_DETAIL_PREVIEW_LINES = 3;
 const MAX_ACTIVITY_DETAIL_PREVIEW_LINE_CHARS = 160;
 
 /**
@@ -76,7 +76,7 @@ export function isTranscriptActivity(activity: AgentActivity): boolean {
 
 const COMPACTION_LIFECYCLE_TITLE = /^(?:.+ is compacting (?:session )?context|.+ compacted (?:the )?(?:session )?context|Context compacted|Context compaction)$/u;
 
-export function isCompactionActivity(activity: AgentActivity): boolean {
+function isCompactionActivity(activity: AgentActivity): boolean {
   return activity.kind === "status"
     && COMPACTION_LIFECYCLE_TITLE.test(activity.title)
     && !activityNeedsAttention(activity);

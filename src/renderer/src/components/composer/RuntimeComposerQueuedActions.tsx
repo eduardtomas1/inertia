@@ -64,14 +64,14 @@ const HOLD_REASONS: Record<QueueHoldReason, string> = {
   "busy-session": "Busy session",
 };
 
-export function holdReasonLabel(reason: QueueHoldReason | null): string {
+function holdReasonLabel(reason: QueueHoldReason | null): string {
   const detail = reason ? HOLD_REASONS[reason] : undefined;
   return detail ? `Queue paused · ${detail}` : "Queue paused";
 }
 
-export type QueueEntrySendMode = "send-now" | "stop-and-send" | "queue" | "none";
+type QueueEntrySendMode = "send-now" | "stop-and-send" | "queue" | "none";
 
-export function resolveQueueEntrySendMode({
+function resolveQueueEntrySendMode({
   entry,
   front,
   running,
@@ -113,7 +113,7 @@ function attributionChipLabel(entry: QueuedMessage): string | null {
 
 type FocusTarget = { index: number; action: "send" | "remove" | "toggle" } | null;
 
-export interface RuntimeComposerQueuedActionsProps {
+interface RuntimeComposerQueuedActionsProps {
   conversationId: string;
   onCommand: QueueCommandRunner;
   canSend: boolean;
@@ -589,19 +589,7 @@ export function RuntimeComposerQueuedActions({
                   aria-disabled={editReason ? true : undefined}
                   onClick={(event) => {
                     if (editReason !== null) return;
-                    if (edit.onStartEdit) {
-                      edit.onStartEdit(entry, event.currentTarget);
-                    } else if (edit.onEdit) {
-                      void mutate(
-                        { type: "message.queue.edit", payload: payload(entry) },
-                        entry,
-                        index,
-                        "Editing queued message",
-                        async (result) => {
-                          if (result.edited) await edit.onEdit!(result.edited);
-                        },
-                      );
-                    }
+                    edit.onStartEdit?.(entry, event.currentTarget);
                   }}
                 >
                   <PencilLine size={14} aria-hidden="true" />

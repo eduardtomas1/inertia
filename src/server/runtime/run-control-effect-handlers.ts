@@ -69,7 +69,7 @@ export function takeInterruptOutcome(effectId: string): "cancelled" | "ended" | 
   return outcome;
 }
 
-export interface RunControlEffectHandlerDependencies {
+interface RunControlEffectHandlerDependencies {
   effects: OrchestrationEffectRuntime;
   store: RuntimeStore;
   turns: TurnController;

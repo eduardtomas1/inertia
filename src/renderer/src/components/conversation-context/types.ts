@@ -13,7 +13,7 @@ export interface ConversationContextSourceOption {
   delegated?: boolean;
 }
 
-export type ConversationContextCommand = Extract<
+type ConversationContextCommand = Extract<
   CommandWithoutId,
   { type: `conversation.context.${string}` }
 >;

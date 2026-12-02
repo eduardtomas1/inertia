@@ -1,7 +1,7 @@
 import { providerIdForHarness } from "../../../shared/model-routing";
 import type { ModelSearchRoute } from "./modelSearch";
 
-export type SelectedModelChipGlyph =
+type SelectedModelChipGlyph =
   | "codex"
   | "claude"
   | "cursor"
@@ -28,7 +28,7 @@ export type SelectedModelChipRoute = Pick<
   | "source"
 > & Partial<Pick<ModelSearchRoute, "sourceProviderId">>;
 
-export interface SelectedModelChipIdentity {
+interface SelectedModelChipIdentity {
   routeKey: string;
   source: "built-in" | "custom";
   label: string;

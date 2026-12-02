@@ -38,17 +38,17 @@ import {
 import { assembleTurnRequest } from "../turns/request-context";
 import type { TurnSecretOutputFilter } from "../turns/turn-secret-output";
 
-export const DEFAULT_ISOLATED_RUN_TIMEOUT_MS = 120_000;
-export const DEFAULT_ISOLATED_RUN_OUTPUT_LIMIT = 512_000;
-export const DEFAULT_ISOLATED_STOP_GRACE_MS = 2_500;
+const DEFAULT_ISOLATED_RUN_TIMEOUT_MS = 120_000;
+const DEFAULT_ISOLATED_RUN_OUTPUT_LIMIT = 512_000;
+const DEFAULT_ISOLATED_STOP_GRACE_MS = 2_500;
 const MAX_ISOLATED_RUN_TIMEOUT_MS = 10 * 60_000;
 const MAX_ISOLATED_RUN_OUTPUT_LIMIT = 4 * 1024 * 1024;
 const MAX_ISOLATED_EXECUTION_PROMPT = 4 * 1024 * 1024;
 
-export type IsolatedRunKind = "selection-ask" | "diff-summary";
-export type IsolatedRunToolPolicy = "none" | "read-only";
-export type IsolatedRunInteractionPolicy = "fail-closed";
-export type IsolatedRunStopReason =
+type IsolatedRunKind = "selection-ask" | "diff-summary";
+type IsolatedRunToolPolicy = "none" | "read-only";
+type IsolatedRunInteractionPolicy = "fail-closed";
+type IsolatedRunStopReason =
   | "completed"
   | "cancelled"
   | "disconnected"
@@ -62,25 +62,25 @@ export type IsolatedRunStopReason =
   | "result-rejected"
   | "setup-failed";
 
-export interface IsolatedRunRequestContent {
+interface IsolatedRunRequestContent {
   /** Optional user-facing content. The controller never persists or broadcasts it. */
   visibleContent: string | null;
   /** Fully assembled hidden provider payload. It is never placed in WorkspaceRun or snapshots. */
   executionPrompt: string;
 }
 
-export interface IsolatedRunSelection {
+interface IsolatedRunSelection {
   modelSelection: ModelSelection;
   /** Authoritative native model metadata captured before the isolated run. */
   supportedFastMode?: "priority" | "fast";
 }
 
-export interface IsolatedRunResultContext {
+interface IsolatedRunResultContext {
   signal: AbortSignal;
   assertActive(): void;
 }
 
-export interface IsolatedRunRequest<Owner, Value> {
+interface IsolatedRunRequest<Owner, Value> {
   kind: IsolatedRunKind;
   projectId: string;
   conversationId: string;
@@ -98,7 +98,7 @@ export interface IsolatedRunRequest<Owner, Value> {
   onResult(output: IsolatedProviderOutput, context: IsolatedRunResultContext): Value | Promise<Value>;
 }
 
-export interface IsolatedProviderOutput {
+interface IsolatedProviderOutput {
   text: string;
   providerResult: ProviderRunResult;
   taskId: string;
@@ -111,7 +111,7 @@ export interface IsolatedProviderOutput {
   model: string | null;
 }
 
-export interface IsolatedRunCompletion<Value> extends IsolatedProviderOutput {
+interface IsolatedRunCompletion<Value> extends IsolatedProviderOutput {
   value: Value;
 }
 
@@ -148,7 +148,7 @@ export interface IsolatedRunFileSystem {
   remove(path: string): Promise<void>;
 }
 
-export interface IsolatedRunControllerOptions {
+interface IsolatedRunControllerOptions {
   lifetimeSignal?: AbortSignal;
   id?: () => string;
   defaultTimeoutMs?: number;

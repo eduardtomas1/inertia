@@ -15,14 +15,14 @@ export type ComposerPrimaryActionState =
   | "resume-ready"
   | "resume-pending";
 
-export type ComposerFollowUpState =
+type ComposerFollowUpState =
   | "hidden"
   | "unavailable"
   | "stop-and-send"
   | "ready"
   | "pending";
 
-export interface ResolvedSteeringCapabilities {
+interface ResolvedSteeringCapabilities {
   readonly canSteer: boolean;
   readonly canInterrupt: boolean;
   readonly steerAcceptsAttachments: boolean;

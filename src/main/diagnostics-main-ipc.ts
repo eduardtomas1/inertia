@@ -20,7 +20,7 @@ export function openRuntimeDiagnostics(userDataDirectory: string): RuntimeDiagno
   return diagnostics;
 }
 
-export interface DiagnosticsMainIpcOptions {
+interface DiagnosticsMainIpcOptions {
   ipcMain: IpcMain;
   assertTrusted: (event: IpcMainInvokeEvent, received: number, expected?: number) => void;
   diagnostics: () => RuntimeDiagnostics;

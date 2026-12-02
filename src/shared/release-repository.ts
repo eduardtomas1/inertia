@@ -2,7 +2,7 @@ const RELEASE_REPOSITORY_HOSTS = ["github.com", "gitlab.com"] as const;
 
 export const RELEASE_REPOSITORY_URL_MAX_LENGTH = 500;
 
-export interface ReleaseRepositoryLocation {
+interface ReleaseRepositoryLocation {
   host: (typeof RELEASE_REPOSITORY_HOSTS)[number];
   segments: string[];
 }

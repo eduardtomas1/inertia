@@ -6,7 +6,7 @@ const MAX_EXPECTED_INPUTS = 64;
 const EXPECTED_INPUT_TTL_MS = 2_000;
 const MOUSE_TOLERANCE_PX = 1;
 
-export type AgentPageInput = Parameters<WebContents["sendInputEvent"]>[0];
+type AgentPageInput = Parameters<WebContents["sendInputEvent"]>[0];
 
 interface ObservedInput {
   type?: unknown;

@@ -66,11 +66,11 @@ const SCHEDULE_JSON_SCHEMA = {
   ],
 } as const;
 
-export const listScheduledTasksSchema = z.object({
+const listScheduledTasksSchema = z.object({
   taskId: idSchema.optional(),
 }).strict();
 
-export const scheduleTaskSchema = z.object({
+const scheduleTaskSchema = z.object({
   scheduledTaskId: idSchema.optional(),
   title: scheduledTaskTitleSchema.optional(),
   prompt: scheduledTaskPromptSchema.optional(),
@@ -101,8 +101,8 @@ export const scheduleTaskSchema = z.object({
   }
 });
 
-export const deleteScheduledTaskSchema = z.object({ scheduledTaskId: idSchema }).strict();
-export const runScheduledTaskNowSchema = z.object({ scheduledTaskId: idSchema }).strict();
+const deleteScheduledTaskSchema = z.object({ scheduledTaskId: idSchema }).strict();
+const runScheduledTaskNowSchema = z.object({ scheduledTaskId: idSchema }).strict();
 
 export const SCHEDULED_TASK_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[] = [
   {
@@ -176,13 +176,13 @@ const SCHEDULED_TASK_ALL_TOOLS: ReadonlySet<string> = new Set([
   ...SCHEDULED_TASK_FULL_ACCESS_AUTO_APPROVED_TOOLS,
 ]);
 
-export type ScheduledTaskToolName =
+type ScheduledTaskToolName =
   | typeof LIST_SCHEDULED_TASKS_TOOL_NAME
   | typeof SCHEDULE_TASK_TOOL_NAME
   | typeof DELETE_SCHEDULED_TASK_TOOL_NAME
   | typeof RUN_SCHEDULED_TASK_NOW_TOOL_NAME;
 
-export interface ScheduledTaskApprovalDetail {
+interface ScheduledTaskApprovalDetail {
   title: string;
   detail: string;
   permissionRoots: Array<{ path: string; access: "write" }>;

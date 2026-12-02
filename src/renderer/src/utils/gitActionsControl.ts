@@ -7,7 +7,7 @@ import {
   type HeaderGitActionId,
 } from "./headerGitActions";
 
-export type GitQuickActionKind =
+type GitQuickActionKind =
   | "commit"
   | "push"
   | "push_pull_request"
@@ -22,7 +22,7 @@ export interface GitQuickAction {
   hint?: string;
 }
 
-export type GitActionMenuItem = HeaderGitAction;
+type GitActionMenuItem = HeaderGitAction;
 
 const DEFAULT_BRANCH_NAMES = new Set(["main", "master", "trunk", "develop", "default"]);
 

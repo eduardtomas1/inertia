@@ -9,7 +9,7 @@ import type {
   SecureFileMetadata,
 } from "../node/secure-file-protocol.js";
 
-export type SecureFileOperationErrorCode =
+type SecureFileOperationErrorCode =
   | "conflict"
   | "invalid"
   | "not-found"
@@ -52,7 +52,7 @@ export function errorCode(error: unknown): string {
     : "";
 }
 
-export async function readHandle(
+async function readHandle(
   handle: Awaited<ReturnType<typeof open>>,
   maxBytes: number,
 ): Promise<{ content: Buffer; metadata: SecureFileMetadata }> {
@@ -116,7 +116,7 @@ export async function writeComplete(
   await handle.truncate(content.length);
 }
 
-export interface OpenedSecureFile {
+interface OpenedSecureFile {
   handle: Awaited<ReturnType<typeof open>>;
   content: Buffer;
   fileIdentity: SecureFileIdentity;

@@ -19,10 +19,8 @@ import {
   type ProviderRunInput,
   type ProviderRunResult,
 } from "../../src/server/provider/contracts";
-import {
-  TurnController,
-  type TurnProviderRuntime,
-} from "../../src/server/runtime/turns/turn-controller";
+import { TurnController } from "../../src/server/runtime/turns/turn-controller";
+import type { TurnProviderRuntime } from "../../src/server/runtime/turns/turn-controller-types";
 import { resolveNativeModelRoute } from "./model-route-fixture";
 
 class GoalProvider implements TurnProviderRuntime {

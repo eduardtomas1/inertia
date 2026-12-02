@@ -215,7 +215,7 @@ function Transcript({
   );
 }
 
-export interface AgentCardProps {
+interface AgentCardProps {
   trace: SubagentTrace;
   turns: readonly AgentTurn[];
   parentTitle: string | null;
@@ -352,7 +352,7 @@ export const AgentCard = memo(function AgentCard({
   );
 });
 
-export interface CommandTaskCardProps {
+interface CommandTaskCardProps {
   trace: SubagentTrace;
   parentTitle: string | null;
   stopping: boolean;

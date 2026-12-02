@@ -11,8 +11,8 @@ import {
 import { INTERFACE_LOCALE } from "../../../lib/locale";
 import { SettingsGroup } from "../SettingsLayout";
 
-export const ARCHIVED_CHATS_PAGE_SIZE = ARCHIVED_CONVERSATIONS_PAGE_SIZE;
-export const ARCHIVED_CHATS_LOAD_FAILED = "Archived chats could not be loaded.";
+const ARCHIVED_CHATS_PAGE_SIZE = ARCHIVED_CONVERSATIONS_PAGE_SIZE;
+const ARCHIVED_CHATS_LOAD_FAILED = "Archived chats could not be loaded.";
 
 export type ArchivedConversationsLoader = (request: ArchivedConversationsRequest) => Promise<ArchivedConversationsPage>;
 

@@ -16,7 +16,7 @@ export function deduplicateUsageAccounts(accounts: UsageAccount[]): UsageAccount
   }
   return [...result.values()];
 }
-export interface UsagePool {
+interface UsagePool {
   key: string; label: string; plan: string | null;
   entries: Array<{ account: UsageAccount; window: UsageWindow }>;
   averageRemaining: number | null;

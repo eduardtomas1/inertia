@@ -2,8 +2,8 @@ const HEADING = /^\s{0,3}#{1,6}\s+(.+?)(?:\s+#+)?\s*$/u;
 const PLAN_PREFIX = /^plan\s*[:\-–—]\s*/iu;
 const INLINE = /`([^`\n]+)`|\*\*([^*\n]+)\*\*/gu;
 
-export type PlanDocument = { title: string | null; body: string };
-export type PlanInlineSegment = { kind: "text" | "code" | "strong"; text: string };
+type PlanDocument = { title: string | null; body: string };
+type PlanInlineSegment = { kind: "text" | "code" | "strong"; text: string };
 
 export function planDocument(markdown: string): PlanDocument {
   const lines = markdown.trim().split(/\r?\n/u);

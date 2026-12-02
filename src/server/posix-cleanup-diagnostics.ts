@@ -24,7 +24,7 @@ export interface PosixCleanupFailure {
   readonly rootExited: boolean | null;
 }
 
-export type PosixCleanupRow =
+type PosixCleanupRow =
   | PosixCleanupFailureReason
   | "ps-read-timed-out"
   | "stop-never-observed"

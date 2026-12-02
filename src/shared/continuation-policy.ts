@@ -47,7 +47,7 @@ export function officiallyAllowsFastModeSwitchWithinSession(
     );
 }
 
-export const CONTINUATION_CHANGE_KINDS = [
+const CONTINUATION_CHANGE_KINDS = [
   "none",
   "missing-identity",
   "harness",
@@ -59,16 +59,16 @@ export const CONTINUATION_CHANGE_KINDS = [
   "performance-mode",
 ] as const;
 
-export type ContinuationChangeKind = (typeof CONTINUATION_CHANGE_KINDS)[number];
+type ContinuationChangeKind = (typeof CONTINUATION_CHANGE_KINDS)[number];
 
-export const CONTINUATION_ACTIONS = [
+const CONTINUATION_ACTIONS = [
   "start-session",
   "resume-session",
 ] as const;
 
-export type ContinuationAction = (typeof CONTINUATION_ACTIONS)[number];
+type ContinuationAction = (typeof CONTINUATION_ACTIONS)[number];
 
-export interface ContinuationDecision {
+interface ContinuationDecision {
   action: ContinuationAction;
   changeKind: ContinuationChangeKind;
   reasonCode: ContinuationReasonCode;
@@ -79,7 +79,7 @@ export function conversationHasHistory(conversation: { hasHistory?: boolean }): 
   return conversation.hasHistory !== false;
 }
 
-export interface ContinuationDecisionInput {
+interface ContinuationDecisionInput {
   previousProviderId?: ProviderId;
   hasHistory?: boolean;
   previousIdentity: ContinuationIdentity | null;

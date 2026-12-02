@@ -37,7 +37,7 @@ type ActivityActions = ReturnType<typeof useActivityActions>;
 type WorkspaceLayout = ReturnType<typeof useWorkspaceLayout>;
 type WorkspaceTools = ReturnType<typeof useWorkspaceTools>;
 
-export interface DetachedChatHeaderProps extends DetachedWindowActionsProps {
+interface DetachedChatHeaderProps extends DetachedWindowActionsProps {
   platform: string;
   project: Project;
   conversation: Conversation;

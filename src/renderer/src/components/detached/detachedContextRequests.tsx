@@ -5,7 +5,7 @@ import type { ConversationContextSourceOption } from "../conversation-context/ty
 
 const NO_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
 
-export interface DetachedContextRequests {
+interface DetachedContextRequests {
   inputRequests: AgentInputRequest[];
   contextSources: readonly ConversationContextSourceOption[];
   mainWindowReviewPending: boolean;

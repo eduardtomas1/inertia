@@ -12,7 +12,7 @@ const PACK_ID = /^[a-z][a-z0-9.-]{0,63}$/u;
 const PACK_DIGEST = /^[0-9a-f]{64}$/u;
 
 /** A provider thread id is untrusted text: bounded, without control characters. */
-export function validThreadId(value: unknown): value is string {
+function validThreadId(value: unknown): value is string {
   return typeof value === "string"
     && value.length >= 1
     && value.length <= 512

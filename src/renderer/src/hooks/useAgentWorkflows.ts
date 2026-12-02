@@ -42,7 +42,7 @@ export type ProviderCommandsLoader = (
   target: ProviderCommandsTarget,
 ) => Promise<readonly ProviderSlashCommand[]>;
 
-export interface UseAgentWorkflowsOptions {
+interface UseAgentWorkflowsOptions {
   conversationId: string | null;
   /** Changes when the provider thread or execution route changes in place. */
   routeIdentity: string | null;

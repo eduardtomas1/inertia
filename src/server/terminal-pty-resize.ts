@@ -10,7 +10,7 @@
  * observed exit simply drops the stale request.
  */
 
-export interface PtyResizeTarget {
+interface PtyResizeTarget {
   pty: { resize(cols: number, rows: number): void };
   readonly outputObserved: boolean;
   readonly exitObserved: boolean;

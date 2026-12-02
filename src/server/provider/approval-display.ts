@@ -4,7 +4,7 @@ const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 const CONTROL_CHARACTERS_EXCEPT_LINE_BREAKS =
   /[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
 
-export interface InteractionDisplayTextOptions {
+interface InteractionDisplayTextOptions {
   allowEmpty?: boolean;
   allowLineBreaks?: boolean;
   maxChars: number;

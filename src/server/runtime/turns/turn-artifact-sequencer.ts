@@ -7,7 +7,7 @@ import type {
 } from "./turn-controller-types";
 import type { TurnSettlementEffects } from "./turn-settlement-effects";
 
-export interface TurnArtifactSequencerOptions {
+interface TurnArtifactSequencerOptions {
   store: Pick<RuntimeStore, "addActivity">;
   hooks: TurnControllerHooks;
   barriers: Map<string, Promise<void>>;

@@ -119,7 +119,7 @@ export interface ResponseTimelineCompatibility {
  * A provider change between two authoritative turns. It is derived from the
  * immutable turn identities, so it needs no event or persisted record.
  */
-export interface ProviderHandoffRoute {
+interface ProviderHandoffRoute {
   providerId: ProviderId;
   backend: string | null;
   model: string | null;

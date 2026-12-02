@@ -16,7 +16,7 @@ export * from "./html-render-reference";
 // Theme
 // ---------------------------------------------------------------------------
 
-export type HtmlRenderScheme = "light" | "dark";
+type HtmlRenderScheme = "light" | "dark";
 
 /** The resolved theme a client hands a page. Variable names are the page-facing aliases. */
 export interface HtmlRenderTheme {

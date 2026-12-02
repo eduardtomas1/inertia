@@ -16,12 +16,12 @@ interface ConfiguredRemote {
   pushUrls: string[];
 }
 
-export interface GitRemoteWebTarget {
+interface GitRemoteWebTarget {
   forge: GitForge;
   baseUrl: string;
 }
 
-export interface GitPullRequestTarget extends GitRemoteWebTarget {
+interface GitPullRequestTarget extends GitRemoteWebTarget {
   remoteName: string;
 }
 

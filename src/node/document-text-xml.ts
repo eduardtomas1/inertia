@@ -17,7 +17,7 @@ export interface XmlElementNode {
   hasPtabChoice?: boolean;
 }
 
-export interface DocumentXmlNodeBudget {
+interface DocumentXmlNodeBudget {
   remaining: number;
 }
 

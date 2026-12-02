@@ -14,10 +14,7 @@ import {
   MAX_DIFF_BYTES,
   MAX_PATH_LENGTH,
 } from "./constants";
-import {
-  repositoryRoot,
-  validatedPaths,
-} from "./paths";
+import { validatedPaths } from "./paths";
 import type {
   RuntimeSecureFileBroker,
   SecureFileRootCapability,
@@ -26,7 +23,6 @@ import {
   fileStateMatches,
   hashObject,
 } from "./reversal-files";
-import { withReversalRepositoryLock } from "./reversal-lock";
 import { runGit } from "./runner";
 import { GitError } from "./types";
 
@@ -289,27 +285,4 @@ export async function maintainReversalOperations(
     }
   }
   await registryOperation(controller.cleanup(maxActiveBackups));
-}
-
-export async function cleanupReversalOperations(
-  repositoryPath: string,
-  secureFiles: RuntimeSecureFileBroker,
-): Promise<void> {
-  const root = await repositoryRoot(repositoryPath);
-  await withReversalRepositoryLock(root, () =>
-    cleanupReversalOperationsLocked(root, secureFiles));
-}
-
-async function cleanupReversalOperationsLocked(
-  root: string,
-  secureFiles: RuntimeSecureFileBroker,
-): Promise<void> {
-  const secureRoot = await secureFiles.authorizeRoot(root);
-  const controller = await reversalController(root);
-  await maintainReversalOperations(
-    root,
-    controller,
-    secureFiles,
-    secureRoot,
-  );
 }

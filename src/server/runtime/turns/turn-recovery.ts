@@ -2,7 +2,7 @@ import type { AgentTurn } from "../../../shared/contracts";
 import { RuntimeStore } from "../../database";
 import { RecordNotFoundError } from "../../persistence/errors";
 
-export interface TurnRecoveryResult {
+interface TurnRecoveryResult {
   recoveredTurns: AgentTurn[];
   recoveredAttachmentIds: string[];
 }

@@ -4,7 +4,7 @@ import { isAbsolute } from "node:path";
 
 import type { ProviderId } from "./contracts";
 
-export const PROVIDER_INSTALLATION_USE_KINDS = [
+const PROVIDER_INSTALLATION_USE_KINDS = [
   "provider-run",
   "provider-server",
   "metadata-discovery",
@@ -44,7 +44,7 @@ export function providerInstallationPackageIdentity(
  * installation. Raw paths and environment/profile values are reduced to
  * hashes before they can appear in blocker diagnostics.
  */
-export interface ProviderInstallationCoordinates {
+interface ProviderInstallationCoordinates {
   providerId: ProviderId;
   /** Canonical resolved executable when one is available. */
   executable: string | null;
@@ -76,7 +76,7 @@ export interface ProviderInstallationUseOwner {
   operationId: string;
 }
 
-export type ProviderInstallationBlockerKind =
+type ProviderInstallationBlockerKind =
   | ProviderInstallationUseKind
   | "maintenance-pending"
   | "maintenance-active"
@@ -132,11 +132,11 @@ export interface ProviderInstallationVerificationAuthority {
   readonly [verificationAuthorityBrand]: symbol;
 }
 
-export interface ProviderInstallationUseAdmission {
+interface ProviderInstallationUseAdmission {
   verificationAuthority?: ProviderInstallationVerificationAuthority;
 }
 
-export interface ProviderInstallationMaintenanceReceipt
+interface ProviderInstallationMaintenanceReceipt
   extends ProviderInstallationCleanupReceipt {
   stateDurable: true;
   observedIdentity: ProviderInstallationIdentity;
@@ -155,7 +155,7 @@ export interface ProviderInstallationMaintenanceLease {
   ): boolean;
 }
 
-export interface ProviderInstallationMaintenanceRequest {
+interface ProviderInstallationMaintenanceRequest {
   operationId: string;
   signal?: AbortSignal;
   waitTimeoutMs?: number;

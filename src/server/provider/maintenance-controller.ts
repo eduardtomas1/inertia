@@ -70,7 +70,7 @@ export class ProviderMaintenanceError extends Error {
   }
 }
 
-export interface ProviderMaintenanceControllerOptions {
+interface ProviderMaintenanceControllerOptions {
   target(providerId: ProviderMaintenanceProviderId): ProviderMaintenanceTarget;
   refreshTarget(
     providerId: ProviderMaintenanceProviderId,

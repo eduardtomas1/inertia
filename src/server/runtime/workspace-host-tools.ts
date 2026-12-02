@@ -39,20 +39,20 @@ import {
   turnDiffPage,
 } from "./workspace-turn-diff-pages";
 
-export const WORKSPACE_GIT_STATUS_TOOL_NAME = "inertia_git_status";
-export const WORKSPACE_TURN_DIFF_TOOL_NAME = "inertia_turn_diff";
-export const WORKSPACE_READ_PLAN_TOOL_NAME = "inertia_read_plan";
-export const WORKSPACE_READ_GOAL_TOOL_NAME = "inertia_read_goal";
-export const WORKSPACE_LIST_TASKS_TOOL_NAME = "inertia_list_tasks";
-export const WORKSPACE_PROJECT_ACTIONS_TOOL_NAME = "inertia_project_actions";
-export const WORKSPACE_PULL_REQUEST_TOOL_NAME = "inertia_pull_request_status";
+const WORKSPACE_GIT_STATUS_TOOL_NAME = "inertia_git_status";
+const WORKSPACE_TURN_DIFF_TOOL_NAME = "inertia_turn_diff";
+const WORKSPACE_READ_PLAN_TOOL_NAME = "inertia_read_plan";
+const WORKSPACE_READ_GOAL_TOOL_NAME = "inertia_read_goal";
+const WORKSPACE_LIST_TASKS_TOOL_NAME = "inertia_list_tasks";
+const WORKSPACE_PROJECT_ACTIONS_TOOL_NAME = "inertia_project_actions";
+const WORKSPACE_PULL_REQUEST_TOOL_NAME = "inertia_pull_request_status";
 
-export const MAX_GIT_STATUS_FILES = 200;
+const MAX_GIT_STATUS_FILES = 200;
 export const MAX_PLAN_DOCUMENT_BYTES = 16 * 1024;
-export const MAX_PLAN_STEP_BYTES = 300;
-export const MAX_TASKS = 200;
+const MAX_PLAN_STEP_BYTES = 300;
+const MAX_TASKS = 200;
 export const MAX_TASK_NOTE_BYTES = 1_024;
-export const MAX_GOAL_OBJECTIVE_BYTES = 4 * 1024;
+const MAX_GOAL_OBJECTIVE_BYTES = 4 * 1024;
 const MAX_PATH_BYTES = 1_024;
 const MAX_LABEL_BYTES = 256;
 const MAX_TASK_TITLE_BYTES = 600;
@@ -178,7 +178,7 @@ export interface WorkspaceHostToolDependencies {
   workspaceRuns?: Pick<WorkspaceRunController<never>, "listActions">;
 }
 
-export interface WorkspaceToolSource {
+interface WorkspaceToolSource {
   /** The chat as `assertSource` just re-read it. */
   conversation: Conversation;
   turn: AgentTurn;

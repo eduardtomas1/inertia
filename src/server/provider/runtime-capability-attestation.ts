@@ -26,7 +26,7 @@ export interface ProviderProtocolInstallationEvidence {
   installationFingerprint: string;
 }
 
-export interface RuntimeProviderCapabilityInput {
+interface RuntimeProviderCapabilityInput {
   providerId: ProviderId;
   harnessId: KnownHarnessId;
   backendProfile: ModelBackendProfile;

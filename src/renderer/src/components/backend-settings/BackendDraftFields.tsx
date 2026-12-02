@@ -24,7 +24,7 @@ import { failureMessage } from "./backendSettingsActions";
 const routingModes = ["simple", "advanced"] as const;
 const MAX_MODELS = 128;
 
-export interface BackendDraftFieldsProps {
+interface BackendDraftFieldsProps {
   draft: BackendProfileEditDraft;
   onChange: (draft: BackendProfileEditDraft) => void;
   issues: ReadonlyMap<string, string>;

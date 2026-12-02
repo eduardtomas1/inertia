@@ -6,7 +6,7 @@ export const LISTED_AGENT_TRACE_KINDS = ["agent", "workflow", "remote"] as const
 
 const LISTED_KINDS = new Set<string>(LISTED_AGENT_TRACE_KINDS);
 
-export function isListedAgentTraceKind(kind: SubagentTaskKind): boolean {
+function isListedAgentTraceKind(kind: SubagentTaskKind): boolean {
   return LISTED_KINDS.has(kind);
 }
 

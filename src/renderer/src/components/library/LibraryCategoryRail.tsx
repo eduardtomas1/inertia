@@ -7,7 +7,7 @@ import { IconButton } from "../ui";
 import { anchorFromElement, anchorFromPoint, type LibraryMenuAnchor } from "./LibraryMenu";
 import type { LibraryCounts, LibraryFilter } from "./libraryModel";
 
-export interface LibraryCategoryRailProps {
+interface LibraryCategoryRailProps {
   categories: readonly LibraryCategory[];
   counts: LibraryCounts;
   filter: LibraryFilter;

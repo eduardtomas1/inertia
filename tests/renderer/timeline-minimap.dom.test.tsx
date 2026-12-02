@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   TimelineMinimap,
   type TimelineMarker,
-} from "../../src/renderer/src/components/response-timeline/viewport";
+} from "../../src/renderer/src/components/response-timeline/minimap";
 
 const markers: TimelineMarker[] = [
   {

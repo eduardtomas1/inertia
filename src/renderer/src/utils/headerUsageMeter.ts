@@ -4,9 +4,9 @@ import type { EnvironmentUsageSummary } from "./environmentSummary";
 
 export const HEADER_METER_LOW_REMAINING_PERCENT = 20;
 
-export type HeaderMeterLimit = EnvironmentUsageSummary["quota"]["limits"][number];
+type HeaderMeterLimit = EnvironmentUsageSummary["quota"]["limits"][number];
 
-export interface HeaderUsageMeterModel {
+interface HeaderUsageMeterModel {
   primary: HeaderMeterLimit;
   secondary: HeaderMeterLimit | null;
   tightest: HeaderMeterLimit;

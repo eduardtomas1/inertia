@@ -26,7 +26,7 @@ export interface ComposerResolvedModel {
   fastMode: ProviderModel["fastMode"];
 }
 
-export interface ComposerRouteState {
+interface ComposerRouteState {
   providerId: ProviderId | null;
   provider: ProviderInfo | undefined;
   profile: ModelBackendProfileView | undefined;

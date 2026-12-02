@@ -9,7 +9,7 @@ import { ProvidersSettings, type ProvidersSettingsProps } from "../ProvidersSett
 import { SettingsSectionFallback } from "../SettingsSectionFallback";
 import type { SettingsViewProps } from "../settingsTypes";
 
-export interface AgentsSettingsProps extends Omit<ProvidersSettingsProps, "onAddApiKey">, Pick<
+interface AgentsSettingsProps extends Omit<ProvidersSettingsProps, "onAddApiKey">, Pick<
   SettingsViewProps,
   | "onLoadBackendProfile"
   | "onCreateBackendProfile"

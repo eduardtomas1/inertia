@@ -16,7 +16,7 @@ import {
   type FileSelectionPromptMode,
 } from "../utils/filePreviewSelection";
 
-export interface FilePreviewLineSelectionOptions {
+interface FilePreviewLineSelectionOptions {
   preview: WorkspaceFilePreview | null;
   /** Preview lines split on "\n", exactly as rendered. */
   previewLines: readonly string[];
@@ -31,7 +31,7 @@ export interface FilePreviewLineSelectionOptions {
   onComposerPrefill?: (mode: FileSelectionPromptMode) => void;
 }
 
-export interface FilePreviewLineSelectionController {
+interface FilePreviewLineSelectionController {
   selectableLineCount: number;
   selection: FilePreviewLineSelection | null;
   /** Set when the selection could not reach a message box and was kept. */
@@ -216,7 +216,7 @@ export function PreviewLineNumber({
   );
 }
 
-export interface FilesPanelLineSelectionProps {
+interface FilesPanelLineSelectionProps {
   path: string;
   start: number;
   end: number;

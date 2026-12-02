@@ -8,17 +8,8 @@ import { providerInstallationIdentity } from "../../src/server/provider/installa
 
 afterEach(() => vi.restoreAllMocks());
 
-import {
-  AgentHarnessRegistry,
-  ProviderManager,
-  createDefaultAgentHarnessRegistry,
-  type AgentHarness,
-  type AgentHarnessRun,
-  type ProviderManagerOptions,
-  type ProviderRunInput,
-  type ProviderRunResult,
-  type ProviderSteerInput,
-} from "../../src/server/providers";
+import { AgentHarnessRegistry, ProviderManager, type AgentHarness, type AgentHarnessRun, type ProviderManagerOptions, type ProviderRunInput, type ProviderRunResult, type ProviderSteerInput } from "../../src/server/providers";
+import { createDefaultAgentHarnessRegistry } from "../../src/server/provider/agent-harness-registry";
 import { createAgentHarnessEmitter } from "../../src/server/provider/agent-harness";
 import { providerRunTerminal } from "../../src/server/provider/contracts";
 import {
@@ -460,7 +451,7 @@ describe("production provider lifecycle conformance", () => {
         capabilityId,
         capabilityId === "host-tool-bridge" ? [capabilityId] : [],
       )).toBe(false);
-      expect(controlled.manager.providerCapabilityAdmissible(
+      expect(providerCapabilityAdmissible(controlled.manager, 
         input,
         capabilityId,
         capabilityId === "host-tool-bridge" ? [capabilityId] : [],
@@ -940,7 +931,7 @@ describe("production provider lifecycle conformance", () => {
       const controlled = controlledManager(route, route.providerId, true);
       const input = inputFor(route);
       await controlled.detect();
-      expect(controlled.manager.providerCapabilityAdmissible(
+      expect(providerCapabilityAdmissible(controlled.manager, 
         input,
         "compaction",
       )).toBe(false);
@@ -959,7 +950,7 @@ describe("production provider lifecycle conformance", () => {
     async (route) => {
       const controlled = controlledManager(route, route.providerId, true);
       const input = inputFor(route);
-      expect(controlled.manager.providerCapabilityAdmissible(
+      expect(providerCapabilityAdmissible(controlled.manager, 
         input,
         "compaction",
       )).toBe(false);
@@ -968,7 +959,7 @@ describe("production provider lifecycle conformance", () => {
         input,
         "compaction",
       )).toBe(false);
-      expect(controlled.manager.providerCapabilityAdmissible(
+      expect(providerCapabilityAdmissible(controlled.manager, 
         input,
         "compaction",
       )).toBe(true);
@@ -1583,3 +1574,11 @@ describe("production provider lifecycle conformance", () => {
     },
   );
 });
+
+function providerCapabilityAdmissible(
+  manager: unknown,
+  ...args: Parameters<import("../../src/server/provider/provider-capability-authority").ProviderCapabilityAuthority["admissible"]>
+): boolean {
+  return (manager as { capabilityAuthority: import("../../src/server/provider/provider-capability-authority").ProviderCapabilityAuthority })
+    .capabilityAuthority.admissible(...args);
+}

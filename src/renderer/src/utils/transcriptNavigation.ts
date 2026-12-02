@@ -4,7 +4,7 @@ export type TranscriptMessageSendAcceptance = MessageSendAcceptance & {
   materializedFromConversationId?: string;
 };
 
-export type TranscriptNavigationState =
+type TranscriptNavigationState =
   | { mode: "follow-latest"; conversationId: string | null }
   | { mode: "reading-history"; conversationId: string | null }
   | { mode: "await-turn"; conversationId: string; turnId: string }

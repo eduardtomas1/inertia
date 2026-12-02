@@ -5,7 +5,6 @@ import {
 } from "../components/native-agents/native-agents-contract";
 import type { NativeAgentSurface } from "../components/workspacePanelTypes";
 import {
-  closeRightPanelSurface,
   nativeAgentSurfaceRef,
   selectedRightPanelEntry,
   type RightPanelState,
@@ -31,16 +30,4 @@ export function openNativeAgentPanelSurface(
     surfaces: current.surfaces.includes(surface) ? current.surfaces : [...current.surfaces, surface],
     activeSurfaceId: surface,
   };
-}
-
-export function retainNativeAgentPanelSurfaces(
-  current: RightPanelState,
-  keep: (ref: NativeAgentRef) => boolean,
-): RightPanelState {
-  let next = current;
-  for (const surface of current.surfaces) {
-    const ref = nativeAgentSurfaceRef(surface);
-    if (ref && !keep(ref)) next = closeRightPanelSurface(next, surface);
-  }
-  return next;
 }

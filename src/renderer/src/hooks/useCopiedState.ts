@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { COPY_FAILURE_MESSAGE, writeClipboardText } from "../utils/clipboard";
 
-export interface ClipboardControlState {
+interface ClipboardControlState {
   copied: boolean;
   pending: boolean;
   error: string | null;

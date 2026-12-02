@@ -14,13 +14,13 @@ import {
 import type { QueueContentMismatch } from "../orchestration-v2/event-store";
 import { UNKNOWN_FOLLOW_UP_DELIVERY } from "./turns/turn-follow-up-coordinator";
 
-export const QUEUE_TEXT_LOST_DETAIL = "This queued message's text was lost; remove it";
+const QUEUE_TEXT_LOST_DETAIL = "This queued message's text was lost; remove it";
 export const MAX_UNATTENDED_RESENDS = 3;
 const UNATTENDED_RESEND_COMMAND_PREFIX = "queue-unattended-resend:";
 const UNATTENDED_RESEND_MARK_COMMAND_PREFIX = "queue-unattended-resend-mark:";
 const MAX_PARENT_STOP_DEPTH = 3;
 
-export interface QueueBootReconciliationReport {
+interface QueueBootReconciliationReport {
   adoptedLegacy: number;
   reconciledDelivered: string[];
   blockedTextLost: string[];

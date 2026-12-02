@@ -13,7 +13,7 @@ export const OWNED_PROCESS_TAINT_STAGES = [
 export const OWNED_PROCESS_PROBE_CLASSES = [
   "provider-version", "provider-auth", "provider-capability", "codex-control", "git", "terminal",
 ] as const;
-export type RuntimeOwnedProcessProbe = (typeof OWNED_PROCESS_PROBE_CLASSES)[number];
+type RuntimeOwnedProcessProbe = (typeof OWNED_PROCESS_PROBE_CLASSES)[number];
 
 const GUARDIAN_CLOSE_SIGNALS = ["none", "SIGUSR2", "SIGKILL", "SIGTERM", "SIGINT", "other"] as const;
 

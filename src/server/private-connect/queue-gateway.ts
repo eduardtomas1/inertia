@@ -29,7 +29,7 @@ export type PrivateConnectQueueStore = Pick<
   "orchestration" | "latestAgentTurnForConversation" | "limitResets"
 >;
 
-export type PrivateConnectRuntimeQueueCommand = Extract<
+type PrivateConnectRuntimeQueueCommand = Extract<
   PrivateConnectRuntimeRequest,
   { type: "queue.send" | "queue.edit" | "queue.remove" | "queue.resume" }
 >;
@@ -40,7 +40,7 @@ export interface PrivateConnectQueueCommandHandlers {
   resume?(conversationId: string, deviceId: string, requestId: string): Promise<void> | void;
 }
 
-export interface PrivateConnectQueueCommandOptions {
+interface PrivateConnectQueueCommandOptions {
   isActive?: boolean;
 }
 

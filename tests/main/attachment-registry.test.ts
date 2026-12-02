@@ -20,11 +20,11 @@ import { documentArchive } from "../fixtures/attachments/document-archives";
 
 import {
   AttachmentRegistry,
-  cleanupOrphanedAttachments,
   createAttachmentStorageSession,
   removeAttachmentStorageSession,
   type AttachmentRegistryLimits,
 } from "../../src/main/attachment-registry";
+import { cleanupOrphanedAttachments } from "../../src/main/attachment-storage-session";
 import {
   validateAttachmentImportFile,
   type AttachmentImportValidationRunner,

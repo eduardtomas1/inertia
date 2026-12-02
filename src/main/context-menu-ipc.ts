@@ -19,7 +19,7 @@ import {
   type PreferredEditor,
 } from "../shared/editors.js";
 
-export interface ContextMenuEditorState {
+interface ContextMenuEditorState {
   preferredEditor: PreferredEditor;
   detectedEditors: readonly DetectedEditor[];
 }
@@ -30,7 +30,7 @@ type ContextMenuEntry =
   | { role: "copy" | "paste"; label: string; accelerator?: string }
   | { separator: true };
 
-export interface ContextMenuIpcOptions {
+interface ContextMenuIpcOptions {
   channel: string;
   assertTrusted: (
     event: IpcMainInvokeEvent,

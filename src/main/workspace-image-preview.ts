@@ -18,7 +18,7 @@ export interface ProjectPathResolver {
   resolveProjectPath(request: OpenProjectPathRequest): Promise<string>;
 }
 
-export interface OpenedWorkspaceFile {
+interface OpenedWorkspaceFile {
   handle: FileHandle;
   info: Stats;
   canonicalPath: string;
@@ -37,7 +37,7 @@ interface PreparedWorkspaceImage {
 }
 
 export const WORKSPACE_SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; sandbox";
-export const MAX_ACTIVE_WORKSPACE_IMAGE_BYTES = 50 * 1024 * 1024;
+const MAX_ACTIVE_WORKSPACE_IMAGE_BYTES = 50 * 1024 * 1024;
 const MAX_ACTIVE_WORKSPACE_IMAGE_STREAMS = 32;
 const MAX_PENDING_WORKSPACE_IMAGE_READS = 32;
 const WORKSPACE_IMAGE_STREAM_CHUNK_BYTES = 64 * 1024;
@@ -121,7 +121,7 @@ async function acquireWorkspaceImageBytes(
   });
 }
 
-export function sameWorkspacePath(left: string, right: string): boolean {
+function sameWorkspacePath(left: string, right: string): boolean {
   const normalizedLeft = resolve(left);
   const normalizedRight = resolve(right);
   return process.platform === "win32"
@@ -130,7 +130,7 @@ export function sameWorkspacePath(left: string, right: string): boolean {
     : normalizedLeft === normalizedRight;
 }
 
-export function hasSameFileIdentity(left: Stats, right: Stats): boolean {
+function hasSameFileIdentity(left: Stats, right: Stats): boolean {
   return left.dev === right.dev
     && left.ino === right.ino
     && left.size === right.size

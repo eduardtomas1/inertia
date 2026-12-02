@@ -12,7 +12,7 @@ import type { RuntimeStore } from "../database";
 import { assertCheckpointPreservesIgnoredFiles } from "../git/checkpoint-ignored-paths";
 import { getRepositoryStatus } from "../git/status";
 
-export interface CheckpointRecoveryAttribution {
+interface CheckpointRecoveryAttribution {
   turnId: string | null;
   label: string;
 }

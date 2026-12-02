@@ -41,6 +41,6 @@ export class AcpInboundUpdates<T = unknown> {
   }
 }
 
-export function acpClosedCleanly(error: unknown): boolean {
+function acpClosedCleanly(error: unknown): boolean {
   return error instanceof Error && error.name === "Error" && error.message === "ACP connection closed";
 }

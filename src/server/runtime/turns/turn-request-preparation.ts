@@ -143,7 +143,7 @@ function selectionsMatch(left: ModelSelection, right: ModelSelection): boolean {
 
 type InstructionRoute = Parameters<typeof routeUsesTrustedHostBridge>[0];
 
-export type PreparedActiveTurn = Omit<
+type PreparedActiveTurn = Omit<
   ActiveTurn,
   "assistantStream" | "reasoningStream"
 >;
@@ -163,7 +163,7 @@ export interface PreparedTurnRequest {
   active: PreparedActiveTurn;
 }
 
-export interface ResolvedTurnRequest {
+interface ResolvedTurnRequest {
   input: BeginAgentTurnInput;
   importNote: string | null;
   handoffFromTurnId: string | null;
@@ -384,7 +384,7 @@ export function compactionSessionInstruction(
   );
 }
 
-export function codexCompactionLimitApplies(route: {
+function codexCompactionLimitApplies(route: {
   providerId: string;
   harnessId: string;
   backendProfile: Pick<ModelBackendProfile, "id" | "protocol" | "source" | "endpointIdentity">;

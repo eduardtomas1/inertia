@@ -21,7 +21,7 @@ export interface ProviderMaintenanceRecoveryRuntime {
   ): Promise<ProviderInstallationIdentity>;
 }
 
-export interface ProviderMaintenanceStartupRecoveryOptions {
+interface ProviderMaintenanceStartupRecoveryOptions {
   journal: ProviderMaintenanceJournal;
   installationLeases: ProviderInstallationLeaseCoordinator;
   runtime: ProviderMaintenanceRecoveryRuntime;

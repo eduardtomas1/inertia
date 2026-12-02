@@ -11,7 +11,7 @@ import { COPY_FAILURE_MESSAGE, writeClipboardText } from "./clipboard";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
-export type ContextMenuDescriptor = DistributiveOmit<ContextMenuRequest, "anchor">;
+type ContextMenuDescriptor = DistributiveOmit<ContextMenuRequest, "anchor">;
 
 export interface ContextMenuHandlers<Surface extends HTMLElement> {
   onContextMenu: (event: MouseEvent<Surface>) => void;
@@ -49,7 +49,7 @@ function clampedAnchor(x: number, y: number): ContextMenuAnchor {
 
 let menuOpen = false;
 
-export function showContextMenu(
+function showContextMenu(
   descriptor: ContextMenuDescriptor,
   anchor: ContextMenuAnchor,
   perform: (action: ContextMenuAction) => void,
@@ -121,7 +121,7 @@ export function contextMenuHandlers<Surface extends HTMLElement>(
   };
 }
 
-export function absoluteProjectPath(root: string, relativePath: string): string {
+function absoluteProjectPath(root: string, relativePath: string): string {
   const windows = /^[A-Za-z]:[\\/]/u.test(root) || root.startsWith("\\\\");
   const separator = windows ? "\\" : "/";
   const base = root.replace(/[\\/]+$/u, "");
@@ -129,7 +129,7 @@ export function absoluteProjectPath(root: string, relativePath: string): string 
   return `${base}${separator}${relative}`;
 }
 
-export interface ProjectPathMenuTarget {
+interface ProjectPathMenuTarget {
   projectId: string;
   conversationId?: string;
   projectRoot: string;

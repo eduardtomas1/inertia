@@ -1,4 +1,5 @@
 // @inertia-test-suite portable
+import { readTurnExecutionManifest } from "./helpers/turn-execution-manifest";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, truncate, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -110,7 +111,7 @@ describe("CLI conversation import authority and persistence", () => {
     store.updateConversation(conversationId, { providerSessionId: randomUUID() });
     store.close(); stores.pop(); store = new RuntimeStore(dbPath, f.workspace); stores.push(store);
     expect(store.importCliConversation(input)).toBe(conversationId);
-    expect(store.importedCliConversation(providerId, f.sessionId)).toBe(conversationId);
+    expect(store.cliSessionOwnership(providerId, f.sessionId).importedConversationId).toBe(conversationId);
     const count = store.shellSnapshot().conversations.length;
     expect(() => store.importCliConversation({ ...input, sessionId: randomUUID(), sourceKey: "invalid" })).toThrow();
     expect(store.shellSnapshot().conversations).toHaveLength(count);
@@ -271,7 +272,7 @@ describe("CLI conversation import authority and persistence", () => {
         const errors = (runtime.store.conversationDetail(conversationId)?.activities ?? []).filter(({ kind, turnId }) => kind === "error" && turnId === queued.turn.id);
         expect(errors).toEqual([expect.objectContaining({ title: "The original Codex session for this imported chat is no longer available." })]);
         expect(runtime.store.conversation(conversationId)).toMatchObject({ providerSessionId: sessionId, continuationIdentity });
-        expect(runtime.store.importedCliConversation(providerId, sessionId)).toBe(conversationId);
+        expect(runtime.store.cliSessionOwnership(providerId, sessionId).importedConversationId).toBe(conversationId);
       }
       expect(runtime.controller.queue({ conversationId, content: "Once more." }).turn).toMatchObject({ providerSessionBefore: sessionId, continuationReasonCode: "same-continuation" });
     } finally {
@@ -300,7 +301,7 @@ describe("CLI conversation import authority and persistence", () => {
       await flushTurnControllerTestPromises();
       expect(runtime.store.agentTurn(queued.turn.id)).toMatchObject({ status: "completed", providerSessionAfter: freshSessionId });
       expect(runtime.store.conversation(conversationId)).toMatchObject({ providerSessionId: freshSessionId });
-      expect(runtime.store.importedCliConversation(providerId, sessionId)).toBe(conversationId);
+      expect(runtime.store.cliSessionOwnership(providerId, sessionId).importedConversationId).toBe(conversationId);
     } finally {
       await runtime.controller.dispose();
       runtime.store.close();
@@ -372,7 +373,7 @@ describe("CLI conversation import authority and persistence", () => {
         const queued = runtime.controller.queue({ conversationId, content: "Continue." });
         runtime.controller.start(queued.turn.id);
         observed.push({
-          instructions: runtime.store.turnExecutionManifest(queued.turn.id)!.internalInstructionCount,
+          instructions: readTurnExecutionManifest(runtime.store, queued.turn.id)!.internalInstructionCount,
           hostTools: runtime.provider.callbacks?.hostTools,
           prompt: runtime.provider.input!.prompt,
           sessionInstruction: runtime.provider.input!.sessionInstruction,

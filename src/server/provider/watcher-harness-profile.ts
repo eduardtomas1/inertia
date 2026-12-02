@@ -1,4 +1,4 @@
-export interface WatcherHarnessProfile {
+interface WatcherHarnessProfile {
   systemInstruction: boolean;
   sessionInstruction: boolean;
   sessionInstructionRecordedAtCompaction: boolean;

@@ -10,7 +10,7 @@ export interface RuntimeAttachmentReattachMetadata {
   snapshot?: SnapshotSource;
 }
 
-export type RuntimeAttachmentFailureCode = "not-found" | "unavailable" | "invalid";
+type RuntimeAttachmentFailureCode = "not-found" | "unavailable" | "invalid";
 
 interface RuntimeAttachmentFailure<Type extends string> {
   type: Type;

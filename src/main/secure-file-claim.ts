@@ -14,7 +14,7 @@ interface SecureFileClaimHooks {
   beforeQuarantine?(name: string): Promise<void> | void;
 }
 
-export type SecureFileClaimResult =
+type SecureFileClaimResult =
   | { ok: true; backup: FileSnapshot }
   | { ok: false; code: "conflict" | "unsafe"; message: string };
 

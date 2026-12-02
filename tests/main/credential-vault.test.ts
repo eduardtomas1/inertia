@@ -228,7 +228,7 @@ describe("CredentialVault", () => {
     for (let index = 0; index < 300; index += 1) {
       const profileId = `deleted-profile-${index}`;
       await vault.clearForProfile(profileId);
-      expect(await vault.forgetForProfile(profileId)).toBe(true);
+      expect(await vault.forget(backendSecretReferenceForProfile(profileId))).toBe(true);
     }
 
     expect(await vault.resolve(backendSecretReferenceForProfile("live-profile")))

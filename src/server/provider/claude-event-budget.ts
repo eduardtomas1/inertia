@@ -6,12 +6,12 @@ import { ProviderRunEventBudget } from "./io";
 export const MAX_CLAUDE_EVENT_MEDIA_BYTES = 20 * 1024 * 1024;
 export const MAX_CLAUDE_MEDIA_BURST_BYTES = 48 * 1024 * 1024;
 export const MAX_CLAUDE_MEDIA_BURST_ENCODED_BYTES = 128 * 1024 * 1024;
-export const CLAUDE_MEDIA_RUN_BUDGET_BURSTS = 8;
-export const MAX_CLAUDE_RUN_MEDIA_BYTES =
+const CLAUDE_MEDIA_RUN_BUDGET_BURSTS = 8;
+const MAX_CLAUDE_RUN_MEDIA_BYTES =
   MAX_CLAUDE_MEDIA_BURST_BYTES * CLAUDE_MEDIA_RUN_BUDGET_BURSTS;
-export const MAX_CLAUDE_RUN_MEDIA_ENCODED_BYTES =
+const MAX_CLAUDE_RUN_MEDIA_ENCODED_BYTES =
   MAX_CLAUDE_MEDIA_BURST_ENCODED_BYTES * CLAUDE_MEDIA_RUN_BUDGET_BURSTS;
-export const CLAUDE_MEDIA_BUDGET_WINDOW_MS = 60_000;
+const CLAUDE_MEDIA_BUDGET_WINDOW_MS = 60_000;
 const MAX_CLAUDE_EVENT_MEDIA_ENCODED_CHARS =
   4 * Math.ceil(MAX_CLAUDE_EVENT_MEDIA_BYTES / 3);
 
@@ -365,21 +365,6 @@ function shortenOversizedClaudeEventWithBytes(
     }
   }
   return { value, bytes: size, shortened: false };
-}
-
-/**
- * Legitimate tool output (verbose build logs, large file reads or writes) can
- * exceed the per-event cap (#338). Keep the event's structure, types and
- * identities, and shorten only its longest strings until it fits. Returns null
- * when the event already fits or cannot be shortened enough; the ordinary
- * budget then decides.
- */
-export function shortenOversizedClaudeEvent(
-  value: unknown,
-  maxBytes: number,
-): unknown | null {
-  const result = shortenOversizedClaudeEventWithBytes(value, maxBytes);
-  return result.shortened ? result.value : null;
 }
 
 export class ClaudeRunEventBudget {

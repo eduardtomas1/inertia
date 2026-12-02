@@ -11,7 +11,7 @@ export interface TaskHandoffRender {
   onCancel?: () => void;
 }
 
-export interface TaskAgentPanelProps {
+interface TaskAgentPanelProps {
   todo: Todo;
   status: TaskStatus;
   shell: ConversationShell | null;

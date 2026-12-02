@@ -9,7 +9,7 @@ import {
   isSpreadsheetAttachmentMimeType,
 } from "@shared/attachments";
 
-export interface AttachmentMergeResult {
+interface AttachmentMergeResult {
   readonly attachments: ChatAttachment[];
   readonly rejected: ChatAttachment[];
 }
@@ -58,7 +58,7 @@ export function formatAttachmentSize(bytes: number): string {
   return `${(bytes / (1_024 * 1_024)).toFixed(1)} MB`;
 }
 
-export type AttachmentPreviewKind =
+type AttachmentPreviewKind =
   | "file"
   | "image"
   | "pdf"
@@ -78,7 +78,7 @@ export function attachmentPreviewKind(
   return "text";
 }
 
-export type AttachmentIconKind = "file" | "image" | "spreadsheet" | "text";
+type AttachmentIconKind = "file" | "image" | "spreadsheet" | "text";
 
 export function attachmentIconKind(
   attachment: Pick<ChatAttachment, "mimeType">,

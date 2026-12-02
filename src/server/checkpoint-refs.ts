@@ -22,11 +22,6 @@ export interface CheckpointRepositoryOptions extends CheckpointOperationOptions 
   allowedRoot?: string;
 }
 
-export interface ListCheckpointRefsOptions extends CheckpointRepositoryOptions {
-  conversationId?: string;
-  pageSize?: number;
-}
-
 export interface DeleteCheckpointRefsOptions extends CheckpointRepositoryOptions {
   batchSize?: number;
 }
@@ -35,16 +30,8 @@ export const INERTIA_CHECKPOINT_REF_PREFIX = "refs/inertia/checkpoints/";
 const CHECKPOINT_REF_PATTERN = /^refs\/inertia\/checkpoints\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/u;
 const CONVERSATION_ID_PATTERN = /^[0-9a-f-]{36}$/u;
 const CHECKPOINT_FAILURE = "Git could not create the checkpoint.";
-const DEFAULT_REF_LIST_PAGE_SIZE = 1_000;
-const MAX_REF_LIST_PAGE_SIZE = 2_000;
 const DEFAULT_REF_DELETE_BATCH_SIZE = 500;
 const MAX_REF_DELETE_BATCH_SIZE = 1_000;
-const MAX_REF_LIST_SUBDIVISION_DEPTH = 8;
-const REF_LIST_CONCURRENCY = 4;
-const HEX_NIBBLES = [
-  "0", "1", "2", "3", "4", "5", "6", "7",
-  "8", "9", "a", "b", "c", "d", "e", "f",
-] as const;
 
 function refGitArguments(args: readonly string[]): string[] {
   return ["--no-pager", "-c", "core.fsmonitor=false", ...args];
@@ -87,11 +74,6 @@ async function runRefGit(
 
 export function isValidCheckpointRef(ref: string): boolean {
   return CHECKPOINT_REF_PATTERN.test(ref);
-}
-
-export function checkpointConversationIdFromRef(ref: string): string | null {
-  if (!CHECKPOINT_REF_PATTERN.test(ref)) return null;
-  return ref.slice(INERTIA_CHECKPOINT_REF_PREFIX.length, INERTIA_CHECKPOINT_REF_PREFIX.length + 36);
 }
 
 function isContainedCanonicalPath(root: string, target: string): boolean {
@@ -231,145 +213,6 @@ async function queryBoundedCheckpointRefs(
     }
     throw error;
   }
-}
-
-async function mapBounded<T, R>(
-  items: readonly T[],
-  concurrency: number,
-  mapper: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = [];
-  for (let offset = 0; offset < items.length; offset += concurrency) {
-    const chunk = items.slice(offset, offset + concurrency);
-    const settled = await Promise.all(chunk.map(mapper));
-    results.push(...settled);
-  }
-  return results;
-}
-
-async function listConversationCheckpointRefs(
-  gitRoot: string,
-  conversationId: string,
-  pageSize: number,
-  options: CheckpointOperationOptions,
-  checkpointSubPrefix = "",
-  depth = 0,
-): Promise<string[]> {
-  const prefix = `${INERTIA_CHECKPOINT_REF_PREFIX}${conversationId}/`;
-  const pattern = checkpointSubPrefix.length === 0
-    ? prefix
-    : `${prefix}${checkpointSubPrefix}*`;
-  const queried = await queryBoundedCheckpointRefs(
-    gitRoot,
-    pattern,
-    prefix,
-    pageSize + 1,
-    false,
-    options,
-  );
-  if (!queried.overflowed) return queried.refs;
-  if (depth >= MAX_REF_LIST_SUBDIVISION_DEPTH) {
-    throw new CheckpointError("Checkpoint ref listing exceeded its safe subdivision depth.");
-  }
-  const nestedGroups = await mapBounded(HEX_NIBBLES, REF_LIST_CONCURRENCY, async (nibble) => {
-    const nextPrefix = checkpointSubPrefix.length === 8
-      ? `${checkpointSubPrefix}-${nibble}`
-      : `${checkpointSubPrefix}${nibble}`;
-    return await listConversationCheckpointRefs(
-      gitRoot,
-      conversationId,
-      pageSize,
-      options,
-      nextPrefix,
-      depth + 1,
-    );
-  });
-  return nestedGroups.flat();
-}
-
-async function listRepositoryCheckpointRefs(
-  gitRoot: string,
-  pageSize: number,
-  options: CheckpointOperationOptions,
-  conversationSubPrefix = "",
-  depth = 0,
-): Promise<string[]> {
-  const pattern = conversationSubPrefix.length === 0
-    ? INERTIA_CHECKPOINT_REF_PREFIX
-    : `${INERTIA_CHECKPOINT_REF_PREFIX}${conversationSubPrefix}*/*`;
-  const queried = await queryBoundedCheckpointRefs(
-    gitRoot,
-    pattern,
-    INERTIA_CHECKPOINT_REF_PREFIX,
-    pageSize + 1,
-    false,
-    options,
-  );
-  if (!queried.overflowed) return queried.refs;
-  if (queried.refs.length > 0) {
-    const firstConversationId = checkpointConversationIdFromRef(queried.refs[0]!);
-    const tail = await queryBoundedCheckpointRefs(
-      gitRoot,
-      pattern,
-      INERTIA_CHECKPOINT_REF_PREFIX,
-      1,
-      true,
-      options,
-    );
-    const lastConversationId = tail.refs[0]
-      ? checkpointConversationIdFromRef(tail.refs[0])
-      : null;
-    if (firstConversationId && firstConversationId === lastConversationId) {
-      return await listConversationCheckpointRefs(
-        gitRoot,
-        firstConversationId,
-        pageSize,
-        options,
-      );
-    }
-  }
-  if (depth >= MAX_REF_LIST_SUBDIVISION_DEPTH) {
-    throw new CheckpointError("Checkpoint ref listing exceeded its safe subdivision depth.");
-  }
-  const nestedGroups = await mapBounded(HEX_NIBBLES, REF_LIST_CONCURRENCY, async (nibble) => {
-    const nextPrefix = conversationSubPrefix.length === 8
-      ? `${conversationSubPrefix}-${nibble}`
-      : `${conversationSubPrefix}${nibble}`;
-    return await listRepositoryCheckpointRefs(
-      gitRoot,
-      pageSize,
-      options,
-      nextPrefix,
-      depth + 1,
-    );
-  });
-  return nestedGroups.flat();
-}
-
-export async function listCheckpointRefs(
-  repositoryPath: string,
-  options: ListCheckpointRefsOptions = {},
-): Promise<string[]> {
-  if (
-    options.conversationId !== undefined
-    && !CONVERSATION_ID_PATTERN.test(options.conversationId)
-  ) {
-    throw new CheckpointError("The checkpoint namespace is invalid.");
-  }
-  const gitRoot = await resolveCheckpointRepository(repositoryPath, options);
-  const pageSize = Math.max(
-    1,
-    Math.min(options.pageSize ?? DEFAULT_REF_LIST_PAGE_SIZE, MAX_REF_LIST_PAGE_SIZE),
-  );
-  if (options.conversationId !== undefined) {
-    return await listConversationCheckpointRefs(
-      gitRoot,
-      options.conversationId,
-      pageSize,
-      options,
-    );
-  }
-  return await listRepositoryCheckpointRefs(gitRoot, pageSize, options);
 }
 
 async function runBatchedRefDeletes(

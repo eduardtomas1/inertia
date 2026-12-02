@@ -13,7 +13,7 @@ import { acpConfigSelected, assertAcpConfigSelection } from "./acp-config-option
 
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
 
-export type KimiControlRequest = <T>(
+type KimiControlRequest = <T>(
   request: Promise<T>,
   method: string,
 ) => Promise<T>;
@@ -154,7 +154,7 @@ function kimiModeAlreadySelected(error: unknown): boolean {
   return typeof details === "string" && /^already in [\w-]+ mode$/iu.test(details.trim());
 }
 
-export function findKimiAdvertisedConfigValue(
+function findKimiAdvertisedConfigValue(
   configOptions: SessionConfigOption[],
   category: string,
   wanted: string,

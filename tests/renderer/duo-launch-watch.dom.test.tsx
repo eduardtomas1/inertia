@@ -10,8 +10,8 @@ import {
 import { useMultiSpawn } from "../../src/renderer/src/hooks/useMultiSpawn";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import { RuntimeCommandError } from "../../src/renderer/src/utils/connectionMessages";
+import { MULTI_SPAWN_PENDING_LAUNCH_STORAGE_KEY } from "../../src/renderer/src/utils/duoPendingLaunch";
 import {
-  MULTI_SPAWN_PENDING_LAUNCH_STORAGE_KEY,
   writePendingMultiSpawnLaunchId,
 } from "../../src/renderer/src/utils/multiSpawn";
 import {

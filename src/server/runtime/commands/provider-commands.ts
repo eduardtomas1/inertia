@@ -1,7 +1,6 @@
 import type WebSocket from "ws";
 
 import type {
-  AppSnapshot,
   ProviderInfo,
   ServerEvent,
 } from "../../../shared/contracts";
@@ -21,7 +20,6 @@ export interface ProviderCommandDependencies {
   providerMaintenance: ProviderMaintenanceController;
   terminals: TerminalManager;
   defaultWorkspacePath: string;
-  currentSnapshot(): AppSnapshot;
   refreshProviderInfo(
     providerId?: ProviderInfo["id"],
     refreshEnvironment?: boolean,
@@ -42,7 +40,6 @@ export function createProviderCommandHandler(
     }
   };
   return defineRuntimeCommandHandler([
-    "app.refresh",
     "provider.refresh",
     "provider.auth.start",
     "provider.maintenance.refresh",
@@ -50,16 +47,6 @@ export function createProviderCommandHandler(
     "provider.maintenance.cancel",
   ], async (socket, command) => {
     switch (command.type) {
-      case "app.refresh":
-        dependencies.send(socket, {
-          type: "request.ok",
-          requestId: command.requestId,
-        });
-        dependencies.send(socket, {
-          type: "snapshot.updated",
-          snapshot: dependencies.currentSnapshot(),
-        });
-        return "handled";
       case "provider.refresh": {
         const { providerId, scope } = command.payload;
         const usage = scope === "usage" && providerId

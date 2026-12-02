@@ -18,7 +18,7 @@ type GitHistoryCommand = Extract<
   { type: (typeof GIT_HISTORY_COMMAND_TYPES)[number] }
 >;
 
-export interface GitHistoryCommandContext<Repository> {
+interface GitHistoryCommandContext<Repository> {
   socket: WebSocket;
   command: GitHistoryCommand;
   /**

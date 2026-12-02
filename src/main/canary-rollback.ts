@@ -37,7 +37,7 @@ interface RetainedPackage {
   preparedAt: string;
 }
 
-export interface CanaryRollbackManagerOptions {
+interface CanaryRollbackManagerOptions {
   channel: InertiaReleaseChannel;
   version: string;
   platform: NodeJS.Platform;

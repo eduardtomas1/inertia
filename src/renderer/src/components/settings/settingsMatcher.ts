@@ -3,13 +3,13 @@ import type { SettingsRowMetadata, SettingsSectionRows } from "../settingsRows";
 
 export type SettingsMatchRange = readonly [start: number, end: number];
 
-export interface SettingsSearchResult {
+interface SettingsSearchResult {
   row: SettingsRowMetadata;
   score: number;
   ranges: readonly SettingsMatchRange[];
 }
 
-export interface SettingsSearchGroup {
+interface SettingsSearchGroup {
   sectionId: SettingsSection;
   label: string;
   results: readonly SettingsSearchResult[];
@@ -22,7 +22,7 @@ const SECTION_WEIGHT = 1;
 const WHOLE_WORD_BONUS = 2;
 const WORD = /[\p{L}\p{N}]+/gu;
 
-export function normalizeSearchText(value: string): string {
+function normalizeSearchText(value: string): string {
   return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
@@ -34,7 +34,7 @@ function prefixes(fieldWords: readonly string[], token: string): boolean {
   return fieldWords.some((word) => word.startsWith(token));
 }
 
-export function settingsQueryTokens(query: string): string[] {
+function settingsQueryTokens(query: string): string[] {
   return [...new Set(words(query))];
 }
 

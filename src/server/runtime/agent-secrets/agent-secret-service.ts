@@ -53,12 +53,12 @@ const DEFAULT_RESTORE_WAIT_MS = 5_000;
 const MAX_TIMER_MS = 2_147_483_647;
 const MAX_FORGET_RETRIES = 256;
 
-export interface AgentSecretVault {
+interface AgentSecretVault {
   resolve(secretReference: string): Promise<string | null>;
   forget(secretReference: string): Promise<boolean>;
 }
 
-export interface AgentSecretServiceDependencies {
+interface AgentSecretServiceDependencies {
   store: Pick<RuntimeStore, "transcriptRepository" | "conversation">;
   dataDirectory: string;
   turns: TurnSecretRequestWaits;
@@ -88,7 +88,7 @@ export interface AgentSecretDelivery {
   vaulted: boolean;
 }
 
-export type AgentSecretRevokeOutcome = "revoked" | "not-active" | "in-use";
+type AgentSecretRevokeOutcome = "revoked" | "not-active" | "in-use";
 
 export type AgentSecretDeliveryOutcome =
   | { status: "delivered"; expiresAt: string; storage: SecretRequestStorage }

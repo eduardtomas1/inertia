@@ -1,3 +1,4 @@
+import { readTurnExecutionManifest } from "./helpers/turn-execution-manifest";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ProviderId } from "../../src/shared/contracts";
@@ -17,10 +18,8 @@ import {
   PromptInstructionDeliveries,
   sessionInstructionDigest,
 } from "../../src/server/runtime/turns/turn-instruction-delivery";
-import {
-  TurnController,
-  type TurnControllerHooks,
-} from "../../src/server/runtime/turns/turn-controller";
+import { TurnController } from "../../src/server/runtime/turns/turn-controller";
+import type { TurnControllerHooks } from "../../src/server/runtime/turns/turn-controller-types";
 import { FakeTurnScheduler } from "../support/fake-turn-provider";
 import {
   cleanupTurnControllerTestDirectories,
@@ -496,7 +495,7 @@ describe("hidden instruction delivery", () => {
       const settled = await runTurn(runtime, "keep going");
 
       expect(command.prompt).toBe("/advisor fable");
-      expect(runtime.store.turnExecutionManifest(runtime.store.agentTurnsForConversation(runtime.conversationId)[0]!.id))
+      expect(readTurnExecutionManifest(runtime.store, runtime.store.agentTurnsForConversation(runtime.conversationId)[0]!.id))
         .toMatchObject({ internalInstructionCount: 0, internalInstructionBytes: 0, executionSegmentCount: 1, promptWithheld: true });
       expect(next.sessionId).toBe("session-1");
       expect(next.prompt).toContain(`now build\n\n${INSTRUCTIONS_HEADER}\n[build-mode]\n${BUILD_MODE_INSTRUCTION}`);
@@ -523,7 +522,7 @@ describe("hidden instruction delivery", () => {
     const after = await runTurn(runtime, "two");
 
     expect(command.prompt).toBe("/advisor fable");
-    expect(runtime.store.turnExecutionManifest(runtime.store.agentTurnsForConversation(runtime.conversationId)[1]!.id))
+    expect(readTurnExecutionManifest(runtime.store, runtime.store.agentTurnsForConversation(runtime.conversationId)[1]!.id))
       .not.toHaveProperty("promptWithheld");
     expect(after.prompt).toBe("two");
     runtime.store.close();
@@ -693,7 +692,7 @@ describe("hidden instruction delivery", () => {
     const input = await runTurn(runtime, "just this");
 
     expect(input.prompt).toBe("just this");
-    expect(runtime.store.turnExecutionManifest(runtime.store.latestAgentTurnForConversation(runtime.conversationId)!.id))
+    expect(readTurnExecutionManifest(runtime.store, runtime.store.latestAgentTurnForConversation(runtime.conversationId)!.id))
       .toMatchObject({ internalInstructionCount: 0, executionSegmentCount: 1 });
     runtime.store.close();
   });

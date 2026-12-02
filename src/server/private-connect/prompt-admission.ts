@@ -16,7 +16,7 @@ interface PrivateConnectIsolatedRuns {
   has(conversationId: string): boolean;
 }
 
-export interface PrivateConnectPromptAdmissionDependencies {
+interface PrivateConnectPromptAdmissionDependencies {
   store: Pick<RuntimeStore, "conversation" | "hasConversationMessages" | "updateConversation">
     & Partial<Pick<RuntimeStore, "orchestration">>;
   authority: PrivateConnectPromptAuthority;
@@ -29,7 +29,7 @@ export interface PrivateConnectPromptAdmissionDependencies {
   onQueued(conversationId: string): void;
 }
 
-export interface PrivateConnectPromptAdmissionResult {
+interface PrivateConnectPromptAdmissionResult {
   turnId: string | null;
   queuedMessageId?: string;
 }
@@ -191,7 +191,7 @@ export function queuePrivateConnectPrompt(
   }
 }
 
-export interface PrivateConnectPromptReadinessDependencies {
+interface PrivateConnectPromptReadinessDependencies {
   enableProviders: boolean;
   providerInfo(): readonly ProviderInfo[];
   backends: Pick<BackendProfileController, "readiness" | "validateSelection">;

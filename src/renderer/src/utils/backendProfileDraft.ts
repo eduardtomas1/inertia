@@ -15,7 +15,7 @@ import {
 import type { BackendProfileUpdateInput } from "../lib/backendProfileCommands";
 import { promptCacheTtlAllowed } from "@shared/compact-on-return";
 
-export type BackendDraftModelField =
+type BackendDraftModelField =
   | "id"
   | "displayName"
   | "contextWindowTokens";
@@ -29,7 +29,7 @@ type ComparableDraft = Omit<BackendProfileEditDraft, "allowPrivateNetwork"> & {
   allowPrivateNetwork?: boolean;
 };
 
-export type BackendProfileSemanticUpdate = BackendProfileUpdateInput;
+type BackendProfileSemanticUpdate = BackendProfileUpdateInput;
 
 export type BackendCustomHarness = Extract<KnownHarnessId, "claude-agent-sdk" | "codex-app-server">;
 

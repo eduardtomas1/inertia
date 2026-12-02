@@ -73,7 +73,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function isPreviewPartition(partition: string): boolean {
+function isPreviewPartition(partition: string): boolean {
   return PREVIEW_PARTITION_PATTERN.test(partition);
 }
 
@@ -249,7 +249,7 @@ interface PendingSelectionState {
   readonly png: Buffer;
 }
 
-export interface PreviewPickerPrivacyChecks {
+interface PreviewPickerPrivacyChecks {
   readonly checkEvidencePrivacy?: (contents: WebContents) => Promise<{ withheld: Parameters<typeof withheldEvidenceMessage>[0] | null }>;
   readonly checkScreenshotPrivacy?: (contents: WebContents) => Promise<"clear" | "sensitive" | "unreadable">;
 }

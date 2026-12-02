@@ -1,14 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  AgentHarnessRegistry,
-  ProviderManager,
-  createDefaultAgentHarnessRegistry,
-  type AgentHarness,
-  type ProviderBackendLaunchOptions,
-  type ProviderRunInput,
-  type ProviderRunResult,
-} from "../../src/server/providers";
+import { AgentHarnessRegistry, ProviderManager, type AgentHarness, type ProviderBackendLaunchOptions, type ProviderRunInput, type ProviderRunResult } from "../../src/server/providers";
+import { createDefaultAgentHarnessRegistry } from "../../src/server/provider/agent-harness-registry";
 import { providerRunTerminal } from "../../src/server/provider/contracts";
 import { ProviderInstallationLeaseCoordinator } from "../../src/server/provider/installation-lease";
 import { providerCapabilityManifest } from "../../src/server/provider/capability-manifest";
@@ -247,7 +240,7 @@ describe("custom key routes through the real capability authority", () => {
       continuationIdentity: resolved.continuationIdentity,
       model: route.modelId,
     };
-    expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(true);
+    expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(true);
 
     const running = manager.run(input);
     await vi.waitFor(() => expect(starts).toHaveLength(1));
@@ -324,7 +317,7 @@ describe("official API key routes keep the provider's own capabilities", () => {
   it.each(OFFICIAL_CASES)("starts a turn with a chosen reasoning level on $label", async (route) => {
     const { manager, starts, finish } = await detectedManager(route);
     const input = runInputFor(manager, route);
-    expect(manager.providerCapabilityAdmissible(input, "reasoning")).toBe(true);
+    expect(providerCapabilityAdmissible(manager, input, "reasoning")).toBe(true);
 
     const running = manager.run(input);
     await vi.waitFor(() => expect(starts).toHaveLength(1));
@@ -352,7 +345,7 @@ describe("official API key routes keep the provider's own capabilities", () => {
       "approvals",
       "usage-tokens",
     ] as const) {
-      expect(manager.providerCapabilityAdmissible(input, capability), capability).toBe(true);
+      expect(providerCapabilityAdmissible(manager, input, capability), capability).toBe(true);
     }
     for (const capability of [
       "rate-limits",
@@ -368,16 +361,16 @@ describe("official API key routes keep the provider's own capabilities", () => {
   it.each(OFFICIAL_CASES)("falls back to the probed baseline when the probe came from another installation on $label", async (route) => {
     const { manager } = await detectedManager(route, "f".repeat(64));
     const input = runInputFor(manager, route);
-    expect(manager.providerCapabilityAdmissible(input, "reasoning")).toBe(false);
-    expect(manager.providerCapabilityAdmissible(input, "session-resume")).toBe(false);
+    expect(providerCapabilityAdmissible(manager, input, "reasoning")).toBe(false);
+    expect(providerCapabilityAdmissible(manager, input, "session-resume")).toBe(false);
   });
 
   it("keeps a third-party gateway limited to what its probe verified", async () => {
     const { manager } = await detectedManager(GATEWAY_CASE);
     const input = runInputFor(manager, GATEWAY_CASE);
-    expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(true);
+    expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(true);
     for (const capability of ["reasoning", "plans", "images", "session-resume"] as const) {
-      expect(manager.providerCapabilityAdmissible(input, capability), capability).toBe(false);
+      expect(providerCapabilityAdmissible(manager, input, capability), capability).toBe(false);
     }
     expect(input.continuationIdentity?.providerCompatibilityToken ?? null).toBeNull();
   });
@@ -434,3 +427,11 @@ describe("official endpoint capability ceiling", () => {
     expect(officialEndpointObservedCapabilities(manifest, [{ ...streaming[0]!, state: "unknown", provenance: "unknown" }])).toBeNull();
   });
 });
+
+function providerCapabilityAdmissible(
+  manager: unknown,
+  ...args: Parameters<import("../../src/server/provider/provider-capability-authority").ProviderCapabilityAuthority["admissible"]>
+): boolean {
+  return (manager as { capabilityAuthority: import("../../src/server/provider/provider-capability-authority").ProviderCapabilityAuthority })
+    .capabilityAuthority.admissible(...args);
+}

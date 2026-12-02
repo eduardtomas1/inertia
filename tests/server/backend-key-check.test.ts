@@ -239,10 +239,10 @@ describe("key check before first use", () => {
     const backend = await responsesBackend();
     const { controller, profileId } = await keyRoute(backend.url);
 
-    await expect(controller.updateProfile(profileId, { enabled: true }))
+    await expect(updateProfile(controller, profileId, { enabled: true }))
       .rejects.toThrow("Test this backend before enabling it.");
     await controller.probeWithOutcome(profileId, []);
-    const enabled = await controller.updateProfile(profileId, { enabled: true });
+    const enabled = await updateProfile(controller, profileId, { enabled: true });
     expect(enabled).toMatchObject({ enabled: true, keyVerified: true });
     expect(enabled.models.map(({ compatibility }) => compatibility.reasonCode))
       .toEqual(["probe-required", "probe-required"]);
@@ -272,7 +272,7 @@ describe("key check before first use", () => {
     const backend = await responsesBackend();
     const { controller, store, profileId } = await keyRoute(backend.url);
     await controller.probeWithOutcome(profileId, []);
-    await controller.updateProfile(profileId, { enabled: true });
+    await updateProfile(controller, profileId, { enabled: true });
     const selection = modelSelectionForBackendProfile(store.modelBackendProfile(profileId).profile, "gpt-keycheck");
 
     await expect(controller.readiness(selection, codexProvider()))
@@ -290,3 +290,11 @@ describe("key check before first use", () => {
     expect(model?.compatibility).toMatchObject({ reasonCode: "responses-probe-verified" });
   });
 });
+
+async function updateProfile(
+  controller: import("../../src/server/runtime/backends/backend-profile-controller").BackendProfileController,
+  profileId: string,
+  updateInput: unknown,
+) {
+  return (await controller.updateProfileWithOutcome(profileId, updateInput)).profile;
+}

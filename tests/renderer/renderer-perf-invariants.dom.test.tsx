@@ -20,7 +20,6 @@ import { usePlanSteps } from "../../src/renderer/src/hooks/usePlanSteps";
 import { createStreamingAgentStore } from "../../src/renderer/src/hooks/useStreamingAgentState";
 import { planFromText } from "../../src/renderer/src/utils/planFromText";
 import {
-  markdownReferenceDefinitions,
   splitStreamingMarkdown,
 } from "../../src/renderer/src/utils/streamingMarkdownSplit";
 import { applyConversationShellEvent } from "../../src/renderer/src/utils/runtimeSnapshotProjection";
@@ -149,7 +148,6 @@ describe("Proposal 1 invariants: streaming delta hot path", () => {
   it("caches reference definitions incrementally on StreamingMarkdownSplit", () => {
     let split = splitStreamingMarkdown("Intro [doc][d]\n\n");
     split = splitStreamingMarkdown("Intro [doc][d]\n\n[d]: https://example.com\n\nTail", split);
-    expect(split.definitions).toBe(markdownReferenceDefinitions(split.blocks));
     expect(split.definitions).toBe("[d]: https://example.com");
   });
 });

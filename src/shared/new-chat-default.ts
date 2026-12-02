@@ -12,9 +12,9 @@ import {
   providerNativeModelSelection,
 } from "./model-routing";
 
-export type NewChatDefaultSource = "project-backend" | "global-backend" | "settings" | "fallback";
+type NewChatDefaultSource = "project-backend" | "global-backend" | "settings" | "fallback";
 
-export interface NewChatDefault {
+interface NewChatDefault {
   source: NewChatDefaultSource;
   providerId: ProviderId | null;
   modelId: string;
@@ -22,9 +22,9 @@ export interface NewChatDefault {
   selection: ModelSelection;
 }
 
-export type NewChatDefaultSnapshot = Pick<AppSnapshot, "backendDefaults" | "backendProfiles" | "providers">;
+type NewChatDefaultSnapshot = Pick<AppSnapshot, "backendDefaults" | "backendProfiles" | "providers">;
 
-export type NewChatDefaultSettings = Pick<AppSettings, "defaultProvider" | "defaultModel" | "defaultReasoningEffort">;
+type NewChatDefaultSettings = Pick<AppSettings, "defaultProvider" | "defaultModel" | "defaultReasoningEffort">;
 
 function cloneSelection(selection: ModelSelection): ModelSelection {
   return {

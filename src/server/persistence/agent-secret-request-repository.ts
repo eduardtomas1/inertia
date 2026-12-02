@@ -54,7 +54,7 @@ export interface CreateAgentSecretRequestInput {
   createdAt?: string;
 }
 
-export interface AgentSecretRequestTransitionFields {
+interface AgentSecretRequestTransitionFields {
   answeredAt?: string;
   expiresAt?: string;
   fileToken?: string;
@@ -153,7 +153,7 @@ function recordFromRow(row: AgentSecretRequestRow): AgentSecretRequestRecord {
   };
 }
 
-export function secretRequestReferenceFromRecord(record: AgentSecretRequestRecord): SecretRequestReference {
+function secretRequestReferenceFromRecord(record: AgentSecretRequestRecord): SecretRequestReference {
   const holdsValue = record.status === "saved" || record.status === "expired" || record.status === "revoked";
   return {
     requestId: record.id,

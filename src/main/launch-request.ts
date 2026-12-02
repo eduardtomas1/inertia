@@ -4,8 +4,8 @@ import { resolve } from "node:path";
 
 import type { LaunchProjectRequest } from "../shared/desktop.js";
 
-export const NEW_CHAT_FLAG = "--new-chat";
-export const FOREGROUND_FLAG = "--foreground";
+const NEW_CHAT_FLAG = "--new-chat";
+const FOREGROUND_FLAG = "--foreground";
 export const DETACHED_LAUNCH_ENVIRONMENT = "INERTIA_DETACHED_LAUNCH";
 
 export function newChatLaunchRequest(
@@ -35,7 +35,7 @@ export function newChatLaunchRequest(
   return null;
 }
 
-export interface DetachedRelaunch {
+interface DetachedRelaunch {
   command: string;
   args: string[];
 }

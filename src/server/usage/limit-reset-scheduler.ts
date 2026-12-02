@@ -47,7 +47,7 @@ export interface LimitResetDispatchOptions {
   readonly origin: "scheduled";
 }
 
-export interface LimitResetQueueHold {
+interface LimitResetQueueHold {
   readonly held: boolean;
   readonly resetsAt: string | null;
 }

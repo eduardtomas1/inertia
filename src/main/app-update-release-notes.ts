@@ -39,7 +39,7 @@ export function condensedReleaseNote(text: string): { notes: string; omittedItem
   return { notes: clipped(plain, CONDENSED_PARAGRAPH_LENGTH), omittedItems: 0 };
 }
 
-export interface AppUpdateHistoryNotes {
+interface AppUpdateHistoryNotes {
   version: string;
   notes: string;
   omittedItems: number;

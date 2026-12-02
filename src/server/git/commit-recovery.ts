@@ -45,7 +45,7 @@ interface ReservationState {
   owned: boolean;
 }
 
-export interface CommitRecoveryHooks {
+interface CommitRecoveryHooks {
   verifyRepositoryIdentity?: (signal?: AbortSignal) => void | Promise<void>;
   ownedJournal?: OwnedCommitTransactionJournal;
   ownedIndexLockIdentity?: CommitLockIdentity | null;
@@ -135,7 +135,7 @@ async function headState(root: string): Promise<HeadState> {
   return { head, headRef };
 }
 
-export async function commitIndexPath(root: string): Promise<string> {
+async function commitIndexPath(root: string): Promise<string> {
   return stripTerminalEol((await runGitInspection(root, [
     "rev-parse",
     "--path-format=absolute",
@@ -147,7 +147,7 @@ export async function commitIndexPath(root: string): Promise<string> {
   })).stdout.toString("utf8"));
 }
 
-export async function commitHeadPath(root: string): Promise<string> {
+async function commitHeadPath(root: string): Promise<string> {
   return stripTerminalEol((await runGitInspection(root, [
     "rev-parse",
     "--path-format=absolute",
@@ -159,7 +159,7 @@ export async function commitHeadPath(root: string): Promise<string> {
   })).stdout.toString("utf8"));
 }
 
-export async function commitRefPath(root: string, ref: string): Promise<string> {
+async function commitRefPath(root: string, ref: string): Promise<string> {
   return stripTerminalEol((await runGitInspection(root, [
     "rev-parse",
     "--path-format=absolute",
@@ -171,7 +171,7 @@ export async function commitRefPath(root: string, ref: string): Promise<string> 
   })).stdout.toString("utf8"));
 }
 
-export async function referenceOid(
+async function referenceOid(
   root: string,
   ref: string,
 ): Promise<string | null> {

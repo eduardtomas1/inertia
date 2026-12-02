@@ -153,7 +153,7 @@ export function compareCreatedRecords(
   return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
 }
 
-export function compareCreatedAt(
+function compareCreatedAt(
   left: { createdAt: string },
   right: { createdAt: string },
 ): number {
@@ -292,7 +292,7 @@ function isTerminalStatus(status: AgentTurnStatus): boolean {
     || status === "interrupted";
 }
 
-export interface TerminalTurnProjection {
+interface TerminalTurnProjection {
   owner: string;
   status: AgentTurnTerminalStatus;
   terminalReason: string | null;

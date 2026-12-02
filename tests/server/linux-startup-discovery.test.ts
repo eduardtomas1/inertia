@@ -6,7 +6,8 @@ import { expect, it, vi } from "vitest";
 import * as environment from "../../src/server/environment";
 import * as ownership from "../../src/node/runtime-owned-processes";
 import * as linuxGuardian from "../../src/node/runtime-owned-process-linux";
-import { detectProvider, detectProviders } from "../../src/server/provider/discovery";
+import { detectProvider } from "../../src/server/provider/discovery";
+import { PROVIDER_IDS } from "../../src/server/provider/contracts";
 import { withCodexControlClient } from "../../src/server/codex/control-client";
 import { runGitInspection } from "../../src/server/git/runner";
 import { activatePreparedRuntimeOwnedProcessRegistry } from "../helpers/prepared-runtime-owned-process-registry";
@@ -131,13 +132,23 @@ else {
   );
   try {
     expect(linuxGuardian.verifyLinuxRuntimeOwnedGuardianSandbox(guardian)).not.toBeNull();
+    const detectionOptions = {
+      codex: { command: fixture, cwd: root },
+      claude: { command: claudeFixture, cwd: root },
+      cursor: { command: join(root, "absent-cursor"), cwd: root },
+      kimi: { command: join(root, "absent-kimi"), cwd: root },
+      opencode: { command: join(root, "absent-opencode"), cwd: root },
+    } as const;
     const results = await Promise.allSettled([
-      detectProviders({
-        codex: { command: fixture, cwd: root },
-        claude: { command: claudeFixture, cwd: root },
-        cursor: { command: join(root, "absent-cursor"), cwd: root },
-        kimi: { command: join(root, "absent-kimi"), cwd: root },
-        opencode: { command: join(root, "absent-opencode"), cwd: root },
+      Promise.allSettled(
+        PROVIDER_IDS.map((id) => detectProvider(
+          id,
+          id in detectionOptions ? detectionOptions[id as keyof typeof detectionOptions] : undefined,
+        )),
+      ).then((settled) => {
+        const failed = settled.find((item) => item.status === "rejected");
+        if (failed?.status === "rejected") throw failed.reason;
+        return settled.map((item) => (item as PromiseFulfilledResult<Awaited<ReturnType<typeof detectProvider>>>).value);
       }),
       withCodexControlClient({ executable: fixture, cwd: root, environment: env },
         async ({ request }) => await request("account/read")),

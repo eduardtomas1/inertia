@@ -14,7 +14,7 @@ import { AgentSecretService } from "../../src/server/runtime/agent-secrets/agent
 import type { ProviderHostToolCall } from "../../src/server/provider/contracts";
 import type { AppSnapshot, RuntimeMutationEvent } from "../../src/shared/contracts";
 import type { PrivateConnectRuntimeAuthorization } from "../../src/shared/private-connect/runtime-contract";
-import { privateConnectRuntimeGrantsFromProjectIds } from "../../src/shared/private-connect/runtime-grants";
+import { privateConnectRuntimeGrantsFromProjectIds } from "../support/private-connect-grants";
 import { connectRuntime } from "../support/runtime-event-queue";
 import {
   cleanupTurnControllerTestDirectories,

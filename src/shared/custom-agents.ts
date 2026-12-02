@@ -4,7 +4,7 @@ import { PROJECT_COLOR_NAMES } from "./project-colors";
 import type { ProviderId } from "./provider";
 import { CUSTOM_AGENT_DELIVERIES } from "./custom-agent-delivery";
 
-export { CUSTOM_AGENT_DELIVERIES, customAgentDelivery, type CustomAgentDelivery } from "./custom-agent-delivery";
+export { customAgentDelivery, type CustomAgentDelivery } from "./custom-agent-delivery";
 
 export const MAX_CUSTOM_AGENTS = 40;
 export const MAX_CUSTOM_AGENT_NAME_CHARS = 60;
@@ -20,9 +20,9 @@ export const MAX_CUSTOM_AGENT_ICON_DATA_LENGTH = 48_000;
 export const MAX_CUSTOM_AGENT_INSTRUCTION_BYTES = 16 * 1_024;
 export const MAX_CUSTOM_AGENTS_TOTAL_SERIALIZED_LENGTH = 1_500_000;
 export const MAX_CUSTOM_AGENT_EXPORT_BYTES = 8 * 1_024 * 1_024;
-export const CUSTOM_AGENT_EXPORT_FORMAT = "inertia-custom-agents";
-export const CUSTOM_AGENT_EXPORT_VERSION = 1;
-export const CUSTOM_AGENT_NATIVE_PREFIX = "inertia-";
+const CUSTOM_AGENT_EXPORT_FORMAT = "inertia-custom-agents";
+const CUSTOM_AGENT_EXPORT_VERSION = 1;
+const CUSTOM_AGENT_NATIVE_PREFIX = "inertia-";
 
 export const CUSTOM_AGENT_ICON_NAMES = [
   "orbit",
@@ -133,9 +133,9 @@ export const customAgentIconSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-export const customAgentAccentSchema = z.enum(PROJECT_COLOR_NAMES).nullable();
+const customAgentAccentSchema = z.enum(PROJECT_COLOR_NAMES).nullable();
 
-export const customAgentBlockSchema = z.strictObject({
+const customAgentBlockSchema = z.strictObject({
   id: z.string().uuid(),
   kind: z.enum(CUSTOM_AGENT_BLOCK_KINDS),
   body: z.string()
@@ -208,7 +208,7 @@ export const customAgentExportSchema = z.strictObject({
 });
 
 export type CustomAgentIconName = typeof CUSTOM_AGENT_ICON_NAMES[number];
-export type CustomAgentMarkName = typeof CUSTOM_AGENT_MARK_NAMES[number];
+type CustomAgentMarkName = typeof CUSTOM_AGENT_MARK_NAMES[number];
 export type CustomAgentBlockKind = typeof CUSTOM_AGENT_BLOCK_KINDS[number];
 export type CustomAgentIcon = z.infer<typeof customAgentIconSchema>;
 export type CustomAgentAccent = z.infer<typeof customAgentAccentSchema>;
@@ -395,7 +395,7 @@ const FENCE_TAG = new RegExp(
 const UTF8 = new TextEncoder();
 
 
-export function fencedCustomAgentText(instructions: string): string {
+function fencedCustomAgentText(instructions: string): string {
   return instructions.replace(FENCE_TAG, "<\\").trimEnd();
 }
 
@@ -448,6 +448,6 @@ export const CUSTOM_AGENT_INLINE_FRAMING_BYTES = Math.max(
   ) ?? "").byteLength),
 );
 
-export function customAgentInlineInstructionBytes(instructions: string): number {
+function customAgentInlineInstructionBytes(instructions: string): number {
   return CUSTOM_AGENT_INLINE_FRAMING_BYTES + UTF8.encode(fencedCustomAgentText(instructions)).byteLength;
 }

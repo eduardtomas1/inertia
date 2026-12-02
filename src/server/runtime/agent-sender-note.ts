@@ -1,6 +1,6 @@
 import { neutralizeUntrustedAgentText } from "./untrusted-agent-text";
 
-export type AgentSenderNoteKind = "agent" | "scheduled";
+type AgentSenderNoteKind = "agent" | "scheduled";
 
 export interface AgentSenderNoteSource {
   conversationId: string;

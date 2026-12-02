@@ -214,12 +214,12 @@ it("re-verifies Codex after its executable is replaced while Inertia runs", asyn
       canRun: true, protocolVerified: true, cleanupConfirmed: true,
     });
     expect(manager.providerInstallationState("codex")).toBe("current");
-    expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(true);
+    expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(true);
 
     writeCodexLauncher(executable);
 
     expect(manager.providerInstallationState("codex")).toBe("changed");
-    expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(false);
+    expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(false);
     expect(() => manager.run(input)).toThrow(
       "Codex changed since Inertia last checked it, for example after an update, and Inertia could not verify the new installation. Open Settings > Agents and choose Refresh all providers, or restart Inertia.",
     );
@@ -228,7 +228,7 @@ it("re-verifies Codex after its executable is replaced while Inertia runs", asyn
       canRun: true, protocolVerified: true, cleanupConfirmed: true,
     });
     expect(manager.providerInstallationState("codex")).toBe("current");
-    expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(true);
+    expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(true);
 
     // A second update that fails its real protocol probe must stay refused.
     writeNodeSubcommand(root, "app-server", "process.exit(1);");
@@ -237,7 +237,7 @@ it("re-verifies Codex after its executable is replaced while Inertia runs", asyn
       await manager.detect(providerId!, { cwd: root, refreshEnvironment });
     })("codex");
     expect(manager.providerInstallationState("codex")).toBe("unverified");
-    expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(false);
+    expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(false);
     expect(() => manager.run(input)).toThrow("Inertia has not verified this Codex installation yet.");
   } finally {
     await manager.disposeAll();
@@ -270,7 +270,7 @@ it("invalidates admission when a native executable is replaced at the same path"
     await manager.detect("codex");
     const before = manager.providerInstallationIdentityForMaintenance("codex", executable, "0.155.0");
     expect(manager.providerInstallationState("codex")).toBe("current");
-    expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(true);
+    expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(true);
 
     copyFileSync(process.execPath, `${executable}.next`);
     renameSync(`${executable}.next`, executable);
@@ -279,12 +279,12 @@ it("invalidates admission when a native executable is replaced at the same path"
     expect(after.scopeId).toBe(before.scopeId);
     expect(after.fingerprint).not.toBe(before.fingerprint);
     expect(manager.providerInstallationState("codex")).toBe("changed");
-    expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(false);
+    expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(false);
     expect(() => manager.run(input)).toThrow("Codex changed since Inertia last checked it");
 
     await manager.detect("codex");
     expect(manager.providerInstallationState("codex")).toBe("current");
-    expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(true);
+    expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(true);
   } finally {
     try { await manager.disposeAll(); }
     finally { await removePortableFixture(root); }
@@ -340,3 +340,11 @@ it.each([true, false])("re-verifies a relocated CLI without quarantining the old
     finally { await removePortableFixture(root); }
   }
 });
+
+function providerCapabilityAdmissible(
+  manager: unknown,
+  ...args: Parameters<import("../../src/server/provider/provider-capability-authority").ProviderCapabilityAuthority["admissible"]>
+): boolean {
+  return (manager as { capabilityAuthority: import("../../src/server/provider/provider-capability-authority").ProviderCapabilityAuthority })
+    .capabilityAuthority.admissible(...args);
+}

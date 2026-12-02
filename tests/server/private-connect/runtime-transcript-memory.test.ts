@@ -8,9 +8,7 @@ import { RuntimeStore } from "../../../src/server/database";
 import { PrivateConnectRuntimeGateway } from "../../../src/server/private-connect/runtime-gateway";
 import { PrivateConnectTranscriptCache } from "../../../src/server/private-connect/transcript-cache";
 import type { PrivateConnectRuntimeAuthorization } from "../../../src/shared/private-connect/runtime-contract";
-import {
-  privateConnectRuntimeGrantsFromProjectIds,
-} from "../../../src/shared/private-connect/runtime-grants";
+import { privateConnectRuntimeGrantsFromProjectIds } from "../../support/private-connect-grants";
 import {
   privateConnectPromptSafetyForHarness,
 } from "../../../src/shared/private-connect/prompt-safety";

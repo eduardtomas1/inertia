@@ -35,7 +35,7 @@ interface MutationAudit {
   dispatch(): Promise<PrivateConnectResponse>;
 }
 
-export type PrivateConnectAuditedMutationRequest = Extract<
+type PrivateConnectAuditedMutationRequest = Extract<
   PrivateConnectRequest,
   {
     type:

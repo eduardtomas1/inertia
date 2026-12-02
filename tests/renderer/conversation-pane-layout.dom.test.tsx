@@ -2,13 +2,17 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useConversationPaneLayout } from "../../src/renderer/src/hooks/useConversationPaneLayout";
+import { serializeRightPanelState } from "../../src/renderer/src/utils/rightPanelSurfaces";
 
-function toolKey(conversationId: string): string {
-  return `inertia:layout:split-pane-tool:${conversationId}:v1`;
+function panelKey(conversationId: string): string {
+  return `inertia:layout:split-pane-panel:${conversationId}:v1`;
 }
 
-function openKey(conversationId: string): string {
-  return `inertia:layout:split-pane-open:${conversationId}:v1`;
+function seedPanel(conversationId: string, surface: "files" | "preview" | "changes", isOpen: boolean): void {
+  window.localStorage.setItem(
+    panelKey(conversationId),
+    serializeRightPanelState({ isOpen, surfaces: [surface], activeSurfaceId: surface }),
+  );
 }
 
 describe("useConversationPaneLayout", () => {
@@ -30,10 +34,8 @@ describe("useConversationPaneLayout", () => {
   });
 
   it("projects the new conversation's tool state on its first render", () => {
-    window.localStorage.setItem(toolKey("alpha"), "files");
-    window.localStorage.setItem(openKey("alpha"), "true");
-    window.localStorage.setItem(toolKey("beta"), "preview");
-    window.localStorage.setItem(openKey("beta"), "true");
+    seedPanel("alpha", "files", true);
+    seedPanel("beta", "preview", true);
     const observations: Array<{
       conversationId: string;
       activeTool: string | null;
@@ -80,10 +82,8 @@ describe("useConversationPaneLayout", () => {
   });
 
   it("does not briefly reopen tools for a conversation persisted as closed", () => {
-    window.localStorage.setItem(toolKey("alpha"), "files");
-    window.localStorage.setItem(openKey("alpha"), "true");
-    window.localStorage.setItem(toolKey("beta"), "changes");
-    window.localStorage.setItem(openKey("beta"), "false");
+    seedPanel("alpha", "files", true);
+    seedPanel("beta", "changes", false);
     const observations: Array<{
       conversationId: string;
       activeTool: string | null;
@@ -131,7 +131,8 @@ describe("useConversationPaneLayout", () => {
 
     act(() => hook.result.current.openSurface("files"));
     expect(hook.result.current.activeTool).toBe("files");
-    expect(window.localStorage.getItem(toolKey("alpha"))).toBeNull();
+    expect(window.localStorage.getItem(panelKey("alpha")))
+      .toBe(JSON.stringify({ isOpen: true, activeSurfaceId: "files", surfaces: ["files"] }));
   });
   it("toggles the active Terminal surface from the toolbar without opening a second dock", () => {
     const hook = renderHook(() => useConversationPaneLayout("alpha"));

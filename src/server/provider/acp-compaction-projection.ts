@@ -19,8 +19,8 @@ type KnownCompactionStatus =
   | "failed"
   | "cancelled";
 
-export type AcpCompactionObservation = KnownCompactionStatus | "unknown";
-export type AcpCompactionCompletionEvidence =
+type AcpCompactionObservation = KnownCompactionStatus | "unknown";
+type AcpCompactionCompletionEvidence =
   | "unobserved"
   | "completed"
   | "unconfirmed";

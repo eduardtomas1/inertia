@@ -1,7 +1,7 @@
 import type { ResolvedTheme } from "./theme";
 
 export const CUSTOM_COLOR_CACHE_KEY = "inertia:custom-color:v1";
-export const CUSTOM_THEME_STYLE_ID = "inertia-custom-color-theme";
+const CUSTOM_THEME_STYLE_ID = "inertia-custom-color-theme";
 export type PaletteTokens = readonly (readonly [string, string])[];
 
 interface CachedCustomColor { color: string; tokens?: unknown; muted?: unknown }

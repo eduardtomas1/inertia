@@ -41,7 +41,7 @@ const SIGNATURES: Readonly<Record<CompletionSoundExtension, (bytes: Uint8Array) 
   webm: (bytes) => bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3,
 };
 
-export function completionSoundExtension(path: string): CompletionSoundExtension {
+function completionSoundExtension(path: string): CompletionSoundExtension {
   const extension = extname(path).slice(1).toLowerCase();
   if (!(COMPLETION_SOUND_EXTENSIONS as readonly string[]).includes(extension)) {
     throw new CompletionSoundError(`Choose a ${FORMAT_LABEL} file.`);

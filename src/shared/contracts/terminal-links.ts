@@ -40,7 +40,7 @@ function portableProjectPath(value: unknown): value is string {
     && value.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
-export function isTerminalPathResolution(value: unknown): value is TerminalPathResolution {
+function isTerminalPathResolution(value: unknown): value is TerminalPathResolution {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const candidate = value as Record<string, unknown>;
   return Object.keys(candidate).length === 3

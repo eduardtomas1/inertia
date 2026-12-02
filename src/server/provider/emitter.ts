@@ -75,7 +75,7 @@ export interface ProviderEmitter {
   subagent: (event: Omit<ProviderSubagentEvent, "providerId" | "conversationId" | "runId" | "turnId" | "type" | "activityId">) => void;
 }
 
-export interface ProviderEmitterPolicy {
+interface ProviderEmitterPolicy {
   accept(event: ProviderEvent): boolean;
   reject(event: ProviderEvent): void;
 }

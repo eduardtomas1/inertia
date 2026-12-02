@@ -133,7 +133,7 @@ async function writeComplete(
   }
 }
 
-export async function copySelectedAttachment(
+async function copySelectedAttachment(
   source: FileHandle,
   destination: FileHandle,
   snapshot: SelectedAttachmentReadSnapshot,

@@ -7,7 +7,7 @@ import type { NativeUsageAccount } from "./subscription-io";
 export function sameReportedReset(left: string, right: string): boolean {
   return Math.abs(Date.parse(left) - Date.parse(right)) <= 2_000;
 }
-export const MAX_RESET_WAIT_MS = 31 * 86_400_000;
+const MAX_RESET_WAIT_MS = 31 * 86_400_000;
 export const MISSED_RESUME_AFTER_MS = 60 * 60_000;
 export function matchesFailedNativeTurn(conversation: Conversation, turn: AgentTurn | null): boolean {
   return conversation.archivedAt === null && conversation.settledAt === null && turn?.status === "failed"
@@ -22,7 +22,7 @@ export function matchesFailedNativeTurn(conversation: Conversation, turn: AgentT
 export function resumeAccountIdentity(account: NativeUsageAccount): string | null {
   return account.credentialFingerprint ?? account.identityKey ?? null;
 }
-export type ResetQuota = { kind: "unknown" } | { kind: "available" } | { kind: "exhausted"; resetsAt: string };
+type ResetQuota = { kind: "unknown" } | { kind: "available" } | { kind: "exhausted"; resetsAt: string };
 export function resetQuota(account: UsageAccount, model: string, now = Date.now(), alias: string | null = null): ResetQuota {
   const updatedAt = Date.parse(account.updatedAt ?? "");
   if (account.status !== "ready" || !Number.isFinite(updatedAt) || updatedAt > now || now - updatedAt > 180_000) return { kind: "unknown" };

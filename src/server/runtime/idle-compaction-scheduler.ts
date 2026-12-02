@@ -31,7 +31,7 @@ export interface IdleCompactionSchedulerDependencies {
   onFailure?(conversationId: string, error: unknown): void;
 }
 
-export interface IdleCompactionScheduler {
+interface IdleCompactionScheduler {
   start(): void;
   stop(): void;
   sweep(): number;

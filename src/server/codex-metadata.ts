@@ -12,12 +12,12 @@ type JsonObject = Record<string, unknown>;
 
 export const CODEX_METADATA_MAX_FRAME_BYTES = CODEX_CONTROL_MAX_FRAME_BYTES;
 
-export interface CodexMetadata {
+interface CodexMetadata {
   models?: ProviderModel[];
   rateLimits?: ProviderRateLimit[];
 }
 
-export interface CodexMetadataDependencies {
+interface CodexMetadataDependencies {
   terminateProcessTree?: ProcessTreeTerminator;
   signal?: AbortSignal;
 }

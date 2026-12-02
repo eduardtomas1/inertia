@@ -20,7 +20,6 @@ import { defaultSelectionForProject } from "./defaultConversationSelection";
 
 export {
   clearPendingMultiSpawnLaunchId,
-  MULTI_SPAWN_PENDING_LAUNCH_STORAGE_KEY,
   readPendingMultiSpawnLaunchId,
   writePendingMultiSpawnLaunchId,
 } from "./duoPendingLaunch";
@@ -41,20 +40,20 @@ const MAX_TITLE_LENGTH = 120;
 const MAX_ROUTE_ID_LENGTH = 512;
 const MAX_REASONING_LENGTH = 64;
 
-export interface MultiSpawnRouteReference {
+interface MultiSpawnRouteReference {
   harnessId: string;
   backendProfileId: string;
   modelId: string;
   reasoningEffort: string | null;
 }
 
-export interface MultiSpawnPresetSide {
+interface MultiSpawnPresetSide {
   title: string;
   route: MultiSpawnRouteReference;
   accessMode: AccessMode;
 }
 
-export interface MultiSpawnPreset {
+interface MultiSpawnPreset {
   version: 2;
   sides: [MultiSpawnPresetSide, MultiSpawnPresetSide];
   comparison: MultiSpawnPresetSide | null;
@@ -484,7 +483,7 @@ export type MultiSpawnDraftField =
   | `title-${0 | 1 | 2}`
   | `project-${0 | 1 | 2}`;
 
-export interface MultiSpawnDraftIssue {
+interface MultiSpawnDraftIssue {
   field: MultiSpawnDraftField;
   message: string;
 }

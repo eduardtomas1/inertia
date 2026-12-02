@@ -43,7 +43,7 @@ export function resolveWindowTheme(theme: WindowThemePreference, systemDark: boo
   return theme === "system" ? (systemDark ? "dark" : "light") : theme;
 }
 
-export function windowTitleBarOverlay(theme: ResolvedWindowTheme, platform: NodeJS.Platform): TitleBarOverlayOptions {
+function windowTitleBarOverlay(theme: ResolvedWindowTheme, platform: NodeJS.Platform): TitleBarOverlayOptions {
   return { color: platform === "linux" ? "#01000000" : "#00000000", symbolColor: WINDOW_TITLE_BAR_SYMBOL[theme], height: WINDOW_HEADER_HEIGHT };
 }
 
@@ -61,7 +61,7 @@ export function windowChromeOptions(
   return { backgroundColor };
 }
 
-export interface ThemedWindow {
+interface ThemedWindow {
   setBackgroundColor(backgroundColor: string): void;
   setTitleBarOverlay(options: TitleBarOverlayOptions): void;
 }

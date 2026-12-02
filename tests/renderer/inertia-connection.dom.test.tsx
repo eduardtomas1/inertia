@@ -444,7 +444,7 @@ describe("useInertiaConnection", () => {
     vi.useFakeTimers();
 
     const command = clientCommandSchema.parse({
-      type: "app.refresh",
+      type: "database.storage.get",
       requestId: "11111111-1111-4111-8111-111111111111",
     });
     let timeoutError: unknown;
@@ -664,7 +664,7 @@ describe("useInertiaConnection", () => {
 
     const probeRequestId = "44444444-4444-4444-8444-444444444444";
     const probe = hook.result.current.sendCommand(clientCommandSchema.parse({
-      type: "app.refresh",
+      type: "database.storage.get",
       requestId: probeRequestId,
     }));
     expect(socket.send).toHaveBeenCalledTimes(2);

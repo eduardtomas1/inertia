@@ -9,7 +9,7 @@ export interface SubagentDisclosureRow {
   canStop: boolean;
 }
 
-export interface SubagentDisclosureStats {
+interface SubagentDisclosureStats {
   total: number;
   active: number;
   completed: number;
@@ -186,7 +186,7 @@ export function subagentStatusLabel(trace: SubagentTrace): string {
     : normalized;
 }
 
-export function subagentTraceDetail(trace: SubagentTrace): string | null {
+function subagentTraceDetail(trace: SubagentTrace): string | null {
   return isLiveSubagentTrace(trace)
     ? trace.progress ?? trace.description ?? trace.result
     : trace.result ?? trace.progress ?? trace.description;

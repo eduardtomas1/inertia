@@ -33,7 +33,7 @@ const SKILL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/u;
 const NATIVE_GOAL_REFRESH_WARNING =
   "Codex native goal could not be refreshed. Showing saved goal data; local goals and skills remain available.";
 
-export interface NativeGoalRuntime {
+interface NativeGoalRuntime {
   withNativeGoalMutation?<T>(
     conversationId: string,
     operation: () => Promise<T>,
@@ -187,8 +187,6 @@ function assertRecoverableGoalBudget(
     );
   }
 }
-
-export { parseCodexGoal };
 
 export class AgentWorkflowController {
   private readonly skills = new Map<string, PrivateSkillCapability>();
@@ -1039,10 +1037,6 @@ export class AgentWorkflowController {
     if (this.skillRouteKey(conversation, cwd) !== expectedRouteKey) {
       throw new RuntimeRequestError("The provider route changed while skills were refreshing.");
     }
-  }
-
-  async resolveSkills(conversationId: string, content: string): Promise<ProviderSkillInput[]> {
-    return (await this.resolveTurnSkills(conversationId, content)).inputs;
   }
 
   async resolveTurnSkills(

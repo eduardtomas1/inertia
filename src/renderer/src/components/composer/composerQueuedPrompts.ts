@@ -14,9 +14,6 @@ import {
   composerMediaQueueKey,
 } from "./composerQueuedMediaOwnership";
 
-export { composerMediaQueueKey } from "./composerQueuedMediaOwnership";
-
-export const MAX_COMPOSER_QUEUED_PROMPTS = 3;
 export const QUEUED_PROMPTS_CHANGED_EVENT = "inertia:queued-prompts-changed";
 
 const QUEUE_STORAGE_VERSION = "v2";
@@ -231,71 +228,6 @@ export function readComposerQueue(
     return prompts;
   } catch {
     return [];
-  }
-}
-
-export function composerQueueHasCapacity(_conversationId: string): boolean {
-  return false;
-}
-
-/**
- * Legacy local queue storage is read/delete-only in Phase 5 (Decision 4.5).
- * New drafts must go through the durable runtime queue; never write to localStorage.
- */
-export function enqueueComposerPrompt(
-  _conversationId: string,
-  _content: string,
-  _attachments: readonly ChatAttachment[] = [],
-): boolean {
-  return false;
-}
-
-/**
- * Records, before the send crosses the runtime boundary, that a dispatch of
- * this prompt is in flight. The prompt stays visible, but automatic sending
- * skips it until the outcome is known: a renderer that reloads or crashes
- * mid-send, or an ambiguous delivery, cannot turn into a duplicate turn.
- * Returns false when nothing was recorded, in which case no send may start.
- */
-export function markComposerQueuedPromptDispatched(
-  conversationId: string,
-  promptId: string,
-): boolean {
-  return setDispatchedAt(conversationId, promptId, new Date().toISOString());
-}
-
-/** Restores automatic eligibility once the runtime is known not to have accepted the send. */
-export function clearComposerQueuedPromptDispatched(
-  conversationId: string,
-  promptId: string,
-): boolean {
-  return setDispatchedAt(conversationId, promptId, null);
-}
-
-function setDispatchedAt(
-  conversationId: string,
-  promptId: string,
-  dispatchedAt: string | null,
-): boolean {
-  try {
-    const current = readComposerQueue(conversationId);
-    if (!current.some(({ id }) => id === promptId)) return false;
-    storeQueue(
-      conversationId,
-      current.map((prompt) => {
-        if (prompt.id !== promptId) return prompt;
-        const { dispatchedAt: previous, ...rest } = prompt;
-        void previous;
-        return dispatchedAt ? { ...rest, dispatchedAt } : rest;
-      }),
-      true,
-    );
-    // Prove the write landed: a full or blocked storage leaves the prompt
-    // unmarked, and an unmarked prompt must not be sent.
-    const written = readComposerQueue(conversationId).find(({ id }) => id === promptId);
-    return (written?.dispatchedAt ?? null) === dispatchedAt;
-  } catch {
-    return false;
   }
 }
 

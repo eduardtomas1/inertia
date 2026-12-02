@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SnapshotRequest, SnapshotState } from "@shared/snapshots";
 
-export interface SnapshotSettingsState {
+interface SnapshotSettingsState {
   available: boolean;
   state: SnapshotState | null;
   error: string | null;

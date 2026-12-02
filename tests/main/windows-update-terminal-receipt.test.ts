@@ -20,11 +20,9 @@ import {
   appUpdateHandoffTokenDigest,
 } from "../../src/main/app-update-handoff";
 import {
-  createWindowsUpdateTerminalReceipt,
   parseWindowsUpdateOperationClaim,
   parseWindowsUpdateTerminalReceipt,
   retireWindowsUpdateSupervisorArtifacts,
-  serializeWindowsUpdateTerminalReceipt,
   WindowsUpdateTerminalReceiptJournal,
   windowsUpdateSupervisorArtifactPresent,
   windowsUpdateSupervisorExecutableName,
@@ -36,6 +34,10 @@ import {
   windowsUpdateTerminalReceiptName,
   windowsUpdateTerminalReceiptTemporaryName,
 } from "../../src/main/windows-update-terminal-receipt";
+import {
+  createWindowsUpdateTerminalReceipt,
+  serializeWindowsUpdateTerminalReceipt,
+} from "../support/windows-update-terminal-receipt";
 
 const roots: string[] = [];
 const operationId = "11111111-1111-4111-8111-111111111111";

@@ -376,7 +376,7 @@ describe("TurnController terminal truthfulness", () => {
       reasoningEffort: "high",
     });
     const pairedPlans: Parameters<
-      RuntimeStore["createPairedConversations"]
+      RuntimeStore["createDuoConversations"]
     >[1] = [
       {
         projectId: value.projectId,
@@ -403,10 +403,11 @@ describe("TurnController terminal truthfulness", () => {
         },
       },
     ];
-    const conversations = value.store.createPairedConversations(
+    const conversations = value.store.createDuoConversations(
       launchId,
       pairedPlans,
-    );
+      null,
+    ).sides;
 
     expect(() => value.controller.queuePair(launchId, [
       { conversationId: conversations[0].id, content: "First paired side." },

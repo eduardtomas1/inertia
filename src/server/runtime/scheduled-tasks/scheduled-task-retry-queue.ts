@@ -1,20 +1,20 @@
 const INITIAL_RETRY_DELAY_MS = 500;
 const MAX_RETRY_DELAY_MS = 60_000;
-export const MAX_SETTLEMENT_RETRY_ATTEMPTS = 8;
+const MAX_SETTLEMENT_RETRY_ATTEMPTS = 8;
 
-export function exponentialBackoffMs(attempt: number): number {
+function exponentialBackoffMs(attempt: number): number {
   const step = Math.max(0, Math.min(20, attempt - 1));
   return Math.min(MAX_RETRY_DELAY_MS, INITIAL_RETRY_DELAY_MS * (2 ** step));
 }
 
-export interface PendingTurnBinding {
+interface PendingTurnBinding {
   runId: string;
   taskId: string;
   turnId: string;
   attempts: number;
 }
 
-export interface PendingTurnSettlement<TTurn extends { id: string; conversationId: string }> {
+interface PendingTurnSettlement<TTurn extends { id: string; conversationId: string }> {
   turn: TTurn;
   taskId: string | null;
   conversationId: string;
@@ -31,14 +31,6 @@ export class ScheduledTaskRetryQueue<TTurn extends { id: string; conversationId:
   private bootAttempts = 0;
   private bootCutoff: Date | null = null;
   private disposed = false;
-
-  get pendingBindingCount(): number {
-    return this.pendingBindings.size;
-  }
-
-  get pendingSettlementCount(): number {
-    return this.pendingSettlements.size;
-  }
 
   recordBindingFailure(
     runId: string,

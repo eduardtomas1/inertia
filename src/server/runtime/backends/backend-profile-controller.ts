@@ -97,7 +97,6 @@ import {
 export {
   BackendProfileControllerError,
   type BackendCredentialBroker,
-  type BackendProfileControllerOptions,
 } from "./backend-profile-types";
 
 const PROBE_BATCH_BUDGET_MS = 180_000;
@@ -259,13 +258,6 @@ export class BackendProfileController {
     const stored = this.store.saveModelBackendProfile(profile);
     this.runtime.publishProfile(stored.profile);
     return this.runtime.detailView(stored);
-  }
-
-  async updateProfile(
-    profileId: string,
-    updateInput: unknown,
-  ): Promise<ModelBackendProfileDetail> {
-    return (await this.updateProfileWithOutcome(profileId, updateInput)).profile;
   }
 
   async updateProfileWithOutcome(

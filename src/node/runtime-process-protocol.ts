@@ -22,7 +22,7 @@ import {
 } from "./runtime-attachment-protocol";
 import { parseRuntimeCredentialRequest, parseRuntimeCredentialResult,
   type RuntimeCredentialRequest, type RuntimeCredentialResult } from "./runtime-credential-protocol";
-export type { RuntimeCredentialOperation, RuntimeCredentialFailureCode, RuntimeCredentialResult } from "./runtime-credential-protocol";
+export type { RuntimeCredentialOperation, RuntimeCredentialResult } from "./runtime-credential-protocol";
 import {
   claudeCompatibleBackendProfileSchema,
   type ClaudeCompatibleBackendProfile,

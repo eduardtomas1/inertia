@@ -19,7 +19,7 @@ export interface TailscaleServeMapping {
   funnel: boolean;
 }
 
-export interface TailscaleServeStatus {
+interface TailscaleServeStatus {
   mappings: TailscaleServeMapping[];
 }
 

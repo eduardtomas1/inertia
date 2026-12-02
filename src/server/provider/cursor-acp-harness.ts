@@ -89,10 +89,7 @@ import {
 } from "./cursor-acp-extensions";
 import {
   askCursorPermission,
-  cursorOneShotPermissionOption,
   cursorPermission,
-  cursorPermissionDisplayIsSafe,
-  isCursorFileMutationKind,
   MAX_PENDING_CURSOR_INTERACTIONS,
   type PendingCursorApproval,
 } from "./cursor-acp-permissions";
@@ -107,16 +104,6 @@ import {
 } from "./provider-natural-close";
 import { ACP_WATCHER_PLAN_DECLINED, ACP_WATCHER_QUESTION_DECLINED, acpFileMutation, acpReadOnlyWatcher } from "./acp-watcher";
 import { clipCodeUnits } from "../../shared/code-units";
-export { findCursorAdvertisedConfigValue } from "./cursor-acp-session";
-
-export {
-  cursorOneShotPermissionOption,
-  cursorPermissionDisplayIsSafe,
-  isCursorFileMutationKind,
-  parseCursorGenerateImageNotification,
-  parseCursorQuestionRequest,
-  parseCursorTaskNotification,
-};
 
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
@@ -165,7 +152,7 @@ export const CURSOR_ACP_CAPABILITIES = {
 interface PendingInput { resolve: (answers: Record<string, string[]>) => void; settled: boolean }
 interface CursorContextUsage { usedTokens: number | null; maxTokens: number | null }
 
-export interface CursorAcpHarnessOptions {
+interface CursorAcpHarnessOptions {
   /** Test seam for the owned ACP process-tree lifecycle. */
   terminateProcessTree?: ProcessTreeTerminator;
   /** Test seam for the run-owned host-tool server lifecycle. */
@@ -1123,7 +1110,7 @@ function cursorPlanSteps(
   }));
 }
 
-export async function withCursorRpcDeadline<T>(
+async function withCursorRpcDeadline<T>(
   request: Promise<T>, timeoutMs: number, method: string, onTimeout: () => void,
 ): Promise<T> {
   let timer: NodeJS.Timeout | undefined;

@@ -48,13 +48,13 @@ const VALIDATION_OUTPUT_MAX_BYTES = 64 * 1024;
 const VALIDATION_TIMEOUT_MS = 15_000;
 const TAR_TIMEOUT_MS = 60_000;
 
-export interface ManagedAntigravityExecutable {
+interface ManagedAntigravityExecutable {
   readonly executablePath: string;
   readonly version: string;
   readonly releaseId: string;
 }
 
-export interface InstallManagedAntigravityOptions {
+interface InstallManagedAntigravityOptions {
   dataDirectory: string;
   asset: AntigravityCliReleaseAsset;
   fetch?: typeof fetch;
@@ -66,12 +66,12 @@ export interface InstallManagedAntigravityOptions {
   validateExecutable?: (executablePath: string, expectedVersion: string) => Promise<void>;
 }
 
-export interface ManagedAntigravityUpdateProgress {
+interface ManagedAntigravityUpdateProgress {
   output: string | null;
   outputTruncated: boolean;
 }
 
-export interface ManagedAntigravityUpdateResult
+interface ManagedAntigravityUpdateResult
   extends ManagedAntigravityUpdateProgress {
   status: "succeeded" | "failed" | "cancelled" | "timed-out";
   exitCode: number | null;
@@ -80,7 +80,7 @@ export interface ManagedAntigravityUpdateResult
   cleanupConfirmed: boolean;
 }
 
-export interface ManagedAntigravityUpdateOptions {
+interface ManagedAntigravityUpdateOptions {
   dataDirectory: string;
   expectedExecutable: string;
   beforeVersion?: string | null;

@@ -216,7 +216,7 @@ function recordFollowUpMessage(
   }
 }
 
-export const STEER_DELIVERY_NOT_CONFIRMED_TITLE = "Steer delivery not confirmed";
+const STEER_DELIVERY_NOT_CONFIRMED_TITLE = "Steer delivery not confirmed";
 
 /**
  * A follow-up the provider accepted but never read is not its run's input:

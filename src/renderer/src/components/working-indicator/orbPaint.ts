@@ -6,8 +6,8 @@ const DARK_BASE: Rgb = [24, 24, 28];
 const WHITE: Rgb = [255, 255, 255];
 const BLACK: Rgb = [0, 0, 0];
 
-export const SMALL_ORB_CONTRAST_LIFT = 0.35;
-export const SMALL_ORB_MAX_SIZE = 24;
+const SMALL_ORB_CONTRAST_LIFT = 0.35;
+const SMALL_ORB_MAX_SIZE = 24;
 
 function mix(a: Rgb, b: Rgb, t: number): Rgb {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -50,7 +50,7 @@ export function parseCssRgb(value: string | null | undefined): Rgb | null {
   return [rgb[0]!, rgb[1]!, rgb[2]!];
 }
 
-export const ORB_BLEED_RATIO = 0.35;
+const ORB_BLEED_RATIO = 0.35;
 
 export interface OrbGlow {
   context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -73,7 +73,7 @@ export function orbGlowStyle(rgb: Rgb, dark: boolean, size: number): { rgb: Rgb;
   return { rgb: mix(rgb, BLACK, 0.08), sigma: size * (small ? 0.045 : 0.055), alpha: small ? 0.4 : 0.55 };
 }
 
-export const ORB_INK_STEPS = 128;
+const ORB_INK_STEPS = 128;
 
 function rgbStyle(rgb: Rgb): string {
   return `rgb(${Math.round(rgb[0])},${Math.round(rgb[1])},${Math.round(rgb[2])})`;

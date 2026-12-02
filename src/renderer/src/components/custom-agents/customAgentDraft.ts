@@ -19,9 +19,9 @@ import {
 } from "@shared/custom-agents";
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
 
-export type CustomAgentField = "name" | "handle" | "description" | "blocks" | "skills";
+type CustomAgentField = "name" | "handle" | "description" | "blocks" | "skills";
 
-export interface CustomAgentValidation {
+interface CustomAgentValidation {
   agent: CustomAgentDraft | null;
   field: CustomAgentField | null;
   message: string | null;

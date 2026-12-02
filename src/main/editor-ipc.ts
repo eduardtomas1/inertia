@@ -15,7 +15,7 @@ import {
 import type { EditorLauncher } from "./editor-launcher.js";
 import { openDesktopLink, type DesktopLinkShell } from "./external-link-open.js";
 
-export interface EditorIpcOptions {
+interface EditorIpcOptions {
   channel: string;
   assertTrusted: (
     event: IpcMainInvokeEvent,
@@ -105,23 +105,6 @@ async function launchResolvedPreferredEditor(
     ...(position.column !== undefined ? { column: position.column } : {}),
   });
   return true;
-}
-
-export async function tryOpenLinkInPreferredEditor(
-  launcher: EditorLauncher,
-  runtime: EditorRuntimeBridge | null,
-  filePath: string,
-  position: EditorPosition,
-  conversationId?: string,
-): Promise<boolean> {
-  if (!runtime) return false;
-  let context: RuntimeEditorContextResult;
-  try {
-    context = await runtime.editorContext(filePath, conversationId);
-  } catch {
-    return false;
-  }
-  return await launchResolvedPreferredEditor(launcher, context, position);
 }
 
 export async function openAuthorizedDesktopLink(

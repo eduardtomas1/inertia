@@ -21,7 +21,7 @@ const STREAM_CHUNK_BYTES = 64 * 1024;
 const WINDOWS = process.platform === "win32";
 const LINUX = process.platform === "linux";
 
-export interface PinnedExportPublishInput {
+interface PinnedExportPublishInput {
   readonly canonicalAncestor: string;
   readonly dev: string;
   readonly ino: string;

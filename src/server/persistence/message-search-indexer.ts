@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import { assistantCitationsToPlainText } from "../../shared/assistant-citations";
 import { cachedStatement } from "./statement-cache";
 
-export const MESSAGE_SEARCH_INDEXED_MESSAGE_MAX_BYTES = 256 * 1_024;
+const MESSAGE_SEARCH_INDEXED_MESSAGE_MAX_BYTES = 256 * 1_024;
 const BATCH_ROWS = 64;
 const MERGE_PAGES = 32;
 

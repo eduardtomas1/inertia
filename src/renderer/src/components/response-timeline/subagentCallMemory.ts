@@ -1,4 +1,4 @@
-export interface SubagentCallMemoryEntry {
+interface SubagentCallMemoryEntry {
   expanded: boolean;
   live: boolean;
 }

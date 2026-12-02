@@ -18,7 +18,7 @@ export interface ProviderTerminalResumeLaunch {
   installationUse?: ProviderInstallationUseTransfer;
 }
 
-export interface ProviderTerminalResumeAuthority {
+interface ProviderTerminalResumeAuthority {
   reserve(conversationId: string): boolean;
   reserveAtCheckout(
     reservationId: string,

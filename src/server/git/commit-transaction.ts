@@ -38,7 +38,7 @@ export interface CommitLockIdentity {
   birthtimeNs: bigint;
 }
 
-export type CommitReservationKind = "index";
+type CommitReservationKind = "index";
 
 export interface OwnedCommitTransactionJournal {
   content: Buffer;
@@ -291,7 +291,7 @@ export async function removeOwnedCommitTransactionJournalAlias(
   await syncDirectory(aliasPath);
 }
 
-export function isPrivateIndexStagePath(
+function isPrivateIndexStagePath(
   indexPath: string,
   candidate: string,
 ): boolean {
@@ -372,7 +372,7 @@ export function reservationBytes(
   return Buffer.from(`inertia-reviewed-commit:${kind}:${token}\n`, "utf8");
 }
 
-export function acquireCommitReservationSync(
+function acquireCommitReservationSync(
   lockPath: string,
   token: string,
   kind: CommitReservationKind,

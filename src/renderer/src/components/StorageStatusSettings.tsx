@@ -19,7 +19,7 @@ export function formatHealthBytes(bytes: number | null): string {
   return bytes === null ? "unavailable" : formatBytes(bytes);
 }
 
-export function compactionStateLabel(state: DatabaseCompactionState | undefined): string {
+function compactionStateLabel(state: DatabaseCompactionState | undefined): string {
   switch (state) {
     case "backing-up":
       return "Backing up…";

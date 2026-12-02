@@ -36,7 +36,7 @@ export interface AgentBrowserRunIdentity {
   turnId: string;
 }
 
-export type AgentBrowserActionKind =
+type AgentBrowserActionKind =
   | "navigate"
   | "click"
   | "type"
@@ -83,7 +83,7 @@ export type AgentBrowserViewportRequest =
   | { preset: AgentBrowserViewportPreset }
   | { width: number; height: number };
 
-export interface AgentBrowserImage {
+interface AgentBrowserImage {
   mimeType: "image/png";
   data: string;
   width: number;
@@ -254,7 +254,7 @@ export const AGENT_BROWSER_FAILURE_CODES = [
   "unavailable",
 ] as const;
 
-export type AgentBrowserFailureCode = (typeof AGENT_BROWSER_FAILURE_CODES)[number];
+type AgentBrowserFailureCode = (typeof AGENT_BROWSER_FAILURE_CODES)[number];
 
 export const AGENT_BROWSER_TAB_ID_PATTERN =
   "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$";
@@ -335,7 +335,7 @@ function heldModifiers(value: unknown): { modifiers?: AgentBrowserModifier[] } |
   return modifiers.length > 0 ? { modifiers } : {};
 }
 
-export function safeAgentBrowserWaitPath(value: unknown): value is string {
+function safeAgentBrowserWaitPath(value: unknown): value is string {
   return safeCommandText(value, MAX_AGENT_BROWSER_WAIT_TEXT_CHARS) && WAIT_PATH.test(value);
 }
 

@@ -11,12 +11,12 @@ const UNRESOLVED_SHIM_REASON =
 const MISSING_NODE_REASON =
   "Claude Code was found as an npm command shim, but no Node.js runtime was found to run it";
 
-export interface ClaudeLaunchTarget {
+interface ClaudeLaunchTarget {
   command: string;
   scriptPrefix: string[];
 }
 
-export type ClaudeLaunchResolution =
+type ClaudeLaunchResolution =
   | { ok: true; target: ClaudeLaunchTarget }
   | { ok: false; reason: string };
 
@@ -45,7 +45,7 @@ const nodeFileSystem: ClaudeLaunchFileSystem = {
   },
 };
 
-export function isWindowsCommandShim(
+function isWindowsCommandShim(
   executable: string,
   platform: NodeJS.Platform = process.platform,
 ): boolean {

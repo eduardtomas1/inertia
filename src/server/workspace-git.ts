@@ -33,7 +33,7 @@ import {
   WORKSPACE_GIT_DISCOVERY_BOUNDS,
 } from "./workspace-git-discovery-policy";
 
-export const WORKSPACE_GIT_DEFAULT_LIMITS = Object.freeze({
+const WORKSPACE_GIT_DEFAULT_LIMITS = Object.freeze({
   maxDepth: 4,
   maxDirectories: 256,
   maxRepositories: 16,
@@ -41,7 +41,7 @@ export const WORKSPACE_GIT_DEFAULT_LIMITS = Object.freeze({
   maxIssues: 20,
 });
 
-export interface WorkspaceGitDiscoveryLimits {
+interface WorkspaceGitDiscoveryLimits {
   maxDepth: number;
   maxDirectories: number;
   maxRepositories: number;
@@ -62,13 +62,13 @@ export interface WorkspaceGitDiscoveryOptions
   ) => void;
 }
 
-export interface ResolvedWorkspaceRepositoryIdentity {
+interface ResolvedWorkspaceRepositoryIdentity {
   root: string;
   secureRoot?: SecureFileRootCapability;
   metadataMarkerIdentity: string;
 }
 
-export interface ResolvedWorkspaceRepository
+interface ResolvedWorkspaceRepository
   extends ResolvedWorkspaceRepositoryIdentity {
   status: GitRepositoryStatus;
 }

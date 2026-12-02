@@ -19,12 +19,11 @@ import {
   type SplitPaneOwner,
 } from "../utils/splitLayout";
 
-export type PinnedSplitOwner = typeof PINNED_SPLIT_OWNERS[number];
+type PinnedSplitOwner = typeof PINNED_SPLIT_OWNERS[number];
 type PinnedConversationIds = Record<PinnedSplitOwner, string | null>;
 type PinnedConversations = Record<PinnedSplitOwner, Conversation | null>;
 
-export const EXTRA_SPLIT_STORAGE_KEY = "inertia:layout:split-extra-conversations:v1";
-const LEGACY_SPLIT_PERCENT_STORAGE_KEY = "inertia:layout:conversation-split-percent:v1";
+const EXTRA_SPLIT_STORAGE_KEY = "inertia:layout:split-extra-conversations:v1";
 
 function storedId(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value : null;
@@ -76,9 +75,6 @@ export function useSplitPanes({
   const [ids, setIds] = useState(() => readPinnedIds(layoutStorage));
   const [storedLayout, setStoredLayout] = useState(() =>
     readSplitLayout(layoutStorage) ?? PRIMARY_SPLIT_LAYOUT);
-  const [legacyRatio] = useState(() => Number.parseFloat(
-    layoutStorage.getItem(LEGACY_SPLIT_PERCENT_STORAGE_KEY) ?? "",
-  ));
   const splitSelectionTransitionsRef = useRef(0);
   const pinned = useMemo(() => resolvePinned(snapshot, ids), [ids, snapshot]);
   const visibleKey = PINNED_SPLIT_OWNERS.filter((owner) => {
@@ -90,8 +86,8 @@ export function useSplitPanes({
     [visibleKey],
   );
   const layout = useMemo(
-    () => reconcileSplitLayout(storedLayout, ["primary", ...visibleOwners], legacyRatio),
-    [legacyRatio, storedLayout, visibleOwners],
+    () => reconcileSplitLayout(storedLayout, ["primary", ...visibleOwners]),
+    [storedLayout, visibleOwners],
   );
   const layoutRef = useRef(layout);
   const visibleIdsKey = visibleOwners.map((owner) => pinned[owner]?.id).join(" ");
@@ -181,9 +177,6 @@ export function useSplitPanes({
   return {
     splitConversationId: ids.secondary,
     splitConversation: pinned.secondary,
-    splitConversationDetached: Boolean(
-      pinned.secondary && detachedConversationIds.has(pinned.secondary.id),
-    ),
     pinned,
     visibleOwners,
     extraPanes,

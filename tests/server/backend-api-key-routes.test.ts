@@ -209,7 +209,7 @@ async function enabledProfile(
   await controller.reconcileCredentialRevision(created.id, "generation:one");
   probeCompatibility.mockImplementation(async (request) => successfulProbe(request, time.now()));
   await controller.probe(created.id);
-  await controller.updateProfile(created.id, { enabled: true });
+  await updateProfile(controller, created.id, { enabled: true });
   probeCompatibility.mockReset();
   return store.modelBackendProfile(created.id).profile;
 }
@@ -428,7 +428,7 @@ describe("API key presets", () => {
     }));
     expect(openai.baseUrl).toBe("https://responses.example.test/v1");
 
-    const updated = await controller.updateProfile(anthropic.id, {
+    const updated = await updateProfile(controller, anthropic.id, {
       baseUrl: "https://gateway.example.test/v1",
     });
     expect(updated.baseUrl).toBe("https://gateway.example.test");
@@ -448,9 +448,9 @@ describe("API key presets", () => {
     await expect(controller.createProfile(anthropicDraft({ displayName: "  " })))
       .rejects.toThrow("Enter a name for this backend.");
     const created = await controller.createProfile(anthropicDraft());
-    await expect(controller.updateProfile(created.id, { authenticationMode: "none" }))
+    await expect(updateProfile(controller, created.id, { authenticationMode: "none" }))
       .rejects.toThrow("Claude-compatible backends need an API key or bearer token.");
-    await expect(controller.updateProfile(created.id, { models: [] }))
+    await expect(updateProfile(controller, created.id, { models: [] }))
       .rejects.toThrow("Add at least one model.");
   });
 });
@@ -463,7 +463,7 @@ describe("profile edits and key rotation", () => {
     const profile = await enabledProfile(controller, store, time);
     store.saveModelBackendDefault(null, modelSelectionForBackendProfile(profile, "beta"));
 
-    const renamed = await controller.updateProfile(profile.id, {
+    const renamed = await updateProfile(controller, profile.id, {
       displayName: "Renamed gateway",
       models: [...profile.models, {
         id: "gamma",
@@ -495,7 +495,7 @@ describe("profile edits and key rotation", () => {
     const profile = await enabledProfile(controller, store, time);
     store.saveModelBackendDefault(null, modelSelectionForBackendProfile(profile, "beta"));
 
-    const updated = await controller.updateProfile(profile.id, {
+    const updated = await updateProfile(controller, profile.id, {
       models: profile.models.filter(({ id }) => id === "alpha"),
     });
 
@@ -516,7 +516,7 @@ describe("profile edits and key rotation", () => {
     const controller = await BackendProfileController.create({ store, credentials: credentialBroker(), now: time.now });
     const profile = await enabledProfile(controller, store, time);
 
-    const privateNetwork = await controller.updateProfile(profile.id, { allowPrivateNetwork: true });
+    const privateNetwork = await updateProfile(controller, profile.id, { allowPrivateNetwork: true });
     expect(privateNetwork).toMatchObject({
       configurationRevision: profile.configurationRevision + 1,
       enabled: false,
@@ -524,11 +524,11 @@ describe("profile edits and key rotation", () => {
     });
     expect(store.modelBackendProfile(profile.id).probeResults).toEqual([]);
 
-    const moved = await controller.updateProfile(profile.id, { baseUrl: "https://moved.example.test" });
+    const moved = await updateProfile(controller, profile.id, { baseUrl: "https://moved.example.test" });
     expect(moved.configurationRevision).toBe(profile.configurationRevision + 2);
-    const sameAddress = await controller.updateProfile(profile.id, { baseUrl: "https://moved.example.test/v1/" });
+    const sameAddress = await updateProfile(controller, profile.id, { baseUrl: "https://moved.example.test/v1/" });
     expect(sameAddress.configurationRevision).toBe(profile.configurationRevision + 2);
-    const bearer = await controller.updateProfile(profile.id, { authenticationMode: "bearer-token" });
+    const bearer = await updateProfile(controller, profile.id, { authenticationMode: "bearer-token" });
     expect(bearer.configurationRevision).toBe(profile.configurationRevision + 3);
   });
 
@@ -538,13 +538,13 @@ describe("profile edits and key rotation", () => {
     const preset = await controller.createProfile({ preset: "anthropic-api-key" });
     const custom = await controller.createProfile(anthropicDraft());
 
-    await expect(controller.updateProfile(preset.id, { preset: "custom" }))
+    await expect(updateProfile(controller, preset.id, { preset: "custom" }))
       .rejects.toThrow("The backend type cannot be changed. Add a new backend instead.");
-    await expect(controller.updateProfile(custom.id, { preset: "anthropic-api-key" }))
+    await expect(updateProfile(controller, custom.id, { preset: "anthropic-api-key" }))
       .rejects.toThrow("The backend type cannot be changed. Add a new backend instead.");
-    await expect(controller.updateProfile(preset.id, { baseUrl: "https://elsewhere.example.test" }))
+    await expect(updateProfile(controller, preset.id, { baseUrl: "https://elsewhere.example.test" }))
       .rejects.toThrow("always connects to https://api.anthropic.com");
-    await expect(controller.updateProfile(preset.id, { preset: "anthropic-api-key", displayName: "Work key" }))
+    await expect(updateProfile(controller, preset.id, { preset: "anthropic-api-key", displayName: "Work key" }))
       .resolves.toMatchObject({ displayName: "Work key", preset: "anthropic-api-key" });
   });
 
@@ -592,7 +592,7 @@ describe("profile edits and key rotation", () => {
     const controller = await BackendProfileController.create({ store, credentials });
     const created = await controller.createProfile(anthropicDraft());
 
-    await expect(controller.updateProfile(created.id, { baseUrl: "https://moved.example.test" }))
+    await expect(updateProfile(controller, created.id, { baseUrl: "https://moved.example.test" }))
       .rejects.toThrow("The saved key could not be removed, so the connection was not changed.");
     expect(store.modelBackendProfile(created.id).profile.baseUrl).toBe("https://gateway.example.test");
   });
@@ -795,8 +795,8 @@ describe("probing every model", () => {
 
     await controller.probe(official.id);
     await controller.probe(gateway.id, ["alpha"]);
-    await controller.updateProfile(official.id, { enabled: true });
-    await controller.updateProfile(gateway.id, { enabled: true });
+    await updateProfile(controller, official.id, { enabled: true });
+    await updateProfile(controller, gateway.id, { enabled: true });
 
     expect(controller.detail(official.id).models[0]?.compatibility).toMatchObject({
       state: "verified",
@@ -894,7 +894,7 @@ describe("automatic renewal at send time", () => {
     const time = clock();
     const controller = await BackendProfileController.create({ store, credentials: credentialBroker(), now: time.now });
     const profile = await enabledProfile(controller, store, time);
-    await controller.updateProfile(profile.id, {
+    await updateProfile(controller, profile.id, {
       models: [...profile.models, {
         id: "gamma",
         displayName: "Model gamma",
@@ -1074,7 +1074,7 @@ describe("prompt cache length", () => {
     expect(launch.harnessConfiguration).toEqual({ kind: "claude-messages", promptCacheTtl: "1h" });
     expect(launch.environment).not.toHaveProperty("CLAUDE_CODE_PROMPT_CACHE_TTL");
 
-    const shortened = await controller.updateProfile(created.id, { promptCacheTtl: "5m" });
+    const shortened = await updateProfile(controller, created.id, { promptCacheTtl: "5m" });
     expect(shortened).toMatchObject({ promptCacheTtl: "5m", enabled: true, configurationRevision: enabled.configurationRevision });
     expect((await launchFor(controller, store.modelBackendProfile(created.id).profile)).harnessConfiguration)
       .toEqual({ kind: "claude-messages", promptCacheTtl: "5m" });
@@ -1096,7 +1096,7 @@ describe("prompt cache length", () => {
     const created = await controller.createProfile(privateGateway("1h"));
     expect(created.promptCacheTtl).toBe("1h");
 
-    const moved = await controller.updateProfile(created.id, {
+    const moved = await updateProfile(controller, created.id, {
       harnessId: "codex-app-server",
       protocol: "openai-responses",
       authenticationMode: "bearer-token",
@@ -1105,7 +1105,7 @@ describe("prompt cache length", () => {
     expect(moved).not.toHaveProperty("promptCacheTtl");
     expect(store.modelBackendProfile(created.id).profile).not.toHaveProperty("promptCacheTtl");
 
-    await controller.updateProfile(created.id, {
+    await updateProfile(controller, created.id, {
       harnessId: "claude-agent-sdk",
       protocol: "anthropic-messages",
       authenticationMode: "api-key",
@@ -1113,7 +1113,7 @@ describe("prompt cache length", () => {
     await controller.reconcileCredentialRevision(created.id, "generation:one");
     probeCompatibility.mockImplementation(async (request) => successfulProbe(request, time.now()));
     await controller.probe(created.id);
-    await controller.updateProfile(created.id, { enabled: true });
+    await updateProfile(controller, created.id, { enabled: true });
     const back = store.modelBackendProfile(created.id).profile;
     expect(back).not.toHaveProperty("promptCacheTtl");
     expect(await launchFor(controller, back)).not.toHaveProperty("harnessConfiguration");
@@ -1123,9 +1123,9 @@ describe("prompt cache length", () => {
     const store = await runtimeStore();
     const controller = await BackendProfileController.create({ store, credentials: credentialBroker() });
     const created = await controller.createProfile({ preset: "anthropic-api-key", promptCacheTtl: "1h" });
-    const renamed = await controller.updateProfile(created.id, { displayName: "Long cache" });
+    const renamed = await updateProfile(controller, created.id, { displayName: "Long cache" });
     expect(renamed.promptCacheTtl).toBe("1h");
-    const cleared = await controller.updateProfile(created.id, { promptCacheTtl: null });
+    const cleared = await updateProfile(controller, created.id, { promptCacheTtl: null });
     expect(cleared).not.toHaveProperty("promptCacheTtl");
     expect(store.modelBackendProfile(created.id).profile).not.toHaveProperty("promptCacheTtl");
   });
@@ -1149,9 +1149,9 @@ describe("prompt cache length", () => {
     const launch = await launchFor(controller, store.modelBackendProfile(kimi.id).profile);
     expect(launch).not.toHaveProperty("harnessConfiguration");
     expect(store.modelBackendProfile(kimi.id).profile.promptCacheTtl).toBe("1h");
-    await controller.updateProfile(kimi.id, { enabled: false });
+    await updateProfile(controller, kimi.id, { enabled: false });
     expect(store.modelBackendProfile(kimi.id).profile).not.toHaveProperty("promptCacheTtl");
-    await expect(controller.updateProfile(kimi.id, { promptCacheTtl: "1h" })).rejects.toThrow();
+    await expect(updateProfile(controller, kimi.id, { promptCacheTtl: "1h" })).rejects.toThrow();
   });
 
   it("refuses a cache length on an OpenAI key", async () => {
@@ -1160,8 +1160,16 @@ describe("prompt cache length", () => {
     await expect(controller.createProfile({ preset: "openai-api-key", promptCacheTtl: "1h" }))
       .rejects.toThrow("Prompt cache length can be set only on Claude Agent SDK backends that use Anthropic Messages.");
     const created = await controller.createProfile({ preset: "openai-api-key" });
-    await expect(controller.updateProfile(created.id, { promptCacheTtl: "1h" })).rejects.toThrow();
+    await expect(updateProfile(controller, created.id, { promptCacheTtl: "1h" })).rejects.toThrow();
     expect(store.modelBackendProfile(created.id).profile).not.toHaveProperty("promptCacheTtl");
-    await expect(controller.updateProfile(created.id, { promptCacheTtl: null })).resolves.not.toHaveProperty("promptCacheTtl");
+    await expect(updateProfile(controller, created.id, { promptCacheTtl: null })).resolves.not.toHaveProperty("promptCacheTtl");
   });
 });
+
+async function updateProfile(
+  controller: import("../../src/server/runtime/backends/backend-profile-controller").BackendProfileController,
+  profileId: string,
+  updateInput: unknown,
+) {
+  return (await controller.updateProfileWithOutcome(profileId, updateInput)).profile;
+}

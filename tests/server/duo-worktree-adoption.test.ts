@@ -20,10 +20,8 @@ import {
   type ConversationCommandDependencies,
 } from "../../src/server/runtime/commands/conversation-commands";
 import { DuoLaunchCoordinator } from "../../src/server/runtime/duo/duo-launch-coordinator";
-import {
-  TurnController,
-  type TurnProviderRuntime,
-} from "../../src/server/runtime/turns/turn-controller";
+import { TurnController } from "../../src/server/runtime/turns/turn-controller";
+import type { TurnProviderRuntime } from "../../src/server/runtime/turns/turn-controller-types";
 import { resolveNativeModelRoute } from "./model-route-fixture";
 
 const temporaryDirectories: string[] = [];

@@ -37,7 +37,7 @@ import { isReadOnlyWriteActivity } from "./turn-read-only-watcher";
 import { reportsReplacedSession } from "./turn-fresh-session-fallback";
 import { persistActiveTurnConversationSession } from "./turn-session-persistence";
 
-export interface TurnProviderEventProjectorOptions {
+interface TurnProviderEventProjectorOptions {
   store: RuntimeStore;
   hooks: TurnControllerHooks;
   agentPlans: Map<string, AgentPlan>;

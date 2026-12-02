@@ -23,7 +23,7 @@ function normalizedEditorText(value: string): string {
   return value.replace(/\r\n?/gu, "\n");
 }
 
-export function serializeEditorText(
+function serializeEditorText(
   source: string,
   edited: string,
 ): string {

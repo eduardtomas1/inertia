@@ -7,7 +7,7 @@ import { isReopenClosedTabChord, reopenClosedPanelTab, type ConversationPresence
 const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"]';
 const NO_DETACHED_CHATS: ReadonlySet<string> = new Set();
 
-export async function readConversationPresence(
+async function readConversationPresence(
   request: (command: CommandWithoutId) => Promise<ServerEvent>,
   conversationId: string,
 ): Promise<ConversationPresence> {

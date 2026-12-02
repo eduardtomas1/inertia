@@ -23,25 +23,25 @@ export const GROK_PLAN_CAPTURED_RESPONSE = {
 
 export const GROK_QUESTION_CANCELLED_RESPONSE = { outcome: "cancelled" } as const;
 
-export interface GrokQuestion {
+interface GrokQuestion {
   question: string;
   options: Array<{ label: string; description: string }>;
   multiSelect: boolean;
 }
 
-export interface GrokQuestionRequest {
+interface GrokQuestionRequest {
   sessionId: string;
   toolCallId: string;
   questions: GrokQuestion[];
 }
 
-export interface GrokExitPlanRequest {
+interface GrokExitPlanRequest {
   sessionId: string;
   toolCallId: string;
   plan: string | null;
 }
 
-export interface GrokQuestionResponse {
+interface GrokQuestionResponse {
   outcome: "accepted";
   answers: Record<string, string[]>;
   annotations?: Record<string, { notes: string }>;

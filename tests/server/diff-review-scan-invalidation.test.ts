@@ -18,11 +18,8 @@ import {
   inspectDiffSelection,
 } from "../../src/server/git";
 import { repositoryMetadataMarkerIdentity } from "../../src/server/git/paths";
-import {
-  gitScanCoordinator,
-  validatedGitScanIdentity,
-  type GitScanExecution,
-} from "../../src/server/git/scan-coordinator";
+import { gitScanCoordinator, validatedGitScanIdentity } from "../../src/server/git/scan-coordinator";
+import type { GitScanExecution } from "../../src/server/git/scan-contracts";
 import {
   createDiffReviewCommandHandler,
   type DiffReviewCommandDependencies,

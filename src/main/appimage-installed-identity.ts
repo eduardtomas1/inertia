@@ -46,7 +46,7 @@ interface TransactionPaths {
   nextJournal: string;
 }
 
-export interface RecoverAppImageUpdateOptions {
+interface RecoverAppImageUpdateOptions {
   channel: InertiaReleaseChannel;
   activePath: string;
 }
@@ -58,7 +58,7 @@ export interface AppImageHandoffRecoveryExpectation {
   readonly phases: readonly ("staged" | "ownership-committed")[];
 }
 
-export interface AppImageHandoffRecoveryReceipt {
+interface AppImageHandoffRecoveryReceipt {
   readonly activePath: string;
   readonly operationId: string;
   readonly artifactDigest: string;
@@ -67,14 +67,14 @@ export interface AppImageHandoffRecoveryReceipt {
   readonly activeCandidateRolledBack: boolean;
 }
 
-export interface PrepareAppImageUpdateOptions {
+interface PrepareAppImageUpdateOptions {
   channel: InertiaReleaseChannel;
   activePath: string;
   downloadedPath: string;
   operationId: string;
 }
 
-export interface AppImageCandidateIdentity {
+interface AppImageCandidateIdentity {
   readonly artifactDigest: string;
   readonly executableIdentityDigest: string;
 }

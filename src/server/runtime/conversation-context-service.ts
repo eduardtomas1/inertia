@@ -13,7 +13,7 @@ import type {
   ConversationContextSelection,
 } from "./conversation-context-request-coordinator";
 
-export interface ConversationContextPacketCreationRequest {
+interface ConversationContextPacketCreationRequest {
   sourceConversationId: string;
   targetConversationId: string;
   sourceMessageIds?: readonly string[];
@@ -21,7 +21,7 @@ export interface ConversationContextPacketCreationRequest {
   acknowledgedWorkspaceDifference: boolean;
 }
 
-export interface ConversationContextAuthorizationVerifier {
+interface ConversationContextAuthorizationVerifier {
   /**
    * The host owns the receipt and its verification. Implementations should use
    * one-shot process-local objects (for example a WeakSet), never IPC strings.

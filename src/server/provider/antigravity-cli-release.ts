@@ -19,7 +19,7 @@ export interface AntigravityCliReleaseAsset {
   readonly format: "tar.gz" | "executable";
 }
 
-export interface FetchLatestAntigravityReleaseOptions {
+interface FetchLatestAntigravityReleaseOptions {
   fetch?: typeof fetch;
   platform?: NodeJS.Platform;
   arch?: string;

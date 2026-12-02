@@ -7,11 +7,7 @@ import { createCursorAcpHarness } from "./cursor-acp-harness";
 import { createGrokAcpHarness } from "./grok-acp-harness";
 import { createKimiAcpHarness } from "./kimi-acp-harness";
 import { createOpenCodeSdkHarness } from "./opencode-sdk-harness";
-import {
-  productionProviderCapabilityManifests,
-  providerCapabilityManifest,
-  type ProviderCapabilityManifest,
-} from "./capability-manifest";
+import { productionProviderCapabilityManifests } from "./capability-manifest";
 import type {
   AgentHarness,
   AgentHarnessCapabilities,
@@ -126,20 +122,6 @@ export class AgentHarnessRegistry {
     return this.harnesses
       .filter((harness) => providerId === undefined || harness.providerId === providerId)
       .map((harness) => harness.capabilities);
-  }
-
-  capabilityManifests(
-    providerId?: ProviderId,
-  ): readonly ProviderCapabilityManifest[] {
-    return this.harnesses.flatMap((harness) => {
-      if (providerId !== undefined && harness.providerId !== providerId) {
-        return [];
-      }
-      const manifest = providerCapabilityManifest(harness.id);
-      return manifest && manifest.providerId === harness.providerId
-        ? [manifest]
-        : [];
-    });
   }
 
   list(providerId?: ProviderId): readonly AgentHarness[] {

@@ -56,7 +56,7 @@ import {
   type RuntimeCommandHandler,
 } from "./command-router";
 
-export interface TerminalProviderResumeRejectionDiagnostic {
+interface TerminalProviderResumeRejectionDiagnostic {
   phase: "preflight" | "authority" | "post-launch";
   reason:
     | "provider-running"

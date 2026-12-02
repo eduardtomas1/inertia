@@ -28,7 +28,7 @@ export interface ProviderCommandRunIdentity {
   cwd: string;
 }
 
-export interface ProviderCommandCatalogDependencies {
+interface ProviderCommandCatalogDependencies {
   installationAuthority: Pick<
     ProviderManagerInstallationAuthority,
     "acquire" | "operationIdentity" | "release" | "quarantineUnconfirmedCleanup"

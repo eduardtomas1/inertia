@@ -26,7 +26,7 @@ export const TASK_DETAIL_MENU_IDS: Record<TaskDetailMenu, string> = {
   more: "task-more-menu",
 };
 
-export interface TaskDetailProps {
+interface TaskDetailProps {
   todo: Todo;
   now: number;
   leaving: boolean;

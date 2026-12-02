@@ -31,7 +31,6 @@ import {
   type DarwinGuardianIdentity,
   readDarwinGuardianEscapeesAsync,
 } from "../node/runtime-owned-process-darwin-orphans.js";
-export { readDarwinProcessIdentity } from "../node/runtime-owned-processes.js";
 
 type Kill = (pid: number, signal?: NodeJS.Signals | number) => true;
 const PROCESS_GROUP_DRAIN_POLL_MS = 20;
@@ -39,7 +38,7 @@ const PROCESS_GROUP_DRAIN_POLLS = 50;
 const RUNTIME_OWNED_JOURNAL_SETTLE_POLL_MS = 10;
 const RUNTIME_OWNED_JOURNAL_SETTLE_BUDGET_MS = 100;
 
-export interface RuntimeOwnedProcessRecoveryOptions {
+interface RuntimeOwnedProcessRecoveryOptions {
   readonly deadlineAt: number;
   readonly platform?: NodeJS.Platform;
   readonly kill?: Kill;

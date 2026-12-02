@@ -27,7 +27,7 @@ const IMPORT_KILL_GRACE_MS = 3_000;
 const MAX_ACTIVE_IMPORTS = 2;
 const MAX_PENDING_IMPORTS = 16;
 
-export interface AttachmentImportUtilityRunnerOptions {
+interface AttachmentImportUtilityRunnerOptions {
   spawn(cwd: string): UtilityProcess;
   timeoutMs?: number;
   killGraceMs?: number;

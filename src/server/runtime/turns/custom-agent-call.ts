@@ -15,7 +15,7 @@ import type { HiddenProviderInstruction } from "./request-context";
 
 export const CUSTOM_AGENT_INSTRUCTION_LABEL = "inertia-custom-agent";
 
-export type CustomAgentCallRejection = "missing" | "too-large" | "goal";
+type CustomAgentCallRejection = "missing" | "too-large" | "goal";
 
 export class CustomAgentCallError extends RuntimeRequestError {
   constructor(readonly reason: CustomAgentCallRejection, message: string) {
@@ -24,13 +24,13 @@ export class CustomAgentCallError extends RuntimeRequestError {
   }
 }
 
-export interface CustomAgentCall {
+interface CustomAgentCall {
   attribution: CustomAgentCallAttribution;
   instructionBlock: HiddenProviderInstruction;
   providerInput: { customAgent: ProviderCustomAgentInput };
 }
 
-export interface ResolveCustomAgentCallInput {
+interface ResolveCustomAgentCallInput {
   calledAgent: { agentId: string };
   store: Pick<RuntimeStore, "customAgents">;
   providerId: ProviderId;

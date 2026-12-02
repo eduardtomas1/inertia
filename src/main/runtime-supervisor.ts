@@ -50,11 +50,7 @@ import type {
   RuntimeSupervisorOptions, RuntimeSupervisorPhase, RuntimeSupervisorSnapshot,
   RuntimeSupervisorTimer,
 } from "./runtime-supervisor-types.js";
-export type { RuntimeAttachmentBroker } from "./runtime-attachment-broker.js";
-export type { RuntimeCredentialBroker, RuntimeSecureFileBroker,
-  RuntimeSupervisorOptions, RuntimeSupervisorPhase, RuntimeSupervisorSnapshot }
-  from "./runtime-supervisor-types.js";
-export { runtimeRestartDelayMs } from "./runtime-supervisor-values.js";
+export type { RuntimeSupervisorSnapshot } from "./runtime-supervisor-types.js";
 type PrivateConnectPromptRequest = Extract<PrivateConnectRuntimeRequest,
   { type: "prompt.send" }>;
 export class RuntimeSupervisor {

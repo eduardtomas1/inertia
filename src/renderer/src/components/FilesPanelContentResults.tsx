@@ -16,7 +16,7 @@ import { contentSnippetParts } from "../utils/filePreviewSelection";
 import { workspaceParentPath, workspacePathName } from "../utils/workspaceTree";
 import { LoadingMark } from "./ui";
 
-export interface FilesPanelContentResultsProps {
+interface FilesPanelContentResultsProps {
   query: string;
   matches: readonly WorkspaceContentMatch[];
   busy: boolean;
@@ -27,7 +27,7 @@ export interface FilesPanelContentResultsProps {
 
 export type FileSearchMode = "names" | "contents";
 
-export interface ContentSearchState {
+interface ContentSearchState {
   matches: WorkspaceContentMatch[] | null;
   truncated: boolean;
   error: string | null;
@@ -40,7 +40,7 @@ const EMPTY_CONTENT_SEARCH: ContentSearchState = {
 };
 
 const CONTENT_SEARCH_DEBOUNCE_MS = 300;
-export const CONTENT_SEARCH_REPLACED = "Another search replaced this one. Edit the text to search again.";
+const CONTENT_SEARCH_REPLACED = "Another search replaced this one. Edit the text to search again.";
 
 /**
  * Debounced content search. Only the newest query may publish results; a
@@ -134,7 +134,7 @@ function matchKey(match: WorkspaceContentMatch): string {
   return `${match.projectPath}\0${match.line}`;
 }
 
-export function FilesPanelContentResults({
+function FilesPanelContentResults({
   query,
   matches,
   busy,
@@ -231,7 +231,7 @@ export function contentMatchCountLabel(count: number): string {
   return `${count} ${count === 1 ? "match" : "matches"}`;
 }
 
-export interface FilesContentResultsViewProps {
+interface FilesContentResultsViewProps {
   query: string;
   state: ContentSearchState;
   selectedPath: string | null;

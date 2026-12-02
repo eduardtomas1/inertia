@@ -23,11 +23,11 @@ import {
   resolveHarnessBackendCompatibility,
 } from "./model-routing";
 
-export const CLAUDE_BACKEND_PROFILE_SCHEMA_VERSION = 1 as const;
+const CLAUDE_BACKEND_PROFILE_SCHEMA_VERSION = 1 as const;
 export const NATIVE_ANTHROPIC_PROFILE_ID = "builtin:anthropic";
 export const KIMI_CLAUDE_BUILTIN_PROFILE_ID = "builtin:kimi-code";
 export const KIMI_CODING_BASE_URL = "https://api.kimi.com/coding/";
-export const KIMI_CLAUDE_ENDPOINT_IDENTITY = "kimi-code:anthropic-messages-v1";
+const KIMI_CLAUDE_ENDPOINT_IDENTITY = "kimi-code:anthropic-messages-v1";
 
 export const CLAUDE_INTERNAL_TIER_IDS = [
   "fable",
@@ -38,7 +38,7 @@ export const CLAUDE_INTERNAL_TIER_IDS = [
 
 export type ClaudeInternalTierId = (typeof CLAUDE_INTERNAL_TIER_IDS)[number];
 
-export const CLAUDE_EFFORT_LEVELS = [
+const CLAUDE_EFFORT_LEVELS = [
   "auto",
   "low",
   "medium",
@@ -47,7 +47,7 @@ export const CLAUDE_EFFORT_LEVELS = [
   "max",
 ] as const;
 
-export type ClaudeEffortLevel = (typeof CLAUDE_EFFORT_LEVELS)[number];
+type ClaudeEffortLevel = (typeof CLAUDE_EFFORT_LEVELS)[number];
 
 export const KIMI_CODING_MODEL_IDS = [
   "k3",
@@ -56,10 +56,10 @@ export const KIMI_CODING_MODEL_IDS = [
   "kimi-for-coding-highspeed",
 ] as const;
 
-export type KimiCodingModelId = (typeof KIMI_CODING_MODEL_IDS)[number];
-export type ClaudeBackendPreset = "anthropic" | "kimi-code" | "custom";
+type KimiCodingModelId = (typeof KIMI_CODING_MODEL_IDS)[number];
+type ClaudeBackendPreset = "anthropic" | "kimi-code" | "custom";
 
-export interface ClaudeSimpleModelRouting {
+interface ClaudeSimpleModelRouting {
   mode: "simple";
 }
 
@@ -78,7 +78,7 @@ export type ClaudeModelRouting =
  * override. Keep that absence explicit so a profile cannot imply that a
  * separately selected model is being used.
  */
-export interface ClaudeCompactionModelUnavailable {
+interface ClaudeCompactionModelUnavailable {
   state: "unavailable";
   modelId: null;
   provenance: "harness";
@@ -90,7 +90,7 @@ export interface ClaudeCompactionModelUnavailable {
  * environment keys could override credentials, hooks, executable lookup, or
  * unrelated harness policy and therefore do not belong in a profile.
  */
-export interface ClaudeBackendRuntimeOptions {
+interface ClaudeBackendRuntimeOptions {
   enableToolSearch: boolean;
   alwaysEnableEffort: boolean;
   enableThirdPartyStreamWatchdog: boolean;
@@ -120,14 +120,14 @@ export interface ClaudeCompatibleBackendProfile extends ModelBackendProfile {
   capabilityOverrides: readonly ModelCapability[];
 }
 
-export interface ResolvedClaudeModelRouting {
+interface ResolvedClaudeModelRouting {
   primaryModelId: string;
   tierModels: Readonly<Record<ClaudeInternalTierId, string>>;
   subagentModelId: string;
   compactionModel: ClaudeCompactionModelUnavailable;
 }
 
-export interface KimiCodingModelDefinition {
+interface KimiCodingModelDefinition {
   id: KimiCodingModelId;
   displayName: string;
   supportedContextWindows: readonly number[];
@@ -434,7 +434,7 @@ const IDENTITY_EFFORT_MAPPING = Object.freeze({
   max: "max",
 } satisfies Record<ClaudeEffortLevel, ClaudeEffortLevel>);
 
-export const KIMI_EFFORT_LEVEL_MAPPING = Object.freeze({
+const KIMI_EFFORT_LEVEL_MAPPING = Object.freeze({
   auto: "high",
   low: "low",
   medium: "high",
@@ -569,7 +569,7 @@ export function claudeHarnessBackendCompatibility(
   return resolveHarnessBackendCompatibility(harnessId, safeProfile, evidence);
 }
 
-export interface CreateKimiClaudeBackendProfileInput {
+interface CreateKimiClaudeBackendProfileInput {
   id: string;
   displayName?: string;
   secretReference: string;
@@ -632,7 +632,7 @@ export function builtInKimiClaudeBackendProfile(
   });
 }
 
-export interface CreateKimiClaudeModelSelectionInput {
+interface CreateKimiClaudeModelSelectionInput {
   profile: ClaudeCompatibleBackendProfile;
   modelId?: KimiCodingModelId;
   reasoningEffort?: ClaudeEffortLevel | null;
@@ -708,7 +708,7 @@ export function validateKimiClaudeModelSelection(
   return selection;
 }
 
-export interface CreateCustomClaudeBackendProfileInput {
+interface CreateCustomClaudeBackendProfileInput {
   id: string;
   displayName: string;
   baseUrl: string;

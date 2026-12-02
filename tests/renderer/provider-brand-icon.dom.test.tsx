@@ -1,23 +1,34 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import type { ProviderId } from "../../src/shared/contracts";
 import { ProviderBrandIcon } from "../../src/renderer/src/components/ProviderBrandIcon";
-import {
-  providerIconDefinition,
-  supportedProviderIconDefinitions,
-} from "../../src/renderer/src/utils/providerIcons";
+import { providerIconDefinition } from "../../src/renderer/src/utils/providerIcons";
+
+const SUPPORTED_PROVIDER_IDS = Object.keys({
+  codex: true,
+  claude: true,
+  cursor: true,
+  kimi: true,
+  opencode: true,
+  antigravity: true,
+  grok: true,
+  pi: true,
+} satisfies Record<ProviderId, true>) as ProviderId[];
 
 describe("ProviderBrandIcon", () => {
   it("bundles every supported provider mark locally", () => {
-    for (const definition of supportedProviderIconDefinitions()) {
-      expect(definition.lightSrc).toMatch(
+    for (const providerId of SUPPORTED_PROVIDER_IDS) {
+      const definition = providerIconDefinition(providerId);
+      expect(definition).not.toBeNull();
+      expect(definition!.lightSrc).toMatch(
         /^(?:data:image\/svg\+xml|.*\.svg(?:\?|$))/u,
       );
-      expect(definition.lightSrc).not.toMatch(/^https?:/u);
-      if (definition.darkSrc) {
-        expect(definition.darkSrc).not.toMatch(/^https?:/u);
+      expect(definition!.lightSrc).not.toMatch(/^https?:/u);
+      if (definition!.darkSrc) {
+        expect(definition!.darkSrc).not.toMatch(/^https?:/u);
       }
-      expect(providerIconDefinition(definition.providerId)).toBe(definition);
+      expect(definition!.providerId).toBe(providerId);
     }
   });
 

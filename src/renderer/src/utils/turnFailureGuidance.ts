@@ -1,6 +1,6 @@
 import { INTERFACE_LOCALE } from "../lib/locale";
 
-export type TurnFailureKind = "billing" | "authentication" | "rate-limited" | "model-not-found";
+type TurnFailureKind = "billing" | "authentication" | "rate-limited" | "model-not-found";
 
 const FAILURE_KINDS: ReadonlySet<string> = new Set([
   "billing",
@@ -9,7 +9,7 @@ const FAILURE_KINDS: ReadonlySet<string> = new Set([
   "model-not-found",
 ]);
 
-export interface TurnFailure {
+interface TurnFailure {
   kind: TurnFailureKind;
   resetsAt: string | null;
 }

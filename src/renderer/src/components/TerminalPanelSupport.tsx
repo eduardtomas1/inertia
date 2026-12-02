@@ -68,7 +68,6 @@ export function providerTerminalExitPresentation(
 
 export { MAX_PERSISTED_TERMINAL_TABS };
 export {
-  liveTerminalIdsForHandoff,
   markTerminalPanelMounted,
   newTerminalTab,
   persistTerminalTabs,
@@ -145,7 +144,7 @@ export function isCurrentTerminalPanelOwner(
   return terminalPanelOwners.get(storageKey) === owner;
 }
 
-export function nextTerminalTabIndex(tabs: readonly TerminalTab[]): number {
+function nextTerminalTabIndex(tabs: readonly TerminalTab[]): number {
   const used = new Set(tabs.flatMap(({ label }) => {
     const match = /^Terminal (\d+)$/u.exec(label);
     return match ? [Number(match[1]) - 1] : [];

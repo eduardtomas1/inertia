@@ -22,7 +22,7 @@ export const loadHelpSections = (): Promise<unknown> => Promise.all([
   loadDiagnosticsSettings(),
 ]);
 
-export interface HelpSettingsProps extends AppUpdateSettingsProps {
+interface HelpSettingsProps extends AppUpdateSettingsProps {
   disabled: boolean;
   providers: ProviderInfo[];
   projects: Project[];

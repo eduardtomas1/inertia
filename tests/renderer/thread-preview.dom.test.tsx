@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useThreadPreview } from "../../src/renderer/src/components/sidebar/useThreadPreview";
-import { escapeLeavesSettings } from "../../src/renderer/src/hooks/useSettingsMode";
+import { settingsEscapeAction } from "../../src/renderer/src/hooks/useSettingsMode";
 import { nativePreviewSuspended } from "../../src/renderer/src/utils/nativePreviewOverlay";
 import { conversation } from "./composer-fixtures";
 
@@ -66,7 +66,7 @@ describe("delayed thread preview", () => {
     vi.useFakeTimers();
     render(<Preview />);
     const seen: boolean[] = [];
-    const observe = (event: KeyboardEvent): void => { seen.push(escapeLeavesSettings(event)); };
+    const observe = (event: KeyboardEvent): void => { seen.push(settingsEscapeAction(event) === "leave"); };
     window.addEventListener("keydown", observe);
     fireEvent.pointerEnter(screen.getByRole("button", { name: "First" }));
     act(() => { vi.advanceTimersByTime(2000); });

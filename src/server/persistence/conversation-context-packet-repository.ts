@@ -103,7 +103,7 @@ export interface CreateConversationContextPacketInput {
   acknowledgedWorkspaceDifference: boolean;
 }
 
-export type AgentConversationContextRequestStatus =
+type AgentConversationContextRequestStatus =
   | "selection-pending"
   | "completed"
   | "denied"
@@ -112,7 +112,7 @@ export type AgentConversationContextRequestStatus =
   | "interrupted"
   | "failed";
 
-export interface AgentConversationContextRequestRecord {
+interface AgentConversationContextRequestRecord {
   id: string;
   targetConversationId: string;
   targetTurnId: string;

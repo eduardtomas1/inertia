@@ -156,14 +156,13 @@ describe("selected model chip", () => {
       route: route(),
       expanded: true,
       controlsId: "chooser-listbox",
-      ariaHasPopup: "listbox",
       disabled: true,
       onOpen: vi.fn(),
     }));
 
     expect(html).toContain('type="button"');
     expect(html).toContain('class="selected-model-chip is-open"');
-    expect(html).toContain('aria-haspopup="listbox"');
+    expect(html).toContain('aria-haspopup="dialog"');
     expect(html).toContain('aria-controls="chooser-listbox"');
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain("disabled");
@@ -227,7 +226,6 @@ describe("selected model chip", () => {
         return hidden.some((selector) => [...window.document.querySelectorAll(selector)].includes(label));
       };
       expect(narrow(render())).toBe(true);
-      expect(narrow(render(route(), { showSourceGlyph: false }))).toBe(false);
     } finally {
       await window.happyDOM.close();
     }

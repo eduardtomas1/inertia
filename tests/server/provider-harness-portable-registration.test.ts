@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { discoverPortableTests } from "../../scripts/ci/portable-test-manifest.mjs";
 import { createDefaultAgentHarnessRegistry } from "../../src/server/provider/agent-harness-registry";
-import { productionProviderCapabilityManifests } from "../../src/server/provider/capability-manifest";
+import {
+  productionProviderCapabilityManifests,
+  providerCapabilityManifest,
+} from "../../src/server/provider/capability-manifest";
 
 describe("production provider portable-test registration", () => {
   it("keeps exactly one portable conformance owner for every production harness", async () => {
@@ -21,11 +24,12 @@ describe("production provider portable-test registration", () => {
       expect(manifest.files).toContain(path);
     }
 
-    expect(registry.capabilityManifests().map((entry) => [
-      entry.providerId,
-      entry.harnessId,
-      entry.digest,
-    ])).toEqual(productionProviderCapabilityManifests().map((entry) => [
+    expect(registry.list().flatMap((harness) => {
+      const capabilityManifest = providerCapabilityManifest(harness.id);
+      return capabilityManifest && capabilityManifest.providerId === harness.providerId
+        ? [[capabilityManifest.providerId, capabilityManifest.harnessId, capabilityManifest.digest]]
+        : [];
+    })).toEqual(productionProviderCapabilityManifests().map((entry) => [
       entry.providerId,
       entry.harnessId,
       entry.digest,

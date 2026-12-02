@@ -34,7 +34,7 @@ export function captureTranscriptPosition(root: HTMLElement, scroll: HTMLElement
   };
 }
 
-export interface VirtualizedRowSlice {
+interface VirtualizedRowSlice {
   readonly index: number;
   readonly start: number;
   readonly end: number;

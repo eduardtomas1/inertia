@@ -19,7 +19,7 @@ export interface LinuxCgroupContainment {
   readonly cgroupNamespace: string;
 }
 
-export interface LinuxCgroupProbe {
+interface LinuxCgroupProbe {
   readonly procRoot?: string;
   readonly cgroupRoot?: string;
   readonly filesystemType?: (path: string) => number;
@@ -37,7 +37,7 @@ function errorCode(error: unknown): unknown {
     : undefined;
 }
 
-export function validLinuxCgroupPath(value: unknown): value is string {
+function validLinuxCgroupPath(value: unknown): value is string {
   if (
     typeof value !== "string"
     || !value.startsWith("/")

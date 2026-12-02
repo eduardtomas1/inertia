@@ -20,7 +20,7 @@ import type { ProviderInfo } from "../../src/shared/contracts";
 import { RuntimeStore } from "../../src/server/database";
 import { migrateRuntimeDatabase } from "../../src/server/persistence/migrations/runtime-catalog";
 import { inspectProjectIdentity } from "../../src/server/project-identity";
-import type { TurnProviderRuntime } from "../../src/server/runtime/turns/turn-controller";
+import type { TurnProviderRuntime } from "../../src/server/runtime/turns/turn-controller-types";
 import { TurnController } from "../../src/server/runtime/turns/turn-controller";
 import { WorkspacePathAuthority } from "../../src/server/workspace-path-authority";
 import {

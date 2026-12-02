@@ -38,7 +38,7 @@ export interface AntigravityContextUsage {
   maxTokens: number | null;
 }
 
-export interface AntigravityInitializeCapabilities {
+interface AntigravityInitializeCapabilities {
   supportsImages: boolean;
   supportsHttpMcp: boolean;
   supportsLoadSession: boolean;
@@ -47,7 +47,7 @@ export interface AntigravityInitializeCapabilities {
   authMethods: InitializeResponse["authMethods"];
 }
 
-export interface AntigravityInputOption {
+interface AntigravityInputOption {
   id: string;
   label: string;
 }
@@ -287,7 +287,7 @@ export function antigravityRawCommand(
   return undefined;
 }
 
-export function antigravityRawCwd(
+function antigravityRawCwd(
   rawInput: Record<string, unknown> | undefined,
 ): string | undefined {
   if (!rawInput) return undefined;
@@ -298,7 +298,7 @@ export function antigravityRawCwd(
   return undefined;
 }
 
-export function antigravityRawDescription(
+function antigravityRawDescription(
   rawInput: Record<string, unknown> | undefined,
 ): string | undefined {
   if (!rawInput) return undefined;

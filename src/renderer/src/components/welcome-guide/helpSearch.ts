@@ -15,12 +15,12 @@ export interface HelpSearchResult {
   total: number;
 }
 
-export interface HelpSearchGroup {
+interface HelpSearchGroup {
   topic: HelpTopic;
   hits: HelpSearchHit[];
 }
 
-export interface HelpTextPart {
+interface HelpTextPart {
   text: string;
   match: boolean;
 }

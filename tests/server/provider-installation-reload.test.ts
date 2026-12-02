@@ -1,17 +1,8 @@
 // @inertia-test-suite portable
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  AgentHarnessRegistry,
-  ProviderManager,
-  type AgentHarness,
-  type AgentHarnessStartOptions,
-  type ProviderDetection,
-  type ProviderId,
-  type ProviderInstallationEvent,
-  type ProviderRunInput,
-  type ProviderRunResult,
-} from "../../src/server/providers";
+import { AgentHarnessRegistry, ProviderManager, type AgentHarness, type AgentHarnessStartOptions, type ProviderDetection, type ProviderId, type ProviderRunInput, type ProviderRunResult } from "../../src/server/providers";
+import type { ProviderInstallationEvent } from "../../src/server/provider/provider-installation-recovery";
 import { createAgentHarnessEmitter } from "../../src/server/provider/agent-harness";
 import { CODEX_APP_SERVER_HARNESS_CAPABILITIES } from "../../src/server/provider/codex-app-server-harness";
 import { PROVIDER_INFO } from "../../src/server/provider/catalog";

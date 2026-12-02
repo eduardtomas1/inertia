@@ -1,9 +1,9 @@
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
-export const CLAUDE_PROMPT_MAX_QUEUED_MESSAGES = 16;
-export const CLAUDE_PROMPT_MAX_QUEUED_BYTES = 32 * 1024 * 1024;
+const CLAUDE_PROMPT_MAX_QUEUED_MESSAGES = 16;
+const CLAUDE_PROMPT_MAX_QUEUED_BYTES = 32 * 1024 * 1024;
 
-export interface ClaudePromptReservation {
+interface ClaudePromptReservation {
   readonly token: symbol;
 }
 

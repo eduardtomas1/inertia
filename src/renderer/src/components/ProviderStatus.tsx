@@ -5,7 +5,6 @@ import { providerStateLabel, providerVersionLabel, type ProviderSetupAction } fr
 import { LoadingMark } from "./ui";
 
 export { providerSetupAction, providerStateLabel } from "../utils/providerStatus";
-export type { ProviderSetupAction } from "../utils/providerStatus";
 
 export function ProviderStatus({ provider, id }: { provider: ProviderInfo; id?: string }): React.JSX.Element {
   const checking = provider.installState === "checking" || provider.authState === "checking";

@@ -10,7 +10,8 @@ import { currentChatDrag } from "../../src/renderer/src/utils/chatDrag";
 import { WatcherDockHost } from "../../src/renderer/src/components/watcher/WatcherDockHost";
 import { WatcherContext } from "../../src/renderer/src/components/watcher/watcherContext";
 import { loadWatcherDock } from "../../src/renderer/src/components/watcher/watcherLoaders";
-import { RuntimeDetailSubscriptions, type RuntimeDetailSubscriptionOwner } from "../../src/renderer/src/utils/runtimeSequencing";
+import type { RuntimeDetailSubscriptionOwner } from "../../src/shared/runtime-detail-subscriptions";
+import { RuntimeDetailSubscriptions } from "../../src/renderer/src/utils/runtimeSequencing";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import { link as watcherLink, payloadOf, recordingRequest, shell, surfaceModel } from "./watcher-fixtures";
 import {

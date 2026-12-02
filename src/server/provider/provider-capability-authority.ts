@@ -34,7 +34,7 @@ interface ProviderIdentifiedInstallation {
   installationFingerprint: string;
 }
 
-export interface ProviderCapabilityAuthorityOptions {
+interface ProviderCapabilityAuthorityOptions {
   cursorSdkEvidence?(): ProviderProtocolInstallationEvidence | undefined;
   metadataCache: ProviderMetadataCache;
   resolvedExecutable(providerId: ProviderId): string | undefined;

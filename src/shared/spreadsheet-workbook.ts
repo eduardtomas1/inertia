@@ -11,7 +11,7 @@ export interface SpreadsheetWorkbookLimits {
   readonly maxWorkbookCharacters: number;
 }
 
-export interface SpreadsheetPreviewRow {
+interface SpreadsheetPreviewRow {
   readonly rowNumber: number;
   readonly cells: readonly string[];
 }
@@ -28,7 +28,7 @@ export interface SpreadsheetPreviewSheet {
   readonly contentTruncated: boolean;
 }
 
-export interface ReadSpreadsheetWorkbookOptions {
+interface ReadSpreadsheetWorkbookOptions {
   readonly fieldSeparator?: string;
 }
 
@@ -181,7 +181,7 @@ function safeRangeExtent(start: number, end: number): number {
   return Math.min(Number.MAX_SAFE_INTEGER, end - start + 1);
 }
 
-export interface ReadDelimitedSpreadsheetOptions {
+interface ReadDelimitedSpreadsheetOptions {
   readonly sourceTruncated?: boolean;
   readonly sheetName?: string;
 }

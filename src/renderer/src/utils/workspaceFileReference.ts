@@ -64,7 +64,7 @@ export interface WorkspaceFileLocation {
   endColumn?: number;
 }
 
-export interface WorkspaceFileReference {
+interface WorkspaceFileReference {
   path: string;
   location: WorkspaceFileLocation;
 }

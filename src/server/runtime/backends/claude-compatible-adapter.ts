@@ -87,7 +87,7 @@ const SECRET_ENVIRONMENT_KEYS = [
   "ANTHROPIC_AUTH_TOKEN",
 ] as const;
 
-export interface ClaudeCompatibleLaunchConfiguration {
+interface ClaudeCompatibleLaunchConfiguration {
   /**
    * Fresh launch-only object. It is never `process.env` and must not be
    * persisted, logged, or returned to the renderer.
@@ -99,7 +99,7 @@ export interface ClaudeCompatibleLaunchConfiguration {
   releaseSecrets: () => void;
 }
 
-export interface ResolveClaudeCompatibleLaunchInput {
+interface ResolveClaudeCompatibleLaunchInput {
   profile: ClaudeCompatibleBackendProfile;
   baseEnvironment: NodeJS.ProcessEnv;
   selectedModelId?: string | null;
@@ -111,7 +111,7 @@ export interface ResolveClaudeCompatibleLaunchInput {
   secretValue?: string | null;
 }
 
-export interface ClaudeBackendLaunchResolverOptions {
+interface ClaudeBackendLaunchResolverOptions {
   profiles?:
     | readonly ClaudeCompatibleBackendProfile[]
     | (() => readonly ClaudeCompatibleBackendProfile[]);

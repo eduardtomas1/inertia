@@ -1,20 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { detachedChatWindowTitle } from "../src/shared/desktop-window-title";
-import {
-  parseAttachmentPickerMode,
-  parseDetachedChatDraftAcknowledgement,
-  parseDetachedChatDraftHandoff,
-  parseDetachedChatTerminalHandoff,
-  parseDetachedChatWindowOpenRequest,
-  parseDetachedChatWindowRequest,
-  parseMainWindowTarget,
-  parseOpenProjectPathRequest,
-  parsePendingDetachedChatDraft,
-  parsePrivateConnectDeviceUpdateRequest,
-  parsePrivateConnectPairingApprovalRequest,
-  parseTerminalHandoffIds,
-} from "../src/shared/desktop";
+import { parseAttachmentPickerMode, parseDetachedChatDraftAcknowledgement, parseDetachedChatDraftHandoff, parseDetachedChatWindowOpenRequest, parseDetachedChatWindowRequest, parseMainWindowTarget, parseOpenProjectPathRequest, parsePendingDetachedChatDraft, parsePrivateConnectDeviceUpdateRequest, parsePrivateConnectPairingApprovalRequest, parseTerminalHandoffIds } from "../src/shared/desktop";
+import { parseDetachedChatTerminalHandoff } from "../src/shared/terminal-handoff";
 import {
   BACKEND_CREDENTIAL_MASK,
   parseBackendCredentialProfileRequest,

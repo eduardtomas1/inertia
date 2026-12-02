@@ -4,10 +4,8 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  ConversationAttachmentStore,
-  type ConversationAttachmentStoreOperationRunner,
-} from "../../src/node/conversation-attachment-store";
+import { ConversationAttachmentStore } from "../../src/node/conversation-attachment-store";
+import type { ConversationAttachmentStoreOperationRunner } from "../../src/node/conversation-attachment-store-child";
 import { metadataFor } from "../../src/node/conversation-attachment-store-metadata";
 import type { ChatAttachment } from "../../src/shared/contracts";
 

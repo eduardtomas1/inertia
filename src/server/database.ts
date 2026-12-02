@@ -6,7 +6,7 @@ import { RestartContinuationRepository } from "./persistence/restart-continuatio
 import { HtmlRenderRepository } from "./persistence/html-render-repository"; import { SentToUserRepository } from "./persistence/sent-to-user-repository"; import { WatcherLinkRepository } from "./persistence/watcher-link-repository"; import { CodexThreadToolPackRepository } from "./persistence/codex-thread-tool-pack-repository"; import { IdleCompactionCandidateRepository } from "./persistence/idle-compaction-candidate-repository";
 import type { MessageSearchTarget } from "../shared/message-search";
 import { PROVIDER_STOP_NOTICE_TITLE } from "../shared/activity-display";
-import { cliConversationImport, cliSessionOwnership, importedCliConversation, importCliConversation, type CliConversationImportInput, type CliConversationImportRecord, type CliSessionOwnership } from "./persistence/cli-conversation-import";
+import { cliConversationImport, cliSessionOwnership, importCliConversation, type CliConversationImportInput, type CliConversationImportRecord, type CliSessionOwnership } from "./persistence/cli-conversation-import";
 import type { ConversationHistoryRequest } from "../shared/conversation-history";
 import { closeDatabaseAfterBackupCancellation } from "./persistence/database-backup-close";
 import Database from "better-sqlite3";
@@ -41,7 +41,6 @@ import {
 import type { ModelBackendDefault, PersistedModelBackendProfile } from "../shared/backend-profile-settings";
 import type { BackendCompatibilityProbeResult } from "../shared/backend-probe";
 import type { PersistedProviderMetadata } from "./provider/metadata";
-import type { SanitizedTurnExecutionManifest } from "./runtime/turns/request-context";
 import { BackendProfileRepository } from "./persistence/backend-profile-repository";
 import { AgentThreadManagementRepository } from "./persistence/agent-thread-management-repository";
 import { ObservedChildRepository } from "./persistence/observed-child-repository";
@@ -316,7 +315,6 @@ export class RuntimeStore {
   startCompaction(): void { this.compactionManager.start(); }
   databaseStorageStatus(): DatabaseStorageStatus { return this.compactionManager.status(); }
   compactDatabase(): Promise<{ storage: DatabaseStorageStatus; compaction: DatabaseCompactionSummary }> { return this.compactionManager.compactNow(); }
-  runIdleDatabaseCompaction(): Promise<DatabaseCompactionSummary | null> { return this.compactionManager.runIdlePass(); }
   isDatabaseCompacting(): boolean { return this.compactionManager.isCompacting(); }
   isDatabaseVacuuming(): boolean { return this.compactionManager.isHoldingExclusiveWork(); }
   isDatabaseBackingUp(): boolean { return this.backupManager.isBackingUp(); }
@@ -446,17 +444,9 @@ export class RuntimeStore {
   firstUserMessage(conversationId: string, maxChars: number): { id: string; content: string } | null { return this.conversationRepository.firstUserMessage(conversationId, maxChars); }
 
   createConversation(projectId: string, title: string, options: NewConversationOptions = {}): Conversation { return this.conversationRepository.create(projectId, title, options); }
-  importedCliConversation(providerId: "codex" | "claude", sessionId: string): string | null { return importedCliConversation(this.database, providerId, sessionId); }
   importCliConversation(input: CliConversationImportInput): string { return importCliConversation(this.database, this.conversationRepository, this.transcriptRepository, this.turnLedgerRepository, input); }
   cliConversationImport(conversationId: string): CliConversationImportRecord | null { return cliConversationImport(this.database, conversationId); }
   cliSessionOwnership(providerId: "codex" | "claude", sessionId: string): CliSessionOwnership { return cliSessionOwnership(this.database, providerId, sessionId); }
-  createPairedConversations(
-    launchId: string,
-    sides: readonly [DuoConversationPlan, DuoConversationPlan],
-    now = new Date().toISOString(),
-  ): [Conversation, Conversation] {
-    return this.createDuoConversations(launchId, sides, null, now).sides;
-  }
 
   createDuoConversations(
     launchId: string,
@@ -656,13 +646,6 @@ export class RuntimeStore {
     );
   }
 
-  beginPairedLaunchWorktreeRemoval(
-    launchId: string,
-    ordinal: 0 | 1,
-  ): void {
-    this.pairedLaunchRepository.beginWorktreeRemoval(launchId, ordinal);
-  }
-
   recordPairedLaunchBranchCleanupOutcome(
     launchId: string,
     ordinal: 0 | 1,
@@ -754,10 +737,6 @@ export class RuntimeStore {
     now = new Date().toISOString(),
   ): StoredPairedLaunch[] {
     return this.pairedLaunchRepository.recoverInterrupted(now);
-  }
-
-  turnExecutionManifest(turnId: string): SanitizedTurnExecutionManifest | null {
-    return this.turnLedgerRepository.executionManifest(turnId);
   }
 
   agentTurn(turnId: string): AgentTurn {
@@ -1086,8 +1065,6 @@ export class RuntimeStore {
   ): CheckpointSummary {
     return this.executionLedgerRepository.addCheckpoint(input);
   }
-
-  removeUnassociatedCheckpoint(checkpointId: string, conversationId: string): boolean { return this.executionLedgerRepository.removeUnassociatedCheckpoint(checkpointId, conversationId); }
 
   associateCheckpointWithTurn(
     checkpointId: string,

@@ -22,7 +22,7 @@ export interface DetachedChatWindowsController {
   focus: (conversationId: string) => Promise<boolean>;
 }
 
-export interface DockedTerminalRequest {
+interface DockedTerminalRequest {
   dockedTerminalConversationId: string | null;
   consumeDockedTerminal: () => void;
 }

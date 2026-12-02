@@ -1,7 +1,7 @@
 import { isAbsolute, posix, win32 } from "node:path";
 
-export const MAX_SECURE_FILE_BYTES = 2 * 1024 * 1024;
-export const MAX_SECURE_FILE_PATH_BYTES = 4_096;
+const MAX_SECURE_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_SECURE_FILE_PATH_BYTES = 4_096;
 
 export interface SecureFileIdentity {
   dev: string;

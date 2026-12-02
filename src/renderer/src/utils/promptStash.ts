@@ -19,7 +19,7 @@ const MAX_STORED_PROMPT_STASH_BYTES = 256 * 1024;
 const boundedIdentity = /^[A-Za-z][A-Za-z0-9._:-]{0,199}$/u;
 const boundedEntryId = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/u;
 
-export interface PromptStashRoute extends Pick<
+interface PromptStashRoute extends Pick<
   ModelSelection,
   "harnessId" | "backendProfileId" | "modelId" | "reasoningEffort"
 > {
@@ -36,7 +36,7 @@ export interface PromptStashEntry {
   nextDueAt?: string;
 }
 
-export interface PromptStashStorage {
+interface PromptStashStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }

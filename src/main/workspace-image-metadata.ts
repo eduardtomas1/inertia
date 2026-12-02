@@ -9,11 +9,11 @@ const MAX_GIF_SUB_BLOCKS = Math.ceil(
   MAX_WORKSPACE_IMAGE_PREVIEW_BYTES / 255,
 ) + 4_096;
 
-export const MAX_WORKSPACE_IMAGE_WIDTH = 8_192;
-export const MAX_WORKSPACE_IMAGE_HEIGHT = 8_192;
-export const MAX_WORKSPACE_IMAGE_PIXELS = 40_000_000;
-export const MAX_WORKSPACE_IMAGE_FRAMES = 256;
-export const MAX_WORKSPACE_IMAGE_DECODED_PIXELS = 40_000_000;
+const MAX_WORKSPACE_IMAGE_WIDTH = 8_192;
+const MAX_WORKSPACE_IMAGE_HEIGHT = 8_192;
+const MAX_WORKSPACE_IMAGE_PIXELS = 40_000_000;
+const MAX_WORKSPACE_IMAGE_FRAMES = 256;
+const MAX_WORKSPACE_IMAGE_DECODED_PIXELS = 40_000_000;
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const BMP_VALID_DIB_HEADER_SIZES = new Set([12, 40, 52, 56, 64, 108, 124]);
@@ -21,7 +21,7 @@ const BMP_VALID_BITS_PER_PIXEL = new Set([1, 2, 4, 8, 16, 24, 32]);
 const MAX_AVIF_FTYP_BYTES = 4_096;
 const MAX_AVIF_BOX_DEPTH = 8;
 
-export interface WorkspaceImageMetadata {
+interface WorkspaceImageMetadata {
   mimeType:
     | "image/avif"
     | "image/bmp"

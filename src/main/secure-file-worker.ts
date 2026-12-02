@@ -211,8 +211,7 @@ if (parentPort) {
   parentPort.once("message", (event) => {
     const envelope = parseSecureFileWorkerRequest(event.data);
     if (!envelope || envelope.type === "secure-file.result-ack") {
-      process.exit(1);
-      return;
+      return process.exit(1);
     }
     const finish = (result: SecureFileWorkerEvent, exitCode: number): void => {
       parentPort.once("message", (acknowledgement) => {

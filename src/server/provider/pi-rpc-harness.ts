@@ -72,7 +72,7 @@ function isPiCleanSteerRefusal(error: unknown): boolean {
   return error instanceof Error && error.message === "Pi rejected steer.";
 }
 
-export interface PiRpcHarnessOptions {
+interface PiRpcHarnessOptions {
   spawnProcess?: typeof spawn;
   terminateProcessTree?: ProcessTreeTerminator;
   startupTimeoutMs?: number;

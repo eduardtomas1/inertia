@@ -219,8 +219,6 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
   }),
 ];
 
-export const SETTINGS_ROWS: readonly SettingsRowMetadata[] = SETTINGS_SECTION_ROWS.flatMap(({ rows }) => rows);
-
 export function settingsSectionRows(id: SettingsSection): SettingsSectionRows {
   return SETTINGS_SECTION_ROWS.find((entry) => entry.id === id) ?? SETTINGS_SECTION_ROWS[0]!;
 }

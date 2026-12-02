@@ -10,17 +10,17 @@ import { appLabel, CadError } from "../cad/cad-hosts";
 import type { CadService } from "../cad/cad-service";
 import { invalidHostToolArguments } from "./host-tool-argument-errors";
 
-export const CAD_STATUS_TOOL_NAME = "inertia_cad_status";
-export const CAD_SETUP_TOOL_NAME = "inertia_cad_setup";
-export const CAD_SELECTION_TOOL_NAME = "inertia_cad_get_selection";
-export const CAD_QUERY_TOOL_NAME = "inertia_cad_query_objects";
-export const CAD_DOCUMENT_INFO_TOOL_NAME = "inertia_cad_document_info";
-export const CAD_CAPTURE_TOOL_NAME = "inertia_cad_capture_view";
-export const CAD_PREVIEW_TOOL_NAME = "inertia_cad_preview_changes";
-export const CAD_APPLY_TOOL_NAME = "inertia_cad_apply_changes";
-export const CAD_SAVE_COPY_TOOL_NAME = "inertia_cad_save_copy";
-export const CAD_GUIDE_TOOL_NAME = "inertia_cad_guide";
-export const CAD_EXPORT_TOOL_NAME = "inertia_cad_export";
+const CAD_STATUS_TOOL_NAME = "inertia_cad_status";
+const CAD_SETUP_TOOL_NAME = "inertia_cad_setup";
+const CAD_SELECTION_TOOL_NAME = "inertia_cad_get_selection";
+const CAD_QUERY_TOOL_NAME = "inertia_cad_query_objects";
+const CAD_DOCUMENT_INFO_TOOL_NAME = "inertia_cad_document_info";
+const CAD_CAPTURE_TOOL_NAME = "inertia_cad_capture_view";
+const CAD_PREVIEW_TOOL_NAME = "inertia_cad_preview_changes";
+const CAD_APPLY_TOOL_NAME = "inertia_cad_apply_changes";
+const CAD_SAVE_COPY_TOOL_NAME = "inertia_cad_save_copy";
+const CAD_GUIDE_TOOL_NAME = "inertia_cad_guide";
+const CAD_EXPORT_TOOL_NAME = "inertia_cad_export";
 
 const DEFAULT_CAPTURE_SIZE = 1280;
 // Leaves room under the 32 KiB result limit for the allowance field the runtime adds.

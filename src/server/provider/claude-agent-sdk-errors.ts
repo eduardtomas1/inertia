@@ -115,7 +115,7 @@ export function claudeRuntimeFailure(
   };
 }
 
-export function boundedClaudeText(value: string): string {
+function boundedClaudeText(value: string): string {
   return clipCodeUnits(value, MAX_EVENT_TEXT_CHARS);
 }
 

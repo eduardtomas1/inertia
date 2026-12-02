@@ -30,7 +30,7 @@ export function resolveRequiredRuntimeProcessGuardianPath(options: {
   return path;
 }
 
-export interface RuntimeBootstrapRecoveryResult {
+interface RuntimeBootstrapRecoveryResult {
   readonly bootstrapSafety: RuntimeBootstrapSafety;
   readonly modernDarwinRecoveryAuthority:
     ModernDarwinRecoveryAuthorityDescriptor | null;

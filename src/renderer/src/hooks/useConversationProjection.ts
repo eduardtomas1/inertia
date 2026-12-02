@@ -110,7 +110,7 @@ interface FreshHydrationBaseline {
   hydratedInputs: Set<string>;
 }
 
-export interface ConversationProjectionOptions {
+interface ConversationProjectionOptions {
   snapshot: AppSnapshot | null;
   status: ConnectionStatus;
   request: (command: CommandWithoutId) => Promise<ServerEvent>;

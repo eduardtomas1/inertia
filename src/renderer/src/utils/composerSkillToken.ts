@@ -1,4 +1,4 @@
-export interface ComposerSkillTokenInsertion {
+interface ComposerSkillTokenInsertion {
   value: string;
   selectionStart: number;
   selectionEnd: number;

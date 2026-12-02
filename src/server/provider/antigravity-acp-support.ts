@@ -152,7 +152,7 @@ export function antigravityStopFailure(stopReason: string): ProviderRunFailure {
   };
 }
 
-export interface AntigravityRuntimeFailureContext {
+interface AntigravityRuntimeFailureContext {
   child: ChildProcessWithoutNullStreams;
   processError?: Error;
   wireError?: Error;

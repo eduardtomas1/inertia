@@ -6,7 +6,7 @@ import { isAgentTurnTerminalStatus } from "../../shared/turn-lifecycle";
 import { requireTimestamp } from "./codecs";
 import type { CreateMessageOptions } from "./types";
 
-export interface CreateSentToUserMessageInput {
+interface CreateSentToUserMessageInput {
   conversationId: string;
   runId: string;
   turnId: string;

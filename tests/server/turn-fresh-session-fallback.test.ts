@@ -1,4 +1,5 @@
 // @inertia-test-suite portable
+import { readTurnExecutionManifest } from "./helpers/turn-execution-manifest";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { RESTORED_CHAT_HISTORY_LABEL } from "../../src/server/persistence/conversation-context-transport";
@@ -49,7 +50,7 @@ async function establishedChat(providerId: (typeof providers)[number]) {
 }
 
 function restoredLabels(runtime: TurnControllerTestRuntime, turnId: string): string[] {
-  return (runtime.store.turnExecutionManifest(turnId)?.references ?? [])
+  return (readTurnExecutionManifest(runtime.store, turnId)?.references ?? [])
     .map(({ label }) => label)
     .filter((label) => label.startsWith(RESTORED_CHAT_HISTORY_LABEL));
 }

@@ -1,6 +1,5 @@
 export {
   GitError,
-  type GitDiffSelection,
   type GitRepositoryStatus,
   type GitUnifiedDiff,
 } from "./git/types";
@@ -17,27 +16,17 @@ export {
   switchBranch,
 } from "./git/branches";
 export {
-  createWorktree,
   createWorktreeWithOwnershipReceipt,
-  durableWorktreeDirectoryIdentity,
   inspectOwnedWorktreeCleanupState,
-  inspectRegisteredWorktreeOwnership,
   inspectUnacknowledgedWorktreeCreation,
   preflightWorktreeFilesystemIdentity,
   type OwnedWorktreeCreationHooks,
-  type WorktreeFilesystemIdentityDependencies,
   type RegisteredWorktreeIdentity,
   removeOwnedWorktree,
 } from "./git/worktrees";
-export {
-  parseWorktreeFilesystemReceipt,
-  serializeWorktreeFilesystemReceipt,
-  worktreeFilesystemIdentitiesEqual,
-} from "./worktree-filesystem-identity";
 export { commitReviewedChanges } from "./git/commits";
 export { recoverReviewedCommitTransaction } from "./git/commit-recovery";
 export {
-  captureGitCommitReview,
   prepareGitCommitReview,
   renderGitCommitReviewDiff,
   gitCommitReviewFingerprintsEqual,
@@ -61,13 +50,7 @@ export {
   type GitHubPullRequestLookup,
 } from "./git/github-pull-request-status";
 export {
-  inspectGitRemoteRouting,
-  parseGitRemoteWebTarget,
-} from "./git/remote-routing";
-export { cleanupReversalOperations } from "./git/reversal-registry-adapter";
-export {
   inspectDiffSelection,
   revertDiffSelection,
-  type ReversalTestHooks,
   undoDiffSelection,
 } from "./git/reversal";

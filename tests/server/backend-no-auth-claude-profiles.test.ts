@@ -227,7 +227,7 @@ describe("stored Claude-compatible profiles without a key", () => {
       },
     });
 
-    const updated = await controller.updateProfile(PROFILE_ID, { authenticationMode: "api-key" });
+    const updated = await updateProfile(controller, PROFILE_ID, { authenticationMode: "api-key" });
 
     expect(updated).toMatchObject({ authenticationMode: "api-key", enabled: false });
     expect(updated.models[0]?.compatibility.reasonCode).not.toBe("credential-required");
@@ -244,3 +244,11 @@ describe("stored Claude-compatible profiles without a key", () => {
     })).toThrow(CREDENTIAL_MESSAGE);
   });
 });
+
+async function updateProfile(
+  controller: import("../../src/server/runtime/backends/backend-profile-controller").BackendProfileController,
+  profileId: string,
+  updateInput: unknown,
+) {
+  return (await controller.updateProfileWithOutcome(profileId, updateInput)).profile;
+}

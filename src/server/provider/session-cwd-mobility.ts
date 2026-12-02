@@ -11,7 +11,7 @@ import type { AgentHarnessId } from "./agent-harness";
  *   fresh session with the chat's portable history; the session stays usable
  *   in the checkout it belongs to.
  */
-export type SessionCwdMobility = "resume" | "fresh";
+type SessionCwdMobility = "resume" | "fresh";
 
 /** Every harness is listed, so a new harness has to choose; only proven harnesses resume. */
 const SESSION_CWD_MOBILITY: Readonly<Record<AgentHarnessId, SessionCwdMobility>> = {

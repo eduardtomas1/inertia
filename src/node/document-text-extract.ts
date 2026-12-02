@@ -33,7 +33,7 @@ const NOTES_PLACEHOLDERS = new Set(["sldImg", "sldNum", "dt", "hdr", "ftr"]);
 const NOTEBOOK_CELL_KINDS = ["code", "markdown", "raw"] as const;
 const UNSAFE_CONTROL_CHARS = /[\0-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/gu;
 
-export interface ExtractedStructuredDocument {
+interface ExtractedStructuredDocument {
   readonly text: string;
   readonly truncated: boolean;
 }

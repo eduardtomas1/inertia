@@ -6,7 +6,7 @@ import type {
   ProviderId,
 } from "../../shared/contracts";
 
-export interface AuthoritativeRunIdentity {
+interface AuthoritativeRunIdentity {
   conversationId: string;
   runId: string;
   turnId: string;

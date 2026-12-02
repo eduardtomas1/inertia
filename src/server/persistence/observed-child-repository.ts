@@ -5,12 +5,12 @@ import { MAX_OBSERVED_CHILDREN } from "../../shared/observed-child-thread";
 import { subagentTraceFromRow } from "./codecs";
 import type { SubagentTraceRow } from "./rows";
 
-export const MAX_LIVE_NATIVE_CHILD_IDS = 128;
+const MAX_LIVE_NATIVE_CHILD_IDS = 128;
 
 const LIVE_TRACE = `is_live = 1
   AND status NOT IN ('completed', 'failed', 'cancelled', 'interrupted', 'lost')`;
 
-export interface LiveNativeChildren {
+interface LiveNativeChildren {
   conversationId: string;
   turnId: string;
   count: number;
@@ -71,7 +71,7 @@ export function liveNativeChildCount(
  * Reads the bounded trace set an observed-child view is derived from: every
  * trace of one turn, or the newest traces of the conversation, oldest first.
  */
-export function readObservedChildTraces(
+function readObservedChildTraces(
   database: Database.Database,
   query: ObservedChildTraceQuery,
 ): ObservedChildTraceRead {
@@ -100,7 +100,7 @@ export function readObservedChildTraces(
   })();
 }
 
-export function readObservedChildTrace(
+function readObservedChildTrace(
   database: Database.Database,
   traceId: string,
 ): SubagentTrace | null {

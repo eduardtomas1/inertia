@@ -2,7 +2,7 @@ import { appendFile, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
 
-export type StreamingTraceStage =
+type StreamingTraceStage =
   | "provider-delta-received"
   | "delta-accepted-by-channel"
   | "stream-flush-started"

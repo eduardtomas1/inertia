@@ -54,20 +54,20 @@ export const PROVIDER_CAPABILITY_IDS = [
 
 export type ProviderCapabilityId = (typeof PROVIDER_CAPABILITY_IDS)[number];
 
-export type ProviderCapabilitySupport =
+type ProviderCapabilitySupport =
   | "native"
   | "host-exact-turn"
   | "negotiated"
   | "unavailable";
 
-export type ProviderCapabilityFallback =
+type ProviderCapabilityFallback =
   | "none"
   | "host-exact-turn"
   | "reject-until-negotiated"
   | "reject-unsupported-operation"
   | "start-fresh-session";
 
-export interface ProviderCapabilityDeclaration {
+interface ProviderCapabilityDeclaration {
   readonly id: ProviderCapabilityId;
   readonly support: ProviderCapabilitySupport;
   readonly requiresConfiguration: boolean;
@@ -92,7 +92,7 @@ export interface ProviderCapabilityManifest {
   readonly digest: string;
 }
 
-export interface ProviderCapabilityObservation {
+interface ProviderCapabilityObservation {
   readonly negotiated?: Partial<Record<ProviderCapabilityId, boolean>>;
   readonly configured?: readonly ProviderCapabilityId[];
   /**
@@ -115,7 +115,7 @@ export interface ProviderCapabilityAttestationInput {
   readonly observation?: ProviderCapabilityObservation;
 }
 
-export interface AttestedProviderCapability
+interface AttestedProviderCapability
   extends ProviderCapabilityDeclaration {
   readonly installedVersionCompatible: boolean;
   readonly configurationAvailable: boolean;

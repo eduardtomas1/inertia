@@ -383,10 +383,3 @@ export class CliTranscriptParser {
     };
   }
 }
-
-export function parseCliTranscript(source: string, provider: CliProvider, fallbackDate: string, secrets: readonly string[] = []): ParsedCliTranscript {
-  const parser = new CliTranscriptParser(provider, fallbackDate, secrets);
-  const lines = source.split("\n");
-  lines.forEach((line, index) => parser.line(line, index < lines.length - 1));
-  return parser.finish();
-}

@@ -48,7 +48,7 @@ function agentSecretVaultReference(requestId: string): string {
   return agentSecretReference(requestId);
 }
 
-export type CredentialVaultErrorCode =
+type CredentialVaultErrorCode =
   | "invalid-input"
   | "storage-unavailable"
   | "storage-corrupt"
@@ -68,7 +68,7 @@ export class CredentialVaultError extends Error {
   }
 }
 
-export const NO_KEYRING_MESSAGE =
+const NO_KEYRING_MESSAGE =
   "Inertia cannot store keys safely on this system because no keyring is available. "
   + "Install or unlock a Secret Service keyring, such as GNOME Keyring or KWallet, then restart Inertia.";
 
@@ -86,7 +86,7 @@ export interface CredentialVaultPersistence {
   write(value: string): Promise<void>;
 }
 
-export interface FileCredentialVaultPersistenceOptions {
+interface FileCredentialVaultPersistenceOptions {
   platform?: NodeJS.Platform;
   temporaryPrefix?: `.${string}-`;
   validateStage?: (value: string) => boolean | Promise<boolean>;
@@ -815,14 +815,6 @@ export class CredentialVault {
     const secretReference = backendSecretReferenceForProfile(profileId);
     await this.clear(secretReference);
     return await this.state(profileId, secretReference);
-  }
-
-  /**
-   * Removes a tombstone after the owning backend profile has been durably
-   * deleted. Callers must not use this as ordinary credential clearing.
-   */
-  async forgetForProfile(profileId: string): Promise<boolean> {
-    return await this.forget(backendSecretReferenceForProfile(profileId));
   }
 
   async clear(secretReference: string): Promise<boolean> {

@@ -88,16 +88,14 @@ export function LimitRows({
   providerId,
   limits,
   now,
-  className,
 }: {
   providerId: string | null | undefined;
   limits: readonly LimitRowValue[];
   now: number;
-  className?: string;
 }): React.JSX.Element {
   const readings = limitReadings(limits, now);
   return (
-    <ul className={clsx("limit-rows", className)}>
+    <ul className="limit-rows">
       {limits.map((limit, index) => {
         const reading = readings[index]!;
         const title = usageWindowTitle(limit);

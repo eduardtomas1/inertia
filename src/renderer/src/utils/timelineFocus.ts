@@ -1,6 +1,6 @@
 export const TIMELINE_FOCUS_EVENT = "inertia:timeline-focus";
 
-export interface TimelineFocusDetail {
+interface TimelineFocusDetail {
   conversationId: string;
   turnId: string;
 }

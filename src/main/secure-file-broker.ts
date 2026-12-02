@@ -23,7 +23,7 @@ interface SlotWaiter {
   resolve: (acquired: boolean) => void;
 }
 
-export interface SecureFileBrokerOptions {
+interface SecureFileBrokerOptions {
   spawn(parent: string): UtilityProcess;
   retryUnconfirmedShutdown?: boolean;
   timeoutMs?: number;

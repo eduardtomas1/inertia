@@ -17,7 +17,7 @@ import type {
 import { RuntimeRequestError } from "../../runtime-errors";
 import type { RuntimeClientAuthority } from "../runtime-client-authority";
 
-export interface ObservedChildTraceSource {
+interface ObservedChildTraceSource {
   traces(query: ObservedChildTraceQuery): ObservedChildTraceRead;
 }
 
@@ -27,13 +27,13 @@ export interface ObservedChildReadEvent {
   result: ObservedChildReadResult;
 }
 
-export interface ObservedChildCommandDependencies {
+interface ObservedChildCommandDependencies {
   observedChildren: ObservedChildTraceSource;
   activeTurn(conversationId: string): { runId: string; turnId: string } | null;
   send(socket: WebSocket, event: ObservedChildReadEvent): void;
 }
 
-export interface ObservedChildCommandHandler {
+interface ObservedChildCommandHandler {
   (
     socket: WebSocket,
     command: { readonly type: string },

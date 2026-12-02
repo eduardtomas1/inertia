@@ -9,7 +9,7 @@ import {
 } from "../utils/sidebarModel";
 import { TooltipText } from "./TooltipText";
 
-export interface ProviderResumePickerProps {
+interface ProviderResumePickerProps {
   options: readonly ProviderTerminalResumeOption[];
   selectedConversationId: string | null;
   blockedConversationIds?: ReadonlySet<string>;
@@ -53,7 +53,7 @@ function describe(
  * Every token has to match somewhere in the row so that narrowing terms
  * compose ("claude inertia") instead of the later term widening the result set.
  */
-export function filterResumeRows(
+function filterResumeRows(
   rows: readonly ResumeRow[],
   query: string,
 ): readonly ResumeRow[] {

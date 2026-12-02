@@ -14,9 +14,9 @@ export function compactTokenCount(value: number): string {
   }).format(value);
 }
 
-export type UsageDisplaySurface = "hidden" | "circle";
+type UsageDisplaySurface = "hidden" | "circle";
 
-export interface UsageDisplayBehavior {
+interface UsageDisplayBehavior {
   readonly mode: UsageDisplayMode;
   readonly surface: UsageDisplaySurface;
   readonly showCircle: boolean;

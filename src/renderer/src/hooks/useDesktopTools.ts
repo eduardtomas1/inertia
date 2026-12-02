@@ -89,7 +89,7 @@ export interface ComposerAttachmentImportBatch {
   cancel(batchId: string): Promise<void>;
 }
 
-export interface PreparedComposerAttachmentImport {
+interface PreparedComposerAttachmentImport {
   readonly batchId: string;
   readonly attachments: readonly ChatAttachment[];
 }

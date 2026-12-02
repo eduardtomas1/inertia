@@ -16,7 +16,7 @@ export function subagentCurrentStep(trace: SubagentTrace): string | null {
   return trace.steps?.at(-1)?.label ?? trace.activity ?? trace.progress;
 }
 
-export const MAX_UNLINKED_SUBAGENT_ROWS = 8;
+const MAX_UNLINKED_SUBAGENT_ROWS = 8;
 
 /**
  * Providers that start delegated work with a tool call of their own. Their
@@ -25,7 +25,7 @@ export const MAX_UNLINKED_SUBAGENT_ROWS = 8;
  */
 const TOOL_ROW_PROVIDERS: ReadonlySet<string> = new Set(["claude", "opencode"]);
 
-export function subagentTraceHasToolRow(trace: SubagentTrace): boolean {
+function subagentTraceHasToolRow(trace: SubagentTrace): boolean {
   return TOOL_ROW_PROVIDERS.has(trace.providerId);
 }
 

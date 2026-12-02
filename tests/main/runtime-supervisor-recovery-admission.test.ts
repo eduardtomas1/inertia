@@ -5,10 +5,8 @@ import { join, resolve } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  RuntimeSupervisor,
-  type RuntimeAttachmentBroker,
-} from "../../src/main/runtime-supervisor";
+import type { RuntimeAttachmentBroker } from "../../src/main/runtime-attachment-broker";
+import { RuntimeSupervisor } from "../../src/main/runtime-supervisor";
 import { RuntimeCleanupReceiptJournal } from
   "../../src/main/runtime-cleanup-receipts";
 import { prepareModernDarwinBootstrapRecovery } from

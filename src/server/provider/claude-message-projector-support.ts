@@ -24,7 +24,7 @@ export interface ClaudeProjectedFailure {
   activityId?: string;
 }
 
-export type ClaudeCommandLifecycleState =
+type ClaudeCommandLifecycleState =
   | "queued"
   | "started"
   | "completed"

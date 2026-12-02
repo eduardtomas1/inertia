@@ -8,11 +8,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RuntimeStore } from "../../../src/server/database";
 import { PrivateConnectRuntimeGateway } from "../../../src/server/private-connect/runtime-gateway";
 import {
-  normalizePrivateConnectRuntimeGrants,
-  privateConnectRuntimeGrantsFromProjectIds,
   privateConnectRuntimeGrantAllowsConversation,
   type PrivateConnectRuntimeGrant,
 } from "../../../src/shared/private-connect/runtime-grants";
+import {
+  normalizePrivateConnectRuntimeGrants,
+  privateConnectRuntimeGrantsFromProjectIds,
+} from "../../support/private-connect-grants";
 import type {
   PrivateConnectRuntimeAuthorization,
   PrivateConnectRuntimeResponse,
@@ -354,41 +356,6 @@ describe("Private Connect grant migration", () => {
     }]);
     expect(privateConnectRuntimeGrantAllowsConversation(grants, "project-a", "c1")).toBe(true);
     expect(privateConnectRuntimeGrantAllowsConversation(grants, "project-a", "c2")).toBe(false);
-  });
-
-  it("bounds and de-duplicates conversation grants", () => {
-    const grants = normalizePrivateConnectRuntimeGrants([
-      {
-        projectId: "project-a",
-        conversationIds: ["c2", "c1", "c1"],
-        includeFutureConversations: false,
-        legacyProjectWide: false,
-      },
-      {
-        projectId: "project-a",
-        conversationIds: ["c3"],
-        includeFutureConversations: false,
-        legacyProjectWide: false,
-      },
-    ]);
-    expect(grants).toHaveLength(1);
-    expect(grants[0]?.conversationIds).toEqual(["c1", "c2", "c3"]);
-  });
-
-  it("ignores blank project and conversation identifiers", () => {
-    expect(normalizePrivateConnectRuntimeGrants([{
-      projectId: "   ",
-      conversationIds: ["c1"],
-      includeFutureConversations: true,
-      legacyProjectWide: false,
-    }])).toEqual([]);
-    const grants = normalizePrivateConnectRuntimeGrants([{
-      projectId: "project-a",
-      conversationIds: ["  ", "c1"],
-      includeFutureConversations: false,
-      legacyProjectWide: false,
-    }]);
-    expect(grants[0]?.conversationIds).toEqual(["c1"]);
   });
 });
 

@@ -38,7 +38,7 @@ const NO_CHILD_IDS: readonly string[] = [];
 const NO_ARCHIVED: readonly ArchivedConversationRef[] = [];
 const NO_ARCHIVED_CHILDREN: readonly ArchivedDelegatedChild[] = [];
 
-export interface PaneNativeAgentSource {
+interface PaneNativeAgentSource {
   listed: readonly SubagentTrace[] | undefined;
   traces: readonly SubagentTrace[] | undefined;
   turns: readonly AgentTurn[] | undefined;
@@ -62,7 +62,7 @@ export interface PaneDelegatedAgentsInput {
   nativeSource?: PaneNativeAgentSource | undefined;
 }
 
-export interface PaneDelegatedAgents {
+interface PaneDelegatedAgents {
   openDelegatedAgent: DelegatedAgentOpener;
   details: ChatDetailsSource | null;
   opener: { openAgent: DelegatedAgentOpener; openNativeAgent?: OpenNativeAgent | undefined };

@@ -1,10 +1,10 @@
 export type AgentPageNestedEvidence = "clear" | "sensitive" | "unreadable";
 
-export const MAX_NESTED_EVIDENCE_NODES = 4_000;
-export const MAX_NESTED_EVIDENCE_TEXT_CHARS = 12_000;
-export const MAX_NESTED_EVIDENCE_FIELDS = 200;
-export const MAX_NESTED_EVIDENCE_FIELD_NAME_CHARS = 300;
-export const MAX_NESTED_EVIDENCE_FIELD_VALUE_CHARS = 500;
+const MAX_NESTED_EVIDENCE_NODES = 4_000;
+const MAX_NESTED_EVIDENCE_TEXT_CHARS = 12_000;
+const MAX_NESTED_EVIDENCE_FIELDS = 200;
+const MAX_NESTED_EVIDENCE_FIELD_NAME_CHARS = 300;
+const MAX_NESTED_EVIDENCE_FIELD_VALUE_CHARS = 500;
 
 export function agentPageNestedEvidenceScript(privacyRuntime: string): string {
   return `(() => {

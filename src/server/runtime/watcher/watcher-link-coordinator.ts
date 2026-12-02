@@ -41,7 +41,7 @@ const WATCHER_CHAT_ARCHIVED_DETAIL = "The watcher chat was archived. Unarchive i
 const ATTACHED: readonly WatcherStatus[] = ["watching", "waking", "paused"];
 const ARCHIVE_PAUSES: readonly WatcherPauseReason[] = ["watched-archived", "watcher-archived"];
 
-export interface WatcherFeedResult {
+interface WatcherFeedResult {
   kind: "watcher.feed";
   linkId: string;
   feedRevision: number;

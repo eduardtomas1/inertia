@@ -12,7 +12,7 @@ import {
 import type {
   TurnProviderRuntime,
   TurnTimerScheduler,
-} from "../../src/server/runtime/turns/turn-controller";
+} from "../../src/server/runtime/turns/turn-controller-types";
 import { resolveNativeModelRoute } from "../server/model-route-fixture";
 
 export class FakeTurnScheduler implements TurnTimerScheduler {

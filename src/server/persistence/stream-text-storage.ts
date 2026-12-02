@@ -5,7 +5,7 @@ import { cachedStatement } from "./statement-cache";
 // Keep chunks below both the released code-point bound and migration 40's
 // NUL-safe UTF-8 byte bound. Iterating code points preserves surrogate pairs.
 export const STREAM_TEXT_CHUNK_MAX_CHARACTERS = 1_048_576;
-export const STREAM_TEXT_CHUNK_MAX_BYTES = 4 * 1_048_576;
+const STREAM_TEXT_CHUNK_MAX_BYTES = 4 * 1_048_576;
 
 /**
  * SQLite stores TEXT as Unicode encoded through UTF-8. JavaScript strings can

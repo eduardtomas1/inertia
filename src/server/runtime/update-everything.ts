@@ -15,12 +15,12 @@ import { hold, isAwaitingFinish, isHeld, release, scheduleSafetyRelease, UPDATE_
 
 export type UpdatesRunRequest = Extract<ClientCommand, { type: "updates.run" }>["payload"];
 
-export interface UpdateInterruptionController {
+interface UpdateInterruptionController {
   activeConversationIds(): string[];
   interruptForUpdate(conversationIds: readonly string[], subject: string): Promise<boolean>;
 }
 
-export interface RestartContinuationPlanner {
+interface RestartContinuationPlanner {
   createPlans(conversationIds: readonly string[]): string[];
   arm(): void;
 }

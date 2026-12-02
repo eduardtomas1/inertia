@@ -13,12 +13,7 @@ import {
 } from "./types";
 import { gitInspectionLifecycle } from "./inspection-lifecycle";
 
-export type {
-  GitScanExecution,
-  GitScanRequest,
-  GitScanScope,
-  ValidatedGitScanIdentity,
-} from "./scan-contracts";
+export type { GitScanRequest } from "./scan-contracts";
 
 /**
  * Refresh scans may run four repository keys at once. A repository-status scan
@@ -38,7 +33,7 @@ export const GIT_SCAN_GLOBAL_GUARDED_DESCENDANT_BUDGET =
 
 const GIT_SCAN_TIMEOUT_MS = 15_000;
 
-export type GitScanLateFailureReporter = (error: unknown) => void;
+type GitScanLateFailureReporter = (error: unknown) => void;
 
 function reportGitScanLateFailure(error: unknown): void {
   const detail = error instanceof GitError

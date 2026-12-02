@@ -19,11 +19,12 @@ import { validateAttachmentImport } from "../../src/main/attachment-import";
 import {
   ConversationAttachmentStore,
   type ConversationAttachmentPayload,
-  type ConversationAttachmentStoreOperationRunner,
   type ConversationAttachmentStoreOptions,
 } from "../../src/node/conversation-attachment-store";
-import { runConversationAttachmentStoreChild } from
-  "../../src/node/conversation-attachment-store-child";
+import {
+  runConversationAttachmentStoreChild,
+  type ConversationAttachmentStoreOperationRunner,
+} from "../../src/node/conversation-attachment-store-child";
 import { metadataFor } from "../../src/node/conversation-attachment-store-metadata";
 
 const roots: string[] = [];

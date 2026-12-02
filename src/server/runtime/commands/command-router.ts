@@ -11,7 +11,7 @@ import {
   type ServerEvent,
 } from "../../../shared/contracts";
 
-export type RuntimeCommandDisposition =
+type RuntimeCommandDisposition =
   | "not-handled"
   | "handled"
   | "mutation";
@@ -25,7 +25,7 @@ export interface RuntimeCommandHandler {
   readonly commandTypes?: readonly ClientCommand["type"][];
 }
 
-export interface RuntimeCommandRouterOptions {
+interface RuntimeCommandRouterOptions {
   handlers: readonly RuntimeCommandHandler[];
   send(socket: WebSocket, event: ServerEvent): void;
   broadcastSnapshot(): void;

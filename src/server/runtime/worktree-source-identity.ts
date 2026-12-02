@@ -73,7 +73,7 @@ export function worktreeSourceIdentityKey(
   ].join("\0");
 }
 
-export interface WorktreeSourceReservation {
+interface WorktreeSourceReservation {
   identity: PinnedWorktreeSourceIdentity;
   ordinal: number;
   projectId: string;

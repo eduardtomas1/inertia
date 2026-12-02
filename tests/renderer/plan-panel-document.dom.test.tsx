@@ -282,10 +282,9 @@ describe("plan step tasks", () => {
 
   it("creates a task linked to the chat from a step, with its plain title, source and detail", () => {
     const create = vi.fn<TaskCreator["create"]>();
-    renderPanel({ create }, { onSelectStep: vi.fn() });
+    renderPanel({ create });
     const button = screen.getByRole("button", { name: "Create task from step 1: Verify the Authorization header" });
     expect(button.closest("li")).toHaveClass("has-task-action");
-    expect(button.closest(".plan-step-button")).toBeNull();
     button.focus();
     expect(button).toHaveFocus();
     fireEvent.click(button);

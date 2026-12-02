@@ -13,7 +13,7 @@
  * Nothing durable outside the agent's store records an adoption: if that store alone is lost, the agent resumes
  * from the stale copy in its original checkout's store there.
  */
-export type CursorSdkStorePlan = "checkout" | "agent" | "adopt" | "unavailable";
+type CursorSdkStorePlan = "checkout" | "agent" | "adopt" | "unavailable";
 
 export function cursorSdkStorePlan(input: {
   resumed: boolean; moved: boolean; agentJournal: boolean; originStore: boolean;

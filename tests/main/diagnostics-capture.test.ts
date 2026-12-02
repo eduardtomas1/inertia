@@ -108,7 +108,7 @@ describe("diagnostics history", () => {
     diagnostics.clearHistory();
     expect(readdirSync(directory).sort()).toEqual(["runtime.log", "unrelated.txt"]);
     expect(events(directory)).toEqual(["diagnostics.history-cleared"]);
-    expect(diagnostics.queryIncidents({ severity: "all" })).toMatchObject({ total: 0, dropped: 0 });
+    expect(diagnostics.query({ severity: "all" })).toMatchObject({ records: [], dropped: 0 });
     expect(diagnostics.query({ severity: "all" }).events.map(({ event }) => event)).toEqual(["diagnostics.history-cleared"]);
   });
 

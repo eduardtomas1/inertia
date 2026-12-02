@@ -31,7 +31,6 @@ export interface ComposerConversationContextController {
   contextPacketIds: string[];
   draftContextPackets: ConversationContextPacketSummary[];
   enabled: boolean;
-  canReferenceChat: boolean;
   chatSuggestions: readonly ConversationContextSourceOption[];
   thisChatTitle: string | null;
   referencing: boolean;
@@ -283,7 +282,6 @@ export function useComposerConversationContext(input: {
     contextPacketIds,
     draftContextPackets,
     enabled,
-    canReferenceChat,
     chatSuggestions,
     thisChatTitle: canReferenceChat && hasVisibleHistory
       && !draftContextPackets.some(isOwnConversationContext)

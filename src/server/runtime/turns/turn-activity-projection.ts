@@ -18,7 +18,7 @@ import type {
 } from "./turn-controller-types";
 import { STREAM_PROJECTION_FLUSH_INTERVAL_MS } from "./turn-stream-channel";
 
-export interface TurnActivityProjectionOptions {
+interface TurnActivityProjectionOptions {
   store: RuntimeStore;
   hooks: TurnControllerHooks;
   scheduler: TurnTimerScheduler;
@@ -26,13 +26,13 @@ export interface TurnActivityProjectionOptions {
   onPersistenceFailure(active: ActiveTurn, error: unknown): void;
 }
 
-export interface RecordedTurnActivity {
+interface RecordedTurnActivity {
   activity: AgentActivity;
   runsChanged: boolean;
 }
 
 export const MAX_PROVIDER_ACTIVITY_LINKS = 4_096;
-export const ACTIVITY_DETAIL_PATCH_REWRITE_CHARS = 1_024;
+const ACTIVITY_DETAIL_PATCH_REWRITE_CHARS = 1_024;
 
 function rememberBroadcastDetail(active: ActiveTurn, activity: AgentActivity): void {
   const details = active.broadcastActivityDetails ??= new Map<string, string | null>();

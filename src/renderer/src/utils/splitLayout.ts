@@ -45,7 +45,7 @@ const OWNERS: ReadonlySet<string> = new Set(["primary", ...PINNED_SPLIT_OWNERS])
 const MIN_RATIO = 30;
 const MAX_RATIO = 70;
 
-export function clampSplitRatio(ratio: number): number {
+function clampSplitRatio(ratio: number): number {
   return Number.isFinite(ratio)
     ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, ratio))
     : 50;

@@ -10,11 +10,6 @@ export function loadCursorSdk() {
   return require("@cursor/sdk") as typeof import("@cursor/sdk");
 }
 
-export function loadCursorSdkSqlite() {
-  const require = createRequire(import.meta.url);
-  return require("@cursor/sdk/sqlite") as typeof import("@cursor/sdk/sqlite");
-}
-
 export function verifyCursorSdkPlatform(): void {
   const require = createRequire(import.meta.url);
   const verifyVersion = (manifest: { version?: unknown }) => {

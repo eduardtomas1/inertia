@@ -17,7 +17,7 @@ import {
   type HarnessBackendProbeAuthority,
 } from "./model-routing";
 
-export const BACKEND_PROBE_FAILURE_CODES = [
+const BACKEND_PROBE_FAILURE_CODES = [
   "invalid-url",
   "insecure-url",
   "private-network",
@@ -36,7 +36,7 @@ export const BACKEND_PROBE_FAILURE_CODES = [
 ] as const;
 
 export type BackendProbeFailureCode = (typeof BACKEND_PROBE_FAILURE_CODES)[number];
-export type BackendProbeCompatibility = "protocol-compatible" | "partially-compatible" | "unavailable";
+type BackendProbeCompatibility = "protocol-compatible" | "partially-compatible" | "unavailable";
 
 export interface BackendProbeCapabilityEvidence extends ModelCapability {
   checkedAt: string;
@@ -178,7 +178,7 @@ export const backendCompatibilityProbeRequestSchema = /* @__PURE__ */ (() => z.o
   }
 }))();
 
-export const backendProbeCapabilityEvidenceSchema = /* @__PURE__ */ (() => modelCapabilitySchema.extend({
+const backendProbeCapabilityEvidenceSchema = /* @__PURE__ */ (() => modelCapabilitySchema.extend({
   checkedAt: timestampSchema,
 }).strict())();
 
@@ -232,7 +232,7 @@ export const backendCompatibilityProbeResultSchema = /* @__PURE__ */ (() => z.ob
   }
 }))();
 
-export const backendProbeAdmissionHighWaterSchema = /* @__PURE__ */ (() => z.object({
+const backendProbeAdmissionHighWaterSchema = /* @__PURE__ */ (() => z.object({
   modelId: modelIdSchema,
   admissionSequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 }).strict())();

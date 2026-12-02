@@ -85,7 +85,7 @@ import type { SettingsSection, SettingsTarget } from "../../lib/settingsTarget";
 type Connection = ReturnType<typeof useInertiaConnection>;
 const EMPTY_LIST: never[] = [];
 /** Shown when no message box for the chat is open to receive a skill. */
-export const SKILL_INSERT_UNAVAILABLE = "Open this chat's message box to insert the skill.";
+const SKILL_INSERT_UNAVAILABLE = "Open this chat's message box to insert the skill.";
 
 type ProviderMaintenance = ReturnType<typeof useProviderMaintenance>;
 type ConversationProjection = ReturnType<typeof useConversationProjection>;
@@ -118,7 +118,7 @@ type ActivityActions = ReturnType<typeof useActivityActions>;
 type AppUpdate = ReturnType<typeof useAppUpdate>;
 type PlanSteps = ComponentProps<typeof PlanPanel>["steps"];
 
-export function planActionsAvailable(
+function planActionsAvailable(
   conversation: Pick<Conversation, "status"> | null,
 ): boolean {
   return Boolean(

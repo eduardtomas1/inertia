@@ -1,6 +1,6 @@
 import { sha256 } from "./sha256";
 
-export function canonicalBackendEndpointUrl(baseUrl: string): string {
+function canonicalBackendEndpointUrl(baseUrl: string): string {
   return new URL(baseUrl).toString().replace(/\/$/u, "");
 }
 

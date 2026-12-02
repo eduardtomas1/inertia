@@ -170,7 +170,7 @@ async function localBranchHead(
   return null;
 }
 
-export type BranchCleanupOutcome = "absent" | "retained";
+type BranchCleanupOutcome = "absent" | "retained";
 
 export async function inspectBranchCleanupOutcome(
   repositoryPath: string,

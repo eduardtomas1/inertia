@@ -7,7 +7,7 @@ import {
   versionedContinuationIdentitySchema,
 } from "../../shared/model-routing";
 
-export const MAX_CODEC_PARSE_CACHE_ENTRIES = 256;
+const MAX_CODEC_PARSE_CACHE_ENTRIES = 256;
 
 const modelSelectionCache = new Map<string, ModelSelection | null>();
 const continuationIdentityCache = new Map<string, ContinuationIdentity | null>();

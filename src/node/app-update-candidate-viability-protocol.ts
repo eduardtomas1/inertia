@@ -6,7 +6,7 @@ const RUNTIME_GENERATION_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:[1-9][0-9]{0,9}$/iu;
 const SYSTEM_BOOT_PATTERN = /^(?:(?:linux|darwin):[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|win32:[0-9a-f]{8}|test:[0-9a-f-]{36}|unavailable)$/u;
 
-export const APP_UPDATE_CANDIDATE_VIABILITY_CODES = Object.freeze([
+const APP_UPDATE_CANDIDATE_VIABILITY_CODES = Object.freeze([
   "database-incompatible",
   "invalid-request",
   "recovery-storage-invalid",
@@ -50,7 +50,7 @@ export interface AppUpdateCandidateViabilityResult {
   readonly code: AppUpdateCandidateViabilityCode | null;
 }
 
-export interface AppUpdateCandidateViabilityResultAck {
+interface AppUpdateCandidateViabilityResultAck {
   readonly schemaVersion: typeof SCHEMA_VERSION;
   readonly operationId: string;
   readonly type: "result-ack";

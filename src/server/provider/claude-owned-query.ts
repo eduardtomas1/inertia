@@ -37,7 +37,7 @@ export interface ClaudeOwnedQueryDependencies {
   launchTarget?: Omit<ClaudeLaunchTargetOptions, "platform">;
 }
 
-export interface ClaudeOwnedQueryProcess {
+interface ClaudeOwnedQueryProcess {
   readonly spawnClaudeCodeProcess: (options: SpawnOptions) => SpawnedProcess;
   readonly child: () => ChildProcessWithoutNullStreams | undefined;
   readonly transportError: () => Error | undefined;

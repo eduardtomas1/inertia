@@ -19,7 +19,7 @@ export const messageSearchTargetSchema = z.strictObject({
 
 export const assistantCitationSchema = z.custom<AssistantCitation>(isAssistantCitation);
 
-export const messageSearchHitSchema = messageSearchTargetSchema.extend({
+const messageSearchHitSchema = messageSearchTargetSchema.extend({
   role: z.enum(["user", "assistant"]),
   createdAt: z.string().datetime({ offset: true }),
   snippet: z.string().max(MESSAGE_SEARCH_SNIPPET_MAX),

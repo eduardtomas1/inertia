@@ -29,7 +29,7 @@ import {
   TAR_STREAM_CHUNK_BYTES,
 } from "./recovery-tar";
 
-export const RECOVERY_ATTACHMENT_STORE_DIRECTORY = "conversation-attachments";
+const RECOVERY_ATTACHMENT_STORE_DIRECTORY = "conversation-attachments";
 export const RECOVERY_ATTACHMENT_METADATA_FILE = "metadata.json";
 export const RECOVERY_ATTACHMENT_MAX_METADATA_BYTES = 4 * 1024;
 export const RECOVERY_ATTACHMENT_DIRECTORY_MODE = 0o700;

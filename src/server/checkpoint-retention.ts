@@ -30,7 +30,7 @@ export interface CheckpointRetentionPolicy {
   deleteBatchSize: number;
 }
 
-export const DEFAULT_CHECKPOINT_RETENTION_POLICY: CheckpointRetentionPolicy = {
+const DEFAULT_CHECKPOINT_RETENTION_POLICY: CheckpointRetentionPolicy = {
   maxTurnCheckpointsPerConversation: CONVERSATION_HISTORY_PAGE_SIZE,
   maxPostTurnRefsWithPatchPerConversation: 10,
   maxPostTurnRefsWithoutPatchPerConversation: CONVERSATION_HISTORY_PAGE_SIZE,
@@ -62,7 +62,7 @@ export interface PruneCheckpointRefsOptions {
   ) => Promise<number>;
 }
 
-export interface CheckpointPruneResult {
+interface CheckpointPruneResult {
   deletedRefCount: number;
   expiredCheckpointCount: number;
   clearedArtifactRefCount: number;

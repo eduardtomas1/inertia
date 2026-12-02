@@ -31,7 +31,6 @@ import { resolveManagedAntigravityExecutable } from "./antigravity-managed-insta
 import { grokCredentialPresence } from "./grok-acp-auth";
 import { PROVIDER_INFO } from "./catalog";
 import {
-  PROVIDER_IDS,
   type ProviderAuthState,
   type ProviderDetection,
   type ProviderDetectionOptions,
@@ -1068,11 +1067,4 @@ async function detectProviderRecordingCleanup(
       ? "Installed; Kimi ACP will verify sign-in when a session starts"
       : statusMessage("installed", authState),
   };
-}
-
-export async function detectProviders(
-  options: Partial<Record<ProviderId, ProviderDetectionOptions>> = {},
-): Promise<ProviderDetection[]> {
-  return await settleAllOrThrow(PROVIDER_IDS.map((id) =>
-    detectProvider(id, options[id])));
 }

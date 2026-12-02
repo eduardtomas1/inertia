@@ -15,7 +15,7 @@ import {
   privateConnectRuntimeResponseSchema,
   type PrivateConnectRuntimeAuthorization,
 } from "../../../src/shared/private-connect/runtime-contract";
-import { privateConnectRuntimeGrantsFromProjectIds } from "../../../src/shared/private-connect/runtime-grants";
+import { privateConnectRuntimeGrantsFromProjectIds } from "../../support/private-connect-grants";
 
 const REQUEST_ID = "44444444-4444-4444-8444-444444444444";
 const INPUT_REQUEST_ID = "77777777-7777-4777-8777-777777777777";

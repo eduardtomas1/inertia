@@ -24,10 +24,8 @@ vi.mock("../../src/server/codex/control-client", async (importOriginal) => ({
   ) => await runWithClient({ request: controlRequest }),
 }));
 
-import {
-  AgentWorkflowController,
-  parseCodexGoal,
-} from "../../src/server/runtime/agent-workflow-controller";
+import { AgentWorkflowController } from "../../src/server/runtime/agent-workflow-controller";
+import { parseCodexGoal } from "../../src/server/runtime/codex-goal-parsing";
 import {
   containsPotentialSkillInvocation,
   mentionedSkillNames,
@@ -341,7 +339,7 @@ describe("AgentWorkflowController", () => {
   it("does not discover skills for ordinary dollar content", async () => {
     const runtime = harness();
 
-    await expect(runtime.controller.resolveSkills(
+    await expect(resolveSkills(runtime.controller, 
       "conversation-1",
       "The budget is $12.50 and PATH contains $HOME.",
     )).resolves.toEqual([]);
@@ -353,7 +351,7 @@ describe("AgentWorkflowController", () => {
     const runtime = harness();
     const callsBefore = controlRequest.mock.calls.length;
 
-    await expect(runtime.controller.resolveSkills(
+    await expect(resolveSkills(runtime.controller, 
       "conversation-1",
       "$security-review inspect the patch",
     )).resolves.toEqual([{
@@ -376,7 +374,7 @@ describe("AgentWorkflowController", () => {
     const callsBefore = controlRequest.mock.calls.length;
     now.setMinutes(now.getMinutes() + 31);
 
-    await expect(runtime.controller.resolveSkills(
+    await expect(resolveSkills(runtime.controller, 
       "conversation-1",
       "$security-review inspect the patch",
     )).resolves.toHaveLength(1);
@@ -388,11 +386,11 @@ describe("AgentWorkflowController", () => {
     const runtime = harness();
     const callsBefore = controlRequest.mock.calls.length;
 
-    await expect(runtime.controller.resolveSkills(
+    await expect(resolveSkills(runtime.controller, 
       "conversation-1",
       "$missing-skill remains visible",
     )).resolves.toEqual([]);
-    await expect(runtime.controller.resolveSkills(
+    await expect(resolveSkills(runtime.controller, 
       "conversation-1",
       "$missing-skill remains visible",
     )).resolves.toEqual([]);
@@ -411,7 +409,7 @@ describe("AgentWorkflowController", () => {
     });
     const controlCalls = controlRequest.mock.calls.length;
 
-    await expect(runtime.controller.resolveSkills(
+    await expect(resolveSkills(runtime.controller, 
       "conversation-1",
       "$security-review remains literal",
     )).resolves.toEqual([]);
@@ -1351,7 +1349,7 @@ describe("AgentWorkflowController", () => {
       enabled: true,
     }));
     expect(summary).not.toHaveProperty("path");
-    await expect(runtime.controller.resolveSkills(
+    await expect(resolveSkills(runtime.controller, 
       "conversation-1",
       "$review Please inspect this change.",
     )).resolves.toEqual([{
@@ -1398,7 +1396,7 @@ describe("AgentWorkflowController", () => {
       );
 
       expect(second?.id).toBe(first?.id);
-      await expect(runtime.controller.resolveSkills(
+      await expect(resolveSkills(runtime.controller, 
         "conversation-1",
         "$review Please inspect this change.",
       )).resolves.toEqual([{
@@ -1540,7 +1538,7 @@ describe("AgentWorkflowController", () => {
     expect(summary).toBeDefined();
     expect(runtime.controller.state("conversation-1").skillDiscovery)
       .toEqual(expect.objectContaining({ truncated: true }));
-    await expect(runtime.controller.resolveSkills(
+    await expect(resolveSkills(runtime.controller, 
       "conversation-1",
       "$review Please inspect this change.",
     )).rejects.toThrow(
@@ -1584,7 +1582,7 @@ describe("AgentWorkflowController", () => {
       false,
     );
 
-    await expect(runtime.controller.resolveSkills(
+    await expect(resolveSkills(runtime.controller, 
       "conversation-1",
       "$review Please inspect this change.",
     )).rejects.toThrow(
@@ -1625,7 +1623,7 @@ describe("AgentWorkflowController", () => {
       false,
     );
 
-    await expect(runtime.controller.resolveSkills(
+    await expect(resolveSkills(runtime.controller, 
       "conversation-1",
       "$review Please inspect this change.",
     )).rejects.toThrow("no longer available");
@@ -1695,7 +1693,7 @@ describe("AgentWorkflowController", () => {
       }],
     });
 
-    await expect(runtime.controller.resolveSkills(
+    await expect(resolveSkills(runtime.controller, 
       "conversation-1",
       "$security-review src/server",
     )).resolves.toEqual([{
@@ -1843,3 +1841,11 @@ describe("AgentWorkflowController", () => {
     });
   });
 });
+
+async function resolveSkills(
+  controller: import("../../src/server/runtime/agent-workflow-controller").AgentWorkflowController,
+  conversationId: string,
+  content: string,
+) {
+  return (await controller.resolveTurnSkills(conversationId, content)).inputs;
+}

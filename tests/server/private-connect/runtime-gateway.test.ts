@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PrivateConnectRuntimeGateway } from "../../../src/server/private-connect/runtime-gateway";
 import { RuntimeStore } from "../../../src/server/database";
-import { privateConnectRuntimeGrantsFromProjectIds } from "../../../src/shared/private-connect/runtime-grants";
+import { privateConnectRuntimeGrantsFromProjectIds } from "../../support/private-connect-grants";
 import {
   privateConnectRuntimeSafeSubagentSchema,
   type PrivateConnectRuntimeAuthorization,

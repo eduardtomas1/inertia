@@ -64,7 +64,7 @@ export function CustomAgentRadioGroup<T extends string>({ label, options, value,
   );
 }
 
-export interface CustomAgentMenuItem<T extends string> {
+interface CustomAgentMenuItem<T extends string> {
   id: T;
   label: string;
   hint?: string;

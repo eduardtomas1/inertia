@@ -25,9 +25,9 @@ const CLOCK_SETTLE_MS = 25;
 const COMPACTING_BEFORE_SENDING_NOTICE: ComposerCompactNotice = { kind: "working", message: "Compacting before sending…" };
 const COMPACTING_CONTEXT_NOTICE: ComposerCompactNotice = { kind: "working", message: "Compacting context…" };
 
-export type CompactOnReturnMode = "compact" | "full";
+type CompactOnReturnMode = "compact" | "full";
 
-export interface CompactOnReturnController {
+interface CompactOnReturnController {
   offered: boolean;
   active: boolean;
   mode: CompactOnReturnMode;

@@ -1,4 +1,4 @@
-export type SourceLanguageFamily =
+type SourceLanguageFamily =
   | "java"
   | "web"
   | "script"

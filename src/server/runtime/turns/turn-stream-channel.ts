@@ -6,9 +6,9 @@ import {
 
 export const STREAM_PROJECTION_FIRST_FLUSH_MS = 12;
 export const STREAM_PROJECTION_FLUSH_INTERVAL_MS = 64;
-export const STREAM_PROJECTION_CHAR_THRESHOLD = 16_384;
+const STREAM_PROJECTION_CHAR_THRESHOLD = 16_384;
 
-export interface TurnStreamChannelOptions {
+interface TurnStreamChannelOptions {
   scheduler: DeltaTimerScheduler;
   onProjectionFlush(flush: StreamDeltaFlush): void;
   onPersistenceFlush(flush: StreamDeltaFlush): void;

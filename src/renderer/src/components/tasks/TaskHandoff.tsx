@@ -23,7 +23,7 @@ export type TaskStartTarget =
   | { kind: "project"; projectId: string }
   | { kind: "folder"; path: string };
 
-export interface TaskHandoffProps {
+interface TaskHandoffProps {
   snapshot: AppSnapshot;
   settings: AppSettings;
   defaultProjectId: string | null;

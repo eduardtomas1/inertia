@@ -5,7 +5,7 @@ import {
   sanitizePrivateConnectContent,
 } from "../../shared/private-connect/sanitizer";
 
-export interface SanitizedCacheEntry {
+interface SanitizedCacheEntry {
   fingerprint: string;
   value: string;
   retainedBytes: number;

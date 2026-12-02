@@ -6,7 +6,7 @@ import type {
 
 export type { AgentApprovalDecision, AgentInputQuestion, AgentPlanStep };
 
-export type AgentApprovalKind = "command" | "file-change" | "permissions";
+type AgentApprovalKind = "command" | "file-change" | "permissions";
 
 export interface AgentApprovalNetworkScope {
   host: string;

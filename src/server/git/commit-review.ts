@@ -41,7 +41,7 @@ interface CanonicalReviewFile {
   unstaged: boolean;
 }
 
-export interface GitCommitReviewCapture {
+interface GitCommitReviewCapture {
   fingerprint: string;
   status: GitRepositoryStatus;
   mutationPaths: string[];
@@ -52,7 +52,7 @@ export interface GitCommitReviewCapture {
   prospectiveTree: string;
 }
 
-export interface GitCommitSelection {
+interface GitCommitSelection {
   tree: string;
   environment: NodeJS.ProcessEnv;
   directory: string;
@@ -60,12 +60,12 @@ export interface GitCommitSelection {
   dispose(): Promise<void>;
 }
 
-export interface GitPreparedCommitReview {
+interface GitPreparedCommitReview {
   capture: GitCommitReviewCapture;
   selection: GitCommitSelection;
 }
 
-export interface GitDerivedCommitSelection {
+interface GitDerivedCommitSelection {
   tree: string;
   environment: NodeJS.ProcessEnv;
 }
@@ -259,18 +259,6 @@ export async function prepareResolvedGitCommitReview(
   } catch (error) {
     await selection.dispose().catch(() => undefined);
     throw error;
-  }
-}
-
-export async function captureGitCommitReview(
-  repositoryPath: string,
-  options: GitPathInspectionOptions = {},
-): Promise<GitCommitReviewCapture> {
-  const prepared = await prepareGitCommitReview(repositoryPath, options);
-  try {
-    return prepared.capture;
-  } finally {
-    await prepared.selection.dispose().catch(() => undefined);
   }
 }
 

@@ -1,4 +1,4 @@
-export type ScheduledPlanKind = "limit-reset" | "restart-continuation";
+type ScheduledPlanKind = "limit-reset" | "restart-continuation";
 
 export interface ScheduledPlanSettlement {
   kind: ScheduledPlanKind;

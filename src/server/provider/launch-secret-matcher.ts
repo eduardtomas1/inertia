@@ -4,12 +4,12 @@ const MAX_PAYLOAD_DEPTH = 32;
 const SIGNIFICANT_PARTIAL_CHARS = 6;
 const LINE_ENDINGS = ["", "\n", "\r\n"] as const;
 
-export interface LaunchSecretSpan {
+interface LaunchSecretSpan {
   readonly start: number;
   readonly end: number;
 }
 
-export interface LaunchSecretScanResult {
+interface LaunchSecretScanResult {
   readonly matches: readonly LaunchSecretSpan[];
   readonly partialStart: number;
 }
@@ -134,21 +134,6 @@ export class LaunchSecretMatcher {
 
   matches(text: string): LaunchSecretSpan[] {
     return [...this.scan(text, false).matches];
-  }
-
-  partialStart(text: string, covered: ReadonlyArray<{ start: number; end: number }>): number {
-    if (this.forms.length === 0) return text.length;
-    for (let start = Math.max(0, text.length - this.window); start < text.length; start += 1) {
-      const code = text.charCodeAt(start);
-      if (isGapCode(code)) continue;
-      const candidates = code < 128 ? this.asciiFirst[code] : this.nonAsciiFirst?.get(code);
-      if (!candidates) continue;
-      if (covered.some((range) => start >= range.start && start < range.end)) continue;
-      for (let c = 0; c < candidates.length; c += 1) {
-        if (matchForm(text, start, candidates[c]!) === -2) return start;
-      }
-    }
-    return text.length;
   }
 }
 

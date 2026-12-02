@@ -8,10 +8,10 @@ import type { Conversation, ServerEvent } from "../../src/shared/contracts";
 import { useConversationNavigation } from "../../src/renderer/src/hooks/useConversationNavigation";
 import type { DetachedChatWindowsController } from "../../src/renderer/src/hooks/useDetachedChatWindows";
 import {
-  liveTerminalIdsForHandoff,
   markTerminalPanelMounted,
   terminalStorageKey,
 } from "../../src/renderer/src/components/TerminalPanelSupport";
+import { liveTerminalIdsForHandoff } from "../../src/renderer/src/components/terminalTabStorage";
 import { conversation, deferred } from "./composer-fixtures";
 
 const appSource = readFileSync(resolve("src/renderer/src/App.tsx"), "utf8");

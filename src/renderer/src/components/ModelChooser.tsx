@@ -6,8 +6,6 @@ import { outsidePointerShouldRestoreFocus } from "../utils/dismissibleMenu";
 import { SelectedModelChip } from "./SelectedModelChip";
 import type { ModelChooserProps } from "./ModelChooserLoaded";
 
-export type { ModelChooserProps } from "./ModelChooserLoaded";
-
 const loadModelChooser = createSurfaceLoader(async () => ({
   default: (await import("./ModelChooserLoaded")).ModelChooser,
 }));

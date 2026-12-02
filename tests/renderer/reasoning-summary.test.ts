@@ -4,16 +4,17 @@ import {
   createReasoningLinesReader,
   createReasoningSummaryReader,
   IDLE_THINKING_LINE,
-  parseReasoningSummary,
   readableReasoningLine,
   reasoningLineAt,
-  reasoningLines,
   THINKING_LINE_MAX_DWELL_MS,
   THINKING_LINE_MIN_DWELL_MS,
   thinkingLineDwellMs,
   thinkingLineWakeAt,
   type ThinkingLineState,
 } from "../../src/renderer/src/utils/reasoningSummary";
+
+const reasoningLines = (content: string) => createReasoningLinesReader()(content);
+const parseReasoningSummary = (content: string) => createReasoningSummaryReader()(content);
 
 function step(
   state: ThinkingLineState,

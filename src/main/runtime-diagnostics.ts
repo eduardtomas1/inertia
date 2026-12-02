@@ -35,9 +35,7 @@ import {
   type RuntimeSupportReportInput,
 } from "./runtime-support-summary.js";
 
-export type { RuntimeDiagnosticEvent } from "./runtime-diagnostic-events.js";
-export type { RuntimeSupportReport, RuntimeSupportReportInput } from "./runtime-support-summary.js";
-export { sanitizeRuntimeDiagnosticText } from "./runtime-diagnostic-records.js";
+export type { RuntimeSupportReport } from "./runtime-support-summary.js";
 
 const DEFAULT_MAX_FILE_BYTES = 256 * 1024;
 const DEFAULT_MAX_FILES = 4;
@@ -159,12 +157,7 @@ export class RuntimeDiagnostics {
     return { ...this.incidents.query(query, this.eventEntries()), ...this.pageCapture() };
   }
 
-  queryIncidents(query: DiagnosticQuery): DiagnosticPage {
-    return { ...this.incidents.query(query), ...this.pageCapture() };
-  }
-
   exportDiagnostics(query: DiagnosticQuery): string { return this.incidents.export(query, this.eventEntries()); }
-  exportIncidents(query: DiagnosticQuery): string { return this.incidents.export(query); }
   exportForReport(sinceMs: number, maxBytes: number): string {
     return this.incidents.exportWithin(
       { severity: "all", after: new Date(sinceMs).toISOString() },

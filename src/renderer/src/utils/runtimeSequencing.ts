@@ -5,15 +5,13 @@ import {
   type RuntimePaneSubscription,
 } from "@shared/runtime-detail-subscriptions";
 
-export type { RuntimeDetailSubscriptionOwner } from "@shared/runtime-detail-subscriptions";
-
-export interface RuntimeProjectionState extends RuntimeSyncCursor {
+interface RuntimeProjectionState extends RuntimeSyncCursor {
   synchronized: boolean;
   synchronizationTarget: number | null;
 }
 
-export type RuntimeFrameDecision = "apply" | "ignore" | "gap" | "generation-mismatch";
-export type RuntimeCompletionDecision = "completed" | "ignore" | "gap" | "generation-mismatch";
+type RuntimeFrameDecision = "apply" | "ignore" | "gap" | "generation-mismatch";
+type RuntimeCompletionDecision = "completed" | "ignore" | "gap" | "generation-mismatch";
 
 /**
  * Tracks the conversations owned by the mounted workspace panes. Keeping

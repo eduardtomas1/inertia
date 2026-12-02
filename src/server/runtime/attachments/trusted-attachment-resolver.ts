@@ -84,15 +84,6 @@ export class TrustedAttachmentResolver {
     private readonly broker: RuntimeAttachmentBroker,
   ) {}
 
-  async resolveAll(
-    requested: readonly ChatAttachment[],
-    handoffId: string,
-    signal?: AbortSignal,
-  ): Promise<ChatAttachment[]> {
-    return (await this.resolvePayloads(requested, handoffId, signal))
-      .map(({ attachment }) => attachment);
-  }
-
   async resolvePayloads(
     requested: readonly ChatAttachment[],
     handoffId: string,
@@ -227,7 +218,7 @@ export class TrustedAttachmentResolver {
 const RETAINED_ATTACHMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 /** Checks one missed run's image; null skips it. */
-export type MissedRunImageCheck = (input: { attachment: ChatAttachment }) => { path: string; size: number } | null;
+type MissedRunImageCheck = (input: { attachment: ChatAttachment }) => { path: string; size: number } | null;
 
 /**
  * Opens one turn's check of missed runs' images, resolving the retained folder once (null when it cannot be). Each

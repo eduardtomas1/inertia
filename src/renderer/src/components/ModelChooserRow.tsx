@@ -14,7 +14,7 @@ import { MODEL_SOURCE_PROVIDER_LABELS } from "../utils/modelSourceRail";
 import type { ModelSearchRoute } from "../utils/modelSearch";
 import type { ProviderId } from "../../../shared/contracts";
 
-export type ModelChooserCompatibilityState = "verified" | "partial" | "unknown";
+type ModelChooserCompatibilityState = "verified" | "partial" | "unknown";
 
 export interface ModelChooserSelectionCompatibility {
   /**
@@ -26,7 +26,7 @@ export interface ModelChooserSelectionCompatibility {
   explanation: string | null;
 }
 
-export interface ModelChooserRowShortcut {
+interface ModelChooserRowShortcut {
   /** Stable, platform-formatted label from modelShortcuts.ts. */
   label: string;
   /** WAI-ARIA key syntax, for example "Meta+1" or "Control+1". */
@@ -58,14 +58,14 @@ export type ModelChooserRowData = ModelChooserRowBase & (
   | { selectable: false; disabledReason: string }
 );
 
-export interface ModelChooserRowState {
+interface ModelChooserRowState {
   active: boolean;
   favorite: boolean;
   shortcut?: ModelChooserRowShortcut | null;
   compatibility?: ModelChooserSelectionCompatibility | null;
 }
 
-export interface ModelChooserRowProps {
+interface ModelChooserRowProps {
   row: ModelChooserRowData;
   /** Keyboard suggestion, distinct from the currently committed model. */
   highlighted?: boolean;
@@ -77,7 +77,7 @@ export interface ModelChooserRowProps {
   onFavoriteToggle?: (row: ModelChooserRowData) => void;
 }
 
-export interface ModelChooserFavoriteButtonProps {
+interface ModelChooserFavoriteButtonProps {
   row: ModelChooserRowData;
   onFavoriteToggle: (row: ModelChooserRowData) => void;
 }

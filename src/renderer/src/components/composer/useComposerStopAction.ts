@@ -95,7 +95,6 @@ export function useComposerStopAction({
   return {
     stopping,
     resuming,
-    actionPending: stopping || resuming,
     stopClaimRef,
     stop,
     resume,

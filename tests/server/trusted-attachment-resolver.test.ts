@@ -72,9 +72,9 @@ describe("trusted runtime attachment resolution", () => {
     const source = snapshotFixture();
     const renderer = { ...trusted, snapshot: { ...source, appName: "Forged application" } };
     const authorized = new TrustedAttachmentResolver(root, broker({ ...trusted, snapshot: source }));
-    expect((await authorized.resolveAll([renderer], handoffId))[0]?.snapshot).toEqual(source);
+    expect((await resolveAll(authorized, [renderer], handoffId))[0]?.snapshot).toEqual(source);
     const ordinary = new TrustedAttachmentResolver(root, broker(trusted));
-    expect((await ordinary.resolveAll([renderer], handoffId))[0]?.snapshot).toBeUndefined();
+    expect((await resolveAll(ordinary, [renderer], handoffId))[0]?.snapshot).toBeUndefined();
   });
 
   it("uses only the main-authorized descriptor and ignores renderer path and metadata", async () => {
@@ -88,7 +88,7 @@ describe("trusted runtime attachment resolution", () => {
       size: 1,
     };
 
-    await expect(resolver.resolveAll([rendererPayload], handoffId)).resolves.toEqual([{
+    await expect(resolveAll(resolver, [rendererPayload], handoffId)).resolves.toEqual([{
       id,
       name: "preview.png",
       path: trusted.path,
@@ -103,7 +103,7 @@ describe("trusted runtime attachment resolution", () => {
     await writeFile(path, png);
     const opaque = { ...trusted, name: "build.log", mimeType: "application/octet-stream" as const, path: await realpath(path) };
     const resolver = new TrustedAttachmentResolver(root, broker(opaque));
-    await expect(resolver.resolveAll([opaque], handoffId)).resolves.toEqual([{
+    await expect(resolveAll(resolver, [opaque], handoffId)).resolves.toEqual([{
       id, name: "build.log", path: opaque.path, mimeType: "application/octet-stream", size: png.length,
     }]);
   });
@@ -118,11 +118,11 @@ describe("trusted runtime attachment resolution", () => {
     });
     const resolver = new TrustedAttachmentResolver(root, attachmentBroker);
 
-    await expect(resolver.resolveAll([trusted], handoffId)).rejects.toThrow(
+    await expect(resolveAll(resolver, [trusted], handoffId)).rejects.toThrow(
       /no longer available|verified/u,
     );
     expect(attachmentBroker.relinquish).toHaveBeenCalledWith(id);
-    await expect(resolver.resolveAll([trusted], handoffId)).rejects.toSatisfy(
+    await expect(resolveAll(resolver, [trusted], handoffId)).rejects.toSatisfy(
       (error: unknown) => publicRuntimeError(error)
         === "The selected attachment is no longer available or could not be verified.",
     );
@@ -152,7 +152,7 @@ describe("trusted runtime attachment resolution", () => {
       broker(tamper(trusted)),
     );
 
-    await expect(resolver.resolveAll([trusted], handoffId)).rejects.toThrow(
+    await expect(resolveAll(resolver, [trusted], handoffId)).rejects.toThrow(
       /no longer available|verified/u,
     );
   });
@@ -165,8 +165,8 @@ describe("trusted runtime attachment resolution", () => {
     }));
     const missing = new TrustedAttachmentResolver(root, broker(null));
 
-    await expect(mismatch.resolveAll([trusted], handoffId)).rejects.toThrow();
-    await expect(missing.resolveAll([trusted], handoffId)).rejects.toThrow();
+    await expect(resolveAll(mismatch, [trusted], handoffId)).rejects.toThrow();
+    await expect(resolveAll(missing, [trusted], handoffId)).rejects.toThrow();
   });
 
   it("rejects an id paired with another registered path", async () => {
@@ -179,7 +179,7 @@ describe("trusted runtime attachment resolution", () => {
       path: await realpath(otherPath),
     }));
 
-    await expect(resolver.resolveAll([trusted], handoffId)).rejects.toThrow(
+    await expect(resolveAll(resolver, [trusted], handoffId)).rejects.toThrow(
       /no longer available|verified/u,
     );
   });
@@ -233,3 +233,10 @@ describe("trusted runtime attachment resolution", () => {
     expect(relinquish).toHaveBeenCalledWith(id);
   });
 });
+
+async function resolveAll(
+  resolver: import("../../src/server/runtime/attachments/trusted-attachment-resolver").TrustedAttachmentResolver,
+  ...args: Parameters<import("../../src/server/runtime/attachments/trusted-attachment-resolver").TrustedAttachmentResolver["resolvePayloads"]>
+) {
+  return (await resolver.resolvePayloads(...args)).map(({ attachment }) => attachment);
+}

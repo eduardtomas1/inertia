@@ -21,7 +21,7 @@ function inheritedConfig(value: string | undefined): JsonRecord {
   }
 }
 
-export function openCodeCustomAgentConfig(
+function openCodeCustomAgentConfig(
   customAgent: ProviderCustomAgentInput,
   inherited: JsonRecord = {},
 ): JsonRecord {
@@ -42,7 +42,7 @@ function substitutionInertJson(value: string): string {
   return JSON.stringify(value).replace(/\{(?=(?:env|file):)/gu, "\\u007b");
 }
 
-export function openCodeCustomAgentConfigContent(
+function openCodeCustomAgentConfigContent(
   customAgent: ProviderCustomAgentInput,
   inherited: JsonRecord = {},
 ): string {

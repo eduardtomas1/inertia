@@ -8,7 +8,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { PrivateConnectRuntimeGateway } from "../../src/server/private-connect/runtime-gateway";
 import { privateConnectStoreReads } from "../../src/server/private-connect/store-detail";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { privateConnectRuntimeGrantsFromProjectIds } from "../../src/shared/private-connect/runtime-grants";
+import { privateConnectRuntimeGrantsFromProjectIds } from "../support/private-connect-grants";
 
 const PAGE = "<!doctype html><svg width=\"10\" height=\"10\"><text>secret layout</text></svg>";
 const fixtures: { directory: string; store: RuntimeStore }[] = [];

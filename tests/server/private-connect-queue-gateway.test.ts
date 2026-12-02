@@ -17,7 +17,7 @@ import {
   privateConnectRuntimeSafeConversationDetailSchema,
   type PrivateConnectRuntimeAuthorization,
 } from "../../src/shared/private-connect/runtime-contract";
-import { privateConnectRuntimeGrantsFromProjectIds } from "../../src/shared/private-connect/runtime-grants";
+import { privateConnectRuntimeGrantsFromProjectIds } from "../support/private-connect-grants";
 import { adaptPrivateConnectRuntimeResponse } from "../../src/main/private-connect/runtime-response";
 import {
   dispatchPrivateConnectQueueRequest,

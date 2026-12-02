@@ -5,7 +5,7 @@ import type { NativeAgentHostStore } from "./nativeAgentHost";
 import type { NativeAgentRef } from "./native-agents-contract";
 import { nativeAgentPaneElement, prefetchNativeAgentPane } from "./nativeAgentPaneLoader";
 
-export interface NativeAgentToolInput {
+interface NativeAgentToolInput {
   activeAgent: NativeAgentRef | null;
   tabs: Omit<WorkspacePanelNativeAgents, "onPrefetch">;
   host: NativeAgentHostStore | null;

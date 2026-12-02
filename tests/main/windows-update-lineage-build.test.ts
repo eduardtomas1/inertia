@@ -9,8 +9,7 @@ import { createRequire } from "node:module";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { parseWindowsInstallerCandidateExecutableDigest } from
-  "../../src/main/app-update-bootstrap";
+import { windowsAppUpdateInstallerIdentity } from "../../src/main/app-update-bootstrap";
 
 const roots: string[] = [];
 const require = createRequire(import.meta.url);
@@ -61,9 +60,9 @@ describe("Windows update lineage build metadata", () => {
     const expectedDigest = createHash("sha256")
       .update(executableBytes)
       .digest("hex");
-    expect(parseWindowsInstallerCandidateExecutableDigest(
-      windowsOptions.legalTrademarks,
-    )).toBe(expectedDigest);
+    expect(windowsOptions.legalTrademarks).toBe(
+      `inertia.windows-candidate-executable-sha256.v1:${expectedDigest}`,
+    );
     const installer = join(root, "Inertia.Setup.1.3.0.exe");
     await writeFile(installer, Buffer.concat([
       Buffer.from("signed-installer"),
@@ -74,6 +73,9 @@ describe("Windows update lineage build metadata", () => {
       installer,
       windowsOptions.legalTrademarks!,
     )).resolves.toBeUndefined();
+    await expect(windowsAppUpdateInstallerIdentity(installer)).resolves.toMatchObject({
+      candidateExecutableDigest: expectedDigest,
+    });
     await writeFile(installer, "installer without marker");
     await expect((await buildModule()).verifyWindowsInstallerCandidateMarker(
       installer,

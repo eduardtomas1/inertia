@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createWorktree, createWorktreeWithOwnershipReceipt } from "../../src/server/git/worktrees";
+import { createWorktreeWithOwnershipReceipt } from "../../src/server/git/worktrees";
 import { requireGitWorktreeSupport } from "../../src/server/git/worktree-support";
 
 const fixture = vi.hoisted(() => ({ version: "", calls: [] as string[][] }));
@@ -23,11 +23,10 @@ describe("Git worktree capability admission", () => {
     fixture.version = version;
     const root = mkdtempSync(join(tmpdir(), "inertia-git-minimum-")); roots.push(root);
     const hooks = { beforeAdd: vi.fn(), added: vi.fn(), notAdded: vi.fn() };
-    await expect(createWorktree(root, join(root, "plain"))).rejects.toThrow("requires Git 2.36");
     await expect(createWorktreeWithOwnershipReceipt(root, join(root, "owned"), {
       branch: "codex/new-worktree", createBranch: true, startPoint: "HEAD",
     }, hooks)).rejects.toThrow("requires Git 2.36");
-    expect(fixture.calls).toEqual([["--version"], ["--version"]]);
+    expect(fixture.calls).toEqual([["--version"]]);
     expect(hooks.beforeAdd).not.toHaveBeenCalled();
   });
 

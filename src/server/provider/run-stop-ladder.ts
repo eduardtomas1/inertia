@@ -9,7 +9,7 @@ export type OwnedProviderStopResult =
   | "settled"
   | "force-detached";
 
-export interface StoppableActiveRun {
+interface StoppableActiveRun {
   lifecycleSettlement: Promise<void>;
   harnessRun: AgentHarnessRun | null;
   harnessStartInvoked: boolean;
@@ -70,7 +70,7 @@ export async function runStopLadder(options: {
   return "force-detached";
 }
 
-export async function waitForRunSettlement(
+async function waitForRunSettlement(
   active: Pick<StoppableActiveRun, "settled" | "lifecycleSettlement">,
   graceMs: number,
   escalated?: Promise<void>,

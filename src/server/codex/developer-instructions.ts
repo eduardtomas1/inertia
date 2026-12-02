@@ -27,7 +27,7 @@ export async function readConfiguredDeveloperInstructions(
   }
 }
 
-export interface CodexSessionDeveloperInstructions {
+interface CodexSessionDeveloperInstructions {
   developerInstructions: string;
   sessionInstructionApplied: boolean;
 }
@@ -52,6 +52,6 @@ export function codexPromptWithSessionInstruction(prompt: string, sessionInstruc
   return `${prompt}\n\n${INTERNAL_PROVIDER_INSTRUCTIONS_HEADER}\n${sessionInstruction}`;
 }
 
-export function codexDeveloperInstructions(sections: readonly (string | undefined)[]): string {
+function codexDeveloperInstructions(sections: readonly (string | undefined)[]): string {
   return sections.filter((section): section is string => section !== undefined && section.length > 0).join("\n\n");
 }

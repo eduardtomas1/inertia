@@ -17,7 +17,7 @@ const questionIdentifier = z
   .max(PRIVATE_CONNECT_QUESTION_LIMITS.identifierCharacters);
 const questionLabel = z.string().max(PRIVATE_CONNECT_QUESTION_LIMITS.labelCharacters);
 
-export const privateConnectSafeQuestionSchema = z.object({
+const privateConnectSafeQuestionSchema = z.object({
   id: questionIdentifier,
   label: questionLabel,
   options: z.array(z.object({

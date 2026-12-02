@@ -7,14 +7,14 @@ import "./ProjectIcon.css";
 
 const symbols = { folder: FolderGit2, code: Code2, database: Database, globe: Globe, terminal: Terminal, layers: Layers3, box: Box, sparkles: Sparkles };
 
-export type ProjectMarkSource = Pick<Project, "preferences" | "workspaceKind">;
+type ProjectMarkSource = Pick<Project, "preferences" | "workspaceKind">;
 
 export function projectTintStyle(project: ProjectMarkSource | null | undefined): CSSProperties | undefined {
   const tints = projectColorTints(project?.preferences?.color);
   return tints ? { "--project-tint-light": tints.light, "--project-tint-dark": tints.dark } as CSSProperties : undefined;
 }
 
-export function projectNameTinted(project: ProjectMarkSource | null | undefined): boolean {
+function projectNameTinted(project: ProjectMarkSource | null | undefined): boolean {
   return project?.preferences?.colorEmphasis === "icon-and-name" && projectTintStyle(project) !== undefined;
 }
 

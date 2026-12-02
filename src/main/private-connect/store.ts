@@ -186,7 +186,7 @@ export interface PrivateConnectAcceptedDeliveryReceipt {
   };
 }
 
-export interface PrivateConnectUncertainDeliveryReceipt {
+interface PrivateConnectUncertainDeliveryReceipt {
   deliveryId: string;
   conversationId: string;
   contentDigest: string;

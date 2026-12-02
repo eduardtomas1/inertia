@@ -4,12 +4,12 @@ import type { QueueHoldReason } from "@shared/orchestration-queue";
 export const RUNTIME_QUEUE_CHANGED = "inertia:runtime-queue-changed";
 export const RUNTIME_QUEUE_RECONNECTED = "inertia:runtime-queue-reconnected";
 
-export interface RuntimeQueueChangedDetail {
+interface RuntimeQueueChangedDetail {
   readonly conversationId: string;
   readonly revision?: number;
 }
 
-export interface RuntimeQueueSummary {
+interface RuntimeQueueSummary {
   readonly userCount: number;
   readonly totalCount: number;
   readonly held: boolean;
@@ -18,7 +18,7 @@ export interface RuntimeQueueSummary {
   readonly latestRevision: number;
 }
 
-export const EMPTY_RUNTIME_QUEUE_SUMMARY: RuntimeQueueSummary = Object.freeze({
+const EMPTY_RUNTIME_QUEUE_SUMMARY: RuntimeQueueSummary = Object.freeze({
   userCount: 0,
   totalCount: 0,
   held: false,
@@ -56,17 +56,8 @@ export function announceRuntimeQueueReconnected(conversationId: string): void {
   window.dispatchEvent(new CustomEvent(RUNTIME_QUEUE_RECONNECTED, { detail: conversationId }));
 }
 
-const RUNTIME_QUEUE_LENGTH_CHANGED = "inertia:runtime-queue-length-changed";
 const RUNTIME_QUEUE_SUMMARY_CHANGED = "inertia:runtime-queue-summary-changed";
-const queueLengths = new Map<string, number>();
 const queueSummaries = new Map<string, RuntimeQueueSummary>();
-
-export function setRuntimeQueueLength(conversationId: string, length: number): void {
-  if ((queueLengths.get(conversationId) ?? 0) === length) return;
-  if (length === 0) queueLengths.delete(conversationId);
-  else queueLengths.set(conversationId, length);
-  window.dispatchEvent(new CustomEvent(RUNTIME_QUEUE_LENGTH_CHANGED, { detail: conversationId }));
-}
 
 function sameSummary(left: RuntimeQueueSummary, right: RuntimeQueueSummary): boolean {
   return left.userCount === right.userCount
@@ -78,24 +69,11 @@ function sameSummary(left: RuntimeQueueSummary, right: RuntimeQueueSummary): boo
 }
 
 export function setRuntimeQueueSummary(conversationId: string, summary: RuntimeQueueSummary): void {
-  setRuntimeQueueLength(conversationId, summary.userCount);
   const prior = queueSummaries.get(conversationId) ?? EMPTY_RUNTIME_QUEUE_SUMMARY;
   if (sameSummary(prior, summary)) return;
   if (sameSummary(summary, EMPTY_RUNTIME_QUEUE_SUMMARY)) queueSummaries.delete(conversationId);
   else queueSummaries.set(conversationId, Object.freeze({ ...summary }));
   window.dispatchEvent(new CustomEvent(RUNTIME_QUEUE_SUMMARY_CHANGED, { detail: conversationId }));
-}
-
-function subscribeLength(onChange: () => void): () => void {
-  window.addEventListener(RUNTIME_QUEUE_LENGTH_CHANGED, onChange);
-  return () => window.removeEventListener(RUNTIME_QUEUE_LENGTH_CHANGED, onChange);
-}
-
-export function useRuntimeQueueLength(conversationId: string): number {
-  return useSyncExternalStore(
-    subscribeLength,
-    useCallback(() => queueLengths.get(conversationId) ?? 0, [conversationId]),
-  );
 }
 
 function subscribeSummary(onChange: () => void): () => void {

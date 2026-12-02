@@ -38,13 +38,13 @@ export interface AgentSecretRuntime {
   deliverAgentSecret(delivery: RuntimeAgentSecretDelivery): Promise<RuntimeAgentSecretDeliveryOutcome>;
 }
 
-export interface AgentSecretSaverOptions {
+interface AgentSecretSaverOptions {
   vault: () => AgentSecretVault | null;
   runtime: () => AgentSecretRuntime | null;
   onVaultWriteError?: (code: string) => void;
 }
 
-export interface AgentSecretIpcOptions extends AgentSecretSaverOptions {
+interface AgentSecretIpcOptions extends AgentSecretSaverOptions {
   ipcMain: Pick<IpcMain, "handle">;
   assertTrusted: (event: IpcMainInvokeEvent, receivedArgumentCount: number, expectedArgumentCount: number) => AgentSecretSender;
 }
@@ -91,7 +91,7 @@ function recordUncertainEntry(entries: Map<string, string>, requestId: string, f
   }
 }
 
-export function createAgentSecretSaver(
+function createAgentSecretSaver(
   options: AgentSecretSaverOptions,
 ): (sender: AgentSecretSender, value: unknown) => Promise<SaveAgentSecretResult> {
   const inFlight = new Set<string>();

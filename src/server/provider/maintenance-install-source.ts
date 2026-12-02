@@ -31,10 +31,10 @@ export const PROVIDER_MAINTENANCE_ENVIRONMENT_KEYS = [
   "VOLTA_HOME",
 ] as const;
 
-export type ProviderMaintenanceEnvironmentKey =
+type ProviderMaintenanceEnvironmentKey =
   (typeof PROVIDER_MAINTENANCE_ENVIRONMENT_KEYS)[number];
 
-export interface ProviderMaintenanceVersionPin {
+interface ProviderMaintenanceVersionPin {
   major: number;
   argumentIndex: number | null;
   command: string | null;
@@ -64,7 +64,7 @@ export interface HomebrewLatestSource {
   cask: boolean;
 }
 
-export interface ProviderInstallSource {
+interface ProviderInstallSource {
   installMethod: ProviderMaintenanceInstallMethod;
   update: ProviderInstallUpdateAction | null;
   manualCommand: string | null;
@@ -72,7 +72,7 @@ export interface ProviderInstallSource {
   homebrew?: HomebrewLatestSource;
 }
 
-export interface ProviderInstallSourceInput {
+interface ProviderInstallSourceInput {
   providerId: ProviderMaintenanceProviderId;
   executable: string;
   environment: ProviderEnvironment;

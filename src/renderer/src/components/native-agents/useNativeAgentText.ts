@@ -3,7 +3,7 @@ import type { ServerEvent, SubagentTrace } from "@shared/contracts";
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
 import type { NativeAgentRef } from "./native-agents-contract";
 
-export type NativeAgentText = Pick<SubagentTrace, "description" | "progress" | "result" | "toolUseCount" | "durationMs">;
+type NativeAgentText = Pick<SubagentTrace, "description" | "progress" | "result" | "toolUseCount" | "durationMs">;
 
 export function useNativeAgentText(
   agent: NativeAgentRef,

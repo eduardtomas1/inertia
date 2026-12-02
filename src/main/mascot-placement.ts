@@ -10,7 +10,7 @@ export const MASCOT_BUBBLE_BOTTOM = 210;
 const LEGACY_HEIGHT = 240;
 const POSITION_LIMIT = 8;
 
-export type MascotDisplay = WindowBoundsDisplay & { id?: number };
+type MascotDisplay = WindowBoundsDisplay & { id?: number };
 
 export function supportsMascotPlacement(
   platform: string, environment: NodeJS.ProcessEnv, ozonePlatform: string,
@@ -19,13 +19,13 @@ export function supportsMascotPlacement(
     || (ozonePlatform !== "wayland" && !environment.WAYLAND_DISPLAY
       && environment.XDG_SESSION_TYPE !== "wayland");
 }
-export interface MascotPosition {
+interface MascotPosition {
   display: string | null;
   x: number;
   y: number;
 }
 
-export interface MascotWindowState {
+interface MascotWindowState {
   preferences: MascotPreferences;
   positions: MascotPosition[];
 }

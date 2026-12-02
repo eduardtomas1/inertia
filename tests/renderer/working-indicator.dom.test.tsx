@@ -6,7 +6,8 @@ import { DEFAULT_WORKING_INDICATOR, type WorkingIndicatorSettings as Settings } 
 import { AgentPixelGrid } from "../../src/renderer/src/components/AgentPixelGrid";
 import { ContextCompactionIcon } from "../../src/renderer/src/components/ContextCompactionIcon";
 import { SubagentStatusMark } from "../../src/renderer/src/components/SubagentStatusMark";
-import { ActivityRow, ReasoningSummary } from "../../src/renderer/src/components/response-timeline/activity";
+import { ActivityRow } from "../../src/renderer/src/components/response-timeline/activity";
+import { ReasoningSummary } from "../../src/renderer/src/components/response-timeline/thinking";
 import { AgentPixelLoader } from "../../src/renderer/src/components/response-timeline/layers";
 import { WorkStatusCue } from "../../src/renderer/src/components/sidebar/WorkStatusCue";
 import { WorkingIndicatorProvider } from "../../src/renderer/src/components/working-indicator/WorkingIndicatorContext";

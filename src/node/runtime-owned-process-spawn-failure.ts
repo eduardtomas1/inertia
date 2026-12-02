@@ -6,9 +6,9 @@ import type {
   RuntimeOwnedIntentRetirement,
 } from "./runtime-owned-process-active.js";
 
-export const MAX_INTENT_RETIREMENT_ATTEMPTS = 6;
-export const INTENT_RETIREMENT_RETRY_DELAYS_MS = [100, 400, 1_600] as const;
-export const INTENT_RETIREMENT_MIN_SPACING_MS = 50;
+const MAX_INTENT_RETIREMENT_ATTEMPTS = 6;
+const INTENT_RETIREMENT_RETRY_DELAYS_MS = [100, 400, 1_600] as const;
+const INTENT_RETIREMENT_MIN_SPACING_MS = 50;
 
 function retirePendingIntent(
   registry: ActiveRuntimeOwnedProcessRegistry,

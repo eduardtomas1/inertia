@@ -58,14 +58,14 @@ export function packageSmokeEnvironment(): {
   };
 }
 
-export interface PackageSmokeFileDescriptorIdentity {
+interface PackageSmokeFileDescriptorIdentity {
   readonly device: string;
   readonly inode: string;
   readonly size: string;
   readonly sha256: string;
 }
 
-export function packageSmokeFileDescriptorIdentity(
+function packageSmokeFileDescriptorIdentity(
   fileDescriptor: 4 | null,
 ): PackageSmokeFileDescriptorIdentity | null {
   if (fileDescriptor === null) return null;

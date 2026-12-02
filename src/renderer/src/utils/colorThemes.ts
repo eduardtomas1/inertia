@@ -1,6 +1,6 @@
 import type { ColorThemeId } from "@shared/contracts";
 
-export type ColorThemeOption = Readonly<{
+type ColorThemeOption = Readonly<{
   id: ColorThemeId;
   label: string;
 }>;

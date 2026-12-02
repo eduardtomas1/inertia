@@ -7,7 +7,7 @@ const OUTPUT_CHUNK_CODE_UNITS = 16 * 1024;
 const TERMINAL_REATTACH_TRUNCATION_NOTICE =
   "\r\n\x1b[2mEarlier terminal output was truncated while reconnecting.\x1b[0m\r\n";
 
-export interface TerminalOutputBuffer {
+interface TerminalOutputBuffer {
   queue(data: string): void;
   flush(): void;
   detach(): void;

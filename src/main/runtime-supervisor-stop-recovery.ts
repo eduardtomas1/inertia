@@ -6,7 +6,7 @@ import type { RuntimeGenerationLeaseJournal } from "../node/runtime-generation-l
 import type { RuntimeOwnedProcessJournal } from "../node/runtime-owned-processes.js";
 import type { RuntimeWorkerOptions } from "../node/runtime-process-protocol.js";
 
-export interface RuntimeStopAttemptState {
+interface RuntimeStopAttemptState {
   promise: Promise<boolean> | null;
   retryEligible: boolean;
 }
@@ -59,7 +59,7 @@ export function runtimePriorCleanupEvidence(
   };
 }
 
-export interface RuntimeQuarantineReconciliationOptions {
+interface RuntimeQuarantineReconciliationOptions {
   readonly records: Set<RuntimeProcessRecord>;
   readonly drain: (record: RuntimeProcessRecord) => Promise<boolean>;
   readonly recoverOwnedProcesses: NonNullable<

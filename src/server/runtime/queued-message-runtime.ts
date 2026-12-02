@@ -4,7 +4,7 @@ import type { AgentTurn, ChatAttachment, ClientCommand, ModelSelection, ServerEv
 import { chatAttachmentKind } from "../../shared/attachments";
 import { providerIdForHarness } from "../../shared/model-routing";
 import { COMMAND_ONLY_STEER_REFUSED, isCommandOnlyPrompt } from "../../shared/follow-up-steer";
-import { MAX_QUEUED_USER_AND_AGENT_ITEMS, queueDeferredSteerCommandId, type ChildQuestionWakeAttribution, type ScheduledTaskQueueAttribution } from "../../shared/orchestration-queue";
+import { MAX_QUEUED_USER_AND_AGENT_ITEMS, type ChildQuestionWakeAttribution, type ScheduledTaskQueueAttribution } from "../../shared/orchestration-queue";
 import { QUEUED_ROUTE_CHANGED_ERROR, type MessageQueueResult, type QueuedMessage } from "../../shared/queued-messages";
 import type { DelegatedCompletionAttribution } from "../../shared/orchestration-delegation";
 import type { WatcherNoteAttribution } from "../../shared/watcher";
@@ -47,7 +47,6 @@ import {
   dispatchPinnedResumePlan,
   editInPlaceOperation,
   enqueueManagedMessageOperation,
-  enqueueWatcherNoteOperation,
   handleQueuedDispatchErrorOperation,
   isInPlaceEditPayload,
   isTransientDispatchFailure,
@@ -65,7 +64,6 @@ import {
 } from "./queued-message-operations";
 
 const ADMISSION_RETRY_MS = 1_000;
-export const QUEUED_EDIT_GRANT_MS = 120_000;
 export const QUEUED_DOCUMENTS_WAIT_FOR_TURN_END = "The agent can't take documents while it works. This message will send when the turn ends.";
 
 type QueueIntake =
@@ -653,8 +651,6 @@ export function createQueuedMessageRuntime(
     result,
   };
 
-  const enqueueWatcherNote = (input: { conversationId: string; id: string; content: string; watcherNote: WatcherNoteAttribution }): MessageQueueResult =>
-    enqueueWatcherNoteOperation(operationsContext, input);
   const enqueueManagedMessage = (input: { conversationId: string; id: string; content: string }): MessageQueueResult =>
     enqueueManagedMessageOperation(operationsContext, input);
   const withdrawWatcherNote = (conversationId: string, id: string): boolean =>
@@ -876,7 +872,6 @@ export function createQueuedMessageRuntime(
     "message.queue.edit",
     "message.queue.reconfirm",
     "message.queue.resume" as ClientCommand["type"],
-    "message.queue.reorder" as ClientCommand["type"],
   ], async (socket, command) => {
     const rawType = command.type as string;
     if (!rawType.startsWith("message.queue.")) return "not-handled";
@@ -890,10 +885,6 @@ export function createQueuedMessageRuntime(
     if (rawType === "message.queue.resume") {
       const { conversationId } = (command as unknown as { payload: { conversationId: string } }).payload;
       return sendResult(await resumeQueueOperation(operationsContext, conversationId, command.requestId, socket));
-    }
-    if (rawType === "message.queue.reorder") {
-      const { conversationId, id, beforeId } = (command as unknown as { payload: { conversationId: string; id: string; beforeId: string | null } }).payload;
-      return sendResult(await reorderQueueOperation(operationsContext, conversationId, id, beforeId, command.requestId));
     }
 
     if (command.type !== "message.queue.get" && command.type !== "message.queue.enqueue" && command.type !== "message.queue.remove"
@@ -1088,20 +1079,6 @@ export function createQueuedMessageRuntime(
     return await steerDelegatedOperation(operationsContext, { conversationId, entry, hooks, claimItem, releaseClaimItem });
   }
 
-  async function promoteDeferredSteers(conversationId: string, runId: string, attemptId: string): Promise<void> {
-    const items = listQueueEntries(store, conversationId)
-      .filter((entry) => entry.state === "waiting" && !entry.queueHeld && entry.steerWhenReadyRunId === runId);
-    for (const item of items) {
-      queue.clearSteerWhenReady({ conversationId, itemId: item.id });
-      if (!turns.isActive(conversationId)) break;
-      try {
-        await sendDuringTurn(conversationId, item.id, queueDeferredSteerCommandId(item.id, runId, attemptId), { releaseHeld: false });
-      } catch {
-        // Leave item waiting in queue for turn end.
-      }
-    }
-  }
-
   const sendsBeforeDirectMessage = (conversationId: string): QueuedMessage | null => {
     const delivery = waitingDelivery(conversationId, true);
     if (delivery) return delivery;
@@ -1181,7 +1158,6 @@ export function createQueuedMessageRuntime(
         await dispatch(conversationId, id, sendOptions);
       }
     },
-    promoteDeferredSteers,
     async offerDelegated(conversationId: string): Promise<void> {
       const legacy = store.queuedMessages.activeDelegatedDelivery(conversationId);
       if (legacy && !queue.getItem(legacy.id) && legacy.delegatedCompletion) {
@@ -1213,7 +1189,6 @@ export function createQueuedMessageRuntime(
       if (turns.isActive(conversationId)) return;
       await dispatch(conversationId, entry.id);
     },
-    enqueueWatcherNote,
     enqueueManagedMessage,
     withdrawWatcherNote,
     schedule,

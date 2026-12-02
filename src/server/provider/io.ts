@@ -1,76 +1,9 @@
-import { StringDecoder } from "node:string_decoder";
-
-export class ProviderNdjsonDecoder {
-  private readonly decoder = new StringDecoder("utf8");
-  private buffer = "";
-  private bufferBytes = 0;
-  private discardingLine = false;
-
-  constructor(
-    private readonly maxLineBytes: number,
-    private readonly onLine: (line: string) => void,
-    private readonly onOverflow: () => void,
-  ) {}
-
-  push(chunk: Buffer): void {
-    this.consume(this.decoder.write(chunk));
-  }
-
-  end(): void {
-    this.consume(this.decoder.end());
-    if (!this.discardingLine && this.buffer.trim()) this.onLine(this.buffer.trimEnd());
-    this.buffer = "";
-    this.bufferBytes = 0;
-  }
-
-  private consume(text: string): void {
-    let offset = 0;
-    while (offset < text.length) {
-      const newline = text.indexOf("\n", offset);
-      if (newline === -1) {
-        const remainder = text.slice(offset);
-        if (this.discardingLine) return;
-        const remainderBytes = Buffer.byteLength(remainder, "utf8");
-        if (this.bufferBytes + remainderBytes > this.maxLineBytes) {
-          this.buffer = "";
-          this.bufferBytes = 0;
-          this.discardingLine = true;
-          this.onOverflow();
-        } else {
-          this.buffer += remainder;
-          this.bufferBytes += remainderBytes;
-        }
-        return;
-      }
-
-      const segment = text.slice(offset, newline);
-      offset = newline + 1;
-      if (this.discardingLine) {
-        this.discardingLine = false;
-        this.bufferBytes = 0;
-        continue;
-      }
-      const segmentBytes = Buffer.byteLength(segment, "utf8");
-      if (this.bufferBytes + segmentBytes > this.maxLineBytes) {
-        this.buffer = "";
-        this.bufferBytes = 0;
-        this.onOverflow();
-        continue;
-      }
-      const line = `${this.buffer}${segment}`.trimEnd();
-      this.buffer = "";
-      this.bufferBytes = 0;
-      if (line) this.onLine(line);
-    }
-  }
-}
-
 export { CappedTextBuffer as CappedProviderBuffer } from "../capped-text-buffer";
 
-export const PROVIDER_EVENT_BUDGET_WINDOW_MS = 60_000;
+const PROVIDER_EVENT_BUDGET_WINDOW_MS = 60_000;
 export const PROVIDER_RUN_BUDGET_BURSTS = 16;
 
-export interface ProviderRunEventBudgetOptions {
+interface ProviderRunEventBudgetOptions {
   /** Event-rate capacity replenishes over this window. */
   windowMs?: number;
   now?: () => number;

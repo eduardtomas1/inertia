@@ -13,12 +13,10 @@ import {
   throwIfAborted,
   validContextProvenance,
   type BackendCompatibilityProbeDependencies,
-  type NativeBackendProbeAdapter,
   type ProbeObservation,
 } from "./core";
 import type { BackendCompatibilityProbeRequest } from "../../../../shared/backend-probe";
 
-const MAX_NATIVE_MODELS = 512;
 const MAX_NATIVE_CAPABILITIES = MODEL_CAPABILITY_IDS.length;
 
 export async function probeNativeBackend(
@@ -106,63 +104,4 @@ function validateNativeCapabilities(capabilities: unknown): readonly ModelCapabi
     ids.add(capability.id);
     return capability;
   });
-}
-
-/**
- * Adapter for authoritative native model catalogs (OpenCode provider.list,
- * Cursor ACP model config options). Catalog loading remains owned by the
- * native harness; this adapter only validates and projects bounded evidence.
- */
-export function nativeModelCatalogProbeAdapter(
-  loadModels: (
-    signal: AbortSignal,
-  ) => Promise<readonly {
-    id: string;
-    capabilities?: readonly ModelCapability[];
-    contextWindowTokens?: number | null;
-  }[]>,
-): NativeBackendProbeAdapter {
-  return {
-    async probe(input, signal) {
-      const models = await abortable(loadModels(signal), signal);
-      throwIfAborted(signal);
-      if (!Array.isArray(models)) {
-        throw new BackendProbeError("malformed-response", FIXED_FAILURE_MESSAGES["malformed-response"]);
-      }
-      if (models.length > MAX_NATIVE_MODELS) {
-        throw new BackendProbeError("malformed-response", FIXED_FAILURE_MESSAGES["malformed-response"]);
-      }
-      const selected = models.find((model) => (
-        plainObject(model) && model.id === input.modelId
-      ));
-      if (!selected) {
-        return { protocolVerified: true, modelVerified: false };
-      }
-      if (
-        !plainObject(selected)
-        || typeof selected.id !== "string"
-        || selected.id.length === 0
-        || selected.id.length > 500
-        || /[\0\r\n]/u.test(selected.id)
-      ) {
-        throw new BackendProbeError("malformed-response", FIXED_FAILURE_MESSAGES["malformed-response"]);
-      }
-      if (
-        selected.contextWindowTokens !== undefined
-        && selected.contextWindowTokens !== null
-        && typeof selected.contextWindowTokens !== "number"
-      ) {
-        throw new BackendProbeError("malformed-response", FIXED_FAILURE_MESSAGES["malformed-response"]);
-      }
-      return {
-        protocolVerified: true,
-        modelVerified: true,
-        capabilities: validateNativeCapabilities(selected.capabilities ?? []),
-        contextWindowTokens: typeof selected.contextWindowTokens === "number"
-          ? selected.contextWindowTokens
-          : null,
-        contextWindowProvenance: selected.contextWindowTokens == null ? null : "provider",
-      };
-    },
-  };
 }

@@ -1,10 +1,10 @@
-export interface FinalAnswerCompletionSignal {
+interface FinalAnswerCompletionSignal {
   turnId: string;
   runId: string;
   isActive: boolean;
 }
 
-export interface FinalAnswerObservation {
+interface FinalAnswerObservation {
   conversationId: string;
   turnId: string | null;
   runId: string | null;
@@ -12,7 +12,7 @@ export interface FinalAnswerObservation {
   answerId: string | null;
 }
 
-export interface FinalAnswerObservationTransition {
+interface FinalAnswerObservationTransition {
   observation: FinalAnswerObservation;
   shouldAnchor: boolean;
 }

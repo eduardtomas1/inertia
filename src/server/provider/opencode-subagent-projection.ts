@@ -72,7 +72,7 @@ interface OpenCodeChildTrace {
   emitted: string | null;
 }
 
-export interface OpenCodeSubagentProjectionOptions {
+interface OpenCodeSubagentProjectionOptions {
   rootSessionId: string;
   emit: AgentHarnessEmitter["subagent"];
   contextLimit: (providerId: string, modelId: string) => number | null;

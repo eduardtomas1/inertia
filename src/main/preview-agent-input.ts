@@ -10,7 +10,6 @@ import type { AgentPagePointMap } from "./preview-agent-viewport.js";
 
 export {
   agentPageBoundaryGaps,
-  installAgentFileChooserBlock,
   setAgentPageFrozen,
   settleAgentPageDebuggerBootstrap,
 } from "./preview-agent-boundary.js";
@@ -107,7 +106,7 @@ async function dispatchAgentPageHover(
   });
 }
 
-export type AgentPageKeyModifier = "shift" | "control" | "alt" | "meta";
+type AgentPageKeyModifier = "shift" | "control" | "alt" | "meta";
 
 function keyModifiers(modifiers: readonly AgentPageKeyModifier[]): { modifiers?: AgentPageKeyModifier[] } {
   return modifiers.length > 0 ? { modifiers: [...modifiers] } : {};
@@ -155,7 +154,7 @@ function shortcutChord(modifiers: readonly AgentPageKeyModifier[]): boolean {
  * char/keyup. That makes the phase boundary authoritative in main rather than
  * depending on listener ordering between the page and isolated worlds.
  */
-export async function dispatchAgentPageKeyDownAndSettle(
+async function dispatchAgentPageKeyDownAndSettle(
   contents: WebContents,
   keyCode: string,
   signal?: AbortSignal,
@@ -381,16 +380,10 @@ export async function settleAgentPageInput(
       grace.unref();
     };
     const onStarted = (
-      details: { isMainFrame?: boolean; isSameDocument?: boolean; url?: string },
-      legacyUrl?: string,
-      legacyInPlace?: boolean,
-      legacyMainFrame?: boolean,
+      details: { isMainFrame: boolean; isSameDocument: boolean; url: string },
     ): void => {
-      const isMainFrame = typeof details.isMainFrame === "boolean"
-        ? details.isMainFrame
-        : legacyMainFrame === true;
-      if (!isMainFrame) return;
-      const url = typeof details.url === "string" ? details.url : legacyUrl ?? "";
+      if (!details.isMainFrame) return;
+      const { url } = details;
       try {
         if (previewNavigationTarget(url).kind !== "embed") {
           navigationStarted = true;
@@ -408,10 +401,7 @@ export async function settleAgentPageInput(
       }
       navigationStarted = true;
       if (grace) clearTimeout(grace);
-      const sameDocument = typeof details.isSameDocument === "boolean"
-        ? details.isSameDocument
-        : legacyInPlace === true;
-      if (sameDocument && contents.getURL() === url) {
+      if (details.isSameDocument && contents.getURL() === url) {
         navigationSettled = true;
         completeIfReady();
       }

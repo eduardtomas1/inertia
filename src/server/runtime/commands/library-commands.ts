@@ -9,7 +9,7 @@ import {
 
 type ServerRequestResult = Extract<ServerEvent, { type: "request.result" }>["result"];
 
-export interface LibraryCommandDependencies {
+interface LibraryCommandDependencies {
   store: Pick<RuntimeStore, "library">;
   broadcast(event: RuntimeMutationEvent): void;
   send(socket: WebSocket, event: ServerEvent): void;

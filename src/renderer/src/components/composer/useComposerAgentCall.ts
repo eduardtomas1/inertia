@@ -13,8 +13,6 @@ import {
 } from "../../utils/sidebarModel";
 import { persistCalledAgentId, readCalledAgentId } from "./calledAgentStorage";
 
-export { persistCalledAgentId, readCalledAgentId } from "./calledAgentStorage";
-
 const CALLING_PATTERN = /^\/calling(?:\s+([\w-]*))?$/u;
 const CALLING_INVOCATION_PATTERN = /^\/calling(?:\s+([\w-]+))?(?:\s+([\s\S]*))?$/u;
 const TYPED_CALL_PATTERN = /^\/calling\s+([\w-]+)\s+([\s\S]*)$/u;
@@ -25,7 +23,7 @@ const RUNNING_MESSAGE = "Wait for this turn to finish before calling an agent.";
 
 type SuggestionKeyEvent = Parameters<typeof handleComposerSuggestionKey>[0];
 
-export type AgentCallSubmission =
+type AgentCallSubmission =
   | { kind: "send"; content: string; agentId: string | null }
   | { kind: "hold"; error: string | null };
 
@@ -64,7 +62,7 @@ export function rankCustomAgents(
     .map(({ agent }) => agent);
 }
 
-export interface ComposerAgentCallOptions {
+interface ComposerAgentCallOptions {
   conversationId: string;
   providerId: ProviderId;
   message: string;

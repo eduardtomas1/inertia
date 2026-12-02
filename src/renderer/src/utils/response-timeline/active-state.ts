@@ -25,7 +25,7 @@ export type ActiveAgentPhase =
   | "waiting-for-approval"
   | "waiting-for-input";
 
-export interface ActiveAgentPresentation {
+interface ActiveAgentPresentation {
   phase: ActiveAgentPhase;
   label: string;
   detail?: string | null;

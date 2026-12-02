@@ -11,8 +11,6 @@ import {
 } from "../../provider/watcher-harness-profile";
 import { chatInstruction, type HiddenProviderInstruction } from "./request-context";
 
-export { chatInstruction };
-
 export function systemInstructionText(
   instructions: readonly HiddenProviderInstruction[],
 ): string | undefined {
@@ -118,7 +116,7 @@ export class PromptInstructionDeliveries {
   }
 }
 
-export interface HiddenInstructionDeliveryInput {
+interface HiddenInstructionDeliveryInput {
   store: RuntimeStore;
   deliveries?: PromptInstructionDeliveries;
   conversation: Conversation;
@@ -129,7 +127,7 @@ export interface HiddenInstructionDeliveryInput {
   promptWithheld: boolean;
 }
 
-export interface HiddenInstructionDelivery {
+interface HiddenInstructionDelivery {
   sessionInstruction?: string;
   sessionInstructionDigest?: string;
   promptPack: readonly HiddenProviderInstruction[];

@@ -25,7 +25,7 @@ export type OpenCodeEventSessionScope =
   | "descendant"
   | "unrelated";
 
-export interface OpenCodeSessionObservation {
+interface OpenCodeSessionObservation {
   scope: OpenCodeEventSessionScope;
   active: boolean;
   lifecycleProgress?: true;

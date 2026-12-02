@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  markdownReferenceDefinitions,
   splitStreamingMarkdown,
   streamingMarkdownTail,
   type StreamingMarkdownSplit,
@@ -118,14 +117,16 @@ describe("streaming Markdown split", () => {
   });
 
   it("collects link reference definitions from settled blocks, never from code or footnotes", () => {
-    expect(markdownReferenceDefinitions([
+    const blocks = [
       "See [the docs][docs].",
       "[docs]: https://example.com/docs\n  [api]: https://example.com/api \"API\"",
       "```md\n[fake]: https://example.com/fake\n```",
       "    [indented]: https://example.com/indented",
       "[^1]: A footnote",
-    ])).toBe("[docs]: https://example.com/docs\n  [api]: https://example.com/api \"API\"");
-    expect(markdownReferenceDefinitions(["Plain text"])).toBe("");
+    ];
+    expect(splitStreamingMarkdown(`${blocks.join("\n\n")}\n\nTail`).definitions)
+      .toBe("[docs]: https://example.com/docs\n  [api]: https://example.com/api \"API\"");
+    expect(splitStreamingMarkdown("Plain text\n\nTail").definitions).toBe("");
   });
 
   it("treats CRLF line endings like LF", () => {

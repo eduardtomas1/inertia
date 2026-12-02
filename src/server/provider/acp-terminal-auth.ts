@@ -12,12 +12,12 @@ const MAX_AUTH_DESCRIPTION_CHARS = 2_048;
 const MAX_AUTH_ENVIRONMENT_BYTES = 4_096;
 const TERMINAL_FIELDS = new Set(["id", "name", "description", "type", "args", "env", "_meta"]);
 
-export type ValidatedAcpTerminalAuthMethod = AuthMethodTerminal & {
+type ValidatedAcpTerminalAuthMethod = AuthMethodTerminal & {
   type: "terminal";
   args: string[];
   env: Record<string, string>;
 };
-export type ValidatedAcpAgentAuthMethod = AuthMethodAgent & { type?: never };
+type ValidatedAcpAgentAuthMethod = AuthMethodAgent & { type?: never };
 
 function invalidDescriptor(): never {
   // Never include provider-authored values: args/env can contain secrets.

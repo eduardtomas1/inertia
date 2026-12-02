@@ -6,7 +6,7 @@ export function runDatabaseWrite<T>(writes: DatabaseWriteRunner | undefined, ope
   return writes ? writes.run(operation) : operation();
 }
 
-export interface DatabaseWritability {
+interface DatabaseWritability {
   isDatabaseVacuuming(): boolean;
   whenDatabaseWritable(): Promise<void>;
 }

@@ -175,7 +175,7 @@ const version2DatabaseRecoveryExportSchema = z.object({
     .max(DATABASE_RECOVERY_EXPORT_MAX_PROJECTS),
 }).strict().superRefine(validateRecoveryExportCounts);
 
-export const databaseRecoveryExportSchema = z.object({
+const databaseRecoveryExportSchema = z.object({
   format: z.literal(DATABASE_RECOVERY_EXPORT_FORMAT),
   version: z.literal(DATABASE_RECOVERY_EXPORT_VERSION),
   exportedAt: timestampSchema,
@@ -183,7 +183,7 @@ export const databaseRecoveryExportSchema = z.object({
     .max(DATABASE_RECOVERY_EXPORT_MAX_PROJECTS),
 }).strict().superRefine(validateRecoveryExportCounts);
 
-export const databaseRecoveryBundleExportSchema = z.object({
+const databaseRecoveryBundleExportSchema = z.object({
   format: z.literal(DATABASE_RECOVERY_EXPORT_FORMAT),
   version: z.literal(DATABASE_RECOVERY_BUNDLE_VERSION),
   exportedAt: timestampSchema,
@@ -214,14 +214,14 @@ function isSafeAttachmentLeafName(name: string): boolean {
     && basename(name) === name;
 }
 
-export const recoveryBundleMessageReferenceSchema = z.object({
+const recoveryBundleMessageReferenceSchema = z.object({
   projectIndex: z.number().int().min(0).max(DATABASE_RECOVERY_EXPORT_MAX_PROJECTS - 1),
   conversationIndex: z.number().int().min(0).max(DATABASE_RECOVERY_EXPORT_MAX_CONVERSATIONS - 1),
   messageOrdinal: z.number().int().min(0).max(DATABASE_RECOVERY_EXPORT_MAX_MESSAGES - 1),
   messageId: z.string().min(1).max(200).refine((value) => !/[\0\r\n]/u.test(value)),
 }).strict();
 
-export const recoveryBundleAttachmentSchema = z.object({
+const recoveryBundleAttachmentSchema = z.object({
   id: z.string().regex(UUID_PATTERN),
   conversationId: z.string().regex(UUID_PATTERN),
   messageReference: recoveryBundleMessageReferenceSchema,

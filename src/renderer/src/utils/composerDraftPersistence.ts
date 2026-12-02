@@ -1,6 +1,6 @@
 import { MAX_CHAT_MESSAGE_CHARS } from "@shared/diff-review";
 
-export interface ComposerDraftPersistence {
+interface ComposerDraftPersistence {
   conversationId: string;
   draft: string;
 }

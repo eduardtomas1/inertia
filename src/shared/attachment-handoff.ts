@@ -7,7 +7,7 @@ const attachmentHandoffSchema = z.object({
   attachmentIds: z.array(z.string().uuid()).min(1).max(MAX_ATTACHMENT_COUNT),
 }).strict();
 
-export interface AttachmentHandoffRequest {
+interface AttachmentHandoffRequest {
   requestId: string;
   attachmentIds: string[];
 }

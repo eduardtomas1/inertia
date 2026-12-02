@@ -89,7 +89,7 @@ interface ActiveRun {
   shutdownTimers: NodeJS.Timeout[];
 }
 
-export interface ProviderRunCoordinatorOptions {
+interface ProviderRunCoordinatorOptions {
   cursorSdk?: ProviderManagerOptions["cursorSdk"];
   cancelGraceMs: number;
   harnessRegistry: AgentHarnessRegistry;

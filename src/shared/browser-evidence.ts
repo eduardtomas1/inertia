@@ -12,7 +12,7 @@ export type BrowserEvidenceKind =
   | "agent-action"
   | "screenshot";
 
-export interface BrowserEvidenceScreenshot {
+interface BrowserEvidenceScreenshot {
   available: boolean;
   width: number;
   height: number;
@@ -47,7 +47,7 @@ export interface BrowserEvidenceImage {
   data: string;
 }
 
-export interface SanitizedBrowserEvidenceText {
+interface SanitizedBrowserEvidenceText {
   text: string;
   redacted: boolean;
 }

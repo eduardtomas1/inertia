@@ -8,13 +8,10 @@ export {
   type TurnExecutionStreamEntry,
 } from "./response-timeline/execution";
 export {
-  ACTIVITY_GROUP_LIVE_WINDOW,
   activityCommandLine,
-  activitySentenceText,
   activitySummarySentence,
   activitySummarySentenceLabel,
   activityWorkKind,
-  commandDisplayText,
   hostToolActivityTitle,
   resolveActivityGroupWindow,
   summarizeActivities,
@@ -54,13 +51,10 @@ export {
 } from "./response-timeline/active-state";
 export {
   buildTimelineMinimapMarkers,
-  estimateCompletedTurnSpacing,
   estimateTimelineItemRenderWeight,
-  estimateTimelineRenderWeight,
   estimateTimelineRowSize,
   isTurnGitArtifactWithoutChanges,
   readerScrollFollow,
-  readerScrollReachesLatest,
   resolveTimelineKeyboardIntent,
   shouldAdjustTimelineScrollPosition,
   shouldFollowTimeline,

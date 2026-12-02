@@ -5,16 +5,16 @@ const BACKUP_REF_PREFIX = "refs/inertia/reversal-backups";
 const MAX_REGISTRY_BYTES = 256 * 1024;
 const MAX_REGISTRY_OPERATIONS = 64;
 
-export const REVERSAL_BACKUP_RETENTION_MS = 24 * 60 * 60 * 1_000;
-export const REVERSAL_PREPARED_RETENTION_MS = 15 * 60 * 1_000;
+const REVERSAL_BACKUP_RETENTION_MS = 24 * 60 * 60 * 1_000;
+const REVERSAL_PREPARED_RETENTION_MS = 15 * 60 * 1_000;
 export const REVERSAL_MAX_ACTIVE_BACKUPS = 8;
 export const REVERSAL_REGISTRY_REF = REGISTRY_REF;
 
 const OPERATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const OBJECT_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 
-export type ReversalLayer = "index" | "worktree";
-export type ReversalOperationStatus =
+type ReversalLayer = "index" | "worktree";
+type ReversalOperationStatus =
   | "prepared"
   | "applying"
   | "applied"
@@ -23,7 +23,7 @@ export type ReversalOperationStatus =
   | "recovery-required"
   | "undone"
   | "expired";
-export type ReversalBackupRole = "pre-worktree" | "pre-index" | "post-worktree" | "post-index";
+type ReversalBackupRole = "pre-worktree" | "pre-index" | "post-worktree" | "post-index";
 
 export interface ReversalRepositoryIdentity {
   commonDirectory: string;
@@ -36,7 +36,7 @@ export interface ReversalCheckoutIdentity {
   fingerprint: string;
 }
 
-export interface ReversalBackupReference {
+interface ReversalBackupReference {
   role: ReversalBackupRole;
   ref: string;
   oid: string;
@@ -82,7 +82,7 @@ export interface ReversalRegistryStorage {
   deleteRef(ref: string, expectedOid: string): Promise<boolean>;
 }
 
-export interface PrepareReversalOperation {
+interface PrepareReversalOperation {
   operationId: string;
   filePath: string;
   affectedLayers: ReversalLayer[];

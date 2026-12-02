@@ -45,7 +45,7 @@ const SOURCE_TEXT_BYTES = 16 * 1_024;
 
 export class LibraryRepositoryError extends Error {}
 
-export interface SaveAnswerInput {
+interface SaveAnswerInput {
   conversationId: string;
   turnId: string;
   messageId: string;
@@ -107,7 +107,7 @@ interface FingerprintRow {
   categories_updated: string | null;
 }
 
-export function coherentLibrarySnapshot(
+function coherentLibrarySnapshot(
   categories: readonly LibraryCategory[],
   savedAnswers: readonly SavedAnswer[],
 ): LibrarySnapshot {
@@ -127,7 +127,7 @@ export function coherentLibrarySnapshot(
   };
 }
 
-export function fitLibrarySnapshot(library: LibrarySnapshot): LibrarySnapshot {
+function fitLibrarySnapshot(library: LibrarySnapshot): LibrarySnapshot {
   let bytes = librarySerializedBytes(library);
   if (bytes <= MAX_LIBRARY_SERIALIZED_BYTES) return library;
   const savedAnswers = [...library.savedAnswers];

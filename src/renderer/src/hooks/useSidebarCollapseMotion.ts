@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from "react";
 
-export type SidebarCollapseMotion = "collapsing" | "expanding" | null;
+type SidebarCollapseMotion = "collapsing" | "expanding" | null;
 
 export const SIDEBAR_COLLAPSE_MOTION_LIMIT_MS = 450;
 

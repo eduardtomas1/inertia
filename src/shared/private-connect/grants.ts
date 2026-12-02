@@ -7,7 +7,7 @@ export const PRIVATE_CONNECT_GRANT_LIMITS = Object.freeze({
 
 const entityId = z.string().trim().min(1).max(200);
 
-export const privateConnectConversationGrantSchema = z.object({
+const privateConnectConversationGrantSchema = z.object({
   projectId: entityId,
   conversationIds: z.array(entityId).max(
     PRIVATE_CONNECT_GRANT_LIMITS.conversationsPerProject,

@@ -82,7 +82,7 @@ export function readyModelChooserRoutes<Route extends { providerReady: boolean }
   return routes.filter((route) => route.providerReady || isActiveRoute(route));
 }
 
-export function modelChooserHarnessLabel(harnessId: string): string {
+function modelChooserHarnessLabel(harnessId: string): string {
   if (harnessId === "cursor-sdk") return "Cursor SDK";
   const providerId = providerIdForHarness(harnessId);
   if (providerId) return harnessLabels[providerId];

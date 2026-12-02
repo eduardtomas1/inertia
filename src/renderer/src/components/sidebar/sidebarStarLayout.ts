@@ -15,7 +15,7 @@ export const SIDEBAR_STARFIELD_WIDTHS = { min: 220, reference: 276, max: 420 } a
 export const SIDEBAR_STAR_SPACING = 22;
 export const SIDEBAR_STAR_BRAND_CLEARANCE = 14;
 
-export type SidebarStarDepth = keyof typeof SIDEBAR_STAR_DEPTHS;
+type SidebarStarDepth = keyof typeof SIDEBAR_STAR_DEPTHS;
 
 export interface SidebarStarBox {
   readonly left: number;
@@ -70,7 +70,7 @@ function seededRandom(seed: number): () => number {
 const round = (value: number, places: number): number => Number(value.toFixed(places));
 
 /** Smallest distance from the star's edge to the box at any allowed sidebar width. */
-export function starDistanceToBox(star: Pick<SidebarStar, "x" | "y" | "depth">, box: SidebarStarBox): number {
+function starDistanceToBox(star: Pick<SidebarStar, "x" | "y" | "depth">, box: SidebarStarBox): number {
   const nearest = (star.x / 100) * SIDEBAR_STARFIELD_WIDTHS.min;
   const farthest = (star.x / 100) * SIDEBAR_STARFIELD_WIDTHS.max;
   const dx = nearest > box.right ? nearest - box.right : farthest < box.left ? box.left - farthest : 0;
@@ -79,17 +79,17 @@ export function starDistanceToBox(star: Pick<SidebarStar, "x" | "y" | "depth">, 
 }
 
 /** Smallest distance between two stars at any allowed sidebar width. */
-export function starSpacing(left: Pick<SidebarStar, "x" | "y">, right: Pick<SidebarStar, "x" | "y">): number {
+function starSpacing(left: Pick<SidebarStar, "x" | "y">, right: Pick<SidebarStar, "x" | "y">): number {
   const dx = ((left.x - right.x) / 100) * SIDEBAR_STARFIELD_WIDTHS.reference;
   return Math.hypot(dx, left.y - right.y);
 }
 
 /** True when the star can sit over the wordmark's columns at some width. */
-export function isAboveBrand(star: Pick<SidebarStar, "x">): boolean {
+function isAboveBrand(star: Pick<SidebarStar, "x">): boolean {
   return (star.x / 100) * SIDEBAR_STARFIELD_WIDTHS.min <= SIDEBAR_STAR_BRAND.right + SIDEBAR_STAR_BRAND_CLEARANCE;
 }
 
-export function onTopEdge(star: Pick<SidebarStar, "y">): boolean {
+function onTopEdge(star: Pick<SidebarStar, "y">): boolean {
   return star.y < SIDEBAR_STAR_TOP_EDGE.below;
 }
 

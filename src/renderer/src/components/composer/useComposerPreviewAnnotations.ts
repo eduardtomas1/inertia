@@ -31,7 +31,7 @@ if (import.meta.hot && hotCleanups) {
 export const PREVIEW_ANNOTATION_CONVERSATION_MISMATCH =
   "The page annotation belongs to a different chat and was not attached.";
 
-export function dispatchPreviewAnnotationDelivery(
+function dispatchPreviewAnnotationDelivery(
   bridge: Pick<DesktopBridge, "cancelAttachmentImport" | "commitAttachmentImport">,
   event: PreviewAnnotationDelivery,
   targets: Iterable<ComposerPreviewAnnotationRegistration> = registrations,

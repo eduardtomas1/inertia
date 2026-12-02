@@ -6,14 +6,14 @@ import {
 } from "../orchestration-v2/effect-runtime";
 import type { TurnGitArtifactManager } from "../turn-git-artifacts";
 
-export interface CheckpointCaptureAfterContext {
+interface CheckpointCaptureAfterContext {
   readonly conversationId: string;
   readonly runId: string;
   readonly turnId: string;
   readonly turn: AgentTurn;
 }
 
-export interface CheckpointCaptureExecutorDependencies {
+interface CheckpointCaptureExecutorDependencies {
   readonly effects: Pick<OrchestrationEffectRuntime, "register">;
   readonly store: Pick<RuntimeStore, "agentTurn">;
   readonly artifacts: Pick<TurnGitArtifactManager, "finalize">;

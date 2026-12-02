@@ -5,7 +5,7 @@ export const RUNTIME_PANE_DETAIL_SUBSCRIPTION_OWNERS = [
   "quaternary",
 ] as const;
 
-export const RUNTIME_COMPANION_DETAIL_SUBSCRIPTION_OWNERS = [
+const RUNTIME_COMPANION_DETAIL_SUBSCRIPTION_OWNERS = [
   "primary-agent",
   "secondary-agent",
   "tertiary-agent",
@@ -23,10 +23,10 @@ export const MAX_RUNTIME_DETAIL_SUBSCRIPTIONS:
 export type RuntimeDetailSubscriptionOwner =
   (typeof RUNTIME_DETAIL_SUBSCRIPTION_OWNERS)[number];
 
-export type RuntimePaneDetailSubscriptionOwner =
+type RuntimePaneDetailSubscriptionOwner =
   (typeof RUNTIME_PANE_DETAIL_SUBSCRIPTION_OWNERS)[number];
 
-export type RuntimeCompanionDetailSubscriptionOwner =
+type RuntimeCompanionDetailSubscriptionOwner =
   (typeof RUNTIME_COMPANION_DETAIL_SUBSCRIPTION_OWNERS)[number];
 
 export function companionDetailSubscriptionOwner(

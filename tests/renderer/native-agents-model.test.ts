@@ -27,7 +27,6 @@ import { delegatedAgentGroups } from "../../src/renderer/src/components/orchestr
 import {
   activeRightPanelNativeAgent,
   openNativeAgentPanelSurface,
-  retainNativeAgentPanelSurfaces,
 } from "../../src/renderer/src/utils/nativeAgentPanel";
 import {
   closeRightPanelSurface,
@@ -178,7 +177,6 @@ describe("native agent panel surfaces", () => {
     expect(restored?.surfaces).toEqual(["files", nativeAgentTabId(ref)]);
     expect(restored?.activeSurfaceId).toBe(nativeAgentTabId(ref));
     expect(closeRightPanelSurface(restored!, nativeAgentTabId(ref)).activeSurfaceId).toBe("files");
-    expect(retainNativeAgentPanelSurfaces(restored!, () => false).surfaces).toEqual(["files"]);
     expect(openNativeAgentPanelSurface(EMPTY_RIGHT_PANEL_STATE, { ownerConversationId: "bad", traceId: TRACE_A }))
       .toBe(EMPTY_RIGHT_PANEL_STATE);
   });

@@ -42,7 +42,7 @@ function createIntersectionRegistry(): OrbLoopEnvironment["observeIntersection"]
   };
 }
 
-export function browserOrbEnvironment(): OrbLoopEnvironment {
+function browserOrbEnvironment(): OrbLoopEnvironment {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const forcedColors = window.matchMedia("(forced-colors: active)");
   const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");

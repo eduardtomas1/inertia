@@ -11,8 +11,8 @@ export const MAX_OBSERVED_CHILD_LABEL_CHARS = 200;
 export const MAX_OBSERVED_CHILD_DESCRIPTION_BYTES = 4_096;
 export const MAX_OBSERVED_CHILD_PROGRESS_BYTES = 4_096;
 export const MAX_OBSERVED_CHILD_RESULT_BYTES = 16_384;
-export const MAX_OBSERVED_CHILD_REASON_CHARS = 240;
-export const MAX_OBSERVED_CHILD_TOKEN_COUNT = 1_000_000_000_000;
+const MAX_OBSERVED_CHILD_REASON_CHARS = 240;
+const MAX_OBSERVED_CHILD_TOKEN_COUNT = 1_000_000_000_000;
 export const MAX_OBSERVED_CHILD_TOOL_USE_COUNT = 1_000_000;
 export const MAX_OBSERVED_CHILD_DURATION_MS = 31 * 24 * 60 * 60 * 1_000;
 
@@ -42,10 +42,10 @@ const STATUS_OPTIONS = {
   lost: true,
 } as const satisfies Record<SubagentTraceStatus, true>;
 
-export const OBSERVED_CHILD_PROVIDER_IDS = Object.keys(PROVIDER_OPTIONS) as ProviderId[];
+const OBSERVED_CHILD_PROVIDER_IDS = Object.keys(PROVIDER_OPTIONS) as ProviderId[];
 export const OBSERVED_CHILD_STATUSES = Object.keys(STATUS_OPTIONS) as SubagentTraceStatus[];
 
-export const OBSERVED_CHILD_CONTROL_CODES = [
+const OBSERVED_CHILD_CONTROL_CODES = [
   "provider-unsupported",
   "not-live",
   "no-provider-task",
@@ -57,7 +57,7 @@ export const OBSERVED_CHILD_CONTROL_CODES = [
   "not-a-delegated-task",
 ] as const;
 
-export const OBSERVED_CHILD_LINEAGES = [
+const OBSERVED_CHILD_LINEAGES = [
   "complete",
   "detached",
   "cycle",
@@ -82,7 +82,7 @@ const boundedTextSchema = (maximumBytes: number) => z.string()
   .refine((value) => !value.includes("\u0000"), "Observed text contains a NUL character.");
 const tokenCountSchema = z.number().int().min(0).max(MAX_OBSERVED_CHILD_TOKEN_COUNT).nullable();
 
-export const observedChildUsageSchema = z.object({
+const observedChildUsageSchema = z.object({
   totalTokens: tokenCountSchema,
   inputTokens: tokenCountSchema,
   cachedInputTokens: tokenCountSchema,
@@ -93,24 +93,24 @@ export const observedChildUsageSchema = z.object({
   maxContextTokens: z.number().int().min(1).max(MAX_OBSERVED_CHILD_TOKEN_COUNT).nullable(),
 }).strict();
 
-export const observedChildSupportedControlSchema = z.object({
+const observedChildSupportedControlSchema = z.object({
   supported: z.literal(true),
   code: z.null(),
   reason: z.null(),
 }).strict();
 
-export const observedChildUnsupportedControlSchema = z.object({
+const observedChildUnsupportedControlSchema = z.object({
   supported: z.literal(false),
   code: controlCodeSchema,
   reason: z.string().min(1).max(MAX_OBSERVED_CHILD_REASON_CHARS),
 }).strict();
 
-export const observedChildControlSchema = z.union([
+const observedChildControlSchema = z.union([
   observedChildSupportedControlSchema,
   observedChildUnsupportedControlSchema,
 ]);
 
-export const observedChildControlSetSchema = z.object({
+const observedChildControlSetSchema = z.object({
   stop: observedChildControlSchema,
   send: observedChildUnsupportedControlSchema.extend({
     code: z.literal("read-only"),

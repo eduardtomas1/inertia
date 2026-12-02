@@ -5,9 +5,6 @@ import {
   type AssistantTextSelector,
 } from "@shared/assistant-citation-selectors";
 
-export { createAssistantTextSelector, findAssistantCitationText };
-export type { AssistantTextSelector };
-
 export type AssistantCitationSourceAnchor = {
   source: HTMLElement;
   range: Range;
@@ -15,9 +12,9 @@ export type AssistantCitationSourceAnchor = {
 };
 
 export const ASSISTANT_CITATION_SOURCE_ATTRIBUTE = "data-assistant-citation-source";
-export const ASSISTANT_CITATION_VIEWPORT_ATTRIBUTE = "data-assistant-citation-viewport";
+const ASSISTANT_CITATION_VIEWPORT_ATTRIBUTE = "data-assistant-citation-viewport";
 
-export function findAssistantCitationSourceElement(
+function findAssistantCitationSourceElement(
   document: Document,
   citation: Pick<AssistantCitation, "conversationId" | "messageId">,
 ): HTMLElement | null {

@@ -115,10 +115,6 @@ import {
 } from "./opencode-sdk-support";
 
 export {
-  openCodeApprovalDisplay,
-  resolveOpenCodeModel,
-} from "./opencode-sdk-support";
-export {
   readOpenCodeSdkModels,
 } from "./opencode-sdk-metadata";
 const MAX_EVENT_FRAME_BYTES = 2 * MAX_OPENCODE_EVENT_BYTES;
@@ -131,7 +127,7 @@ const RUN_DEADLINE_MS = 24 * 60 * 60 * 1_000;
 const EVENT_INACTIVITY_DEADLINE_MS = 30 * 60 * 1_000;
 const MIN_DEADLINE_MS = 25;
 const EXTERNAL_INTERACTION_CONFIRMATION_MS = 250;
-export const OPENCODE_SDK_CAPABILITIES = {
+const OPENCODE_SDK_CAPABILITIES = {
   lifecycle: { events: "push", terminalStatuses: ["completed", "failed", "cancelled"] },
   session: { resume: "native", identity: "session" },
   cancellation: { graceful: "protocol-interrupt", forceFallback: "process-tree-kill" },
@@ -155,7 +151,7 @@ interface OpenCodeManualCompactionProof {
   startedAt: number | null;
 }
 
-export interface OpenCodeSdkHarnessOptions {
+interface OpenCodeSdkHarnessOptions {
   /**
    * May shorten, but never extend, the production run lifetime.
    * Primarily useful for deterministic lifecycle verification.

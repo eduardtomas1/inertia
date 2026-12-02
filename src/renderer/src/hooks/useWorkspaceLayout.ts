@@ -13,7 +13,6 @@ import { useTerminalDock, type TerminalDockActions } from "./useTerminalDock";
 import {
   activeRightPanelSurface,
   EMPTY_RIGHT_PANEL_STATE,
-  legacyRightPanelState,
   parseRightPanelState,
   RIGHT_PANEL_SIBLING_MIN_WIDTH,
   rightPanelPresentation,
@@ -82,38 +81,20 @@ interface PersistedWorkspacePanelState {
   panel: RightPanelState;
 }
 
-function workspacePanelStorageKeys(workspaceId: string | null): {
-  panel: string | null;
-  legacyTool: string | null;
-  legacyOpen: string | null;
-} {
-  if (!workspaceId) return { panel: null, legacyTool: null, legacyOpen: null };
-  const encoded = encodeURIComponent(workspaceId);
-  return {
-    panel: `inertia:layout:workspace-panel:${encoded}:v1`,
-    legacyTool: `inertia:layout:workspace-tool:${encoded}:v1`,
-    legacyOpen: `inertia:layout:workspace-open:${encoded}:v1`,
-  };
+function workspacePanelStorageKey(workspaceId: string | null): string | null {
+  if (!workspaceId) return null;
+  return `inertia:layout:workspace-panel:${encodeURIComponent(workspaceId)}:v1`;
 }
 
 function readWorkspacePanelState(
   workspaceId: string | null,
 ): PersistedWorkspacePanelState {
-  const keys = workspacePanelStorageKeys(workspaceId);
-  if (!keys.panel || !keys.legacyTool || !keys.legacyOpen) {
+  const key = workspacePanelStorageKey(workspaceId);
+  if (!key) {
     return { key: workspaceId, panel: EMPTY_RIGHT_PANEL_STATE };
   }
-  const stored = parseRightPanelState(layoutStorage.getItem(keys.panel));
-  if (stored) return { key: workspaceId, panel: stored };
-  const legacyOpen = layoutStorage.getItem(keys.legacyOpen);
-  const legacyTool = layoutStorage.getItem(keys.legacyTool);
-  if (legacyOpen !== null || legacyTool !== null) {
-    return {
-      key: workspaceId,
-      panel: legacyRightPanelState(legacyTool, legacyOpen === "true"),
-    };
-  }
-  return { key: workspaceId, panel: EMPTY_RIGHT_PANEL_STATE };
+  const stored = parseRightPanelState(layoutStorage.getItem(key));
+  return { key: workspaceId, panel: stored ?? EMPTY_RIGHT_PANEL_STATE };
 }
 
 /** Carry an explicit draft choice into its confirmed saved chat identity. */
@@ -122,8 +103,8 @@ export function transferDraftWorkspacePanel(
   draftConversationId: string,
   conversationId: string,
 ): void {
-  const source = workspacePanelStorageKeys(`${projectId}:${draftConversationId}`).panel!;
-  const target = workspacePanelStorageKeys(`${projectId}:${conversationId}`).panel!;
+  const source = workspacePanelStorageKey(`${projectId}:${draftConversationId}`)!;
+  const target = workspacePanelStorageKey(`${projectId}:${conversationId}`)!;
   if (source === target) return;
   try {
     const panel = parseRightPanelState(window.localStorage.getItem(source));
@@ -195,7 +176,7 @@ export function useWorkspaceLayout(
   const workspaceScope = options.startupReady && options.workspaceId
     ? options.workspaceId
     : null;
-  const panelStorageKey = workspacePanelStorageKeys(workspaceScope).panel;
+  const panelStorageKey = workspacePanelStorageKey(workspaceScope);
   const [persistedPanelState, setPersistedPanelState] = useState(() =>
     readWorkspacePanelState(workspaceScope));
   const panelState = persistedPanelState.key === workspaceScope

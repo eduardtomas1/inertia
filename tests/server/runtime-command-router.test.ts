@@ -114,9 +114,9 @@ describe("runtime command router", () => {
     const selected = command();
     const execute = createRuntimeCommandExecutor({
       handlers: [
-        defineRuntimeCommandHandler(["app.refresh"], unrelated),
+        defineRuntimeCommandHandler(["database.storage.get"], unrelated),
         defineRuntimeCommandHandler(
-          RUNTIME_COMMAND_TYPES.filter((type) => type !== "app.refresh"),
+          RUNTIME_COMMAND_TYPES.filter((type) => type !== "database.storage.get"),
           owner,
         ),
       ],

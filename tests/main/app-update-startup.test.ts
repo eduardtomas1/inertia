@@ -28,12 +28,14 @@ import {
 import { AppUpdateHandoffTokenVault } from
   "../../src/main/app-update-handoff-token-vault";
 import {
-  createWindowsUpdateTerminalReceipt,
-  serializeWindowsUpdateTerminalReceipt,
   windowsUpdateSupervisorExecutableName,
   windowsUpdateTerminalReceiptName,
   type WindowsUpdateTerminalOutcome,
 } from "../../src/main/windows-update-terminal-receipt";
+import {
+  createWindowsUpdateTerminalReceipt,
+  serializeWindowsUpdateTerminalReceipt,
+} from "../support/windows-update-terminal-receipt";
 import {
   finalizeAppImageUpdate,
   prepareAppImageUpdate,

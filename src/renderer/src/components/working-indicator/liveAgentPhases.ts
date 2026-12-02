@@ -2,14 +2,14 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { ActiveAgentPhase } from "../../utils/response-timeline/active-state";
 import { PHASE_ORB_MOTION } from "./orbMotion";
 
-export const LIVE_PHASE_CHANNEL_NAME = "inertia.working-indicator.live-phase.v1";
+const LIVE_PHASE_CHANNEL_NAME = "inertia.working-indicator.live-phase.v1";
 export const LIVE_PHASE_PROTOCOL = "inertia.live-phase";
-export const LIVE_PHASE_HEARTBEAT_MS = 700;
+const LIVE_PHASE_HEARTBEAT_MS = 700;
 export const LIVE_PHASE_REMOTE_TTL_MS = 2_000;
 const MAX_ENTRIES = 256;
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9._:-]{1,160}$/u;
 
-export interface LiveAgentPhase {
+interface LiveAgentPhase {
   conversationId: string;
   turnId: string;
   phase: ActiveAgentPhase;
@@ -24,7 +24,7 @@ export interface LivePhaseMessage {
   entries: LiveAgentPhase[];
 }
 
-export interface LivePhaseTransport {
+interface LivePhaseTransport {
   post(message: LivePhaseMessage): void;
   listen(listener: (data: unknown) => void): () => void;
   close(): void;
@@ -48,7 +48,7 @@ export interface LivePhaseRegistry {
   dispose(): void;
 }
 
-export function isKnownAgentPhase(value: unknown): value is ActiveAgentPhase {
+function isKnownAgentPhase(value: unknown): value is ActiveAgentPhase {
   return typeof value === "string" && Object.hasOwn(PHASE_ORB_MOTION, value);
 }
 
@@ -263,7 +263,7 @@ function browserTransport(): LivePhaseTransport | null {
 
 let sharedRegistry: LivePhaseRegistry | null = null;
 
-export function sharedLivePhaseRegistry(): LivePhaseRegistry {
+function sharedLivePhaseRegistry(): LivePhaseRegistry {
   if (sharedRegistry) return sharedRegistry;
   const browser = typeof window !== "undefined";
   sharedRegistry = createLivePhaseRegistry({

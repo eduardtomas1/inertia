@@ -2,13 +2,15 @@ import { EventEmitter } from "node:events";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { agentPageHasClosedShadowRoots } from "../../src/main/preview-agent-boundary";
+import {
+  agentPageHasClosedShadowRoots,
+  installAgentFileChooserBlock,
+} from "../../src/main/preview-agent-boundary";
 import {
   agentPageActivationBlock,
   agentPageBoundaryGaps,
   beginAgentFileChooserBlock,
   ensureAgentFileChooserBlock,
-  installAgentFileChooserBlock,
   releaseAgentFileChooserBlock,
   resetAgentFileChooserBlock,
   settleAgentPageInput,

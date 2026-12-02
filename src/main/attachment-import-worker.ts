@@ -20,8 +20,7 @@ if (parentPort) {
       || (request.type !== "attachment-import.validate"
         && request.type !== "attachment-import.extract")
     ) {
-      process.exit(1);
-      return;
+      return process.exit(1);
     }
     const finish = (
       result: AttachmentImportWorkerEvent | AttachmentImportExtractWorkerEvent,

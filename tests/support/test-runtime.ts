@@ -5,8 +5,8 @@ import { RuntimeGenerationLeaseJournal } from "../../src/node/runtime-generation
 import {
   startRuntime,
   type RunningRuntime,
-  type RuntimeOptions,
 } from "../../src/server";
+import type { RuntimeOptions } from "../../src/server/runtime-types";
 
 /** Mirrors the main supervisor's required pre-fork generation lease in tests. */
 export async function startTestRuntime(options: RuntimeOptions): Promise<RunningRuntime> {

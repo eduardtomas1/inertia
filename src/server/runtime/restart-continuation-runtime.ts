@@ -15,7 +15,7 @@ import { isHeld } from "./update-hold";
 export const RESTART_CONTINUATION_PROMPT =
   "Continue from where you stopped. Inertia restarted while your last turn was running, so a command or other action it started may have finished or may still be running. Before you repeat an action that changes state, check that it did not already take effect and is not still running. If you cannot tell, say so instead of repeating it.";
 
-export interface RestartContinuationRuntime {
+interface RestartContinuationRuntime {
   scheduler: RestartContinuationScheduler;
   createPlans(conversationIds: readonly string[]): string[];
   arm(): void;

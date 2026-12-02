@@ -16,7 +16,7 @@ import { GitError } from "./types";
 /** Per-invocation clock for history inspections; the caller's deadline still applies. */
 export const GIT_HISTORY_TIMEOUT_MS = 5_000;
 /** Log output is truncated here; only complete records are returned. */
-export const GIT_LOG_OUTPUT_BYTES = 2 * 1024 * 1024;
+const GIT_LOG_OUTPUT_BYTES = 2 * 1024 * 1024;
 
 export type GitHistoryRunner = (
   cwd: string,
@@ -31,7 +31,7 @@ export interface GitHistoryOptions {
   runner?: GitHistoryRunner;
 }
 
-export interface GitLogOptions extends GitHistoryOptions {
+interface GitLogOptions extends GitHistoryOptions {
   cursor?: string;
   limit?: number;
   path?: string;
@@ -96,7 +96,7 @@ export function completeNulFields(output: Buffer): string[] {
   return fields;
 }
 
-export function parseLogRecords(output: Buffer): GitLogCommit[] {
+function parseLogRecords(output: Buffer): GitLogCommit[] {
   const fields = completeNulFields(output);
   const commits: GitLogCommit[] = [];
   for (let index = 0; index + LOG_FIELDS <= fields.length; index += LOG_FIELDS) {

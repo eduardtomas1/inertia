@@ -24,7 +24,7 @@ import {
 import { IconButton } from "../ui";
 import "./TaskDuePicker.css";
 
-export interface TaskDuePickerProps {
+interface TaskDuePickerProps {
   dueDate: string | null;
   dueTime: string | null;
   now: Date;

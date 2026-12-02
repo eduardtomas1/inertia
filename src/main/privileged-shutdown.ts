@@ -65,7 +65,7 @@ export async function finishNormalShutdownWithinDeadline(options: {
   });
 }
 
-export interface RetryablePrivilegedCleanupOptions {
+interface RetryablePrivilegedCleanupOptions {
   runtime: { stop(): Promise<boolean> } | null;
   privateConnect: { shutdown(): Promise<void> } | null;
   onRuntimeStopped(): void;

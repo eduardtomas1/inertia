@@ -27,11 +27,11 @@ export interface ConversationContextAuthorizationScope {
   toolCallIdHash: string;
 }
 
-export interface ConversationContextAuthorization {
+interface ConversationContextAuthorization {
   receipt: object;
 }
 
-export type ConversationContextSelectionOutcome =
+type ConversationContextSelectionOutcome =
   | { kind: "selected"; authorization: ConversationContextAuthorization }
   | { kind: "cancelled"; reason: "cancelled" | "expired" | "interrupted" };
 
@@ -49,7 +49,7 @@ interface AuthorizedSelection {
   selection: ConversationContextSelection;
 }
 
-export interface ConversationContextRequestCoordinatorOptions {
+interface ConversationContextRequestCoordinatorOptions {
   pendingInputs: Map<string, AgentInputRequest>;
   contextPackets: Pick<ConversationContextPacketRepository, "requestedSourceSummary">;
   broadcast(event: RuntimeMutationEvent): void;

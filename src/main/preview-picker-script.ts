@@ -8,7 +8,7 @@ import {
 } from "../shared/preview-annotation.js";
 import { AGENT_BROWSER_WORLD_ID } from "./preview-agent-page.js";
 
-export interface PreviewPickerStartOptions {
+interface PreviewPickerStartOptions {
   readonly point?: { readonly x: number; readonly y: number };
   readonly generation?: number;
 }

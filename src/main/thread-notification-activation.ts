@@ -1,6 +1,6 @@
 import type { BrowserWindow } from "electron";
 
-export interface ThreadNotificationWindow {
+interface ThreadNotificationWindow {
   isDestroyed(): boolean;
   isMinimized(): boolean;
   restore(): void;

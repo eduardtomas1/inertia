@@ -16,7 +16,6 @@ import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  readDarwinProcessIdentity,
   recoverPriorRuntimeGenerations,
   recoverRuntimeOwnedProcesses,
 } from "../../src/main/runtime-owned-process-recovery";
@@ -24,8 +23,11 @@ import { windowsRuntimeJobName } from "../../src/main/windows-runtime-job";
 import { RuntimeCleanupReceiptJournal } from "../../src/main/runtime-cleanup-receipts";
 import { RuntimeGenerationLeaseJournal } from "../../src/node/runtime-generation-leases";
 import {
-  confirmRuntimeOwnedProcessStopped,
   darwinProcessGuardianReady,
+  readDarwinProcessIdentity,
+} from "../../src/node/runtime-owned-process-darwin";
+import {
+  confirmRuntimeOwnedProcessStopped,
   darwinProcessSessionEmpty,
   readLinuxProcessIdentity,
   runtimeOwnedProcessInvocation,

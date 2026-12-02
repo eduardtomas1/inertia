@@ -1,10 +1,10 @@
 import type { RuntimeOwnedProcessFaultKind } from "../node/runtime-owned-process-diagnostic.js";
 
-export type RuntimeWorkerFaultIncidentCode =
+type RuntimeWorkerFaultIncidentCode =
   | "runtime.unhandled-rejection"
   | "runtime.uncaught-exception";
 
-export type RuntimeOwnedProcessFaultIncidentCode =
+type RuntimeOwnedProcessFaultIncidentCode =
   | "runtime.process-start-rejected"
   | "runtime.process-quarantined"
   | "runtime.root-process-running";

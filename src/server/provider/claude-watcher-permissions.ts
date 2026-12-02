@@ -10,12 +10,12 @@ import {
   type ReadOnlyCommandContext,
 } from "../runtime/watcher/read-only-commands";
 
-export type ClaudeWatcherDecision =
+type ClaudeWatcherDecision =
   | { kind: "allow"; updatedInput: Record<string, unknown> }
   | { kind: "deny"; message: string }
   | { kind: "decline"; approval: "command" | "file-change" | "permissions"; message: string };
 
-export interface ClaudeWatcherRequest {
+interface ClaudeWatcherRequest {
   toolName: string;
   toolInput: Record<string, unknown>;
   cwd: string;

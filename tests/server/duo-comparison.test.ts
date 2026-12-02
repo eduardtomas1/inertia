@@ -27,11 +27,11 @@ import {
   DuoLaunchCoordinator,
   reconcileInterruptedDuoLaunches,
 } from "../../src/server/runtime/duo/duo-launch-coordinator";
-import {
-  TurnController,
-  type TurnControllerHooks,
-  type TurnProviderRuntime,
-} from "../../src/server/runtime/turns/turn-controller";
+import { TurnController } from "../../src/server/runtime/turns/turn-controller";
+import type {
+  TurnControllerHooks,
+  TurnProviderRuntime,
+} from "../../src/server/runtime/turns/turn-controller-types";
 import { recoverInterruptedTurns } from "../../src/server/runtime/turns/turn-recovery";
 import { dispatchSettledTurnOwners } from "../../src/server/runtime/turns/turn-settled-orchestration";
 import { resolveNativeModelRoute } from "./model-route-fixture";

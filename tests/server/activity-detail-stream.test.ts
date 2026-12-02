@@ -5,7 +5,6 @@ import type { AgentActivity } from "../../src/shared/contracts";
 import { applyActivityDetailPatch } from "../../src/shared/activity-detail";
 import {
   ACTIVITY_DETAIL_PREVIEW_CHARS,
-  activityDetailPreview,
   activityPreviewFromProjectedRow,
   buildActivityPreviewQuery,
   type ProjectedActivityRow,
@@ -40,24 +39,40 @@ describe("activity detail patches", () => {
   });
 });
 
+function unprojectedPreview(item: Pick<AgentActivity, "kind" | "detail">) {
+  return activityPreviewFromProjectedRow({
+    id: "activity",
+    conversation_id: "conversation",
+    run_id: "run",
+    turn_id: "turn",
+    kind: item.kind,
+    title: "npm test",
+    detail: item.detail,
+    detail_bytes: item.detail === null ? null : Buffer.byteLength(item.detail, "utf8"),
+    detail_projected: 0,
+    status: "running",
+    created_at: "2030-01-01T00:00:00.000Z",
+  });
+}
+
 describe("history previews", () => {
   it("keeps short and failure details whole and bounds long tool output with its error section", () => {
-    expect(activityDetailPreview(activity("short"))).toEqual({ detail: "short" });
-    expect(activityDetailPreview(activity(null))).toEqual({ detail: null });
+    expect(unprojectedPreview(activity("short"))).toEqual({ detail: "short" });
+    expect(unprojectedPreview(activity(null))).toEqual({ detail: null });
     const failure = `Error: ${"x".repeat(9_000)}`;
-    expect(activityDetailPreview(activity(failure, { kind: "error" }))).toEqual({ detail: failure });
+    expect(unprojectedPreview(activity(failure, { kind: "error" }))).toEqual({ detail: failure });
     const long = `Output:\n${"o".repeat(10_000)}\nError:\nwarning: partial`;
-    const preview = activityDetailPreview(activity(long));
+    const preview = unprojectedPreview(activity(long));
     expect(preview.detailTruncated).toBe(true);
     expect(preview.detailBytes).toBe(new TextEncoder().encode(long).byteLength);
     expect(preview.detail!.startsWith(long.slice(0, ACTIVITY_DETAIL_PREVIEW_CHARS))).toBe(true);
     expect(preview.detail!.endsWith("\nError:\nwarning: partial")).toBe(true);
     expect(preview.detail).toMatch(/… \[\d+ or more characters omitted\] …/u);
-    const status = activityDetailPreview(activity(`${"s".repeat(5_000)}\nError:\nlate`, { kind: "status" }));
+    const status = unprojectedPreview(activity(`${"s".repeat(5_000)}\nError:\nlate`, { kind: "status" }));
     expect(status.detail).toBe("s".repeat(ACTIVITY_DETAIL_PREVIEW_CHARS));
   });
 
-  it("matches JavaScript activityDetailPreview identically via SQLite preview projection", () => {
+  it("matches JavaScript preview identically via SQLite preview projection", () => {
     const db = new Database(":memory:");
     try {
       db.exec(`
@@ -105,7 +120,7 @@ describe("history previews", () => {
       for (const c of cases) {
         const projected = byId.get(c.id)!;
         expect(activityPreviewFromProjectedRow(projected)).toEqual(
-          activityDetailPreview({ kind: c.kind, detail: c.detail }),
+          unprojectedPreview({ kind: c.kind, detail: c.detail }),
         );
       }
       // Verify long non-error-excerpt rows are projected inside SQLite while command/non-ASCII rows stay exact.

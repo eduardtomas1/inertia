@@ -283,8 +283,9 @@ function seedTranscripts(): { live: string; done: string } {
     const shell = store.shellSnapshot();
     const projectId = shell.activeProjectId;
     if (!projectId) throw new Error("The custom agents fixture has no project.");
-    const reviewer = store.customAgents().getByHandle("code-reviewer");
-    const docs = store.customAgents().getByHandle("docs-writer");
+    const agents = store.customAgents().list();
+    const reviewer = agents.find(({ handle }) => handle === "code-reviewer");
+    const docs = agents.find(({ handle }) => handle === "docs-writer");
     if (!reviewer || !docs) throw new Error("The transcript fixture needs the reviewer and docs agents.");
     const selection = providerNativeModelSelection({ providerId: "claude", modelId: MODEL });
     const continuationIdentity = continuationIdentityForSelection(selection, "native:claude:e2e");

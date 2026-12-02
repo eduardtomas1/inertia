@@ -1,7 +1,7 @@
 import { hasComposerDraftAttachments } from "./composerDraftAttachments";
 import { readComposerDraft } from "./composerDraftPersistence";
 
-export type ComposerDetachmentBlocker =
+type ComposerDetachmentBlocker =
   | "mutation-in-flight"
   | "attachments"
   | "file-references"
@@ -18,7 +18,7 @@ export type ComposerDetachmentPreparation =
       readonly draft: string;
     };
 
-export type ComposerDetachmentPrepare = () => ComposerDetachmentPreparation;
+type ComposerDetachmentPrepare = () => ComposerDetachmentPreparation;
 
 interface ComposerOwner {
   prepare: ComposerDetachmentPrepare;

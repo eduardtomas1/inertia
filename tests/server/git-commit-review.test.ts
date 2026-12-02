@@ -21,13 +21,23 @@ import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  captureGitCommitReview,
   commitReviewedChanges,
   GitError,
   prepareGitCommitReview,
   renderGitCommitReviewDiff,
 } from "../../src/server/git";
 import { waitForReferenceLocksToRelease } from "../../src/server/git/commits";
+
+async function captureGitCommitReview(
+  ...args: Parameters<typeof prepareGitCommitReview>
+) {
+  const prepared = await prepareGitCommitReview(...args);
+  try {
+    return prepared.capture;
+  } finally {
+    await prepared.selection.dispose().catch(() => undefined);
+  }
+}
 import { runGit } from "../../src/server/git/runner";
 import {
   portableNodeExecutable,

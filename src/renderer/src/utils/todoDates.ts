@@ -1,6 +1,6 @@
 import { INTERFACE_LOCALE } from "../lib/locale";
 
-export type TodoDuePreset = "today" | "tomorrow" | "next-week";
+type TodoDuePreset = "today" | "tomorrow" | "next-week";
 
 export const TODO_DUE_PRESETS: readonly TodoDuePreset[] = ["today", "tomorrow", "next-week"];
 
@@ -62,7 +62,7 @@ export function addMonthsToDateKey(value: string, months: number): string {
   return localDateKey(new Date(target.getFullYear(), target.getMonth(), Math.min(date.getDate(), lastDay)));
 }
 
-export function todoCalendarDaysBetween(from: Date, to: Date): number {
+function todoCalendarDaysBetween(from: Date, to: Date): number {
   return Math.round((startOfLocalDay(to).getTime() - startOfLocalDay(from).getTime()) / DAY_MS);
 }
 

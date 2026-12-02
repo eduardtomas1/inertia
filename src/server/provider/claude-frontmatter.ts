@@ -1,6 +1,6 @@
 export type ClaudeFrontmatterValue = string | readonly string[] | null;
 
-export interface ClaudeFrontmatter {
+interface ClaudeFrontmatter {
   fields: ReadonlyMap<string, ClaudeFrontmatterValue>;
   body: string;
 }
@@ -234,7 +234,7 @@ function fieldValue(
     .join(" ");
 }
 
-export function splitClaudeFrontmatter(
+function splitClaudeFrontmatter(
   text: string,
 ): { lines: string[]; body: string } | null {
   const normalized = text.replace(/^﻿/u, "").replace(/\r\n/gu, "\n");

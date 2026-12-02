@@ -1,7 +1,7 @@
 import type { AgentOptions, LocalAgentStore, Run, RunResult, SDKAgent, SDKMessage, SDKCustomTool, ToolName } from "@cursor/sdk";
 import type { CursorSdkStartResult } from "../../node/cursor-sdk-protocol";
 
-export interface CursorSdkAuthority {
+interface CursorSdkAuthority {
   conversationId: string;
   turnId: string;
   runId: string;
@@ -9,7 +9,7 @@ export interface CursorSdkAuthority {
   workspace: string;
 }
 
-export interface CursorSdkSessionDependencies {
+interface CursorSdkSessionDependencies {
   create(options: AgentOptions): Promise<SDKAgent>;
   /** `storeWorkspace`: the checkout whose store holds the agent, when it is not the session's workspace. */
   resume(id: string, options: Partial<AgentOptions>, storeWorkspace?: string): Promise<SDKAgent>;

@@ -25,7 +25,7 @@ export const mascotShortLabel: Record<MascotPhase, string> = {
   interrupted: "Stopped",
 };
 
-export type MascotTone = "attention" | "live" | "done" | "problem" | "quiet";
+type MascotTone = "attention" | "live" | "done" | "problem" | "quiet";
 
 const TONES: readonly MascotTone[] = ["quiet", "live", "done", "problem", "attention"];
 

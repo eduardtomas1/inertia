@@ -7,7 +7,7 @@ import {
   type RuntimeCommandHandler,
 } from "./command-router";
 
-export interface TerminalLinkCommandDependencies {
+interface TerminalLinkCommandDependencies {
   workspacePath(projectId: string, conversationId?: string): string;
   send(socket: WebSocket, event: ServerEvent): void;
   resolve?: typeof resolveTerminalPath;

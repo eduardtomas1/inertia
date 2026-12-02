@@ -17,14 +17,12 @@ import {
   QUEUED_PROMPTS_CHANGED_EVENT,
   composerQueueKey,
   composerQueueLockName,
-  enqueueComposerPrompt,
   readComposerQueue,
   removeComposerQueuedPrompt,
   takeAllSessionQueuedMedia,
   takeComposerQueuedPrompts,
 } from "./composerQueuedPrompts";
 
-export { enqueueComposerPrompt };
 export { queueComposerDraft } from "./queueComposerDraft";
 
 export async function releaseDeletedComposerQueue(

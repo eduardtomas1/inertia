@@ -5,7 +5,8 @@ import { withCodexControlClient } from "../../src/server/codex/control-client";
 import { ProviderInstallationLeaseCoordinator } from "../../src/server/provider/installation-lease";
 import { ProviderMetadataCache } from "../../src/server/provider/metadata";
 import { readClaudeAgentSdkSkills } from "../../src/server/provider/claude-skill-query";
-import { detectProvider, ProviderManager, type CodexControlContext } from "../../src/server/providers";
+import { detectProvider, ProviderManager } from "../../src/server/providers";
+import type { CodexControlContext } from "../../src/server/provider/usage-context";
 import { portableFixtureRoot, removePortableFixture, writeNodeSubcommand } from "../helpers/portable-provider-fixture";
 import { nativeProviderRunInput } from "./model-route-fixture";
 
@@ -77,14 +78,14 @@ it.each(scenarios)("keeps cold $operation discovery in its workspace (late detec
       await expect(manager.detect(providerId, { cwd: root })).resolves.toMatchObject({
         canRun: true, protocolVerified: true, cleanupConfirmed: true,
       });
-      expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(true);
+      expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(true);
     }
     releaseCold();
     await pending;
     context = await contextRequest;
     expect(manager.providerCapabilityContract(providerId).installationVerified).toBe(true);
     expect(metadataCache.nativeScope(providerId).authState).toBe("authenticated");
-    expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(true);
+    expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(true);
     if (context) {
       expect(context.cwd).toBe(root);
       await expect(withCodexControlClient(context, async ({ request }) =>
@@ -95,7 +96,7 @@ it.each(scenarios)("keeps cold $operation discovery in its workspace (late detec
       expect(vi.mocked(readClaudeAgentSdkSkills).mock.lastCall?.[2]).toBe(root);
     }
     expect(leases.hasProviderAuthority(providerId)).toBe(false);
-    expect(manager.providerCapabilityAdmissible(input, "text-streaming")).toBe(true);
+    expect(providerCapabilityAdmissible(manager, input, "text-streaming")).toBe(true);
   } finally {
     releaseCold();
     await pending.catch(() => undefined);
@@ -105,3 +106,11 @@ it.each(scenarios)("keeps cold $operation discovery in its workspace (late detec
     await removePortableFixture(root);
   }
 });
+
+function providerCapabilityAdmissible(
+  manager: unknown,
+  ...args: Parameters<import("../../src/server/provider/provider-capability-authority").ProviderCapabilityAuthority["admissible"]>
+): boolean {
+  return (manager as { capabilityAuthority: import("../../src/server/provider/provider-capability-authority").ProviderCapabilityAuthority })
+    .capabilityAuthority.admissible(...args);
+}

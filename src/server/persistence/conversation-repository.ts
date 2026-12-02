@@ -82,6 +82,8 @@ export class ConversationRepository {
       lastViewedAt: now,
       pinnedAt: null,
       snoozedUntil: null,
+      parentConversationId: options.lineage?.parentConversationId ?? null,
+      relationshipToParent: options.lineage?.relationshipToParent ?? null,
       createdAt: now,
       updatedAt: now,
     };
@@ -93,12 +95,14 @@ export class ConversationRepository {
           model, reasoning_effort, interaction_mode,
           access_mode, status, attention_kind, branch, worktree_path, provider_session_id,
           archived_at, settled_at, completed_at, last_viewed_at, pinned_at, snoozed_until,
+          parent_conversation_id, relationship_to_parent,
           created_at, updated_at
         ) VALUES (
           @id, @projectId, @title, @providerId, @modelSelectionJson, NULL,
           @model, @reasoningEffort, @interactionMode,
           @accessMode, @status, @attentionKind, @branch, @worktreePath, @providerSessionId,
           @archivedAt, @settledAt, @completedAt, @lastViewedAt, @pinnedAt, @snoozedUntil,
+          @parentConversationId, @relationshipToParent,
           @createdAt, @updatedAt
         )
       `).run({ ...conversation, modelSelectionJson });

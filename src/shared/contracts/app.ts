@@ -308,6 +308,8 @@ export interface Conversation {
   /** Optional only for snapshots created before thread organization shipped. */
   snoozedUntil?: string | null;
   hasHistory?: boolean;
+  parentConversationId?: string | null;
+  relationshipToParent?: "subagent" | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -607,6 +607,9 @@ export interface ProviderRunCallbacks {
   historyInjection?: ProviderHistoryInjection;
 }
 
+export const INERTIA_TOOL_SEARCH = "inertia_tool_search";
+export const INERTIA_TOOL_CALL = "inertia_tool_call";
+
 export interface ProviderHostToolDefinition {
   name: string;
   description: string;
@@ -616,6 +619,7 @@ export interface ProviderHostToolDefinition {
   readOnly: boolean;
   destructive?: boolean;
   idempotent?: boolean;
+  exposure?: "eager" | "deferred";
   /**
    * Claude Code must never defer this tool behind its tool search. Claude's
    * tools/list then carries `_meta["anthropic/alwaysLoad"]`; other transports

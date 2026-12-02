@@ -188,7 +188,12 @@ export const delegatedTaskResultViewSchema = z.strictObject({
   neutralized: z.boolean(),
 });
 
-export const delegatedTaskNeedsActionSchema = z.strictObject({ kind: z.enum(["question", "approval"]), turnId: id });
+export const delegatedTaskNeedsActionSchema = z.strictObject({
+  kind: z.enum(["question", "approval"]),
+  turnId: id,
+  requestId: id.optional(),
+  agentAnswerable: z.boolean().optional(),
+});
 
 export const delegatedTaskViewSchema = z.strictObject({
   taskId: delegatedTaskIdSchema,

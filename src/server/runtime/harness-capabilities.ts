@@ -134,6 +134,7 @@ export interface HarnessCapabilityWithholding {
  */
 export interface HarnessCapabilityTurnOffer {
   withheldPacks: ReadonlyMap<string, HarnessCapabilityWithholding>;
+  withheldTools?: ReadonlyMap<string, HarnessCapabilityWithholding>;
 }
 
 export const FULL_HARNESS_CAPABILITY_OFFER: HarnessCapabilityTurnOffer = Object.freeze({

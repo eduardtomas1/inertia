@@ -63,6 +63,10 @@ export interface NewConversationOptions {
   activate?: boolean;
   branch?: string | null;
   worktreePath?: string | null;
+  lineage?: {
+    parentConversationId: string;
+    relationshipToParent: "subagent";
+  };
 }
 
 interface ConversationWorktreeOwnershipBase {

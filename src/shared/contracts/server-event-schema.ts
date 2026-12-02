@@ -189,7 +189,8 @@ function conversation(value: unknown): value is UnknownRecord {
     && nullableStringField(value, "settledAt")
     && nullableStringField(value, "completedAt")
     && nullableStringField(value, "lastViewedAt")
-    && ["markedUnreadAt", "pinnedAt", "snoozedUntil"].every((key) => value[key] === undefined || nullableStringField(value, key))
+    && ["markedUnreadAt", "pinnedAt", "snoozedUntil", "parentConversationId"].every((key) => value[key] === undefined || nullableStringField(value, key))
+    && (value.relationshipToParent === undefined || value.relationshipToParent === null || value.relationshipToParent === "subagent")
     && optionalBooleanField(value, "hasHistory");
 }
 
@@ -200,6 +201,7 @@ function conversationShell(value: unknown): boolean {
     && booleanField(value, "pendingInput")
     && optionalBooleanField(value, "pendingUserInput")
     && (value.compaction === undefined || isConversationCompactionState(value.compaction))
+    && (value.relationshipToParent === undefined || value.relationshipToParent === "subagent")
     && (value.delegatedFrom === undefined || value.delegatedFrom === null
       || (record(value.delegatedFrom) && nonemptyStringField(value.delegatedFrom, "parentConversationId")
         && value.delegatedFrom.parentConversationId !== value.id));

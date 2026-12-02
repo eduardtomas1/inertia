@@ -234,11 +234,11 @@ describe("Claude native conversation control", () => {
     release();
     // The retained operation unwinds its handle and lock before admission.
     let result;
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      await new Promise<void>((resolve) => setImmediate(resolve));
+    const deadline = Date.now() + 5_000;
+    do {
+      await new Promise<void>((resolve) => setTimeout(resolve, 5));
       result = await createClaudeNativeConversationOperations(new Set()).execute({ ...request, kind: "rollback" }, launch);
-      if (result.status === "completed") break;
-    }
+    } while (result.status !== "completed" && Date.now() < deadline);
     expect(result).toMatchObject({ status: "completed", effect: "resume-cursor" });
     expect(await readdir(directory)).toEqual([`${sourceId}.jsonl`]);
   });

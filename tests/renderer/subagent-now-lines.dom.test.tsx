@@ -89,19 +89,53 @@ describe("subagent lines at the end of the timeline", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Inertia could not stop the subagent.");
   });
 
-  it("lists each running subagent in Details and opens it from there", () => {
+  it("opens Details as the Background work dialog and opens a subagent from it", () => {
     const openAgent = vi.fn<OpenDelegatedAgent>();
-    lines([summary(1, { title: "Check CPU model" }), summary(2, { title: "Check memory" })], { openAgent });
+    lines([
+      summary(1, { title: "Check CPU model" }),
+      summary(2, { title: "Check memory", needsAction: { kind: "approval", turnId: "turn-a" } }),
+    ], { openAgent });
     const details = within(workLine()).getByRole("button", { name: "Details" });
-    expect(details).toHaveAttribute("aria-expanded", "false");
+    expect(details).toHaveAttribute("aria-haspopup", "dialog");
     fireEvent.click(details);
-    expect(details).toHaveAttribute("aria-expanded", "true");
-    const list = screen.getByRole("list", { name: "Running subagents" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    fireEvent.click(within(list).getByRole("button", { name: "Check memory" }));
+    const dialog = screen.getByRole("dialog", { name: "Background work" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(within(dialog).getByRole("button", { name: "Close background work" })).toHaveFocus();
+    const sections = within(dialog).getAllByRole("region");
+    expect(sections.map((section) => section.getAttribute("aria-label"))).toEqual(["Check CPU model", "Check memory"]);
+    expect(within(sections[1]!).getByText(/^Needs approval/u)).toHaveAttribute("data-needs-action", "approval");
+    expect(within(sections[0]!).getByText(/^Running/u)).not.toHaveAttribute("data-needs-action");
+    fireEvent.click(within(sections[1]!).getByRole("button", { name: "Open subagent" }));
     expect(openAgent).toHaveBeenLastCalledWith(childId(2), "panel");
-    fireEvent.click(within(list).getByRole("button", { name: "Check memory" }), { ctrlKey: true });
-    expect(openAgent).toHaveBeenLastCalledWith(childId(2), "main");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(details);
+    fireEvent.click(within(screen.getByRole("region", { name: "Check CPU model" })).getByRole("button", { name: "Open subagent" }), { ctrlKey: true });
+    expect(openAgent).toHaveBeenLastCalledWith(childId(1), "main");
+    details.focus();
+    fireEvent.click(details);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(details).toHaveFocus();
+  });
+
+  it("closes Background work when the last subagent finishes and keeps it closed for the next one", () => {
+    const view = lines([summary(1, { title: "Check CPU model" })]);
+    fireEvent.click(within(workLine()).getByRole("button", { name: "Details" }));
+    expect(screen.getByRole("dialog", { name: "Background work" })).toBeInTheDocument();
+    const rerender = (tasks: Task[]) => view.rerender(
+      <DelegatedAgentOpenerProvider value={null}>
+        <DelegationSurfaceProvider conversationId={PARENT_ID} delegation={delegation(tasks)} conversations={undefined}
+          run={undefined} openConversation={undefined}>
+          <SubagentNowLines parentWorking={false} parentAwaitingUser={false} />
+        </DelegationSurfaceProvider>
+      </DelegatedAgentOpenerProvider>,
+    );
+    rerender([finished(1, { title: "Check CPU model" })]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    rerender([finished(1, { title: "Check CPU model" }), summary(2, { title: "Check memory" })]);
+    expect(workLine()).toHaveTextContent(/^Waiting · Check memory/u);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open subagent" })).toBeNull();
   });
 
   it("disables Stop without a command runner", () => {

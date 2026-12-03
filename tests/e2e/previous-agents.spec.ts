@@ -294,6 +294,14 @@ test("a delegated child stays out of the sidebar and opens beside its parent wit
     await expect(nowLine).toContainText(`Waiting · ${TASKS.a.title}`);
     await expect(subagentBadge).toBeVisible();
   });
+  await nowLine.getByRole("button", { name: "Details", exact: true }).click();
+  const backgroundWork = page.getByRole("dialog", { name: "Background work" });
+  await expect(backgroundWork.getByRole("region", { name: TASKS.a.title })).toContainText("Running");
+  await capture(page, info, "previous-agents-background-work", async () => {
+    await expect(backgroundWork.getByRole("button", { name: "Open subagent" })).toBeVisible();
+  });
+  await page.keyboard.press("Escape");
+  await expect(backgroundWork).toHaveCount(0);
 
   await openChildFromCard(page, "a");
   await expect(agentTab(page, "a")).toHaveAccessibleName(`${TASKS.a.title}, running`);

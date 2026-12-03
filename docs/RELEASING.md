@@ -176,8 +176,10 @@ settings and image bytes, complete a distinct new turn, and retain both turns
 after shutdown. Expected history is stored outside the app profile so recreating
 the profile cannot satisfy the check. This is installed data-preservation proof,
 not attachment-upload UI coverage.
-Canary retains its isolated fresh-install gate. macOS tag builds run the complete
-unit suite with the same two-worker limit as PR CI.
+Canary retains its isolated fresh-install gate. Release unit and Electron
+checks reuse passing CI jobs on the exact release tree and run the rest; see
+`docs/CI_EVIDENCE.md` (Release Test Evidence). macOS release units run in the
+same two-worker shards as PR CI.
 
 Both Windows architecture jobs also inspect the NSIS application archive for
 an install-time-decodable 7-Zip method, silently install the exact generated

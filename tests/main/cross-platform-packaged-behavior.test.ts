@@ -215,7 +215,7 @@ describe("cross-platform packaged behavior contract", () => {
 
     for (const [jobId, prerequisite] of [
       ["build", "needs: [release_identity, quality]"],
-      ["upload", "needs: [release_identity, build, unit, electron]"],
+      ["upload", "needs: [release_identity, evidence, build, unit, electron]"],
       ["publish-canary-feed", "needs: [release_identity, upload]"],
     ] as const) {
       const job = workflowJob(workflow, jobId);
@@ -226,7 +226,7 @@ describe("cross-platform packaged behavior contract", () => {
     }
     for (const jobId of ["unit", "electron"]) {
       const job = workflowJob(workflow, jobId);
-      expect(job).toContain("needs: [release_identity, quality]");
+      expect(job).toContain("needs: [release_identity, quality, evidence]");
       expect(job).toContain("ref: ${{ needs.release_identity.outputs.release_sha }}");
       expect(job).toContain("RELEASE_SOURCE_SHA: ${{ needs.release_identity.outputs.release_sha }}");
       expect(job).not.toContain("secrets.");

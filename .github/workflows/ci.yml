@@ -897,7 +897,7 @@ jobs:
       - name: Run isolated Electron end-to-end tests
         if: runner.os != 'Linux' && matrix.phase == 'isolated'
         env:
-          INERTIA_E2E_WORKERS: ${{ matrix.shard && '1' || '2' }}
+          INERTIA_E2E_WORKERS: ${{ matrix.isolated_workers }}
         run: npm exec -- playwright test --project=isolated ${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }} --output=test-results/isolated
 
       - name: Run destructive runtime-recovery tests sequentially

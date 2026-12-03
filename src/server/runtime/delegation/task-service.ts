@@ -318,6 +318,7 @@ export class DelegationTaskService {
       await this.cancel(this.cancelTarget(nested), actor, visited);
     }
     await this.lane(task.parentConversationId, () => {
+      if (actor === "user-stop") this.delegation.finalizeIfReady(task.taskId);
       const result = this.delegation.get(task.taskId)?.result ?? null;
       if (actor === "user-stop" && result !== null && (!cancelRecorded || result.status !== "cancelled")) {
         this.delegation.setWakeArmed(task.taskId, false, actor);

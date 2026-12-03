@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -248,6 +248,59 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
       expect(deleteConversation).not.toHaveBeenCalled();
       expect(runtime.controller.isActive(child.id)).toBe(true);
       expect(store.conversationShell(idleChild.id)).not.toBeNull();
+    } finally {
+      runtime.store.close();
+    }
+  });
+
+  it("refuses a parent delete before touching its subagents when the parent's worktree would be retained", async () => {
+    const runtime = await createTurnControllerTestRuntime({}, { id: randomUUID });
+    try {
+      const store = runtime.store;
+      const projectId = store.conversation(runtime.conversationId).projectId;
+      const worktreePath = join(runtime.directory, "retained-worktree");
+      mkdirSync(worktreePath);
+      const parent = store.createConversation(projectId, "Parent in a worktree", { activate: false, worktreePath });
+      const child = store.createConversation(projectId, "Child sharing the worktree", {
+        activate: false,
+        worktreePath,
+        lineage: { parentConversationId: parent.id, relationshipToParent: "subagent" },
+      });
+      const ownedGet = store.conversationWorktrees.get.bind(store.conversationWorktrees);
+      vi.spyOn(store.conversationWorktrees, "get").mockImplementation((conversationId) => conversationId === parent.id
+        ? {
+            ownsWorktree: true, creationState: "created", path: worktreePath, branch: "inertia/parent",
+            branchHead: "a".repeat(40), worktreeId: "worktree-1", repositoryIdentity: "repository-1",
+            ownershipToken: "token-1", filesystemReceipt: null,
+          } as never
+        : ownedGet(conversationId));
+      const deleteConversation = vi.spyOn(store, "deleteConversation");
+      const handler = createConversationCommandHandler({
+        store,
+        conversationAttachments: { release: vi.fn(async () => undefined) } as never,
+        providers: {} as never,
+        backendProfileController: {} as never,
+        workspaceRuns: {} as never,
+        providerTerminalResumes: new ProviderTerminalResumeRegistry(),
+        runtimeSync: { broadcast: vi.fn() } as never,
+        deletedConversationIds: new Set(),
+        dataDirectory: runtime.directory,
+        rememberDeletedConversation: vi.fn(),
+        forgetRemoteTranscript: vi.fn(),
+        broadcastSnapshot: vi.fn(),
+        publicError: (error) => String(error),
+        send: vi.fn(),
+        turns: runtime.controller,
+      });
+
+      await expect(handler({} as never, {
+        type: "conversation.delete",
+        requestId: "req-delete-retained-worktree",
+        payload: { conversationId: parent.id },
+      })).rejects.toThrow("is still registered");
+      expect(deleteConversation).not.toHaveBeenCalled();
+      expect(store.conversationShell(child.id)).not.toBeNull();
+      expect(store.conversationShell(parent.id)).not.toBeNull();
     } finally {
       runtime.store.close();
     }

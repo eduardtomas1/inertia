@@ -274,6 +274,7 @@ export class DelegationReads {
     if (!rawOutcome) return null;
     const turnStartedAt = evaluated.resultTurn.started_at ?? evaluated.resultTurn.requested_at;
     const coerceToCancelled = cancelRequested
+      && task.cancelRequestedBy !== "user-stop"
       && rawOutcome.status === "completed"
       && (
         (task.cancelRequestedRunId != null && evaluated.resultTurn.run_id === task.cancelRequestedRunId)

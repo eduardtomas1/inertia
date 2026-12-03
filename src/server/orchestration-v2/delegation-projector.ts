@@ -118,6 +118,9 @@ export function projectDelegationEvent(event: DelegationEvent, envelope: Orchest
         cancelRequestedAt: event.payload.runId !== null
           ? envelope.createdAt
           : (task.cancelRequestedAt ?? envelope.createdAt),
+        cancelRequestedBy: task.cancelRequestedBy && task.cancelRequestedBy !== "user-stop"
+          ? task.cancelRequestedBy
+          : event.payload.actor,
       }, envelope)];
     }
     case "delegation.mailbox-changed": {

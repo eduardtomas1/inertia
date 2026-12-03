@@ -25,6 +25,7 @@ import { CheckpointError, deleteCheckpoints } from "../../checkpoints";
 import { mayBeInsideGitRepository, repositoryRoot } from "../../git/paths";
 import type { RuntimeStore } from "../../database";
 import {
+  inspectOwnedWorktreeCleanupState,
   inspectUnacknowledgedWorktreeCreation,
   removeOwnedWorktree,
 } from "../../git";
@@ -487,6 +488,50 @@ function workspaceRunEndedByCascade(
   if (cascade.isolatedRun && dependencies.isolatedRuns?.ownsWorkspaceRun(run.id) === true) return true;
   if (!cascade.turn || run.kind !== "agent") return false;
   return dependencies.store.agentTurnsForConversation(conversationId).some((turn) => turn.runId === run.id);
+}
+
+async function assertSubtreeWorktreesRemovable(
+  dependencies: ConversationCommandDependencies,
+  deletionOrder: readonly string[],
+): Promise<void> {
+  const deleted = new Set<string>();
+  const owners = new Map<string, string>();
+  for (const conversationId of deletionOrder) {
+    const ownership = dependencies.store.conversationWorktrees.get(conversationId);
+    if (ownership?.ownsWorktree && ownership.creationState !== "creating") owners.set(resolve(ownership.path), conversationId);
+  }
+  for (const conversationId of deletionOrder) {
+    const conversation = dependencies.store.conversation(conversationId);
+    deleted.add(conversationId);
+    const path = conversation.worktreePath === null ? null : resolve(conversation.worktreePath);
+    if (path === null || owners.get(path) !== conversationId) continue;
+    const heir = dependencies.store.projectConversations(conversation.projectId).find((candidate) => (
+      !deleted.has(candidate.id)
+      && candidate.worktreePath !== null
+      && resolve(candidate.worktreePath) === path
+    ));
+    if (heir) {
+      owners.set(path, heir.id);
+      continue;
+    }
+    const ownership = dependencies.store.conversationWorktrees.get(conversationId);
+    if (!ownership?.ownsWorktree || ownership.creationState !== "created") continue;
+    const inspection = await inspectOwnedWorktreeCleanupState(
+      dependencies.store.projectPath(conversation.projectId),
+      ownership.path,
+      ownership.branch,
+      ownership.branchHead,
+      ownership.worktreeId,
+      ownership.repositoryIdentity,
+      ownership.ownershipToken,
+      ownership.filesystemReceipt,
+    ).catch(() => null);
+    if (inspection === null || inspection.state !== "absent") {
+      throw new RuntimeRequestError(
+        "An isolated worktree in this chat or one of its agents is still registered. Inertia preserved it because Git cannot atomically verify ownership during removal. Remove that linked worktree manually with Git, then delete the chat again.",
+      );
+    }
+  }
 }
 
 async function preflightConversationDelete(
@@ -1141,6 +1186,7 @@ export function createConversationCommandHandler(
               command.requestId,
             );
           }
+          await assertSubtreeWorktreesRemovable(dependencies, [...descendants, root.id]);
           await delegationSubtreeCancelFor(dependencies.store)?.(root.id, "user-delete");
         }
         if (descendants.length > 0 && dependencies.turns) {

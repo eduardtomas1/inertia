@@ -164,6 +164,46 @@ describe("parent Stop and delete keep finished results apart from running work",
     } finally { await f.close(); }
   });
 
+  it("on Stop keeps a successful result that lands after the cancel was recorded", async () => {
+    const f = await createDelegationManagerFixture();
+    try {
+      const view = parsed<DelegatedTaskView>(await f.invoke("inertia_delegate_task", TASK));
+      vi.spyOn(f.turns, "cancelExact").mockImplementation((conversationId, identity) => {
+        f.turns.active.delete(conversationId);
+        f.turns.stopped.push(identity.turnId);
+        settleTurnRow(f.store, f.database, identity.turnId, "completed", "Finished just before the stop.");
+        return true;
+      });
+
+      await f.service.cancelSubtree(f.source.id, "user-stop");
+      await f.drain();
+      expect(f.store.orchestration.delegation.get(view.taskId)?.cancelRequestedBy).toBe("user-stop");
+      expect(f.service.view(view.taskId)).toMatchObject({
+        status: "completed",
+        wakeArmed: false,
+        result: { turnId: view.firstTurnId, status: "completed" },
+        delivery: { state: "pending" },
+      });
+    } finally { await f.close(); }
+  });
+
+  it("an explicit task cancel still turns a racing success into a cancelled result", async () => {
+    const f = await createDelegationManagerFixture();
+    try {
+      const view = parsed<DelegatedTaskView>(await f.invoke("inertia_delegate_task", TASK));
+      vi.spyOn(f.turns, "cancelExact").mockImplementation((conversationId, identity) => {
+        f.turns.active.delete(conversationId);
+        f.turns.stopped.push(identity.turnId);
+        settleTurnRow(f.store, f.database, identity.turnId, "completed", "Finished just before the cancel.");
+        return true;
+      });
+
+      await f.invoke("inertia_cancel_task", { taskId: view.taskId });
+      await f.drain();
+      expect(f.service.view(view.taskId)).toMatchObject({ status: "cancelled", delivery: { state: "disposed" } });
+    } finally { await f.close(); }
+  });
+
   it("on delete disposes finished results too, so nothing wakes the deleted parent", async () => {
     const f = await createDelegationManagerFixture();
     try {

@@ -120,6 +120,7 @@ export const delegatedTaskSchema = z.strictObject({
   delivery: delegatedTaskDeliverySchema,
   cancelRequestedRunId: id.nullable().optional(),
   cancelRequestedAt: timestamp.nullable().optional(),
+  cancelRequestedBy: z.string().min(1).max(200).nullable().optional(),
   updatedAt: timestamp,
 }).refine((value) => createdRefinement(value)
   && (value.result === null) === (value.status === "running")

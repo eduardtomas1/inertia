@@ -65,6 +65,14 @@ describe("duration-aware Windows test shards", () => {
     };
     expect(() => validateWindowsDurationManifest({
       ...base,
+      source: { ...base.source, workflowUrl: "https://github.com/acme/inertia-fork/actions/runs/1" },
+    })).toThrow("successful-run provenance");
+    expect(() => validateWindowsDurationManifest({
+      ...base,
+      source: { ...base.source, workflowUrl: "https://github.com/eduardtomas1/inertia/actions/runs/2" },
+    })).toThrow("successful-run provenance");
+    expect(() => validateWindowsDurationManifest({
+      ...base,
       source: { ...base.source, conclusion: "failure" },
     })).toThrow("successful-run provenance");
     expect(() => validateWindowsDurationManifest({
@@ -77,6 +85,11 @@ describe("duration-aware Windows test shards", () => {
     })).toThrow("Duration for");
     expect(() => validateWindowsDurationManifest({ ...base, surprise: true }))
       .toThrow("invalid shape");
+  });
+
+  it("rejects manifest paths that escape the repository root", async () => {
+    await expect(loadWindowsDurationManifest(process.cwd(), "../outside.json"))
+      .rejects.toThrow("escaped the repository root");
   });
 
   it("keeps the checked successful-run manifest representative, current, and balanced", async () => {

@@ -15,3 +15,7 @@ export function parsePortableMarkers(
 export function discoverPortableTests(
   repositoryRoot?: string,
 ): Promise<PortableTestManifest>;
+
+export function verifyExplicitPortableTestsExist(
+  repositoryRoot?: string,
+): Promise<void>;

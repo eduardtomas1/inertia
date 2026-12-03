@@ -18,15 +18,12 @@ const entry = (version: number, name: string, digest = "a".repeat(64)) => ({
 
 describe("database lineage merge-base gate", () => {
   it("uses the trusted accumulated comparison, or verifies complete manifest history", () => {
-    const workflow = readFileSync(
-      ".github/workflows/database-migration-lineage.yml",
-      "utf8",
-    );
-    expect(workflow).toContain("COMPARISON_BASE: ${{ inputs.comparison-base }}");
+    const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
+    expect(workflow).toContain("COMPARISON_BASE: ${{ needs.classify.outputs.base_sha }}");
     expect(workflow).toContain('git merge-base --is-ancestor "$COMPARISON_BASE" HEAD');
-    expect(workflow).toContain('comparison="$COMPARISON_BASE"');
     expect(workflow).toContain('node scripts/verify-database-lineage.mjs --base-ref "$COMPARISON_BASE"');
     expect(workflow).toContain("node scripts/verify-database-lineage.mjs --all-history");
+    expect(workflow).toContain("tests/server/database-migration-lineage.test.ts tests/main/database-lineage-gate.test.ts");
     expect(workflow).not.toContain("github.event.before");
     expect(workflow).not.toContain("--max-parents=0");
     expect(workflow).not.toContain("git rev-parse HEAD^");

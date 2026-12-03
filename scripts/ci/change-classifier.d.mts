@@ -1,36 +1,36 @@
-export type ChangeDomain =
-  | "quality_shared"
-  | "runtime_supervisor"
-  | "process_containment"
-  | "startup_recovery"
-  | "provider_common"
-  | "provider_codex"
-  | "provider_claude"
-  | "provider_cursor"
-  | "provider_kimi"
-  | "provider_opencode"
-  | "turn_session"
-  | "agent_management"
-  | "database_migrations"
-  | "terminal_native"
-  | "updater"
-  | "windows_packaging"
-  | "linux_appimage"
-  | "macos_packaging"
-  | "renderer_ui"
-  | "performance"
-  | "ci_test_infrastructure";
+export type ChangeTier =
+  | "docs"
+  | "gate_only"
+  | "renderer"
+  | "provider"
+  | "cad"
+  | "os_packaging"
+  | "primary"
+  | "native";
+
+export type OsPackagingTarget = "linux" | "windows" | "macos";
+
+export interface ClassifyChangedPathsOptions {
+  versionOnlyPackageFiles?: Iterable<string>;
+}
 
 export interface ChangeClassification {
-  allEvidence: boolean;
+  tier: ChangeTier;
   fullCertification: boolean;
   nativeArchitecture: boolean;
-  measuredPerformance: boolean;
   documentationOnly: boolean;
-  domains: ChangeDomain[];
+  cad: boolean;
+  provider: boolean;
+  renderer: boolean;
+  userDocs: boolean;
+  performanceSmoke: boolean;
+  osPackaging: OsPackagingTarget[];
   reasons: string[];
 }
 
-export const CHANGE_DOMAINS: readonly ChangeDomain[];
+export const CHANGE_TIERS: readonly ChangeTier[];
 
-export function classifyChangedPaths(inputPaths: readonly string[]): ChangeClassification;
+export function classifyChangedPaths(
+  inputPaths: readonly string[],
+  options?: ClassifyChangedPathsOptions,
+): ChangeClassification;

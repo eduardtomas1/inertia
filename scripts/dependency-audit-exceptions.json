@@ -1,10 +1,118 @@
 {
   "exceptions": [
     {
-      "advisory": "GHSA-fc5q-39xc-vjpf",
-      "package": "picomatch",
-      "reason": "Build and test tooling only (vite, vitest, tinyglobby, fdir, electron-builder). Its globs come from this repository's own configuration, never from users, and no patched picomatch release exists yet.",
-      "expires": "2026-12-31"
+      "advisory": "GHSA-25mm-r35j-6hgm",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-mhqm-9wj8-w7r4",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-jmj2-9c5q-vw73",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-hqgx-p3r3-2cfg",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-gvrf-jx37-rjv5",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-6wwr-g865-f46r",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-4pf9-5fpx-xmr6",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-3wwj-8j6r-q339",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-98v3-7xjr-fg83",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-wpwg-r92p-fjjh",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-rgjp-p5j7-w36x",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-qv2w-fc3h-pm27",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-mpg7-vg3p-wc3m",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-ffhw-4r4q-5cwv",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-7c32-79xj-j3jp",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-72fp-85cc-g945",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-ph3c-p786-j4rp",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-xm6h-2993-3ch9",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-9hmx-4f52-v64x",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
+      "expires": "2027-02-15"
     }
   ]
 }

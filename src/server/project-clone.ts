@@ -23,7 +23,7 @@ export async function cloneProject(
     );
   }
   const parent = await realpath(parentPath);
-  const parentIdentity = await lstat(parent);
+  const parentIdentity = await lstat(parent, { bigint: true });
   const destination = join(parent, source.directoryName);
   try {
     await mkdir(destination);
@@ -32,10 +32,10 @@ export async function cloneProject(
       "Choose a new folder name in a writable destination. Existing folders are never overwritten.",
     );
   }
-  const identity = await lstat(destination);
+  const identity = await lstat(destination, { bigint: true });
   const assertDestination = async (): Promise<void> => {
-    const currentParent = await lstat(parent);
-    const current = await lstat(destination);
+    const currentParent = await lstat(parent, { bigint: true });
+    const current = await lstat(destination, { bigint: true });
     if (
       currentParent.dev !== parentIdentity.dev ||
       currentParent.ino !== parentIdentity.ino ||

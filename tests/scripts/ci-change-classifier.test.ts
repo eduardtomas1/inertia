@@ -1,279 +1,335 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CHANGE_DOMAINS,
+  CHANGE_TIERS,
   classifyChangedPaths,
 } from "../../scripts/ci/change-classifier.mjs";
 
 describe("CI change classifier", () => {
-  it("fails open for an unavailable diff, unsafe path, or unclassified path", () => {
+  it("exports the canonical ordered change tiers", () => {
+    expect(CHANGE_TIERS).toEqual([
+      "docs",
+      "gate_only",
+      "renderer",
+      "provider",
+      "cad",
+      "os_packaging",
+      "primary",
+      "native",
+    ]);
+  });
+
+  it("fails open to native all-evidence for an empty diff or unsafe path", () => {
     for (const paths of [
       [],
+      [""],
       ["../outside"],
-      ["brand-new-root-format.xyz"],
-      ["resources/runtime-contract.md"],
+      ["/leading/slash.ts"],
+      ["trailing/slash/"],
+      ["a//b.ts"],
+      ["a/./b.ts"],
+      ["null\0byte.ts"],
+      ["a".repeat(513)],
     ]) {
       const result = classifyChangedPaths(paths);
-      expect(result.allEvidence).toBe(true);
-      expect(result.fullCertification).toBe(true);
-      expect(result.nativeArchitecture).toBe(true);
-      expect(result.documentationOnly).toBe(false);
-      expect(result.domains).toEqual(CHANGE_DOMAINS);
+      expect(result.tier, JSON.stringify(paths)).toBe("native");
+      expect(result.fullCertification, JSON.stringify(paths)).toBe(true);
+      expect(result.nativeArchitecture, JSON.stringify(paths)).toBe(true);
+      expect(result.documentationOnly, JSON.stringify(paths)).toBe(false);
+      expect(result.cad, JSON.stringify(paths)).toBe(true);
+      expect(result.userDocs, JSON.stringify(paths)).toBe(true);
+      expect(result.performanceSmoke, JSON.stringify(paths)).toBe(true);
+      expect(result.osPackaging, JSON.stringify(paths)).toEqual(["linux", "windows", "macos"]);
     }
   });
 
-  it("keeps unmodeled TypeScript sources broad on the primary targets without sibling architectures", () => {
+  it("fails open to native for unknown paths outside src/ and tests/", () => {
     for (const path of [
-      "src/server/index.ts",
-      "src/main/index.ts",
-      "src/main/external-link-open.ts",
-      "src/node/conversation-attachment-store.ts",
-      "src/preload/index.ts",
-      "tests/server/unclassified-new-area.test.ts",
-      "tests/contracts.test.ts",
-      "tests/server/__snapshots__/runtime-query-plans.test.ts.snap",
+      "brand-new-root-format.xyz",
+      "scripts/visual-evidence.mjs",
+      "scripts/unknown-future-helper.mjs",
     ]) {
       const result = classifyChangedPaths([path]);
-      expect(result.allEvidence, path).toBe(true);
+      expect(result.tier, path).toBe("native");
       expect(result.fullCertification, path).toBe(true);
-      expect(result.nativeArchitecture, path).toBe(false);
-      expect(result.domains, path).toEqual(CHANGE_DOMAINS);
+      expect(result.nativeArchitecture, path).toBe(true);
+      expect(result.documentationOnly, path).toBe(false);
       expect(result.reasons, path).toContain(`unclassified:${path}`);
-    }
-    for (const path of [
-      "src/main/app-update-release-notes.ts",
-      "src/main/windows-runtime-job.ts",
-      "src/node/runtime-owned-process-linux.ts",
-      "scripts/visual-evidence.mjs",
-      "resources/icon.png",
-    ]) {
-      expect(classifyChangedPaths([path]).nativeArchitecture, path).toBe(true);
     }
   });
 
-  it("routes the CAD host tools to agent management and process containment, with full certification", () => {
+  it("classifies documentation-only paths and flags user docs accurately", () => {
+    const internalDocs = classifyChangedPaths([
+      "docs/CI_EVIDENCE.md",
+      "SECURITY.md",
+      "AGENTS.md",
+      "CHANGELOG.md",
+      ".github/ISSUE_TEMPLATE/bug_report.yml",
+      ".github/PULL_REQUEST_TEMPLATE.md",
+    ]);
+    expect(internalDocs).toMatchObject({
+      tier: "docs",
+      fullCertification: false,
+      nativeArchitecture: false,
+      documentationOnly: true,
+      cad: false,
+      provider: false,
+      renderer: false,
+      userDocs: false,
+      performanceSmoke: false,
+      osPackaging: [],
+    });
+
+    for (const path of ["README.md", "docs/user/getting-started.md"]) {
+      const userDoc = classifyChangedPaths([path]);
+      expect(userDoc.tier, path).toBe("docs");
+      expect(userDoc.documentationOnly, path).toBe(true);
+      expect(userDoc.userDocs, path).toBe(true);
+    }
+
+    expect(classifyChangedPaths(["docs/CI_EVIDENCE.md", "src/renderer/src/App.tsx"]).documentationOnly)
+      .toBe(false);
+  });
+
+  it("keeps the shipped LICENSE out of documentation-only changes", () => {
+    const license = classifyChangedPaths(["LICENSE"]);
+    expect(license.documentationOnly).toBe(false);
+    expect(license.tier).not.toBe("docs");
+  });
+
+  it("classifies dependabot config and version-only package diffs as gate_only", () => {
+    const dependabot = classifyChangedPaths([".github/dependabot.yml"]);
+    expect(dependabot).toMatchObject({
+      tier: "gate_only",
+      documentationOnly: false,
+      fullCertification: false,
+      nativeArchitecture: false,
+    });
+
+    const versionBump = classifyChangedPaths(["package.json", "package-lock.json"], {
+      versionOnlyPackageFiles: ["package.json", "package-lock.json"],
+    });
+    expect(versionBump).toMatchObject({
+      tier: "gate_only",
+      documentationOnly: false,
+      fullCertification: false,
+      nativeArchitecture: false,
+    });
+
+    // If only package.json is version-only while package-lock.json has real dep diffs, escalate to native.
+    const mixedBump = classifyChangedPaths(["package.json", "package-lock.json"], {
+      versionOnlyPackageFiles: ["package.json"],
+    });
+    expect(mixedBump.tier).toBe("native");
+    expect(mixedBump.nativeArchitecture).toBe(true);
+
+    // Without versionOnlyPackageFiles, package.json and package-lock.json remain native.
+    for (const path of ["package.json", "package-lock.json"]) {
+      const result = classifyChangedPaths([path]);
+      expect(result.tier, path).toBe("native");
+      expect(result.nativeArchitecture, path).toBe(true);
+      expect(result.fullCertification, path).toBe(true);
+    }
+  });
+
+  it("classifies renderer paths with performanceSmoke enabled", () => {
+    for (const path of [
+      "src/renderer/src/App.tsx",
+      "tests/renderer/app-shell.dom.test.tsx",
+      "scripts/check-renderer-bundle.mjs",
+      "scripts/renderer-bundle-imports.mjs",
+      "scripts/color-palette.mjs",
+      "scripts/generate-color-themes.mjs",
+      "source-assets/mascot/idle.svg",
+    ]) {
+      const result = classifyChangedPaths([path]);
+      expect(result.tier, path).toBe("renderer");
+      expect(result.renderer, path).toBe(true);
+      expect(result.performanceSmoke, path).toBe(true);
+      expect(result.fullCertification, path).toBe(false);
+      expect(result.nativeArchitecture, path).toBe(false);
+    }
+  });
+
+  it("classifies provider paths without false-matching unrelated server tests containing 'pi'", () => {
+    for (const path of [
+      "src/server/provider/acp-auth.ts",
+      "src/server/codex/approvals.ts",
+      "tests/server/antigravity-acp-harness.test.ts",
+      "tests/server/pi-bridge.test.ts",
+      "tests/server/grok-acp-harness.test.ts",
+      "tests/scripts/provider-drift-environment.test.ts",
+      "tests/model-routing.test.ts",
+      "scripts/provider-drift-probe.mjs",
+    ]) {
+      const result = classifyChangedPaths([path]);
+      expect(result.tier, path).toBe("provider");
+      expect(result.provider, path).toBe(true);
+      expect(result.fullCertification, path).toBe(false);
+      expect(result.nativeArchitecture, path).toBe(false);
+    }
+
+    // Files whose names contain "pi" as a substring (expiration, mapping, bookkeeping, api)
+    // must NOT be narrowed to provider-only.
+    for (const path of [
+      "tests/server/checkpoint-expiration-migration.test.ts",
+      "tests/server/steer-read-mapping.test.ts",
+      "tests/server/watcher-turn-bookkeeping.test.ts",
+      "tests/server/backend-api-key-routes.test.ts",
+    ]) {
+      const result = classifyChangedPaths([path]);
+      expect(result.tier, path).toBe("primary");
+      expect(result.provider, path).toBe(false);
+    }
+  });
+
+  it("classifies CAD host sources and tests into the cad tier", () => {
     for (const path of [
       "src/server/cad/cad-hosts.ts",
       "src/server/cad/hosts/autocad/InertiaCadBridge.ps1",
       "scripts/sync-cad-host-sources.mjs",
+      "tests/server/cad-hosts.test.ts",
     ]) {
       const result = classifyChangedPaths([path]);
-      // Process containment always earns full certification; it is still not a fail-open.
-      expect(result, path).toMatchObject({ allEvidence: false, fullCertification: true });
-      expect(result.domains, path).toEqual(["quality_shared", "process_containment", "agent_management"]);
+      expect(result.tier, path).toBe("cad");
+      expect(result.cad, path).toBe(true);
+      expect(result.fullCertification, path).toBe(false);
+      expect(result.nativeArchitecture, path).toBe(false);
     }
   });
 
-  it("routes the renderer bundle budgets and the migration lineage manifest to their owners", () => {
-    const bundle = classifyChangedPaths(["scripts/check-renderer-bundle.mjs"]);
-    expect(bundle).toMatchObject({ allEvidence: false, fullCertification: false, nativeArchitecture: false });
-    expect(bundle.domains).toEqual(["quality_shared", "renderer_ui"]);
-
-    const lineage = classifyChangedPaths(["database-migration-lineage.json"]);
-    expect(lineage).toMatchObject({ allEvidence: false, fullCertification: true, nativeArchitecture: false });
-    expect(lineage.domains).toEqual(["quality_shared", "database_migrations"]);
-  });
-
-  it("marks only an owned benchmark change, not failing open, as measured performance", () => {
-    expect(classifyChangedPaths([]).measuredPerformance).toBe(true);
-    expect(classifyChangedPaths(["benchmarks/data-throughput.test.ts"]).measuredPerformance).toBe(true);
-    expect(classifyChangedPaths(["tests/performance/checkpoint.benchmark.test.ts", "README.md"]).measuredPerformance)
-      .toBe(true);
-    for (const paths of [
-      ["tests/e2e/app-shell.spec.ts"],
-      ["package-lock.json"],
-      ["src/server/index.ts"],
-      ["src/renderer/src/App.tsx", "src/server/database.ts"],
-    ]) {
-      const result = classifyChangedPaths(paths);
-      expect(result.measuredPerformance, paths.join()).toBe(false);
-    }
-    expect(classifyChangedPaths(["tests/e2e/app-shell.spec.ts"]).domains).toContain("performance");
-  });
-
-  it("only classifies an entirely documentary change as documentation-only", () => {
-    expect(classifyChangedPaths([
-      "README.md",
-      "docs/CI_EVIDENCE.md",
-      "docs/screenshots/example.png",
-      "docs/pr-evidence/example/evidence.json",
-      "docs/pr-evidence/example/fixture.ts",
-    ])).toEqual({
-      allEvidence: false,
-      fullCertification: false,
-      nativeArchitecture: false,
-      measuredPerformance: false,
-      documentationOnly: true,
-      domains: [],
-      reasons: [],
-    });
-    expect(classifyChangedPaths(["docs/guide.md", "src/renderer/src/App.tsx"]).documentationOnly)
-      .toBe(false);
-  });
-
-  it("selects a provider family plus shared lifecycle evidence", () => {
-    const codex = classifyChangedPaths(["src/server/provider/codex-app-server-harness.ts"]);
-    expect(codex.allEvidence).toBe(false);
-    expect(codex.fullCertification).toBe(false);
-    expect(codex.domains).toEqual([
-      "quality_shared",
-      "provider_common",
-      "provider_codex",
-      "turn_session",
-      "agent_management",
-    ]);
-
-    const shared = classifyChangedPaths(["src/server/provider/contracts.ts"]);
-    expect(shared.domains).toEqual(expect.arrayContaining([
-      "provider_codex",
-      "provider_claude",
-      "provider_cursor",
-      "provider_kimi",
-      "provider_opencode",
-    ]));
-  });
-
-  it("unions independent known domains without escalating them", () => {
-    const result = classifyChangedPaths([
-      "src/renderer/src/App.tsx",
-      "src/main/app-update.ts",
-    ]);
-    expect(result.allEvidence).toBe(false);
-    expect(result.fullCertification).toBe(true);
-    expect(result.domains).toEqual(expect.arrayContaining([
-      "quality_shared",
-      "renderer_ui",
-      "updater",
-      "startup_recovery",
-      "windows_packaging",
-      "linux_appimage",
-      "macos_packaging",
-    ]));
-  });
-
-  it("promotes only platform-sensitive domains to full certification", () => {
+  it("routes OS-specific packaging files to os_packaging while keeping cross-OS updater files native", () => {
     for (const path of [
-      "src/main/runtime-supervisor.ts",
-      "src/main/terminal-manager.ts",
+      "scripts/linux-guarded-smoke.mjs",
+      "scripts/validate-linux-package.mjs",
+      "src/main/linux-singleton-launch.ts",
+      "src/main/appimage-update-journal.ts",
+      "tests/main/linux-packaging.test.ts",
+      "tests/main/appimage-executing-identity.test.ts",
+    ]) {
+      const result = classifyChangedPaths([path]);
+      expect(result.tier, path).toBe("os_packaging");
+      expect(result.osPackaging, path).toEqual(["linux"]);
+      expect(result.nativeArchitecture, path).toBe(false);
+    }
+
+    for (const path of [
+      "scripts/windows-installer-smoke.mjs",
+      "resources/installer.nsh",
+      "src/main/windows-runtime-job.ts",
+      "src/main/runtime-windows-job-bootstrap.ts",
+      "src/node/windows-command-shim.ts",
+      "tests/main/windows-runtime-job.test.ts",
+    ]) {
+      const result = classifyChangedPaths([path]);
+      expect(result.tier, path).toBe("os_packaging");
+      expect(result.osPackaging, path).toEqual(["windows"]);
+      expect(result.nativeArchitecture, path).toBe(false);
+    }
+
+    const combinedOs = classifyChangedPaths([
+      "scripts/validate-linux-package.mjs",
+      "resources/installer.nsh",
+    ]);
+    expect(combinedOs.tier).toBe("os_packaging");
+    expect(combinedOs.osPackaging).toEqual(["linux", "windows"]);
+
+    for (const path of [
+      "src/main/app-update.ts",
+      "src/main/electron-app-updater.ts",
+      "src/main/canary-rollback.ts",
+      "scripts/prepare-canary-feed.mjs",
+      "tests/main/app-update-handoff.test.ts",
+      "tests/main/electron-app-updater.test.ts",
+      "tests/main/canary-rollback.test.ts",
+    ]) {
+      const result = classifyChangedPaths([path]);
+      expect(result.tier, path).toBe("native");
+      expect(result.nativeArchitecture, path).toBe(true);
+      expect(result.fullCertification, path).toBe(true);
+    }
+  });
+
+  it("classifies shared runtime, database, benchmark, config, and test infrastructure paths as primary", () => {
+    for (const path of [
+      "src/server/index.ts",
+      "src/main/index.ts",
+      "src/preload/index.ts",
+      "src/shared/contracts.ts",
+      "tests/e2e/support/electron-app-lifecycle.ts",
+      "tests/e2e/runtime-live-recovery.spec.ts",
+      "tests\\e2e\\support\\app-fixture.ts",
+      "tests/support/runtime-event-queue.ts",
+      "playwright.config.ts",
+      "vitest.config.ts",
+      "electron.vite.config.ts",
+      "tsconfig.node.json",
+      ".oxlintrc.json",
+      "scripts/check-architecture.mjs",
+      "scripts/check-dependency-audit.mjs",
+      "scripts/verify-database-lineage.mjs",
+      "scripts/run-platform-benchmark.mjs",
+    ]) {
+      const result = classifyChangedPaths([path]);
+      expect(result.tier, path).toBe("primary");
+      expect(result.fullCertification, path).toBe(true);
+      expect(result.nativeArchitecture, path).toBe(false);
+    }
+
+    for (const path of [
+      "database-migration-lineage.json",
       "src/server/database.ts",
-      "src/server/runtime/run-state-engine.ts",
       "src/server/persistence/migrations/runtime-catalog.ts",
       "src/server/runtime/turns/turn-controller.ts",
-      "src/server/runtime/agent-thread-manager.ts",
-      "src/server/runtime/commands/conversation-commands.ts",
-      "benchmarks/data-throughput.test.ts",
-    ]) {
-      expect(classifyChangedPaths([path]).fullCertification, path).toBe(true);
-    }
-    for (const path of [
-      "src/server/provider/claude-agent-sdk-harness.ts",
-      "src/renderer/src/App.tsx",
-      "tests/renderer/app-shell.dom.test.tsx",
-      "docs/CI_EVIDENCE.md",
-    ]) {
-      expect(classifyChangedPaths([path]).fullCertification, path).toBe(false);
-    }
-  });
-
-  it("reserves sibling architectures for native, packaging, dependency and CI changes", () => {
-    for (const path of [
-      "package-lock.json",
-      "package.json",
-      ".nvmrc",
-      ".github/workflows/ci.yml",
-      ".github/actions/install-dependencies/action.yml",
-      "scripts/ci/evidence-plan.mjs",
-      "native/runtime-process-guardian/main.c",
-      "build/linux/icon.png",
-      "scripts/electron-builder.release.cjs",
-      "scripts/package-smoke.mjs",
-      "src/main/app-update.ts",
-      "src/node/runtime-owned-processes.ts",
-      "resources/runtime/manifest.json",
-    ]) {
-      expect(classifyChangedPaths([path]).nativeArchitecture, path).toBe(true);
-    }
-    for (const path of [
-      "tests/e2e/app-shell.spec.ts",
-      "tests/support/runtime-event-queue.ts",
-      "src/shared/contracts.ts",
-      "src/server/database.ts",
-      "src/server/runtime/turns/turn-controller.ts",
       "src/main/runtime-supervisor.ts",
-      "playwright.config.ts",
-      "src/renderer/src/App.tsx",
-    ]) {
-      expect(classifyChangedPaths([path]).nativeArchitecture, path).toBe(false);
-    }
-    expect(classifyChangedPaths(["src/shared/contracts.ts", "package-lock.json"]).nativeArchitecture).toBe(true);
-  });
-
-  it("routes portable turn and agent changes through every provider domain", () => {
-    for (const path of [
-      "src/server/runtime/turns/turn-controller.ts",
-      "src/server/runtime/run-state-engine.ts",
-      "src/server/runtime/agent-thread-manager.ts",
     ]) {
       const result = classifyChangedPaths([path]);
-      expect(result.allEvidence, path).toBe(false);
+      expect(result.tier, path).toBe("primary");
       expect(result.fullCertification, path).toBe(true);
-      expect(result.domains, path).toEqual(expect.arrayContaining([
-        "provider_common",
-        "provider_codex",
-        "provider_claude",
-        "provider_cursor",
-        "provider_kimi",
-        "provider_opencode",
-        "turn_session",
-        "agent_management",
-      ]));
+      expect(result.performanceSmoke, path).toBe(true);
     }
-  });
 
-  it("keeps test infrastructure broad while routing owned test files", () => {
     for (const path of [
-      ".github/workflows/ci.yml",
-      "tests/support/runtime-event-queue.ts",
-      "tests/server/unclassified-new-area.test.ts",
-      "package-lock.json",
-      "src/shared/model-routing.ts",
-      "scripts/ci/change-classifier.mjs",
+      "benchmarks/data-throughput.test.ts",
+      "tests/performance/checkpoint.benchmark.test.ts",
     ]) {
-      expect(classifyChangedPaths([path]).allEvidence, path).toBe(true);
+      const result = classifyChangedPaths([path]);
+      expect(result.tier, path).toBe("primary");
+      expect(result.fullCertification, path).toBe(true);
+      expect(result.performanceSmoke, path).toBe(true);
     }
 
-    const provider = classifyChangedPaths([
-      "src/server/provider/claude-agent-sdk-harness.ts",
-      "tests/server/claude-agent-sdk-harness.test.ts",
-    ]);
-    expect(provider.allEvidence).toBe(false);
-    expect(provider.fullCertification).toBe(false);
-    expect(provider.domains).toEqual(expect.arrayContaining([
-      "provider_common",
-      "provider_claude",
-      "turn_session",
-      "agent_management",
-    ]));
-
-    const updater = classifyChangedPaths([
-      "tests/main/app-update-handoff.test.ts",
-    ]);
-    expect(updater.allEvidence).toBe(false);
-    expect(updater.fullCertification).toBe(true);
-    expect(updater.domains).toContain("updater");
+    const userDocsTest = classifyChangedPaths(["tests/docs/user-docs.test.ts"]);
+    expect(userDocsTest.tier).toBe("primary");
+    expect(userDocsTest.userDocs).toBe(true);
   });
 
-  it.each([
-    "tests/e2e/support/electron-app-lifecycle.ts",
-    "tests/e2e/support/nested/new-helper.ts",
-    "tests\\e2e\\support\\app-fixture.ts",
-    "tests/e2e/runtime-live-recovery.spec.ts",
-    "tests/e2e/app-shell.spec.ts",
-  ])("keeps native Electron verifiers broad rather than treating them as UI-only: %s", (path) => {
-    const selected = classifyChangedPaths([path]);
-    expect(selected.allEvidence).toBe(true);
-    expect(selected.fullCertification).toBe(true);
-    expect(selected.documentationOnly).toBe(false);
-    expect(selected.domains).toEqual(CHANGE_DOMAINS);
+  it("reserves the native tier for toolchain, CI, native C/C#, cross-OS packaging, and shared resources", () => {
+    for (const path of [
+      ".nvmrc",
+      ".gitattributes",
+      ".github/workflows/ci.yml",
+      ".github/actions/install-dependencies/action.yml",
+      ".github/test-durations/windows-x64.json",
+      "scripts/ci/evidence-plan.mjs",
+      "native/runtime-process-guardian/linux.c",
+      "native/runtime-process-guardian/windows.cs",
+      "resources/icon.png",
+      "scripts/electron-builder.release.cjs",
+      "scripts/run-electron-builder.mjs",
+      "scripts/package-smoke.mjs",
+      "scripts/release-assets.mjs",
+      "scripts/verify-electron-fuses.mjs",
+      "scripts/build-runtime-process-guardian.mjs",
+      "scripts/ensure-node-pty-helper.mjs",
+      "scripts/check-node-runtime-compatibility.mjs",
+      "src/node/runtime-owned-process-linux.ts",
+    ]) {
+      const result = classifyChangedPaths([path]);
+      expect(result.tier, path).toBe("native");
+      expect(result.nativeArchitecture, path).toBe(true);
+      expect(result.fullCertification, path).toBe(true);
+      expect(result.cad, path).toBe(path === ".github/workflows/ci.yml");
+    }
   });
 });

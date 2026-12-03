@@ -442,8 +442,8 @@ catalog and compares every version, name, foreign-key mode, SQL body, or data
 migration callback digest. Data migrations that call imported helpers also pin
 sorted SHA-256 digests for the named top-level helper declarations and their
 relevant transitive helpers. Unrelated declarations in the same live module can
-continue to evolve without rewriting released lineage. The dedicated CI
-workflow additionally compares the
-PR merge base (or previous `main` commit) and rejects any edited, removed, or
-reordered released entry even when the proposed branch also edits the manifest.
+continue to evolve without rewriting released lineage. The CI Quality gate
+additionally compares the PR merge base (or previous `main` commit) and rejects
+any edited, removed, or reordered released entry even when the proposed branch
+also edits the manifest.
 Only new entries may be appended. Release migrations are never rewritten.

@@ -1,0 +1,29 @@
+name: Prepare Windows runner
+description: >-
+  Direct Node.js temporary files into the isolated runner temp directory and
+  exclude the ephemeral workspace and temp tree from Microsoft Defender.
+
+runs:
+  using: composite
+  steps:
+    # Node's os.tmpdir() follows TEMP/TMP, not RUNNER_TEMP. Git Bash can also
+    # expose the default user temp directory through an 8.3 alias while
+    # provider discovery returns its long path; the dedicated runner temp
+    # directory avoids that split and keeps fixtures in the excluded job tree.
+    - name: Use the isolated Windows runner temporary directory
+      shell: pwsh
+      run: |
+        Add-Content -Path $env:GITHUB_ENV -Value "TEMP=$env:RUNNER_TEMP"
+        Add-Content -Path $env:GITHUB_ENV -Value "TMP=$env:RUNNER_TEMP"
+
+    # Real-time scanning inspects every file npm writes and every executable
+    # the native Git, SQLite, and PTY fixtures spawn, which is the dominant
+    # cost of both installing and testing on the hosted Windows images. The
+    # runner user is an administrator and the workspace is discarded when the
+    # job ends, so the exclusion is scoped to that throwaway tree.
+    - name: Exclude the workspace from Microsoft Defender
+      shell: pwsh
+      continue-on-error: true
+      run: |
+        Add-MpPreference -ExclusionPath "$env:GITHUB_WORKSPACE"
+        Add-MpPreference -ExclusionPath "$env:RUNNER_TEMP"

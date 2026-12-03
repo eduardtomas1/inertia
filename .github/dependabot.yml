@@ -8,15 +8,16 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Madrid
-    open-pull-requests-limit: 8
+    open-pull-requests-limit: 5
     cooldown:
       default-days: 3
     versioning-strategy: increase
     commit-message:
       prefix: deps
     ignore:
-      # electron-vite 5 supports Vite through v7; upgrade this pair together
-      # after electron-vite declares Vite 8 compatibility.
+      # electron-vite 6 and @tailwindcss/vite now declare Vite 8 support; keep
+      # Vite and React plugin major upgrades intentional so bundler and plugin
+      # updates are reviewed and verified together.
       - dependency-name: vite
         update-types:
           - version-update:semver-major
@@ -79,7 +80,7 @@ updates:
       day: monday
       time: "06:30"
       timezone: Europe/Madrid
-    open-pull-requests-limit: 4
+    open-pull-requests-limit: 3
     cooldown:
       default-days: 3
     commit-message:

@@ -176,38 +176,17 @@ export function conversationStoredBytes(database: Database.Database, conversatio
   return (cachedStatement(database, sql).get({ conversationId }) as { bytes: number }).bytes;
 }
 
+const JSON_SHORT_ESCAPES = /["\\\b\f\n\r\t]/g;
+const JSON_LONG_ESCAPES = /[\u0000-\u0007\u000b\u000e-\u001f\ud800-\udfff]/g;
+
+function matchCount(value: string, pattern: RegExp): number {
+  return value.length - value.replace(pattern, "").length;
+}
+
 function jsonStringUtf8Bytes(value: string): number {
-  let bytes = 2;
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code < 0x80) {
-      if (
-        code === 0x22 || code === 0x5c || code === 0x08
-        || code === 0x0c || code === 0x0a || code === 0x0d || code === 0x09
-      ) {
-        bytes += 2;
-      } else if (code < 0x20) {
-        bytes += 6;
-      } else {
-        bytes += 1;
-      }
-    } else if (code < 0x800) {
-      bytes += 2;
-    } else if (code >= 0xd800 && code <= 0xdbff) {
-      const next = i + 1 < value.length ? value.charCodeAt(i + 1) : 0;
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        bytes += 4;
-        i += 1;
-      } else {
-        bytes += 6;
-      }
-    } else if (code >= 0xdc00 && code <= 0xdfff) {
-      bytes += 6;
-    } else {
-      bytes += 3;
-    }
-  }
-  return bytes;
+  return Buffer.byteLength(value, "utf8") + 2
+    + matchCount(value, JSON_SHORT_ESCAPES)
+    + matchCount(value, JSON_LONG_ESCAPES) * 5;
 }
 
 /**

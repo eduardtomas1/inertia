@@ -51,7 +51,7 @@ async function stageImport(storeDirectory: string): Promise<void> {
   await writeFile(join(storeDirectory, STAGING, "ready", "pending.bin"), "staged", { mode: 0o600 });
 }
 
-function heldCleanupRunner(): {
+function heldCleanupRunner(holds: (name: string) => boolean = (name) => name === STALLED): {
   readonly runner: ConversationAttachmentStoreOperationRunner;
   readonly release: () => void;
 } {
@@ -60,7 +60,7 @@ function heldCleanupRunner(): {
   const runner: ConversationAttachmentStoreOperationRunner = (operation, signal) => {
     const result = (async () => {
       if (operation.operation !== "remove") throw new Error("Unexpected persistence in this test.");
-      if (operation.name === STALLED) {
+      if (holds(operation.name)) {
         await new Promise<void>((resolveHeld, rejectHeld) => {
           const abort = (): void => rejectHeld(signal?.reason ?? new Error("aborted"));
           signal?.addEventListener("abort", abort, { once: true });
@@ -107,7 +107,7 @@ describe("attachment reconciliation during a recovery import", () => {
 
   it("re-checks committed references before deleting a folder missing from the startup list", async () => {
     const dataDirectory = await root();
-    const held = heldCleanupRunner();
+    const held = heldCleanupRunner(() => true);
     const store = await ConversationAttachmentStore.open(dataDirectory, {
       operationRunner: held.runner,
       reconciliationBatchEntries: 1,

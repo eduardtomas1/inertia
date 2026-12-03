@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, realpathSync } from "node:fs";
 import {
   lstat,
   mkdir,
@@ -11,7 +11,11 @@ import {
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const REPOSITORY = "eduardtomas1/inertia";
+const DEFAULT_REPOSITORY = "eduardtomas1/inertia";
+const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u;
+const RELEASES_PER_PAGE = 100;
+const MAX_RELEASE_PAGES = 5;
+const MAX_RELEASES = RELEASES_PER_PAGE * MAX_RELEASE_PAGES;
 const MAX_RELEASE_RESPONSE_BYTES = 2 * 1_024 * 1_024;
 const MAX_CHECKSUM_BYTES = 64 * 1_024;
 const MAX_INSTALLER_BYTES = 512 * 1_024 * 1_024;
@@ -98,7 +102,18 @@ function releaseVersion(tag, channel) {
   return VERSION_PATTERN.test(version) ? version : null;
 }
 
-function releaseAssetDownloadUrl(value, tag, assetName) {
+export function resolveRepository(value = DEFAULT_REPOSITORY) {
+  if (
+    typeof value !== "string"
+    || !REPOSITORY_PATTERN.test(value)
+    || value.split("/").some((part) => part === "." || part === "..")
+  ) {
+    throw new Error("The GitHub repository identifier is invalid.");
+  }
+  return value;
+}
+
+function releaseAssetDownloadUrl(value, tag, assetName, repository = DEFAULT_REPOSITORY) {
   if (typeof value !== "string") return null;
   let url;
   try {
@@ -106,7 +121,7 @@ function releaseAssetDownloadUrl(value, tag, assetName) {
   } catch {
     return null;
   }
-  const expectedPath = `/${REPOSITORY}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(assetName)}`;
+  const expectedPath = `/${repository}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(assetName)}`;
   if (
     url.origin !== "https://github.com"
     || url.username !== ""
@@ -118,14 +133,16 @@ function releaseAssetDownloadUrl(value, tag, assetName) {
   return url.href;
 }
 
-export function selectWindowsNMinusOneRelease(
+function findWindowsNMinusOneRelease(
   releases,
   currentVersion,
   channel,
   architecture,
+  repository = DEFAULT_REPOSITORY,
 ) {
   versionTuple(currentVersion);
-  if (!Array.isArray(releases) || releases.length > 100) {
+  const validatedRepository = resolveRepository(repository);
+  if (!Array.isArray(releases) || releases.length > MAX_RELEASES) {
     throw new Error("The GitHub release response is invalid or unbounded.");
   }
   const candidates = releases.flatMap((release) => {
@@ -151,11 +168,13 @@ export function selectWindowsNMinusOneRelease(
       installer?.browser_download_url,
       release.tag_name,
       expectedAsset,
+      validatedRepository,
     );
     const checksumsUrl = releaseAssetDownloadUrl(
       checksums?.browser_download_url,
       release.tag_name,
       "SHA256SUMS.txt",
+      validatedRepository,
     );
     if (
       !installer
@@ -176,7 +195,23 @@ export function selectWindowsNMinusOneRelease(
     }];
   }).sort((left, right) =>
     compareReleaseVersions(right.version, left.version));
-  const selected = candidates[0];
+  return candidates[0] ?? null;
+}
+
+export function selectWindowsNMinusOneRelease(
+  releases,
+  currentVersion,
+  channel,
+  architecture,
+  repository = DEFAULT_REPOSITORY,
+) {
+  const selected = findWindowsNMinusOneRelease(
+    releases,
+    currentVersion,
+    channel,
+    architecture,
+    repository,
+  );
   if (!selected) {
     throw new Error("No complete packaged Windows N-1 release is available.");
   }
@@ -288,7 +323,10 @@ export async function fetchBoundedText(
   );
   try {
     if (!response.ok) throw new GitHubHttpError(response.status);
-    const declared = Number(response.headers.get("content-length"));
+    const contentLengthHeader = response.headers.get("content-length");
+    const declared = contentLengthHeader !== null && contentLengthHeader.trim() !== ""
+      ? Number(contentLengthHeader)
+      : Number.NaN;
     if (Number.isFinite(declared) && declared > maximumBytes) {
       throw new Error("The GitHub response exceeds its bounded size.");
     }
@@ -318,6 +356,21 @@ export async function fetchBoundedText(
   }
 }
 
+export async function writeAllBytes(handle, chunk) {
+  let offset = 0;
+  while (offset < chunk.byteLength) {
+    const { bytesWritten } = await handle.write(
+      chunk,
+      offset,
+      chunk.byteLength - offset,
+    );
+    if (!Number.isSafeInteger(bytesWritten) || bytesWritten <= 0) {
+      throw new Error("The N-1 installer file write made no progress.");
+    }
+    offset += bytesWritten;
+  }
+}
+
 export async function downloadBoundedFile(
   url,
   destination,
@@ -339,7 +392,10 @@ export async function downloadBoundedFile(
     if (!response.ok || !response.body) {
       throw new GitHubHttpError(response.status);
     }
-    const declared = Number(response.headers.get("content-length"));
+    const contentLengthHeader = response.headers.get("content-length");
+    const declared = contentLengthHeader !== null && contentLengthHeader.trim() !== ""
+      ? Number(contentLengthHeader)
+      : Number.NaN;
     if (
       Number.isFinite(declared)
       && (declared !== expectedBytes || declared > MAX_INSTALLER_BYTES)
@@ -363,7 +419,7 @@ export async function downloadBoundedFile(
         if (written > MAX_INSTALLER_BYTES || written > expectedBytes) {
           throw new Error("The N-1 installer download exceeded its declared size.");
         }
-        await handle.write(value);
+        await writeAllBytes(handle, value);
       }
       await handle.sync();
       completed = true;
@@ -415,19 +471,34 @@ export async function main(arguments_ = process.argv.slice(2)) {
   const channel = exactOption(arguments_, "--channel");
   const architecture = exactOption(arguments_, "--architecture");
   const outputDirectory = resolve(exactOption(arguments_, "--output-directory"));
+  const repository = resolveRepository();
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
-  const releasesSource = await retryTransientGitHub(() => fetchBoundedText(
-    `https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`,
-    MAX_RELEASE_RESPONSE_BYTES,
-    token,
-    GITHUB_JSON_ACCEPT,
-  ));
-  const selected = selectWindowsNMinusOneRelease(
-    JSON.parse(releasesSource),
-    currentVersion,
-    channel,
-    architecture,
-  );
+  const inspectedReleases = [];
+  let selected = null;
+  for (let page = 1; page <= MAX_RELEASE_PAGES; page += 1) {
+    const releasesSource = await retryTransientGitHub(() => fetchBoundedText(
+      `https://api.github.com/repos/${repository}/releases?per_page=${RELEASES_PER_PAGE}&page=${page}`,
+      MAX_RELEASE_RESPONSE_BYTES,
+      token,
+      GITHUB_JSON_ACCEPT,
+    ));
+    const pageReleases = JSON.parse(releasesSource);
+    if (!Array.isArray(pageReleases) || pageReleases.length > RELEASES_PER_PAGE) {
+      throw new Error("The GitHub release response is invalid or unbounded.");
+    }
+    inspectedReleases.push(...pageReleases);
+    selected = findWindowsNMinusOneRelease(
+      inspectedReleases,
+      currentVersion,
+      channel,
+      architecture,
+      repository,
+    );
+    if (selected || pageReleases.length < RELEASES_PER_PAGE) break;
+  }
+  if (!selected) {
+    throw new Error("No complete packaged Windows N-1 release is available.");
+  }
   const checksumSource = await retryTransientGitHub(() => fetchBoundedText(
     selected.checksumsUrl,
     MAX_CHECKSUM_BYTES,
@@ -456,23 +527,41 @@ export async function main(arguments_ = process.argv.slice(2)) {
     throw new Error("The downloaded N-1 installer checksum does not match the release.");
   }
   const metadataPath = resolve(outputDirectory, "metadata.json");
-  await writeFile(metadataPath, `${JSON.stringify({
-    schemaVersion: 1,
-    repository: REPOSITORY,
-    tag: selected.tag,
-    version: selected.version,
-    currentVersion,
-    channel,
-    architecture,
-    assetName: selected.assetName,
-    byteLength: selected.assetSize,
-    sha256: checksum,
-  }, null, 2)}\n`, { encoding: "utf8", mode: 0o600, flag: "wx" });
+  const partialMetadataPath = `${metadataPath}.partial-${process.pid}`;
+  await rm(partialMetadataPath, { force: true });
+  try {
+    await writeFile(partialMetadataPath, `${JSON.stringify({
+      schemaVersion: 1,
+      repository,
+      tag: selected.tag,
+      version: selected.version,
+      currentVersion,
+      channel,
+      architecture,
+      assetName: selected.assetName,
+      byteLength: selected.assetSize,
+      sha256: checksum,
+    }, null, 2)}\n`, { encoding: "utf8", mode: 0o600, flag: "wx" });
+    await rename(partialMetadataPath, metadataPath);
+  } catch (error) {
+    await rm(partialMetadataPath, { force: true });
+    throw error;
+  }
   console.log(
     `Downloaded checksummed Windows N-1 artifact ${selected.assetName} (${checksum}).`,
   );
   return metadataPath;
 }
 
-const invokedPath = process.argv[1] ? resolve(process.argv[1]) : "";
-if (invokedPath === fileURLToPath(import.meta.url)) await main();
+function isDirectEntry(metaUrl) {
+  if (!process.argv[1]) return false;
+  const scriptPath = fileURLToPath(metaUrl);
+  const invokedPath = resolve(process.argv[1]);
+  try {
+    return realpathSync(invokedPath) === realpathSync(scriptPath);
+  } catch {
+    return invokedPath === resolve(scriptPath);
+  }
+}
+
+if (isDirectEntry(import.meta.url)) await main();

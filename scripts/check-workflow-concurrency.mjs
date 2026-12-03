@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, realpathSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
@@ -23,7 +24,18 @@ export function validateWorkflowConcurrencyQueue(workflow) {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+function isDirectEntry(metaUrl) {
+  if (!process.argv[1]) return false;
+  const scriptPath = fileURLToPath(metaUrl);
+  const invokedPath = resolve(process.argv[1]);
+  try {
+    return realpathSync(invokedPath) === realpathSync(scriptPath);
+  } catch {
+    return invokedPath === resolve(scriptPath);
+  }
+}
+
+if (isDirectEntry(import.meta.url)) {
   for (const name of readdirSync(".github/workflows").filter((name) => /\.ya?ml$/u.test(name))) {
     try {
       validateWorkflowConcurrencyQueue(parse(readFileSync(`.github/workflows/${name}`, "utf8")));

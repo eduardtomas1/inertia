@@ -15,9 +15,14 @@ function advisory(name: string, id: string, severity = "high") {
 }
 
 function report(...vias: ReturnType<typeof advisory>[]) {
-  const vulnerabilities: Record<string, unknown> = {};
+  const vulnerabilities: Record<string, { name: string; severity: string; via: unknown[] }> = {};
   for (const via of vias) {
-    vulnerabilities[via.name] = { name: via.name, severity: via.severity, via: [via] };
+    const existing = vulnerabilities[via.name];
+    if (existing) {
+      existing.via.push(via);
+    } else {
+      vulnerabilities[via.name] = { name: via.name, severity: via.severity, via: [via] };
+    }
     vulnerabilities[`${via.name}-consumer`] = { name: `${via.name}-consumer`, severity: via.severity, via: [via.name] };
   }
   return { auditReportVersion: 2, vulnerabilities };
@@ -75,6 +80,49 @@ describe("dependency audit gate", () => {
       exceptions: exceptions(),
       today: "2026-11-17",
     }).failures).toEqual([`Exception for high ${PICOMATCH} in picomatch: picomatch issue cannot cover a shipped dependency`]);
+  });
+
+  it("treats electron as a shipped dependency blocked at moderate+ severity and unexemptable", () => {
+    const electronModerate = advisory("electron", OTHER, "moderate");
+    const electronHigh = advisory("electron", PICOMATCH, "high");
+    const electronLow = advisory("electron", "GHSA-g3hv-75wg-m249", "low");
+
+    expect(evaluateDependencyAudit({
+      fullReport: report(electronModerate, electronLow),
+      productionReport: clean,
+      exceptions: { exceptions: [] },
+      today: "2026-11-17",
+    })).toEqual({
+      failures: [`Unreviewed moderate ${OTHER} in electron: electron issue`],
+      accepted: [],
+      unused: [],
+    });
+
+    expect(evaluateDependencyAudit({
+      fullReport: report(electronHigh),
+      productionReport: clean,
+      exceptions: { exceptions: [] },
+      today: "2026-11-17",
+    })).toEqual({
+      failures: [`Unreviewed high ${PICOMATCH} in electron: electron issue`],
+      accepted: [],
+      unused: [],
+    });
+
+    expect(() => validateExceptions(
+      exceptions({ advisory: OTHER, package: "electron" }),
+      "2026-11-17",
+    )).toThrow("cannot cover a shipped dependency");
+
+    expect(() => evaluateDependencyAudit({
+      fullReport: report(electronModerate, electronHigh),
+      productionReport: clean,
+      exceptions: exceptions(
+        { advisory: OTHER, package: "electron" },
+        { advisory: PICOMATCH, package: "electron" },
+      ),
+      today: "2026-11-17",
+    })).toThrow("cannot cover a shipped dependency");
   });
 
   it("does not let an exception for one package cover the same advisory elsewhere", () => {

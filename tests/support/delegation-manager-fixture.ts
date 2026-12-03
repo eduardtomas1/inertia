@@ -178,7 +178,6 @@ export async function createDelegationManagerFixture(
     turnIds.reduce((count, turnId) => count + (live.get(`${conversationId}:${turnId}`) ?? 0), 0));
   service = new DelegationTaskService({
     store, turns: turns as never, interactions: { approvals, inputs }, pollMs: options.pollMs ?? 5,
-    steerCoalescing: { quietMs: 0, maxMs: 0 },
     queue: () => ({
       offerDelegated: async (conversationId) => { offers.push(conversationId); },
       sendDelegated: async (conversationId) => { offers.push(`send:${conversationId}`); },

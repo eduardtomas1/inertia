@@ -73,15 +73,7 @@ export interface DelegationTaskServiceDependencies {
   onParentTurnSettled?(parentConversationId: string): void | Promise<unknown>;
   pollMs?: number;
   offerRetryDelayMs?(attempt: number): number;
-  steerCoalescing?: DelegatedSteerCoalescing;
 }
-
-export interface DelegatedSteerCoalescing {
-  quietMs: number;
-  maxMs: number;
-}
-
-export const DEFAULT_DELEGATED_STEER_COALESCING: DelegatedSteerCoalescing = { quietMs: 2_500, maxMs: 10_000 };
 
 export interface DelegationCaller {
   conversationId: string;
@@ -121,7 +113,6 @@ function followUpTitle(title: string): string {
 export class DelegationTaskService {
   readonly signals = new DelegatedTaskSignals();
   readonly #offerRetries = new Map<string, { attempt: number; timer: ReturnType<typeof setTimeout> }>();
-  readonly #steerHolds = new Map<string, { since: number; timer: ReturnType<typeof setTimeout> }>();
   readonly #unregisterSubtreeCancel: () => void;
   #disposed = false;
 
@@ -133,8 +124,6 @@ export class DelegationTaskService {
     }
     for (const pending of this.#offerRetries.values()) clearTimeout(pending.timer);
     this.#offerRetries.clear();
-    for (const hold of this.#steerHolds.values()) clearTimeout(hold.timer);
-    this.#steerHolds.clear();
   }
 
   constructor(private readonly dependencies: DelegationTaskServiceDependencies) {
@@ -547,7 +536,7 @@ export class DelegationTaskService {
     return affected;
   }
 
-  private async offer(conversationIds: readonly string[], held = false): Promise<void> {
+  private async offer(conversationIds: readonly string[]): Promise<void> {
     if (this.#disposed) return;
     const queue = this.dependencies.queue();
     if (!queue) return;
@@ -555,11 +544,8 @@ export class DelegationTaskService {
       if (this.#disposed) return;
       if (!this.hasActiveDelegatedDelivery(conversationId)) {
         this.clearOfferRetry(conversationId);
-        this.clearSteerHold(conversationId);
         continue;
       }
-      if (!held && this.holdSteer(conversationId)) continue;
-      this.clearSteerHold(conversationId);
       try {
         await queue.offerDelegated(conversationId);
         this.clearOfferRetry(conversationId);
@@ -567,37 +553,6 @@ export class DelegationTaskService {
         this.scheduleOfferRetry(conversationId, error);
       }
     }
-  }
-
-  private holdSteer(conversationId: string): boolean {
-    const { quietMs, maxMs } = this.dependencies.steerCoalescing ?? DEFAULT_DELEGATED_STEER_COALESCING;
-    if (quietMs <= 0 || !this.dependencies.turns.isActive(conversationId)) return false;
-    const now = Date.now();
-    const previous = this.#steerHolds.get(conversationId);
-    const since = previous?.since ?? now;
-    const delayMs = Math.min(quietMs, since + maxMs - now);
-    if (previous) clearTimeout(previous.timer);
-    if (delayMs <= 0) {
-      this.#steerHolds.delete(conversationId);
-      return false;
-    }
-    const timer = setTimeout(() => {
-      if (this.#disposed || this.#steerHolds.get(conversationId)?.timer !== timer) return;
-      this.#steerHolds.delete(conversationId);
-      void this.offer([conversationId], true).catch((error: unknown) => {
-        console.warn("Delegated delivery offer did not finish.", error instanceof Error ? error.message : "unknown error");
-      });
-    }, delayMs);
-    timer.unref?.();
-    this.#steerHolds.set(conversationId, { since, timer });
-    return true;
-  }
-
-  private clearSteerHold(conversationId: string): void {
-    const hold = this.#steerHolds.get(conversationId);
-    if (!hold) return;
-    clearTimeout(hold.timer);
-    this.#steerHolds.delete(conversationId);
   }
 
   private hasActiveDelegatedDelivery(conversationId: string): boolean {
@@ -628,7 +583,7 @@ export class DelegationTaskService {
     const delayMs = Math.max(0, (this.dependencies.offerRetryDelayMs ?? DEFAULT_OFFER_RETRY_DELAY_MS)(attempt));
     const timer = setTimeout(() => {
       if (this.#disposed || this.#offerRetries.get(conversationId)?.timer !== timer) return;
-      void this.offer([conversationId], true).catch((error: unknown) => {
+      void this.offer([conversationId]).catch((error: unknown) => {
         console.warn("Delegated delivery offer retry did not finish.", error instanceof Error ? error.message : "unknown error");
       });
     }, delayMs);

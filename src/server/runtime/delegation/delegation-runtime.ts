@@ -9,7 +9,7 @@ import type { ChildQuestionWakeAttribution } from "../../../shared/orchestration
 import type { RuntimeStore } from "../../database";
 import type { DelegatedQueueHooks } from "../queued-message-runtime";
 import type { TurnController } from "../turns/turn-controller";
-import { DelegationTaskService, type DelegatedSteerCoalescing, type DelegationQueue } from "./task-service";
+import { DelegationTaskService, type DelegationQueue } from "./task-service";
 import { ChildQuestionWakeCoordinator } from "./child-question-wake";
 
 export interface DelegationRuntimeDependencies {
@@ -23,7 +23,6 @@ export interface DelegationRuntimeDependencies {
   broadcastConversationShell?(conversationId: string): void;
   isCompacting?(conversationId: string): boolean;
   pollMs?: number;
-  steerCoalescing?: DelegatedSteerCoalescing;
 }
 
 export interface DelegationRuntime {
@@ -60,7 +59,6 @@ export function createDelegationRuntime(dependencies: DelegationRuntimeDependenc
     lineageChanged: (childConversationId) => dependencies.broadcastConversationShell?.(childConversationId),
     automaticWakes: () => store.appSettings().delegationAutomaticWakes,
     ...(dependencies.pollMs === undefined ? {} : { pollMs: dependencies.pollMs }),
-    ...(dependencies.steerCoalescing === undefined ? {} : { steerCoalescing: dependencies.steerCoalescing }),
   });
   const lane = (attribution: DelegatedCompletionAttribution, command: () => unknown): void => {
     void store.orchestration.lanes.run(attribution.parentConversationId, command)

@@ -399,7 +399,6 @@ describe("Phase 5 Package 4: Delegation V2 queue events & audit bug fixes", () =
         turns: f.turns as never,
         interactions: { approvals: f.approvals, inputs: f.inputs },
         offerRetryDelayMs: () => 5,
-        steerCoalescing: { quietMs: 0, maxMs: 0 },
         queue: () => ({
           offerDelegated: async () => {
             attempts += 1;

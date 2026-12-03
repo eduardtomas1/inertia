@@ -15,7 +15,6 @@ import type { DelegatedCompletionWake, DelegatedTask } from "../../src/shared/or
 import { ConversationAttachmentStore } from "../../src/node/conversation-attachment-store";
 import type { TurnInteractionCommandDependencies } from "../../src/server/runtime/commands/turn-interaction-commands";
 import { createDelegationRuntime, type DelegationRuntime } from "../../src/server/runtime/delegation/delegation-runtime";
-import type { DelegatedSteerCoalescing } from "../../src/server/runtime/delegation/task-service";
 import { createQueuedMessageRuntime } from "../../src/server/runtime/queued-message-runtime";
 import { settleTurnRow } from "./delegation-manager-fixture";
 import {
@@ -49,8 +48,7 @@ export interface DelegationQueueFixture extends TurnControllerTestRuntime {
   close(): Promise<void>;
 }
 
-export async function createDelegationQueueFixture(options: { clock?: () => Date; steerCoalescing?: DelegatedSteerCoalescing } = {}):
-  Promise<DelegationQueueFixture> {
+export async function createDelegationQueueFixture(options: { clock?: () => Date } = {}): Promise<DelegationQueueFixture> {
   let queue: ReturnType<typeof createQueuedMessageRuntime> | undefined;
   let delegation: DelegationRuntime | undefined;
   const tasks = new Set<Promise<unknown>>();
@@ -94,8 +92,7 @@ export async function createDelegationQueueFixture(options: { clock?: () => Date
     broadcastSnapshot: () => undefined, send: (_socket, event) => { sent.push(event); },
   };
   delegation = createDelegationRuntime({ store: runtime.store, turns: runtime.controller, pendingApprovals: approvals,
-    pendingInputs: inputs, broadcast: () => undefined, queue: () => queue, pollMs: 5,
-    steerCoalescing: options.steerCoalescing ?? { quietMs: 0, maxMs: 0 } });
+    pendingInputs: inputs, broadcast: () => undefined, queue: () => queue, pollMs: 5 });
   queue = createQueuedMessageRuntime(dependencies, { signal: abort.signal, track: (operation) => track(operation()),
     delegated: () => delegation?.queueHooks });
   const drain = async () => {

@@ -2,9 +2,12 @@
 import { createCanvas } from "@napi-rs/canvas";
 import { expect, test, type Request } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ConversationAttachmentStore } from "../../src/node/conversation-attachment-store";
+import type {
+  ConversationAttachmentStoreOperationRunner, ConversationAttachmentStoreReadOperationRunner,
+} from "../../src/node/conversation-attachment-store-child";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { closeWorkspaceTools, ensureWorkspaceTools, selectWorkspaceTool } from "./support/workspace-tools";
@@ -14,6 +17,20 @@ const requestedPreviewIds = new Set<string>();
 const pendingPreviewRequests = new Set<Request>();
 let peakPendingPreviews = 0;
 let app: AppFixture;
+
+const seedRecord: ConversationAttachmentStoreOperationRunner = (operation) => {
+  const result = (async () => {
+    if (operation.operation !== "persist") throw new Error("Gallery seeding only creates attachment records.");
+    const record = join(operation.root, operation.id);
+    await mkdir(record, { mode: 0o700 });
+    await writeFile(join(record, `${operation.id}.${operation.extension}`), operation.bytes, { flag: "wx", mode: 0o600 });
+    await writeFile(join(record, "metadata.json"), operation.metadata, { flag: "wx", mode: 0o600 });
+  })();
+  return { result, stopped: result.then(() => undefined, () => undefined) };
+};
+const seedLookup: ConversationAttachmentStoreReadOperationRunner = () => ({
+  result: Promise.resolve({ missing: true }), stopped: Promise.resolve(),
+});
 
 test.beforeAll(async () => {
   app = await createAppFixture({
@@ -35,7 +52,7 @@ test.beforeAll(async () => {
       const large = canvas.toBuffer("image/png");
       const small = await readFile(join(testDirectory, "preview.png"));
       const data = join(testDirectory, "data");
-      const files = await ConversationAttachmentStore.open(data);
+      const files = await ConversationAttachmentStore.open(data, { operationRunner: seedRecord, readOperationRunner: seedLookup });
       const store = new RuntimeStore(join(data, "inertia.sqlite"), workspaceDirectory, { recoverInterruptedRuns: false });
       try {
         const conversationId = store.shellSnapshot().activeConversationId!;

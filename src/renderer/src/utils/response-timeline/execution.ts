@@ -193,7 +193,7 @@ export function trackLiveTextFollowUps(
   tracked: LiveTextFollowUps | null,
   turn: Pick<ResponseTurn, "followUpMessages" | "commentaryMessages">,
 ): LiveTextFollowUps {
-  const ids = turn.followUpMessages.map(({ id }) => id);
+  const ids = visibleFollowUps(turn).map(({ id }) => id);
   const segment = turn.commentaryMessages.length;
   if (tracked?.segment !== segment) return { segment, known: ids, held: [] };
   const fresh = ids.filter((id) => !tracked.known.includes(id));
@@ -242,14 +242,25 @@ export function withLiveCommentary(
     : [...stream.slice(0, held), live, ...stream.slice(held)];
 }
 
+export function isSteeredCompletion(message: Pick<ChatMessage, "delegatedCompletion">): boolean {
+  return Boolean(message.delegatedCompletion);
+}
+
+export function visibleFollowUps(turn: Pick<ResponseTurn, "followUpMessages">): ChatMessage[] {
+  return turn.followUpMessages.some(isSteeredCompletion)
+    ? turn.followUpMessages.filter((message) => !isSteeredCompletion(message))
+    : turn.followUpMessages;
+}
+
 export function followUpAnswers(
   turn: Pick<ResponseTurn, "followUpMessages" | "commentaryMessages">,
 ): Set<ChatMessage> {
   const answers = new Set<ChatMessage>();
-  if (turn.followUpMessages.length === 0 || turn.commentaryMessages.length === 0) {
+  const followUps = visibleFollowUps(turn);
+  if (followUps.length === 0 || turn.commentaryMessages.length === 0) {
     return answers;
   }
-  for (const followUp of turn.followUpMessages) {
+  for (const followUp of followUps) {
     let answer: ChatMessage | undefined;
     for (const message of turn.commentaryMessages) {
       if (compareTimestamps(message.createdAt, followUp.createdAt) <= 0) answer = message;
@@ -332,7 +343,7 @@ export function buildTurnExecutionStream(
       order: 0,
     });
   }
-  for (const message of turn.followUpMessages) {
+  for (const message of visibleFollowUps(turn)) {
     items.push({
       kind: "follow-up",
       id: message.id,

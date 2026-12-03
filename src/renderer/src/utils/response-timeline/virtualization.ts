@@ -11,6 +11,7 @@ import {
   buildTurnExecutionStream,
   followUpAnswers,
   isTranscriptActivity,
+  visibleFollowUps,
   type TurnExecutionStreamEntry,
 } from "./execution";
 import { estimateSecretRequestHeight } from "./secretRequests";
@@ -114,7 +115,7 @@ function estimateResponseTurnRenderWeight(turn: ResponseTurn): number {
   const messageChars = turn.assistantMessages.reduce(
     (total, message) => total + message.content.length,
     (turn.watcherWake || turn.userMessage.duoComparison || turn.userMessage.delegatedCompletion ? 0 : turn.userMessage.content.length)
-      + turn.followUpMessages.reduce(
+      + visibleFollowUps(turn).reduce(
         (total, message) => total + message.content.length,
         0,
       )
@@ -628,7 +629,7 @@ function estimateTurnRowSize(
     ), 0);
   const activeCommentaryHeight = turn.commentaryMessages.reduce((total, message) =>
     total + 12 + estimatedWrappedLines(message.content, answerColumns) * 18, 0);
-  const activeFollowUpHeight = turn.followUpMessages.reduce((total, message) =>
+  const activeFollowUpHeight = visibleFollowUps(turn).reduce((total, message) =>
     total + 14 + estimatedWrappedLines(message.content, answerColumns - 6) * 18, 0);
   // The "Sent mid-turn" label, the row's margins, and the Markdown.
   const sentMessageHeight = turn.sentMessages.reduce((total, message) =>

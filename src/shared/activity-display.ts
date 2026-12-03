@@ -102,6 +102,15 @@ export function commandDisplayText(command: string): string {
   return meaningful.replace(LEADING_CD_PATTERN, "");
 }
 
+export function hostToolName(
+  activity: Pick<AgentActivity, "kind" | "title"> & Partial<Pick<AgentActivity, "detail">>,
+): string | null {
+  if (activity.kind !== "tool") return null;
+  const name = HOST_TOOL_TITLE.exec(activity.title.trim())?.[1];
+  if (name === "inertia_tool_call") return proxyCallTarget(activity.detail ?? "") ?? name;
+  return name ?? null;
+}
+
 export function hostToolActivityTitle(
   activity: Pick<AgentActivity, "kind" | "title" | "status"> & Partial<Pick<AgentActivity, "detail">>,
 ): string | null {

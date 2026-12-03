@@ -50,7 +50,8 @@ export function subagentTone(trace: SubagentToneTrace): SubagentTone {
 
 export type TurnDelegatedTask = Pick<DelegatedTaskSummary,
   "taskId" | "childConversationId" | "sourceTurnId" | "title" | "route" | "status" | "workState" | "createdAt" | "updatedAt">
-  & Partial<Pick<DelegatedTaskSummary, "needsAction" | "finishedAt">>;
+  & Partial<Pick<DelegatedTaskSummary, "needsAction" | "finishedAt" | "resultPreview">>
+  & { sourceActivityId?: string | null; progress?: string | null };
 
 const NO_TASKS: readonly TurnDelegatedTask[] = [];
 

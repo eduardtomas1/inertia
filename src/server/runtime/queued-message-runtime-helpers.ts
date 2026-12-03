@@ -427,9 +427,12 @@ export function listQueueEntries(store: RuntimeStore, conversationId: string): Q
     const watcherNote = item.attribution && "watcherNote" in item.attribution
       ? item.attribution.watcherNote
       : row?.watcherNote;
-    const delegatedCompletion = item.attribution && "delegatedCompletion" in item.attribution
+    const projected = item.attribution && "delegatedCompletion" in item.attribution
       ? item.attribution.delegatedCompletion
-      : row?.delegatedCompletion;
+      : undefined;
+    const delegatedCompletion = projected && row?.delegatedCompletion?.generation === projected.generation
+      ? row.delegatedCompletion
+      : projected ?? row?.delegatedCompletion;
     result.push({
       id: item.id,
       conversationId,

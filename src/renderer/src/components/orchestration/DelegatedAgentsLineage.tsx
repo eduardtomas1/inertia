@@ -217,8 +217,8 @@ function AgentRow({ row, context }: { row: DelegatedAgentEntry; context: Lineage
         <TooltipButton
           type="button"
           className="delegated-agent-stop"
-          tooltip={row.native ? "Stop subagent" : "Stop agent"}
-          aria-label={`Stop ${row.title}`}
+          tooltip="Stop subagent"
+          aria-label={`Stop subagent ${row.title}`}
           aria-busy={stopping || undefined}
           data-stopping={stopping || undefined}
           disabled={context.commands.busy !== null}
@@ -492,8 +492,8 @@ export function DelegatedAgentsLineage({
   const hasTasks = delegatedTaskCounts(delegation).total > 0;
   const parent = showParent ? groups.parent : null;
   if (!hasDelegatedAgentLineage({ ...groups, parent }) && !hasTasks) return null;
-  const running = groups.active.length;
-  const showHeading = parent !== null || running > 0;
+  const running = groups.active.filter(({ status }) => status === "running").length;
+  const showHeading = parent !== null || groups.active.length > 0;
   const title = running > 0 ? `Lineage · ${running} running` : "Lineage";
   return (
     <section
@@ -520,7 +520,7 @@ export function DelegatedAgentsLineage({
           </li>
         </ul>
       )}
-      {running > 0 && <AgentList key={`${conversationId}:active`} rows={groups.active} label="Active agents" context={context} />}
+      {groups.active.length > 0 && <AgentList key={`${conversationId}:active`} rows={groups.active} label="Active agents" context={context} />}
       {groups.previous.length > 0 && <PreviousAgents key={`${conversationId}:previous`} rows={groups.previous} context={context} />}
       {hasTasks && <DelegatedTasksEntry key={`${conversationId}:tasks`} surface={surface} />}
       {(commands.error ?? openError) && (

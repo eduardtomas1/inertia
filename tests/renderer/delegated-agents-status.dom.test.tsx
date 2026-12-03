@@ -130,14 +130,14 @@ describe("waiting_for_children status presentation", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Stop Agent 1" }));
+    await user.click(screen.getByRole("button", { name: "Stop subagent Agent 1" }));
     expect(run).toHaveBeenLastCalledWith(
       `delegation.task.cancel:${task.taskId}`,
       { type: "delegation.task.cancel", payload: { taskId: task.taskId } },
       { reportError: false },
     );
 
-    await user.click(screen.getByRole("button", { name: "Stop Agent 2" }));
+    await user.click(screen.getByRole("button", { name: "Stop subagent Agent 2" }));
     expect(run).toHaveBeenLastCalledWith(
       `agent.stop:${withoutTaskChild.id}`,
       {

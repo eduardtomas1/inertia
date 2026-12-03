@@ -137,14 +137,14 @@ describe("provider-native agents in the lineage", () => {
       payload: { conversationId: PARENT, traceId: TRACE_LIVE },
     }, { reportError: false });
 
-    await user.click(screen.getByRole("button", { name: "Stop Say hi from Opus" }));
+    await user.click(screen.getByRole("button", { name: "Stop subagent Say hi from Opus" }));
     expect(run).toHaveBeenCalledTimes(2);
   });
 
   it("offers no stop for a native agent its provider cannot stop on its own", () => {
     const run = vi.fn<DelegationCommandRunner>();
     lineage({ run, stoppable: false });
-    expect(screen.queryByRole("button", { name: "Stop Say hi from Opus" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop subagent Say hi from Opus" })).toBeNull();
     fireEvent.contextMenu(agentRow("Say hi from Opus"), { clientX: 20, clientY: 20 });
     expect(within(screen.getByRole("menu")).queryByRole("menuitem", { name: /Stop/u })).toBeNull();
   });

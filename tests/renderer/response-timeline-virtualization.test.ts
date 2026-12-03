@@ -782,7 +782,7 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     expect(estimateTimelineRowSize(agentsOnly, { turnFoldExpanded: true })).toBe(bareEstimate);
   });
 
-  it("counts delegated task rows, linked or compact, in a turn's estimate", () => {
+  it("counts a turn's subagents as their group row in its estimate", () => {
     const owner = "turn-delegated";
     const running = buildItem({
       id: owner,
@@ -798,21 +798,16 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     });
     const plain = estimateTimelineRowSize(running);
     const withLinked = estimateTimelineRowSize(running, { subagents: [linked] });
-    expect(withLinked - plain).toBeGreaterThanOrEqual(36);
+    expect(withLinked - plain).toBeGreaterThanOrEqual(AGENT_DETAILS_ROW_HEIGHT + 40);
     const settledLinked = { ...linked, isLive: false, status: "completed" as const };
-    expect(estimateTimelineRowSize(running, { subagents: [settledLinked] })).toBeLessThan(withLinked);
-    expect(subagentEstimateSignature([linked])).not.toBe(subagentEstimateSignature([settledLinked]));
+    expect(estimateTimelineRowSize(running, { subagents: [settledLinked] })).toBe(withLinked);
+    expect(estimateTimelineRowSize(running, { subagents: [linked, { ...linked, id: "trace-second" }] })).toBe(withLinked);
     expect(subagentEstimateSignature([linked])).toBe(subagentEstimateSignature([{ ...linked, sequence: 9 }]));
 
     const settled = buildItem({ id: "turn-codex" });
     const codex = taskTrace({ id: "trace-codex", turnId: "turn-codex", providerId: "codex", status: "completed" });
     expect(estimateTimelineRowSize(settled, { subagents: [codex] }) - estimateTimelineRowSize(settled))
-      .toBeGreaterThanOrEqual(50);
-    const legacy = taskTrace({ id: "trace-legacy", turnId: "turn-codex", activityId: null, status: "completed" });
-    // A legacy trace adds no rows of its own, only the Agent details line under the turn's subagents.
-    const legacyDelta = estimateTimelineRowSize(settled, { subagents: [legacy] }) - estimateTimelineRowSize(settled);
-    expect(legacyDelta).toBeGreaterThanOrEqual(AGENT_DETAILS_ROW_HEIGHT);
-    expect(legacyDelta).toBeLessThan(AGENT_DETAILS_ROW_HEIGHT + 20);
+      .toBeGreaterThanOrEqual(AGENT_DETAILS_ROW_HEIGHT + 40);
   });
 
   it("counts the Agent details line only while a turn's subagents are visible", () => {

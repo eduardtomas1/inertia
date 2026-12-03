@@ -171,13 +171,12 @@ describe("delegated task rows in a whole turn", () => {
       isLive: status === "running",
     });
     renderTurn(owner, [legacy], [agentRow(owner)]);
-    expect(document.querySelector(".subagent-unlinked-rows")).toBeNull();
     expect(document.querySelector('[data-subagent-trace="trace-legacy"]')).toBeNull();
     expect(screen.queryByText("Audit the tokenizer")).toBeNull();
     expect(screen.getAllByText("Agent").length).toBeGreaterThan(0);
   });
 
-  it("shows a Codex child agent, which has no tool row, as one compact row", () => {
+  it("shows a Codex child agent, which has no tool row, once, as its card", () => {
     const owner = turn("codex");
     const child = taskTrace({
       id: "trace-codex",
@@ -191,9 +190,8 @@ describe("delegated task rows in a whole turn", () => {
       status: "completed",
     });
     renderTurn(owner, [child], []);
-    const rows = document.querySelectorAll('[data-subagent-trace="trace-codex"]');
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.closest(".subagent-unlinked-rows")).not.toBeNull();
+    expect(document.querySelectorAll('[data-subagent-trace="trace-codex"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-subagent-member="trace:trace-codex"]')).toHaveLength(1);
   });
 });
 
@@ -217,7 +215,6 @@ describe("called custom agents in a whole turn", () => {
     renderTurn(owner, [called], activityId ? [agentRow(owner)] : [], [reviewer]);
     expect(screen.getAllByRole("region", { name: "Called agent Code reviewer" })).toHaveLength(1);
     expect(document.querySelector('[data-subagent-trace="trace-called"]')).toBeNull();
-    expect(document.querySelector(".subagent-unlinked-rows")).toBeNull();
     expect(document.querySelector(".agent-activity")).toBeNull();
   });
 });
@@ -305,7 +302,7 @@ describe("delegated tasks in the transcript's order", () => {
     const owner = turn("codex", "running");
     renderTurn(owner, [codexChild(owner, "child", 8)], [], [], commentary(owner));
     expectBetweenProse(single("child", "live"));
-    expectBetweenProse(document.querySelector('[data-subagent-trace="child"]')!);
+    expect(document.querySelector('[data-subagent-trace="child"]')).toBeNull();
   });
 
   it("keeps a child agent where it started once it finishes and after the chat reloads", () => {

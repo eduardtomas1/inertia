@@ -34,9 +34,7 @@ import {
 import { watcherCheckTitle } from "../watcherLinks";
 import {
   isBackgroundCommandTrace,
-  linkedSubagentTraces,
   subagentCurrentStep,
-  unlinkedSubagentTraces,
 } from "../subagentTraceRows";
 
 export const TIMELINE_VIRTUALIZATION_MIN_ROWS = 14;
@@ -209,7 +207,6 @@ interface TimelineRowEstimateOptions {
   settledSubagentsFoldable?: boolean;
 }
 
-const SUBAGENT_ROW_HEIGHT = 30;
 const SUBAGENT_LINE_HEIGHT = 18;
 
 /** Lines a delegated task row adds below its ledger row: meta, command, doing. */
@@ -247,25 +244,10 @@ export function groupSubagentsByTurn(
 }
 
 function estimateSubagentRowsHeight(
-  turn: ResponseTurn,
   subagents: readonly SubagentTrace[] | undefined,
-  visibleActivityIds: ReadonlySet<string>,
-  includeUnlinked: boolean,
+  inTranscript: boolean,
 ): number {
-  if (!subagents || subagents.length === 0) return 0;
-  let height = 0;
-  for (const [activityId, trace] of linkedSubagentTraces(subagents)) {
-    if (visibleActivityIds.has(activityId)) height += estimateSubagentRowExtraHeight(trace);
-  }
-  const compact = unlinkedSubagentTraces(
-    subagents,
-    new Set([...turn.activities, ...turn.importantActivities].map(({ id }) => id)),
-  );
-  if (includeUnlinked && compact.length > 0) {
-    height += 6 + compact.reduce((total, trace) =>
-      total + SUBAGENT_ROW_HEIGHT + estimateSubagentRowExtraHeight(trace), 0);
-  }
-  return height;
+  return inTranscript && subagents && subagents.length > 0 ? SUBAGENT_GROUP_ROW_HEIGHT : 0;
 }
 
 function boundedEstimateWidth(value: number | undefined): number {
@@ -705,16 +687,7 @@ function estimateTurnRowSize(
     && !consolidatesSettledWork
     && foldVisible
     && options.settledSubagentsFoldable === true;
-  const visibleActivities = [
-    ...(turn.isActive || expandedWorkHeight > 0 ? transcriptActivities : []),
-    ...(settledFailureFolded ? [] : turn.importantActivities),
-  ];
-  const subagentRowsHeight = estimateSubagentRowsHeight(
-    turn,
-    options.subagents,
-    new Set(visibleActivities.map(({ id }) => id)),
-    !delegatedInFold || workExpanded,
-  );
+  const subagentRowsHeight = estimateSubagentRowsHeight(options.subagents, !delegatedInFold);
   const foldedSubagentsHeight = (workExpanded && options.settledSubagentsFoldable === true
     ? SUBAGENT_GROUP_ROW_HEIGHT
     : 0)

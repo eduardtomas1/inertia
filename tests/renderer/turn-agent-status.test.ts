@@ -187,6 +187,10 @@ describe("turn agent status", () => {
   it("shows progress while working and the result once settled, on one line", () => {
     const base = { progress: "Reading rows", result: "Rows are virtualised." };
     expect(subagentRowDetail({ ...base, isLive: true })).toBe("Reading rows");
+    expect(subagentRowDetail({ ...base, isLive: true, activity: "Grep · parser" })).toBe("Grep · parser");
+    expect(subagentRowDetail({ ...base, isLive: true, activity: "Grep · parser", steps: [{ label: "Read · src/index.ts", status: "running" }] }))
+      .toBe("Read · src/index.ts");
+    expect(subagentRowDetail({ ...base, isLive: false, activity: "Grep · parser" })).toBe("Rows are virtualised.");
     expect(subagentRowDetail({ ...base, isLive: true, progress: "  " })).toBe("Rows are virtualised.");
     expect(subagentRowDetail({ ...base, isLive: false })).toBe("Rows are virtualised.");
     expect(subagentRowDetail({ ...base, isLive: false, result: null })).toBe("Reading rows");

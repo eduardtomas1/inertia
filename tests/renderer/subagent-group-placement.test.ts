@@ -54,35 +54,35 @@ const stream: Entry[] = [prose("plan", 2), tools("reads", 4, ["read-a", "agent-c
 
 describe("delegated task placement in a turn's transcript", () => {
   it("leaves a turn without delegated tasks untouched", () => {
-    expect(withSubagentGroups(stream, { traces: [], compact: [], foldable: true })).toBe(stream);
+    expect(withSubagentGroups(stream, { traces: [], foldable: true })).toBe(stream);
   });
 
   it("places a task with no tool row of its own where it started, not after later work", () => {
     const child = codexChild("child", 10);
-    expect(order(withSubagentGroups(stream, { traces: [child], compact: [child], foldable: false })))
+    expect(order(withSubagentGroups(stream, { traces: [child], foldable: false })))
       .toEqual(["plan", "reads", "group(child)", "wrap-up"]);
-    expect(order(withSubagentGroups(stream, { traces: [codexChild("early", 1)], compact: [], foldable: false })))
+    expect(order(withSubagentGroups(stream, { traces: [codexChild("early", 1)], foldable: false })))
       .toEqual(["group(early)", "plan", "reads", "wrap-up"]);
   });
 
   it("places a task right after the work group holding the tool call that started it", () => {
     const linked = taskTrace({ id: "linked", activityId: "agent-call", createdAt: at(30) });
-    expect(order(withSubagentGroups(stream, { traces: [linked], compact: [], foldable: false })))
+    expect(order(withSubagentGroups(stream, { traces: [linked], foldable: false })))
       .toEqual(["plan", "reads", "group(linked)", "wrap-up"]);
   });
 
   it("lets a native agent's card stand in for the tool row that started it, as T3 does", () => {
     const linked = taskTrace({ id: "linked", activityId: "agent-call", createdAt: at(30) });
-    const placed = withSubagentGroups(stream, { traces: [linked], compact: [], foldable: false });
+    const placed = withSubagentGroups(stream, { traces: [linked], foldable: false });
     const reads = placed.find((entry) => entry.id === "reads") as Extract<Entry, { kind: "activity-group" }>;
     expect(reads.activities.map(({ id }) => id)).toEqual(["read-a", "read-b"]);
-    const alone = withSubagentGroups([tools("spawn", 4, ["agent-call"])], { traces: [linked], compact: [], foldable: false });
+    const alone = withSubagentGroups([tools("spawn", 4, ["agent-call"])], { traces: [linked], foldable: false });
     expect(order(alone)).toEqual(["group(linked)"]);
   });
 
   it("falls back to the start time when the tool call is not in the transcript", () => {
     const hidden = taskTrace({ id: "hidden", activityId: "failed-agent-call", createdAt: at(3) });
-    expect(order(withSubagentGroups(stream, { traces: [hidden], compact: [], foldable: false })))
+    expect(order(withSubagentGroups(stream, { traces: [hidden], foldable: false })))
       .toEqual(["plan", "group(hidden)", "reads", "wrap-up"]);
   });
 
@@ -90,27 +90,27 @@ describe("delegated task placement in a turn's transcript", () => {
     const running = codexChild("child", 10);
     const finished = { ...running, status: "completed" as const, isLive: false, sequence: 4, updatedAt: at(59) };
     const place = (trace: SubagentTrace): string[] =>
-      order(withSubagentGroups(stream, { traces: [trace], compact: [trace], foldable: true }));
+      order(withSubagentGroups(stream, { traces: [trace], foldable: true }));
     expect(place(finished)).toEqual(place(running));
   });
 
   it("shares one group between tasks started together and splits tasks started apart", () => {
     const traces = [codexChild("first", 10), codexChild("second", 11), codexChild("later", 25)];
-    expect(order(withSubagentGroups(stream, { traces, compact: traces, foldable: false })))
+    expect(order(withSubagentGroups(stream, { traces, foldable: false })))
       .toEqual(["plan", "reads", "group(first,second)", "wrap-up", "group(later)"]);
   });
 
   it("keeps a task started by another task in its parent's group", () => {
     const parent = codexChild("parent", 10);
     const nested = codexChild("nested", 30, { parentTraceId: "parent" });
-    expect(order(withSubagentGroups(stream, { traces: [parent, nested], compact: [parent, nested], foldable: false })))
+    expect(order(withSubagentGroups(stream, { traces: [parent, nested], foldable: false })))
       .toEqual(["plan", "reads", "group(parent,nested)", "wrap-up"]);
   });
 
-  it("names a group after its first task and carries only its own compact rows and fold rule", () => {
+  it("names a group after its first task and carries its own fold rule", () => {
     const linked = taskTrace({ id: "linked", activityId: "agent-call", createdAt: at(5) });
     const child = codexChild("child", 6);
-    const [group] = withSubagentGroups(stream, { traces: [linked, child], compact: [child], foldable: true })
+    const [group] = withSubagentGroups(stream, { traces: [linked, child], foldable: true })
       .filter((entry) => entry.kind === "subagent-group");
     expect(group).toMatchObject({
       id: "subagent-group:linked",
@@ -118,7 +118,6 @@ describe("delegated task placement in a turn's transcript", () => {
       createdAt: at(5),
       foldable: true,
     });
-    expect(group!.kind === "subagent-group" && group.compact.map(({ id }) => id)).toEqual(["child"]);
   });
 
   it("places called agents and other tasks in one chronological pass", () => {
@@ -128,14 +127,14 @@ describe("delegated task placement in a turn's transcript", () => {
       createdAt: at(3),
     } as SubagentCallEntry;
     const child = codexChild("child", 10);
-    expect(order(withDelegatedWork(stream, { calls: [call], traces: [child], compact: [child], tasks: [], foldable: false })))
+    expect(order(withDelegatedWork(stream, { calls: [call], traces: [child], tasks: [], foldable: false })))
       .toEqual(["plan", "subagent-call:called", "reads", "group(child)", "wrap-up"]);
   });
 
   it("places a delegated task in the group of the native agent started with it", () => {
     const linked = taskTrace({ id: "linked", activityId: "agent-call", createdAt: at(5) });
     const delegated = summary(1, { createdAt: at(6), sourceTurnId: "turn-1" });
-    const placed = withSubagentGroups(stream, { traces: [linked], compact: [], tasks: [delegated], foldable: false });
+    const placed = withSubagentGroups(stream, { traces: [linked], tasks: [delegated], foldable: false });
     expect(order(placed)).toEqual(["plan", "reads", "group(linked)", "wrap-up"]);
     const group = placed.find((entry) => entry.kind === "subagent-group");
     expect(group?.kind === "subagent-group" && group.tasks.map(({ taskId }) => taskId)).toEqual([delegated.taskId]);
@@ -143,10 +142,10 @@ describe("delegated task placement in a turn's transcript", () => {
 
   it("keeps the group's identity when a native agent joins a delegated task that started first", () => {
     const delegated = summary(1, { createdAt: at(5), sourceTurnId: "turn-1" });
-    const alone = withSubagentGroups(stream, { traces: [], compact: [], tasks: [delegated], foldable: false })
+    const alone = withSubagentGroups(stream, { traces: [], tasks: [delegated], foldable: false })
       .find((entry) => entry.kind === "subagent-group");
     const linked = taskTrace({ id: "linked", activityId: "agent-call", createdAt: at(6) });
-    const joined = withSubagentGroups(stream, { traces: [linked], compact: [], tasks: [delegated], foldable: false })
+    const joined = withSubagentGroups(stream, { traces: [linked], tasks: [delegated], foldable: false })
       .find((entry) => entry.kind === "subagent-group");
     expect(alone?.id).toBe(`subagent-group:task:${delegated.taskId}`);
     expect(joined).toMatchObject({ id: alone?.id, createdAt: at(5) });
@@ -154,7 +153,7 @@ describe("delegated task placement in a turn's transcript", () => {
 
   it("gives a turn that only delegated its own group, where the task started", () => {
     const delegated = summary(1, { createdAt: at(10), sourceTurnId: "turn-1" });
-    const placed = withSubagentGroups(stream, { traces: [], compact: [], tasks: [delegated], foldable: true });
+    const placed = withSubagentGroups(stream, { traces: [], tasks: [delegated], foldable: true });
     expect(order(placed)).toEqual(["plan", "reads", "group()", "wrap-up"]);
     expect(placed.find((entry) => entry.kind === "subagent-group")).toMatchObject({
       id: `subagent-group:task:${delegated.taskId}`,
@@ -216,7 +215,7 @@ function sayHiTurn(details: boolean) {
 describe("one turn's delegated tasks, as T3 groups them", () => {
   it("merges four tasks spawned a second apart, with steered results between them, into one group", () => {
     const { turn, tasks } = sayHiTurn(true);
-    const placed = withSubagentGroups(buildTurnExecutionStream(turn), { traces: [], compact: [], tasks, foldable: false });
+    const placed = withSubagentGroups(buildTurnExecutionStream(turn), { traces: [], tasks, foldable: false });
     expect(placed.map((entry) => entry.kind === "subagent-group" ? `group(${entry.tasks.length})` : entry.id))
       .toEqual(["plan", "group(4)", "done"]);
     const group = placed.find((entry) => entry.kind === "subagent-group");
@@ -226,7 +225,7 @@ describe("one turn's delegated tasks, as T3 groups them", () => {
 
   it("keeps one group when the tool rows carry no task id, placing by start time", () => {
     const { turn, tasks } = sayHiTurn(false);
-    const placed = withSubagentGroups(buildTurnExecutionStream(turn), { traces: [], compact: [], tasks, foldable: false });
+    const placed = withSubagentGroups(buildTurnExecutionStream(turn), { traces: [], tasks, foldable: false });
     expect(placed.filter((entry) => entry.kind === "subagent-group")).toHaveLength(1);
     expect(placed.some((entry) => entry.kind === "follow-up")).toBe(false);
   });
@@ -234,7 +233,7 @@ describe("one turn's delegated tasks, as T3 groups them", () => {
   it("anchors a task to the tool call the server names, and hides that call", () => {
     const { turn, tasks } = sayHiTurn(false);
     const anchored = tasks.map((task, index) => ({ ...task, sourceActivityId: `delegate-${index + 1}` }));
-    const placed = withSubagentGroups(buildTurnExecutionStream(turn), { traces: [], compact: [], tasks: anchored, foldable: false });
+    const placed = withSubagentGroups(buildTurnExecutionStream(turn), { traces: [], tasks: anchored, foldable: false });
     expect(placed.map((entry) => entry.kind === "subagent-group" ? `group(${entry.tasks.length})` : entry.id))
       .toEqual(["plan", "group(4)", "done"]);
   });
@@ -247,24 +246,24 @@ describe("one turn's delegated tasks, as T3 groups them", () => {
       createdAt: ms(1_000),
       activities: [delegateCall("delegate-1", 1_000, task.taskId), delegateCall("delegate-2", 1_050, "f".repeat(64), "failed")],
     }];
-    const placed = withSubagentGroups(stream, { traces: [], compact: [], tasks: [task], foldable: false });
+    const placed = withSubagentGroups(stream, { traces: [], tasks: [task], foldable: false });
     expect(placed.map((entry) => entry.kind)).toEqual(["activity-group", "subagent-group"]);
     const tools = placed[0]!;
     expect(tools.kind === "activity-group" && tools.activities.map(({ id }) => id)).toEqual(["delegate-2"]);
-    expect(withSubagentGroups(stream, { traces: [], compact: [], tasks: [task], foldable: false })[0]).toBe(tools);
+    expect(withSubagentGroups(stream, { traces: [], tasks: [task], foldable: false })[0]).toBe(tools);
   });
 
   it("keeps an errored call of a task whose card exists", () => {
     const task = summary(1, { createdAt: ms(1_100), sourceTurnId: "turn-1" });
     const stream = [{ kind: "activity-group" as const, id: "a", createdAt: ms(1_000), activities: [delegateCall("delegate-1", 1_000, task.taskId, "failed")] }];
-    expect(withSubagentGroups(stream, { traces: [], compact: [], tasks: [task], foldable: false }).map((entry) => entry.kind))
+    expect(withSubagentGroups(stream, { traces: [], tasks: [task], foldable: false }).map((entry) => entry.kind))
       .toEqual(["activity-group", "subagent-group"]);
   });
 
   it("counts the running subagents a live turn waits on at its tail", () => {
     const running = summary(1, { createdAt: ms(1_100), sourceTurnId: "turn-1" });
     const done = summary(2, { createdAt: ms(1_200), sourceTurnId: "turn-1", status: "completed" });
-    const placed = withSubagentGroups([prose("plan", 1)], { traces: [], compact: [], tasks: [running, done], foldable: false });
+    const placed = withSubagentGroups([prose("plan", 1)], { traces: [], tasks: [running, done], foldable: false });
     expect(runningSubagentsAtTail(placed)).toBe(1);
     expect(runningSubagentsAtTail([...placed, { kind: "activity-group" }])).toBe(0);
   });

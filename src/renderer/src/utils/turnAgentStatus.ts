@@ -299,9 +299,9 @@ export function subagentCardDetail(detail: string | null | undefined): string | 
 }
 
 export function subagentRowDetail(
-  trace: Pick<SubagentTrace, "isLive" | "progress" | "result">,
+  trace: Pick<SubagentTrace, "isLive" | "progress" | "result"> & Partial<Pick<SubagentTrace, "steps" | "activity">>,
 ): string | null {
-  const progress = trace.progress?.trim();
+  const progress = (trace.isLive ? trace.steps?.at(-1)?.label ?? trace.activity ?? trace.progress : trace.progress)?.trim();
   const result = trace.result?.trim();
   return subagentCardDetail(trace.isLive ? progress || result : result || progress);
 }

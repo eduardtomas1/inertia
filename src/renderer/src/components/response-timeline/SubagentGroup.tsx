@@ -41,7 +41,6 @@ import { useDocumentVisibility } from "../../hooks/useDocumentPresence";
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
 import { SubagentElapsed, subscribeLiveElapsed } from "../SubagentElapsed";
 import { useLatestTurnSubagents } from "./subagent-trace-store";
-import { UnlinkedSubagentRows } from "./SubagentActivityRow";
 import { SubagentCallContext } from "./subagentCallContext";
 import { setSubagentGroupOpen, useSubagentGroupOpen } from "./turn-fold-store";
 import "../orchestration/delegated-agents.css";
@@ -542,7 +541,6 @@ export function SubagentGroupBlock({
   const { conversationId, onOpenSurface } = useContext(SubagentCallContext);
   return (
     <div data-subagent-group-block={entry.id}>
-      <UnlinkedSubagentRows traces={entry.compact} onBeforeToggle={onBeforeToggle} onAfterToggle={onAfterToggle} />
       <SubagentGroup
         conversationId={conversationId}
         turnId={entry.turnId}

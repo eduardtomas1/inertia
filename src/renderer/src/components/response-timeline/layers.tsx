@@ -59,12 +59,10 @@ import type { DelegatedWork } from "../../utils/response-timeline/subagentGroups
 import type { TurnDelegatedTask } from "../../utils/turnAgentStatus";
 import { SubagentGroup } from "./SubagentGroup";
 import { ObservedAgentsDetails } from "../orchestration/observed-agents-details";
-import { UnlinkedSubagentRows } from "./SubagentActivityRow";
 import {
   createSubagentActivityStore,
   SubagentActivityContext,
 } from "./subagentActivityContext";
-import { unlinkedSubagentTraces } from "../../utils/subagentTraceRows";
 import { useFreshRequest } from "./useFreshRequest";
 import { SentMessageAttachmentList } from "../SentMessageAttachmentList";
 import {
@@ -393,20 +391,15 @@ export function AgentExecutionLayer({
     () => partitionSubagentCalls(subagents, agentsById, callAttribution, props.turns),
     [agentsById, callAttribution, props.turns, subagents],
   );
-  const unlinkedSubagents = useMemo(() => unlinkedSubagentTraces(
-    subagentCalls.remaining,
-    new Set([...turn.activities, ...turn.importantActivities].map(({ id }) => id)),
-  ), [subagentCalls.remaining, turn.activities, turn.importantActivities]);
   const groupInFold = agentsInFold && !turn.isActive && !consolidatesSettledWork;
   // Each task sits where it started in the work log. Only a quiet settled
   // turn, which draws no work log, keeps its tasks below the work instead.
   const delegated = useMemo<DelegatedWork>(() => ({
     calls: subagentCalls.entries,
     traces: subagentCalls.remaining,
-    compact: unlinkedSubagents,
     tasks: delegatedTasks,
     foldable: groupInFold,
-  }), [delegatedTasks, groupInFold, subagentCalls, unlinkedSubagents]);
+  }), [delegatedTasks, groupInFold, subagentCalls]);
   // Observed native children of the turn's subagents, once per turn: below the
   // work log, inside a settled fold's region when the agents fold with the work
   // (kept mounted there, so it keeps its state), or below a quiet settled turn.
@@ -424,11 +417,6 @@ export function AgentExecutionLayer({
   const observedDetailsInFold = groupInFold && fold?.visible === true;
   const delegatedWork = (
     <>
-      <UnlinkedSubagentRows
-        traces={unlinkedSubagents}
-        onBeforeToggle={onBeforeToggle}
-        onAfterToggle={onAfterToggle}
-      />
       <SubagentGroup
         conversationId={props.conversationId}
         turnId={turn.id}

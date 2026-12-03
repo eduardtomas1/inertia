@@ -193,29 +193,3 @@ export const SubagentActivityRow = memo(function SubagentActivityRow({
   && previous.activity?.kind === next.activity?.kind
   && previous.onBeforeToggle === next.onBeforeToggle
   && previous.onAfterToggle === next.onAfterToggle);
-
-/** Delegated work that has no timeline row of its own, shown compactly. */
-export function UnlinkedSubagentRows({
-  traces,
-  onBeforeToggle,
-  onAfterToggle,
-}: {
-  traces: readonly SubagentTrace[];
-  onBeforeToggle?: () => void;
-  onAfterToggle?: () => void;
-}): React.JSX.Element | null {
-  if (traces.length === 0) return null;
-  return (
-    <div className="turn-activity-group subagent-unlinked-rows" role="list" aria-label="Delegated tasks">
-      {traces.map((trace) => (
-        <div role="listitem" key={trace.id}>
-          <SubagentActivityRow
-            trace={trace}
-            onBeforeToggle={onBeforeToggle}
-            onAfterToggle={onAfterToggle}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}

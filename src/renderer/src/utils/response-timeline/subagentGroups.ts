@@ -15,8 +15,6 @@ export interface SubagentGroupEntry {
   turnId: string;
   /** Every task started here, in trace order; nested tasks stay with their root. */
   traces: SubagentTrace[];
-  /** The ones with no timeline row of their own, drawn as compact rows. */
-  compact: SubagentTrace[];
   tasks: TurnDelegatedTask[];
   /** Whether a settled turn's fold may hide this group. */
   foldable: boolean;
@@ -28,13 +26,11 @@ export interface DelegatedWork {
   calls: readonly SubagentCallEntry[];
   /** Every other task of the turn, in trace order. */
   traces: readonly SubagentTrace[];
-  /** The subset of `traces` drawn as compact rows. */
-  compact: readonly SubagentTrace[];
   tasks: readonly TurnDelegatedTask[];
   foldable: boolean;
 }
 
-export const NO_DELEGATED_WORK: DelegatedWork = { calls: [], traces: [], compact: [], tasks: [], foldable: false };
+export const NO_DELEGATED_WORK: DelegatedWork = { calls: [], traces: [], tasks: [], foldable: false };
 
 export const DELEGATE_TASK_TOOL = "inertia_delegate_task";
 
@@ -143,7 +139,6 @@ function mergeInto(target: SubagentGroupEntry, source: SubagentGroupEntry): void
     target.createdAt = source.createdAt;
   }
   target.traces.push(...source.traces);
-  target.compact.push(...source.compact);
   target.tasks.push(...source.tasks);
 }
 
@@ -154,7 +149,7 @@ function mergeInto(target: SubagentGroupEntry, source: SubagentGroupEntry): void
  */
 export function withSubagentGroups<T extends PlaceableEntry>(
   stream: readonly T[],
-  work: Pick<DelegatedWork, "traces" | "compact" | "foldable"> & Partial<Pick<DelegatedWork, "tasks">>,
+  work: Pick<DelegatedWork, "traces" | "foldable"> & Partial<Pick<DelegatedWork, "tasks">>,
 ): Array<T | SubagentGroupEntry> {
   const tasks = work.tasks ?? [];
   if (work.traces.length === 0 && tasks.length === 0) return stream as T[];
@@ -167,7 +162,6 @@ export function withSubagentGroups<T extends PlaceableEntry>(
     if (trace.activityId && entryByActivityId.has(trace.activityId)) calls.hidden.add(trace.activityId);
   }
   const byId = new Map(work.traces.map((trace) => [trace.id, trace]));
-  const compactIds = new Set(work.compact.map(({ id }) => id));
   const groups = new Map<number, SubagentGroupEntry>();
   const groupAt = (gap: number, id: string, createdAt: string, turnId: string): SubagentGroupEntry => {
     const group: SubagentGroupEntry = {
@@ -176,7 +170,6 @@ export function withSubagentGroups<T extends PlaceableEntry>(
       createdAt,
       turnId,
       traces: [],
-      compact: [],
       tasks: [],
       foldable: work.foldable,
     };
@@ -193,7 +186,6 @@ export function withSubagentGroups<T extends PlaceableEntry>(
     const gap = linkedGap(root.activityId, entryByActivityId) ?? timeGap(root.createdAt, stream);
     const group = groupAt(gap, root.id, root.createdAt, root.turnId);
     group.traces.push(trace);
-    if (compactIds.has(trace.id)) group.compact.push(trace);
   }
   for (const task of tasks) {
     const gap = linkedGap(task.sourceActivityId ?? calls.activityByTask.get(task.taskId), entryByActivityId)

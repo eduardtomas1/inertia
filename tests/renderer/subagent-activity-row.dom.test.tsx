@@ -5,15 +5,9 @@ import { describe, expect, it } from "vitest";
 
 import type { AgentActivity, SubagentTrace } from "../../src/shared/contracts";
 import { ActivityGroup } from "../../src/renderer/src/components/response-timeline/activity";
-import {
-  SubagentActivityRow,
-  UnlinkedSubagentRows,
-} from "../../src/renderer/src/components/response-timeline/SubagentActivityRow";
+import { SubagentActivityRow } from "../../src/renderer/src/components/response-timeline/SubagentActivityRow";
 import { TurnSubagentActivities } from "../../src/renderer/src/components/response-timeline/layers";
-import {
-  linkedSubagentTraces,
-  unlinkedSubagentTraces,
-} from "../../src/renderer/src/utils/subagentTraceRows";
+import { linkedSubagentTraces } from "../../src/renderer/src/utils/subagentTraceRows";
 import { taskTrace } from "./background-task-fixtures";
 
 function activity(update: Partial<AgentActivity> = {}): AgentActivity {
@@ -153,11 +147,8 @@ describe("delegated task timeline row", () => {
     expect(group.querySelectorAll(".agent-activity:not(.subagent-activity)")).toHaveLength(1);
   });
 
-  it("falls back to the generic row for legacy traces and lists only traces without a tool row compactly", () => {
+  it("falls back to the generic row for legacy traces", () => {
     const legacy = taskTrace({ id: "trace-legacy", activityId: null, description: "Legacy review" });
-    const codex = taskTrace({ id: "trace-codex", providerId: "codex", activityId: null, description: "Codex child", isLive: false, status: "completed" });
-    const stale = taskTrace({ id: "trace-stale", activityId: "activity-gone", description: "Pruned row" });
-    const opencode = taskTrace({ id: "trace-opencode", providerId: "opencode", activityId: null, description: "Legacy OpenCode task" });
     render(
       <TurnSubagentActivities subagents={[legacy]}>
         <ActivityGroup entry={{ kind: "activity-group", id: "group-1", createdAt: "2030-01-01T00:00:00.000Z", activities: [activity()] }} />
@@ -166,19 +157,6 @@ describe("delegated task timeline row", () => {
     expect(document.querySelector(".subagent-activity")).toBeNull();
     expect(screen.getByText("Agent")).toBeTruthy();
     expect(linkedSubagentTraces([legacy, agent]).get("activity-agent")).toBe(agent);
-    expect(unlinkedSubagentTraces([legacy, codex, stale, opencode, agent], new Set(["activity-agent"])).map(({ id }) => id))
-      .toEqual(["trace-codex"]);
-    const many = Array.from({ length: 12 }, (_, index) => taskTrace({
-      id: `many-${index}`,
-      providerId: "codex",
-      isLive: index === 0,
-      status: index === 0 ? "running" : "completed",
-    }));
-    expect(unlinkedSubagentTraces(many, new Set(), 4).map(({ id }) => id)).toEqual(["many-0", "many-9", "many-10", "many-11"]);
-
-    render(<UnlinkedSubagentRows traces={[codex]} />);
-    const list = screen.getByRole("list", { name: "Delegated tasks" });
-    expect(within(list).getByText("Codex child")).toBeTruthy();
   });
 
   it("lays the who, model, state and elapsed parts out on one line", () => {

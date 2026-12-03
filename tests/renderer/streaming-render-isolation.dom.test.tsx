@@ -512,7 +512,7 @@ describe("streamed agent text", () => {
     expect({ Sidebar: counting.renders.Sidebar ?? 0, Composer: counting.renders.Composer ?? 0 })
       .toEqual({ Sidebar: 0, Composer: 0 });
     vi.useRealTimers();
-    await waitFor(() => expect(document.querySelector('[data-subagent-trace="trace-agent"]')?.textContent)
+    await waitFor(() => expect(document.querySelector('[data-subagent-member="trace:trace-agent"]')?.textContent)
       .toContain("Read · file-11.ts"));
   });
 

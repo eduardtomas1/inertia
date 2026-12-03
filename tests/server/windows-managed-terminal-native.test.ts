@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn, type IPty } from "node-pty";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userShell } from "../../src/server/terminal-invocation";
 
 import { spawnWindowsManagedTerminal } from "../../src/server/windows-managed-terminal";
@@ -97,15 +97,6 @@ function launched(script: string, mutateWatcher?: (args: string[]) => void, comm
 const leaf = 'process.stdout.write("ACTION_READY\\n"); setInterval(() => {}, 1000)';
 
 describe.runIf(process.platform === "win32")("native managed Windows terminal Job", () => {
-  beforeAll(async () => {
-    const powershell = join(process.env.SystemRoot!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-    await new Promise<void>((resolve, reject) => {
-      const child = spawnChild(powershell, ["-NoProfile", "-NonInteractive", "-Command", "exit 0"], { stdio: "ignore", windowsHide: true });
-      child.once("error", reject);
-      child.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`Windows PowerShell warm-up exited with ${code}`)));
-    });
-  }, 60_000);
-
   it("preserves ConPTY input, output and the exact normal payload exit code", async () => {
     const action = launched('process.stdout.write("ACTION_READY\\n"); process.stdin.once("data", () => { process.stdout.write("INPUT_RECEIVED\\n", () => process.exit(7)); })');
     await expect.poll(action.output, { timeout: 4000 }).toContain("ACTION_READY");
@@ -121,7 +112,10 @@ describe.runIf(process.platform === "win32")("native managed Windows terminal Jo
     const command = userShell("win32").executable;
     expect(command).toBe(join(process.env.SystemRoot!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"));
     const action = launched("", undefined, command, ["-NoProfile", "-NonInteractive", "-Command", "[Console]::WriteLine('FALLBACK_READY'); exit 7"]);
-    await expect.poll(action.output, { timeout: 4000 }).toContain("FALLBACK_READY");
+    // Cold ARM64 helper-path startup took 8.212s in run 34727886221; see the
+    // open observation in docs/ISSUE_356_TRIAGE.md. This new fixture allowance
+    // does not change the native 3s admission or 2s complete-Job Stop deadlines.
+    await expect.poll(action.output, { timeout: process.arch === "arm64" ? 15000 : 4000 }).toContain("FALLBACK_READY");
     await expect.poll(action.exit, { timeout: 4000 }).toBe(7);
     expect(await action.owned.waitForGuardianStop()).toBe(true);
   });

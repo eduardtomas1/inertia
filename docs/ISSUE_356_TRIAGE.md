@@ -32,20 +32,27 @@ resolved. PR #357 incorporates the bounded corrections below.
 - **D2:** actual SQLite query plans confirm compaction queries can scan history
   by turn ID. No user-visible latency threshold was established by that query
   plan alone. Indexing remains a separate measured performance follow-up.
-- **Windows ARM64 cold shell startup (Refs #356):** the managed-action
+- **Windows ARM64 cold shell startup (Refs #356):** the new managed-action
   helper took 7.045s and 8.212s to emit the ComSpec-unset PowerShell fixture's
-  first marker on fresh hosted runners, and more than 15s once in the v0.0.90
-  release. A [probe](https://github.com/eduardtomas1/inertia/actions/runs/47098290523)
-  on fresh runners showed that the cost belongs to the first Windows PowerShell
-  launch on the virtual machine, not to the helper: launched directly, the first
-  start took 3.6-3.7s on Windows ARM64 and 2.0s on Windows x64 with about 0.4s
-  of CPU, and every later start took 0.1-0.2s. Reading the PowerShell and .NET
-  assemblies first made the first launch take 0.4s, so the wait is cold disk
-  and first-run loading. Concurrent test workers stretch it further. The native
-  suite now starts Windows PowerShell once before its cases, and the fallback
-  fixture uses the same 4s marker deadline on every architecture. Native
+  first marker on fresh hosted runners. Both exited normally with code 7 and
+  exact complete-Job cleanup. The [8.212s observation](https://github.com/eduardtomas1/inertia/actions/runs/34727886221)
+  recorded only 843ms of payload CPU, but did not identify the wait's cause.
+  Direct and inherited-Node controls were faster; parent image, environment
+  reconstruction and Job nesting were not independently isolated. This remains
+  an open performance observation, not a claimed latency fix. Only the new
+  ARM64 fallback fixture permits 15s for its marker; x64 remains at 4s. Native
   admission stays at 3s, complete-Job Stop at 2s, and all exit, I/O, sibling and
-  ownership assertions remain unchanged.
+  ownership assertions remain unchanged. The fixture exceeded 15s once, in the
+  v0.0.90 release. Probes on fresh hosted runners narrowed the cause without
+  closing it. A direct first launch of Windows PowerShell took 3.6-3.9s on
+  ARM64 and 1.8-2.0s on x64, and later launches took 0.1-0.2s with or without
+  ComSpec ([run 47098290523](https://github.com/eduardtomas1/inertia/actions/runs/47098290523),
+  [run 47125665413](https://github.com/eduardtomas1/inertia/actions/runs/47125665413)).
+  Starting PowerShell once before the suite did not help: in the release shard
+  the helper-launched fixture still printed nothing within 4s
+  ([run 47101771990](https://github.com/eduardtomas1/inertia/actions/runs/47101771990)).
+  The rest of the wait is therefore in the managed helper or ConPTY path on
+  ARM64.
 
 The database permission and worktree permission witnesses require an
 unprivileged POSIX user. Their Windows cases remain covered by injected

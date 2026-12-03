@@ -498,8 +498,8 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
       name: "3 subagents, 1 working · 1 done · 1 failed",
     });
     await expect(agentsGroup).toContainText("3 subagents");
-    await expect(agentsGroup.locator('[data-tone="working"]')).toHaveText("1 working");
-    await expect(agentsGroup.locator('[data-tone="failed"]')).toHaveText("· 1 failed");
+    await expect(agentsGroup.locator(".subagent-group-status")).toHaveText("1 working · 1 done · 1 failed");
+    await expect(agentsGroup.locator(".subagent-group-status")).toHaveAttribute("data-tone", "working");
     await expect(agentsGroup).toHaveAttribute("aria-expanded", "false");
     await agentsGroup.click();
     await expect(agentsGroup).toHaveAttribute("aria-expanded", "true");

@@ -134,6 +134,21 @@ describe("sidebar listing", () => {
     expect(selectors.attention([parent, { ...renamedChild, pendingApproval: false }, plain]).size).toBe(0);
     expect(selectors.listed([plain, parent])).not.toBe(listed);
   });
+  it("keeps the subagent counts stable while a running child only updates, and splits waiting from working", () => {
+    const selectors = createSidebarListingSelectors<ConversationShell>();
+    const parent = shell(PARENT);
+    const running = shell(CHILD, { ...under(PARENT), status: "running" });
+    const first = selectors.subagents([parent, running]);
+    expect([...first.pending]).toEqual([[PARENT, 1]]);
+    expect([...first.working]).toEqual([[PARENT, 1]]);
+    const updated = selectors.subagents([parent, { ...running, updatedAt: "2026-11-29T12:00:00.000Z" }]);
+    expect(updated.pending).toBe(first.pending);
+    expect(updated.working).toBe(first.working);
+    const waiting = selectors.subagents([parent, { ...running, status: "needs-input" }]);
+    expect([...waiting.pending]).toEqual([[PARENT, 1]]);
+    expect(waiting.working.size).toBe(0);
+  });
+
   it("walks through an archived intermediate child to reach the live root", () => {
     const archivedChild = { id: CHILD, delegatedFrom: { parentConversationId: PARENT }, archivedAt: ARCHIVED_AT };
     const live = [shell(PARENT), shell(GRANDCHILD, { ...under(CHILD), pendingApproval: true })];

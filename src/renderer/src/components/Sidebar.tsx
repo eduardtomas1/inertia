@@ -67,9 +67,9 @@ import {
   createSidebarListingSelectors,
   type ArchivedLineageShell,
   listedThreadViews,
-  runningSubagentsByConversation,
   sidebarHighlightedConversationId,
   withDelegatedAttention,
+  withSubagentWait,
 } from "../utils/sidebarListing";
 import { navigateMenuItems } from "../utils/menuKeyboard";
 import { startChatDrag } from "../utils/chatDrag";
@@ -114,6 +114,7 @@ const EMPTY_ARCHIVED_LINEAGE: readonly ArchivedLineageShell[] = [];
 
 const statusLabels: Record<SidebarThreadStatus, string> = {
   working: "Working",
+  waiting: "Waiting",
   approval: "Approval",
   input: "Input",
   failed: "Failed",
@@ -348,7 +349,10 @@ function SidebarView({
     () => listing.attention(allConversations, archivedLineage),
     [allConversations, archivedLineage, listing],
   );
-  const runningSubagents = useMemo(() => runningSubagentsByConversation(allConversations, archivedLineage), [allConversations, archivedLineage]);
+  const { pending: runningSubagents, working: workingSubagents } = useMemo(
+    () => listing.subagents(allConversations, archivedLineage),
+    [allConversations, archivedLineage, listing],
+  );
   const ownThreadViewsById = useMemo(
     () => sidebarThreadViewMap(conversations, activeConversationId, snapshot?.runs ?? []),
     [activeConversationId, conversations, snapshot?.runs],
@@ -357,9 +361,13 @@ function SidebarView({
     () => sidebarThreadViewMap(allConversations, activeConversationId, snapshot?.runs ?? []),
     [activeConversationId, allConversations, snapshot?.runs],
   );
-  const threadViewsById = useMemo(
+  const attentionViewsById = useMemo(
     () => withDelegatedAttention(ownThreadViewsById, delegatedAttention),
     [delegatedAttention, ownThreadViewsById],
+  );
+  const threadViewsById = useMemo(
+    () => withSubagentWait(attentionViewsById, workingSubagents),
+    [attentionViewsById, workingSubagents],
   );
   const auroraActivity = useMemo(() => sidebarAuroraActivity(listedThreadViews(conversations, threadViewsById)), [conversations, threadViewsById]);
   const scopedProjectId = projectScopeId && regularProjects.some(({ id }) => id === projectScopeId) ? projectScopeId : null;

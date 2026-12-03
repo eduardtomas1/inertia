@@ -71,16 +71,19 @@ export function delegatedAttentionByConversation(
 }
 
 const NO_RUNNING_SUBAGENTS: ReadonlyMap<string, number> = new Map();
+const PENDING_SUBAGENT_STATUSES: ReadonlySet<SubagentShell["status"]> = new Set(["running", "needs-input"]);
+const WORKING_SUBAGENT_STATUSES: ReadonlySet<SubagentShell["status"]> = new Set(["running"]);
 
 export function runningSubagentsByConversation(
   conversations: readonly SubagentShell[],
   archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
+  statuses: ReadonlySet<SubagentShell["status"]> = PENDING_SUBAGENT_STATUSES,
 ): ReadonlyMap<string, number> {
   let byId: ReadonlyMap<string, LineageShell> | undefined;
   let counts: Map<string, number> | undefined;
   for (const conversation of conversations) {
     if (isListedConversation(conversation) || conversation.archivedAt !== null) continue;
-    if (conversation.status !== "running" && conversation.status !== "needs-input") continue;
+    if (!statuses.has(conversation.status)) continue;
     byId ??= lineageById(conversations, archived);
     const target = liveListedAncestor(conversation.id, byId);
     if (target === null) continue;
@@ -90,9 +93,9 @@ export function runningSubagentsByConversation(
   return counts ?? NO_RUNNING_SUBAGENTS;
 }
 
-function sameAttention(
-  left: ReadonlyMap<string, DelegatedAttention>,
-  right: ReadonlyMap<string, DelegatedAttention>,
+function sameEntries<Value>(
+  left: ReadonlyMap<string, Value>,
+  right: ReadonlyMap<string, Value>,
 ): boolean {
   if (left.size !== right.size) return false;
   for (const [conversationId, attention] of left) {
@@ -105,10 +108,22 @@ function sameItems<Item>(left: readonly Item[], right: readonly Item[]): boolean
   return left.length === right.length && left.every((item, index) => item === right[index]);
 }
 
-export function createSidebarListingSelectors<Shell extends ListingShell>() {
+export function createSidebarListingSelectors<Shell extends ListingShell & Pick<ConversationShell, "status">>() {
   let listed: readonly Shell[] = [];
   let attention = EMPTY_ATTENTION;
+  let pending = NO_RUNNING_SUBAGENTS;
+  let working = NO_RUNNING_SUBAGENTS;
   return {
+    subagents(
+      conversations: readonly Shell[],
+      archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
+    ): { pending: ReadonlyMap<string, number>; working: ReadonlyMap<string, number> } {
+      const nextPending = runningSubagentsByConversation(conversations, archived);
+      const nextWorking = runningSubagentsByConversation(conversations, archived, WORKING_SUBAGENT_STATUSES);
+      if (!sameEntries(pending, nextPending)) pending = nextPending;
+      if (!sameEntries(working, nextWorking)) working = nextWorking;
+      return { pending, working };
+    },
     listed(conversations: readonly Shell[]): readonly Shell[] {
       const next = conversations.filter(isListedConversation);
       if (!sameItems(listed, next)) listed = next;
@@ -119,7 +134,7 @@ export function createSidebarListingSelectors<Shell extends ListingShell>() {
       archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
     ): ReadonlyMap<string, DelegatedAttention> {
       const next = delegatedAttentionByConversation(conversations, archived);
-      if (!sameAttention(attention, next)) attention = next;
+      if (!sameEntries(attention, next)) attention = next;
       return attention;
     },
   };
@@ -148,6 +163,28 @@ export function withDelegatedAttention(
     next.set(conversationId, attentionView(view, view.status === "approval" ? "approval" : attention));
   }
   return next;
+}
+
+const waitingViews = new WeakMap<SidebarThreadView, SidebarThreadView>();
+
+export function withSubagentWait(
+  views: ReadonlyMap<string, SidebarThreadView>,
+  running: ReadonlyMap<string, number>,
+): ReadonlyMap<string, SidebarThreadView> {
+  if (running.size === 0) return views;
+  let next: Map<string, SidebarThreadView> | undefined;
+  for (const conversationId of running.keys()) {
+    const view = views.get(conversationId);
+    if (!view || (view.status !== "completed" && view.status !== "idle")) continue;
+    let waiting = waitingViews.get(view);
+    if (!waiting) {
+      waiting = { ...view, status: "waiting", settled: false, hidden: false };
+      waitingViews.set(view, waiting);
+    }
+    next ??= new Map(views);
+    next.set(conversationId, waiting);
+  }
+  return next ?? views;
 }
 
 export function listedThreadViews(

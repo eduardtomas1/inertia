@@ -17,10 +17,8 @@ import { NOW, PARENT, child, minutesAgo, parentShell, turn } from "./delegated-a
 import { childId, finished, parentDelegation, summary, taskId } from "./delegation-fixtures";
 import { serverReply } from "./delegation-responses";
 import { placeDelegatedAgentHoverCard } from "../../src/renderer/src/components/orchestration/DelegatedAgentHoverCard";
-import { DelegatedCompletionCard, clearDelegatedCompletionCardState } from "../../src/renderer/src/components/orchestration/delegated-completion-card";
+import { SubagentGroup } from "../../src/renderer/src/components/response-timeline/SubagentGroup";
 import { DelegatedAgentOpenerProvider } from "../../src/renderer/src/components/orchestration/delegated-agent-opener";
-import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
-import type { ChatMessage } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 
 const REASON = "Open this chat in the main window to open its agents in the side panel.";
@@ -475,16 +473,12 @@ describe("milestone 2 review and parity fixes", () => {
     expect(css).toMatch(/:root\[data-theme="dark"\] \.delegated-agent-row:hover:not\(\[aria-disabled="true"\]\),[^{]*\{\s*background: var\(--fill-strong\);/u);
   });
 
-  it("opens a completion card's agent in the other place on Mod-click and middle click", () => {
-    clearDelegatedCompletionCardState();
+  it("opens a delegated task row's agent in the other place on Mod-click and middle click", () => {
     const openAgent = vi.fn();
-    const message = { id: "50505050-5050-4050-8050-505050505050", conversationId: PARENT, role: "user", content: `Delegated task "Task 1" finished`,
-      createdAt: "2026-10-31T10:10:00.000Z", delegatedCompletion: { parentConversationId: PARENT, taskIds: [taskId(1)], generation: 1 } } as ChatMessage;
-    render(<DelegationSurfaceProvider conversationId={PARENT} delegation={parentDelegation([finished(1)])} conversations={undefined} run={undefined} openConversation={undefined}>
-      <DelegatedAgentOpenerProvider value={openAgent}><DelegatedCompletionCard message={message} /></DelegatedAgentOpenerProvider>
-    </DelegationSurfaceProvider>);
-    fireEvent.click(screen.getByRole("button", { name: /Show results/u }));
-    const link = screen.getByRole("button", { name: "Open agent for Task 1" });
+    render(<DelegatedAgentOpenerProvider value={openAgent}>
+      <SubagentGroup conversationId={PARENT} turnId="turn-source" subagents={[]} tasks={[finished(1)]} />
+    </DelegatedAgentOpenerProvider>);
+    const link = screen.getByRole("button", { name: "Open agent for Task 1, Completed" });
     fireEvent.click(link, { ctrlKey: true });
     expect(openAgent).toHaveBeenLastCalledWith(childId(1), "main");
     fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 1 }));

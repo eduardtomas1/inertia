@@ -308,8 +308,7 @@ describe("subagent group row", () => {
     expect(takeBackgroundTaskReveal("conversation-1")).toEqual({ ...line, traceId: "b" });
   });
 
-  it("keeps a called custom agent out of the open group while live updates arrive", async () => {
-    const user = userEvent.setup();
+  it("keeps a called custom agent out of the open group while live updates arrive", () => {
     const turn = { conversationId: "conversation-1", turnId: "turn-custom-call" };
     const helper = taskTrace({ id: "helper", turnId: turn.turnId, providerName: "Helper", progress: "Reading" });
     const called = taskTrace({

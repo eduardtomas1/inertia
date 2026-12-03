@@ -114,7 +114,7 @@ function estimatePlanTextChars(plans: ResponseTurn["plans"]): number {
 function estimateResponseTurnRenderWeight(turn: ResponseTurn): number {
   const messageChars = turn.assistantMessages.reduce(
     (total, message) => total + message.content.length,
-    (turn.watcherWake || turn.userMessage.duoComparison || turn.userMessage.delegatedCompletion ? 0 : turn.userMessage.content.length)
+    (turn.watcherWake || turn.userMessage.duoComparison ? 0 : turn.userMessage.content.length)
       + visibleFollowUps(turn).reduce(
         (total, message) => total + message.content.length,
         0,
@@ -602,13 +602,14 @@ function estimateTurnRowSize(
   );
   const attachmentRows = Math.ceil(turn.userMessage.attachments.length / Math.max(1, Math.floor(requestWidth / 180)));
   const requestActionsHeight = turn.userMessage.privateConnectDeviceId
+    || turn.userMessage.delegatedCompletion
     || turn.userMessage.watcherNote
     || turn.checkpoint
     || turn.extraCheckpoints.length > 0
     || turn.checkpointUnavailableReason !== null
     ? 28
     : 0;
-  const requestHeight = turn.watcherWake || turn.userMessage.delegatedCompletion ? WATCHER_WAKE_REQUEST_HEIGHT : turn.userMessage.duoComparison ? DUO_COMPARISON_REQUEST_HEIGHT : (24
+  const requestHeight = turn.watcherWake ? WATCHER_WAKE_REQUEST_HEIGHT : turn.userMessage.duoComparison ? DUO_COMPARISON_REQUEST_HEIGHT : (24
     + USER_REQUEST_META_HEIGHT
     + requestActionsHeight
     + requestLines * 22

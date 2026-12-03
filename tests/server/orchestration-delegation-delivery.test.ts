@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { delegatedDeliveryId, queuedIntentDigest } from "../../src/server/persistence/queued-message-repository";
 import { delegatedWakeSummary, delegatedWakeText } from "../../src/server/orchestration-v2/delegation-text";
-import { completionSummary } from "../../src/renderer/src/components/orchestration/delegation-model";
 import {
   MAX_DELEGATED_DELIVERY_TASKS,
   MAX_DELEGATED_WAKE_BYTES,
@@ -272,7 +271,7 @@ describe("delegated result delivery", () => {
     const headers = text.split("\n").filter((line) => /^Delegated task [0-9a-f]{64} \(.*\) \[[a-z]+\]:$/u.test(line));
     expect(headers).toEqual([`Delegated task ${ids[0]} (Alpha) [completed]:`, `Delegated task ${ids[1]} (Beta) [failed]:`]);
     expect(text).toContain(`Delegated task ${ids[1]} (Beta) [cancelled]\\:`);
-    expect(completionSummary(ids, undefined, text).headline).toBe("2 delegated tasks (1 failed, 1 finished)");
+    expect(text.split("\n", 1)[0]).toMatch(/^2 delegated tasks \(1 failed, 1 finished\)/u);
   });
 
   it("never cuts a task header out of the wake text, even with the longest titles and results", () => {
@@ -282,8 +281,8 @@ describe("delegated result delivery", () => {
     const text = delegatedWakeText(entries, { total: MAX_DELEGATED_DELIVERY_TASKS });
     expect(Buffer.byteLength(text, "utf8")).toBeLessThanOrEqual(MAX_DELEGATED_WAKE_BYTES);
     for (const entry of entries) expect(text).toMatch(new RegExp(`^Delegated task ${entry.taskId} \\(.*\\) \\[${entry.status}\\]:$`, "mu"));
-    expect(completionSummary(entries.map(({ taskId }) => taskId), undefined, text).headline)
-      .toBe(`${MAX_DELEGATED_DELIVERY_TASKS} delegated tasks (${Math.floor(MAX_DELEGATED_DELIVERY_TASKS / 2)} failed, ${Math.ceil(MAX_DELEGATED_DELIVERY_TASKS / 2)} finished)`);
+    expect(text.split("\n", 1)[0])
+      .toMatch(new RegExp(`^${MAX_DELEGATED_DELIVERY_TASKS} delegated tasks \\(${Math.floor(MAX_DELEGATED_DELIVERY_TASKS / 2)} failed, ${Math.ceil(MAX_DELEGATED_DELIVERY_TASKS / 2)} finished\\)`, "u"));
   });
 
   it("fits a full delivery's attribution within its stored bound at the largest generation", () => {

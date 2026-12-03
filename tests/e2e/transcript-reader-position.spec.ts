@@ -64,10 +64,19 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
 `;
 
 function readPosition(transcript: Locator) {
-  return transcript.evaluate((element) => ({
-    top: Math.round(element.scrollTop),
-    gap: Math.round(element.scrollHeight - element.clientHeight - element.scrollTop),
-  }));
+  return transcript.evaluate(async (element) => {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("The transcript rendered no animation frame within 5 s")), 5_000);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        clearTimeout(timer);
+        resolve();
+      }));
+    });
+    return {
+      top: Math.round(element.scrollTop),
+      gap: Math.round(element.scrollHeight - element.clientHeight - element.scrollTop),
+    };
+  });
 }
 
 async function settledTop(transcript: Locator): Promise<number> {

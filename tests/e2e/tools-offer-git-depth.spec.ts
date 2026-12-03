@@ -172,8 +172,10 @@ test("the Changes diff highlights syntax and changed words in unified and split 
   await expect(newCell).toHaveClass(/is-addition/u);
   await expect(newCell.locator("mark.diff-intraline")).not.toHaveCount(0);
   await expect(newCell.locator(".hljs-keyword").first()).toHaveText("export");
-  const [oldBox, newBox] = [await oldCell.boundingBox(), await newCell.boundingBox()];
-  expect(oldBox && newBox).toBeTruthy();
+  const [oldBox, newBox] = await changeRow.evaluate((row) => ["old", "new"].map((side) => {
+    const rect = row.querySelector(`.diff-split-cell[data-side="${side}"]`)!.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width };
+  }));
   expect(newBox!.x).toBeGreaterThanOrEqual(oldBox!.x + oldBox!.width - 1);
   expect(Math.abs(newBox!.y - oldBox!.y)).toBeLessThan(2);
   // The appended line has no old-side partner: a placeholder fills that column.

@@ -87,7 +87,7 @@ export function isVersionOnlyPackageDiff(base, head, path, cwd = process.cwd(), 
   return JSON.stringify(normalizedBase) === JSON.stringify(normalizedHead);
 }
 
-function githubApi(endpoint, timeoutMs = 30_000) {
+export function githubApi(endpoint, timeoutMs = 30_000) {
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1) throw metadataError("metadata-deadline");
   const result = spawnSync("gh", ["api", endpoint], {
     encoding: "utf8",
@@ -123,7 +123,7 @@ function runMatchesPullRequest(run, pull, mergedAtMs) {
   return true;
 }
 
-function fetchLatestRunJobs(api, repository, runId, remaining) {
+export function fetchLatestRunJobs(api, repository, runId, remaining) {
   const jobs = [];
   let total;
   for (let page = 1; page <= MAX_JOB_PAGES; page += 1) {
@@ -156,6 +156,21 @@ function hasUniqueSuccessfulMergeReadyJob(jobs, run, sourceHead) {
     && job.conclusion === "success";
 }
 
+export function lookupDeadline(now = Date.now) {
+  const deadlineAt = now() + LOOKUP_DEADLINE_MS;
+  return () => {
+    const milliseconds = deadlineAt - now();
+    if (milliseconds <= 0) throw metadataError("metadata-deadline");
+    return milliseconds;
+  };
+}
+
+export function lookupFailureReason(error) {
+  return ["metadata-deadline", "api-timeout", "api-command-failed", "api-json-invalid"].includes(error?.code)
+    ? error.code
+    : "metadata-or-history-unavailable";
+}
+
 export async function resolveCertifiedPullRequest({
   head,
   repository,
@@ -164,12 +179,7 @@ export async function resolveCertifiedPullRequest({
   git = boundedGit,
   now = Date.now,
 }) {
-  const deadlineAt = now() + LOOKUP_DEADLINE_MS;
-  const remaining = () => {
-    const milliseconds = deadlineAt - now();
-    if (milliseconds <= 0) throw metadataError("metadata-deadline");
-    return milliseconds;
-  };
+  const remaining = lookupDeadline(now);
   try {
     if (!SHA.test(head) || !Number.isSafeInteger(runId) || runId < 1) {
       return reuseFailure("reuse-metadata-invalid");
@@ -184,113 +194,118 @@ export async function resolveCertifiedPullRequest({
     ) {
       return reuseFailure("current-run-identity");
     }
-
-    const parents = git(["rev-list", "--parents", "-n", "1", head])?.trim().split(" ") ?? [];
-    const headTree = git(["rev-parse", `${head}^{tree}`])?.trim();
-    if (
-      parents.length < 2
-      || parents.length > 3
-      || parents[0] !== head
-      || !SHA.test(parents[1])
-      || (parents.length === 3 && !SHA.test(parents[2]))
-      || !SHA.test(headTree ?? "")
-    ) {
-      return reuseFailure("main-commit-history-unavailable");
-    }
-    const parent = parents[1];
-
-    const pulls = api(`repos/${repository}/commits/${head}/pulls`, remaining());
-    if (!Array.isArray(pulls)) return reuseFailure("pull-request-list-invalid");
-    const merged = pulls.filter(
-      (pull) => pull?.merged_at
-        && pull.merge_commit_sha === head
-        && pull.base?.ref === "main"
-        && pull.base?.repo?.full_name === repository
-        && pull.head?.repo?.full_name === repository,
-    );
-    if (merged.length !== 1) return reuseFailure("pull-request-not-unique");
-    const pull = merged[0];
-    const sourceHead = pull.head.sha;
-    const mergedAtMs = Date.parse(pull.merged_at ?? "");
-    if (
-      !Number.isSafeInteger(pull.number)
-      || pull.number < 1
-      || !SHA.test(sourceHead ?? "")
-      || typeof pull.head?.ref !== "string"
-      || pull.head.ref.length === 0
-      || !Number.isFinite(mergedAtMs)
-    ) {
-      return reuseFailure("pull-request-identity-invalid");
-    }
-
-    const sourcePulls = api(`repos/${repository}/commits/${sourceHead}/pulls`, remaining());
-    if (!Array.isArray(sourcePulls)) return reuseFailure("source-pull-request-list-invalid");
-    const matchingSourcePulls = sourcePulls.filter((candidate) => candidate?.head?.sha === sourceHead);
-    if (
-      !matchingSourcePulls.some((candidate) => candidate?.number === pull.number)
-      || matchingSourcePulls.some(
-        (candidate) => candidate?.base?.ref !== "main" || candidate?.base?.repo?.full_name !== repository,
-      )
-    ) {
-      return reuseFailure("source-head-non-main-pull-request");
-    }
-
-    const sourceCommit = api(`repos/${repository}/git/commits/${sourceHead}`, remaining());
-    if (sourceCommit?.sha !== sourceHead || sourceCommit.tree?.sha !== headTree) {
-      return reuseFailure("tree-mismatch");
-    }
-
-    const comparison = api(`repos/${repository}/compare/${parent}...${sourceHead}`, remaining());
-    if (
-      !["ahead", "identical"].includes(comparison?.status)
-      || comparison.merge_base_commit?.sha !== parent
-    ) {
-      return reuseFailure("parent-not-ancestor");
-    }
-
-    const listing = api(
-      `repos/${repository}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${sourceHead}&status=completed&per_page=${MAX_CANDIDATE_RUNS}`,
-      remaining(),
-    );
-    if (!Array.isArray(listing?.workflow_runs)) return reuseFailure("run-list-invalid");
-
-    const candidates = listing.workflow_runs
-      .filter(
-        (run) => run
-          && Number.isSafeInteger(run.id)
-          && run.id > 0
-          && run.id < runId
-          && run.event === "pull_request"
-          && run.head_sha === sourceHead
-          && run.path === ".github/workflows/ci.yml"
-          && run.status === "completed"
-          && run.conclusion === "success"
-          && run.repository?.full_name === repository
-          && run.head_repository?.full_name === repository
-          && runMatchesPullRequest(run, pull, mergedAtMs),
-      )
-      .sort((left, right) => right.id - left.id)
-      .slice(0, MAX_CANDIDATE_RUNS);
-
-    if (candidates.length === 0) return reuseFailure("no-successful-merge-ready");
-
-    for (const run of candidates) {
-      const jobs = fetchLatestRunJobs(api, repository, run.id, remaining);
-      if (jobs === null) return reuseFailure("run-jobs-invalid");
-      if (hasUniqueSuccessfulMergeReadyJob(jobs, run, sourceHead)) {
-        return {
-          reused: { runId: run.id, pullRequest: pull.number, sourceHead },
-          base: parent,
-          reason: `certified-pull-request-run:${run.id}`,
-        };
-      }
-    }
-    return reuseFailure("no-successful-merge-ready");
+    const { run: _run, jobs: _jobs, ...certified } = certifiedPullRequestRun({ head, repository, runId, api, git, remaining });
+    return certified;
   } catch (error) {
-    return reuseFailure(
-      ["metadata-deadline", "api-timeout", "api-command-failed", "api-json-invalid"].includes(error?.code)
-        ? error.code
-        : "metadata-or-history-unavailable",
-    );
+    return reuseFailure(lookupFailureReason(error));
   }
+}
+
+export function certifiedPullRequestRun({ head, repository, runId, api, git, remaining }) {
+  if (!SHA.test(head) || !Number.isSafeInteger(runId) || runId < 1) {
+    return reuseFailure("reuse-metadata-invalid");
+  }
+  const parents = git(["rev-list", "--parents", "-n", "1", head])?.trim().split(" ") ?? [];
+  const headTree = git(["rev-parse", `${head}^{tree}`])?.trim();
+  if (
+    parents.length < 2
+    || parents.length > 3
+    || parents[0] !== head
+    || !SHA.test(parents[1])
+    || (parents.length === 3 && !SHA.test(parents[2]))
+    || !SHA.test(headTree ?? "")
+  ) {
+    return reuseFailure("main-commit-history-unavailable");
+  }
+  const parent = parents[1];
+
+  const pulls = api(`repos/${repository}/commits/${head}/pulls`, remaining());
+  if (!Array.isArray(pulls)) return reuseFailure("pull-request-list-invalid");
+  const merged = pulls.filter(
+    (pull) => pull?.merged_at
+      && pull.merge_commit_sha === head
+      && pull.base?.ref === "main"
+      && pull.base?.repo?.full_name === repository
+      && pull.head?.repo?.full_name === repository,
+  );
+  if (merged.length !== 1) return reuseFailure("pull-request-not-unique");
+  const pull = merged[0];
+  const sourceHead = pull.head.sha;
+  const mergedAtMs = Date.parse(pull.merged_at ?? "");
+  if (
+    !Number.isSafeInteger(pull.number)
+    || pull.number < 1
+    || !SHA.test(sourceHead ?? "")
+    || typeof pull.head?.ref !== "string"
+    || pull.head.ref.length === 0
+    || !Number.isFinite(mergedAtMs)
+  ) {
+    return reuseFailure("pull-request-identity-invalid");
+  }
+
+  const sourcePulls = api(`repos/${repository}/commits/${sourceHead}/pulls`, remaining());
+  if (!Array.isArray(sourcePulls)) return reuseFailure("source-pull-request-list-invalid");
+  const matchingSourcePulls = sourcePulls.filter((candidate) => candidate?.head?.sha === sourceHead);
+  if (
+    !matchingSourcePulls.some((candidate) => candidate?.number === pull.number)
+    || matchingSourcePulls.some(
+      (candidate) => candidate?.base?.ref !== "main" || candidate?.base?.repo?.full_name !== repository,
+    )
+  ) {
+    return reuseFailure("source-head-non-main-pull-request");
+  }
+
+  const sourceCommit = api(`repos/${repository}/git/commits/${sourceHead}`, remaining());
+  if (sourceCommit?.sha !== sourceHead || sourceCommit.tree?.sha !== headTree) {
+    return reuseFailure("tree-mismatch");
+  }
+
+  const comparison = api(`repos/${repository}/compare/${parent}...${sourceHead}`, remaining());
+  if (
+    !["ahead", "identical"].includes(comparison?.status)
+    || comparison.merge_base_commit?.sha !== parent
+  ) {
+    return reuseFailure("parent-not-ancestor");
+  }
+
+  const listing = api(
+    `repos/${repository}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${sourceHead}&status=completed&per_page=${MAX_CANDIDATE_RUNS}`,
+    remaining(),
+  );
+  if (!Array.isArray(listing?.workflow_runs)) return reuseFailure("run-list-invalid");
+
+  const candidates = listing.workflow_runs
+    .filter(
+      (run) => run
+        && Number.isSafeInteger(run.id)
+        && run.id > 0
+        && run.id < runId
+        && run.event === "pull_request"
+        && run.head_sha === sourceHead
+        && run.path === ".github/workflows/ci.yml"
+        && run.status === "completed"
+        && run.conclusion === "success"
+        && run.repository?.full_name === repository
+        && run.head_repository?.full_name === repository
+        && runMatchesPullRequest(run, pull, mergedAtMs),
+    )
+    .sort((left, right) => right.id - left.id)
+    .slice(0, MAX_CANDIDATE_RUNS);
+
+  if (candidates.length === 0) return reuseFailure("no-successful-merge-ready");
+
+  for (const run of candidates) {
+    const jobs = fetchLatestRunJobs(api, repository, run.id, remaining);
+    if (jobs === null) return reuseFailure("run-jobs-invalid");
+    if (hasUniqueSuccessfulMergeReadyJob(jobs, run, sourceHead)) {
+      return {
+        reused: { runId: run.id, pullRequest: pull.number, sourceHead },
+        base: parent,
+        reason: `certified-pull-request-run:${run.id}`,
+        run,
+        jobs,
+      };
+    }
+  }
+  return reuseFailure("no-successful-merge-ready");
 }

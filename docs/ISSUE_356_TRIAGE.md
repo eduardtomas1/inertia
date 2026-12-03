@@ -42,7 +42,17 @@ resolved. PR #357 incorporates the bounded corrections below.
   an open performance observation, not a claimed latency fix. Only the new
   ARM64 fallback fixture permits 15s for its marker; x64 remains at 4s. Native
   admission stays at 3s, complete-Job Stop at 2s, and all exit, I/O, sibling and
-  ownership assertions remain unchanged.
+  ownership assertions remain unchanged. The fixture exceeded 15s once, in the
+  v0.0.90 release. Probes on fresh hosted runners narrowed the cause without
+  closing it. A direct first launch of Windows PowerShell took 3.6-3.9s on
+  ARM64 and 1.8-2.0s on x64, and later launches took 0.1-0.2s with or without
+  ComSpec ([run 47098290523](https://github.com/eduardtomas1/inertia/actions/runs/47098290523),
+  [run 47125665413](https://github.com/eduardtomas1/inertia/actions/runs/47125665413)).
+  Starting PowerShell once before the suite did not help: in the release shard
+  the helper-launched fixture still printed nothing within 4s
+  ([run 47101771990](https://github.com/eduardtomas1/inertia/actions/runs/47101771990)).
+  The rest of the wait is therefore in the managed helper or ConPTY path on
+  ARM64.
 
 The database permission and worktree permission witnesses require an
 unprivileged POSIX user. Their Windows cases remain covered by injected

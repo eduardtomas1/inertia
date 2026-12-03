@@ -308,7 +308,7 @@ describe("CI trigger, planner, and merge-ready wiring", () => {
 describe("Release and provider-drift workflow contracts", () => {
   it("keeps release build targets aligned with scripts/ci/platforms.json and non-cancellable publication", () => {
     expect(releaseWorkflow.concurrency?.["cancel-in-progress"]).toBe(false);
-    expect(releaseWorkflow.jobs.upload?.needs).toEqual(["release_identity", "build", "unit", "electron"]);
+    expect(releaseWorkflow.jobs.upload?.needs).toEqual(["release_identity", "evidence", "build", "unit", "electron"]);
 
     const buildMatrix = releaseWorkflow.jobs.build?.strategy?.matrix as {
       include: Array<{ platform: string; runner: string; arch: string; package_script: string; app_path: string }>;

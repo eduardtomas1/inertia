@@ -22,7 +22,6 @@ export const EVIDENCE_JOBS = Object.freeze({
 });
 
 const PRIMARY_PLATFORM_ARTIFACTS = Object.freeze(["linux-x64", "windows-x64", "macos-arm64"]);
-const SHARDED_ISOLATED_PREFIXES = Object.freeze(["windows-", "macos-arm64"]);
 const SHA = /^[0-9a-f]{40}$/u;
 
 function validReusedRun(reusedRun) {
@@ -33,9 +32,11 @@ function validReusedRun(reusedRun) {
 }
 
 function isolatedShards(platform) {
-  return SHARDED_ISOLATED_PREFIXES.some((prefix) => platform.artifact.startsWith(prefix))
-    ? ["1/2", "2/2"]
-    : [null];
+  const count = platform.isolated_shards;
+  if (!Number.isSafeInteger(count) || count < 1) {
+    throw new Error(`${platform.artifact} needs a positive isolated shard count.`);
+  }
+  return count === 1 ? [null] : Array.from({ length: count }, (_, index) => `${index + 1}/${count}`);
 }
 
 function phaseEntry(platform, phase, shard = null) {
@@ -47,6 +48,13 @@ function phaseEntry(platform, phase, shard = null) {
     check: `${platform.label} Electron (${shard ? `${phase} ${shard}` : phase})`,
     evidence_artifact: `${platform.artifact}-${phase}${shardSlug}`,
   };
+}
+
+export function electronEntries(platform) {
+  return [
+    phaseEntry(platform, "display-sensitive"),
+    ...isolatedShards(platform).map((shard) => phaseEntry(platform, "isolated", shard)),
+  ];
 }
 
 export function createEvidencePlan({
@@ -106,10 +114,7 @@ export function createEvidencePlan({
     ? selectedPlatforms
     : selectedPlatforms.filter(({ artifact }) => PRIMARY_PLATFORM_ARTIFACTS.includes(artifact));
 
-  const electronInclude = electronTargetPlatforms.flatMap((platform) => [
-    phaseEntry(platform, "display-sensitive"),
-    ...isolatedShards(platform).map((shard) => phaseEntry(platform, "isolated", shard)),
-  ]);
+  const electronInclude = electronTargetPlatforms.flatMap(electronEntries);
 
   const code = lane !== "main-reused" && tier !== "docs" && tier !== "gate_only";
 

@@ -202,6 +202,19 @@ describe("Browser horizontal scroll", () => {
     expect(result).toMatchObject({ state: { activity: { label: "Agent scrolled up" } } });
     expect(contents.sentInputs).toEqual([{ type: "mouseWheel", x: 640, y: 400, deltaX: 0, deltaY: 200 }]);
   });
+
+  it("holds the wheel until the page has presented a frame, so paint holding cannot drop it", async () => {
+    const { broker, contents } = await loadedBroker();
+    let present!: () => void;
+    pageTools.waitForAgentPagePresentedFrame.mockImplementationOnce(() => new Promise<undefined>((resolve) => { present = () => resolve(undefined); }));
+    const scrolled = broker.perform(runIdentity, { action: "scroll", deltaY: 300 });
+    await vi.waitFor(() => expect(pageTools.waitForAgentPagePresentedFrame).toHaveBeenCalledWith(contents));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(contents.sentInputs).toEqual([]);
+    present();
+    expect(detail(await scrolled)).toMatchObject({ scrolled: 300 });
+    expect(contents.sentInputs).toEqual([{ type: "mouseWheel", x: 640, y: 400, deltaX: 0, deltaY: -300 }]);
+  });
 });
 
 describe("Browser drag", () => {

@@ -79,6 +79,7 @@ test("opens a setting from the palette on its row", async () => {
   await expect(search).toBeFocused();
   await search.pressSequentially("theme");
   const theme = page.getByRole("group", { name: "Settings" }).getByRole("option", { name: /^Mode/u });
+  await expect(search).toHaveAttribute("aria-activedescendant", "palette-settings:appearance-mode");
   await expect(theme).toHaveAttribute("aria-selected", "true");
   if (process.platform === "win32") await theme.click();
   else await search.press("Enter");

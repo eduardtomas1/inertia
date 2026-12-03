@@ -6,6 +6,8 @@ export interface NativePlatform {
   artifact: string;
   arch: string;
   timeout_minutes: number;
+  isolated_shards: number;
+  isolated_workers: number;
   electron_timeout_minutes: number;
   release_platform?: string;
   release_package_script?: string;
@@ -75,6 +77,7 @@ export interface EvidencePlan extends GatePlan {
 export const PLATFORMS: readonly NativePlatform[];
 export const EVIDENCE_JOBS: Readonly<Record<string, string>>;
 
+export function electronEntries(platform: NativePlatform): ElectronMatrixEntry[];
 export function createEvidencePlan(options: EvidencePlanOptions): EvidencePlan;
 export function planForGate(plan: EvidencePlan): GatePlan;
 export function outputsForEvidencePlan(plan: EvidencePlan): string;

@@ -28,3 +28,24 @@ export function resolveCertifiedPullRequest(options: {
   git?: (args: string[]) => string | null;
   now?: () => number;
 }): Promise<CertifiedPullRequestResult>;
+
+export function githubApi(endpoint: string, timeoutMs?: number): unknown;
+export function lookupDeadline(now?: () => number): () => number;
+export function lookupFailureReason(error: unknown): string;
+export function fetchLatestRunJobs(
+  api: (endpoint: string, timeoutMs?: number) => unknown,
+  repository: string,
+  runId: number,
+  remaining: () => number,
+): Array<Record<string, unknown>> | null;
+export function certifiedPullRequestRun(options: {
+  head: string;
+  repository: string;
+  runId: number;
+  api: (endpoint: string, timeoutMs?: number) => unknown;
+  git: (args: string[]) => string | null;
+  remaining: () => number;
+}): CertifiedPullRequestResult & {
+  run?: { id: number; head_sha: string; [key: string]: unknown };
+  jobs?: Array<Record<string, unknown>>;
+};

@@ -226,7 +226,8 @@ describe("evidence plan tiers and lanes", () => {
       "macOS arm64 Electron (isolated 1/2)",
       "macOS arm64 Electron (isolated 2/2)",
       "macOS x64 Electron (display-sensitive)",
-      "macOS x64 Electron (isolated)",
+      "macOS x64 Electron (isolated 1/2)",
+      "macOS x64 Electron (isolated 2/2)",
     ]);
   });
 

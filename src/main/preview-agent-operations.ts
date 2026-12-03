@@ -19,7 +19,7 @@ import {
 import {
   agentPageEvidencePrivacy, agentPageInnerSize, agentPageInputRefusal, agentPageRefHasFocus,
   installAgentPagePrivacyGuard,
-  locateAgentPageRef, semanticPageSnapshot, setAgentPageInputGuard, showAgentPageCursor,
+  locateAgentPageRef, semanticPageSnapshot, setAgentPageInputGuard, showAgentPageCursor, waitForAgentPagePresentedFrame,
   type AgentPageEvidencePrivacy, type AgentPageNotInspected, type PreviewAgentTarget,
 } from "./preview-agent-page.js";
 import { sendAgentPageInput } from "./preview-agent-control.js";
@@ -771,6 +771,7 @@ export class PreviewAgentOperations<Session extends AgentOperationSession> {
     const deltaX = target.deltaX ?? 0;
     const deltaY = target.deltaY ?? 0;
     const view = agentViewportLayout(session.bounds, session.viewport).bounds;
+    await this.rendererOperation(contents, () => waitForAgentPagePresentedFrame(contents), { scope, phase: "page-paint" });
     await this.#sendInputAndWait(contents, () => {
       validate?.();
       scope.inputSent = true;

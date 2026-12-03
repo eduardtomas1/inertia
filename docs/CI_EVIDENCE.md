@@ -48,8 +48,8 @@ classify
         ├─► PR sentinels               (narrow renderer / provider / cad / os_packaging tiers)
         ├─► test (matrix)              (packaging, units/portable, fuses, guardian, smoke;
         │                               non-primary PR targets also run runtime-recovery E2E)
-        ├─► electron (matrix)          (display-sensitive + isolated projects;
-        │                               Windows & macOS arm64 split isolated into 1/2 and 2/2)
+        ├─► electron (matrix)          (display-sensitive + isolated projects; isolated shard
+        │                               and worker counts come from scripts/ci/platforms.json)
         ├─► windows-unit ×4            (duration-balanced LPT shards, single-worker)
         ├─► macos-arm64-unit ×2        (sharded macOS arm64 unit runs)
         └─► macos-x64-unit ×2          (sharded macOS x64 unit runs whenever macOS x64 is planned)
@@ -94,6 +94,49 @@ When reuse succeeds, `main` still runs `classify`, `gate`, and `merge-ready`
 while skipping redundant native matrices. Any missing PR, tree mismatch,
 ancestry failure, non-`main` PR on `sourceHead`, or API error falls back to the
 complete `native` plan with `--all-history` migration-lineage verification.
+
+## Release Test Evidence
+
+The release workflow builds, signs, smokes, benchmarks, and publishes every
+package itself. Its unit and Electron end-to-end checks are listed in
+`scripts/ci/release-evidence.mjs`, and each one names the CI job that runs the
+same command on the same runner. Before those checks start,
+`release-evidence.mjs` (in the `evidence` job, beside `quality`) looks for
+passing CI jobs on the exact release source tree:
+
+1. The certified pull-request run of the release commit, found with the same
+   proof as `main-reused` (single merged PR, identical tree, parent ancestry,
+   successful `merge-ready`).
+2. Completed `push` or nightly `schedule` runs of `ci.yml` on the exact
+   release commit on `main`.
+
+Runs older than seven days are ignored. A check is skipped only when every CI
+job it names completed successfully exactly once in one of those runs, at that
+run's head commit. Everything else, including every Windows ARM64 unit shard
+(CI runs only the portable subset there), runs in the release. A lookup
+failure never removes a check: whatever could not be proved runs in the
+release. The job summary lists each reused check with a link to the CI job
+that passed. A manual dispatch with `run_all_checks` turns reuse off. The
+planner runs from the trusted workflow commit, so a dispatch can rebuild a tag
+cut before the planner existed. Reuse also requires both workflows,
+`.github/actions`, the planner, `evidence-plan.mjs`, and `platforms.json` to be
+identical in the workflow commit and the release tree: the mapping is proved by
+the release tree's own tests, so a dispatch that rebuilds an older tag from a
+newer workflow runs every check.
+
+`tests/scripts/release-evidence.test.ts` keeps the mapping honest: each named
+CI job must exist, run on the same runner, and run the release command (Linux
+x64 CI runs the same suite under coverage) in a step whose condition depends
+only on the runner OS and the matrix entry and holds for that entry, and the
+release Electron test steps must equal CI's. Every job after the publisher
+checks its result explicitly, because an implicit `success()` would skip it
+whenever a planned-empty test job was skipped. The publisher accepts a skipped unit or Electron job
+only when the plan selected no checks of that kind.
+
+Reused verdicts come from CI runs that may restore the dependency cache. The
+release artifacts never do: every package is still built from a clean
+`npm ci`. This is the same trust that `main-reused` already gives a
+certified pull-request run.
 
 ## Cache Isolation
 

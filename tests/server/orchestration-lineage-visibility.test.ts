@@ -23,7 +23,7 @@ import { MascotStatusPublisher } from "../../src/server/runtime/mascot-status";
 import { ProviderTerminalResumeRegistry } from "../../src/server/provider/terminal-resume";
 import { isListedConversation } from "../../src/shared/conversation-listing";
 import type { MascotFeed } from "../../src/shared/mascot-feed";
-import { privateConnectRuntimeGrantsFromProjectIds } from "../../src/shared/private-connect/runtime-grants";
+import { normalizePrivateConnectRuntimeGrants } from "../support/private-connect-grants";
 import type { PrivateConnectRuntimeAuthorization } from "../../src/shared/private-connect/runtime-contract";
 import { createDelegationManagerFixture } from "../support/delegation-manager-fixture";
 import {
@@ -515,7 +515,7 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
       sessionId: "22222222-2222-4222-8222-222222222222",
       scopes: ["view", "prompt"],
       projectIds: [project.id],
-      grants: privateConnectRuntimeGrantsFromProjectIds([project.id]),
+      grants: normalizePrivateConnectRuntimeGrants([{ projectId: project.id, conversationIds: [], includeFutureConversations: false, legacyProjectWide: true }]),
       grantVersion: 1,
       expiresAt: "2030-01-01T00:00:00.000Z",
     };

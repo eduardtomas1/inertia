@@ -136,7 +136,7 @@ describe("subagent group row", () => {
     expect(elapsed).toHaveTextContent(/^20s$/u);
   });
 
-  it("stacks up to three provider avatars, first on top, and counts the rest in a disc", () => {
+  it("stacks up to three provider avatars in reading order, each over the one before, and counts the rest in a disc", () => {
     const traces = Array.from({ length: 5 }, (_, index) => taskTrace({
       id: `t${index}`,
       providerId: index === 0 ? "codex" : "claude",
@@ -150,8 +150,7 @@ describe("subagent group row", () => {
     expect(discs[0]!.querySelector("[data-provider-id]")).toHaveAttribute("data-provider-id", "codex");
     expect(discs[3]).toHaveClass("is-overflow");
     expect(discs[3]).toHaveTextContent(/^\+2$/u);
-    expect(declarationsFor(rules, ".subagent-group-avatars > :nth-child(1)").get("z-index")).toBe("3");
-    expect(declarationsFor(rules, ".subagent-group-avatars > :nth-child(3)").get("z-index")).toBe("1");
+    expect(rules.some((rule) => rule.selectors.some((selector) => selector.includes(".subagent-group-avatars")) && rule.declarations.has("z-index"))).toBe(false);
     expect(declarationsFor(rules, ".subagent-group-avatars > .subagent-avatar + .subagent-avatar").get("margin-left")).toBe("-6px");
     const avatar = declarationsFor(rules, ".subagent-avatar");
     expect(avatar.get("width")).toBe("var(--subagent-avatar-size)");

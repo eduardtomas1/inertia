@@ -67,18 +67,6 @@
   margin-left: -6px;
 }
 
-.subagent-group-avatars > :nth-child(1) {
-  z-index: 3;
-}
-
-.subagent-group-avatars > :nth-child(2) {
-  z-index: 2;
-}
-
-.subagent-group-avatars > :nth-child(3) {
-  z-index: 1;
-}
-
 .subagent-avatar.is-overflow {
   border-color: transparent;
   color: var(--text-muted);

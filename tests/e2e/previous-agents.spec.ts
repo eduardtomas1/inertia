@@ -285,13 +285,13 @@ test("a delegated child stays out of the sidebar and opens beside its parent wit
   const chat = page.locator(".workspace-chat-column").first();
   const nowLine = chat.locator('[data-subagent-now-line="work"]');
   const subagentBadge = parentRow(page).getByRole("img", { name: "1 subagent running" });
-  await expect(nowLine).toContainText(`Running · ${TASKS.a.title}`);
+  await expect(nowLine).toContainText(`Waiting · ${TASKS.a.title}`);
   await expect(nowLine.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
   await expect(chat.getByRole("button", { name: `Open agent for ${TASKS.a.title}, Running`, exact: true })).toBeVisible();
   await expect(chat.getByRole("button", { name: /^1 subagent, /u })).toHaveCount(0);
   await expect(subagentBadge).toHaveText("1");
   await capture(page, info, "previous-agents-running-now-line", async () => {
-    await expect(nowLine).toContainText(`Running · ${TASKS.a.title}`);
+    await expect(nowLine).toContainText(`Waiting · ${TASKS.a.title}`);
     await expect(subagentBadge).toBeVisible();
   });
 

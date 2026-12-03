@@ -61,7 +61,7 @@ describe("subagent lines at the end of the timeline", () => {
       finished(3, { title: "Check disks" }),
     ], { run });
     const line = workLine();
-    expect(line).toHaveTextContent(/^Running 2 subagents Check CPU model, Check memory/u);
+    expect(line).toHaveTextContent(/^Waiting on 2 subagents Check CPU model, Check memory/u);
     expect(line.querySelector(".subagent-now-elapsed")).toBeNull();
     fireEvent.click(within(line).getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(run).toHaveBeenCalledTimes(2));
@@ -75,7 +75,7 @@ describe("subagent lines at the end of the timeline", () => {
   it("names one running subagent with a timer", () => {
     lines([summary(1, { title: "Check CPU model" })]);
     const line = workLine();
-    expect(line.querySelector(".subagent-now-copy")).toHaveTextContent(/^Running · Check CPU model$/u);
+    expect(line.querySelector(".subagent-now-copy")).toHaveTextContent(/^Waiting · Check CPU model$/u);
     expect(line.querySelector(".subagent-now-elapsed")).not.toBeNull();
   });
 
@@ -117,14 +117,21 @@ describe("subagent lines at the end of the timeline", () => {
     ], { openAgent, parentWorking: true });
     const alert = screen.getByRole("alert");
     expect(alert).toHaveAttribute("data-subagent-now-line", "attention");
-    expect(alert).toHaveTextContent(/^Subagent waiting Check CPU model/u);
+    expect(alert).toHaveTextContent(/^Subagent needs input Check CPU model/u);
     fireEvent.click(within(alert).getByRole("button", { name: "Open question" }));
     expect(openAgent).toHaveBeenLastCalledWith(childId(1), "panel");
     expect(workLine()).toBeNull();
     view.unmount();
-    lines([summary(1, { title: "Check CPU model", needsAction: { kind: "approval", turnId: "turn-a" } })], { openAgent });
+    const approval = lines([summary(1, { title: "Check CPU model", needsAction: { kind: "approval", turnId: "turn-a" } })], { openAgent });
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Subagent needs approval Check CPU model/u);
     expect(within(screen.getByRole("alert")).getByRole("button", { name: "Open approval" })).toBeVisible();
     expect(workLine()).toHaveTextContent(/^Waiting · Check CPU model/u);
+    approval.unmount();
+    lines([
+      summary(1, { title: "Check CPU model", needsAction: { kind: "approval", turnId: "turn-a" } }),
+      summary(2, { title: "Check memory", needsAction: { kind: "question", turnId: "turn-q" } }),
+    ], { openAgent });
+    expect(screen.getByRole("alert")).toHaveTextContent(/^2 subagents need you Check CPU model, Check memory/u);
   });
 
   it("leaves the waiting line out while the parent itself waits on the user", () => {

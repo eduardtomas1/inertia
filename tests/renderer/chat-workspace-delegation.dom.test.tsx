@@ -181,7 +181,7 @@ describe("delegation in the chat transcript", () => {
       expect(found).not.toBeNull();
       return found!;
     });
-    expect(line).toHaveTextContent(/^Running · Grandchild task/u);
+    expect(line).toHaveTextContent(/^Waiting · Grandchild task/u);
     expect(line.closest(".composer-region")).toBeNull();
   });
 

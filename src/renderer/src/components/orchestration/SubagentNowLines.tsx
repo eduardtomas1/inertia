@@ -17,8 +17,14 @@ const STOP_REFUSAL = "Inertia could not stop the subagent.";
 
 function workTitle(running: readonly NowTask[]): string {
   const [only] = running;
-  if (running.length === 1 && only) return `${only.needsAction ? "Waiting" : "Running"} · ${only.title}`;
-  return `Running ${running.length} subagents`;
+  if (running.length === 1 && only) return `Waiting · ${only.title}`;
+  return `Waiting on ${running.length} subagents`;
+}
+
+function attentionTitle(waiting: readonly NowTask[]): string {
+  const approvals = waiting.filter(({ needsAction }) => needsAction?.kind === "approval").length;
+  const need = approvals === 0 ? "input" : approvals === waiting.length ? "approval" : "you";
+  return waiting.length === 1 ? `Subagent needs ${need}` : `${waiting.length} subagents need ${need}`;
 }
 
 function NowElapsed({ startedAt }: { startedAt: string }): React.JSX.Element | null {
@@ -86,7 +92,7 @@ export function SubagentNowLines({ parentWorking, parentAwaitingUser }: {
             {firstWaiting.needsAction?.kind === "approval" ? <ShieldQuestion size={14} /> : <MessageCircle size={14} />}
           </span>
           <span className="subagent-now-copy">
-            Subagent waiting
+            {attentionTitle(waiting)}
             {" "}
             <span className="subagent-now-detail">
               {waiting.map((task, index) => (

@@ -13,6 +13,7 @@ import type { SettingsProfilePanel, SettingsTarget } from "../lib/settingsTarget
 
 export interface MainWindowTargetActions {
   activateConversation: (conversation: Conversation) => void;
+  activateMainChat: (conversation: Conversation) => void;
   createConversation: (project: Project, location: NewConversationLocation) => void;
   openSettings: (target: SettingsTarget) => void;
   connectProvider: (providerId: ProviderId, method: ProviderAuthMethod) => void;
@@ -22,7 +23,7 @@ export interface MainWindowTargetActions {
   reportUnavailable: (message: string) => void;
 }
 
-export type MainWindowTargetAppActions = Omit<MainWindowTargetActions, "activateConversation" | "openUsageLimits"> & {
+export type MainWindowTargetAppActions = Omit<MainWindowTargetActions, "activateConversation" | "activateMainChat" | "openUsageLimits"> & {
   selectConversation: (conversation: Conversation) => void;
 };
 
@@ -47,6 +48,7 @@ export function performMainWindowTarget(
     case "conversation": {
       const conversation = snapshot.conversations.find(({ id }) => id === target.conversationId);
       if (!conversation) return actions.reportUnavailable("That chat is no longer available.");
+      if (target.asMainChat && conversation.archivedAt === null) return actions.activateMainChat(conversation);
       return actions.activateConversation(conversation);
     }
     case "new-chat": {
@@ -127,6 +129,7 @@ export function MainWindowTargets(props: {
   snapshot: AppSnapshot | null;
   detachedConversationIds: ReadonlySet<string>;
   activateConversation: (conversation: Conversation) => void;
+  activateMainChat: (conversation: Conversation) => void;
   actions: MainWindowTargetAppActions;
 }): null {
   const usageLimits = useUsageLimitsContext();
@@ -136,6 +139,7 @@ export function MainWindowTargets(props: {
       if (props.detachedConversationIds.has(conversation.id)) props.actions.selectConversation(conversation);
       else props.activateConversation(conversation);
     },
+    activateMainChat: props.activateMainChat,
     openUsageLimits: () => {
       if (usageLimits) usageLimits.open(null, "limits");
       else props.actions.reportUnavailable("Provider limits are unavailable.");

@@ -571,19 +571,23 @@ export const AppLayout = memo(function AppLayout({
       requestTimelineFocus({ conversationId, turnId });
     },
   });
-  const notificationActions = useStableActions({
-    activate: (thread: Conversation) => {
-      setDailyWorkOpen(false);
-      activateNotificationConversation(thread, {
-        selectConversation: (item) => openLineageAware(item, connection.snapshot, actions.selectConversation),
-        showWorkspace: () => setView("workspace"),
+  const activateThread = (thread: Conversation, asMainChat: boolean): void => {
+    setDailyWorkOpen(false);
+    activateNotificationConversation(thread, {
+      selectConversation: (item) => asMainChat
+        ? actions.selectConversation(item)
+        : openLineageAware(item, connection.snapshot, actions.selectConversation),
+      showWorkspace: () => setView("workspace"),
         closeSidebar: () => setSidebarOpen(false),
         closePalette: () => setPaletteOpen(false),
-        closeCommitDialog: () => setCommitDialogOpen(false),
-        closePullRequestDialog: () => setPullRequestDialogOpen(false),
-        closeProviderAuth: providerAuth.onClose,
-      });
-    },
+      closeCommitDialog: () => setCommitDialogOpen(false),
+      closePullRequestDialog: () => setPullRequestDialogOpen(false),
+      closeProviderAuth: providerAuth.onClose,
+    });
+  };
+  const notificationActions = useStableActions({
+    activate: (thread: Conversation) => activateThread(thread, false),
+    activateMainChat: (thread: Conversation) => activateThread(thread, true),
   });
   useEffect(() => {
     if (connection.status !== "online") return;
@@ -760,6 +764,7 @@ export const AppLayout = memo(function AppLayout({
           snapshot={connection.snapshot}
           detachedConversationIds={detachedConversationIds}
           activateConversation={notificationActions.activate}
+          activateMainChat={notificationActions.activateMainChat}
           actions={mainWindowTargetActions}
         />
         {settings.completionSound.enabled && <CompletionSounds snapshot={connection.snapshot} settings={settings.completionSound} />}

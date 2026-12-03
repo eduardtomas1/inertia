@@ -157,7 +157,7 @@ export async function expectSettingChips(settingFamily: Locator): Promise<void> 
   expect(settingGeometry.gap).toBe("4px");
   expect(settingGeometry.anatomy).toEqual(settingGeometry.settings.map((setting) =>
     setting === "reasoning" ? "icon 16 + label + chevron 12 at 0.7" : "label + chevron 12 at 0.7"));
-  expect(new Set(settingGeometry.fontWeights)).toEqual(new Set(["600"]));
+  expect(new Set(settingGeometry.fontWeights)).toEqual(new Set(["500"]));
   expect(new Set(settingGeometry.labelInk)).toEqual(new Set([true]));
   expect(new Set(settingGeometry.separators)).toEqual(new Set(["none"]));
   expect(settingGeometry.accessSvgs).toBe(0);

@@ -913,6 +913,10 @@ export function shouldFollowTimeline(scrollTop: number, clientHeight: number, sc
   return Math.max(0, scrollHeight - clientHeight - scrollTop) <= threshold;
 }
 
+export function scrollAnchorSettled(offset: number, target: number): boolean {
+  return Math.abs(offset - target) < 1;
+}
+
 interface TimelineSizeChangeAnchor {
   itemStart: number;
   itemSize: number;

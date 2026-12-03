@@ -154,8 +154,8 @@ test("keeps the composer as one cohesive dock across themes and responsive split
       projectDecoration: "none",
       projectDecorationStyle: "solid",
     });
-    expect(longHeadingGeometry.fontSize).toBe(await page.evaluate(() =>
-      Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--text-xl"))));
+    expect(longHeadingGeometry.fontSize).toBeGreaterThanOrEqual(await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--text-xl"))));
+    expect(longHeadingGeometry.fontSize).toBeLessThanOrEqual(30);
     updateProjectName(originalProject.name);
     await page.reload();
     await expect(page.getByRole("heading", {

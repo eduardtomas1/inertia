@@ -450,6 +450,24 @@ describe("model chooser active route", () => {
     expect(trigger).not.toHaveFocus();
   });
 
+  it("returns focus to the trigger when an outside click only focuses a non-interactive container", async () => {
+    const route = currentRoute();
+    render(
+      <>
+        <ModelChooser routes={[route]} selectedRoute={route} onSelect={() => undefined} />
+        <div tabIndex={-1} data-testid="outside-container">Header</div>
+      </>,
+    );
+    const trigger = screen.getByRole("button", { name: /Choose model/u });
+    fireEvent.click(trigger);
+    expect(screen.getByRole("grid", { name: "Model results" })).toBeInTheDocument();
+    const container = screen.getByTestId("outside-container");
+    fireEvent.pointerDown(container);
+    act(() => container.focus());
+    await act(async () => new Promise((resolve) => window.requestAnimationFrame(() => resolve(undefined))));
+    expect(trigger).toHaveFocus();
+  });
+
   it("windows a 750-route catalog without rebuilding every route key", async () => {
     let routeKeyReads = 0;
     const routes = Array.from({ length: 750 }, (_, index) =>

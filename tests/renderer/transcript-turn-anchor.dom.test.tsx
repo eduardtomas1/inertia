@@ -317,6 +317,48 @@ describe("accepted turn viewport anchoring", () => {
     expect(cancelled).not.toHaveBeenCalled();
   });
 
+  it("settles an accepted turn whose top sits on a half pixel the scroll cannot reach", async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    const settled = vi.fn();
+    const cancelled = vi.fn();
+    const { scrollElementRef, timelineElementRef } = renderTimeline(
+      settled,
+      cancelled,
+    );
+    const scroll = scrollElementRef.current!;
+    const acceptedTurn = timelineElementRef.current!
+      .querySelector<HTMLElement>('[data-turn-id="turn-2"]')!;
+    let scrollTop = 0;
+    Object.defineProperty(scroll, "scrollTop", {
+      configurable: true,
+      get: () => scrollTop,
+      set: (next: number) => {
+        scrollTop = Math.max(0, Math.round(next));
+      },
+    });
+    scroll.getBoundingClientRect = () => rect(0, 600);
+    acceptedTurn.getBoundingClientRect = () =>
+      rect(408.5 - scrollTop, 120);
+
+    await act(async () => {
+      let attempt = 0;
+      while (frames.length > 0 && attempt < 12) {
+        frames.shift()!(attempt * 16);
+        attempt += 1;
+      }
+    });
+
+    expect(Math.abs(acceptedTurn.getBoundingClientRect().top - 8)).toBe(0.5);
+    expect(settled).toHaveBeenCalledOnce();
+    expect(settled).toHaveBeenCalledWith("turn-2");
+    expect(cancelled).not.toHaveBeenCalled();
+  });
+
   it("releases a pending anchor when the reader deliberately scrolls", () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {

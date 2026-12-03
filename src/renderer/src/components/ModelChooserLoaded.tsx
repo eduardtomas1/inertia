@@ -81,6 +81,7 @@ const MODEL_CHOOSER_INITIAL_VIRTUAL_RECT = {
 };
 const MODEL_CHOOSER_ESTIMATED_ROW_SIZE = 54;
 const MODEL_CHOOSER_FALLBACK_RENDER_COUNT = 16;
+const INTERACTIVE_FOCUS_TARGET = ":is(button, input, textarea, select, summary, iframe, [href], [contenteditable]:not([contenteditable=\"false\"]), [tabindex]:not([tabindex=\"-1\"]))";
 
 export function nextModelChooserIndex(
   routes: readonly ComposerModelRoute[],
@@ -417,7 +418,8 @@ export function ModelChooser({
     restoreFocusWhenEnabledRef.current = restoreFocus;
     if (!restoreFocus) return;
     const handleFocusIn = (event: FocusEvent): void => {
-      if (event.target instanceof Node && anchorRef.current?.contains(event.target)) return;
+      if (!(event.target instanceof Element) || !event.target.matches(INTERACTIVE_FOCUS_TARGET)) return;
+      if (anchorRef.current?.contains(event.target)) return;
       restoreFocusWhenEnabledRef.current = false;
       stopWatchingFocus();
     };

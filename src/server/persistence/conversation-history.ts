@@ -177,7 +177,7 @@ export function conversationStoredBytes(database: Database.Database, conversatio
 }
 
 const JSON_SHORT_ESCAPES = /["\\\b\f\n\r\t]/g;
-const JSON_LONG_ESCAPES = /[\u0000-\u0007\u000b\u000e-\u001f\ud800-\udfff]/g;
+const JSON_LONG_ESCAPES = /[\u0000-\u0007\u000b\u000e-\u001f\ud800-\udfff]/gu;
 
 function matchCount(value: string, pattern: RegExp): number {
   return value.length - value.replace(pattern, "").length;

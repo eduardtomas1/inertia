@@ -332,10 +332,8 @@ test("keeps every composer utility popover inside both split panes", async (
 
   await app.resizeWindow(1_880, 720);
   await separator.focus();
-  await separator.press("Enter");
-  await separator.press("Shift+ArrowLeft");
-  await separator.press("Shift+ArrowLeft");
-  await expect(separator).toHaveAttribute("aria-valuenow", "40");
+  await separator.press("Home");
+  await expect(separator).toHaveAttribute("aria-valuenow", "30");
 
   const primaryMore = primary.getByRole("button", {
     name: "More composer options",
@@ -348,26 +346,26 @@ test("keeps every composer utility popover inside both split panes", async (
   const primaryRootSurface = primary.locator(".composer-more-popover");
   await expect(primaryRoot).toBeVisible();
   await expectContained(primaryRoot);
-  const primarySpeedItem = primaryRoot.getByRole("menuitem", {
-    name: /^Response speed\b/u,
+  const primaryModeItem = primaryRoot.getByRole("menuitem", {
+    name: /^Mode\b/u,
   });
-  await expect(primarySpeedItem).toBeEnabled();
-  await primarySpeedItem.focus();
-  await primarySpeedItem.press("ArrowRight");
-  const primarySpeedMenu = primary.getByRole("menu", {
-    name: "Response speed options",
+  await expect(primaryModeItem).toBeEnabled();
+  await primaryModeItem.focus();
+  await primaryModeItem.press("ArrowRight");
+  const primaryModeMenu = primary.getByRole("menu", {
+    name: "Mode options",
     exact: true,
   });
-  await expect(primarySpeedMenu).toBeVisible();
-  await expect(primarySpeedMenu.getByRole("menuitemradio").first()).toBeFocused();
+  await expect(primaryModeMenu).toBeVisible();
+  await expect(primaryModeMenu.getByRole("menuitemradio").first()).toBeFocused();
   await expectContained(primaryRootSurface);
-  await expectContained(primarySpeedMenu);
-  await capture(testInfo, "pr-221-popover-center-left-response-speed");
+  await expectContained(primaryModeMenu);
+  await capture(testInfo, "pr-221-popover-left-mode");
   await page.keyboard.press("Escape");
   await expect(primaryMore).toBeFocused();
   await separator.focus();
-  for (let step = 0; step < 4; step += 1) await separator.press("Shift+ArrowRight");
-  await expect(separator).toHaveAttribute("aria-valuenow", "60");
+  await separator.press("End");
+  await expect(separator).toHaveAttribute("aria-valuenow", "70");
 
   const secondaryMore = secondary.getByRole("button", {
     name: "More composer options",
@@ -378,24 +376,24 @@ test("keeps every composer utility popover inside both split panes", async (
     name: "More composer options",
   });
   const secondaryRootSurface = secondary.locator(".composer-more-popover");
-  const speedItem = secondaryRoot.getByRole("menuitem", {
-    name: /^Response speed\b/u,
+  const modeItem = secondaryRoot.getByRole("menuitem", {
+    name: /^Mode\b/u,
   });
-  await expect(speedItem).toBeVisible();
-  await speedItem.focus();
-  await speedItem.press("ArrowRight");
-  const speedMenu = secondary.getByRole("menu", {
-    name: "Response speed options",
+  await expect(modeItem).toBeVisible();
+  await modeItem.focus();
+  await modeItem.press("ArrowRight");
+  const modeMenu = secondary.getByRole("menu", {
+    name: "Mode options",
     exact: true,
   });
-  await expect(speedMenu).toBeVisible();
-  await expect(speedMenu.getByRole("menuitemradio").first()).toBeFocused();
+  await expect(modeMenu).toBeVisible();
+  await expect(modeMenu.getByRole("menuitemradio").first()).toBeFocused();
   await expectContained(secondaryRootSurface);
-  await expectContained(speedMenu);
+  await expectContained(modeMenu);
   await app.resizeWindow(1_840, 680);
   await expectContained(secondaryRootSurface);
-  await expectContained(speedMenu);
-  await capture(testInfo, "pr-221-popover-center-right-response-speed");
+  await expectContained(modeMenu);
+  await capture(testInfo, "pr-221-popover-right-mode");
   await page.keyboard.press("Escape");
   await expect(secondaryMore).toBeFocused();
 

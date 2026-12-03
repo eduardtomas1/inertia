@@ -101,10 +101,6 @@
   padding: 24px 24px 48px;
   overflow-y: auto;
   scroll-padding-block: 24px;
-  mask-image: linear-gradient(to bottom, var(--topbar-scroll-fade-stops)), linear-gradient(#000, #000);
-  mask-position: 0 0, right;
-  mask-size: 100% 100%, var(--scrollbar-size) 100%;
-  mask-repeat: no-repeat;
 }
 
 .settings-page-title {

@@ -174,7 +174,8 @@
 
 .activity-thread-project-meta {
   min-width: 0;
-  flex: 0 1 auto;
+  max-width: calc(100% - 24px);
+  flex: 0 0 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

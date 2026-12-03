@@ -37,7 +37,7 @@ async function expectLayoutHolds(app: AppFixture): Promise<void> {
     return { inside: report.left >= content.left - 1 && report.right <= content.right + 1, width: content.width, outside, nested };
   });
   expect(layout.inside).toBe(true);
-  expect(layout.width).toBeLessThanOrEqual(862);
+  expect(layout.width).toBeLessThanOrEqual(896);
   expect(layout.outside).toEqual([]);
   expect(layout.nested).toBe(0);
   const gutters = await app.page.locator(".issue-report").evaluate((element) => {

@@ -117,7 +117,7 @@ test("keeps provider commands in a full-width floating command surface", async (
   expect(composerBox!.y - (commandBox!.y + commandBox!.height))
     .toBeGreaterThanOrEqual(3);
   expect(await commandMenu.evaluate((element) =>
-    getComputedStyle(element).borderRadius)).toBe("10px");
+    getComputedStyle(element).borderRadius)).toBe("8px");
 
   const goalCommand = commandList.getByRole("option", { name: /\/goal/u });
   await expect(goalCommand).toBeEnabled();

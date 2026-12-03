@@ -276,7 +276,7 @@ describe("settings shell rules", () => {
     expect(navigation).toContain("background: var(--surface);");
     expect(rule(settings, ".settings-navigation nav button.is-active")).toContain("background: var(--sidebar-row-selected);");
     expect(rule(settings, ".settings-content")).toContain("scroll-padding-block: 24px;");
-    expect(rule(settings, ".settings-content")).toContain("mask-image: linear-gradient(to bottom, var(--topbar-scroll-fade-stops)), linear-gradient(#000, #000);");
+    expect(rule(settings, ".settings-content")).not.toContain("mask");
     expect(source(styles)).not.toMatch(/\n\s*\.settings-card\s*\{/u);
   });
 

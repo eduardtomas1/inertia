@@ -20,7 +20,7 @@ export interface SmoothRevealStep {
   done: boolean;
 }
 
-let smoothStreamingEnabled = import.meta.env.MODE !== "test";
+let smoothStreamingEnabled = true;
 
 export function setSmoothStreamingEnabled(enabled: boolean): void {
   smoothStreamingEnabled = enabled;

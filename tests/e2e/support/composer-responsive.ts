@@ -514,7 +514,7 @@ async function inspectComposerAnatomy(dock: Locator): Promise<{
   rows: number;
   toolbarRowHeight: number;
   toolbarPaddingBottom: string;
-  textareaMinHeight: string;
+  textareaMinHeight: number;
   rightCluster: string[];
   rightGaps: number[];
   iconButtons: number[];
@@ -552,7 +552,7 @@ async function inspectComposerAnatomy(dock: Locator): Promise<{
       rows: [...element.children].filter((child) => shown(child) && !child.matches(".composer-surface, .composer-ultra-glow")).length,
       toolbarRowHeight: Number.parseFloat(getComputedStyle(toolbar).gridTemplateRows),
       toolbarPaddingBottom: getComputedStyle(toolbar).paddingBottom,
-      textareaMinHeight: getComputedStyle(textarea).minHeight,
+      textareaMinHeight: Math.round(Number.parseFloat(getComputedStyle(textarea).minHeight) * 10) / 10,
       rightCluster: [
         ...cluster.map((child) => child.matches(".composer-actions")
           ? "usage"
@@ -606,7 +606,7 @@ export async function expectRestingComposerAnatomy(dock: Locator, branch: string
     rows: 2,
     toolbarRowHeight: 40,
     toolbarPaddingBottom: "12px",
-    textareaMinHeight: "46.4px",
+    textareaMinHeight: 46.4,
     rightCluster: ["usage", "tools", "attach", "send"],
     rightGaps: [4, 4, 4],
     iconButtons: [28, 28, 28],

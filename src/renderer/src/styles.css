@@ -152,7 +152,7 @@
   --settled-footer-spacing: 8px;
   --settled-artifact-spacing: 2px;
   --turn-spacing: 36px;
-  --ledger-row: max(24px, calc(var(--ui-control-height) - 8px));
+  --ledger-row: max(26px, calc(var(--ui-control-height) - 6px));
   --message-surface: color-mix(in srgb, var(--text) 8%, var(--bg));
   --answer-ink: color-mix(in srgb, var(--text) 90%, var(--bg));
   --transcript-rule: color-mix(in srgb, var(--text) 8%, transparent);
@@ -8103,7 +8103,7 @@ html.is-resizing-horizontal * { cursor: row-resize !important; user-select: none
   --settled-artifact-spacing: 1px;
   --markdown-paragraph-spacing: 0.62em;
   --turn-spacing: 28px;
-  --ledger-row: max(22px, calc(var(--ui-control-height) - 8px));
+  --ledger-row: max(26px, calc(var(--ui-control-height) - 8px));
 }
 
 .chat-workspace.response-density-comfortable {

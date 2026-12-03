@@ -5,6 +5,8 @@ import { parse } from "yaml";
 import { createEvidencePlan, PLATFORMS } from "../../scripts/ci/evidence-plan.mjs";
 import {
   collectEvidence,
+  EVIDENCE_CONTRACT_PATHS,
+  evidenceContractDifferences,
   MAX_EVIDENCE_AGE_MS,
   planReleaseChecks,
   RELEASE_ELECTRON_CHECKS,
@@ -432,5 +434,33 @@ describe("collectEvidence", () => {
     });
     expect(sources).toEqual([]);
     expect(notes).toEqual(["release-identity-invalid"]);
+  });
+});
+
+describe("evidenceContractDifferences", () => {
+  const blobs = (overrides: Record<string, string | null> = {}) => (args: string[]) => {
+    const spec = args.at(-1)!;
+    if (spec in overrides) return overrides[spec] ?? null;
+    const path = spec.slice(spec.indexOf(":") + 1);
+    return `${String(EVIDENCE_CONTRACT_PATHS.indexOf(path) + 1).repeat(40).slice(0, 40)}\n`;
+  };
+
+  it("allows reuse only when the planner, both workflows, actions and platform data equal the release tree's", () => {
+    expect(evidenceContractDifferences({ releaseSha, git: blobs() })).toEqual([]);
+    expect(evidenceContractDifferences({
+      releaseSha,
+      git: blobs({ [`${releaseSha}:.github/workflows/ci.yml`]: `${"f".repeat(40)}\n` }),
+    })).toEqual([".github/workflows/ci.yml"]);
+  });
+
+  it("refuses reuse for a release tree from before the planner existed", () => {
+    expect(evidenceContractDifferences({
+      releaseSha,
+      git: blobs({ [`${releaseSha}:scripts/ci/release-evidence.mjs`]: null }),
+    })).toEqual(["scripts/ci/release-evidence.mjs"]);
+  });
+
+  it("compares real blobs in this checkout", () => {
+    expect(evidenceContractDifferences({ releaseSha: "HEAD" })).toEqual([]);
   });
 });

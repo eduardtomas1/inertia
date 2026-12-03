@@ -42,6 +42,13 @@ export interface ReleaseCheckPlan {
 }
 
 export const MAX_EVIDENCE_AGE_MS: number;
+export const EVIDENCE_CONTRACT_PATHS: readonly string[];
+
+export function evidenceContractDifferences(options: {
+  releaseSha: string;
+  plannerRef?: string;
+  git?: (args: string[]) => string | null;
+}): string[];
 export const RELEASE_UNIT_CHECKS: readonly ReleaseUnitCheck[];
 export const RELEASE_ELECTRON_CHECKS: readonly ReleaseElectronCheck[];
 

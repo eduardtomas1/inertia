@@ -13,6 +13,14 @@ import {
 const SHA = /^[0-9a-f]{40}$/u;
 const MAX_DIRECT_RUNS = 20;
 export const MAX_EVIDENCE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+export const EVIDENCE_CONTRACT_PATHS = Object.freeze([
+  ".github/workflows/ci.yml",
+  ".github/workflows/release-platforms.yml",
+  ".github/actions",
+  "scripts/ci/release-evidence.mjs",
+  "scripts/ci/evidence-plan.mjs",
+  "scripts/ci/platforms.json",
+]);
 
 function platform(artifact) {
   const found = PLATFORMS.find((candidate) => candidate.artifact === artifact);
@@ -200,6 +208,14 @@ export function collectEvidence({
   return { sources, notes };
 }
 
+export function evidenceContractDifferences({ releaseSha, plannerRef = "HEAD", git = boundedGit }) {
+  return EVIDENCE_CONTRACT_PATHS.filter((path) => {
+    const planner = git(["rev-parse", "--verify", "--quiet", `${plannerRef}:${path}`])?.trim();
+    const released = git(["rev-parse", "--verify", "--quiet", `${releaseSha}:${path}`])?.trim();
+    return !SHA.test(planner ?? "") || planner !== released;
+  });
+}
+
 export function releaseEvidenceOutputs(plan) {
   return [
     `unit_matrix=${JSON.stringify(plan.unit)}`,
@@ -238,14 +254,16 @@ async function main() {
   if (!SHA.test(releaseSha) || boundedGit(["rev-parse", "--verify", `${releaseSha}^{commit}`])?.trim() !== releaseSha) {
     throw new Error("The frozen release commit is not available in this checkout.");
   }
-  const runAll = process.env.RELEASE_RUN_ALL_CHECKS === "true";
-  const { sources, notes } = runAll
+  const differences = evidenceContractDifferences({ releaseSha });
+  const { sources, notes } = process.env.RELEASE_RUN_ALL_CHECKS === "true"
     ? { sources: [], notes: ["reuse-disabled-by-dispatch-input"] }
-    : collectEvidence({
-      releaseSha,
-      repository: process.env.GITHUB_REPOSITORY,
-      runId: Number(process.env.GITHUB_RUN_ID),
-    });
+    : differences.length > 0
+      ? { sources: [], notes: differences.map((path) => `evidence-contract-differs:${path}`) }
+      : collectEvidence({
+        releaseSha,
+        repository: process.env.GITHUB_REPOSITORY,
+        runId: Number(process.env.GITHUB_RUN_ID),
+      });
   const plan = planReleaseChecks(sources);
   if (process.env.GITHUB_OUTPUT) {
     await appendFile(process.env.GITHUB_OUTPUT, releaseEvidenceOutputs(plan), "utf8");

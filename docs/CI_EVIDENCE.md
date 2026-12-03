@@ -118,7 +118,11 @@ failure never removes a check: whatever could not be proved runs in the
 release. The job summary lists each reused check with a link to the CI job
 that passed. A manual dispatch with `run_all_checks` turns reuse off. The
 planner runs from the trusted workflow commit, so a dispatch can rebuild a tag
-cut before the planner existed.
+cut before the planner existed. Reuse also requires both workflows,
+`.github/actions`, the planner, `evidence-plan.mjs`, and `platforms.json` to be
+identical in the workflow commit and the release tree: the mapping is proved by
+the release tree's own tests, so a dispatch that rebuilds an older tag from a
+newer workflow runs every check.
 
 `tests/scripts/release-evidence.test.ts` keeps the mapping honest: each named
 CI job must exist, run on the same runner, and run the release command (Linux

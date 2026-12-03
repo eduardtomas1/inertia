@@ -1,4 +1,4 @@
-import { Bot } from "lucide-react";
+import { Users } from "lucide-react";
 import { TooltipText } from "../TooltipText";
 import "./SidebarSubagentBadge.css";
 
@@ -11,7 +11,7 @@ export function SidebarSubagentBadge({ count }: { count: number }): React.JSX.El
   const label = subagentsRunningLabel(count);
   return (
     <TooltipText className="sidebar-subagent-badge" role="img" aria-label={label} tooltip={label}>
-      <Bot size={14} aria-hidden="true" />
+      <Users size={14} aria-hidden="true" />
       {count}
     </TooltipText>
   );

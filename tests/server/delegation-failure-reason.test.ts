@@ -68,6 +68,19 @@ describe("delegated task failure reason", () => {
     } finally { fixture.close(); }
   });
 
+  it("keeps the classified failure kind after the provider's own words", async () => {
+    const fixture = await createDelegationFixture();
+    try {
+      const source = fixture.queue(fixture.parentId, "Delegate");
+      const { task, childId, childTurn } = fixture.delegate(source, { title: "Limited" });
+      await fixture.finish(source);
+      await fixture.finish(childTurn, { status: "failed", failure: { reason: "codex-error", message: "Turn failed.", technicalDetail: "" } });
+      fixture.database.prepare("INSERT INTO turn_failure_kinds (turn_id, failure_kind) VALUES (?, 'rate-limited')").run(childTurn.id);
+      fixture.delegation.onChildChanged(childId);
+      expect(fixture.delegation.get(task.taskId)!.result!.failureSummary).toBe("Turn failed.\n\nFailure kind: rate-limited.");
+    } finally { fixture.close(); }
+  });
+
   it("neutralizes harness markup, drops the failure envelope and bounds the summary", () => {
     const text = delegatedFailureText("Codex rejected a protocol request.", [
       "Reason: codex-error", "Phase: running", "Exit code: 1", "Signal: not reported", "Terminal event: not received",

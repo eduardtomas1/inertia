@@ -256,7 +256,7 @@ export class DelegationReads {
       .get(turn.id) as { failure_kind: string } | undefined)?.failure_kind ?? null : null;
     return { turnId: turn.id, runId: turn.run_id, status: turn.status as DelegatedTaskResultStatus,
       messageId: turn.terminal_assistant_message_id,
-      failureSummary: turn.status === "failed" ? this.reportedFailure(turn) ?? failureSummary(turn, failureKind) : null };
+      failureSummary: turn.status === "failed" ? withFailureKind(this.reportedFailure(turn), failureKind) ?? failureSummary(turn, failureKind) : null };
   }
 
   private reportedFailure(turn: DelegationTurnRow): string | null {
@@ -493,6 +493,12 @@ export class DelegationReads {
       WHERE plan.conversation_id = ? AND plan.failed_turn_id = ? AND plan.state IN ('waiting','dispatching')`)
       .get(conversationId, latest.id) !== undefined;
   }
+}
+
+function withFailureKind(reported: string | null, failureKind: string | null): string | null {
+  if (!reported || !failureKind) return reported;
+  const suffix = `\n\nFailure kind: ${failureKind}.`;
+  return `${reported.slice(0, MAX_DELEGATED_FAILURE_SUMMARY_CHARS - suffix.length).replace(/[\uD800-\uDBFF]$/u, "")}${suffix}`;
 }
 
 function failureSummary(turn: DelegationTurnRow, failureKind: string | null): string | null {

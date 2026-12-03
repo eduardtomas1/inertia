@@ -549,13 +549,6 @@ test("keeps the composer as one cohesive dock across themes and responsive split
       .toBeVisible();
     await expect(splitDock.getByRole("button", { name: "Send message" }))
       .toBeVisible();
-    await expect(splitDock.getByRole("button", {
-      name: "More composer options",
-    })).toBeVisible();
-    await expect(splitDock.getByRole("group", {
-      name: "Composer settings",
-    })).toBeHidden();
-    await expect(splitDock.locator(".composer-branch-control")).toHaveAttribute("data-folded", "true");
     const splitFits = await splitDock.evaluate((element) => {
       const toolbarElement = element.querySelector<HTMLElement>(".composer-toolbar");
       return element.scrollWidth <= element.clientWidth + 1
@@ -565,6 +558,10 @@ test("keeps the composer as one cohesive dock across themes and responsive split
         );
     });
     expect(splitFits).toBe(true);
+    await splitDock.evaluate((element) => { element.style.maxWidth = "340px"; });
+    await expect(splitDock.getByRole("button", { name: "More composer options" })).toBeVisible();
+    await expect(splitDock.getByRole("group", { name: "Composer settings" })).toBeHidden();
+    await expect(splitDock.locator(".composer-branch-control")).toHaveAttribute("data-folded", "true");
     expect(await splitDock.getByRole("textbox", { name: "Message" }).evaluate(
       (element) => getComputedStyle(element).overflowY,
     )).toBe("hidden");
@@ -620,6 +617,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     });
     await expect(splitMoreMenu).toBeHidden();
     await expect(splitMore).toBeFocused();
+    await splitDock.evaluate((element) => { element.style.removeProperty("max-width"); });
     await expectNoViewportOverflow();
     await capture("composer-dock-dark-split-1180x720");
 

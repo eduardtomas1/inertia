@@ -122,4 +122,56 @@ describe("command incidents", () => {
     expect(sink).toHaveBeenCalledTimes(2);
     expect(sink.mock.calls[1]![0]).toEqual({ code: "git.command-failed", outcome: "unknown", context: { projectId } });
   });
+
+  it("reports each delegated child's turn failure on its own once the command that started them has settled", async () => {
+    const sink = vi.fn<(observation: IncidentObservation) => unknown>();
+    const incidents = new CommandIncidents(sink, generation);
+    const conversationId = randomUUID();
+    const send = command("message.send", { conversationId, content: "Delegate", attachments: [] });
+    let releaseChildren!: () => void;
+    const childrenSettle = new Promise<void>((resolve) => { releaseChildren = resolve; });
+    const [firstChild, secondChild] = [randomUUID(), randomUUID()];
+    let nested: unknown;
+    let children!: Promise<void>;
+    await incidents.run(send, async () => {
+      await Promise.resolve();
+      children = childrenSettle.then(() => {
+        for (const turnId of [firstChild, secondChild]) {
+          incidents.report({ code: "turn.failed", outcome: "failed", correlationId: turnId,
+            context: { conversationId: randomUUID(), turnId } });
+        }
+        const wake = command("message.send", { conversationId, content: "Wake", attachments: [] });
+        nested = incidents.run(wake, () => incidents.observe(requestError(wake)));
+      });
+    });
+    await Promise.resolve();
+    releaseChildren();
+    await children;
+    expect(sink).toHaveBeenCalledTimes(3);
+    expect(sink.mock.calls.slice(0, 2).map(([observation]) => observation)).toEqual([
+      expect.objectContaining({ code: "turn.failed", correlationId: firstChild, context: expect.objectContaining({ turnId: firstChild }) }),
+      expect.objectContaining({ code: "turn.failed", correlationId: secondChild, context: expect.objectContaining({ turnId: secondChild }) }),
+    ]);
+    expect(sink.mock.calls.slice(0, 2).every(([observation]) => observation.context?.requestId === undefined)).toBe(true);
+    expect(sink.mock.calls[2]![0]).toMatchObject({ code: "command.failed", context: { commandType: "message.send" } });
+    expect((nested as { diagnosticId?: string }).diagnosticId).toBe(sink.mock.calls[2]![0].id);
+  });
+
+  it("joins only the first failed turn to a command in flight and reports another turn's failure on its own", async () => {
+    const sink = vi.fn<(observation: IncidentObservation) => unknown>();
+    const incidents = new CommandIncidents(sink, generation);
+    const send = command("message.send", { conversationId: randomUUID(), content: "Run", attachments: [] });
+    const [own, other] = [randomUUID(), randomUUID()];
+    const result = await incidents.run(send, async () => {
+      await Promise.resolve();
+      incidents.report({ code: "turn.failed", outcome: "failed", correlationId: own, context: { turnId: own } });
+      incidents.report({ code: "turn.failed", outcome: "failed", correlationId: own, context: { turnId: own } });
+      incidents.report({ code: "turn.failed", outcome: "failed", correlationId: other, context: { turnId: other } });
+      return incidents.observe(requestError(send));
+    });
+    expect(sink).toHaveBeenCalledTimes(2);
+    expect(sink.mock.calls[0]![0]).toMatchObject({ correlationId: send.requestId, context: { turnId: own, requestId: send.requestId } });
+    expect(sink.mock.calls[1]![0]).toEqual({ code: "turn.failed", outcome: "failed", correlationId: other, context: { turnId: other } });
+    expect(result).toMatchObject({ diagnosticId: sink.mock.calls[0]![0].id });
+  });
 });

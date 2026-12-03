@@ -20,6 +20,8 @@ interface Operation {
   reported: boolean;
   plain: boolean;
   metadata: DiagnosticMetadata;
+  settled: boolean;
+  turnId?: string;
 }
 
 /**
@@ -56,6 +58,11 @@ export function stableCommandIncidentId(
     + `-${digest.slice(20, 32)}`;
 }
 
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return value !== null && (typeof value === "object" || typeof value === "function")
+    && typeof (value as { then?: unknown }).then === "function";
+}
+
 /** Scoped to the original validated request; no mutable UI selection or payload is retained. */
 export class CommandIncidents {
   private readonly operations = new AsyncLocalStorage<Operation>();
@@ -66,12 +73,14 @@ export class CommandIncidents {
   ) {}
 
   readonly report = (observation: IncidentObservation): unknown => {
-    const operation = this.operations.getStore();
+    const operation = this.current();
     // A terminal failure can also propagate as request.error. Preserve one
     // incident, with the turn's authoritative context and its original request.
     if (operation && observation.context?.turnId && observation.outcome === "failed") {
+      if (operation.turnId !== undefined && operation.turnId !== observation.context.turnId) return this.sink(observation);
       if (operation.reported) return operation.incidentId;
       operation.reported = true;
+      operation.turnId = observation.context.turnId;
       operation.incidentId = observation.id ?? operation.incidentId;
       return this.sink({ ...observation, id: operation.incidentId,
         correlationId: operation.requestId,
@@ -109,10 +118,15 @@ export class CommandIncidents {
     };
   }
 
+  private current(): Operation | undefined {
+    const operation = this.operations.getStore();
+    return operation && !operation.settled ? operation : undefined;
+  }
+
   run<T>(command: ClientCommand, execute: () => T): T {
     // A command dispatched while another is being observed belongs to that
     // outer operation: one user-visible failure, one incident.
-    if (this.operations.getStore()) return execute();
+    if (this.current()) return execute();
     // The request id is kept for correlation but excluded from the incident
     // identity, so repeats of one failing operation aggregate.
     const context: DiagnosticContext = { requestId: command.requestId };
@@ -128,10 +142,23 @@ export class CommandIncidents {
     }
     const code = command.type.startsWith("git.") ? "git.command-failed"
       : command.type.startsWith("terminal.") ? "terminal.command-failed" : "command.failed";
-    return this.operations.run({ requestId: command.requestId, context, code,
+    const operation: Operation = { requestId: command.requestId, context, code,
       incidentId: stableCommandIncidentId(this.generation, code, command.type, context),
-      reported: false, plain: false, metadata: {},
-    }, execute);
+      reported: false, plain: false, metadata: {}, settled: false,
+    };
+    const settle = (): void => { operation.settled = true; };
+    return this.operations.run(operation, () => {
+      let result: T;
+      try {
+        result = execute();
+      } catch (error) {
+        settle();
+        throw error;
+      }
+      if (isPromiseLike(result)) Promise.resolve(result).then(settle, settle);
+      else settle();
+      return result;
+    });
   }
 
   /** Records what the failure itself established (a Git exit status) for the incident. */

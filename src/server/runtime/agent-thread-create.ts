@@ -272,6 +272,7 @@ export async function createManagedConversation(
   operationId: string,
   signal: AbortSignal,
   delegated?: DelegateTaskInput,
+  sourceToolItemId?: string,
 ): Promise<ProviderHostToolResult> {
   const input = parseCreateArgs(args);
   const current = assertAgentThreadSource(dependencies.store, source);
@@ -344,13 +345,15 @@ export async function createManagedConversation(
       ...(senderInstructions.length > 0 ? { internalInstructions: senderInstructions } : {}),
     });
     recordQueuedManagedTurn(dependencies.store, dependencies.turns, operationId, queued.turn, dependencies.now());
+    const sourceActivityId = delegated && sourceToolItemId
+      ? dependencies.turns.providerItemActivityId(current.id, source.turn.id, sourceToolItemId) : null;
     const taskId = delegated ? await requireDelegation(dependencies).create({ operationId, kind: "original", originalTaskId: null,
       parentConversationId: current.id, sourceTurnId: source.turn.id, sourceRunId: source.turn.runId, childConversationId: child.id,
       firstChildTurnId: queued.turn.id, firstChildRunId: queued.turn.runId, title: input.title, role: delegated.role ?? null,
       route: { providerId: child.providerId, harnessId: child.modelSelection.harnessId, modelId: child.modelSelection.modelId,
         reasoningEffort: child.modelSelection.reasoningEffort || null },
       accessMode: child.accessMode, interactionMode: child.interactionMode, workspace: resolved.workspaceKind,
-      completionWake: delegateWake(delegated) }).then(({ taskId: created }) => created, (error: unknown) => {
+      completionWake: delegateWake(delegated), ...(sourceActivityId ? { sourceActivityId } : {}) }).then(({ taskId: created }) => created, (error: unknown) => {
       dependencies.turns.failBeforeStart(child.id, "The delegated task could not be recorded.");
       throw error;
     }) : null;

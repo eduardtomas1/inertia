@@ -19,7 +19,10 @@ export const CLAUDE_SECRET_MCP_TIMEOUT_MS = SECRET_REQUEST_WAIT_MS_BY_PROVIDER.c
 interface McpRequestExtra {
   requestId?: unknown;
   signal?: unknown;
+  _meta?: unknown;
 }
+
+const CLAUDE_TOOL_USE_ID_META = "claudecode/toolUseId";
 
 export interface ClaudeHostTools {
   config: McpSdkServerConfigWithInstance;
@@ -36,6 +39,14 @@ function requestIdentity(extra: unknown): string {
     ? `${typeof value.requestId}:${String(value.requestId)}`
     : "missing";
   return `claude-mcp:${id}`;
+}
+
+function requestToolUseId(extra: unknown): string | undefined {
+  const meta = extra !== null && typeof extra === "object" ? (extra as McpRequestExtra)._meta : undefined;
+  const value = meta !== null && typeof meta === "object"
+    ? (meta as Record<string, unknown>)[CLAUDE_TOOL_USE_ID_META]
+    : undefined;
+  return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
 function requestSignal(extra: unknown): AbortSignal | undefined {
@@ -76,11 +87,13 @@ export function createClaudeHostTools(
         },
       },
       async (args, extra) => {
+        const toolUseId = requestToolUseId(extra);
         const result = await runtime.invoke({
           callId: requestIdentity(extra),
           tool: definition.name,
           arguments: args,
           signal: requestSignal(extra),
+          ...(toolUseId ? { providerItemId: toolUseId } : {}),
         });
         return {
           content: [

@@ -89,6 +89,7 @@ export interface ProviderHostToolInvocation {
   tool: string;
   arguments: unknown;
   signal?: AbortSignal;
+  providerItemId?: string;
 }
 
 function boundedUtf8(value: string, maximumBytes: number): string {
@@ -231,6 +232,8 @@ export class ProviderHostToolRuntime {
       providerThreadId,
       providerTurnId,
       toolCallId: input.callId,
+      ...(input.providerItemId !== undefined && validIdentity(input.providerItemId, 512)
+        ? { providerItemId: input.providerItemId } : {}),
       tool: input.tool,
       arguments: input.arguments,
       signal: controller.signal,

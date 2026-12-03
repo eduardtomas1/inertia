@@ -410,6 +410,46 @@ describe("model chooser active route", () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
+  it("leaves focus where the user moved it before the trigger re-enables", async () => {
+    const route = currentRoute();
+    const acknowledgement = deferred();
+
+    function PendingSelectionChooser() {
+      const [disabled, setDisabled] = useState(false);
+      return (
+        <>
+          <ModelChooser
+            routes={[route]}
+            selectedRoute={route}
+            disabled={disabled}
+            onSelect={() => {
+              setDisabled(true);
+              void acknowledgement.promise.then(() => setDisabled(false));
+            }}
+          />
+          <input aria-label="Search commands" />
+        </>
+      );
+    }
+
+    render(<PendingSelectionChooser />);
+    const trigger = screen.getByRole("button", { name: /Choose model/u });
+    fireEvent.click(trigger);
+    const result = screen.getByRole("grid", { name: "Model results" })
+      .querySelector(".model-chooser-row-option");
+    if (!result) throw new Error("Expected a model result action.");
+    fireEvent.click(result);
+    const elsewhere = screen.getByRole("textbox", { name: "Search commands" });
+    act(() => elsewhere.focus());
+
+    await act(async () => acknowledgement.resolve());
+
+    await waitFor(() => expect(trigger).toBeEnabled());
+    await act(async () => new Promise((resolve) => window.requestAnimationFrame(() => resolve(undefined))));
+    expect(elsewhere).toHaveFocus();
+    expect(trigger).not.toHaveFocus();
+  });
+
   it("windows a 750-route catalog without rebuilding every route key", async () => {
     let routeKeyReads = 0;
     const routes = Array.from({ length: 750 }, (_, index) =>

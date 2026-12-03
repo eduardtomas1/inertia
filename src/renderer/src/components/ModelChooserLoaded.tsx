@@ -399,8 +399,10 @@ export function ModelChooser({
     const trigger = triggerRef.current;
     if (!trigger || trigger.disabled) return;
     restoreFocusWhenEnabledRef.current = false;
+    const active = document.activeElement;
+    if (active && active !== document.body && !anchorRef.current?.contains(active)) return;
     trigger.focus();
-  }, [triggerRef]);
+  }, [anchorRef, triggerRef]);
 
   const close = useCallback((restoreFocus = true): void => {
     setOpen(false);

@@ -200,6 +200,10 @@ function sidebar(page: Page): Locator {
   return page.getByRole("complementary", { name: "Project navigation", exact: true });
 }
 
+function parentRow(page: Page): Locator {
+  return sidebar(page).locator(".activity-thread").filter({ has: page.locator(".activity-thread-title").getByText(TITLE, { exact: true }) });
+}
+
 function parentHeading(page: Page): Locator {
   return page.getByRole("heading", { name: TITLE, level: 1 });
 }
@@ -306,15 +310,31 @@ test("a delegated child stays out of the sidebar and opens beside its parent wit
   await expect(page.locator(".workspace-chat-column").getByRole("textbox", { name: "Message" })).toHaveValue("");
 
   const approve = agentPane(page, "a").getByRole("button", { name: "Approve once", exact: true });
+  const rootApproval = parentRow(page).locator('[data-work-status="approval"]');
   await expect(approve).toBeVisible();
   await expect(agentTab(page, "a")).toHaveAccessibleName(`${TASKS.a.title}, needs approval`);
+  await expect(sidebar(page).getByText(TASKS.a.title, { exact: true })).toHaveCount(0);
+  await expect(parentRow(page)).toHaveCount(1);
+  await expect(parentRow(page)).toHaveClass(/\bstatus-approval\b/u);
+  await expect(rootApproval).toBeVisible();
+  await expect(parentRow(page).locator(".activity-thread-select")).toHaveAccessibleName(/, Approval(?:,|$)/u);
   await capture(page, info, "previous-agents-approval-in-place", async () => {
     await expect(approve).toBeVisible();
+    await expect(rootApproval).toBeVisible();
+    await expect(sidebar(page).getByText(TASKS.a.title, { exact: true })).toHaveCount(0);
   });
   await approve.click();
   await expect.poll(() => captured().filter(({ kind }) => kind === "approval").map(({ decision }) => decision)).toEqual(["accept"]);
   await expect(agentPane(page, "a").getByText(CHILD_FOLLOW_UP_ANSWER, { exact: true })).toBeVisible();
   await expect(sidebar(page).getByText(TASKS.a.title, { exact: true })).toHaveCount(0);
+  await expect(rootApproval).toHaveCount(0);
+  await expect(parentRow(page)).not.toHaveClass(/\bstatus-approval\b/u);
+  await expect(parentRow(page).locator(".activity-thread-select")).not.toHaveAccessibleName(/, Approval(?:,|$)/u);
+  await capture(page, info, "previous-agents-root-approval-cleared", async () => {
+    await expect(agentPane(page, "a").getByText(CHILD_FOLLOW_UP_ANSWER, { exact: true })).toBeVisible();
+    await expect(parentRow(page)).toBeVisible();
+    await expect(rootApproval).toHaveCount(0);
+  });
 });
 
 test("several children open as tabs that close onto their neighbour, maximize and fall back to a sheet", async ({ browserName: _browserName }, info) => {

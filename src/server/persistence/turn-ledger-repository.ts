@@ -751,6 +751,15 @@ export class TurnLedgerRepository {
     `).run(turnId, sessionId);
   }
 
+  recordExecutedModel(turnId: string, model: string): void {
+    const trimmed = model.trim();
+    if (!trimmed || trimmed.length > 256 || /[\u0000-\u001f\u007f]/u.test(trimmed)) return;
+    cachedStatement(
+      this.context.database,
+      "UPDATE agent_turns SET executed_model = ? WHERE id = ?",
+    ).run(trimmed, turnId);
+  }
+
   /**
    * Whether the provider worked on this turn. On a harness that reports turn
    * acceptance only a command, tool, file change or reasoning counts: Codex

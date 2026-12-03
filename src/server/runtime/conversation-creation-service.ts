@@ -13,6 +13,7 @@ import {
   getRepositoryStatus,
   GitError,
 } from "../git";
+import { runGitInspection } from "../git/runner";
 import type { NewConversationOptions } from "../persistence/types";
 import type { ProviderManager } from "../providers";
 import { normalizeIdentityPath } from "../project-identity";
@@ -29,6 +30,75 @@ export type ConversationCreatePayload = Extract<
   ClientCommand,
   { type: "conversation.create" }
 >["payload"];
+
+export interface InternalConversationCreateOptions {
+  lineage?: NewConversationOptions["lineage"];
+  worktreeFrom?: { checkoutPath: string };
+}
+
+const COMMIT_SHA_PATTERN = /^[0-9a-f]{40,64}$/u;
+
+async function resolveWorktreeSourceCommit(
+  repositoryPath: string,
+  checkoutPath: string,
+): Promise<{ sha: string; branch: string | null }> {
+  let sha: string;
+  try {
+    const resolved = await runGitInspection(
+      checkoutPath,
+      ["rev-parse", "--verify", "HEAD^{commit}"],
+      {
+        timeoutMs: 5_000,
+        maxOutputBytes: 256,
+        failureMessage: "Unable to resolve the parent checkout commit.",
+      },
+    );
+    sha = resolved.stdout.toString("utf8").trim();
+  } catch (error) {
+    if (error instanceof GitError && error.code === "not-repository") {
+      throw new RuntimeRequestError("An isolated worktree requires a Git repository.");
+    }
+    throw new RuntimeRequestError(
+      "An isolated worktree requires at least one commit in the parent checkout.",
+    );
+  }
+  if (!COMMIT_SHA_PATTERN.test(sha)) {
+    throw new RuntimeRequestError(
+      "Git returned an invalid starting commit for the isolated worktree.",
+    );
+  }
+  let branch: string | null = null;
+  try {
+    const symbolic = await runGitInspection(
+      checkoutPath,
+      ["symbolic-ref", "-q", "--short", "HEAD"],
+      {
+        timeoutMs: 5_000,
+        maxOutputBytes: 512,
+        failureMessage: "Unable to inspect the parent checkout branch.",
+      },
+    );
+    branch = symbolic.stdout.toString("utf8").trim() || null;
+  } catch {
+    branch = null;
+  }
+  try {
+    await runGitInspection(
+      repositoryPath,
+      ["cat-file", "-e", `${sha}^{commit}`],
+      {
+        timeoutMs: 5_000,
+        maxOutputBytes: 256,
+        failureMessage: "Unable to verify the parent commit in the project repository.",
+      },
+    );
+  } catch {
+    throw new RuntimeRequestError(
+      "The parent checkout's commit is not available in this project's Git repository.",
+    );
+  }
+  return { sha, branch };
+}
 
 export interface ConversationCreationDependencies {
   store: RuntimeStore;
@@ -114,31 +184,39 @@ export class ConversationCreationService {
     payload: ConversationCreatePayload,
     requestId: string,
     inserted?: (conversation: Conversation) => void,
+    internal?: InternalConversationCreateOptions,
   ): Promise<Conversation> {
+    const lineageOption = internal?.lineage ? { lineage: internal.lineage } : {};
     if (payload.accessMode === undefined) {
       const accessMode = this.dependencies.store.project(payload.projectId).preferences?.defaultAccessMode;
       if (accessMode) payload = { ...payload, accessMode };
     }
     if (this.dependencies.store.project(payload.projectId).workspaceKind === "scratch") {
+      if (internal?.worktreeFrom) {
+        throw new RuntimeRequestError(
+          "An isolated worktree requires a Git project; chats without a project already get their own folder.",
+        );
+      }
       if (payload.branch || payload.worktreePath) {
         throw new RuntimeRequestError("A chat without a project gets its own folder; it cannot reuse a branch or worktree.");
       }
       const { providerId, selection } = this.canonicalSelection(payload);
       return new ScratchWorkspace(this.dependencies.store, this.dependencies.dataDirectory).createConversation(
         payload.projectId, payload.title,
-        { ...payload, id: payload.draftConversationId, providerId, modelSelection: selection },
+        { ...payload, id: payload.draftConversationId, providerId, modelSelection: selection, ...lineageOption },
         inserted,
       );
     }
-    if (payload.useWorktree === undefined && !payload.worktreePath && !payload.branch) {
+    if (payload.useWorktree === undefined && !payload.worktreePath && !payload.branch && !internal?.worktreeFrom) {
       const preference = this.dependencies.store.project(payload.projectId).preferences?.workspace;
       if (preference !== undefined && preference !== null) {
         payload = { ...payload, useWorktree: preference === "worktree" };
       }
     }
+    const useWorktree = Boolean(payload.useWorktree || internal?.worktreeFrom);
     const { providerId, selection } = this.canonicalSelection(payload);
     const repositoryPath = this.dependencies.store.projectPath(payload.projectId);
-    if (payload.useWorktree && payload.worktreePath) {
+    if (useWorktree && payload.worktreePath) {
       throw new RuntimeRequestError(
         "Choose either an existing worktree or a new isolated worktree.",
       );
@@ -182,28 +260,45 @@ export class ConversationCreationService {
           modelSelection: selection,
           branch: status.branch,
           worktreePath: status.root,
+          ...lineageOption,
         },
         inserted,
       );
     }
 
-    const worktreeSource = payload.useWorktree
-      ? await pinWorktreeSourceIdentity(repositoryPath)
-      : null;
-    let projectStatus: Awaited<ReturnType<typeof getRepositoryStatus>> | null = null;
-    try {
-      projectStatus = await getRepositoryStatus(
-        worktreeSource?.root ?? repositoryPath,
-      );
-    } catch (error) {
-      if (!(error instanceof GitError && error.code === "not-repository")) {
+    let worktreeSource: Awaited<ReturnType<typeof pinWorktreeSourceIdentity>> | null = null;
+    if (useWorktree) {
+      try {
+        worktreeSource = await pinWorktreeSourceIdentity(repositoryPath);
+      } catch (error) {
+        if (internal?.worktreeFrom && error instanceof GitError && error.code === "not-repository") {
+          throw new RuntimeRequestError("An isolated worktree requires a Git repository.");
+        }
         throw error;
       }
     }
-    if (payload.branch && payload.branch !== projectStatus?.branch) {
-      throw new RuntimeRequestError(
-        `The project checkout is currently on ${projectStatus?.branch ?? "a detached checkout"}, not ${payload.branch}.`,
-      );
+    const sourceCommit = internal?.worktreeFrom
+      ? await resolveWorktreeSourceCommit(
+          worktreeSource?.root ?? repositoryPath,
+          internal.worktreeFrom.checkoutPath,
+        )
+      : null;
+    let projectStatus: Awaited<ReturnType<typeof getRepositoryStatus>> | null = null;
+    if (!sourceCommit) {
+      try {
+        projectStatus = await getRepositoryStatus(
+          worktreeSource?.root ?? repositoryPath,
+        );
+      } catch (error) {
+        if (!(error instanceof GitError && error.code === "not-repository")) {
+          throw error;
+        }
+      }
+      if (payload.branch && payload.branch !== projectStatus?.branch) {
+        throw new RuntimeRequestError(
+          `The project checkout is currently on ${projectStatus?.branch ?? "a detached checkout"}, not ${payload.branch}.`,
+        );
+      }
     }
 
     const conversation = this.insert(
@@ -214,12 +309,13 @@ export class ConversationCreationService {
         id: payload.draftConversationId,
         providerId,
         modelSelection: selection,
-        branch: projectStatus?.branch ?? null,
+        branch: sourceCommit ? sourceCommit.branch : (projectStatus?.branch ?? null),
         worktreePath: null,
+        ...lineageOption,
       },
       inserted,
     );
-    if (!payload.useWorktree) return conversation;
+    if (!useWorktree) return conversation;
 
     try {
       if (!worktreeSource) {
@@ -227,7 +323,8 @@ export class ConversationCreationService {
           "The project repository identity is unavailable.",
         );
       }
-      if (!projectStatus?.branch) {
+      const startPoint = sourceCommit?.sha ?? projectStatus?.branch ?? null;
+      if (!startPoint) {
         throw new RuntimeRequestError(
           "Check out a branch before creating an isolated worktree.",
         );
@@ -260,7 +357,7 @@ export class ConversationCreationService {
               {
                 branch,
                 createBranch: true,
-                startPoint: projectStatus.branch!,
+                startPoint,
               },
               {
                 beforeAdd: (ownershipToken) => {

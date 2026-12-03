@@ -1,9 +1,9 @@
-import type { ConversationShell } from "./contracts/app";
+import type { ArchivedDelegatedChild, ConversationShell } from "./contracts/app";
 import { isListedConversation } from "./conversation-listing";
 
 export const MAX_LISTED_ANCESTOR_HOPS = 16;
 
-type LineageShell = Pick<ConversationShell, "id" | "delegatedFrom">;
+type LineageShell = Pick<ConversationShell, "id" | "delegatedFrom" | "relationshipToParent">;
 
 export function nearestListedConversationId(
   conversationId: string | null,
@@ -23,4 +23,44 @@ export function nearestListedConversationId(
     current = parent;
   }
   return null;
+}
+
+export function subagentDescendantCount(
+  rootConversationId: string,
+  snapshot: {
+    readonly conversations: readonly LineageShell[];
+    readonly archivedDelegatedChildren?: readonly Pick<ArchivedDelegatedChild, "id" | "delegatedFrom">[];
+  },
+): number {
+  const childrenByParent = new Map<string, string[]>();
+  const add = (parentId: string | undefined, childId: string): void => {
+    if (!parentId || childId === parentId) return;
+    const list = childrenByParent.get(parentId);
+    if (list) list.push(childId);
+    else childrenByParent.set(parentId, [childId]);
+  };
+  for (const conversation of snapshot.conversations) {
+    if (!isListedConversation(conversation)) {
+      add(conversation.delegatedFrom?.parentConversationId, conversation.id);
+    }
+  }
+  for (const child of snapshot.archivedDelegatedChildren ?? []) {
+    add(child.delegatedFrom.parentConversationId, child.id);
+  }
+  const seen = new Set<string>([rootConversationId]);
+  let frontier = [rootConversationId];
+  let count = 0;
+  for (let depth = 0; depth < MAX_LISTED_ANCESTOR_HOPS && frontier.length > 0; depth += 1) {
+    const next: string[] = [];
+    for (const parentId of frontier) {
+      for (const childId of childrenByParent.get(parentId) ?? []) {
+        if (seen.has(childId)) continue;
+        seen.add(childId);
+        count += 1;
+        next.push(childId);
+      }
+    }
+    frontier = next;
+  }
+  return count;
 }

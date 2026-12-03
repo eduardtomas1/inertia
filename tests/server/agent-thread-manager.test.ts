@@ -330,7 +330,7 @@ describe("AgentThreadManager", () => {
       const created = await bridge.invoke(call("inertia_create_conversation", { title: "Child", prompt: "Original work" }));
       const { conversationId, turnId } = JSON.parse(created.text) as { conversationId: string; turnId: string };
       const runId = store.agentTurn(turnId).runId;
-      const stopCall = call("inertia_stop_conversation", { conversationId });
+      const stopCall = call("inertia_stop_conversation", { conversationId, clientRequestId: "stop-once" });
       expect(await bridge.invoke(stopCall)).toMatchObject({ success: true });
       expect(turns.cancelExact).toHaveBeenCalledWith(conversationId, { turnId, runId });
       expect(turns.isActive(conversationId)).toBe(false);
@@ -1289,7 +1289,7 @@ describe("AgentThreadManager", () => {
         ].join("\n")],
         ["inertia_send_message", { conversationId: "55555555-5555-4555-8555-555555555555", message: "hi" }, [
           "content: required",
-          "\"message\": unknown field; accepted: conversationId, content, mode",
+          "\"message\": unknown field; accepted: conversationId, content, mode, clientRequestId",
           "Fix them and call inertia_send_message again.",
         ].join("\n")],
         ["inertia_request_context", { conversationId: source.id, turnId: 3 }, [
@@ -1563,10 +1563,10 @@ describe("inertia_wait_for_conversation", () => {
         required: ["conversationId"],
         properties: { timeoutMs: { minimum: 1_000, maximum: 20_000, default: 15_000 } },
       });
-      expect(definition.description).toMatch(/after a timeout, call again, which doesn't use the allowance/u);
+      expect(definition.description).toMatch(/after a timeout, call again \(uncharged\)/u);
       expect(definition.description).toMatch(/remainingToolCalls/u);
       expect(definition.description.length).toBeLessThanOrEqual(300);
-      expect(env.manager.capabilityManifest().packs.find(({ id }) => id === "inertia.orchestration")?.revision).toBe(8);
+      expect(env.manager.capabilityManifest().packs.find(({ id }) => id === "inertia.orchestration")?.revision).toBe(9);
     } finally { env.store.close(); }
   });
 
@@ -1752,7 +1752,7 @@ describe("inertia_wait_for_conversation", () => {
     [{ conversationId: "00000000-0000-4000-8000-000000000000", timeoutMs: 999 }, "timeoutMs: at least 1000"],
     [{ conversationId: "00000000-0000-4000-8000-000000000000", timeoutMs: 20_001 }, "timeoutMs: at most 20000"],
     [{ conversationId: "00000000-0000-4000-8000-000000000000", timeoutMs: 1_500.5 }, "timeoutMs: expected int"],
-    [{ conversationId: "00000000-0000-4000-8000-000000000000", extra: true }, "\"extra\": unknown field; accepted: conversationId, timeoutMs"],
+    [{ conversationId: "00000000-0000-4000-8000-000000000000", extra: true }, "\"extra\": unknown field; accepted: conversationId, timeoutMs, untilDelegatedWorkSettled"],
   ])("rejects invalid arguments %j with the field and the next step", async (args, problem) => {
     const env = await runtime();
     try {
@@ -2089,7 +2089,7 @@ describe("managed child questions", () => {
       const answered = answerCall({ conversationId: unmanaged.id, requestId: request.id, answers: [{ options: [1] }] });
       expect(failureOf(await env.bridge.invoke(answered))).toEqual({
         code: "host_tool_failed",
-        message: "conversationId: not a chat this chat created; only chats created with inertia_create_conversation can be managed here.",
+        message: "conversationId: not a chat this chat created; only chats this chat started, with inertia_delegate_task or inertia_create_conversation, can be managed here.",
       });
       expect(failureOf(await env.bridge.invoke(call(STATUS, { conversationId: unmanaged.id }))).code).toBe("host_tool_failed");
       expect(answered.requestApproval).not.toHaveBeenCalled();

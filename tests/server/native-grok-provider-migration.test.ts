@@ -82,7 +82,9 @@ describe("native Grok provider migration", () => {
       migrateRuntimeDatabase(database);
 
       for (const table of REQUIRED_TABLES) {
-        expect(rows(database, table)).toEqual(before[table]);
+        const keys = Object.keys((before[table] as Record<string, unknown>[])[0] ?? {});
+        expect((rows(database, table) as Record<string, unknown>[]).map((row) => Object.fromEntries(keys.map((key) => [key, row[key]]))))
+          .toEqual(before[table]);
         expect(tableSql(database, table)).toContain("'grok");
       }
       expect(database.prepare("SELECT * FROM schema_migrations WHERE version <= ? ORDER BY version").all(PREVIOUS_SCHEMA_VERSION))

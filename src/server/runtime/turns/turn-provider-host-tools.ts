@@ -6,23 +6,52 @@ import { KIMI_CLAUDE_BUILTIN_PROFILE_ID } from "../../../shared/claude-backend-p
 import type { ProviderId } from "../../../shared/contracts";
 import type { ModelBackendProfile } from "../../../shared/model-routing";
 import type { ProviderHostToolBridge } from "../../provider/contracts";
+import { AGENT_CONTEXT_TOOL_NAME } from "../agent-context-tool";
+import {
+  annotateExposure,
+  claudeProfileUsesNativeToolSearch,
+  codexSupportsDeferLoading,
+  withDeferredProxy,
+} from "../../provider/host-tool-exposure";
 import type { RuntimeStore } from "../../database";
 import { importedSession } from "../../cli-import/resume-cwd";
 import type { ActiveTurn, TurnControllerHooks } from "./turn-controller-types";
 
-/**
- * Resolves exact-turn host authority before durable provider ownership begins.
- * A custom backend cannot inherit this provider-level native contract; it
- * needs a future dedicated host-bridge attestation before tools can be passed.
- */
+export function applyTurnHostToolExposure(
+  bridge: ProviderHostToolBridge,
+  input: {
+    providerId: ProviderId;
+    harnessId: string;
+    backendProfile: ModelBackendProfile;
+    installedVersion?: string | null;
+  },
+): ProviderHostToolBridge {
+  if (bridge.definitions.every(({ name }) => name === AGENT_CONTEXT_TOOL_NAME)) return bridge;
+  if (input.harnessId === "claude-agent-sdk") {
+    return claudeProfileUsesNativeToolSearch(input.backendProfile.id)
+      ? annotateExposure(bridge)
+      : withDeferredProxy(bridge);
+  }
+  if (input.harnessId === "codex-app-server") {
+    return codexSupportsDeferLoading(input.installedVersion)
+      ? annotateExposure(bridge)
+      : withDeferredProxy(bridge);
+  }
+  if (input.harnessId === "pi-rpc") {
+    return annotateExposure(bridge);
+  }
+  return withDeferredProxy(bridge);
+}
+
 export function resolveTurnHostTools(
   active: ActiveTurn,
   hooks: TurnControllerHooks,
   store: Pick<RuntimeStore, "cliConversationImport">,
 ): ProviderHostToolBridge | undefined {
-  const capabilityContract = hooks.providerInfo().find(
+  const provider = hooks.providerInfo().find(
     ({ id }) => id === active.providerInput.providerId,
-  )?.capabilityContract;
+  );
+  const capabilityContract = provider?.capabilityContract;
   const hostToolsAttested = capabilityContract !== undefined
     && capabilityContract.installationVerified
     && capabilityContract.hostToolBridgeAvailable
@@ -34,10 +63,17 @@ export function resolveTurnHostTools(
     });
   if (!hostToolsAttested || !active.capabilityOffer) return undefined;
   if (active.providerInput.providerId === "codex" && importedSession(store, active.conversation.id, active.providerInput.sessionId)) return undefined;
-  return hooks.hostToolsForTurn?.({
+  const bridge = hooks.hostToolsForTurn?.({
     conversation: active.conversation,
     turn: active.turn,
     offer: active.capabilityOffer,
+  });
+  if (!bridge) return undefined;
+  return applyTurnHostToolExposure(bridge, {
+    providerId: active.providerInput.providerId,
+    harnessId: active.providerInput.harnessId,
+    backendProfile: active.providerInput.backendProfile,
+    installedVersion: capabilityContract.installedVersion ?? provider?.version,
   });
 }
 

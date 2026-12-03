@@ -130,11 +130,14 @@ function unavailableReason(row: DelegatedAgentEntry, context: LineageContext): s
 }
 
 export function agentStopKey(row: DelegatedAgentEntry): string {
-  return row.native ? `agent.subagent.stop:${row.native.traceId}` : `agent.stop:${row.childConversationId}`;
+  if (row.native) return `agent.subagent.stop:${row.native.traceId}`;
+  if (row.taskId) return `delegation.task.cancel:${row.taskId}`;
+  return `agent.stop:${row.childConversationId}`;
 }
 
 function canStopRow(row: DelegatedAgentEntry, commands: DelegatedAgentCommands): boolean {
   if (row.native) return row.native.canStop && isActiveDelegatedAgent(row.status) && commands.can("agent.subagent.stop");
+  if (row.taskId) return commands.can("delegation.task.cancel") && isActiveDelegatedAgent(row.status);
   return commands.can("agent.stop") && isActiveDelegatedAgent(row.status);
 }
 
@@ -338,8 +341,8 @@ export function DelegatedAgentsLineage({
   const preference = useDelegatedAgentOpenTarget();
   const commands = useDelegatedAgentCommands(run, allowedCommands);
   const nativeRows = useMemo(() => nativeAgentRows(nativeAgents), [nativeAgents]);
-  const groups = useMemo(() => delegatedAgentGroups(conversations, conversationId, archivedChildren, nativeRows),
-    [archivedChildren, conversationId, conversations, nativeRows]);
+  const groups = useMemo(() => delegatedAgentGroups(conversations, conversationId, archivedChildren, nativeRows, delegation),
+    [archivedChildren, conversationId, conversations, delegation, nativeRows]);
   const tasks = useMemo(() => delegatedTasksByChild(delegation), [delegation]);
   const [hovered, setHovered] = useState<{ id: string; element: HTMLElement } | null>(null);
   const [menu, setMenu] = useState<{ id: string; element: HTMLElement; anchor: DelegatedAgentMenuAnchor } | null>(null);
@@ -423,6 +426,13 @@ export function DelegatedAgentsLineage({
           type: "agent.subagent.stop",
           payload: { conversationId: row.native.ownerConversationId, traceId: row.native.traceId },
         }, "The subagent could not be stopped.");
+        return;
+      }
+      if (row.taskId) {
+        void commands.perform(agentStopKey(row), {
+          type: "delegation.task.cancel",
+          payload: { taskId: row.taskId },
+        }, "The agent could not be stopped.");
         return;
       }
       void commands.perform(agentStopKey(row), {

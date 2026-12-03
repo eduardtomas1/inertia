@@ -28,6 +28,10 @@ export class PostReadyWork {
   artifactReconciliation: Promise<void> | null = null;
   artifactReconciliationActive = false;
   private started = false;
+  private markPassiveStarted: () => void = () => undefined;
+  readonly passiveStarted = new Promise<void>((resolve) => {
+    this.markPassiveStarted = resolve;
+  });
   private discoveryStarted = false;
   private deferred = false;
   private work: Promise<void> = Promise.resolve();
@@ -78,6 +82,7 @@ export class PostReadyWork {
     if (this.started) return this.work;
     if (this.options.isClosed() || this.options.isBlocked()) return Promise.resolve();
     this.started = true;
+    this.markPassiveStarted();
     this.startBackups();
     const before = this.options.snapshotDigest();
     this.identityRefresh = this.options.track(() => this.options.refreshProjectIdentities()

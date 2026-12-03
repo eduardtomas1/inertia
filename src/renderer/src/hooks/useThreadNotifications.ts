@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 
-import type { AppSnapshot, Conversation, ConversationLatestTurnSummary } from "@shared/contracts";
+import type { AppSnapshot, Conversation, ConversationLatestTurnSummary, ConversationShell } from "@shared/contracts";
+import { nearestListedConversationId } from "@shared/conversation-ancestry";
+import { isListedConversation } from "@shared/conversation-listing";
 import type { DesktopNotificationKind } from "@shared/desktop";
 import type { WatcherLinkView } from "@shared/watcher";
 
@@ -54,21 +56,34 @@ export function useThreadNotifications(
   onActivate: (conversation: Conversation) => void,
   onlyInBackground = false,
 ): void {
-  const previousRef = useRef<Map<string, Conversation> | null>(null);
+  const previousRef = useRef<Map<string, ConversationShell> | null>(null);
   const previousWatchersRef = useRef<AppSnapshot["watchers"]>(undefined);
   const snapshotRef = useRef(snapshot);
   const activateRef = useRef(onActivate);
   const pendingActivationIdRef = useRef<string | null>(null);
+  const rolledChildByRootRef = useRef(new Map<string, string>());
   snapshotRef.current = snapshot;
   activateRef.current = onActivate;
+
+  const resolveActivationTarget = (
+    current: AppSnapshot,
+    conversationId: string,
+  ): ConversationShell | undefined => {
+    const rolledChildId = rolledChildByRootRef.current.get(conversationId);
+    if (rolledChildId) {
+      rolledChildByRootRef.current.delete(conversationId);
+      const child = current.conversations.find(({ id }) => id === rolledChildId);
+      if (child) return child;
+    }
+    return current.conversations.find(({ id }) => id === conversationId);
+  };
 
   useEffect(() => {
     const subscribe = window.inertia?.onThreadNotificationActivated;
     if (!subscribe) return;
     return subscribe((conversationId) => {
-      const conversation = snapshotRef.current?.conversations.find(
-        ({ id }) => id === conversationId,
-      );
+      const current = snapshotRef.current;
+      const conversation = current ? resolveActivationTarget(current, conversationId) : undefined;
       if (!conversation) {
         pendingActivationIdRef.current = conversationId;
         return;
@@ -80,10 +95,8 @@ export function useThreadNotifications(
 
   useEffect(() => {
     const conversationId = pendingActivationIdRef.current;
-    if (!conversationId) return;
-    const conversation = snapshot?.conversations.find(
-      ({ id }) => id === conversationId,
-    );
+    if (!conversationId || !snapshot) return;
+    const conversation = resolveActivationTarget(snapshot, conversationId);
     if (!conversation) return;
     pendingActivationIdRef.current = null;
     activateRef.current(conversation);
@@ -102,25 +115,39 @@ export function useThreadNotifications(
     if (!previous || !enabled) return;
 
     const quiet = checkingWatcherIds(previousWatchers, snapshot.watchers);
+    const notifiedTargets = new Set<string>();
     for (const conversation of snapshot.conversations) {
       const prior = previous.get(conversation.id);
       if (!prior) continue;
       const kind = threadNotificationKindFor(prior, conversation, quiet);
       if (!kind) continue;
+      const listed = isListedConversation(conversation);
+      if (!listed && kind !== "approval" && kind !== "input") continue;
+      const targetId = listed
+        ? conversation.id
+        : nearestListedConversationId(conversation.id, next);
+      if (!targetId || notifiedTargets.has(targetId)) continue;
+      const target = next.get(targetId);
+      if (!target) continue;
       if (
-        conversation.snoozedUntil
-        && Date.parse(conversation.snoozedUntil) > Date.now()
+        (target.snoozedUntil && Date.parse(target.snoozedUntil) > Date.now())
+        || (conversation.snoozedUntil && Date.parse(conversation.snoozedUntil) > Date.now())
       ) continue;
       if (
         documentActive
         && activeConversationVisible
         && (
-          snapshot.activeConversationId === conversation.id
+          snapshot.activeConversationId === target.id
+          || splitConversationIds.has(target.id)
+          || snapshot.activeConversationId === conversation.id
           || splitConversationIds.has(conversation.id)
         )
       ) continue;
+      notifiedTargets.add(target.id);
+      if (!listed) rolledChildByRootRef.current.set(target.id, conversation.id);
+      else rolledChildByRootRef.current.delete(target.id);
       const notification = window.inertia?.showThreadNotification?.({
-        conversationId: conversation.id,
+        conversationId: target.id,
         kind,
         ...(onlyInBackground ? { onlyInBackground } : {}),
       });

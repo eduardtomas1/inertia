@@ -31,19 +31,30 @@ export function compareArchivedDelegatedChildren(left: ArchivedDelegatedChild, r
   return right.archivedAt.localeCompare(left.archivedAt, "en") || left.id.localeCompare(right.id, "en");
 }
 
-export function boundArchivedDelegatedChildren(children: readonly ArchivedDelegatedChild[]): ArchivedDelegatedChild[] {
+export function admitArchivedDelegatedChild(
+  children: readonly ArchivedDelegatedChild[],
+  child: ArchivedDelegatedChild,
+): ArchivedDelegatedChild[] {
+  const existing = children.find(({ id }) => id === child.id);
+  const incoming = existing?.referenced ? { ...child, referenced: true as const } : child;
+  const next = [...children.filter(({ id }) => id !== child.id), incoming].sort(compareArchivedDelegatedChildren);
+  if (existing) return next;
+  const bounded = next.filter(({ referenced }) => !referenced);
+  const parentId = child.delegatedFrom.parentConversationId;
+  const siblings = bounded.filter(({ delegatedFrom }) => delegatedFrom.parentConversationId === parentId);
+  if (siblings.length > MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT) return next.filter((entry) => entry !== siblings.at(-1));
+  if (bounded.length <= MAX_ARCHIVED_DELEGATED_CHILDREN) return next;
   const taken = new Map<string, number>();
-  const ranked: Array<{ child: ArchivedDelegatedChild; rank: number }> = [];
-  for (const child of [...children].sort(compareArchivedDelegatedChildren)) {
-    const parentId = child.delegatedFrom.parentConversationId;
-    const rank = taken.get(parentId) ?? 0;
-    taken.set(parentId, rank + 1);
-    if (rank < MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT) ranked.push({ child, rank });
+  let evicted: ArchivedDelegatedChild | null = null;
+  let evictedRank = -1;
+  for (const entry of bounded) {
+    const entryParentId = entry.delegatedFrom.parentConversationId;
+    const rank = taken.get(entryParentId) ?? 0;
+    taken.set(entryParentId, rank + 1);
+    if (rank >= evictedRank) {
+      evicted = entry;
+      evictedRank = rank;
+    }
   }
-  if (ranked.length <= MAX_ARCHIVED_DELEGATED_CHILDREN) return ranked.map(({ child }) => child);
-  return ranked
-    .sort((left, right) => left.rank - right.rank || compareArchivedDelegatedChildren(left.child, right.child))
-    .slice(0, MAX_ARCHIVED_DELEGATED_CHILDREN)
-    .map(({ child }) => child)
-    .sort(compareArchivedDelegatedChildren);
+  return next.filter((entry) => entry !== evicted);
 }

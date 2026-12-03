@@ -118,6 +118,9 @@ export const delegatedTaskSchema = z.strictObject({
   turnIds: z.array(id).min(1).max(MAX_DELEGATED_TASK_TURN_IDS),
   result: delegatedTaskResultSchema.nullable(),
   delivery: delegatedTaskDeliverySchema,
+  cancelRequestedRunId: id.nullable().optional(),
+  cancelRequestedAt: timestamp.nullable().optional(),
+  cancelRequestedBy: z.string().min(1).max(200).nullable().optional(),
   updatedAt: timestamp,
 }).refine((value) => createdRefinement(value)
   && (value.result === null) === (value.status === "running")
@@ -169,6 +172,9 @@ export const delegationEventSchema = z.discriminatedUnion("type", [
     scope: z.enum(DELEGATION_DISARM_SCOPES), sourceTurnId: id.nullable(), reason: z.enum(DELEGATION_DISARM_REASONS),
     taskIds: taskIdList(0, MAX_DELEGATED_EVENT_TASKS),
   }).refine((value) => (value.scope === "source-turn") === (value.sourceTurnId !== null), "Disarm scope conflicts.") }),
+  z.strictObject({ type: z.literal("delegation.task-cancel-requested"), payload: z.strictObject({
+    taskId: delegatedTaskIdSchema, runId: id.nullable(), actor: label(240),
+  }) }),
 ]);
 
 export const delegatedCompletionAttributionSchema = z.strictObject({
@@ -186,9 +192,15 @@ export const delegatedTaskResultViewSchema = z.strictObject({
   text: neutralText(MAX_DELEGATED_RESULT_BYTES).nullable(),
   truncated: z.boolean(),
   neutralized: z.boolean(),
+  executedModel: label(256).optional(),
 });
 
-export const delegatedTaskNeedsActionSchema = z.strictObject({ kind: z.enum(["question", "approval"]), turnId: id });
+export const delegatedTaskNeedsActionSchema = z.strictObject({
+  kind: z.enum(["question", "approval"]),
+  turnId: id,
+  requestId: id.optional(),
+  agentAnswerable: z.boolean().optional(),
+});
 
 export const delegatedTaskViewSchema = z.strictObject({
   taskId: delegatedTaskIdSchema,

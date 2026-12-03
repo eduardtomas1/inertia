@@ -12,6 +12,7 @@ import { CONTEXT_COMPACTION_SETTINGS_SCHEMA_VERSION } from "./migrations/context
 import { CODEX_COMPACTION_LIMIT_SCHEMA_VERSION } from "./migrations/codex-compaction-limit";
 import { AGENT_SECRET_REQUESTS_SCHEMA_VERSION } from "./migrations/agent-secret-requests";
 import { SENT_TO_USER_MESSAGES_SCHEMA_VERSION } from "./migrations/sent-to-user-messages";
+import { CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION } from "./migrations/conversation-subagent-lineage";
 
 export type DatabaseRequiredTables = readonly (
   readonly [number, readonly string[]]
@@ -294,6 +295,17 @@ const REQUIRED_COLUMNS_BY_SCHEMA_VERSION: DatabaseSchemaRequirements["columns"] 
     "claimed_at",
     "finished_at",
   ]],
+  [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "conversations", [
+    "parent_conversation_id",
+    "relationship_to_parent",
+  ]],
+  [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "delegated_tasks", [
+    "cancel_requested_run_id",
+    "cancel_requested_at",
+  ]],
+  [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "agent_turns", [
+    "executed_model",
+  ]],
 ];
 
 export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
@@ -394,6 +406,7 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [SCHEDULED_TASKS_SCHEMA_VERSION, "scheduled_tasks_due_idx"],
     [SCHEDULED_TASKS_SCHEMA_VERSION, "scheduled_task_runs_task_idx"],
     [SCHEDULED_TASKS_SCHEMA_VERSION, "scheduled_task_runs_turn_idx"],
+    [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "conversations_parent_idx"],
   ],
   triggers: [
     [99, "watcher_links_active_limit", [
@@ -434,6 +447,16 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [SCHEDULED_TASKS_SCHEMA_VERSION, "scheduled_tasks_project_limit", [
       "before insert on scheduled_tasks",
       "(select count(*) from scheduled_tasks where project_id = new.project_id) >= 100",
+      "raise(abort,",
+    ]],
+    [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "conversations_lineage_paired", [
+      "before insert on conversations",
+      "(new.relationship_to_parent is null) <> (new.parent_conversation_id is null)",
+      "raise(abort,",
+    ]],
+    [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "conversations_lineage_immutable", [
+      "before update of relationship_to_parent, parent_conversation_id on conversations",
+      "new.relationship_to_parent is not old.relationship_to_parent",
       "raise(abort,",
     ]],
   ],

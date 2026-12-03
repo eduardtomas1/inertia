@@ -20,6 +20,7 @@ function claudeChild(fixture: DelegationFixture): string {
   const projectId = store.conversation(fixture.parentId).projectId;
   const child = store.createConversation(projectId, "Delegated child on another model", {
     providerId: "claude", model: "claude-child-model", reasoningEffort: "", interactionMode: "build", accessMode: "supervised",
+    lineage: { parentConversationId: fixture.parentId, relationshipToParent: "subagent" },
   });
   const now = "2030-01-01T00:00:00.000Z";
   fixture.database.prepare(`INSERT INTO delegated_tasks (task_id, parent_conversation_id, source_turn_id, source_run_id,

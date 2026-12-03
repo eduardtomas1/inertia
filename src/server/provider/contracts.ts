@@ -506,6 +506,7 @@ export interface ProviderMetadataEvent extends ProviderEventBase {
     models?: ProviderModel[];
     rateLimits?: ProviderRateLimit[];
     commands?: ProviderSlashCommand[];
+    executedModel?: string;
   };
   source: "provider" | "session";
   /** False denotes a sparse update that must merge by stable item id. */
@@ -607,6 +608,9 @@ export interface ProviderRunCallbacks {
   historyInjection?: ProviderHistoryInjection;
 }
 
+export const INERTIA_TOOL_SEARCH = "inertia_tool_search";
+export const INERTIA_TOOL_CALL = "inertia_tool_call";
+
 export interface ProviderHostToolDefinition {
   name: string;
   description: string;
@@ -616,6 +620,7 @@ export interface ProviderHostToolDefinition {
   readOnly: boolean;
   destructive?: boolean;
   idempotent?: boolean;
+  exposure?: "eager" | "deferred";
   /**
    * Claude Code must never defer this tool behind its tool search. Claude's
    * tools/list then carries `_meta["anthropic/alwaysLoad"]`; other transports
@@ -755,6 +760,7 @@ export interface ProviderRunResult extends ProviderRunIdentity {
    * set on a failed run or on one the user stopped.
    */
   providerStopReason?: string;
+  executedModel?: string;
   /** True only after authoritative complete process-tree cleanup. */
   cleanupConfirmed: boolean;
   cleanupConfirmation?: Promise<boolean>;

@@ -10,8 +10,19 @@ export function codexMcpToolLabel(item: JsonObject): string {
     : tool ? `MCP · ${tool}` : "MCP tool";
 }
 
+const PROXIED_HOST_TOOL = /^inertia_[a-z0-9_]{1,80}$/u;
+const QUEUE_ACTION = /^(list|read|edit|cancel|reorder|promote_to_steer)$/u;
+
 export function codexDynamicToolLabel(item: JsonObject): string {
   const tool = boundedText(item.tool, 160);
+  if (tool === "inertia_tool_call") {
+    const call = objectValue(item.arguments);
+    const inner = stringValue(call?.name);
+    if (inner && PROXIED_HOST_TOOL.test(inner) && inner !== "inertia_tool_call" && inner !== "inertia_tool_search") {
+      const action = inner === "inertia_queue" ? stringValue(objectValue(call?.arguments)?.action) : undefined;
+      return action && QUEUE_ACTION.test(action) ? `Tool · ${inner}: ${action}` : `Tool · ${inner}`;
+    }
+  }
   return tool ? `Tool · ${tool}` : "Dynamic tool";
 }
 

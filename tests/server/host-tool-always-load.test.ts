@@ -5,6 +5,7 @@ import type { AgentTurn, Conversation } from "../../src/shared/contracts";
 import { SECRET_REQUEST_TOOL_NAME } from "../../src/node/agent-secrets";
 import type { ProviderHostToolDefinition } from "../../src/server/provider/contracts";
 import { providerMcpTools } from "../../src/server/provider/host-tool-mcp-protocol";
+import { annotateExposure, EAGER_TOOLS } from "../../src/server/provider/host-tool-exposure";
 import { SECRET_REQUEST_TOOL_DEFINITION } from "../../src/server/runtime/agent-secrets/secret-request-host-tool";
 import { SEND_TO_USER_TOOL_DEFINITION } from "../../src/server/runtime/send-to-user-host-tool";
 import { SEND_TO_USER_TOOL_NAME } from "../../src/shared/send-to-user";
@@ -102,5 +103,19 @@ describe("anthropic/alwaysLoad", () => {
     expect(set["inertia.zeta"]).toBe(unset["inertia.zeta"]);
     expect(set["inertia.alpha"]).not.toBe(unset["inertia.alpha"]);
     expect(set.all).not.toBe(unset.all);
+  });
+
+  it("marks every eager tool with anthropic/alwaysLoad on Claude when exposure is annotated", async () => {
+    const runtime = await createSurfaceRuntime();
+    try {
+      const claude = await claudeAdvertisedSurface(annotateExposure(runtime.bridge));
+      const marked = claude.tools.filter((tool) => tool._meta !== undefined);
+      expect(marked.map(({ name }) => name).sort()).toEqual([...EAGER_TOOLS].sort());
+      for (const tool of marked) expect(tool._meta).toEqual({ [ALWAYS_LOAD]: true });
+      const createTool = claude.tools.find(({ name }) => name === "inertia_create_conversation");
+      expect(createTool?._meta).toBeUndefined();
+    } finally {
+      await runtime.close();
+    }
   });
 });

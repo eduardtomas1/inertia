@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { pendingInteractionFlags } from "../../src/server/runtime/pending-interaction-flags";
+import {
+  pendingInteractionConversationIds, pendingInteractionFlags, subagentParentId, withSubagentRollUp,
+} from "../../src/server/runtime/pending-interaction-flags";
 import type { AgentApprovalRequest, AgentInputRequest } from "../../src/shared/contracts";
 
 function input(conversationId: string, overrides: Partial<AgentInputRequest> = {}): AgentInputRequest {
@@ -71,10 +73,35 @@ describe("pending interaction flags on conversation shells", () => {
       .toEqual({ pendingApproval: false, pendingInput: true, pendingUserInput: true });
   });
 
+  it("rolls a subagent's approval or user question up to every ancestor but not a question its parent agent answers", () => {
+    const parents = new Map<string, string | null>([
+      ["root", null], ["child", "root"], ["grand", "child"], ["answerable", "root"], ["secret-child", "other-root"], ["other-root", null],
+    ]);
+    const approvals = [approval("grand")];
+    const pending = inputs([input("answerable")]);
+    const secrets = ["secret-child"];
+    const flags = withSubagentRollUp(
+      pendingInteractionFlags(approvals, pending, secrets, true),
+      pendingInteractionConversationIds(approvals, pending, secrets),
+      (id) => parents.get(id) ?? null,
+    );
+    expect(flags("grand")).toEqual({ pendingApproval: true, pendingInput: false });
+    expect(flags("child")).toEqual({ pendingApproval: true, pendingInput: false });
+    expect(flags("root")).toEqual({ pendingApproval: true, pendingInput: false });
+    expect(flags("answerable")).toEqual({ pendingApproval: false, pendingInput: true });
+    expect(flags("other-root")).toEqual({ pendingApproval: false, pendingInput: true, pendingUserInput: true });
+    expect(flags("idle")).toEqual({ pendingApproval: false, pendingInput: false });
+    const cyclic = withSubagentRollUp(pendingInteractionFlags(approvals, new Map(), [], true), ["grand"], (id) => id === "grand" ? "loop" : "grand");
+    expect(cyclic("loop")).toEqual({ pendingApproval: true, pendingInput: false });
+    expect(subagentParentId({ relationshipToParent: "subagent", parentConversationId: "root" })).toBe("root");
+    expect(subagentParentId({ delegatedFrom: { parentConversationId: "root" } })).toBe("root");
+    expect(subagentParentId({ parentConversationId: "fork-source" })).toBeNull();
+  });
+
   it("builds both the snapshot and single-shell pending flags with the same rule", () => {
     const source = readFileSync(resolve("src/server/index.ts"), "utf8");
-    expect(source.match(/pendingInteractionFlags\(/gu)).toHaveLength(2);
-    expect(source.match(/store\.appSettings\(\)\.delegationAutomaticWakes\)/gu)?.length).toBeGreaterThanOrEqual(2);
+    expect(source.match(/rolledUpPendingFlags\(/gu)).toHaveLength(2);
+    expect(source.match(/store\.appSettings\(\)\.delegationAutomaticWakes,/gu)?.length).toBeGreaterThanOrEqual(2);
     expect(source).not.toMatch(/pendingInput: \[\.\.\.pendingInputs/u);
   });
 });

@@ -157,6 +157,7 @@ describe("desktop main-window target contract", () => {
 
   it.each([
     { kind: "conversation", conversationId },
+    { kind: "conversation", conversationId, asMainChat: true },
     { kind: "new-chat", projectId },
     { kind: "new-chat", projectId, checkout: { kind: "branch", branch: "feature/detached-chat" } },
     { kind: "new-chat", projectId, checkout: { kind: "this-worktree" } },
@@ -191,6 +192,8 @@ describe("desktop main-window target contract", () => {
     ["an inherited kind", Object.create({ kind: "usage-limits" })],
     ["a malformed conversation", { kind: "conversation", conversationId: "../other" }],
     ["a missing conversation", { kind: "conversation" }],
+    ["a main-chat flag that is not true", { kind: "conversation", conversationId, asMainChat: false }],
+    ["an unknown conversation option", { kind: "conversation", conversationId, asPanel: true }],
     ["a malformed project", { kind: "new-chat", projectId: "project" }],
     ["an undefined checkout", { kind: "new-chat", projectId, checkout: undefined }],
     ["an unknown checkout", { kind: "new-chat", projectId, checkout: { kind: "path", path: "/tmp" } }],

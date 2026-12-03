@@ -77,6 +77,7 @@ interface RuntimeCommandHandlerServices {
   providerUsage: ProviderUsageRefreshDependencies<ProviderMetadata>;
   runtimeSync: ConversationCommandDependencies["runtimeSync"];
   canStopWorkspaceRun: ReadDependencies["canStopWorkspaceRun"];
+  passiveWorkStarted?: Promise<void>;
   conversationAttachments: ConversationCommandDependencies["conversationAttachments"];
   workspaceRuns: ConversationCommandDependencies["workspaceRuns"];
   isolatedRuns: IsolatedReviewDependencies["isolatedRuns"];
@@ -197,7 +198,10 @@ export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServ
       contextRequests: services.agentThreads.contextRequests,
       agentSecrets: services.agentThreads.secrets,
       reportIncident: services.reportIncident,
+      ...(services.passiveWorkStarted ? { orphanSweepAfter: services.passiveWorkStarted } : {}),
       decorateDelegation: (delegation) => services.delegation.service.decorateDetail(delegation),
+      turns,
+      isolatedRuns,
       onConversationDeleted: (conversationId, projectId) => services.scheduledTasks.onConversationDeleted(conversationId, projectId),
       rollbackHistory: enableProviders
         ? (input) => rollbackConversationHistory({ store, providers, turns, providerTerminalResumes, terminals: services.terminals }, input, lifetimeSignal)

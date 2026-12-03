@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { applyConversationShellEvent } from "../../src/renderer/src/utils/runtimeSnapshotProjection";
 import { defaultSettings, type AppSnapshot, type ArchivedDelegatedChild, type ConversationShell } from "../../src/shared/contracts";
+import { isListedConversation } from "../../src/shared/conversation-listing";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import {
-  boundArchivedDelegatedChildren,
+  admitArchivedDelegatedChild,
   MAX_ARCHIVED_DELEGATED_CHILDREN,
   MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT,
 } from "../../src/shared/archived-delegated-children";
@@ -76,6 +77,41 @@ describe("archived delegated children in the renderer snapshot", () => {
     expect(ids).not.toContain("busy-0");
   });
 
+  it("keeps the referenced and over-bound children the server sent when a sibling is archived", () => {
+    const at = (minute: number) => new Date(Date.UTC(2026, 10, 29) + minute * 60_000).toISOString();
+    const archived = (id: string, minute: number, referenced = false): ArchivedDelegatedChild => ({
+      id, projectId: "project", title: `Chat ${id}`, providerId: "claude", modelLabel: null, createdAt: at(0),
+      archivedAt: at(minute), delegatedFrom: { parentConversationId: "parent" }, latestTurn: null, ...(referenced ? { referenced: true } : {}),
+    });
+    const kept = Array.from({ length: MAX_ARCHIVED_DELEGATED_CHILDREN + 20 }, (_, index) => archived(`kept-${index}`, index, true));
+    const busy = Array.from({ length: MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT }, (_, index) => archived(`busy-${index}`, 1_000 + index));
+    const sibling = shell("sibling", { delegatedFrom: { parentConversationId: "parent" } });
+    const start = { ...snapshot([shell("parent"), sibling]), archivedDelegatedChildren: [...kept, ...busy] };
+    const next = applyConversationShellEvent(start, { type: "conversation.shell.updated",
+      conversation: { ...sibling, archivedAt: at(5_000) }, runs: [] });
+    const ids = next.archivedDelegatedChildren!.map(({ id }) => id);
+    expect(ids[0]).toBe("sibling");
+    expect(ids).toHaveLength(kept.length + busy.length);
+    expect(ids).toEqual(expect.arrayContaining(kept.map(({ id }) => id)));
+    expect(ids).not.toContain("busy-0");
+    const renamed = applyConversationShellEvent(next, { type: "conversation.shell.updated",
+      conversation: { ...shell("kept-3", { delegatedFrom: { parentConversationId: "parent" } }), title: "Renamed", archivedAt: at(3) }, runs: [] });
+    expect(renamed.archivedDelegatedChildren!.find(({ id }) => id === "kept-3")).toMatchObject({ title: "Renamed", referenced: true });
+    expect(renamed.archivedDelegatedChildren).toHaveLength(kept.length + busy.length);
+  });
+
+  it("keeps an archived orphan subagent as an unlisted archived ref", () => {
+    const orphan = shell("orphan", { relationshipToParent: "subagent" });
+    const next = applyConversationShellEvent(snapshot([shell("parent"), orphan]),
+      { type: "conversation.shell.updated", conversation: { ...orphan, archivedAt: ARCHIVED_AT }, runs: [] });
+    expect(next.conversations.map(({ id }) => id)).toEqual(["parent"]);
+    expect(next.archivedDelegatedChildren).toEqual([]);
+    expect(next.archivedConversationRefs).toEqual([{
+      id: "orphan", projectId: "project", title: "Chat orphan", providerId: "claude", archivedAt: ARCHIVED_AT, relationshipToParent: "subagent",
+    }]);
+    expect(next.archivedConversationRefs!.filter(isListedConversation)).toEqual([]);
+  });
+
   it("bounds the whole list by giving every parent its newest children before anyone's older ones", () => {
     const at = (minute: number) => new Date(Date.UTC(2026, 10, 29) + minute * 60_000).toISOString();
     const parents = Math.floor(MAX_ARCHIVED_DELEGATED_CHILDREN / MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT) + 1;
@@ -86,7 +122,7 @@ describe("archived delegated children in the renderer snapshot", () => {
           createdAt: at(0), archivedAt: at(parent * 1_000 + child), delegatedFrom: { parentConversationId: `p${parent}` }, latestTurn: null });
       }
     }
-    const bounded = boundArchivedDelegatedChildren(children);
+    const bounded = children.reduce<ArchivedDelegatedChild[]>((current, child) => admitArchivedDelegatedChild(current, child), []);
     expect(bounded).toHaveLength(MAX_ARCHIVED_DELEGATED_CHILDREN);
     expect(new Set(bounded.map(({ delegatedFrom }) => delegatedFrom.parentConversationId)).size).toBe(parents);
     expect(bounded.map(({ archivedAt }) => archivedAt)).toEqual(bounded.map(({ archivedAt }) => archivedAt).sort().reverse());

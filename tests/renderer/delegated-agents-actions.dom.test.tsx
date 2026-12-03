@@ -301,8 +301,8 @@ describe("allowed delegation commands", () => {
 
   it("hides the child commands a detached window cannot send and keeps the parent task commands", async () => {
     render_({ delegation: delegation(), allowedCommands: DETACHED });
-    expect(screen.queryByRole("button", { name: "Stop Agent 1" })).toBeNull();
-    expect(menuItems("Agent 1")).toEqual(["Open in side panel", "Open in main view", "Cancel task…", "Continue this chat when it finishes"]);
+    expect(screen.getByRole("button", { name: "Stop Agent 1" })).toBeInTheDocument();
+    expect(menuItems("Agent 1")).toEqual(["Open in side panel", "Open in main view", "Stop agent", "Cancel task…", "Continue this chat when it finishes"]);
     await user().click(screen.getByRole("button", { name: /Previous agents/u }));
     expect(menuItems("Agent 2")).toEqual(["Open in side panel", "Open in main view", "Continue with results", "Dismiss result",
       "Continue this chat when it finishes"]);
@@ -342,7 +342,7 @@ describe("command responses", () => {
     await pick("Agent 2", /Dismiss result/u);
     await pick("Agent 2", /Continue with results/u);
     expect(run.mock.calls.map(([, command]) => command.type)).toEqual([
-      "agent.stop", "delegation.wake.set", "delegation.task.cancel", "delegation.delivery.dismiss", "delegation.delivery.send",
+      "delegation.task.cancel", "delegation.wake.set", "delegation.task.cancel", "delegation.delivery.dismiss", "delegation.delivery.send",
     ]);
     expect(screen.queryByRole("alert")).toBeNull();
 

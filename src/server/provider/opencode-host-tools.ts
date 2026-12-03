@@ -59,6 +59,12 @@ export function openCodeHostMcpPermissionAllowed(
     return tool === SECRET_REQUEST_TOOL_NAME
       && bridge.definitions.some(({ name }) => name === SECRET_REQUEST_TOOL_NAME);
   }
+  const waitPrefix = `${INERTIA_WAIT_MCP_NAME}_`;
+  if (permission.startsWith(waitPrefix)) {
+    const tool = permission.slice(waitPrefix.length);
+    return OPENCODE_WAIT_HOST_TOOLS.has(tool)
+      && bridge.definitions.some(({ name }) => name === tool);
+  }
   const hostPrefix = `${INERTIA_HOST_MCP_NAME}_`;
   if (permission.startsWith(hostPrefix)) {
     const tool = permission.slice(hostPrefix.length);

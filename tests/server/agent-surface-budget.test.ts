@@ -4,6 +4,11 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  annotateExposure,
+  SUBAGENT_WITHHELD_TOOL_NAMES,
+  withDeferredProxy,
+} from "../../src/server/provider/host-tool-exposure";
+import {
   claudeAdvertisedSurface,
   codexAdvertisedSurface,
   createSurfaceRuntime,
@@ -17,29 +22,45 @@ const REBASELINE = `${UPDATE_FLAG}=1 npm test -- tests/server/agent-surface-budg
 const PROVIDERS = ["claude", "codex", "cursorKimi", "opencode"] as const;
 
 type Provider = (typeof PROVIDERS)[number];
-type Variant = "withBrowser" | "withoutBrowser" | "withCad";
+type Variant = "withBrowser" | "withoutBrowser" | "withCad" | "subagent";
 
 interface SurfaceBudget {
   rebaseline: string;
   unit: string;
-  tools: Record<string, Record<Provider, number>>;
+  tools: Record<string, Partial<Record<Provider, number>>>;
   instructions: Record<string, number>;
   totals: Record<Provider, Record<Variant, number>>;
 }
 
 const bytes = (value: string): number => Buffer.byteLength(value, "utf8");
 
-async function measureVariant(browser: boolean, cadAccess = false) {
+function eagerlyLoadedTools(
+  provider: Provider,
+  tools: AdvertisedSurface["tools"],
+): AdvertisedSurface["tools"] {
+  if (provider === "claude") {
+    return tools.filter((tool) => (tool._meta as Record<string, unknown> | undefined)?.["anthropic/alwaysLoad"] === true);
+  }
+  if (provider === "codex") {
+    return tools.filter((tool) => tool.deferLoading !== true);
+  }
+  return tools;
+}
+
+async function measureVariant(browser: boolean, cadAccess = false, subagent = false) {
   const runtime = await createSurfaceRuntime({
     ...(browser ? { browser: { perform: async () => ({ ok: false, code: "unavailable", message: "Not used." }) } } : {}),
     cadAccess,
+    subagent,
   });
   try {
+    const annotated = annotateExposure(runtime.bridge);
+    const proxied = withDeferredProxy(runtime.bridge);
     const surfaces: Record<Provider, AdvertisedSurface> = {
-      claude: await claudeAdvertisedSurface(runtime.bridge),
-      codex: await codexAdvertisedSurface(runtime.bridge),
-      cursorKimi: await httpMcpAdvertisedSurface(runtime.bridge, {}),
-      opencode: await httpMcpAdvertisedSurface(runtime.bridge, { destructiveHints: true }),
+      claude: await claudeAdvertisedSurface(annotated),
+      codex: await codexAdvertisedSurface(annotated),
+      cursorKimi: await httpMcpAdvertisedSurface(proxied, {}),
+      opencode: await httpMcpAdvertisedSurface(proxied, { destructiveHints: true }),
     };
     return { surfaces, hidden: runtime.manager.capabilityOfferForTurn(runtime.source).instructions };
   } finally {
@@ -47,27 +68,31 @@ async function measureVariant(browser: boolean, cadAccess = false) {
   }
 }
 
-async function measure(): Promise<SurfaceBudget> {
+async function measure(): Promise<{ budget: SurfaceBudget; subagentSurfaces: Record<Provider, AdvertisedSurface> }> {
   const variants = {
     withBrowser: await measureVariant(true),
     withoutBrowser: await measureVariant(false),
     withCad: await measureVariant(true, true),
+    subagent: await measureVariant(true, false, true),
   };
   const tools: SurfaceBudget["tools"] = {};
   for (const provider of PROVIDERS) {
     for (const tool of variants.withCad.surfaces[provider].tools) {
-      tools[tool.name] = { ...tools[tool.name], [provider]: bytes(JSON.stringify(tool)) } as Record<Provider, number>;
+      tools[tool.name] = { ...tools[tool.name], [provider]: bytes(JSON.stringify(tool)) };
     }
   }
   const instructions: SurfaceBudget["instructions"] = {};
   for (const instruction of variants.withCad.hidden) instructions[instruction.label] = bytes(instruction.text);
+  const subagentOrchestration = variants.subagent.hidden.find(({ label }) => label === "inertia-orchestration");
+  if (subagentOrchestration) instructions["inertia-orchestration:subagent"] = bytes(subagentOrchestration.text);
   instructions["mcp-initialize:claude"] = bytes(variants.withBrowser.surfaces.claude.instructions ?? "");
   instructions["mcp-initialize:http"] = bytes(variants.withBrowser.surfaces.cursorKimi.instructions ?? "");
   const totals = {} as SurfaceBudget["totals"];
   for (const provider of PROVIDERS) {
     const total = (variant: Variant): number => {
       const { surfaces, hidden } = variants[variant];
-      return surfaces[provider].tools.reduce((sum, tool) => sum + bytes(JSON.stringify(tool)), 0)
+      return eagerlyLoadedTools(provider, surfaces[provider].tools)
+        .reduce((sum, tool) => sum + bytes(JSON.stringify(tool)), 0)
         + bytes(surfaces[provider].instructions ?? "")
         + hidden.reduce((sum, instruction) => sum + bytes(instruction.text), 0);
     };
@@ -75,9 +100,13 @@ async function measure(): Promise<SurfaceBudget> {
       withBrowser: total("withBrowser"),
       withoutBrowser: total("withoutBrowser"),
       withCad: total("withCad"),
+      subagent: total("subagent"),
     };
   }
-  return { rebaseline: REBASELINE, unit: "UTF-8 bytes", tools, instructions, totals };
+  return {
+    budget: { rebaseline: REBASELINE, unit: "UTF-8 bytes", tools, instructions, totals },
+    subagentSurfaces: variants.subagent.surfaces,
+  };
 }
 
 function flatten(value: unknown, prefix = ""): Map<string, number> {
@@ -115,7 +144,13 @@ describe(
         + "Cursor and Kimi (HTTP MCP tools/list plus initialize instructions), and OpenCode (the same HTTP MCP with destructive hints); "
         + "totals add the hidden capability instructions and are taken with the Browser broker wired (withBrowser, frontend workbench advertised), without it, and with the project's Agent CAD tools also on (withCad)",
       async () => {
-        const budget = await measure();
+        const { budget, subagentSurfaces } = await measure();
+        for (const provider of PROVIDERS) {
+          const advertisedNames = subagentSurfaces[provider].tools.map(({ name }) => name);
+          for (const withheld of SUBAGENT_WITHHELD_TOOL_NAMES) {
+            expect(advertisedNames, `${provider} subagent surface must omit ${withheld}`).not.toContain(withheld);
+          }
+        }
         const measured = flatten(budget);
         const committed = committedBudget();
         if (process.env[UPDATE_FLAG] === "1") {

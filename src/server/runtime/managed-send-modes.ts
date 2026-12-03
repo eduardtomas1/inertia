@@ -69,10 +69,15 @@ export const SEND_APPROVALS: Readonly<Record<SendMode, { title: string; effect: 
   restart: { title: "Stop and restart a managed chat", effect: "Mode restart: stops the running turn, then starts a new one" },
 };
 
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
+const clientRequestIdSchema = z.string().min(1).max(256)
+  .refine((value) => !LONE_SURROGATE.test(value), "must be valid Unicode text");
+
 export const sendSchema = z.object({
   conversationId: idSchema,
   content: safeMultilineSchema(MAX_PROMPT_CHARS),
   mode: z.enum(SEND_MODES).optional(),
+  clientRequestId: clientRequestIdSchema.optional(),
 }).strict().superRefine((input, context) => {
   if (input.mode === "queue" && input.content.length > MAX_QUEUED_CONTENT_CHARS) {
     context.addIssue({
@@ -93,6 +98,7 @@ export const SEND_MESSAGE_TOOL_DEFINITION: ProviderHostToolDefinition = {
       conversationId: { type: "string", format: "uuid" },
       content: { type: "string", maxLength: MAX_PROMPT_CHARS, pattern: MULTILINE_PATTERN },
       mode: { enum: [...SEND_MODES], default: "auto" },
+      clientRequestId: { type: "string", minLength: 1, maxLength: 256 },
     },
     required: ["conversationId", "content"],
   },
@@ -186,7 +192,7 @@ export function assertFreshManagedDispatchAuthority(
     throw new Error("That chat is outside this turn's current-project authority.");
   }
   if (!store.agentThreadManagement.managedBy(caller.id, target.id)) {
-    throw new Error("conversationId: not a chat this chat created; only chats created with inertia_create_conversation can be managed here.");
+    throw new Error("conversationId: not a chat this chat created; only chats this chat started, with inertia_delegate_task or inertia_create_conversation, can be managed here.");
   }
   if (target.archivedAt !== null) {
     throw new Error("The managed chat is archived and cannot accept new messages.");

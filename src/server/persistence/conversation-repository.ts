@@ -82,6 +82,8 @@ export class ConversationRepository {
       lastViewedAt: now,
       pinnedAt: null,
       snoozedUntil: null,
+      parentConversationId: options.lineage?.parentConversationId ?? null,
+      relationshipToParent: options.lineage?.relationshipToParent ?? null,
       createdAt: now,
       updatedAt: now,
     };
@@ -93,12 +95,14 @@ export class ConversationRepository {
           model, reasoning_effort, interaction_mode,
           access_mode, status, attention_kind, branch, worktree_path, provider_session_id,
           archived_at, settled_at, completed_at, last_viewed_at, pinned_at, snoozed_until,
+          parent_conversation_id, relationship_to_parent,
           created_at, updated_at
         ) VALUES (
           @id, @projectId, @title, @providerId, @modelSelectionJson, NULL,
           @model, @reasoningEffort, @interactionMode,
           @accessMode, @status, @attentionKind, @branch, @worktreePath, @providerSessionId,
           @archivedAt, @settledAt, @completedAt, @lastViewedAt, @pinnedAt, @snoozedUntil,
+          @parentConversationId, @relationshipToParent,
           @createdAt, @updatedAt
         )
       `).run({ ...conversation, modelSelectionJson });
@@ -353,6 +357,31 @@ export class ConversationRepository {
     if (archived && state.active_conversation_id === conversationId) {
       this.context.selectProject(conversation.project_id);
     }
+  }
+
+  subagentSubtreeIds(rootConversationId: string): string[] {
+    return (cachedStatement(this.context.database, `
+      WITH RECURSIVE subtree(id, depth) AS (
+        SELECT id, 1
+        FROM conversations
+        WHERE parent_conversation_id = ? AND relationship_to_parent = 'subagent'
+        UNION ALL
+        SELECT c.id, s.depth + 1
+        FROM conversations c
+        JOIN subtree s ON c.parent_conversation_id = s.id
+        WHERE c.relationship_to_parent = 'subagent' AND s.depth < 64
+      )
+      SELECT id FROM subtree
+      ORDER BY depth DESC, id ASC
+    `).pluck().all(rootConversationId) as string[]);
+  }
+
+  orphanedSubagentIds(): string[] {
+    return (cachedStatement(this.context.database, `
+      SELECT id FROM conversations
+      WHERE relationship_to_parent = 'subagent' AND parent_conversation_id IS NULL
+      ORDER BY created_at ASC, id ASC
+    `).pluck().all() as string[]);
   }
 
   delete(

@@ -73,6 +73,7 @@ function actions() {
     openBackendSetup: vi.fn(),
     openAssistantCitation: vi.fn(),
     reportUnavailable: vi.fn(),
+    activateMainChat: vi.fn(),
   };
 }
 
@@ -88,6 +89,7 @@ function renderTargets(
         snapshot={next}
         detachedConversationIds={detached}
         activateConversation={targetActions.activateConversation}
+        activateMainChat={targetActions.activateMainChat}
         actions={targetActions}
       />
     </UsageLimitsContext.Provider>

@@ -75,6 +75,8 @@ export interface ConversationRow {
   marked_unread_at?: string | null;
   pinned_at: string | null;
   snoozed_until: string | null;
+  parent_conversation_id?: string | null;
+  relationship_to_parent?: "subagent" | null;
   created_at: string;
   updated_at: string;
 }

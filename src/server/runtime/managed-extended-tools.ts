@@ -27,6 +27,7 @@ import {
   type AgentThreadMutationTool,
 } from "../persistence/agent-thread-management-repository";
 import { RecordNotFoundError } from "../persistence/errors";
+import { listedConversationSql } from "../persistence/conversation-lineage";
 import { messageSearchIndexQuery } from "../persistence/message-search-terms";
 import type {
   ProviderHostToolDefinition,
@@ -47,6 +48,7 @@ import {
 } from "./agent-thread-schemas";
 import type { BackendProfileController } from "./backends/backend-profile-controller";
 import { assertInteractionWithinParent } from "./delegation/task-tools";
+import { delegationTaskServiceForStore, type DelegationTaskService } from "./delegation/task-service";
 import {
   assertAccessWithinParent,
   startManagedTurn,
@@ -253,6 +255,7 @@ export interface ExtendedManagedToolDependencies {
   backendProfileController: BackendProfileController;
   turns: TurnController;
   providerTerminalResumes: Pick<ProviderTerminalResumeRegistry, "acquire" | "isActive" | "release">;
+  delegation?: DelegationTaskService;
   messageQueue?(): ManagedMessageQueue | undefined;
   isCompacting?(conversationId: string): boolean;
   broadcastSnapshot(): void;
@@ -864,6 +867,7 @@ interface SearchCandidateRow {
 const SEARCH_ELIGIBILITY_SQL = `
   c.project_id = ?
   AND (? IS NULL OR m.conversation_id = ?)
+  AND ${listedConversationSql("c")}
   AND (? = 1 OR c.archived_at IS NULL)
   AND (
     m.role = 'user'
@@ -1028,10 +1032,11 @@ function executeSearchMessages(
   });
 }
 
-function executeReadConversation(
+async function executeReadConversation(
   deps: ExtendedManagedToolDependencies,
+  source: ExtendedManagedSource,
   args: unknown,
-): ProviderHostToolResult {
+): Promise<ProviderHostToolResult> {
   const input = readConversationSchema.parse(args);
   const caller = deps.assertSource();
   const target = deps.store.conversation(input.conversationId);
@@ -1121,6 +1126,24 @@ function executeReadConversation(
 
   const hasMore = hasMoreByLimit || truncatedByBudget;
   const nextBeforeMessageId = hasMore ? (messages.at(-1)?.messageId ?? null) : null;
+  const untruncatedIds = new Set(
+    messages.filter((message) => !message.truncated).map((message) => message.messageId),
+  );
+  const delegationService = deps.delegation ?? delegationTaskServiceForStore(deps.store);
+  if (untruncatedIds.size > 0 && delegationService) {
+    const tasks = deps.store.orchestration.delegation.reads.tasks(
+      "parent_conversation_id = ? AND child_conversation_id = ?",
+      caller.id,
+      target.id,
+    );
+    for (const task of tasks) {
+      const resultMessageId = task.result?.messageId
+        ?? (task.status === "running" ? deps.store.orchestration.delegation.reads.outcome(task)?.messageId ?? null : null);
+      if (resultMessageId && untruncatedIds.has(resultMessageId)) {
+        await delegationService.acknowledgeRead({ conversationId: caller.id, turnId: source.turn.id }, task.taskId);
+      }
+    }
+  }
 
   return json({
     conversationId: target.id,
@@ -1150,6 +1173,6 @@ export async function executeExtendedManagedTool(
     case SEARCH_MESSAGES_TOOL_NAME:
       return executeSearchMessages(deps, args);
     case READ_CONVERSATION_TOOL_NAME:
-      return executeReadConversation(deps, args);
+      return await executeReadConversation(deps, source, args);
   }
 }

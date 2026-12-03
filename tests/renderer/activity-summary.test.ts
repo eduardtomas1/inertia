@@ -199,11 +199,11 @@ describe("hostToolActivityTitle", () => {
   });
 
   it("keeps the provider's title for anything else", () => {
-    expect(hostToolActivityTitle(activity("a", { kind: "tool", title: "inertia_browser_tabs" }))).toBeNull();
+    expect(hostToolActivityTitle(activity("a", { kind: "tool", title: "inertia_unknown_tool" }))).toBeNull();
     expect(hostToolActivityTitle(activity("a", { kind: "tool", title: "Read src/index.ts" }))).toBeNull();
     expect(hostToolActivityTitle(activity("a", { kind: "command", title: "inertia_render_html" }))).toBeNull();
     expect(hostToolActivityTitle(activity("a", { kind: "tool", title: "mcp__other__inertia_render_html" }))).toBeNull();
     expect(hostToolActivityTitle(activity("a", { kind: "tool", title: "other_inertia_render_html" }))).toBeNull();
-    expect(hostToolActivityTitle(activity("a", { kind: "tool", title: "inertia-chat-manager_inertia_browser_tabs" }))).toBeNull();
+    expect(hostToolActivityTitle(activity("a", { kind: "tool", title: "inertia-chat-manager_inertia_unknown_tool" }))).toBeNull();
   });
 });

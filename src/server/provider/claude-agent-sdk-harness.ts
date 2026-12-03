@@ -304,6 +304,7 @@ function startClaudeRun(
   // holds an unread follow-up, and settles it if Claude drops that follow-up.
   let heldResult: { message: SDKMessage; sawOutputText: boolean; turnEnded: boolean } | null = null;
   let sessionId = options.nativeContinuation?.nativeConversationId ?? options.input.sessionId;
+  let executedModel: string | undefined;
   let authoritativeSessionId = sessionId;
   let checklistTasks = checklistSessions.tasks(sessionId, true);
   let pendingSessionReset: { outgoingId: string; candidateId?: string } | undefined;
@@ -644,6 +645,11 @@ function startClaudeRun(
           && initAttestsRequestedSession) {
           emitter.nativeBoundary({ nativeConversationId: messageSessionId, nativeSessionId: messageSessionId,
             nativeTurnId: null, persistedHeadId: null, phase: "started" });
+          const initModel = typeof record.model === "string" ? record.model.trim() : "";
+          if (initModel.length > 0 && initModel.length <= 256) {
+            executedModel = initModel;
+            emitter.rich({ type: "metadata", metadata: { executedModel }, source: "provider", complete: false });
+          }
           if (requestedFastModeState === "on"
             && record.fast_mode_state !== requestedFastModeState
             && !(fastModeVerified && record.fast_mode_state === "cooldown")) {
@@ -1114,6 +1120,7 @@ function startClaudeRun(
     return {
       ...providerRunTerminal(options.input, status, settledFailure),
       ...(sessionId ? { sessionId } : {}),
+      ...(executedModel ? { executedModel } : {}),
       text: resultText,
       textTruncated: textOverride === undefined
         ? text.truncated

@@ -4,9 +4,10 @@ import type {
 } from "@shared/contracts";
 
 import {
+  admitArchivedDelegatedChild,
   archivedDelegatedChildFromShell,
-  boundArchivedDelegatedChildren,
 } from "@shared/archived-delegated-children";
+import { isListedConversation } from "@shared/conversation-listing";
 import { EN_COLLATOR, compareTimestampsAsc } from "./fastCompare";
 import { structurallyEqual } from "./structuralEquality";
 
@@ -65,12 +66,11 @@ function withArchivedDelegatedChild(
   const child = archived ? archivedDelegatedChildFromShell(conversation) : null;
   const listed = current?.some(({ id }) => id === conversation.id) ?? false;
   if (!child && !listed) return snapshot;
-  const others = (current ?? []).filter(({ id }) => id !== conversation.id);
-  const next = child
-    ? boundArchivedDelegatedChildren([child, ...others])
-    : others;
   const existing = current?.find(({ id }) => id === conversation.id);
-  if (child && existing && structurallyEqual(existing, child)) return snapshot;
+  if (child && existing && structurallyEqual(existing, existing.referenced ? { ...child, referenced: true } : child)) return snapshot;
+  const next = child
+    ? admitArchivedDelegatedChild(current ?? [], child)
+    : (current ?? []).filter(({ id }) => id !== conversation.id);
   return { ...snapshot, archivedDelegatedChildren: next };
 }
 
@@ -87,10 +87,13 @@ export function applyConversationShellEvent(
     && conversationId !== shell.activeConversationId;
   let snapshot = withArchivedDelegatedChild(shell, event.conversation, archived);
   const refs = snapshot.archivedConversationRefs ?? [];
+  const listed = isListedConversation(event.conversation);
   if (archived || refs.some(({ id }) => id === conversationId)) {
     const { id, projectId, title, providerId, archivedAt } = event.conversation;
-    const nextRefs = archived
-      ? [...refs.filter((ref) => ref.id !== id), { id, projectId, title, providerId, archivedAt: archivedAt! }]
+    const nextRefs = archived && (listed || !event.conversation.delegatedFrom)
+      ? [...refs.filter((ref) => ref.id !== id), {
+        id, projectId, title, providerId, archivedAt: archivedAt!, ...(listed ? {} : { relationshipToParent: "subagent" as const }),
+      }]
       : refs.filter((ref) => ref.id !== id);
     snapshot = { ...snapshot, archivedConversationRefs: nextRefs };
     if (archived) {

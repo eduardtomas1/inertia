@@ -1,9 +1,10 @@
 // @inertia-test-suite portable
 import { randomUUID } from "node:crypto";
 import type WebSocket from "ws";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ProviderTerminalResumeRegistry } from "../../src/server/provider/terminal-resume";
+import { registerDelegationSubtreeCancel } from "../../src/server/runtime/commands/agent-stop-command";
 import { createConversationCommandHandler } from "../../src/server/runtime/commands/conversation-commands";
 import type { RuntimeMutationEvent } from "../../src/shared/contracts";
 import { cleanupTurnControllerTestDirectories } from "../support/turn-controller-runtime";
@@ -11,7 +12,11 @@ import { createDelegationFixture, type DelegationFixture } from "../support/dele
 
 afterEach(() => cleanupTurnControllerTestDirectories());
 
-function handler(fixture: DelegationFixture, events: RuntimeMutationEvent[]) {
+function handler(
+  fixture: DelegationFixture,
+  events: RuntimeMutationEvent[],
+  terminals = new ProviderTerminalResumeRegistry(fixture.runtime.store.conversationWork),
+) {
   const store = fixture.runtime.store;
   return createConversationCommandHandler({
     store,
@@ -19,7 +24,7 @@ function handler(fixture: DelegationFixture, events: RuntimeMutationEvent[]) {
     providers: {} as never,
     backendProfileController: {} as never,
     workspaceRuns: {} as never,
-    providerTerminalResumes: new ProviderTerminalResumeRegistry(store.conversationWork),
+    providerTerminalResumes: terminals,
     runtimeSync: { broadcast: (event: RuntimeMutationEvent) => { events.push(event); } } as never,
     deletedConversationIds: new Set<string>(),
     dataDirectory: fixture.runtime.directory,
@@ -36,7 +41,7 @@ function invalidated(events: RuntimeMutationEvent[]): string[] {
 }
 
 describe("deleting a chat that delegated or was delegated", () => {
-  it("invalidates every orphaned child of a deleted parent once", async () => {
+  it("deletes a deleted parent's delegated children with it and invalidates nothing else", async () => {
     const fixture = await createDelegationFixture();
     try {
       const parent = fixture.conversation("Disposable parent");
@@ -52,9 +57,12 @@ describe("deleting a chat that delegated or was delegated", () => {
         type: "conversation.delete", requestId: randomUUID(), payload: { conversationId: parent },
       });
       expect(outcome).toBe("mutation");
-      expect(invalidated(events)).toEqual([first.childId, second.childId].sort());
+      expect(fixture.runtime.store.conversationShell(first.childId)).toBeNull();
+      expect(fixture.runtime.store.conversationShell(second.childId)).toBeNull();
+      expect(fixture.runtime.store.conversationShell(parent)).toBeNull();
+      expect(fixture.runtime.store.conversationShell(plain)).not.toBeNull();
       expect(invalidated(events)).not.toContain(plain);
-      expect(fixture.runtime.store.conversationShell(first.childId)?.delegatedFrom).toBeUndefined();
+      expect(invalidated(events).every((id) => id === parent)).toBe(true);
     } finally { fixture.close(); }
   });
 
@@ -70,6 +78,48 @@ describe("deleting a chat that delegated or was delegated", () => {
         type: "conversation.delete", requestId: randomUUID(), payload: { conversationId: childId },
       });
       expect(invalidated(events)).toEqual([parent]);
+    } finally { fixture.close(); }
+  });
+
+  it("refuses a parent delete before cancelling or deleting anything when a sibling's resumed terminal holds the shared checkout", async () => {
+    const fixture = await createDelegationFixture();
+    try {
+      const store = fixture.runtime.store;
+      const parent = fixture.conversation("Parent on the project checkout");
+      const sibling = fixture.conversation("Sibling with a resumed terminal");
+      const source = fixture.queue(parent, "Delegate");
+      const finished = fixture.delegate(source);
+      await fixture.finish(finished.childTurn);
+      const running = fixture.delegate(source);
+      const terminals = new ProviderTerminalResumeRegistry(store.conversationWork);
+      expect(terminals.acquire(sibling)).toBe(true);
+      expect(terminals.isActive(parent)).toBe(false);
+      const cancelSubtree = vi.fn(async () => [] as string[]);
+      const unregister = registerDelegationSubtreeCancel(store, cancelSubtree);
+      const deleteConversation = vi.spyOn(store, "deleteConversation");
+      try {
+        await expect(handler(fixture, [], terminals)({} as WebSocket, {
+          type: "conversation.delete", requestId: randomUUID(), payload: { conversationId: parent },
+        })).rejects.toThrow("End the resumed provider terminal before deleting this thread.");
+        expect(cancelSubtree).not.toHaveBeenCalled();
+        expect(deleteConversation).not.toHaveBeenCalled();
+        for (const id of [parent, finished.childId, running.childId, sibling]) {
+          expect(store.conversationShell(id)).not.toBeNull();
+        }
+        expect(fixture.delegation.get(running.task.taskId)?.status).toBe(running.task.status);
+        expect(terminals.isActive(parent)).toBe(false);
+        expect(terminals.isActive(sibling)).toBe(true);
+
+        terminals.release(sibling);
+        await handler(fixture, [], terminals)({} as WebSocket, {
+          type: "conversation.delete", requestId: randomUUID(), payload: { conversationId: parent },
+        });
+        expect(cancelSubtree).toHaveBeenCalledWith(parent, "user-delete");
+        expect(store.conversationShell(parent)).toBeNull();
+        expect(store.conversationShell(running.childId)).toBeNull();
+      } finally {
+        unregister();
+      }
     } finally { fixture.close(); }
   });
 });

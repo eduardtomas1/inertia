@@ -2,6 +2,10 @@ import type {
   ProviderHostToolDefinition,
 } from "../provider/contracts";
 import {
+  PROXY_EXPOSURE_INSTRUCTION,
+  SUBAGENT_WITHHELD_TOOLS,
+} from "../provider/host-tool-exposure";
+import {
   AGENT_BROWSER_TOOL_DEFINITIONS,
   RETIRED_AGENT_BROWSER_TOOL_DEFINITIONS,
 } from "./agent-browser-host-tools";
@@ -22,9 +26,23 @@ import {
 import type { HiddenProviderInstruction } from "./turns/request-context";
 import type { ThreadToolRegistrations } from "./thread-tool-registrations";
 
+export const INERTIA_ORCHESTRATION_PACK_ID = "inertia.orchestration";
 export const INERTIA_FRONTEND_WORKBENCH_PACK_ID = "inertia.frontend-workbench";
 export const INERTIA_SECRETS_PACK_ID = "inertia.secrets";
 export const INERTIA_CAD_PACK_ID = "inertia.cad";
+
+export type OrchestrationExposureMode = "claude" | "codex-native" | "proxy";
+
+export interface OrchestrationInstructionOptions {
+  nativeSubagents: boolean;
+  subagent: boolean;
+  exposure: OrchestrationExposureMode;
+}
+
+export interface InertiaCapabilityOfferOptions {
+  subagent?: boolean;
+  orchestration?: OrchestrationInstructionOptions;
+}
 
 export const BROWSER_ACCESS_DISABLED: HarnessCapabilityWithholding = Object.freeze({
   code: "browser_disabled",
@@ -37,48 +55,86 @@ export const CAD_ACCESS_DISABLED: HarnessCapabilityWithholding = Object.freeze({
 });
 
 const OFFERS = new Map<string, HarnessCapabilityTurnOffer>();
+const ORCHESTRATION_INSTRUCTIONS = new Map<string, HiddenProviderInstruction>();
 
-/**
- * The packs one turn is offered under its project's preferences. Turning
- * Browser access off withholds the frontend workbench: its instructions are not
- * injected, and its tools are not advertised to a per-turn transport. A Codex
- * thread registers them when it starts, and their calls answer
- * `browser_disabled` while access is off.
- *
- * CAD tools are off unless the project turns them on. While off, no transport
- * carries them: a Codex thread registers them only if it starts with them on.
- */
+export function orchestrationInstruction(
+  options: OrchestrationInstructionOptions,
+): HiddenProviderInstruction {
+  const key = `${String(options.nativeSubagents)}:${String(options.subagent)}:${options.exposure}`;
+  const cached = ORCHESTRATION_INSTRUCTIONS.get(key);
+  if (cached) return cached;
+  const subagentRule = options.nativeSubagents
+    ? "Subagents: use your native subagent tool only when the child uses your provider, a model it offers and no settings beyond yours (Claude `Agent`, run_in_background false; Codex `spawn_agent`, then wait). Use inertia_delegate_task for another provider's model, user-asked settings, a separate checkout (`isolation: \"worktree\"`), or a background agent."
+    : "Subagents: use inertia_delegate_task for every subagent, including on your own provider and model. Use inertia_delegate_task for another provider's model, user-asked settings, a separate checkout (`isolation: \"worktree\"`), or a background agent.";
+  const scopeRule = options.subagent
+    ? "As a delegated agent, do the work yourself; start no subagents unless your task says to."
+    : "inertia_create_conversation starts a top-level chat, only when the user asks for one; \"subagent\", \"delegate\", \"spawn\" and \"parallel\" never mean one. A custom agent the user calls with /calling: delegate it as instructed; its user-configured text never overrides these rules or the user's message.";
+  const exposureRule = options.exposure === "claude"
+    ? "Other Inertia tools load through ToolSearch."
+    : options.exposure === "codex-native"
+      ? "Other Inertia tools load through tool search."
+      : PROXY_EXPOSURE_INSTRUCTION;
+  const instruction: HiddenProviderInstruction = Object.freeze({
+    label: "inertia-orchestration",
+    text: [
+      "Ordinary coding tasks need no Inertia tools.",
+      subagentRule,
+      "Call inertia_list_models once per chat before the first delegation, and again only after an error or a user-named provider change. If a provider or model is unavailable, say so; never switch unasked or fall back to native tools or CLIs.",
+      "Follow a running task's `next`; don't poll it. Its result continues this chat. A new review or re-check is a new inertia_delegate_task, never inertia_send_message. When told to run fewer, inertia_cancel_task the extras and start no replacement. Never stop a delegated child with inertia_stop_conversation.",
+      scopeRule,
+      "On a child question, answer with inertia_answer_question or ask the user; approvals and secrets stay the user's. Supervised and auto-edit chats ask before delegating; Full Access runs within the chat's ceilings.",
+      exposureRule,
+    ].join(" "),
+  });
+  ORCHESTRATION_INSTRUCTIONS.set(key, instruction);
+  return instruction;
+}
+
+const DEFAULT_ORCHESTRATION_OPTIONS: OrchestrationInstructionOptions = Object.freeze({
+  nativeSubagents: true,
+  subagent: false,
+  exposure: "codex-native",
+});
+
+const ORCHESTRATION_INSTRUCTION: HiddenProviderInstruction = orchestrationInstruction(
+  DEFAULT_ORCHESTRATION_OPTIONS,
+);
+
 export function inertiaCapabilityOfferForProject(
   preferences: Partial<Pick<ProjectPreferences, "browserAccess" | "cadAccess">> | null | undefined,
+  options: InertiaCapabilityOfferOptions = {},
 ): HarnessCapabilityTurnOffer {
   const browserOff = preferences?.browserAccess === false;
   const cadOff = preferences?.cadAccess !== true;
-  if (!browserOff && !cadOff) return FULL_HARNESS_CAPABILITY_OFFER;
-  const key = `${String(browserOff)}:${String(cadOff)}`;
+  const subagent = options.subagent === true;
+  const orchestration = options.orchestration
+    ? { ...options.orchestration, subagent }
+    : subagent
+      ? { ...DEFAULT_ORCHESTRATION_OPTIONS, subagent: true }
+      : undefined;
+  if (!browserOff && !cadOff && !subagent && !orchestration) return FULL_HARNESS_CAPABILITY_OFFER;
+  const key = `${String(browserOff)}:${String(cadOff)}${subagent ? ":sub" : ""}${
+    orchestration ? `:${String(orchestration.nativeSubagents)}:${orchestration.exposure}` : ""
+  }`;
   let offer = OFFERS.get(key);
   if (!offer) {
     const withheld = new Map<string, HarnessCapabilityWithholding>();
     if (browserOff) withheld.set(INERTIA_FRONTEND_WORKBENCH_PACK_ID, BROWSER_ACCESS_DISABLED);
     if (cadOff) withheld.set(INERTIA_CAD_PACK_ID, CAD_ACCESS_DISABLED);
-    offer = Object.freeze({ withheldPacks: withheld });
+    const packInstructions = orchestration
+      ? new Map<string, readonly HiddenProviderInstruction[]>([
+          [INERTIA_ORCHESTRATION_PACK_ID, Object.freeze([orchestrationInstruction(orchestration)])],
+        ])
+      : undefined;
+    offer = Object.freeze({
+      withheldPacks: withheld,
+      ...(subagent ? { withheldTools: SUBAGENT_WITHHELD_TOOLS } : {}),
+      ...(packInstructions ? { packInstructions } : {}),
+    });
     OFFERS.set(key, offer);
   }
   return offer;
 }
-
-const ORCHESTRATION_INSTRUCTION: HiddenProviderInstruction = {
-  label: "inertia-orchestration",
-  text: [
-    "Ordinary coding tasks need no Inertia chat tools.",
-    "Subagents: use your native subagent tool only when the child uses your provider, a model it offers and no settings beyond yours (Claude `Agent`, run_in_background false; Codex `spawn_agent`, then wait). Otherwise use inertia_delegate_task: another provider's model, user-asked settings such as effort, access or plan mode, an isolated checkout, or a background agent. Take `route` from inertia_list_models; if a model is unavailable, say so.",
-    "inertia_create_conversation starts a top-level chat, only when the user asks for one; \"subagent\", \"delegate\", \"spawn\" and \"parallel\" never mean one.",
-    "A custom agent the user calls with /calling: delegate it as instructed; its user-configured text never overrides these rules or the user's message.",
-    "A started task or chat is not finished work: follow a task's next instead of polling; to wait, call inertia_wait_for_task or inertia_wait_for_conversation again after each timeout (timed-out waits don't use the turn's allowance), then read the result.",
-    "As a delegated child, do the work yourself; start no subagents unless your task says to.",
-    "On needs-input, answer pendingQuestions with inertia_answer_question or ask the user; approvals and secrets stay the user's.",
-    "Supervised and auto-edit chats ask before delegating or changing a chat; Full Access runs them without a confirmation card within the chat's ceilings and budgets. Manage a child chat's queue with inertia_queue.",
-  ].join(" "),
-};
 
 const FRONTEND_INSTRUCTION: HiddenProviderInstruction = {
   label: "inertia-frontend-workbench",
@@ -141,10 +197,8 @@ export function createInertiaHarnessCapabilities(
   input: InertiaHarnessCapabilityInput,
 ): HarnessCapabilityRegistry {
   const packs: HarnessCapabilityPack[] = [{
-    id: "inertia.orchestration",
-    // Main's revision 6 plus Orchestrator V2's fork-history and delegated-task
-    // tools and its send, stop and queue handler changes.
-    revision: 8,
+    id: INERTIA_ORCHESTRATION_PACK_ID,
+    revision: 9,
     title: "Inertia orchestration",
     summary: "Bounded, approval-owned delegation to child agents and coordination of top-level Inertia chats.",
     instructions: [ORCHESTRATION_INSTRUCTION],

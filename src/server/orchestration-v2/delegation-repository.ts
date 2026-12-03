@@ -135,7 +135,7 @@ export class DelegationRepository {
       status,
       workState,
       hasPendingChildTurns: evaluation.hasPendingChildTurns,
-      result: outcome ? this.reads.outcomeView(outcome) : null,
+      result: outcome ? this.reads.outcomeView(outcome, task.route.modelId) : null,
       latest: latest && latest.id !== outcome?.turnId ? { turnId: latest.id, status: latest.status } : null,
       cleanup: this.reads.cleanup((evaluation.latestTurn ?? evaluation.resultTurn)?.run_id ?? task.firstChildRunId),
     };
@@ -236,7 +236,7 @@ export class DelegationRepository {
   /** Follow-ups of the chat with no result that were not cancelled (T3 skips a task with `cancelledRunId`). */
   private openFollowUps(childConversationId: string): DelegatedTask[] {
     return this.reads.tasks("child_conversation_id = ? AND kind = 'follow-up' AND result_turn_id IS NULL", childConversationId)
-      .filter(({ result, delivery }) => result === null && !isTerminalDelegatedDeliveryState(delivery.state));
+      .filter(({ result, delivery, cancelRequestedAt }) => result === null && !isTerminalDelegatedDeliveryState(delivery.state) && !cancelRequestedAt);
   }
 
   finalizeIfReady(taskId: string): DelegationChange {
@@ -335,6 +335,19 @@ export class DelegationRepository {
         { type: "delegation.ack", taskId, observerTurnId },
         [...deliveryEvent([taskId], "acknowledged", "acknowledged", task.delivery.generation, observerTurnId), ...removal.events],
         removal.compatibility);
+    });
+  }
+
+  requestCancel(taskId: string, runId: string | null, actor: string): boolean {
+    return this.transaction(() => {
+      const task = this.requireTask(taskId);
+      if (task.result !== null) return false;
+      return this.commit(
+        task.parentConversationId,
+        `delegation:cancel-request:${taskId}:${runId ?? "none"}:${actor}`,
+        { type: "delegation.cancel-request", taskId, runId: runId ?? "", actor },
+        [{ type: "delegation.task-cancel-requested", payload: { taskId, runId, actor } }],
+      );
     });
   }
 
@@ -614,15 +627,17 @@ export class DelegationRepository {
     if (!task) throw new Error("The delegated task projection is missing.");
     this.database.prepare(`INSERT INTO delegated_tasks (task_id, parent_conversation_id, source_turn_id, source_run_id,
         child_conversation_id, operation_id, kind, original_task_id, status, completion_wake, wake_armed, delivery_state,
-        delivery_generation, result_turn_id, created_at, updated_at)
+        delivery_generation, result_turn_id, cancel_requested_run_id, cancel_requested_at, created_at, updated_at)
       VALUES (?, ?, (SELECT id FROM agent_turns WHERE id = ?), ?, ?, (SELECT id FROM agent_thread_operations WHERE id = ?),
-        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(task_id) DO UPDATE SET status = excluded.status, completion_wake = excluded.completion_wake,
         wake_armed = excluded.wake_armed, delivery_state = excluded.delivery_state,
         delivery_generation = excluded.delivery_generation, result_turn_id = excluded.result_turn_id,
+        cancel_requested_run_id = excluded.cancel_requested_run_id, cancel_requested_at = excluded.cancel_requested_at,
         updated_at = excluded.updated_at`).run(task.taskId, task.parentConversationId, task.sourceTurnId, task.sourceRunId,
       task.childConversationId, task.operationId, task.kind, task.originalTaskId, task.status, task.completionWake,
-      task.wakeArmed ? 1 : 0, task.delivery.state, task.delivery.generation, task.result?.turnId ?? null, task.createdAt, task.updatedAt);
+      task.wakeArmed ? 1 : 0, task.delivery.state, task.delivery.generation, task.result?.turnId ?? null,
+      task.cancelRequestedRunId ?? null, task.cancelRequestedAt ?? null, task.createdAt, task.updatedAt);
   }
 
   private indexTurn(taskId: string, childTurnId: string): void {

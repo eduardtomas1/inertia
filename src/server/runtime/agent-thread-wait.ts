@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { AgentInputRequest, Conversation } from "../../shared/contracts";
+import type { DelegatedTask, DelegatedWorkState } from "../../shared/orchestration-delegation";
 import type { RuntimeStore } from "../database";
 import type {
   ProviderHostToolDefinition,
@@ -33,14 +34,15 @@ const waitSchema = z.object({
     .min(MIN_AGENT_THREAD_WAIT_MS)
     .max(MAX_AGENT_THREAD_WAIT_MS)
     .optional(),
+  untilDelegatedWorkSettled: z.boolean().optional(),
 }).strict();
 
 export const AGENT_THREAD_WAIT_TOOL_DEFINITION: ProviderHostToolDefinition = {
   name: AGENT_THREAD_WAIT_TOOL_NAME,
   description: [
-    "Wait for a chat this chat created to settle or need input, then return its status like inertia_get_conversation_status, plus outcome and timedOut.",
-    `timeoutMs: ${MIN_AGENT_THREAD_WAIT_MS.toLocaleString("en")} to ${MAX_AGENT_THREAD_WAIT_MS.toLocaleString("en")} (default ${DEFAULT_AGENT_THREAD_WAIT_MS.toLocaleString("en")}); after a timeout, call again, which doesn't use the allowance.`,
-    "Results report remainingToolCalls.",
+    "Wait for a managed chat to settle or need input; returns status, outcome, timedOut, and workState.",
+    `timeoutMs: ${MIN_AGENT_THREAD_WAIT_MS.toLocaleString("en")}-${MAX_AGENT_THREAD_WAIT_MS.toLocaleString("en")} (default ${DEFAULT_AGENT_THREAD_WAIT_MS.toLocaleString("en")}); after a timeout, call again (uncharged).`,
+    "remainingToolCalls reported.",
   ].join(" "),
   inputSchema: {
     type: "object",
@@ -52,6 +54,10 @@ export const AGENT_THREAD_WAIT_TOOL_DEFINITION: ProviderHostToolDefinition = {
         minimum: MIN_AGENT_THREAD_WAIT_MS,
         maximum: MAX_AGENT_THREAD_WAIT_MS,
         default: DEFAULT_AGENT_THREAD_WAIT_MS,
+      },
+      untilDelegatedWorkSettled: {
+        type: "boolean",
+        default: false,
       },
     },
     required: ["conversationId"],
@@ -68,7 +74,7 @@ export const AGENT_THREAD_WAIT_TOOL_DEFINITION: ProviderHostToolDefinition = {
 const STATUS_RESPONSE_RESERVE_BYTES = 512;
 
 export interface ManagedConversationStatusDependencies {
-  store: Pick<RuntimeStore, "latestAgentTurnForConversation">;
+  store: Pick<RuntimeStore, "latestAgentTurnForConversation"> & Partial<Pick<RuntimeStore, "orchestration">>;
   turns: Pick<TurnController, "isActive">;
   /** The provider questions awaiting an answer, keyed like the turn controller's map. */
   pendingInputs?: ReadonlyMap<string, AgentInputRequest>;
@@ -115,12 +121,34 @@ export interface AgentThreadWaitDependencies extends ManagedConversationStatusDe
 
 type WaitOutcome = "settled" | "needs-input";
 
+function delegatedTaskForWait(
+  store: ManagedConversationStatusDependencies["store"],
+  parentId: string,
+  targetId: string,
+): { task: DelegatedTask; workState: DelegatedWorkState } | null {
+  const reads = store.orchestration?.delegation?.reads;
+  if (!reads) return null;
+  const task = reads.tasks(
+    "parent_conversation_id = ? AND child_conversation_id = ?",
+    parentId,
+    targetId,
+  ).at(-1);
+  if (!task) return null;
+  return { task, workState: reads.workState(task) };
+}
+
 function outcomeFor(
   dependencies: AgentThreadWaitDependencies,
   target: Conversation,
+  delegated: { task: DelegatedTask; workState: DelegatedWorkState } | null,
+  untilDelegatedWorkSettled: boolean,
 ): WaitOutcome | null {
   if (target.status === "needs-input") return "needs-input";
-  return dependencies.turns.isActive(target.id) ? null : "settled";
+  if (dependencies.turns.isActive(target.id)) return null;
+  if (untilDelegatedWorkSettled && delegated && delegated.task.status === "running" && delegated.workState !== "result_available") {
+    return null;
+  }
+  return "settled";
 }
 
 function failure(code: string, message: string): ProviderHostToolResult {
@@ -157,32 +185,27 @@ export async function waitForManagedConversation(
   args: unknown,
   signal: AbortSignal,
 ): Promise<ProviderHostToolResult> {
-  // A ZodError reaches the manager, which reports it like every chat tool.
   const input = waitSchema.parse(args);
   const timeoutMs = input.timeoutMs ?? DEFAULT_AGENT_THREAD_WAIT_MS;
-  // Monotonic, so a wall-clock change cannot stretch the wait.
+  const untilDelegatedWorkSettled = input.untilDelegatedWorkSettled === true;
   const deadline = performance.now() + timeoutMs;
   while (true) {
     if (signal.aborted) return cancelled();
-    // Every poll re-checks the caller's exact turn and its authority over the
-    // child, so a turn that settled while this call waited gets no result.
-    const target = dependencies.managedTarget(
-      dependencies.assertSource(),
-      input.conversationId,
-    );
-    const outcome = outcomeFor(dependencies, target);
+    const source = dependencies.assertSource();
+    const target = dependencies.managedTarget(source, input.conversationId);
+    const delegated = delegatedTaskForWait(dependencies.store, source.id, target.id);
+    const outcome = outcomeFor(dependencies, target, delegated, untilDelegatedWorkSettled);
     const remaining = deadline - performance.now();
     if (outcome !== null || remaining <= 0) {
       const timedOut = outcome === null;
       const delegatedWakeHint = timedOut && dependencies.hasArmedDelegationWake?.(target.id) === true
         ? DELEGATED_WAIT_TIMEOUT_NEXT
         : undefined;
-      // Polling a long-running child must not use up the caller's allowance,
-      // so only a wait that observed a change is charged.
       return withHostToolAllowance({
         success: true,
         text: JSON.stringify({
           ...managedConversationStatus(dependencies, target),
+          ...(delegated ? { workState: delegated.workState } : {}),
           outcome: outcome ?? "timeout",
           timedOut,
           ...(delegatedWakeHint ? { next: delegatedWakeHint } : {}),

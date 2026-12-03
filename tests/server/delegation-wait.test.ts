@@ -56,8 +56,8 @@ describe("inertia_wait_for_task", () => {
       const result = parsed<DelegatedTaskView>(await waiting);
       expect(Date.now() - started).toBeLessThan(1_000);
       expect(result).toMatchObject({ status: "running", waitTimedOut: false,
-        needsAction: { kind: "question", turnId: view.firstTurnId }, completionWake: "always",
-        next: expect.stringContaining("Ask the user to answer in that chat") });
+        needsAction: { kind: "question", turnId: view.firstTurnId, requestId, agentAnswerable: true }, completionWake: "always",
+        next: expect.stringContaining(`inertia_answer_question (requestId ${requestId})`) });
       expect(f.inputs.has(requestId)).toBe(true);
       expect(f.active.get(view.conversationId)?.turnId).toBe(view.firstTurnId);
 
@@ -67,12 +67,13 @@ describe("inertia_wait_for_task", () => {
         turnId: view.firstTurnId, kind: "command", title: "Run", detail: null, command: "rm -rf build", cwd: null, reason: null,
         networkScope: null } as never);
       const approval = parsed<DelegatedTaskView>(await f.invoke("inertia_wait_for_task", { taskId: view.taskId }));
-      expect(approval.needsAction).toEqual({ kind: "approval", turnId: view.firstTurnId });
+      expect(approval.needsAction).toEqual({ kind: "approval", turnId: view.firstTurnId, requestId: approvalId, agentAnswerable: false });
+      expect(approval.next).toContain("Ask the user to answer in that chat");
       expect(f.approvals.has(approvalId)).toBe(true);
     } finally { await f.close(); }
   });
 
-  it("aborts with the parent tool-call signal and leaves the child and its wake untouched", async () => {
+  it("aborts with the parent tool-call signal and upgrades settled_only wake to always", async () => {
     const f = await createDelegationManagerFixture();
     try {
       const view = parsed<DelegatedTaskView>(await f.invoke("inertia_delegate_task", { ...TASK, wake: "settled_only" }));
@@ -81,7 +82,7 @@ describe("inertia_wait_for_task", () => {
       await new Promise((resolve) => setImmediate(resolve));
       abort.abort();
       expect(errorCode(await waiting)).toBe("call_cancelled");
-      expect(f.service.view(view.taskId)).toMatchObject({ status: "running", completionWake: "settled_only", wakeArmed: true });
+      expect(f.service.view(view.taskId)).toMatchObject({ status: "running", completionWake: "always", wakeArmed: true });
       expect(f.active.get(view.conversationId)?.turnId).toBe(view.firstTurnId);
       expect(f.service.signals.size).toBe(0);
     } finally { await f.close(); }

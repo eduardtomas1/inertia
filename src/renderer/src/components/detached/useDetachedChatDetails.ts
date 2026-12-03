@@ -3,7 +3,7 @@ import type { ArchivedDelegatedChild, ConversationShell } from "@shared/contract
 import type { ConversationDelegation } from "@shared/orchestration-delegation";
 
 import type { ChatDetailsSource } from "../workspace-header/details/chatDetailsTypes";
-import type { OpenDelegatedAgent } from "../orchestration/delegated-agents-contract";
+import type { DelegatedAgentOpenIntent, OpenDelegatedAgent } from "../orchestration/delegated-agents-contract";
 import type { DelegatedAgentCommandType, DelegationCommandRunner } from "../orchestration/delegation-model";
 import type { MainWindowTarget } from "../../utils/detachedHandoff";
 import type { NativeAgentPanel } from "../../hooks/useNativeAgentPanel";
@@ -37,7 +37,11 @@ export function useDetachedChatDetails(
   const nativeSource = native?.source;
   const openNativeAgent = native?.open;
   const opener = useMemo(() => ({
-    openAgent: (childConversationId: string) => openInMain({ kind: "conversation", conversationId: childConversationId }),
+    openAgent: (childConversationId: string, intent?: DelegatedAgentOpenIntent) => openInMain({
+      kind: "conversation",
+      conversationId: childConversationId,
+      ...(intent === "main" ? { asMainChat: true as const } : {}),
+    }),
     ...(openNativeAgent ? { openNativeAgent } : {}),
     panelUnavailableReason: DETACHED_PANEL_UNAVAILABLE_REASON,
   }), [openInMain, openNativeAgent]);

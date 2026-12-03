@@ -218,8 +218,10 @@ describe("chat details source for the header card", () => {
     expect(opener.panelUnavailableReason).toBe("Open this chat in the main window to open its agents in the side panel.");
     details!.openAgent(child, "main");
     opener.openAgent(child, "main");
+    opener.openAgent(child, "primary");
     expect(openInMain.mock.calls).toEqual([
-      [{ kind: "conversation", conversationId: child }],
+      [{ kind: "conversation", conversationId: child, asMainChat: true }],
+      [{ kind: "conversation", conversationId: child, asMainChat: true }],
       [{ kind: "conversation", conversationId: child }],
     ]);
     expect(renderHook(() => useDetachedChatDetails(undefined, null, run, openInMain)).result.current.details).toBeNull();

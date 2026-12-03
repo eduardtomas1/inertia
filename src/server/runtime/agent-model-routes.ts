@@ -7,7 +7,11 @@ import type {
   ProviderId,
   ProviderInfo,
 } from "../../shared/contracts";
-import { providerIdForHarness, type ModelSelection } from "../../shared/model-routing";
+import {
+  providerIdForHarness,
+  providerNativeBackendProfile,
+  type ModelSelection,
+} from "../../shared/model-routing";
 import { MAX_PROVIDER_HOST_TOOL_RESULT_BYTES } from "../../shared/provider-host-tools";
 import { RecordNotFoundError } from "../persistence/errors";
 import type {
@@ -35,22 +39,31 @@ const PROBED_ON_USE = new Set(["probe-required", "probe-stale"]);
 const INCOMPATIBLE = new Set(["protocol-mismatch", "cursor-managed", "opencode-native-catalog"]);
 const KEY_READY = new Set(["configured", "not-required"]);
 
+const ACCESS_MODES = ["supervised", "auto-edit", "full"] as const;
+const INTERACTION_MODES = ["build", "plan"] as const;
+
 const modelListSchema = z.object({
   backendProfileId: z.string()
     .min(1)
     .max(200)
     .refine((value) => !/[\u0000-\u001f\u007f]/u.test(value), "must be one line without control characters")
     .optional(),
+  search: z.string()
+    .min(1)
+    .max(80)
+    .refine((value) => !/[\u0000-\u001f\u007f]/u.test(value), "must be one line without control characters")
+    .optional(),
 }).strict();
 
 export const MODEL_LIST_TOOL_DEFINITION: ProviderHostToolDefinition = {
   name: MODEL_LIST_TOOL_NAME,
-  description: "List backends and models for the `route` of inertia_delegate_task (subagents) and inertia_create_conversation (a new chat the user asked for): backendProfileId, modelId, reasoning efforts, providerId. Marks this chat's route and what can't run now, with why.",
+  description: "List backends and models to pass as `route` when starting a subagent with inertia_delegate_task: backendProfileId, modelId, reasoning efforts, providerId. Marks this chat's route, caller ceilings, provider capabilities, and what can't run now, with why.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
     properties: {
       backendProfileId: { type: "string", minLength: 1, maxLength: 200, description: "Only this backend, with all its models." },
+      search: { type: "string", minLength: 1, maxLength: 80, description: "Case-insensitive filter matching model id or name." },
     },
   },
   inputValidator: modelListSchema,
@@ -100,7 +113,11 @@ export function resolveRouteSelection(
 ): ModelSelection {
   const current = source.modelSelection;
   if (!input) return controller.validateSelection(current);
-  const profileId = input.backendProfileId ?? current.backendProfileId;
+  const currentProviderId = providerIdForHarness(current.harnessId);
+  const profileId = input.backendProfileId
+    ?? (input.providerId && input.providerId !== currentProviderId
+      ? providerNativeBackendProfile(input.providerId).id
+      : current.backendProfileId);
   let profile: ModelBackendProfileDetail;
   try {
     profile = detail(profileId);
@@ -148,6 +165,15 @@ interface ListedBackend {
   models: ListedModel[];
   modelsTruncated?: true;
   totalModels?: number;
+  omitted?: number;
+}
+
+interface ListedProvider {
+  providerId: ProviderId;
+  hostTools: boolean;
+  accessModes: readonly ("supervised" | "auto-edit" | "full")[];
+  interactionModes: readonly ("build" | "plan")[];
+  reasoningEfforts: string[];
 }
 
 function label(value: string): string {
@@ -250,7 +276,11 @@ export async function listModelRoutes(
     .filter(({ id }) => input.backendProfileId === undefined || id === input.backendProfileId);
   if (input.backendProfileId !== undefined && views.length === 0) return invalidBackend();
   const selection = current.modelSelection;
-  const modelLimit = input.backendProfileId === undefined ? MAX_LISTED_MODELS_PER_BACKEND : Number.POSITIVE_INFINITY;
+  const searchNeedle = input.search?.trim().toLowerCase() ?? "";
+  const modelLimit = input.backendProfileId === undefined || searchNeedle.length > 0
+    ? MAX_LISTED_MODELS_PER_BACKEND
+    : Number.POSITIVE_INFINITY;
+  const providerEfforts = new Map<ProviderId, Set<string>>();
   const backends: ListedBackend[] = [];
   for (const view of views) {
     const providerId = providerIdForHarness(view.harnessId);
@@ -262,12 +292,27 @@ export async function listModelRoutes(
     const models: ListedModel[] = [];
     let accepted = 0;
     for (const model of view.models) {
+      if (
+        searchNeedle.length > 0
+        && !model.id.toLowerCase().includes(searchNeedle)
+        && !model.displayName.toLowerCase().includes(searchNeedle)
+      ) {
+        continue;
+      }
       if (!await accepts(route(model.id, null))) continue;
       accepted += 1;
       if (models.length >= modelLimit) continue;
       const efforts: string[] = [];
       for (const { value } of model.reasoningOptions) {
-        if (await accepts(route(model.id, value))) efforts.push(value);
+        if (await accepts(route(model.id, value))) {
+          efforts.push(value);
+          let known = providerEfforts.get(providerId);
+          if (!known) {
+            known = new Set();
+            providerEfforts.set(providerId, known);
+          }
+          known.add(value);
+        }
       }
       const modelReason = problem === null ? modelProblem(view, model) : null;
       const shown = model.displayName === model.id ? null : label(model.displayName);
@@ -280,6 +325,7 @@ export async function listModelRoutes(
       });
     }
     if (models.length === 0) continue;
+    const omittedCount = accepted - models.length;
     backends.push({
       backendProfileId: view.id,
       name: label(view.displayName),
@@ -289,42 +335,96 @@ export async function listModelRoutes(
       ...(problem ? { reason: problem } : {}),
       primaryModelId: view.routing.primaryModelId,
       models,
-      ...(accepted > models.length ? { modelsTruncated: true as const, totalModels: accepted } : {}),
+      ...(omittedCount > 0 ? { modelsTruncated: true as const, totalModels: accepted, omitted: omittedCount } : {}),
     });
   }
   if (signal.aborted) return cancelled();
-  // Usable backends first, so a cut drops only backends that cannot run now.
   backends.sort((left, right) => Number(right.usable) - Number(left.usable));
-  const result = (included: ListedBackend[], truncated: boolean) => ({
-    current: {
+  const listedProviders: ListedProvider[] = providers.map((info) => {
+    const efforts = new Set(providerEfforts.get(info.id) ?? []);
+    if (efforts.size === 0) {
+      for (const model of info.models) {
+        for (const option of model.reasoningOptions ?? []) efforts.add(option.value);
+      }
+    }
+    return {
+      providerId: info.id,
+      hostTools: info.agentThreadManagement?.state === "supported"
+        || info.capabilityContract?.hostToolBridgeAvailable === true,
+      accessModes: ACCESS_MODES,
+      interactionModes: INTERACTION_MODES,
+      reasoningEfforts: [...efforts],
+    };
+  });
+  const callerProviderId = current.providerId ?? (selection.harnessId ? providerIdForHarness(selection.harnessId) : null);
+  const caller = {
+    route: {
+      ...(callerProviderId ? { providerId: callerProviderId } : {}),
       backendProfileId: selection.backendProfileId,
       modelId: selection.modelId,
       reasoningEffort: selection.reasoningEffort,
     },
-    backends: included,
-    truncated,
-    next: truncated || included.some(({ modelsTruncated }) => modelsTruncated)
-      ? input.backendProfileId === undefined
-        ? `Some backends or models are cut; call ${MODEL_LIST_TOOL_NAME} with a backendProfileId to see one backend in full.`
-        : "This backend's models were cut at the result size limit."
-      : "Pass backendProfileId and modelId, and optionally reasoningEffort and providerId, as route to inertia_delegate_task for a subagent, or to inertia_create_conversation only when the user asked for a new chat; modelId defaults to primaryModelId. Choose a usable backend and model.",
-  });
+    ...(current.accessMode !== undefined ? { accessMode: current.accessMode } : {}),
+    ...(current.interactionMode !== undefined ? { interactionMode: current.interactionMode } : {}),
+  };
+  const result = (included: ListedBackend[], truncated: boolean) => {
+    const omittedBackends = backends.length - included.length;
+    const includedOmittedModels = included.reduce((sum, backend) => sum + (backend.omitted ?? 0), 0);
+    const droppedBackendModels = backends
+      .slice(included.length)
+      .reduce((sum, backend) => sum + (backend.totalModels ?? backend.models.length), 0);
+    return {
+      current: {
+        backendProfileId: selection.backendProfileId,
+        modelId: selection.modelId,
+        reasoningEffort: selection.reasoningEffort,
+      },
+      caller,
+      providers: listedProviders,
+      backends: included,
+      truncated,
+      omitted: {
+        backends: omittedBackends,
+        models: includedOmittedModels + droppedBackendModels,
+      },
+      next: truncated || included.some(({ modelsTruncated }) => modelsTruncated)
+        ? input.backendProfileId === undefined
+          ? `Some backends or models are cut; call ${MODEL_LIST_TOOL_NAME} with a backendProfileId or search to narrow the list.`
+          : "This backend's models were cut at the result size limit."
+        : current.relationshipToParent === "subagent"
+          ? "Pass backendProfileId and modelId, and optionally reasoningEffort and providerId, as route to inertia_delegate_task for a subagent; modelId defaults to primaryModelId. Choose a usable backend and model."
+          : "Pass backendProfileId and modelId, and optionally reasoningEffort and providerId, as route to inertia_delegate_task for a subagent, or to inertia_create_conversation only when the user asked for a new chat; modelId defaults to primaryModelId. Choose a usable backend and model.",
+    };
+  };
   const included: ListedBackend[] = [];
   for (const backend of backends) {
     if (jsonBytes(result([...included, backend], true)) > MAX_RESULT_BYTES) break;
     included.push(backend);
   }
-  // One backend's models alone can exceed the limit: keep as many as fit.
   if (included.length === 0 && backends[0]) {
     const backend = backends[0];
     const total = backend.totalModels ?? backend.models.length;
     const kept: ListedModel[] = [];
     for (const model of backend.models) {
-      const candidate = { ...backend, models: [...kept, model], modelsTruncated: true as const, totalModels: total };
+      const candidate = {
+        ...backend,
+        models: [...kept, model],
+        modelsTruncated: true as const,
+        totalModels: total,
+        omitted: total - (kept.length + 1),
+      };
       if (jsonBytes(result([candidate], true)) > MAX_RESULT_BYTES) break;
       kept.push(model);
     }
-    if (kept.length > 0) included.push({ ...backend, models: kept, modelsTruncated: true, totalModels: total });
+    if (kept.length > 0) {
+      included.push({
+        ...backend,
+        models: kept,
+        modelsTruncated: true,
+        totalModels: total,
+        omitted: total - kept.length,
+      });
+    }
   }
   return { success: true, text: JSON.stringify(result(included, included.length < backends.length)) };
 }

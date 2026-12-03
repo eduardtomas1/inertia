@@ -240,16 +240,16 @@ const SELECTION_ERRORS = /does not match|unavailable on this backend|Reasoning l
 describe("inertia_list_models", () => {
   it("is a small read-only orchestration tool that takes only an optional backend filter", async () => {
     expect(MODEL_LIST_TOOL_DEFINITION).toMatchObject({ readOnly: true, inputSchema: { type: "object", additionalProperties: false } });
-    expect(Object.keys(MODEL_LIST_TOOL_DEFINITION.inputSchema.properties as object)).toEqual(["backendProfileId"]);
+    expect(Object.keys(MODEL_LIST_TOOL_DEFINITION.inputSchema.properties as object)).toEqual(["backendProfileId", "search"]);
     expect(MODEL_LIST_TOOL_DEFINITION.inputSchema.required).toBeUndefined();
     expect(MODEL_LIST_TOOL_DEFINITION.description.length).toBeLessThanOrEqual(300);
     const env = await runtime();
     const pack = env.manager.capabilityManifest().packs.find(({ id }) => id === "inertia.orchestration");
-    expect(pack).toMatchObject({ revision: 8 });
+    expect(pack).toMatchObject({ revision: 9 });
     expect(pack?.toolNames).toContain("inertia_list_models");
-    const create = env.manager.bridgeFor({ conversation: env.source, turn: env.beginTurn() }).definitions
-      .find(({ name }) => name === "inertia_create_conversation");
-    expect(create?.description).toContain("inertia_list_models");
+    const delegate = env.manager.bridgeFor({ conversation: env.source, turn: env.beginTurn() }).definitions
+      .find(({ name }) => name === "inertia_delegate_task");
+    expect(delegate).toBeDefined();
     const { success, call } = await env.invoke("inertia_list_models", {});
     expect(success).toBe(true);
     expect(call.requestApproval).not.toHaveBeenCalled();
@@ -351,7 +351,7 @@ describe("inertia_list_models", () => {
     for (const [args, lines] of [
       [{ backendProfileId: "custom:missing" }, ["backendProfileId: no such backend; omit it to list every backend"]],
       [{ backendProfileId: 7 }, ["backendProfileId: expected string"]],
-      [{ providerId: "codex" }, ["\"providerId\": unknown field; accepted: backendProfileId"]],
+      [{ providerId: "codex" }, ["\"providerId\": unknown field; accepted: backendProfileId, search"]],
     ] as const) {
       const { success, value } = await env.invoke("inertia_list_models", args);
       expect(success).toBe(false);

@@ -16,8 +16,29 @@ const AGENT_STOP_SETTLEMENT_WAIT_MS = ownedProviderStopBudgetMs() + 2_000;
 export const SUPERSEDED_STOP_MESSAGE = "A newer run has already started in this thread. Nothing was stopped.";
 export const SUPERSEDED_STOP_CODE = "superseded";
 
+export type DelegationSubtreeCancel = (parentConversationId: string, actor: string) => Promise<string[]>;
+
+const subtreeCancelsByStore = new WeakMap<object, DelegationSubtreeCancel>();
+
+export function registerDelegationSubtreeCancel(
+  store: object,
+  cancel: DelegationSubtreeCancel,
+): () => void {
+  subtreeCancelsByStore.set(store, cancel);
+  return () => {
+    if (subtreeCancelsByStore.get(store) === cancel) {
+      subtreeCancelsByStore.delete(store);
+    }
+  };
+}
+
+export function delegationSubtreeCancelFor(store: object): DelegationSubtreeCancel | undefined {
+  return subtreeCancelsByStore.get(store);
+}
+
 type StopDependencies = Pick<TurnInteractionCommandDependencies, "store" | "turns">
-  & Partial<Pick<TurnInteractionCommandDependencies, "isolatedRuns" | "broadcast">>;
+  & Partial<Pick<TurnInteractionCommandDependencies, "isolatedRuns" | "broadcast">>
+  & { delegation?: { cancelSubtree: DelegationSubtreeCancel } };
 
 type StopIntake =
   | { kind: "idle"; queueChanged: boolean }
@@ -207,6 +228,12 @@ export async function stopAgentCommand(
       [command.payload.conversationId],
       Date.now() + AGENT_STOP_SETTLEMENT_WAIT_MS,
     );
+  }
+  if (disposition !== "replayed") {
+    const cancelSubtree = dependencies.delegation?.cancelSubtree ?? subtreeCancelsByStore.get(dependencies.store);
+    if (cancelSubtree) {
+      await cancelSubtree(command.payload.conversationId, "user-stop");
+    }
   }
   return "mutation";
 }

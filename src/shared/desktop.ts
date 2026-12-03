@@ -399,7 +399,7 @@ export type MainWindowNewChatCheckout =
   | { kind: "isolated-worktree" };
 
 export type MainWindowTarget =
-  | { kind: "conversation"; conversationId: string }
+  | { kind: "conversation"; conversationId: string; asMainChat?: true }
   | { kind: "new-chat"; projectId: string; checkout?: MainWindowNewChatCheckout }
   | { kind: "settings"; page: SettingsSection }
   | { kind: "provider-setup"; providerId: ProviderId; method?: ProviderAuthMethod }
@@ -559,9 +559,9 @@ export function parseMainWindowTarget(value: unknown): MainWindowTarget | null {
   if (!plainObject(value) || !Object.hasOwn(value, "kind")) return null;
   switch (value.kind) {
     case "conversation":
-      return exactTargetKeys(value, ["kind", "conversationId"]) && uuidValue(value.conversationId)
-        ? { kind: "conversation", conversationId: value.conversationId }
-        : null;
+      if (!exactTargetKeys(value, ["kind", "conversationId"], ["asMainChat"]) || !uuidValue(value.conversationId)) return null;
+      if (!Object.hasOwn(value, "asMainChat")) return { kind: "conversation", conversationId: value.conversationId };
+      return value.asMainChat === true ? { kind: "conversation", conversationId: value.conversationId, asMainChat: true } : null;
     case "assistant-citation":
       return exactTargetKeys(value, ["kind", "citation"])
         && isAssistantCitation(value.citation)

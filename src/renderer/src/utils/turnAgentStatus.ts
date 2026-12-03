@@ -54,7 +54,9 @@ export type TurnDelegatedTask = Pick<DelegatedTaskSummary,
 
 const NO_TASKS: readonly TurnDelegatedTask[] = [];
 
-export function delegatedTaskTone(task: Pick<TurnDelegatedTask, "status" | "needsAction">): SubagentTone {
+export function delegatedTaskTone(
+  task: Pick<TurnDelegatedTask, "status" | "needsAction"> & Partial<Pick<TurnDelegatedTask, "workState">>,
+): SubagentTone {
   if (task.status === "running") return task.needsAction ? "waiting" : "working";
   if (task.status === "completed") return "done";
   return task.status === "cancelled" ? "stopped" : "failed";
@@ -249,8 +251,13 @@ export function subagentStatusWord(trace: SubagentToneTrace): string {
     : SETTLED_WORDS[trace.status] ?? "Finished";
 }
 
-export function delegatedTaskStatusWord(task: Pick<TurnDelegatedTask, "status" | "needsAction">): string {
-  if (task.status === "running") return task.needsAction ? "Waiting" : "Working";
+export function delegatedTaskStatusWord(
+  task: Pick<TurnDelegatedTask, "status" | "needsAction"> & Partial<Pick<TurnDelegatedTask, "workState">>,
+): string {
+  if (task.status === "running") {
+    if (task.needsAction) return "Waiting";
+    return task.workState === "waiting_for_children" ? "Waiting for its agents" : "Working";
+  }
   return SETTLED_WORDS[task.status] ?? "Finished";
 }
 

@@ -270,6 +270,54 @@ describe("Private Connect supervised runtime gateway", () => {
     expect(JSON.stringify(response)).not.toContain("No checkpoint for this turn");
   });
 
+  it("opens a subagent by id through its authorized root without listing it", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "inertia-private-connect-subagent-"));
+    directories.push(directory);
+    const store = new RuntimeStore(join(directory, "inertia.sqlite"), directory);
+    stores.push(store);
+    const project = store.createProject("Allowed", directory);
+    const root = store.createConversation(project.id, "Root chat");
+    const otherRoot = store.createConversation(project.id, "Ungranted chat", { activate: false });
+    const child = store.createConversation(project.id, "Child agent", {
+      activate: false, lineage: { parentConversationId: root.id, relationshipToParent: "subagent" },
+    });
+    const grandchild = store.createConversation(project.id, "Grandchild agent", {
+      activate: false, lineage: { parentConversationId: child.id, relationshipToParent: "subagent" },
+    });
+    const strayChild = store.createConversation(project.id, "Other child", {
+      activate: false, lineage: { parentConversationId: otherRoot.id, relationshipToParent: "subagent" },
+    });
+    const gateway = new PrivateConnectRuntimeGateway({
+      shell: () => store.shellSnapshot(),
+      conversation: (conversationId) => store.conversationShell(conversationId),
+      detail: (conversationId) => store.conversationDetail(conversationId),
+      isConversationActive: () => false,
+      preparePrompt: async () => undefined,
+      queuePrompt: () => ({ turnId: "unused" }),
+    });
+    const subject: PrivateConnectRuntimeAuthorization = {
+      deviceId: "11111111-1111-4111-8111-111111111111",
+      sessionId: "22222222-2222-4222-8222-222222222222",
+      scopes: ["view", "prompt"],
+      projectIds: [project.id],
+      grants: [{ projectId: project.id, conversationIds: [root.id], includeFutureConversations: false, legacyProjectWide: false }],
+      grantVersion: 1,
+      expiresAt: "2030-01-01T00:00:00.000Z",
+    };
+    const state = await gateway.request(subject, { type: "state.get", requestId: "33333333-3333-4333-8333-333333333333" });
+    if (!state.ok || state.result.kind !== "state") throw new Error("state unavailable");
+    expect(state.result.state.conversations.map(({ id }) => id)).toEqual([root.id]);
+    for (const id of [child.id, grandchild.id]) {
+      expect(await gateway.request(subject, { type: "conversation.get", requestId: "44444444-4444-4444-8444-444444444444", conversationId: id }))
+        .toMatchObject({ ok: true });
+    }
+    expect(await gateway.request(subject, { type: "conversation.get", requestId: "44444444-4444-4444-8444-444444444444", conversationId: strayChild.id }))
+      .toMatchObject({ ok: false, code: "not-found" });
+    store.archiveConversation(root.id, true);
+    expect(await gateway.request(subject, { type: "conversation.get", requestId: "44444444-4444-4444-8444-444444444444", conversationId: child.id }))
+      .toMatchObject({ ok: false, code: "not-found" });
+  });
+
   it("projects only granted conversations and never queues an ungranted prompt", async () => {
     const directory = mkdtempSync(join(tmpdir(), "inertia-private-connect-runtime-"));
     directories.push(directory);

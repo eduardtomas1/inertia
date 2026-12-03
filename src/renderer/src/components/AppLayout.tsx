@@ -18,6 +18,8 @@ import type {
   WorkspaceRun,
 } from "@shared/contracts";
 import { MAC_BRAND_SAFE_INSET } from "@shared/window-chrome";
+import { subagentDescendantCount } from "@shared/conversation-ancestry";
+import { openLineageAware } from "../utils/openLineageAware";
 import type { ProjectAppearancePatch } from "@shared/project-preferences";
 
 import type { useAppUpdate } from "../app-update";
@@ -265,10 +267,12 @@ export function conversationLinkedTask(
 }
 
 export function conversationDeletionPrompt(
-  thread: Pick<Conversation, "title" | "projectId" | "worktreePath">,
+  thread: Pick<Conversation, "title" | "projectId" | "worktreePath"> & { id?: string },
   snapshot: AppSnapshot | null,
 ): string {
-  const prompt = `Delete “${thread.title}”? This cannot be undone.`;
+  const agents = thread.id && snapshot ? subagentDescendantCount(thread.id, snapshot) : 0;
+  const target = agents > 0 ? `“${thread.title}” and its ${agents} ${agents === 1 ? "agent" : "agents"}` : `“${thread.title}”`;
+  const prompt = `Delete ${target}? This cannot be undone.`;
   const scratch = snapshot?.projects.some(({ id, workspaceKind }) => (
     id === thread.projectId && workspaceKind === "scratch"
   ));
@@ -559,28 +563,31 @@ export const AppLayout = memo(function AppLayout({
     },
     openTurn: ({ conversationId, turnId }: LibraryTurnTarget) => {
       const target = connection.snapshot?.conversations.find(({ id }) => id === conversationId);
-      if (!target) {
+      if (!target || !openLineageAware(target, connection.snapshot, actions.selectConversation)) {
         setActionError("This chat is no longer available.");
         return;
       }
-      actions.selectConversation(target);
       setView("workspace");
       requestTimelineFocus({ conversationId, turnId });
     },
   });
-  const notificationActions = useStableActions({
-    activate: (thread: Conversation) => {
-      setDailyWorkOpen(false);
-      activateNotificationConversation(thread, {
-        selectConversation: actions.selectConversation,
-        showWorkspace: () => setView("workspace"),
+  const activateThread = (thread: Conversation, asMainChat: boolean): void => {
+    setDailyWorkOpen(false);
+    activateNotificationConversation(thread, {
+      selectConversation: (item) => asMainChat
+        ? actions.selectConversation(item)
+        : openLineageAware(item, connection.snapshot, actions.selectConversation),
+      showWorkspace: () => setView("workspace"),
         closeSidebar: () => setSidebarOpen(false),
         closePalette: () => setPaletteOpen(false),
-        closeCommitDialog: () => setCommitDialogOpen(false),
-        closePullRequestDialog: () => setPullRequestDialogOpen(false),
-        closeProviderAuth: providerAuth.onClose,
-      });
-    },
+      closeCommitDialog: () => setCommitDialogOpen(false),
+      closePullRequestDialog: () => setPullRequestDialogOpen(false),
+      closeProviderAuth: providerAuth.onClose,
+    });
+  };
+  const notificationActions = useStableActions({
+    activate: (thread: Conversation) => activateThread(thread, false),
+    activateMainChat: (thread: Conversation) => activateThread(thread, true),
   });
   useEffect(() => {
     if (connection.status !== "online") return;
@@ -757,6 +764,7 @@ export const AppLayout = memo(function AppLayout({
           snapshot={connection.snapshot}
           detachedConversationIds={detachedConversationIds}
           activateConversation={notificationActions.activate}
+          activateMainChat={notificationActions.activateMainChat}
           actions={mainWindowTargetActions}
         />
         {settings.completionSound.enabled && <CompletionSounds snapshot={connection.snapshot} settings={settings.completionSound} />}
@@ -1091,9 +1099,8 @@ export const AppLayout = memo(function AppLayout({
               const selected = connection.snapshot?.conversations.find(
                 (candidate) => candidate.id === conversationId,
               );
-              if (!selected) return;
+              if (!selected || !openLineageAware(selected, connection.snapshot, actions.selectConversation)) return;
               setDailyWorkOpen(false);
-              actions.selectConversation(selected);
               setView("workspace");
               setSidebarOpen(false);
             }}

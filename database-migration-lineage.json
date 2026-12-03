@@ -987,6 +987,11 @@
       "version": 135,
       "name": "ReindexMessagesWithAssistantCitations",
       "digest": "7ed6a9b26e27fcacf303da6497c104649c5eee861ee0581a361289254b0c59f3"
+    },
+    {
+      "version": 136,
+      "name": "PersistConversationSubagentLineage",
+      "digest": "24dd0bf42bbb332795eb2400fc4bb341b267ce81895bdf7606d053dcd20bcdf0"
     }
   ]
 }

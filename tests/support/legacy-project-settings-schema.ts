@@ -30,7 +30,23 @@ export function removeProjectSettingsFromLegacyFixture(database: Database.Databa
   }
 }
 
+export function removeSubagentLineageFromFixture(database: Database.Database): void {
+  database.exec(`
+    DROP TRIGGER IF EXISTS conversations_lineage_paired;
+    DROP TRIGGER IF EXISTS conversations_lineage_immutable;
+    DROP INDEX IF EXISTS conversations_parent_idx;
+  `);
+  for (const [table, column] of [["conversations", "parent_conversation_id"], ["conversations", "relationship_to_parent"],
+    ["delegated_tasks", "cancel_requested_run_id"], ["delegated_tasks", "cancel_requested_at"], ["agent_turns", "executed_model"]] as const) {
+    if ((database.pragma(`table_info(${table})`) as Array<{ name: string }>).some(({ name }) => name === column)) {
+      database.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+    }
+  }
+  database.exec("DELETE FROM schema_migrations WHERE version >= 136");
+}
+
 export function removeDelegatedTasksFromFixture(database: Database.Database): void {
+  removeSubagentLineageFromFixture(database);
   database.exec(`
     DROP TABLE IF EXISTS delegated_task_turns;
     DROP TABLE IF EXISTS delegated_tasks;

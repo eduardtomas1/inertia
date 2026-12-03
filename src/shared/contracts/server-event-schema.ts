@@ -189,7 +189,8 @@ function conversation(value: unknown): value is UnknownRecord {
     && nullableStringField(value, "settledAt")
     && nullableStringField(value, "completedAt")
     && nullableStringField(value, "lastViewedAt")
-    && ["markedUnreadAt", "pinnedAt", "snoozedUntil"].every((key) => value[key] === undefined || nullableStringField(value, key))
+    && ["markedUnreadAt", "pinnedAt", "snoozedUntil", "parentConversationId"].every((key) => value[key] === undefined || nullableStringField(value, key))
+    && (value.relationshipToParent === undefined || value.relationshipToParent === null || value.relationshipToParent === "subagent")
     && optionalBooleanField(value, "hasHistory");
 }
 
@@ -200,6 +201,7 @@ function conversationShell(value: unknown): boolean {
     && booleanField(value, "pendingInput")
     && optionalBooleanField(value, "pendingUserInput")
     && (value.compaction === undefined || isConversationCompactionState(value.compaction))
+    && (value.relationshipToParent === undefined || value.relationshipToParent === "subagent")
     && (value.delegatedFrom === undefined || value.delegatedFrom === null
       || (record(value.delegatedFrom) && nonemptyStringField(value.delegatedFrom, "parentConversationId")
         && value.delegatedFrom.parentConversationId !== value.id));
@@ -346,7 +348,8 @@ function appSnapshot(value: unknown): boolean {
     && arrayOf(value.conversations, conversationShell)
     && (value.archivedConversationRefs === undefined || arrayOf(value.archivedConversationRefs, archivedConversationRef))
     && (value.archivedDelegatedChildren === undefined || (arrayOf(value.archivedDelegatedChildren, archivedDelegatedChild)
-      && (value.archivedDelegatedChildren as unknown[]).length <= MAX_ARCHIVED_DELEGATED_CHILDREN))
+      && (value.archivedDelegatedChildren as UnknownRecord[]).filter((child) => child.referenced !== true).length
+        <= MAX_ARCHIVED_DELEGATED_CHILDREN))
     && (value.archivedConversationCount === undefined || integerFieldAtLeast(value, "archivedConversationCount"))
     && arrayOf(value.runs, workspaceRun)
     && arrayOf(value.providers, providerInfo)
@@ -410,13 +413,15 @@ function activityDetailPatch(value: unknown): boolean {
 }
 
 function archivedConversationRef(value: unknown): boolean {
-  return recordWithStrings(value, "id", "projectId", "title", "archivedAt") && providerId(value, "providerId");
+  return recordWithStrings(value, "id", "projectId", "title", "archivedAt") && providerId(value, "providerId")
+    && (value.relationshipToParent === undefined || value.relationshipToParent === "subagent");
 }
 
 function archivedDelegatedChild(value: unknown): boolean {
   if (!recordWithStrings(value, "id", "projectId", "title", "createdAt", "archivedAt") || !providerId(value, "providerId")) return false;
   const turn = value.latestTurn;
   return nullableStringField(value, "modelLabel")
+    && (value.referenced === undefined || value.referenced === true)
     && record(value.delegatedFrom) && nonemptyStringField(value.delegatedFrom, "parentConversationId")
     && value.delegatedFrom.parentConversationId !== value.id
     && (turn === null || (record(turn) && oneOf(turn, "status", AGENT_TURN_STATUSES)

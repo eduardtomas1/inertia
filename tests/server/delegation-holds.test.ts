@@ -123,7 +123,8 @@ describe("delegated task reads in the gap before finalization", () => {
         throw new Error("The detail did not load.");
       }
       const tasks = loaded.result.detail.delegation?.asParent?.tasks ?? [];
-      expect(tasks.find(({ taskId }) => taskId === view.taskId)?.needsAction).toEqual({ kind: "question", turnId: view.firstTurnId });
+      expect(tasks.find(({ taskId }) => taskId === view.taskId)?.needsAction).toEqual({ kind: "question", turnId: view.firstTurnId,
+        requestId: inputId, agentAnswerable: true });
       expect(tasks.find(({ taskId }) => taskId === other.taskId)?.needsAction).toBeNull();
     } finally { await f.close(); }
   });

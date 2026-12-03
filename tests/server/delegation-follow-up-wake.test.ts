@@ -125,7 +125,8 @@ describe("cancelling a follow-up whose wake is running or held", () => {
       f.approvals.set(approvalId, { id: approvalId, providerId: "codex", conversationId: setup.childId, runId: wake.runId,
         turnId: wake.id, kind: "command", title: "Run", detail: null, command: "npm test", cwd: null, reason: null,
         networkScope: null } as never);
-      expect(f.service.view(setup.followUpId).needsAction).toEqual({ kind: "approval", turnId: wake.id });
+      expect(f.service.view(setup.followUpId).needsAction).toEqual({ kind: "approval", turnId: wake.id,
+        requestId: approvalId, agentAnswerable: false });
       expect(f.service.prepareCancel(f.source.id, setup.followUpId).identity).toEqual({ turnId: wake.id, runId: wake.runId });
       expect(parsed(await f.invoke("inertia_cancel_task", { taskId: setup.followUpId })))
         .toEqual({ taskId: setup.followUpId, status: "cancel_requested" });

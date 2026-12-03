@@ -25,7 +25,7 @@ import {
 import type { StoredLimitResetPlan } from "../../persistence/limit-reset-repository";
 import type { RestartContinuationPlan } from "../../persistence/restart-continuation-repository";
 import { RuntimeRequestError } from "../../runtime-errors";
-import { requestAgentStop, SUPERSEDED_STOP_CODE } from "../commands/agent-stop-command";
+import { registerDelegationSubtreeCancel, requestAgentStop, SUPERSEDED_STOP_CODE } from "../commands/agent-stop-command";
 import {
   limitResetCancel,
   onScheduledPlanSettled,
@@ -35,10 +35,19 @@ import {
 import { liveProviderRunOwnership } from "../turns/turn-checkout-activity";
 import type { TurnController } from "../turns/turn-controller";
 import { sameTurnOwner, type TurnOwnerIdentity } from "../turns/turn-ownership";
+import { beginDelegatedWait, childQuestionWakeCoordinatorForStore } from "./child-question-wake";
 import { activeTaskTurn, decorateDelegationNeedsAction, delegatedTaskView, type DelegationInteractions } from "./task-view";
-import { clampDelegatedWaitTimeout, DelegatedTaskSignals, waitForDelegatedTask } from "./task-wait";
+import {
+  clampDelegatedWaitTimeout,
+  DelegatedTaskSignals,
+  DelegatedWaitAbortedError,
+  waitForDelegatedTask,
+  type DelegatedWaitOutcome,
+} from "./task-wait";
 
-export type DelegationTaskErrorCode = "task_not_cancellable" | "nothing_to_send";
+export type DelegationTaskErrorCode =
+  | "task_not_cancellable"
+  | "nothing_to_send";
 
 export class DelegationTaskError extends Error {
   constructor(readonly code: DelegationTaskErrorCode, message: string) {
@@ -61,6 +70,7 @@ export interface DelegationTaskServiceDependencies {
   changed?(conversationIds: readonly string[]): void;
   lineageChanged?(childConversationId: string): void;
   automaticWakes?(): boolean;
+  onParentTurnSettled?(parentConversationId: string): void | Promise<unknown>;
   pollMs?: number;
   offerRetryDelayMs?(attempt: number): number;
 }
@@ -85,11 +95,16 @@ export interface DelegationFollowUpInput {
   via: "send" | "steer";
 }
 
-const MAX_CANCEL_DEPTH = 3;
 const MAX_PROPAGATION_DEPTH = 4;
 const MAX_OFFER_RETRIES = 3;
 const DEFAULT_OFFER_RETRY_DELAY_MS = (attempt: number): number => 250 * 2 ** (attempt - 1);
 const CONTINUATION_DISMISSED = "The delegated task was cancelled.";
+
+const servicesByStore = new WeakMap<object, DelegationTaskService>();
+
+export function delegationTaskServiceForStore(store: object): DelegationTaskService | undefined {
+  return servicesByStore.get(store);
+}
 
 function followUpTitle(title: string): string {
   return Array.from(`Follow-up: ${title}`).slice(0, MAX_DELEGATED_TASK_TITLE_CHARS).join("").trim();
@@ -98,15 +113,25 @@ function followUpTitle(title: string): string {
 export class DelegationTaskService {
   readonly signals = new DelegatedTaskSignals();
   readonly #offerRetries = new Map<string, { attempt: number; timer: ReturnType<typeof setTimeout> }>();
+  readonly #unregisterSubtreeCancel: () => void;
   #disposed = false;
 
   dispose(): void {
     this.#disposed = true;
+    this.#unregisterSubtreeCancel();
+    if (servicesByStore.get(this.dependencies.store) === this) {
+      servicesByStore.delete(this.dependencies.store);
+    }
     for (const pending of this.#offerRetries.values()) clearTimeout(pending.timer);
     this.#offerRetries.clear();
   }
 
   constructor(private readonly dependencies: DelegationTaskServiceDependencies) {
+    servicesByStore.set(dependencies.store, this);
+    this.#unregisterSubtreeCancel = registerDelegationSubtreeCancel(
+      dependencies.store,
+      (parentConversationId, actor) => this.cancelSubtree(parentConversationId, actor),
+    );
     onScheduledPlanSettled(dependencies.store, (settlement) => {
       void this.onPlanSettled(settlement).catch(() => undefined);
     });
@@ -189,16 +214,51 @@ export class DelegationTaskService {
     });
   }
 
+  async acknowledgeRead(caller: DelegationCaller, taskId: string): Promise<boolean> {
+    const task = this.delegation.get(taskId);
+    if (!task || task.parentConversationId !== caller.conversationId) return false;
+    const acknowledged = await this.lane(task.parentConversationId, () => {
+      const before = this.delegation.get(taskId)?.delivery.state ?? null;
+      this.acknowledgeIfTerminal(taskId, caller.turnId);
+      const after = this.delegation.get(taskId)?.delivery.state ?? null;
+      return after === "acknowledged" && before !== "acknowledged";
+    });
+    if (acknowledged) {
+      await this.offer([task.parentConversationId]);
+      this.changed([task.parentConversationId]);
+      this.signals.notify();
+    }
+    return acknowledged;
+  }
+
   async wait(caller: DelegationCaller, taskId: string, timeoutMs: number | undefined, signal: AbortSignal):
     Promise<DelegatedTaskView> {
     const task = this.owned(caller.conversationId, taskId);
-    const { outcome } = await waitForDelegatedTask({
-      read: () => this.view(taskId),
-      subscribe: (listener) => this.signals.subscribe(listener),
-      timeoutMs: clampDelegatedWaitTimeout(timeoutMs),
-      signal,
-      ...(this.dependencies.pollMs === undefined ? {} : { pollMs: this.dependencies.pollMs }),
-    });
+    let outcome: DelegatedWaitOutcome;
+    const releaseWait = beginDelegatedWait(this.dependencies.store, taskId);
+    try {
+      ({ outcome } = await waitForDelegatedTask({
+        read: () => this.view(taskId),
+        subscribe: (listener) => this.signals.subscribe(listener),
+        timeoutMs: clampDelegatedWaitTimeout(timeoutMs),
+        signal,
+        ...(this.dependencies.pollMs === undefined ? {} : { pollMs: this.dependencies.pollMs }),
+      }));
+    } catch (error) {
+      if (error instanceof DelegatedWaitAbortedError) {
+        await this.lane(task.parentConversationId, () => {
+          const current = this.delegation.get(taskId);
+          if (current?.completionWake === "settled_only" && current.wakeArmed) {
+            this.delegation.setWakePolicy(taskId, "always", "wait-aborted", caller.turnId);
+          }
+        });
+        await this.offer([task.parentConversationId]);
+        this.changed([task.parentConversationId]);
+      }
+      throw error;
+    } finally {
+      releaseWait();
+    }
     const view = await this.lane(task.parentConversationId, () => {
       if (outcome === "terminal") {
         this.acknowledgeIfTerminal(taskId, caller.turnId);
@@ -216,22 +276,36 @@ export class DelegationTaskService {
     return view;
   }
 
-  prepareCancel(callerConversationId: string | null, taskId: string): DelegationCancelTarget {
+  prepareCancel(
+    callerConversationId: string | null,
+    taskId: string,
+  ): DelegationCancelTarget {
     const task = callerConversationId === null ? this.requireTask(taskId) : this.owned(callerConversationId, taskId);
     const target = this.cancelTarget(task);
-    if (task.status === "running" && !target.identity && !this.nestedUnresolved(task).length && !this.armedLimitPlan(task)
-      && !this.pendingContinuation(task) && !this.hasActiveChildQueue(task)
-      && this.delegation.reads.workState(task) !== "waiting_for_children") {
+    const evaluation = this.delegation.reads.evaluate(task);
+    const isOrphan = !evaluation.hasPendingChildTurns && !evaluation.resultTurn;
+    if (task.status === "running" && !isOrphan && !target.identity && !this.nestedUnresolved(task).length
+      && !this.armedLimitPlan(task) && !this.pendingContinuation(task) && !this.hasActiveChildQueue(task)
+      && evaluation.workState !== "waiting_for_children") {
       throw new DelegationTaskError("task_not_cancellable",
         "The delegated task has no running turn, agents of its own or armed resume to cancel.");
     }
     return target;
   }
 
-  async cancel(target: DelegationCancelTarget, actor: string, depth = 0): Promise<{ taskId: string;
-    status: "cancel_requested" | Exclude<DelegatedTask["status"], "running"> }> {
+  async cancel(
+    target: DelegationCancelTarget,
+    actor: string,
+    visited: Set<string> = new Set(),
+  ): Promise<{ taskId: string; status: "cancel_requested" | Exclude<DelegatedTask["status"], "running"> }> {
     const { task } = target;
+    if (visited.has(task.taskId)) {
+      return { taskId: task.taskId, status: task.status === "running" ? "cancel_requested" : task.status };
+    }
+    visited.add(task.taskId);
     const child = task.childConversationId;
+    const cancelRecorded = await this.lane(task.parentConversationId, () =>
+      this.delegation.requestCancel(task.taskId, target.identity?.runId ?? null, actor));
     if (target.identity && sameTurnOwner(this.dependencies.turns.activeIdentity(child), target.identity)) {
       await this.stopChildTurn(child, target.identity, actor);
     }
@@ -240,15 +314,55 @@ export class DelegationTaskService {
     if (plan) this.cancelLimitPlan(plan);
     const continuation = this.pendingContinuation(task);
     if (continuation) this.dependencies.store.restartContinuations.cancel(continuation, CONTINUATION_DISMISSED);
-    if (depth < MAX_CANCEL_DEPTH) {
-      for (const nested of this.nestedUnresolved(task)) await this.cancel(this.cancelTarget(nested), actor, depth + 1);
+    for (const nested of this.nestedUnresolved(task)) {
+      await this.cancel(this.cancelTarget(nested), actor, visited);
     }
-    await this.lane(task.parentConversationId, () => this.delegation.dispose(task.taskId, "cancelled", actor));
+    await this.lane(task.parentConversationId, () => {
+      if (actor === "user-stop") this.delegation.finalizeIfReady(task.taskId);
+      const result = this.delegation.get(task.taskId)?.result ?? null;
+      if (actor === "user-stop" && result !== null && (!cancelRecorded || result.status !== "cancelled")) {
+        this.delegation.setWakeArmed(task.taskId, false, actor);
+        return;
+      }
+      this.delegation.dispose(task.taskId, "cancelled", actor);
+      this.delegation.finalizeIfReady(task.taskId);
+    });
     const affected = await this.propagate(child);
     await this.offer(affected);
     this.changed([task.parentConversationId, child, ...affected]);
     this.signals.notify();
     return { taskId: task.taskId, status: task.status === "running" ? "cancel_requested" : task.status };
+  }
+
+  async cancelSubtree(
+    parentConversationId: string,
+    actor: string,
+    visited: Set<string> = new Set(),
+  ): Promise<string[]> {
+    const deleting = actor === "user-delete";
+    const cancelled: string[] = [];
+    for (const snapshot of this.delegation.tasksForParent(parentConversationId)) {
+      if (visited.has(snapshot.taskId)) continue;
+      const task = this.delegation.get(snapshot.taskId);
+      if (!task) continue;
+      const undelivered = task.result !== null && !isTerminalDelegatedDeliveryState(task.delivery.state);
+      if (task.status !== "running" && !(deleting && undelivered)) continue;
+      if (!deleting && task.result !== null) continue;
+      await this.cancel(this.cancelTarget(task), actor, visited);
+      cancelled.push(task.taskId);
+    }
+    if (!deleting) {
+      const finished = this.delegation.tasksForParent(parentConversationId).filter((task) => task.status !== "running"
+        && task.wakeArmed && !isTerminalDelegatedDeliveryState(task.delivery.state));
+      if (finished.length) {
+        await this.lane(parentConversationId, () => {
+          for (const task of finished) this.delegation.setWakeArmed(task.taskId, false, actor);
+        });
+        this.changed([parentConversationId]);
+        this.signals.notify();
+      }
+    }
+    return cancelled;
   }
 
   async dismiss(parentConversationId: string, taskIds: readonly string[] | undefined, actor: string): Promise<string[]> {
@@ -307,6 +421,11 @@ export class DelegationTaskService {
         this.delegation.settleDelivery(conversationId, turn.id);
         this.delegation.planDelivery(conversationId);
       });
+      if (turn.status !== "cancelled") {
+        const catchUp = this.dependencies.onParentTurnSettled
+          ?? ((parentId: string) => childQuestionWakeCoordinatorForStore(this.dependencies.store)?.onParentTurnSettled(parentId));
+        await Promise.resolve(catchUp(conversationId)).catch(() => undefined);
+      }
       affected.add(conversationId);
     }
     for (const parent of await this.propagate(conversationId)) affected.add(parent);

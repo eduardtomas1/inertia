@@ -233,7 +233,7 @@ describe("inertia_cancel_task", () => {
         .toEqual({ taskId: waiting.taskId, status: "cancel_requested" });
       f.live.set(`${waiting.conversationId}:${waiting.firstTurnId}`, 0);
       await f.service.onChildEvidence(waiting.conversationId);
-      expect(f.service.view(waiting.taskId)).toMatchObject({ status: "completed", delivery: { state: "disposed" } });
+      expect(f.service.view(waiting.taskId)).toMatchObject({ status: "cancelled", delivery: { state: "disposed" } });
       expect(f.store.queuedMessages.activeDelegatedDelivery(f.source.id)).toBeNull();
     } finally { await f.close(); }
   });

@@ -39,7 +39,9 @@ export interface DelegationTurnRow {
   status: AgentTurnStatus;
   terminal_reason: string | null;
   terminal_assistant_message_id: string | null;
+  requested_at: string;
   started_at: string | null;
+  executed_model: string | null;
 }
 
 export interface DelegatedWorkEvaluation {
@@ -72,7 +74,7 @@ const NOT_ROLLED_BACK = `NOT EXISTS (SELECT 1 FROM orchestration_v2_entities AS 
   WHERE rollback.kind = 'rolled-back-turn' AND rollback.id = turn.id)`;
 const NOT_WATCHER_WAKE = "NOT EXISTS (SELECT 1 FROM watcher_wakes AS wake WHERE wake.watcher_turn_id = turn.id)";
 const BY_END = "ORDER BY turn.completed_at DESC, turn.requested_at DESC, turn.id DESC";
-const TURN_COLUMNS = "turn.id, turn.run_id, turn.conversation_id, turn.status, turn.terminal_reason, turn.terminal_assistant_message_id, turn.started_at";
+const TURN_COLUMNS = "turn.id, turn.run_id, turn.conversation_id, turn.status, turn.terminal_reason, turn.terminal_assistant_message_id, turn.requested_at, turn.started_at, turn.executed_model";
 const NATIVE_CHILD_TURNS = 64;
 const UNATTACHED = "NOT EXISTS (SELECT 1 FROM delegated_task_turns AS attached WHERE attached.child_turn_id = turn.id)";
 /**
@@ -141,10 +143,6 @@ export class DelegationReads {
       .get(childTurnId) as { task_id: string } | undefined)?.task_id ?? null;
   }
 
-  unresolvedTaskForChild(childConversationId: string): DelegatedTask | null {
-    return this.tasks("child_conversation_id = ? AND status = 'running'", childConversationId).at(-1) ?? null;
-  }
-
   turn(turnId: string): DelegationTurnRow | null {
     return this.database.prepare(`SELECT ${TURN_COLUMNS} FROM agent_turns AS turn WHERE turn.id = ?`)
       .get(turnId) as DelegationTurnRow | undefined ?? null;
@@ -192,14 +190,31 @@ export class DelegationReads {
   evaluate(task: DelegatedTask): DelegatedWorkEvaluation {
     const child = task.childConversationId;
     const own = this.ownTurn(task);
-    const taskTurns = `FROM agent_turns AS turn WHERE turn.conversation_id = ? AND ${own.sql}`;
-    const parameters = [child, ...own.parameters];
+    const cancelRequested = Boolean(task.cancelRequestedAt || task.cancelRequestedRunId);
+    const cancelCutoff = cancelRequested ? task.cancelRequestedAt ?? null : null;
+    const taskTurns = `FROM agent_turns AS turn WHERE turn.conversation_id = ? AND ${own.sql}${
+      cancelCutoff === null ? "" : " AND turn.requested_at <= ?"}`;
+    const parameters = [child, ...own.parameters, ...(cancelCutoff === null ? [] : [cancelCutoff])];
     const latestTurn = this.database.prepare(`SELECT ${TURN_COLUMNS} ${taskTurns}
       ORDER BY turn.requested_at DESC, turn.id DESC LIMIT 1`).get(...parameters) as DelegationTurnRow | undefined ?? null;
     const latestTerminalTurn = this.database.prepare(`SELECT ${TURN_COLUMNS} ${taskTurns} AND turn.status IN ${TERMINAL}
       AND ${NOT_ROLLED_BACK} ${BY_END} LIMIT 1`).get(...parameters) as DelegationTurnRow | undefined ?? null;
-    const pending = this.database.prepare(`SELECT 1 ${taskTurns} AND turn.status NOT IN ${TERMINAL} AND ${NOT_WATCHER_WAKE}
+    const pendingTurns = this.database.prepare(`SELECT 1 ${taskTurns} AND turn.status NOT IN ${TERMINAL} AND ${NOT_WATCHER_WAKE}
       LIMIT 1`).get(...parameters) !== undefined;
+    const pendingQueue = !cancelRequested && this.database.prepare(`SELECT 1 FROM queued_messages
+      WHERE conversation_id = ? AND kind = 'message'
+        AND (state IN ('waiting','dispatching') OR (state = 'blocked' AND created_by = 'user'))
+        AND (
+          user_message_id IS NULL
+          OR EXISTS (
+            SELECT 1 FROM agent_turns AS turn
+            WHERE turn.user_message_id = queued_messages.user_message_id
+              AND turn.conversation_id = ?
+              AND ${own.sql}
+          )
+        )
+      LIMIT 1`).get(child, child, ...own.parameters) !== undefined;
+    const pending = pendingTurns || pendingQueue;
     const resultTurn = (this.database.prepare(`SELECT ${TURN_COLUMNS} ${taskTurns} AND turn.status IN ${TERMINAL}
       AND ${NOT_ROLLED_BACK} AND ${NOT_WATCHER_WAKE} ${BY_END} LIMIT ${RESULT_CANDIDATES}`).all(...parameters) as DelegationTurnRow[])
       .find((turn) => turn.id === task.firstChildTurnId || this.startCrossed(turn)) ?? null;
@@ -209,7 +224,7 @@ export class DelegationReads {
       JOIN agent_turns AS turn ON turn.id = plan.interrupted_turn_id
       WHERE plan.conversation_id = ? AND plan.state IN ('waiting','dispatching') AND turn.conversation_id = ? AND ${own.sql}
       LIMIT 1`).get(child, child, ...own.parameters) !== undefined;
-    if (pending || !resultTurn || continuation || this.limitResetHeld(child, latestTurn)) {
+    if (pending || (!resultTurn && !cancelRequested) || continuation || this.limitResetHeld(child, latestTurn)) {
       return evaluation("working");
     }
     // Only work the task's own turns started holds it (T3 b79d277cd): native children of its turns (the newest 64)
@@ -242,10 +257,33 @@ export class DelegationReads {
       return { turnId, runId, status, messageId, failureSummary: summary };
     }
     const evaluated = evaluation ?? this.evaluate(task);
-    if (evaluated.workState !== "result_available" || !evaluated.resultTurn) return null;
-    const outcome = this.outcomeFromTurn(evaluated.resultTurn);
-    // T3 looks back only when no provider stop reason explains the silent turn (`c440fd19d`).
-    if (outcome?.status !== "completed" || outcome.messageId !== null || this.providerStopReason(outcome.runId) !== null) {
+    if (evaluated.workState !== "result_available") return null;
+    const cancelRequested = Boolean(task.cancelRequestedAt || task.cancelRequestedRunId);
+    if (!evaluated.resultTurn) {
+      if (!cancelRequested) return null;
+      const fallbackTurn = evaluated.latestTurn ?? evaluated.latestTerminalTurn;
+      return {
+        turnId: fallbackTurn?.id ?? task.firstChildTurnId,
+        runId: fallbackTurn?.run_id ?? task.firstChildRunId,
+        status: "cancelled",
+        messageId: null,
+        failureSummary: null,
+      };
+    }
+    const rawOutcome = this.outcomeFromTurn(evaluated.resultTurn);
+    if (!rawOutcome) return null;
+    const turnStartedAt = evaluated.resultTurn.started_at ?? evaluated.resultTurn.requested_at;
+    const coerceToCancelled = cancelRequested
+      && task.cancelRequestedBy !== "user-stop"
+      && rawOutcome.status === "completed"
+      && (
+        (task.cancelRequestedRunId != null && evaluated.resultTurn.run_id === task.cancelRequestedRunId)
+        || (task.cancelRequestedAt != null && turnStartedAt <= task.cancelRequestedAt)
+      );
+    const outcome: DelegatedTaskOutcome = coerceToCancelled
+      ? { ...rawOutcome, status: "cancelled" }
+      : rawOutcome;
+    if (outcome.status !== "completed" || outcome.messageId !== null || this.providerStopReason(outcome.runId) !== null) {
       return outcome;
     }
     return { ...outcome, messageId: this.earlierReport(task, evaluated.resultTurn) };
@@ -286,17 +324,27 @@ export class DelegationReads {
   }
 
   resultView(task: DelegatedTask): DelegatedTaskResultView | null {
-    return task.result ? this.outcomeView(task.result) : null;
+    return task.result ? this.outcomeView(task.result, task.route.modelId) : null;
   }
 
-  outcomeView(outcome: Pick<DelegatedTaskOutcome, "turnId" | "runId" | "status" | "messageId" | "failureSummary">):
-    DelegatedTaskResultView {
+  outcomeView(
+    outcome: Pick<DelegatedTaskOutcome, "turnId" | "runId" | "status" | "messageId" | "failureSummary">,
+    requestedModel?: string,
+  ): DelegatedTaskResultView {
+    const executedModel = this.turnExecutedModel(outcome.turnId);
+    const mismatch = executedModel && requestedModel && requestedModel !== "provider-default" && executedModel !== requestedModel
+      ? `Requested ${requestedModel}; the provider reported running ${executedModel}.`
+      : null;
     const message = outcome.messageId ? this.messageContent(outcome.messageId) : null;
-    const text = [outcome.status === "failed" ? outcome.failureSummary : null, message]
+    const text = [mismatch, outcome.status === "failed" ? outcome.failureSummary : null, message]
       .filter((part): part is string => Boolean(part?.trim())).join("\n\n");
-    // Every result of a run its provider stopped ends with the reason, with or without report text (T3 `c440fd19d`).
     const bounded = delegatedResultText(text || null, outcome.status === "failed" ? null : this.providerStopReason(outcome.runId));
-    return { turnId: outcome.turnId, status: outcome.status, ...bounded };
+    return {
+      turnId: outcome.turnId,
+      status: outcome.status,
+      ...bounded,
+      ...(executedModel ? { executedModel } : {}),
+    };
   }
 
   cleanup(runId: string): "not-started" | "pending" | "confirmed" | "unconfirmed" {
@@ -398,8 +446,15 @@ export class DelegationReads {
       completionWake: task.completionWake, wakeArmed: task.wakeArmed,
       delivery: { state: task.delivery.state, generation: task.delivery.generation },
       resultTurnId: outcome?.turnId ?? null,
-      resultPreview: delegatedResultPreview(outcome ? this.outcomeView(outcome).text : null),
+      resultPreview: delegatedResultPreview(outcome ? this.outcomeView(outcome, task.route.modelId).text : null),
       createdAt: task.createdAt, updatedAt: task.updatedAt, finishedAt: task.result?.finalizedAt ?? null };
+  }
+
+  private turnExecutedModel(turnId: string): string | null {
+    const row = this.database.prepare("SELECT executed_model FROM agent_turns WHERE id = ?")
+      .get(turnId) as { executed_model: string | null } | undefined;
+    const value = row?.executed_model?.trim() ?? "";
+    return value.length > 0 ? value : null;
   }
 
   private title(conversationId: string): string | null {

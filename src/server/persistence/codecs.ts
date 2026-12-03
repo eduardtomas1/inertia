@@ -290,6 +290,8 @@ export function conversationFromRow(row: ConversationRow): Conversation {
     markedUnreadAt: row.marked_unread_at ?? null,
     pinnedAt: row.pinned_at,
     snoozedUntil: row.snoozed_until,
+    parentConversationId: row.parent_conversation_id ?? null,
+    relationshipToParent: row.relationship_to_parent === "subagent" ? "subagent" : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -460,11 +462,12 @@ export function conversationDetailFromRow(
 }
 
 export function conversationShellFromRow(
-  row: ConversationRow & { has_history: number; delegated_parent_id?: string | null },
+  row: ConversationRow & { has_history: number },
   latestTurn: AgentTurn | ConversationLatestTurnSummary | null,
   latestTurnUsageLimited = false,
 ): ConversationShell {
   const conversation = projectedConversation(conversationFromRow(row));
+  const delegatedParentId = row.relationship_to_parent === "subagent" ? row.parent_conversation_id : null;
   return {
     id: conversation.id,
     projectId: conversation.projectId,
@@ -494,7 +497,8 @@ export function conversationShellFromRow(
     latestTurn: conversationTurnSummary(latestTurn, latestTurnUsageLimited),
     pendingApproval: false,
     pendingInput: false,
-    ...(row.delegated_parent_id ? { delegatedFrom: { parentConversationId: row.delegated_parent_id } } : {}),
+    ...(delegatedParentId ? { delegatedFrom: { parentConversationId: delegatedParentId } } : {}),
+    ...(row.relationship_to_parent === "subagent" ? { relationshipToParent: "subagent" as const } : {}),
   };
 }
 

@@ -340,6 +340,10 @@ export class TurnProviderEventProjector {
         break;
       }
       case "metadata":
+        if (event.metadata.executedModel) {
+          this.options.store.turnLedgerRepository.recordExecutedModel(active.turn.id, event.metadata.executedModel);
+          if (!event.metadata.models && !event.metadata.rateLimits && !event.metadata.commands) break;
+        }
         try {
           this.options.hooks.applyProviderMetadata?.(event);
         } catch {

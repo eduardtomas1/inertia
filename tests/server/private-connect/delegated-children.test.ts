@@ -45,8 +45,12 @@ function fixture() {
   const project = store.createProject("Granted project", directory);
   const parent = store.createConversation(project.id, "Coordinate the release");
   const plain = store.createConversation(project.id, "Plain chat");
-  const child = store.createConversation(project.id, "Delegated cache probe");
-  const grandchild = store.createConversation(project.id, "Delegated grandchild");
+  const child = store.createConversation(project.id, "Delegated cache probe", {
+    activate: false, lineage: { parentConversationId: parent.id, relationshipToParent: "subagent" },
+  });
+  const grandchild = store.createConversation(project.id, "Delegated grandchild", {
+    activate: false, lineage: { parentConversationId: child.id, relationshipToParent: "subagent" },
+  });
   recordDelegation(store, parent.id, child.id);
   recordDelegation(store, child.id, grandchild.id);
   const childRun = store.createWorkspaceRun({
@@ -120,12 +124,15 @@ describe("Private Connect and delegated children", () => {
       .toEqual(["Coordinate the release", "Delegated grandchild", "Plain chat"]);
   });
 
-  it("never authorizes a child because its parent was granted", async () => {
+  it("opens a granted root's subagents by id without listing them, and nothing under an ungranted root", async () => {
     const f = fixture();
     const authorization = f.subject([f.grant({ conversationIds: [f.parent.id] })]);
     expect((await f.state(authorization)).conversations.map(({ id }) => id)).toEqual([f.parent.id]);
-    expect((await f.conversation(authorization, f.child.id)).ok).toBe(false);
-    expect((await f.conversation(authorization, f.grandchild.id)).ok).toBe(false);
+    expect((await f.conversation(authorization, f.child.id)).ok).toBe(true);
+    expect((await f.conversation(authorization, f.grandchild.id)).ok).toBe(true);
+    const plainOnly = f.subject([f.grant({ conversationIds: [f.plain.id] })]);
+    expect((await f.conversation(plainOnly, f.child.id)).ok).toBe(false);
+    expect((await f.conversation(plainOnly, f.grandchild.id)).ok).toBe(false);
   });
 
   it("reads duplicate project entries the same way for naming and for authorizing: the first entry decides", () => {

@@ -22,10 +22,7 @@ import { finalAnswerIdentityLabel } from "../../utils/finalAnswerIdentity";
 import { sessionRecoveryDetail } from "../../utils/sessionRecovery";
 import { markTestStreamingStage } from "../../utils/testStreamingTrace";
 import { STOP_REPEAT_LATCH_MS } from "../../utils/composerPrimaryAction";
-import {
-  collapsedUserRequestPreview,
-  shouldCollapseUserRequest,
-} from "../../utils/userRequestPresentation";
+import { shouldCollapseUserRequest } from "../../utils/userRequestPresentation";
 import {
   activeAgentPresentation,
   buildTurnExecutionStream,
@@ -145,9 +142,6 @@ export function UserRequestLayer({
   const turnCheckpoint = turn.checkpoint && !revertsRolledBackTurn(turn.checkpoint, turn.agentTurn, rolledBack)
     ? turn.checkpoint
     : null;
-  const collapsedText = collapsible && !expanded
-    ? collapsedUserRequestPreview(segments.text)
-    : undefined;
   const toggleExpanded = (): void => {
     onBeforeToggle?.();
     setExpanded((current) => !current);
@@ -249,7 +243,7 @@ export function UserRequestLayer({
         className={clsx("message-body", collapsible && !expanded && "is-collapsed")}
         data-request-content={collapsible ? "collapsible" : "complete"}
       >
-        <UserMessageText content={turn.userMessage.content} collapsedText={collapsedText} />
+        <UserMessageText content={turn.userMessage.content} />
       </div>
       {collapsible && (
         <button

@@ -820,7 +820,7 @@ function SidebarView({
       providerLabel,
       projectLabel,
       repositoryLabel ? `Repository ${repositoryLabel}` : null,
-      conversation.branch ? `Branch ${conversation.branch}` : null,
+      conversation.branch ? `Branch ${conversation.branch}` : conversation.worktreePath ? "Worktree" : null,
       statusLabels[model.status],
       subagentCount > 0 ? subagentsRunningLabel(subagentCount) : null,
       conversation.snoozedUntil && Date.parse(conversation.snoozedUntil) > snoozeNow
@@ -891,10 +891,20 @@ function SidebarView({
               <span className="activity-thread-provider" aria-hidden="true"><ProviderBrandIcon providerId={conversation.providerId} size={14} /></span>
               <span className="activity-thread-title">{conversation.title}</span>
               {watcherLink && <span className="thread-watcher-mark" aria-hidden="true">Watcher</span>}
-              {unread && <span className="thread-unread-mark">{conversation.markedUnreadAt ? "Unread" : "New"}</span>}
               <SidebarConversationMarks pinned={Boolean(conversation.pinnedAt)} detached={isDetached} split={splitConversationIds.has(conversation.id)} />
               <SidebarSubagentBadge count={subagentCount} />
+            </span>
+            <span className="activity-thread-projectline">
+              {chatFolder ? <Folder size={14} aria-hidden="true" /> : project ? <ProjectIcon project={project} size={14} /> : <FolderGit2 size={14} aria-hidden="true" />}
+              {chatFolder ? <span className="activity-thread-project-meta">Chat folder</span>
+                : <ProjectName project={project} className="activity-thread-project-meta">{projectLabel}</ProjectName>}
+              {conversation.branch
+                ? <span className="activity-thread-branch-meta"><GitBranch size={14} aria-hidden="true" /><span>{conversation.branch}</span></span>
+                : conversation.worktreePath
+                  ? <span className="activity-thread-branch-meta"><GitBranch size={14} aria-hidden="true" /><span>Worktree</span></span>
+                  : !chatFolder && repositoryLabel && <span className="activity-thread-branch-meta"><span>{repositoryLabel}</span></span>}
               <span className="activity-thread-trailing" aria-hidden="true">
+                {unread && <span className="thread-unread-mark">{conversation.markedUnreadAt ? "Unread" : "New"}</span>}
                 <WorkStatusCue
                   conversationId={conversation.id}
                   status={model.status}
@@ -904,14 +914,6 @@ function SidebarView({
                   latestTurn={(conversation as Partial<ConversationShell>).latestTurn}
                 />
               </span>
-            </span>
-            <span className="activity-thread-projectline">
-              {chatFolder ? <Folder size={14} aria-hidden="true" /> : project ? <ProjectIcon project={project} size={14} /> : <FolderGit2 size={14} aria-hidden="true" />}
-              {chatFolder ? <span className="activity-thread-project-meta">Chat folder</span>
-                : <ProjectName project={project} className="activity-thread-project-meta">{projectLabel}</ProjectName>}
-              {conversation.branch
-                ? <span className="activity-thread-branch-meta"><GitBranch size={14} aria-hidden="true" /><span>{conversation.branch}</span></span>
-                : !chatFolder && <span className="activity-thread-branch-meta">{repositoryLabel ?? "Local workspace"}</span>}
             </span>
           </button>
         )}

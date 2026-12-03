@@ -60,7 +60,10 @@ export function ApprovalCard({ request, onRespond }: ApprovalCardProps): React.J
     >
       <div className="agent-request-heading">
         <ShieldAlert className="agent-request-icon" size={16} aria-hidden="true" />
-        <strong id={`approval-${request.id}`}>{request.title}</strong>
+        <span className="agent-request-title">
+          <span className="agent-request-eyebrow">Approval</span>
+          <strong id={`approval-${request.id}`}>{request.title}</strong>
+        </span>
       </div>
       {request.command && (
         <code className="agent-request-command" aria-label="Command awaiting approval">
@@ -116,7 +119,10 @@ export function InputRequestCard({ request, onRespond }: InputRequestCardProps):
     >
       <div className="agent-request-heading">
         <MessageCircleQuestion className="agent-request-icon" size={16} aria-hidden="true" />
-        <strong id={`input-${request.id}`}>{inputRequestTitle(request.providerId)}</strong>
+        <span className="agent-request-title">
+          <span className="agent-request-eyebrow">Question</span>
+          <strong id={`input-${request.id}`}>{inputRequestTitle(request.providerId)}</strong>
+        </span>
       </div>
       <div className="agent-input-questions">
         {request.questions.slice(activeQuestionIndex, activeQuestionIndex + 1).map((question) => {

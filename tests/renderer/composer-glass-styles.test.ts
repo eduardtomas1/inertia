@@ -51,7 +51,7 @@ describe("glass floating layers", () => {
     const selector = ".composer-shell .composer > .composer-surface";
     const solid = declarationsFor(rules, selector);
     expect([solid.get("background"), solid.get("box-shadow"), solid.get("border-radius")])
-      .toEqual(["var(--surface-raised)", "var(--shadow-float)", "var(--radius-lg)"]);
+      .toEqual(["var(--surface-raised)", "var(--composer-shadow)", "var(--composer-radius)"]);
     expect(declarationsFor(rules, ".composer-queue").get("background")).toBe("var(--surface-raised)");
     for (const layer of [selector, ".composer-queue", ".composer-shell .composer", ".composer"]) {
       for (const rule of rules.filter(({ selectors }) => selectors.includes(layer))) {
@@ -92,7 +92,7 @@ describe("glass floating layers", () => {
     expect([toastFills.get("--fill"), toastFills.get("--fill-strong")]).toEqual(["var(--fill-raised)", "var(--fill-strong-raised)"]);
     expect(declarationsFor(rules, ".tooltip").get("background")).toBe("var(--surface-raised)");
     expect([...styles.matchAll(/^\s+(?<declaration>(?:-webkit-)?backdrop-filter: [^;{]+;)/gmu)].map((match) => match.groups!.declaration))
-      .toEqual(["-webkit-backdrop-filter: blur(6px);", "backdrop-filter: blur(6px);", "backdrop-filter: var(--glass-filter);", "backdrop-filter: none;"]);
+      .toEqual(["-webkit-backdrop-filter: blur(6px);", "backdrop-filter: blur(6px);", "backdrop-filter: var(--glass-filter);", "backdrop-filter: none;", "backdrop-filter: blur(4px);", "backdrop-filter: none;"]);
     const toastGlass = declarationsFor(rules, ".tasks-toast", SUPPORTS);
     expect([toastGlass.get("background"), toastGlass.get("backdrop-filter")]).toEqual(["var(--glass-surface)", "var(--glass-filter)"]);
     expect(declarationsFor(rules, ".tasks-toast").get("background")).toBe("var(--surface-raised)");
@@ -207,7 +207,7 @@ describe("composer control chips", () => {
       chip.get("font-weight"),
       chip.get("gap"),
       chip.get("padding"),
-    ]).toEqual(["var(--radius-xs)", "transparent", "var(--text)", "var(--text-sm)", "600", "4px", "0 var(--composer-chip-inset)"]);
+    ]).toEqual(["var(--radius-xs)", "transparent", "color-mix(in srgb, var(--text) 80%, transparent)", "var(--text-sm)", "500", "4px", "0 var(--composer-chip-inset)"]);
     expect(declarationsFor(surfaceRules, ".composer-shell .composer-toolbar").get("--composer-chip-inset")).toBe("8px");
     expect(declarationsFor(surfaceRules, `.composer-shell button.composer-chip:not(:disabled, [aria-expanded="true"]):hover`).get("background"))
       .toBe("var(--fill)");
@@ -226,10 +226,11 @@ describe("composer control chips", () => {
     for (const chevron of [".composer-shell .composer-chip .composer-setting-chevron", ".composer-shell .selected-model-chip-chevron"]) {
       expect(declarationsFor(surfaceRules, chevron).get("opacity"), chevron).toBe("0.7");
     }
-    expect(declarationsFor(surfaceRules, ".composer-shell .selected-model-chip-label").get("font-weight")).toBe("600");
+    expect(declarationsFor(surfaceRules, ".composer-shell .selected-model-chip-label").get("font-weight")).toBe("500");
+    expect(declarationsFor(surfaceRules, `.composer-shell button.composer-chip:not(:disabled, [aria-haspopup]):active`).get("scale")).toBe("0.97");
     const model = declarationsFor(surfaceRules, ".composer-shell .selected-model-chip");
     expect([model.get("color"), model.get("background"), model.get("border-color"), model.get("padding")])
-      .toEqual(["var(--text)", "transparent", "transparent", "0 var(--composer-chip-inset)"]);
+      .toEqual(["color-mix(in srgb, var(--text) 80%, transparent)", "transparent", "transparent", "0 var(--composer-chip-inset)"]);
     expect(declarationsFor(surfaceRules, `.composer-shell .selected-model-chip:not(:disabled, [aria-expanded="true"]):hover`).get("background"))
       .toBe("var(--fill)");
     expect(declarationsFor(surfaceRules, `.composer-shell .selected-model-chip[aria-expanded="true"]`).get("background"))
@@ -252,7 +253,7 @@ describe("composer control chips", () => {
       cascadedValue(element!, ["color"], hover),
     ];
     for (const control of [chip, branch]) {
-      expect(paint(control, false)).toEqual(["transparent", "var(--text)"]);
+      expect(paint(control, false)).toEqual(["transparent", "color-mix(in srgb, var(--text) 80%, transparent)"]);
       expect(paint(control, true)).toEqual(["var(--fill)", "var(--text)"]);
       control!.setAttribute("aria-expanded", "true");
       expect(paint(control, false)).toEqual(["var(--fill-strong)", "var(--text)"]);
@@ -265,7 +266,7 @@ describe("composer control chips", () => {
     const zone = declarationsFor(surfaceRules, ".composer-shell .composer-input-zone");
     expect(zone.get("padding"))
       .toBe("var(--composer-zone-padding-top) var(--composer-zone-padding-inline) var(--composer-zone-padding-bottom)");
-    expect(declarationsFor(surfaceRules, ".composer-shell .composer textarea").get("min-height")).toBe("var(--composer-input-min-height)");
+    expect(declarationsFor(surfaceRules, ".composer-shell .composer textarea").get("min-height")).toBe("max(var(--composer-input-min-height), 2lh)");
     const toolbar = declarationsFor(surfaceRules, ".composer-shell .composer-toolbar");
     expect([toolbar.get("grid-template-areas"), toolbar.get("grid-template-rows"), toolbar.get("padding")]).toEqual([
       '"rail send"',
@@ -274,10 +275,10 @@ describe("composer control chips", () => {
     ]);
     expect(surface).not.toMatch(/composer-checkout-strip|composer-strip-inset|composer-rail-inset/u);
     const scales = new Map([
-      [":root", ["16px", "20px", "8px", "44px", "40px", "12px", "28px"]],
-      [':root[data-interface-scale="compact"]', ["14px", "18px", "6px", "40px", "38px", "10px", "26px"]],
-      [':root[data-interface-scale="comfortable"]', ["17px", "21px", "9px", "46px", "42px", "13px", "30px"]],
-      [':root[data-interface-scale="large"]', ["18px", "22px", "10px", "48px", "44px", "14px", "32px"]],
+      [":root", ["16px", "16px", "8px", "44px", "40px", "12px", "28px"]],
+      [':root[data-interface-scale="compact"]', ["14px", "14px", "6px", "40px", "38px", "10px", "26px"]],
+      [':root[data-interface-scale="comfortable"]', ["17px", "17px", "9px", "46px", "42px", "13px", "30px"]],
+      [':root[data-interface-scale="large"]', ["18px", "18px", "10px", "48px", "44px", "14px", "32px"]],
     ]);
     const tokens = [
       "--composer-zone-padding-top",

@@ -646,7 +646,7 @@ describe("finished-turn fold", () => {
 
     for (const selector of [".turn-working-state", ".turn-fold-row"]) {
       expect(cssBlock(selector)).toContain("min-height: var(--ledger-row)");
-      expect(cssBlock(selector)).toContain("border-bottom: 1px solid var(--line-soft)");
+      expect(cssBlock(selector)).toContain("border-bottom: 1px solid var(--transcript-rule)");
     }
     expect(cssBlock(".response-turn.is-settling .turn-execution-rail.is-settled"))
       .toContain("animation: quiet-ledger-settle-in var(--dur) var(--ease) both");

@@ -305,7 +305,8 @@ describe("Quiet Ledger user request layer", () => {
     expect(html).toContain('data-request-content="collapsible"');
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain("Show full message");
-    expect(html).not.toContain("Long pasted requirement. ".repeat(100));
+    expect(html).toContain('class="message-body is-collapsed"');
+    expect(html).toContain("Long pasted requirement. ".repeat(100).trim());
   });
 
   it("keeps internal execution instructions outside the user request layer", () => {

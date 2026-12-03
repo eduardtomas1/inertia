@@ -260,27 +260,33 @@ describe("settings shell rules", () => {
     expect(heading).not.toMatch(/text-transform|letter-spacing/u);
   });
 
-  it("draws groups as filled cards with the raised edge and keeps the navigation on the page background", () => {
+  it("draws groups as hairline cards on a faint raised tint and keeps the navigation on the sidebar tone", () => {
     const card = rule(settings, ".settings-card");
-    expect(card).toContain("padding: 4px 16px 14px;");
+    expect(card).toContain("padding: 0 16px 14px;");
+    expect(card).toContain("border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);");
     expect(card).toContain("border-radius: var(--radius-md);");
-    expect(card).toContain("background: var(--fill);");
-    expect(card).toContain("box-shadow: inset 0 1px 0 var(--raised-edge);");
-    expect(card).toContain("margin-bottom: 20px;");
+    expect(card).toContain("background: color-mix(in srgb, var(--surface-raised) 40%, transparent);");
+    expect(card).toContain("box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);");
+    expect(card).toContain("margin-bottom: 32px;");
     expect(card).not.toMatch(/overflow:/u);
-    expect(source(settings)).toMatch(/\.settings-card:has\([^{]*\.setting-row[^{]*\)\s*\{\s*padding-bottom: 4px;/u);
+    expect(source(settings)).toMatch(/\.settings-card:has\([^{]*\.setting-row[^{]*\)\s*\{\s*padding-bottom: 0;/u);
     expect(rule(settings, ".settings-card-heading")).toContain("padding: 14px 0 6px;");
-    expect(rule(settings, ".settings-navigation")).toContain("background: var(--bg);");
+    const navigation = rule(settings, ".settings-navigation");
+    expect(navigation).toContain("width: 240px;");
+    expect(navigation).toContain("background: var(--surface);");
+    expect(rule(settings, ".settings-navigation nav button.is-active")).toContain("background: var(--sidebar-row-selected);");
     expect(rule(settings, ".settings-content")).toContain("scroll-padding-block: 24px;");
+    expect(rule(settings, ".settings-content")).toContain("mask-image: linear-gradient(to bottom, var(--topbar-scroll-fade-stops)), linear-gradient(#000, #000);");
     expect(source(styles)).not.toMatch(/\n\s*\.settings-card\s*\{/u);
   });
 
   it("gives action rows the same title weight, gap and divider as other rows", () => {
-    expect(rule(settings, ".setting-action-row > span > strong")).toContain("font-weight: 400;");
+    expect(rule(settings, ".setting-action-row > span > strong")).toContain("font-weight: 500;");
+    expect(rule(settings, ".setting-copy strong,\n.response-density-setting > span > strong")).toContain("font-weight: 500;");
     expect(rule(styles, ".setting-action-row > span")).toContain("gap: 2px;");
     const action = rule(styles, ".runtime-log-setting");
     expect(action).toContain("border-top: 1px solid var(--line-soft);");
-    expect(action).toContain("padding: 10px 0;");
+    expect(action).toContain("padding: 12px 0;");
     expect(action).not.toContain("margin-top");
   });
 

@@ -26,10 +26,11 @@ describe("markdown block chrome", () => {
   it("keeps the code toolbar in its own row above the code instead of over it", () => {
     const header = block(".response-code-block > header");
     expect(header).not.toContain("position: absolute");
-    expect(header).toContain("min-height: 28px");
-    expect(header).toContain("color: var(--text-faint)");
-    expect(block(".response-code-block > header > div")).toContain("opacity: 0");
-    expect(css).toContain(".response-code-block:is(:hover, :focus-within) > header > div {\n  opacity: 1;");
+    expect(header).toContain("min-height: 30px");
+    expect(header).toContain("color: color-mix(in srgb, var(--text) 72%, transparent)");
+    expect(css).not.toMatch(/\.response-code-block[^{}]*> header > div \{\n\s*opacity: 0/u);
+    expect(block(".response-code-block")).toContain("background: var(--code-surface)");
+    expect(css).toMatch(/\n\.response-code-block > header button \{\n  min-height: 24px;/u);
     const html = render("```ts\nconst value = 1;\n```");
     expect(html.indexOf("<header")).toBeLessThan(html.indexOf("<pre"));
   });

@@ -106,7 +106,7 @@ export async function expectSettingChips(settingFamily: Locator): Promise<void> 
   const settingGeometry = await settingFamily.evaluate((element) => {
     const textColor = (scope: Element): string => {
       const probe = document.createElement("span");
-      probe.style.color = "var(--text)";
+      probe.style.color = "color-mix(in srgb, var(--text) 80%, transparent)";
       scope.append(probe);
       const color = getComputedStyle(probe).color;
       probe.remove();
@@ -594,7 +594,7 @@ async function expectBranchChip(dock: Locator, branch: string): Promise<void> {
       weight: getComputedStyle(button).fontWeight,
       heights: new Set(chips.map((node) => Math.round(node.getBoundingClientRect().height))).size,
     };
-  })).toEqual({ last: true, icon: 16, chevron: "12 at 0.7", weight: "600", heights: 1 });
+  })).toEqual({ last: true, icon: 16, chevron: "12 at 0.7", weight: "500", heights: 1 });
   await chip.click();
   await expect(dock.page().getByRole("menu", { name: "Branches" })).toBeVisible();
   await dock.page().keyboard.press("Escape");
@@ -606,7 +606,7 @@ export async function expectRestingComposerAnatomy(dock: Locator, branch: string
     rows: 2,
     toolbarRowHeight: 40,
     toolbarPaddingBottom: "12px",
-    textareaMinHeight: "44px",
+    textareaMinHeight: "46.4px",
     rightCluster: ["usage", "tools", "attach", "send"],
     rightGaps: [4, 4, 4],
     iconButtons: [28, 28, 28],
@@ -639,29 +639,26 @@ export async function expectLongestChipsFoldAtLarge(
   await setWorkspaceTools(false);
   const dock = page.getByRole("region", { name: "Message composer" });
   await expectSolidComposerSurface(dock);
-  expect(await dock.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(900);
+  const fullComposerWidth = await dock.evaluate((element) => element.getBoundingClientRect().width);
+  expect(fullComposerWidth).toBeGreaterThanOrEqual(736);
+  expect(fullComposerWidth).toBeLessThanOrEqual(742);
   const longest = ["Extra high", "Standard", "Auto-accept edits", "Build"];
-  const screenshotControl = await dock.locator(".composer-attach-actions button").count() > 1;
-  // After the reload the branch chip joins the row only once Git status is
-  // known, so judge folding against the complete row, not the one before it.
+  const settingsByFold: Record<string, string> = { mode: "Build", access: "Auto-accept edits", speed: "Standard", reasoning: "Extra high" };
   await expect(dock.locator(".composer-checkout-context .composer-branch-control")).toBeAttached();
-  await expect.poll(async () => JSON.stringify((await inspectComposerChipRow(dock)).folded))
-    .toMatch(screenshotControl ? /^\[(?:"branch")?\]$/u : /^\[\]$/u);
   const fullWidth = await inspectComposerChipRow(dock);
-  const branchFolded = fullWidth.folded.length > 0;
+  expect(fullWidth.folded, "full-width composer folds in order").toEqual(FOLD_ORDER.slice(0, fullWidth.folded.length));
   expect(fullWidth).toEqual({
     folded: fullWidth.folded,
-    overflow: branchFolded,
-    labels: longest,
-    branch: !branchFolded,
+    overflow: fullWidth.folded.length > 0,
+    labels: longest.filter((label) => !fullWidth.folded.some((key) => settingsByFold[key] === label)),
+    branch: !fullWidth.folded.includes("branch"),
     clipped: [],
     wrapped: [],
     railFits: true,
     controlsInsideRail: true,
   });
   await capture("composer-longest-chips-dark-large-1440x920");
-  const settingsByFold: Record<string, string> = { mode: "Build", access: "Auto-accept edits", speed: "Standard", reasoning: "Extra high" };
-  for (const target of [724, 754, 784]) {
+  for (const target of [640, 680, 720]) {
     const width = await resizeToComposerWidth(page, resizeWindow, dock, target);
     expect(Math.abs(width - target), `composer width for ${target}`).toBeLessThanOrEqual(4);
     const row = await inspectComposerChipRow(dock);

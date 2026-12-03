@@ -279,8 +279,8 @@ test("keeps the composer as one cohesive dock across themes and responsive split
         optionMarkers,
       };
     });
-    expect(wideGeometry.width).toBeGreaterThanOrEqual(858);
-    expect(wideGeometry.width).toBeLessThanOrEqual(862);
+    expect(wideGeometry.width).toBeGreaterThanOrEqual(718);
+    expect(wideGeometry.width).toBeLessThanOrEqual(722);
     expect(wideGeometry.centerDelta).toBeLessThanOrEqual(1);
     expect(wideGeometry.backdropFilter).toBe("none");
     expect(["", "none"]).toContain(wideGeometry.webkitBackdropFilter);
@@ -294,7 +294,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     expect(wideGeometry.dockFits).toBe(true);
     expect(wideGeometry.toolbarFits).toBe(true);
     expect(wideGeometry.zoneOrder).toEqual(["input", "controls"]);
-    expect(wideGeometry.inputPaddingInline).toBe("20px");
+    expect(wideGeometry.inputPaddingInline).toBe("16px");
     expect(wideGeometry.inputPaddingBlock).toBe("16px 8px");
     expect(wideGeometry.toolbarBorderTop).toBe("0px");
     expect(wideGeometry.toolbarBackground).toBe("rgba(0, 0, 0, 0)");
@@ -777,7 +777,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
   expect(rendererErrors).toEqual([]);
 });
 
-test("folds the longest chips into More at Large scale on narrower composers and keeps them whole at full width", async ({ browserName: _browserName }, testInfo) => {
+test("folds the longest chips into More in order at Large scale and never clips or wraps them", async ({ browserName: _browserName }, testInfo) => {
   const databasePath = join(testDirectory, "data", "inertia.sqlite");
   const { originalProject, restore } = loadComposerResponsiveFixture(databasePath, workspaceDirectory);
   const helpers = createComposerResponsiveHelpers({ databasePath, workspaceDirectory, projectId: originalProject.id, page, testInfo });

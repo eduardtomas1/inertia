@@ -4,7 +4,7 @@ import {
   Star,
   type LucideIcon,
 } from "lucide-react";
-import type { JSX, KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { CSSProperties, JSX, KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { ProviderBrandIcon } from "./ProviderBrandIcon";
 import { TooltipButton } from "./TooltipButton";
@@ -124,10 +124,16 @@ export function ModelSourceRail({
                     )
                   : <glyph.Icon size={14} aria-hidden="true" />}
               </span>
-              <span className="model-source-rail-mark" aria-hidden="true" />
             </TooltipButton>
           );
         })}
+        {selectedIndex >= 0 && (
+          <span
+            className="model-source-rail-mark"
+            aria-hidden="true"
+            style={{ "--model-source-rail-index": selectedIndex } as CSSProperties}
+          />
+        )}
       </div>
     </nav>
   );

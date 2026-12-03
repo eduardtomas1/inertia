@@ -222,7 +222,7 @@
   min-height: 34px;
   padding: 2px 8px 2px var(--composer-input-padding-inline);
   border-bottom: 1px solid var(--line-soft);
-  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  border-radius: calc(var(--composer-radius) - 1px) calc(var(--composer-radius) - 1px) 0 0;
   color: var(--text-muted);
   background: var(--fill);
   font-size: var(--text-xs);

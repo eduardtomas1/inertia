@@ -239,7 +239,9 @@ describe("compact Work sidebar", () => {
     expect(screen.getByRole("heading", { name: "No project 1" })).toBeVisible();
     const freeRow = screen.getByRole("button", { name: /^Weekend plans,/ });
     expect(freeRow.closest("[data-work-section]")).toHaveAttribute("data-work-section", "no-project");
-    expect(freeRow.querySelector(".activity-thread-projectline")).toHaveTextContent(/^Chat folder$/u);
+    expect(freeRow.querySelector(".activity-thread-project-meta")).toHaveTextContent(/^Chat folder$/u);
+    expect(freeRow.querySelector(".activity-thread-branch-meta")).toBeNull();
+    expect(freeRow.querySelector(".activity-thread-projectline > .activity-thread-trailing")).not.toBeNull();
     expect(freeRow).toHaveAccessibleName(/, No project,/u);
     expect(screen.getByRole("button", { name: /^Build the app,/ }).querySelector(".activity-thread-projectline"))
       .toHaveTextContent("acme-monorepo/apps/studio");
@@ -254,6 +256,30 @@ describe("compact Work sidebar", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
     view.rerenderSnapshot(snapshot([ordinary, { ...free, archivedAt: new Date().toISOString() }], [], [project, scratch]));
     expect(screen.queryByRole("heading", { name: /No project/ })).not.toBeInTheDocument();
+  });
+
+  it("gives the title the whole first line and moves status, unread and workspace to the meta line", () => {
+    const plain: Project = { ...project, id: "project-plain", name: "Plain", path: "/workspace/plain", normalizedPath: "/workspace/plain", repositoryIdentity: null, repositoryRoot: null, repositoryRelativePath: "." };
+    const now = new Date();
+    const approval = conversation("approval", "Run the migration on staging", now, { projectId: plain.id, status: "needs-input", attentionKind: "approval", pendingApproval: true });
+    const isolated = conversation("isolated", "Try the parser idea", now, { projectId: plain.id, worktreePath: "/workspace/.inertia/worktrees/parser" });
+    const branched = conversation("branched", "Fix the login redirect", now, { projectId: plain.id, branch: "fix/login" });
+    renderSidebar([approval, isolated, branched], undefined, [], { projects: [plain] });
+    const approvalRow = screen.getByRole("button", { name: /^Run the migration on staging,/u });
+    expect(approvalRow).toHaveAccessibleName(/, Approval(?:,|$)/u);
+    const topline = approvalRow.querySelector(".activity-thread-topline")!;
+    expect(topline.querySelector(".activity-thread-trailing, .thread-unread-mark")).toBeNull();
+    expect(topline).not.toHaveTextContent("Approval");
+    expect(approvalRow.querySelector(".activity-thread-projectline > .activity-thread-trailing")).toHaveTextContent("Approval");
+    expect(approvalRow.querySelector(".activity-thread-project-meta")).toHaveTextContent("Plain");
+    expect(approvalRow.querySelector(".activity-thread-branch-meta")).toBeNull();
+    expect(approvalRow).not.toHaveTextContent("Local workspace");
+    const isolatedRow = screen.getByRole("button", { name: /^Try the parser idea,/u });
+    expect(isolatedRow).toHaveAccessibleName(/, Worktree,/u);
+    expect(isolatedRow.querySelector(".activity-thread-branch-meta")).toHaveTextContent(/^Worktree$/u);
+    const branchedRow = screen.getByRole("button", { name: /^Fix the login redirect,/u });
+    expect(branchedRow).toHaveAccessibleName(/, Branch fix\/login,/u);
+    expect(branchedRow.querySelector(".activity-thread-branch-meta")).toHaveTextContent(/^fix\/login$/u);
   });
 
   it("navigates into a separate project-free section beyond the virtualized viewport", () => {

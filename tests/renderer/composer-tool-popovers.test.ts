@@ -33,7 +33,7 @@ describe("composer tool popovers", () => {
     expect(declarationsFor(rules, ".prompt-stash-entry").get("grid-template-columns")).toBe("minmax(0, 1fr) auto 28px");
   });
 
-  it("draws attachment tiles without accent icons, rings, round buttons or scale pops", () => {
+  it("draws attachment tiles without accent icons, rings or round buttons, arriving with one subtle scale-in", () => {
     const preview = declarationsFor(rules, ".composer-attachment-preview");
     expect(preview.get("color")).toBe("var(--text-muted)");
     expect(preview.has("box-shadow")).toBe(false);
@@ -41,6 +41,6 @@ describe("composer tool popovers", () => {
       .toBe("var(--radius-xs)");
     expect(attachments).not.toContain("context-source-pop");
     expect(attachments).not.toMatch(/snapshot-arrive \{[^}]*scale/u);
-    expect(declarationsFor(rules, ".composer-attachment").get("animation")).toContain("beautiful-fade-in");
+    expect(declarationsFor(rules, ".composer-attachment").get("animation")).toBe("beautiful-pop-in var(--dur-slow) var(--ease) both");
   });
 });

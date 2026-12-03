@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import type { WorkspaceMediaPreviewTarget } from "@shared/workspace-media-preview";
 import type { WorkspaceFileLocation } from "../../utils/workspaceFileReference";
+import { useSmoothStreamedText } from "../../hooks/useSmoothStreamedText";
 import { MarkdownImageSchedulerProvider } from "../markdown/MarkdownImageScheduler";
 import { ResponseMarkdown } from "../ResponseMarkdown";
 import {
@@ -33,8 +34,9 @@ export function StreamingMarkdownText({
   ) => void;
   onPreviewMedia?: (target: WorkspaceMediaPreviewTarget) => void;
 }): React.JSX.Element {
+  const revealed = useSmoothStreamedText(content);
   const splitRef = useRef<StreamingMarkdownSplit | undefined>(undefined);
-  const split = splitStreamingMarkdown(content, splitRef.current);
+  const split = splitStreamingMarkdown(revealed, splitRef.current);
   splitRef.current = split;
   const tail = streamingMarkdownTail(split);
   const { blocks: settledTexts, definitions } = split;

@@ -37,7 +37,7 @@ describe("button primitives", () => {
   it("gives every button variant one height, radius, size and weight", () => {
     for (const button of controls()) {
       const style = getComputedStyle(button);
-      expect(style.borderRadius, button.className).toBe("6px");
+      expect(style.borderRadius, button.className).toBe("8px");
       expect(style.transform, button.className).not.toMatch(/translate/u);
       if (button.classList.contains("icon-button")) {
         expect(style.width).toBe("32px");
@@ -50,11 +50,14 @@ describe("button primitives", () => {
     }
   });
 
-  it("paints the primary with the accent and the secondary as a bordered ghost", () => {
+  it("paints the primary with the accent and the secondary as an outlined field-surface button", () => {
     const [primary, secondary, subtle, icon] = controls();
-    expect(getComputedStyle(primary!).backgroundColor).toBe(getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+    const root = getComputedStyle(document.documentElement);
+    expect(getComputedStyle(primary!).backgroundColor).toBe(root.getPropertyValue("--accent").trim());
+    expect(css).toMatch(/\n\.primary-button \{[^}]*box-shadow: inset 0 1px 0 rgb\(255 255 255 \/ 0\.16\), 0 1px 2px color-mix\(in srgb, var\(--accent-fill\) 24%, transparent\);/u);
     expect(getComputedStyle(secondary!).borderTopWidth).toBe("1px");
-    for (const ghost of [secondary!, subtle!, icon!]) {
+    expect(css).toMatch(/\n\.secondary-button \{\n  border-color: var\(--line-input\);\n  color: var\(--text\);\n  background: var\(--field-surface\);\n  box-shadow: var\(--field-shadow\);\n\}/u);
+    for (const ghost of [subtle!, icon!]) {
       expect(getComputedStyle(ghost).backgroundColor, ghost.className).toBe("transparent");
       expect(getComputedStyle(ghost).boxShadow, ghost.className).toMatch(/^(?:none)?$/u);
     }
@@ -116,9 +119,9 @@ describe("focus ring", () => {
 describe("field primitives", () => {
   const composerCss = readSourceText("src/renderer/src/components/composer/ComposerSurface.css");
 
-  it("moves a bordered field from the line to the accent on focus with no glow or ring", () => {
+  it("moves a bordered field from the line to the accent on focus with an inset accent ring", () => {
     const fields = /^:is\(\n(?<fields>[\s\S]*?)\n\):focus,\n:is\(\n(?<wraps>[\s\S]*?)\n\):focus-within \{\n(?<body>[\s\S]*?)\n\}/mu.exec(css)?.groups;
-    expect(fields?.body).toBe("  outline: none;\n  border-color: var(--accent);\n  box-shadow: none;");
+    expect(fields?.body).toBe("  outline: none;\n  border-color: var(--accent);\n  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);");
     for (const field of [".setting-input", ".setting-select", ".multi-spawn-field input", ".multi-spawn-prompt-zone textarea"]) {
       expect(fields?.fields).toContain(field);
     }
@@ -130,7 +133,7 @@ describe("field primitives", () => {
 
   it("keeps the composer flat and only strengthens its border on focus", () => {
     expect(composerCss).toMatch(/\.composer-shell \.composer:focus-within > \.composer-surface \{\n  border-color: var\(--line-strong\);\n\}/u);
-    expect(composerCss).toMatch(/\.composer-shell \.composer > \.composer-surface \{[^}]*border: 1px solid var\(--line\);[^}]*background: var\(--surface-raised\);[^}]*box-shadow: var\(--shadow-float\);/u);
+    expect(composerCss).toMatch(/\.composer-shell \.composer > \.composer-surface \{[^}]*border: 1px solid var\(--composer-edge\);[^}]*border-radius: var\(--composer-radius\);[^}]*background: var\(--surface-raised\);[^}]*box-shadow: var\(--composer-shadow\);/u);
     expect(`${css}\n${composerCss}`).not.toMatch(/^\.composer(?:-shell \.composer)?:focus-within[^{,]*\{[^}]*(?:--focus-ring|--accent|gradient|box-shadow:(?! none))/mu);
     expect(composerCss).toMatch(/\.composer-shell \.composer textarea \{[^}]*max-height: 200px;/u);
   });
@@ -187,7 +190,7 @@ describe("popover primitives", () => {
   it("gives menu items one 28px row and highlights keyboard and pointer focus with the same fill and no ring", () => {
     const item = whereRule(".project-menu button", ":is(button)");
     expect(item?.body).toContain("  min-height: var(--menu-item-height);");
-    expect(item?.body).toContain("  border-radius: var(--radius-xs);");
+    expect(item?.body).toContain("  border-radius: var(--radius-2xs);");
     expect(item?.body).toContain("  font-size: var(--text-sm);");
     expect(css).toMatch(/--menu-item-height: calc\(var\(--ui-control-height\) - 4px\);/u);
     for (const menuItem of [".conversation-menu button", ".header-menu-item", ".palette-group button", ".composer-command-list button", ".thread-submenu button"]) {
@@ -203,8 +206,8 @@ describe("popover primitives", () => {
     expect(whereRule(".project-menu button", " > svg")?.body).toContain("color: var(--text-muted);");
   });
 
-  it("separates the palette search from its results with one soft rule that keeps its colour while typing", () => {
-    expect(css).toMatch(/\n\.palette-search \{\n[^}]*  border-bottom: 1px solid var\(--line-soft\);\n/u);
+  it("runs the palette search straight into its results without a rule and keeps its colour while typing", () => {
+    expect(css).toMatch(/\n\.palette-search \{\n[^}]*  border-bottom: 0;\n/u);
     expect(css).not.toMatch(/\.palette-search:focus-within \{[^}]*(?:--focus-ring|--accent|border)/u);
   });
 
@@ -266,8 +269,11 @@ describe("dialog primitives", () => {
     expect(componentDialogCss).not.toMatch(/min-height: (?:30|34|37|39)px|height: (?:30|37|39)px/u);
   });
 
-  it("dims the window behind dialogs with one backdrop token and no blur", () => {
-    expect(css).toMatch(/--backdrop: rgb\(0 0 0 \/ 0\.48\);/u);
+  it("veils the window behind dialogs with the canvas and a light blur, and falls back to a plain scrim", () => {
+    expect(css).toMatch(/\n  --backdrop: color-mix\(in srgb, var\(--bg\) 60%, transparent\);/u);
+    expect(css).toMatch(/:root\[data-theme="dark"\] \{[^}]*--backdrop: color-mix\(in srgb, var\(--bg\) 64%, transparent\);/u);
+    expect(css).toMatch(/\n\.dialog-backdrop,\n\.palette-backdrop,\n\.update-restart-dialog::backdrop \{\n  backdrop-filter: blur\(4px\);\n\}/u);
+    expect(css).toMatch(/@media \(prefers-reduced-transparency: reduce\), \(forced-colors: active\) \{\n  \.dialog-backdrop,\n  \.palette-backdrop,\n  \.update-restart-dialog::backdrop \{\n    background: rgb\(0 0 0 \/ 0\.48\);\n    backdrop-filter: none;\n  \}\n\}/u);
     expect(css).toMatch(/:where\(\n  \.dialog-backdrop,\n  \.palette-backdrop\n\),\n\.update-restart-dialog::backdrop \{\n  background: var\(--backdrop\);\n\}/u);
     expect(css).toMatch(/\.dialog-backdrop \{\n  position: fixed;\n  inset: 0;\n  z-index: 105;\n  display: grid;\n  place-items: center;\n  padding: 24px;\n\}/u);
     expect(dialogCss).not.toMatch(/\.(?:snapshot|attachment-preview|multi-spawn|daily-work)-backdrop \{[^}]*(?:padding|place-items)/u);
@@ -309,9 +315,10 @@ describe("loading primitives", () => {
   it("uses no second spinner, per-word stream spans, blur reveal or pulsing caret", () => {
     const renderer = sources("src/renderer/src").map((path) => readSourceText(path)).join("\n");
     expect(renderer).not.toMatch(/\bLoaderCircle\b|Loader2|provider-status-spinner|response-stream-word|streaming-caret|beautiful-stream-in/u);
-    expect(renderer).toMatch(/\.response-stream-block,\n\.response-markdown\.is-streaming:not\(\.is-plain-stream\) > \* \{\n  animation: beautiful-fade-in var\(--dur-slow\) var\(--ease-fade\) both;/u);
-    expect(css).toMatch(/animation: turn-thinking-sweep 2600ms var\(--ease\) infinite/u);
-    expect(css).toContain("mask-image: linear-gradient(100deg, rgb(0 0 0 / 0.45) 40%, #000 50%, rgb(0 0 0 / 0.45) 60%)");
+    expect(renderer).toMatch(/\.response-stream-block,\n\.response-markdown\.is-streaming:not\(\.is-plain-stream\) > \* \{\n  transition: opacity 600ms ease-out;\n\}\n@starting-style \{\n  \.response-stream-block,\n  \.response-markdown\.is-streaming:not\(\.is-plain-stream\) > \* \{ opacity: 0; \}/u);
+    expect(css).toMatch(/animation: turn-thinking-sweep 2200ms steps\(30\) infinite/u);
+    expect(css).toContain("mask-image: linear-gradient(to right, rgb(0 0 0 / 0.45) calc(50% - 2.25rem), #000 50%, rgb(0 0 0 / 0.45) calc(50% + 2.25rem))");
+    expect(css).toContain("mask-size: calc(200% + 4.5rem) 100%");
     expect(css).toMatch(/@keyframes turn-thinking-sweep \{\n  0%,\n  15% \{[^}]*mask-position: 100% 0;\n  \}\n  85%,\n  100% \{[^}]*mask-position: 0 0;/u);
   });
 });
@@ -328,7 +335,7 @@ describe("toast primitives", () => {
     const root = getComputedStyle(document.documentElement);
     for (const id of ["error", "quota", "recovery"]) {
       const style = getComputedStyle(screen.getByTestId(id));
-      expect(style.borderRadius, id).toBe("10px");
+      expect(style.borderRadius, id).toBe("8px");
       expect(style.fontSize, id).toBe("13px");
       expect(style.color, id).toBe(root.getPropertyValue("--text").trim());
     }
@@ -336,6 +343,8 @@ describe("toast primitives", () => {
       .toBe(root.getPropertyValue("--danger").trim());
     expect(css).toMatch(/^:where\(\.database-recovery-notice, \.error-toast, \.provider-quota-notice\) \{\n  border: 1px solid var\(--line-soft\);\n  border-radius: var\(--radius-sm\);\n  color: var\(--text\);\n  background: var\(--surface-raised\);\n  box-shadow: var\(--shadow-float\);/mu);
     expect(css).not.toMatch(/\.provider-quota-notice\.is-5 \{|\.database-recovery-notice\.is-critical \{/u);
+    expect(css).toMatch(/\.error-toast\[role="alert"\]:not\(\.duo-judge-toast\) \{\n  border-color: color-mix\(in srgb, var\(--danger\) 16%, transparent\);\n  background: color-mix\(in srgb, var\(--danger\) 5%, var\(--surface-raised\)\);\n\}/u);
+    expect(css).toMatch(/animation: toast-in var\(--dur-toast\) var\(--ease-out-soft\) backwards;/u);
     expect(css).toMatch(/\.error-toast \{\n  display: flex;\n  min-height: 48px;/u);
     expect(css).not.toMatch(/\.status-overlay-stack > \.error-toast|transform: translateY\(5px\)|grid-template-columns: 17px minmax\(0, 1fr\) 28px|grid-template-columns: 19px/u);
     expect(css).toMatch(/\.renderer-startup-error > h1 \{[^}]*font-weight: 600;/u);

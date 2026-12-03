@@ -8,6 +8,7 @@ import { projectFromRow } from "./codecs";
 import type { PersistenceContext } from "./context";
 import { releaseProviderRecoveryRecords } from "./provider-run-ownership-repository";
 import { assertNativeProjectIdle } from "../orchestration-v2/native-control-fence";
+import { purgeOrchestrationProject } from "../orchestration-v2/thread-retention";
 import { cachedStatement } from "./statement-cache";
 import { listedConversationSql } from "./conversation-lineage";
 
@@ -156,7 +157,7 @@ export class ProjectRepository {
     const state = cachedStatement(this.context.database, "SELECT active_project_id FROM app_state WHERE id = 1").get() as { active_project_id: string | null } | undefined;
     this.context.database.transaction(() => {
       releaseProviderRecoveryRecords(this.context.database, recoveryRecords);
-      cachedStatement(this.context.database, "DELETE FROM orchestration_v2_receipts WHERE project_id = ?").run(projectId);
+      purgeOrchestrationProject(this.context.database, projectId);
       cachedStatement(this.context.database, "DELETE FROM projects WHERE id = ?").run(projectId);
     })();
     const activeProjectId = state?.active_project_id ?? null;

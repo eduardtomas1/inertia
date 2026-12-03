@@ -22,23 +22,30 @@ function purgeEvents(database: Database.Database, where: string, ...parameters: 
   cachedStatement(database, `DELETE FROM orchestration_v2_events WHERE ${where}`).run(...parameters);
 }
 
-function purgeMergeBacksFrom(database: Database.Database, forkThreadId: string): void {
-  const merges = cachedStatement(database, `SELECT DISTINCT thread_id, json_extract(payload_json, '$.id') AS id
-    FROM orchestration_v2_events WHERE type = 'merge-back.prepared' AND thread_id <> ?
-    AND json_extract(payload_json, '$.forkThreadId') = ?`).all(forkThreadId, forkThreadId) as { id: string; thread_id: string }[];
-  for (const merge of merges) {
-    purgeEvents(database, `thread_id = ? AND type IN ('merge-back.prepared', 'merge-back.changed')
-      AND json_extract(payload_json, '$.id') = ?`, merge.thread_id, merge.id);
-    cachedStatement(database, "DELETE FROM orchestration_v2_entities WHERE kind = 'merge-back' AND id = ?").run(merge.id);
-  }
+function forkNamedBySurvivingMergeBack(database: Database.Database, threadId: string): boolean {
+  const fork = cachedStatement(database, `SELECT json_extract(payload_json, '$.parentThreadId') AS parentThreadId
+    FROM orchestration_v2_entities WHERE kind = 'fork' AND id = ?`).get(threadId) as { parentThreadId: string | null } | undefined;
+  if (!fork?.parentThreadId || fork.parentThreadId === threadId) return false;
+  return cachedStatement(database, `SELECT 1 FROM orchestration_v2_events WHERE thread_id = ? AND type = 'merge-back.prepared'
+    AND json_extract(payload_json, '$.forkThreadId') = ? LIMIT 1`).get(fork.parentThreadId, threadId) !== undefined;
+}
+
+function anonymizeRetainedRegistration(database: Database.Database, threadId: string): void {
+  cachedStatement(database, `UPDATE orchestration_v2_events SET payload_json = json_set(payload_json, '$.title', '')
+    WHERE thread_id = ? AND type = 'thread.registered'`).run(threadId);
+  cachedStatement(database, `UPDATE orchestration_v2_entities SET payload_json = (SELECT payload_json FROM orchestration_v2_events
+    WHERE thread_id = ? AND type = 'thread.registered') WHERE kind = 'thread' AND id = ?`).run(threadId, threadId);
 }
 
 export function purgeOrchestrationThread(database: Database.Database, threadId: string): void {
   const before = latestSequence(database);
-  purgeMergeBacksFrom(database, threadId);
+  const keepLineage = forkNamedBySurvivingMergeBack(database, threadId);
   cachedStatement(database, "DELETE FROM orchestration_v2_effects WHERE thread_id = ?").run(threadId);
-  purgeEvents(database, "thread_id = ?", threadId);
-  cachedStatement(database, "DELETE FROM orchestration_v2_entities WHERE thread_id = ?").run(threadId);
+  purgeEvents(database, keepLineage ? "thread_id = ? AND type NOT IN ('thread.registered', 'thread.forked')" : "thread_id = ?", threadId);
+  cachedStatement(database, keepLineage
+    ? "DELETE FROM orchestration_v2_entities WHERE thread_id = ? AND kind NOT IN ('thread', 'fork')"
+    : "DELETE FROM orchestration_v2_entities WHERE thread_id = ?").run(threadId);
+  if (keepLineage) anonymizeRetainedRegistration(database, threadId);
   cachedStatement(database, "DELETE FROM orchestration_v2_receipts WHERE thread_id = ?").run(threadId);
   keepProjectionCurrent(database, before);
 }

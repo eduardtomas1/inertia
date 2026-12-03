@@ -59,7 +59,7 @@ describe("orchestration retention on delete", () => {
     } finally { f.close(); }
   });
 
-  it("drops the source chat's merge-back records of a deleted fork so a rebuild still replays the source chat", async () => {
+  it("keeps the source chat's history and revisions when a fork named by its merge-back is deleted, and a rebuild still replays it", async () => {
     const runtime = await createTurnControllerTestRuntime({}, { id: randomUUID });
     try {
       const store = runtime.store;
@@ -71,21 +71,53 @@ describe("orchestration retention on delete", () => {
       const commandId = randomUUID();
       const merge = store.orchestration.mergeBacks.prepare(child.id, { actorId: "human", commandId,
         command: { type: "conversation.merge-back", requestId: commandId, payload: { forkConversationId: child.id } } }, null);
-      await finish(runtime, parent.id, "parent-after");
       const database = (store as unknown as { database: Database.Database }).database;
-      const mergeEvents = () => (database.prepare(`SELECT COUNT(*) AS count FROM orchestration_v2_events
-        WHERE type LIKE 'merge-back.%'`).get() as { count: number }).count;
-      expect(mergeEvents()).toBeGreaterThan(0);
+      const revision = (threadId: string) => (database.prepare(`SELECT COALESCE(MAX(revision), 0) AS revision
+        FROM orchestration_v2_events WHERE thread_id = ?`).get(threadId) as { revision: number }).revision;
+      const parentEvents = () => database.prepare(`SELECT revision, type FROM orchestration_v2_events
+        WHERE thread_id = ? ORDER BY revision`).all(parent.id);
+      const parentRevision = revision(parent.id);
+      const parentHistory = parentEvents();
+      expect(parentHistory.at(-1)).toMatchObject({ type: "merge-back.prepared" });
 
       store.deleteConversation(child.id);
 
-      expect(() => store.orchestration.events.rebuildProjections()).not.toThrow();
-      expect(rowsFor(database, [child.id])).toEqual(none);
-      expect(mergeEvents()).toBe(0);
+      expect(revision(parent.id)).toBe(parentRevision);
+      expect(parentEvents()).toEqual(parentHistory);
+      expect(database.prepare(`SELECT type FROM orchestration_v2_events WHERE thread_id = ? ORDER BY revision`).all(child.id))
+        .toEqual([{ type: "thread.registered" }, { type: "thread.forked" }]);
+      expect(database.prepare(`SELECT kind FROM orchestration_v2_entities WHERE thread_id = ? ORDER BY kind`).all(child.id))
+        .toEqual([{ kind: "fork" }, { kind: "thread" }]);
+      expect(rowsFor(database, [child.id])).toMatchObject({ orchestration_v2_effects: 0, orchestration_v2_receipts: 0 });
+      const stub = () => store.orchestration.events.projection("thread", child.id)?.value;
+      expect(stub()).toMatchObject({ title: "", activeRunId: null, latestRunId: null });
+      const retained = stub();
       expect(store.orchestration.events.verify()).toMatchObject({ valid: true });
-      expect(store.orchestration.mergeBacks.get(merge.mergeBackId)).toBeNull();
-      expect(rowsFor(database, [parent.id]).orchestration_v2_events).toBeGreaterThan(0);
+      expect(() => store.orchestration.events.rebuildProjections()).not.toThrow();
+      expect(store.orchestration.events.verify()).toMatchObject({ valid: true });
+      expect(stub()).toEqual(retained);
+      expect(store.orchestration.mergeBacks.get(merge.mergeBackId)).not.toBeNull();
       await finish(runtime, parent.id, "parent-later");
+      expect(revision(parent.id)).toBeGreaterThan(parentRevision);
+    } finally { runtime.store.close(); }
+  });
+
+  it("removes a deleted fork's lineage too when no merge-back names it", async () => {
+    const runtime = await createTurnControllerTestRuntime({}, { id: randomUUID });
+    try {
+      const store = runtime.store;
+      const parent = store.conversation(runtime.conversationId);
+      const first = await finish(runtime, parent.id, "parent-first");
+      const input = { projectId: parent.projectId, sourceConversationId: parent.id, sourceTurnId: first.id, activate: false };
+      const child = store.orchestration.forks.create(input, { actorId: "human", commandId: `fork-${first.id}`, command: { ...input } });
+      await finish(runtime, child.id, "fork-one");
+      const database = (store as unknown as { database: Database.Database }).database;
+
+      store.deleteConversation(child.id);
+
+      expect(rowsFor(database, [child.id])).toEqual(none);
+      expect(() => store.orchestration.events.rebuildProjections()).not.toThrow();
+      expect(store.orchestration.events.verify()).toMatchObject({ valid: true });
     } finally { runtime.store.close(); }
   });
 });

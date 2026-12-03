@@ -113,15 +113,20 @@ passing CI jobs on the exact release source tree:
 Runs older than seven days are ignored. A check is skipped only when every CI
 job it names completed successfully exactly once in one of those runs, at that
 run's head commit. Everything else, including every Windows ARM64 unit shard
-(CI runs only the portable subset there), runs in the release. Any lookup
-failure runs every check. The job summary lists each reused check with a link
-to the CI job that passed. A manual dispatch with `run_all_checks` turns reuse
-off.
+(CI runs only the portable subset there), runs in the release. A lookup
+failure never removes a check: whatever could not be proved runs in the
+release. The job summary lists each reused check with a link to the CI job
+that passed. A manual dispatch with `run_all_checks` turns reuse off. The
+planner runs from the trusted workflow commit, so a dispatch can rebuild a tag
+cut before the planner existed.
 
 `tests/scripts/release-evidence.test.ts` keeps the mapping honest: each named
 CI job must exist, run on the same runner, and run the release command (Linux
-x64 CI runs the same suite under coverage), and the release Electron test
-steps must equal CI's. The publisher accepts a skipped unit or Electron job
+x64 CI runs the same suite under coverage) in a step whose condition depends
+only on the runner OS and the matrix entry and holds for that entry, and the
+release Electron test steps must equal CI's. Every job after the publisher
+checks its result explicitly, because an implicit `success()` would skip it
+whenever a planned-empty test job was skipped. The publisher accepts a skipped unit or Electron job
 only when the plan selected no checks of that kind.
 
 Reused verdicts come from CI runs that may restore the dependency cache. The

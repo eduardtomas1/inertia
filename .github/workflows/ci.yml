@@ -901,7 +901,7 @@ jobs:
         run: npm exec -- playwright test --project=isolated ${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }} --output=test-results/isolated
 
       - name: Run destructive runtime-recovery tests sequentially
-        if: runner.os != 'Linux' && matrix.phase == 'isolated' && matrix.shard != '2/2'
+        if: runner.os != 'Linux' && matrix.phase == 'isolated' && (!matrix.shard || startsWith(matrix.shard, '1/'))
         run: npm exec -- playwright test --project=runtime-recovery --output=test-results/runtime-recovery
 
       - name: Run display-sensitive Electron end-to-end tests under Xvfb
@@ -910,10 +910,12 @@ jobs:
 
       - name: Run isolated Electron end-to-end tests under Xvfb
         if: runner.os == 'Linux' && matrix.phase == 'isolated'
-        run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=isolated --output=test-results/isolated
+        env:
+          INERTIA_E2E_WORKERS: ${{ matrix.isolated_workers }}
+        run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=isolated ${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }} --output=test-results/isolated
 
       - name: Run destructive runtime-recovery tests sequentially under Xvfb
-        if: runner.os == 'Linux' && matrix.phase == 'isolated'
+        if: runner.os == 'Linux' && matrix.phase == 'isolated' && (!matrix.shard || startsWith(matrix.shard, '1/'))
         run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=runtime-recovery --output=test-results/runtime-recovery
 
       - name: Keep provider settings visual evidence

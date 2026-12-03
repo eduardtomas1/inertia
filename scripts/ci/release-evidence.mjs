@@ -235,8 +235,8 @@ export function releaseEvidenceSummary(plan, notes) {
 
 async function main() {
   const releaseSha = process.env.RELEASE_SHA ?? "";
-  if (!SHA.test(releaseSha) || boundedGit(["rev-parse", "HEAD"])?.trim() !== releaseSha) {
-    throw new Error("The checked-out source is not the frozen release commit.");
+  if (!SHA.test(releaseSha) || boundedGit(["rev-parse", "--verify", `${releaseSha}^{commit}`])?.trim() !== releaseSha) {
+    throw new Error("The frozen release commit is not available in this checkout.");
   }
   const runAll = process.env.RELEASE_RUN_ALL_CHECKS === "true";
   const { sources, notes } = runAll

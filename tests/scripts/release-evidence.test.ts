@@ -14,7 +14,14 @@ import {
   type EvidenceSource,
 } from "../../scripts/ci/release-evidence.mjs";
 
-type Step = { name?: string; if?: string; run?: string; env?: Record<string, string> };
+type Step = {
+  name?: string;
+  if?: string;
+  run?: string;
+  env?: Record<string, string>;
+  with?: Record<string, unknown>;
+  "continue-on-error"?: boolean;
+};
 type Job = {
   name?: string;
   if?: string;
@@ -33,7 +40,12 @@ const packageScripts = (JSON.parse(readFileSync("package.json", "utf8")) as { sc
 
 const nightly = createEvidencePlan({ head: "a".repeat(40), event: "schedule" });
 
-type Instance = { jobId: string; name: string; runner: string; runs: string[] };
+type Instance = {
+  jobId: string;
+  name: string;
+  runner: string;
+  steps: Array<{ run: string; condition: boolean | "unsupported"; continueOnError: boolean }>;
+};
 
 function render(template: string, values: Record<string, unknown>) {
   return template.replace(/\$\{\{\s*matrix\.([a-z_]+)\s*\}\}/gu, (_, key: string) => String(values[key] ?? ""));
@@ -52,13 +64,41 @@ function matrixEntries(jobId: string, matrix: unknown): Array<Record<string, unk
   );
 }
 
+function runnerOs(runner: string) {
+  if (runner.startsWith("ubuntu-")) return "Linux";
+  if (runner.startsWith("windows-")) return "Windows";
+  if (runner.startsWith("macos-")) return "macOS";
+  throw new Error(`Unknown runner ${runner}.`);
+}
+
+function holds(condition: string | undefined, os: string, values: Record<string, unknown>): boolean | "unsupported" {
+  if (condition === undefined) return true;
+  const substituted = condition
+    .replace(/\brunner\.os\b/gu, JSON.stringify(os))
+    .replace(/\bmatrix\.([a-z_]+)\b/gu, (_, key: string) => JSON.stringify(values[key] ?? null));
+  const remainder = substituted.replace(/"[^"]*"|'[^']*'|\b(?:true|false|null)\b|[0-9]+|==|!=|&&|\|\||[()!\s]/gu, "");
+  if (remainder !== "") return "unsupported";
+  const expression = substituted.replace(/'([^']*)'/gu, (_, text: string) => JSON.stringify(text))
+    .replace(/==/gu, "===").replace(/!===/gu, "!==");
+  return Boolean(new Function(`return (${expression});`)());
+}
+
 const ciInstances: Instance[] = Object.entries(ci.jobs).flatMap(([jobId, job]) =>
-  matrixEntries(jobId, job.strategy?.matrix).map((values) => ({
-    jobId,
-    name: render(job.name ?? jobId, values),
-    runner: render(job["runs-on"] ?? "", values),
-    runs: (job.steps ?? []).flatMap((step) => (step.run ? [render(step.run, values)] : [])),
-  })));
+  matrixEntries(jobId, job.strategy?.matrix).map((values) => {
+    const runner = render(job["runs-on"] ?? "", values);
+    return {
+      jobId,
+      name: render(job.name ?? jobId, values),
+      runner,
+      steps: (job.steps ?? []).flatMap((step) => (step.run
+        ? [{
+          run: render(step.run, values),
+          condition: holds(step.if, runnerOs(runner), values),
+          continueOnError: step["continue-on-error"] === true,
+        }]
+        : [])),
+    };
+  }));
 
 function ciInstance(name: string) {
   const matches = ciInstances.filter((instance) => instance.name === name);
@@ -94,7 +134,9 @@ describe("release checks map onto CI jobs that run the same commands", () => {
         const accepted = check.unit_command === "npm test"
           ? ["npm test", "npm run test:coverage"]
           : [check.unit_command];
-        expect(instance.runs.some((run) => accepted.includes(run)), `${check.label} -> ${name}`).toBe(true);
+        const matched = instance.steps.filter((step) => accepted.includes(step.run) && step.condition !== false);
+        expect(matched, `${check.label} -> ${name}`).toHaveLength(1);
+        expect(matched[0], `${check.label} -> ${name}`).toMatchObject({ condition: true, continueOnError: false });
       }
     }
   });
@@ -132,6 +174,23 @@ describe("release workflow wiring", () => {
       expect(job.strategy?.matrix).toBe(`\${{ fromJSON(needs.evidence.outputs.${kind}_matrix) }}`);
     }
     expect(release.on.workflow_dispatch?.inputs?.run_all_checks).toMatchObject({ type: "boolean", default: false });
+  });
+
+  it("checks the publisher result explicitly in every job after it", () => {
+    const downstream = Object.entries(release.jobs).filter(([, job]) => {
+      const needs = typeof job.needs === "string" ? [job.needs] : job.needs ?? [];
+      return needs.includes("upload");
+    });
+    expect(downstream.map(([id]) => id).sort()).toEqual(["notify-discord", "publish-canary-feed"]);
+    for (const [id, job] of downstream) {
+      expect(job.if, id).toMatch(/^\$\{\{ !cancelled\(\) && needs\.upload\.result == 'success' && /u);
+    }
+  });
+
+  it("runs the planner from the trusted workflow commit against the fetched release commit", () => {
+    const steps = release.jobs.evidence?.steps ?? [];
+    expect(steps[0]).toMatchObject({ with: { ref: "${{ github.sha }}" } });
+    expect(steps[1]?.run).toBe('git fetch --no-tags --depth=2 origin "$RELEASE_SHA"');
   });
 
   it("publishes only when every planned check passed and a skipped job was planned empty", () => {

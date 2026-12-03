@@ -771,7 +771,7 @@ export class PreviewAgentOperations<Session extends AgentOperationSession> {
     const deltaX = target.deltaX ?? 0;
     const deltaY = target.deltaY ?? 0;
     const view = agentViewportLayout(session.bounds, session.viewport).bounds;
-    await this.rendererOperation(contents, () => waitForAgentPagePresentedFrame(contents), { scope, phase: "page-load" });
+    await this.rendererOperation(contents, () => waitForAgentPagePresentedFrame(contents), { scope, phase: "page-paint" });
     await this.#sendInputAndWait(contents, () => {
       validate?.();
       scope.inputSent = true;

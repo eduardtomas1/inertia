@@ -125,12 +125,17 @@ jobs:
       electron_matrix: ${{ steps.plan.outputs.electron_matrix }}
       electron_count: ${{ steps.plan.outputs.electron_count }}
     steps:
-      - name: Check out frozen release commit
+      - name: Check out trusted workflow commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release_identity.outputs.release_sha }}
-          fetch-depth: 2
+          ref: ${{ github.sha }}
+          fetch-depth: 1
           persist-credentials: false
+
+      - name: Fetch the frozen release commit and its parents
+        env:
+          RELEASE_SHA: ${{ needs.release_identity.outputs.release_sha }}
+        run: git fetch --no-tags --depth=2 origin "$RELEASE_SHA"
 
       - name: Reuse passing CI jobs on the exact release tree
         id: plan
@@ -756,7 +761,7 @@ jobs:
         run: npm exec -- playwright test --project=isolated ${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }} --output=test-results/isolated
 
       - name: Run destructive runtime-recovery tests sequentially
-        if: runner.os != 'Linux' && matrix.phase == 'isolated' && matrix.shard != '2/2'
+        if: runner.os != 'Linux' && matrix.phase == 'isolated' && (!matrix.shard || startsWith(matrix.shard, '1/'))
         run: npm exec -- playwright test --project=runtime-recovery --output=test-results/runtime-recovery
 
       - name: Run display-sensitive Electron end-to-end tests under Xvfb
@@ -765,10 +770,12 @@ jobs:
 
       - name: Run isolated Electron end-to-end tests under Xvfb
         if: runner.os == 'Linux' && matrix.phase == 'isolated'
-        run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=isolated --output=test-results/isolated
+        env:
+          INERTIA_E2E_WORKERS: ${{ matrix.isolated_workers }}
+        run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=isolated ${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }} --output=test-results/isolated
 
       - name: Run destructive runtime-recovery tests sequentially under Xvfb
-        if: runner.os == 'Linux' && matrix.phase == 'isolated'
+        if: runner.os == 'Linux' && matrix.phase == 'isolated' && (!matrix.shard || startsWith(matrix.shard, '1/'))
         run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=runtime-recovery --output=test-results/runtime-recovery
 
       - name: Keep Electron failure diagnostics
@@ -1108,7 +1115,7 @@ jobs:
   publish-canary-feed:
     name: Publish atomic Canary feed
     needs: [release_identity, upload]
-    if: ${{ startsWith(inputs.release_tag || github.ref_name, 'canary-v') }}
+    if: ${{ !cancelled() && needs.upload.result == 'success' && startsWith(inputs.release_tag || github.ref_name, 'canary-v') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -1224,7 +1231,7 @@ jobs:
   notify-discord:
     name: Notify Discord
     needs: upload
-    if: ${{ !startsWith(inputs.release_tag || github.ref_name, 'canary-v') }}
+    if: ${{ !cancelled() && needs.upload.result == 'success' && !startsWith(inputs.release_tag || github.ref_name, 'canary-v') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

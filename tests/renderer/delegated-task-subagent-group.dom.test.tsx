@@ -6,10 +6,10 @@ import { ResponseTimeline } from "../../src/renderer/src/components/ResponseTime
 import { DelegatedAgentOpenerProvider } from "../../src/renderer/src/components/orchestration/delegated-agent-opener";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import { SubagentGroup } from "../../src/renderer/src/components/response-timeline/SubagentGroup";
-import type { AgentTurn, ChatMessage, SubagentTrace } from "../../src/shared/contracts";
+import type { AgentActivity, AgentTurn, ChatMessage, SubagentTrace } from "../../src/shared/contracts";
 import type { ConversationDelegation, DelegatedTaskSummary } from "../../src/shared/orchestration-delegation";
 import { taskTrace, taskTurn } from "./background-task-fixtures";
-import { childId, finished, parentDelegation, PARENT_ID, SOURCE_TURN_ID, summary } from "./delegation-fixtures";
+import { childId, finished, parentDelegation, PARENT_ID, SOURCE_TURN_ID, summary, taskId } from "./delegation-fixtures";
 
 const NOW = Date.parse("2030-01-01T00:01:00.000Z");
 const line = { conversationId: PARENT_ID, turnId: SOURCE_TURN_ID };
@@ -190,14 +190,15 @@ describe("delegated tasks in a whole turn", () => {
     ...update,
   });
 
-  function timeline(turn: AgentTurn, subagents: SubagentTrace[], delegation: ConversationDelegation | undefined) {
+  function timeline(turn: AgentTurn, subagents: SubagentTrace[], delegation: ConversationDelegation | undefined,
+    extra: { activities?: AgentActivity[]; messages?: ChatMessage[] } = {}) {
     return (
       <DelegationSurfaceProvider conversationId={PARENT_ID} delegation={delegation} conversations={[]}
         run={undefined} openConversation={undefined}>
         <ResponseTimeline
           turns={[turn]}
-          messages={messages(turn)}
-          activities={[]}
+          messages={[...messages(turn), ...(extra.messages ?? [])]}
+          activities={extra.activities ?? []}
           reasonings={[]}
           plans={[]}
           checkpoints={[]}
@@ -257,6 +258,38 @@ describe("delegated tasks in a whole turn", () => {
     ])));
     expect(document.querySelectorAll(".subagent-group")).toHaveLength(1);
     expect(document.querySelector(".subagent-group.is-single .subagent-group-agent-name")).toHaveTextContent(/^Check CPU model$/u);
+  });
+
+  it("keeps four tasks spawned one by one in one group, hiding their tool rows and the steered results between them", () => {
+    const turn = owner("running");
+    const activityId = (index: number): string => `7070707${index}-7070-4070-8070-707070707070`;
+    const call = (index: number, seconds: number): AgentActivity => ({
+      id: activityId(index), conversationId: PARENT_ID, runId: turn.runId, turnId: turn.id, kind: "tool",
+      title: "inertia_delegate_task", detail: `{"title":"Say hi ${index}"}`, status: "completed", createdAt: at(seconds),
+    });
+    const steered = (index: number, seconds: number): ChatMessage => ({
+      id: `steer-${index}`, conversationId: PARENT_ID, turnId: turn.id, role: "user",
+      content: `Delegated task "Say hi ${index}" finished`, attachments: [], createdAt: at(seconds),
+      delegatedCompletion: { parentConversationId: PARENT_ID, generation: index, taskIds: [taskId(index)] },
+    });
+    const spawns = [3, 5, 7, 9];
+    const activities = spawns.map((seconds, index) => call(index + 1, seconds));
+    const notices = [4, 6, 8, 10].map((seconds, index) => steered(index + 1, seconds));
+    const tasks = spawns.map((seconds, index) => finished(index + 1, {
+      title: `Say hi ${index + 1}`, sourceActivityId: activityId(index + 1),
+      status: index === 1 ? "failed" : "completed", resultPreview: index === 1 ? "Codex rejected the model." : "Hi!",
+      createdAt: at(seconds), updatedAt: at(seconds + 1), finishedAt: at(seconds + 1),
+    }));
+    const view = render(timeline(turn, [], undefined, { activities, messages: notices }));
+    expect(document.querySelector("[data-activity-group]")).not.toBeNull();
+    view.rerender(timeline(turn, [], parentDelegation(tasks), { activities, messages: notices }));
+    expect(document.querySelectorAll(".subagent-group")).toHaveLength(1);
+    const group = screen.getByRole("button", { name: "4 subagents, 3 done · 1 failed" });
+    expect(follows(screen.getByText("Spawning two helpers."), group)).toBe(true);
+    expect(follows(group, screen.getByText("Both are on it."))).toBe(true);
+    expect(document.querySelector("[data-activity-group]")).toBeNull();
+    expect(screen.queryByText(/^Delegated task "Say hi/u)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Show results/u })).toBeNull();
   });
 
   it("draws no group for a turn without delegated work", () => {

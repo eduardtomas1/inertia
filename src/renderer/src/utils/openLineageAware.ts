@@ -18,7 +18,7 @@ export function openLineageAware(
   const byId = new Map(conversations.map((item) => [item.id, item]));
   const rootId = nearestListedConversationId(target.id, byId);
   const root = rootId ? byId.get(rootId) : undefined;
-  if (!root || root.archivedAt !== null) return false;
+  if (!root) return false;
   selectConversation(root);
   openPanelTabSurface(root.id, delegatedAgentSurface(target.id));
   return true;

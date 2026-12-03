@@ -280,6 +280,21 @@ describe("WS-A renderer subagent visibility and lineage-aware navigation", () =>
     expect(takePendingReopen(root.id)).toBe(delegatedAgentSurface(child.id));
   });
 
+  it("opens a subagent of an archived root on that root, like the archived root itself", () => {
+    const root = makeShell({ id: "33333333-3333-4333-8333-333333333333", title: "Archived root", archivedAt: "2026-01-02T00:00:00.000Z" });
+    const child = makeShell({
+      id: "44444444-4444-4444-8444-444444444444",
+      title: "Child",
+      relationshipToParent: "subagent",
+      delegatedFrom: { parentConversationId: root.id },
+    });
+    const selectConversation = vi.fn();
+    expect(openLineageAware(child, makeSnapshot([root, child]), selectConversation)).toBe(true);
+    expect(selectConversation).toHaveBeenCalledWith(root);
+    expect(takePendingReopen(root.id)).toBe(delegatedAgentSurface(child.id));
+    expect(openLineageAware(child, makeSnapshot([child]), selectConversation)).toBe(false);
+  });
+
   it("mentions agent subtree count in conversationDeletionPrompt and keeps archived subagents out of archivedConversationRefs", () => {
     const root = makeShell({ id: "root-1", title: "Main thread" });
     const liveChild = makeShell({

@@ -245,6 +245,22 @@ describe("Codex App Server host tools", () => {
     }
   });
 
+  it("accepts a deferred tool call in the inertia namespace and a call with a null namespace", async () => {
+    const harness = eventHarness();
+    try {
+      harness.events.handleServerRequest("rpc-ns", "item/tool/call", toolRequest({ callId: "call-ns", namespace: "inertia" }));
+      harness.events.handleServerRequest("rpc-null", "item/tool/call", toolRequest({ callId: "call-null", namespace: null }));
+      await flush();
+      expect(harness.calls.map(({ toolCallId, tool }) => [toolCallId, tool])).toEqual([
+        ["call-ns", "inertia_list_conversations"],
+        ["call-null", "inertia_list_conversations"],
+      ]);
+      expect(harness.writes.map(({ id }) => id)).toEqual(["rpc-ns", "rpc-null"]);
+    } finally {
+      harness.events.dispose();
+    }
+  });
+
   it("answers a tool name with surrounding whitespace like the HTTP bridge and keeps control characters malformed", async () => {
     const harness = eventHarness();
     try {
@@ -301,6 +317,7 @@ describe("Codex App Server host tools", () => {
     ["wrong turn", { turnId: "turn-other" }],
     ["unknown tool", { tool: "inertia_unknown" }],
     ["missing call identity", { callId: "" }],
+    ["foreign namespace", { namespace: "collaboration" }],
   ])("rejects %s before invoking host authority", async (_label, overrides) => {
     const harness = eventHarness();
     try {

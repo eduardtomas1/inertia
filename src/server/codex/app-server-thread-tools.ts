@@ -42,6 +42,36 @@ export function codexThreadStartTools(
     : definitions;
 }
 
+export const CODEX_DEFERRED_TOOL_NAMESPACE = "inertia";
+
+const CODEX_DEFERRED_TOOL_NAMESPACE_DESCRIPTION =
+  "Inertia host tools loaded on demand: browser, files, projects, chats, schedules and more.";
+
+export function codexDynamicToolSpecs(
+  definitions: readonly ProviderHostToolDefinition[],
+): Array<Record<string, unknown>> {
+  const deferred = definitions.filter(({ exposure }) => exposure === "deferred");
+  if (deferred.length === 0) {
+    return definitions.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+  }
+  const functionSpec = ({ name, description, inputSchema }: ProviderHostToolDefinition, deferLoading: boolean) => ({
+    type: "function",
+    name,
+    description,
+    inputSchema,
+    ...(deferLoading ? { deferLoading: true } : {}),
+  });
+  return [
+    ...definitions.filter(({ exposure }) => exposure !== "deferred").map((definition) => functionSpec(definition, false)),
+    {
+      type: "namespace",
+      name: CODEX_DEFERRED_TOOL_NAMESPACE,
+      description: CODEX_DEFERRED_TOOL_NAMESPACE_DESCRIPTION,
+      tools: deferred.map((definition) => functionSpec(definition, true)),
+    },
+  ];
+}
+
 /**
  * Records the packs a new thread registered at `thread/start`, by pack id and
  * definition digest. Codex keeps those dynamic tools for the thread's lifetime

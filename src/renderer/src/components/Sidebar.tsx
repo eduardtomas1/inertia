@@ -891,6 +891,7 @@ function SidebarView({
               <span className="activity-thread-provider" aria-hidden="true"><ProviderBrandIcon providerId={conversation.providerId} size={14} /></span>
               <span className="activity-thread-title">{conversation.title}</span>
               {watcherLink && <span className="thread-watcher-mark" aria-hidden="true">Watcher</span>}
+              {unread && <span className="thread-unread-mark">{conversation.markedUnreadAt ? "Unread" : "New"}</span>}
               <SidebarConversationMarks pinned={Boolean(conversation.pinnedAt)} detached={isDetached} split={splitConversationIds.has(conversation.id)} />
               <SidebarSubagentBadge count={subagentCount} />
             </span>
@@ -904,7 +905,6 @@ function SidebarView({
                   ? <span className="activity-thread-branch-meta"><GitBranch size={14} aria-hidden="true" /><span>Worktree</span></span>
                   : !chatFolder && repositoryLabel && <span className="activity-thread-branch-meta"><span>{repositoryLabel}</span></span>}
               <span className="activity-thread-trailing" aria-hidden="true">
-                {unread && <span className="thread-unread-mark">{conversation.markedUnreadAt ? "Unread" : "New"}</span>}
                 <WorkStatusCue
                   conversationId={conversation.id}
                   status={model.status}

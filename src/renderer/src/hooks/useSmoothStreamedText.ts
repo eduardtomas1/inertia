@@ -151,5 +151,7 @@ export function useSmoothStreamedText(text: string): string {
 
   useEffect(() => () => cancelRevealFrame(frameRef), []);
 
-  return animate && count < text.length ? text.slice(0, count) : text;
+  if (!animate || count >= text.length) return text;
+  const end = count > 0 && (text.charCodeAt(count - 1) & 0xfc00) === 0xd800 ? count - 1 : count;
+  return text.slice(0, end);
 }

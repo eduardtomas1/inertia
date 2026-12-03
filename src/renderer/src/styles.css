@@ -94,7 +94,7 @@
   --field-surface: var(--paper);
   --field-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
   --button-outline-hover: color-mix(in srgb, var(--text) 2%, var(--paper));
-  --sidebar-row-hover: var(--surface-strong);
+  --sidebar-row-hover: color-mix(in srgb, var(--text) 4%, var(--surface));
   --sidebar-row-active: var(--paper);
   --sidebar-row-selected: var(--paper);
   --sidebar-row-ring: inset 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
@@ -2160,13 +2160,9 @@ button.header-breadcrumb-project:hover {
 }
 
 .workspace-chat-column > .chat-workspace .message-scroll {
-  -webkit-mask-image: linear-gradient(to bottom, var(--topbar-scroll-fade-stops), #000 calc(100% - var(--message-scroll-bottom-fade)), transparent), linear-gradient(#000, #000);
   mask-image: linear-gradient(to bottom, var(--topbar-scroll-fade-stops), #000 calc(100% - var(--message-scroll-bottom-fade)), transparent), linear-gradient(#000, #000);
-  -webkit-mask-position: 0 0, right;
   mask-position: 0 0, right;
-  -webkit-mask-size: 100% 100%, var(--scrollbar-size) 100%;
   mask-size: 100% 100%, var(--scrollbar-size) 100%;
-  -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
 }
 
@@ -2253,7 +2249,7 @@ button.header-breadcrumb-project:hover {
 }
 
 .empty-thread-project {
-  color: color-mix(in srgb, var(--text-muted) 75%, transparent);
+  color: var(--text-muted);
 }
 
 @container conversation-workspace (max-width: 620px) {
@@ -4736,7 +4732,7 @@ button.header-breadcrumb-project:hover {
 
 .panel-tab:is(.is-active, .active) {
   color: var(--text);
-  background: var(--fill);
+  background: var(--fill-strong);
 }
 
 .panel-tab.is-dragging {
@@ -8512,7 +8508,6 @@ html.is-resizing-horizontal * { cursor: row-resize !important; user-select: none
   max-height: 176px;
   overflow: hidden;
   white-space: pre-wrap;
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
 }
 
@@ -9148,12 +9143,12 @@ button.sent-attachment-open:hover {
   background: var(--message-surface);
 }
 
-.turn-follow-up-row:has(+ .turn-follow-up-row) {
+[role="listitem"]:has(> .turn-follow-up-row):has(+ [role="listitem"] > .turn-follow-up-row) > .turn-follow-up-row {
   margin-bottom: 4px;
   border-bottom-right-radius: 6px;
 }
 
-.turn-follow-up-row + .turn-follow-up-row {
+[role="listitem"]:has(> .turn-follow-up-row) + [role="listitem"] > .turn-follow-up-row {
   margin-top: 4px;
   border-top-right-radius: 6px;
 }
@@ -9237,9 +9232,7 @@ button.sent-attachment-open:hover {
 .context-compaction-separator[data-compaction-state="live"] .context-compaction-marker,
 .turn-thinking[data-thinking-state="live"] .turn-thinking-pulse {
   color: var(--text);
-  -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / 0.45) calc(50% - 2.25rem), #000 50%, rgb(0 0 0 / 0.45) calc(50% + 2.25rem));
   mask-image: linear-gradient(to right, rgb(0 0 0 / 0.45) calc(50% - 2.25rem), #000 50%, rgb(0 0 0 / 0.45) calc(50% + 2.25rem));
-  -webkit-mask-size: calc(200% + 4.5rem) 100%;
   mask-size: calc(200% + 4.5rem) 100%;
   animation: turn-thinking-sweep 2200ms steps(30) infinite;
 }
@@ -9982,19 +9975,11 @@ button.sent-attachment-open:hover {
 
 .timeline-jump-button:hover {
   border-color: var(--line-strong);
+  background: color-mix(in oklab, var(--text) 5%, var(--glass-surface));
 }
 
 .timeline-jump-button:active {
   scale: 0.97;
-}
-
-.timeline-jump-button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.timeline-jump-button:hover {
-  background: color-mix(in oklab, var(--text) 5%, var(--glass-surface));
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
@@ -11347,6 +11332,7 @@ button.sent-attachment-open:hover {
   display: grid;
   width: var(--model-source-rail-item-size);
   min-width: 0;
+  height: var(--model-source-rail-item-size);
   min-height: var(--model-source-rail-item-size);
   grid-template-columns: minmax(0, 1fr);
   place-items: center;

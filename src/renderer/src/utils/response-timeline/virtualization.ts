@@ -594,7 +594,7 @@ function estimateTurnRowSize(
   const requestHeight = turn.watcherWake ? WATCHER_WAKE_REQUEST_HEIGHT : turn.userMessage.duoComparison ? DUO_COMPARISON_REQUEST_HEIGHT : (24
     + USER_REQUEST_META_HEIGHT
     + requestActionsHeight
-    + requestLines * 22
+    + (estimatedRequestContent === requestText ? requestLines * 22 : Math.min(requestLines * 22, 176))
     + attachmentRows * 25
     + (estimatedRequestContent === requestText ? 0 : 28));
 

@@ -101,13 +101,9 @@
   padding: 24px 24px 48px;
   overflow-y: auto;
   scroll-padding-block: 24px;
-  -webkit-mask-image: linear-gradient(to bottom, var(--topbar-scroll-fade-stops)), linear-gradient(#000, #000);
   mask-image: linear-gradient(to bottom, var(--topbar-scroll-fade-stops)), linear-gradient(#000, #000);
-  -webkit-mask-position: 0 0, right;
   mask-position: 0 0, right;
-  -webkit-mask-size: 100% 100%, var(--scrollbar-size) 100%;
   mask-size: 100% 100%, var(--scrollbar-size) 100%;
-  -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
 }
 

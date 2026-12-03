@@ -645,8 +645,13 @@ export async function expectLongestChipsFoldAtLarge(
   const longest = ["Extra high", "Standard", "Auto-accept edits", "Build"];
   const settingsByFold: Record<string, string> = { mode: "Build", access: "Auto-accept edits", speed: "Standard", reasoning: "Extra high" };
   await expect(dock.locator(".composer-checkout-context .composer-branch-control")).toBeAttached();
+  await expect.poll(async () => {
+    const row = await inspectComposerChipRow(dock);
+    return row.branch || row.folded.includes("branch");
+  }).toBe(true);
   const fullWidth = await inspectComposerChipRow(dock);
   expect(fullWidth.folded, "full-width composer folds in order").toEqual(FOLD_ORDER.slice(0, fullWidth.folded.length));
+  expect(fullWidth.folded.length, "full-width composer keeps the reasoning chip").toBeLessThan(FOLD_ORDER.length);
   expect(fullWidth).toEqual({
     folded: fullWidth.folded,
     overflow: fullWidth.folded.length > 0,
@@ -658,11 +663,14 @@ export async function expectLongestChipsFoldAtLarge(
     controlsInsideRail: true,
   });
   await capture("composer-longest-chips-dark-large-1440x920");
-  for (const target of [640, 680, 720]) {
+  let widerFolds = fullWidth.folded.length;
+  for (const target of [720, 680, 640]) {
     const width = await resizeToComposerWidth(page, resizeWindow, dock, target);
     expect(Math.abs(width - target), `composer width for ${target}`).toBeLessThanOrEqual(4);
     const row = await inspectComposerChipRow(dock);
     expect(row.folded.length, `composer at ${width}px folds`).toBeGreaterThan(0);
+    expect(row.folded.length, `composer at ${width}px folds at least as much as wider`).toBeGreaterThanOrEqual(widerFolds);
+    widerFolds = row.folded.length;
     expect(row.folded, `composer at ${width}px folds in order`).toEqual(FOLD_ORDER.slice(0, row.folded.length));
     expect(row, `composer at ${width}px`).toEqual({
       folded: row.folded,

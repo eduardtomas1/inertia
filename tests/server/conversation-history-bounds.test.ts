@@ -5,7 +5,7 @@ import type Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import { RuntimeStore } from "../../src/server/database";
 import { publicRuntimeError } from "../../src/server/runtime-errors";
-import { CONVERSATION_RECORDS_TOO_LARGE_MESSAGE } from "../../src/server/persistence/conversation-history";
+import { CONVERSATION_RECORDS_TOO_LARGE_MESSAGE, estimateJsonUtf8BytesBound } from "../../src/server/persistence/conversation-history";
 import { parseServerEvent } from "../../src/shared/contracts/server-event-schema";
 import type { ConversationDetail, ServerEvent } from "../../src/shared/contracts";
 import { MAX_CONVERSATION_HISTORY_BYTES, type ConversationHistoryCursor } from "../../src/shared/conversation-history";
@@ -115,5 +115,20 @@ describe("oversized and missing history", () => {
     expect(store.conversationHistory(conversation.id, { turnId: "turn-1" })!.history!.omittedTurnIds).toEqual(["turn-1"]);
     expect(() => parseServerEvent(event({ ...omitted, history: { older: null, omittedTurnIds: ["turn-2"] } })))
       .toThrow("Malformed server event");
+  });
+});
+
+describe("JSON byte estimate for strings", () => {
+  it("counts a surrogate pair as its UTF-8 bytes and stays an upper bound", () => {
+    const exact = (value: unknown) => Buffer.byteLength(JSON.stringify(value), "utf8");
+    expect(estimateJsonUtf8BytesBound("😀", 1_000)).toBe(exact("😀"));
+    expect(estimateJsonUtf8BytesBound("😀".repeat(100), 10_000)).toBe(exact("😀".repeat(100)));
+    for (const value of ["\u0000", "\u001f", "é", "中", "\"\\\n", "x😀é中\u0007"]) {
+      expect(estimateJsonUtf8BytesBound(value, 1_000)).toBe(exact(value));
+    }
+    for (const value of ["\ud800", "\udfff", "a\ud800b", "x😀\ud800é中\u0007"]) {
+      expect(estimateJsonUtf8BytesBound(value, 1_000)).toBeGreaterThanOrEqual(exact(value));
+      expect(estimateJsonUtf8BytesBound(value, 1_000)).toBeLessThanOrEqual(exact(value) + 2);
+    }
   });
 });

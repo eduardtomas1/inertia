@@ -332,7 +332,7 @@ export class DelegationReads {
     requestedModel?: string,
   ): DelegatedTaskResultView {
     const executedModel = this.turnExecutedModel(outcome.turnId);
-    const mismatch = executedModel && requestedModel && requestedModel !== "provider-default" && executedModel !== requestedModel
+    const mismatch = executedModel && requestedModel && !executedModelMatches(requestedModel, executedModel)
       ? `Requested ${requestedModel}; the provider reported running ${executedModel}.`
       : null;
     const message = outcome.messageId ? this.messageContent(outcome.messageId) : null;
@@ -481,4 +481,11 @@ function failureSummary(turn: DelegationTurnRow, failureKind: string | null): st
   const reason = turn.terminal_reason ? FAILURE_LABELS[turn.terminal_reason] ?? turn.terminal_reason : "it failed";
   const summary = neutralizeUntrustedAgentText(`The delegated turn failed: ${reason}${failureKind ? ` (${failureKind})` : ""}.`);
   return summary.slice(0, MAX_DELEGATED_FAILURE_SUMMARY_CHARS);
+}
+
+function executedModelMatches(requested: string, executed: string): boolean {
+  const want = requested.trim().toLowerCase().replace(/\[[^\]]*\]$/, "");
+  const ran = executed.trim().toLowerCase().replace(/\[[^\]]*\]$/, "");
+  if (want === "provider-default" || want === "default" || want === ran) return true;
+  return /^[a-z]+$/.test(want) && ran.split(/[-/.:@_]/).includes(want);
 }

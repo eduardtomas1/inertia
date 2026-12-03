@@ -795,6 +795,40 @@ describe("WS-C orchestration lifecycle parity", () => {
     }
   });
 
+  it("C6: treats a model alias resolved to its full model id as the requested model", async () => {
+    const f = await createDelegationManagerFixture();
+    try {
+      f.store.updateConversation(f.source.id, {
+        modelSelection: providerNativeModelSelection({ providerId: "codex", modelId: "opus" }),
+      });
+      const aliased = parsed<DelegatedTaskView>(await f.invoke("inertia_delegate_task", TASK));
+      f.store.turnLedgerRepository.recordExecutedModel(aliased.firstTurnId, "claude-opus-5-5");
+      await f.settle(aliased.firstTurnId, "completed", "Aliased answer.");
+      const aliasedView = f.service.view(aliased.taskId);
+      expect(aliasedView.result?.executedModel).toBe("claude-opus-5-5");
+      expect(aliasedView.result?.text).toBe("Aliased answer.");
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("C6: still notes a different model when an alias was rerouted", async () => {
+    const f = await createDelegationManagerFixture();
+    try {
+      f.store.updateConversation(f.source.id, {
+        modelSelection: providerNativeModelSelection({ providerId: "codex", modelId: "opus[1m]" }),
+      });
+      const rerouted = parsed<DelegatedTaskView>(await f.invoke("inertia_delegate_task", TASK));
+      f.store.turnLedgerRepository.recordExecutedModel(rerouted.firstTurnId, "claude-sonnet-5-5");
+      await f.settle(rerouted.firstTurnId, "completed", "Rerouted answer.");
+      expect(f.service.view(rerouted.taskId).result?.text).toBe(
+        "Requested opus[1m]; the provider reported running claude-sonnet-5-5.\n\nRerouted answer.",
+      );
+    } finally {
+      await f.close();
+    }
+  });
+
   it("C6: carries a harness metadata executedModel event through the projector and ledger into the delegated task view", async () => {
     const f = await createDelegationManagerFixture();
     try {

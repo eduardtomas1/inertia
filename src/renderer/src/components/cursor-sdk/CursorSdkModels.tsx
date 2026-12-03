@@ -15,13 +15,16 @@ export function CursorSdkModels({ onSelect, query }: {
   const generation = useRef(0);
   const pending = useRef(false);
   const online = transport?.status === "online";
+  const settledOnline = useRef(online);
   useEffect(() => {
+    if (settledOnline.current === online) return;
+    settledOnline.current = online;
     generation.current += 1;
     setRoutes([]);
     pending.current = false;
     setLoading(false);
-    return () => { generation.current += 1; };
   }, [online]);
+  useEffect(() => () => { generation.current += 1; }, []);
   if (!transport) return null;
 
   const load = async () => {

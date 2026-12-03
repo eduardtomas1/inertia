@@ -2,6 +2,45 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.90 — 2026-12-03
+
+Subagents now live entirely under the chat that started them, and stopping,
+cancelling and deleting them behaves the same way every time.
+
+### Agents and subagents
+
+- A subagent's chat never shows up as a chat of its own: not in the chat list,
+  search, the command palette, archived chats, notifications or completion
+  sounds, the mascot, or Private Connect. You find it under its parent's
+  **Previous agents**, and archived ones stay there too. This includes chats
+  from delegations that failed or were interrupted, which older versions left
+  in the chat list.
+- When a subagent needs an approval or has a question, its parent chat shows it
+  in the chat list, the mascot and notifications, and clears it once answered.
+- Deleting a chat now deletes its subagents too. Every one of them is checked
+  first, so if anything blocks the delete (a running turn, a worktree that
+  can't be removed, a Duo session), nothing is removed. Subagents left behind by
+  older versions are cleaned up on start.
+- **Stop** on the parent stops its running subagents but keeps the results of
+  the ones that already finished, including one that finishes while you press
+  Stop. Cancelling a task outright still discards it.
+- Usage from subagents now counts towards their parent chat in Daily Work.
+- On a phone or browser connected with Private Connect, a subagent opens when
+  its parent chat is shared there; it is still never listed on its own.
+- The model that actually ran each turn is recorded, and shown when the
+  provider used a different one than you picked.
+- Agents load fewer tools up front and look the rest up when they need them,
+  which leaves more room in their context. Calls made this way are labelled by
+  the tool they ran.
+
+### Fixes
+
+- On Windows, a cloned project's folder could pass the identity check after
+  being swapped for another one, because large NTFS file ids lost precision.
+  They are now compared exactly.
+- Clicking **Load Cursor SDK models** right as the model picker opened could
+  finish without showing any models. The load now always completes.
+
 ## 0.0.89 — 2026-12-01
 
 Delegated agents now sit next to the chat's own subagents, stay out of the

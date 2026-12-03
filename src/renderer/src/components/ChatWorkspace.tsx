@@ -107,7 +107,6 @@ import { StreamingResponseTimeline } from "./response-timeline/streaming-timelin
 import { ForkSurfaceProvider, ForkHistoryPanel, type ForkCommandRunner } from "./orchestration/fork-surface";
 import { DelegatedByBreadcrumb, DelegationSurfaceProvider } from "./orchestration/delegation-surface";
 import { DelegatedAgentOpenerProvider } from "./orchestration/delegated-agent-opener";
-import { SubagentNowLines } from "./orchestration/SubagentNowLines";
 import type { OpenDelegatedAgent } from "./orchestration/delegated-agents-contract";
 import { DelegatedLineageSlot } from "./delegated-agents/DelegatedLineageSlot";
 import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
@@ -119,6 +118,7 @@ import "./ChatWorkspace.css";
 const ProviderMaintenanceNotice = lazy(async () => ({
   default: (await import("./ProviderMaintenanceNotice")).ProviderMaintenanceNotice,
 }));
+const SubagentNowLines = lazy(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
 const EMPTY_CONTEXT_PACKETS: readonly ConversationContextPacketSummary[] = [];
@@ -1140,7 +1140,7 @@ export function ChatWorkspace({
               onOpenSurface={onOpenSurface}
             /> : <LoadingMark label="Loading conversation" />}
           </Suspense>
-          <SubagentNowLines parentWorking={conversation.status === "running"} parentAwaitingUser={conversation.status === "needs-input"} />
+          {delegation?.asParent?.tasks.some(({ status }) => status === "running") && <Suspense fallback={null}><SubagentNowLines parentWorking={conversation.status === "running"} parentAwaitingUser={conversation.status === "needs-input"} /></Suspense>}
         </div>
       </div>
 

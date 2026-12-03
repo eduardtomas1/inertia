@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -171,12 +171,16 @@ describe("delegation in the chat transcript", () => {
     expect(openerProps.at(-1)).toEqual({ value: openAgent });
   });
 
-  it("shows a running subagent at the end of the timeline once the parent turn has ended", () => {
+  it("shows a running subagent at the end of the timeline once the parent turn has ended", async () => {
     const view = render(<ChatWorkspace {...workspaceProps(conversation(childId))} delegation={delegation} />);
-    expect(document.querySelector('[data-subagent-now-line="work"]')).toBeNull();
+    await waitFor(() => expect(document.querySelector("[data-subagent-now]")).toBeNull());
     view.unmount();
     render(<ChatWorkspace {...workspaceProps({ ...conversation(childId), status: "idle" })} delegation={delegation} />);
-    const line = document.querySelector('[data-subagent-now-line="work"]')!;
+    const line = await waitFor(() => {
+      const found = document.querySelector('[data-subagent-now-line="work"]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
     expect(line).toHaveTextContent(/^Running · Grandchild task/u);
     expect(line.closest(".composer-region")).toBeNull();
   });

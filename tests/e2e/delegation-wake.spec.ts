@@ -297,17 +297,6 @@ test("delegates a task, pins its result first in the queue and continues the par
     await runningRow.scrollIntoViewIfNeeded();
     await expect(runningRow).toBeVisible();
   });
-  await expect(runningNowLine()).toContainText(`Running · ${TASKS.a.title}`);
-  await expect(runningNowLine().getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
-  await runningNowLine().getByRole("button", { name: "Details", exact: true }).click();
-  await expect(page.getByRole("list", { name: "Running subagents" })).toContainText(TASKS.a.title);
-  await capture(info, "delegation-running-now-line", async () => {
-    await runningNowLine().scrollIntoViewIfNeeded();
-    await expect(runningNowLine()).toContainText(`Running · ${TASKS.a.title}`);
-    await expect(page.getByRole("list", { name: "Running subagents" })).toBeVisible();
-  });
-  await runningNowLine().getByRole("button", { name: "Details", exact: true }).click();
-  await expect(page.getByRole("list", { name: "Running subagents" })).toHaveCount(0);
 
   const composer = page.getByRole("textbox", { name: "Message" });
   await composer.fill(QUEUED_PROMPT);

@@ -107,6 +107,7 @@ import { StreamingResponseTimeline } from "./response-timeline/streaming-timelin
 import { ForkSurfaceProvider, ForkHistoryPanel, type ForkCommandRunner } from "./orchestration/fork-surface";
 import { DelegatedByBreadcrumb, DelegationSurfaceProvider } from "./orchestration/delegation-surface";
 import { DelegatedAgentOpenerProvider } from "./orchestration/delegated-agent-opener";
+import { SubagentNowLines } from "./orchestration/SubagentNowLines";
 import type { OpenDelegatedAgent } from "./orchestration/delegated-agents-contract";
 import { DelegatedLineageSlot } from "./delegated-agents/DelegatedLineageSlot";
 import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
@@ -1139,6 +1140,7 @@ export function ChatWorkspace({
               onOpenSurface={onOpenSurface}
             /> : <LoadingMark label="Loading conversation" />}
           </Suspense>
+          <SubagentNowLines parentWorking={conversation.status === "running"} parentAwaitingUser={conversation.status === "needs-input"} />
         </div>
       </div>
 

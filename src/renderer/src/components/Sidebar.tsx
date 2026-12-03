@@ -67,6 +67,7 @@ import {
   createSidebarListingSelectors,
   type ArchivedLineageShell,
   listedThreadViews,
+  runningSubagentsByConversation,
   sidebarHighlightedConversationId,
   withDelegatedAttention,
 } from "../utils/sidebarListing";
@@ -94,6 +95,7 @@ import {
   EMPTY_DETACHED_CONVERSATION_IDS,
   SidebarConversationMarks,
 } from "./sidebar/SidebarConversationMarks";
+import { SidebarSubagentBadge } from "./sidebar/SidebarSubagentBadge";
 import { SidebarUsageButton } from "./sidebar/SidebarUsageButton";
 import { WorkStatusCue as LiveWorkStatusCue } from "./sidebar/WorkStatusCue";
 import { INTERFACE_LOCALE } from "../lib/locale";
@@ -346,6 +348,7 @@ function SidebarView({
     () => listing.attention(allConversations, archivedLineage),
     [allConversations, archivedLineage, listing],
   );
+  const runningSubagents = useMemo(() => runningSubagentsByConversation(allConversations, archivedLineage), [allConversations, archivedLineage]);
   const ownThreadViewsById = useMemo(
     () => sidebarThreadViewMap(conversations, activeConversationId, snapshot?.runs ?? []),
     [activeConversationId, conversations, snapshot?.runs],
@@ -880,6 +883,7 @@ function SidebarView({
               {watcherLink && <span className="thread-watcher-mark" aria-hidden="true">Watcher</span>}
               {unread && <span className="thread-unread-mark">{conversation.markedUnreadAt ? "Unread" : "New"}</span>}
               <SidebarConversationMarks pinned={Boolean(conversation.pinnedAt)} detached={isDetached} split={splitConversationIds.has(conversation.id)} />
+              <SidebarSubagentBadge count={runningSubagents.get(conversation.id) ?? 0} />
               <span className="activity-thread-trailing" aria-hidden="true">
                 <WorkStatusCue
                   conversationId={conversation.id}

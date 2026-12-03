@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sorts = vi.hoisted(() => ({ count: 0 }));
@@ -293,6 +293,28 @@ describe("delegated children in the sidebar", () => {
     act(() => view.rerenderSnapshot([parent, plain, { ...child, pendingApproval: false, status: "running", attentionKind: null }], null));
     expect(screen.getByRole("button", { name: /^Coordinate the release,/u })).not.toHaveAccessibleName(/Approval/u);
     expect(rowTitles()).toEqual(["Plain chat", "Coordinate the release"]);
+  });
+
+  it("badges a parent row with a bot and the count of its running subagents", () => {
+    const parent = shell("parent", "Coordinate the release");
+    const plain = shell("plain", "Plain chat");
+    const view = renderSidebar([parent, plain, shell("child", "Delegated child", { ...under("parent"), status: "completed" })]);
+    expect(document.querySelector(".sidebar-subagent-badge")).toBeNull();
+    view.rerenderSnapshot([
+      parent,
+      plain,
+      shell("child", "Delegated child", { ...under("parent"), status: "running" }),
+      shell("child-2", "Second child", { ...under("parent"), status: "running" }),
+    ], null);
+    const parentRow = screen.getByRole("button", { name: /^Coordinate the release,/u }).closest(".activity-thread")!;
+    const badge = within(parentRow as HTMLElement).getByRole("img", { name: "2 subagents running" });
+    expect(badge).toHaveClass("sidebar-subagent-badge");
+    expect(badge).toHaveTextContent(/^2$/u);
+    expect(badge.querySelector("svg")).not.toBeNull();
+    const plainRow = screen.getByRole("button", { name: /^Plain chat,/u }).closest(".activity-thread")!;
+    expect(plainRow.querySelector(".sidebar-subagent-badge")).toBeNull();
+    view.rerenderSnapshot([parent, plain, shell("child", "Delegated child", { ...under("parent"), status: "needs-input" })], null);
+    expect(screen.getByRole("img", { name: "1 subagent running" })).toHaveTextContent(/^1$/u);
   });
 
   it("brings a settled parent out of Done while its child waits on an approval", () => {

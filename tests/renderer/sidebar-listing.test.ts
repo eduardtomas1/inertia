@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createSidebarListingSelectors,
   delegatedAttentionByConversation,
+  runningSubagentsByConversation,
   sidebarHighlightedConversationId,
   withDelegatedAttention,
 } from "../../src/renderer/src/utils/sidebarListing";
@@ -37,6 +38,28 @@ describe("sidebar listing", () => {
     expect(sidebarHighlightedConversationId(conversations, null)).toBeNull();
     expect(sidebarHighlightedConversationId([shell(PARENT, { archivedAt: ARCHIVED_AT }), shell(CHILD, under(PARENT))], CHILD))
       .toBeNull();
+  });
+
+  it("counts running and waiting delegated children under their nearest live listed ancestor", () => {
+    expect([...runningSubagentsByConversation([
+      shell(PARENT),
+      shell(CHILD, { ...under(PARENT), status: "running" }),
+      shell(GRANDCHILD, { ...under(CHILD), status: "needs-input" }),
+      shell(OTHER, { ...under(PARENT), status: "completed" }),
+    ])]).toEqual([[PARENT, 2]]);
+    expect(runningSubagentsByConversation([shell(PARENT, { status: "running" })]).size).toBe(0);
+    expect(runningSubagentsByConversation([
+      shell(PARENT, { archivedAt: ARCHIVED_AT }),
+      shell(CHILD, { ...under(PARENT), status: "running" }),
+    ]).size).toBe(0);
+    expect(runningSubagentsByConversation([
+      shell(PARENT),
+      shell(CHILD, { ...under(PARENT), status: "running", archivedAt: ARCHIVED_AT }),
+    ]).size).toBe(0);
+    expect([...runningSubagentsByConversation([
+      shell(PARENT),
+      shell(GRANDCHILD, { ...under(CHILD), status: "running" }),
+    ], [{ id: CHILD, delegatedFrom: { parentConversationId: PARENT }, archivedAt: ARCHIVED_AT }])]).toEqual([[PARENT, 1]]);
   });
 
   it("rolls up live child approvals and user-only questions, approvals first", () => {

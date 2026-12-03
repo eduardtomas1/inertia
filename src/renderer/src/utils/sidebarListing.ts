@@ -8,6 +8,8 @@ type ListingShell = Pick<
   "id" | "delegatedFrom" | "archivedAt" | "pendingApproval" | "pendingUserInput"
 >;
 
+type SubagentShell = Pick<ConversationShell, "id" | "delegatedFrom" | "archivedAt" | "status">;
+
 export type DelegatedAttention = "approval" | "input";
 
 export type ArchivedLineageShell = Pick<ConversationShell, "id" | "delegatedFrom"> & { archivedAt: string | null };
@@ -66,6 +68,26 @@ export function delegatedAttentionByConversation(
     if (flagged.get(target) !== "approval") flagged.set(target, attention);
   }
   return flagged ?? EMPTY_ATTENTION;
+}
+
+const NO_RUNNING_SUBAGENTS: ReadonlyMap<string, number> = new Map();
+
+export function runningSubagentsByConversation(
+  conversations: readonly SubagentShell[],
+  archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
+): ReadonlyMap<string, number> {
+  let byId: ReadonlyMap<string, LineageShell> | undefined;
+  let counts: Map<string, number> | undefined;
+  for (const conversation of conversations) {
+    if (isListedConversation(conversation) || conversation.archivedAt !== null) continue;
+    if (conversation.status !== "running" && conversation.status !== "needs-input") continue;
+    byId ??= lineageById(conversations, archived);
+    const target = liveListedAncestor(conversation.id, byId);
+    if (target === null) continue;
+    counts ??= new Map();
+    counts.set(target, (counts.get(target) ?? 0) + 1);
+  }
+  return counts ?? NO_RUNNING_SUBAGENTS;
 }
 
 function sameAttention(

@@ -306,7 +306,9 @@ describe("delegated children in the sidebar", () => {
       shell("child", "Delegated child", { ...under("parent"), status: "running" }),
       shell("child-2", "Second child", { ...under("parent"), status: "running" }),
     ], null);
-    const parentRow = screen.getByRole("button", { name: /^Coordinate the release,/u }).closest(".activity-thread")!;
+    const parentButton = screen.getByRole("button", { name: /^Coordinate the release,/u });
+    expect(parentButton.getAttribute("aria-label")).toContain("2 subagents running");
+    const parentRow = parentButton.closest(".activity-thread")!;
     const badge = within(parentRow as HTMLElement).getByRole("img", { name: "2 subagents running" });
     expect(badge).toHaveClass("sidebar-subagent-badge");
     expect(badge).toHaveTextContent(/^2$/u);

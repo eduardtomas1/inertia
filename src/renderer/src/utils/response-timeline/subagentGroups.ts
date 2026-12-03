@@ -79,7 +79,6 @@ function linkedGap(
   return linked === undefined ? undefined : linked + 1;
 }
 
-/** The task a delegate_task tool row started, read from the task id its result names. */
 function delegatedTaskOfActivity(
   activity: PlaceableActivity,
   taskIds: ReadonlySet<string>,
@@ -98,10 +97,6 @@ interface DelegateCalls {
   hidden: Set<string>;
 }
 
-/**
- * Pairs each delegated task with the tool row that started it. A row whose
- * task has a card is hidden, as T3 does; a failed call stays visible.
- */
 export function delegateCallRows(
   stream: readonly PlaceableEntry[],
   tasks: readonly TurnDelegatedTask[],
@@ -153,11 +148,9 @@ function mergeInto(target: SubagentGroupEntry, source: SubagentGroupEntry): void
 }
 
 /**
- * Places each delegated task where it started: after the tool call that
- * started it when the transcript shows it, else at its start time. The tool
- * rows of tasks with a card give way to the card, and tasks with nothing
- * visible between them share one group, as T3 groups the subagents one turn
- * started together. A task started by another task stays in its parent's group.
+ * Places each delegated task where it started. Tasks that start with nothing
+ * else in between share one group, as parallel agents do, and a task started
+ * by another task stays in its parent's group.
  */
 export function withSubagentGroups<T extends PlaceableEntry>(
   stream: readonly T[],
@@ -170,6 +163,9 @@ export function withSubagentGroups<T extends PlaceableEntry>(
     entry.activities?.forEach(({ id }) => entryByActivityId.set(id, index));
   });
   const calls = delegateCallRows(stream, tasks);
+  for (const trace of work.traces) {
+    if (trace.activityId && entryByActivityId.has(trace.activityId)) calls.hidden.add(trace.activityId);
+  }
   const byId = new Map(work.traces.map((trace) => [trace.id, trace]));
   const compactIds = new Set(work.compact.map(({ id }) => id));
   const groups = new Map<number, SubagentGroupEntry>();
@@ -236,10 +232,6 @@ function isLiveGroupMember(member: SubagentTrace | TurnDelegatedTask): boolean {
   return "taskId" in member ? member.status === "running" : member.isLive;
 }
 
-/**
- * The subagents a live turn is parked on: running members of the groups at
- * the end of its transcript, past only the turn's own finished prose.
- */
 export function runningSubagentsAtTail(
   stream: ReadonlyArray<{ kind: string; streaming?: boolean } | SubagentGroupEntry>,
 ): number {

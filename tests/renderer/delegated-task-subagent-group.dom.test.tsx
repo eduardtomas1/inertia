@@ -27,7 +27,7 @@ const opus = taskTrace({
   createdAt: "2030-01-01T00:00:00.000Z",
 });
 
-function sol(overrides: Partial<DelegatedTaskSummary> & { progress?: string | null } = {}): DelegatedTaskSummary {
+function sol(overrides: Partial<DelegatedTaskSummary> = {}): DelegatedTaskSummary {
   return summary(1, {
     title: "Check CPU model",
     route: solRoute,
@@ -85,10 +85,9 @@ describe("delegated tasks in a turn's subagent group", () => {
     expect(row.querySelector(".subagent-group-agent-detail")).toHaveTextContent(/^\*\*CPU\*\*: Ryzen 7 7840U$/u);
   });
 
-  it("shows a running task's progress, and a failed task's reason in the failed colour", () => {
-    const view = render(<SubagentGroup {...line} subagents={[]} tasks={[sol({ progress: "Reading /proc/cpuinfo" })]} />);
-    expect(document.querySelector(".subagent-group-agent-detail")).toHaveTextContent(/^Reading \/proc\/cpuinfo$/u);
-    expect(document.querySelector(".subagent-group-agent-status")).toHaveTextContent(/^Running$/u);
+  it("shows a running task's status as its detail, and a failed task's reason in the failed colour", () => {
+    const view = render(<SubagentGroup {...line} subagents={[]} tasks={[sol()]} />);
+    expect(document.querySelector(".subagent-group-agent-detail")).toHaveTextContent(/^Running$/u);
     view.unmount();
     render(<SubagentGroup {...line} subagents={[]} tasks={[finished(1, { title: "Check CPU model", route: solRoute, status: "failed", resultPreview: "Codex rejected a protocol request: model not found" })]} />);
     const detail = document.querySelector(".subagent-group-agent-detail")!;

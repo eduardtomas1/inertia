@@ -287,10 +287,9 @@ describe("turn agent status", () => {
     }))).toBe("Claude");
   });
 
-  it("shows a delegated task's progress while it runs and its result once it ends", () => {
-    expect(delegatedTaskRowDetail({ status: "running", progress: "Reading rows", resultPreview: null })).toBe("Reading rows");
-    expect(delegatedTaskRowDetail({ status: "running", progress: null, resultPreview: null })).toBeNull();
-    expect(delegatedTaskRowDetail({ status: "failed", progress: "Reading rows", resultPreview: "Codex rejected `the`\n\n request." }))
+  it("shows a delegated task's result as its detail, and nothing while none has come", () => {
+    expect(delegatedTaskRowDetail({ status: "running", resultPreview: null })).toBeNull();
+    expect(delegatedTaskRowDetail({ status: "failed", resultPreview: "Codex rejected `the`\n\n request." }))
       .toBe("Codex rejected the request.");
   });
 

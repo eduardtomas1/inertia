@@ -13,7 +13,7 @@ import { PARENT_ID, childId, finished, resultEvent, summary, taskId } from "./de
 
 afterEach(cleanup);
 
-type Task = DelegatedTaskSummary & { progress?: string | null };
+type Task = DelegatedTaskSummary;
 
 function delegation(tasks: Task[]): ConversationDelegation {
   return { asParent: { tasks, totalTasks: tasks.length, mailbox: null }, asChild: null } as ConversationDelegation;
@@ -72,17 +72,21 @@ describe("subagent lines at the end of the timeline", () => {
     await waitFor(() => expect(within(workLine()).getByRole("button", { name: "Stop" })).toBeEnabled());
   });
 
-  it("shows the newest progress of several subagents, and one subagent by name with its progress and a timer", () => {
-    const view = lines([
-      { ...summary(1, { title: "Check CPU model", updatedAt: "2030-01-01T00:00:05.000Z" }), progress: "Reading /proc/cpuinfo" },
-      { ...summary(2, { title: "Check memory", updatedAt: "2030-01-01T00:00:09.000Z" }), progress: "Running `free -h`" },
-    ]);
-    expect(workLine()).toHaveTextContent(/^Running 2 subagents Check memory: Running free -h/u);
-    view.unmount();
-    lines([{ ...summary(1, { title: "Check CPU model" }), progress: "Reading /proc/cpuinfo" }]);
+  it("names one running subagent with a timer", () => {
+    lines([summary(1, { title: "Check CPU model" })]);
     const line = workLine();
-    expect(line.querySelector(".subagent-now-copy")).toHaveTextContent(/^Running · Check CPU model Reading \/proc\/cpuinfo$/u);
+    expect(line.querySelector(".subagent-now-copy")).toHaveTextContent(/^Running · Check CPU model$/u);
     expect(line.querySelector(".subagent-now-elapsed")).not.toBeNull();
+  });
+
+  it("keeps a refused stop on screen after a later stop succeeds", async () => {
+    const run = vi.fn<DelegationCommandRunner>()
+      .mockRejectedValueOnce(new Error("refused"))
+      .mockResolvedValueOnce(resultEvent({ kind: "delegation.task.cancel" }));
+    lines([summary(1, { title: "Check CPU model" }), summary(2, { title: "Check memory" })], { run });
+    fireEvent.click(within(workLine()).getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Inertia could not stop the subagent.");
   });
 
   it("lists each running subagent in Details and opens it from there", () => {

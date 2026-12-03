@@ -50,8 +50,7 @@ export function subagentTone(trace: SubagentToneTrace): SubagentTone {
 
 export type TurnDelegatedTask = Pick<DelegatedTaskSummary,
   "taskId" | "childConversationId" | "sourceTurnId" | "title" | "route" | "status" | "workState" | "createdAt" | "updatedAt">
-  & Partial<Pick<DelegatedTaskSummary, "needsAction" | "finishedAt" | "resultPreview" | "sourceActivityId">>
-  & { progress?: string | null };
+  & Partial<Pick<DelegatedTaskSummary, "needsAction" | "finishedAt" | "resultPreview" | "sourceActivityId">>;
 
 const NO_TASKS: readonly TurnDelegatedTask[] = [];
 
@@ -188,7 +187,6 @@ function sameDelegatedTask(left: TurnDelegatedTask, right: TurnDelegatedTask): b
     && left.updatedAt === right.updatedAt
     && (left.finishedAt ?? null) === (right.finishedAt ?? null)
     && (left.resultPreview ?? null) === (right.resultPreview ?? null)
-    && (left.progress ?? null) === (right.progress ?? null)
     && (left.sourceActivityId ?? null) === (right.sourceActivityId ?? null)
   );
 }
@@ -309,11 +307,9 @@ export function subagentRowDetail(
 }
 
 export function delegatedTaskRowDetail(
-  task: Pick<TurnDelegatedTask, "status"> & Partial<Pick<TurnDelegatedTask, "progress" | "resultPreview">>,
+  task: Pick<TurnDelegatedTask, "status"> & Partial<Pick<TurnDelegatedTask, "resultPreview">>,
 ): string | null {
-  const progress = task.progress?.trim();
-  const result = task.resultPreview?.trim();
-  return subagentCardDetail(task.status === "running" ? progress || result : result || progress);
+  return subagentCardDetail(task.resultPreview?.trim());
 }
 
 export interface SubagentGroupSpan {

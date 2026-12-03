@@ -99,6 +99,12 @@ describe("orchestration retention on delete", () => {
       expect(store.orchestration.mergeBacks.get(merge.mergeBackId)).not.toBeNull();
       await finish(runtime, parent.id, "parent-later");
       expect(revision(parent.id)).toBeGreaterThan(parentRevision);
+
+      store.deleteConversation(parent.id);
+
+      expect(rowsFor(database, [parent.id, child.id])).toEqual(none);
+      expect(() => store.orchestration.events.rebuildProjections()).not.toThrow();
+      expect(store.orchestration.events.verify()).toMatchObject({ valid: true });
     } finally { runtime.store.close(); }
   });
 

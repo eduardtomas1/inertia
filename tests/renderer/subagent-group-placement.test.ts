@@ -71,6 +71,15 @@ describe("delegated task placement in a turn's transcript", () => {
       .toEqual(["plan", "reads", "group(linked)", "wrap-up"]);
   });
 
+  it("lets a native agent's card stand in for the tool row that started it, as T3 does", () => {
+    const linked = taskTrace({ id: "linked", activityId: "agent-call", createdAt: at(30) });
+    const placed = withSubagentGroups(stream, { traces: [linked], compact: [], foldable: false });
+    const reads = placed.find((entry) => entry.id === "reads") as Extract<Entry, { kind: "activity-group" }>;
+    expect(reads.activities.map(({ id }) => id)).toEqual(["read-a", "read-b"]);
+    const alone = withSubagentGroups([tools("spawn", 4, ["agent-call"])], { traces: [linked], compact: [], foldable: false });
+    expect(order(alone)).toEqual(["group(linked)"]);
+  });
+
   it("falls back to the start time when the tool call is not in the transcript", () => {
     const hidden = taskTrace({ id: "hidden", activityId: "failed-agent-call", createdAt: at(3) });
     expect(order(withSubagentGroups(stream, { traces: [hidden], compact: [], foldable: false })))

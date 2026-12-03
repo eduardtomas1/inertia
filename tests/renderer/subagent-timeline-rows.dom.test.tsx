@@ -324,7 +324,7 @@ describe("delegated tasks in the transcript's order", () => {
     expectBetweenProse(placed);
   });
 
-  it("draws a Claude agent's group right after the tool call that started it", () => {
+  it("draws a Claude agent's card in place of the tool call that started it", () => {
     const owner = turn("claude", "running");
     const linked = taskTrace({
       id: "trace-linked",
@@ -336,11 +336,8 @@ describe("delegated tasks in the transcript's order", () => {
       createdAt: at(6),
     });
     renderTurn(owner, [linked], [agentRow(owner)], [], commentary(owner));
-    const row = document.querySelector('[data-subagent-trace="trace-linked"]')!;
-    const placed = single("trace-linked", "live");
-    expectBetweenProse(row);
-    expect(follows(row, placed)).toBe(true);
-    expectBetweenProse(placed);
+    expect(document.querySelector('[data-subagent-trace="trace-linked"]')).toBeNull();
+    expectBetweenProse(single("trace-linked", "live"));
   });
 
   it("leaves the live work group before a just-started agent open, as the newest work", () => {

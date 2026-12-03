@@ -48,6 +48,14 @@ export function purgeOrchestrationThread(database: Database.Database, threadId: 
   if (keepLineage) anonymizeRetainedRegistration(database, threadId);
   cachedStatement(database, "DELETE FROM orchestration_v2_receipts WHERE thread_id = ?").run(threadId);
   keepProjectionCurrent(database, before);
+  for (const stub of deletedForkStubsOf(database, threadId)) purgeOrchestrationThread(database, stub);
+}
+
+function deletedForkStubsOf(database: Database.Database, threadId: string): string[] {
+  return (cachedStatement(database, `SELECT fork.thread_id FROM orchestration_v2_entities AS fork
+    WHERE fork.kind = 'fork' AND json_extract(fork.payload_json, '$.parentThreadId') = ? AND fork.thread_id <> ?
+      AND NOT EXISTS (SELECT 1 FROM conversations WHERE conversations.id = fork.thread_id)`)
+    .all(threadId, threadId) as { thread_id: string }[]).map(({ thread_id }) => thread_id);
 }
 
 export function purgeOrchestrationProject(database: Database.Database, projectId: string): void {

@@ -407,7 +407,6 @@ interface SubagentGroupProps {
   groupId?: string;
   subagents: readonly SubagentTrace[];
   tasks?: readonly TurnDelegatedTask[];
-  /** How many running subagents the live turn is parked on, shown under the group. */
   waitingOn?: number;
   onOpenSurface?: (surface: WorkspacePanelTab) => void;
   onBeforeToggle?: () => void;

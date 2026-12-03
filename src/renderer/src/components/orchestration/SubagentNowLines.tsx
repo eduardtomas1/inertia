@@ -9,30 +9,16 @@ import { useDelegatedAgentCommands } from "./useDelegatedAgentCommands";
 import { subscribeLiveElapsed } from "../SubagentElapsed";
 import { useDocumentVisibility } from "../../hooks/useDocumentPresence";
 import { formatElapsed } from "../../utils/responseTimeline";
-import { subagentCardDetail, type TurnDelegatedTask } from "../../utils/turnAgentStatus";
 import "./subagent-now-lines.css";
 
-type NowTask = DelegatedTaskSummary & Pick<TurnDelegatedTask, "progress">;
+type NowTask = DelegatedTaskSummary;
 
 const STOP_REFUSAL = "Inertia could not stop the subagent.";
-
-function taskProgress(task: NowTask): string | null {
-  return subagentCardDetail(task.progress?.trim() || null);
-}
 
 function workTitle(running: readonly NowTask[]): string {
   const [only] = running;
   if (running.length === 1 && only) return `${only.needsAction ? "Waiting" : "Running"} · ${only.title}`;
   return `Running ${running.length} subagents`;
-}
-
-function newestProgress(running: readonly NowTask[]): { task: NowTask; progress: string } | null {
-  let newest: { task: NowTask; progress: string } | null = null;
-  for (const task of running) {
-    const progress = taskProgress(task);
-    if (progress && (!newest || task.updatedAt.localeCompare(newest.task.updatedAt, "en") > 0)) newest = { task, progress };
-  }
-  return newest;
 }
 
 function NowElapsed({ startedAt }: { startedAt: string }): React.JSX.Element | null {
@@ -58,6 +44,7 @@ export function SubagentNowLines({ parentWorking, parentAwaitingUser }: {
   const commands = useDelegatedAgentCommands(surface?.run);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [stopError, setStopError] = useState<string | null>(null);
   const detailsId = useId();
   const running = useMemo(
     () => (delegationTaskRows(surface?.delegation) as NowTask[]).filter(({ status }) => status === "running").reverse(),
@@ -75,19 +62,21 @@ export function SubagentNowLines({ parentWorking, parentAwaitingUser }: {
     : <span>{task.title}</span>;
   const stopAll = async (): Promise<void> => {
     setStopping(true);
+    setStopError(null);
+    let failed = 0;
     try {
       for (const task of running) {
-        await commands.perform(`delegation.task.cancel:${task.taskId}`,
+        const stopped = await commands.perform(`delegation.task.cancel:${task.taskId}`,
           { type: "delegation.task.cancel", payload: { taskId: task.taskId } }, STOP_REFUSAL);
+        if (!stopped) failed += 1;
       }
     } finally {
       setStopping(false);
+      if (failed > 0) setStopError(failed === 1 ? STOP_REFUSAL : `Inertia could not stop ${failed} subagents.`);
     }
   };
   const [only] = running.length === 1 ? running : [];
-  const newest = only ? null : newestProgress(running);
-  const workDetail = only ? taskProgress(only)
-    : newest ? `${newest.task.title}: ${newest.progress}` : running.map(({ title }) => title).join(", ");
+  const workDetail = only ? null : running.map(({ title }) => title).join(", ");
   const firstWaiting = waiting[0];
   return (
     <div className="subagent-now" data-subagent-now="">
@@ -137,13 +126,13 @@ export function SubagentNowLines({ parentWorking, parentAwaitingUser }: {
           </span>
         </div>
       )}
-      {showWork && commands.error && <p className="subagent-now-error" role="alert">{commands.error}</p>}
+      {showWork && stopError && <p className="subagent-now-error" role="alert">{stopError}</p>}
       {showWork && detailsOpen && (
         <ul id={detailsId} className="subagent-now-details" aria-label="Running subagents">
           {running.map((task) => (
             <li key={task.taskId} className="subagent-now-task">
               <span className="subagent-now-task-title">{nameButton(task)}</span>
-              <span className="subagent-now-task-detail">{taskProgress(task) ?? (task.needsAction ? "Waiting" : "Running")}</span>
+              <span className="subagent-now-task-detail">{task.needsAction ? "Waiting" : "Running"}</span>
               <NowElapsed startedAt={task.createdAt} />
             </li>
           ))}

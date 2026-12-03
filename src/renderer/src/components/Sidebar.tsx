@@ -95,7 +95,7 @@ import {
   EMPTY_DETACHED_CONVERSATION_IDS,
   SidebarConversationMarks,
 } from "./sidebar/SidebarConversationMarks";
-import { SidebarSubagentBadge } from "./sidebar/SidebarSubagentBadge";
+import { SidebarSubagentBadge, subagentsRunningLabel } from "./sidebar/SidebarSubagentBadge";
 import { SidebarUsageButton } from "./sidebar/SidebarUsageButton";
 import { WorkStatusCue as LiveWorkStatusCue } from "./sidebar/WorkStatusCue";
 import { INTERFACE_LOCALE } from "../lib/locale";
@@ -803,6 +803,7 @@ function SidebarView({
     const watcherParent = watcherLink?.watchedConversationId
       ? allConversations.find(({ id }) => id === watcherLink.watchedConversationId)
       : undefined;
+    const subagentCount = runningSubagents.get(conversation.id) ?? 0;
     const accessibleContext = [
       conversation.title,
       watcherLink
@@ -813,6 +814,7 @@ function SidebarView({
       repositoryLabel ? `Repository ${repositoryLabel}` : null,
       conversation.branch ? `Branch ${conversation.branch}` : null,
       statusLabels[model.status],
+      subagentCount > 0 ? subagentsRunningLabel(subagentCount) : null,
       conversation.snoozedUntil && Date.parse(conversation.snoozedUntil) > snoozeNow
         ? "Snoozed"
         : null,
@@ -883,7 +885,7 @@ function SidebarView({
               {watcherLink && <span className="thread-watcher-mark" aria-hidden="true">Watcher</span>}
               {unread && <span className="thread-unread-mark">{conversation.markedUnreadAt ? "Unread" : "New"}</span>}
               <SidebarConversationMarks pinned={Boolean(conversation.pinnedAt)} detached={isDetached} split={splitConversationIds.has(conversation.id)} />
-              <SidebarSubagentBadge count={runningSubagents.get(conversation.id) ?? 0} />
+              <SidebarSubagentBadge count={subagentCount} />
               <span className="activity-thread-trailing" aria-hidden="true">
                 <WorkStatusCue
                   conversationId={conversation.id}

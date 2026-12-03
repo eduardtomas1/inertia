@@ -42,7 +42,8 @@ export function createTextareaTerminalModule(state: TextareaTerminalState) {
         state.writes.push(data);
       }
       write(data: string): void {
-        state.writes.push(data);
+        if (data === "\x1b[H\x1b[2J\x1b[3J") state.writes = [];
+        else state.writes.push(data);
       }
       dispose(): void {}
     },

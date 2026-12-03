@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sorts = vi.hoisted(() => ({ count: 0 }));
@@ -179,6 +179,7 @@ describe("delegated children in the sidebar", () => {
     expect(screen.queryByText(/^Child /u)).toBeNull();
     expect(screen.queryByText("Grandchild")).toBeNull();
     expect(document.querySelector(".is-unread")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Coordinate the release,/u })).toHaveAccessibleName(/, Waiting, 1 subagent running/u);
     expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "idle");
   });
 
@@ -291,8 +292,51 @@ describe("delegated children in the sidebar", () => {
     expect(rowTitles()).toEqual(["Coordinate the release", "Plain chat"]);
     expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "attention");
     act(() => view.rerenderSnapshot([parent, plain, { ...child, pendingApproval: false, status: "running", attentionKind: null }], null));
-    expect(screen.getByRole("button", { name: /^Coordinate the release,/u })).not.toHaveAccessibleName(/Approval/u);
+    const waiting = screen.getByRole("button", { name: /^Coordinate the release,/u });
+    expect(waiting).not.toHaveAccessibleName(/Approval/u);
+    expect(waiting).toHaveAccessibleName(/, Waiting, 1 subagent running/u);
+    expect(waiting.closest(".activity-thread")).toHaveClass("status-waiting");
+    expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "idle");
+    act(() => view.rerenderSnapshot([parent, plain, { ...child, pendingApproval: false, status: "completed", attentionKind: null }], null));
     expect(rowTitles()).toEqual(["Plain chat", "Coordinate the release"]);
+    expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "idle");
+  });
+
+  it("badges a parent row with the count of its running subagents", () => {
+    const parent = shell("parent", "Coordinate the release");
+    const plain = shell("plain", "Plain chat");
+    const view = renderSidebar([parent, plain, shell("child", "Delegated child", { ...under("parent"), status: "completed" })]);
+    expect(document.querySelector(".sidebar-subagent-badge")).toBeNull();
+    view.rerenderSnapshot([
+      parent,
+      plain,
+      shell("child", "Delegated child", { ...under("parent"), status: "running" }),
+      shell("child-2", "Second child", { ...under("parent"), status: "running" }),
+    ], null);
+    const parentButton = screen.getByRole("button", { name: /^Coordinate the release,/u });
+    expect(parentButton.getAttribute("aria-label")).toContain("2 subagents running");
+    const parentRow = parentButton.closest(".activity-thread")!;
+    const badge = within(parentRow as HTMLElement).getByRole("img", { name: "2 subagents running" });
+    expect(badge).toHaveClass("sidebar-subagent-badge");
+    expect(badge).toHaveTextContent(/^2$/u);
+    expect(badge.querySelector("svg")).not.toBeNull();
+    const plainRow = screen.getByRole("button", { name: /^Plain chat,/u }).closest(".activity-thread")!;
+    expect(plainRow.querySelector(".sidebar-subagent-badge")).toBeNull();
+    view.rerenderSnapshot([parent, plain, shell("child", "Delegated child", { ...under("parent"), status: "needs-input" })], null);
+    expect(screen.getByRole("img", { name: "1 subagent running" })).toHaveTextContent(/^1$/u);
+  });
+
+  it("shows a finished or settled parent as waiting while its subagents run, as T3 does", () => {
+    const parent = shell("parent", "Coordinate the release", { status: "completed", settledAt: earlier });
+    const plain = shell("plain", "Plain chat");
+    const view = renderSidebar([parent, plain, shell("child", "Delegated child", { ...under("parent"), status: "completed" })]);
+    expect(rowTitles()).toEqual(["Plain chat"]);
+    view.rerenderSnapshot([parent, plain, shell("child", "Delegated child", { ...under("parent"), status: "running" })], null);
+    const row = screen.getByRole("button", { name: /^Coordinate the release,/u });
+    expect(row).toHaveAccessibleName(/, Waiting, 1 subagent running/u);
+    expect(row.closest("[data-work-section]")).toHaveAttribute("data-work-section", "recent");
+    view.rerenderSnapshot([parent, plain, shell("child", "Delegated child", { ...under("parent"), status: "completed" })], null);
+    expect(rowTitles()).toEqual(["Plain chat"]);
   });
 
   it("brings a settled parent out of Done while its child waits on an approval", () => {

@@ -248,7 +248,7 @@ describe("accepted turn viewport anchoring", () => {
       while (frames.length > 0) frames.shift()!(performance.now());
     });
 
-    expect(acceptedTurn.querySelector('[data-subagent-trace="trace-2"]')).not.toBeNull();
+    expect(acceptedTurn.querySelector('[data-subagent-member="trace:trace-2"]')).not.toBeNull();
     expect(scroll.scrollTop).toBe(400);
     expect(acceptedTurn.getBoundingClientRect().top).toBe(8);
     expect(settled).toHaveBeenCalledOnce();

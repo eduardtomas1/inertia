@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -17,6 +17,7 @@ vi.mock("../../src/renderer/src/components/orchestration/delegated-agent-opener"
     openerProps.push({ value, ...(panelUnavailableReason ? { panelUnavailableReason } : {}) });
     return <>{children}</>;
   },
+  useDelegatedAgentOpenerContext: () => null,
 }));
 
 import { ChatWorkspace } from "../../src/renderer/src/components/ChatWorkspace";
@@ -168,6 +169,20 @@ describe("delegation in the chat transcript", () => {
     expect(screen.queryByRole("region", { name: "Delegated tasks" })).toBeNull();
     expect(screen.queryByText("Grandchild task")).toBeNull();
     expect(openerProps.at(-1)).toEqual({ value: openAgent });
+  });
+
+  it("shows a running subagent at the end of the timeline once the parent turn has ended", async () => {
+    const view = render(<ChatWorkspace {...workspaceProps(conversation(childId))} delegation={delegation} />);
+    await waitFor(() => expect(document.querySelector("[data-subagent-now]")).toBeNull());
+    view.unmount();
+    render(<ChatWorkspace {...workspaceProps({ ...conversation(childId), status: "idle" })} delegation={delegation} />);
+    const line = await waitFor(() => {
+      const found = document.querySelector('[data-subagent-now-line="work"]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(line).toHaveTextContent(/^Waiting · Grandchild task/u);
+    expect(line.closest(".composer-region")).toBeNull();
   });
 
   it("passes the detached reason to the transcript opener", () => {

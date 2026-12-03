@@ -524,7 +524,6 @@
     "tests/renderer/delegated-agents-archived.dom.test.tsx": 567,
     "tests/renderer/delegated-agents-lineage.dom.test.tsx": 915,
     "tests/renderer/delegated-agents-model.test.ts": 17,
-    "tests/renderer/delegated-completion-card.dom.test.tsx": 297,
     "tests/renderer/delegation-automatic-wakes-settings.dom.test.tsx": 391,
     "tests/renderer/delegation-panel.dom.test.tsx": 1069,
     "tests/renderer/desktop-tools-attachments.dom.test.ts": 17,

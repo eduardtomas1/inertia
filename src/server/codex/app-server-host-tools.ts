@@ -1,4 +1,5 @@
 import { strictCodexProviderIdentifier } from "./app-server-subagents";
+import { CODEX_DEFERRED_TOOL_NAMESPACE } from "./app-server-thread-tools";
 import { type JsonObject, type RpcId } from "./protocol";
 import {
   providerHostToolAccepted,
@@ -109,6 +110,8 @@ export class CodexHostToolRuntime {
       || !toolCallId
       || !tool
       || UNSAFE_HOST_TOOL_NAME_CHARACTERS.test(tool)
+      || (params.namespace !== undefined && params.namespace !== null
+        && params.namespace !== CODEX_DEFERRED_TOOL_NAMESPACE)
     ) {
       this.writeOrCancel({
         id,

@@ -291,11 +291,10 @@ test("a provider-native subagent is listed under its chat and opens read-only in
   const turn = page.locator("[data-turn-id]").filter({ has: page.getByText(PARENT_ANSWER, { exact: true }) }).last();
   const fold = turn.locator(".turn-fold-toggle");
   if (await fold.count() > 0 && await fold.getAttribute("aria-expanded") === "false") await fold.click();
-  const group = turn.getByRole("button", { name: "1 subagent, 1 done" });
-  await expect(group).toBeVisible();
-  if (await group.getAttribute("aria-expanded") === "false") await group.click();
-  const transcriptRow = turn.getByRole("button", { name: /^Open .* in side panel, Done$/u });
+  await expect(turn.getByRole("button", { name: /^1 subagent, /u })).toHaveCount(0);
+  const transcriptRow = turn.getByRole("button", { name: /^Open .* in side panel, Completed$/u });
   await expect(transcriptRow).toBeVisible();
+  await expect(transcriptRow.locator("xpath=..")).toHaveClass(/\bis-single\b/u);
   await capture(page, info, "native-agents-transcript-group", async () => {
     await expect(transcriptRow).toBeVisible();
   });

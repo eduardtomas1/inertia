@@ -26,7 +26,12 @@ import { delegatedDeliveryId } from "../persistence/queued-message-repository";
 import { MESSAGE_PROJECTION_COLUMNS } from "../persistence/stream-text-storage";
 import { neutralizeUntrustedAgentText } from "../runtime/untrusted-agent-text";
 import { DELEGATED_TASK_PROJECTION, DELEGATION_MAILBOX_PROJECTION } from "./delegation-projector";
-import { delegatedResultPreview, delegatedResultText } from "./delegation-text";
+import {
+  DELEGATED_FAILURE_REPORT_LABEL,
+  delegatedFailureText,
+  delegatedResultPreview,
+  delegatedResultText,
+} from "./delegation-text";
 import { commandFingerprint } from "./json";
 
 /** Live provider-managed agents in any of the given turns of a conversation. */
@@ -72,6 +77,8 @@ const TERMINAL = "('completed','failed','cancelled','interrupted')";
 const RESULT_CANDIDATES = 64;
 const NOT_ROLLED_BACK = `NOT EXISTS (SELECT 1 FROM orchestration_v2_entities AS rollback
   WHERE rollback.kind = 'rolled-back-turn' AND rollback.id = turn.id)`;
+const NOT_POST_PROCESSING_DIAGNOSTIC = `(CASE WHEN json_valid(activity.detail) THEN json_extract(activity.detail, '$.code') END)
+  IS NOT 'turn-post-processing-failed'`;
 const NOT_WATCHER_WAKE = "NOT EXISTS (SELECT 1 FROM watcher_wakes AS wake WHERE wake.watcher_turn_id = turn.id)";
 const BY_END = "ORDER BY turn.completed_at DESC, turn.requested_at DESC, turn.id DESC";
 const TURN_COLUMNS = "turn.id, turn.run_id, turn.conversation_id, turn.status, turn.terminal_reason, turn.terminal_assistant_message_id, turn.requested_at, turn.started_at, turn.executed_model";
@@ -248,7 +255,17 @@ export class DelegationReads {
     const failureKind = turn.status === "failed" ? (this.database.prepare("SELECT failure_kind FROM turn_failure_kinds WHERE turn_id = ?")
       .get(turn.id) as { failure_kind: string } | undefined)?.failure_kind ?? null : null;
     return { turnId: turn.id, runId: turn.run_id, status: turn.status as DelegatedTaskResultStatus,
-      messageId: turn.terminal_assistant_message_id, failureSummary: failureSummary(turn, failureKind) };
+      messageId: turn.terminal_assistant_message_id,
+      failureSummary: turn.status === "failed" ? withFailureKind(this.reportedFailure(turn), failureKind) ?? failureSummary(turn, failureKind) : null };
+  }
+
+  private reportedFailure(turn: DelegationTurnRow): string | null {
+    const activity = this.database.prepare(`SELECT activity.title, activity.detail FROM activities AS activity
+      WHERE activity.conversation_id = ? AND activity.turn_id = ? AND activity.kind = 'error'
+        AND ${NOT_POST_PROCESSING_DIAGNOSTIC}
+      ORDER BY activity.created_at DESC, activity.id DESC LIMIT 1`)
+      .get(turn.conversation_id, turn.id) as { title: string; detail: string | null } | undefined;
+    return activity ? delegatedFailureText(activity.title, activity.detail) : null;
   }
 
   outcome(task: DelegatedTask, evaluation?: DelegatedWorkEvaluation): DelegatedTaskOutcome | null {
@@ -336,7 +353,9 @@ export class DelegationReads {
       ? `Requested ${requestedModel}; the provider reported running ${executedModel}.`
       : null;
     const message = outcome.messageId ? this.messageContent(outcome.messageId) : null;
-    const text = [mismatch, outcome.status === "failed" ? outcome.failureSummary : null, message]
+    const failure = outcome.status === "failed" ? outcome.failureSummary?.trim() || null : null;
+    const report = failure && message?.trim() ? `${DELEGATED_FAILURE_REPORT_LABEL}\n\n${message}` : message;
+    const text = [mismatch, failure, report]
       .filter((part): part is string => Boolean(part?.trim())).join("\n\n");
     const bounded = delegatedResultText(text || null, outcome.status === "failed" ? null : this.providerStopReason(outcome.runId));
     return {
@@ -442,7 +461,7 @@ export class DelegationReads {
     const { status, workState, outcome } = this.derived(task);
     return { taskId: task.taskId, kind: task.kind, childConversationId: task.childConversationId,
       childTitle: this.title(task.childConversationId), title: task.title, role: task.role, route: task.route,
-      sourceTurnId: task.sourceTurnId, status, workState,
+      sourceTurnId: task.sourceTurnId, sourceActivityId: task.sourceActivityId ?? null, status, workState,
       completionWake: task.completionWake, wakeArmed: task.wakeArmed,
       delivery: { state: task.delivery.state, generation: task.delivery.generation },
       resultTurnId: outcome?.turnId ?? null,
@@ -474,6 +493,12 @@ export class DelegationReads {
       WHERE plan.conversation_id = ? AND plan.failed_turn_id = ? AND plan.state IN ('waiting','dispatching')`)
       .get(conversationId, latest.id) !== undefined;
   }
+}
+
+function withFailureKind(reported: string | null, failureKind: string | null): string | null {
+  if (!reported || !failureKind) return reported;
+  const suffix = `\n\nFailure kind: ${failureKind}.`;
+  return `${reported.slice(0, MAX_DELEGATED_FAILURE_SUMMARY_CHARS - suffix.length).replace(/[\uD800-\uDBFF]$/u, "")}${suffix}`;
 }
 
 function failureSummary(turn: DelegationTurnRow, failureKind: string | null): string | null {

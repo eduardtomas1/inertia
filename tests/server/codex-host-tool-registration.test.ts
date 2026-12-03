@@ -56,7 +56,8 @@ function sentPrompt(calls: Array<{ method: string; params: JsonObject }>): strin
 
 function dynamicToolNames(calls: Array<{ method: string; params: JsonObject }>): string[] {
   const started = calls.find(({ method }) => method === "thread/start");
-  return ((started?.params.dynamicTools ?? []) as Array<{ name: string }>).map(({ name }) => name);
+  return ((started?.params.dynamicTools ?? []) as Array<{ name: string; type?: string; tools?: Array<{ name: string }> }>)
+    .flatMap((tool) => tool.type === "namespace" ? (tool.tools ?? []).map(({ name }) => name) : [tool.name]);
 }
 
 function sessionBlock(bridge: ReturnType<typeof bridgeFor>): string {
@@ -355,7 +356,7 @@ describe("Codex host-tool registration", () => {
     expect(resumed?.params).not.toHaveProperty("dynamicTools");
   });
 
-  it("emits deferLoading on deferred tools only without adding type function, falls back to proxy, and omits subagent-withheld tools", async () => {
+  it("groups deferred tools in the inertia namespace in Codex's canonical format, falls back to proxy, and omits subagent-withheld tools", async () => {
     const registry = createInertiaHarnessCapabilities({
       orchestrationTools: AGENT_THREAD_TOOL_DEFINITIONS,
       browserEnabled: true,
@@ -368,14 +369,22 @@ describe("Codex host-tool registration", () => {
     const nativeHarness = turnHarness(undefined, annotateExposure(raw), { threadId: "thread-defer-native" });
     await nativeHarness.run();
     const nativeTools = nativeHarness.calls.find(({ method }) => method === "thread/start")?.params.dynamicTools as Array<Record<string, unknown>>;
-    expect(nativeTools.length).toBeGreaterThan(10);
-    for (const tool of nativeTools) {
-      expect(tool).not.toHaveProperty("type");
-      if (EAGER_TOOLS.has(String(tool.name))) {
-        expect(tool).not.toHaveProperty("deferLoading");
-      } else {
-        expect(tool.deferLoading).toBe(true);
-      }
+    const namespaces = nativeTools.filter(({ type }) => type === "namespace");
+    expect(namespaces).toHaveLength(1);
+    expect(namespaces[0]).toMatchObject({ name: "inertia", description: expect.any(String) });
+    const topLevel = nativeTools.filter(({ type }) => type !== "namespace");
+    expect(topLevel.length).toBeGreaterThan(0);
+    for (const tool of topLevel) {
+      expect(tool.type).toBe("function");
+      expect(EAGER_TOOLS.has(String(tool.name))).toBe(true);
+      expect(tool).not.toHaveProperty("deferLoading");
+    }
+    const deferred = namespaces[0]!.tools as Array<Record<string, unknown>>;
+    expect(deferred.length).toBeGreaterThan(10);
+    for (const tool of deferred) {
+      expect(tool.type).toBe("function");
+      expect(EAGER_TOOLS.has(String(tool.name))).toBe(false);
+      expect(tool.deferLoading).toBe(true);
     }
 
     const proxyHarness = turnHarness(undefined, withDeferredProxy(raw), { threadId: "thread-defer-proxy" });

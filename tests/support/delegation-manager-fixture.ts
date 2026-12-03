@@ -51,6 +51,7 @@ export interface DelegationManagerFixture {
 export interface CallOptions {
   decision?: AgentApprovalDecision | "timeout";
   toolCallId?: string;
+  providerItemId?: string;
   signal?: AbortSignal;
   approval?: ProviderHostToolCall["requestApproval"];
 }
@@ -114,8 +115,11 @@ function fakeTurns(store: RuntimeStore, database: Database.Database, onSettled: 
     onSettled(store.agentTurn(identity.turnId));
     return true;
   };
+  const toolActivities = new Map<string, string>();
   return {
-    active, starts, steers, stopped, begin,
+    active, starts, steers, stopped, begin, toolActivities,
+    providerItemActivityId: (conversationId: string, turnId: string, providerItemId: string) =>
+      toolActivities.get(`${conversationId}:${turnId}:${providerItemId}`) ?? null,
     acquireTurnAdmission: async (conversationId: string) => active.has(conversationId) ? null
       : { conversationId, token: Symbol("test-admission"), release: () => undefined },
     isActive: (conversationId: string) => active.has(conversationId),
@@ -212,6 +216,7 @@ export async function createDelegationManagerFixture(
     providerThreadId: "provider-thread",
     providerTurnId: "provider-turn",
     toolCallId: callOptions.toolCallId ?? `call-${++callSequence}`,
+    ...(callOptions.providerItemId ? { providerItemId: callOptions.providerItemId } : {}),
     tool,
     arguments: args,
     signal: callOptions.signal ?? new AbortController().signal,

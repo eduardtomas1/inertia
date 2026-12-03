@@ -419,11 +419,6 @@
   color: var(--status-failed);
 }
 
-.subagent-unlinked-rows {
-  max-width: var(--final-answer-max-width, 100%);
-  margin: 6px 0 0 max(0px, calc((100% - var(--final-answer-max-width, 100%)) / 2));
-}
-
 @container response-transcript (max-width: 440px) {
   .turn-activity-group-rows {
     margin-left: 7px;

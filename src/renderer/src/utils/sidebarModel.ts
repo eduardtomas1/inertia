@@ -6,7 +6,7 @@ import {
 } from "../../../shared/attention";
 import { EN_COLLATOR, compareIsoTextDesc as compareTextDesc } from "./fastCompare";
 
-export type SidebarThreadStatus = "working" | "approval" | "input" | "failed" | "limited" | "completed" | "idle";
+export type SidebarThreadStatus = "working" | "waiting" | "approval" | "input" | "failed" | "limited" | "completed" | "idle";
 type SidebarConversation = Conversation & {
   latestTurn?: Pick<ConversationLatestTurnSummary, "status" | "usageLimited"> | null;
 };
@@ -138,6 +138,7 @@ const statusPriority: Record<SidebarThreadStatus, number> = {
   approval: 0,
   input: 1,
   working: 2,
+  waiting: 2,
   failed: 3,
   limited: 3,
   completed: 4,

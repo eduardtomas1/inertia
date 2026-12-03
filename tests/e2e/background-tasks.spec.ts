@@ -620,7 +620,7 @@ test("shows each turn's agents as one group row whose agents open in the side pa
 
     await working.focus();
     await page.keyboard.press("Enter");
-    const explorerRow = page.getByRole("button", { name: "Open Explorer in side panel, Working" });
+    const explorerRow = page.getByRole("button", { name: "Open Explorer in side panel, Running" });
     await capture(page, info, "after-chat-subagent-group-expanded-dark");
     await explorerRow.focus();
     await page.keyboard.press("Enter");
@@ -681,7 +681,8 @@ test("shows each turn's agents as one group row whose agents open in the side pa
     await showChat(app, { conversationId: settledConversationId, title: "Settled usage audit" });
     await closeWorkspaceTools(page);
     const finished = page.getByRole("button", { name: "4 subagents, 3 done · 1 failed" });
-    await expect(page.locator(".subagent-group.is-idle")).toHaveCount(0);
+    await expect(page.locator(".subagent-group.is-idle")).toHaveCount(1);
+    await expect(finished).toHaveCSS("opacity", "0.55"); await finished.hover();
     await expect(finished).toHaveCSS("opacity", "1");
     expect(await finished.evaluate((element) => element.getBoundingClientRect().height)).toBe(workingHeight);
     await expectInStatusColumn(finished);
@@ -689,7 +690,8 @@ test("shows each turn's agents as one group row whose agents open in the side pa
     await finished.focus();
     await page.keyboard.press("Space");
     await expect(finished).toHaveAttribute("aria-expanded", "true");
-    await page.getByRole("button", { name: "Open Migration verifier in side panel, Failed" }).click();
+    const failedRow = page.getByRole("button", { name: "Open Migration verifier in side panel, Failed" });
+    await expect(failedRow.locator(".subagent-group-agent-detail[data-failed]")).toHaveText("The migration check stopped early."); await failedRow.click();
     await expect(tools.getByRole("tab", { name: "Migration verifier" })).toHaveAttribute("aria-selected", "true");
     await expect(agentPane.locator(".native-agent-answer[data-failed]")).toContainText("The migration check stopped early.");
     await expect(agentPane.locator(".native-agent-bar-status")).toHaveText("Failed");
@@ -740,7 +742,7 @@ test("keeps the whole chat's tasks in the panel when the transcript loads only i
     const group = page.getByRole("button", { name: "2 subagents, 2 done" });
     await expect(group).toBeInViewport({ ratio: 1 });
     await group.click();
-    await page.getByRole("button", { name: "Open Target writer in side panel, Done" }).click();
+    await page.getByRole("button", { name: "Open Target writer in side panel, Completed" }).click();
     await expect(page.getByRole("tab", { name: "Target writer" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("[data-native-agent-pane] .native-agent-answer")).toHaveText("Done.");
     await openBackgroundTasks(page);

@@ -6,10 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CursorSdkTransport } from "../../src/renderer/src/components/cursor-sdk/CursorSdkContext";
 import { useCursorSdkAccount } from "../../src/renderer/src/components/cursor-sdk/useCursorSdkAccount";
-import {
-  clearDelegatedCompletionCardState,
-  DelegatedCompletionCard,
-} from "../../src/renderer/src/components/orchestration/delegated-completion-card";
 import { DelegatedTasksManager } from "../../src/renderer/src/components/orchestration/delegation-panel";
 import type { DelegationCommandRunner } from "../../src/renderer/src/components/orchestration/delegation-model";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
@@ -25,7 +21,7 @@ import { ConversationPane } from "../../src/renderer/private-connect/src/workspa
 import { WorkspaceShell } from "../../src/renderer/private-connect/src/workspace/WorkspaceShell";
 import type { Detail, Shell } from "../../src/renderer/private-connect/src/types";
 import { RuntimeCommandError } from "../../src/renderer/src/utils/connectionMessages";
-import type { ChatMessage, ClientCommand, ServerEvent } from "../../src/shared/contracts";
+import type { ClientCommand, ServerEvent } from "../../src/shared/contracts";
 import { continuationIdentityForSelection, providerNativeModelSelection } from "../../src/shared/model-routing";
 import {
   OBSERVED_CHILD_READ_ONLY_REASON,
@@ -138,7 +134,6 @@ function observedReadResult(conversationId: string, turnId: string, children: Ob
 afterEach(() => {
   cleanup();
   clearObservedAgentsDetailsState();
-  clearDelegatedCompletionCardState();
   vi.restoreAllMocks();
 });
 
@@ -323,7 +318,7 @@ describe("orchestration UI fixes (Bugs #1-#10)", () => {
     expect(sendCommand.mock.calls.some(([cmd]) => cmd.type === "provider.cursor-sdk.login.cancel")).toBe(true);
   });
 
-  it("Bug #5: persists expanded state across remounts and fires scroll-anchor callbacks on ObservedAgentsDetails and DelegatedCompletionCard", async () => {
+  it("Bug #5: persists expanded state across remounts and fires scroll-anchor callbacks on ObservedAgentsDetails", async () => {
     const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => { cb(0); return 1; });
     const run = vi.fn<DelegationCommandRunner>().mockResolvedValue(observedReadResult(CONV_A, TURN_1, []));
     const onBefore = vi.fn();
@@ -351,34 +346,6 @@ describe("orchestration UI fixes (Bugs #1-#10)", () => {
     );
     expect(screen.getByRole("button", { name: "Hide agent details" })).toHaveAttribute("aria-expanded", "true");
 
-    cleanup();
-    const message: ChatMessage = {
-      id: "msg-completion-1",
-      conversationId: PARENT_ID,
-      turnId: TURN_1,
-      role: "user",
-      content: "Delegated task finished.",
-      attachments: [],
-      createdAt: "2026-10-31T10:00:00.000Z",
-      delegatedCompletion: { parentConversationId: PARENT_ID, generation: 1, taskIds: [taskId(1)] },
-    };
-    const cardView = render(
-      <DelegationSurfaceProvider conversationId={PARENT_ID} delegation={parentDelegation([finished(1, { title: "Audit parser" })])}
-        conversations={undefined} run={undefined} openConversation={undefined}>
-        <DelegatedCompletionCard message={message} turnId={TURN_1} />
-      </DelegationSurfaceProvider>,
-    );
-    await userEvent.setup().click(screen.getByRole("button", { name: /^Show results:/u }));
-    expect(screen.getByRole("button", { name: /^Hide results:/u })).toHaveAttribute("aria-expanded", "true");
-
-    cardView.unmount();
-    render(
-      <DelegationSurfaceProvider conversationId={PARENT_ID} delegation={parentDelegation([finished(1, { title: "Audit parser" })])}
-        conversations={undefined} run={undefined} openConversation={undefined}>
-        <DelegatedCompletionCard message={message} turnId={TURN_1} />
-      </DelegationSurfaceProvider>,
-    );
-    expect(screen.getByRole("button", { name: /^Hide results:/u })).toHaveAttribute("aria-expanded", "true");
     raf.mockRestore();
   });
 
@@ -570,39 +537,6 @@ describe("orchestration UI fixes (Bugs #1-#10)", () => {
     expect(merge1).toHaveTextContent("Merge findings up to here");
     expect(merge2).toHaveTextContent("Merge findings up to here");
 
-    const msg1: ChatMessage = {
-      id: "msg-1",
-      conversationId: PARENT_ID,
-      turnId: TURN_1,
-      role: "user",
-      content: 'Delegated task "Audit parser" finished',
-      attachments: [],
-      createdAt: "2026-10-31T10:00:00.000Z",
-      delegatedCompletion: { parentConversationId: PARENT_ID, generation: 1, taskIds: [taskId(1)] },
-    };
-    const msg2: ChatMessage = {
-      id: "msg-2",
-      conversationId: PARENT_ID,
-      turnId: TURN_2,
-      role: "user",
-      content: 'Delegated task "Write tests" failed',
-      attachments: [],
-      createdAt: "2026-10-31T10:05:00.000Z",
-      delegatedCompletion: { parentConversationId: PARENT_ID, generation: 2, taskIds: [taskId(2)] },
-    };
-    render(
-      <DelegationSurfaceProvider conversationId={PARENT_ID} delegation={parentDelegation([
-        finished(1, { title: "Audit parser" }),
-        finished(2, { title: "Write tests", status: "failed" }),
-      ])} conversations={undefined} run={undefined} openConversation={undefined}>
-        <DelegatedCompletionCard message={msg1} turnId={TURN_1} />
-        <DelegatedCompletionCard message={msg2} turnId={TURN_2} />
-      </DelegationSurfaceProvider>,
-    );
-    const show1 = screen.getByRole("button", { name: 'Show results: Delegated task "Audit parser" finished' });
-    const show2 = screen.getByRole("button", { name: 'Show results: Delegated task "Write tests" failed' });
-    expect(show1).toHaveTextContent("Show results");
-    expect(show2).toHaveTextContent("Show results");
   });
 
   it("Bug #10: Private Connect banners have proper ARIA roles and CSS meets focus, contrast, forced-colors, and reduced-motion rules", () => {
@@ -687,6 +621,5 @@ describe("orchestration UI fixes (Bugs #1-#10)", () => {
     );
     expect(delegationCss).toMatch(/\.delegation-task:focus-visible\s*\{[^}]*var\(--focus-ring\)/u);
     expect(delegationCss).toMatch(/@media\s*\(forced-colors:\s*active\)\s*\{\s*\.delegation-chip::before\s*\{[^}]*CanvasText/u);
-    expect(delegationCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[^}]*\.delegated-completion-toggle svg[^}]*transition:\s*none/su);
   });
 });

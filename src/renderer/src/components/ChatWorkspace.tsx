@@ -118,6 +118,7 @@ import "./ChatWorkspace.css";
 const ProviderMaintenanceNotice = lazy(async () => ({
   default: (await import("./ProviderMaintenanceNotice")).ProviderMaintenanceNotice,
 }));
+const SubagentNowLines = lazy(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
 const EMPTY_CONTEXT_PACKETS: readonly ConversationContextPacketSummary[] = [];
@@ -1139,6 +1140,7 @@ export function ChatWorkspace({
               onOpenSurface={onOpenSurface}
             /> : <LoadingMark label="Loading conversation" />}
           </Suspense>
+          {delegation?.asParent?.tasks.some(({ status }) => status === "running") && <Suspense fallback={null}><SubagentNowLines parentWorking={conversation.status === "running"} parentAwaitingUser={conversation.status === "needs-input"} /></Suspense>}
         </div>
       </div>
 

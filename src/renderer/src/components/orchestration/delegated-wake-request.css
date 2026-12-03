@@ -1,0 +1,7 @@
+.delegated-wake-sender {
+  margin: 0 4px 4px 0;
+  color: color-mix(in srgb, var(--text-muted) 70%, transparent);
+  font-size: calc(var(--text-xs) - 1px);
+  line-height: var(--leading-chrome);
+  text-align: end;
+}

@@ -247,6 +247,7 @@
 }
 
 .activity-thread.status-working .activity-thread-status-label { color: var(--status-working); }
+.activity-thread.status-waiting .activity-thread-status-label { color: var(--text-muted); }
 .activity-thread.status-approval .activity-thread-status-label { color: var(--status-approval); }
 .activity-thread.status-input .activity-thread-status-label { color: var(--status-input); }
 .activity-thread.status-failed .activity-thread-status-label { color: var(--status-failed); }

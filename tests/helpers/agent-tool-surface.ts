@@ -507,7 +507,8 @@ export async function codexAdvertisedSurface(bridge: ProviderHostToolBridge): Pr
   });
   const started = calls.find(({ method }) => method === "thread/start");
   return {
-    tools: started!.params.dynamicTools as unknown as AdvertisedSurface["tools"],
+    tools: (started!.params.dynamicTools as unknown as Array<Record<string, unknown>>).flatMap((tool) =>
+      tool.type === "namespace" ? tool.tools as Array<Record<string, unknown>> : [tool]) as unknown as AdvertisedSurface["tools"],
     instructions: null,
   };
 }

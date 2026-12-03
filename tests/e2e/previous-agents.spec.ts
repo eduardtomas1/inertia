@@ -282,6 +282,18 @@ test("a delegated child stays out of the sidebar and opens beside its parent wit
   await delegate(page, "a");
   await expect(sidebar(page).getByText(TITLE, { exact: true })).toBeVisible();
   await expect(sidebar(page).getByText(TASKS.a.title, { exact: true })).toHaveCount(0);
+  const chat = page.locator(".workspace-chat-column").first();
+  const nowLine = chat.locator('[data-subagent-now-line="work"]');
+  const subagentBadge = parentRow(page).getByRole("img", { name: "1 subagent running" });
+  await expect(nowLine).toContainText(`Waiting · ${TASKS.a.title}`);
+  await expect(nowLine.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
+  await expect(chat.getByRole("button", { name: `Open agent for ${TASKS.a.title}, Running`, exact: true })).toBeVisible();
+  await expect(chat.getByRole("button", { name: /^1 subagent, /u })).toHaveCount(0);
+  await expect(subagentBadge).toHaveText("1");
+  await capture(page, info, "previous-agents-running-now-line", async () => {
+    await expect(nowLine).toContainText(`Waiting · ${TASKS.a.title}`);
+    await expect(subagentBadge).toBeVisible();
+  });
 
   await openChildFromCard(page, "a");
   await expect(agentTab(page, "a")).toHaveAccessibleName(`${TASKS.a.title}, running`);
@@ -296,6 +308,17 @@ test("a delegated child stays out of the sidebar and opens beside its parent wit
   await openGate("child-a");
   await expect(agentPane(page, "a").getByText(TASKS.a.result, { exact: true })).toBeVisible();
   await expect(agentTab(page, "a")).toHaveAccessibleName(TASKS.a.title);
+  const wake = chat.getByRole("article", { name: "Sent by Inertia", exact: true });
+  await expect(wake).toHaveCount(1);
+  await expect(wake).toContainText(TASKS.a.result);
+  await expect(chat.locator(".delegated-wake-sender")).toHaveText(["Sent by Inertia"]);
+  await expect(chat.getByText(WAKE_ANSWER, { exact: true })).toBeVisible();
+  await expect(nowLine).toHaveCount(0);
+  await expect(subagentBadge).toHaveCount(0);
+  await capture(page, info, "previous-agents-wake-sent-by-inertia", async () => {
+    await wake.scrollIntoViewIfNeeded();
+    await expect(wake).toBeVisible();
+  });
 
   const childComposer = agentPane(page, "a").getByRole("textbox", { name: "Message" });
   await childComposer.fill(CHILD_FOLLOW_UP);

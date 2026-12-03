@@ -500,6 +500,7 @@ export class AgentThreadMutationGate {
           operationId,
           signal,
           input,
+          call.providerItemId ?? call.toolCallId,
         ));
     if (!created.success) return created;
     const { taskId } = JSON.parse(created.text) as { taskId: string };

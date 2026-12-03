@@ -14,6 +14,7 @@ import { injectCodexHistory } from "./app-server-history-injection";
 import { CodexErrorResponse, isCodexActiveWriterError } from "./app-server-request-errors";
 import {
   codexResumedThreadWithheldInstructions,
+  codexDynamicToolSpecs,
   codexThreadStartTools,
   recordCodexThreadRegistration,
 } from "./app-server-thread-tools";
@@ -254,12 +255,7 @@ export async function openCodexTurn({
       ...threadConfig,
       ...(options.hostTools
         ? {
-            dynamicTools: codexThreadStartTools(options.hostTools).map((definition) => ({
-              name: definition.name,
-              description: definition.description,
-              inputSchema: definition.inputSchema,
-              ...(definition.exposure === "deferred" ? { deferLoading: true } : {}),
-            })),
+            dynamicTools: codexDynamicToolSpecs(codexThreadStartTools(options.hostTools)),
           }
         : {}),
     });

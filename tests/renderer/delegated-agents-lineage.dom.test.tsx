@@ -166,7 +166,16 @@ describe("delegated agent rows", () => {
     expect(screen.getByRole("button", { name: "Show 7 more" })).toBeInTheDocument();
   });
 
-  it("puts running and waiting agents in an expanded group under a running heading and ticks them", () => {
+  it("keeps waiting agents listed under a plain Lineage heading when none is running", () => {
+    lineage([
+      parentShell,
+      child(3, { latestTurn: turn("running", minutesAgo(1)), pendingInput: true }),
+    ]);
+    const section = screen.getByRole("region", { name: "Lineage" });
+    expect(rowTitles(within(section).getByRole("list", { name: "Active agents" }))).toEqual(["Agent 3"]);
+  });
+
+  it("puts running and waiting agents in an expanded group, counts only the running ones in the heading and ticks them", () => {
     lineage([
       parentShell,
       child(1),
@@ -174,7 +183,7 @@ describe("delegated agent rows", () => {
       child(3, { latestTurn: turn("running", minutesAgo(1)), pendingInput: true }),
       child(4, { latestTurn: turn("running", minutesAgo(1)), pendingApproval: true }),
     ]);
-    const section = screen.getByRole("region", { name: "Lineage · 3 running" });
+    const section = screen.getByRole("region", { name: "Lineage · 1 running" });
     const active = within(section).getByRole("list", { name: "Active agents" });
     expect(rowTitles(active)).toEqual(["Agent 4", "Agent 3", "Agent 2"]);
     const approval = within(active).getByText("Agent 4").closest("button")!;

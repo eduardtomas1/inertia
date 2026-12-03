@@ -58,7 +58,7 @@ export function isQuietSettledTurn(
     && shouldFoldSettledTurn(turn)
     && !needsStaticFoldRow(turn, foldVisible)
     && turn.importantActivities.length === 0
-    && turn.followUpMessages.length === 0
+    && turn.followUpMessages.every(({ delegatedCompletion }) => Boolean(delegatedCompletion))
     && turn.systemMessages.length === 0
     && (turn.sentMessages?.length ?? 0) === 0;
 }

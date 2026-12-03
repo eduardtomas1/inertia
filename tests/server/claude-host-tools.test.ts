@@ -134,6 +134,37 @@ describe("Claude in-process Inertia chat tools", () => {
     await client.close().catch(() => undefined);
   });
 
+  it("passes Claude Code's tool-use id for the call to the bridge as its provider item id", async () => {
+    const calls: Array<{ toolCallId: string; providerItemId?: string }> = [];
+    const bridge = hostBridge();
+    bridge.invoke = async (call) => {
+      calls.push({ toolCallId: call.toolCallId, ...(call.providerItemId ? { providerItemId: call.providerItemId } : {}) });
+      return { success: true, text: "{}" };
+    };
+    const runtime = new ProviderHostToolRuntime({
+      bridge,
+      conversationId: "claude-parent",
+      turnId: "claude-turn",
+      cwd: "/project",
+      onApproval: () => undefined,
+      onApprovalResolved: () => undefined,
+    });
+    const tools = createClaudeHostTools(runtime);
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "inertia-tool-use-id-test", version: "1.0.0" });
+    await tools.config.instance.connect(serverTransport);
+    await client.connect(clientTransport);
+    await client.callTool({ name: "inertia_create_conversation", arguments: { title: "Linked" },
+      _meta: { "claudecode/toolUseId": "toolu_01Linked" } });
+    await client.callTool({ name: "inertia_create_conversation", arguments: { title: "Unlinked" } });
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({ providerItemId: "toolu_01Linked" });
+    expect(calls[0]!.toolCallId).toMatch(/^claude-mcp:/u);
+    expect(calls[1]!.providerItemId).toBeUndefined();
+    await tools.close();
+    await client.close().catch(() => undefined);
+  });
+
   it("executes a real SDK MCP call with one host-owned approval and closes exactly", async () => {
     const approvals: AgentApprovalRequest[] = [];
     const resolved: Array<[string, string]> = [];

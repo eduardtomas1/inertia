@@ -163,7 +163,7 @@ describe("delegated task core", () => {
       fixture.delegation.finalizeIfReady(task.taskId);
       const read = fixture.delegation.read(task.taskId)!;
       expect(read.task.result).toMatchObject({ status: "failed", turnId: finished.id });
-      expect(read.result!.text).toContain("The delegated turn failed");
+      expect(read.result!.text).toBe("Codex could not complete the request.");
     } finally { fixture.close(); }
   });
 
@@ -329,7 +329,7 @@ describe("delegated task core", () => {
       const read = fixture.delegation.read(task.taskId)!;
       expect(read).toMatchObject({ status: "failed", task: { status: "running", result: null },
         result: { turnId: childTurn.id, status: "failed" }, latest: null });
-      expect(read.result!.text).toContain("The delegated turn failed");
+      expect(read.result!.text).toBe("Codex could not complete the request.");
       const view = delegatedTaskView(fixture.delegation, noInteractions(), task.taskId);
       expect(view).toMatchObject({ status: "failed", workState: "result_available", result: { turnId: childTurn.id } });
       expect(view.next).toBeUndefined();
@@ -337,7 +337,7 @@ describe("delegated task core", () => {
         .asParent!.tasks[0]!;
       expect(summary).toMatchObject({ status: "failed", workState: "result_available", resultTurnId: childTurn.id,
         finishedAt: null });
-      expect(summary.resultPreview).toContain("The delegated turn failed");
+      expect(summary.resultPreview).toBe("Codex could not complete the request.");
       expect(conversationDelegationSchema.parse(fixture.runtime.store.conversationDetail(childId)!.delegation).asChild)
         .toMatchObject({ status: "failed", workState: "result_available" });
 

@@ -642,6 +642,7 @@ export interface ProviderHostToolCall {
   providerThreadId: string;
   providerTurnId: string;
   toolCallId: string;
+  providerItemId?: string;
   tool: string;
   arguments: unknown;
   signal: AbortSignal;

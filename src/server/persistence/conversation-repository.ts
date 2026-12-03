@@ -22,6 +22,7 @@ import { cachedStatement } from "./statement-cache";
 import { WorkspacePathAuthority } from "../workspace-path-authority";
 import { QUICK_TITLE_SCANNED_CHARS, quickConversationTitle } from "../runtime/conversation-title";
 import { assertNativeControlIdle } from "../orchestration-v2/native-control-fence";
+import { purgeOrchestrationThread } from "../orchestration-v2/thread-retention";
 
 type ConversationPersistenceContext = Pick<
   PersistenceContext,
@@ -403,7 +404,7 @@ export class ConversationRepository {
           "DELETE FROM scheduled_tasks WHERE bound_conversation_id = ?",
         ).run(conversationId);
       }
-      cachedStatement(this.context.database, "DELETE FROM orchestration_v2_receipts WHERE thread_id = ?").run(conversationId);
+      purgeOrchestrationThread(this.context.database, conversationId);
       cachedStatement(this.context.database, "DELETE FROM html_renders WHERE conversation_id = ?").run(conversationId);
       cachedStatement(this.context.database, "DELETE FROM conversations WHERE id = ?").run(conversationId);
     })();

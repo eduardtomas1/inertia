@@ -74,42 +74,6 @@
 .delegation-wake-toggle > input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
 .delegation-wake-toggle:has(input:disabled) { cursor: default; opacity: var(--disabled-opacity); }
 .delegation-notice { margin: 4px 0 0; color: var(--warning); font-size: var(--text-xs); }
-.delegated-completion-card {
-  display: grid;
-  width: min(100%, var(--transcript-max-width));
-  gap: 4px;
-  margin: 0 0 var(--settled-layer-spacing);
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  line-height: var(--leading-chrome);
-}
-.delegated-completion-card.is-follow-up { margin: 8px 0; }
-.delegated-completion-row { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; }
-.delegated-completion-row > strong { color: var(--text); font-weight: 500; }
-.delegated-completion-labels { flex: 1 1 12ch; min-width: 0; overflow: hidden; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; }
-.delegated-completion-toggle {
-  display: inline-flex;
-  min-height: 24px;
-  align-items: center;
-  gap: 4px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: var(--radius-xs);
-  color: var(--text-muted);
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-.delegated-completion-toggle:hover { color: var(--text); background: var(--fill); }
-.delegated-completion-toggle svg { transition: transform var(--dur-fast) var(--ease); }
-@media (prefers-reduced-motion: reduce) {
-  .delegated-completion-toggle svg { transition: none; }
-}
-.delegated-completion-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.delegated-completion-tasks { display: grid; gap: 6px; margin: 4px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--fill); list-style: none; }
-.delegated-completion-tasks p { margin: 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
-.delegated-completion-task-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.delegated-completion-task-heading > strong { color: var(--text); font-weight: 500; }
 .observed-child-view {
   display: grid;
   gap: 10px;

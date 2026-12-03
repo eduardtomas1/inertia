@@ -228,17 +228,22 @@ function navigation(): Locator {
   return app.page.getByRole("complementary", { name: "Project navigation", exact: true });
 }
 
-async function expandedSubagentGroup(name: string): Promise<Locator> {
-  const group = app.page.locator(".workspace-chat-column").first().getByRole("button", { name, exact: true });
-  if (await group.count() === 0) {
+async function subagentRow(name: string): Promise<Locator> {
+  const row = app.page.locator(".workspace-chat-column").first().getByRole("button", { name, exact: true });
+  if (await row.count() === 0) {
     const turn = app.page.locator("[data-turn-id]").filter({ has: app.page.getByText("Delegated audit changelog.", { exact: true }) }).last();
     const fold = turn.locator(".turn-fold-toggle");
     if (await fold.count() > 0 && await fold.getAttribute("aria-expanded") === "false") await fold.click();
   }
-  await expect(group).toBeVisible();
-  if (await group.getAttribute("aria-expanded") !== "true") await group.click();
-  await expect(group).toHaveAttribute("aria-expanded", "true");
-  return group;
+  await expect(row).toBeVisible();
+  await expect(row.locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' subagent-group ')][1]"))
+    .toHaveClass(/\bis-single\b/u);
+  await expect(app.page.locator(".workspace-chat-column").first().getByRole("button", { name: /^1 subagent, /u })).toHaveCount(0);
+  return row;
+}
+
+function runningNowLine(): Locator {
+  return app.page.locator(".workspace-chat-column").first().locator('[data-subagent-now-line="work"]');
 }
 
 function queue(): Locator {
@@ -246,7 +251,7 @@ function queue(): Locator {
 }
 
 function completionCards(): Locator {
-  return app.page.getByRole("article", { name: /^Delegated results: / });
+  return app.page.getByRole("article", { name: "Sent by Inertia", exact: true });
 }
 
 async function sendPrompt(text: string): Promise<void> {
@@ -287,10 +292,7 @@ test("delegates a task, pins its result first in the queue and continues the par
   await expect(await taskRow(TASKS.a.title)).toContainText("Working");
   await expect(await taskRow(TASKS.a.title)).toContainText("Will continue this chat");
   await expect(navigation().getByText(TASKS.a.title, { exact: true })).toHaveCount(0);
-  await expandedSubagentGroup("1 subagent, 1 working");
-  const runningRow = page.locator(".workspace-chat-column").first()
-    .getByRole("button", { name: `Open agent for ${TASKS.a.title}, Working`, exact: true });
-  await expect(runningRow).toBeVisible();
+  const runningRow = await subagentRow(`Open agent for ${TASKS.a.title}, Running`);
   await capture(info, "delegation-subagent-group-running", async () => {
     await runningRow.scrollIntoViewIfNeeded();
     await expect(runningRow).toBeVisible();
@@ -323,21 +325,20 @@ test("delegates a task, pins its result first in the queue and continues the par
   await expect(card).toContainText(`Delegated task "${TASKS.a.title}" finished`);
   expect(wakes()).toEqual([`Delegated task "${TASKS.a.title}" finished`]);
   await expect(await taskRow(TASKS.a.title)).toContainText("Delivered");
-  await card.getByRole("button", { name: "Show results" }).click();
-  await expect(card.getByRole("list", { name: "Delivered delegated tasks" })).toContainText(TASKS.a.result);
-  await capture(info, "delegation-completion-card", async () => {
+  await expect(card).toContainText(TASKS.a.result);
+  await expect(page.locator(".delegated-wake-sender")).toHaveText(["Sent by Inertia"]);
+  await expect(card.getByRole("button", { name: /Show results/u })).toHaveCount(0);
+  await expect(runningNowLine()).toHaveCount(0);
+  await capture(info, "delegation-wake-sent-by-inertia", async () => {
     await card.scrollIntoViewIfNeeded();
-    await expect(card.getByRole("list", { name: "Delivered delegated tasks" })).toContainText(TASKS.a.result);
+    await expect(card).toContainText(TASKS.a.result);
   });
   await page.waitForTimeout(1_500);
   expect(wakes()).toHaveLength(1);
   await expect(completionCards()).toHaveCount(1);
 
   await expect(navigation().getByText(TASKS.a.title, { exact: true })).toHaveCount(0);
-  await expandedSubagentGroup("1 subagent, 1 done");
-  const doneRow = page.locator(".workspace-chat-column").first()
-    .getByRole("button", { name: `Open agent for ${TASKS.a.title}, Done`, exact: true });
-  await expect(doneRow).toBeVisible();
+  const doneRow = await subagentRow(`Open agent for ${TASKS.a.title}, Completed`);
   await capture(info, "delegation-subagent-group-done", async () => {
     await doneRow.scrollIntoViewIfNeeded();
     await expect(doneRow).toBeVisible();

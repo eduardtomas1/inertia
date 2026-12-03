@@ -171,13 +171,12 @@ describe("delegated task rows in a whole turn", () => {
       isLive: status === "running",
     });
     renderTurn(owner, [legacy], [agentRow(owner)]);
-    expect(document.querySelector(".subagent-unlinked-rows")).toBeNull();
     expect(document.querySelector('[data-subagent-trace="trace-legacy"]')).toBeNull();
     expect(screen.queryByText("Audit the tokenizer")).toBeNull();
     expect(screen.getAllByText("Agent").length).toBeGreaterThan(0);
   });
 
-  it("shows a Codex child agent, which has no tool row, as one compact row", () => {
+  it("shows a Codex child agent, which has no tool row, once, as its card", () => {
     const owner = turn("codex");
     const child = taskTrace({
       id: "trace-codex",
@@ -191,9 +190,8 @@ describe("delegated task rows in a whole turn", () => {
       status: "completed",
     });
     renderTurn(owner, [child], []);
-    const rows = document.querySelectorAll('[data-subagent-trace="trace-codex"]');
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.closest(".subagent-unlinked-rows")).not.toBeNull();
+    expect(document.querySelectorAll('[data-subagent-trace="trace-codex"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-subagent-member="trace:trace-codex"]')).toHaveLength(1);
   });
 });
 
@@ -217,7 +215,6 @@ describe("called custom agents in a whole turn", () => {
     renderTurn(owner, [called], activityId ? [agentRow(owner)] : [], [reviewer]);
     expect(screen.getAllByRole("region", { name: "Called agent Code reviewer" })).toHaveLength(1);
     expect(document.querySelector('[data-subagent-trace="trace-called"]')).toBeNull();
-    expect(document.querySelector(".subagent-unlinked-rows")).toBeNull();
     expect(document.querySelector(".agent-activity")).toBeNull();
   });
 });
@@ -290,6 +287,12 @@ describe("delegated tasks in the transcript's order", () => {
   const follows = (first: Element, second: Element): boolean =>
     Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
   const group = (name: string): Element => screen.getByRole("button", { name }).closest(".subagent-group")!;
+  const single = (id: string, state: "live" | "settled"): Element => {
+    const placed = document.querySelector(`[data-subagent-member="trace:${id}"]`)!.closest(".subagent-group.is-single")!;
+    expect(placed).toHaveAttribute("data-subagent-group", state);
+    expect(screen.queryByRole("button", { name: /^1 subagent, /u })).toBeNull();
+    return placed;
+  };
   function expectBetweenProse(element: Element): void {
     expect(follows(screen.getByText("Splitting the review across helpers."), element)).toBe(true);
     expect(follows(element, screen.getByText("Meanwhile I am reading the tests."))).toBe(true);
@@ -298,8 +301,8 @@ describe("delegated tasks in the transcript's order", () => {
   it("shows a running child agent where it started, between the prose around it, not at the bottom", () => {
     const owner = turn("codex", "running");
     renderTurn(owner, [codexChild(owner, "child", 8)], [], [], commentary(owner));
-    expectBetweenProse(group("1 subagent, 1 working"));
-    expectBetweenProse(document.querySelector('[data-subagent-trace="child"]')!);
+    expectBetweenProse(single("child", "live"));
+    expect(document.querySelector('[data-subagent-trace="child"]')).toBeNull();
   });
 
   it("keeps a child agent where it started once it finishes and after the chat reloads", () => {
@@ -308,17 +311,17 @@ describe("delegated tasks in the transcript's order", () => {
     const view = renderTurn(owner, [running], [], [], commentary(owner));
     const finished = { ...running, status: "completed" as const, isLive: false, sequence: 2, updatedAt: at(40) };
     view.rerender(timeline(owner, [finished], [], [], commentary(owner)));
-    expectBetweenProse(group("1 subagent, 1 done"));
+    expectBetweenProse(single("child", "settled"));
     view.unmount();
 
     const settled = turn("codex", "completed");
     renderTurn(settled, [{ ...finished, turnId: settled.id, runId: settled.runId }], [], [], commentary(settled));
-    const placed = group("1 subagent, 1 done");
+    const placed = single("child", "settled");
     expect(placed.closest(".turn-fold-body")).not.toBeNull();
     expectBetweenProse(placed);
   });
 
-  it("draws a Claude agent's group right after the tool call that started it", () => {
+  it("draws a Claude agent's card in place of the tool call that started it", () => {
     const owner = turn("claude", "running");
     const linked = taskTrace({
       id: "trace-linked",
@@ -330,11 +333,8 @@ describe("delegated tasks in the transcript's order", () => {
       createdAt: at(6),
     });
     renderTurn(owner, [linked], [agentRow(owner)], [], commentary(owner));
-    const row = document.querySelector('[data-subagent-trace="trace-linked"]')!;
-    const placed = group("1 subagent, 1 working");
-    expectBetweenProse(row);
-    expect(follows(row, placed)).toBe(true);
-    expectBetweenProse(placed);
+    expect(document.querySelector('[data-subagent-trace="trace-linked"]')).toBeNull();
+    expectBetweenProse(single("trace-linked", "live"));
   });
 
   it("leaves the live work group before a just-started agent open, as the newest work", () => {
@@ -344,7 +344,7 @@ describe("delegated tasks in the transcript's order", () => {
     });
     renderTurn(owner, [codexChild(owner, "child", 12)], [command("lint", 10), command("test", 11)], [], [commentary(owner)[0]!]);
     const work = document.querySelector("[data-activity-group]")!;
-    expect(follows(work, group("1 subagent, 1 working"))).toBe(true);
+    expect(follows(work, single("child", "live"))).toBe(true);
     expect(work).toHaveAttribute("data-activity-group-state", "live");
   });
 
@@ -358,10 +358,10 @@ describe("delegated tasks in the transcript's order", () => {
     ], [], [], commentary(owner));
     expect(document.querySelectorAll(".subagent-group")).toHaveLength(2);
     expectBetweenProse(group("3 subagents, 3 working"));
-    const later = group("1 subagent, 1 working");
+    const later = single("later", "live");
     expect(follows(screen.getByText("Meanwhile I am reading the tests."), later)).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "3 subagents, 3 working" }));
     expect(screen.getByRole("button", { name: "3 subagents, 3 working" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: "1 subagent, 1 working" })).toHaveAttribute("aria-expanded", "false");
+    expect(later.querySelector("[aria-expanded]")).toBeNull();
   });
 });

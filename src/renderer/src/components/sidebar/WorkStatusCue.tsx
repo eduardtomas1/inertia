@@ -3,6 +3,7 @@ import {
   CircleCheck,
   CircleX,
   Clock,
+  Hourglass,
   MessageCircleQuestion,
   ShieldAlert,
   type LucideIcon,
@@ -33,6 +34,7 @@ const SETTLED_CUE_ICONS: Record<SettledCueStatus, LucideIcon> = {
   failed: CircleX,
   limited: Clock,
   completed: CircleCheck,
+  waiting: Hourglass,
 };
 
 /** The label shows whole minutes, so a coarse refresh keeps it current. */

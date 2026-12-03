@@ -54,7 +54,7 @@ import {
 } from "./turn-controller-support";
 import { compactionSessionInstruction, prepareTurnRequest, type PreparedTurnRequest } from "./turn-request-preparation";
 import { TurnStreamProjection } from "./turn-stream-projection";
-import { TurnActivityProjection } from "./turn-activity-projection";
+import { linkedProviderActivity, TurnActivityProjection } from "./turn-activity-projection";
 import { TurnInteractionCoordinator } from "./turn-interaction-coordinator";
 import { TurnSettlementCoordinator } from "./turn-settlement-coordinator";
 import { trackTurnSettlementTask } from "./turn-settlement-tasks";
@@ -929,6 +929,11 @@ export class TurnController {
 
   activeIdentity(conversationId: string): TurnOwnerIdentity | null {
     return activeTurnIdentity(this.activeByConversation.get(conversationId));
+  }
+
+  providerItemActivityId(conversationId: string, turnId: string, providerItemId: string): string | null {
+    const active = this.activeByConversation.get(conversationId);
+    return active?.turn.id === turnId ? linkedProviderActivity(active, providerItemId) : null;
   }
 
   cancelOwned(conversationId: string, owner: TurnOwnerIdentity): boolean {

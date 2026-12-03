@@ -28,7 +28,6 @@ import {
 } from "lucide-react";
 import "./ActivityGroup.css";
 import { PlanDetail } from "./PlanDetail";
-import { DelegatedCompletionCard } from "../orchestration/delegated-completion-card";
 import { markTestStreamingStage } from "../../utils/testStreamingTrace";
 import { useDocumentVisibility } from "../../hooks/useDocumentPresence";
 import { usePhaseLockedAnimations } from "../../hooks/usePhaseLockedAnimations";
@@ -92,7 +91,7 @@ import { HtmlRenderFrame } from "./html-render";
 import { SubagentCallBlock } from "./SubagentCallBlock";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { SentMessageRow } from "./SentMessageRow";
-import { NO_DELEGATED_WORK, withDelegatedWork, type DelegatedWork } from "../../utils/response-timeline/subagentGroups";
+import { NO_DELEGATED_WORK, runningSubagentsAtTail, withDelegatedWork, type DelegatedWork } from "../../utils/response-timeline/subagentGroups";
 import { StreamingMarkdownText } from "./StreamingMarkdownText";
 import { SubagentActivityRow } from "./SubagentActivityRow";
 import { SubagentGroupBlock } from "./SubagentGroup";
@@ -436,7 +435,6 @@ export function FollowUpRow({
   entry: Extract<TurnExecutionStreamEntry, { kind: "follow-up" }>;
 }): React.JSX.Element {
   const taskCreator = useTaskCreator();
-  if (entry.message.delegatedCompletion) return <DelegatedCompletionCard message={entry.message} followUp />;
   return (
     <article
       className="turn-follow-up-row"
@@ -662,6 +660,8 @@ function ExecutionStream({
 }): React.JSX.Element | null {
   if (entries.length === 0) return null;
   const lastIndex = entries.reduce((last, entry, index) => entry.kind === "subagent-group" ? last : index, -1);
+  const waitingOn = live ? runningSubagentsAtTail(entries) : 0;
+  const tailGroup = waitingOn > 0 ? entries.reduce((last, entry, index) => entry.kind === "subagent-group" ? index : last, -1) : -1;
   const markdown: MarkdownRoutingProps = { projectRoot, projectBaseRoot, projectId, conversationId, defaultCodeWrap, onOpenProjectFile, onPreviewMedia };
   return (
     <div className="turn-execution-stream" role="list" aria-label={label}>
@@ -687,7 +687,7 @@ function ExecutionStream({
             <div role="listitem" key={entry.id}>
               {entry.kind === "subagent-call"
                 ? <SubagentCallBlock entry={entry} onBeforeToggle={onBeforeToggle} onAfterToggle={onAfterToggle} />
-                : <SubagentGroupBlock entry={entry} onBeforeToggle={onBeforeToggle} onAfterToggle={onAfterToggle} />}
+                : <SubagentGroupBlock entry={entry} waitingOn={index === tailGroup ? waitingOn : 0} onBeforeToggle={onBeforeToggle} onAfterToggle={onAfterToggle} />}
             </div>
           );
         }

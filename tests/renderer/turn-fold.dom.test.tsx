@@ -28,6 +28,10 @@ function at(seconds: number): string {
   return `2030-05-01T10:${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}.000Z`;
 }
 
+function twin(trace: SubagentTrace): SubagentTrace[] {
+  return [trace, { ...trace, id: `${trace.id}-twin`, providerName: "Twin" }];
+}
+
 function cssBlock(selector: string): string {
   const start = css.indexOf(`${selector} {`);
   expect(start, `${selector} should exist`).toBeGreaterThanOrEqual(0);
@@ -291,30 +295,30 @@ describe("finished-turn fold", () => {
 
   it("keeps a live or failed subagent in view while the rest of the work folds", () => {
     const view = render(<ResponseTimeline {...props([working], {
-      subagents: [{ id: "trace-live", turnId: working.id, isLive: true, status: "running" } as SubagentTrace],
+      subagents: twin({ id: "trace-live", turnId: working.id, isLive: true, status: "running" } as SubagentTrace),
     })} />);
 
     expect(foldToggle(working.id)).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("button", { name: "1 subagent, 1 working" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "2 subagents, 2 working" })).toBeVisible();
     expect(document.querySelector(".turn-fold-body .subagent-group")).toBeNull();
 
     view.rerender(<ResponseTimeline {...props([working], {
-      subagents: [{ id: "trace-failed", turnId: working.id, isLive: false, status: "failed" } as SubagentTrace],
+      subagents: twin({ id: "trace-failed", turnId: working.id, isLive: false, status: "failed" } as SubagentTrace),
     })} />);
     expect(foldToggle(working.id)).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("button", { name: "1 subagent, 1 failed" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "2 subagents, 2 failed" })).toBeVisible();
     expect(document.querySelector(".turn-fold-body .subagent-group")).toBeNull();
   });
 
   it("moves a settled subagent group into the fold body, where the agent started in the turn's work", async () => {
     const user = userEvent.setup();
     const trace = { id: "trace-done", turnId: working.id, isLive: false, status: "completed", createdAt: at(7), updatedAt: at(40) } as SubagentTrace;
-    render(<ResponseTimeline {...props([working], { subagents: [trace] })} />);
+    render(<ResponseTimeline {...props([working], { subagents: twin(trace) })} />);
 
     expect(document.querySelector(".subagent-group")).toBeNull();
     await user.click(foldToggle(working.id));
     const body = document.getElementById(foldToggle(working.id).getAttribute("aria-controls")!)!;
-    const group = within(body).getByRole("button", { name: "1 subagent, 1 done" });
+    const group = within(body).getByRole("button", { name: "2 subagents, 2 done" });
     expect(document.querySelectorAll(".subagent-group")).toHaveLength(1);
     const before = within(body).getByText("Reading the parser before editing it.");
     const after = body.querySelector("[data-activity-group]")!;
@@ -351,14 +355,14 @@ describe("finished-turn fold", () => {
       updatedAt: at(5),
     } as SubagentTrace;
     const helper = { id: "trace-helper", turnId: working.id, isLive: false, status: "completed", createdAt: at(6) } as SubagentTrace;
-    const view = render(<ResponseTimeline {...props([working], { subagents: [call, helper] })} />);
+    const view = render(<ResponseTimeline {...props([working], { subagents: [call, ...twin(helper)] })} />);
 
     const calledAgent = screen.getByRole("region", { name: "Called agent Code reviewer" });
     expect(calledAgent.closest(".turn-fold-body")).toBeNull();
     expect(document.querySelector(".subagent-group")).toBeNull();
     await user.click(foldToggle(working.id));
     const body = document.getElementById(foldToggle(working.id).getAttribute("aria-controls")!)!;
-    expect(within(body).getByRole("button", { name: "1 subagent, 1 done" })).toBeVisible();
+    expect(within(body).getByRole("button", { name: "2 subagents, 2 done" })).toBeVisible();
     expect(screen.getAllByRole("region", { name: /^Called agent / })).toHaveLength(1);
 
     view.rerender(<ResponseTimeline {...props([working], { subagents: [call] })} />);
@@ -386,69 +390,69 @@ describe("finished-turn fold", () => {
       status: "completed",
       createdAt: at(6),
     } as SubagentTrace;
-    render(<ResponseTimeline {...props([working], { subagents: [call, helper], onOpenSurface: vi.fn() })} />);
+    render(<ResponseTimeline {...props([working], { subagents: [call, ...twin(helper)], onOpenSurface: vi.fn() })} />);
 
     await user.click(foldToggle(working.id));
-    await user.click(screen.getByRole("button", { name: "1 subagent, 1 done" }));
+    await user.click(screen.getByRole("button", { name: "2 subagents, 2 done" }));
     const list = screen.getByRole("list", { name: "Subagents" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     expect(within(list).queryByText("Code reviewer")).toBeNull();
-    expect(screen.getByRole("button", { name: "1 subagent, 1 done" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "2 subagents, 2 done" })).toHaveAttribute("aria-expanded", "true");
   });
 
   it("keeps a group that was live while watched outside the fold until the turn mounts again", async () => {
     const user = userEvent.setup();
     const live = { id: "trace-live", turnId: working.id, isLive: true, status: "running" } as SubagentTrace;
-    const view = render(<ResponseTimeline {...props([working], { subagents: [live] })} />);
+    const view = render(<ResponseTimeline {...props([working], { subagents: twin(live) })} />);
 
     await user.click(foldToggle(working.id));
-    const group = screen.getByRole("button", { name: "1 subagent, 1 working" });
+    const group = screen.getByRole("button", { name: "2 subagents, 2 working" });
     expect(group.closest(".turn-fold-body")).toBeNull();
     expect(group.closest(".subagent-group")).toHaveAttribute("data-subagent-group", "live");
     expect(foldToggle(working.id).compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     group.focus();
 
     const done = { ...live, isLive: false, status: "completed" } as SubagentTrace;
-    view.rerender(<ResponseTimeline {...props([working], { subagents: [done] })} />);
-    const settled = screen.getByRole("button", { name: "1 subagent, 1 done" });
+    view.rerender(<ResponseTimeline {...props([working], { subagents: twin(done) })} />);
+    const settled = screen.getByRole("button", { name: "2 subagents, 2 done" });
     expect(settled).toBe(group);
     expect(settled).toHaveFocus();
     expect(settled.closest(".turn-fold-body")).toBeNull();
     expect(document.querySelectorAll(".subagent-group")).toHaveLength(1);
 
     await user.click(foldToggle(working.id));
-    expect(screen.getByRole("button", { name: "1 subagent, 1 done" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "2 subagents, 2 done" })).toBeVisible();
 
     view.unmount();
-    render(<ResponseTimeline {...props([working], { subagents: [done] })} />);
+    render(<ResponseTimeline {...props([working], { subagents: twin(done) })} />);
     expect(document.querySelector(".subagent-group")).toBeNull();
     await user.click(foldToggle(working.id));
-    expect(screen.getByRole("button", { name: "1 subagent, 1 done" }).closest(".turn-fold-body")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "2 subagents, 2 done" }).closest(".turn-fold-body")).not.toBeNull();
   });
 
   it("moves focus to the fold toggle when a focused group or agent row leaves the transcript", async () => {
     const user = userEvent.setup();
     const quiet: TurnFixture = { id: "turn-review", activities: [{ id: "read-review" }] };
     const review = { id: "trace-review", turnId: quiet.id, isLive: false, status: "unknown", providerName: "Checker" } as SubagentTrace;
-    const view = render(<ResponseTimeline {...props([quiet], { subagents: [review], onOpenSurface: vi.fn() })} />);
+    const view = render(<ResponseTimeline {...props([quiet], { subagents: twin(review), onOpenSurface: vi.fn() })} />);
 
-    const group = screen.getByRole("button", { name: "1 subagent, 1 needs review" });
+    const group = screen.getByRole("button", { name: "2 subagents, 2 need review" });
     expect(group.closest(".turn-fold-body")).toBeNull();
     expect(foldToggle(quiet.id)).toHaveAttribute("aria-expanded", "false");
     group.focus();
     view.rerender(<ResponseTimeline {...props([quiet], {
-      subagents: [{ ...review, status: "completed" }],
+      subagents: twin({ ...review, status: "completed" }),
       onOpenSurface: vi.fn(),
     })} />);
     expect(document.querySelector(".subagent-group")).toBeNull();
     await waitFor(() => expect(foldToggle(quiet.id)).toHaveFocus());
 
-    view.rerender(<ResponseTimeline {...props([quiet], { subagents: [review], onOpenSurface: vi.fn() })} />);
-    await user.click(screen.getByRole("button", { name: "1 subagent, 1 needs review" }));
+    view.rerender(<ResponseTimeline {...props([quiet], { subagents: twin(review), onOpenSurface: vi.fn() })} />);
+    await user.click(screen.getByRole("button", { name: "2 subagents, 2 need review" }));
     const row = screen.getByRole("button", { name: "Open Checker in Background tasks, Needs review" });
     row.focus();
     view.rerender(<ResponseTimeline {...props([quiet], {
-      subagents: [{ ...review, status: "completed" }],
+      subagents: twin({ ...review, status: "completed" }),
       onOpenSurface: vi.fn(),
     })} />);
     expect(row.isConnected).toBe(false);
@@ -458,9 +462,9 @@ describe("finished-turn fold", () => {
   it("shows a running turn's group live, outside any fold", () => {
     const running: TurnFixture = { id: "turn-running", status: "running", activities: [{ id: "read-running", status: "running" }] };
     const live = { id: "trace-running", turnId: running.id, isLive: true, status: "running" } as SubagentTrace;
-    render(<ResponseTimeline {...props([running], { subagents: [live] })} />);
+    render(<ResponseTimeline {...props([running], { subagents: twin(live) })} />);
 
-    const group = screen.getByRole("button", { name: "1 subagent, 1 working" });
+    const group = screen.getByRole("button", { name: "2 subagents, 2 working" });
     expect(group.closest(".turn-fold-body")).toBeNull();
     expect(document.querySelector(".turn-fold-row")).toBeNull();
     expect(group.closest(".subagent-group")).not.toHaveClass("is-idle");
@@ -774,12 +778,12 @@ describe("subagent group inside a turn", () => {
     const onReaderNavigationIntent = vi.fn();
     const scrollElementRef = transcriptAt(0);
     const view = render(<ResponseTimeline {...props([runningTurn], {
-      subagents: [liveTrace()],
+      subagents: twin(liveTrace()),
       followsLatest: true,
       scrollElementRef,
       onReaderNavigationIntent,
     })} />);
-    const group = screen.getByRole("button", { name: "1 subagent, 1 working" });
+    const group = screen.getByRole("button", { name: "2 subagents, 2 working" });
     await user.click(group);
     expect(group).toHaveAttribute("aria-expanded", "true");
     await user.click(group);
@@ -787,7 +791,7 @@ describe("subagent group inside a turn", () => {
     expect(onReaderNavigationIntent).not.toHaveBeenCalled();
 
     view.rerender(<ResponseTimeline {...props([runningTurn], {
-      subagents: [liveTrace()],
+      subagents: twin(liveTrace()),
       followsLatest: false,
       scrollElementRef,
       onReaderNavigationIntent,
@@ -802,23 +806,23 @@ describe("subagent group inside a turn", () => {
     const settledTurn: TurnFixture = { id: runningTurn.id, activities: [{ id: "read-settled" }] };
     const atLatest = transcriptAt(0);
     const view = render(<ResponseTimeline {...props([settledTurn], {
-      subagents: [liveTrace({ status: "failed", isLive: false })],
+      subagents: twin(liveTrace({ status: "failed", isLive: false })),
       followsLatest: true,
       scrollElementRef: atLatest,
       onReaderNavigationIntent,
     })} />);
-    await user.click(screen.getByRole("button", { name: "1 subagent, 1 failed" }));
+    await user.click(screen.getByRole("button", { name: "2 subagents, 2 failed" }));
     await user.click(foldToggle(settledTurn.id));
     expect(foldToggle(settledTurn.id)).toHaveAttribute("aria-expanded", "true");
     expect(onReaderNavigationIntent).not.toHaveBeenCalled();
 
     view.rerender(<ResponseTimeline {...props([settledTurn], {
-      subagents: [liveTrace({ status: "failed", isLive: false })],
+      subagents: twin(liveTrace({ status: "failed", isLive: false })),
       followsLatest: true,
       scrollElementRef: transcriptAt(400),
       onReaderNavigationIntent,
     })} />);
-    await user.click(screen.getByRole("button", { name: "1 subagent, 1 failed" }));
+    await user.click(screen.getByRole("button", { name: "2 subagents, 2 failed" }));
     expect(onReaderNavigationIntent).toHaveBeenCalledTimes(1);
     await user.click(foldToggle(settledTurn.id));
     expect(onReaderNavigationIntent).toHaveBeenCalledTimes(2);
@@ -826,22 +830,22 @@ describe("subagent group inside a turn", () => {
 
   it("shows a collapsed group's latest line once opened and its new state once an agent finishes", async () => {
     const user = userEvent.setup();
-    const base = props([runningTurn], { subagents: [liveTrace()], onOpenSurface: vi.fn() });
+    const base = props([runningTurn], { subagents: twin(liveTrace()), onOpenSurface: vi.fn() });
     const view = render(<ResponseTimeline {...base} />);
 
-    view.rerender(<ResponseTimeline {...base} subagents={[liveTrace({ progress: "Reading parser.ts", updatedAt: at(3) })]} />);
-    expect(screen.getByRole("button", { name: "1 subagent, 1 working" })).toHaveAttribute("aria-expanded", "false");
+    view.rerender(<ResponseTimeline {...base} subagents={twin(liveTrace({ progress: "Reading parser.ts", updatedAt: at(3) }))} />);
+    expect(screen.getByRole("button", { name: "2 subagents, 2 working" })).toHaveAttribute("aria-expanded", "false");
 
-    await user.click(screen.getByRole("button", { name: "1 subagent, 1 working" }));
-    const row = screen.getByRole("button", { name: "Open Explorer in Background tasks, Working" });
+    await user.click(screen.getByRole("button", { name: "2 subagents, 2 working" }));
+    const row = screen.getByRole("button", { name: "Open Explorer in Background tasks, Running" });
     expect(row).toHaveAccessibleDescription("Reading parser.ts");
 
-    view.rerender(<ResponseTimeline {...base} subagents={[liveTrace({ progress: "Writing the summary", updatedAt: at(4) })]} />);
-    expect(screen.getByRole("button", { name: "Open Explorer in Background tasks, Working" }))
+    view.rerender(<ResponseTimeline {...base} subagents={twin(liveTrace({ progress: "Writing the summary", updatedAt: at(4) }))} />);
+    expect(screen.getByRole("button", { name: "Open Explorer in Background tasks, Running" }))
       .toHaveAccessibleDescription("Writing the summary");
 
-    view.rerender(<ResponseTimeline {...base} subagents={[liveTrace({ isLive: false, status: "completed", progress: "Writing the summary", updatedAt: at(5) })]} />);
-    expect(screen.getByRole("button", { name: "1 subagent, 1 done" })).toBeInTheDocument();
+    view.rerender(<ResponseTimeline {...base} subagents={twin(liveTrace({ isLive: false, status: "completed", progress: "Writing the summary", updatedAt: at(5) }))} />);
+    expect(screen.getByRole("button", { name: "2 subagents, 2 done" })).toBeInTheDocument();
   });
 });
 

@@ -11,6 +11,7 @@ import {
   buildTurnExecutionStream,
   followUpAnswers,
   isTranscriptActivity,
+  visibleFollowUps,
   type TurnExecutionStreamEntry,
 } from "./execution";
 import { estimateSecretRequestHeight } from "./secretRequests";
@@ -33,9 +34,7 @@ import {
 import { watcherCheckTitle } from "../watcherLinks";
 import {
   isBackgroundCommandTrace,
-  linkedSubagentTraces,
   subagentCurrentStep,
-  unlinkedSubagentTraces,
 } from "../subagentTraceRows";
 
 export const TIMELINE_VIRTUALIZATION_MIN_ROWS = 14;
@@ -113,8 +112,8 @@ function estimatePlanTextChars(plans: ResponseTurn["plans"]): number {
 function estimateResponseTurnRenderWeight(turn: ResponseTurn): number {
   const messageChars = turn.assistantMessages.reduce(
     (total, message) => total + message.content.length,
-    (turn.watcherWake || turn.userMessage.duoComparison || turn.userMessage.delegatedCompletion ? 0 : turn.userMessage.content.length)
-      + turn.followUpMessages.reduce(
+    (turn.watcherWake || turn.userMessage.duoComparison ? 0 : turn.userMessage.content.length)
+      + visibleFollowUps(turn).reduce(
         (total, message) => total + message.content.length,
         0,
       )
@@ -208,7 +207,6 @@ interface TimelineRowEstimateOptions {
   settledSubagentsFoldable?: boolean;
 }
 
-const SUBAGENT_ROW_HEIGHT = 30;
 const SUBAGENT_LINE_HEIGHT = 18;
 
 /** Lines a delegated task row adds below its ledger row: meta, command, doing. */
@@ -246,25 +244,10 @@ export function groupSubagentsByTurn(
 }
 
 function estimateSubagentRowsHeight(
-  turn: ResponseTurn,
   subagents: readonly SubagentTrace[] | undefined,
-  visibleActivityIds: ReadonlySet<string>,
-  includeUnlinked: boolean,
+  inTranscript: boolean,
 ): number {
-  if (!subagents || subagents.length === 0) return 0;
-  let height = 0;
-  for (const [activityId, trace] of linkedSubagentTraces(subagents)) {
-    if (visibleActivityIds.has(activityId)) height += estimateSubagentRowExtraHeight(trace);
-  }
-  const compact = unlinkedSubagentTraces(
-    subagents,
-    new Set([...turn.activities, ...turn.importantActivities].map(({ id }) => id)),
-  );
-  if (includeUnlinked && compact.length > 0) {
-    height += 6 + compact.reduce((total, trace) =>
-      total + SUBAGENT_ROW_HEIGHT + estimateSubagentRowExtraHeight(trace), 0);
-  }
-  return height;
+  return inTranscript && subagents && subagents.length > 0 ? SUBAGENT_GROUP_ROW_HEIGHT : 0;
 }
 
 function boundedEstimateWidth(value: number | undefined): number {
@@ -601,13 +584,14 @@ function estimateTurnRowSize(
   );
   const attachmentRows = Math.ceil(turn.userMessage.attachments.length / Math.max(1, Math.floor(requestWidth / 180)));
   const requestActionsHeight = turn.userMessage.privateConnectDeviceId
+    || turn.userMessage.delegatedCompletion
     || turn.userMessage.watcherNote
     || turn.checkpoint
     || turn.extraCheckpoints.length > 0
     || turn.checkpointUnavailableReason !== null
     ? 28
     : 0;
-  const requestHeight = turn.watcherWake || turn.userMessage.delegatedCompletion ? WATCHER_WAKE_REQUEST_HEIGHT : turn.userMessage.duoComparison ? DUO_COMPARISON_REQUEST_HEIGHT : (24
+  const requestHeight = turn.watcherWake ? WATCHER_WAKE_REQUEST_HEIGHT : turn.userMessage.duoComparison ? DUO_COMPARISON_REQUEST_HEIGHT : (24
     + USER_REQUEST_META_HEIGHT
     + requestActionsHeight
     + requestLines * 22
@@ -628,7 +612,7 @@ function estimateTurnRowSize(
     ), 0);
   const activeCommentaryHeight = turn.commentaryMessages.reduce((total, message) =>
     total + 12 + estimatedWrappedLines(message.content, answerColumns) * 18, 0);
-  const activeFollowUpHeight = turn.followUpMessages.reduce((total, message) =>
+  const activeFollowUpHeight = visibleFollowUps(turn).reduce((total, message) =>
     total + 14 + estimatedWrappedLines(message.content, answerColumns - 6) * 18, 0);
   // The "Sent mid-turn" label, the row's margins, and the Markdown.
   const sentMessageHeight = turn.sentMessages.reduce((total, message) =>
@@ -703,16 +687,7 @@ function estimateTurnRowSize(
     && !consolidatesSettledWork
     && foldVisible
     && options.settledSubagentsFoldable === true;
-  const visibleActivities = [
-    ...(turn.isActive || expandedWorkHeight > 0 ? transcriptActivities : []),
-    ...(settledFailureFolded ? [] : turn.importantActivities),
-  ];
-  const subagentRowsHeight = estimateSubagentRowsHeight(
-    turn,
-    options.subagents,
-    new Set(visibleActivities.map(({ id }) => id)),
-    !delegatedInFold || workExpanded,
-  );
+  const subagentRowsHeight = estimateSubagentRowsHeight(options.subagents, !delegatedInFold);
   const foldedSubagentsHeight = (workExpanded && options.settledSubagentsFoldable === true
     ? SUBAGENT_GROUP_ROW_HEIGHT
     : 0)

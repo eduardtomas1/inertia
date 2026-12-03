@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { subagentNeedsReview } from "../../src/renderer/src/utils/subagentDisclosure";
 import {
+  delegatedTaskModelLine,
   delegatedTaskRowDetail,
   delegatedTaskStatusWord,
   delegatedTaskTone,
@@ -118,7 +119,7 @@ describe("turn agent status", () => {
     expect(subagentStatusWord(cloud)).toBe("Running in the cloud");
     const group = turnAgentStatus([done, cloud])!;
     expect(group).toMatchObject({ done: 1, remote: 1, review: 0 });
-    expect(turnAgentStatusText(group)).toBe("1 done · 1 in the cloud");
+    expect(turnAgentStatusText(group)).toBe("1 working · 1 done");
     expect(subagentGroupFoldable(group)).toBe(true);
     expect(subagentGroupSettledDone(group)).toBe(true);
     expect(subagentGroupFoldable(turnAgentStatus([cloud, taskTrace({ id: "u", status: "unknown", isLive: false })]))).toBe(false);
@@ -154,8 +155,7 @@ describe("turn agent status", () => {
     expect(turnAgentStatusText(mixed)).toBe("1 working · 2 done · 1 failed");
     expect(turnAgentStatusText({ ...empty, total: 3, done: 3 })).toBe("3 done");
     expect(turnAgentStatusText({ ...empty, live: 2, total: 3, stopped: 1 })).toBe("2 working · 1 stopped");
-    expect(turnAgentStatusText({ ...empty, live: 1, waiting: 1, queued: 2, total: 4 }))
-      .toBe("1 working · 1 waiting · 2 queued");
+    expect(turnAgentStatusText({ ...empty, live: 1, waiting: 1, queued: 2, total: 4 })).toBe("4 working");
     expect(turnAgentStatusText({ ...empty, done: 1, review: 1, total: 2 })).toBe("1 done · 1 needs review");
     expect(turnAgentStatusText({ ...empty, review: 2, total: 2 })).toBe("2 need review");
     expect(turnAgentStatusParts({ ...empty, review: 1, total: 1 }))
@@ -163,16 +163,16 @@ describe("turn agent status", () => {
   });
 
   it("names each agent's state with a word", () => {
-    expect(subagentStatusWord(taskTrace({ status: "running" }))).toBe("Working");
-    expect(subagentStatusWord(taskTrace({ status: "spawned" }))).toBe("Working");
+    expect(subagentStatusWord(taskTrace({ status: "running" }))).toBe("Running");
+    expect(subagentStatusWord(taskTrace({ status: "spawned" }))).toBe("Running");
     expect(subagentStatusWord(taskTrace({ status: "waiting" }))).toBe("Waiting");
     expect(subagentStatusWord(taskTrace({ status: "queued" }))).toBe("Queued");
-    expect(subagentStatusWord(taskTrace({ status: "completed" }))).toBe("Done");
+    expect(subagentStatusWord(taskTrace({ status: "completed" }))).toBe("Completed");
     expect(subagentStatusWord(taskTrace({ status: "cancelled" }))).toBe("Stopped");
     expect(subagentStatusWord(taskTrace({ status: "failed" }))).toBe("Failed");
     expect(subagentStatusWord(taskTrace({ status: "lost", isLive: false }))).toBe("Lost");
     expect(subagentStatusWord(taskTrace({ status: "unknown", isLive: false }))).toBe("Needs review");
-    expect(subagentStatusWord(taskTrace({ status: "running", isLive: false }))).toBe("Finished");
+    expect(subagentStatusWord(taskTrace({ status: "running", isLive: false }))).toBe("Completed");
   });
 
   it("names a row by humanised role, then provider name, then the kind of task, as Background tasks does", () => {
@@ -184,25 +184,30 @@ describe("turn agent status", () => {
       .toBe("Background command");
   });
 
-  it("shows progress while working, then the result, then the task, on one line", () => {
-    const base = { description: "Inspect the sidebar.", progress: "Reading rows", result: "Rows are virtualised." };
+  it("shows progress while working and the result once settled, on one line", () => {
+    const base = { progress: "Reading rows", result: "Rows are virtualised." };
     expect(subagentRowDetail({ ...base, isLive: true })).toBe("Reading rows");
+    expect(subagentRowDetail({ ...base, isLive: true, activity: "Grep · parser" })).toBe("Grep · parser");
+    expect(subagentRowDetail({ ...base, isLive: true, activity: "Grep · parser", steps: [{ label: "Read · src/index.ts", status: "running" }] }))
+      .toBe("Read · src/index.ts");
+    expect(subagentRowDetail({ ...base, isLive: false, activity: "Grep · parser" })).toBe("Rows are virtualised.");
     expect(subagentRowDetail({ ...base, isLive: true, progress: "  " })).toBe("Rows are virtualised.");
     expect(subagentRowDetail({ ...base, isLive: false })).toBe("Rows are virtualised.");
-    expect(subagentRowDetail({ ...base, isLive: false, result: null })).toBe("Inspect the sidebar.");
-    expect(subagentRowDetail({ isLive: false, description: null, progress: null, result: null })).toBeNull();
+    expect(subagentRowDetail({ ...base, isLive: false, result: null })).toBe("Reading rows");
+    expect(subagentRowDetail({ ...base, isLive: false, result: null, progress: null })).toBeNull();
+    expect(subagentRowDetail({ isLive: false, progress: null, result: null })).toBeNull();
     expect(subagentRowDetail({ ...base, isLive: false, result: "Confirmed.\n\n**Rendering:**\tdone" }))
       .toBe("Confirmed. **Rendering:** done");
   });
 
   it("middle-truncates long paths and bounds the line", () => {
     const path = "apps/web/src/components/sidebar/AppSidebarLayout.tsx";
-    const detail = subagentRowDetail({ isLive: false, description: null, progress: null, result: `Read ${path} first` })!;
+    const detail = subagentRowDetail({ isLive: false, progress: null, result: `Read ${path} first` })!;
     expect(detail).toMatch(/^Read apps\/web\/src\/co.*….*SidebarLayout\.tsx first$/u);
     expect(Array.from(detail.split(" ")[1]!)).toHaveLength(40);
-    expect(subagentRowDetail({ isLive: false, description: null, progress: null, result: "short/path.ts" }))
+    expect(subagentRowDetail({ isLive: false, progress: null, result: "short/path.ts" }))
       .toBe("short/path.ts");
-    const long = subagentRowDetail({ isLive: false, description: null, progress: null, result: "word ".repeat(200) })!;
+    const long = subagentRowDetail({ isLive: false, progress: null, result: "word ".repeat(200) })!;
     expect(Array.from(long)).toHaveLength(280);
     expect(long.endsWith("…")).toBe(true);
   });
@@ -252,9 +257,9 @@ describe("turn agent status", () => {
 
   it("maps a delegated task's status to the tones and words of native agents", () => {
     const cases = [
-      [summary(1), "working", "Working"],
+      [summary(1), "working", "Running"],
       [summary(1, { needsAction: { kind: "question", turnId: "turn-q" } }), "waiting", "Waiting"],
-      [finished(1), "done", "Done"],
+      [finished(1), "done", "Completed"],
       [finished(1, { status: "failed" }), "failed", "Failed"],
       [finished(1, { status: "interrupted" }), "failed", "Interrupted"],
       [finished(1, { status: "cancelled" }), "stopped", "Stopped"],
@@ -278,12 +283,18 @@ describe("turn agent status", () => {
   });
 
   it("describes a delegated task by its model and effort, or its provider for the default model", () => {
-    expect(delegatedTaskRowDetail(summary(1, {
+    expect(delegatedTaskModelLine(summary(1, {
       route: { providerId: "codex", harnessId: "codex-app-server", modelId: "gpt-6.2-sol", reasoningEffort: "low" },
     }))).toBe("gpt-6.2-sol · low");
-    expect(delegatedTaskRowDetail(summary(1, {
+    expect(delegatedTaskModelLine(summary(1, {
       route: { providerId: "claude", harnessId: "claude-agent-sdk", modelId: "provider-default", reasoningEffort: null },
     }))).toBe("Claude");
+  });
+
+  it("shows a delegated task's result as its detail, and nothing while none has come", () => {
+    expect(delegatedTaskRowDetail({ status: "running", resultPreview: null })).toBeNull();
+    expect(delegatedTaskRowDetail({ status: "failed", resultPreview: "Codex rejected `the`\n\n request." }))
+      .toBe("Codex rejected the request.");
   });
 
   it("spans delegated tasks from their start to when they finished, not to later delivery updates", () => {

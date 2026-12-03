@@ -558,7 +558,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
         );
     });
     expect(splitFits).toBe(true);
-    await splitDock.evaluate((element) => { element.style.maxWidth = "340px"; });
+    await splitDock.evaluate((element) => { element.style.maxWidth = "280px"; });
     await expect(splitDock.getByRole("button", { name: "More composer options" })).toBeVisible();
     await expect(splitDock.getByRole("group", { name: "Composer settings" })).toBeHidden();
     await expect(splitDock.locator(".composer-branch-control")).toHaveAttribute("data-folded", "true");

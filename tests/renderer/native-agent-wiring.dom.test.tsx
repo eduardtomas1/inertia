@@ -196,7 +196,7 @@ describe("transcript subagent rows", () => {
         <SubagentGroup conversationId="conversation-1" turnId="turn-1" subagents={[agent]} onOpenSurface={onOpenSurface} />
       </DelegatedAgentOpenerProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: /^1 subagent, /u }));
+    expect(screen.queryByRole("button", { name: /^1 subagent, /u })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /in side panel/u }));
     expect(onOpenSurface).toHaveBeenCalledWith("agents");
   });
@@ -208,7 +208,7 @@ describe("transcript subagent rows", () => {
         <SubagentGroup conversationId="conversation-1" turnId="turn-1" subagents={[agent]} />
       </DelegatedAgentOpenerProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: /^1 subagent, /u }));
+    expect(screen.queryByRole("button", { name: /^1 subagent, /u })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /in side panel/u }));
     expect(openNativeAgent).toHaveBeenCalledOnce();
   });

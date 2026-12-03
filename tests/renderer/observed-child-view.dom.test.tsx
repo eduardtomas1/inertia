@@ -153,10 +153,11 @@ describe("observed child view", () => {
     const { container } = render(<DelegationSurfaceProvider conversationId={conversationId} delegation={undefined}
       conversations={undefined} run={run} openConversation={undefined}>
       <SubagentGroup conversationId={conversationId} turnId={turnId}
-        subagents={[taskTrace({ id: "a", conversationId, turnId })]} onOpenSurface={() => undefined} />
+        subagents={[taskTrace({ id: "a", conversationId, turnId }), taskTrace({ id: "b", conversationId, turnId })]}
+        onOpenSurface={() => undefined} />
       <ObservedAgentsDetails conversationId={conversationId} turnId={turnId} turnIndex={2} />
     </DelegationSurfaceProvider>);
-    const row = screen.getByRole("button", { name: /^1 subagent, / });
+    const row = screen.getByRole("button", { name: /^2 subagents, / });
     const details = screen.getByRole("button", { name: "Agent details" });
     expect([...container.querySelectorAll(".subagent-group-row")]).toEqual([row]);
     expect(details).toHaveClass("subagent-group-inspect");

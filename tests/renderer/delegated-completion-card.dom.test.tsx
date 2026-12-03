@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ResponseTimeline } from "../../src/renderer/src/components/ResponseTimeline";
-import { FollowUpRow } from "../../src/renderer/src/components/response-timeline/activity";
 import { responseTimelineArticleLabel } from "../../src/renderer/src/components/response-timeline/row-label";
 import { clearDelegatedCompletionCardState } from "../../src/renderer/src/components/orchestration/delegated-completion-card";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
@@ -205,13 +204,9 @@ describe("delegated completion card", () => {
     expect(screen.getByText("2 delegated tasks returned", { selector: "strong" })).toBeTruthy();
   });
 
-  it("labels the timeline row and renders a steered wake as a card, not a follow-up bubble", () => {
+  it("labels the timeline row of a wake", () => {
     const [request] = messages(wake, wakeText, { delegatedCompletion: attribution });
     expect(responseTimelineArticleLabel({ kind: "turn", id: wake.id, turn: { index: 4, userMessage: request } } as never))
       .toBe("Turn 4: Delegated results");
-    render(<FollowUpRow entry={{ kind: "follow-up", id: "follow-up", message: request! } as never} />);
-    const card = screen.getByRole("article", { name: "Delegated results: 2 delegated tasks returned" });
-    expect(card).toHaveAttribute("data-follow-up-message-id", request!.id);
-    expect(screen.queryByRole("article", { name: "Your follow-up" })).toBeNull();
   });
 });

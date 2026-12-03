@@ -44,17 +44,16 @@ function makeTurnTask(overrides: Partial<TurnDelegatedTask> = {}): TurnDelegated
 }
 
 describe("waiting_for_children status presentation", () => {
-  it("maps waiting_for_children to active tone and Waiting for its agents word", () => {
+  it("maps waiting_for_children to active tone and the Waiting word", () => {
     const waitingTask = makeTurnTask({ status: "running", workState: "waiting_for_children" });
     expect(delegatedTaskTone(waitingTask)).toBe("working");
-    expect(delegatedTaskStatusWord(waitingTask)).toBe("Waiting for its agents");
+    expect(delegatedTaskStatusWord(waitingTask)).toBe("Waiting");
 
     const status = turnAgentStatus([], [waitingTask]);
     expect(status).toMatchObject({ live: 1, held: 1, done: 0, agents: 1 });
   });
 
-  it("renders Waiting for its agents in SubagentGroup for waiting_for_children tasks", async () => {
-    const user = userEvent.setup();
+  it("renders Waiting in SubagentGroup for waiting_for_children tasks", () => {
     const task = makeTurnTask({ status: "running", workState: "waiting_for_children" });
     render(
       <SubagentGroup
@@ -64,8 +63,9 @@ describe("waiting_for_children status presentation", () => {
         tasks={[task]}
       />,
     );
-    await user.click(screen.getByRole("button", { name: /1 subagent, 1 working/u }));
-    expect(screen.getAllByText(/Waiting for its agents/u).length).toBeGreaterThanOrEqual(1);
+    const row = document.querySelector(".subagent-group-agent")!;
+    expect(row).toHaveAttribute("data-subagent-tone", "working");
+    expect(row.querySelector(".subagent-group-agent-detail")).toHaveTextContent(/^Waiting$/u);
   });
 
   it("keeps rows active in delegated-agents-model while workState is waiting_for_children or working even if latestTurn is terminal", () => {

@@ -187,6 +187,9 @@ function sameDelegatedTask(left: TurnDelegatedTask, right: TurnDelegatedTask): b
     && left.createdAt === right.createdAt
     && left.updatedAt === right.updatedAt
     && (left.finishedAt ?? null) === (right.finishedAt ?? null)
+    && (left.resultPreview ?? null) === (right.resultPreview ?? null)
+    && (left.progress ?? null) === (right.progress ?? null)
+    && (left.sourceActivityId ?? null) === (right.sourceActivityId ?? null)
   );
 }
 
@@ -213,15 +216,16 @@ export interface TurnAgentStatusPart {
   text: string;
 }
 
+export function subagentGroupWorking(status: TurnAgentStatus): number {
+  return status.live + status.waiting + status.queued + status.remote;
+}
+
 export function turnAgentStatusParts(status: TurnAgentStatus): TurnAgentStatusPart[] {
   return ([
-    ["working", status.live, "working", "working"],
-    ["waiting", status.waiting, "waiting", "waiting"],
-    ["queued", status.queued, "queued", "queued"],
+    ["working", subagentGroupWorking(status), "working", "working"],
     ["done", status.done, "done", "done"],
-    ["remote", status.remote, "in the cloud", "in the cloud"],
-    ["stopped", status.stopped, "stopped", "stopped"],
     ["failed", status.failed, "failed", "failed"],
+    ["stopped", status.stopped, "stopped", "stopped"],
     ["review", status.review, "needs review", "need review"],
   ] as const).flatMap(([tone, count, one, many]) =>
     count > 0 ? [{ tone, text: `${count} ${count === 1 ? one : many}` }] : []);
@@ -237,7 +241,7 @@ const LIVE_WORDS: Partial<Record<SubagentTrace["status"], string>> = {
 };
 
 const SETTLED_WORDS: Partial<Record<SubagentTrace["status"], string>> = {
-  completed: "Done",
+  completed: "Completed",
   cancelled: "Stopped",
   failed: "Failed",
   interrupted: "Interrupted",
@@ -248,21 +252,18 @@ const SETTLED_WORDS: Partial<Record<SubagentTrace["status"], string>> = {
 export function subagentStatusWord(trace: SubagentToneTrace): string {
   if (stillRunningRemotely(trace)) return "Running in the cloud";
   return trace.isLive
-    ? LIVE_WORDS[trace.status] ?? "Working"
-    : SETTLED_WORDS[trace.status] ?? "Finished";
+    ? LIVE_WORDS[trace.status] ?? "Running"
+    : SETTLED_WORDS[trace.status] ?? "Completed";
 }
 
 export function delegatedTaskStatusWord(
   task: Pick<TurnDelegatedTask, "status" | "needsAction"> & Partial<Pick<TurnDelegatedTask, "workState">>,
 ): string {
-  if (task.status === "running") {
-    if (task.needsAction) return "Waiting";
-    return task.workState === "waiting_for_children" ? "Waiting for its agents" : "Working";
-  }
-  return SETTLED_WORDS[task.status] ?? "Finished";
+  if (task.status === "running") return task.needsAction || task.workState === "waiting_for_children" ? "Waiting" : "Running";
+  return SETTLED_WORDS[task.status] ?? "Completed";
 }
 
-export function delegatedTaskRowDetail(task: Pick<TurnDelegatedTask, "route">): string {
+export function delegatedTaskModelLine(task: Pick<TurnDelegatedTask, "route">): string {
   const { providerId, modelId, reasoningEffort } = task.route;
   const model = modelId === "provider-default" ? agentRequestProviderName(providerId) : modelId;
   return [model, reasoningEffort].filter(Boolean).join(" · ");
@@ -276,14 +277,19 @@ export function subagentRowName(trace: SubagentTrace): string {
 const MAX_DETAIL_CHARS = 280;
 const MAX_PATH_CHARS = 40;
 const PATH_LIKE = /[\\/]/u;
+const MARKDOWN_LINK = /!?\[([^\]]+)\]\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)/gu;
 
-export function subagentRowDetail(
-  trace: Pick<SubagentTrace, "isLive" | "progress" | "result" | "description">,
-): string | null {
-  const source = (trace.isLive && trace.progress?.trim()) || trace.result?.trim() || trace.description?.trim();
-  if (!source) return null;
-  const line = source
-    .split(/\s+/u)
+export function subagentCardDetail(detail: string | null | undefined): string | null {
+  if (!detail || /^Child task ended with status\b/iu.test(detail)) return null;
+  const plain = detail
+    .replace(MARKDOWN_LINK, "$1")
+    .replace(/`/gu, "")
+    .replace(/^[ \t]*[-*][ \t]+/gmu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+  if (!plain) return null;
+  const line = plain
+    .split(" ")
     .map((token) => token.length > MAX_PATH_CHARS && PATH_LIKE.test(token)
       ? middleTruncate(token, MAX_PATH_CHARS)
       : token)
@@ -292,6 +298,22 @@ export function subagentRowDetail(
   return characters.length <= MAX_DETAIL_CHARS
     ? line
     : `${characters.slice(0, MAX_DETAIL_CHARS - 1).join("").trimEnd()}…`;
+}
+
+export function subagentRowDetail(
+  trace: Pick<SubagentTrace, "isLive" | "progress" | "result">,
+): string | null {
+  const progress = trace.progress?.trim();
+  const result = trace.result?.trim();
+  return subagentCardDetail(trace.isLive ? progress || result : result || progress);
+}
+
+export function delegatedTaskRowDetail(
+  task: Pick<TurnDelegatedTask, "status"> & Partial<Pick<TurnDelegatedTask, "progress" | "resultPreview">>,
+): string | null {
+  const progress = task.progress?.trim();
+  const result = task.resultPreview?.trim();
+  return subagentCardDetail(task.status === "running" ? progress || result : result || progress);
 }
 
 export interface SubagentGroupSpan {

@@ -27,7 +27,7 @@ const opus = taskTrace({
   createdAt: "2030-01-01T00:00:00.000Z",
 });
 
-function sol(overrides: Partial<DelegatedTaskSummary> = {}): DelegatedTaskSummary {
+function sol(overrides: Partial<DelegatedTaskSummary> & { progress?: string | null } = {}): DelegatedTaskSummary {
   return summary(1, {
     title: "Check CPU model",
     route: solRoute,
@@ -61,8 +61,9 @@ describe("delegated tasks in a turn's subagent group", () => {
     const delegated = rows[1]!.querySelector(".subagent-group-agent")!;
     expect(delegated).toHaveAttribute("data-subagent-tone", "working");
     expect(delegated.querySelector(".subagent-group-agent-name")).toHaveTextContent(/^Check CPU model$/u);
-    expect(delegated.querySelector(".subagent-group-agent-detail")).toHaveTextContent(/^gpt-6\.2-sol · low$/u);
-    expect(delegated.querySelector(".visually-hidden")).toHaveTextContent(/^Working$/u);
+    expect(delegated.querySelector(".subagent-group-agent-detail")).toHaveTextContent(/^Running$/u);
+    expect(delegated.querySelector(".subagent-group-agent-status")).toBeNull();
+    expect(delegated.querySelector(".visually-hidden")).toHaveTextContent(/^Running$/u);
     expect(delegated.querySelector(".subagent-elapsed")).toHaveTextContent(/^59s$/u);
     expect(delegated.querySelector("[data-provider-id]")).toHaveAttribute("data-provider-id", "codex");
   });
@@ -76,9 +77,24 @@ describe("delegated tasks in a turn's subagent group", () => {
     expect(names).toEqual(["Check CPU model", "Check CPU usage"]);
   });
 
-  it("gives a turn that only delegated its own group", () => {
-    render(<SubagentGroup {...line} subagents={[]} tasks={[finished(1, { title: "Check CPU model", route: solRoute })]} />);
-    expect(screen.getByRole("button", { name: "1 subagent, 1 done" })).toBeVisible();
+  it("draws a turn's only delegated task as its member row, with its result as the detail", () => {
+    render(<SubagentGroup {...line} subagents={[]} tasks={[finished(1, { title: "Check CPU model", route: solRoute, resultPreview: "**CPU**: [Ryzen 7](https://example.com) 7840U" })]} />);
+    expect(screen.queryByRole("button", { name: /subagent/u })).toBeNull();
+    const row = document.querySelector(".subagent-group.is-single .subagent-group-agent")!;
+    expect(row).toHaveAttribute("data-subagent-tone", "done");
+    expect(row.querySelector(".subagent-group-agent-detail")).toHaveTextContent(/^\*\*CPU\*\*: Ryzen 7 7840U$/u);
+  });
+
+  it("shows a running task's progress, and a failed task's reason in the failed colour", () => {
+    const view = render(<SubagentGroup {...line} subagents={[]} tasks={[sol({ progress: "Reading /proc/cpuinfo" })]} />);
+    expect(document.querySelector(".subagent-group-agent-detail")).toHaveTextContent(/^Reading \/proc\/cpuinfo$/u);
+    expect(document.querySelector(".subagent-group-agent-status")).toHaveTextContent(/^Running$/u);
+    view.unmount();
+    render(<SubagentGroup {...line} subagents={[]} tasks={[finished(1, { title: "Check CPU model", route: solRoute, status: "failed", resultPreview: "Codex rejected a protocol request: model not found" })]} />);
+    const detail = document.querySelector(".subagent-group-agent-detail")!;
+    expect(detail).toHaveTextContent(/^Codex rejected a protocol request: model not found$/u);
+    expect(detail).toHaveAttribute("data-failed");
+    expect(document.querySelector(".subagent-group-agent-status")).toHaveTextContent(/^Failed$/u);
   });
 
   it("opens the delegated task's child chat through the delegated agent opener", async () => {
@@ -90,8 +106,8 @@ describe("delegated tasks in a turn's subagent group", () => {
       </DelegatedAgentOpenerProvider>,
     );
     await user.click(groupButton());
-    const row = screen.getByRole("button", { name: "Open agent for Check CPU model, Working" });
-    expect(row).toHaveAccessibleDescription("gpt-6.2-sol · low");
+    const row = screen.getByRole("button", { name: "Open agent for Check CPU model, Running" });
+    expect(row).toHaveAccessibleDescription("Running");
     expect(row.querySelector(".subagent-group-agent-chevron")).not.toBeNull();
     await user.click(row);
     expect(openAgent).toHaveBeenCalledWith(childId(1), "panel");
@@ -102,7 +118,7 @@ describe("delegated tasks in a turn's subagent group", () => {
 
   it("draws a delegated task as a plain row when nothing can open it", async () => {
     const user = userEvent.setup();
-    render(<SubagentGroup {...line} subagents={[]} tasks={[sol()]} />);
+    render(<SubagentGroup {...line} subagents={[]} tasks={[sol(), sol({ taskId: "b".repeat(64), title: "Check memory" })]} />);
     await user.click(groupButton());
     const list = screen.getByRole("list", { name: "Subagents" });
     expect(within(list).queryByRole("button")).toBeNull();
@@ -110,8 +126,8 @@ describe("delegated tasks in a turn's subagent group", () => {
   });
 
   it.each([
-    ["running", "working", "Working"],
-    ["completed", "done", "Done"],
+    ["running", "working", "Running"],
+    ["completed", "done", "Completed"],
     ["failed", "failed", "Failed"],
     ["interrupted", "failed", "Interrupted"],
     ["cancelled", "stopped", "Stopped"],
@@ -119,7 +135,8 @@ describe("delegated tasks in a turn's subagent group", () => {
     const user = userEvent.setup();
     const task = status === "running" ? sol() : finished(1, { title: "Check CPU model", route: solRoute, status });
     render(<SubagentGroup {...line} subagents={[]} tasks={[task]} />);
-    await user.click(groupButton());
+    expect(screen.queryByRole("button", { name: /subagent/u })).toBeNull();
+    await user.hover(document.querySelector(".subagent-group-agent")!);
     const row = document.querySelector(".subagent-group-agent")!;
     expect(row).toHaveAttribute("data-subagent-tone", tone);
     expect(row.querySelector(".visually-hidden")).toHaveTextContent(word);
@@ -134,10 +151,10 @@ describe("delegated tasks in a turn's subagent group", () => {
       finishedAt: "2030-01-01T00:00:12.000Z",
       updatedAt: "2030-01-01T00:04:00.000Z",
     });
-    render(<SubagentGroup {...line} subagents={[]} tasks={[task]} />);
-    expect(document.querySelector(".subagent-group-elapsed")).toHaveTextContent(/^12s$/u);
+    render(<SubagentGroup {...line} subagents={[opus]} tasks={[task]} />);
+    expect(document.querySelector(".subagent-group-elapsed")).toHaveTextContent(/^15s$/u);
     await user.click(groupButton());
-    expect(document.querySelector(".subagent-group-agent .subagent-elapsed")).toHaveTextContent(/^12s$/u);
+    expect(document.querySelector('[data-subagent-member^="task:"] .subagent-elapsed')).toHaveTextContent(/^12s$/u);
   });
 });
 
@@ -238,8 +255,8 @@ describe("delegated tasks in a whole turn", () => {
       finished(1, { title: "Check CPU model", route: solRoute, createdAt: at(9), finishedAt: at(30), updatedAt: at(40) }),
       other,
     ])));
-    expect(screen.getByRole("button", { name: "1 subagent, 1 done" })).toBeInTheDocument();
     expect(document.querySelectorAll(".subagent-group")).toHaveLength(1);
+    expect(document.querySelector(".subagent-group.is-single .subagent-group-agent-name")).toHaveTextContent(/^Check CPU model$/u);
   });
 
   it("draws no group for a turn without delegated work", () => {

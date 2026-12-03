@@ -290,6 +290,12 @@ describe("delegated tasks in the transcript's order", () => {
   const follows = (first: Element, second: Element): boolean =>
     Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
   const group = (name: string): Element => screen.getByRole("button", { name }).closest(".subagent-group")!;
+  const single = (id: string, state: "live" | "settled"): Element => {
+    const placed = document.querySelector(`[data-subagent-member="trace:${id}"]`)!.closest(".subagent-group.is-single")!;
+    expect(placed).toHaveAttribute("data-subagent-group", state);
+    expect(screen.queryByRole("button", { name: /^1 subagent, /u })).toBeNull();
+    return placed;
+  };
   function expectBetweenProse(element: Element): void {
     expect(follows(screen.getByText("Splitting the review across helpers."), element)).toBe(true);
     expect(follows(element, screen.getByText("Meanwhile I am reading the tests."))).toBe(true);
@@ -298,7 +304,7 @@ describe("delegated tasks in the transcript's order", () => {
   it("shows a running child agent where it started, between the prose around it, not at the bottom", () => {
     const owner = turn("codex", "running");
     renderTurn(owner, [codexChild(owner, "child", 8)], [], [], commentary(owner));
-    expectBetweenProse(group("1 subagent, 1 working"));
+    expectBetweenProse(single("child", "live"));
     expectBetweenProse(document.querySelector('[data-subagent-trace="child"]')!);
   });
 
@@ -308,12 +314,12 @@ describe("delegated tasks in the transcript's order", () => {
     const view = renderTurn(owner, [running], [], [], commentary(owner));
     const finished = { ...running, status: "completed" as const, isLive: false, sequence: 2, updatedAt: at(40) };
     view.rerender(timeline(owner, [finished], [], [], commentary(owner)));
-    expectBetweenProse(group("1 subagent, 1 done"));
+    expectBetweenProse(single("child", "settled"));
     view.unmount();
 
     const settled = turn("codex", "completed");
     renderTurn(settled, [{ ...finished, turnId: settled.id, runId: settled.runId }], [], [], commentary(settled));
-    const placed = group("1 subagent, 1 done");
+    const placed = single("child", "settled");
     expect(placed.closest(".turn-fold-body")).not.toBeNull();
     expectBetweenProse(placed);
   });
@@ -331,7 +337,7 @@ describe("delegated tasks in the transcript's order", () => {
     });
     renderTurn(owner, [linked], [agentRow(owner)], [], commentary(owner));
     const row = document.querySelector('[data-subagent-trace="trace-linked"]')!;
-    const placed = group("1 subagent, 1 working");
+    const placed = single("trace-linked", "live");
     expectBetweenProse(row);
     expect(follows(row, placed)).toBe(true);
     expectBetweenProse(placed);
@@ -344,7 +350,7 @@ describe("delegated tasks in the transcript's order", () => {
     });
     renderTurn(owner, [codexChild(owner, "child", 12)], [command("lint", 10), command("test", 11)], [], [commentary(owner)[0]!]);
     const work = document.querySelector("[data-activity-group]")!;
-    expect(follows(work, group("1 subagent, 1 working"))).toBe(true);
+    expect(follows(work, single("child", "live"))).toBe(true);
     expect(work).toHaveAttribute("data-activity-group-state", "live");
   });
 
@@ -358,10 +364,10 @@ describe("delegated tasks in the transcript's order", () => {
     ], [], [], commentary(owner));
     expect(document.querySelectorAll(".subagent-group")).toHaveLength(2);
     expectBetweenProse(group("3 subagents, 3 working"));
-    const later = group("1 subagent, 1 working");
+    const later = single("later", "live");
     expect(follows(screen.getByText("Meanwhile I am reading the tests."), later)).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "3 subagents, 3 working" }));
     expect(screen.getByRole("button", { name: "3 subagents, 3 working" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: "1 subagent, 1 working" })).toHaveAttribute("aria-expanded", "false");
+    expect(later.querySelector("[aria-expanded]")).toBeNull();
   });
 });

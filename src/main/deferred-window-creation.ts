@@ -1,4 +1,4 @@
-export const WINDOW_DEFERRAL_LIMIT_MS = 100;
+const WINDOW_DEFERRAL_LIMIT_MS = 100;
 
 export class DeferredWindowCreation {
   private creation: Promise<void> | null = null;

@@ -3,7 +3,6 @@ import { supportsNativeResume } from "../../shared/follow-up-steer";
 import { providerIdForHarness } from "../../shared/model-routing";
 import {
   MAX_QUEUED_USER_AND_AGENT_ITEMS,
-  MAX_QUEUED_WATCHER_NOTES,
   type QueueHoldReason,
   type QueueItemProjection,
   type QueuePendingSendIntent,
@@ -55,7 +54,7 @@ export function nextQueuedSelectionForConversation(
   return next ? resolveEffectiveQueuedSelection(next, conversation) : conversation.modelSelection;
 }
 
-export function latestTurnForProvider(
+function latestTurnForProvider(
   store: RuntimeStore,
   conversationId: string,
   providerId: ProviderId,
@@ -188,7 +187,7 @@ export function createCachedAccountUsageLimitHold(
   };
 }
 
-export type ResumeContinuationPlan =
+type ResumeContinuationPlan =
   | { kind: "native"; content: string; modelSelection: ModelSelection; sessionId: string; turnId: string; runId: string }
   | { kind: "prompted"; content: string; modelSelection: ModelSelection; sessionId: null; turnId: string; runId: string }
   | { kind: "queue" }
@@ -559,7 +558,7 @@ export function resolveQueueTailSelection(
 }
 
 /** Phase 5 caps: 20 user+agent items (requeues exempt), 5 watcher notes (1 per link superseded). */
-export function countUserAndAgentItems(store: RuntimeStore, conversationId: string): number {
+function countUserAndAgentItems(store: RuntimeStore, conversationId: string): number {
   const v2 = store.orchestration.queue.listActive(conversationId);
   if (v2.length > 0) {
     return v2.filter((item) => item.kind === "message" && item.userMessageId === null).length;
@@ -568,21 +567,8 @@ export function countUserAndAgentItems(store: RuntimeStore, conversationId: stri
     .filter((entry) => !entry.delegatedCompletion && !entry.watcherNote && entry.userMessageId === null).length;
 }
 
-export function countWatcherNotes(store: RuntimeStore, conversationId: string, excludingLinkId?: string): number {
-  const v2 = store.orchestration.queue.listActive(conversationId);
-  const items = v2.filter((item) => item.kind === "watcher-note" && item.state !== "delivered" && item.state !== "cancelled");
-  if (excludingLinkId) {
-    return items.filter((item) => !(item.attribution && "watcherNote" in item.attribution && item.attribution.watcherNote.linkId === excludingLinkId)).length;
-  }
-  return items.length;
-}
-
 export function isUserQueueFull(store: RuntimeStore, conversationId: string): boolean {
   return countUserAndAgentItems(store, conversationId) >= MAX_QUEUED_USER_AND_AGENT_ITEMS;
-}
-
-export function isWatcherQueueFull(store: RuntimeStore, conversationId: string, linkId?: string): boolean {
-  return countWatcherNotes(store, conversationId, linkId) >= MAX_QUEUED_WATCHER_NOTES;
 }
 
 /**

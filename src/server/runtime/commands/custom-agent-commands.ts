@@ -4,7 +4,7 @@ import {
   type RuntimeCommandHandler,
 } from "./command-router";
 
-export interface CustomAgentCommandDependencies {
+interface CustomAgentCommandDependencies {
   store: Pick<RuntimeStore, "customAgents">;
 }
 

@@ -1,6 +1,6 @@
 import { SETTINGS_SECTION_IDS, type SettingsSection } from "@shared/settings-sections";
 
-export { SETTINGS_SECTION_IDS, type SettingsSection };
+export type { SettingsSection };
 
 const LEGACY_SETTINGS_SECTIONS = {
   general: { section: "appearance" },
@@ -16,7 +16,7 @@ const LEGACY_SETTINGS_SECTIONS = {
   archive: { section: "data" },
 } as const satisfies Record<string, { section: SettingsSection; anchor?: string }>;
 
-export type LegacySettingsSection = keyof typeof LEGACY_SETTINGS_SECTIONS;
+type LegacySettingsSection = keyof typeof LEGACY_SETTINGS_SECTIONS;
 
 export interface DiagnosticSelection {
   incidentId?: string;
@@ -47,7 +47,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-export function isSettingsSection(value: unknown): value is SettingsSection {
+function isSettingsSection(value: unknown): value is SettingsSection {
   return typeof value === "string" && (SETTINGS_SECTION_IDS as readonly string[]).includes(value);
 }
 

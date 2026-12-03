@@ -30,17 +30,17 @@ const TOTAL_BYTES = 512 * 1024;
 const MAX_EVENTS = 64;
 const DEFAULT_TIMEOUT_MS = 15_000;
 
-export type ValidatedAntigravityTerminalAuthMethod = AuthMethodTerminal & {
+type ValidatedAntigravityTerminalAuthMethod = AuthMethodTerminal & {
   type: "terminal";
   args: string[];
   env: Record<string, string>;
 };
-export type ValidatedAntigravityAgentAuthMethod = AuthMethodAgent & { type?: never };
-export type ValidatedAntigravityAuthMethod =
+type ValidatedAntigravityAgentAuthMethod = AuthMethodAgent & { type?: never };
+type ValidatedAntigravityAuthMethod =
   | ValidatedAntigravityAgentAuthMethod
   | ValidatedAntigravityTerminalAuthMethod;
 
-export interface AntigravityAuthenticationProbeDependencies {
+interface AntigravityAuthenticationProbeDependencies {
   timeoutMs?: number;
   terminateProcessTree?: ProcessTreeTerminator;
 }

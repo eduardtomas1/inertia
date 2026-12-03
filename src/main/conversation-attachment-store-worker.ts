@@ -42,8 +42,7 @@ if (parentPort) {
   parentPort.once("message", (event) => {
     const request = parseConversationAttachmentStoreWorkerRequest(event.data);
     if (!request || request.type !== "conversation-attachment-store.perform") {
-      process.exit(1);
-      return;
+      return process.exit(1);
     }
     const finish = (
       result: ConversationAttachmentStoreWorkerEvent,

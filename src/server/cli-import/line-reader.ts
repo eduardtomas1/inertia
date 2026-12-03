@@ -7,7 +7,7 @@ export const CLI_HEAD_CHUNK_BYTES = 16 * 1024;
 
 export class CliTranscriptDeadline extends Error {}
 
-export interface CliLineRead { bytes: number; revision: string; droppedRecords: number; complete: boolean }
+interface CliLineRead { bytes: number; revision: string; droppedRecords: number; complete: boolean }
 
 export async function readCliLines(handle: FileHandle, options: {
   size: number;

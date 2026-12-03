@@ -20,22 +20,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RuntimeOwnedProcessJournal } from
   "../../src/node/runtime-owned-processes";
-import {
-  createWorktree,
-  createWorktreeWithOwnershipReceipt,
-  inspectBranchCleanupOutcome,
-  inspectOwnedWorktreeCleanupState,
-  inspectRegisteredWorktreeOwnership,
-  inspectUnacknowledgedWorktreeCreation,
-  parseWorktreeFilesystemReceipt,
-  removeOwnedWorktree,
-  serializeWorktreeFilesystemReceipt,
-  type RegisteredWorktreeIdentity,
-  type WorktreeFilesystemIdentityDependencies,
-  worktreeFilesystemIdentitiesEqual,
-} from "../../src/server/git";
+import { createWorktreeWithOwnershipReceipt, inspectBranchCleanupOutcome, inspectOwnedWorktreeCleanupState, inspectUnacknowledgedWorktreeCreation, removeOwnedWorktree, type RegisteredWorktreeIdentity } from "../../src/server/git";
+import { parseWorktreeFilesystemReceipt, serializeWorktreeFilesystemReceipt, worktreeFilesystemIdentitiesEqual } from "../../src/server/worktree-filesystem-identity";
+import type { WorktreeFilesystemIdentityDependencies } from "../../src/server/git/worktrees";
 import { activatePreparedRuntimeOwnedProcessRegistry } from
   "../helpers/prepared-runtime-owned-process-registry";
+import {
+  createTestWorktree as createWorktree,
+  inspectTestWorktreeOwnership as inspectRegisteredWorktreeOwnership,
+} from "./helpers/worktree-test-helpers";
 
 const roots: string[] = [];
 
@@ -441,38 +434,6 @@ describe("launch-owned Git cleanup", () => {
     expect(dirname(adminDirectory(path))).toBe(join(commonDirectory, "worktrees"));
   });
 
-  it("proves an exact registered worktree path, branch, and HEAD", async () => {
-    const root = repository();
-    const path = ownedPath(root, "exact owned path");
-    const branch = "inertia/exact-owned";
-    await createWorktree(root, path, {
-      branch,
-      createBranch: true,
-      startPoint: "main",
-    });
-
-    const inspected = await inspectRegisteredWorktreeOwnership(
-      root,
-      path,
-      branch,
-    );
-    expect(inspected).toMatchObject({
-      branch,
-      head: git(root, "rev-parse", branch),
-    });
-    expectSamePath(inspected.path, path);
-    await expect(inspectRegisteredWorktreeOwnership(
-      root,
-      path,
-      "inertia/different-branch",
-    )).rejects.toMatchObject({ code: "conflict" });
-    await expect(inspectRegisteredWorktreeOwnership(
-      root,
-      join(root, "nested worktrees", "unregistered path"),
-      branch,
-    )).rejects.toMatchObject({ code: "not-found" });
-  });
-
   it("matches a registered worktree through an alternate native path spelling", async () => {
     const root = repository();
     const path = ownedPath(root, "aliased registered path");
@@ -488,7 +449,12 @@ describe("launch-owned Git cleanup", () => {
       process.platform === "win32" ? "junction" : "dir",
     );
 
-    expectWorktreeRegistered(root, join(aliasParent, basename(path)));
+    rmSync(path, { recursive: true, force: true });
+    await expect(inspectUnacknowledgedWorktreeCreation(
+      root,
+      join(aliasParent, basename(path)),
+      "inertia/unmatched-branch",
+    )).resolves.toBe("retained");
   });
 
   it("confirms unacknowledged creation absent only after both artifacts are gone", async () => {

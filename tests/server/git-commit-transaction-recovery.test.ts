@@ -15,10 +15,21 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  captureGitCommitReview,
   commitReviewedChanges,
+  prepareGitCommitReview,
   recoverReviewedCommitTransaction,
 } from "../../src/server/git";
+
+async function captureGitCommitReview(
+  ...args: Parameters<typeof prepareGitCommitReview>
+) {
+  const prepared = await prepareGitCommitReview(...args);
+  try {
+    return prepared.capture;
+  } finally {
+    await prepared.selection.dispose().catch(() => undefined);
+  }
+}
 
 const roots: string[] = [];
 

@@ -10,13 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  getPullRequestCreateUrl,
-  getRepositoryStatus,
-  inspectGitRemoteRouting,
-  parseGitRemoteWebTarget,
-  pushCurrentBranch,
-} from "../../src/server/git";
+import { getPullRequestCreateUrl, getRepositoryStatus, pushCurrentBranch } from "../../src/server/git";
+import { inspectGitRemoteRouting, parseGitRemoteWebTarget } from "../../src/server/git/remote-routing";
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();

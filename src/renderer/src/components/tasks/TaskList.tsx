@@ -60,7 +60,7 @@ function TaskStatusWord({ status }: { status: TaskStatus }): React.JSX.Element {
   return <span className={clsx("task-status", status.tone && `is-${status.tone}`)}>{status.word}</span>;
 }
 
-export interface TaskRowHandlers {
+interface TaskRowHandlers {
   onToggle: (todo: Todo) => void;
   onOpen: (todo: Todo, target?: TaskOpenTarget) => void;
   onCloseDetail: (todo: Todo) => void;
@@ -233,7 +233,7 @@ export interface TaskRowModel {
   completing: TaskCompletionPhase | null;
 }
 
-export interface TaskListProps extends Omit<TaskRowHandlers, "onRowFocus" | "onNavigate"> {
+interface TaskListProps extends Omit<TaskRowHandlers, "onRowFocus" | "onNavigate"> {
   openRows: readonly TaskRowModel[];
   doneRows: readonly TaskRowModel[];
   doneCount: number;

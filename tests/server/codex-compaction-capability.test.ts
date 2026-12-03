@@ -94,7 +94,7 @@ describe("Codex compaction exact-run performance capability", () => {
   ] as const)("completes $label compaction under production capability enforcement", async (mode) => {
     const { manager, input, events, requests } = await fixture(mode);
     expect(manager.providerCapabilityAvailable(input, "performance-modes")).toBe(false);
-    expect(manager.providerCapabilityAdmissible(input, "performance-modes")).toBe(true);
+    expect(providerCapabilityAdmissible(manager, input, "performance-modes")).toBe(true);
 
     await expect(manager.compact(input)).resolves.toMatchObject({ status: "completed" });
 
@@ -212,3 +212,11 @@ describe("Codex compaction exact-run performance capability", () => {
     ]]);
   });
 });
+
+function providerCapabilityAdmissible(
+  manager: unknown,
+  ...args: Parameters<import("../../src/server/provider/provider-capability-authority").ProviderCapabilityAuthority["admissible"]>
+): boolean {
+  return (manager as { capabilityAuthority: import("../../src/server/provider/provider-capability-authority").ProviderCapabilityAuthority })
+    .capabilityAuthority.admissible(...args);
+}

@@ -139,11 +139,6 @@ export const privateConnectRequestSchema = z.discriminatedUnion("type", [
   }).strict(),
   z.object({
     protocolVersion: z.literal(PRIVATE_CONNECT_PROTOCOL_VERSION),
-    type: z.literal("session.logout"),
-    requestId: uuid,
-  }).strict(),
-  z.object({
-    protocolVersion: z.literal(PRIVATE_CONNECT_PROTOCOL_VERSION),
     type: z.literal("client.ping"),
     requestId: uuid,
   }).strict(),
@@ -210,9 +205,6 @@ export type PrivateConnectState = z.infer<typeof privateConnectStateSchema>;
 export const privateConnectQueueHoldReasonSchema = z.enum([
   "stopped", "failed", "restart", "usage-limit", "workspace-setup", "busy-session",
 ]);
-export type PrivateConnectQueueHoldReason = z.infer<
-  typeof privateConnectQueueHoldReasonSchema
->;
 
 export const privateConnectQueueItemSchema = z.object({
   id: uuid,
@@ -228,9 +220,6 @@ export const privateConnectQueueItemSchema = z.object({
   steerWaiting: z.boolean().optional(),
   error: z.string().max(300).nullable(),
 }).strict();
-export type PrivateConnectQueueItem = z.infer<
-  typeof privateConnectQueueItemSchema
->;
 
 export const privateConnectQueueProjectionSchema = z.object({
   revision: z.number().int().min(0),
@@ -239,9 +228,6 @@ export const privateConnectQueueProjectionSchema = z.object({
   canResume: z.boolean(),
   items: z.array(privateConnectQueueItemSchema).max(30),
 }).strict();
-export type PrivateConnectQueueProjection = z.infer<
-  typeof privateConnectQueueProjectionSchema
->;
 
 export const privateConnectConversationDetailSchema = z.object({
   generatedAt: timestamp,

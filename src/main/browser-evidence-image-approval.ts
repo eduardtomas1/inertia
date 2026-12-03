@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { BrowserEvidenceImage } from "../shared/browser-evidence.js";
 
-export interface BrowserEvidenceImageApprovalRequest {
+interface BrowserEvidenceImageApprovalRequest {
   evidenceId: string;
   fingerprint: string;
 }

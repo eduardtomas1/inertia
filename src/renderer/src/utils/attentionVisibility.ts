@@ -1,7 +1,7 @@
 import type { WorkspaceRun } from "@shared/contracts";
 import { workspaceRunAttentionView } from "../../../shared/attention";
 
-export interface AttentionVisibilityContext {
+interface AttentionVisibilityContext {
   documentVisible: boolean;
   documentFocused: boolean;
   workspaceVisible: boolean;

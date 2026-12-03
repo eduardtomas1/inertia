@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 
-export interface NearTopHistoryControls {
+interface NearTopHistoryControls {
   hasOlder: boolean;
   loading: boolean;
   error: string | null;

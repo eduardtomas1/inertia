@@ -33,7 +33,7 @@ export interface EditorFileStats {
   isSymbolicLink(): boolean;
 }
 
-export interface EditorVersionProbeResult {
+interface EditorVersionProbeResult {
   exitCode: number | null;
   stdout: string;
   timedOut: boolean;
@@ -70,12 +70,12 @@ export interface EditorLauncherDependencies {
   cacheTtlMs?: number;
 }
 
-export interface ResolvedEditorExecutable {
+interface ResolvedEditorExecutable {
   readonly command: string;
   readonly baseArgs: readonly string[];
 }
 
-export interface LaunchEditorOptions {
+interface LaunchEditorOptions {
   readonly editor: EditorId;
   readonly targetPath: string;
   readonly authorizedRoot: string;
@@ -221,7 +221,7 @@ async function defaultReaddir(directoryPath: string): Promise<string[]> {
   }
 }
 
-export function sanitizeEditorEnvironment(
+function sanitizeEditorEnvironment(
   source: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
 ): NodeJS.ProcessEnv {
@@ -241,7 +241,7 @@ const EDITOR_WITHHELD_ENVIRONMENT_KEYS = new Set([
   "NODE_UNIQUE_ID",
 ]);
 
-export function editorLaunchEnvironment(
+function editorLaunchEnvironment(
   source: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
 ): NodeJS.ProcessEnv {
@@ -650,10 +650,6 @@ export class EditorLauncher {
 
   constructor(deps: EditorLauncherDependencies = {}) {
     this.deps = normalizeDeps(deps);
-  }
-
-  invalidateCache(): void {
-    this.cached = null;
   }
 
   async detectAvailableEditors(options: { refresh?: boolean } = {}): Promise<DetectedEditor[]> {

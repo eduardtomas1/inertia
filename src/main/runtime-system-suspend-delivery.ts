@@ -11,7 +11,7 @@ interface SuspendDeliveryRuntime {
   recordSystemSuspendInterval(interval: RuntimeSystemSuspendInterval): boolean;
 }
 
-export interface RuntimeSystemSuspendDeliveryOptions {
+interface RuntimeSystemSuspendDeliveryOptions {
   tracker: RuntimeSystemSuspendTracker;
   runtime: () => SuspendDeliveryRuntime | null;
   initialRetryMs?: number;

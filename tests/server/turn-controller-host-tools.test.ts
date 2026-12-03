@@ -1,3 +1,4 @@
+import { readTurnExecutionManifest } from "./helpers/turn-execution-manifest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FULL_HARNESS_CAPABILITY_OFFER } from "../../src/server/runtime/harness-capabilities";
@@ -49,7 +50,7 @@ describe("TurnController host tool authority", () => {
       content: "Inspect safely.",
     });
 
-    expect(runtime.store.turnExecutionManifest(queued.turn.id))
+    expect(readTurnExecutionManifest(runtime.store, queued.turn.id))
       .toMatchObject({ internalInstructionCount: 1 });
     expect(runtime.controller.start(queued.turn.id)).toBe(true);
     expect(runtime.provider.input?.prompt)
@@ -151,7 +152,7 @@ describe("TurnController host tool authority", () => {
       content: "Inspect safely.",
     });
 
-    expect(runtime.store.turnExecutionManifest(queued.turn.id))
+    expect(readTurnExecutionManifest(runtime.store, queued.turn.id))
       .toMatchObject({ internalInstructionCount: 1 });
     expect(runtime.controller.start(queued.turn.id)).toBe(true);
     expect(runtime.provider.input?.prompt)

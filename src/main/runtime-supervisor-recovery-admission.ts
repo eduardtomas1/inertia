@@ -28,11 +28,11 @@ interface RuntimeRecoveryAdmissionFailure {
   readonly error: string;
 }
 
-export type RuntimeRecoveryAdmissionResult =
+type RuntimeRecoveryAdmissionResult =
   | RuntimeRecoveryAdmissionSuccess
   | RuntimeRecoveryAdmissionFailure;
 
-export interface RuntimeRecoveryEventResult {
+interface RuntimeRecoveryEventResult {
   readonly handled: boolean;
   readonly consumed?: boolean;
   readonly error?: string;

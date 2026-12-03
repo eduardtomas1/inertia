@@ -26,7 +26,7 @@ import type { RuntimeSupervisor } from "./runtime-supervisor.js";
 import { resolveWorkspaceImagePreviewResponse } from "./workspace-image-preview.js";
 import { resolveWorkspaceMediaPreviewResponse } from "./workspace-media-preview.js";
 
-export const APP_SCHEME = "inertia";
+const APP_SCHEME = "inertia";
 export const APP_HOST = "bundle";
 
 function isContained(root: string, target: string): boolean {
@@ -73,7 +73,7 @@ async function resolveHtmlRenderResponse(
   return htmlRenderDocumentResponse(render.html);
 }
 
-export function registerAppProtocol(options: {
+function registerAppProtocol(options: {
   scheme?: string;
   attachmentRegistry: () => AttachmentRegistry | null;
   conversationAttachments: () => ConversationAttachmentAccess | null;

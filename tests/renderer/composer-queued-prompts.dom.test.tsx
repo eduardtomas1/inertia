@@ -2,14 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatAttachment } from "../../src/shared/contracts";
 import {
-  composerMediaQueueKey,
-  composerQueueHasCapacity,
   composerQueueKey,
-  enqueueComposerPrompt,
   readComposerQueue,
   removeComposerQueuedPrompt,
   takeAllSessionQueuedMedia,
 } from "../../src/renderer/src/components/composer/composerQueuedPrompts";
+import { composerMediaQueueKey } from "../../src/renderer/src/components/composer/composerQueuedMediaOwnership";
 import { releaseDeletedComposerQueue } from "../../src/renderer/src/components/composer/ComposerQueuedActions";
 import {
   QUEUE_OFFLINE_ERROR,
@@ -50,11 +48,7 @@ afterEach(() => {
 });
 
 describe("composer legacy local queue storage (read/delete-only)", () => {
-  it("stops local writes: enqueueComposerPrompt is a no-op returning false and queueComposerDraft refuses offline", async () => {
-    const attachment = image("11111111-1111-4111-8111-111111111111", "first.png");
-    expect(composerQueueHasCapacity(conversationId)).toBe(false);
-    expect(enqueueComposerPrompt(conversationId, "No longer written")).toBe(false);
-    expect(enqueueComposerPrompt(conversationId, "With image", [attachment])).toBe(false);
+  it("refuses offline queueing via queueComposerDraft without writing local storage", async () => {
     expect(readComposerQueue(conversationId)).toEqual([]);
     expect(window.localStorage.getItem(composerQueueKey(conversationId))).toBeNull();
     expect(window.sessionStorage.getItem(composerMediaQueueKey(conversationId))).toBeNull();

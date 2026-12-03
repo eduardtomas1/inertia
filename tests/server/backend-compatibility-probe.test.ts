@@ -9,11 +9,8 @@ import {
   type BackendCompatibilityProbeRequest,
 } from "../../src/shared/backend-probe";
 import type { ModelBackendProtocol, ModelCapability } from "../../src/shared/model-routing";
-import {
-  nativeModelCatalogProbeAdapter,
-  probeBackendCompatibility,
-  type BackendCompatibilityProbeDependencies,
-} from "../../src/server/runtime/backends/backend-compatibility-probe";
+import { probeBackendCompatibility } from "../../src/server/runtime/backends/backend-compatibility-probe";
+import type { BackendCompatibilityProbeDependencies } from "../../src/server/runtime/backends/backend-compatibility-probe/core";
 import { validateBackendEndpointNetworkPolicy } from "../../src/server/runtime/backends/backend-compatibility-probe/http";
 
 const SECRET_REFERENCE = "secret:probe-profile";
@@ -865,11 +862,16 @@ describe("backend compatibility probe", () => {
         detail: "Advertised by ACP loadSession.",
       },
     ];
-    const adapter = nativeModelCatalogProbeAdapter(async () => [{
-      id: "expected-model",
-      capabilities,
-      contextWindowTokens: 200_000,
-    }]);
+    const adapter = {
+      probe: async () => ({
+        protocolVerified: true,
+        modelVerified: true,
+        capabilities,
+        contextWindowTokens: 200_000,
+        contextWindowProvenance: "provider" as const,
+        contextWindowDetail: "Reported by the native provider model catalog.",
+      }),
+    };
     const result = await probeBackendCompatibility(
       requestFor("cursor-managed", null),
       dependencies({ nativeAdapters: { "cursor-managed": adapter } }),
@@ -892,9 +894,9 @@ describe("backend compatibility probe", () => {
   });
 
   it("cancels native adapters that do not settle and reports missing native models", async () => {
-    const hanging = nativeModelCatalogProbeAdapter(
-      async () => await new Promise<never>(() => undefined),
-    );
+    const hanging = {
+      probe: async () => await new Promise<never>(() => undefined),
+    };
     const timedOut = await probeBackendCompatibility(
       requestFor("opencode-native", null),
       dependencies({
@@ -908,7 +910,9 @@ describe("backend compatibility probe", () => {
       requestFor("opencode-native", null),
       dependencies({
         nativeAdapters: {
-          "opencode-native": nativeModelCatalogProbeAdapter(async () => []),
+          "opencode-native": {
+            probe: async () => ({ protocolVerified: true, modelVerified: false }),
+          },
         },
       }),
     );

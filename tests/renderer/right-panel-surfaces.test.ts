@@ -18,7 +18,6 @@ import {
   RIGHT_PANEL_SURFACES,
   rightPanelPresentation,
   serializeRightPanelState,
-  showRightPanel,
   surfaceShortcutActionForKey,
   surfaceShortcutTargetsTypingContext,
   toggleRightPanelSurface,
@@ -69,7 +68,7 @@ describe("right panel surface host state", () => {
   });
 
   it("keeps an empty open panel as the launcher", () => {
-    const launcher = showRightPanel(EMPTY_RIGHT_PANEL_STATE);
+    const launcher = toggleRightPanelVisibility(EMPTY_RIGHT_PANEL_STATE);
     expect(launcher).toEqual(withSurfaces([], null, true));
     expect(activeRightPanelSurface(launcher)).toBeNull();
     expect(toggleRightPanelVisibility(launcher)).toEqual(EMPTY_RIGHT_PANEL_STATE);
@@ -135,7 +134,6 @@ describe("right panel persistence", () => {
 
   it("migrates the single-tool layout, dropping Environment", () => {
     expect(legacyRightPanelState("files", true)).toEqual(withSurfaces(["files"], "files"));
-    // Terminal is again a supported surface, including persisted legacy tabs.
     expect(legacyRightPanelState("terminal", true)).toEqual(withSurfaces(["terminal"], "terminal"));
     expect(legacyRightPanelState("environment", true)).toEqual(withSurfaces([], null, true));
     expect(legacyRightPanelState("files", false)).toEqual(withSurfaces(["files"], "files", false));

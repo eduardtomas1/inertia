@@ -16,16 +16,12 @@ export function InertiaMorphIcon({
   icon,
   iconState,
   size,
-  strokeWidth = 1.75,
   className,
-  spring = "snappy",
 }: {
   icon: IconInput;
   iconState: string;
   size: number;
-  strokeWidth?: number;
   className?: string;
-  spring?: Parameters<Morph["morphTo"]>[1];
 }): React.JSX.Element {
   const [initialPath] = useState(() => canonicalD(icon));
   const pathRef = useRef<SVGPathElement>(null);
@@ -48,8 +44,8 @@ export function InertiaMorphIcon({
   useEffect(() => {
     if (icon === targetRef.current) return;
     targetRef.current = icon;
-    morphRef.current?.morphTo(icon, spring);
-  }, [icon, spring]);
+    morphRef.current?.morphTo(icon, "snappy");
+  }, [icon]);
 
   return (
     <span
@@ -66,7 +62,7 @@ export function InertiaMorphIcon({
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth={strokeWidth}
+        strokeWidth={1.75}
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"

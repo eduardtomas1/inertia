@@ -30,14 +30,14 @@ export interface WorkspaceEntry {
   hidden: boolean;
 }
 
-export interface StableWorkspaceEntry {
+interface StableWorkspaceEntry {
   kind: WorkspaceEntryKind;
   size: number | null;
   modifiedAt: string | null;
   identity: WorkspaceEntryIdentity;
 }
 
-export interface ObservedWorkspaceEntry {
+interface ObservedWorkspaceEntry {
   absolute: string;
   kind: WorkspaceEntryKind;
 }
@@ -117,21 +117,6 @@ export function compareWorkspaceEntries(
   if (left.kind !== "directory" && right.kind === "directory") return 1;
   return workspaceEntryNameCollator.compare(left.name, right.name)
     || workspaceEntryPathCollator.compare(left.path, right.path);
-}
-
-export async function describeStableWorkspaceEntry(
-  root: string,
-  parentAbsolute: string,
-  parentIdentity: WorkspaceEntryIdentity,
-  absolute: string,
-  observedKind: WorkspaceEntryKind,
-): Promise<StableWorkspaceEntry | null> {
-  return (await describeStableWorkspaceEntries(
-    root,
-    parentAbsolute,
-    parentIdentity,
-    [{ absolute, kind: observedKind }],
-  ))[0] ?? null;
 }
 
 /**

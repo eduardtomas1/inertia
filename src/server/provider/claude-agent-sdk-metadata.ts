@@ -22,7 +22,7 @@ function objectValue(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
-export function claudeModels(
+function claudeModels(
   models: Awaited<ReturnType<Query["supportedModels"]>>,
 ): ProviderModel[] {
   return models.slice(0, 64).map((model, index) => {

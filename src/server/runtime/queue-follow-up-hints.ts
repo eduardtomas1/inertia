@@ -7,7 +7,7 @@ import type { QueueEnqueuePlacement } from "../../shared/orchestration-queue";
  * altering the unowned `TurnInteractionCommandDependencies` interface.
  * Every hint is consumed and deleted synchronously inside the target call.
  */
-export interface FollowUpQueueHint {
+interface FollowUpQueueHint {
   placement?: QueueEnqueuePlacement;
   steerFollowUpOfRunId?: string;
   steerWhenReadyRunId?: string;

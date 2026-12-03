@@ -1,4 +1,4 @@
-export interface ComposerPlaceholderState {
+interface ComposerPlaceholderState {
   disabled: boolean;
   running: boolean;
   stopsBeforeSending: boolean;

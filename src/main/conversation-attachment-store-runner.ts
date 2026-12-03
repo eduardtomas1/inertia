@@ -33,7 +33,7 @@ interface StoreExecution {
   readonly ready: Promise<boolean>;
 }
 
-export interface ConversationAttachmentStoreUtilityRunnerOptions {
+interface ConversationAttachmentStoreUtilityRunnerOptions {
   spawn(cwd: string): UtilityProcess;
   timeoutMs?: number;
   killGraceMs?: number;

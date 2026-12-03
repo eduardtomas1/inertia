@@ -11,7 +11,7 @@ function pathParts(path: string): { name: string; parent: string } {
 const TRANSPARENT: CSSProperties = { display: "contents" };
 const COLLAPSED: CSSProperties = { display: "none" };
 
-export type ChangesSplitLayoutProps = {
+type ChangesSplitLayoutProps = {
   /** Split view: the file list collapses into a strip above the diff. */
   split: boolean;
   fileCount: number;

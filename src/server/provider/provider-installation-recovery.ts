@@ -10,7 +10,7 @@ import {
 } from "./installation-lease";
 import { clearOpenCodePureIsolationCleanupFailures } from "./opencode-pure-isolation";
 
-export type ProviderInstallationEventKind =
+type ProviderInstallationEventKind =
   | "run-start-failed"
   | "run-cleanup-unconfirmed"
   | "probe-cleanup-unconfirmed";

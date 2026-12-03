@@ -39,7 +39,7 @@ describe("runtime command delivery policy", () => {
     expect(runtimeCommandPolicy("secret-request.list")).toEqual({ timeoutMs: 15_000, timeoutDelivery: "rejected" });
   });
   it("classifies representative reads and idempotent refreshes as retry-safe", () => {
-    expect(runtimeCommandPolicy("app.refresh")).toEqual({
+    expect(runtimeCommandPolicy("database.storage.get")).toEqual({
       timeoutMs: 15_000,
       timeoutDelivery: "rejected",
     });

@@ -42,7 +42,7 @@ export const WATCHER_DELIVERY_DETAIL = Object.freeze({
   stale: "the finding was no longer current",
 });
 
-export const WATCHER_QUEUE_FULL_MESSAGE =
+const WATCHER_QUEUE_FULL_MESSAGE =
   "The main chat already has five queued watcher notes. Send or remove one, then try again.";
 
 type QueueReason = "queue" | "steer-idle" | "turn-ended" | "refused";
@@ -58,7 +58,7 @@ export const WATCHER_PROVIDER_NAMES: Readonly<Record<string, string>> = Object.f
   Object.entries(PROVIDER_INFO).map(([id, info]) => [id, info.name]),
 );
 
-export interface WatcherDeliveryResult {
+interface WatcherDeliveryResult {
   kind: "watcher.delivery";
   linkId: string;
   wakeId: string;
@@ -67,12 +67,6 @@ export interface WatcherDeliveryResult {
 }
 
 export interface WatcherNoteQueue {
-  enqueueWatcherNote?(input: {
-    conversationId: string;
-    id: string;
-    content: string;
-    watcherNote: WatcherNoteAttribution;
-  }): MessageQueueResult;
   withdrawWatcherNote?(conversationId: string, id: string): boolean;
   schedule?(conversationId: string): Promise<void> | void;
 }
@@ -87,7 +81,7 @@ interface WatcherDeliveryDependencies {
   changed(linkId: string): void;
 }
 
-export function watcherLabel(
+function watcherLabel(
   store: Pick<RuntimeStore, "conversation" | "settings">,
   watcherConversationId: string,
   providerLabels: Readonly<Record<string, string | undefined>> = {},
@@ -106,7 +100,7 @@ export function watcherNoteText(finding: string): string {
   return clipCodeUnits(neutralizeUntrustedAgentText(normalized), MAX_WATCHER_NOTE_CHARS).trimEnd();
 }
 
-export function watcherNoteStaleReason(
+function watcherNoteStaleReason(
   store: RuntimeStore,
   conversationId: string,
   attribution: WatcherNoteAttribution,

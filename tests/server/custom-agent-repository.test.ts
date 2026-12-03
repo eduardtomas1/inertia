@@ -105,9 +105,9 @@ describe("CustomAgentRepository", () => {
     const writer = agents.create(draft({ name: "Writer", handle: "writer", accent: null }), { onHandleConflict: "reject" });
     expect(reviewer).toMatchObject({ position: 0, revision: 1, handle: "reviewer" });
     expect(agents.get(reviewer.id)).toEqual(reviewer);
-    expect(agents.getByHandle("writer")).toEqual(writer);
+    expect(agents.list().find(({ handle }) => handle === "writer")).toEqual(writer);
     expect(agents.get(randomUUID())).toBeNull();
-    expect(agents.getByHandle("nobody")).toBeNull();
+    expect(agents.list().some(({ handle }) => handle === "nobody")).toBe(false);
 
     const updated = agents.update(reviewer.id, 1, { name: "Strict reviewer", accent: null, skills: [] });
     expect(updated).toMatchObject({ name: "Strict reviewer", accent: null, skills: [], revision: 2, handle: "reviewer" });

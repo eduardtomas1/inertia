@@ -7,7 +7,7 @@ const ESCAPE_OWNERS = 'select:open, [role="dialog"], [role="alertdialog"], [role
 const TEXT_ENTRY = 'textarea, [contenteditable="true"], input:not([type]), input[type="text"], input[type="search"], '
   + 'input[type="password"], input[type="email"], input[type="url"], input[type="number"], input[type="tel"]';
 
-export interface SettingsMode {
+interface SettingsMode {
   settingsTarget: SettingsTarget | null;
   lastSection: SettingsSection;
   openSettings: (target?: SettingsTarget) => void;
@@ -41,10 +41,6 @@ export function settingsEscapeAction(event: KeyboardEvent): "leave" | "release" 
   if (!target) return "leave";
   if (target.closest(ESCAPE_OWNERS)) return null;
   return holdsUnsavedInput(target) ? "release" : "leave";
-}
-
-export function escapeLeavesSettings(event: KeyboardEvent): boolean {
-  return settingsEscapeAction(event) === "leave";
 }
 
 function releaseSettingsFocus(): void {

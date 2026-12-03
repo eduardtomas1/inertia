@@ -7,9 +7,9 @@ import {
 
 export const PROJECT_IDENTITY_REFRESH_CONCURRENCY = 6;
 
-export type ProjectIdentityFreshness = "fresh" | "stale" | "unavailable";
+type ProjectIdentityFreshness = "fresh" | "stale" | "unavailable";
 
-export interface ProjectIdentityState {
+interface ProjectIdentityState {
   freshness: ProjectIdentityFreshness;
   checkedAt: number | null;
   reason: string | null;

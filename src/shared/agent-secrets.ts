@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { MAX_BACKEND_CREDENTIAL_LENGTH } from "./backend-credentials";
 
-export const SECRET_REQUEST_STATUSES = ["pending", "saved", "declined", "ended", "expired", "revoked"] as const;
+const SECRET_REQUEST_STATUSES = ["pending", "saved", "declined", "ended", "expired", "revoked"] as const;
 export type SecretRequestStatus = (typeof SECRET_REQUEST_STATUSES)[number];
 
 export const SECRET_REQUEST_STORAGES = ["keychain", "memory"] as const;
@@ -60,7 +60,7 @@ export function isSecretRequestTtlHours(value: unknown): value is number {
 
 const timestampSchema = z.string().datetime({ offset: true });
 
-export const secretRequestReferenceSchema = z.strictObject({
+const secretRequestReferenceSchema = z.strictObject({
   requestId: z.string().uuid(),
   title: z.string().refine(isSecretRequestTitle),
   description: z.string().refine(isSecretRequestDescription),

@@ -62,7 +62,7 @@ export interface DetachedChatIpcMain {
   ): void;
 }
 
-export interface DetachedChatMainOptions {
+interface DetachedChatMainOptions {
   ipcMain: DetachedChatIpcMain;
   mainWindow(): BrowserWindow | null;
   createBrowserWindow(options: BrowserWindowConstructorOptions): BrowserWindow;

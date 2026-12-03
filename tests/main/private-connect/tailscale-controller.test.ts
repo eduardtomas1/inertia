@@ -29,9 +29,9 @@ describe("Private Connect Tailscale controller", () => {
     });
     const ready = await controller.ensurePrivateServe(41000, 8443, identity);
     expect(ready.externalUrl).toBe("https://desktop.example.ts.net:8443/");
-    expect(controller.currentOwnership()).toEqual({ port: 8443, gatewayPort: 41000, target: "http://127.0.0.1:41000" });
-    await controller.disableOwnedServe(41000);
-    expect(controller.currentOwnership()).toBeNull();
+    expect(ready.ownership).toEqual({ port: 8443, gatewayPort: 41000, target: "http://127.0.0.1:41000" });
+    await expect(controller.disableOwnedServe(41000)).resolves.toBe("removed");
+    await expect(controller.disableOwnedServe(41000)).resolves.toBe("absent");
     expect(command).toHaveBeenCalledWith("/usr/local/bin/tailscale", ["serve", "--https=8443", "off"]);
   });
 

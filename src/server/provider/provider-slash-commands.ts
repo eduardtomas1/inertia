@@ -99,7 +99,7 @@ const HIDDEN_BY_PROVIDER: Partial<Record<ProviderId, readonly string[]>> = {
   ],
 };
 
-export interface RawProviderSlashCommand {
+interface RawProviderSlashCommand {
   name: unknown;
   description?: unknown;
   argumentHint?: unknown;

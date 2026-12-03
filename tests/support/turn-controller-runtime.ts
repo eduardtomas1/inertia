@@ -12,11 +12,11 @@ import type {
 } from "../../src/shared/contracts";
 import { RuntimeStore } from "../../src/server/database";
 import type { ProviderEvent } from "../../src/server/provider/contracts";
-import {
-  TurnController,
-  type TurnControllerHooks,
-  type TurnProviderRuntime,
-} from "../../src/server/runtime/turns/turn-controller";
+import { TurnController } from "../../src/server/runtime/turns/turn-controller";
+import type {
+  TurnControllerHooks,
+  TurnProviderRuntime,
+} from "../../src/server/runtime/turns/turn-controller-types";
 import {
   FakeTurnProvider,
   FakeTurnScheduler,

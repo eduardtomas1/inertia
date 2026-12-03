@@ -8,7 +8,7 @@ import type { HiddenProviderInstruction } from "../turns/request-context";
 import { watcherInstruction } from "./watcher-instructions";
 import { conversationOrNull } from "./watcher-link-coordinator";
 
-export interface WatcherTurnSource {
+interface WatcherTurnSource {
   conversation: Conversation;
   turn: AgentTurn;
 }

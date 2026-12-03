@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { providerMaintenanceProviderIdSchema } from "./provider-maintenance";
 
-export const UPDATE_PROVIDER_OUTCOMES = ["updated", "unchanged", "failed", "skipped"] as const;
+const UPDATE_PROVIDER_OUTCOMES = ["updated", "unchanged", "failed", "skipped"] as const;
 
 export const updatesRunResultSchema = z.strictObject({
   kind: z.literal("updates.run"),

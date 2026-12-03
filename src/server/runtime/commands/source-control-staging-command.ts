@@ -13,7 +13,7 @@ import {
 
 type StagingCommand = Extract<ClientCommand, { type: "git.stage" | "git.unstage" }>;
 
-export interface StagingCommandContext {
+interface StagingCommandContext {
   socket: WebSocket;
   command: StagingCommand;
   /**

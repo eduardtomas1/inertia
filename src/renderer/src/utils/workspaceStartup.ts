@@ -1,9 +1,9 @@
 import type { WorkspacePanelTab } from "../components/workspacePanelTypes";
 import { isRightPanelSurface, isWorkspaceBoundSurface } from "./rightPanelSurfaces";
 
-export const LAST_WORKSPACE_TOOL_KEY = "inertia:layout:last-workspace-tool:v2";
+const LAST_WORKSPACE_TOOL_KEY = "inertia:layout:last-workspace-tool:v2";
 
-export function workspacePanelTab(value: string | null): WorkspacePanelTab | null {
+function workspacePanelTab(value: string | null): WorkspacePanelTab | null {
   return isRightPanelSurface(value) ? value : null;
 }
 

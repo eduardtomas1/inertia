@@ -1,3 +1,4 @@
+import { readTurnExecutionManifest } from "./helpers/turn-execution-manifest";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -220,7 +221,7 @@ describe("provider handoff continuation", () => {
     expect(prompt).toContain("File change (modified): src/legacy-export.ts");
     expect(prompt).toContain("File change (modified): src/export.ts");
     expect(prompt).toContain('"moved":"from Claude by the user\'s choice"');
-    expect(f.store.turnExecutionManifest(handoff.queued.turn.id)?.references.map(({ label }) => label))
+    expect(readTurnExecutionManifest(f.store, handoff.queued.turn.id)?.references.map(({ label }) => label))
       .not.toContain(PROVIDER_HANDOFF_FILES_LABEL);
   });
 
@@ -516,7 +517,7 @@ describe("provider handoff continuation", () => {
     expect(handoff.queued.turn.sessionRecovery).toEqual({ restoredMessageCount: 2, omittedMessageCount: 0 });
     expect(handoff.providerInput.prompt).toContain("REFERENCE_SENTINEL");
     expect(handoff.providerInput.prompt).toContain("[referenced chat: Export encoding]");
-    expect(f.store.turnExecutionManifest(handoff.queued.turn.id)?.references.map(({ label }) => label))
+    expect(readTurnExecutionManifest(f.store, handoff.queued.turn.id)?.references.map(({ label }) => label))
       .toContain("Chat context · Export encoding · 1 message");
   });
 

@@ -1,7 +1,7 @@
 import type { SubagentTaskUsage, ThreadUsageSnapshot } from "../../shared/contracts";
 import { PROMPT_CACHE_FACT_SOURCES, type PromptCacheFacts, type PromptCacheFactSource } from "../../shared/compact-on-return";
 
-export function finiteNumber(value: unknown): number | null {
+function finiteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 

@@ -16,9 +16,11 @@ import { spawn as spawnPty } from "node-pty";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  confirmRuntimeOwnedProcessStopped,
   darwinProcessGuardianReady,
   darwinProcessGuardianReadyAsync,
+} from "../../src/node/runtime-owned-process-darwin";
+import {
+  confirmRuntimeOwnedProcessStopped,
   runtimeOwnedProcessInvocation,
   runtimeOwnedTerminalSessionInvocation,
   RuntimeOwnedProcessJournal,

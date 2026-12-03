@@ -2,7 +2,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { PRIVATE_CONNECT_LIMITS } from "../../../../shared/private-connect/protocol";
 
-export type PrivateConnectQueueHoldReason =
+type PrivateConnectQueueHoldReason =
   | "stopped"
   | "failed"
   | "restart"
@@ -10,7 +10,7 @@ export type PrivateConnectQueueHoldReason =
   | "workspace-setup"
   | "busy-session";
 
-export interface PrivateConnectQueueItem {
+interface PrivateConnectQueueItem {
   id: string;
   content: string;
   attachmentCount: number;
@@ -33,7 +33,7 @@ export interface PrivateConnectQueueProjection {
   items: PrivateConnectQueueItem[];
 }
 
-export const privateConnectQueueItemSchema = z.object({
+const privateConnectQueueItemSchema = z.object({
   id: z.string().min(1).max(200),
   content: z.string().max(64 * 1024),
   attachmentCount: z.number().int().min(0).max(100),
@@ -101,7 +101,7 @@ function sendButtonText(sendLabel: PrivateConnectQueueItem["sendLabel"]): string
   }
 }
 
-export interface QueueSectionProps {
+interface QueueSectionProps {
   queue: PrivateConnectQueueProjection;
   canMutate: boolean;
   hasPendingQuestions: boolean;

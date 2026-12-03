@@ -1,3 +1,4 @@
+import { readTurnExecutionManifest } from "./helpers/turn-execution-manifest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -157,7 +158,7 @@ describe("turn provider host-tool route authority", () => {
       content: "Use the trusted built-in route.",
     });
 
-    expect(runtime.store.turnExecutionManifest(queued.turn.id))
+    expect(readTurnExecutionManifest(runtime.store, queued.turn.id))
       .toMatchObject({ internalInstructionCount: 1 });
     expect(runtime.controller.start(queued.turn.id)).toBe(true);
     expect(runtime.provider.input?.prompt)

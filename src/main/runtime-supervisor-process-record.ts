@@ -36,7 +36,7 @@ export function drainRuntimeRecordRequests<
   }
 }
 
-export type RuntimeCleanupRecoveryOutcome = "recovered" | "blocked";
+type RuntimeCleanupRecoveryOutcome = "recovered" | "blocked";
 
 export function claimStartupRecoveryDeadlineExtension(
   record: RuntimeProcessRecord,

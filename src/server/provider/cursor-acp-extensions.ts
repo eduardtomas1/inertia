@@ -20,7 +20,7 @@ const MAX_CURSOR_TODOS = 100;
 const MAX_CURSOR_TODO_SESSIONS = 64;
 const MAX_CURSOR_TASK_MODEL_CHARS = 200;
 
-export interface CursorQuestionParams {
+interface CursorQuestionParams {
   toolCallId: string;
   title?: string;
   questions: Array<{
@@ -31,26 +31,26 @@ export interface CursorQuestionParams {
   }>;
 }
 
-export interface CursorTodo {
+interface CursorTodo {
   id?: string;
   content?: string;
   title?: string;
   status?: string;
 }
 
-export interface CursorPlanParams {
+interface CursorPlanParams {
   toolCallId: string;
   plan: string;
   todos: CursorTodo[];
 }
 
-export interface CursorTodosParams {
+interface CursorTodosParams {
   toolCallId: string;
   todos: CursorTodo[];
   merge: boolean;
 }
 
-export interface CursorTaskParams {
+interface CursorTaskParams {
   toolCallId: string;
   description: string;
   prompt: string;
@@ -60,7 +60,7 @@ export interface CursorTaskParams {
   durationMs?: number;
 }
 
-export interface CursorGenerateImageParams {
+interface CursorGenerateImageParams {
   toolCallId: string;
   description: string;
   filePath?: string;

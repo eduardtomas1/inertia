@@ -41,7 +41,7 @@ export const RUNTIME_HTTP_SERVER_LIMITS = {
   maxHeadersCount: 32,
 } as const;
 
-export type RuntimeHttpServerLimits = { readonly [Key in keyof typeof RUNTIME_HTTP_SERVER_LIMITS]: number };
+type RuntimeHttpServerLimits = { readonly [Key in keyof typeof RUNTIME_HTTP_SERVER_LIMITS]: number };
 
 export function createRuntimeHttpServer(limits: RuntimeHttpServerLimits = RUNTIME_HTTP_SERVER_LIMITS): Server {
   const server = createServer({
@@ -88,7 +88,7 @@ export interface RuntimeWebSocketBoundaryOptions {
   onDisconnect?(socket: WebSocket): void;
 }
 
-export interface RuntimeWebSocketBoundary {
+interface RuntimeWebSocketBoundary {
   close(): Promise<void>;
 }
 

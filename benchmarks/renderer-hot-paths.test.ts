@@ -14,7 +14,6 @@ import {
 import { planFromText } from "../src/renderer/src/utils/planFromText";
 import {
   createReasoningSummaryReader,
-  parseReasoningSummary,
 } from "../src/renderer/src/utils/reasoningSummary";
 import {
   splitStreamingMarkdown,
@@ -203,7 +202,7 @@ describe("renderer hot paths benchmark", () => {
       }),
     });
 
-    // --- Proposal 1: createReasoningSummaryReader vs parseReasoningSummary ---
+    // --- Proposal 1: createReasoningSummaryReader ---
     let reasoning60k = "";
     for (let s = 0; reasoning60k.length < 60_000; s += 1) {
       reasoning60k += `**Step ${s}: analyzing state**\n\nInspecting the projection and verifying invariants. `.repeat(4) + "\n\n";
@@ -212,18 +211,6 @@ describe("renderer hot paths benchmark", () => {
     const reasoningBase = reasoning60k.slice(0, 60_000 - 2_400);
     const reasoningChunks = Array.from({ length: 400 }, (_, i) =>
       reasoning60k.slice(reasoningBase.length + i * 6, reasoningBase.length + (i + 1) * 6));
-    rows.push({
-      case: "reasoning summary (60 KB, 400 chunks)",
-      mode: "legacy full parseReasoningSummary",
-      medianMs: measureMedianMs(() => {
-        let text = reasoningBase;
-        parseReasoningSummary(text);
-        for (const chunk of reasoningChunks) {
-          text = `${text}${chunk}`;
-          parseReasoningSummary(text);
-        }
-      }, 5),
-    });
     rows.push({
       case: "reasoning summary (60 KB, 400 chunks)",
       mode: "current createReasoningSummaryReader",

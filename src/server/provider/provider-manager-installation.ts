@@ -71,13 +71,13 @@ function multiplexedTargetIdentity(
   }
 }
 
-export interface ProviderInstallationUseAdmission {
+interface ProviderInstallationUseAdmission {
   identity: ProviderInstallationIdentity;
   owner: ProviderInstallationUseOwner;
   lease: ProviderInstallationUseLease;
 }
 
-export interface ProviderManagerInstallationOptions {
+interface ProviderManagerInstallationOptions {
   providerRecoveryPending?: (providerId: ProviderId) => boolean;
   leases?: ProviderInstallationLeaseCoordinator;
   metadataCache: ProviderMetadataCache;

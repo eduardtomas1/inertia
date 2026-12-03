@@ -9,7 +9,7 @@ import {
   launchSecretForms,
 } from "./launch-secret-matcher";
 
-export const CLAUDE_KEYED_LAUNCH_ENVIRONMENT_KEYS = [
+const CLAUDE_KEYED_LAUNCH_ENVIRONMENT_KEYS = [
   "ANTHROPIC_API_KEY",
   "ANTHROPIC_AUTH_TOKEN",
 ] as const;

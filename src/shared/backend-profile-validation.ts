@@ -2,9 +2,7 @@ import type { z } from "zod";
 
 import { modelBackendProfileDraftSchema } from "./backend-profile-settings";
 
-export { normalizeBackendBaseUrl } from "./backend-presets";
-
-export type BackendProfileIssueField =
+type BackendProfileIssueField =
   | "name"
   | "baseUrl"
   | "models"

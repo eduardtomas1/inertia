@@ -12,14 +12,14 @@ const MODEL_LIST_UNAVAILABLE: ReadonlySet<BackendProbeFailureCode> = new Set([
   "malformed-response",
 ]);
 
-export const BACKEND_KEY_CHECK_NEEDS_MODEL_MESSAGE =
+const BACKEND_KEY_CHECK_NEEDS_MODEL_MESSAGE =
   "This backend does not offer a model list. Add a model ID, then check the key again.";
-export const BACKEND_KEY_CHECK_INCOMPLETE_MESSAGE =
+const BACKEND_KEY_CHECK_INCOMPLETE_MESSAGE =
   "Inertia could not finish checking the key. Try again.";
 
-export type BackendKeyCheckEvidence = "model-list" | "primary-model";
+type BackendKeyCheckEvidence = "model-list" | "primary-model";
 
-export interface BackendKeyCheckSteps {
+interface BackendKeyCheckSteps {
   listModels: () => Promise<readonly BackendDiscoveredModel[]>;
   primaryModelId: string | undefined;
   probeModel: (modelId: string) => Promise<BackendCompatibilityProbeResult | null>;

@@ -14,7 +14,7 @@ export interface FailureDiagnosticFact {
   technical: boolean;
 }
 
-export interface FailureDiagnosticsPresentation {
+interface FailureDiagnosticsPresentation {
   summary: string;
   executionFacts: FailureDiagnosticFact[];
   providerFacts: FailureDiagnosticFact[];

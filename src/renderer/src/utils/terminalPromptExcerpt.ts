@@ -106,7 +106,7 @@ function fenceFor(body: string): string {
   return "`".repeat(Math.max(3, longest + 1));
 }
 
-export interface TerminalPromptExcerpt {
+interface TerminalPromptExcerpt {
   text: string;
   includedLines: number;
   totalLines: number;

@@ -1,6 +1,14 @@
 // @inertia-test-suite portable
 import { describe, expect, it } from "vitest";
-import { EmptyCliTranscript, parseCliTranscript } from "../../src/server/cli-import/transcript";
+import { CliTranscriptParser, EmptyCliTranscript } from "../../src/server/cli-import/transcript";
+import type { CliProvider } from "../../src/shared/cli-conversations";
+
+function parseCliTranscript(source: string, provider: CliProvider, fallbackDate: string, secrets: readonly string[] = []) {
+  const parser = new CliTranscriptParser(provider, fallbackDate, secrets);
+  const lines = source.split("\n");
+  lines.forEach((line, index) => parser.line(line, index < lines.length - 1));
+  return parser.finish();
+}
 
 const sessionId = "01962fd7-1000-7000-8000-123456789abc";
 const date = "2026-09-25T10:00:00.000Z";

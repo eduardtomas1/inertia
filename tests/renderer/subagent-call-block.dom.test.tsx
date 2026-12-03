@@ -11,9 +11,9 @@ import { createSubagentCallMemory } from "../../src/renderer/src/components/resp
 import { workspaceSceneCallbacks, type WorkspaceSceneActions } from "../../src/renderer/src/components/workspace-scene/createWorkspaceSceneModel";
 import {
   customAgentsById,
+  mergeSubagentCalls,
   partitionSubagentCalls,
   sameSubagentCallsForTurn,
-  withSubagentCalls,
   type SubagentCallEntry,
 } from "../../src/renderer/src/utils/response-timeline/subagentCalls";
 import { taskTrace } from "./background-task-fixtures";
@@ -104,9 +104,10 @@ describe("subagent call partition", () => {
       { kind: "commentary", id: "before", createdAt: "2026-10-29T08:00:00.000Z" },
       { kind: "commentary", id: "after", createdAt: "2026-10-29T08:00:09.000Z" },
     ];
-    const merged = withSubagentCalls(stream, [call()], customAgentsById([reviewer]), attribution);
+    const calls = partitionSubagentCalls([call()], customAgentsById([reviewer]), attribution).entries;
+    const merged = mergeSubagentCalls(stream, calls);
     expect(merged.map(({ id }) => id)).toEqual(["before", "subagent-call:call-1", "after"]);
-    expect(withSubagentCalls(stream, [], new Map(), undefined)).toBe(stream);
+    expect(mergeSubagentCalls(stream, [])).toBe(stream);
   });
 
   it("repaints a turn when a trace revision or a called agent changes", () => {

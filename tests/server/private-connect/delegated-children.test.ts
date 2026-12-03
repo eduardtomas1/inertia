@@ -9,11 +9,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { RuntimeStore } from "../../../src/server/database";
 import { PrivateConnectRuntimeGateway } from "../../../src/server/private-connect/runtime-gateway";
 import {
-  normalizePrivateConnectRuntimeGrants,
   privateConnectRuntimeGrantAllowsConversation,
   privateConnectRuntimeGrantNamesConversation,
   type PrivateConnectRuntimeGrant,
 } from "../../../src/shared/private-connect/runtime-grants";
+import { normalizePrivateConnectRuntimeGrants } from "../../support/private-connect-grants";
 import type { PrivateConnectRuntimeAuthorization } from "../../../src/shared/private-connect/runtime-contract";
 import { privateConnectPromptSafetyForHarness } from "../../../src/shared/private-connect/prompt-safety";
 import { removeTemporaryDirectory } from "../../helpers/temporary-directory";

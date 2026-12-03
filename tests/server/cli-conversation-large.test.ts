@@ -6,7 +6,15 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CliConversationDiscovery, localAbsolutePath } from "../../src/server/cli-import/discovery";
 import { CliTranscriptDeadline, readCliLines } from "../../src/server/cli-import/line-reader";
-import { parseCliTranscript } from "../../src/server/cli-import/transcript";
+import { CliTranscriptParser } from "../../src/server/cli-import/transcript";
+import type { CliProvider } from "../../src/shared/cli-conversations";
+
+function parseCliTranscript(source: string, provider: CliProvider, fallbackDate: string, secrets: readonly string[] = []) {
+  const parser = new CliTranscriptParser(provider, fallbackDate, secrets);
+  const lines = source.split("\n");
+  lines.forEach((line, index) => parser.line(line, index < lines.length - 1));
+  return parser.finish();
+}
 import { RuntimeStore } from "../../src/server/database";
 import { buildResponseTimeline } from "../../src/renderer/src/utils/responseTimeline";
 import { CLI_IMPORT_MAX_MESSAGES, CLI_IMPORT_MAX_TEXT } from "../../src/shared/cli-conversations";

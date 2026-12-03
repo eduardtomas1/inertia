@@ -10,7 +10,7 @@ export type DiffViewMode = "unified" | "split";
  * panel width is the width both diff columns share. Columns are therefore at
  * least 360 px and scroll sideways instead of wrapping.
  */
-export const DIFF_SPLIT_MIN_WIDTH = 720;
+const DIFF_SPLIT_MIN_WIDTH = 720;
 
 export function diffViewModeStorageKey(scope: string): string {
   return `inertia:layout:diff-view:${encodeURIComponent(scope)}:v1`;
@@ -22,7 +22,7 @@ function storedMode(scope: string | null): DiffViewMode {
     : "unified";
 }
 
-export interface DiffViewModeState {
+interface DiffViewModeState {
   /** The chosen mode for this chat. */
   mode: DiffViewMode;
   /** The mode actually rendered: split falls back to unified when narrow. */

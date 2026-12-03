@@ -1,6 +1,6 @@
 import { ISSUE_REPOSITORY, ISSUE_REPOSITORY_URL, type IssuePublicationFailure } from "./issue-report";
 
-export const MANUAL_ISSUE_URL_LIMIT = 4_096;
+const MANUAL_ISSUE_URL_LIMIT = 4_096;
 
 export const ISSUE_GITHUB_MESSAGES: Record<IssuePublicationFailure, string> = {
   missing: "GitHub CLI is not installed. Install gh and run gh auth login, or open GitHub manually.",

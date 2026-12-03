@@ -42,7 +42,6 @@ import type { RuntimeStartupBlockerCode } from
   "./runtime-startup-diagnostics";
 export { PRIVATE_CONNECT_IPC } from "./private-connect/ipc";
 export {
-  parseDetachedChatTerminalHandoff,
   parseTerminalHandoffIds,
   type DetachedChatTerminalHandoff,
 } from "./terminal-handoff";
@@ -101,17 +100,17 @@ export type SendDiscordReleaseInfoResult =
   | { sent: true; comparisonLimited: boolean; incidentId?: string }
   | { sent: false; code: import("./application-diagnostics").DiagnosticCode; incidentId?: string };
 
-export interface DatabaseRecoveryExportOptions {
+interface DatabaseRecoveryExportOptions {
   includeAttachments?: boolean;
 }
 
-export interface DatabaseRecoveryExportSummary {
+interface DatabaseRecoveryExportSummary {
   includeAttachments: boolean;
   attachments: number;
   missingAttachments: number;
 }
 
-export interface DatabaseRecoveryImportSummary {
+interface DatabaseRecoveryImportSummary {
   projects: number;
   conversations: number;
   messages: number;
@@ -143,7 +142,7 @@ export function parseDatabaseRecoveryExportOptions(
   return { includeAttachments: value.includeAttachments };
 }
 
-export type AppUpdateState =
+type AppUpdateState =
   | "idle"
   | "checking"
   | "available"
@@ -154,8 +153,8 @@ export type AppUpdateState =
   | "current"
   | "unavailable"
   | "failed";
-export type AppUpdateFreshness = "fresh" | "cached" | "unavailable";
-export type AppUpdateDelivery = "in-app" | "manual";
+type AppUpdateFreshness = "fresh" | "cached" | "unavailable";
+type AppUpdateDelivery = "in-app" | "manual";
 export type AppUpdateDeliveryReason =
   | "development-build"
   | "capability-missing"
@@ -219,7 +218,7 @@ export interface CanaryRollbackStatus {
   message: string;
 }
 
-export interface DesktopAttachment {
+interface DesktopAttachment {
   snapshot?: import("./snapshots").SnapshotSource;
   previewAnnotation?: import("./preview-annotation").PreviewAnnotation;
   id: string;
@@ -282,7 +281,7 @@ export interface PreviewTabState {
   url: string;
   loading: boolean;
 }
-export interface PreviewAgentActivity {
+interface PreviewAgentActivity {
   action: string;
   label: string;
   tabId: string;
@@ -343,7 +342,7 @@ export const DESKTOP_NOTIFICATION_COPY: Readonly<Record<DesktopNotificationKind,
   "usage-limited": ["Usage limit reached", "A coding task stopped at its usage limit."],
 };
 
-export interface DesktopNotificationRequest {
+interface DesktopNotificationRequest {
   conversationId: string;
   kind: DesktopNotificationKind;
   onlyInBackground?: boolean;
@@ -732,11 +731,11 @@ export function parseOpenProjectPathRequest(value: unknown): OpenProjectPathRequ
   };
 }
 
-export interface PrivateConnectEnableRequest {
+interface PrivateConnectEnableRequest {
   enabled: boolean;
 }
 
-export interface PrivateConnectPairingApprovalRequest {
+interface PrivateConnectPairingApprovalRequest {
   requestId: string;
   preset: PrivateConnectPreset;
   projectIds: string[];
@@ -744,7 +743,7 @@ export interface PrivateConnectPairingApprovalRequest {
   grantDays: number;
 }
 
-export interface PrivateConnectDeviceUpdateRequest {
+interface PrivateConnectDeviceUpdateRequest {
   deviceId: string;
   preset: PrivateConnectPreset;
   projectIds: string[];

@@ -28,7 +28,7 @@ export interface CodexResponsesBackendProfile {
   allowPrivateNetwork?: boolean;
 }
 
-export interface CodexResponsesBackendLaunchResolverOptions {
+interface CodexResponsesBackendLaunchResolverOptions {
   profiles?:
     | readonly CodexResponsesBackendProfile[]
     | (() => readonly CodexResponsesBackendProfile[]);

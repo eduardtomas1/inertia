@@ -66,27 +66,23 @@ describe("the composer queue list", () => {
     await waitFor(() => expect(onFocusInput).toHaveBeenCalledOnce());
   });
 
-  it("pulls a message back with Edit, and explains why Edit is unavailable while the draft has content", async () => {
+  it("starts editing on click, and explains why Edit is unavailable while blocked", async () => {
     const edited = entry(2, { attachments: [pdf] });
-    const run = queueRunner([entry(1), edited], (command, entries) => command.type === "message.queue.edit"
-      ? result(entries.filter(({ id }) => id !== command.payload.id), { edited: entries.find(({ id }) => id === command.payload.id)! })
-      : undefined);
-    const onEdit = vi.fn(async () => undefined);
+    const run = queueRunner([entry(1), edited]);
+    const onStartEdit = vi.fn();
     const props = { conversationId, onCommand: run, canSend: true, latestTurnId: "turn", latestTurnStatus: "running", queueHost: null };
-    const view = render(<RuntimeComposerQueuedActions {...props} edit={{ blockedReason: "Send or clear the current draft first", onEdit }} />);
+    const view = render(<RuntimeComposerQueuedActions {...props} edit={{ blockedReason: "Send or clear the current draft first", onStartEdit }} />);
     const blocked = await screen.findByRole("button", { name: "Edit queued message 2 of 2" });
     expect(blocked).toHaveAttribute("aria-disabled", "true");
     expect(blocked).toHaveAccessibleDescription("Send or clear the current draft first");
     await act(async () => fireEvent.click(blocked));
-    expect(run.mock.calls.some(([command]) => command.type === "message.queue.edit")).toBe(false);
+    expect(onStartEdit).not.toHaveBeenCalled();
 
-    view.rerender(<RuntimeComposerQueuedActions {...props} edit={{ blockedReason: null, onEdit }} />);
+    view.rerender(<RuntimeComposerQueuedActions {...props} edit={{ blockedReason: null, onStartEdit }} />);
     const enabled = screen.getByRole("button", { name: "Edit queued message 2 of 2" });
     expect(enabled).not.toHaveAttribute("aria-disabled");
     await act(async () => fireEvent.click(enabled));
-    expect(run).toHaveBeenCalledWith({ type: "message.queue.edit", payload: { conversationId, id: edited.id } });
-    expect(onEdit).toHaveBeenCalledExactlyOnceWith(edited);
-    await waitFor(() => expect(screen.queryByText("Task 2")).toBeNull());
+    expect(onStartEdit).toHaveBeenCalledExactlyOnceWith(edited, enabled);
   });
 
   it("offers no Edit for a forwarded watcher note", async () => {
@@ -95,7 +91,7 @@ describe("the composer queue list", () => {
       watcherConversationId: "33333333-3333-4333-8333-333333333333", preset: "reviewer", watcherLabel: "Codex · test route", delivery: "queue",
     } });
     render(<RuntimeComposerQueuedActions conversationId={conversationId} onCommand={queueRunner([note])} canSend
-      latestTurnId="turn" latestTurnStatus="running" queueHost={null} edit={{ blockedReason: null, onEdit: async () => undefined }} />);
+      latestTurnId="turn" latestTurnStatus="running" queueHost={null} edit={{ blockedReason: null, onStartEdit: () => undefined }} />);
     await screen.findByText("From watcher");
     expect(screen.queryByRole("button", { name: /Edit queued message/u })).toBeNull();
   });

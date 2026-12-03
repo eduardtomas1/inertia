@@ -40,16 +40,18 @@ import {
   WindowsUpdateSupervisorBrokerError,
 } from "../../src/main/windows-runtime-job";
 import {
-  createWindowsUpdateTerminalReceipt,
   parseWindowsUpdateTerminalReceipt,
   parseWindowsUpdateOperationClaim,
-  serializeWindowsUpdateTerminalReceipt,
   windowsUpdateSupervisorExecutableName,
   windowsUpdateOperationClaimAuthenticationTag,
   windowsUpdateTerminalAuthenticationTag,
   windowsUpdateTerminalReceiptName,
   windowsUpdateTerminalReceiptTemporaryName,
 } from "../../src/main/windows-update-terminal-receipt";
+import {
+  createWindowsUpdateTerminalReceipt,
+  serializeWindowsUpdateTerminalReceipt,
+} from "../support/windows-update-terminal-receipt";
 
 const roots: string[] = [];
 const operationId = "11111111-1111-4111-8111-111111111111";

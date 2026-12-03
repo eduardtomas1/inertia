@@ -15,7 +15,7 @@ export interface SecureFileReplace {
   mode: number;
 }
 
-export type SecureFileErrorCode =
+type SecureFileErrorCode =
   | "conflict"
   | "invalid"
   | "not-found"

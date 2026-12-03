@@ -1,4 +1,4 @@
-export interface DialogSwitch {
+interface DialogSwitch {
   subscribe: (listener: () => void) => () => void;
   isOpen: () => boolean;
   open: () => void;

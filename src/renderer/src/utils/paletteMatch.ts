@@ -1,7 +1,7 @@
 import { createElement, Fragment, type ReactNode } from "react";
 import { messageSearchPattern } from "@shared/message-search";
 
-export interface PaletteMatchItem {
+interface PaletteMatchItem {
   id: string;
   label: string;
   detail?: string;

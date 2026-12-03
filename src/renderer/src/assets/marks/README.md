@@ -22,7 +22,6 @@ the agent's chosen accent still colours its surrounding tile.
 Editable Blender scenes, studio previews and transparent source renders live in
 [`source-assets/custom-agent-marks`](../../../../../source-assets/custom-agent-marks/README.md).
 The shared generator uses the seven-vertex outline from `inertia-logo.svg`.
-The former Roman worker is retained only as an archived study.
 
 After rebuilding the six models using that README, export and review:
 
@@ -36,7 +35,6 @@ premultiplied-alpha Lanczos resizing, then WebP at quality 90. Both variants use
 the same source geometry and camera. Light images use contrast 1.1 without
 highlight lift; dark images use brightness 1.06. This keeps the coloured outfits
 readable. Review sheets are written to `source-assets/custom-agent-marks/app-review`.
-The original `render-marks.py` remains only for reproducing the retired runner set.
 
 ## Renderer use
 

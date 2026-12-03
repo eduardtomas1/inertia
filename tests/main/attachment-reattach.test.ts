@@ -27,10 +27,8 @@ import {
   registerAttachmentReattachIpc,
 } from "../../src/main/attachment-reattach";
 import { AttachmentRegistry } from "../../src/main/attachment-registry";
-import {
-  ConversationAttachmentStore,
-  type ConversationAttachmentStoreOperationRunner,
-} from "../../src/node/conversation-attachment-store";
+import { ConversationAttachmentStore } from "../../src/node/conversation-attachment-store";
+import type { ConversationAttachmentStoreOperationRunner } from "../../src/node/conversation-attachment-store-child";
 import type { DesktopAttachmentImportSelection, DesktopWindowContext } from "../../src/shared/desktop";
 
 const conversationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

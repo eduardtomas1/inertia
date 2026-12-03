@@ -6,7 +6,7 @@ export type AgentBrowserRequest = AgentBrowserCommand
   | { action: "perform-approved"; token: string }
   | { action: "discard-approval"; token: string };
 
-export interface AgentBrowserApproval {
+interface AgentBrowserApproval {
   token: string;
   detail: string;
 }

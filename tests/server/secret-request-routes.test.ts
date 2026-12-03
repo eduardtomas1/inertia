@@ -42,7 +42,7 @@ import { hostToolActivityTitle } from "../../src/shared/activity-display";
 import { PROVIDER_IDS } from "../../src/server/provider/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { resolveNativeModelRoute } from "./model-route-fixture";
-import { privateConnectRuntimeGrantsFromProjectIds } from "../../src/shared/private-connect/runtime-grants";
+import { privateConnectRuntimeGrantsFromProjectIds } from "../support/private-connect-grants";
 import {
   claudeAdvertisedSurface,
   codexAdvertisedSurface,

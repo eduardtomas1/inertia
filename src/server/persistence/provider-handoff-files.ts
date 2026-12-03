@@ -35,7 +35,7 @@ interface ProviderHandoffFile {
   deletions: number;
 }
 
-export interface ChangedFileLines {
+interface ChangedFileLines {
   files: string[];
   omittedFiles?: number;
 }

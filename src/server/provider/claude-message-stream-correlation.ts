@@ -9,12 +9,12 @@ import {
   MAX_CLAUDE_STREAM_STATES,
 } from "./claude-message-projector-support";
 
-export interface ClaudeStreamBlock {
+interface ClaudeStreamBlock {
   text: string;
   thinking: string;
 }
 
-export interface ClaudeStreamState {
+interface ClaudeStreamState {
   key: string;
   textItemId: string;
   apiMessageId: string | null;

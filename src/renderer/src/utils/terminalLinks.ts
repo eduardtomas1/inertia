@@ -34,7 +34,7 @@ export const TERMINAL_LINK_HANDLER: ILinkHandler = {
   allowNonHttpProtocols: false,
 };
 
-export interface TerminalPathCandidate {
+interface TerminalPathCandidate {
   /** The token, including any `:line[:column]` or `(line,column)` suffix. */
   text: string;
   /** Inclusive start and exclusive end indices in the scanned text. */
@@ -42,7 +42,7 @@ export interface TerminalPathCandidate {
   end: number;
 }
 
-export const MAX_TERMINAL_PATH_CANDIDATE_LENGTH = 512;
+const MAX_TERMINAL_PATH_CANDIDATE_LENGTH = 512;
 export const MAX_TERMINAL_PATH_CANDIDATES_PER_LINE = 8;
 
 const TOKEN = /[^\s"'`<>|[\]{}]+/gu;
@@ -86,14 +86,14 @@ export function terminalPathCandidates(text: string): TerminalPathCandidate[] {
   return candidates;
 }
 
-export interface TerminalCellPosition {
+interface TerminalCellPosition {
   /** 1-based buffer column and row, as xterm link ranges expect. */
   x: number;
   y: number;
   width: number;
 }
 
-export interface TerminalLineText {
+interface TerminalLineText {
   text: string;
   /** The cell that produced each UTF-16 code unit of `text`. */
   cells: TerminalCellPosition[];
@@ -106,7 +106,7 @@ export interface TerminalLineText {
 const MAX_WRAPPED_ROWS = 16;
 
 /** The part of xterm's buffer API that link detection reads. */
-export interface TerminalLineSource {
+interface TerminalLineSource {
   getLine(row: number): Pick<IBufferLine, "isWrapped" | "length" | "getCell"> | undefined;
   getNullCell(): IBufferCell;
 }
@@ -164,7 +164,7 @@ export function completeTerminalPathCandidates(line: TerminalLineText): Terminal
   return candidates;
 }
 
-export function terminalCandidateRange(
+function terminalCandidateRange(
   line: TerminalLineText,
   candidate: TerminalPathCandidate,
 ): IBufferRange | null {
@@ -177,12 +177,12 @@ export function terminalCandidateRange(
   };
 }
 
-export interface TerminalPathResolver {
+interface TerminalPathResolver {
   resolve(text: string): Promise<TerminalPathResolution | null>;
   dispose(): void;
 }
 
-export interface TerminalPathResolverOptions {
+interface TerminalPathResolverOptions {
   maxConcurrent?: number;
   maxQueued?: number;
   maxEntries?: number;
@@ -191,7 +191,7 @@ export interface TerminalPathResolverOptions {
   now?: () => number;
 }
 
-export const TERMINAL_PATH_RESOLVER_LIMITS = {
+const TERMINAL_PATH_RESOLVER_LIMITS = {
   maxConcurrent: 3,
   maxQueued: 24,
   maxEntries: 256,
@@ -274,7 +274,7 @@ export function createTerminalPathResolver(
   };
 }
 
-export interface TerminalPathLinkProvider extends ILinkProvider {
+interface TerminalPathLinkProvider extends ILinkProvider {
   /** Late lookups after this never reach xterm. */
   dispose(): void;
 }

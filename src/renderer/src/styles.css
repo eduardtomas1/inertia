@@ -437,7 +437,6 @@ button:disabled,
   .workspace-panel-launcher-list > .is-unavailable,
   .workspace-panel-launcher-list > button,
   .diff-code .diff-line,
-  .plan-step-button,
   .workspace-repository-file,
   .workspace-repository-scope-actions > button,
   button.sent-attachment-open
@@ -4383,13 +4382,6 @@ button.header-breadcrumb-project:hover {
 .option-popover,
 .access-popover { right: 0; }
 
-.popover-title {
-  padding: 4px 8px;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  font-weight: 500;
-}
-
 .popover-empty {
   margin: 0;
   padding: 7px;
@@ -6334,16 +6326,13 @@ button.header-breadcrumb-project:hover {
 .plan-source-note { margin: 0; padding: 12px 16px 0; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-chrome); }
 .plan-step { border-radius: var(--radius-xs); }
 .plan-step + .plan-step { margin-top: 2px; }
-.plan-step-button, .plan-step-content { display: flex; width: 100%; min-height: 36px; align-items: flex-start; gap: 8px; padding: 8px; border-radius: var(--radius-xs); color: var(--text-muted); background: transparent; text-align: left; }
-.plan-step-button:hover { background: var(--fill); }
-.plan-step.is-active { background: var(--fill-strong); }
+.plan-step-content { display: flex; width: 100%; min-height: 36px; align-items: flex-start; gap: 8px; padding: 8px; border-radius: var(--radius-xs); color: var(--text-muted); background: transparent; text-align: left; }
 .plan-step-marker { display: grid; width: 20px; height: 20px; flex: 0 0 auto; place-items: center; color: var(--text-muted); }
 .plan-step-marker.is-in-progress { color: var(--text); }
 .plan-step-marker.is-blocked { color: var(--danger); }
 .plan-step-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
 .plan-step-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: var(--text-sm); font-weight: 400; line-height: var(--leading-chrome); overflow-wrap: anywhere; }
-.plan-step.is-in-progress .plan-step-title,
-.plan-step.is-active .plan-step-title { display: block; }
+.plan-step.is-in-progress .plan-step-title { display: block; }
 .plan-step-title strong { color: var(--text); font-weight: 500; }
 .plan-step-title code { padding: 0 4px; border-radius: var(--radius-xs); background: var(--fill); font-family: var(--font-mono); font-size: var(--text-code); }
 .plan-step.is-completed .plan-step-title { color: var(--text-muted); }
@@ -11162,16 +11151,6 @@ button.sent-attachment-open:hover {
 .model-source-rail-item.is-selected {
   color: var(--text);
   background: var(--fill-strong);
-}
-
-.model-source-rail-item.is-setup {
-  border-style: dashed;
-  color: var(--text-muted);
-}
-
-.model-source-rail-item:disabled {
-  opacity: var(--disabled-opacity);
-  cursor: default;
 }
 
 .model-source-rail-glyph {

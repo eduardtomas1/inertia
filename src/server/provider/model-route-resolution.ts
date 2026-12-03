@@ -15,7 +15,7 @@ import { ProviderRuntimeError } from "./contracts";
 import type { ProviderCapabilityAuthority } from "./provider-capability-authority";
 import type { ResolvedModelRoute } from "./provider-manager-types";
 
-export interface ModelRouteResolutionState {
+interface ModelRouteResolutionState {
   readonly backendProfiles: ReadonlyMap<string, ModelBackendProfile>;
   readonly backendCompatibilities: ReadonlyMap<string, HarnessBackendCompatibility>;
   readonly backendProbeResults: ReadonlyMap<string, BackendCompatibilityProbeResult>;

@@ -95,7 +95,7 @@ function catalogReasoningOptions(
   return options;
 }
 
-export function presetReasoningOptions(
+function presetReasoningOptions(
   preset: ApiKeyBackendPresetId,
   modelId: string,
   catalog: readonly ProviderInfo["models"][number][],

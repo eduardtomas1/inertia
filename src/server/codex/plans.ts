@@ -2,7 +2,7 @@ import { MAX_AGENT_PLAN_STEPS } from "../../shared/agent-plan";
 import { boundedText, objectValue, stringValue, type JsonObject } from "./protocol";
 import type { AgentPlanStep } from "../provider/interactions";
 
-export interface ParsedCodexPlan {
+interface ParsedCodexPlan {
   explanation: string | null;
   steps: AgentPlanStep[];
 }

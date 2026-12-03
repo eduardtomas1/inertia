@@ -20,7 +20,7 @@ const GENERATED_JPEG_NAME =
 const TRANSIENT_UNLINK_CODES = new Set(["EACCES", "EBUSY", "EPERM", "ETXTBSY"]);
 const OS_METADATA_NAMES = new Set([".ds_store", "desktop.ini", "thumbs.db"]);
 
-export interface PrivateGeneratedAttachmentStoreLimits {
+interface PrivateGeneratedAttachmentStoreLimits {
   readonly maxBytes?: number;
   readonly maxRecords?: number;
   /** Retain and inventory prior files while provider cleanup is unconfirmed. */

@@ -4,10 +4,10 @@ import type { ChatAttachment } from "../../src/shared/contracts";
 import type { MessageQueueResult } from "../../src/shared/queued-messages";
 import { ComposerQueuedActions } from "../../src/renderer/src/components/composer/ComposerQueuedActions";
 import {
-  composerMediaQueueKey,
   composerQueueKey,
   readComposerQueue,
 } from "../../src/renderer/src/components/composer/composerQueuedPrompts";
+import { composerMediaQueueKey } from "../../src/renderer/src/components/composer/composerQueuedMediaOwnership";
 import type { QueueCommandRunner } from "../../src/renderer/src/components/composer/runtimeQueueClient";
 
 const conversationId = "40404040-4040-4040-8040-404040404040";

@@ -19,11 +19,9 @@ import { taskTrace } from "./background-task-fixtures";
 import {
   buildResponseTimeline,
   buildTimelineMinimapMarkers,
-  estimateCompletedTurnSpacing,
-  estimateTimelineRenderWeight,
+  estimateTimelineItemRenderWeight,
   estimateTimelineRowSize,
   isTurnGitArtifactWithoutChanges,
-  readerScrollReachesLatest,
   shouldAdjustTimelineScrollPosition,
   shouldFollowTimeline,
   shouldShowTurnGitArtifactSummary,
@@ -35,7 +33,9 @@ import {
 } from "../../src/renderer/src/utils/responseTimeline";
 import {
   AGENT_DETAILS_ROW_HEIGHT,
+  estimateCompletedTurnSpacing,
   groupSubagentsByTurn,
+  readerScrollReachesLatest,
   subagentEstimateSignature,
 } from "../../src/renderer/src/utils/response-timeline/virtualization";
 
@@ -316,7 +316,7 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     expect(responseTimelineArticleLabel(handoff, { codex: "Team Codex" }))
       .toBe("Context handoff: Claude · claude-sonnet to Team Codex · 1 earlier message carried");
     expect(estimateTimelineRowSize(handoff)).toBeLessThan(estimateTimelineRowSize(buildItem({ id: "sized" })));
-    expect(estimateTimelineRenderWeight([handoff])).toBe(1);
+    expect(estimateTimelineItemRenderWeight(handoff)).toBe(1);
   });
 
   it("names and sizes the watcher note divider and keeps a check's digest out of the row estimate", () => {
@@ -344,7 +344,7 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     const divider = timeline[0]!;
     expect(responseTimelineArticleLabel(divider)).toBe("Note from watcher · Scope guard · Team Codex fixture-model");
     expect(estimateTimelineRowSize(divider)).toBe(64);
-    expect(estimateTimelineRenderWeight([divider])).toBe(1);
+    expect(estimateTimelineItemRenderWeight(divider)).toBe(1);
     expect(stabilizeResponseTimeline(buildResponseTimeline({
       turns: [forwarded],
       messages: timeline[1]!.kind === "turn"
@@ -383,7 +383,7 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     expect(responseTimelineArticleLabel(checkItem)).toBe("Turn 1: Check 4 · 9 events");
     const plain = buildItem({ id: "plain-digest", request: digest, answer: "SILENT" });
     expect(estimateTimelineRowSize(checkItem)).toBeLessThan(estimateTimelineRowSize(plain));
-    expect(estimateTimelineRenderWeight([checkItem])).toBeLessThan(estimateTimelineRenderWeight([plain]));
+    expect(estimateTimelineItemRenderWeight(checkItem)).toBeLessThan(estimateTimelineItemRenderWeight(plain));
     expect(buildTimelineMinimapMarkers(checkItem.kind === "turn" ? [checkItem.turn] : [])[0]?.label)
       .toBe("Check 4 · 9 events");
   });
@@ -450,7 +450,10 @@ describe("quiet-ledger timeline virtualization estimates", () => {
       reasonings: [],
       checkpoints: [],
     });
-    const weight = estimateTimelineRenderWeight(timeline);
+    const weight = timeline.reduce(
+      (total, item) => total + estimateTimelineItemRenderWeight(item),
+      0,
+    );
     const inputRecordCount = turns.length + messages.length + activities.length;
     const indexedReads = observedTurns.readCount()
       + observedMessages.readCount()

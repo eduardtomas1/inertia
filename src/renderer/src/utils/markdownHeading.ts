@@ -1,4 +1,4 @@
-export const MARKDOWN_HEADING_DOM_PREFIX = "user-content-";
+const MARKDOWN_HEADING_DOM_PREFIX = "user-content-";
 
 export interface MarkdownHeadingRequest {
   path: string;

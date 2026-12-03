@@ -2,9 +2,9 @@ import { AGENT_SECRET_SAVE_ERRORS, AGENT_SECRET_VALUE_ISSUES } from "@shared/age
 import { AGENT_SECRET_MAX_LENGTH, AGENT_SECRET_MIN_LENGTH } from "@shared/agent-secrets";
 
 export const SECRET_REQUEST_PLACEHOLDER = "Paste the secret";
-export const SECRET_REQUEST_SAVE_FAILED = "The secret could not be saved. Try again.";
-export const SECRET_REQUEST_DECLINE_FAILED = "Couldn't decline. Try again.";
-export const SECRET_REQUEST_MIN_LENGTH_ISSUE = AGENT_SECRET_VALUE_ISSUES.tooShort;
+const SECRET_REQUEST_SAVE_FAILED = "The secret could not be saved. Try again.";
+const SECRET_REQUEST_DECLINE_FAILED = "Couldn't decline. Try again.";
+const SECRET_REQUEST_MIN_LENGTH_ISSUE = AGENT_SECRET_VALUE_ISSUES.tooShort;
 
 const KNOWN_FAILURES: readonly string[] = [
   ...Object.values(AGENT_SECRET_VALUE_ISSUES),

@@ -24,10 +24,9 @@ Materials and geometry remain editable; the stage is separate from the model
 collection. The app uses the twelve WebPs exported from these transparent renders. Existing
 mark IDs are preserved for saved agents and imports; display labels match the roles.
 
-The Builder / Fixer replaces the earlier Roman worker concept. The retired
-Roman study is preserved under `archive/roman-worker` and is not part of the
-six-character family or review sheets. The detail pass keeps the approved
-silhouettes and floating heads, adding only small role cues to clothes and props.
+The Builder / Fixer replaces the earlier Roman worker concept. The detail pass
+keeps the approved silhouettes and floating heads, adding only small role cues to
+clothes and props.
 
 ## Rebuild
 

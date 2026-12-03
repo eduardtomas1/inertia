@@ -98,7 +98,7 @@ export function modelBackendProfileFromRow(
   };
 }
 
-export interface StoredProbeState {
+interface StoredProbeState {
   probeResults: readonly BackendCompatibilityProbeResult[];
   probeAdmissionHighWater: readonly BackendProbeAdmissionHighWater[];
   probeRenewalRequestedAt: string | null;

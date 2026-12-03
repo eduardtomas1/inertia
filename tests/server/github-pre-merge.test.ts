@@ -703,8 +703,8 @@ describe("GitHub pre-merge confidence", () => {
   });
 
   it("treats a full bounded check page as truncated", () => {
-    const details = gitHubPreMergeTestSupport.parsePullRequestList(
-      JSON.stringify([{
+    const details = gitHubPreMergeTestSupport.parsePullRequestObject(
+      JSON.stringify({
         number: 9,
         url: "https://github.com/openai/codex/pull/9",
         state: "OPEN",
@@ -721,18 +721,18 @@ describe("GitHub pre-merge confidence", () => {
           status: "COMPLETED",
           conclusion: "SUCCESS",
         })),
-      }]),
+      }),
       "https://github.com/openai/codex",
-      "feature/confidence",
+      9,
     );
 
-    expect(details?.checks).toHaveLength(100);
-    expect(details?.checksTruncated).toBe(true);
+    expect(details.checks).toHaveLength(100);
+    expect(details.checksTruncated).toBe(true);
   });
 
   it("rejects successful checks with unknown lifecycle states", () => {
-    const details = gitHubPreMergeTestSupport.parsePullRequestList(
-      JSON.stringify([{
+    const details = gitHubPreMergeTestSupport.parsePullRequestObject(
+      JSON.stringify({
         number: 9,
         url: "https://github.com/openai/codex/pull/9",
         state: "OPEN",
@@ -748,9 +748,9 @@ describe("GitHub pre-merge confidence", () => {
           { name: "malformed", status: "BOGUS", conclusion: "SUCCESS" },
           { context: "legacy", state: "SUCCESS" },
         ],
-      }]),
+      }),
       "https://github.com/openai/codex",
-      "feature/confidence",
+      9,
     );
 
     expect(details).toMatchObject({
@@ -773,14 +773,14 @@ describe("GitHub pre-merge confidence", () => {
       statusCheckRollup: [],
     };
 
-    expect(() => gitHubPreMergeTestSupport.parsePullRequestList(
-      JSON.stringify([{ ...identity, changedFiles: 1 }]),
+    expect(() => gitHubPreMergeTestSupport.parsePullRequestObject(
+      JSON.stringify({ ...identity, changedFiles: 1 }),
       "https://github.com/openai/codex",
-      "feature/confidence",
+      9,
     )).toThrowError("GitHub returned incomplete changed-file evidence.");
 
-    const details = gitHubPreMergeTestSupport.parsePullRequestList(
-      JSON.stringify([{
+    const details = gitHubPreMergeTestSupport.parsePullRequestObject(
+      JSON.stringify({
         ...identity,
         changedFiles: 1,
         files: [{
@@ -788,9 +788,9 @@ describe("GitHub pre-merge confidence", () => {
           additions: "4",
           deletions: 1,
         }],
-      }]),
+      }),
       "https://github.com/openai/codex",
-      "feature/confidence",
+      9,
     );
     expect(details).toMatchObject({
       changedFiles: 1,
@@ -818,21 +818,21 @@ describe("GitHub pre-merge confidence", () => {
       deletions: 1,
     };
     const parse = (changedFiles: number, files: unknown[]) =>
-      gitHubPreMergeTestSupport.parsePullRequestList(
-        JSON.stringify([{ ...identity, changedFiles, files }]),
+      gitHubPreMergeTestSupport.parsePullRequestObject(
+        JSON.stringify({ ...identity, changedFiles, files }),
         "https://github.com/openai/codex",
-        "feature/confidence",
+        9,
       );
 
-    expect(parse(0, [file])?.filesTruncated).toBe(true);
-    expect(parse(2, [file, file])?.filesTruncated).toBe(true);
-    expect(parse(1, [file])?.filesTruncated).toBe(false);
+    expect(parse(0, [file]).filesTruncated).toBe(true);
+    expect(parse(2, [file, file]).filesTruncated).toBe(true);
+    expect(parse(1, [file]).filesTruncated).toBe(false);
   });
 
   it("rejects missing, non-string, and empty base-branch evidence", () => {
     for (const baseRefName of [undefined, 42, "", "   "]) {
-      const details = gitHubPreMergeTestSupport.parsePullRequestList(
-        JSON.stringify([{
+      expect(() => gitHubPreMergeTestSupport.parsePullRequestObject(
+        JSON.stringify({
           number: 9,
           url: "https://github.com/openai/codex/pull/9",
           state: "OPEN",
@@ -845,17 +845,16 @@ describe("GitHub pre-merge confidence", () => {
           changedFiles: 0,
           files: [],
           statusCheckRollup: [],
-        }]),
+        }),
         "https://github.com/openai/codex",
-        "feature/confidence",
-      );
-      expect(details).toBeNull();
+        9,
+      )).toThrowError("GitHub returned evidence for a different pull request.");
     }
   });
 
   it("rejects malformed draft evidence instead of coercing it to non-draft", () => {
-    const details = gitHubPreMergeTestSupport.parsePullRequestList(
-      JSON.stringify([{
+    expect(() => gitHubPreMergeTestSupport.parsePullRequestObject(
+      JSON.stringify({
         number: 9,
         url: "https://github.com/openai/codex/pull/9",
         state: "OPEN",
@@ -868,17 +867,15 @@ describe("GitHub pre-merge confidence", () => {
         changedFiles: 0,
         files: [],
         statusCheckRollup: [],
-      }]),
+      }),
       "https://github.com/openai/codex",
-      "feature/confidence",
-    );
-
-    expect(details).toBeNull();
+      9,
+    )).toThrowError("GitHub returned evidence for a different pull request.");
   });
 
   it("rejects a pull request URL whose number differs from its evidence", () => {
-    const details = gitHubPreMergeTestSupport.parsePullRequestList(
-      JSON.stringify([{
+    expect(() => gitHubPreMergeTestSupport.parsePullRequestObject(
+      JSON.stringify({
         number: 9,
         url: "https://github.com/openai/codex/pull/8",
         state: "OPEN",
@@ -891,18 +888,16 @@ describe("GitHub pre-merge confidence", () => {
         changedFiles: 0,
         files: [],
         statusCheckRollup: [],
-      }]),
+      }),
       "https://github.com/openai/codex",
-      "feature/confidence",
-    );
-
-    expect(details).toBeNull();
+      9,
+    )).toThrowError("GitHub returned evidence for a different pull request.");
   });
 
   it("rejects missing, non-string, and unknown review decisions", () => {
     for (const reviewDecision of [undefined, 42, "UNKNOWN"]) {
-      const details = gitHubPreMergeTestSupport.parsePullRequestList(
-        JSON.stringify([{
+      expect(() => gitHubPreMergeTestSupport.parsePullRequestObject(
+        JSON.stringify({
           number: 9,
           url: "https://github.com/openai/codex/pull/9",
           state: "OPEN",
@@ -915,11 +910,10 @@ describe("GitHub pre-merge confidence", () => {
           changedFiles: 0,
           files: [],
           statusCheckRollup: [],
-        }]),
+        }),
         "https://github.com/openai/codex",
-        "feature/confidence",
-      );
-      expect(details).toBeNull();
+        9,
+      )).toThrowError("GitHub returned evidence for a different pull request.");
     }
   });
 

@@ -15,7 +15,7 @@ import { useFocusOutDismiss } from "./workspace-header/useFocusOutDismiss";
 import { IconButton } from "./ui";
 import { HintButton } from "./HintButton";
 
-export interface RepositoryScopeAction {
+interface RepositoryScopeAction {
   id: string;
   label: string;
   icon: ReactNode;
@@ -42,7 +42,7 @@ function requiredRowWidth(row: Element, actions: Element): number {
   return Math.max(row.scrollWidth, row.clientWidth - actions.clientWidth + actions.scrollWidth);
 }
 
-export function useCollapsedActions(actions: HTMLElement | null): number {
+function useCollapsedActions(actions: HTMLElement | null): number {
   const [level, setLevel] = useState(0);
   const expandedWidths = useRef<number[]>([]);
   const levelRef = useRef(level);

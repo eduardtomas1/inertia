@@ -13,11 +13,8 @@ import {
   type AgentHarnessEvent,
 } from "../../src/server/provider/agent-harness";
 import { createClaudeAgentSdkHarness } from "../../src/server/provider/claude-agent-sdk-harness";
-import {
-  ClaudeMessageProjector,
-  MAX_CLAUDE_STREAM_CORRELATION_BLOCKS,
-  MAX_CLAUDE_STREAM_CORRELATION_CHARS,
-} from "../../src/server/provider/claude-message-projector";
+import { ClaudeMessageProjector } from "../../src/server/provider/claude-message-projector";
+import { MAX_CLAUDE_STREAM_CORRELATION_BLOCKS, MAX_CLAUDE_STREAM_CORRELATION_CHARS } from "../../src/server/provider/claude-message-projector-support";
 import { ClaudeUsageLedger } from "../../src/server/provider/claude-usage";
 import { CappedProviderBuffer } from "../../src/server/provider/io";
 import {

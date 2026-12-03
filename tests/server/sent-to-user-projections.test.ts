@@ -11,7 +11,7 @@ import { PrivateConnectRuntimeGateway } from "../../src/server/private-connect/r
 import { privateConnectStoreReads } from "../../src/server/private-connect/store-detail";
 import { messageSearchResultSchema } from "../../src/shared/message-search-schema";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { privateConnectRuntimeGrantsFromProjectIds } from "../../src/shared/private-connect/runtime-grants";
+import { privateConnectRuntimeGrantsFromProjectIds } from "../support/private-connect-grants";
 
 const DRAFT = "## Release note\n\nExports keep UTF-8 in every locale.";
 const fixtures: { directory: string; store: RuntimeStore }[] = [];

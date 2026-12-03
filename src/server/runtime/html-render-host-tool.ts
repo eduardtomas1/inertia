@@ -42,7 +42,7 @@ const titleSchema = z.string()
     (value) => codePoints(value) <= HTML_RENDER_MAX_TITLE_LENGTH,
     `Too long: expected at most ${HTML_RENDER_MAX_TITLE_LENGTH} characters`,
   );
-export const htmlRenderInputSchema = z.object({
+const htmlRenderInputSchema = z.object({
   html: htmlSchema,
   title: titleSchema,
   height: z.number().int().min(HTML_RENDER_MIN_HEIGHT).max(HTML_RENDER_MAX_HEIGHT)
@@ -92,7 +92,7 @@ export const HTML_RENDER_TOOL_DEFINITION: ProviderHostToolDefinition = {
   idempotent: false,
 };
 
-export interface HtmlRenderHostToolDependencies {
+interface HtmlRenderHostToolDependencies {
   store: Pick<RuntimeStore, "htmlRenders">;
   broadcast(event: RuntimeMutationEvent): void;
 }

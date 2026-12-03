@@ -13,12 +13,12 @@ export function composerFoldOrder(attention: readonly ComposerFoldKey[]): readon
   ];
 }
 
-export interface ComposerChipFolding {
+interface ComposerChipFolding {
   folded: ReadonlySet<ComposerFoldKey>;
   exhausted: boolean;
 }
 
-export interface ComposerFoldMeasurement {
+interface ComposerFoldMeasurement {
   present: readonly ComposerFoldKey[];
   folded: number;
   spill: number;

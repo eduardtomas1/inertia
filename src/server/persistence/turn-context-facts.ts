@@ -14,14 +14,14 @@ import { parseTurnGitArtifactFiles } from "./git-artifact-codecs";
 import type { AgentPlanRow } from "./rows";
 
 export const MAX_TURN_AGENT_LABEL_LENGTH = 120;
-export const MAX_TURN_COMMANDS_BYTES = 200;
+const MAX_TURN_COMMANDS_BYTES = 200;
 
 const MAX_TURN_COMMANDS = 3;
 const MAX_TURN_COMMAND_LENGTH = 60;
 const COMMAND_ROWS = 12;
 const GENERIC_COMMAND_TITLES = new Set(["Bash", "Command"]);
 
-export interface TurnContextFacts {
+interface TurnContextFacts {
   agent: string;
   state: UnfinishedTurnState | null;
 }
@@ -35,7 +35,7 @@ export function turnAgentLabel(providerId: ProviderId, model: string): string {
   return oneLine(model && model !== "provider-default" ? `${name} ${model}` : name, MAX_TURN_AGENT_LABEL_LENGTH);
 }
 
-export function unfinishedTurnState(status: AgentTurnStatus): UnfinishedTurnState | null {
+function unfinishedTurnState(status: AgentTurnStatus): UnfinishedTurnState | null {
   if (status === "completed") return null;
   if (status === "cancelled") return "cancelled";
   return status === "failed" || status === "interrupted" ? "failed" : "running";
@@ -143,8 +143,8 @@ export function finalTurnCommands(
 
 export const MAX_PORTABLE_COMMAND_INPUT_BYTES = 2_048;
 export const MAX_PORTABLE_COMMAND_OUTPUT_BYTES = 4_096;
-export const MAX_PORTABLE_ERROR_BYTES = 2_048;
-export const MAX_PORTABLE_FILE_CHANGES = 200;
+const MAX_PORTABLE_ERROR_BYTES = 2_048;
+const MAX_PORTABLE_FILE_CHANGES = 200;
 
 const COMMAND_SECTION = "Command:\n";
 const DETAIL_SECTIONS = ["\n\nOutput:\n", "\n\nError:\n"];

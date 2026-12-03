@@ -65,7 +65,7 @@ interface ComposerSlashCommand extends ComposerCommandMenuItem {
   providerCommand?: true;
 }
 
-export interface ComposerInputZoneProps {
+interface ComposerInputZoneProps {
   contextCards?: ReactNode;
   routeReadiness: RouteReadiness;
   routeRepairing: boolean;

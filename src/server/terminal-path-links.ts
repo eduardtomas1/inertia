@@ -8,7 +8,7 @@ import {
 } from "../shared/contracts/terminal-links";
 import { resolveWorkspacePathForOpen } from "./workspace";
 
-export interface TerminalPathReference {
+interface TerminalPathReference {
   path: string;
   line: number | null;
   column: number | null;

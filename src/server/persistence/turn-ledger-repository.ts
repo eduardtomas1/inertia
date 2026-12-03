@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import {
   agentTurnStatusForRunState,
@@ -23,11 +23,9 @@ import {
 } from "../../shared/continuation-policy";
 import {
   isSessionInstructionDigest,
-  parseSanitizedTurnExecutionManifest,
   validateExecutionContextReference,
   validatePersistedTurnExecutionContext,
   type PersistedTurnExecutionContext,
-  type SanitizedTurnExecutionManifest,
 } from "../runtime/turns/request-context";
 import {
   MAX_RUNTIME_INTERRUPTION_ENTRIES,
@@ -827,72 +825,6 @@ export class TurnLedgerRepository {
       this.persistExecutionContext(turnId, input.executionContext, input.restartedAt);
       return this.get(turnId);
     })();
-  }
-
-  /**
-   * Privileged server-side debugging view. Ordinary renderer snapshots and
-   * WebSocket events intentionally never include this manifest or its blobs.
-   */
-  executionManifest(turnId: string): SanitizedTurnExecutionManifest | null {
-    this.context.requireAgentTurn(turnId);
-    const row = cachedStatement(this.context.database, `
-      SELECT manifest_json
-      FROM turn_execution_manifests
-      WHERE turn_id = ?
-    `).get(turnId) as { manifest_json: string } | undefined;
-    if (!row) return null;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(row.manifest_json);
-    } catch {
-      throw new Error("Turn execution manifest contains invalid JSON.");
-    }
-    const manifest = parseSanitizedTurnExecutionManifest(parsed);
-    const references = cachedStatement(this.context.database, `
-      SELECT ordinal, digest, kind, label, byte_size, truncated
-      FROM turn_execution_context_refs
-      WHERE turn_id = ?
-      ORDER BY ordinal ASC
-    `).all(turnId) as Array<{
-      ordinal: number;
-      digest: string;
-      kind: string;
-      label: string;
-      byte_size: number;
-      truncated: 0 | 1;
-    }>;
-    if (references.length !== manifest.references.length) {
-      throw new Error("Turn execution manifest reference rows are incomplete.");
-    }
-    for (const [ordinal, reference] of manifest.references.entries()) {
-      const rowReference = references[ordinal];
-      const digest = validateExecutionContextReference(reference.reference);
-      if (
-        !rowReference
-        || rowReference.ordinal !== ordinal
-        || rowReference.digest !== digest
-        || rowReference.kind !== reference.kind
-        || rowReference.label !== reference.label
-        || rowReference.byte_size !== reference.byteSize
-        || Boolean(rowReference.truncated) !== reference.truncated
-      ) {
-        throw new Error("Turn execution manifest reference metadata is malformed.");
-      }
-      const blob = cachedStatement(this.context.database, `
-        SELECT byte_size, content
-        FROM turn_execution_context_blobs
-        WHERE digest = ?
-      `).get(digest) as { byte_size: number; content: string } | undefined;
-      if (
-        !blob
-        || blob.byte_size !== reference.byteSize
-        || Buffer.byteLength(blob.content, "utf8") !== reference.byteSize
-        || createHash("sha256").update(blob.content, "utf8").digest("hex") !== digest
-      ) {
-        throw new Error("Turn execution manifest refers to missing or malformed content.");
-      }
-    }
-    return manifest;
   }
 
   get(turnId: string): AgentTurn {

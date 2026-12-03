@@ -36,7 +36,7 @@ export function contextCompactionRowLabel(
   return title ? `${title}${label.slice(COMPACTED_CONTEXT.length)}` : label;
 }
 
-export function automaticContextCompaction(trigger: ContextCompactionTrigger | null | undefined): boolean {
+function automaticContextCompaction(trigger: ContextCompactionTrigger | null | undefined): boolean {
   return trigger !== null && trigger !== undefined && AUTOMATIC_TITLES[trigger] !== undefined;
 }
 
@@ -44,7 +44,7 @@ function settledTitle(label: string): string {
   return Object.values(AUTOMATIC_TITLES).find((title) => label.startsWith(title)) ?? COMPACTED_CONTEXT;
 }
 
-export function ContextCompactionMarker({
+function ContextCompactionMarker({
   label,
   elapsed,
 }: {

@@ -35,8 +35,6 @@ export type PlanPanelProps = {
   title?: string;
   document?: string | null;
   markdown?: PlanMarkdownContext;
-  activeStepId?: string | null;
-  onSelectStep?: (stepId: string) => void;
   actionsDisabled?: boolean;
   onRefine?: () => void;
   /** Sends the plan itself to this chat in Build mode. */
@@ -78,8 +76,6 @@ export function PlanPanel({
   title = "Implementation plan",
   document,
   markdown,
-  activeStepId = null,
-  onSelectStep,
   actionsDisabled = false,
   onRefine,
   onImplement,
@@ -182,24 +178,12 @@ export function PlanPanel({
                     className={clsx(
                       "plan-step",
                       `is-${step.status}`,
-                      activeStepId === step.id && "is-active",
                       taskConversationId && "has-task-action",
                     )}
                     data-plan-step-status={step.status}
                     key={step.id}
                   >
-                    {onSelectStep ? (
-                      <button
-                        type="button"
-                        className="plan-step-button"
-                        aria-current={activeStepId === step.id ? "step" : undefined}
-                        onClick={() => onSelectStep(step.id)}
-                      >
-                        {content}
-                      </button>
-                    ) : (
-                      <div className="plan-step-content" aria-current={activeStepId === step.id ? "step" : undefined}>{content}</div>
-                    )}
+                    <div className="plan-step-content">{content}</div>
                     {taskCreator && taskConversationId && (
                       <IconButton
                         className="plan-step-task"

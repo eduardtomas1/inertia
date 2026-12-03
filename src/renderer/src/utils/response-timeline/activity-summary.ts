@@ -3,12 +3,12 @@ import { commandDisplayText } from "@shared/activity-display";
 
 import { activityAttentionSeverity } from "./activity-attention";
 
-export { commandDisplayText, hostToolActivityTitle } from "@shared/activity-display";
+export { hostToolActivityTitle } from "@shared/activity-display";
 
 export type ActivityWorkKind = "command" | "read" | "search" | "edit" | "tool" | "event";
 
 export const ACTIVITY_GROUP_LIVE_WINDOW = 4;
-export const ACTIVITY_GROUP_ACTIVE_WINDOW = 4;
+const ACTIVITY_GROUP_ACTIVE_WINDOW = 4;
 
 const ENV_ASSIGNMENT_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*=/u;
 const GENERIC_COMMAND_TITLE_PATTERN =
@@ -51,7 +51,7 @@ function normalizedTitle(title: string): string {
     .trim();
 }
 
-export function activityCommandText(
+function activityCommandText(
   activity: Pick<AgentActivity, "detail">,
 ): string | null {
   if (!activity.detail) return null;
@@ -84,7 +84,7 @@ function commandWorkKind(command: string): ActivityWorkKind {
   return "command";
 }
 
-export function isGenericCommandTitle(title: string): boolean {
+function isGenericCommandTitle(title: string): boolean {
   return GENERIC_COMMAND_TITLE_PATTERN.test(title.trim());
 }
 
@@ -122,7 +122,7 @@ const WORK_KIND_VERBS: Record<ActivityWorkKind, readonly [string, string]> = {
   event: ["Updating", "Updated"],
 };
 
-export interface ActivityCommandLine {
+interface ActivityCommandLine {
   verb: string;
   target: string;
 }
@@ -144,7 +144,7 @@ export function activityCommandLine(
   };
 }
 
-export interface ActivityGroupSummary {
+interface ActivityGroupSummary {
   command: number;
   read: number;
   search: number;
@@ -162,7 +162,7 @@ export interface ActivityGroupSummary {
 const DETAIL_PATH_PATTERN = /^(?:Path:\n|File: )([^\n]+)$/mu;
 const BARE_PATH_PATTERN = /^\S*[\\/]\S*$|^[^\s\\/]+\.[A-Za-z0-9]+$/u;
 
-export function activityFilePath(
+function activityFilePath(
   activity: Pick<AgentActivity, "kind" | "title" | "detail">,
 ): string | null {
   const fromDetail = activity.detail
@@ -217,7 +217,7 @@ export function summarizeActivities(
 
 type ActivityCountKey = Exclude<keyof ActivityGroupSummary, "editedFiles" | "readFiles">;
 
-export interface ActivitySentencePhrase {
+interface ActivitySentencePhrase {
   key: ActivityCountKey | "other";
   joiner: "" | ", " | " and ";
   lead: string;
@@ -318,7 +318,7 @@ export function activitySummarySentenceLabel(summary: ActivityGroupSummary): str
     .join(", ");
 }
 
-export interface ActivityGroupRowPresentation {
+interface ActivityGroupRowPresentation {
   activity: AgentActivity;
   folded: boolean;
 }

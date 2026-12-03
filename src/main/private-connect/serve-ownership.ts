@@ -1,6 +1,6 @@
 import type { TailscaleServeMapping } from "./tailscale-status";
 
-export const PRIVATE_CONNECT_SERVE_PORTS = [8443, 9443, 10443, 11443] as const;
+const PRIVATE_CONNECT_SERVE_PORTS = [8443, 9443, 10443, 11443] as const;
 
 export interface PrivateConnectServeOwnership {
   port: number;

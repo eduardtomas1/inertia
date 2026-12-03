@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import type { WorkspaceEntry } from "../src/shared/contracts";
 import {
   createReasoningLinesReader,
-  reasoningLines,
   type ReasoningLine,
 } from "../src/renderer/src/utils/reasoningSummary";
 import {
@@ -109,7 +108,6 @@ function reasoningChunkMs(
 describe("renderer primitive benchmark", () => {
   it("keeps the live thinking line's per-chunk parse flat as reasoning grows", () => {
     const rows = [
-      ["full reparse", () => reasoningLines],
       ["incremental reader", createReasoningLinesReader],
       ["append and find the last line", () => (content: string) => {
         content.lastIndexOf("\n");
@@ -129,8 +127,7 @@ describe("renderer primitive benchmark", () => {
       "60 KB median ms": measurement.largeMs.toFixed(4),
       "60 KB / 5 KB": measurement.ratio.toFixed(2),
     })));
-    expect(measurements[1]!.ratio).toBeLessThan(3);
-    expect(measurements[0]!.ratio).toBeGreaterThan(5);
+    expect(measurements[0]!.ratio).toBeLessThan(3);
   });
 
   it("compares per-comparison locale setup with a reusable collator", () => {

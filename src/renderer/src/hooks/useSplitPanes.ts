@@ -19,11 +19,11 @@ import {
   type SplitPaneOwner,
 } from "../utils/splitLayout";
 
-export type PinnedSplitOwner = typeof PINNED_SPLIT_OWNERS[number];
+type PinnedSplitOwner = typeof PINNED_SPLIT_OWNERS[number];
 type PinnedConversationIds = Record<PinnedSplitOwner, string | null>;
 type PinnedConversations = Record<PinnedSplitOwner, Conversation | null>;
 
-export const EXTRA_SPLIT_STORAGE_KEY = "inertia:layout:split-extra-conversations:v1";
+const EXTRA_SPLIT_STORAGE_KEY = "inertia:layout:split-extra-conversations:v1";
 const LEGACY_SPLIT_PERCENT_STORAGE_KEY = "inertia:layout:conversation-split-percent:v1";
 
 function storedId(value: unknown): string | null {
@@ -181,9 +181,6 @@ export function useSplitPanes({
   return {
     splitConversationId: ids.secondary,
     splitConversation: pinned.secondary,
-    splitConversationDetached: Boolean(
-      pinned.secondary && detachedConversationIds.has(pinned.secondary.id),
-    ),
     pinned,
     visibleOwners,
     extraPanes,

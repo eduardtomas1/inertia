@@ -5,10 +5,10 @@ export const INCREMENTAL_VACUUM_PAGES_PER_STEP = 256;
 export const FULL_VACUUM_DISK_MARGIN_BYTES = 64 * 1024 * 1024;
 export const DATABASE_VACUUM_UNINTERRUPTIBLE_MESSAGE = "A running VACUUM can't be cancelled and will finish.";
 
-export const DATABASE_AUTO_VACUUM_MODES = ["none", "full", "incremental"] as const;
+const DATABASE_AUTO_VACUUM_MODES = ["none", "full", "incremental"] as const;
 export type DatabaseAutoVacuumMode = (typeof DATABASE_AUTO_VACUUM_MODES)[number];
 
-export const DATABASE_COMPACTION_STATES = [
+const DATABASE_COMPACTION_STATES = [
   "idle",
   "backing-up",
   "checkpointing",
@@ -17,12 +17,12 @@ export const DATABASE_COMPACTION_STATES = [
 ] as const;
 export type DatabaseCompactionState = (typeof DATABASE_COMPACTION_STATES)[number];
 
-export const DATABASE_COMPACTION_MODES = [
+const DATABASE_COMPACTION_MODES = [
   "full-vacuum",
   "incremental",
   "noop",
 ] as const;
-export type DatabaseCompactionMode = (typeof DATABASE_COMPACTION_MODES)[number];
+type DatabaseCompactionMode = (typeof DATABASE_COMPACTION_MODES)[number];
 
 export interface DatabaseStorageStatus {
   pageSize: number;

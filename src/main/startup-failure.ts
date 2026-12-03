@@ -1,4 +1,4 @@
-export interface StartupFailureDependencies {
+interface StartupFailureDependencies {
   environment: NodeJS.ProcessEnv;
   recordDiagnostic(message: string): void;
   logFailure(error: unknown): void;

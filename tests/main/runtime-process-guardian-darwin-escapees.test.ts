@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   darwinProcessGuardianReady,
   type DarwinProcessIdentity,
-} from "../../src/node/runtime-owned-processes";
+} from "../../src/node/runtime-owned-process-darwin";
 
 const guardianPath = join(
   process.cwd(),

@@ -11,13 +11,13 @@ export const SECRET_REQUEST_NOT_PENDING_MESSAGE = AGENT_SECRET_SAVE_ERRORS.notPe
 export const SECRET_REQUEST_NOT_ACTIVE_MESSAGE = AGENT_SECRET_REVOKE_ERRORS.notActive;
 export const SECRET_REQUEST_IN_USE_MESSAGE = AGENT_SECRET_REVOKE_ERRORS.inUse;
 
-export interface SecretRequestCommandService {
+interface SecretRequestCommandService {
   decline(conversationId: string, requestId: string): Promise<boolean>;
   revoke(requestId: string): Promise<"revoked" | "not-active" | "in-use">;
   list(): SecretRequestListEntry[];
 }
 
-export interface SecretRequestCommandDependencies {
+interface SecretRequestCommandDependencies {
   service(): SecretRequestCommandService | null;
   send(socket: WebSocket, event: ServerEvent): void;
 }

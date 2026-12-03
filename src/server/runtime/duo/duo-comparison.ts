@@ -12,9 +12,9 @@ import {
 } from "../../../shared/contracts";
 import type { RuntimeStore } from "../../database";
 
-export const DUO_COMPARISON_SHARED_BRIEF_MAX_CHARS = 3_000;
-export const DUO_COMPARISON_CHANGED_FILES_MAX_CHARS = 2_000;
-export const DUO_COMPARISON_LOCATION_MAX_CHARS = 1_000;
+const DUO_COMPARISON_SHARED_BRIEF_MAX_CHARS = 3_000;
+const DUO_COMPARISON_CHANGED_FILES_MAX_CHARS = 2_000;
+const DUO_COMPARISON_LOCATION_MAX_CHARS = 1_000;
 
 const MAX_EVIDENCE_BACKTICK_RUN = 15;
 const MIN_CLIPPED_KEEP_CHARS = 120;

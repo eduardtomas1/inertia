@@ -13,7 +13,7 @@ import { FULL_ACCESS_CAUTION } from "../accessCaution";
 import { SettingSelect, type SettingOption } from "../SettingControls";
 import { SettingsGroup } from "../SettingsLayout";
 
-export type DefaultModelUpdate = Pick<AppSettings, "defaultProvider" | "defaultModel" | "defaultReasoningEffort">;
+type DefaultModelUpdate = Pick<AppSettings, "defaultProvider" | "defaultModel" | "defaultReasoningEffort">;
 
 export interface NewChatDefaultsProps {
   settings: AppSettings;
@@ -35,7 +35,7 @@ const ACCESS_MODES: readonly SettingOption<AppSettings["defaultAccessMode"]>[] =
   { value: "auto-edit", label: "Auto-accept edits" },
   { value: "full", label: "Full access" },
 ];
-export const NEW_CHAT_LOCATIONS: readonly SettingOption<AppSettings["newThreadMode"]>[] = [
+const NEW_CHAT_LOCATIONS: readonly SettingOption<AppSettings["newThreadMode"]>[] = [
   { value: "local", label: "Current checkout" },
   { value: "worktree", label: "New worktree" },
 ];

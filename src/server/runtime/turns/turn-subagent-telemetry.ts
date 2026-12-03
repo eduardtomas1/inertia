@@ -10,7 +10,7 @@ import {
 } from "../../provider/usage-values";
 import type { DeltaTimerScheduler } from "./turn-stream-coalescer";
 
-export const SUBAGENT_TELEMETRY_INTERVAL_MS = 1_000;
+const SUBAGENT_TELEMETRY_INTERVAL_MS = 1_000;
 
 const LIFECYCLE_FIELDS = [
   "providerTaskId",
@@ -50,7 +50,7 @@ interface TraceTelemetry {
   timer: unknown;
 }
 
-export interface TurnSubagentTelemetryOptions {
+interface TurnSubagentTelemetryOptions {
   scheduler: DeltaTimerScheduler;
   nowMs(): number;
   write(

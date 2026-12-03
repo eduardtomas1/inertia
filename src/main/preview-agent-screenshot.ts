@@ -19,7 +19,7 @@ const MAX_SCREENSHOT_REDUCTIONS = 5;
 const OVERSIZED_REDUCTION = 0.72;
 const UNREADABLE_SCREENSHOT = "The page has frames or shadow roots Inertia cannot inspect.";
 
-export interface AgentPageScreenshot {
+interface AgentPageScreenshot {
   image: NativeImage;
   data: string;
   width: number;

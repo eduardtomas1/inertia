@@ -11,9 +11,9 @@ export type AssistantCitationNoticeKind =
   | "notAssistant"
   | "changed";
 
-export type AssistantCitationFailure = "load-failed" | "unavailable" | "not-assistant";
+type AssistantCitationFailure = "load-failed" | "unavailable" | "not-assistant";
 
-export interface AssistantCitationNotice {
+interface AssistantCitationNotice {
   id: number;
   conversationId: string;
   kind: AssistantCitationNoticeKind;

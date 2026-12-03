@@ -1,6 +1,6 @@
 import type { AppSnapshot, Conversation } from "@shared/contracts";
 
-export const SPLIT_CONVERSATION_STORAGE_KEY =
+const SPLIT_CONVERSATION_STORAGE_KEY =
   "inertia:layout:split-conversation:v1";
 export type SplitOrientation = "columns" | "rows";
 export type SplitDropZone = "left" | "right" | "top" | "bottom";

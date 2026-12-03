@@ -23,7 +23,7 @@ export interface AttachmentStorageStatus {
   removableBytes: number;
 }
 
-export function isAttachmentStorageStatus(value: unknown): value is AttachmentStorageStatus {
+function isAttachmentStorageStatus(value: unknown): value is AttachmentStorageStatus {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const entry = value as Record<string, unknown>;
   const count = (value: unknown): boolean => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;

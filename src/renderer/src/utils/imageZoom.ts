@@ -24,7 +24,7 @@ export interface ImageZoomPoint {
 
 export const IMAGE_ZOOM_MIN_SCALE = 1;
 export const IMAGE_ZOOM_MAX_SCALE = 8;
-export const IMAGE_ZOOM_BUTTON_STEP = 1.5;
+const IMAGE_ZOOM_BUTTON_STEP = 1.5;
 export const IMAGE_ZOOM_TOGGLE_SCALE = 2.5;
 export const IMAGE_ZOOM_KEYBOARD_PAN = 48;
 export const IDENTITY_IMAGE_ZOOM: ImageZoomState = {

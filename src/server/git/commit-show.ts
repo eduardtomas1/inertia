@@ -35,7 +35,7 @@ const STATUS_CODES: Record<string, GitCommitFileStatus> = {
   U: "unmerged",
 };
 
-export interface GitCommitShowOptions extends GitHistoryOptions {
+interface GitCommitShowOptions extends GitHistoryOptions {
   sha: string;
 }
 

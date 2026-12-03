@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  AGENT_TURN_STATUSES,
-  canTransitionAgentTurnStatus,
-  clientCommandSchema,
-  isAgentTurnTerminalStatus,
-  MAX_WORKSPACE_FILE_EDIT_BYTES,
-  type ServerEvent,
-} from "../src/shared/contracts";
+import { canTransitionAgentTurnStatus, clientCommandSchema, isAgentTurnTerminalStatus, MAX_WORKSPACE_FILE_EDIT_BYTES, type ServerEvent } from "../src/shared/contracts";
+import { AGENT_TURN_STATUSES } from "../src/shared/turn-lifecycle";
 import { COLOR_THEME_IDS } from "../src/shared/contracts/app";
 import { validAppearanceSettings } from "../src/shared/contracts/appearance-settings-schema";
 import { serverEventSchema } from "../src/shared/contracts/server-event-schema";
@@ -361,7 +355,7 @@ describe("client command contract", () => {
 
   it("rejects unknown command fields", () => {
     const command = {
-      type: "app.refresh",
+      type: "database.storage.get",
       requestId: crypto.randomUUID(),
       unexpected: true,
     };

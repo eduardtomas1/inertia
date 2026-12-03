@@ -31,15 +31,7 @@ import {
   type ProbeObservation,
 } from "./backend-compatibility-probe/core";
 import { probeHttpBackend } from "./backend-compatibility-probe/http";
-import {
-  nativeModelCatalogProbeAdapter,
-  probeNativeBackend,
-} from "./backend-compatibility-probe/native";
-
-export type {
-  BackendCompatibilityProbeDependencies,
-} from "./backend-compatibility-probe/core";
-export { nativeModelCatalogProbeAdapter };
+import { probeNativeBackend } from "./backend-compatibility-probe/native";
 
 export async function probeBackendCompatibility(
   requestInput: BackendCompatibilityProbeRequest,

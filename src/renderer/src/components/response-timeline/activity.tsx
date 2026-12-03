@@ -107,8 +107,6 @@ import {
 } from "./thinking";
 import { TurnBlockTime, TurnFoldRow, type TurnFoldControl } from "./TurnFold";
 
-export { ReasoningSummary } from "./thinking";
-
 const FailureDiagnostics = lazy(() => import("./failurePanel"));
 
 type MarkdownRoutingProps = {
@@ -796,7 +794,7 @@ function ThinkingSummary({
   );
 }
 
-export function SettledWorkDetails({
+function SettledWorkDetails({
   id,
   entries,
   turn,

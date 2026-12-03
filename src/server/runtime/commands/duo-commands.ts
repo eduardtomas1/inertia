@@ -12,7 +12,7 @@ import {
   type RuntimeCommandHandler,
 } from "./command-router";
 
-export interface DuoCommandDependencies {
+interface DuoCommandDependencies {
   coordinator: DuoLaunchCoordinator;
   visibleLaunchIds(
     authority: RuntimeClientAuthority,

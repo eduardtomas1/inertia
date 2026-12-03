@@ -14,7 +14,7 @@ const agentIdsSchema = z.array(z.string().uuid()).max(MAX_CUSTOM_AGENTS)
 
 const draftFields = customAgentDraftSchema.shape;
 
-export const customAgentHandleConflictSchema = z.enum(["reject", "rename"]);
+const customAgentHandleConflictSchema = z.enum(["reject", "rename"]);
 
 export const customAgentCommandSchemas = [
   z.object({

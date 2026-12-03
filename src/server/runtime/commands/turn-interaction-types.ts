@@ -41,7 +41,7 @@ export interface UndeliveredFollowUp {
 
 export type QueuedMessagePersistence = (insert: () => void) => Promise<void>;
 
-export interface ScheduledDelivery {
+interface ScheduledDelivery {
   taskId: string;
   runId: string;
   title: string;

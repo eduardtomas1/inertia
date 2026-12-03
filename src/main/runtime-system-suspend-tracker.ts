@@ -24,13 +24,13 @@ interface RuntimeSystemSuspendState {
   intervals: RuntimeSystemSuspendInterval[];
 }
 
-export interface RuntimeSystemSuspendTrackerOptions {
+interface RuntimeSystemSuspendTrackerOptions {
   statePath?: string;
   recoveredAt?: string;
   onDiagnostic?: (error: Error) => void;
 }
 
-export type RuntimeSystemSuspendAcknowledgement =
+type RuntimeSystemSuspendAcknowledgement =
   | "acknowledged"
   | "retry"
   | "ignored";

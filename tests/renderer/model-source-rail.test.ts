@@ -13,7 +13,6 @@ import {
   filterModelRoutesBySource,
   isModelSourceRailActivationKey,
   modelSourceFilterId,
-  nextModelSourceRailIndex,
   type ModelSourceRailItem,
 } from "../../src/renderer/src/utils/modelSourceRail";
 import type { ModelSearchRoute } from "../../src/renderer/src/utils/modelSearch";
@@ -93,14 +92,12 @@ const routes = [
 function renderRail(
   items: readonly ModelSourceRailItem[],
   selectedId: string | null = "provider:codex",
-  withSetup = true,
 ): string {
   return renderToStaticMarkup(createElement(ModelSourceRail, {
     items,
     selectedId,
     resultsId: "model-results",
     onFilterChange: () => undefined,
-    onSetupAction: withSetup ? () => undefined : undefined,
   }));
 }
 
@@ -108,11 +105,6 @@ describe("model source rail", () => {
   it("derives useful groups in stable order from real routes", () => {
     const items = deriveModelSourceRailItems(routes, {
       favoriteRouteKeys: ["team-a-1", "removed"],
-      setupActions: [{
-        id: "setup-opencode",
-        providerId: "opencode",
-        label: "Set up OpenCode",
-      }],
     });
 
     expect(items.map(({ label }) => label)).toEqual([
@@ -120,52 +112,36 @@ describe("model source rail", () => {
       "Codex",
       "Claude",
       "Cursor",
-      "OpenCode",
       "Team gateway",
       "Team gateway",
       "Future harness",
     ]);
     expect(items.map(({ routeCount }) => routeCount)).toEqual([
-      1, 2, 1, 1, 0, 2, 1, 1,
+      1, 2, 1, 1, 2, 1, 1,
     ]);
-    expect(items[4]?.setupAction?.id).toBe("setup-opencode");
-    expect(items[5]?.filter).toEqual({
+    expect(items[4]?.filter).toEqual({
       kind: "custom",
       harnessId: "claude-agent-sdk",
       backendProfileId: "custom:team-a",
     });
-    expect(items[6]?.filter).toEqual({
+    expect(items[5]?.filter).toEqual({
       kind: "custom",
       harnessId: "codex-app-server",
       backendProfileId: "custom:team-b",
     });
-    expect(items[7]?.filter).toEqual({
+    expect(items[6]?.filter).toEqual({
       kind: "harness",
       harnessId: "future-harness",
     });
   });
 
-  it("hides empty and unresolved groups unless they offer an explicit setup action", () => {
+  it("hides empty and unresolved groups", () => {
     expect(deriveModelSourceRailItems([], {
       favoriteRouteKeys: ["removed"],
     })).toEqual([]);
     expect(deriveModelSourceRailItems([routes[0]!], {
       favoriteRouteKeys: ["removed"],
     }).map(({ label }) => label)).toEqual(["Codex"]);
-
-    const setupOnly = deriveModelSourceRailItems([], {
-      setupActions: [{
-        id: "setup-claude",
-        providerId: "claude",
-        label: "Install Claude support",
-      }],
-    });
-    expect(setupOnly).toMatchObject([{
-      label: "Claude",
-      routeCount: 0,
-      routes: [],
-      setupAction: { id: "setup-claude" },
-    }]);
   });
 
   it("never flattens custom routes into their native harness family", () => {
@@ -207,28 +183,9 @@ describe("model source rail", () => {
     })).toBe("custom:claude-agent-sdk:custom%3Ateam%2Fa");
   });
 
-  it("supports wrapping Arrow navigation plus Home and End", () => {
-    expect(nextModelSourceRailIndex(0, "ArrowUp", 4)).toBe(3);
-    expect(nextModelSourceRailIndex(3, "ArrowDown", 4)).toBe(0);
-    expect(nextModelSourceRailIndex(2, "Home", 4)).toBe(0);
-    expect(nextModelSourceRailIndex(1, "End", 4)).toBe(3);
-    expect(nextModelSourceRailIndex(-1, "ArrowDown", 4)).toBe(0);
-    expect(nextModelSourceRailIndex(-1, "ArrowUp", 4)).toBe(3);
-    expect(nextModelSourceRailIndex(0, "ArrowDown", 0)).toBe(-1);
-  });
-
-  it("activates only plain Enter or Space and routes filter/setup callbacks separately", () => {
-    const items = deriveModelSourceRailItems([], {
-      setupActions: [{
-        id: "setup-claude",
-        providerId: "claude",
-        label: "Set up Claude",
-      }],
-    });
-    const setupItem = items[0]!;
+  it("activates only plain Enter or Space and routes filter callbacks", () => {
     const filterItem = deriveModelSourceRailItems([routes[0]!])[0]!;
     const onFilterChange = vi.fn();
-    const onSetupAction = vi.fn();
     const baseEvent = {
       altKey: false,
       ctrlKey: false,
@@ -247,16 +204,8 @@ describe("model source rail", () => {
     })).toBe(false);
     expect(activateModelSourceRailItem(filterItem, {
       onFilterChange,
-      onSetupAction,
     })).toBe(true);
     expect(onFilterChange).toHaveBeenCalledWith(filterItem.filter, filterItem);
-    expect(onSetupAction).not.toHaveBeenCalled();
-
-    expect(activateModelSourceRailItem(setupItem, {
-      onFilterChange,
-      onSetupAction,
-    })).toBe(true);
-    expect(onSetupAction).toHaveBeenCalledWith(setupItem.setupAction, setupItem);
   });
 
   it("renders an accessible vertical toolbar with a non-color selected marker", () => {
@@ -301,19 +250,6 @@ describe("model source rail", () => {
     expect(html).toContain('data-provider-brand="anthropic"');
     expect(html).toContain("profile custom:team-a");
     expect(html).toContain("profile custom:team-b");
-  });
-
-  it("disables setup-only items when no action callback is supplied", () => {
-    const items = deriveModelSourceRailItems([], {
-      setupActions: [{
-        id: "setup-opencode",
-        providerId: "opencode",
-        label: "Set up OpenCode",
-      }],
-    });
-    const html = renderRail(items, null, false);
-    expect(html).toContain("disabled");
-    expect(html).not.toContain('aria-pressed="false"');
   });
 
   it("sizes rail items from the shared control target height", () => {

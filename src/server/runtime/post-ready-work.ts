@@ -1,6 +1,6 @@
 import type { AppSnapshot } from "../../shared/contracts";
 
-export const FIRST_CLIENT_WAIT_MS = 1_000;
+const FIRST_CLIENT_WAIT_MS = 1_000;
 
 export function shellSnapshotDigest(snapshot: AppSnapshot): string {
   const diagnostics = snapshot.lifecycleDiagnostics

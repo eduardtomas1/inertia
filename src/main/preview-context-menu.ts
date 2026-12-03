@@ -10,7 +10,7 @@ import {
 
 import { safeHttpUrl } from "../shared/preview-url.js";
 
-export type PreviewNavigationAction = "back" | "forward" | "reload";
+type PreviewNavigationAction = "back" | "forward" | "reload";
 
 export interface PreviewNavigation {
   navigate(action: PreviewNavigationAction): void;
@@ -19,7 +19,7 @@ export interface PreviewNavigation {
   canCommentOnElement?(): boolean;
 }
 
-export interface PreviewContextMenuOptions extends PreviewNavigation {
+interface PreviewContextMenuOptions extends PreviewNavigation {
   captureLocked: WeakSet<WebContents>;
   ownerWindow(): BaseWindow | null | undefined;
   lastInputFromUser(): boolean;
@@ -41,7 +41,7 @@ function run(contents: WebContents, action: (contents: WebContents) => void): ()
   };
 }
 
-export function previewContextMenuTemplate(
+function previewContextMenuTemplate(
   contents: WebContents,
   params: ContextMenuParams,
   navigation: PreviewNavigation,

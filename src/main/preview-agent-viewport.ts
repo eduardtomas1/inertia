@@ -21,19 +21,19 @@ export interface AgentViewportSetting {
   colorScheme: AgentBrowserColorScheme;
 }
 
-export interface AgentViewportChange {
+interface AgentViewportChange {
   preset?: AgentBrowserViewportPreset;
   width?: number;
   height?: number;
   colorScheme?: AgentBrowserColorScheme;
 }
 
-export interface AgentViewportLayout {
+interface AgentViewportLayout {
   bounds: Rectangle;
   scale: number;
 }
 
-export interface AgentPageVisualViewport {
+interface AgentPageVisualViewport {
   pageX: number;
   pageY: number;
   offsetX: number;

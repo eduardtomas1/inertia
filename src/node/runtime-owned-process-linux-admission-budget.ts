@@ -2,7 +2,7 @@ import type { ActiveRuntimeOwnedProcessClaim } from "./runtime-owned-process-act
 import { LINUX_RUNTIME_OWNED_GUARDIAN_IMMEDIATE_STOP_ADMISSION_TIMEOUT_MS } from
   "./runtime-owned-process-linux.js";
 
-export interface LinuxAdmissionBudget {
+interface LinuxAdmissionBudget {
   readonly signal: AbortSignal;
   dispose(): void;
 }

@@ -30,7 +30,7 @@ const MAX_REQUEST_HEAD_BYTES = 2_048;
 const MAX_COMMAND_DETAIL_CHARS = 4_096;
 export const UNREACHED_TURN_LOOKBACK = 16;
 
-export interface ConversationContextTurnReadContext {
+interface ConversationContextTurnReadContext {
   database: Database.Database;
   conversationPath(conversationId: string): string;
   requireConversation(conversationId: string): ConversationRow;
@@ -47,7 +47,7 @@ export interface ConversationContextTurnRow {
   completedAt: string | null;
 }
 
-export interface ConversationContextTurnListRow extends ConversationContextTurnRow {
+interface ConversationContextTurnListRow extends ConversationContextTurnRow {
   requestHead: Buffer;
   requestWatcherNote: boolean;
 }

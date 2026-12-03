@@ -28,7 +28,7 @@ import { AgentSecretsSettings } from "./AgentSecretsSettings";
 import { ArchivedChats, type ArchivedConversationsLoader } from "./ArchivedChats";
 import "./DataSettings.css";
 
-export const APP_HEALTH_SAMPLE_INTERVAL_MS = 10_000;
+const APP_HEALTH_SAMPLE_INTERVAL_MS = 10_000;
 const DATABASE_COMPACTION_POLL_INTERVAL_MS = 500;
 
 function formatCompactionResult(compaction: DatabaseCompactionSummary | null): string {
@@ -103,7 +103,7 @@ function formatRecoveryImportResult(result: DatabaseRecoveryImportResult): strin
   return `Imported ${projects} projects, ${conversations} conversations, and ${messages} messages under new identities with supervised access.`;
 }
 
-export interface DataSettingsProps {
+interface DataSettingsProps {
   settings: AppSettings;
   disabled: boolean;
   providers: ProviderInfo[];

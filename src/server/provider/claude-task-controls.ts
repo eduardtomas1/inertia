@@ -10,7 +10,7 @@ const BACKGROUND_TIMED_OUT = "Claude did not confirm the move to the background 
 /** Moving an agent waits on Claude's own turn loop, so it gets longer than a Stop. */
 export const CLAUDE_BACKGROUND_TASK_TIMEOUT_MS = 10_000;
 
-export interface ClaudeTaskControlOptions {
+interface ClaudeTaskControlOptions {
   query: () => Query | undefined;
   cancelled: () => boolean;
   tracker: ClaudeSubagentTraceTracker;

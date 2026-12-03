@@ -9,7 +9,7 @@ import type {
 const DEFAULT_AUTHORITY_TTL_MS = 60 * 60 * 1_000;
 const DEFAULT_MAX_AUTHORITIES = 512;
 
-export type SecureFileAuthorityPurpose =
+type SecureFileAuthorityPurpose =
   | "git-repository"
   | "git-commit-review"
   | "reversal-apply"
@@ -24,7 +24,7 @@ interface SecureFileAuthority {
   expiresAt: number;
 }
 
-export interface SecureFileAuthorityRegistryOptions {
+interface SecureFileAuthorityRegistryOptions {
   maxAuthorities?: number;
   ttlMs?: number;
   now?: () => number;

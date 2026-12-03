@@ -10,7 +10,7 @@ export interface WorktreeFilesystemReceipt {
   adminDirectory: WorktreeFilesystemIdentity;
 }
 
-export const MAX_WORKTREE_FILESYSTEM_RECEIPT_BYTES = 1_024;
+const MAX_WORKTREE_FILESYSTEM_RECEIPT_BYTES = 1_024;
 const MAX_DECIMAL_IDENTITY_DIGITS = 32;
 const DECIMAL_IDENTITY = new RegExp(
   `^(?:0|[1-9][0-9]{0,${MAX_DECIMAL_IDENTITY_DIGITS - 1}})$`,

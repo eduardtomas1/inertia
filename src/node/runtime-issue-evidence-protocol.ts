@@ -26,7 +26,7 @@ function identified(value: unknown, type: string, keys: number): value is Record
     && "requestId" in value && typeof value.requestId === "string" && UUID_PATTERN.test(value.requestId);
 }
 
-export function parseIssueHostEvidence(value: unknown): IssueHostEvidence | null {
+function parseIssueHostEvidence(value: unknown): IssueHostEvidence | null {
   if (typeof value !== "object" || value === null || Array.isArray(value) || Object.keys(value).length !== 3) return null;
   const { channel, osVersion, diagnostics } = value as Record<string, unknown>;
   if (channel !== "stable" && channel !== "canary") return null;

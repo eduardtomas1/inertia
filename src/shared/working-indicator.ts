@@ -51,7 +51,7 @@ export const DEFAULT_WORKING_INDICATOR: Readonly<WorkingIndicatorSettings> = Obj
   speed: "normal",
 });
 
-export const WORKING_INDICATOR_JSON_MAX_LENGTH = 512;
+const WORKING_INDICATOR_JSON_MAX_LENGTH = 512;
 
 const WORKING_INDICATOR_KEYS = Object.keys(DEFAULT_WORKING_INDICATOR).sort().join("\0");
 const HEX_COLOR_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/iu;

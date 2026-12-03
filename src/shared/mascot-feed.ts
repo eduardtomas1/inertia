@@ -45,7 +45,7 @@ function isMascotCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 1_000_000;
 }
 
-export function parseMascotCounts(value: unknown): MascotCounts | null {
+function parseMascotCounts(value: unknown): MascotCounts | null {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== 3) return null;
   const { chats, attention, others } = value as Record<string, unknown>;
   return isMascotCount(chats) && isMascotCount(attention) && isMascotCount(others) ? { chats, attention, others } : null;

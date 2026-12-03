@@ -5,12 +5,12 @@ import { layoutStorage } from "./layoutStorage";
 const STORAGE_KEY = "inertia:layout:closed-panel-tabs:v1";
 const MAX_CLOSED_TABS = 20;
 
-export interface ClosedPanelTab {
+interface ClosedPanelTab {
   conversationId: string;
   surface: WorkspacePanelSurface;
 }
 
-export interface PanelTabHost {
+interface PanelTabHost {
   isOpen: (surface: WorkspacePanelSurface) => boolean;
   open: (surface: WorkspacePanelSurface) => void;
 }

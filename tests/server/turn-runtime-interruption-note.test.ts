@@ -1,4 +1,5 @@
 // @inertia-test-suite portable
+import { readTurnExecutionManifest } from "./helpers/turn-execution-manifest";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -115,8 +116,8 @@ describe("runtime interruption note", () => {
       chat.controller.start(third.turn.id);
       expect(chat.provider.runCount).toBe(2);
       expect(chat.provider.input?.prompt).not.toContain(notice);
-      const noted = chat.store.turnExecutionManifest(second.turn.id)!;
-      const plain = chat.store.turnExecutionManifest(third.turn.id)!;
+      const noted = readTurnExecutionManifest(chat.store, second.turn.id)!;
+      const plain = readTurnExecutionManifest(chat.store, third.turn.id)!;
       expect(noted.internalInstructionCount).toBe(plain.internalInstructionCount + 1);
       expect(noted.internalInstructionBytes).toBeGreaterThan(plain.internalInstructionBytes);
     } finally { await chat.close(); }

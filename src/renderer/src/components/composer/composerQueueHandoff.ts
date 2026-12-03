@@ -2,8 +2,8 @@ import type { QueuedMessage } from "@shared/queued-messages";
 import { DOCUMENT_FOLLOW_UP_UNQUEUEABLE, DOCUMENT_FOLLOW_UP_UNSUPPORTED } from "./composerAttachmentActions";
 import type { ComposerQueueHandoffOptions } from "./composerQueueTransfers";
 
-export const QUEUE_EDIT_DRAFT_PRESENT = "Send or clear the current draft first";
-export const QUEUE_EDIT_BUSY = "Wait for the current message to finish";
+const QUEUE_EDIT_DRAFT_PRESENT = "Send or clear the current draft first";
+const QUEUE_EDIT_BUSY = "Wait for the current message to finish";
 
 export function composerQueueHandoff(options: ComposerQueueHandoffOptions): {
   queueCurrentMessage(stopTurnId?: string): Promise<void>;

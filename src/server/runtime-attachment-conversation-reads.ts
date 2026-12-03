@@ -5,7 +5,7 @@ import {
   type RuntimeAttachmentReattachMetadata,
 } from "../node/runtime-attachment-protocol.js";
 
-export interface RuntimeAttachmentConversationReader {
+interface RuntimeAttachmentConversationReader {
   attachmentConversations(attachmentId: string): readonly string[];
   attachmentMetadata?(attachmentId: string): RuntimeAttachmentReattachMetadata | null;
 }

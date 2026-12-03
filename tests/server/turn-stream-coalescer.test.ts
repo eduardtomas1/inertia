@@ -20,12 +20,12 @@ import {
   type ProviderRunInput,
   type ProviderRunResult,
 } from "../../src/server/provider/contracts";
-import {
-  TurnController,
-  type TurnControllerHooks,
-  type TurnProviderRuntime,
-  type TurnTimerScheduler,
-} from "../../src/server/runtime/turns/turn-controller";
+import { TurnController } from "../../src/server/runtime/turns/turn-controller";
+import type {
+  TurnControllerHooks,
+  TurnProviderRuntime,
+  TurnTimerScheduler,
+} from "../../src/server/runtime/turns/turn-controller-types";
 import { RuntimeSyncHub } from "../../src/server/runtime/runtime-sync-hub";
 import { SerializedRuntimeEvent } from "../../src/server/serialized-runtime-event";
 import {

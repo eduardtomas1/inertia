@@ -19,7 +19,7 @@ export function nextSnoozeExpiry(
   return next;
 }
 
-export function nextLocalDayBoundary(now: number): number {
+function nextLocalDayBoundary(now: number): number {
   const current = new Date(now);
   return new Date(
     current.getFullYear(),

@@ -21,7 +21,7 @@ import { useEditorPreference } from "../../hooks/useAvailableEditors";
 import { projectPathContextMenu, showEditorPickMenu } from "../../utils/contextMenu";
 import "./FileChip.css";
 
-export const FILE_CHIP_NOT_IN_WORKSPACE = "Not in this workspace";
+const FILE_CHIP_NOT_IN_WORKSPACE = "Not in this workspace";
 export const FILE_CHIP_NOTICE_DURATION_MS = 4_000;
 
 const FILE_CHIP_ICONS: Record<FileChipKind, LucideIcon> = {
@@ -35,9 +35,9 @@ const FILE_CHIP_ICONS: Record<FileChipKind, LucideIcon> = {
   config: FileCog,
 };
 
-export type FileChipOpenResult = void | boolean;
+type FileChipOpenResult = void | boolean;
 
-export interface FileChipProps {
+interface FileChipProps {
   reference: FileChipReference;
   relativePath: string;
   projectRoot: string;

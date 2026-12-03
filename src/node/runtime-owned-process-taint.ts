@@ -24,7 +24,7 @@ export interface RuntimeOwnedProcessRegistryOptions {
   readonly onProcessFault?: (fault: RuntimeOwnedProcessFault) => void;
 }
 
-export interface RuntimeOwnedProcessTaintState {
+interface RuntimeOwnedProcessTaintState {
   readonly onTainted: (diagnostic: RuntimeOwnedProcessDiagnostic) => void;
   tainted: boolean;
 }

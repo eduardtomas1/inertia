@@ -44,7 +44,7 @@ export interface PrepareRecoveryImportOptions {
   };
 }
 
-export interface ReconcileRecoveryImportOptions {
+interface ReconcileRecoveryImportOptions {
   operations?: {
     /** Test-only race seam; production callers never supply filesystem hooks. */
     beforeDelete?: (path: string) => void;
@@ -305,7 +305,7 @@ export function reconcileRecoveryImportJournal(
   ).run();
 }
 
-export class PreparedRecoveryImport {
+class PreparedRecoveryImport {
   readonly #database: Database.Database;
   readonly #authorizedRoot: string;
   readonly #authorizedRootIdentity: RecoveryImportRootIdentity;

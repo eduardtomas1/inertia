@@ -28,7 +28,7 @@ function sameIdentity(
   return left.dev === right.dev && left.ino === right.ino;
 }
 
-export type SearchableFileRead =
+type SearchableFileRead =
   | { status: "text"; text: string; bytes: number }
   | { status: "skipped"; bytes: number }
   | { status: "budget" };
@@ -141,7 +141,7 @@ export async function readSearchableFile(
  * preview (split on "\n", trailing "\r" removed). Returns "capped" when a
  * further match exists beyond `maxResults`.
  */
-export function appendContentMatches(
+function appendContentMatches(
   text: string,
   projectPath: string,
   pattern: RegExp,

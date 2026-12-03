@@ -2,7 +2,7 @@ import type { SdkLoginOptions, SdkLoginResult } from "@cursor/sdk";
 import { isBackendCredentialSecret } from "../shared/backend-credentials";
 import type { BackendCredentialStatus } from "../shared/backend-credentials";
 
-export interface CursorSdkLoginDependencies {
+interface CursorSdkLoginDependencies {
   login(options: SdkLoginOptions): Promise<SdkLoginResult>;
   save(secret: string, signal: AbortSignal): Promise<BackendCredentialStatus>;
   showUrl(url: string): void;

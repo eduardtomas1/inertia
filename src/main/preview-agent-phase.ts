@@ -1,4 +1,4 @@
-export const PREVIEW_AGENT_OPERATION_PHASES = [
+const PREVIEW_AGENT_OPERATION_PHASES = [
   "security-setup",
   "privacy-guard",
   "page-load",
@@ -20,10 +20,10 @@ export const PREVIEW_AGENT_OPERATION_PHASES = [
   "page-drag",
 ] as const;
 
-export const PREVIEW_AGENT_FAILURE_CATEGORIES = ["timeout", "failed"] as const;
+const PREVIEW_AGENT_FAILURE_CATEGORIES = ["timeout", "failed"] as const;
 
 export type PreviewAgentOperationPhase = (typeof PREVIEW_AGENT_OPERATION_PHASES)[number];
-export type PreviewAgentFailureCategory = (typeof PREVIEW_AGENT_FAILURE_CATEGORIES)[number];
+type PreviewAgentFailureCategory = (typeof PREVIEW_AGENT_FAILURE_CATEGORIES)[number];
 
 export interface PreviewAgentOperationFailure {
   phase: PreviewAgentOperationPhase;

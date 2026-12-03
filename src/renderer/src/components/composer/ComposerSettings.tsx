@@ -40,7 +40,7 @@ export interface ComposerSettingsModel {
   } | null;
 }
 
-export interface ComposerSettingsProps {
+interface ComposerSettingsProps {
   selectedModel: ComposerSettingsModel | undefined;
   selectedReasoning: string;
   reasoningLabel: string;

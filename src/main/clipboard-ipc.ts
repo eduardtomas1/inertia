@@ -2,7 +2,7 @@ import { clipboard, ipcMain, type IpcMainInvokeEvent } from "electron";
 
 const MAX_COPY_TEXT_CHARACTERS = 2 * 1024 * 1024;
 
-export type TrustedIpcAssertion = (
+type TrustedIpcAssertion = (
   event: IpcMainInvokeEvent,
   argumentCount: number,
   expectedArguments?: number,

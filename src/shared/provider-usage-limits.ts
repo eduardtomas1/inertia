@@ -23,7 +23,7 @@ export const usageSourceInputSchema = usageSourceSchema.extend({
   url: z.string().max(2048).refine((value) => usageSourceOrigin(value) !== null,
     "Use an HTTPS origin, or HTTP on localhost, without a path, query, or credentials."),
 });
-export const usageWindowSchema = z.strictObject({
+const usageWindowSchema = z.strictObject({
   id: identity, label, remainingPercent: z.number().min(0).max(100).nullable(),
   windowMinutes: z.number().positive().max(525600).nullable(), resetsAt: timestamp,
 });

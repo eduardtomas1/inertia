@@ -133,7 +133,7 @@ test("imports both native histories, persists duplicates across restart, and res
   await dialog.getByRole("button", { name: "Close CLI import" }).click();
   const store = new RuntimeStore(join(app.testDirectory, "data", "inertia.sqlite"), app.workspaceDirectory, { recoverInterruptedRuns: false });
   let conversationId: string;
-  try { conversationId = store.importedCliConversation("codex", codexId)!; expect(store.importedCliConversation("claude", claudeId)).toBeTruthy(); } finally { store.close(); }
+  try { conversationId = store.cliSessionOwnership("codex", codexId).importedConversationId!; expect(store.cliSessionOwnership("claude", claudeId).importedConversationId).toBeTruthy(); } finally { store.close(); }
   await app.page.locator(`[data-work-focus-id="thread:${conversationId}"]`).click();
   await expect(app.page.locator(".composer .provider-readiness")).toHaveCount(0);
   await app.page.getByRole("textbox", { name: "Message", exact: true }).fill("Continue with the sidebar checks.");

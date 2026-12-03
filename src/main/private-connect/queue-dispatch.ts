@@ -13,7 +13,7 @@ import { runAuditedPrivateConnectMutation } from "./audit";
 import { adaptPrivateConnectRuntimeResponse } from "./runtime-response";
 import type { PrivateConnectAuditEvent, PrivateConnectDevice } from "./store";
 
-export type PrivateConnectQueueRequest = Extract<
+type PrivateConnectQueueRequest = Extract<
   PrivateConnectRequest,
   {
     type:
@@ -27,7 +27,7 @@ export type PrivateConnectQueueRequest = Extract<
   }
 >;
 
-export type PrivateConnectRuntimeQueueRequest = Extract<
+type PrivateConnectRuntimeQueueRequest = Extract<
   PrivateConnectRuntimeRequest,
   {
     type:
@@ -61,7 +61,6 @@ export function privateConnectRequiredScope(
     || type === "conversation.get"
     || type === "scheduled-tasks.list"
     || type === "client.ping"
-    || type === "session.logout"
   ) {
     return "private:read";
   }
@@ -143,7 +142,7 @@ function toRuntimeQueueRequest(
   }
 }
 
-export interface PrivateConnectQueueDispatchDependencies {
+interface PrivateConnectQueueDispatchDependencies {
   device: PrivateConnectDevice;
   requireCurrentSession(): void;
   runtimeAuthorization(): PrivateConnectRuntimeAuthorization;

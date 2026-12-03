@@ -140,7 +140,7 @@ export function grokStopFailure(stopReason: string): ProviderRunFailure {
   };
 }
 
-export interface GrokRuntimeFailureContext {
+interface GrokRuntimeFailureContext {
   child: ChildProcessWithoutNullStreams;
   processError?: Error;
   wireError?: Error;

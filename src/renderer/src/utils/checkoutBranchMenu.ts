@@ -1,6 +1,6 @@
-export const CHECKOUT_BRANCH_MENU_EVENT = "inertia:checkout-branch-menu";
+const CHECKOUT_BRANCH_MENU_EVENT = "inertia:checkout-branch-menu";
 /** Opens the header branch chooser, the same flow as Git actions → Switch branch. */
-export const HEADER_BRANCH_MENU_EVENT = "inertia:header-branch-menu";
+const HEADER_BRANCH_MENU_EVENT = "inertia:header-branch-menu";
 
 function requestMenu(type: string, target: EventTarget): boolean {
   const event = new Event(type, { cancelable: true });

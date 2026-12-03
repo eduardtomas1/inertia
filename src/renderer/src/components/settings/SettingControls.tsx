@@ -16,7 +16,6 @@ export function SettingSwitch({
   checked,
   disabled = false,
   inactive = false,
-  label,
   failure,
   onChange,
 }: {
@@ -26,7 +25,6 @@ export function SettingSwitch({
   checked: boolean;
   disabled?: boolean;
   inactive?: boolean;
-  label?: string;
   failure?: Failure;
   onChange: Persist<boolean>;
 }): React.JSX.Element {
@@ -34,7 +32,7 @@ export function SettingSwitch({
   const { value, save } = useOptimisticSetting(checked, action, onChange, failure);
   return (
     <SettingRow id={id} title={title} description={description} notice={action.notice}>
-      <Switch label={label ?? title} checked={value} disabled={disabled} inactive={inactive} onChange={save} />
+      <Switch label={title} checked={value} disabled={disabled} inactive={inactive} onChange={save} />
     </SettingRow>
   );
 }
@@ -66,7 +64,6 @@ export function SettingSelect<T extends string>({
   disabled = false,
   inactive = false,
   prefix,
-  className,
   failure,
   onChange,
 }: {
@@ -79,7 +76,6 @@ export function SettingSelect<T extends string>({
   disabled?: boolean;
   inactive?: boolean;
   prefix?: ReactNode;
-  className?: string;
   failure?: Failure;
   onChange: Persist<T>;
 }): React.JSX.Element {
@@ -105,7 +101,7 @@ export function SettingSelect<T extends string>({
     </select>
   );
   return (
-    <SettingRow id={id} title={title} description={description} notice={action.notice} className={className}>
+    <SettingRow id={id} title={title} description={description} notice={action.notice}>
       {prefix === undefined ? select : <span className="setting-select-group">{prefix}{select}</span>}
     </SettingRow>
   );
@@ -115,30 +111,26 @@ export function SettingRadioGroup<T extends string>({
   id,
   title,
   description,
-  label,
   value: authoritative,
   options,
   disabled = false,
-  className,
   onChange,
 }: {
   id: string;
   title: string;
   description?: ReactNode;
-  label?: string;
   value: T;
   options: readonly SettingOption<T>[];
   disabled?: boolean;
-  className?: string;
   onChange: Persist<T>;
 }): React.JSX.Element {
   const action = useSettingAction();
   const { value, save } = useOptimisticSetting(authoritative, action, onChange);
   const radios = useRovingRadios(options.map((option) => option.value), value, save);
   return (
-    <div className={clsx("response-density-setting", className)} data-setting-id={id}>
+    <div className="response-density-setting" data-setting-id={id}>
       <SettingCopy title={title} description={description} notice={action.notice} />
-      <div role="radiogroup" aria-label={label ?? title} {...radios.groupProps}>
+      <div role="radiogroup" aria-label={title} {...radios.groupProps}>
         {options.map((option) => (
           <button
             type="button"

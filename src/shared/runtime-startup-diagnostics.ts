@@ -1,4 +1,4 @@
-export const RUNTIME_STARTUP_BLOCKER_CODES = [
+const RUNTIME_STARTUP_BLOCKER_CODES = [
   "prior-runtime-cleanup-unconfirmed",
   "provider-installation-quarantined",
   "orchestration-projection-invalid",
@@ -22,7 +22,7 @@ export function categorizedRuntimeStartupFailureMessage(
   return `Runtime ${phase} failed (${category}).`;
 }
 
-export const RUNTIME_STARTUP_FAILURE_MESSAGES = [
+const RUNTIME_STARTUP_FAILURE_MESSAGES = [
   "The runtime received an invalid lifecycle command.",
   "The runtime was asked to start more than once.",
   "Runtime process ownership could not be initialized.",
@@ -37,7 +37,7 @@ export const RUNTIME_STARTUP_FAILURE_MESSAGES = [
   ]),
 ] as const;
 
-export type RuntimeStartupFailureMessage =
+type RuntimeStartupFailureMessage =
   (typeof RUNTIME_STARTUP_FAILURE_MESSAGES)[number];
 
 export interface RuntimeStartupFailureEvent {

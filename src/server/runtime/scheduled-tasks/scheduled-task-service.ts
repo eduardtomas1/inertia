@@ -138,11 +138,6 @@ export class ScheduledTaskService {
     }
   }
 
-  providerContentForQueueItem(queueItemId: string): string | null {
-    const runId = this.trackedByQueueItemId.get(queueItemId);
-    return runId ? (this.trackedByRunId.get(runId)?.providerContent || null) : null;
-  }
-
   create(rawInput: ScheduledTaskCreateInput): ScheduledTask {
     const input = parseCreateInput(rawInput);
     const now = this.now();

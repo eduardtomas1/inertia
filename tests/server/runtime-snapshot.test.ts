@@ -51,12 +51,17 @@ it("starts empty, mutates, and persists a deterministic app snapshot", async () 
 
   // Leave a real pre-mutation snapshot queued, as startup/background refresh
   // can do. A request acknowledgment does not discard earlier broadcasts.
+  const observer = await connect(runtime.websocketUrl);
   const refreshRequestId = randomUUID();
-  send(client.socket, { type: "app.refresh", requestId: refreshRequestId });
+  send(client.socket, { type: "settings.update", requestId: refreshRequestId, payload: {} });
   await client.events.next(
     (event): event is Extract<ServerEvent, { type: "request.ok" }> =>
       event.type === "request.ok" && event.requestId === refreshRequestId,
   );
+  await observer.events.next(
+    (event): event is Extract<ServerEvent, { type: "snapshot.updated" }> => event.type === "snapshot.updated",
+  );
+  observer.socket.close();
 
   const settingsRequestId = randomUUID();
   send(client.socket, {

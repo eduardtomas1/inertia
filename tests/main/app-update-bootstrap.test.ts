@@ -21,7 +21,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   appUpdateArtifactIdentity,
   appUpdateDirectoryIdentityDigest,
-  parseWindowsInstallerCandidateExecutableDigest,
   runRestrictedAppUpdateCandidate,
   runRestrictedWindowsAppUpdateCandidate,
   windowsAppUpdateCandidateBootstrapRequest,
@@ -36,10 +35,12 @@ import {
 import { AppUpdateHandoffTokenVault } from
   "../../src/main/app-update-handoff-token-vault";
 import {
-  createWindowsUpdateTerminalReceipt,
-  serializeWindowsUpdateTerminalReceipt,
   windowsUpdateTerminalReceiptName,
 } from "../../src/main/windows-update-terminal-receipt";
+import {
+  createWindowsUpdateTerminalReceipt,
+  serializeWindowsUpdateTerminalReceipt,
+} from "../support/windows-update-terminal-receipt";
 import { prepareAppImageUpdate } from "../../src/main/appimage-installed-identity";
 import {
   holdAppImageCandidate,
@@ -274,6 +275,11 @@ describe("app update artifact identity", () => {
 
     await expect(windowsAppUpdateInstallerIdentity(installer))
       .rejects.toThrow("candidate identity is invalid");
+
+    const uppercaseInstaller = join(root, "update-uppercase.exe");
+    await writeFile(uppercaseInstaller, marker("A".repeat(64)), { mode: 0o755 });
+    await expect(windowsAppUpdateInstallerIdentity(uppercaseInstaller))
+      .rejects.toThrow("candidate identity is invalid");
   });
 
   it("binds the NSIS artifact to the expected version and executable location", async () => {
@@ -299,12 +305,6 @@ describe("app update artifact identity", () => {
       ...input,
       artifactDigest: "A".repeat(64),
     })).toThrow("lineage is invalid");
-    expect(parseWindowsInstallerCandidateExecutableDigest(
-      `inertia.windows-candidate-executable-sha256.v1:${sha256("new")}`,
-    )).toBe(sha256("new"));
-    expect(() => parseWindowsInstallerCandidateExecutableDigest(
-      `inertia.windows-candidate-executable-sha256.v1:${"A".repeat(64)}`,
-    )).toThrow("candidate identity is invalid");
   });
 });
 

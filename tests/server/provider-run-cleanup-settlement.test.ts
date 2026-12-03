@@ -1,14 +1,8 @@
 // @inertia-test-suite portable
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  AgentHarnessRegistry,
-  ProviderManager,
-  type AgentHarness,
-  type ProviderManagerDetectionOptions,
-  type ProviderId,
-  type ProviderInstallationEvent,
-} from "../../src/server/providers";
+import { AgentHarnessRegistry, ProviderManager, type AgentHarness, type ProviderManagerDetectionOptions, type ProviderId } from "../../src/server/providers";
+import type { ProviderInstallationEvent } from "../../src/server/provider/provider-installation-recovery";
 import { createProviderInfoRefresh } from "../../src/server/provider/provider-info-refresh";
 import { initialProviderSnapshots } from "../../src/server/runtime-snapshots";
 import { CLAUDE_AGENT_SDK_CAPABILITIES } from "../../src/server/provider/claude-agent-sdk-harness";

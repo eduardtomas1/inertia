@@ -21,7 +21,7 @@ interface DragState<K extends string> {
   toIndex: number;
 }
 
-export function moveKey<K extends string>(keys: readonly K[], key: K, toIndex: number): K[] {
+function moveKey<K extends string>(keys: readonly K[], key: K, toIndex: number): K[] {
   const rest = keys.filter((entry) => entry !== key);
   if (rest.length === keys.length) return [...keys];
   rest.splice(Math.min(Math.max(toIndex, 0), rest.length), 0, key);

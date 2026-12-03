@@ -3,7 +3,7 @@ import type { UsageAccount } from "../../shared/provider-usage-limits";
 import { openCodeSubscriptionWindows } from "./subscription-parsers";
 import { subscriptionAccountIdentity, subscriptionJson, SubscriptionHttpError, type NativeUsageAccount } from "./subscription-io";
 
-export interface NativeSubscriptionDependencies {
+interface NativeSubscriptionDependencies {
   fetch?: typeof fetch;
   openCodeAccount?: (cwd: string, model: string | undefined, signal: AbortSignal) => Promise<{ token: string; scope: string } | null>;
   accountKey?: (signal: AbortSignal) => Promise<string | null>;

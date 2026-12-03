@@ -4,13 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  getUnifiedDiff,
-  inspectDiffSelection,
-  revertDiffSelection,
-  undoDiffSelection,
-  type GitDiffSelection,
-} from "../../src/server/git";
+import { getUnifiedDiff, inspectDiffSelection, revertDiffSelection, undoDiffSelection } from "../../src/server/git";
+import type { GitDiffSelection } from "../../src/server/git/types";
 import { parseUnifiedDiff } from "../../src/shared/diff-review";
 import { SecureFileTestBroker } from "../support/secure-file-test-broker";
 

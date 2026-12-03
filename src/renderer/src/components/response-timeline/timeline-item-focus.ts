@@ -9,7 +9,7 @@ const TIMELINE_FOCUS_RESCROLL_INTERVAL = 4;
 const TIMELINE_FOCUS_STABLE_SAMPLES = 8;
 const TIMELINE_FOCUS_TIMEOUT_MS = 5_250;
 
-export type TimelineItemFocusTarget = {
+type TimelineItemFocusTarget = {
   row: HTMLElement;
   destination: HTMLElement;
 };

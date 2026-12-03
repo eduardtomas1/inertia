@@ -6,16 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PermissionOption, ToolKind } from "@agentclientprotocol/sdk/unstable";
 
 import { AgentHarnessRegistry, ProviderManager } from "../../src/server/providers";
-import {
-  createCursorAcpHarness,
-  cursorAcpProcessInvocation,
-  cursorOneShotPermissionOption,
-  cursorPermissionDisplayIsSafe,
-  isCursorFileMutationKind,
-  parseCursorGenerateImageNotification,
-  parseCursorQuestionRequest,
-  parseCursorTaskNotification,
-} from "../../src/server/provider/cursor-acp-harness";
+import { createCursorAcpHarness, cursorAcpProcessInvocation } from "../../src/server/provider/cursor-acp-harness";
+import { cursorOneShotPermissionOption, cursorPermissionDisplayIsSafe, isCursorFileMutationKind } from "../../src/server/provider/cursor-acp-permissions";
+import { parseCursorGenerateImageNotification, parseCursorQuestionRequest, parseCursorTaskNotification } from "../../src/server/provider/cursor-acp-extensions";
 import { ProviderInstallationLeaseCoordinator } from
   "../../src/server/provider/installation-lease";
 import { terminateProcessTreeAndWait } from "../../src/server/process-lifecycle";

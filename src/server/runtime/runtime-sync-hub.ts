@@ -33,7 +33,7 @@ import {
   type RuntimeDetailSubscriptionOwner,
 } from "../../shared/runtime-detail-subscriptions";
 
-export interface RuntimeSyncHydration {
+interface RuntimeSyncHydration {
   beforeFreshSnapshot?(): void;
   snapshot: (sync: RuntimeSyncCursor) => AppSnapshot;
   approvals: Iterable<AgentApprovalRequest>;

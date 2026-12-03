@@ -22,7 +22,7 @@ export interface IntralineRange {
   end: number;
 }
 
-export interface IntralinePairRanges {
+interface IntralinePairRanges {
   before: IntralineRange[];
   after: IntralineRange[];
 }
@@ -129,16 +129,6 @@ function rangesFor(tokens: string[], changed: boolean[]): IntralineRange[] {
   return ranges;
 }
 
-/**
- * Returns the changed ranges of one deletion/addition pair, an empty result
- * for identical lines, or `null` when no emphasis should be shown: a line is
- * over the bound, or the pair shares no non-whitespace token (a whole-line
- * change, already conveyed by the line background).
- */
-export function intralineRanges(before: string, after: string): IntralinePairRanges | null {
-  return measuredIntralineRanges(before, after, Number.POSITIVE_INFINITY).ranges;
-}
-
 function measuredIntralineRanges(
   before: string,
   after: string,
@@ -164,16 +154,9 @@ function measuredIntralineRanges(
 /**
  * Pairs equal-length deletion and addition runs (meta lines such as
  * "\ No newline at end of file" are transparent) and returns the emphasized
- * ranges per hunk line index. Lines without emphasis are absent.
- */
-export function intralineLineRanges(lines: readonly IntralineLine[]): Map<number, IntralineRange[]> {
-  return intralineHunkRanges(lines).ranges;
-}
-
-/**
- * `intralineLineRanges` with the comparisons it spent. A hunk that would spend
- * more than `maxCells` gets no emphasis at all and reports what it spent
- * before stopping.
+ * ranges per hunk line index along with the comparisons spent. A hunk that
+ * would spend more than `maxCells` gets no emphasis at all and reports what
+ * it spent before stopping.
  */
 export function intralineHunkRanges(
   lines: readonly IntralineLine[],

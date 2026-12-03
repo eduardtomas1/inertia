@@ -2,7 +2,7 @@ import { RuntimeRequestError } from "../../runtime-errors";
 import { defineRuntimeCommandHandler, type RuntimeCommandHandler } from "./command-router";
 import type { UsageCommandDependencies } from "./usage-commands";
 
-export const ACTIVITY_DETAIL_UNAVAILABLE_MESSAGE = "That output is no longer available in this chat.";
+const ACTIVITY_DETAIL_UNAVAILABLE_MESSAGE = "That output is no longer available in this chat.";
 
 export function createConversationReadCommandHandler(
   dependencies: UsageCommandDependencies,

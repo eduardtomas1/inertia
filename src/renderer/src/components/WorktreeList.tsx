@@ -2,7 +2,7 @@ import { useId } from "react";
 import { MessageSquare, Trash2 } from "lucide-react";
 import type { WorktreeEntry } from "@shared/worktrees";
 
-export function worktreeChangeLabel(entry: WorktreeEntry): string {
+function worktreeChangeLabel(entry: WorktreeEntry): string {
   if (entry.prunable) return "Folder missing";
   if (entry.dirty === null) return "Status unknown";
   if (entry.dirty) {

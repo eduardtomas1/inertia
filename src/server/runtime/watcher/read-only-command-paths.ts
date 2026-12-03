@@ -11,13 +11,13 @@ import {
   type ReadOnlyCommandOperand,
 } from "./read-only-commands";
 
-export const MAX_READ_ONLY_COMMAND_PATHS = 4_096;
+const MAX_READ_ONLY_COMMAND_PATHS = 4_096;
 
 const TOO_MANY_PATHS = "The command names more paths than watchers can check.";
 const MISSING = new Set(["ENOENT", "ENOTDIR", "ENAMETOOLONG", "EINVAL"]);
 const WILDCARDS = new Set(["*", "?", "["]);
 
-export interface ReadOnlyCommandFileSystem {
+interface ReadOnlyCommandFileSystem {
   realpath(path: string): Promise<string>;
   readdir(path: string): Promise<string[]>;
 }

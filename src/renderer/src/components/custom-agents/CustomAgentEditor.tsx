@@ -46,7 +46,7 @@ import { CUSTOM_AGENT_IMAGE_ACCEPT, readCustomAgentIcon } from "./customAgentIma
 
 type AccentChoice = ProjectColorName | "none";
 
-export interface CustomAgentEditorProps {
+interface CustomAgentEditorProps {
   label: string;
   initial: CustomAgentDraft;
   linkHandle: boolean;

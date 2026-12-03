@@ -8,7 +8,7 @@ import type {
   ActivityExecutionCategory,
 } from "../../utils/response-timeline/active-state";
 
-export interface OrbMotion {
+interface OrbMotion {
   design: OrbDesign;
   pace: number;
 }

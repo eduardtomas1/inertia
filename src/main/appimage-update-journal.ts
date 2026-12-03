@@ -78,7 +78,7 @@ function handoffJournalPayload(
   };
 }
 
-export function appImageHandoffJournalChecksum(
+function appImageHandoffJournalChecksum(
   value: Omit<AppImageHandoffJournal, "checksum">,
 ): string {
   return createHash("sha256")

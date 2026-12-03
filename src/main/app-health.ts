@@ -17,13 +17,13 @@ export interface HealthRenderer {
   isDestroyed(): boolean;
 }
 
-export interface HealthProcessMetric {
+interface HealthProcessMetric {
   pid: number;
   cpu: { percentCPUUsage: number };
   memory: { workingSetSize: number };
 }
 
-export type HealthProcessRole = "main" | "renderer" | "runtime";
+type HealthProcessRole = "main" | "renderer" | "runtime";
 
 interface ProcessRegistration {
   role: HealthProcessRole;
@@ -85,7 +85,7 @@ export class InertiaHealthRegistry {
   }
 }
 
-export interface AppHealthCollectorOptions {
+interface AppHealthCollectorOptions {
   registry: InertiaHealthRegistry;
   getProcessMetrics(): readonly HealthProcessMetric[];
   getRuntimePhase(): AppRuntimePhase;

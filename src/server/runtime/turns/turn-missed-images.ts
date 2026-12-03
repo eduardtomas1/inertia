@@ -11,7 +11,7 @@ import type { ProviderId } from "../../provider/contracts";
 import { providerImageRequestLimitError } from "../../provider/provider-image-read";
 import type { TurnControllerHooks } from "./turn-controller-types";
 
-export interface CarriedMissedRunImages {
+interface CarriedMissedRunImages {
   /** The provider-bound image list: carried images first, then the message's own; undefined when none ride. */
   imagePaths: string[] | undefined;
   /** The carried images' attachment ids, for the provider's read roots. Never part of the persisted message. */

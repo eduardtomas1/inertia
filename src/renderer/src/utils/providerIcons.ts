@@ -12,7 +12,7 @@ import opencodeLightIcon from "../assets/provider-icons/opencode-light.svg?no-in
 
 import type { ProviderId } from "@shared/contracts";
 
-export type ProviderIconDefinition = Readonly<{
+type ProviderIconDefinition = Readonly<{
   providerId: ProviderId;
   brand: "openai" | "anthropic" | "cursor" | "kimi" | "opencode" | "antigravity" | "grok" | "pi";
   label: string;
@@ -78,8 +78,4 @@ export function providerIconDefinition(
 ): ProviderIconDefinition | null {
   if (!providerId) return null;
   return providerIconDefinitions[providerId as ProviderId] ?? null;
-}
-
-export function supportedProviderIconDefinitions(): readonly ProviderIconDefinition[] {
-  return Object.values(providerIconDefinitions);
 }

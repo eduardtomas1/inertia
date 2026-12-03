@@ -18,10 +18,8 @@ import type {
   GitRepositoryStatus,
   OwnedWorktreeCreationHooks,
 } from "../../src/server/git";
-import {
-  DuoLaunchCoordinator,
-  type DuoWorktreeOperations,
-} from "../../src/server/runtime/duo/duo-launch-coordinator";
+import { DuoLaunchCoordinator } from "../../src/server/runtime/duo/duo-launch-coordinator";
+import type { DuoWorktreeOperations } from "../../src/server/runtime/duo/duo-worktree-recovery";
 import { resolveNativeModelRoute } from "./model-route-fixture";
 
 const execFileAsync = promisify(execFile);

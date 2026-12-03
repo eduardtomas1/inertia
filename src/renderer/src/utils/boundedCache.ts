@@ -1,4 +1,4 @@
-export interface BoundedCache<V> {
+interface BoundedCache<V> {
   get(key: string): V | undefined;
   set(key: string, value: V): void;
 }

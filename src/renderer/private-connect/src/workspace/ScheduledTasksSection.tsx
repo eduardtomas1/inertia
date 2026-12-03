@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PrivateConnectScheduledTask } from "../../../../shared/private-connect/runtime-contract";
 
-export interface ScheduledTasksSectionProps {
+interface ScheduledTasksSectionProps {
   tasks: readonly PrivateConnectScheduledTask[];
   canPrompt: boolean;
   offline: boolean;

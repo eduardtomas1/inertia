@@ -41,13 +41,13 @@ const DATABASE_RECOVERY_COUNTS = [
 ] as const;
 
 export type DiagnosticFields = Readonly<Record<string, unknown>>;
-export type DiagnosticEntryValue = Record<string, string | number | boolean>;
+type DiagnosticEntryValue = Record<string, string | number | boolean>;
 
-export function allowlisted<T extends string>(values: readonly T[], value: unknown): value is T {
+function allowlisted<T extends string>(values: readonly T[], value: unknown): value is T {
   return typeof value === "string" && (values as readonly string[]).includes(value);
 }
 
-export function boundedInteger(value: unknown, minimum: number, maximum: number): number | undefined {
+function boundedInteger(value: unknown, minimum: number, maximum: number): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum
     ? value
     : undefined;
@@ -72,7 +72,7 @@ export function sanitizeRuntimeDiagnosticText(value: unknown): string | undefine
   return text.slice(0, 400);
 }
 
-export function runtimeFailureSummary(value: unknown): string | undefined {
+function runtimeFailureSummary(value: unknown): string | undefined {
   if (parseRuntimeFailureDiagnosticMessage(value)) return value as string;
   const text = sanitizeRuntimeDiagnosticText(value);
   if (!text) return undefined;
@@ -118,7 +118,7 @@ function diagnosticRecordPayload(value: Record<string, unknown>): string {
   ));
 }
 
-export function diagnosticRecordDigest(value: Record<string, unknown>): string {
+function diagnosticRecordDigest(value: Record<string, unknown>): string {
   return createHash("sha256")
     .update(diagnosticRecordPayload(value))
     .digest("hex");

@@ -14,7 +14,7 @@ afterEach(async () => {
 });
 
 describe("checkpoint rollback", () => {
-  it("removes only the exact unassociated checkpoint", async () => {
+  it("keeps an unassociated checkpoint unbound until associated with its owning turn", async () => {
     const directory = await mkdtemp(join(tmpdir(), "inertia-checkpoint-rollback-"));
     temporaryDirectories.push(directory);
     const workspace = join(directory, "workspace");
@@ -33,14 +33,43 @@ describe("checkpoint rollback", () => {
       deletions: 0,
     });
 
-    expect(store.removeUnassociatedCheckpoint(checkpoint.id, other.id))
-      .toBe(false);
     expect(store.checkpoint(checkpoint.id).turnId).toBeNull();
-    expect(store.removeUnassociatedCheckpoint(checkpoint.id, conversation.id))
-      .toBe(true);
-    expect(() => store.checkpoint(checkpoint.id)).toThrow("not found");
-    expect(store.removeUnassociatedCheckpoint(checkpoint.id, conversation.id))
-      .toBe(false);
+    const requestedAt = "2026-08-02T10:00:00.000Z";
+    const { turn: otherTurn } = store.beginAgentTurn({
+      conversationId: other.id,
+      runId: "run-other",
+      providerId: "codex",
+      harnessId: "codex-app-server",
+      backendProfileId: "codex-local",
+      model: "gpt-5.4",
+      reasoningEffort: "",
+      interactionMode: "build",
+      accessMode: "supervised",
+      requestedAt,
+      configurationRevision: 0,
+      association: "inferred",
+      content: "other",
+    });
+    expect(() => store.associateCheckpointWithTurn(checkpoint.id, other.id, otherTurn.runId, otherTurn.id))
+      .toThrow("Checkpoint not found.");
+    const { turn } = store.beginAgentTurn({
+      conversationId: conversation.id,
+      runId: "run-target",
+      providerId: "codex",
+      harnessId: "codex-app-server",
+      backendProfileId: "codex-local",
+      model: "gpt-5.4",
+      reasoningEffort: "",
+      interactionMode: "build",
+      accessMode: "supervised",
+      requestedAt,
+      configurationRevision: 0,
+      association: "inferred",
+      content: "target",
+    });
+    expect(store.associateCheckpointWithTurn(checkpoint.id, conversation.id, turn.runId, turn.id).turnId)
+      .toBe(turn.id);
+    expect(store.checkpoint(checkpoint.id).turnId).toBe(turn.id);
     store.close();
   });
 });

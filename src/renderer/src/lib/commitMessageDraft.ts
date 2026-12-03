@@ -7,7 +7,7 @@ const MAX_LISTED_FILES = 50;
 
 export type CommitDraftFile = Pick<ChangedFile, "path" | "status" | "untracked">;
 
-export interface CommitDraftInput {
+interface CommitDraftInput {
   /** Overall text of the chat's review summary for this change set, if any. */
   summary?: string | null;
   files: readonly CommitDraftFile[];

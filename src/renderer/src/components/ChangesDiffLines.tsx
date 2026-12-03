@@ -6,7 +6,7 @@ import type { DiffViewMode } from "../hooks/useDiffViewMode";
 import { intralineSegments, type DiffHunkRender } from "../utils/diffHighlighting";
 import { diffSplitRowLines, diffSplitRows, type DiffSplitRow } from "../utils/diffSplitRows";
 
-export type ChangesDiffLinesProps = {
+type ChangesDiffLinesProps = {
   hunk: DiffHunk;
   render: DiffHunkRender;
   view: DiffViewMode;
@@ -20,7 +20,7 @@ export type ChangesDiffLinesProps = {
 type SplitSide = "old" | "new";
 
 /** Monospace display width in `ch`: tabs stop every 8 columns, wide glyphs take two. */
-export function diffDisplayColumns(text: string): number {
+function diffDisplayColumns(text: string): number {
   let columns = 0;
   for (const character of text) {
     if (character === "\t") columns += 8 - (columns % 8);

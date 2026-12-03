@@ -85,7 +85,7 @@ export async function plainPathComponents(
   return true;
 }
 
-export async function canonicalDirectory(
+async function canonicalDirectory(
   path: string,
   control: ClaudeSkillOperationControl,
 ): Promise<string | null> {
@@ -156,7 +156,7 @@ export async function claudeProjectDirectories(
     : ancestors.slice(0, 1);
 }
 
-export function claudeHomeDirectory(
+function claudeHomeDirectory(
   environment: NodeJS.ProcessEnv,
 ): string | null {
   const home = claudeEnvironmentValue(environment, "HOME")?.trim()

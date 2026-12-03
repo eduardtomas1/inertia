@@ -8,7 +8,7 @@ import { useDocumentVisibility } from "./useDocumentPresence";
 
 export type BackgroundTasksLoader = (before: BackgroundTaskCursor | null) => Promise<BackgroundTasksResult>;
 
-export interface BackgroundTaskFeed {
+interface BackgroundTaskFeed {
   subagents: SubagentTrace[];
   runs: WorkspaceRun[];
   finishedCount: number;

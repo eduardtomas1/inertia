@@ -12,7 +12,7 @@ import { RuntimeUpdatePreparationCoordinator } from "./runtime-update-preparatio
 import type { RuntimeProcessRecord, RuntimeSupervisorOptions } from "./runtime-supervisor-types.js";
 import { boundedDuration, runtimeSupervisorDefaults } from "./runtime-supervisor-values.js";
 
-export interface RuntimeSupervisorCoordinatorHost {
+interface RuntimeSupervisorCoordinatorHost {
   readonly setTimer: typeof setTimeout;
   readonly clearTimer: typeof clearTimeout;
   post(record: RuntimeProcessRecord, command: RuntimeWorkerCommand): boolean;

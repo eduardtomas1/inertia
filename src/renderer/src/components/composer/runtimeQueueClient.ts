@@ -103,7 +103,7 @@ export function getPendingQueueIntents(conversationId: string): PendingQueueInte
   });
 }
 
-export function serializeQueueAttachment(attachment: ChatAttachment): ChatAttachment {
+function serializeQueueAttachment(attachment: ChatAttachment): ChatAttachment {
   return {
     id: attachment.id,
     name: attachment.name,
@@ -245,7 +245,7 @@ export async function resumeRuntimeQueue(
   return result;
 }
 
-export interface QueuedMessageEditSessionView {
+interface QueuedMessageEditSessionView {
   readonly entry: QueuedMessage;
   readonly dirty: boolean;
   readonly isCleared: boolean;
@@ -264,6 +264,4 @@ export interface QueuedMessageEdit {
   readonly notice?: string | null;
   onStartEdit?(entry: QueuedMessage, trigger?: HTMLButtonElement | null): void;
   onEntriesObserved?(entries: readonly QueuedMessage[]): void;
-  /** Legacy pull-back callback retained for backwards compatibility with older callers. */
-  onEdit?(entry: QueuedMessage): Promise<void>;
 }

@@ -1,5 +1,5 @@
 /** Upper bounds for a file-preview excerpt sent to the composer. */
-export const MAX_FILE_SELECTION_PROMPT_LINES = 300;
+const MAX_FILE_SELECTION_PROMPT_LINES = 300;
 export const MAX_FILE_SELECTION_PROMPT_BYTES = 16 * 1024;
 
 export type FileSelectionPromptMode = "add" | "ask";
@@ -12,7 +12,7 @@ export interface FilePreviewLineSelection {
   end: number;
 }
 
-export interface FileSelectionPromptInput {
+interface FileSelectionPromptInput {
   path: string;
   /** Preview lines split on "\n", exactly as rendered. */
   lines: readonly string[];
@@ -21,7 +21,7 @@ export interface FileSelectionPromptInput {
   mode: FileSelectionPromptMode;
 }
 
-export interface FileSelectionPrompt {
+interface FileSelectionPrompt {
   text: string;
   includedEnd: number;
   trimmed: boolean;

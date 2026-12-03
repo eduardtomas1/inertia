@@ -111,7 +111,7 @@ export function cursorRuntimeFailure(
   };
 }
 
-export function cursorPriorFailureDetail(
+function cursorPriorFailureDetail(
   failure: ProviderRunFailure,
   workspaceRoot: string,
 ): string | null {

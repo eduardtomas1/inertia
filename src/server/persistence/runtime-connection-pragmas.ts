@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 
 export const RUNTIME_MMAP_SIZE_BYTES = 268435456;
 
-export function applyRuntimeConnectionPragmas(database: Database.Database): void {
+function applyRuntimeConnectionPragmas(database: Database.Database): void {
   database.pragma("foreign_keys = ON");
   database.pragma("busy_timeout = 5000");
   database.pragma("journal_mode = WAL");

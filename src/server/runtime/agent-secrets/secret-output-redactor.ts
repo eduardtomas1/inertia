@@ -40,7 +40,7 @@ interface TurnStreams {
   outputs: Map<string, Stream<ProviderActivityEvent>>;
 }
 
-export interface SecretOutputResult {
+interface SecretOutputResult {
   events: readonly ProviderEvent[];
   result: ProviderRunResult;
 }

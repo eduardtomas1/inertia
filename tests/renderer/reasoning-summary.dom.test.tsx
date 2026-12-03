@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ReasoningSummary } from "../../src/renderer/src/components/response-timeline/activity";
+import { ReasoningSummary } from "../../src/renderer/src/components/response-timeline/thinking";
 
 afterEach(() => {
   document.body.replaceChildren();

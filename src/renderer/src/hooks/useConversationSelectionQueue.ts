@@ -23,7 +23,7 @@ export function useAsyncOperationQueue(): <Result>(
   }, []);
 }
 
-export type AsyncOperationQueue = <Result>(
+type AsyncOperationQueue = <Result>(
   operation: () => Promise<Result>,
 ) => Promise<Result>;
 
@@ -65,7 +65,7 @@ function confirmsSelection(
  * request promise intact so its eventual rejection remains visible to its
  * caller.
  */
-export function useAuthoritativeSelectionQueue(
+function useAuthoritativeSelectionQueue(
   run: RuntimeRunner,
   snapshot: AppSnapshot | null,
   enqueue: AsyncOperationQueue,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { searchSettings } from "../../src/renderer/src/components/settings/settingsMatcher";
-import { SETTINGS_ROWS, SETTINGS_SECTION_ROWS, type SettingsSectionRows } from "../../src/renderer/src/components/settingsRows";
+import { SETTINGS_SECTION_ROWS, type SettingsSectionRows } from "../../src/renderer/src/components/settingsRows";
 
 const sections: SettingsSectionRows[] = [
   {
@@ -136,7 +136,7 @@ describe("settings search matcher", () => {
   });
 
   it("gives every real row a title, keywords and a group", () => {
-    for (const row of SETTINGS_ROWS) {
+    for (const row of SETTINGS_SECTION_ROWS.flatMap(({ rows }) => rows)) {
       expect(row.title.trim()).not.toBe("");
       expect(row.group.trim()).not.toBe("");
       expect(row.keywords.length).toBeGreaterThan(0);

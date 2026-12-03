@@ -39,7 +39,7 @@ const MAX_NESTED_SHELL_DEPTH = 4;
 export const CLAUDE_SHELL_COMMAND_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell", "Monitor"]);
 export const CLAUDE_CREDENTIAL_COMMAND_HOOK_MATCHER = [...CLAUDE_SHELL_COMMAND_TOOLS].join("|");
 
-export const claudeCredentialCommandHook: HookCallback = async (input) => {
+const claudeCredentialCommandHook: HookCallback = async (input) => {
   if (
     input.hook_event_name !== "PreToolUse"
     || !CLAUDE_SHELL_COMMAND_TOOLS.has(input.tool_name)

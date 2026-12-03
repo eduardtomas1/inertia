@@ -13,7 +13,7 @@ export interface RuntimeShutdownUnconfirmedEvent {
   reason: RuntimeShutdownUnconfirmedReason;
 }
 
-export function validRuntimeShutdownUnconfirmedReason(
+function validRuntimeShutdownUnconfirmedReason(
   value: unknown,
 ): value is RuntimeShutdownUnconfirmedReason {
   return typeof value === "string"

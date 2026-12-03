@@ -1,12 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  GIT_SCAN_MAX_CONCURRENT_KEYS,
-  GitScanCoordinator,
-  validatedGitScanIdentity,
-  type GitScanExecution,
-  type GitScanRequest,
-} from "../../src/server/git/scan-coordinator";
+import { GIT_SCAN_MAX_CONCURRENT_KEYS, GitScanCoordinator, validatedGitScanIdentity, type GitScanRequest } from "../../src/server/git/scan-coordinator";
+import type { GitScanExecution } from "../../src/server/git/scan-contracts";
 import {
   GIT_PROCESS_TREE_TERMINATION_FAILURE,
   GitError,

@@ -20,7 +20,7 @@ export const INERTIA_RESERVED_PRIMARY_SHORTCUT_KEYS = [
 
 export type ModelShortcutPlatform = "darwin" | "linux" | "win32" | "unknown";
 
-export interface ModelShortcutBinding<Route extends ModelSearchRoute> {
+interface ModelShortcutBinding<Route extends ModelSearchRoute> {
   favoriteKey: string;
   routeKey: string;
   route: Route;
@@ -31,7 +31,7 @@ export interface ModelShortcutBinding<Route extends ModelSearchRoute> {
   ariaKeyShortcuts: string;
 }
 
-export interface ResolveModelShortcutOptions {
+interface ResolveModelShortcutOptions {
   platform: ModelShortcutPlatform | string;
   /**
    * Additional primary-modifier keys already owned by the calling surface.

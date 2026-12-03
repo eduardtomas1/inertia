@@ -57,7 +57,6 @@ import {
 } from "./duo-worktree-recovery";
 import { runDatabaseWrite, type DatabaseWriteRunner } from "../database-write-gate";
 
-export type { DuoWorktreeOperations } from "./duo-worktree-recovery";
 export { reconcileInterruptedDuoLaunches } from "./duo-worktree-recovery";
 
 type DuoPrepareCommand = Extract<ClientCommand, { type: "duo.prepare" }>;
@@ -75,7 +74,7 @@ const DEFAULT_COMPARISON_CHECKOUT_ACQUIRE_TIMEOUT_MS = 10_000;
 const DEFAULT_JUDGE_RETRY_INITIAL_DELAY_MS = 2_000;
 const JUDGE_RETRY_MAXIMUM_DELAY_MS = 30_000;
 
-export interface PreparedDuoLaunch {
+interface PreparedDuoLaunch {
   launchId: string;
   state: "prepared";
   sides: [
@@ -1165,7 +1164,7 @@ export class DuoLaunchCoordinator {
 
   private conversationPlan(
     side: PreflightSide,
-  ): Parameters<RuntimeStore["createPairedConversations"]>[1][number] {
+  ): Parameters<RuntimeStore["createDuoConversations"]>[1][number] {
     return {
       projectId: side.payload.projectId,
       title: side.payload.title,

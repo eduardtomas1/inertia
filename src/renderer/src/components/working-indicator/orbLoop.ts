@@ -23,20 +23,20 @@ import {
   type Rgb,
 } from "./orbPaint";
 
-export interface OrbGlowLayer {
+interface OrbGlowLayer {
   canvas: CanvasImageSource & { width: number; height: number };
   context: OrbGlow["context"];
 }
 
-export const ORB_STILL_TIME = 0.6;
-export const ORB_COLOR_RECHECK_MS = 1_000;
-export const ORB_MAX_PIXEL_RATIO = 2;
-export const ORB_LARGE_DESIGN_MIN_SIZE = 36;
+const ORB_STILL_TIME = 0.6;
+const ORB_COLOR_RECHECK_MS = 1_000;
+const ORB_MAX_PIXEL_RATIO = 2;
+const ORB_LARGE_DESIGN_MIN_SIZE = 36;
 export const ORB_CHANNEL_GRACE_MS = 2_000;
-export const ORB_FRAME_INTERVAL_MS = 1_000 / 30;
-export const ORB_GLOW_LAYER_SCALE = 0.5;
+const ORB_FRAME_INTERVAL_MS = 1_000 / 30;
+const ORB_GLOW_LAYER_SCALE = 0.5;
 
-export const ORB_PRESET_COLORS: Readonly<Record<Exclude<WorkingIndicatorColor, "ink" | "accent" | "custom">, string>> = {
+const ORB_PRESET_COLORS: Readonly<Record<Exclude<WorkingIndicatorColor, "ink" | "accent" | "custom">, string>> = {
   lilac: "#c77dff",
   sky: "#38bdf8",
   mint: "#34d399",
@@ -75,7 +75,7 @@ export interface OrbHandle {
   dispose(): void;
 }
 
-export interface OrbLoopStats {
+interface OrbLoopStats {
   mounted: number;
   visible: number;
   frameScheduled: boolean;

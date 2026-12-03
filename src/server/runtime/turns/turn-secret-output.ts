@@ -15,7 +15,7 @@ export interface SecretRequestOpening {
   notBefore: string | null;
 }
 
-export interface TurnSecretRequestServiceHooks {
+interface TurnSecretRequestServiceHooks {
   cancelForTurn(conversationId: string, turnId: string, reason?: TurnSecretEndReason): void;
   hasPending?(conversationId: string): boolean;
 }
@@ -32,13 +32,13 @@ export interface TurnSecretRequestWaits {
   attachService?(service: TurnSecretRequestServiceHooks): void;
 }
 
-export interface SecretRequestTurn {
+interface SecretRequestTurn {
   conversation: { id: string };
   turn: { id: string; status?: string };
   runState: { isTerminal(): boolean; acceptsProviderEvents(): boolean };
 }
 
-export interface TurnSecretRequestsOptions<ActiveTurn extends SecretRequestTurn> {
+interface TurnSecretRequestsOptions<ActiveTurn extends SecretRequestTurn> {
   filter(): TurnSecretOutputFilter | undefined;
   active(conversationId: string): ActiveTurn | undefined;
   project(active: ActiveTurn, event: ProviderEvent): void;

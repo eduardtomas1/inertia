@@ -585,12 +585,12 @@ export function AgentExecutionLayer({
   );
 }
 
-export interface FinalAnswerPresentation {
+interface FinalAnswerPresentation {
   content: string;
   terminalAnswer: ChatMessage;
 }
 
-export function resolveFinalAnswerPresentation(
+function resolveFinalAnswerPresentation(
   turn: Pick<ResponseTurn, "isActive" | "terminalAssistantMessage">,
 ): FinalAnswerPresentation | null {
   if (turn.isActive) return null;

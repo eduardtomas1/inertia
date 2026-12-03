@@ -16,7 +16,7 @@ export const MAX_TIMEOUT_MS = 30_000;
 export const DEFAULT_MAX_RESPONSE_BYTES = 256 * 1024;
 export const MAX_RESPONSE_BYTES = 1024 * 1024;
 
-export interface BackendProbeAdmission {
+interface BackendProbeAdmission {
   operationId: string;
   admissionSequence: number;
   installationFingerprint: string | null;
@@ -27,7 +27,7 @@ export interface BackendProbeResolvedAddress {
   family: 4 | 6;
 }
 
-export interface NativeBackendProbeObservation {
+interface NativeBackendProbeObservation {
   protocolVerified: boolean;
   modelVerified: boolean;
   capabilities?: readonly ModelCapability[];
@@ -36,7 +36,7 @@ export interface NativeBackendProbeObservation {
   contextWindowDetail?: string | null;
 }
 
-export interface NativeBackendProbeAdapter {
+interface NativeBackendProbeAdapter {
   probe(
     input: {
       profileId: string;

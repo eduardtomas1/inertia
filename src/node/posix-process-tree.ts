@@ -9,7 +9,7 @@ const PROCESS_TABLE_COMMAND = "/bin/ps";
 const PROCESS_SNAPSHOT_TIMEOUT_MS = 250;
 const PROCESS_TABLE_MAX_BYTES = 2 * 1024 * 1024;
 
-export interface PosixProcessTreeDependencies {
+interface PosixProcessTreeDependencies {
   kill: typeof process.kill;
   spawnProcessSync: typeof spawnSync;
   rootProcessGroup: boolean;

@@ -6,7 +6,7 @@ import type { DelegatedAgentTabView } from "../delegated-agents/delegatedAgentTa
 import type { NativeAgentRef } from "./native-agents-contract";
 import { nativeAgentChildren, nativeAgentStatus, type NativeAgentSource } from "./nativeAgentsModel";
 
-export function nativeAgentStartedAt(trace: Pick<SubagentTrace, "createdAt">): string {
+function nativeAgentStartedAt(trace: Pick<SubagentTrace, "createdAt">): string {
   return trace.createdAt;
 }
 
@@ -18,11 +18,11 @@ export function nativeAgentCompletedAt(trace: Pick<SubagentTrace, "status" | "is
   return trace.updatedAt;
 }
 
-export function nativeAgentTitle(trace: SubagentTrace): string {
+function nativeAgentTitle(trace: SubagentTrace): string {
   return subagentTaskTitle(trace);
 }
 
-export function nativeAgentPreview(trace: Pick<SubagentTrace, "isLive" | "progress" | "result" | "activity">): string | null {
+function nativeAgentPreview(trace: Pick<SubagentTrace, "isLive" | "progress" | "result" | "activity">): string | null {
   return delegatedAgentPreview(trace.isLive ? trace.activity ?? trace.progress : trace.result ?? trace.progress);
 }
 

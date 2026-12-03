@@ -23,7 +23,7 @@ import {
 import { Composer } from "../../src/renderer/src/components/Composer";
 import {
   composerMediaQueueKey,
-} from "../../src/renderer/src/components/composer/composerQueuedPrompts";
+} from "../../src/renderer/src/components/composer/composerQueuedMediaOwnership";
 import type { QueueCommandRunner } from "../../src/renderer/src/components/composer/runtimeQueueClient";
 import type { MessageQueueResult, QueuedMessage } from "../../src/shared/queued-messages";
 import {

@@ -5,7 +5,7 @@ import type { SidebarThreadStatus } from "../../utils/sidebarModel";
 
 export const TASK_START_GRACE_MS = 60_000;
 
-export type TaskStatusKind =
+type TaskStatusKind =
   | "todo"
   | "starting"
   | "working"
@@ -17,8 +17,8 @@ export type TaskStatusKind =
   | "parked"
   | "done";
 
-export type TaskBucket = "needs-you" | "working" | "to-do" | "done";
-export type TaskStatusTone = "working" | "approval" | "input" | "failed" | "completed" | "muted";
+type TaskBucket = "needs-you" | "working" | "to-do" | "done";
+type TaskStatusTone = "working" | "approval" | "input" | "failed" | "completed" | "muted";
 export type TaskNeed = "approval" | "input" | "limited";
 
 export interface TaskStatus {

@@ -16,7 +16,7 @@ export const DEFAULT_COMPACT_ON_RETURN: CompactOnReturnSetting = "offer";
 export const DEFAULT_COMPACT_BEFORE_CACHE_EXPIRES = false;
 export const IDLE_COMPACTION_LEAD_MS = 2 * 60_000;
 export const IDLE_COMPACTION_SAFETY_MS = 30_000;
-export const IDLE_COMPACTION_MIN_LIFETIME_MS = PROMPT_CACHE_LIFETIMES_MS.anthropic1h;
+const IDLE_COMPACTION_MIN_LIFETIME_MS = PROMPT_CACHE_LIFETIMES_MS.anthropic1h;
 
 export const AUTO_COMPACT_TOKENS_MIN = 100_000;
 export const AUTO_COMPACT_TOKENS_MAX = 1_000_000;
@@ -25,7 +25,7 @@ export const DEFAULT_CLAUDE_AUTO_COMPACT_WINDOW = 400_000;
 
 export const CODEX_AUTO_COMPACT_LIMITS = [200_000, 300_000, 400_000] as const;
 export const DEFAULT_CODEX_AUTO_COMPACT_LIMIT = 300_000;
-export const CODEX_AUTO_COMPACT_WINDOW_SHARE = 0.9;
+const CODEX_AUTO_COMPACT_WINDOW_SHARE = 0.9;
 
 export function codexAutoCompactTokenLimit(setting: number | null, contextWindow: number | null): number | null {
   if (setting === null || contextWindow === null || !Number.isSafeInteger(contextWindow) || contextWindow <= 0) return null;
@@ -56,7 +56,7 @@ export interface PromptCacheFacts {
 }
 
 export const CONVERSATION_COMPACTION_STATES = ["idle", "compacting"] as const;
-export type ConversationCompactionStateKind = (typeof CONVERSATION_COMPACTION_STATES)[number];
+type ConversationCompactionStateKind = (typeof CONVERSATION_COMPACTION_STATES)[number];
 
 export interface ConversationCompactionState {
   state: ConversationCompactionStateKind;
@@ -79,13 +79,13 @@ export interface CompactOnReturnRoute {
   promptCacheTtl?: PromptCacheTtl | null;
 }
 
-export interface CompactOnReturnEligibility {
+interface CompactOnReturnEligibility {
   eligible: boolean;
   lifetimeMs: number | null;
   reason?: string;
 }
 
-export interface CompactOnReturnOfferInput {
+interface CompactOnReturnOfferInput {
   eligible: boolean;
   lifetimeMs: number | null;
   usedTokens: number | null;
@@ -96,7 +96,7 @@ export interface CompactOnReturnOfferInput {
   turnActive: boolean;
 }
 
-export interface CompactOnReturnOffer {
+interface CompactOnReturnOffer {
   offer: boolean;
   usedTokens: number | null;
   idleMs: number | null;
@@ -173,7 +173,7 @@ export function compactOnReturnOffer(input: CompactOnReturnOfferInput): CompactO
   return { offer, usedTokens: input.usedTokens, idleMs };
 }
 
-export interface IdleCompactionWindowInput {
+interface IdleCompactionWindowInput {
   enabled: boolean;
   setting: CompactOnReturnSetting;
   harnessId: HarnessId;
@@ -184,7 +184,7 @@ export interface IdleCompactionWindowInput {
   now: number;
 }
 
-export interface IdleCompactionWindow {
+interface IdleCompactionWindow {
   opensAt: number;
   closesAt: number;
 }

@@ -28,7 +28,7 @@ const DEFAULT_SCAN_LIMITS: CliScanLimits = {
 interface Root { providerId: CliProvider; path: string; continuation?: CliConversationContinuation }
 interface Grant { projectId: string; workspace: string; root: string; path: string; providerId: CliProvider; continuation: CliConversationContinuation; expiresAt: number }
 interface Found { grant: Grant; candidate: Omit<CliConversationCandidate, "id"> }
-export interface ReadCliConversation {
+interface ReadCliConversation {
   transcript: ParsedCliTranscript; revision: string; sourceKey: string; providerId: CliProvider; droppedRecords: number; continuation: CliConversationContinuation;
 }
 interface StreamOptions { secrets: readonly string[]; recordBytes: number; maxRecords: number; deadline: number; signal?: AbortSignal; limit?: number }

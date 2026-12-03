@@ -1,7 +1,7 @@
 import { createSurfaceLoader } from "../utils/surfaceLoader";
 import { loadUsageLimitsPanel, loadUsageOverview } from "./usage/usageTabLoaders";
 
-export { loadUsageLimitsPanel, loadUsageOverview };
+export { loadUsageLimitsPanel };
 export const loadUsagePopup = createSurfaceLoader(async () => ({
   default: (await import("./usage/UsagePopup")).UsagePopup,
 }));

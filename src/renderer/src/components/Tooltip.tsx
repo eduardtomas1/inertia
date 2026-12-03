@@ -45,7 +45,7 @@ interface TooltipPosition {
   left: number;
 }
 
-export interface TooltipTriggerHandlers<T extends HTMLElement> {
+interface TooltipTriggerHandlers<T extends HTMLElement> {
   onPointerEnter: (event: PointerEvent<T>) => void;
   onPointerLeave: (event: PointerEvent<T>) => void;
   onPointerDown: (event: PointerEvent<T>) => void;

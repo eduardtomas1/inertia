@@ -203,10 +203,6 @@ export function restoreRightPanelSize(current: RightPanelState): RightPanelState
   return restored;
 }
 
-export function showRightPanel(current: RightPanelState): RightPanelState {
-  return current.isOpen ? current : { ...current, isOpen: true };
-}
-
 export function hideRightPanel(current: RightPanelState): RightPanelState {
   return current.isOpen ? { ...current, isOpen: false } : current;
 }

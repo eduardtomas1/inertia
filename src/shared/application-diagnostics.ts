@@ -10,7 +10,7 @@ export const DIAGNOSTIC_LIMITS = {
   changeIntervalMs: 250,
 } as const;
 
-export type DiagnosticAction = "providers" | "discord" | "conversation";
+type DiagnosticAction = "providers" | "discord" | "conversation";
 export type DiagnosticSeverity = "info" | "warning" | "error";
 export type DiagnosticSubsystem = "discord" | "provider" | "runtime" | "git" | "terminal" | "application";
 export type DiagnosticOutcome = "not-started" | "failed" | "unknown" | "observing" | "recovered" | "ended";
@@ -27,7 +27,7 @@ interface DiagnosticDefinition {
 }
 
 /** Reviewed prose only: exception messages, URLs and provider output never enter this catalog. */
-export const DIAGNOSTIC_CATALOG = {
+const DIAGNOSTIC_CATALOG = {
   "discord.repository-missing": {
     severity: "warning", subsystem: "discord", operation: "release-info",
     title: "A release repository is needed", causeKnown: true,
@@ -248,12 +248,12 @@ export const diagnosticContextSchema = z.object({
   commandType: z.string().max(80).regex(/^[a-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*$/u).optional(),
 }).strict();
 
-export const PROCESS_CLEANUP_FAILURE_REASONS = [
+const PROCESS_CLEANUP_FAILURE_REASONS = [
   "invalid-pid", "incomplete-scan", "no-exit-budget", "exit-unconfirmed",
   "graceful-unconfirmed", "closed-unconfirmed", "owned-stop-unconfirmed",
 ] as const;
 
-export const diagnosticIncidentSchema = z.object({
+const diagnosticIncidentSchema = z.object({
   schemaVersion: z.literal(1),
   id: uuidSchema,
   correlationId: uuidSchema,

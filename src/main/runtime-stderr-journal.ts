@@ -58,7 +58,7 @@ function jsonLine(line: string): boolean {
   }
 }
 
-export function classifyRuntimeStderrShape(line: string): RuntimeStderrShapeCode {
+function classifyRuntimeStderrShape(line: string): RuntimeStderrShapeCode {
   const warning = NODE_WARNING.exec(line);
   if (warning) {
     return `node-warning:${closedMember<RuntimeNodeWarningName>(RUNTIME_NODE_WARNING_NAMES, warning[1], "other")}`;
@@ -83,7 +83,7 @@ interface AdmissionWindow {
   records: number;
 }
 
-export interface RuntimeStderrJournalOptions {
+interface RuntimeStderrJournalOptions {
   record: (code: RuntimeStderrCode, count: number) => void;
   now?: () => number;
   setTimer?: (callback: () => void, delayMs: number) => Timer;

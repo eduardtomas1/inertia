@@ -1,7 +1,7 @@
 import type Database from "better-sqlite3";
 import { usageSourceSchema, usageResetConfirmationSchema, type UsageSource, type UsageResetConfirmation, type UsageResetOutcome } from "../../shared/provider-usage-limits";
 
-export interface StoredResetAttempt {
+interface StoredResetAttempt {
   confirmation: UsageResetConfirmation;
   outcome: UsageResetOutcome | null;
   attempted: boolean;

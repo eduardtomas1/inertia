@@ -21,7 +21,7 @@ export type ModelFavoriteReference = Pick<
   "harnessId" | "backendProfileId" | "modelId" | "reasoningEffort"
 > & { configuration?: ModelFavoriteConfiguration };
 
-export interface ModelFavoriteStorage {
+interface ModelFavoriteStorage {
   getItem: (key: string) => string | null;
   setItem: (key: string, value: string) => void;
 }

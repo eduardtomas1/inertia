@@ -2,7 +2,7 @@ import { isAbsolute } from "node:path";
 
 import type { ProviderHarnessLaunchConfiguration, ProviderInstallationUseTransfer } from "./contracts";
 
-export interface NativeConversationIdentity {
+interface NativeConversationIdentity {
   projectId: string;
   conversationId: string;
   workspaceId: string;
@@ -10,7 +10,7 @@ export interface NativeConversationIdentity {
   providerInstanceId: string;
 }
 
-export interface NativeConversationSource {
+interface NativeConversationSource {
   identity: NativeConversationIdentity;
   nativeConversationId: string;
   /** Session-tree root; never infer this from a fork's conversation ID. */

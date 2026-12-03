@@ -1,6 +1,6 @@
 import type { AssistantCitationNoticeKind } from "./assistantCitationFocus";
 
-export interface AssistantCitationNoticeCopy {
+interface AssistantCitationNoticeCopy {
   title: string;
   description: string;
 }

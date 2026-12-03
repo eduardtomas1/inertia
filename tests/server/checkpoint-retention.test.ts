@@ -7,15 +7,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type WebSocket from "ws";
 
-import {
-  CheckpointError,
-  createCheckpoint,
-  deleteCheckpointRefs,
-  deleteCheckpoints,
-  deleteCheckpointsForConversations,
-  listCheckpointRefs,
-  resolveCheckpointRepository,
-} from "../../src/server/checkpoints";
+import { CheckpointError, createCheckpoint, deleteCheckpointRefs, deleteCheckpoints, deleteCheckpointsForConversations } from "../../src/server/checkpoints";
+import { resolveCheckpointRepository } from "../../src/server/checkpoint-refs";
 import {
   pruneCheckpointRefs,
   RESTORE_BACKUP_CHECKPOINT_LABEL,
@@ -615,16 +608,8 @@ describe("bounded retention for Git checkpoint refs", () => {
       }
       git(fixture.repository, ["update-ref", "--stdin"], stdinLines.join(""));
 
-      const listedA = await listCheckpointRefs(fixture.repository, {
-        conversationId: convA,
-        pageSize: 400,
-      });
-      expect(listedA).toHaveLength(2_200);
-
-      const listedAll = await listCheckpointRefs(fixture.repository, {
-        pageSize: 400,
-      });
-      expect(listedAll).toHaveLength(2_600);
+      expect(listAllRefs(fixture.repository, `refs/inertia/checkpoints/${convA}/`)).toHaveLength(2_200);
+      expect(listAllRefs(fixture.repository, "refs/inertia/checkpoints/")).toHaveLength(2_600);
 
       const deletedA = await deleteCheckpoints(fixture.repository, convA, { batchSize: 350 });
       expect(deletedA).toBe(2_200);

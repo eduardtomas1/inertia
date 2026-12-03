@@ -5,7 +5,7 @@ import {
   showAssistantCitationNotice,
 } from "../../utils/assistantCitationFocus";
 
-export type OpenAssistantCitation = (citation: AssistantCitation) => void;
+type OpenAssistantCitation = (citation: AssistantCitation) => void;
 
 export const AssistantCitationNavigationContext = createContext<OpenAssistantCitation | null>(null);
 

@@ -9,7 +9,7 @@ import { requireGitWorktreeSupport } from "./worktree-support";
 import { GitError } from "./types";
 
 /** Every inventory inspection is a short local read. */
-export const WORKTREE_INSPECTION_TIMEOUT_MS = 5_000;
+const WORKTREE_INSPECTION_TIMEOUT_MS = 5_000;
 const MAX_WORKTREE_LIST_BYTES = 1024 * 1024;
 const MAX_WORKTREE_STATUS_BYTES = 512 * 1024;
 /** `git ls-files -v` lists every tracked file; larger indexes stay unconfirmed. */
@@ -29,7 +29,7 @@ export interface GitWorktreeRecord {
   prunable: boolean;
 }
 
-export interface GitWorktreeInventory {
+interface GitWorktreeInventory {
   worktrees: GitWorktreeRecord[];
   truncated: boolean;
 }
@@ -50,7 +50,7 @@ export interface GitWorktreeChanges {
 }
 
 /** Parses `git worktree list --porcelain -z`; the first record is the main worktree. */
-export function parseWorktreeListPorcelain(
+function parseWorktreeListPorcelain(
   output: string,
   limit: number,
 ): GitWorktreeInventory {
@@ -125,7 +125,7 @@ export async function listGitWorktrees(
 }
 
 /** Counts `git status --porcelain=v1 -z` entries up to the shared bound. */
-export function parseWorktreeStatusPorcelain(
+function parseWorktreeStatusPorcelain(
   output: string,
   outputTruncated: boolean,
 ): GitWorktreeChanges {
@@ -201,7 +201,7 @@ export async function inspectWorktreeChanges(
  * on disk. Reports whether any assume-unchanged entry exists and lists the
  * skip-worktree paths that still need a disk check.
  */
-export function parseIndexFlagListing(
+function parseIndexFlagListing(
   output: string,
   outputTruncated: boolean,
 ): { assumeUnchanged: boolean; skipWorktree: string[]; truncated: boolean } {

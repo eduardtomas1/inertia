@@ -1,7 +1,7 @@
 import type { PrivateConnectRuntimeResponse } from "../../shared/private-connect/runtime-contract";
 import { DATABASE_VACUUM_REFUSAL } from "./database-write-gate";
 
-export interface PrivateConnectAdmissionState {
+interface PrivateConnectAdmissionState {
   updatePreparing(): boolean;
   safetyLocked(): boolean;
   safetyError(message: string): string;

@@ -120,7 +120,7 @@ export function settleAgentPageDebuggerBootstrap(contents: WebContents): void {
   }
 }
 
-export interface AgentPageBoundaryGaps {
+interface AgentPageBoundaryGaps {
   frames: boolean;
   shadowRoots: boolean;
 }

@@ -1,6 +1,6 @@
 import type { AgentInputRequest } from "@shared/contracts";
 
-export type AgentInputDraft = Readonly<Record<string, string | readonly string[]>>;
+type AgentInputDraft = Readonly<Record<string, string | readonly string[]>>;
 
 export function agentRequestProviderName(providerId: AgentInputRequest["providerId"] | string): string {
   switch (providerId) {

@@ -39,7 +39,7 @@ const cadDocumentSchema = z.object({
 });
 export type CadDocument = z.infer<typeof cadDocumentSchema>;
 
-export type CadHostState =
+type CadHostState =
   | "connected"
   | "not_running"
   | "setup_required"

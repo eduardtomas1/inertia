@@ -152,7 +152,7 @@ function detachMediaElement(element: HTMLMediaElement | null): void {
   }
 }
 
-export function MarkdownInlineImageButton({
+function MarkdownInlineImageButton({
   target,
   alt,
   onPreviewMedia,
@@ -223,7 +223,7 @@ function MediaPlaybackFallback({
   );
 }
 
-export function MarkdownInlineVideoCard({
+function MarkdownInlineVideoCard({
   target,
   alt,
   title,
@@ -316,7 +316,7 @@ export function MarkdownInlineVideoCard({
   );
 }
 
-export function MarkdownInlineAudioCard({
+function MarkdownInlineAudioCard({
   target,
   alt,
   title,
@@ -410,7 +410,7 @@ export function MarkdownInlineAudioCard({
   );
 }
 
-export function MarkdownInlineDocumentCard({
+function MarkdownInlineDocumentCard({
   target,
   alt,
   title,
@@ -481,7 +481,7 @@ export function MarkdownInlineDocumentCard({
   );
 }
 
-export function MarkdownOutsideLocalMediaFallback({
+function MarkdownOutsideLocalMediaFallback({
   path,
   url,
   alt,
@@ -699,7 +699,7 @@ function MarkdownScheduledImage({
   );
 }
 
-export type MarkdownMediaTarget =
+type MarkdownMediaTarget =
   | { kind: "external"; url: string }
   | { kind: "local"; path: string; url: string }
   | {

@@ -42,19 +42,19 @@ const cleanupFailureCache = new Map<string, number>();
 const inFlightProofs = new Map<string, Promise<void>>();
 const lifetimeInFlightProofs = new WeakMap<AbortSignal, Map<string, Promise<void>>>();
 
-export type OpenCodePureIsolationOutcome =
+type OpenCodePureIsolationOutcome =
   | "verified"
   | "incompatible"
   | "timed-out"
   | "cancelled"
   | "operational-error";
 
-export interface OpenCodePureIsolationProof {
+interface OpenCodePureIsolationProof {
   readonly cleanupConfirmed: boolean;
   readonly outcome: OpenCodePureIsolationOutcome;
 }
 
-export interface OpenCodePureIsolationProbeOptions {
+interface OpenCodePureIsolationProbeOptions {
   /** Test-only observation shortening; production always uses the full window. */
   readonly pluginObservationMs?: number;
   /** Test-only request-deadline shortening; production always uses the full deadline. */

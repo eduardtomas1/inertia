@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const limitResetPlanSchema = z.strictObject({
+const limitResetPlanSchema = z.strictObject({
   id: z.uuid(), conversationId: z.uuid(), failedTurnId: z.uuid(),
   resetsAt: z.iso.datetime(),
   state: z.enum(["waiting", "dispatching", "blocked", "missed", "completed", "cancelled"]),

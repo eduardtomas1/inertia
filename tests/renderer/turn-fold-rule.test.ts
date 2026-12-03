@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { activitySentenceText } from "../../src/renderer/src/utils/response-timeline/activity-summary";
 import {
-  activitySentenceText,
   activitySummarySentence,
   activitySummarySentenceLabel,
   buildResponseTimeline,

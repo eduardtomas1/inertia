@@ -33,22 +33,22 @@ interface TodoRow {
   updated_at: string;
 }
 
-export type TodoCreateInput = z.input<typeof todoDraftSchema> & { id: string };
+type TodoCreateInput = z.input<typeof todoDraftSchema> & { id: string };
 
-export interface TodoLinkOptions {
+interface TodoLinkOptions {
   replaces?: string;
 }
 
-export const TODO_OPEN_LIMIT_MESSAGE =
+const TODO_OPEN_LIMIT_MESSAGE =
   `You have ${MAX_OPEN_TODOS} open tasks. Finish or delete some first.`;
 export const TODO_MISSING_MESSAGE = "That task no longer exists.";
-export const TODO_PROJECT_MISSING_MESSAGE = "That project no longer exists.";
+const TODO_PROJECT_MISSING_MESSAGE = "That project no longer exists.";
 export const TODO_SOURCE_CHAT_MISSING_MESSAGE = "That chat no longer exists.";
 export const TODO_SOURCE_CHAT_PROJECT_MESSAGE = "The chat does not belong to this project.";
-export const TODO_ALREADY_LINKED_MESSAGE = "That task is already handed to an agent.";
-export const TODO_HANDED_OFF_ELSEWHERE_MESSAGE =
+const TODO_ALREADY_LINKED_MESSAGE = "That task is already handed to an agent.";
+const TODO_HANDED_OFF_ELSEWHERE_MESSAGE =
   "This task was handed off somewhere else in the meantime.";
-export const TODO_DONE_HANDOFF_MESSAGE = "Reopen the task before handing it off.";
+const TODO_DONE_HANDOFF_MESSAGE = "Reopen the task before handing it off.";
 
 export class TodoRepositoryError extends Error {}
 

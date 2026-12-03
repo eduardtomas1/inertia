@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { modelSelectionSchema, type ModelSelection } from "./model-routing";
+import { modelSelectionSchema } from "./model-routing";
 
 export const MAX_SCHEDULED_TASKS_PER_PROJECT = 100;
 export const MAX_SCHEDULED_TASKS_TOTAL = 1_000;
@@ -8,21 +8,21 @@ export const MIN_SCHEDULED_INTERVAL_MS = 60_000;
 export const MAX_SCHEDULED_INTERVAL_MS = 365 * 24 * 60 * 60 * 1_000;
 export const MAX_SCHEDULED_TASK_TITLE_CHARS = 160;
 export const MAX_SCHEDULED_TASK_PROMPT_CHARS = 20_000;
-export const MAX_SCHEDULED_TASK_ERROR_CHARS = 400;
+const MAX_SCHEDULED_TASK_ERROR_CHARS = 400;
 export const MAX_SCHEDULED_TASK_RUN_HISTORY = 25;
 export const SCHEDULED_TASK_FAILURE_TRACKING_WINDOW_MS = 24 * 60 * 60 * 1_000;
 
 const TIME_OF_DAY_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/u;
 const ISO_TIMESTAMP = z.string().datetime({ offset: true });
 
-export const scheduledTaskWeekdaySchema = z.number().int().min(0).max(6);
+const scheduledTaskWeekdaySchema = z.number().int().min(0).max(6);
 
-export const scheduledTaskIntervalScheduleSchema = z.object({
+const scheduledTaskIntervalScheduleSchema = z.object({
   type: z.literal("interval"),
   everyMs: z.number().int().min(MIN_SCHEDULED_INTERVAL_MS).max(MAX_SCHEDULED_INTERVAL_MS),
 }).strict();
 
-export const scheduledTaskFixedTimeScheduleSchema = z.object({
+const scheduledTaskFixedTimeScheduleSchema = z.object({
   type: z.literal("fixed_time"),
   timeOfDay: z.string().regex(TIME_OF_DAY_PATTERN, "Use 24-hour HH:MM time (00:00 to 23:59)."),
   weekdays: z.array(scheduledTaskWeekdaySchema).min(1).max(7).optional().transform((days) => {
@@ -31,7 +31,7 @@ export const scheduledTaskFixedTimeScheduleSchema = z.object({
   }),
 }).strict();
 
-export const scheduledTaskOnceScheduleSchema = z.object({
+const scheduledTaskOnceScheduleSchema = z.object({
   type: z.literal("once"),
   runAt: ISO_TIMESTAMP,
 }).strict();
@@ -43,7 +43,7 @@ export const scheduledTaskScheduleSchema = z.discriminatedUnion("type", [
 ]);
 export type ScheduledTaskSchedule = z.infer<typeof scheduledTaskScheduleSchema>;
 
-export const scheduledTaskRunStatusSchema = z.enum([
+const scheduledTaskRunStatusSchema = z.enum([
   "claimed",
   "queued",
   "running",
@@ -53,11 +53,10 @@ export const scheduledTaskRunStatusSchema = z.enum([
 ]);
 export type ScheduledTaskRunStatus = z.infer<typeof scheduledTaskRunStatusSchema>;
 
-export const scheduledTaskRunTriggerSchema = z.enum(["schedule", "manual"]);
+const scheduledTaskRunTriggerSchema = z.enum(["schedule", "manual"]);
 export type ScheduledTaskRunTrigger = z.infer<typeof scheduledTaskRunTriggerSchema>;
 
-export const scheduledTaskCreatedBySchema = z.enum(["user", "agent"]);
-export type ScheduledTaskCreatedBy = z.infer<typeof scheduledTaskCreatedBySchema>;
+const scheduledTaskCreatedBySchema = z.enum(["user", "agent"]);
 
 export const scheduledTaskInteractionModeSchema = z.enum(["build", "plan"]);
 export const scheduledTaskAccessModeSchema = z.enum(["supervised", "auto-edit", "full"]);
@@ -140,11 +139,9 @@ export interface ScheduledTaskSummary {
   recentRuns: ScheduledTaskRun[];
 }
 
-export type ScheduledTaskModelSelection = ModelSelection | null;
-
 const WEEKDAY_SHORT_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
-export function parseTimeOfDay(timeOfDay: string): { hours: number; minutes: number } {
+function parseTimeOfDay(timeOfDay: string): { hours: number; minutes: number } {
   if (!TIME_OF_DAY_PATTERN.test(timeOfDay)) {
     throw new Error("Invalid timeOfDay; expected 24-hour HH:MM.");
   }

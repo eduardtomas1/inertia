@@ -117,13 +117,7 @@ import {
 import { providerRunOwnershipDiagnostics, runtimeLifecycleDiagnosticSnapshot } from "./lifecycle-diagnostics";
 import { RuntimeStartupBlockerError } from
   "../shared/runtime-startup-diagnostics";
-export type {
-  RunningRuntime,
-  RuntimeOptions,
-} from "./runtime-types";
-export {
-  assembleReadOnlyReviewRequest,
-} from "./runtime/commands/review-support";
+export type { RunningRuntime } from "./runtime-types";
 export async function startRuntime(options: RuntimeOptions): Promise<RunningRuntime> {
   const mascotStatus = storeMascotStatus(options.onMascotStatus, () => store);
   const runtimeStartedAt = new Date().toISOString();

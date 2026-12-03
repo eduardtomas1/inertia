@@ -1,9 +1,8 @@
 import type { ProviderId } from "../../../shared/contracts";
 import { providerIdForHarness } from "../../../shared/model-routing";
 import type { ModelSearchRoute } from "./modelSearch";
-import { nextSidebarNavigationIndex } from "./sidebarModel";
 
-export const MODEL_SOURCE_PROVIDER_ORDER = [
+const MODEL_SOURCE_PROVIDER_ORDER = [
   "codex",
   "claude",
   "cursor",
@@ -36,13 +35,6 @@ export type ModelSourceFilter =
     }
   | { kind: "harness"; harnessId: string };
 
-export interface ModelSourceSetupAction {
-  /** Stable caller-owned action identity. */
-  id: string;
-  providerId: ProviderId;
-  /** Truthful action label, for example "Set up Claude". */
-  label: string;
-}
 export interface ModelSourceRailItem<Route extends ModelSearchRoute = ModelSearchRoute> {
   id: string;
   label: string;
@@ -50,19 +42,13 @@ export interface ModelSourceRailItem<Route extends ModelSearchRoute = ModelSearc
   filter: ModelSourceFilter;
   routes: readonly Route[];
   routeCount: number;
-  setupAction: ModelSourceSetupAction | null;
 }
 
-export interface DeriveModelSourceRailOptions<
+interface DeriveModelSourceRailOptions<
   Route extends ModelSearchRoute = ModelSearchRoute,
 > {
   favoriteRouteKeys?: readonly string[];
   favoriteRoutes?: readonly Route[];
-  /**
-   * Empty provider groups are omitted unless the caller can offer one of these
-   * real setup actions. An action is ignored when that provider has routes.
-   */
-  setupActions?: readonly ModelSourceSetupAction[];
 }
 
 function encodedIdentity(value: string): string {
@@ -103,9 +89,6 @@ export function deriveModelSourceRailItems<Route extends ModelSearchRoute>(
   options: DeriveModelSourceRailOptions<Route> = {},
 ): ModelSourceRailItem<Route>[] {
   const favoriteRouteKeys = new Set(options.favoriteRouteKeys ?? []);
-  const setupByProvider = new Map(
-    (options.setupActions ?? []).map((action) => [action.providerId, action]),
-  );
   const providerRoutes = new Map<ProviderId, Route[]>(
     MODEL_SOURCE_PROVIDER_ORDER.map((providerId) => [providerId, []]),
   );
@@ -169,22 +152,17 @@ export function deriveModelSourceRailItems<Route extends ModelSearchRoute>(
       detail: null,
       filter: { kind: "favorites" },
       routes: favoriteRoutes,
-      setupAction: null,
     }));
   }
 
   for (const providerId of MODEL_SOURCE_PROVIDER_ORDER) {
     const groupedRoutes = providerRoutes.get(providerId) ?? [];
-    const setupAction = groupedRoutes.length === 0
-      ? setupByProvider.get(providerId) ?? null
-      : null;
-    if (groupedRoutes.length === 0 && !setupAction) continue;
+    if (groupedRoutes.length === 0) continue;
     items.push(railItem({
       label: MODEL_SOURCE_PROVIDER_LABELS[providerId],
-      detail: setupAction ? "Setup" : null,
+      detail: null,
       filter: { kind: "provider", providerId },
       routes: groupedRoutes,
-      setupAction,
     }));
   }
 
@@ -194,7 +172,6 @@ export function deriveModelSourceRailItems<Route extends ModelSearchRoute>(
       detail: `Custom · ${group.harnessLabel}`,
       filter: group.filter,
       routes: group.routes,
-      setupAction: null,
     }));
   }
 
@@ -204,7 +181,6 @@ export function deriveModelSourceRailItems<Route extends ModelSearchRoute>(
       detail: "Harness",
       filter: { kind: "harness", harnessId: group.harnessId },
       routes: group.routes,
-      setupAction: null,
     }));
   }
 
@@ -237,9 +213,7 @@ export function filterModelRoutesBySource<Route extends ModelSearchRoute>(
   return routes.filter((route) => routeProviderId(route) === filter.providerId);
 }
 
-export const nextModelSourceRailIndex = nextSidebarNavigationIndex;
-
-export type ModelSourceRailActivationEvent = Pick<
+type ModelSourceRailActivationEvent = Pick<
   KeyboardEvent,
   "altKey" | "ctrlKey" | "isComposing" | "key" | "metaKey" | "repeat" | "shiftKey"
 >;

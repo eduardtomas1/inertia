@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import type { ProviderInfo } from "../../../shared/contracts";
+import type { AppSnapshot, ProviderInfo } from "../../../shared/contracts";
 import type { RuntimeStore } from "../../database";
 import { githubIssuePublisher } from "../../git/github-issue-report";
 import type { PrivateConnectTranscriptCache } from "../../private-connect/transcript-cache";
@@ -50,7 +50,7 @@ type IsolatedReviewDependencies = Parameters<typeof createIsolatedReviewCommandH
 type ReadDependencies = Parameters<typeof createReadCommandHandlers>[0];
 type CursorSdkLoginDependencies = Parameters<typeof createCursorSdkLoginCommandHandler>[0];
 
-export interface RuntimeCommandHandlerServices {
+interface RuntimeCommandHandlerServices {
   store: RuntimeStore;
   providers: ProviderManager;
   turns: TurnController;
@@ -65,7 +65,7 @@ export interface RuntimeCommandHandlerServices {
   broadcast: TurnInteractionCommandDependencies["broadcast"];
   broadcastSnapshot(): void;
   flushSnapshot(): void;
-  currentSnapshot: Parameters<typeof createProviderCommandHandler>[0]["currentSnapshot"];
+  currentSnapshot(): AppSnapshot;
   providerInfo(): readonly ProviderInfo[];
   trackRuntimeOperation: CursorSdkLoginDependencies["track"];
   reportIncident: NonNullable<ConversationCommandDependencies["reportIncident"]>;
@@ -158,7 +158,6 @@ export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServ
       providerMaintenance,
       terminals: services.terminals,
       defaultWorkspacePath: services.defaultWorkspacePath,
-      currentSnapshot: services.currentSnapshot,
       refreshProviderInfo,
       refreshProviderUsage: createManualUsageRefresh(services.providerUsage),
       send,

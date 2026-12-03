@@ -9,7 +9,7 @@ import type {
 } from "../shared/contracts";
 import { sha256 } from "../shared/diff-review";
 
-export const DIFF_REVIEW_CLASSIFICATIONS = [
+const DIFF_REVIEW_CLASSIFICATIONS = [
   "behavior-change",
   "regression-risk",
   "security-sensitive",
@@ -19,10 +19,10 @@ export const DIFF_REVIEW_CLASSIFICATIONS = [
   "documentation-only",
 ] as const satisfies readonly DiffReviewClassification[];
 
-export const MAX_REVIEW_PATCH_CHARS = 180_000;
-export const MAX_REVIEW_PROMPT_CHARS = 240_000;
-export const MAX_REVIEW_RESULT_CHARS = 512_000;
-export const MAX_PERSISTED_REVIEW_SUMMARY_CHARS = 524_288;
+const MAX_REVIEW_PATCH_CHARS = 180_000;
+const MAX_REVIEW_PROMPT_CHARS = 240_000;
+const MAX_REVIEW_RESULT_CHARS = 512_000;
+const MAX_PERSISTED_REVIEW_SUMMARY_CHARS = 524_288;
 export const DEFAULT_REVIEW_SUMMARY_TIMEOUT_MS = 120_000;
 const MAX_PERSISTED_REVIEW_FILES_CHARS = 250_000;
 const PROVIDER_IDS = ["codex", "claude", "cursor", "kimi", "opencode", "antigravity", "grok", "pi"] as const;
@@ -115,7 +115,7 @@ const legacyPersistedReviewSummarySchema = z.object({
   generatedAt: z.iso.datetime({ offset: true }),
 }).strict();
 
-export interface ReviewSummaryAttribution {
+interface ReviewSummaryAttribution {
   providerId: ProviderId;
   harnessId: string;
   backendProfileId: string;

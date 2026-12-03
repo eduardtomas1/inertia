@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ComposerSendActions } from "../../src/renderer/src/components/composer/ComposerSendActions";
 import { ComposerSendActionsFallback } from "../../src/renderer/src/components/composer/ComposerSendActionsFallback";
 import {
-  composerMediaQueueKey,
   readComposerQueue,
 } from "../../src/renderer/src/components/composer/composerQueuedPrompts";
+import { composerMediaQueueKey } from "../../src/renderer/src/components/composer/composerQueuedMediaOwnership";
 import type { QueueCommandRunner } from "../../src/renderer/src/components/composer/runtimeQueueClient";
 import type { ChatAttachment } from "../../src/shared/contracts";
 import type { MessageQueueResult, QueuedMessage } from "../../src/shared/queued-messages";

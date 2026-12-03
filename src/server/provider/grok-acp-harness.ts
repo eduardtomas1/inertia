@@ -116,7 +116,7 @@ const MAX_RUN_EVENTS = 8_192;
 const MAX_RUN_EVENT_BYTES = 32 * 1024 * 1024;
 const CONTROL_RPC_TIMEOUT_MS = 30_000;
 
-export const GROK_ACP_CAPABILITIES = {
+const GROK_ACP_CAPABILITIES = {
   lifecycle: { events: "push", terminalStatuses: ["completed", "failed", "cancelled"] },
   session: { resume: "native", identity: "session" },
   cancellation: { graceful: "protocol-interrupt", forceFallback: "process-tree-kill" },
@@ -134,7 +134,7 @@ export const GROK_ACP_CAPABILITIES = {
   },
 } as const satisfies GrokAcpHarnessCapabilities;
 
-export interface GrokAcpHarnessOptions {
+interface GrokAcpHarnessOptions {
   terminateProcessTree?: ProcessTreeTerminator;
   controlRpcTimeoutMs?: number;
   createHostMcpSession?(
@@ -935,7 +935,7 @@ function grokApprovalBody(
   return { detail: bounded(acpPermissionDetail(params, "Grok requested permission.")) };
 }
 
-export function permissionDisplayIsSafe(
+function permissionDisplayIsSafe(
   params: Pick<RequestPermissionRequest, "toolCall">,
 ): boolean {
   return isSafeApprovalDisplayText(

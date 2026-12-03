@@ -247,7 +247,7 @@ export function mascotSpriteTemplate() {
   };
 }
 
-export function mascotSpriteReadme(): string {
+function mascotSpriteReadme(): string {
   const width = Math.max(...MASCOT_SPRITE_STATES.map((state) => state.length)) + 6;
   return [
     "Inertia mascot sprites",

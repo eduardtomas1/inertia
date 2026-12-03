@@ -5,7 +5,7 @@ import type { CommandWithoutId } from "../../lib/runtimeCommands";
 
 export type SecretRequestMessage = ChatMessage & { turnId: string; secretRequest: SecretRequestReference };
 
-export type SecretRequestCommand = Extract<CommandWithoutId, { type: `secret-request.${string}` }>;
+type SecretRequestCommand = Extract<CommandWithoutId, { type: `secret-request.${string}` }>;
 
 export type SecretRequestCommandRunner = (
   key: SecretRequestCommand["type"],
@@ -13,7 +13,7 @@ export type SecretRequestCommandRunner = (
 ) => Promise<ServerEvent>;
 
 export const SECRET_REQUEST_LABEL = "Asking for a secret";
-export const SECRET_REQUEST_REVOKE_FAILED = "Couldn't revoke. Try again.";
+const SECRET_REQUEST_REVOKE_FAILED = "Couldn't revoke. Try again.";
 export const SECRET_REQUEST_READ_ONLY = "Waiting for your answer in the main window";
 
 const SETTLED_COPY: Readonly<Record<Exclude<SecretRequestStatus, "pending" | "saved">, string>> = {
@@ -80,7 +80,7 @@ export function secretRevokeFailure(error: unknown, fallback = SECRET_REQUEST_RE
   return Object.values(AGENT_SECRET_REVOKE_ERRORS).find((known) => message.endsWith(known)) ?? fallback;
 }
 
-export const SECRET_REQUEST_SETTLED_HEIGHT = 36;
+const SECRET_REQUEST_SETTLED_HEIGHT = 36;
 
 export function estimateSecretRequestHeight(reference: SecretRequestReference, columns: number): number {
   if (reference.status !== "pending") return SECRET_REQUEST_SETTLED_HEIGHT + 8;

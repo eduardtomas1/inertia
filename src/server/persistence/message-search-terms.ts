@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { messageSearchPattern } from "../../shared/message-search";
 
-export const MESSAGE_SEARCH_INDEX_MIN_CHARACTERS = 3;
+const MESSAGE_SEARCH_INDEX_MIN_CHARACTERS = 3;
 const MAX_TERM_GROUPS = 48;
 const MAX_GROUP_ALTERNATIVES = 8;
 const LAST_CASED_CODE_POINT = 0x1ffff;

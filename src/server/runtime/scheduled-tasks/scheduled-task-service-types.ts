@@ -42,7 +42,6 @@ export interface ScheduledTaskRepositoryLike {
   claimRun(input: { runId: string; taskId: string; claimKey: string; trigger: ScheduledTaskRunTrigger; scheduledFor: string | null; claimedAt: string; nextRunAtAfterClaim: string | null; disableTaskAfterClaim?: boolean }): ScheduledTaskRun | null;
   updateRun(runId: string, patch: { state?: ScheduledTaskRunStatus; conversationId?: string | null; turnId?: string | null; queueItemId?: string | null; error?: string | null; finishedAt?: string | null; updatedAt: string }): ScheduledTaskRun | null;
   recordTaskOutcome(taskId: string, outcome: { lastRunAt: string; lastRunStatus: ScheduledTaskRunStatus; lastConversationId?: string | null; lastTurnId?: string | null; lastError: string | null; consecutiveFailures: number; updatedAt: string }): ScheduledTask | null;
-  reconcileStrandedRuns(nowIso: string, errorMessage: string): ScheduledTaskRun[];
   disableTasksForMissingOrArchivedTarget(nowIso: string): string[];
   runInTransaction?<T>(work: () => T): T;
 }

@@ -105,8 +105,6 @@ import {
 } from "./kimi-input-options";
 import { clipCodeUnits } from "../../shared/code-units";
 
-export { kimiInputOptions, kimiInputRequest };
-
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
 const MAX_RESULT_TEXT_CHARS = 4 * 1024 * 1024;
@@ -118,7 +116,7 @@ const MAX_RUN_EVENTS = 8_192;
 const MAX_RUN_EVENT_BYTES = 32 * 1024 * 1024;
 const CONTROL_RPC_TIMEOUT_MS = 30_000;
 
-export const KIMI_ACP_CAPABILITIES = {
+const KIMI_ACP_CAPABILITIES = {
   lifecycle: { events: "push", terminalStatuses: ["completed", "failed", "cancelled"] },
   session: { resume: "native", identity: "session" },
   cancellation: { graceful: "protocol-interrupt", forceFallback: "process-tree-kill" },
@@ -136,7 +134,7 @@ export const KIMI_ACP_CAPABILITIES = {
   },
 } as const satisfies KimiAcpHarnessCapabilities;
 
-export interface KimiAcpHarnessOptions {
+interface KimiAcpHarnessOptions {
   /** Test seam for the owned ACP process-tree lifecycle. */
   terminateProcessTree?: ProcessTreeTerminator;
   /** Test seam for bounded initialize/auth/session/configuration RPCs. */

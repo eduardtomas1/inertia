@@ -1738,7 +1738,7 @@ process.exit(child.status ?? 1);
     expect(rejected.message).toBe("Sign in required");
 
     const snapshotRequestId = randomUUID();
-    send(client.socket, { type: "app.refresh", requestId: snapshotRequestId });
+    send(client.socket, { type: "settings.update", requestId: snapshotRequestId, payload: {} });
     await client.events.next(
       (event): event is Extract<ServerEvent, { type: "request.ok" }> =>
         event.type === "request.ok" && event.requestId === snapshotRequestId,

@@ -10,7 +10,7 @@ export const DOCUMENT_PREPARATION_TIMEOUT_MS = 43_000;
 export const DOCUMENT_PREPARATION_CONTEXT_BYTES = 96 * 1024;
 
 /** Decoder input carries bytes and display metadata, never filesystem authority. */
-export interface DocumentPreparationPayload {
+interface DocumentPreparationPayload {
   id: string;
   name: string;
   mimeType: ChatAttachmentMimeType;

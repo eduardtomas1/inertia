@@ -371,22 +371,6 @@ export async function appUpdateArtifactIdentity(
   });
 }
 
-export function parseWindowsInstallerCandidateExecutableDigest(
-  value: unknown,
-): string {
-  if (
-    typeof value !== "string"
-    || Buffer.byteLength(value, "utf8")
-      !== WINDOWS_CANDIDATE_DIGEST_MARKER.length + 64
-    || !value.startsWith(WINDOWS_CANDIDATE_DIGEST_MARKER)
-  ) throw new Error("The Windows installer candidate identity is invalid.");
-  const digest = value.slice(WINDOWS_CANDIDATE_DIGEST_MARKER.length);
-  if (!DIGEST_PATTERN.test(digest)) {
-    throw new Error("The Windows installer candidate identity is invalid.");
-  }
-  return digest;
-}
-
 /** Pins one NSIS byte stream while hashing it and reading its signed marker. */
 export async function windowsAppUpdateInstallerIdentity(
   installerPath: string,

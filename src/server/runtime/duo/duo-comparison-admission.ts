@@ -5,7 +5,7 @@ export const JUDGE_CHECKOUT_BUSY_NOTICE =
 
 const CHECKOUT_ACQUIRE_POLL_MS = 50;
 
-export type JudgeCheckoutReservation =
+type JudgeCheckoutReservation =
   | { kind: "reserved" }
   | { kind: "busy" }
   | { kind: "closing" }

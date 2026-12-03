@@ -580,7 +580,7 @@ describe("model backend profile controller", () => {
       "primary-model",
       "high",
     );
-    await controller.updateProfile(created.id, {
+    await updateProfile(controller, created.id, {
       displayName: "Renamed team gateway",
     });
 
@@ -665,7 +665,7 @@ describe("model backend profile controller", () => {
       compatibleProbe(enabled),
     );
 
-    const renamed = await controller.updateProfile(created.id, {
+    const renamed = await updateProfile(controller, created.id, {
       displayName: "Renamed team gateway",
     });
     expect(renamed.configurationRevision).toBe(1);
@@ -674,7 +674,7 @@ describe("model backend profile controller", () => {
       .not.toBeNull();
     expect(runtimeStore.listModelBackendDefaults()).toHaveLength(1);
 
-    const unchanged = await controller.updateProfile(created.id, {
+    const unchanged = await updateProfile(controller, created.id, {
       models: renamed.models.map(({
         compatibility: _compatibility,
         latestProbe: _latestProbe,
@@ -687,7 +687,7 @@ describe("model backend profile controller", () => {
       .not.toBeNull();
     expect(runtimeStore.listModelBackendDefaults()).toHaveLength(1);
 
-    const changed = await controller.updateProfile(created.id, {
+    const changed = await updateProfile(controller, created.id, {
       baseUrl: "https://replacement.example.test/v1/",
     });
     expect(changed.configurationRevision).toBe(2);
@@ -830,3 +830,11 @@ describe("model backend profile controller", () => {
     reopened.close();
   });
 });
+
+async function updateProfile(
+  controller: import("../../src/server/runtime/backends/backend-profile-controller").BackendProfileController,
+  profileId: string,
+  updateInput: unknown,
+) {
+  return (await controller.updateProfileWithOutcome(profileId, updateInput)).profile;
+}

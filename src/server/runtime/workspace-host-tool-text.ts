@@ -176,7 +176,7 @@ function scrubPaths(text: string, scope: WorkspaceTextScope, anyPath: boolean): 
   return result;
 }
 
-export interface BoundedWorkspaceText {
+interface BoundedWorkspaceText {
   text: string;
   truncated: boolean;
 }

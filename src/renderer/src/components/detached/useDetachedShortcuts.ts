@@ -7,7 +7,7 @@ import {
   type GlobalShortcutActions,
 } from "../../utils/globalShortcuts";
 
-export interface DetachedShortcutActions {
+interface DetachedShortcutActions {
   keybindings: AppKeybindings;
   toggleTerminal: () => void;
   createConversation: () => void;
@@ -17,7 +17,7 @@ export interface DetachedShortcutActions {
 
 const ignore = (): void => undefined;
 
-export function detachedGlobalShortcutActions(
+function detachedGlobalShortcutActions(
   actions: DetachedShortcutActions,
 ): GlobalShortcutActions {
   return {

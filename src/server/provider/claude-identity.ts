@@ -26,13 +26,13 @@ export const CLAUDE_IDENTITY_ENVIRONMENT = {
   CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: "1",
 } as const;
 
-export interface ClaudeTurnIdentity {
+interface ClaudeTurnIdentity {
   skills: StagedClaudeSkillPlugin | null;
   agents: Record<string, AgentDefinition>;
   instructions: ClaudeInstructionContext;
 }
 
-export interface ClaudeTurnIdentityInput {
+interface ClaudeTurnIdentityInput {
   skills: readonly ProviderSkillInput[];
   customAgent?: ProviderCustomAgentInput;
   cwd: string;
@@ -128,7 +128,7 @@ export async function prepareClaudeTurnIdentity(
   }
 }
 
-export function withClaudeCustomAgent(
+function withClaudeCustomAgent(
   agents: Readonly<Record<string, AgentDefinition>>,
   customAgent: ProviderCustomAgentInput,
   stagedSkillNames: ReadonlySet<string>,

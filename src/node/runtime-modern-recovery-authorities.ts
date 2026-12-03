@@ -41,7 +41,7 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
 
-export interface ModernDarwinRecoveryGenerationSnapshot {
+interface ModernDarwinRecoveryGenerationSnapshot {
   readonly lease: RuntimeGenerationLease;
   readonly containment: null;
   readonly records: readonly Readonly<Record<string, unknown>>[];
@@ -56,7 +56,7 @@ export interface ModernDarwinRecoverySnapshot {
   readonly generations: readonly ModernDarwinRecoveryGenerationSnapshot[];
 }
 
-export interface ModernDarwinRecoveryAuthority {
+interface ModernDarwinRecoveryAuthority {
   readonly operationId: string;
   readonly snapshotDigest: string;
   readonly snapshot: ModernDarwinRecoverySnapshot;

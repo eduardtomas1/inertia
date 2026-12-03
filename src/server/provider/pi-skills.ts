@@ -7,9 +7,9 @@ import { openPiRpcConnection } from "./pi-rpc";
 import type { ProviderSkillInput } from "../../shared/contracts";
 import { AcpSecretRedactor } from "./acp-redaction";
 
-export interface PiSkill { name: string; description: string; path: string; scope: "user" | "repo"; argumentHint: string }
+interface PiSkill { name: string; description: string; path: string; scope: "user" | "repo"; argumentHint: string }
 
-export function piSkillRoots(environment: NodeJS.ProcessEnv, cwd: string): string[] {
+function piSkillRoots(environment: NodeJS.ProcessEnv, cwd: string): string[] {
   return [join(dirname(piLaunchConfiguration(environment).sessionDirectory), "skills"), join(cwd, ".pi", "skills")];
 }
 

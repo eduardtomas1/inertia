@@ -12,7 +12,6 @@ import { drainRuntimeRecordRequests } from
   "./runtime-supervisor-process-record.js";
 
 import { CURSOR_SDK_SECRET_REFERENCE, type RuntimeCredentialRequest } from "../node/runtime-credential-protocol.js";
-export type { RuntimeCredentialRequest } from "../node/runtime-credential-protocol.js";
 
 export class RuntimeCredentialCoordinator {
   private readonly pending = new Map<string, PendingCredentialRequest>();

@@ -1,6 +1,5 @@
 import type {
   AgentTurn,
-  Conversation,
   ModelSelection,
   ProviderInfo,
   RuntimeMutationEvent,
@@ -21,7 +20,7 @@ import {
 } from "./scheduled-task-service";
 import { isListedConversation } from "../../../shared/conversation-listing";
 
-export interface ScheduledTaskRuntimeDependencies {
+interface ScheduledTaskRuntimeDependencies {
   store: RuntimeStore;
   creation(): Pick<ConversationCreationService, "create"> | undefined;
   messageQueue(): ScheduledTaskMessageQueueLike | undefined;
@@ -163,5 +162,3 @@ export function createScheduledTaskRuntime(
     dispose: () => service.dispose(),
   };
 }
-
-export type ScheduledTaskConversationRef = Pick<Conversation, "id">;

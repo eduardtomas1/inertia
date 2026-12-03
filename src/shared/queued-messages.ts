@@ -17,11 +17,7 @@ import {
   QUEUE_ITEM_KINDS,
 } from "./orchestration-queue";
 
-export {
-  MAX_QUEUED_DELEGATED_ITEMS,
-  MAX_QUEUED_USER_AND_AGENT_ITEMS,
-  MAX_QUEUED_WATCHER_NOTES,
-};
+export { MAX_QUEUED_USER_AND_AGENT_ITEMS };
 export const MAX_QUEUED_MESSAGES = 3;
 /**
  * Rows that name a follow-up its provider accepted but never read (`userMessageId` on an active row). They wait
@@ -29,7 +25,7 @@ export const MAX_QUEUED_MESSAGES = 3;
  */
 export const MAX_UNREAD_FOLLOW_UP_ROWS = 64;
 export const QUEUED_ROUTE_CHANGED_ERROR = "This chat's model, access or workspace changed. Send it with the current settings, edit it, or remove it.";
-export const queuedMessageStateSchema = z.enum(["waiting", "dispatching", "blocked", "accepted", "cancelled"]);
+const queuedMessageStateSchema = z.enum(["waiting", "dispatching", "blocked", "accepted", "cancelled"]);
 const queuedAttachmentSchema = z.strictObject({
   id: z.uuid(), name: z.string().min(1).max(255), path: z.string().min(1).max(4096),
   mimeType: z.enum(ACCEPTED_ATTACHMENT_MIME_TYPES), size: z.number().int().min(1).max(MAX_ATTACHMENT_BYTES),
@@ -82,5 +78,4 @@ export const messageQueueResultSchema = z.strictObject({
   resumePrompted: z.boolean().optional(),
 });
 export type QueuedMessage = z.infer<typeof queuedMessageSchema>;
-export type QueuedAccess = z.infer<typeof queuedAccessSchema>;
 export type MessageQueueResult = z.infer<typeof messageQueueResultSchema>;

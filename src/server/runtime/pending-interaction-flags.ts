@@ -1,7 +1,7 @@
 import type { AgentApprovalRequest, AgentInputRequest, ConversationShell } from "../../shared/contracts";
 import { agentAnswerable, pendingQuestionStatus } from "./managed-child-questions";
 
-export type PendingInteractionFlags = Pick<ConversationShell, "pendingApproval" | "pendingInput" | "pendingUserInput">;
+type PendingInteractionFlags = Pick<ConversationShell, "pendingApproval" | "pendingInput" | "pendingUserInput">;
 
 export function pendingInteractionFlags(
   approvals: Iterable<AgentApprovalRequest>,

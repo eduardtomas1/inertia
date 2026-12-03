@@ -12,7 +12,7 @@ export const MAX_PROVIDER_ACTIVITY_DETAIL_PER_TURN_CHARS = 256 * 1024;
 /** Smaller envelope reserved for one terminal failure dossier. */
 export const MAX_PROVIDER_FAILURE_DETAIL_CHARS = 16 * 1024;
 /** Failure summaries stay useful in the transcript without becoming logs. */
-export const MAX_PROVIDER_FAILURE_SUMMARY_CHARS = 480;
+const MAX_PROVIDER_FAILURE_SUMMARY_CHARS = 480;
 
 type JsonObject = Record<string, unknown>;
 

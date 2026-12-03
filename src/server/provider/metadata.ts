@@ -34,9 +34,9 @@ import { slowMachineProbeDeadline } from "./probe-deadline";
 import { canonicalClaudeRateLimits, withKnownClaudeModelWeeklyLabel } from "./claude-rate-limit-windows";
 import { mergeSparseRateLimits } from "./rate-limit-merge";
 
-export type ProviderMetadataField = "models" | "rateLimits";
+type ProviderMetadataField = "models" | "rateLimits";
 
-export interface ProviderMetadataValues {
+interface ProviderMetadataValues {
   models: ProviderModel[];
   rateLimits: ProviderRateLimit[];
 }
@@ -52,7 +52,7 @@ export interface ProviderMetadata extends ProviderMetadataValues {
  * public state. Credential values never participate in keys or persistence,
  * while credential replacement is covered by backendConfigurationRevision.
  */
-export interface ProviderMetadataScope {
+interface ProviderMetadataScope {
   providerId: ProviderId;
   harnessId: KnownHarnessId;
   backendProfileId: string;
@@ -66,7 +66,7 @@ export interface ProviderMetadataScope {
 export const PROVIDER_METADATA_CATALOG_MODEL_ID = "provider-catalog";
 export const PROVIDER_METADATA_TIMEOUT_MS = 6_000;
 
-export interface ProviderMetadataReadResult {
+interface ProviderMetadataReadResult {
   models?: ProviderModel[];
   rateLimits?: ProviderRateLimit[];
   /** The provider answered and reported that no rate limits apply (#344). */
@@ -87,12 +87,12 @@ export interface PersistedProviderMetadata {
   rateLimitsStale: boolean;
 }
 
-export interface ProviderMetadataPersistence {
+interface ProviderMetadataPersistence {
   load: () => readonly PersistedProviderMetadata[];
   save: (metadata: PersistedProviderMetadata) => void;
 }
 
-export interface ProviderMetadataCacheOptions {
+interface ProviderMetadataCacheOptions {
   persistence?: ProviderMetadataPersistence;
   read?: typeof readProviderMetadata;
   now?: () => number;
@@ -304,7 +304,7 @@ export function providerNativeMetadataScope(
   };
 }
 
-export function providerMetadataScopeForSelection(
+function providerMetadataScopeForSelection(
   selection: ModelSelection,
   backendProfile: ModelBackendProfile,
   correlation: Pick<

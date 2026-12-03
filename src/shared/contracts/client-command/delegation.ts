@@ -34,7 +34,7 @@ export const delegationCommandSchemas = [
   }).strict() }).strict(),
 ] as const;
 
-export const DELEGATED_TASK_CANCEL_STATUSES = ["cancel_requested", ...DELEGATED_TASK_RESULT_STATUSES] as const;
+const DELEGATED_TASK_CANCEL_STATUSES = ["cancel_requested", ...DELEGATED_TASK_RESULT_STATUSES] as const;
 
 export const delegationTaskResultSchema = z.strictObject({
   kind: z.literal("delegation.task"),
@@ -58,4 +58,3 @@ export const delegationDeliveryResultSchema = z.strictObject({
 export type DelegationTaskResult = z.infer<typeof delegationTaskResultSchema>;
 export type DelegationCancelResult = z.infer<typeof delegationCancelResultSchema>;
 export type DelegationDeliveryResult = z.infer<typeof delegationDeliveryResultSchema>;
-export type DelegatedTaskCancelStatus = (typeof DELEGATED_TASK_CANCEL_STATUSES)[number];

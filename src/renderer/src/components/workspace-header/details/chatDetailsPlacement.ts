@@ -1,21 +1,21 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { ChatDetailsMode } from "./chatDetailsState";
 
-export const CHAT_DETAILS_CARD_WIDTH = 280;
-export const CHAT_DETAILS_CARD_GAP = 12;
-export const CHAT_DETAILS_CARD_CLEARANCE = 32;
-export const CHAT_DETAILS_MIN_DOCKED_HEIGHT = 160;
-export const CHAT_DETAILS_MIN_LANE_WIDTH = 640;
+const CHAT_DETAILS_CARD_WIDTH = 280;
+const CHAT_DETAILS_CARD_GAP = 12;
+const CHAT_DETAILS_CARD_CLEARANCE = 32;
+const CHAT_DETAILS_MIN_DOCKED_HEIGHT = 160;
+const CHAT_DETAILS_MIN_LANE_WIDTH = 640;
 const POPOVER_OFFSET = 8;
 
-export interface ChatDetailsLane {
+interface ChatDetailsLane {
   width: number;
   height: number;
   padding: number;
   minWidth: number;
 }
 
-export interface ChatDetailsPlacement {
+interface ChatDetailsPlacement {
   mode: ChatDetailsMode;
   top: number;
   right: number;
@@ -65,7 +65,7 @@ function pixels(value: string | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export function measureChatDetailsPlacement(header: HTMLElement, viewportHeight: number): ChatDetailsPlacement {
+function measureChatDetailsPlacement(header: HTMLElement, viewportHeight: number): ChatDetailsPlacement {
   const headerBox = header.getBoundingClientRect();
   const frameBox = header.parentElement?.getBoundingClientRect() ?? headerBox;
   const column = chatColumn(header);
@@ -111,7 +111,7 @@ export interface ChatDetailsPlacementChange {
   frameResized: boolean;
 }
 
-export function chatDetailsPanelOpen(header: HTMLElement | null): boolean {
+function chatDetailsPanelOpen(header: HTMLElement | null): boolean {
   const frame = header?.parentElement;
   if (!header || !frame) return false;
   if (frame.classList.contains("has-right-panel") || frame.classList.contains("has-right-sheet")) return true;

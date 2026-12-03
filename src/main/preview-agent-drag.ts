@@ -7,7 +7,7 @@ import { AGENT_BROWSER_WORLD_ID, agentPageInputRefusal, waitForAgentPageHover } 
 import type { AgentPagePointMap } from "./preview-agent-viewport.js";
 
 /** Pointer moves between press and release; drag libraries need several to pass their thresholds. */
-export const AGENT_PAGE_DRAG_STEPS = 5;
+const AGENT_PAGE_DRAG_STEPS = 5;
 const DRAG_INTERCEPT_TIMEOUT_MS = 2_000;
 const MAX_DRAG_ITEMS = 64;
 const MAX_DRAG_ITEM_CHARS = 1_048_576;
@@ -19,13 +19,13 @@ type Point = { x: number; y: number };
  * drop, the guard refused the press, or the drop target changed during the
  * drag and nothing was dropped on it.
  */
-export type AgentPageDragOutcome = "pointer" | "native" | "refused" | "retargeted";
+type AgentPageDragOutcome = "pointer" | "native" | "refused" | "retargeted";
 
 /**
  * Checks the drop target again just before the drop and returns where it is
  * now, or null when it is gone, out of view or no longer the approved one.
  */
-export type AgentPageDropCheck = (native: boolean) => Promise<Point | null>;
+type AgentPageDropCheck = (native: boolean) => Promise<Point | null>;
 
 interface AgentPageDragItem {
   mimeType: string;

@@ -15,7 +15,7 @@ import { detectProvider } from "./provider/discovery";
 const STATUS_PROBE_TIMEOUT_MS = 3_000;
 const STATUS_GIT_OUTPUT_BYTES = 4 * 1024;
 
-export type RuntimeEnvironmentKind =
+type RuntimeEnvironmentKind =
   | "local"
   | "ssh"
   | "codespaces"
@@ -23,14 +23,14 @@ export type RuntimeEnvironmentKind =
   | "wsl"
   | "container";
 
-export type SourceControlKind =
+type SourceControlKind =
   | "git"
   | "jujutsu"
   | "mercurial"
   | "subversion"
   | "fossil";
 
-export interface RuntimeEnvironmentReadiness {
+interface RuntimeEnvironmentReadiness {
   kind: RuntimeEnvironmentKind;
   remote: boolean;
   workspaceReadable: boolean;
@@ -39,7 +39,7 @@ export interface RuntimeEnvironmentReadiness {
   inspectionReady: boolean;
 }
 
-export interface SourceControlReadiness {
+interface SourceControlReadiness {
   kind: SourceControlKind;
   scope: "workspace" | "ancestor";
   inspectionReady: boolean;
@@ -49,7 +49,7 @@ export interface SourceControlReadiness {
   mutationSupport: "supported" | "unsupported";
 }
 
-export interface ProviderInstallationReadiness {
+interface ProviderInstallationReadiness {
   id: ProviderId;
   name: string;
   available: boolean;
@@ -61,7 +61,7 @@ export interface ProviderInstallationReadiness {
   statusMessage: string;
 }
 
-export interface RuntimeStatusReport {
+interface RuntimeStatusReport {
   schemaVersion: 1;
   checkedAt: string;
   runtime: {
@@ -74,7 +74,7 @@ export interface RuntimeStatusReport {
   providers: ProviderInstallationReadiness[];
 }
 
-export interface RuntimeStatusOptions {
+interface RuntimeStatusOptions {
   cwd?: string;
   environment?: NodeJS.ProcessEnv;
 }
@@ -84,7 +84,7 @@ type DetectProvider = (
   options?: ProviderDetectionOptions,
 ) => Promise<ProviderDetection>;
 
-export interface RuntimeStatusDependencies {
+interface RuntimeStatusDependencies {
   detectProvider?: DetectProvider;
   now?: () => Date;
 }

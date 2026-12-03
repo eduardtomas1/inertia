@@ -63,7 +63,7 @@ export interface ComposerAttachmentActions {
 }
 
 export const REATTACH_ALREADY_IN_DRAFT = "This file is already in the message.";
-export const REATTACH_BUSY = "Wait for the current attachment or message to finish, then try again.";
+const REATTACH_BUSY = "Wait for the current attachment or message to finish, then try again.";
 
 /**
  * Forgets which stored file a draft copy came from once that copy has left

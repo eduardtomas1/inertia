@@ -13,7 +13,7 @@ export const APP_UPDATE_PREPARATION_BLOCKERS = [
   "shutdown",
 ] as const;
 
-export type AppUpdatePreparationBlocker =
+type AppUpdatePreparationBlocker =
   (typeof APP_UPDATE_PREPARATION_BLOCKERS)[number];
 
 export type AppUpdatePreparationDiagnostic = Readonly<

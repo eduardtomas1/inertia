@@ -38,7 +38,6 @@ import { requireGitWorktreeSupport } from "./worktree-support";
 import { getRepositoryStatus } from "./status";
 import {
   GitError,
-  type CreateWorktreeOptions,
   type GitRepositoryStatus,
 } from "./types";
 import {
@@ -48,7 +47,7 @@ import {
   worktreeFilesystemIdentitiesEqual,
 } from "../worktree-filesystem-identity";
 
-export interface RegisteredWorktreeOwnership {
+interface RegisteredWorktreeOwnership {
   branch: string;
   head: string;
   path: string;
@@ -61,7 +60,7 @@ export interface RegisteredWorktreeIdentity extends RegisteredWorktreeOwnership 
   ownershipToken: string;
 }
 
-export interface RegisteredWorktreeRegistration {
+interface RegisteredWorktreeRegistration {
   branch: string | null;
   head: string;
   path: string;
@@ -77,18 +76,18 @@ export interface OwnedWorktreeCreationHooks {
   notAdded(): void;
 }
 
-export interface OwnedWorktreeCreationDependencies {
+interface OwnedWorktreeCreationDependencies {
   beforeFilesystemIdentityCapture?(adminDirectory: string): Promise<void> | void;
   filesystemIdentity?: WorktreeFilesystemIdentityDependencies;
 }
 
-export interface OwnedWorktreeInspectionDependencies {
+interface OwnedWorktreeInspectionDependencies {
   administrativeScanTimeoutMs?: number;
   afterIdentityFileStat?(path: string): Promise<void> | void;
   filesystemIdentity?: WorktreeFilesystemIdentityDependencies;
 }
 
-export interface OwnedWorktreeRemovalDependencies
+interface OwnedWorktreeRemovalDependencies
   extends OwnedWorktreeInspectionDependencies {
   afterFinalValidation?(): Promise<void> | void;
   afterInitialInspection?(): Promise<void> | void;
@@ -104,14 +103,14 @@ export interface WorktreeFilesystemIdentityDependencies {
   linuxStatTimeoutMs?: number;
 }
 
-export type OwnedWorktreeCleanupInspection =
+type OwnedWorktreeCleanupInspection =
   | { state: "absent" }
   | { state: "conflict" }
   | { state: "registered"; identity: RegisteredWorktreeRegistration };
 
-export type OwnedWorktreeRemovalOutcome = "absent" | "conflict" | "retained";
+type OwnedWorktreeRemovalOutcome = "absent" | "conflict" | "retained";
 
-export type UnacknowledgedWorktreeCreationInspection = "absent" | "retained";
+type UnacknowledgedWorktreeCreationInspection = "absent" | "retained";
 
 const MAX_GIT_IDENTITY_FILE_BYTES = 16 * 1024;
 const MAX_LINUX_BIRTHTIME_OUTPUT_BYTES = 256;
@@ -685,36 +684,6 @@ async function validateNewAbsolutePath(
   }
 }
 
-export async function createWorktree(
-  repositoryPath: string,
-  worktreePath: string,
-  options: CreateWorktreeOptions = {},
-): Promise<GitRepositoryStatus> {
-  const root = await repositoryRoot(repositoryPath);
-  await requireGitWorktreeSupport(root);
-  const target = await validateNewAbsolutePath(worktreePath, root);
-  const args = ["worktree", "add"];
-  if (options.createBranch) {
-    if (!options.branch) {
-      throw new GitError(
-        "invalid-input",
-        "A branch name is required for the new worktree.",
-      );
-    }
-    args.push("-b", await validateBranch(root, options.branch));
-  }
-  args.push("--", target);
-  if (options.startPoint) {
-    args.push(validateName(options.startPoint, "The starting revision"));
-  } else if (options.branch && !options.createBranch) {
-    args.push(await validateBranch(root, options.branch));
-  }
-  await runGit(root, args, {
-    failureMessage: "Unable to create the worktree.",
-  });
-  return getRepositoryStatus(target);
-}
-
 export async function createWorktreeWithOwnershipReceipt(
   repositoryPath: string,
   worktreePath: string,
@@ -881,56 +850,6 @@ export async function inspectUnacknowledgedWorktreeCreation(
   // Git; any present or changing artifact remains a manual-recovery outcome.
   if (await artifactsRemain()) return "retained";
   return await artifactsRemain() ? "retained" : "absent";
-}
-
-export async function inspectRegisteredWorktreeOwnership(
-  repositoryPath: string,
-  worktreePath: string,
-  expectedBranch: string,
-): Promise<RegisteredWorktreeOwnership> {
-  const root = await repositoryRoot(repositoryPath);
-  if (
-    !isAbsolute(worktreePath)
-    || worktreePath.length > MAX_PATH_LENGTH
-    || worktreePath.includes("\0")
-  ) {
-    throw new GitError(
-      "invalid-input",
-      "The worktree path must be an absolute path.",
-    );
-  }
-  const branch = await validateBranch(root, expectedBranch);
-  const requestedTarget = resolve(worktreePath);
-  const target = await realpath(requestedTarget).catch(() => requestedTarget);
-  if (target === root || target === parse(target).root) {
-    throw new GitError(
-      "invalid-input",
-      "The main repository cannot be treated as an owned worktree.",
-    );
-  }
-  const registered = (await registeredWorktrees(root)).find(
-    (worktree) => pathsEqual(worktree.path, target),
-  );
-  if (!registered) {
-    throw new GitError(
-      "not-found",
-      "The requested worktree is not registered with this repository.",
-    );
-  }
-  if (
-    registered.branch !== branch
-    || !/^[0-9a-f]{40,64}$/u.test(registered.head)
-  ) {
-    throw new GitError(
-      "conflict",
-      "The registered worktree does not match the launch-owned branch identity.",
-    );
-  }
-  return {
-    branch,
-    head: registered.head,
-    path: registered.path,
-  };
 }
 
 export async function inspectOwnedWorktreeCleanupState(

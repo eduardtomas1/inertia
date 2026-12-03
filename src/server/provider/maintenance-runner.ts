@@ -42,7 +42,7 @@ export interface ProviderMaintenanceRunResult
   cleanupConfirmed: boolean;
 }
 
-export interface ProviderMaintenanceRunnerOptions {
+interface ProviderMaintenanceRunnerOptions {
   cwd?: string;
   environment: NodeJS.ProcessEnv;
   signal: AbortSignal;

@@ -21,7 +21,7 @@ const optionalEditAttachmentsSchema = z.array(attachmentSchema)
   .optional();
 
 /** Phase 5 in-place edit payload (also accepts legacy `{ conversationId, id }` until Wave 2 migrates the runtime). */
-export const messageQueueEditInPlacePayloadSchema = z.strictObject({
+const messageQueueEditInPlacePayloadSchema = z.strictObject({
   conversationId: z.uuid(),
   id: z.uuid(),
   expectedRevision: z.number().int().min(0),
@@ -30,7 +30,7 @@ export const messageQueueEditInPlacePayloadSchema = z.strictObject({
   modelSelection: modelSelectionSchema.nullable().optional(),
 });
 
-export const messageQueueEditPayloadSchema = z.union([
+const messageQueueEditPayloadSchema = z.union([
   z.strictObject({ conversationId: z.uuid(), id: z.uuid() }),
   messageQueueEditInPlacePayloadSchema,
 ]);
@@ -64,7 +64,7 @@ const agentApprovalRequestIdSchema = z.union([
   z.string().regex(/^inertia-host-tool:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u),
 ]);
 
-export const messageSendPayloadSchema = z
+const messageSendPayloadSchema = z
   .object({
     conversationId: z.string().uuid(),
     content: z.string().trim().min(1).max(20_000),

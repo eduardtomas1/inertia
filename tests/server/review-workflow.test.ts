@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  assembleReadOnlyReviewRequest,
-} from "../../src/server";
+import { assembleReadOnlyReviewRequest } from "../../src/server/runtime/commands/review-support";
 
 describe("diff review workflow", () => {
   it("keeps Ask's actual question visible and sends diff/control content only to the provider", () => {

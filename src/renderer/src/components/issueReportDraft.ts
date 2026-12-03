@@ -2,7 +2,7 @@ import type { ProviderId } from "@shared/contracts";
 
 const DRAFT_KEY = "inertia:issue-report-draft:v1";
 
-export interface IssueReportDraft {
+interface IssueReportDraft {
   reportId: string | null;
   revision: number | null;
   view: "form" | "preview";

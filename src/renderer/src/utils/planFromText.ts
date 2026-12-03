@@ -76,7 +76,7 @@ export function runningTurnPlanMode(
 }
 
 /** Which text-parsed plan sources the Plan tab may show. */
-export interface TextPlanGate {
+interface TextPlanGate {
   /** Steps parsed from the running reply. */
   streamed: boolean;
   /** Steps parsed from the latest finished reply. */

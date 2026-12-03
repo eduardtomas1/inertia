@@ -1,4 +1,4 @@
-export interface ReasoningSummarySegment {
+interface ReasoningSummarySegment {
   id: string;
   title: string | null;
   body: string;
@@ -89,42 +89,6 @@ export function createReasoningSummaryReader(): (
   };
 }
 
-export function parseReasoningSummary(
-  content: string,
-): ReasoningSummarySegment[] {
-  const text = normalizeLineEndings(content);
-  const segments: ReasoningSummarySegment[] = [];
-  let lastIndex = 0;
-  let pendingTitle: string | null = null;
-  SEGMENT_PATTERN.lastIndex = 0;
-  for (
-    let match = SEGMENT_PATTERN.exec(text);
-    match !== null;
-    match = SEGMENT_PATTERN.exec(text)
-  ) {
-    const body = text.slice(lastIndex, match.index).trim();
-    if (pendingTitle !== null || body) {
-      segments.push({
-        id: `${segments.length}`,
-        title: pendingTitle,
-        body,
-      });
-    }
-    pendingTitle = match[1]!.trim();
-    lastIndex = match.index + match[0].length;
-  }
-  const trailing = text.slice(lastIndex).trim();
-  if (pendingTitle !== null || trailing) {
-    segments.push({
-      id: `${segments.length}`,
-      title: pendingTitle,
-      body: trailing,
-    });
-  }
-  if (!segments.some(({ title }) => title !== null)) return [];
-  return segments.filter(({ title, body }) => title !== null || body.length > 0);
-}
-
 export interface ReasoningLine {
   offset: number;
   text: string;
@@ -206,12 +170,6 @@ function pushReasoningLines(
   return cursor === start ? segmentStart : cursor;
 }
 
-export function reasoningLines(content: string): ReasoningLine[] {
-  const lines: ReasoningLine[] = [];
-  pushReasoningLines(lines, content, 0);
-  return lines;
-}
-
 function reasoningRestart(content: string, segmentStart: number): number {
   const star = content.lastIndexOf("*", content.length - 2);
   const openTitle = star > 0 && content[star - 1] === "*" ? star - 1 : content.length;
@@ -272,7 +230,7 @@ export function reasoningLineAt(
 
 export const THINKING_LINE_MIN_DWELL_MS = 2_400;
 export const THINKING_LINE_MAX_DWELL_MS = 7_000;
-export const THINKING_LINE_CHARACTER_MS = 45;
+const THINKING_LINE_CHARACTER_MS = 45;
 
 export function thinkingLineDwellMs(text: string): number {
   return Math.min(
@@ -295,7 +253,7 @@ export const IDLE_THINKING_LINE: ThinkingLineState = {
   floor: 0,
 };
 
-export interface ThinkingLineInput {
+interface ThinkingLineInput {
   active: boolean;
   length: number;
   now: number;

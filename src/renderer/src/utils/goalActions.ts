@@ -3,7 +3,7 @@ import type { GoalExecutionStatus } from "./goalExecution";
 
 export type GoalActionIcon = "play" | "pause" | "block" | "complete";
 
-export interface GoalAction {
+interface GoalAction {
   label: string;
   status: AgentGoalStatus;
   icon: GoalActionIcon;

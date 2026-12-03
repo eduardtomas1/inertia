@@ -36,7 +36,7 @@ export function composeComposerCitations(
   return text ? `${markers}${CITATION_TEXT_SEPARATOR}${text}` : markers;
 }
 
-export function sameAssistantCitationSource(
+function sameAssistantCitationSource(
   left: AssistantCitation,
   right: AssistantCitation,
 ): boolean {

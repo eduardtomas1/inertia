@@ -3,7 +3,7 @@ import type { ArchivedDelegatedChild, ConversationShell } from "./contracts/app"
 export const MAX_ARCHIVED_DELEGATED_CHILDREN = 500;
 export const MAX_ARCHIVED_DELEGATED_CHILDREN_PER_PARENT = 50;
 
-export function archivedDelegatedChildModelLabel(
+function archivedDelegatedChildModelLabel(
   shell: Pick<ConversationShell, "latestTurn" | "modelSelection" | "model">,
 ): string | null {
   const model = shell.latestTurn?.model || shell.modelSelection?.modelId || shell.model;

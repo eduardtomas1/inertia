@@ -10,7 +10,7 @@ import { CappedProviderBuffer } from "./io";
 import { startOwnedOpenCodeServer } from "./opencode-owned-server";
 import { OpenCode2Client } from "./opencode2-client";
 
-export interface OpenCode2ServerOptions {
+interface OpenCode2ServerOptions {
   executable: string;
   installationVersion?: string | null;
   cwd: string;

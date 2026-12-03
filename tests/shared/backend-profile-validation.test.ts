@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  normalizeBackendBaseUrl,
-  validateBackendProfileDraft,
-} from "../../src/shared/backend-profile-validation";
+import { validateBackendProfileDraft } from "../../src/shared/backend-profile-validation";
+import { normalizeBackendBaseUrl } from "../../src/shared/backend-presets";
 
 const model = (id: string, displayName = id) => ({
   id,

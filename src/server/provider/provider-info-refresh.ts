@@ -14,7 +14,7 @@ const DETECTION_RETRY_DELAYS_MS = [1_000, 3_000, 9_000];
 const REDISCOVERY_DELAY_MS = 2_000;
 const RESUME_REDISCOVERY_AGE_MS = 10 * 60_000;
 
-export interface ProviderInfoRefreshDependencies {
+interface ProviderInfoRefreshDependencies {
   reportIncident?: (observation: IncidentObservation) => unknown;
   enabled: boolean;
   providers: ProviderManager;
@@ -31,14 +31,14 @@ export interface ProviderInfoRefreshDependencies {
   now?: () => number;
 }
 
-export type RefreshProviderInfo = (
+type RefreshProviderInfo = (
   providerId?: ProviderInfo["id"],
   refreshEnvironment?: boolean,
   forceMetadata?: boolean,
   verificationAuthority?: ProviderInstallationVerificationAuthority,
 ) => Promise<void>;
 
-export type ProviderInfoRefresh = RefreshProviderInfo & {
+type ProviderInfoRefresh = RefreshProviderInfo & {
   rediscoverAfterSystemResume(): void;
 };
 

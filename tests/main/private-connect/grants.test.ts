@@ -10,9 +10,9 @@ import {
   privateConnectRuntimeAuthorizationSchema,
 } from "../../../src/shared/private-connect/runtime-contract";
 import {
-  normalizePrivateConnectRuntimeGrants,
   privateConnectRuntimeGrantAllowsConversation,
 } from "../../../src/shared/private-connect/runtime-grants";
+import { normalizePrivateConnectRuntimeGrants } from "../../support/private-connect-grants";
 import {
   hasPrivateConnectScope,
   presetForScopes,

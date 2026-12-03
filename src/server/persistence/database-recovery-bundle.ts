@@ -81,12 +81,12 @@ import {
   TAR_BLOCK_BYTES,
 } from "./recovery-tar";
 
-export { detectRecoveryFileFormat, reconcileRecoveryAttachmentStaging };
+export { reconcileRecoveryAttachmentStaging };
 
 const OPERATION_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
-export interface ExportDatabaseRecoveryBundleOptions {
+interface ExportDatabaseRecoveryBundleOptions {
   readonly database: Database.Database;
   readonly dataDirectory: string;
   readonly outputPath: string;
@@ -96,7 +96,7 @@ export interface ExportDatabaseRecoveryBundleOptions {
   readonly signal?: AbortSignal;
 }
 
-export interface StageRecoveryBundleImportOptions {
+interface StageRecoveryBundleImportOptions {
   readonly bundlePath: string;
   readonly dataDirectory: string;
   readonly authorizedRoot: string;
@@ -108,7 +108,7 @@ export interface StageRecoveryBundleImportOptions {
   readonly signal?: AbortSignal;
 }
 
-export interface StagedRecoveryBundle {
+interface StagedRecoveryBundle {
   readonly bundleDigest: string;
   readonly recovery: DatabaseRecoveryExport;
   readonly attachmentsByMessageKey: ReadonlyMap<string, ChatAttachment[]>;
@@ -352,7 +352,7 @@ export async function exportDatabaseRecoveryBundle(
   }
 }
 
-export function recoveryMessageKey(
+function recoveryMessageKey(
   projectIndex: number,
   conversationIndex: number,
   messageOrdinal: number,
@@ -745,7 +745,7 @@ export async function stageRecoveryBundleImport(
   }
 }
 
-export async function importDatabaseRecoveryBundle(options: {
+async function importDatabaseRecoveryBundle(options: {
   readonly database: Database.Database;
   readonly dataDirectory: string;
   readonly bundlePath: string;

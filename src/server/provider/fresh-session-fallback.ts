@@ -17,7 +17,7 @@ import {
 
 export const FRESH_SESSION_START_FAILED_MESSAGE = "The fresh provider session could not start.";
 
-export interface HarnessFreshSessionReplacement {
+interface HarnessFreshSessionReplacement {
   prompt: string;
   /** The replacement attempt's own event route; defaults to the first attempt's. */
   callbacks?: AgentHarnessCallbacks;

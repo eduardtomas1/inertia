@@ -6,19 +6,19 @@ import type { AppSettings, Conversation, Project } from "../shared/contracts";
 import { RuntimeRequestError } from "./runtime-errors";
 import { resolveWorkspacePathForOpen, type ResolvedWorkspacePath } from "./workspace";
 
-export interface ProjectPathStore {
+interface ProjectPathStore {
   project: (projectId: string) => Project;
   conversation: (conversationId: string) => Conversation;
   projectPath: (projectId: string) => string;
   conversationPath: (conversationId: string) => string;
 }
 
-export interface AuthorizedEditorPathStore extends ProjectPathStore {
+interface AuthorizedEditorPathStore extends ProjectPathStore {
   projects: () => readonly Project[];
   projectConversations: (projectId: string) => readonly Pick<Conversation, "id" | "projectId" | "worktreePath">[];
 }
 
-export interface EditorContextStore extends AuthorizedEditorPathStore {
+interface EditorContextStore extends AuthorizedEditorPathStore {
   settings: () => Pick<AppSettings, "preferredEditor">;
 }
 
@@ -37,12 +37,12 @@ export async function resolveEditorContext(
     : { preferredEditor };
 }
 
-export interface AuthorizedEditorFile {
+interface AuthorizedEditorFile {
   absolute: string;
   projectRoot: string;
 }
 
-export interface ProjectIdentityAuthority {
+interface ProjectIdentityAuthority {
   revalidate(projectId: string, projectPath: string): Promise<boolean>;
 }
 

@@ -23,7 +23,7 @@ const SIMPLE_FAILURE_CODES = new Set([
   "unsafe",
 ] as const);
 
-export type SimpleAttachmentImportFailureCode =
+type SimpleAttachmentImportFailureCode =
   | "content"
   | "document-corrupt"
   | "document-empty"
@@ -78,7 +78,7 @@ export type AttachmentImportExtractWorkerEvent = {
   readonly code: SimpleAttachmentImportFailureCode;
 };
 
-export type AttachmentImportWorkerFailureEvent = Extract<
+type AttachmentImportWorkerFailureEvent = Extract<
   AttachmentImportWorkerEvent,
   { readonly ok: false }
 >;

@@ -5,7 +5,7 @@ import { RuntimeRequestError } from "../../runtime-errors";
 import { DelegationTaskError, type DelegationTaskService } from "../delegation/task-service";
 import { defineRuntimeCommandHandler, type RuntimeCommandHandler } from "./command-router";
 
-export interface DelegationCommandDependencies {
+interface DelegationCommandDependencies {
   delegation: DelegationTaskService;
   send(socket: Parameters<RuntimeCommandHandler>[0], event: ServerEvent): void;
   broadcastSnapshot(): void;

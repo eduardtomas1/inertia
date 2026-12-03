@@ -21,9 +21,9 @@ export const SECRET_REQUEST_TOOL_NAME = "inertia_request_secret";
 export const SECRET_VALUE_EXPOSURE_MESSAGE = "An active secret cannot be copied into stored content. Pass its private file path, not the value.";
 
 export const SECRET_REQUEST_MAX_FILE_NAME_LENGTH = 64;
-export const SECRET_REQUEST_DEFAULT_TTL_HOURS = 24;
-export const SECRET_REQUEST_DEFAULT_FILE_NAME = "secret";
-export const SECRET_REQUEST_FILE_NAME_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$";
+const SECRET_REQUEST_DEFAULT_TTL_HOURS = 24;
+const SECRET_REQUEST_DEFAULT_FILE_NAME = "secret";
+const SECRET_REQUEST_FILE_NAME_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$";
 const SECRET_REQUEST_OPTIONAL_FILE_NAME_PATTERN = "^(?:[A-Za-z0-9][A-Za-z0-9._-]{0,63})?$";
 export const SECRET_REQUEST_MAX_PENDING_PER_CONVERSATION = 1;
 export const SECRET_REQUEST_MAX_PER_TURN = 3;
@@ -33,7 +33,7 @@ export const AGENT_SECRET_REFERENCE_PREFIX = "secret:agent-secret:";
 export const SECRET_REQUEST_FALLBACK_INSTRUCTION =
   "This chat can't pass secrets to you. If a task needs one, ask the user to store it in a file or environment variable outside the repository and tell you only its path or name; never ask them to paste the value here.";
 
-export type SecretRequestRoute =
+type SecretRequestRoute =
   | "native-dynamic-tool"
   | "native-sdk-mcp"
   | "acp-mcp"

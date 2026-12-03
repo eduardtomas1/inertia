@@ -12,10 +12,8 @@ import {
   captureModernDarwinRecoverySnapshot,
   ModernDarwinRecoveryAuthorityJournal,
 } from "../../src/node/runtime-modern-recovery-authorities";
-import {
-  RuntimeOwnedProcessJournal,
-  type DarwinProcessIdentity,
-} from "../../src/node/runtime-owned-processes";
+import type { DarwinProcessIdentity } from "../../src/node/runtime-owned-process-darwin";
+import { RuntimeOwnedProcessJournal } from "../../src/node/runtime-owned-processes";
 import { RuntimeStore } from "../../src/server/database";
 import { migrateRuntimeDatabase, runtimeMigrationCatalog } from
   "../../src/server/persistence/migrations/runtime-catalog";

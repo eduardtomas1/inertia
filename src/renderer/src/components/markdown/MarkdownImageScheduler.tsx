@@ -12,7 +12,7 @@ import {
 export const MAX_MARKDOWN_IMAGES_PER_DOCUMENT = 8;
 export const MAX_CONCURRENT_MARKDOWN_IMAGE_LOADS = 2;
 
-export type MarkdownImageScheduleState =
+type MarkdownImageScheduleState =
   | "error"
   | "loaded"
   | "loading"

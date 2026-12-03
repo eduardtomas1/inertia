@@ -42,7 +42,7 @@ export function snapshotFailureMessage(category: SnapshotFailureCategory, platfo
 
 const HELPER_DENIED = "macOS lists Inertia as allowed in Accessibility and Screen Recording, but denied access to its snapshot helper, so nothing was captured. Snapshots cannot capture windows with this build on this Mac.";
 
-export interface SnapshotWorkerResult { png: Buffer; source: SnapshotSource }
+interface SnapshotWorkerResult { png: Buffer; source: SnapshotSource }
 
 function captureRoot(): string { return join(realpathSync(app.getPath("userData")), "snapshot-capture"); }
 

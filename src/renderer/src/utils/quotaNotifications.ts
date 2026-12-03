@@ -46,7 +46,7 @@ export interface PersistedQuotaNotificationState {
   windows: Record<string, PersistedQuotaWindow>;
 }
 
-export interface QuotaNotificationEvaluation {
+interface QuotaNotificationEvaluation {
   state: PersistedQuotaNotificationState;
   notices: QuotaNotification[];
 }

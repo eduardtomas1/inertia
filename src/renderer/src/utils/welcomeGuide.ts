@@ -2,7 +2,7 @@ import { createDialogSwitch } from "./dialogSwitch";
 
 export const WELCOME_GUIDE_STORAGE_KEY = "inertia:welcome-guide:v1";
 
-export type WelcomeGuideGate = "open" | "mark-seen" | "wait";
+type WelcomeGuideGate = "open" | "mark-seen" | "wait";
 
 export interface WelcomeShortcut {
   keys: string;

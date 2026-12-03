@@ -26,7 +26,7 @@ export const savedAnswerTitleSchema = z.string()
   .max(MAX_SAVED_ANSWER_TITLE_CHARS)
   .refine(singleLine, "Saved answer titles must stay on one line.");
 
-export const savedAnswerExcerptSchema = z.string()
+const savedAnswerExcerptSchema = z.string()
   .max(MAX_SAVED_ANSWER_EXCERPT_CHARS)
   .refine(singleLine, "Saved answer excerpts must stay on one line.");
 

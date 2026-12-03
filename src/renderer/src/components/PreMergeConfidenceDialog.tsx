@@ -24,7 +24,7 @@ import { IconButton, LoadingMark } from "./ui";
 
 const EVIDENCE_FRESH_MS = 60_000;
 
-export interface PreMergeConfidenceDialogProps {
+interface PreMergeConfidenceDialogProps {
   open: boolean;
   projectId: string;
   conversationId?: string;

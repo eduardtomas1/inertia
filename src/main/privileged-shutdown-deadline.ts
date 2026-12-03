@@ -19,7 +19,7 @@ export function privilegedShutdownEnvelopeMs(
       : 0);
 }
 
-export const NORMAL_SHUTDOWN_MARGIN_MS = 5_000;
+const NORMAL_SHUTDOWN_MARGIN_MS = 5_000;
 
 export function normalShutdownDeadlineMs(
   platform: NodeJS.Platform = process.platform,

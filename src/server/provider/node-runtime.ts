@@ -9,7 +9,7 @@ export interface NodeRuntimeFileSystem {
   executable?(path: string): boolean;
 }
 
-export interface NodeRuntimeSearch {
+interface NodeRuntimeSearch {
   platform: NodeJS.Platform;
   fileSystem: NodeRuntimeFileSystem;
   electronExecutable: string | undefined;

@@ -2,7 +2,7 @@ import type { AgentGoalStatus } from "../../shared/contracts";
 import type { ProviderGoalSnapshot } from "../provider/contracts";
 import { objectValue, type JsonObject } from "./protocol";
 
-export interface CodexGoalUpdatedNotification {
+interface CodexGoalUpdatedNotification {
   threadId: string;
   goal: ProviderGoalSnapshot;
 }

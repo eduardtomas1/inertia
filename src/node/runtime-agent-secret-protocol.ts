@@ -19,7 +19,7 @@ export interface RuntimeAgentSecretReconcileCommand {
 
 export type RuntimeAgentSecretCommand = RuntimeAgentSecretDeliverCommand | RuntimeAgentSecretReconcileCommand;
 
-export const RUNTIME_AGENT_SECRET_REJECTION_REASONS = ["not-pending", "ended", "file-failed", "limit", "invalid"] as const;
+const RUNTIME_AGENT_SECRET_REJECTION_REASONS = ["not-pending", "ended", "file-failed", "limit", "invalid"] as const;
 export type RuntimeAgentSecretRejectionReason = (typeof RUNTIME_AGENT_SECRET_REJECTION_REASONS)[number];
 
 export type RuntimeAgentSecretEvent =

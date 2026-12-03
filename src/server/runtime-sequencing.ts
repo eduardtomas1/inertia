@@ -32,7 +32,7 @@ export type RuntimeResumeRequest =
     }
   | { kind: "invalid" };
 
-export type RuntimeReplay =
+type RuntimeReplay =
   | {
       kind: "replay";
       cursor: RuntimeSyncCursor;

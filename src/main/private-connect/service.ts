@@ -112,7 +112,7 @@ class PrivateConnectRequestError extends Error {
   ) { super(message); }
 }
 
-export type PrivateConnectShutdownStep =
+type PrivateConnectShutdownStep =
   | "not-started" | "draining-mutations" | "awaiting-lifecycle"
   | "disabling-serve" | "stopping-gateway" | "stopped";
 
@@ -599,10 +599,6 @@ export class PrivateConnectService implements PrivateConnectGatewayHost {
     try {
       this.requireCurrentSession(session);
       const device = this.requireDevice(session.deviceId);
-      if (parsed.data.type === "session.logout") {
-        await this.logout(session);
-        return success(request.requestId, { kind: "logged-out" });
-      }
       if (parsed.data.type === "client.ping") return success(request.requestId, { kind: "pong", at: this.now().toISOString() });
       if (!hasPrivateConnectScope(device.scopes, privateConnectRequiredScope(parsed.data.type))) return failure(request.requestId, "forbidden", "This device does not have permission for that action.");
       if (isPrivateConnectQueueRequest(parsed.data)) {

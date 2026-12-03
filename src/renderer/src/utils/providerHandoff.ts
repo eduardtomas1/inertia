@@ -5,7 +5,7 @@ import { MODEL_SOURCE_PROVIDER_LABELS } from "./modelSourceRail";
 
 export const PROVIDER_HANDOFF_TITLE = "Context handoff";
 
-export interface ProviderHandoffText {
+interface ProviderHandoffText {
   from: string;
   to: string;
   detail: string | null;

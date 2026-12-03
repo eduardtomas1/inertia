@@ -152,7 +152,7 @@ async function runtime() {
   await controller.reconcileCredentialRevision(gateway.id, "generation:one");
   probeCompatibility.mockImplementation(async (request) => probe(request, request.modelId === "alpha"));
   await controller.probe(gateway.id);
-  await controller.updateProfile(gateway.id, { enabled: true });
+  await updateProfile(controller, gateway.id, { enabled: true });
   // A gateway that was never turned on.
   const disabled = await controller.createProfile(gatewayDraft("Spare gateway"));
   probeCompatibility.mockReset();
@@ -437,3 +437,11 @@ describe("listModelRoutes limits", () => {
     expect(accepts.mock.calls.length).toBeLessThan(110);
   });
 });
+
+async function updateProfile(
+  controller: import("../../src/server/runtime/backends/backend-profile-controller").BackendProfileController,
+  profileId: string,
+  updateInput: unknown,
+) {
+  return (await controller.updateProfileWithOutcome(profileId, updateInput)).profile;
+}

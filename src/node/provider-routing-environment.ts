@@ -121,7 +121,7 @@ export const CLAUDE_CLOUD_ROUTING_ENVIRONMENT_KEYS = [
   "ANTHROPIC_BEDROCK_SERVICE_TIER",
 ] as const;
 
-export type ClaudeCloudRoutingEnvironmentKey =
+type ClaudeCloudRoutingEnvironmentKey =
   typeof CLAUDE_CLOUD_ROUTING_ENVIRONMENT_KEYS[number];
 
 const CLAUDE_CLOUD_ROUTING_ENVIRONMENT_KEY_SET = new Set<string>(

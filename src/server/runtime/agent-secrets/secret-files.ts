@@ -21,7 +21,7 @@ import { FILE_OPEN_NO_FOLLOW } from "../../../node/platform-file-open-flags";
 import { AGENT_SECRET_MAX_LENGTH } from "../../../shared/agent-secrets";
 import { isAgentSecretValue, isSecretRequestFileName } from "../../../node/agent-secrets";
 
-export const AGENT_SECRETS_DIRECTORY = "agent-secrets";
+const AGENT_SECRETS_DIRECTORY = "agent-secrets";
 
 const FILE_TOKEN = /^[0-9a-f]{32}$/u;
 const PARTIAL_SUFFIX = ".partial";
@@ -88,7 +88,7 @@ function trustedWindowsSystemRoot(source: NodeJS.ProcessEnv): string | null {
   return normalized;
 }
 
-export type AgentSecretExecFileOptions = {
+type AgentSecretExecFileOptions = {
   encoding: "utf8";
   shell: false;
   windowsHide: true;
@@ -113,7 +113,7 @@ export interface WindowsDaclCache {
   hardenedRoots: Map<string, string>;
 }
 
-export interface EnsureAgentSecretRootOptions {
+interface EnsureAgentSecretRootOptions {
   platform?: NodeJS.Platform;
   execFile?: AgentSecretExecFileSync;
   windowsDaclCache?: WindowsDaclCache;
@@ -121,11 +121,11 @@ export interface EnsureAgentSecretRootOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-export interface EnsureAgentSecretRootAsyncOptions extends EnsureAgentSecretRootOptions {
+interface EnsureAgentSecretRootAsyncOptions extends EnsureAgentSecretRootOptions {
   execFileAsync?: AgentSecretExecFileAsync;
 }
 
-export interface WriteAgentSecretFileOptions extends Omit<EnsureAgentSecretRootAsyncOptions, "hardenWindowsDacl"> {
+interface WriteAgentSecretFileOptions extends Omit<EnsureAgentSecretRootAsyncOptions, "hardenWindowsDacl"> {
   renameFile?: (oldPath: string, newPath: string) => Promise<void>;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -421,7 +421,7 @@ export function newAgentSecretFileToken(): string {
   return randomBytes(16).toString("hex");
 }
 
-export function isAgentSecretFileToken(value: unknown): value is string {
+function isAgentSecretFileToken(value: unknown): value is string {
   return typeof value === "string" && FILE_TOKEN.test(value);
 }
 

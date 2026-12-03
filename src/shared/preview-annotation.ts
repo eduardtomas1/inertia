@@ -2,14 +2,14 @@ import { z } from "zod";
 
 import { safeHttpUrl } from "./preview-url";
 
-export const PREVIEW_ANNOTATION_MAX_URL_CHARS = 4_096;
+const PREVIEW_ANNOTATION_MAX_URL_CHARS = 4_096;
 export const PREVIEW_ANNOTATION_MAX_SELECTOR_CHARS = 2_048;
 export const PREVIEW_ANNOTATION_MAX_ROLE_CHARS = 80;
 export const PREVIEW_ANNOTATION_MAX_NAME_CHARS = 300;
 export const PREVIEW_ANNOTATION_MAX_HTML_BYTES = 2_048;
 export const PREVIEW_ANNOTATION_MAX_COMMENT_CHARS = 2_000;
 export const PREVIEW_ANNOTATION_MAX_TAG_CHARS = 64;
-export const PREVIEW_ANNOTATION_MAX_BYTES = 12 * 1024;
+const PREVIEW_ANNOTATION_MAX_BYTES = 12 * 1024;
 export const PREVIEW_ANNOTATION_SCREENSHOT_MARGIN_PX = 16;
 
 const utf8Encoder = new TextEncoder();
@@ -18,7 +18,7 @@ export function utf8ByteLength(value: string): number {
   return utf8Encoder.encode(value).byteLength;
 }
 
-export function truncateUtf8(value: string, maxBytes: number): { value: string; truncated: boolean } {
+function truncateUtf8(value: string, maxBytes: number): { value: string; truncated: boolean } {
   if (maxBytes <= 0) return { value: "", truncated: value.length > 0 };
   if (utf8ByteLength(value) <= maxBytes) return { value, truncated: false };
   let bytes = 0;
@@ -44,7 +44,7 @@ function isSafeAnnotationUrl(value: string): boolean {
   }
 }
 
-export const previewAnnotationBoundsSchema = z.object({
+const previewAnnotationBoundsSchema = z.object({
   x: z.number().finite().min(-32_768).max(32_768),
   y: z.number().finite().min(-32_768).max(32_768),
   width: z.number().finite().nonnegative().max(32_768),

@@ -3,7 +3,7 @@ import { gitInspectionSettlementValues } from "../../git/runner";
 import { isGitProcessTreeTerminationFailure } from "../../git/types";
 import { RestrictedCliError } from "../../restricted-cli-runner";
 
-export type SourceControlDeadlineKind = "read" | "workspace-discovery";
+type SourceControlDeadlineKind = "read" | "workspace-discovery";
 
 type SettlementOperation<T> = (
   signal: AbortSignal,

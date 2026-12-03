@@ -8,8 +8,6 @@ import {
   type RecoveryImportWorkerFault,
 } from "./database-recovery-import-worker-protocol";
 
-export type { RecoveryImportWorkerFault } from "./database-recovery-import-worker-protocol";
-
 export interface RunRecoveryImportWorkerOptions {
   databasePath: string;
   defaultWorkspacePath: string;

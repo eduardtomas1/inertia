@@ -23,8 +23,8 @@ import {
 import { CLAUDE_AGENT_SDK_CAPABILITIES } from "../../src/server/provider/claude-agent-sdk-harness";
 import { providerRunTerminal } from "../../src/server/provider/contracts";
 import { ProviderMetadataCache } from "../../src/server/provider/metadata";
-import { resolveOpenCodeModel } from "../../src/server/provider/opencode-sdk-harness";
-import { findCursorAdvertisedConfigValue } from "../../src/server/provider/cursor-acp-harness";
+import { resolveOpenCodeModel } from "../../src/server/provider/opencode-sdk-support";
+import { findCursorAdvertisedConfigValue } from "../../src/server/provider/cursor-acp-session";
 import { backendProbeTestAuthority } from "../helpers/backend-probe-authority";
 
 const checkedAt = "2026-07-25T08:00:00.000Z";
@@ -481,7 +481,9 @@ describe("ProviderManager harness backend routing", () => {
       models: [expect.objectContaining({ id: "claude-native" })],
       rateLimits: [expect.objectContaining({ id: "anthropic" })],
     });
-    expect(manager.cachedMetadataForSelection(selected)).toMatchObject({
+    expect(metadataCache.currentScoped(
+      metadataCache.scopeForSelection(selected, manager.resolveModelRoute(selected).backendProfile, "claude"),
+    )).toMatchObject({
       models: [expect.objectContaining({ id: "kimi-model" })],
       rateLimits: [],
       metadataState: { rateLimits: { freshness: "unavailable" } },

@@ -40,7 +40,7 @@ export function AssistantCitationCard({ citation }: { citation: AssistantCitatio
   );
 }
 
-export interface UserMessageSegments {
+interface UserMessageSegments {
   citations: AssistantCitation[];
   text: string;
   parts: Array<{ kind: "text"; text: string } | { kind: "citation"; citation: AssistantCitation }>;

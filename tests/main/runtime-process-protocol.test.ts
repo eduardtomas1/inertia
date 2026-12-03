@@ -14,9 +14,7 @@ import {
   KIMI_CLAUDE_BUILTIN_PROFILE_ID,
 } from "../../src/shared/claude-backend-profiles";
 import { backendSecretReferenceForProfile } from "../../src/main/credential-vault";
-import {
-  privateConnectRuntimeGrantsFromProjectIds,
-} from "../../src/shared/private-connect/runtime-grants";
+import { privateConnectRuntimeGrantsFromProjectIds } from "../support/private-connect-grants";
 
 const capabilityUrl = `ws://127.0.0.1:43210/runtime/${"a".repeat(43)}`;
 const dataDirectory = resolve(tmpdir(), "inertia data");

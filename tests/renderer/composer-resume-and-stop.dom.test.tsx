@@ -117,12 +117,12 @@ describe("composer Resume primary action, shared Stop/Resume latch, and unlocked
     expect(second).toBe(false);
     expect(onResume).toHaveBeenCalledTimes(1);
     expect(result.current.resuming).toBe(true);
-    expect(result.current.actionPending).toBe(true);
+    expect(result.current.stopping || result.current.resuming).toBe(true);
 
     // Changing held state resets the latch cleanly.
     rerender({ running: false, held: false });
     expect(result.current.resuming).toBe(false);
-    expect(result.current.actionPending).toBe(false);
+    expect(result.current.stopping || result.current.resuming).toBe(false);
 
     rerender({ running: true, held: false });
     await act(async () => {

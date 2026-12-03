@@ -7,7 +7,7 @@ import {
   type ThreadNotificationActivationDependencies,
 } from "./thread-notification-activation.js";
 
-export type MainWindowTargetDependencies = Omit<
+type MainWindowTargetDependencies = Omit<
   ThreadNotificationActivationDependencies,
   "channel"
 >;

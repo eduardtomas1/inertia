@@ -14,7 +14,7 @@ const MAX_OPTION_DESCRIPTION_CHARS = 2_000;
 const MAX_AUTO_RESOLUTION_MS = 24 * 60 * 60 * 1_000;
 const CODEX_INPUT_REQUEST_METHOD = "item/tool/requestUserInput";
 
-export interface ParsedCodexInputRequest {
+interface ParsedCodexInputRequest {
   request: AgentInputRequest;
   providerThreadId: string;
   providerTurnId: string;

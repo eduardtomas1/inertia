@@ -5,10 +5,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  RuntimeSupervisor, runtimeRestartDelayMs, type RuntimeAttachmentBroker,
-  type RuntimeCredentialBroker, type RuntimeSecureFileBroker,
-} from "../../src/main/runtime-supervisor";
+import type { RuntimeAttachmentBroker } from "../../src/main/runtime-attachment-broker";
+import { RuntimeSupervisor } from "../../src/main/runtime-supervisor";
+import type {
+  RuntimeCredentialBroker,
+  RuntimeSecureFileBroker,
+} from "../../src/main/runtime-supervisor-types";
+import { runtimeRestartDelayMs } from "../../src/main/runtime-supervisor-values";
 import { RuntimeCleanupReceiptJournal } from "../../src/main/runtime-cleanup-receipts";
 import type { ModernDarwinRecoveryAuthorityDescriptor } from "../../src/node/runtime-modern-recovery-authorities";
 import {
@@ -18,8 +21,7 @@ import {
 } from "../../src/node/conversation-attachment-store-child";
 import type { RuntimeWorkerCommand } from "../../src/node/runtime-process-protocol";
 import { runtimeSupervisorRecoveryWaitMs } from "../../src/node/runtime-shutdown-deadline";
-import { privateConnectRuntimeGrantsFromProjectIds }
-  from "../../src/shared/private-connect/runtime-grants";
+import { privateConnectRuntimeGrantsFromProjectIds } from "../support/private-connect-grants";
 
 const firstUrl = `ws://127.0.0.1:41001/runtime/${"a".repeat(43)}`;
 const secondUrl = `ws://127.0.0.1:41002/runtime/${"b".repeat(43)}`;

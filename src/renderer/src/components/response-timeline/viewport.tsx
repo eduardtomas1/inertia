@@ -72,8 +72,6 @@ import type { ResponseTimelineProps } from "./types";
 import { useAssistantCitationFocus } from "./useAssistantCitationFocus";
 import { AssistantCitationLayer } from "../citations/AssistantCitationLayer";
 
-export { TimelineMinimap, type TimelineMarker } from "./minimap";
-
 type TimelineJumpTarget = "turn" | "request" | "final" | "artifact" | { messageId: string; turnId?: string };
 
 function latestTurnCompletion(

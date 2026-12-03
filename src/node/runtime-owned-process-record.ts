@@ -32,7 +32,7 @@ export interface WindowsProcessIdentity {
   readonly startedBeforeMs: number;
 }
 
-export interface ObservedWindowsProcessIdentity {
+interface ObservedWindowsProcessIdentity {
   readonly platform: "win32";
   readonly pid: number;
   readonly processGroupId: null;
@@ -73,7 +73,7 @@ export interface RuntimeOwnedLinuxProcessPending extends RuntimeOwnedProcessPend
   readonly runtimeParentPid: number;
   readonly runtimeParentStartTimeTicks: string;
 }
-export interface RuntimeOwnedLegacyProcessPending extends RuntimeOwnedProcessPendingBase {
+interface RuntimeOwnedLegacyProcessPending extends RuntimeOwnedProcessPendingBase {
   readonly containment?: never;
   readonly runtimeParentPid?: never;
 }

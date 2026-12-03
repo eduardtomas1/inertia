@@ -23,7 +23,7 @@ export const HTML_RENDER_CONTENT_SECURITY_POLICY = [
   "form-action 'none'",
 ].join("; ");
 
-export const HTML_RENDER_PERMISSIONS_POLICY =
+const HTML_RENDER_PERMISSIONS_POLICY =
   "camera=(), microphone=(), geolocation=(), display-capture=(), fullscreen=()";
 
 const NOTICE_STYLE = "<style>p{margin:0;padding:24px 16px;color:var(--muted-foreground);text-align:center}</style>";

@@ -16,9 +16,9 @@ const failures = {
  * An App Server frame may reach 16 MiB. A service response serialized into a longer error string is not
  * parsed and classifies as nothing (T3 parses any length); real managed responses are a few hundred bytes.
  */
-export const MAX_CODEX_MANAGED_ERROR_CHARS = 16_384;
+const MAX_CODEX_MANAGED_ERROR_CHARS = 16_384;
 
-export interface CodexManagedFailure {
+interface CodexManagedFailure {
   code: OrchestrationRunFailureCode;
   message: string;
 }

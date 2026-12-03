@@ -10,7 +10,7 @@ export type PreviewNavigationTarget =
   | { kind: "embed"; url: URL }
   | { kind: "external"; url: URL };
 
-export function isLiteralLoopbackHost(hostname: string): boolean {
+function isLiteralLoopbackHost(hostname: string): boolean {
   return LITERAL_LOOPBACK_HOSTS.has(hostname.toLocaleLowerCase("en-US"));
 }
 

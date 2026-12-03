@@ -22,7 +22,7 @@ export type NewConversationLocation =
   | { kind: "worktree"; branch: string | null; path: string }
   | { kind: "isolated-worktree" };
 
-export type ConversationContextMismatch = {
+type ConversationContextMismatch = {
   expectedBranch: string | null;
   actualBranch: string | null;
   expectedCheckoutPath: string;

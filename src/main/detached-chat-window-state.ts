@@ -22,7 +22,7 @@ export const DETACHED_CHAT_MIN_BOUNDS = Object.freeze({
   height: 520,
 });
 
-export const DETACHED_CHAT_MAX_BOUNDS = Object.freeze({
+const DETACHED_CHAT_MAX_BOUNDS = Object.freeze({
   width: 3_200,
   height: 2_400,
 });
@@ -38,12 +38,12 @@ export interface DetachedChatDisplay {
   workArea: Rectangle;
 }
 
-export interface DetachedChatWindowStateEntry {
+interface DetachedChatWindowStateEntry {
   conversationId: string;
   bounds: Rectangle;
 }
 
-export interface DetachedChatWindowStateSnapshot {
+interface DetachedChatWindowStateSnapshot {
   version: 1;
   windows: DetachedChatWindowStateEntry[];
 }

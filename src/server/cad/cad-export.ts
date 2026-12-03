@@ -33,12 +33,7 @@ import { CadError, type CadDocument } from "./cad-hosts";
 import { publishToPinnedDirectory } from "./cad-export-publish";
 
 export {
-  DWG_NEXT,
-  TEMPLATE_NOTE,
-  type Bounds,
   type CadExportInput,
-  type ExportFormat,
-  type PaperSize,
 } from "./cad-export-scripts";
 
 export interface CadExportResult {
@@ -76,7 +71,7 @@ export type ExportRunner = (
   options: ExportRunOptions,
 ) => Promise<{ stdout: Uint8Array }>;
 
-export interface CadExporterOptions {
+interface CadExporterOptions {
   /** Inertia's CAD state folder: holds exports.jsonl, the console profile and scratch copies. */
   stateDirectory: string;
   platform: NodeJS.Platform;
@@ -259,7 +254,7 @@ interface Outcome {
   path: string | undefined;
 }
 
-export interface CadExportParentIdentity {
+interface CadExportParentIdentity {
   ancestorPath: string;
   canonicalAncestor: string;
   dev: string;

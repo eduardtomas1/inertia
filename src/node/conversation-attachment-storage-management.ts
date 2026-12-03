@@ -37,7 +37,7 @@ export async function describeAttachmentStorage(store: AttachmentStorageManageme
   };
 }
 
-export interface AttachmentCleanupAuthority {
+interface AttachmentCleanupAuthority {
   readonly order: ConversationAttachmentEvictionOrder;
   release(): void;
 }

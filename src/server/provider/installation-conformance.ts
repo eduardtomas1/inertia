@@ -13,7 +13,7 @@ import type {
   ProviderManagerMetadataRequestOptions,
 } from "./provider-manager-types";
 
-export interface ProviderInstallationConformanceRuntime {
+interface ProviderInstallationConformanceRuntime {
   detect(
     providerId: ProviderId,
     options: ProviderManagerDetectionOptions,

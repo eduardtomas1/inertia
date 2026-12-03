@@ -188,10 +188,8 @@ export default defineConfig({
               LibraryView: "library",
               LibrarySaveMenu: "library-menu",
               BrowserEvidenceTimeline: "evidence",
-              "external-link": "link",
               "terminal-turn-projection": "turn",
               timelineFocus: "focus",
-              "archive-restore": "restore",
               workspaceFileReference: "file-ref",
             };
             // Preserve feature names consumed by the bundle gates. Short utility
@@ -201,7 +199,7 @@ export default defineConfig({
               "MascotSettings", "IssueReportSettings", "DiagnosticsSettings", "ProjectSettings", "CustomAgentsSettings", "CliConversationImportDialog", "ConversationActionsMenu", "PreMergeConfidenceLauncher", "TerminalPanel", "PreviewPanel",
               "ProviderAuthDialog", "ProviderMaintenanceNotice", "ComposerQueuedActions", "ComposerSendActions",
               "DiscordSettings", "DocumentAttachmentPreview", "SidebarUpdateControl", "CanaryRollbackSetting",
-              "LifecycleIntegritySettings", "failurePanel", "evidence", "morphicons", "iconRegion", "pdf", "xlsx",
+              "LifecycleIntegritySettings", "failurePanel", "morphicons", "iconRegion", "pdf", "xlsx",
               "WorkspaceBranchMenu", "WorkspaceGitActionMenu", "application-diagnostics", "LegacyPromptStash", "UsageLimitsPanel", "ReviewNoteDialog",
               "WelcomeGuide", "SnapshotSettings", "SnapshotControl", "AttachmentStorageSettings", "WorkspaceHeaderActions", "OrbCanvas", "ProjectCustomizePanel", "project-color-contrast",
               "WatcherDock", "WatcherAttachDialog", "ChatDetails", "ChatDetailsCard", "DelegatedLineageSection", "DelegatedAgentPane",

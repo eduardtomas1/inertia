@@ -73,13 +73,13 @@ export function CopyAnswerButton({
   );
 }
 
-export interface TurnRunDetail {
+interface TurnRunDetail {
   label: string;
   value: string;
   technical: boolean;
 }
 
-export interface TurnMetadataPresentation {
+interface TurnMetadataPresentation {
   statusLabel: string;
   durationLabel: string;
   details: TurnRunDetail[];

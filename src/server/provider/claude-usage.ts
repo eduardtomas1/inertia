@@ -9,7 +9,7 @@ export type ClaudeUsageSnapshot = Omit<
   "conversationId" | "turnId" | "updatedAt"
 >;
 
-export interface ClaudeUsageParseOptions {
+interface ClaudeUsageParseOptions {
   /** Exact selected wire model when it is known. */
   selectedModelId?: string | null;
   /**

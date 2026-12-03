@@ -12,7 +12,7 @@ import type { SubagentTraceRow } from "./rows";
 
 const LISTED_KIND_SQL = LISTED_AGENT_TRACE_KINDS.map((kind) => `'${kind}'`).join(", ");
 
-export function listedAgentTraces(
+function listedAgentTraces(
   database: Database.Database,
   conversationId: string,
 ): NonNullable<ConversationDetail["agentTraces"]> {

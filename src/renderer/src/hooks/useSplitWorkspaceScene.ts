@@ -72,7 +72,7 @@ const unavailableLimitReset: LimitResetCommandRunner = async () => { throw new E
 const unavailableQueue: QueueCommandRunner = async () => { throw new Error("Message queues are unavailable."); };
 const unavailableBackgroundTasks: ConversationBackgroundTasksLoader = async () => { throw new Error("Background tasks are unavailable."); };
 
-export interface SplitWorkspaceSceneController {
+interface SplitWorkspaceSceneController {
   pane: SplitPaneDetails | null;
   tools: DelegatedAgentHostTools;
   openWorkspaceRunPreview: (run: PreviewWorkspaceRun) => void;

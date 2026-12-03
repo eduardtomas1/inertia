@@ -68,7 +68,7 @@ export function useAvailableEditors(options: { refresh?: boolean } = {}): Availa
   return state;
 }
 
-export interface EditorPreferenceContextValue {
+interface EditorPreferenceContextValue {
   preferredEditor: PreferredEditor;
   detectedEditors: readonly DetectedEditor[];
 }

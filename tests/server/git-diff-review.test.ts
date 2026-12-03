@@ -15,15 +15,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { getUnifiedDiff, inspectDiffSelection as inspectDiffSelectionWithBroker, revertDiffSelection as revertDiffSelectionWithBroker, undoDiffSelection as undoDiffSelectionWithBroker } from "../../src/server/git";
+import type { GitDiffSelection } from "../../src/server/git/types";
+import type { ReversalTestHooks } from "../../src/server/git/reversal";
+import { repositoryRoot } from "../../src/server/git/paths";
+import { withReversalRepositoryLock } from "../../src/server/git/reversal-lock";
 import {
-  cleanupReversalOperations as cleanupReversalOperationsWithBroker,
-  getUnifiedDiff,
-  inspectDiffSelection as inspectDiffSelectionWithBroker,
-  revertDiffSelection as revertDiffSelectionWithBroker,
-  undoDiffSelection as undoDiffSelectionWithBroker,
-  type GitDiffSelection,
-  type ReversalTestHooks,
-} from "../../src/server/git";
+  maintainReversalOperations,
+  reversalController,
+} from "../../src/server/git/reversal-registry-adapter";
 import { REVERSAL_MAX_ACTIVE_BACKUPS, REVERSAL_REGISTRY_REF } from "../../src/server/reversal-registry";
 import { writeAtomic } from "../../src/server/git/reversal-files";
 import { restoreReversalIndexEntry } from "../../src/server/git/reversal-index";
@@ -80,8 +80,13 @@ function undoDiffSelection(root: string, operationId: string) {
   return undoDiffSelectionWithBroker(root, operationId, secureFiles);
 }
 
-function cleanupReversalOperations(root: string) {
-  return cleanupReversalOperationsWithBroker(root, secureFiles);
+async function cleanupReversalOperations(repositoryPath: string) {
+  const root = await repositoryRoot(repositoryPath);
+  await withReversalRepositoryLock(root, async () => {
+    const secureRoot = await secureFiles.authorizeRoot(root);
+    const controller = await reversalController(root);
+    await maintainReversalOperations(root, controller, secureFiles, secureRoot);
+  });
 }
 
 function git(cwd: string, ...args: string[]): string {

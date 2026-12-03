@@ -2,7 +2,7 @@ import type { AgentActivity } from "../../shared/contracts";
 import type { ActivityRow } from "./rows";
 
 export const ACTIVITY_DETAIL_PREVIEW_CHARS = 2_048;
-export const ACTIVITY_DETAIL_ERROR_EXCERPT_CHARS = 4_096;
+const ACTIVITY_DETAIL_ERROR_EXCERPT_CHARS = 4_096;
 
 const OMISSION = (count: number) => `\n… [${count} or more characters omitted] …\n`;
 
@@ -98,12 +98,6 @@ function buildActivityDetailPreview(
     detailBytes: knownDetailBytes ?? Buffer.byteLength(detail, "utf8"),
     detailTruncated: true,
   };
-}
-
-export function activityDetailPreview(
-  activity: Pick<AgentActivity, "kind" | "detail">,
-): Pick<AgentActivity, "detail" | "detailBytes" | "detailTruncated"> {
-  return buildActivityDetailPreview(activity);
 }
 
 export function activityPreviewFromProjectedRow(

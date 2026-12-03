@@ -1,6 +1,6 @@
 import type { MascotStatus } from "./mascot";
 
-export interface MascotChatChoice {
+interface MascotChatChoice {
   title: string;
   project: string | null;
 }

@@ -1,3 +1,4 @@
+import { readTurnExecutionManifest } from "./helpers/turn-execution-manifest";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -114,7 +115,7 @@ function resolve(store: RuntimeStore, conversationId: string) {
   }, { conversationId, content: "Continue the work." });
   const queued = store.beginAgentTurn(resolved.input);
   const { active } = resolved.adopt(queued);
-  return { ...active, executionManifest: store.turnExecutionManifest(queued.turn.id)! };
+  return { ...active, executionManifest: readTurnExecutionManifest(store, queued.turn.id)! };
 }
 
 function executionContext(prompt: string): Array<{ kind: string; label: string; content: string }> {

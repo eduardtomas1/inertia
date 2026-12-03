@@ -1,7 +1,7 @@
-export type TestCleanupOwner =
+type TestCleanupOwner =
   | "runtime" | "privateConnect" | "temporaryAttachments" | "durableAttachments";
-export type TestCleanupOwnerState = "not-started" | "pending" | "fulfilled" | "rejected";
-export type TestCleanupOwners = Record<TestCleanupOwner, TestCleanupOwnerState>;
+type TestCleanupOwnerState = "not-started" | "pending" | "fulfilled" | "rejected";
+type TestCleanupOwners = Record<TestCleanupOwner, TestCleanupOwnerState>;
 
 /** Observes settlement only; fulfilled does not mean cleanup was confirmed. */
 export function createTestCleanupOwnerObserver(enabled: boolean): {
@@ -38,14 +38,14 @@ export function createTestCleanupOwnerObserver(enabled: boolean): {
 
 export const testCleanupOwners = createTestCleanupOwnerObserver(process.env.NODE_ENV === "test");
 
-export type TestPrivilegedCleanupPhase =
+type TestPrivilegedCleanupPhase =
   | "idle"
   | "privileged-cleanup"
   | "privileged-cleanup-complete"
   | "privileged-cleanup-failed"
   | "exit-requested";
 
-export interface TestPrivilegedCleanupReceipt {
+interface TestPrivilegedCleanupReceipt {
   phase: TestPrivilegedCleanupPhase;
   runtimePid: number | null;
   cleanupConfirmed: boolean | null;

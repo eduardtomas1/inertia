@@ -11,7 +11,7 @@ import { listedConversationSql } from "./conversation-lineage";
 const MAX_MESSAGE_BYTES = 16 * 1_048_576;
 const MAX_SCAN_BYTES = 256 * 1_048_576;
 const MAX_SCAN_MS = 2_000;
-export const MESSAGE_SEARCH_SORTED_CANDIDATE_LIMIT = 20_000;
+const MESSAGE_SEARCH_SORTED_CANDIDATE_LIMIT = 20_000;
 
 type Position = MessageSearchContinuation;
 type Bound = { position: Position; inclusive: boolean } | null;

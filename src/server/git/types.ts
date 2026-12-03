@@ -156,9 +156,3 @@ export interface GitCommitResult extends GitMutationResult {
   /** The commit exists, but a non-authoritative post-commit refresh needs retry. */
   refreshWarning?: string;
 }
-
-export interface CreateWorktreeOptions {
-  branch?: string;
-  createBranch?: boolean;
-  startPoint?: string;
-}

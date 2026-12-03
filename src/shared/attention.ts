@@ -1,9 +1,9 @@
 import type { WorkspaceRun } from "./contracts";
 
-export type WorkspaceRunOperationalBucket = "attention" | "active" | "recent" | "hidden";
-export type WorkspaceRunAttentionReason = "waiting" | "failure" | null;
+type WorkspaceRunOperationalBucket = "attention" | "active" | "recent" | "hidden";
+type WorkspaceRunAttentionReason = "waiting" | "failure" | null;
 
-export interface WorkspaceRunAttentionView {
+interface WorkspaceRunAttentionView {
   bucket: WorkspaceRunOperationalBucket;
   reason: WorkspaceRunAttentionReason;
   needsAttention: boolean;

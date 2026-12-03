@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const snapshotReviewAreaSchema = z.object({
+const snapshotReviewAreaSchema = z.object({
   x: z.number().int().min(0).max(2048), y: z.number().int().min(0).max(2048),
   width: z.number().int().positive().max(2048), height: z.number().int().positive().max(2048),
 }).strict();

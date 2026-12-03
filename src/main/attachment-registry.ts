@@ -60,7 +60,6 @@ import {
 } from "./attachment-storage-session.js";
 
 export {
-  cleanupOrphanedAttachments,
   createAttachmentStorageSession,
   removeAttachmentStorageSession,
   type AttachmentStorageReservation,

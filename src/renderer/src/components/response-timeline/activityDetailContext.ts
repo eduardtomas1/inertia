@@ -38,7 +38,7 @@ export function createActivityDetailReader(
   };
 }
 
-export interface FullActivityDetail {
+interface FullActivityDetail {
   detail: string | null;
   loading: boolean;
   error: string | null;

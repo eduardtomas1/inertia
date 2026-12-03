@@ -5,7 +5,7 @@ import { IconButton } from "./ui";
 
 export type TerminalFindDirection = "next" | "previous";
 
-export interface TerminalFindBarProps {
+interface TerminalFindBarProps {
   /** Runs one search step; returns whether a match was found and selected. */
   find: (query: string, direction: TerminalFindDirection, incremental: boolean) => boolean;
   /** Removes match highlights and the selected match once the query is empty. */
@@ -15,7 +15,7 @@ export interface TerminalFindBarProps {
   focusRequest: number;
 }
 
-export const MAX_TERMINAL_FIND_QUERY_LENGTH = 200;
+const MAX_TERMINAL_FIND_QUERY_LENGTH = 200;
 
 export function TerminalFindBar({
   find,

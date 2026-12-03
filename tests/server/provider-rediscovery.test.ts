@@ -2,13 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ProviderInfo } from "../../src/shared/contracts";
-import {
-  PROVIDER_IDS,
-  PROVIDER_INFO,
-  type ProviderDetection,
-  type ProviderInstallationEvent,
-  type ProviderManager,
-} from "../../src/server/providers";
+import { PROVIDER_IDS, PROVIDER_INFO, type ProviderDetection, type ProviderManager } from "../../src/server/providers";
+import type { ProviderInstallationEvent } from "../../src/server/provider/provider-installation-recovery";
 import { createProviderInfoRefresh } from "../../src/server/provider/provider-info-refresh";
 import { initialProviderSnapshots } from "../../src/server/runtime-snapshots";
 

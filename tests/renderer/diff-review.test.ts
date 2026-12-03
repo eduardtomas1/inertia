@@ -5,7 +5,6 @@ import {
   DiffContextError,
   MAX_CHAT_MESSAGE_CHARS,
   parseUnifiedDiff,
-  selectedDiffReference,
   sha256,
 } from "../../src/shared/diff-review";
 
@@ -45,7 +44,7 @@ describe("diff review model", () => {
   it("creates bounded prompt context for only the selected lines", () => {
     const file = parseUnifiedDiff(patch).files[0];
     const hunk = file.hunks[0];
-    const reference = selectedDiffReference(file, hunk, hunk.lines.slice(1, 4).map(({ id }) => id));
+    const reference = buildDiffContext(file, hunk, hunk.lines.slice(1, 4).map(({ id }) => id), { purpose: "prompt" }).text;
     expect(reference).toContain("src/example.ts");
     expect(reference).toContain("-2:   return 41;");
     expect(reference).toContain("+2:   const value = 42;");

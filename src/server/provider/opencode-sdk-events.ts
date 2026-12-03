@@ -58,7 +58,7 @@ const MAX_OBSERVED_INTERACTIONS = 256;
 const AFFIRMATIVE_PERMISSION_REPLIES = ["once", "always"] as const satisfies
   readonly Exclude<PermissionV2Reply, "reject">[];
 
-export type OpenCodeInteractionProtocol = "legacy" | "v2";
+type OpenCodeInteractionProtocol = "legacy" | "v2";
 
 export interface OpenCodePendingApproval {
   nativeId: string;
@@ -79,7 +79,7 @@ export interface OpenCodePendingInput {
   resolveExternal(): void;
 }
 
-export interface OpenCodeInteractionState {
+interface OpenCodeInteractionState {
   approvals: Set<string>;
   inputs: Set<string>;
 }

@@ -10,8 +10,7 @@ import { RuntimeGenerationLeaseJournal } from
 import { startRuntime } from "../../src/server";
 import { RuntimeStore } from "../../src/server/database";
 import { ProviderManager } from "../../src/server/providers";
-import type { TurnControllerHooks } from
-  "../../src/server/runtime/turns/turn-controller";
+import type { TurnControllerHooks } from "../../src/server/runtime/turns/turn-controller-types";
 import { RuntimeTestCleanup } from "../support/runtime-test-cleanup";
 
 const observed = vi.hoisted(() => ({ hooks: null as TurnControllerHooks | null }));

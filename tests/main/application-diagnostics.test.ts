@@ -59,11 +59,11 @@ describe("main-owned diagnostics journal", () => {
     diagnostics.recordIncident(event);
     diagnostics.flushIncidents();
     const reopened = new RuntimeDiagnostics(directory, { now: () => now });
-    expect(reopened.queryIncidents({})).toMatchObject({
+    expect(reopened.query({})).toMatchObject({
       persistence: "available", runtime: "unavailable", total: 1,
       records: [{ id: event.id, severity: "warning", subsystem: "discord", operation: "release-info" }],
     });
-    expect(reopened.exportIncidents({})).toContain("Discord delivery could not be confirmed");
+    expect(reopened.exportDiagnostics({})).toContain("Discord delivery could not be confirmed");
   });
 
   it("deduplicates propagation and retains first/last time and count", () => {
@@ -74,10 +74,10 @@ describe("main-owned diagnostics journal", () => {
     clock += 1000;
     diagnostics.recordIncident({ ...event, at: new Date(clock).toISOString() });
     diagnostics.flushIncidents();
-    expect(diagnostics.queryIncidents({}).records).toMatchObject([{
+    expect(diagnostics.query({}).records).toMatchObject([{
       firstAt: event.at, at: new Date(clock).toISOString(), occurrences: 2,
     }]);
-    expect(new RuntimeDiagnostics(directory, { now: () => clock }).queryIncidents({}).total).toBe(1);
+    expect(new RuntimeDiagnostics(directory, { now: () => clock }).query({}).total).toBe(1);
     expect(diagnostics.recordIncident({ ...event, context: { projectId: randomUUID() } })).toBeNull();
   });
 
@@ -87,7 +87,7 @@ describe("main-owned diagnostics journal", () => {
     diagnostics.recordIncident(event);
     diagnostics.recordIncident({ ...event, outcome: "recovered" });
     expect(diagnostics.recordIncident(event)).toBeNull();
-    expect(diagnostics.queryIncidents({}).records[0]).toMatchObject({ outcome: "recovered", occurrences: 1 });
+    expect(diagnostics.query({}).records[0]).toMatchObject({ outcome: "recovered", occurrences: 1 });
   });
 
   it("defaults to attention events and filters/paginates the original context newest first", () => {
@@ -99,14 +99,14 @@ describe("main-owned diagnostics journal", () => {
       context: { projectId, providerId: "claude" },
     }));
     diagnostics.recordIncident(incident({ code: "runtime.reconnected", outcome: "recovered" }));
-    const first = diagnostics.queryIncidents({ providerId: "claude", projectId, search: "turn", limit: 2 });
+    const first = diagnostics.query({ providerId: "claude", projectId, search: "turn", limit: 2 });
     expect(first).toMatchObject({ total: 5, nextOffset: 2 });
     expect(first.records.map((row) => row.at)).toEqual([new Date(now).toISOString(), new Date(now - 1000).toISOString()]);
-    const next = diagnostics.queryIncidents({ providerId: "claude", projectId, offset: 2, limit: 2 });
+    const next = diagnostics.query({ providerId: "claude", projectId, offset: 2, limit: 2 });
     expect(next.records[0]?.id).not.toBe(first.records[0]?.id);
-    expect(diagnostics.queryIncidents({}).total).toBe(5);
-    expect(diagnostics.queryIncidents({ severity: "all" }).total).toBe(6);
-    expect(diagnostics.queryIncidents({ projectId: randomUUID() }).total).toBe(0);
+    expect(diagnostics.query({}).total).toBe(5);
+    expect(diagnostics.query({ severity: "all" }).total).toBe(6);
+    expect(diagnostics.query({ projectId: randomUUID() }).total).toBe(0);
   });
 
   it("exports no contextual identifiers or runtime identities while retaining local correlations", () => {
@@ -116,7 +116,7 @@ describe("main-owned diagnostics journal", () => {
       context: { projectId: randomUUID(), conversationId: randomUUID(), turnId: randomUUID(), requestId: randomUUID(), providerId: "codex" },
     });
     diagnostics.recordIncident(event);
-    const report = diagnostics.exportIncidents({});
+    const report = diagnostics.exportDiagnostics({});
     for (const id of [event.id, event.correlationId, event.runtimeGeneration!, ...Object.values(event.context).filter((value) => value !== "codex")]) {
       expect(report).not.toContain(id);
     }
@@ -128,21 +128,21 @@ describe("main-owned diagnostics journal", () => {
     const { diagnostics } = fixture({ write: () => { throw new Error("SECRET exception text"); } });
     diagnostics.recordIncident(incident());
     expect(() => diagnostics.flushIncidents()).not.toThrow();
-    expect(diagnostics.queryIncidents({})).toMatchObject({ total: 1, persistence: "unavailable" });
-    expect(diagnostics.exportIncidents({})).not.toContain("SECRET");
+    expect(diagnostics.query({})).toMatchObject({ total: 1, persistence: "unavailable" });
+    expect(diagnostics.exportDiagnostics({})).not.toContain("SECRET");
   });
 
   it("enforces bounded retention, queues and rotation", () => {
     let clock = now;
     const { diagnostics, directory } = fixture({ now: () => clock, maxFileBytes: 2048, maxFiles: 2, retentionMs: 1000 });
     for (let index = 0; index < 520; index += 1) diagnostics.recordIncident(incident());
-    expect(diagnostics.queryIncidents({}).total).toBe(500);
-    expect(diagnostics.queryIncidents({}).dropped).toBeGreaterThan(0);
+    expect(diagnostics.query({}).total).toBe(500);
+    expect(diagnostics.query({}).dropped).toBeGreaterThan(0);
     diagnostics.flushIncidents();
     expect(readdirSync(directory).filter((name) => name.endsWith(".log")).length).toBeLessThanOrEqual(2);
     clock += 1001;
-    expect(diagnostics.queryIncidents({}).total).toBe(0);
-    expect(new RuntimeDiagnostics(directory, { now: () => clock, retentionMs: 1000 }).queryIncidents({}).total).toBe(0);
+    expect(diagnostics.query({}).total).toBe(0);
+    expect(new RuntimeDiagnostics(directory, { now: () => clock, retentionMs: 1000 }).query({}).total).toBe(0);
   });
 
   it("ignores malformed or tampered records and does not follow a diagnostics directory symlink", () => {
@@ -152,20 +152,20 @@ describe("main-owned diagnostics journal", () => {
     const original = readFileSync(join(directory, "incidents.log"), "utf8");
     writeFileSync(join(directory, "incidents.log"), `${original.replace("delivery-unknown", "delivery-rejected")}\n{invalid}\n`);
     const tampered = readFileSync(join(directory, "incidents.log"), "utf8");
-    expect(new RuntimeDiagnostics(directory, { now: () => now }).queryIncidents({}).total).toBe(0);
+    expect(new RuntimeDiagnostics(directory, { now: () => now }).query({}).total).toBe(0);
     const link = join(root, "redirected");
     symlinkSync(directory, link, "junction");
     const redirected = new RuntimeDiagnostics(link, { now: () => now });
     redirected.recordIncident(incident());
     redirected.flushIncidents();
-    expect(redirected.queryIncidents({}).persistence).toBe("unavailable");
+    expect(redirected.query({}).persistence).toBe("unavailable");
     expect(readFileSync(join(directory, "incidents.log"), "utf8")).toBe(tampered);
   });
 
   it("keeps old lifecycle records readable in support summaries without inventing duplicate incidents", () => {
     const { diagnostics } = fixture();
     diagnostics.record("runtime.failure", { phase: "starting", message: "Runtime startup timed out." });
-    expect(diagnostics.queryIncidents({}).total).toBe(0);
+    expect(diagnostics.query({}).records).toEqual([]);
     expect(diagnostics.supportReport({ version: "test", platform: "linux", architecture: "x64", runtime: null }).eventCount).toBe(1);
   });
 });

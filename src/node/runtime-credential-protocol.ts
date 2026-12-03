@@ -4,7 +4,7 @@ import { isBackendCredentialGeneration, isBackendCredentialSecret, isBackendSecr
 export const CURSOR_SDK_CREDENTIAL_PROFILE_ID = "cursor-sdk";
 export const CURSOR_SDK_SECRET_REFERENCE = backendSecretReferenceForProfile(CURSOR_SDK_CREDENTIAL_PROFILE_ID);
 export type RuntimeCredentialOperation = "resolve" | "status" | "clear" | "forget" | "save";
-export type RuntimeCredentialFailureCode = "not-found" | "unavailable" | "invalid";
+type RuntimeCredentialFailureCode = "not-found" | "unavailable" | "invalid";
 export type RuntimeCredentialRequest = {
   type: "runtime.credential-request"; requestId: string; secretReference: string;
 } & ({ operation: Exclude<RuntimeCredentialOperation, "save"> } | { operation: "save"; secret: string });

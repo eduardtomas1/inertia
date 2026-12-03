@@ -27,15 +27,13 @@ import {
 import { useFocusOutDismiss } from "./useFocusOutDismiss";
 import { TooltipButton } from "../TooltipButton";
 
-export type { OpenInTarget } from "./HeaderActionMenus";
-
 const OpenInMenuItems = lazy(async () => ({
   default: (await loadHeaderActionMenus()).OpenInMenuItems,
 }));
 
-export const OPEN_IN_PREFERENCE_KEY = "inertia:header:open-in:v1";
+const OPEN_IN_PREFERENCE_KEY = "inertia:header:open-in:v1";
 
-export function fileManagerLabel(platform: string | undefined): string {
+function fileManagerLabel(platform: string | undefined): string {
   if (platform === "darwin") return "Finder";
   if (platform === "win32") return "Explorer";
   return "File manager";
@@ -47,7 +45,7 @@ function editorIdFromTarget(target: OpenInTarget): EditorId | null {
   return isEditorId(candidate) ? candidate : null;
 }
 
-export function resolveOpenInTarget(value: string | null): OpenInTarget | null {
+function resolveOpenInTarget(value: string | null): OpenInTarget | null {
   if (value === "folder" || value === "file-manager" || value === "files") return value;
   if (value && value.startsWith("editor:") && isEditorId(value.slice("editor:".length))) {
     return value as OpenInTarget;

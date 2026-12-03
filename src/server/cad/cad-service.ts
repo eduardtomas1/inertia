@@ -21,7 +21,7 @@ import {
 } from "./bridge-sources";
 import { CadExporter, type CadExportInput, type CadExportResult } from "./cad-export";
 
-export type CadGuideTopic = "autocad" | "sketchup" | "presentation";
+type CadGuideTopic = "autocad" | "sketchup" | "presentation";
 
 const GUIDES: Readonly<Record<CadGuideTopic, string>> = {
   autocad: CAD_GUIDE_AUTOCAD,
@@ -70,7 +70,7 @@ const cadChangeSchema = z.object({
 export type CadChange = z.infer<typeof cadChangeSchema>;
 
 const cadBoxSchema = z.object({ min: z.array(z.number()), max: z.array(z.number()) });
-export type CadBox = z.infer<typeof cadBoxSchema>;
+type CadBox = z.infer<typeof cadBoxSchema>;
 
 const hostPreviewSchema = z.object({
   documentId: z.string(),
@@ -95,7 +95,7 @@ const hostCaptureSchema = z.object({
   pngBase64: z.string(),
   scene: z.string().nullable().optional(),
 });
-export type CadCapture = z.infer<typeof hostCaptureSchema>;
+type CadCapture = z.infer<typeof hostCaptureSchema>;
 
 const hostRecordSchema = z.record(z.string(), z.unknown());
 
@@ -109,11 +109,11 @@ const cadReceiptSchema = z.object({
   created: z.array(z.record(z.string(), z.unknown())),
   at: z.string(),
 });
-export type CadReceipt = z.infer<typeof cadReceiptSchema>;
+type CadReceipt = z.infer<typeof cadReceiptSchema>;
 
-export type CadApplyResult = CadReceipt & { replayed?: true };
+type CadApplyResult = CadReceipt & { replayed?: true };
 
-export interface CadCaptureInput extends Record<string, unknown> {
+interface CadCaptureInput extends Record<string, unknown> {
   documentId: string;
   maxWidth: number;
   maxHeight: number;
@@ -121,12 +121,12 @@ export interface CadCaptureInput extends Record<string, unknown> {
   bbox?: { min: number[]; max: number[] };
 }
 
-export interface CadOperation {
+interface CadOperation {
   op: string;
   [field: string]: unknown;
 }
 
-export interface CadPreview {
+interface CadPreview {
   proposalId: string | null;
   documentId: string;
   changes: CadChange[];
@@ -136,7 +136,7 @@ export interface CadPreview {
   bbox?: CadBox;
 }
 
-export interface CadStatus {
+interface CadStatus {
   hosts: Omit<CadHostStatus, "documents">[];
   documents: CadDocument[];
   /** Whether AutoCAD's console is installed, so inertia_cad_export works. */

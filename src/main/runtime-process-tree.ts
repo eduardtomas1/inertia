@@ -4,7 +4,6 @@ import { win32 } from "node:path";
 
 import {
   forceKillPosixProcessTreeWithStatus,
-  posixDescendantPids,
 } from "../node/posix-process-tree.js";
 
 const PROCESS_TREE_TIMEOUT_MS = 2_000;
@@ -22,8 +21,6 @@ interface RuntimeTreeDependencies {
   pause: (ms: number) => void;
   setTimer: typeof setTimeout;
 }
-
-export const runtimeDescendantPids = posixDescendantPids;
 
 type LinuxProcessState = "live" | "non-executing" | "missing" | "unknown";
 

@@ -4,16 +4,33 @@ import {
   createReasoningLinesReader,
   createReasoningSummaryReader,
   IDLE_THINKING_LINE,
-  parseReasoningSummary,
   readableReasoningLine,
   reasoningLineAt,
-  reasoningLines,
   THINKING_LINE_MAX_DWELL_MS,
   THINKING_LINE_MIN_DWELL_MS,
   thinkingLineDwellMs,
   thinkingLineWakeAt,
   type ThinkingLineState,
 } from "../../src/renderer/src/utils/reasoningSummary";
+
+const reasoningLines = (content: string) => createReasoningLinesReader()(content);
+function parseReasoningSummary(content: string): { id: string; title: string | null; body: string }[] {
+  const text = content.includes("\r") ? content.replace(/\r\n?/gu, "\n") : content;
+  const pattern = /\*\*([^*]+?)\*\*/gu;
+  const segments: { id: string; title: string | null; body: string }[] = [];
+  let lastIndex = 0;
+  let pendingTitle: string | null = null;
+  for (let match = pattern.exec(text); match !== null; match = pattern.exec(text)) {
+    const body = text.slice(lastIndex, match.index).trim();
+    if (pendingTitle !== null || body) segments.push({ id: `${segments.length}`, title: pendingTitle, body });
+    pendingTitle = match[1]!.trim();
+    lastIndex = match.index + match[0].length;
+  }
+  const trailing = text.slice(lastIndex).trim();
+  if (pendingTitle !== null || trailing) segments.push({ id: `${segments.length}`, title: pendingTitle, body: trailing });
+  if (!segments.some(({ title }) => title !== null)) return [];
+  return segments.filter(({ title, body }) => title !== null || body.length > 0);
+}
 
 function step(
   state: ThinkingLineState,

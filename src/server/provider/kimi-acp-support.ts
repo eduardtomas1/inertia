@@ -140,7 +140,7 @@ export function kimiStopFailure(stopReason: string): ProviderRunFailure {
   };
 }
 
-export interface KimiRuntimeFailureContext {
+interface KimiRuntimeFailureContext {
   child: ChildProcessWithoutNullStreams;
   processError?: Error;
   wireError?: Error;

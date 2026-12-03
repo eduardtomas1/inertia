@@ -15,7 +15,7 @@ import {
 } from "./conversation-title";
 import type { TurnSettledEvidence } from "./turns/turn-controller-types";
 
-export interface ConversationTitleSources {
+interface ConversationTitleSources {
   claude(input: { conversationId: string; sessionId: string }): Promise<string | undefined>;
   codex(input: {
     conversationId: string;
@@ -37,7 +37,7 @@ export interface ConversationTitleServiceDependencies {
   signal: AbortSignal;
 }
 
-export interface ConversationTitleService {
+interface ConversationTitleService {
   onTurnSettled(turn: AgentTurn, settlement: TurnSettledEvidence): void;
 }
 

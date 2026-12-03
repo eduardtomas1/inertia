@@ -4,10 +4,10 @@ import type { UpdateEverythingActiveRun } from "../../hooks/useUpdateEverything"
 import type { UpdateEverythingOutcome, UpdateEverythingPhase } from "../../utils/updateEverythingRun";
 import { updatePercent } from "./appUpdatePresentation";
 
-export type UpdateStripTone = "loading" | "success" | "warning" | "error";
-export type UpdateStripIcon = "download" | "loading" | "restart" | "done" | "alert";
+type UpdateStripTone = "loading" | "success" | "warning" | "error";
+type UpdateStripIcon = "download" | "loading" | "restart" | "done" | "alert";
 
-export interface UpdateStripItem {
+interface UpdateStripItem {
   id: string;
   label: string;
   status: string;

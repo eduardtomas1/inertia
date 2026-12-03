@@ -37,12 +37,12 @@ const FILE_MODE = 0o600;
 const DIRECTORY_MODE = 0o700;
 const QUARANTINE_DIRECTORY = ".detached-chat-draft-recovery";
 
-export interface DetachedChatDraftStoreSnapshot {
+interface DetachedChatDraftStoreSnapshot {
   version: 1;
   drafts: PendingDetachedChatDraft[];
 }
 
-export type DetachedChatDraftStoreDiagnosticReason =
+type DetachedChatDraftStoreDiagnosticReason =
   | "changed"
   | "invalid-json"
   | "invalid-schema"
@@ -58,11 +58,11 @@ export interface DetachedChatDraftStoreDiagnostic {
   evidencePreserved: boolean;
 }
 
-export interface DetachedChatDraftStoreOptions {
+interface DetachedChatDraftStoreOptions {
   onDiagnostic?: (diagnostic: DetachedChatDraftStoreDiagnostic) => void;
 }
 
-export interface DetachedChatDraftRecoveryPaths {
+interface DetachedChatDraftRecoveryPaths {
   directory: string;
   lastKnownGoodPath: string;
   target: string;

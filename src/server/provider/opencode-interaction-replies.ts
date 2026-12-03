@@ -2,7 +2,7 @@ import type { OpencodeClient } from "@opencode-ai/sdk/v2";
 
 import { withOpenCodeRequestDeadline } from "./opencode-owned-server";
 
-export interface OpenCodeReplyTarget {
+interface OpenCodeReplyTarget {
   protocol: "legacy" | "v2";
   sessionId: string;
   nativeId: string;

@@ -35,7 +35,18 @@ import {
   createSourceControlCommandHandler,
   type SourceControlCommandDependencies,
 } from "../../src/server/runtime/commands/source-control-commands";
-import { captureGitCommitReview } from "../../src/server/git/commit-review";
+import { prepareGitCommitReview } from "../../src/server/git/commit-review";
+
+async function captureGitCommitReview(
+  ...args: Parameters<typeof prepareGitCommitReview>
+) {
+  const prepared = await prepareGitCommitReview(...args);
+  try {
+    return prepared.capture;
+  } finally {
+    await prepared.selection.dispose().catch(() => undefined);
+  }
+}
 import { SecureFileAuthorityRegistry } from "../../src/server/runtime/secure-file-authorities";
 import type { RuntimeSecureFileBroker } from "../../src/server/secure-files";
 import { repositoryMetadataMarkerIdentity } from "../../src/server/git/paths";

@@ -21,11 +21,11 @@ const ProjectActionMenuItems = lazy(async () => ({
   default: (await loadHeaderActionMenus()).ProjectActionMenuItems,
 }));
 
-export function preferredActionStorageKey(projectId: string): string {
+function preferredActionStorageKey(projectId: string): string {
   return `inertia:header:preferred-action:${encodeURIComponent(projectId)}:v1`;
 }
 
-export function primaryProjectAction(
+function primaryProjectAction(
   actions: readonly ProjectAction[],
   preferredActionId: string | null,
 ): ProjectAction | null {

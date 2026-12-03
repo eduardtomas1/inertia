@@ -29,7 +29,7 @@ const MAX_ERROR_CHARS = 300;
 const DEFAULT_ERROR_MESSAGE = "The scheduled task request could not be completed.";
 const ANSI_ESCAPE_SEQUENCE = /\u001b\[[0-9;?]*[ -/]*[@-~]/gu;
 
-export type PrivateConnectRuntimeScheduledTaskCommand = Extract<
+type PrivateConnectRuntimeScheduledTaskCommand = Extract<
   PrivateConnectRuntimeRequest,
   {
     type:
@@ -66,7 +66,7 @@ export interface PrivateConnectScheduledTaskGatewayContext {
   ): PrivateConnectRuntimeResponse | null;
 }
 
-export function isPrivateConnectRuntimeScheduledTaskCommand(
+function isPrivateConnectRuntimeScheduledTaskCommand(
   type: PrivateConnectRuntimeRequest["type"],
 ): type is PrivateConnectRuntimeScheduledTaskCommand["type"] {
   return type === "scheduled-tasks.list"

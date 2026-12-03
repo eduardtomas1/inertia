@@ -4,11 +4,11 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 
-export const DETACHED_RUNTIME_CAPABILITY_VERSION = 1 as const;
+const DETACHED_RUNTIME_CAPABILITY_VERSION = 1 as const;
 export const DETACHED_RUNTIME_WEBSOCKET_PATH = "/runtime-detached";
-export const DEFAULT_DETACHED_RUNTIME_CAPABILITY_TTL_MS = 15_000;
+const DEFAULT_DETACHED_RUNTIME_CAPABILITY_TTL_MS = 15_000;
 export const MAX_DETACHED_RUNTIME_CAPABILITY_TTL_MS = 60_000;
-export const DEFAULT_DETACHED_RUNTIME_NONCE_CAPACITY = 1_024;
+const DEFAULT_DETACHED_RUNTIME_NONCE_CAPACITY = 1_024;
 
 const CAPABILITY_VERSION = String(DETACHED_RUNTIME_CAPABILITY_VERSION);
 const MAX_REQUEST_URL_CHARACTERS = 8_192;
@@ -46,7 +46,7 @@ const RUNTIME_RESUME_QUERY_KEYS = new Set([
   "conversationOwner",
 ]);
 
-export interface DetachedRuntimeAuthority {
+interface DetachedRuntimeAuthority {
   role: "detached-chat";
   version: typeof DETACHED_RUNTIME_CAPABILITY_VERSION;
   conversationId: string;
@@ -55,20 +55,20 @@ export interface DetachedRuntimeAuthority {
   nonce: string;
 }
 
-export interface MintDetachedRuntimeWebSocketUrlInput {
+interface MintDetachedRuntimeWebSocketUrlInput {
   /** The unmodified bearer URL returned by the current runtime generation. */
   websocketUrl: string;
   conversationId: string;
   clientId: string;
 }
 
-export interface MintDetachedRuntimeWebSocketUrlOptions {
+interface MintDetachedRuntimeWebSocketUrlOptions {
   now?: () => number;
   randomBytes?: (size: number) => Uint8Array;
   ttlMs?: number;
 }
 
-export type DetachedRuntimeCapabilityVerification =
+type DetachedRuntimeCapabilityVerification =
   | {
       kind: "accepted";
       authority: DetachedRuntimeAuthority;
@@ -84,7 +84,7 @@ export type DetachedRuntimeCapabilityVerification =
       reason: "invalid" | "expired" | "replayed" | "capacity";
     };
 
-export interface DetachedRuntimeCapabilityRegistryOptions {
+interface DetachedRuntimeCapabilityRegistryOptions {
   /** Exact pathname of the base runtime bearer URL. */
   websocketPath: string;
   /** The unmodified base runtime bearer URL used by the minting caller. */

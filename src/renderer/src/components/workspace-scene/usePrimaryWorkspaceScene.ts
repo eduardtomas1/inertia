@@ -7,7 +7,7 @@ import type { PreviewWorkspaceRun } from "../../hooks/useActivityActions";
 import { usePaneDelegatedAgents, type PaneDelegatedAgentsInput } from "../../hooks/usePaneDelegatedAgents";
 import { useReopenClosedPanelTab } from "../../hooks/useReopenClosedPanelTab";
 
-export interface PrimaryWorkspaceSceneInput {
+interface PrimaryWorkspaceSceneInput {
   scene: WorkspaceSceneProps;
   snapshot: AppSnapshot | null;
   conversation: Conversation | null;

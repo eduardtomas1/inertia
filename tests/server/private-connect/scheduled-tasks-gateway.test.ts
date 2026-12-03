@@ -25,9 +25,9 @@ import {
 } from "../../../src/shared/private-connect/runtime-contract";
 import {
   privateConnectRuntimeGrantAllowsConversation,
-  privateConnectRuntimeGrantsFromProjectIds,
   type PrivateConnectRuntimeGrant,
 } from "../../../src/shared/private-connect/runtime-grants";
+import { privateConnectRuntimeGrantsFromProjectIds } from "../../support/private-connect-grants";
 import type { ScheduledTask } from "../../../src/shared/scheduled-tasks";
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";

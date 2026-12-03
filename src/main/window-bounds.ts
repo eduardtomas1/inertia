@@ -4,14 +4,14 @@ export interface WindowBoundsDisplay {
   workArea: Rectangle;
 }
 
-export interface RestoredWindowBounds {
+interface RestoredWindowBounds {
   x?: number;
   y?: number;
   width: number;
   height: number;
 }
 
-export interface WindowBoundsLimits {
+interface WindowBoundsLimits {
   minimum: Readonly<Pick<Rectangle, "width" | "height">>;
   maximum: Readonly<Pick<Rectangle, "width" | "height">>;
 }

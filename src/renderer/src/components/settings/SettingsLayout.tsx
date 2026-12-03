@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import clsx from "clsx";
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import type { SettingNotice } from "./useSettingAction";
 import "./settings.css";
@@ -29,7 +29,6 @@ export function SettingsGroup({
   headingId: requestedHeadingId,
   settingId,
   description,
-  icon: Icon,
   notice,
   titleHidden = false,
   className,
@@ -40,7 +39,6 @@ export function SettingsGroup({
   headingId?: string;
   settingId?: string;
   description?: ReactNode;
-  icon?: LucideIcon;
   notice?: SettingNotice | null;
   className?: string;
   children: ReactNode;
@@ -50,7 +48,6 @@ export function SettingsGroup({
   return (
     <section className={clsx("settings-card", className)} aria-labelledby={headingId} data-setting-id={settingId}>
       <div className="settings-card-heading">
-        {Icon && <div><Icon size={16} aria-hidden="true" /></div>}
         <span>
           {notice === undefined
             ? <h3 id={headingId} className={clsx(titleHidden && "visually-hidden")}>{title}</h3>
@@ -84,13 +81,11 @@ export function SettingCopy({
   title,
   titleId,
   description,
-  descriptionId,
   notice,
 }: {
   title: ReactNode;
   titleId?: string;
   description?: ReactNode;
-  descriptionId?: string;
   notice?: SettingNotice | null;
 }): React.JSX.Element {
   return (
@@ -99,7 +94,7 @@ export function SettingCopy({
         <strong id={titleId}>{title}</strong>
         {notice !== undefined && <SettingStatus notice={notice} />}
       </span>
-      {description && <small id={descriptionId}>{description}</small>}
+      {description && <small>{description}</small>}
     </span>
   );
 }
@@ -176,18 +171,16 @@ export function SettingNoteStatus({
 
 export function SettingDisclosure({
   summary,
-  defaultOpen,
   className,
   children,
 }: {
   summary: ReactNode;
-  defaultOpen?: boolean;
   className?: string;
   children: ReactNode;
 }): React.JSX.Element {
   const contentId = useId();
   return (
-    <details className={clsx("setting-disclosure", className)} open={defaultOpen || undefined}>
+    <details className={clsx("setting-disclosure", className)}>
       <summary aria-controls={contentId}>
         <ChevronDown size={14} aria-hidden="true" className="setting-disclosure-chevron" />
         {summary}

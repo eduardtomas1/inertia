@@ -53,11 +53,6 @@ import { ConversationAttachmentStoreTerminationTracker } from
 import { attachmentUsage, ConversationAttachmentStorageFullError, ConversationAttachmentDiskFullError, conversationAttachmentEvictions,
   type ConversationAttachmentEvictionOrder, type ConversationAttachmentUsage } from "./conversation-attachment-store-capacity.js";
 
-export type {
-  ConversationAttachmentStoreOperationRunner,
-} from "./conversation-attachment-store-child.js";
-export type { ConversationAttachmentReconcileOptions };
-
 const STORE_DIRECTORY = "conversation-attachments";
 const MAX_PERSISTED_RECORDS = MAX_RETAINED_ATTACHMENTS;
 const MAX_PERSISTED_BYTES = 64 * ATTACHMENT_STORAGE_GIB_BYTES;
@@ -86,14 +81,14 @@ export interface ConversationAttachmentPreview {
   readonly source?: import("./read-attachment.js").AttachmentFileSource;
 }
 
-export interface ConversationAttachmentValidationResult {
+interface ConversationAttachmentValidationResult {
   readonly displayName: string;
   readonly mimeType: ChatAttachmentMimeType;
   readonly size: number;
   readonly digest: string;
 }
 
-export type ConversationAttachmentValidator = (value: {
+type ConversationAttachmentValidator = (value: {
   readonly name: string;
   readonly mimeType: ChatAttachmentMimeType;
   readonly data: Uint8Array;

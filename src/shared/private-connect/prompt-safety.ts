@@ -2,19 +2,19 @@ import type { HarnessId } from "../model-routing";
 import { watcherAccessLabel } from "../access-labels";
 import type { AccessMode, InteractionMode } from "../contracts/app";
 
-export type PrivateConnectNetworkPolicy =
+type PrivateConnectNetworkPolicy =
   | "disabled"
   | "local-approval"
   | "provider-controlled"
   | "unrestricted";
 
-export type PrivateConnectFilesystemPolicy =
+type PrivateConnectFilesystemPolicy =
   | "read-only-sandbox"
   | "local-approval"
   | "provider-controlled"
   | "unrestricted";
 
-export type PrivateConnectPermissionModel =
+type PrivateConnectPermissionModel =
   | "inertia-enforced"
   | "provider-reported"
   | "provider-controlled";

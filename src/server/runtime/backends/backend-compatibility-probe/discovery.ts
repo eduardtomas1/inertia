@@ -23,8 +23,8 @@ import {
   validateBackendEndpointNetworkPolicy,
 } from "./http";
 
-export const DEFAULT_DISCOVERY_TIMEOUT_MS = 15_000;
-export const MAX_DISCOVERY_RESPONSE_BYTES = 4 * 1024 * 1024;
+const DEFAULT_DISCOVERY_TIMEOUT_MS = 15_000;
+const MAX_DISCOVERY_RESPONSE_BYTES = 4 * 1024 * 1024;
 const LABEL_CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/gu;
 const ID_CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 const LABEL_INVISIBLE_CHARACTERS = /[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/gu;
@@ -39,7 +39,7 @@ export interface BackendModelDiscoveryRequest {
   allowPrivateNetwork: boolean;
 }
 
-export type BackendModelDiscoveryDependencies = Pick<
+type BackendModelDiscoveryDependencies = Pick<
   BackendCompatibilityProbeDependencies,
   "resolveCredential" | "resolveAddresses" | "timeoutMs" | "maxResponseBytes"
 >;

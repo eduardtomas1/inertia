@@ -28,9 +28,9 @@ interface CustomAgentRow {
   updated_at: string;
 }
 
-export type CustomAgentHandleConflict = "reject" | "rename";
+type CustomAgentHandleConflict = "reject" | "rename";
 
-export type CustomAgentRepositoryErrorCode =
+type CustomAgentRepositoryErrorCode =
   | "invalid"
   | "missing"
   | "stale"
@@ -128,13 +128,6 @@ export class CustomAgentRepository {
     const row = this.database.prepare(
       `SELECT ${AGENT_COLUMNS} FROM custom_agents WHERE id = ?`,
     ).get(agentId) as CustomAgentRow | undefined;
-    return row ? agentFromRow(row) : null;
-  }
-
-  getByHandle(handle: string): CustomAgent | null {
-    const row = this.database.prepare(
-      `SELECT ${AGENT_COLUMNS} FROM custom_agents WHERE handle = ?`,
-    ).get(handle) as CustomAgentRow | undefined;
     return row ? agentFromRow(row) : null;
   }
 

@@ -1,6 +1,6 @@
 import type { SnapshotRect } from "../shared/snapshots.js";
 
-export interface SnapshotImageScale { x: number; y: number }
+interface SnapshotImageScale { x: number; y: number }
 
 export function snapshotImageScale(
   frame: SnapshotRect, image: { width: number; height: number }, pixelTolerance = Infinity,

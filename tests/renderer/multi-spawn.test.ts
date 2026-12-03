@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { MULTI_SPAWN_PENDING_LAUNCH_STORAGE_KEY } from "../../src/renderer/src/utils/duoPendingLaunch";
 import {
   clearPendingMultiSpawnLaunchId,
   initialMultiSpawnDraft,
   judgeDefaultSelection,
   multiSpawnConversationPayload,
   multiSpawnDraftIssue,
-  MULTI_SPAWN_PENDING_LAUNCH_STORAGE_KEY,
   MULTI_SPAWN_PRESET_STORAGE_KEY,
   projectsShareLocalCheckout,
   readMultiSpawnPreset,

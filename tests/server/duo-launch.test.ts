@@ -18,32 +18,26 @@ import {
   providerNativeModelSelection,
 } from "../../src/shared/model-routing";
 import { RuntimeStore } from "../../src/server/database";
+import { createWorktreeWithOwnershipReceipt, GitError, inspectOwnedWorktreeCleanupState, type GitRepositoryStatus, type OwnedWorktreeCreationHooks } from "../../src/server/git";
+import { durableWorktreeDirectoryIdentity } from "../../src/server/git/worktrees";
+
 import {
-  createWorktree,
-  createWorktreeWithOwnershipReceipt,
-  durableWorktreeDirectoryIdentity,
-  GitError,
-  inspectOwnedWorktreeCleanupState,
-  inspectRegisteredWorktreeOwnership,
-  type GitRepositoryStatus,
-  type OwnedWorktreeCreationHooks,
-} from "../../src/server/git";
+  createTestWorktree as createWorktree,
+  inspectTestWorktreeOwnership as inspectRegisteredWorktreeOwnership,
+} from "./helpers/worktree-test-helpers";
 import {
   providerRunTerminal,
   type ProviderRunCallbacks,
   type ProviderRunInput,
   type ProviderRunResult,
 } from "../../src/server/provider/contracts";
-import {
-  DuoLaunchCoordinator,
-  reconcileInterruptedDuoLaunches,
-  type DuoWorktreeOperations,
-} from "../../src/server/runtime/duo/duo-launch-coordinator";
-import {
-  TurnController,
-  type TurnControllerHooks,
-  type TurnProviderRuntime,
-} from "../../src/server/runtime/turns/turn-controller";
+import { DuoLaunchCoordinator, reconcileInterruptedDuoLaunches } from "../../src/server/runtime/duo/duo-launch-coordinator";
+import type { DuoWorktreeOperations } from "../../src/server/runtime/duo/duo-worktree-recovery";
+import { TurnController } from "../../src/server/runtime/turns/turn-controller";
+import type {
+  TurnControllerHooks,
+  TurnProviderRuntime,
+} from "../../src/server/runtime/turns/turn-controller-types";
 import { recoverInterruptedTurns } from "../../src/server/runtime/turns/turn-recovery";
 import { resolveNativeModelRoute } from "./model-route-fixture";
 import { createMockLinkedCheckout } from "../support/mock-linked-checkout";
@@ -322,7 +316,7 @@ function adoptConversations(
     alias: "GPT Test",
     reasoningEffort: "high",
   });
-  return runtime.store.createPairedConversations(launchId, [
+  return runtime.store.createDuoConversations(launchId, [
     {
       projectId: projectIds[0],
       title: "Duo left",
@@ -347,7 +341,7 @@ function adoptConversations(
         activate: false,
       },
     },
-  ]);
+  ], null).sides;
 }
 
 function preparePair(
@@ -2153,7 +2147,8 @@ describe("atomic Duo launch persistence", () => {
         },
       );
       const created = runtime.store.pairedLaunch(launchId).plans[0];
-      runtime.store.beginPairedLaunchWorktreeRemoval(launchId, 0);
+      const legacyDb = new Database(runtime.databasePath);
+      try { legacyDb.prepare("UPDATE paired_launch_sides SET worktree_removal_started = 1 WHERE launch_id = ? AND ordinal = ?").run(launchId, 0); } finally { legacyDb.close(); }
       await execFileAsync("git", [
         "-C",
         runtime.workspace,
@@ -2274,7 +2269,8 @@ describe("atomic Duo launch persistence", () => {
         },
       );
       const created = runtime.store.pairedLaunch(launchId).plans[0];
-      runtime.store.beginPairedLaunchWorktreeRemoval(launchId, 0);
+      const legacyDb = new Database(runtime.databasePath);
+      try { legacyDb.prepare("UPDATE paired_launch_sides SET worktree_removal_started = 1 WHERE launch_id = ? AND ordinal = ?").run(launchId, 0); } finally { legacyDb.close(); }
       await execFileAsync("git", [
         "-C",
         runtime.workspace,

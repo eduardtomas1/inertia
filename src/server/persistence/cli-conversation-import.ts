@@ -22,7 +22,7 @@ export interface CliConversationImportInput {
   continuationIdentity: ContinuationIdentity;
 }
 
-export function importedCliConversation(database: Database.Database, providerId: CliProvider, sessionId: string): string | null {
+function importedCliConversation(database: Database.Database, providerId: CliProvider, sessionId: string): string | null {
   const imported = database.prepare("SELECT conversation_id FROM cli_conversation_imports WHERE provider_id = ? AND session_id = ?")
     .get(providerId, sessionId) as { conversation_id: string } | undefined;
   if (imported) return imported.conversation_id;

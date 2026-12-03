@@ -28,20 +28,13 @@ import {
   type CheckpointRepositoryOptions,
 } from "./checkpoint-refs";
 export {
-  checkpointConversationIdFromRef,
   CheckpointError,
   deleteCheckpointRefs,
   deleteCheckpoints,
   deleteCheckpointsForConversations,
-  INERTIA_CHECKPOINT_REF_PREFIX,
   isValidCheckpointRef,
-  listCheckpointRefs,
   resolveCheckpointCommonGitDir,
-  resolveCheckpointRepository,
-  type CheckpointOperationOptions,
-  type CheckpointRepositoryOptions,
   type DeleteCheckpointRefsOptions,
-  type ListCheckpointRefsOptions,
 } from "./checkpoint-refs";
 
 type RunResult = { stdout: Buffer; stderr: Buffer };

@@ -1,7 +1,7 @@
 const REVEAL_EVENT = "inertia:background-task-reveal";
 const REVEAL_TTL_MS = 10_000;
 
-export const BACKGROUND_TASK_ORIGIN_ATTRIBUTE = "data-background-task-origin";
+const BACKGROUND_TASK_ORIGIN_ATTRIBUTE = "data-background-task-origin";
 
 export interface BackgroundTaskReveal {
   conversationId: string;

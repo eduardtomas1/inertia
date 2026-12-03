@@ -10,7 +10,7 @@ import {
 import { requestBase } from "./common";
 import { conversationCreatePayloadSchema } from "./conversation-create";
 
-export const todoStartConversationSchema = conversationCreatePayloadSchema.omit({
+const todoStartConversationSchema = conversationCreatePayloadSchema.omit({
   title: true,
   draftConversationId: true,
   activate: true,

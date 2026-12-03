@@ -1,7 +1,6 @@
 import type { SubagentTrace } from "@shared/contracts";
 import { subagentReportedElapsedMs } from "../../utils/subagentDisclosure";
 import { formatElapsed } from "../../utils/response-timeline/timing";
-import { agentRequestProviderName } from "../../utils/agentInput";
 
 const BAR_STATUS_LABELS: Record<SubagentTrace["status"], string> = {
   queued: "Working",
@@ -16,7 +15,7 @@ const BAR_STATUS_LABELS: Record<SubagentTrace["status"], string> = {
   unknown: "Idle",
 };
 
-export function nativeAgentBarLabel(trace: Pick<SubagentTrace, "status" | "isLive">): string {
+function nativeAgentBarLabel(trace: Pick<SubagentTrace, "status" | "isLive">): string {
   if (trace.isLive && trace.status === "unknown") return "Working";
   return BAR_STATUS_LABELS[trace.status];
 }
@@ -39,10 +38,6 @@ export function nativeAgentEffortLabel(trace: Pick<SubagentTrace, "effort"> | nu
   const effort = trace?.effort;
   if (!effort) return null;
   return effort === "xhigh" ? "Extra high" : `${effort.charAt(0).toUpperCase()}${effort.slice(1)}`;
-}
-
-export function nativeAgentProviderName(trace: Pick<SubagentTrace, "providerId">): string {
-  return agentRequestProviderName(trace.providerId);
 }
 
 export function nativeAgentAnnouncement(trace: SubagentTrace | null): string {

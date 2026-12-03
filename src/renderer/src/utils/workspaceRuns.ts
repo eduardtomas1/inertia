@@ -13,7 +13,7 @@ export interface WorkspaceRunsModel {
   onDismissRun: (run: EnvironmentRunItem) => void;
 }
 
-export function workspaceRunIsLive(run: Pick<EnvironmentRunItem, "status">): boolean {
+function workspaceRunIsLive(run: Pick<EnvironmentRunItem, "status">): boolean {
   return run.status === "running" || run.status === "waiting";
 }
 

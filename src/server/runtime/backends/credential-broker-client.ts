@@ -15,7 +15,7 @@ import {
 const DEFAULT_CREDENTIAL_REQUEST_TIMEOUT_MS = 10_000;
 const MAX_CREDENTIAL_REQUEST_TIMEOUT_MS = 30_000;
 
-export type RuntimeCredentialBrokerErrorCode =
+type RuntimeCredentialBrokerErrorCode =
   | "invalid-reference"
   | "unavailable"
   | "cancelled"
@@ -41,7 +41,7 @@ interface PendingCredentialRequest {
   reject: (error: Error) => void;
 }
 
-export interface RuntimeCredentialBrokerClientOptions {
+interface RuntimeCredentialBrokerClientOptions {
   post: (event: RuntimeWorkerEvent) => void;
   timeoutMs?: number;
 }

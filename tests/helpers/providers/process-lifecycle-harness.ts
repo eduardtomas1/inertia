@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
 
 import {
   createOwnedProcessTreeTermination,
@@ -19,7 +20,7 @@ import {
   type ProviderRunInput,
   type ProviderRunResult,
 } from "../../../src/server/provider/contracts";
-import { CappedProviderBuffer, ProviderNdjsonDecoder } from "../../../src/server/provider/io";
+import { CappedProviderBuffer } from "../../../src/server/provider/io";
 import { providerProcessInvocation } from "../../../src/server/provider/process";
 import {
   runtimeOwnedProcessInvocation,
@@ -190,7 +191,65 @@ function startCliRun(
     resultText.append(text);
     emitter.text(text);
   };
-  const decoder = new ProviderNdjsonDecoder(
+  const createTestNdjsonDecoder = (
+    maxLineBytes: number,
+    onLine: (line: string) => void,
+    onOverflow: () => void,
+  ) => {
+    const utf8 = new StringDecoder("utf8");
+    let buffer = "";
+    let bufferBytes = 0;
+    let discarding = false;
+    const consume = (text: string): void => {
+      let offset = 0;
+      while (offset < text.length) {
+        const newline = text.indexOf("\n", offset);
+        if (newline === -1) {
+          const remainder = text.slice(offset);
+          if (discarding) return;
+          const bytes = Buffer.byteLength(remainder, "utf8");
+          if (bufferBytes + bytes > maxLineBytes) {
+            buffer = "";
+            bufferBytes = 0;
+            discarding = true;
+            onOverflow();
+          } else {
+            buffer += remainder;
+            bufferBytes += bytes;
+          }
+          return;
+        }
+        const segment = text.slice(offset, newline);
+        offset = newline + 1;
+        if (discarding) {
+          discarding = false;
+          bufferBytes = 0;
+          continue;
+        }
+        const bytes = Buffer.byteLength(segment, "utf8");
+        if (bufferBytes + bytes > maxLineBytes) {
+          buffer = "";
+          bufferBytes = 0;
+          onOverflow();
+          continue;
+        }
+        const line = `${buffer}${segment}`.trimEnd();
+        buffer = "";
+        bufferBytes = 0;
+        if (line) onLine(line);
+      }
+    };
+    return {
+      push: (chunk: Buffer) => consume(utf8.write(chunk)),
+      end: () => {
+        consume(utf8.end());
+        if (!discarding && buffer.trim()) onLine(buffer.trimEnd());
+        buffer = "";
+        bufferBytes = 0;
+      },
+    };
+  };
+  const decoder = createTestNdjsonDecoder(
     MAX_NDJSON_LINE_BYTES,
     (line) => {
       const event: unknown = JSON.parse(line);

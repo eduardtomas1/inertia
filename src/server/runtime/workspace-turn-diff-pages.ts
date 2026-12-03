@@ -10,7 +10,7 @@ import {
 } from "./workspace-host-tool-text";
 
 /** Diff text one `inertia_turn_diff` result carries, before JSON encoding. */
-export const MAX_TURN_DIFF_PAGE_BYTES = 24 * 1024;
+const MAX_TURN_DIFF_PAGE_BYTES = 24 * 1024;
 /** Whole encoded result, under the 32 KiB host-tool result cap. */
 export const MAX_WORKSPACE_RESULT_BYTES = 31 * 1024;
 const MAX_FILES_PER_PAGE = 100;
@@ -28,7 +28,7 @@ interface DiffSection {
   text: string;
 }
 
-export interface TurnDiffPageInput {
+interface TurnDiffPageInput {
   turnId: string;
   state: "live" | "settled";
   files: readonly TurnGitArtifactFile[];
@@ -41,7 +41,7 @@ export interface TurnDiffPageInput {
   scope: WorkspaceTextScope;
 }
 
-export interface TurnDiffPageFile {
+interface TurnDiffPageFile {
   path: string;
   previousPath: string | null;
   status: string;
@@ -58,7 +58,7 @@ export interface TurnDiffPageFile {
  * calls, so the cursor names the list it paged (`d`) and the last file it
  * returned (`p`), both as digests, besides that file's position (`i`).
  */
-export interface TurnDiffCursor {
+interface TurnDiffCursor {
   turnId: string;
   listDigest: string;
   lastPathDigest: string;
@@ -70,7 +70,7 @@ function digest(value: string): string {
 }
 
 /** Digest of the file list's paths in order; insertion counts do not move a page. */
-export function turnDiffListDigest(files: readonly TurnGitArtifactFile[]): string {
+function turnDiffListDigest(files: readonly TurnGitArtifactFile[]): string {
   return digest(JSON.stringify(files.map(({ path, previousPath }) => [path, previousPath])));
 }
 

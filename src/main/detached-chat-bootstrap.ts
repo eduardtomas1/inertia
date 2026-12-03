@@ -14,7 +14,7 @@ import { registerEditContextMenu } from "./edit-context-menu.js";
 import type { ResolvedWindowTheme } from "./window-appearance.js";
 import type { MainWindowTargetHandlers } from "./main-window-targets.js";
 
-export interface DetachedChatBootstrapOptions extends MainWindowTargetHandlers {
+interface DetachedChatBootstrapOptions extends MainWindowTargetHandlers {
   mainWindow(): BrowserWindow | null;
   rendererUrl: string;
   userDataDirectory: string;

@@ -171,7 +171,7 @@ export function parseNumstat(
   return result;
 }
 
-export interface GitStatusOptions {
+interface GitStatusOptions {
   deadlineAt?: number;
   signal?: AbortSignal;
   /** Pre-verified canonical repository root to avoid a redundant rev-parse spawn. */
@@ -341,7 +341,7 @@ export async function inspectRepositoryStatusAndHead(
   return { status, hasCurrentHead };
 }
 
-export interface GitChangeCounts {
+interface GitChangeCounts {
   filesChanged: number;
   insertions: number;
   deletions: number;

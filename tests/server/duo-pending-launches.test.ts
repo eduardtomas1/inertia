@@ -116,10 +116,10 @@ describe("pending Duo launch discovery", () => {
         [fixture.projectId, fixture.projectId],
         "2026-08-02T10:00:00.000Z",
       );
-      const conversations = fixture.store.createPairedConversations(launchId, [
+      const conversations = fixture.store.createDuoConversations(launchId, [
         { projectId: fixture.projectId, title: "Left", options: { id: conversationIds[0], activate: false } },
         { projectId: fixture.projectId, title: "Right", options: { id: conversationIds[1], activate: false } },
-      ]);
+      ], null).sides;
       fixture.store.failPairedLaunch(
         launchId,
         "interrupted",

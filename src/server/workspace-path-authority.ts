@@ -27,7 +27,7 @@ interface RepositoryDirectoryReceipt {
   commonDirectoryIdentity: WorktreeFilesystemIdentity;
 }
 
-export interface WorkspacePathReceipt {
+interface WorkspacePathReceipt {
   version: 1;
   canonicalPath: string;
   directoryIdentity: WorktreeFilesystemIdentity;

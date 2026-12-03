@@ -149,12 +149,3 @@ export function splitStreamingMarkdown(
 export function streamingMarkdownTail(split: StreamingMarkdownSplit): string {
   return split.content.slice(split.settledEnd);
 }
-
-export function markdownReferenceDefinitions(blocks: readonly string[]): string {
-  let result = "";
-  for (const block of blocks) {
-    const definitions = blockReferenceDefinitions(block);
-    if (definitions) result = result ? `${result}\n${definitions}` : definitions;
-  }
-  return result;
-}

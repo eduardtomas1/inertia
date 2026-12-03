@@ -66,7 +66,7 @@ function nonNegativeNumber(value: unknown): boolean {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-export function costValue(value: unknown): boolean {
+function costValue(value: unknown): boolean {
   if (!record(value)) return false;
   if (!((value.value === null || nonNegativeNumber(value.value))
     && integerField(value, "measuredRequests")

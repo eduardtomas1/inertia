@@ -25,7 +25,7 @@ import {
 } from "./addProviderMenuModel";
 import "./AddProviderMenu.css";
 
-export interface AddProviderMenuProps {
+interface AddProviderMenuProps {
   providers: readonly ProviderInfo[];
   providerIdentityLabels: AppSettings["providerIdentityLabels"];
   codexBinaryPath: string;

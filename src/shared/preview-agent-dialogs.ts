@@ -3,7 +3,7 @@ export const PREVIEW_AGENT_DIALOG_ANSWER_EVENT = "__inertia_agent_dialog_answer_
 export const MAX_PREVIEW_AGENT_DIALOG_MESSAGE_CHARS = 1_024;
 export const MAX_PREVIEW_AGENT_DIALOGS = 20;
 
-export type PreviewAgentDialogKind = "alert" | "beforeunload" | "confirm" | "prompt";
+type PreviewAgentDialogKind = "alert" | "beforeunload" | "confirm" | "prompt";
 export type PreviewAgentDialogAnswer = "accept" | "dismiss";
 
 export interface PreviewAgentDialog {

@@ -21,11 +21,11 @@ export function isValidClaudeTurnBudgetUsd(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0
     && value <= MAX_CLAUDE_TURN_BUDGET_USD && /^\d+(?:\.\d{1,2})?$/u.test(String(value));
 }
-export const projectIconSchema = z.discriminatedUnion("kind", [
+const projectIconSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("symbol"), name: z.enum(PROJECT_ICON_NAMES) }),
   z.strictObject({ kind: z.literal("image"), data: z.string().max(MAX_PROJECT_ICON_DATA_LENGTH).regex(/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/u).refine(boundedPng, "Use a normalized small PNG icon.") }),
 ]);
-export const projectColorSchema = z.discriminatedUnion("kind", [
+const projectColorSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("palette"), name: z.enum(PROJECT_COLOR_NAMES) }),
   z.strictObject({ kind: z.literal("custom"), value: z.string().regex(/^#[0-9a-fA-F]{6}$/u).transform((value) => value.toLowerCase()) }),
 ]);

@@ -22,7 +22,7 @@ export interface DetachedChatWindowFactoryInput {
   bounds: Readonly<DetachedChatWindowBounds>;
 }
 
-export interface DetachedChatWindowManagerOptions {
+interface DetachedChatWindowManagerOptions {
   /** Creates a hidden, hardened BrowserWindow. No renderer URL is accepted. */
   createWindow(input: DetachedChatWindowFactoryInput): BrowserWindow;
   /** Loads the one fixed application renderer selected by the main process. */
@@ -50,7 +50,7 @@ interface DetachedChatWindowRecord {
   resolveClosingSettled: (() => void) | null;
 }
 
-export interface DetachedChatWindowOpenOptions {
+interface DetachedChatWindowOpenOptions {
   onBeforeCreate?: () => void;
 }
 
@@ -187,11 +187,6 @@ export class DetachedChatWindowManager {
       && !record.window.isDestroyed()
       && record.window.isFocused(),
     );
-  }
-
-  hasOpenWindow(conversationId: string): boolean {
-    const record = this.#byConversation.get(conversationId);
-    return Boolean(record && !record.closing && !record.window.isDestroyed());
   }
 
   windowForConversation(conversationId: string): BrowserWindow | null {

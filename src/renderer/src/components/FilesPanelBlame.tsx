@@ -27,7 +27,7 @@ interface BlameInputs {
   renderedLines: readonly { lineNumber: number }[];
 }
 
-export interface FilePreviewBlame {
+interface FilePreviewBlame {
   enabled: boolean;
   available: boolean;
   unavailableReason: string | null;

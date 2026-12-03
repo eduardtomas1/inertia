@@ -5,7 +5,7 @@ import clsx from "clsx";
 
 import { navigateMenuItems } from "../../utils/menuKeyboard";
 
-export type TasksMenuDismissReason = "escape" | "selection" | "outside";
+type TasksMenuDismissReason = "escape" | "selection" | "outside";
 
 export interface TasksMenuItem {
   id: string;
@@ -18,7 +18,7 @@ export interface TasksMenuItem {
   onSelect: () => void;
 }
 
-export interface TasksMenuProps {
+interface TasksMenuProps {
   id: string;
   label: string;
   anchor: { x: number; y: number };

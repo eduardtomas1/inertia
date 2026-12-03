@@ -9,7 +9,7 @@ export interface TerminalDockActions {
   toggleTerminal: () => void;
 }
 
-export function terminalDockStorageKey(scope: string): string {
+function terminalDockStorageKey(scope: string): string {
   return `inertia:layout:terminal-dock:${encodeURIComponent(scope)}:v1`;
 }
 

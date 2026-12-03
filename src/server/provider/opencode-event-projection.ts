@@ -11,7 +11,7 @@ const MAX_PART_CHARS = 256 * 1024;
 const MAX_RETAINED_PART_CHARS = 8 * 1024 * 1024;
 const MAX_CANONICAL_TEXT_CHARS = 4 * 1024 * 1024;
 
-export interface OpenCodeMessageUsage {
+interface OpenCodeMessageUsage {
   total: number | null;
   input: number | null;
   cachedRead: number | null;

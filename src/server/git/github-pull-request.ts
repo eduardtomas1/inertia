@@ -20,7 +20,7 @@ export interface GitHubPullRequestDependencies extends RestrictedCliDependencies
   executableCandidates?: typeof executableCandidates;
 }
 
-export interface GitHubPullRequestInput {
+interface GitHubPullRequestInput {
   title: string;
   body: string;
   draft: boolean;

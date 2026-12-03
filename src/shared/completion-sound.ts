@@ -70,7 +70,7 @@ export function completionSoundName(value: string): string {
   return name || "My sound";
 }
 
-export function isCustomCompletionSound(value: unknown): value is CustomCompletionSound {
+function isCustomCompletionSound(value: unknown): value is CustomCompletionSound {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
   return Object.keys(record).sort().join("\0") === "file\0name"
@@ -86,7 +86,7 @@ export function isCompletionSoundLibrary(value: unknown): value is CustomComplet
     && new Set(value.map(({ file }) => file)).size === value.length;
 }
 
-export function isLongRunSeconds(value: unknown): value is number {
+function isLongRunSeconds(value: unknown): value is number {
   return typeof value === "number"
     && Number.isInteger(value)
     && value >= COMPLETION_SOUND_LONG_RUN_MIN_SECONDS

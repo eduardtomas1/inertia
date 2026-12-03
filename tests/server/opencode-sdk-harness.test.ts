@@ -10,12 +10,8 @@ import { terminateProcessTreeAndWait } from "../../src/server/process-lifecycle"
 import type { ProviderSubagentEvent, ProviderUsageEvent } from "../../src/server/provider/contracts";
 import { INERTIA_HOST_MCP_NAME } from "../../src/server/provider/host-tool-mcp-config";
 import { openCodePermissions } from "../../src/server/provider/opencode-host-tools";
-import {
-  createOpenCodeSdkHarness,
-  exactOpenCodeSteerReceipt,
-  openCodeApprovalDisplay,
-  readOpenCodeSdkModels,
-} from "../../src/server/provider/opencode-sdk-harness";
+import { createOpenCodeSdkHarness, exactOpenCodeSteerReceipt, readOpenCodeSdkModels } from "../../src/server/provider/opencode-sdk-harness";
+import { openCodeApprovalDisplay } from "../../src/server/provider/opencode-sdk-support";
 import {
   loopbackPortIsOpen,
   portableFixtureRoot,

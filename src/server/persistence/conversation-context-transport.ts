@@ -18,7 +18,7 @@ import { projectHistoricalCitations } from "../runtime/historical-citations";
 
 export const CONVERSATION_CONTEXT_TRANSPORT_VERSION = 3;
 
-export type ConversationContextTransportVersion = 2 | 3;
+type ConversationContextTransportVersion = 2 | 3;
 
 export type ConversationContextTransport = "prompt" | "tool-result";
 
@@ -30,7 +30,7 @@ export interface ConversationContextDelivery {
   omittedMessageCount: number;
 }
 
-export interface PreparedConversationContext {
+interface PreparedConversationContext {
   packet: ConversationContextPacket;
   blocks: MaterializedConversationContext[];
   requiredBudgetBytes: number;

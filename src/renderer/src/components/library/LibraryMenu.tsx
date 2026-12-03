@@ -37,7 +37,7 @@ export type LibraryMenuEntry =
       onCreate: (name: string) => Promise<string | null>;
     };
 
-export interface LibraryMenuProps {
+interface LibraryMenuProps {
   label: string;
   anchor: LibraryMenuAnchor;
   entries: readonly LibraryMenuEntry[];

@@ -1,6 +1,6 @@
 import type { DuoGitRecoveryAction } from "@shared/contracts";
 
-export type RecoveryCommandShell = "posix" | "powershell";
+type RecoveryCommandShell = "posix" | "powershell";
 
 function quotePosix(value: string): string {
   return `'${value.replaceAll("'", `'"'"'`)}'`;

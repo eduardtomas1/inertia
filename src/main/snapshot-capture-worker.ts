@@ -142,7 +142,7 @@ if (parent) {
 }
 if (parent) parent.once("message", (event) => {
   const directory: unknown = (event.data as { capture?: unknown } | null)?.capture;
-  if (typeof directory !== "string" || !isAbsolute(directory)) { process.exit(1); return; }
+  if (typeof directory !== "string" || !isAbsolute(directory)) return process.exit(1);
   const finish = (result: unknown): void => {
     const timer = setTimeout(() => process.exit(1), 3000);
     parent.once("message", (ack) => { clearTimeout(timer); process.exit(ack.data === "received" ? 0 : 1); });

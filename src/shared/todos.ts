@@ -7,19 +7,19 @@ export const MAX_TODO_TITLE_CHARS = 200;
 export const MAX_TODO_NOTE_CHARS = 2_000;
 export const MAX_TODOS_SERIALIZED_BYTES = 1_024 * 1_024;
 
-export const TODO_PRIORITIES = ["urgent", "high", "medium", "low"] as const;
+const TODO_PRIORITIES = ["urgent", "high", "medium", "low"] as const;
 
 const timestampSchema = z.string().datetime({ offset: true });
 
-export const todoPrioritySchema = z.enum(TODO_PRIORITIES);
+const todoPrioritySchema = z.enum(TODO_PRIORITIES);
 
-export const todoTitleSchema = z.string()
+const todoTitleSchema = z.string()
   .trim()
   .min(1)
   .max(MAX_TODO_TITLE_CHARS)
   .refine((value) => !/[\0\r\n]/u.test(value), "Task titles must stay on one line.");
 
-export const todoNoteSchema = z.string()
+const todoNoteSchema = z.string()
   .max(MAX_TODO_NOTE_CHARS)
   .refine((value) => !value.includes("\0"), "Task notes cannot contain NUL bytes.");
 

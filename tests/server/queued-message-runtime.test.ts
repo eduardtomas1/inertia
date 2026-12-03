@@ -8,7 +8,7 @@ import { ConversationAttachmentStore } from "../../src/node/conversation-attachm
 import type { ChatAttachment, ClientCommand, ServerEvent } from "../../src/shared/contracts";
 import { isItemCovered } from "../../src/server/orchestration-v2/backing-repository";
 import { createQueuedMessageRuntime, QUEUED_DOCUMENTS_WAIT_FOR_TURN_END, UNREAD_FOLLOW_UP_ROUTE_CHANGED } from "../../src/server/runtime/queued-message-runtime";
-import { MAX_QUEUED_USER_AND_AGENT_ITEMS, MAX_QUEUED_WATCHER_NOTES } from "../../src/shared/orchestration-queue";
+import { MAX_QUEUED_USER_AND_AGENT_ITEMS } from "../../src/shared/orchestration-queue";
 import { QUEUED_ROUTE_CHANGED_ERROR } from "../../src/shared/queued-messages";
 import type { TurnInteractionCommandDependencies } from "../../src/server/runtime/commands/turn-interaction-commands";
 import { RuntimeStore } from "../../src/server/database";
@@ -20,7 +20,7 @@ import {
   flushTurnControllerTestPromises, turnControllerTestAttachment, turnControllerTestIdentity, turnControllerTestProviderInfo,
 } from "../support/turn-controller-runtime";
 import { ProviderSteerDeliveryUnknownError } from "../../src/server/provider/contracts";
-import type { TurnControllerHooks } from "../../src/server/runtime/turns/turn-controller";
+import type { TurnControllerHooks } from "../../src/server/runtime/turns/turn-controller-types";
 import { join } from "node:path";
 import {
   continuationIdentityForSelection,
@@ -406,15 +406,12 @@ describe("durable runtime message queue", () => {
     } finally { await f.close(); }
   });
 
-  it("clears deferred steers from the queue projection on promotion and at boot", async () => {
+  it("clears deferred steers from the queue projection at boot", async () => {
     const f = await fixture();
     try {
-      const [promoted, stale, runId] = [randomUUID(), randomUUID(), randomUUID()];
-      for (const [id, steerWhenReadyRunId] of [[promoted, runId], [stale, randomUUID()]] as const) {
-        f.store.orchestration.queue.enqueue({ conversationId: f.conversationId, itemId: id, content: "Steer when ready", steerWhenReadyRunId });
-      }
-      await f.queue.promoteDeferredSteers(f.conversationId, runId, randomUUID());
-      expect([steerWhenReady(f, promoted), steerWhenReady(f, stale).listed]).toEqual([{ projected: undefined, listed: null }, expect.any(String)]);
+      const stale = randomUUID();
+      f.store.orchestration.queue.enqueue({ conversationId: f.conversationId, itemId: stale, content: "Steer when ready", steerWhenReadyRunId: randomUUID() });
+      expect(steerWhenReady(f, stale).listed).toEqual(expect.any(String));
       await reconcileQueueOnBoot(f.store);
       expect(steerWhenReady(f, stale)).toEqual({ projected: undefined, listed: null });
     } finally { await f.close(); }
@@ -1037,15 +1034,20 @@ describe("follow-ups accepted as the agent finishes its answer", () => {
       delivery: "queue" as const,
     };
 
+    const enqueueWatcherNoteForTest = (f: Awaited<ReturnType<typeof fixture>>, input: { id: string; content: string; watcherNote: typeof note }) => {
+      f.store.orchestration.queue.enqueue({ conversationId: f.conversationId, itemId: input.id, content: input.content, attachments: [], kind: "watcher-note", createdBy: "system", creationSource: "server", followsThreadSelection: true, attribution: { watcherNote: input.watcherNote }, origin: "automatic" });
+      f.queue.onExternalQueueChanged(f.conversationId);
+    };
+
     it("dispatches in FIFO order with user-authored queued messages and carries its attribution and note instruction", async () => {
       const f = await fixture();
       try {
         startRunning(f);
         const noteId = randomUUID();
-        const receipt = f.queue.enqueueWatcherNote({
-          conversationId: f.conversationId, id: noteId, content: "Check the Windows path handling.", watcherNote: note,
+        enqueueWatcherNoteForTest(f, {
+          id: noteId, content: "Check the Windows path handling.", watcherNote: note,
         });
-        expect(receipt.receipt).toMatchObject({ id: noteId, watcherNote: note });
+        expect(f.store.queuedMessages.get(f.conversationId, noteId)).toMatchObject({ id: noteId, watcherNote: note });
         const userId = randomUUID();
         await f.command("message.queue.enqueue", userId);
         expect(f.store.orchestration.queue.listActive(f.conversationId).map(({ id }) => id)).toEqual([noteId, userId]);
@@ -1073,8 +1075,8 @@ describe("follow-ups accepted as the agent finishes its answer", () => {
       try {
         const initial = startRunning(f);
         const noteId = randomUUID();
-        f.queue.enqueueWatcherNote({
-          conversationId: f.conversationId, id: noteId, content: "Check the Windows path handling.", watcherNote: note,
+        enqueueWatcherNoteForTest(f, {
+          id: noteId, content: "Check the Windows path handling.", watcherNote: note,
         });
         await f.command("message.queue.send", noteId);
         expect(f.provider.steerCalls).toHaveLength(1);
@@ -1093,8 +1095,8 @@ describe("follow-ups accepted as the agent finishes its answer", () => {
       try {
         const initial = startRunning(f);
         const noteId = randomUUID();
-        f.queue.enqueueWatcherNote({
-          conversationId: f.conversationId, id: noteId, content: "Check the Windows path handling.", watcherNote: note,
+        enqueueWatcherNoteForTest(f, {
+          id: noteId, content: "Check the Windows path handling.", watcherNote: note,
         });
         const id = randomUUID();
         await f.stopAndSend(id, initial.turn.id);
@@ -1103,24 +1105,6 @@ describe("follow-ups accepted as the agent finishes its answer", () => {
         expect(f.store.agentTurn(initial.turn.id).status).toBe("cancelled");
         expect(f.provider.input?.prompt).toContain("Do this instead.");
         expect(f.store.queuedMessages.get(f.conversationId, noteId)?.state).toBe("waiting");
-      } finally { await f.close(); }
-    });
-
-    it("names the main chat's full watcher queue (5 distinct watchers)", async () => {
-      const f = await fixture();
-      try {
-        startRunning(f);
-        for (let index = 0; index < MAX_QUEUED_WATCHER_NOTES; index += 1) {
-          f.queue.enqueueWatcherNote({
-            conversationId: f.conversationId,
-            id: randomUUID(),
-            content: `Finding ${index + 1}.`,
-            watcherNote: { ...note, linkId: randomUUID(), wakeId: randomUUID() },
-          });
-        }
-        expect(() => f.queue.enqueueWatcherNote({
-          conversationId: f.conversationId, id: randomUUID(), content: "One more finding.", watcherNote: { ...note, linkId: randomUUID(), wakeId: randomUUID() },
-        })).toThrow("The main chat's queue is full");
       } finally { await f.close(); }
     });
 
@@ -1825,10 +1809,10 @@ describe("editing, re-confirming and documents in the queue", () => {
     const f = await fixture();
     try {
       const id = randomUUID();
-      f.queue.enqueueWatcherNote({ conversationId: f.conversationId, id, content: "Check the tests.", watcherNote: {
-        linkId: randomUUID(), wakeId: randomUUID(), watcherConversationId: randomUUID(),
-        preset: "reviewer", watcherLabel: "Codex · test route", delivery: "queue",
-      } });
+      f.store.orchestration.queue.enqueue({
+        conversationId: f.conversationId, itemId: id, content: "Check the tests.", attachments: [], kind: "watcher-note", createdBy: "system", creationSource: "server", followsThreadSelection: true, origin: "automatic",
+        attribution: { watcherNote: { linkId: randomUUID(), wakeId: randomUUID(), watcherConversationId: randomUUID(), preset: "reviewer", watcherLabel: "Codex · test route", delivery: "queue" } },
+      });
       await expect(edit(f, id, "Try editing note.", 0)).rejects.toThrow("watcher note");
       expect(f.store.queuedMessages.get(f.conversationId, id)?.state).toBe("waiting");
     } finally { await f.close(); }

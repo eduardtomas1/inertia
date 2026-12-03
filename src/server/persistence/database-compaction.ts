@@ -26,15 +26,15 @@ import {
 } from "./database-recovery";
 import { RUNTIME_MMAP_SIZE_BYTES } from "./runtime-connection-pragmas";
 
-export const DATABASE_COMPACTION_IDLE_INTERVAL_MS = 10 * 60 * 1_000;
-export const DATABASE_COMPACTION_INITIAL_IDLE_DELAY_MS = 60 * 1_000;
-export const DATABASE_COMPACTION_STEP_YIELD_MS = 25;
-export const DATABASE_COMPACTION_MAX_IDLE_STEPS = 64;
+const DATABASE_COMPACTION_IDLE_INTERVAL_MS = 10 * 60 * 1_000;
+const DATABASE_COMPACTION_INITIAL_IDLE_DELAY_MS = 60 * 1_000;
+const DATABASE_COMPACTION_STEP_YIELD_MS = 25;
+const DATABASE_COMPACTION_MAX_IDLE_STEPS = 64;
 
-export type DatabaseCompactionTriggerMode = "manual" | "idle";
-export type AvailableDiskBytesProbe = (directoryPath: string) => number | Promise<number>;
+type DatabaseCompactionTriggerMode = "manual" | "idle";
+type AvailableDiskBytesProbe = (directoryPath: string) => number | Promise<number>;
 
-export interface DatabaseCompactionBackupAuthority {
+interface DatabaseCompactionBackupAuthority {
   hasFreshBackup(): boolean;
   createBackup(): Promise<DatabaseBackupResult>;
 }
@@ -146,11 +146,11 @@ function regularFileBytes(path: string): number {
   }
 }
 
-export function walFileBytes(databasePath: string): number {
+function walFileBytes(databasePath: string): number {
   return regularFileBytes(`${resolve(databasePath)}-wal`);
 }
 
-export function defaultAvailableDiskBytes(directoryPath: string): number {
+function defaultAvailableDiskBytes(directoryPath: string): number {
   const stats = statfsSync(directoryPath, { bigint: true });
   const bytes = stats.bavail * stats.bsize;
   return bytes > BigInt(Number.MAX_SAFE_INTEGER)

@@ -39,12 +39,12 @@ import {
 } from "../subagentTraceRows";
 
 export const TIMELINE_VIRTUALIZATION_MIN_ROWS = 14;
-export const TIMELINE_VIRTUALIZATION_MIN_WEIGHTED_ROWS = 10;
+const TIMELINE_VIRTUALIZATION_MIN_WEIGHTED_ROWS = 10;
 export const TIMELINE_VIRTUALIZATION_MIN_WEIGHT = 10;
-export const TIMELINE_MINIMAP_MIN_GUTTER = 48;
+const TIMELINE_MINIMAP_MIN_GUTTER = 48;
 // Keep long conversations legible without collapsing ten or more turns into
 // each marker. The rail remains bounded and scrollable in shorter viewports.
-export const TIMELINE_MINIMAP_MAX_MARKERS = 40;
+const TIMELINE_MINIMAP_MAX_MARKERS = 40;
 const WATCHER_NOTE_ROW_HEIGHT = 64;
 const USER_REQUEST_META_HEIGHT = 28;
 const SUBAGENT_GROUP_ROW_HEIGHT = 52;
@@ -61,15 +61,6 @@ export const DELEGATED_RESULTS_REQUEST_LABEL = "Delegated results";
  * mount than dozens of ordinary answers, so the viewport also considers a
  * cheap structural weight derived from already-projected data.
  */
-export function estimateTimelineRenderWeight(
-  timeline: readonly ResponseTimelineItem[],
-): number {
-  return timeline.reduce(
-    (weight, item) => weight + estimateTimelineItemRenderWeight(item),
-    0,
-  );
-}
-
 export function estimateTimelineItemRenderWeight(
   item: ResponseTimelineItem,
 ): number {
@@ -192,7 +183,7 @@ export function shouldShowTurnGitArtifactSummary(
   ) && !isTurnGitArtifactWithoutChanges(artifact);
 }
 
-export interface TimelineRowEstimateOptions {
+interface TimelineRowEstimateOptions {
   /** Current transcript width in CSS pixels. Narrow/zoomed layouts wrap sooner. */
   availableWidth?: number;
   /** Persisted interface scale controls transcript column width and typography. */
@@ -852,7 +843,7 @@ export function estimateTimelineRowSize(
   return estimateTurnRowSize(turn, options);
 }
 
-export interface TimelineMinimapMarker {
+interface TimelineMinimapMarker {
   index: number;
   id: string;
   label: string;
@@ -884,7 +875,7 @@ export function buildTimelineMinimapMarkers(
   });
 }
 
-export interface TimelineKeyboardIntent {
+interface TimelineKeyboardIntent {
   index: number;
   target: "turn" | "request" | "final" | "artifact";
 }
@@ -947,7 +938,7 @@ export function shouldFollowTimeline(scrollTop: number, clientHeight: number, sc
   return Math.max(0, scrollHeight - clientHeight - scrollTop) <= threshold;
 }
 
-export interface TimelineSizeChangeAnchor {
+interface TimelineSizeChangeAnchor {
   itemStart: number;
   itemSize: number;
   scrollOffset: number;

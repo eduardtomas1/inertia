@@ -32,14 +32,14 @@ type CommittedSettlement = ReturnType<RuntimeStore["settleAgentTurn"]> & {
 export const PROVIDER_STOP_UNCONFIRMED_NOTE =
   "The provider process could not be confirmed stopped; it may still be running.";
 
-export function withProviderStopNote(message: string | undefined): string {
+function withProviderStopNote(message: string | undefined): string {
   if (!message) return PROVIDER_STOP_UNCONFIRMED_NOTE;
   return /[.!?]$/u.test(message)
     ? `${message} ${PROVIDER_STOP_UNCONFIRMED_NOTE}`
     : `${message}. ${PROVIDER_STOP_UNCONFIRMED_NOTE}`;
 }
 
-export interface TurnSettlementCoordinatorOptions {
+interface TurnSettlementCoordinatorOptions {
   store: RuntimeStore;
   hooks: TurnControllerHooks;
   scheduler: TurnTimerScheduler;

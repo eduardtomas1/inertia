@@ -7,7 +7,7 @@ import { SNAPSHOT_MAX_IMAGE_BYTES, SNAPSHOT_MAX_SOURCE_BYTES, snapshotSourceSche
 
 export const SNAPSHOT_QUEUE_LIMIT = 4;
 export const SNAPSHOT_QUEUE_TTL_MS = 10 * 60_000;
-export interface QueuedSnapshot { id: string; png: Buffer; source: SnapshotSource }
+interface QueuedSnapshot { id: string; png: Buffer; source: SnapshotSource }
 
 const ENTRY = /^([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.json$/u;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

@@ -108,9 +108,9 @@ export const MAX_CLAUDE_IGNORED_TASK_IDS = 1_024;
 export const MAX_CLAUDE_QUEUED_TASK_STOPS = 64;
 
 /** Progress while a held Stop waits for Claude, and once Claude answered it. */
-export const CLAUDE_STOP_REQUESTED_PROGRESS = "Stop requested.";
-export const CLAUDE_STOPPED_BY_USER_PROGRESS = "Stopped by the user.";
-export const CLAUDE_STOP_FAILED_PROGRESS = "Claude could not stop this task.";
+const CLAUDE_STOP_REQUESTED_PROGRESS = "Stop requested.";
+const CLAUDE_STOPPED_BY_USER_PROGRESS = "Stopped by the user.";
+const CLAUDE_STOP_FAILED_PROGRESS = "Claude could not stop this task.";
 
 function objectValue(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)

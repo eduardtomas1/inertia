@@ -8,7 +8,7 @@ import {
   type RuntimeCommandHandler,
 } from "./command-router";
 
-export interface ScheduledTaskCommandDependencies {
+interface ScheduledTaskCommandDependencies {
   scheduledTasks: Pick<
     ScheduledTaskService,
     "listSummaries" | "create" | "update" | "delete" | "runNow" | "listRuns"

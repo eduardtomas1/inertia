@@ -12,7 +12,7 @@ import { acpConfigSelected, assertAcpConfigSelection } from "./acp-config-option
 
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
 
-export type GrokControlRequest = <T>(
+type GrokControlRequest = <T>(
   request: Promise<T>,
   method: string,
 ) => Promise<T>;

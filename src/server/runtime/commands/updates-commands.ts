@@ -11,7 +11,7 @@ import {
   type RuntimeCommandHandler,
 } from "./command-router";
 
-export interface UpdatesCommandDependencies extends UpdateEverythingDependencies {
+interface UpdatesCommandDependencies extends UpdateEverythingDependencies {
   send(socket: WebSocket, event: ServerEvent): void;
 }
 

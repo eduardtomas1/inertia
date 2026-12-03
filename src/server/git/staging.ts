@@ -29,7 +29,7 @@ export const MAX_STAGING_PATHS = 200;
 const STAGING_OUTPUT_BYTES = 16 * 1024;
 const NUL = Buffer.from([0]);
 
-export interface GitStagingOptions extends GitPathInspectionOptions {
+interface GitStagingOptions extends GitPathInspectionOptions {
   /**
    * Clock for each index update, started when that update starts. The
    * caller's `deadlineAt` bounds only the reads before it.

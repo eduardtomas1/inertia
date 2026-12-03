@@ -22,9 +22,9 @@ import {
 } from "./runtimeQueueClient";
 import { announceRuntimeQueueChanged } from "./runtimeQueueEvents";
 
-export const QUEUE_EDIT_PENDING_REQUEST_BLOCKED =
+const QUEUE_EDIT_PENDING_REQUEST_BLOCKED =
   "Answer or resolve the pending request before editing a queued message";
-export const QUEUE_EDIT_BUSY = "Wait for the current message to finish";
+const QUEUE_EDIT_BUSY = "Wait for the current message to finish";
 
 interface StashedComposerDraft {
   readonly message: string;
@@ -70,7 +70,7 @@ function isStashedDraftEmpty(draft: StashedComposerDraft | null): boolean {
     && draft.calledAgentId === null;
 }
 
-export interface UseQueuedMessageEditOptions {
+interface UseQueuedMessageEditOptions {
   conversationId: string;
   providers?: readonly ProviderInfo[];
   message: string;

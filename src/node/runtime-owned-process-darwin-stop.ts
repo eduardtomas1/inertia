@@ -2,7 +2,7 @@ import type { ChildProcess } from "node:child_process";
 import type { DarwinProcessIdentity } from "./runtime-owned-process-darwin.js";
 import { sameProcess } from "./runtime-owned-process-journal.js";
 
-export interface DarwinGuardianStopClaim {
+interface DarwinGuardianStopClaim {
   released: boolean;
   stopRequested: boolean;
   readonly settleStopRequest: () => void;
@@ -17,7 +17,7 @@ type KillableChild = Pick<ChildProcess, "pid" | "kill">;
 
 const DARWIN_STOP_IDENTITY_ATTEMPTS = 2;
 
-export function matchesExactDarwinGuardianIdentity<TRegistry>(
+function matchesExactDarwinGuardianIdentity<TRegistry>(
   registry: TRegistry,
   isRegistryActive: (registry: TRegistry) => boolean,
   readIdentity: (pid: number) => DarwinProcessIdentity | null,

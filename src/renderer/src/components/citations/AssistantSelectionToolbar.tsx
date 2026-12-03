@@ -21,7 +21,7 @@ import { requestComposerCitation } from "../../utils/composerPrefill";
 import { showAssistantCitationNotice } from "../../utils/assistantCitationFocus";
 import "./AssistantCitations.css";
 
-export function assistantCitationTooLong(citation: AssistantCitation): boolean {
+function assistantCitationTooLong(citation: AssistantCitation): boolean {
   return citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH
     || serializeAssistantCitation(citation).length > MAX_CHAT_MESSAGE_CHARS;
 }

@@ -4,7 +4,7 @@ import { posix, win32 } from "node:path";
 
 import { forceKillRuntimeProcessTree } from "../runtime-process-tree";
 
-export type TailscaleFailureClass =
+type TailscaleFailureClass =
   | "not-installed"
   | "not-running"
   | "logged-out"
@@ -32,7 +32,7 @@ export interface TailscaleCommandResult {
   code: number;
 }
 
-export interface TailscaleCommandOptions {
+interface TailscaleCommandOptions {
   timeoutMs?: number;
   outputBytes?: number;
   env?: NodeJS.ProcessEnv;

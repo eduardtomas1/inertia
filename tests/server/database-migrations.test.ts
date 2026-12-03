@@ -1,3 +1,4 @@
+import { readTurnExecutionManifest } from "./helpers/turn-execution-manifest";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -848,7 +849,7 @@ describe("published database fixtures", { timeout: 30_000 }, () => {
     migrateFixtureInPlace(databasePath);
 
     const migrated = new RuntimeStore(databasePath, workspacePath);
-    expect(migrated.turnExecutionManifest(legacyTurn.id)?.references).toEqual([
+    expect(readTurnExecutionManifest(migrated, legacyTurn.id)?.references).toEqual([
       expect.objectContaining({
         kind: "review-note",
         label: "Review note · migration",
@@ -869,7 +870,7 @@ describe("published database fixtures", { timeout: 30_000 }, () => {
     migrated.close();
 
     const reopened = new RuntimeStore(databasePath, workspacePath);
-    expect(reopened.turnExecutionManifest(attachmentTurn.id)?.references).toEqual([
+    expect(readTurnExecutionManifest(reopened, attachmentTurn.id)?.references).toEqual([
       expect.objectContaining({
         kind: "attachment",
         label: "PDF · specification.pdf",

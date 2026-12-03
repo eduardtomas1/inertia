@@ -2,7 +2,7 @@ import { useId } from "react";
 
 import type { PromptCacheTtl } from "@shared/compact-on-return";
 
-export const PROMPT_CACHE_NOTE = "A 1-hour cache costs more to write and less to resume after a break; worth it when you return to a chat after 5 to 60 minutes.";
+const PROMPT_CACHE_NOTE = "A 1-hour cache costs more to write and less to resume after a break; worth it when you return to a chat after 5 to 60 minutes.";
 
 const CHOICES: readonly { value: PromptCacheTtl; label: string }[] = [
   { value: "5m", label: "5 minutes (default)" },

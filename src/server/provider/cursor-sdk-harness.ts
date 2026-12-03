@@ -13,7 +13,7 @@ import { cursorSdkStorePlan } from "./cursor-sdk-store-plan";
 import { providerUnconfirmedCleanup } from "./provider-unconfirmed-cleanup";
 import { AcpSecretRedactor } from "./acp-redaction";
 
-export const CURSOR_SDK_CAPABILITIES = {
+const CURSOR_SDK_CAPABILITIES = {
   lifecycle: { events: "push", terminalStatuses: ["completed", "failed", "cancelled"] },
   session: { resume: "native", identity: "session" },
   cancellation: { graceful: "protocol-interrupt", forceFallback: "process-tree-kill" },
@@ -33,7 +33,7 @@ const eventSchema = z.object({ authority: cursorSdkAuthoritySchema, message: z.o
 const hostSchema = z.object({ authority: cursorSdkAuthoritySchema, callId: z.string().uuid(), tool: z.string().min(1).max(128), arguments: z.unknown() }).strict();
 
 /** `existing`: the store of the checkout a moved chat's agent was created in; it is opened, never created. */
-export type CursorSdkRunStateRootResolver = (configuration: CursorSdkConfiguration, workspace: string, providerInstanceId: string,
+type CursorSdkRunStateRootResolver = (configuration: CursorSdkConfiguration, workspace: string, providerInstanceId: string,
   existing?: boolean) => Promise<string>;
 
 const STORAGE_UNAVAILABLE = "Cursor SDK durable storage is unavailable on this platform or workspace.";
@@ -44,7 +44,7 @@ async function resolveCursorSdkRunStateRoot(configuration: CursorSdkConfiguratio
 }
 
 /** An agent's own store (`cursorSdkStorePlan`) and whether it holds a journal; `create` makes it, otherwise null when it does not exist. */
-export type CursorSdkAgentStateRootResolver = (configuration: CursorSdkConfiguration, providerInstanceId: string, agentId: string,
+type CursorSdkAgentStateRootResolver = (configuration: CursorSdkConfiguration, providerInstanceId: string, agentId: string,
   create: boolean) => Promise<{ directory: string; journal: boolean } | null>;
 
 async function resolveCursorSdkAgentStateRoot(configuration: CursorSdkConfiguration, instance: string, agentId: string,

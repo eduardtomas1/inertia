@@ -25,7 +25,7 @@ export interface PairedLaunchSidePlan {
   ownsWorktree: boolean;
 }
 
-export interface StoredPairedLaunchSidePlan extends PairedLaunchSidePlan {
+interface StoredPairedLaunchSidePlan extends PairedLaunchSidePlan {
   cleanupWorktreeToken: string | null;
   cleanupWorktreeId: string | null;
   cleanupRepositoryIdentity: string | null;
@@ -568,28 +568,6 @@ export class PairedLaunchRepository {
     if (result.changes !== 1) {
       throw new Error(
         "The Duo worktree cleanup ownership receipt did not match its durable plan.",
-      );
-    }
-  }
-
-  beginWorktreeRemoval(
-    launchId: string,
-    ordinal: 0 | 1,
-  ): void {
-    const result = this.database.prepare(`
-      UPDATE paired_launch_sides
-      SET worktree_removal_started = 1
-      WHERE launch_id = ? AND ordinal = ?
-        AND owns_worktree = 1
-        AND conversation_id IS NULL
-        AND worktree_creation_state = 'created'
-        AND cleanup_branch_head IS NOT NULL
-        AND worktree_removal_started = 0
-        AND worktree_removal_confirmed = 0
-    `).run(launchId, ordinal);
-    if (result.changes !== 1) {
-      throw new Error(
-        "The Duo worktree removal attempt did not match its durable ownership proof.",
       );
     }
   }

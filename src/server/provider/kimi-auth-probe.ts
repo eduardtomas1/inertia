@@ -16,7 +16,7 @@ const TOTAL_BYTES = 512 * 1024;
 const MAX_EVENTS = 64;
 const DEFAULT_TIMEOUT_MS = 15_000;
 
-export interface KimiAuthenticationProbeDependencies {
+interface KimiAuthenticationProbeDependencies {
   timeoutMs?: number;
   terminateProcessTree?: ProcessTreeTerminator;
 }

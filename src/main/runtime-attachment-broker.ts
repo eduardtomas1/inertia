@@ -30,7 +30,7 @@ export interface RuntimeAttachmentBroker {
   ): Promise<boolean>;
 }
 
-export interface RuntimeAttachmentPeer {
+interface RuntimeAttachmentPeer {
   readonly attachmentRequestIds: Set<string>;
   readonly attachmentClaimCounts: Map<string, number>;
   readonly deferredAttachmentReleaseIds: Set<string>;
@@ -44,7 +44,7 @@ interface PendingAttachmentRequest<Peer> {
   controller: AbortController;
 }
 
-export interface RuntimeAttachmentBrokerCoordinatorOptions<
+interface RuntimeAttachmentBrokerCoordinatorOptions<
   Peer extends RuntimeAttachmentPeer,
 > {
   broker?: RuntimeAttachmentBroker;

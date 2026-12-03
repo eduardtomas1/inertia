@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   forceKillRuntimeProcessTree,
-  runtimeDescendantPids,
 } from "../../src/main/runtime-process-tree";
+import { posixDescendantPids } from "../../src/node/posix-process-tree";
 import { linuxProcessGroupCanExecute } from
   "../../src/node/runtime-owned-process-posix";
 import { executableProcessExists } from "../helpers/executable-process";
@@ -56,7 +56,7 @@ describe("runtime process-tree termination", () => {
   });
 
   it("orders nested descendants before their parents", () => {
-    expect(runtimeDescendantPids(100, [
+    expect(posixDescendantPids(100, [
       "100 1",
       "101 100",
       "102 101",

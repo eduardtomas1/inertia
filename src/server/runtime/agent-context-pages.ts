@@ -17,7 +17,7 @@ import { scrubCommandSecrets } from "../provider/command-secrets";
 import { boundedSubagentText } from "../provider/subagent-trace";
 import { neutralizeUntrustedAgentText, truncateUtf8 } from "./untrusted-agent-text";
 
-export const AGENT_CONTEXT_PAGE_BYTES = 30 * 1024;
+const AGENT_CONTEXT_PAGE_BYTES = 30 * 1024;
 export const AGENT_CONTEXT_MESSAGE_BYTES = 1024 * 1024;
 export const DEFAULT_AGENT_CONTEXT_TURNS = 20;
 export const MAX_AGENT_CONTEXT_TURNS = 50;
@@ -339,7 +339,7 @@ export function agentContextTurnPage(
 const ITEM_CURSOR_PATTERN = /^\d{1,9}$/u;
 const CURSOR_NOT_FROM_ITEM = "cursor: not from this item; omit it to read the item from the start, or pass nextCursor from this item's previous result.";
 
-export interface AgentContextHistoryItem {
+interface AgentContextHistoryItem {
   id: string;
   kind: string;
   role: "user" | "assistant";

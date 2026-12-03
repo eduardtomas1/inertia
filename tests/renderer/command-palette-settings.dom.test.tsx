@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CommandPalette } from "../../src/renderer/src/components/CommandPalette";
-import { SETTINGS_ROWS } from "../../src/renderer/src/components/settingsRows";
+import { SETTINGS_SECTION_ROWS } from "../../src/renderer/src/components/settingsRows";
 import type { Project } from "../../src/shared/contracts";
 
 function project(id: string, name: string, workspaceKind?: Project["workspaceKind"]): Project {
@@ -87,7 +87,9 @@ describe("Command palette settings entries", () => {
   it("never shows settings for an empty query and cuts a broad query to the palette's limit", () => {
     const { search } = renderPalette();
     expect(screen.queryByRole("group", { name: "Settings" })).not.toBeInTheDocument();
-    expect(SETTINGS_ROWS.filter(({ keywords }) => keywords.includes("general")).length).toBeGreaterThan(18);
+    expect(
+      SETTINGS_SECTION_ROWS.flatMap(({ rows }) => rows).filter(({ keywords }) => keywords.includes("general")).length,
+    ).toBeGreaterThan(18);
     fireEvent.change(search, { target: { value: "general" } });
     expect(settingsOptions()).toHaveLength(18);
     fireEvent.change(search, { target: { value: "  " } });

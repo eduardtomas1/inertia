@@ -18,14 +18,14 @@ import { runGitInspection } from "./runner";
 import { GitError } from "./types";
 
 /** Blame reads the working-tree file to count lines; larger files are not blamed. */
-export const GIT_BLAME_MAX_FILE_BYTES = 16 * 1024 * 1024;
+const GIT_BLAME_MAX_FILE_BYTES = 16 * 1024 * 1024;
 /** Porcelain output is truncated here; only complete line entries are returned. */
-export const GIT_BLAME_OUTPUT_BYTES = 8 * 1024 * 1024;
+const GIT_BLAME_OUTPUT_BYTES = 8 * 1024 * 1024;
 const BINARY_SNIFF_BYTES = 8_000;
 const ZERO_SHA = /^0+$/u;
 const HEADER = /^([0-9a-f]{40}|[0-9a-f]{64}) (\d+) (\d+)(?: (\d+))?$/u;
 
-export interface GitBlameOptions extends GitHistoryOptions {
+interface GitBlameOptions extends GitHistoryOptions {
   path: string;
   startLine?: number;
   endLine?: number;

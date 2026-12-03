@@ -29,7 +29,7 @@ export type JournalWrite = (
   length: number,
 ) => number;
 
-export interface DiagnosticJournalFilesOptions {
+interface DiagnosticJournalFilesOptions {
   directory: string;
   baseName: string;
   maxFileBytes: number;

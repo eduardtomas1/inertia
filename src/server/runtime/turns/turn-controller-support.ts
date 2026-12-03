@@ -50,7 +50,7 @@ function deferredTurnStart(
 /** Shown when the saved orchestration state a start reads no longer decodes. */
 export const TURN_START_STATE_UNREADABLE_MESSAGE = "Inertia couldn't read this chat's saved state, so the turn didn't start.";
 
-export function unstartedTurnError(error: unknown): string {
+function unstartedTurnError(error: unknown): string {
   return error instanceof OrchestrationStateUnreadable ? TURN_START_STATE_UNREADABLE_MESSAGE : publicTurnError(error);
 }
 

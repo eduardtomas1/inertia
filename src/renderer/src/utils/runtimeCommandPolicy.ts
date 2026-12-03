@@ -29,7 +29,7 @@ import type { RuntimeCommandDelivery } from "./connectionMessages";
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 const LONG_MUTATION_REQUEST_TIMEOUT_MS = 150_000;
 
-export interface RuntimeCommandPolicy {
+interface RuntimeCommandPolicy {
   timeoutMs: number;
   timeoutDelivery: Exclude<RuntimeCommandDelivery, "not-sent">;
 }
@@ -81,7 +81,7 @@ type SupportedClientCommandType = ClientCommand["type"] | Phase5QueueCommandType
 // Keep this total over ClientCommand["type"]. A new protocol command must
 // choose its timeout and timeout-delivery semantics before TypeScript accepts
 // it; it must never inherit a silent renderer default.
-export const RUNTIME_COMMAND_POLICIES = {
+const RUNTIME_COMMAND_POLICIES = {
   "conversation.fork": longMutation,
   "conversation.fork.history": shortRetrySafe,
   "conversation.rollback": longMutation,
@@ -131,7 +131,6 @@ export const RUNTIME_COMMAND_POLICIES = {
   "agent.subagent.background": shortMutation,
   "agent.workflow.load": agentWorkflowRead,
   "agent.workflow.saved.load": agentWorkflowRead,
-  "app.refresh": shortRetrySafe,
   "backend.default.clear": shortMutation,
   "backend.default.set": shortMutation,
   "backend.profile.create": shortMutation,

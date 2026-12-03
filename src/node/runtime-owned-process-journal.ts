@@ -25,7 +25,6 @@ import {
   type StoredRuntimeOwnedProcessSessionLeaf,
 } from "./runtime-owned-process-session-journal.js";
 export type {
-  RuntimeOwnedProcessSession,
   RuntimeOwnedProcessSessionCapability,
 } from "./runtime-owned-process-session-journal.js";
 import {
@@ -68,7 +67,6 @@ export {
 export type {
   LinuxProcessIdentity,
   RuntimeOwnedProcessPlatform,
-  RuntimeOwnedProcessIdentity,
   ObservedRuntimeOwnedProcessIdentity,
   WindowsRuntimeJobContainment,
   RuntimeOwnedProcessContainment,
@@ -78,7 +76,7 @@ export type {
   RuntimeOwnedProcessRecord,
 } from "./runtime-owned-process-record.js";
 
-export interface RuntimeOwnedProcessGenerationInspection {
+interface RuntimeOwnedProcessGenerationInspection {
   readonly session: RuntimeOwnedProcessSession | null;
   readonly sessionState: "active" | "retiring" | null;
   readonly sessionWriterPresent: boolean;

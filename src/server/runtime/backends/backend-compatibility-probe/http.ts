@@ -28,8 +28,8 @@ import {
 } from "./core";
 
 const MAX_REQUEST_BYTES = 16 * 1024;
-export const TEXT_PROBE_MAX_OUTPUT_TOKENS = 256;
-export const TOOL_PROBE_MAX_OUTPUT_TOKENS = 1_024;
+const TEXT_PROBE_MAX_OUTPUT_TOKENS = 256;
+const TOOL_PROBE_MAX_OUTPUT_TOKENS = 1_024;
 export interface BackendEndpointNetworkPolicy {
   allowInsecureLocalhost: boolean;
   allowPrivateNetwork: boolean;

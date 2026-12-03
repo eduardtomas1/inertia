@@ -3,7 +3,7 @@ import type {
   AgentInputRequest,
 } from "../../shared/contracts";
 
-export type PendingInteraction = AgentApprovalRequest | AgentInputRequest;
+type PendingInteraction = AgentApprovalRequest | AgentInputRequest;
 
 export type PendingInteractionOwner = Pick<
   PendingInteraction,
@@ -15,7 +15,7 @@ export type PendingInteractionOwner = Pick<
  * tuple encoding keeps arbitrary provider-authored identifiers collision-free
  * without reserving a delimiter vocabulary.
  */
-export function pendingInteractionKey(
+function pendingInteractionKey(
   owner: PendingInteractionOwner,
   requestId: string,
 ): string {

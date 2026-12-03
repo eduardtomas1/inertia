@@ -13,7 +13,7 @@ export function messageSendPreparationDeadline(
   return now + MESSAGE_SEND_PREPARATION_TIMEOUT_MS;
 }
 
-export function messageSendPreparationExpired(
+function messageSendPreparationExpired(
   deadlineAt: number,
   now = Date.now(),
 ): boolean {

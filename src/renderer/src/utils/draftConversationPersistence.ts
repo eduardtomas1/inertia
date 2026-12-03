@@ -11,13 +11,13 @@ type ConversationCreatePayload = Extract<
   { type: "conversation.create" }
 >["payload"];
 
-export interface PersistedDraftConversation {
+interface PersistedDraftConversation {
   conversation: Conversation;
   payload: ConversationCreatePayload;
   resumeAfterSearch?: boolean;
 }
 
-export interface PersistedMaterializedDraftConversation {
+interface PersistedMaterializedDraftConversation {
   acceptedTurnId: string | null;
   acceptedUserMessageId: string | null;
   draftConversationId: string;

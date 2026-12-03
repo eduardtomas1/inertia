@@ -17,8 +17,6 @@ import {
   INTRALINE_MAX_HUNK_CELLS,
   INTRALINE_MAX_LINE_CHARS,
   intralineHunkRanges,
-  intralineLineRanges,
-  intralineRanges,
   intralineTokens,
 } from "../../src/renderer/src/utils/diffIntraline";
 import { diffSplitRows } from "../../src/renderer/src/utils/diffSplitRows";
@@ -27,8 +25,17 @@ function marked(text: string, ranges: { start: number; end: number }[]): string 
   return intralineSegments(text, ranges).map((segment) => segment.changed ? `[${segment.text}]` : segment.text).join("");
 }
 
+function pairRanges(before: string, after: string): { before: { start: number; end: number }[]; after: { start: number; end: number }[] } | null {
+  const ranges = intralineHunkRanges([
+    { kind: "deletion", content: before },
+    { kind: "addition", content: after },
+  ], Number.POSITIVE_INFINITY).ranges;
+  if (ranges.size === 0) return null;
+  return { before: ranges.get(0) ?? [], after: ranges.get(1) ?? [] };
+}
+
 function pair(before: string, after: string): [string, string] | null {
-  const ranges = intralineRanges(before, after);
+  const ranges = pairRanges(before, after);
   return ranges ? [marked(before, ranges.before), marked(after, ranges.after)] : null;
 }
 
@@ -65,15 +72,15 @@ describe("intraline word diff", () => {
   });
 
   it("handles empty and identical lines", () => {
-    expect(intralineRanges("", "")).toEqual({ before: [], after: [] });
-    expect(intralineRanges("same line", "same line")).toEqual({ before: [], after: [] });
-    expect(intralineRanges("", "added text")).toBeNull();
-    expect(intralineRanges("removed text", "")).toBeNull();
+    expect(pairRanges("", "")).toBeNull();
+    expect(pairRanges("same line", "same line")).toBeNull();
+    expect(pairRanges("", "added text")).toBeNull();
+    expect(pairRanges("removed text", "")).toBeNull();
   });
 
   it("does not emphasize a whole-line change", () => {
-    expect(intralineRanges("alpha beta", "gamma delta")).toBeNull();
-    expect(intralineRanges("first before", "first after")).toEqual({
+    expect(pairRanges("alpha beta", "gamma delta")).toBeNull();
+    expect(pairRanges("first before", "first after")).toEqual({
       before: [{ start: 6, end: 12 }],
       after: [{ start: 6, end: 11 }],
     });
@@ -94,9 +101,9 @@ describe("intraline word diff", () => {
   it("respects the line-length bound", () => {
     const longBefore = `${"a ".repeat(INTRALINE_MAX_LINE_CHARS / 2)}x`;
     expect(longBefore.length).toBeGreaterThan(INTRALINE_MAX_LINE_CHARS);
-    expect(intralineRanges(longBefore, `${longBefore}y`)).toBeNull();
+    expect(pairRanges(longBefore, `${longBefore}y`)).toBeNull();
     const atBound = `${"a".repeat(INTRALINE_MAX_LINE_CHARS - 2)} x`;
-    expect(intralineRanges(atBound, atBound.replace(/x$/u, "y"))).not.toBeNull();
+    expect(pairRanges(atBound, atBound.replace(/x$/u, "y"))).not.toBeNull();
   });
 
   it("pairs only equal-length runs within the block bound", () => {
@@ -104,11 +111,11 @@ describe("intraline word diff", () => {
       ...Array.from({ length: count }, (_, index) => ["deletion", `value ${index} old`] as [DiffLine["kind"], string]),
       ...Array.from({ length: count + (extraAddition ? 1 : 0) }, (_, index) => ["addition", `value ${index} new`] as [DiffLine["kind"], string]),
     ];
-    expect(intralineLineRanges(hunkOf(lines(INTRALINE_MAX_BLOCK_LINES)).lines).size).toBe(INTRALINE_MAX_BLOCK_LINES * 2);
-    expect(intralineLineRanges(hunkOf(lines(INTRALINE_MAX_BLOCK_LINES + 1)).lines).size).toBe(0);
-    expect(intralineLineRanges(hunkOf(lines(2, true)).lines).size).toBe(0);
+    expect(intralineHunkRanges(hunkOf(lines(INTRALINE_MAX_BLOCK_LINES)).lines).ranges.size).toBe(INTRALINE_MAX_BLOCK_LINES * 2);
+    expect(intralineHunkRanges(hunkOf(lines(INTRALINE_MAX_BLOCK_LINES + 1)).lines).ranges.size).toBe(0);
+    expect(intralineHunkRanges(hunkOf(lines(2, true)).lines).ranges.size).toBe(0);
     const withMeta = hunkOf([["deletion", "x = 1"], ["meta", "\\ No newline at end of file"], ["addition", "x = 2"]]);
-    expect([...intralineLineRanges(withMeta.lines).keys()]).toEqual([0, 2]);
+    expect([...intralineHunkRanges(withMeta.lines).ranges.keys()]).toEqual([0, 2]);
   });
 });
 

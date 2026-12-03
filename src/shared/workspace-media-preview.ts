@@ -24,7 +24,6 @@ export interface WorkspaceMediaPreviewTarget {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const WORKSPACE_MEDIA_PATH = /^\/workspace-media\/([^/]+)\/([^/]+)\/([^/]+)$/u;
 
-export const MAX_WORKSPACE_MEDIA_IMAGE_BYTES = 25 * 1024 * 1024;
 export const MAX_WORKSPACE_MEDIA_PDF_BYTES = 50 * 1024 * 1024;
 export const MAX_WORKSPACE_MEDIA_SPREADSHEET_BYTES = 25 * 1024 * 1024;
 export const MAX_WORKSPACE_MEDIA_TEXT_SPREADSHEET_BYTES = 10 * 1024 * 1024;
@@ -88,7 +87,7 @@ const MEDIA_EXTENSIONS: Readonly<Record<string, Omit<WorkspaceMediaDescriptor, "
   tsv: { kind: "spreadsheet", mimeType: "text/tab-separated-values", label: "TSV spreadsheet", isTextDualView: true },
 };
 
-export function workspaceMediaExtension(path: string): string {
+function workspaceMediaExtension(path: string): string {
   const baseName = path.split(/[\\/]/u).pop() ?? "";
   const dot = baseName.lastIndexOf(".");
   if (dot <= 0 || dot === baseName.length - 1) return "";

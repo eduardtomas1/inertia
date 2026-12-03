@@ -53,12 +53,12 @@ export interface AttachmentStorageReservation {
   readonly bytes: number;
 }
 
-export interface AttachmentStorageSession {
+interface AttachmentStorageSession {
   readonly directory: string;
   readonly reservation: AttachmentStorageReservation;
 }
 
-export interface AttachmentStorageSessionOptions {
+interface AttachmentStorageSessionOptions {
   /** Inventory prior sessions without unlinking while provider cleanup is unconfirmed. */
   readonly preserveExisting?: boolean;
   readonly openDirectory?: (

@@ -77,7 +77,7 @@ export interface AppUpdateHandoffSnapshot
   readonly checksum: string;
 }
 
-export interface AppUpdateHandoffOwner {
+interface AppUpdateHandoffOwner {
   readonly operationId: string;
   readonly revision: number;
   readonly checksum: string;

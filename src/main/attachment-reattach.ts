@@ -39,7 +39,7 @@ const STORE_UNSAFE_READ = "Conversation attachment read failed because storage i
 const REATTACH_INVALID_ERROR = "Invalid attachment.";
 
 /** The retained-store surface re-attachment needs: metadata-only resolution. */
-export interface RetainedAttachmentSource {
+interface RetainedAttachmentSource {
   readonly directory: string;
   resolve(id: string, signal?: AbortSignal): Promise<ConversationAttachmentPreview | null>;
 }

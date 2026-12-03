@@ -21,6 +21,7 @@ import {
 } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
+import { StringDecoder } from "node:string_decoder";
 import { promisify } from "node:util";
 
 import type { IDisposable, IPty } from "node-pty";
@@ -31,10 +32,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { terminateProcessTreeAndWait } from "../../src/server/process-lifecycle";
 import { AgentHarnessRegistry, ProviderManager } from "../../src/server/providers";
 import { createProcessLifecycleHarnessForTests } from "../helpers/providers/process-lifecycle-harness";
-import {
-  ProviderNdjsonDecoder,
-  ProviderRunEventBudget,
-} from "../../src/server/provider/io";
+import { ProviderRunEventBudget } from "../../src/server/provider/io";
 import { TerminalManager } from "../../src/server/terminal";
 import { TurnStreamCoalescer } from "../../src/server/runtime/turns/turn-stream-coalescer";
 import {
@@ -732,24 +730,44 @@ async function activeProviderStreamMeasurement(): Promise<Measurement> {
     eventCount,
     source.byteLength,
   );
-  const decoder = new ProviderNdjsonDecoder(
-    4 * 1_024,
-    (line) => {
+  const utf8 = new StringDecoder("utf8");
+  let pending = "";
+  const consume = (text: string): void => {
+    let offset = 0;
+    while (offset < text.length) {
+      const newline = text.indexOf("\n", offset);
+      if (newline === -1) {
+        pending += text.slice(offset);
+        return;
+      }
+      const line = `${pending}${text.slice(offset, newline)}`.trimEnd();
+      pending = "";
+      offset = newline + 1;
+      if (!line) continue;
+      if (Buffer.byteLength(line, "utf8") > 4 * 1_024) {
+        throw new Error("The benchmark provider stream overflowed.");
+      }
       const event: unknown = JSON.parse(line);
       budget.observe(event);
       observedEvents += 1;
-    },
-    () => {
-      throw new Error("The benchmark provider stream overflowed.");
-    },
-  );
+    }
+  };
   const startedAt = performance.now();
   let sourceChunks = 0;
   for (let offset = 0; offset < source.byteLength; offset += 4_093) {
-    decoder.push(source.subarray(offset, offset + 4_093));
+    consume(utf8.write(source.subarray(offset, offset + 4_093)));
     sourceChunks += 1;
   }
-  decoder.end();
+  consume(utf8.end());
+  if (pending.trim()) {
+    const line = pending.trimEnd();
+    if (Buffer.byteLength(line, "utf8") > 4 * 1_024) {
+      throw new Error("The benchmark provider stream overflowed.");
+    }
+    const event: unknown = JSON.parse(line);
+    budget.observe(event);
+    observedEvents += 1;
+  }
   const elapsed = performance.now() - startedAt;
   expect(observedEvents).toBe(eventCount);
   return {

@@ -11,7 +11,6 @@ import {
 } from "../../src/server/runtime/commands/provider-commands";
 import type { ManualUsageRefreshOutcome } from "../../src/server/runtime/provider-usage-refresh";
 import type { TerminalManager } from "../../src/server/terminal";
-import type { AppSnapshot } from "../../src/shared/contracts";
 
 const requestId = "33333333-3333-4333-8333-333333333333";
 const socket = {} as WebSocket;
@@ -33,7 +32,6 @@ function handler(outcome: ManualUsageRefreshOutcome, blockedByMaintenance: reado
       createProcess: vi.fn(() => "terminal-1"),
     } as unknown as TerminalManager,
     defaultWorkspacePath: "/workspace",
-    currentSnapshot: () => ({}) as AppSnapshot,
     refreshProviderInfo: vi.fn(async (providerId?: string) => { events.push(`refresh:${providerId ?? "all"}`); }),
     refreshProviderUsage: vi.fn(async () => outcome),
     send: vi.fn(),

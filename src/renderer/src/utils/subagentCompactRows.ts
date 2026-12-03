@@ -5,7 +5,7 @@ import {
   urgentSubagentBranchEndpoints,
 } from "./subagentDisclosure";
 
-export interface CompactSubagentDisclosureRow extends SubagentDisclosureRow {
+interface CompactSubagentDisclosureRow extends SubagentDisclosureRow {
   omittedAncestors: number;
 }
 

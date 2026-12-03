@@ -7,7 +7,7 @@ import type { AppSnapshot, ProviderInfo } from "../shared/contracts";
 import type { IssueHostEvidence } from "../node/runtime-issue-evidence-protocol";
 import { RuntimeRequestError } from "./runtime-errors";
 
-export interface IssueEvidenceContext {
+interface IssueEvidenceContext {
   snapshot: AppSnapshot;
   providers: readonly ProviderInfo[];
   host: IssueHostEvidence | null;
@@ -65,7 +65,7 @@ function diagnosticsSection(attach: boolean, host: IssueHostEvidence | null): st
   return ["Recent diagnostics from the last 24 hours, pseudonymised by Inertia:", "```text", host.diagnostics.replace(/`{3,}/gu, "'''"), "```"].join("\n");
 }
 
-export function reportBody(input: IssueReportInput, context: IssueEvidenceContext): string {
+function reportBody(input: IssueReportInput, context: IssueEvidenceContext): string {
   return [
     "## What happened", scrubReportText(input.description),
     "## Steps to reproduce", scrubReportText(input.steps) || "Not provided.",

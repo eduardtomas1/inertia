@@ -1,6 +1,6 @@
 import type { AccessMode } from "./contracts";
 
-export const SUPERVISED_ACCESS_UNAVAILABLE_REASON =
+const SUPERVISED_ACCESS_UNAVAILABLE_REASON =
   "Antigravity can't pause for approval, so Supervised runs as Auto-accept edits: it edits files and refuses commands.";
 
 export function providerCanSuperviseAccess(_providerId: string): boolean {

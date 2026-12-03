@@ -62,7 +62,7 @@ const DISABLED_CONFIG_KEYS = [
   "tools.update_plan.enabled",
 ];
 
-export interface CodexThreadTitleOptions {
+interface CodexThreadTitleOptions {
   executable: string;
   environment: NodeJS.ProcessEnv;
   cwd: string;

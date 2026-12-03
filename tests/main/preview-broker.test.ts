@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  createPreviewPartition,
-  previewAppShortcutKey,
-} from "../../src/main/preview-broker";
-import {
   parsePreviewAppShortcutKeys,
+  previewAppShortcutKey,
   setPreviewAppShortcutKeys,
 } from "../../src/main/preview-keyboard";
+import { createPreviewPartition } from "../../src/main/preview-session";
 import { APP_SHORTCUT_KEYS, DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
 
 describe("preview broker isolation", () => {

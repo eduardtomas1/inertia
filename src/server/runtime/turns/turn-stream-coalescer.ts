@@ -14,7 +14,7 @@ export interface StreamDeltaFlush {
   replacement: boolean;
 }
 
-export interface TurnStreamCoalescerOptions {
+interface TurnStreamCoalescerOptions {
   scheduler: DeltaTimerScheduler;
   onFlush: (flush: StreamDeltaFlush) => void;
   onTimerError: (error: unknown) => void;
@@ -23,9 +23,9 @@ export interface TurnStreamCoalescerOptions {
   maxBufferedChars?: number;
 }
 
-export const DEFAULT_FIRST_STREAM_FLUSH_MS = 12;
-export const DEFAULT_STREAM_FLUSH_INTERVAL_MS = 96;
-export const DEFAULT_STREAM_FLUSH_CHAR_THRESHOLD = 1_024;
+const DEFAULT_FIRST_STREAM_FLUSH_MS = 12;
+const DEFAULT_STREAM_FLUSH_INTERVAL_MS = 96;
+const DEFAULT_STREAM_FLUSH_CHAR_THRESHOLD = 1_024;
 
 /**
  * Small synchronous buffer used at the authoritative turn boundary.

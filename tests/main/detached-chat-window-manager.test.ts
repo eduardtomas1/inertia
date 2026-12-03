@@ -457,7 +457,7 @@ describe("detached chat window manager", () => {
       });
       const first = fixture.windows[0]!;
       first.emit("close");
-      expect(fixture.manager.hasOpenWindow(conversationId(1))).toBe(false);
+      expect(fixture.manager.summary({ includeClosing: false })).toEqual([]);
 
       const beforeCreate = vi.fn();
       const reopened = fixture.manager.open(

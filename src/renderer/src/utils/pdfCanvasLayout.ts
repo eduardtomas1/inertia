@@ -5,14 +5,14 @@ const MAX_PDF_DISPLAY_SCALE = 1.65;
 const MAX_PDF_PIXEL_RATIO = 2;
 const PREVIEW_HORIZONTAL_INSET = 40;
 
-export interface PdfCanvasLayoutInput {
+interface PdfCanvasLayoutInput {
   pageWidth: number;
   pageHeight: number;
   stageWidth: number;
   pixelRatio: number;
 }
 
-export interface PdfCanvasLayout {
+interface PdfCanvasLayout {
   displayScale: number;
   renderScale: number;
   displayWidth: number;

@@ -23,14 +23,14 @@ const EFFORT_ALIASES: Readonly<Record<string, readonly string[]>> = {
   max: ["max"],
 };
 
-export type AntigravityControlRequest = <T>(
+type AntigravityControlRequest = <T>(
   request: Promise<T>,
   method: string,
 ) => Promise<T>;
 
-export type AntigravitySessionModeTarget = "plan" | "default" | "accept-edits";
+type AntigravitySessionModeTarget = "plan" | "default" | "accept-edits";
 
-export function antigravityTargetMode(
+function antigravityTargetMode(
   input: Pick<ProviderRunInput, "interactionMode" | "access" | "readOnlyProfile">,
 ): AntigravitySessionModeTarget | undefined {
   if (input.interactionMode === "plan" || acpReadOnlyWatcher(input)) return "plan";

@@ -7,9 +7,11 @@ import {
 
 import {
   type AssistantTextSelector,
-  captureAssistantTextSelection,
   createAssistantTextSelector,
   findAssistantCitationText,
+} from "../../src/shared/assistant-citation-selectors";
+import {
+  captureAssistantTextSelection,
 } from "../../src/renderer/src/utils/assistantTextSelection";
 
 function selector(

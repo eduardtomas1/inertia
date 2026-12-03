@@ -6,16 +6,8 @@ import { basename, dirname, join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  CadExporter,
-  DWG_NEXT,
-  restrictedExportRunner,
-  TEMPLATE_NOTE,
-  type CadExportInput,
-  type CadExportResult,
-  type ExportRunner,
-  type ExportRunOptions,
-} from "../../src/server/cad/cad-export";
+import { CadExporter, restrictedExportRunner, type CadExportInput, type CadExportResult, type ExportRunner, type ExportRunOptions } from "../../src/server/cad/cad-export";
+import { DWG_NEXT, TEMPLATE_NOTE } from "../../src/server/cad/cad-export-scripts";
 import {
   decodeConsole,
   dwgScript,

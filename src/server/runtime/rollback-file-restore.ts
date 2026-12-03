@@ -15,7 +15,7 @@ import { claimCheckoutForRestore, type CheckoutRestoreActivity } from "./checkou
 
 export type RestoreConversationCheckpoint = typeof restoreConversationCheckpoint;
 
-export interface RollbackFileRestoreInput {
+interface RollbackFileRestoreInput {
   conversationId: string;
   rolledBackTurnIds: readonly string[];
   recoveryTurnId: string | null;

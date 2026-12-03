@@ -53,7 +53,7 @@ const CENTRAL_HEADER_SIGNATURE = 0x02014b50;
 const EOCD_MIN_BYTES = 22;
 const EOCD_MAX_COMMENT_BYTES = 65_535;
 
-export interface WorkspaceMediaPreviewOptions {
+interface WorkspaceMediaPreviewOptions {
   readonly allowDevLoopbackCors?: boolean;
 }
 

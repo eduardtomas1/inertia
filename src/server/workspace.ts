@@ -46,10 +46,6 @@ import {
   type WorkspaceEntryKind,
 } from "./workspace-traversal";
 
-export type {
-  WorkspaceEntry,
-} from "./workspace-traversal";
-
 const MAX_PATH_LENGTH = 4_096;
 const DEFAULT_LIST_LIMIT = 500;
 const MAX_LIST_LIMIT = 1_000;
@@ -83,7 +79,7 @@ const DEFAULT_IGNORED_DIRECTORIES = new Set([
   "vendor",
 ]);
 
-export type WorkspaceErrorCode =
+type WorkspaceErrorCode =
   | "invalid-input"
   | "not-found"
   | "outside-workspace"
@@ -107,20 +103,20 @@ export class WorkspaceError extends Error {
   }
 }
 
-export interface WorkspaceEntryList {
+interface WorkspaceEntryList {
   directory: string;
   entries: WorkspaceEntry[];
   truncated: boolean;
 }
 
-export interface ListWorkspaceOptions {
+interface ListWorkspaceOptions {
   includeHidden?: boolean;
   maxEntries?: number;
   /** Focused race hook; production callers never provide it. */
   afterEntryObserved?: (path: string) => void | Promise<void>;
 }
 
-export interface SearchWorkspaceOptions {
+interface SearchWorkspaceOptions {
   includeHidden?: boolean;
   maxResults?: number;
   maxDepth?: number;
@@ -130,7 +126,7 @@ export interface SearchWorkspaceOptions {
   afterEntryObserved?: (path: string) => void | Promise<void>;
 }
 
-export interface WorkspaceSearchResult {
+interface WorkspaceSearchResult {
   entries: WorkspaceEntry[];
   visitedEntries: number;
   truncated: boolean;
@@ -150,7 +146,7 @@ export interface WorkspaceWriteOptions extends ReadTextOptions {
   afterWriteSynced?: () => void | Promise<void>;
 }
 
-export interface WorkspaceTextFile {
+interface WorkspaceTextFile {
   path: string;
   content: string;
   size: number;
@@ -158,21 +154,21 @@ export interface WorkspaceTextFile {
   contentDigest: string;
 }
 
-export type PackageManager = "npm" | "pnpm" | "yarn" | "bun" | "unknown";
+type PackageManager = "npm" | "pnpm" | "yarn" | "bun" | "unknown";
 
-export interface PackageScript {
+interface PackageScript {
   name: string;
   command: string;
 }
 
-export interface PackageScripts {
+interface PackageScripts {
   packageJsonPath: string;
   packageManager: PackageManager;
   scripts: PackageScript[];
   scriptMap: Readonly<Record<string, string>>;
 }
 
-export interface PreviewScript extends PackageScript {
+interface PreviewScript extends PackageScript {
   confidence: "high" | "medium" | "low";
   reason: string;
 }
@@ -526,7 +522,7 @@ export async function searchWorkspaceEntries(
   return { entries, visitedEntries, truncated };
 }
 
-export interface SearchWorkspaceContentOptions {
+interface SearchWorkspaceContentOptions {
   includeHidden?: boolean;
   maxResults?: number;
   maxDepth?: number;
@@ -545,7 +541,7 @@ export interface SearchWorkspaceContentOptions {
   afterEntryObserved?: (path: string) => void | Promise<void>;
 }
 
-export interface WorkspaceContentSearchResult {
+interface WorkspaceContentSearchResult {
   matches: WorkspaceContentMatch[];
   visitedEntries: number;
   filesSearched: number;

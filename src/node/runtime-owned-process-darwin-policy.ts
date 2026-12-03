@@ -6,7 +6,7 @@ import type { RuntimeOwnedProcessDiagnostic } from "./runtime-owned-process-diag
 import { reportRuntimeOwnedProcessFault } from "./runtime-owned-process-linux-policy.js";
 import { releaseActiveClaim } from "./runtime-owned-process-release.js";
 
-export const DARWIN_QUARANTINE_PROOF_MS = 3_000;
+const DARWIN_QUARANTINE_PROOF_MS = 3_000;
 const DARWIN_QUARANTINE_POLL_MS = 20;
 
 function waitFor(durationMs: number): Promise<void> {

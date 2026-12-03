@@ -1,6 +1,6 @@
 export const EN_COLLATOR = new Intl.Collator("en");
 
-export function isIsoUtc(value: string): boolean {
+function isIsoUtc(value: string): boolean {
   return (
     value.length === 24
     && value.charCodeAt(23) === 90

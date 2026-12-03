@@ -75,7 +75,7 @@ function launched(script: string, mutateWatcher?: (args: string[]) => void, comm
     guardianExitCode: exit, watcherCode, watcherSignal,
     readyAtMs, exitAtMs, watcherClosedAtMs, stopAtMs,
     // This exact no-profile, secret-free fixture contains only a constant script.
-    fallbackFixtureOutput: command === "powershell.exe"
+    fallbackFixtureOutput: /(?:^|[\\/])powershell\.exe$/iu.test(command)
       ? output.replace(/\x1b\[[0-?]*[ -/]*[@-~]/gu, "").slice(0, 2048) : undefined,
     clock: [...watcherError.matchAll(/INERTIA_TERMINAL_CLOCK before_us=(\d+) after_us=(\d+)/gu)]
       .map((match) => ({ beforeUs: Number(match[1]), afterUs: Number(match[2]) })),

@@ -378,6 +378,7 @@ export function createPreviewBrokerPageTools() {
     ) => Promise<void>>(async () => undefined),
     showAgentPageCursor: vi.fn(async () => undefined),
     waitForAgentPageHover: vi.fn(async () => undefined),
+    waitForAgentPagePresentedFrame: vi.fn(async () => undefined),
 
   };
 }

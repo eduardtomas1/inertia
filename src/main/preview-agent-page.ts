@@ -194,6 +194,10 @@ export async function waitForAgentPageHover(contents: WebContents): Promise<void
   await execute(contents, "new Promise(resolve => requestAnimationFrame(() => resolve(true)))");
 }
 
+export async function waitForAgentPagePresentedFrame(contents: WebContents): Promise<void> {
+  await execute(contents, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+}
+
 export async function semanticPageSnapshot(
   contents: WebContents,
   observed: readonly AgentPageNotInspected[] = [],

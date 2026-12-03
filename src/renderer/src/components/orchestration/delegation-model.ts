@@ -130,7 +130,7 @@ export function delegatedTaskCounts(delegation: ConversationDelegation | undefin
   const running = tasks.filter(({ status }) => status === "running").length;
   const ready = tasks.filter(isDeliverable).length;
   const total = Math.max(tasks.length, delegation?.asParent?.totalTasks ?? 0);
-  const label = ready > 0 ? `${ready} to send` : running > 0 ? `${running} working` : String(total);
+  const label = ready > 0 ? `${ready} to send` : String(total);
   const description = [running && `${running} ${running === 1 ? "task" : "tasks"} working`,
     ready && `${ready} ${ready === 1 ? "result" : "results"} ready to send`].filter(Boolean).join(" · ");
   return { total, label, description };

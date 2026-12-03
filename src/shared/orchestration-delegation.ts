@@ -99,6 +99,7 @@ const creation = {
   interactionMode: z.enum(["build", "plan"]),
   workspace: z.enum(DELEGATED_TASK_WORKSPACES),
   completionWake: z.enum(DELEGATED_COMPLETION_WAKES),
+  sourceActivityId: id.nullable().optional(),
   createdAt: timestamp,
 };
 
@@ -235,6 +236,7 @@ export const delegatedTaskSummarySchema = z.strictObject({
   role: z.enum(DELEGATED_TASK_ROLES).nullable(),
   route: delegatedTaskRouteSchema,
   sourceTurnId: id,
+  sourceActivityId: id.nullable().optional(),
   status: z.enum(DELEGATED_TASK_STATUSES),
   workState: z.enum(DELEGATED_WORK_STATES),
   completionWake: z.enum(DELEGATED_COMPLETION_WAKES),

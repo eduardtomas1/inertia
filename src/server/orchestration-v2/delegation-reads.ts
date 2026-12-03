@@ -461,7 +461,7 @@ export class DelegationReads {
     const { status, workState, outcome } = this.derived(task);
     return { taskId: task.taskId, kind: task.kind, childConversationId: task.childConversationId,
       childTitle: this.title(task.childConversationId), title: task.title, role: task.role, route: task.route,
-      sourceTurnId: task.sourceTurnId, status, workState,
+      sourceTurnId: task.sourceTurnId, sourceActivityId: task.sourceActivityId ?? null, status, workState,
       completionWake: task.completionWake, wakeArmed: task.wakeArmed,
       delivery: { state: task.delivery.state, generation: task.delivery.generation },
       resultTurnId: outcome?.turnId ?? null,

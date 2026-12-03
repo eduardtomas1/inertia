@@ -5,6 +5,7 @@ import type { AgentTurn } from "../../src/shared/contracts";
 import type { DelegatedCompletionAttribution, DelegatedCompletionWake, DelegatedTask }
   from "../../src/shared/orchestration-delegation";
 import type { DelegationRepository } from "../../src/server/orchestration-v2/delegation-repository";
+import type { ProviderRunFailure } from "../../src/server/provider/contracts";
 import {
   createTurnControllerTestRuntime,
   flushTurnControllerTestPromises,
@@ -22,8 +23,8 @@ export interface DelegationFixture {
     options?: { lineage?: { parentConversationId: string; relationshipToParent: "subagent" } },
   ): string;
   queue(conversationId: string, content: string): AgentTurn;
-  finish(turn: AgentTurn, result?: { text?: string; status?: "completed" | "failed" | "cancelled"; providerStopReason?: string }):
-    Promise<AgentTurn>;
+  finish(turn: AgentTurn, result?: { text?: string; status?: "completed" | "failed" | "cancelled"; providerStopReason?: string;
+    failure?: ProviderRunFailure }): Promise<AgentTurn>;
   turn(turnId: string): AgentTurn;
   crash(turn: AgentTurn, reason?: string): void;
   delegate(sourceTurn: AgentTurn, options?: { wake?: DelegatedCompletionWake; title?: string; parentId?: string }):
@@ -60,7 +61,9 @@ export async function createDelegationFixture(): Promise<DelegationFixture> {
     async finish(turn, result = {}) {
       runtime.controller.start(turn.id);
       runtime.provider.resolve({
-        ...(result.status === "failed" ? { status: "failed" as const }
+        ...(result.status === "failed"
+          ? { status: "failed" as const, ...(result.text === undefined ? {} : { text: result.text }),
+            ...(result.failure ? { failure: result.failure } : {}) }
           : { status: result.status ?? "completed", text: result.text ?? `${turn.id} answer` }),
         ...(result.providerStopReason === undefined ? {} : { providerStopReason: result.providerStopReason }),
       });

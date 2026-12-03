@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { WorkspaceScene, type WorkspaceSceneProps, type WorkspaceToolScene } from "../../src/renderer/src/components/WorkspaceScene";
+import { prefetchWorkspaceTool } from "../../src/renderer/src/components/lazySurfaceLoaders";
 import type { ClientCommand, ServerEvent } from "../../src/shared/contracts";
 
 vi.mock("../../src/renderer/src/components/ChatWorkspace", () => ({ ChatWorkspace: () => <div>Chat</div> }));
@@ -66,6 +67,10 @@ it("moves multiple live terminals between the dock and surface without recreatin
     return <StrictMode><WorkspaceScene view="workspace" settings={{} as WorkspaceSceneProps["settings"]}
       detailState={null} chat={{} as WorkspaceSceneProps["chat"]} resizeHandle={null} tools={tools} /></StrictMode>;
   };
+  await act(async () => {
+    prefetchWorkspaceTool("terminal");
+    await vi.dynamicImportSettled();
+  });
   // Begin in the existing bottom dock, then move the same sessions to a surface.
   const view = render(scene("files"));
   await waitFor(() => expect(view.container.querySelectorAll('[data-terminal-state="ready"]')).toHaveLength(1));

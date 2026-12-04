@@ -52,7 +52,8 @@ vi.mock("@xterm/xterm", () => ({
       terminalState.writes.push(data);
     }
     write(data: string): void {
-      terminalState.writes.push(data);
+      if (data === "\x1b[H\x1b[2J\x1b[3J") terminalState.writes = [];
+      else terminalState.writes.push(data);
     }
     dispose(): void {}
   },

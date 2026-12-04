@@ -116,7 +116,6 @@ test("collapses composer settings without displacing send and right-aligns user 
   const more = page.getByRole("button", { name: "More composer options" });
   const send = page.getByRole("button", { name: "Send message" });
   const modelTrigger = page.getByRole("button", { name: /^Choose model\./u });
-  await expect(more).toBeVisible();
   await expect(send).toBeVisible();
   await expect(modelTrigger).toBeVisible();
 
@@ -140,6 +139,11 @@ test("collapses composer settings without displacing send and right-aligns user 
     element.style.maxWidth = "340px";
   });
   await expect(page.locator('[data-composer-fold="mode"]')).toHaveAttribute("data-folded", "true");
+  await expect(more).toBeVisible();
+  const narrowSendBounds = await send.boundingBox();
+  const narrowBounds = await composer.boundingBox();
+  expect((narrowSendBounds?.x ?? 0) + (narrowSendBounds?.width ?? 0))
+    .toBeLessThanOrEqual((narrowBounds?.x ?? 0) + (narrowBounds?.width ?? 0));
   await more.click();
   const compactOptions = page.getByRole("menu", { name: "More composer options" });
   await expect(compactOptions.getByRole("menuitem", { name: /^Backend\b/ })).toHaveCount(0);

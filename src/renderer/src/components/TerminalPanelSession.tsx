@@ -68,6 +68,7 @@ type TerminalSessionProps = TerminalPanelProps & {
 };
 const MAX_PENDING_TERMINAL_OUTPUT = 256 * 1_024 + 256;
 const MAX_PENDING_TERMINAL_EXITS = 8;
+const QUEUED_TERMINAL_CLEAR = "\x1b[H\x1b[2J\x1b[3J";
 
 export function TerminalSession({
   projectId,
@@ -543,7 +544,7 @@ export function TerminalSession({
         if (cancelled) return;
         try {
           if (reattachId) {
-            terminal?.clear();
+            terminal?.write(QUEUED_TERMINAL_CLEAR);
             pendingOutput.delete(reattachId);
           }
           const event = await sendCommand(command(reattachId
@@ -605,7 +606,7 @@ export function TerminalSession({
             if (!cancelled) setSessionKey((value) => value + 1);
             return;
           }
-          if (!reattachId) terminal?.clear();
+          if (!reattachId) terminal?.write(QUEUED_TERMINAL_CLEAR);
           replacementReconciliationRef.current = null;
           if (replacementReconciliation) {
             reconciliationNoticeRef.current = null;

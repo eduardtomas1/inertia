@@ -71,9 +71,10 @@ describe("transcript work log chrome", () => {
   it("sizes the stop action, follow-up rows and legacy disclosure on the shared grid", () => {
     expect(declarationsFor(rules, ".turn-stop-action").get("min-height")).toBe("28px");
     const followUp = declarationsFor(rules, ".turn-follow-up-row");
-    expect(followUp.get("border-radius")).toBe("var(--radius-md)");
+    expect([followUp.get("border-radius"), followUp.get("background")]).toEqual(["16px", "var(--message-surface)"]);
     expect(declarationsFor(rules, ".turn-follow-up-row > p").get("line-height")).toBe("var(--leading-prose)");
-    expect(declarationsFor(rules, ".timeline-jump .icon-button:hover").get("background")).toBe("var(--fill-solid)");
+    const jump = declarationsFor(rules, ".timeline-jump-button");
+    expect([jump.get("height"), jump.get("border-radius"), jump.get("border")]).toEqual(["26px", "999px", "1px solid var(--line)"]);
     expect(declarationsFor(rules, ".orphan-run-flow > details > summary").get("list-style")).toBe("none");
   });
 });

@@ -384,10 +384,15 @@ describe("shell chrome and sidebar motion", () => {
   const motionBlocks = [...css.matchAll(/@media \(min-width: 761px\) and \(prefers-reduced-motion: no-preference\) \{\n([\s\S]*?)\n\}\n/gu)]
     .map(([, body]) => body!).join("\n");
 
-  it("continues the 48px header hairline across the sidebar resize gutter", () => {
+  it("keeps the 48px header without a hairline and lets the transcript fade under it", () => {
     expect(block(".workspace-header")).toContain("height: 48px;");
-    expect(block(".workspace-header")).toContain("border-bottom: 1px solid var(--line-soft);");
-    expect(block(".sidebar-resize-handle")).toContain("background: linear-gradient(var(--line-soft), var(--line-soft)) 0 47px / 100% 1px no-repeat;");
+    expect(block(".workspace-header")).not.toContain("border-bottom");
+    expect(block(".sidebar-resize-handle")).not.toContain("background");
+    expect(css).toMatch(/\n\.sidebar \{[^}]*box-shadow: inset -1px 0 0 color-mix\(in srgb, var\(--text\) 8%, transparent\);/u);
+    expect(css).toMatch(/\.pane-resize-handle\.sidebar-resize-handle:hover::after \{\n  background: var\(--line\);\n\}/u);
+    expect(css).toContain("--topbar-scroll-fade-stops: transparent 0, rgb(0 0 0 / 0.1) 0.15rem, rgb(0 0 0 / 0.3) 0.36rem, rgb(0 0 0 / 0.58) 0.63rem, rgb(0 0 0 / 0.82) 0.93rem, rgb(0 0 0 / 0.96) 1.23rem, #000 1.5rem;");
+    expect(css).toMatch(/\.workspace-chat-column > \.chat-workspace \.message-scroll \{\n  mask-image: linear-gradient\(to bottom, var\(--topbar-scroll-fade-stops\), #000 calc\(100% - var\(--message-scroll-bottom-fade\)\), transparent\), linear-gradient\(#000, #000\);/u);
+    expect(css).toMatch(/\.workspace-chat-column > \.chat-workspace \.message-scroll \{[^}]*mask-size: 100% 100%, var\(--scrollbar-size\) 100%;/u);
   });
 
   it("glides the sidebar column only while a collapse or expansion is marked, never while resizing", () => {

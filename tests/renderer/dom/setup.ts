@@ -4,6 +4,9 @@ import { afterEach } from "vitest";
 
 import { clearTurnFoldChoices } from "../../../src/renderer/src/components/response-timeline/turn-fold-store";
 import { forgetExpandedFolders } from "../../../src/renderer/src/utils/filesPanelExpandedFolders";
+import { setSmoothStreamingEnabled } from "../../../src/renderer/src/hooks/useSmoothStreamedText";
+
+setSmoothStreamingEnabled(false);
 
 if (!window.localStorage) {
   const values = new Map<string, string>();

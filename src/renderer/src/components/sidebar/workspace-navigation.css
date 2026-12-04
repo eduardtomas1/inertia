@@ -37,7 +37,7 @@
   transition: opacity var(--dur-fast) var(--ease-fade);
 }
 .sidebar-primary-action:not(:disabled):hover {
-  background: var(--fill);
+  background: var(--sidebar-row-hover);
 }
 .sidebar-primary-action:is(:hover, :focus-visible) > kbd {
   opacity: 1;
@@ -64,7 +64,8 @@
 .sidebar-schedules-action.is-active:hover,
 .sidebar-library-action.is-active,
 .sidebar-library-action.is-active:hover {
-  background: var(--fill-strong);
+  background: var(--sidebar-row-active);
+  box-shadow: var(--sidebar-row-ring);
 }
 .sidebar-tasks-action > .sidebar-tasks-count {
   flex: 0 0 auto;
@@ -149,7 +150,7 @@
 .project-scope-trigger:hover,
 .project-scope-trigger[aria-expanded="true"] {
   color: var(--text);
-  background: var(--fill);
+  background: var(--sidebar-row-hover);
 }
 .project-scope-trigger > .lucide-chevron-down {
   transition: transform var(--dur) var(--ease);
@@ -229,6 +230,9 @@
   font-size: var(--text-sm);
   text-align: center;
 }
+.sidebar-empty {
+  font-size: var(--text-xs);
+}
 .sidebar-footer {
   display: flex;
   flex-wrap: wrap;
@@ -253,12 +257,13 @@
 }
 .sidebar-footer .sidebar-destination:hover {
   color: var(--text);
-  background: var(--fill);
+  background: var(--sidebar-row-hover);
 }
 .sidebar-footer .sidebar-destination.is-active,
 .sidebar-footer .sidebar-destination.is-open {
   color: var(--text);
-  background: var(--fill-strong);
+  background: var(--sidebar-row-active);
+  box-shadow: var(--sidebar-row-ring);
 }
 .sidebar-footer .sidebar-destination:has(.lucide-settings) {
   order: -1;

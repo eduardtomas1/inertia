@@ -176,13 +176,17 @@ describe("agent input answers", () => {
     expect(html).not.toContain('aria-live="polite"');
   });
 
-  it("draws request cards as one raised surface without stripes, kickers or tinted controls", () => {
+  it("draws request cards as one raised surface with a status-tinted edge, icon and eyebrow, without stripes or tinted controls", () => {
     const rules = parseCssRules(readRendererCss("styles.css", "components/BeautifulUiMotion.css"));
     const card = declarationsFor(rules, ".agent-request-card");
-    expect(card.get("border")).toBe("1px solid var(--line)");
+    expect(card.get("border")).toBe("1px solid color-mix(in srgb, var(--agent-request-tone) 32%, var(--line))");
+    expect(card.get("--agent-request-tone")).toBe("var(--status-approval)");
+    expect(declarationsFor(rules, ".agent-request-card.is-question").get("--agent-request-tone")).toBe("var(--status-input)");
     expect(card.get("background")).toBe("var(--surface-raised)");
     expect(card.has("border-inline-start")).toBe(false);
-    expect(declarationsFor(rules, ".agent-request-icon").get("color")).toBe("var(--text-muted)");
+    expect(declarationsFor(rules, ".agent-request-icon").get("color")).toBe("var(--agent-request-tone)");
+    expect(declarationsFor(rules, ".agent-request-eyebrow").get("color")).toBe("var(--agent-request-tone)");
+    expect(declarationsFor(rules, ".agent-request-actions .primary-button").get("min-height")).toBe("24px");
     expect(declarationsFor(rules, ".agent-request-heading strong").get("font-weight")).toBe("500");
     const command = declarationsFor(rules, ".agent-request-command");
     expect(command.get("background")).toBe("var(--fill)");
@@ -202,7 +206,7 @@ describe("agent input answers", () => {
     expect(declarationsFor(rules, ".agent-input-page-dots > button[data-answered=\"true\"]").get("background"))
       .toBe("var(--text-muted)");
     const css = readRendererCss("styles.css", "components/BeautifulUiMotion.css");
-    expect(css).not.toMatch(/\.agent-[\w-]+[^{}]*\{[^}]*var\(--(?:status-input|status-approval|accent-strong)\)/u);
+    expect(css).not.toMatch(/\.agent-(?!request-card[ {.])[\w-]+[^{}]*\{[^}]*var\(--(?:status-input|status-approval|accent-strong)\)/u);
   });
 
   it("keeps the pending-input notice quiet with a plain secondary action", () => {

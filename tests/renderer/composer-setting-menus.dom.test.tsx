@@ -44,7 +44,7 @@ const longestLabelProvider: ProviderInfo = {
   }],
 };
 
-const FOLD = "@container (max-width: 820px) or ((max-width: 900px) and style(--interface-scale: large))";
+const FOLD = "@container (max-width: 640px) or ((max-width: 720px) and style(--interface-scale: large))";
 
 let layout: SimulatedComposerLayout | null = null;
 

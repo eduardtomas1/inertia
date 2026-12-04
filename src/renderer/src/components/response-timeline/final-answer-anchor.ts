@@ -1,5 +1,5 @@
 import { isTranscriptReaderNavigationKey } from "../../utils/transcriptNavigation";
-import { shouldFollowTimeline } from "../../utils/responseTimeline";
+import { scrollAnchorSettled, shouldFollowTimeline } from "../../utils/responseTimeline";
 import type { FinalAnswerAutoScrollEvent } from "./types";
 
 interface FinalAnswerAnchorOwner {
@@ -111,7 +111,7 @@ export function startFinalAnswerAnchor({
       && targetTop >= viewportBounds.top - 0.5
       && answerBounds.bottom <= viewportBounds.bottom + 0.5;
     stableFrames = (
-      Math.abs(settledOffset - 8) < 0.5
+      scrollAnchorSettled(settledOffset, 8)
       || fullyVisibleAtClampedBottom
     ) ? stableFrames + 1 : 0;
     attempts += 1;

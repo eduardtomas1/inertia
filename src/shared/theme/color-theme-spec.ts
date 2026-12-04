@@ -19,6 +19,14 @@ interface FamilySpec {
   chromaScale?: number;
   mute?: number;
   seed?: AccentSeed | Partial<Record<PaletteAppearance, AccentSeed>>;
+  appearance?: Partial<Record<PaletteAppearance, AppearanceOverride>>;
+}
+
+type LadderRole = "surface-strong" | "surface" | "app-bg" | "sidebar-bg" | "surface-muted" | "surface-hover";
+
+interface AppearanceOverride {
+  ladder?: Partial<Record<LadderRole, number>>;
+  neutralTint?: number;
 }
 
 interface AccentSeed { l: number; c: number }
@@ -79,10 +87,10 @@ function seededAccents(
 export const PALETTE_APPEARANCES = ["light", "dark"] as const;
 
 export const SEMANTIC_HUES = {
-  danger: 26,
-  warning: 70,
-  success: 155,
-  info: 234,
+  danger: 22,
+  warning: 75,
+  success: 163,
+  info: 255,
   magenta: 331,
   java: 50,
   number: 63,
@@ -106,7 +114,7 @@ export const ARCHITECTURE = {
     mutedTarget: 4.6,
     statusTarget: 4.6,
     statusStartL: 0.520,
-    statusChroma: 0.115,
+    statusChroma: 0.12,
     accentL: 0.450,
     accentChroma: 0.215,
     accentHoverL: 0.400,
@@ -147,7 +155,7 @@ export const ARCHITECTURE = {
     mutedTarget: 4.6,
     statusTarget: 4.6,
     statusStartL: 0.745,
-    statusChroma: 0.110,
+    statusChroma: 0.16,
     accentL: 0.710,
     accentChroma: 0.170,
     accentHoverL: 0.760,
@@ -174,8 +182,20 @@ export const ARCHITECTURE = {
   },
 };
 
-export const FAMILY_SPECS = {
-  inertia: { neutralHue: 286, accentHue: 283, neutralTint: 1.0, auroraHues: [283, 236, 322] },
+export const FAMILY_SPECS: Record<PaletteFamily, FamilySpec> = {
+  inertia: {
+    neutralHue: 286,
+    accentHue: 283,
+    neutralTint: 1.0,
+    auroraHues: [283, 236, 322],
+    appearance: {
+      light: { ladder: { "surface-strong": 0.9911, surface: 0.9851 } },
+      dark: {
+        ladder: { "app-bg": 0, "sidebar-bg": 0, surface: 0, "surface-strong": 0, "surface-muted": 0.1776, "surface-hover": 0.2350 },
+        neutralTint: 0,
+      },
+    },
+  },
   grove: { neutralHue: 152, accentHue: 157, neutralTint: 3.2, auroraHues: [157, 192, 132] },
   ocean: { neutralHue: 232, accentHue: 235, neutralTint: 3.2, auroraHues: [235, 266, 198] },
   ember: { neutralHue: 44, accentHue: 32, neutralTint: 3.2, auroraHues: [32, 58, 356] },
@@ -207,13 +227,14 @@ function buildTokens(spec: FamilySpec, appearance: PaletteAppearance): (readonly
   const muted = (l: number, c: number, h: number): number =>
     mute === 1 ? c : gamutMapChroma({ l, c, h }).c * mute;
   const arch = ARCHITECTURE[appearance];
+  const override = spec.appearance?.[appearance];
   const hue = spec.neutralHue;
-  const neutralChroma = BASE_NEUTRAL_CHROMA[appearance] * spec.neutralTint;
+  const neutralChroma = BASE_NEUTRAL_CHROMA[appearance] * (override?.neutralTint ?? spec.neutralTint);
   const neutral = (l: number, chroma = neutralChroma) =>
     oklchToHex({ l, c: chroma, h: hue });
 
   const surfaces = Object.fromEntries(
-    Object.entries(arch.ladder).map(([role, l]) => [role, neutral(l)]),
+    Object.entries({ ...arch.ladder, ...override?.ladder }).map(([role, l]) => [role, neutral(l)]),
   );
   const surfaceList = Object.values(surfaces);
   const worstSurface = appearance === "light"

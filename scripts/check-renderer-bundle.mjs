@@ -123,7 +123,7 @@ const budgets = {
   // Custom agents: the composer chip and called-agent row styles add 201
   // bytes over main's cap (254,845 measured on Windows x64). See
   // docs/pr-evidence/custom-agents/renderer-bundle.json.
-  entryCss: 241_004 + 256 + 576 + 171 + 25 + 182 + 25 + 128 + 155 + 24 + 324 + 351 + 190 + 11_205 + 28 + 201 + 4_383 + 15 - 848 + 1_154 + 256,
+  entryCss: 241_004 + 256 + 576 + 171 + 25 + 182 + 25 + 128 + 155 + 24 + 324 + 351 + 190 + 11_205 + 28 + 201 + 4_383 + 15 - 848 + 1_154 + 256 + 13_157,
   // The eagerly preloaded five-theme syntax and status palette is kept
   // separate from the generated entry stylesheet and measures 8,675 bytes.
   // Its scoped LF rule keeps Windows identical; keep narrow headroom.
@@ -201,7 +201,7 @@ const budgets = {
   // Assistant citations: the Cite action, selection capture, quote cards,
   // source reveal and notices add 19,684 bytes. See
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
-  transcriptJavaScript: 726_926 + 2_072 + 512 + 1_935 + 872 + 19_684 + 1_982 + 392 + 4_150 + 807 + 9_979,
+  transcriptJavaScript: 726_926 + 2_072 + 512 + 1_935 + 872 + 19_684 + 1_982 + 392 + 4_150 + 807 + 9_979 + 1_210,
   deferredFailureDiagnosticsJavaScript: 8 * kibibyte,
   // Inspectable snapshot accessibility context brings the deferred preview to 12.0 KiB.
   // Pointer/keyboard image zoom and its pan arithmetic add 4,418 measured
@@ -313,7 +313,7 @@ const budgets = {
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
   // Citation review fixes add 1,954 bytes. See
   // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
-  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538,
+  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538 + 2_283 + 209 + 937,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,
 };

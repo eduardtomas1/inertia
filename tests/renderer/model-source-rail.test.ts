@@ -220,7 +220,8 @@ describe("model source rail", () => {
     expect(html).toContain('aria-controls="model-results"');
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('class="model-source-rail-item is-selected"');
-    expect(html).toContain('class="model-source-rail-mark"');
+    expect(html.match(/class="model-source-rail-mark"/gu)).toHaveLength(1);
+    expect(html).toContain("--model-source-rail-index:");
     expect(html).toContain('tabindex="0"');
     expect(html).toContain('tabindex="-1"');
     expect(html).toContain("<svg");

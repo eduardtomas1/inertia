@@ -56,6 +56,7 @@ export {
   isTurnGitArtifactWithoutChanges,
   readerScrollFollow,
   resolveTimelineKeyboardIntent,
+  scrollAnchorSettled,
   shouldAdjustTimelineScrollPosition,
   shouldFollowTimeline,
   shouldShowTimelineMinimap,

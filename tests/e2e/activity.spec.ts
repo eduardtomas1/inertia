@@ -26,6 +26,8 @@ let rendererErrors!: AppFixture["rendererErrors"];
 let resizeWindow!: AppFixture["resizeWindow"];
 let expectNoViewportOverflow!: AppFixture["expectNoViewportOverflow"];
 
+const CHAT_CONTENT_MEASURE = 720;
+
 const measureComposerRail = async (composer: Locator): Promise<{
   dockWidth: number;
   columnWidth: number;
@@ -614,9 +616,9 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
       await composer.locator('[data-composer-fold][data-folded="true"]').count() > 0
         === await compactMore.isVisible()).toBe(true);
     const constrainedRailGeometry = await measureComposerRail(composer);
-    expect(constrainedRailGeometry.dockWidth).toBeGreaterThanOrEqual(775);
     expect(constrainedRailGeometry.dockWidth).toBeLessThanOrEqual(constrainedRailGeometry.columnWidth + 0.5);
-    expect(constrainedRailGeometry.dockWidth).toBeGreaterThanOrEqual(constrainedRailGeometry.columnWidth - 1);
+    expect(constrainedRailGeometry.dockWidth)
+      .toBeGreaterThanOrEqual(Math.min(constrainedRailGeometry.columnWidth - 1, CHAT_CONTENT_MEASURE - 0.5));
     expect(constrainedRailGeometry.toolbarFits).toBe(true);
     expect(constrainedRailGeometry.groupsContained).toBe(true);
     expect(Math.min(...constrainedRailGeometry.groupGaps))
@@ -649,7 +651,8 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
       complete: (element as HTMLImageElement).complete, width: (element as HTMLImageElement).naturalWidth,
     }))).toEqual({ complete: true, width: 1 });
     const expandedRailGeometry = await measureComposerRail(composer);
-    expect(expandedRailGeometry.dockWidth).toBeGreaterThanOrEqual(838);
+    expect(expandedRailGeometry.dockWidth).toBeGreaterThanOrEqual(CHAT_CONTENT_MEASURE - 0.5);
+    expect(expandedRailGeometry.dockWidth).toBeLessThanOrEqual(CHAT_CONTENT_MEASURE + 0.5);
     expect(expandedRailGeometry.toolbarFits).toBe(true);
     expect(expandedRailGeometry.groupsContained).toBe(true);
     expect(Math.min(...expandedRailGeometry.groupGaps)).toBeGreaterThanOrEqual(4);

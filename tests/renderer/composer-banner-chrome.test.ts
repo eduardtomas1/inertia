@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { declarationsFor, parseCssRules, readRendererCss } from "./css-rules";
@@ -41,6 +43,7 @@ describe("composer banner chrome", () => {
     const stack = declarationsFor(rules, ".provider-quota-notices");
     expect(stack.get("position")).toBe("relative");
     expect(base).not.toContain(".provider-quota-notices.is-stacked");
-    expect(base).not.toMatch(/\.palette-actions|\.palette-footer/u);
+    expect(base).not.toMatch(/\.palette-actions/u);
+    expect(readFileSync(new URL("../../src/renderer/src/components/CommandPalette.tsx", import.meta.url), "utf8")).toContain('className="palette-footer"');
   });
 });

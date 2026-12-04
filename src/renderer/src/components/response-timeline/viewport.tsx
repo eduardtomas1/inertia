@@ -28,6 +28,7 @@ import {
   estimateTimelineItemRenderWeight,
   estimateTimelineRowSize,
   resolveTimelineKeyboardIntent,
+  scrollAnchorSettled,
   shouldAdjustTimelineScrollPosition,
   shouldFollowTimeline,
   shouldShowTimelineMinimap,
@@ -758,7 +759,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
       if (Math.abs(delta) >= 0.5) scrollElement.scrollTop += delta;
       const settledOffset = row.getBoundingClientRect().top
         - scrollElement.getBoundingClientRect().top;
-      stableFrames = Math.abs(settledOffset - 8) < 0.5
+      stableFrames = scrollAnchorSettled(settledOffset, 8)
         ? stableFrames + 1
         : 0;
       attempts += 1;
@@ -890,7 +891,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
         - scrollElement.getBoundingClientRect().top;
       const delta = currentOffset - viewportOffset;
       if (Math.abs(delta) >= 0.5) scrollElement.scrollTop += delta;
-      stableFrames = Math.abs(delta) < 0.5 ? stableFrames + 1 : 0;
+      stableFrames = scrollAnchorSettled(currentOffset, viewportOffset) ? stableFrames + 1 : 0;
       attempts += 1;
       if (attempts < maximumSettleFrames && stableFrames < 4) {
         window.requestAnimationFrame(restore);

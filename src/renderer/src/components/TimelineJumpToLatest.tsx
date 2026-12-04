@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { ArrowDown } from "lucide-react";
-import { IconButton } from "./ui";
+import { ChevronDown } from "lucide-react";
 
 const JUMP_EXIT_MS = 180;
 const SMOOTH_JUMP_VIEWPORTS = 3;
@@ -50,18 +49,23 @@ export function TimelineJumpToLatest({
   if (!visible) {
     return (
       <div ref={containerRef} className="timeline-jump" data-state="leaving" aria-hidden="true" inert>
-        <IconButton label="Jump to latest" tabIndex={-1}><ArrowDown size={16} /></IconButton>
+        <button type="button" className="timeline-jump-button" tabIndex={-1}>
+          <ChevronDown size={14} aria-hidden="true" />
+          <span>Jump to latest</span>
+        </button>
       </div>
     );
   }
   return (
     <div ref={containerRef} className="timeline-jump timeline-follow-controls">
-      <IconButton
-        label="Jump to latest"
+      <button
+        type="button"
+        className="timeline-jump-button"
         onClick={() => onJump(jumpToLatestBehavior(scrollElementRef.current, prefersReducedMotion()))}
       >
-        <ArrowDown size={16} />
-      </IconButton>
+        <ChevronDown size={14} aria-hidden="true" />
+        <span>Jump to latest</span>
+      </button>
     </div>
   );
 }

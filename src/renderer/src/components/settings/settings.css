@@ -41,13 +41,13 @@
 
 .settings-navigation {
   display: flex;
-  width: 204px;
-  min-width: 204px;
+  width: 240px;
+  min-width: 240px;
   min-height: 0;
   flex-direction: column;
-  padding: 18px 10px;
-  border-right: 1px solid var(--line-soft);
-  background: var(--bg);
+  padding: 16px 8px;
+  border-right: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  background: var(--surface);
 }
 
 .settings-navigation nav {
@@ -66,22 +66,23 @@
   align-items: center;
   gap: 8px;
   padding: 0 10px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-control);
   color: var(--text-muted);
   background: transparent;
   font-size: var(--text-sm);
+  font-weight: 500;
   text-align: left;
 }
 
 .settings-navigation nav button:hover {
   color: var(--text);
-  background: var(--fill);
+  background: var(--sidebar-row-hover);
 }
 
 .settings-navigation nav button.is-active {
   color: var(--text);
-  background: var(--fill-strong);
-  font-weight: 500;
+  background: var(--sidebar-row-selected);
+  box-shadow: var(--sidebar-row-ring);
 }
 
 .settings-navigation nav button > svg {
@@ -91,13 +92,13 @@
 .settings-content {
   box-sizing: border-box;
   width: 100%;
-  max-width: 862px;
+  max-width: 896px;
   min-width: 0;
   min-height: 0;
   height: 100%;
   flex: 1;
   margin: 0 auto;
-  padding: 28px 26px 48px;
+  padding: 24px 24px 48px;
   overflow-y: auto;
   scroll-padding-block: 24px;
 }
@@ -119,11 +120,12 @@
 }
 
 .settings-card {
-  margin-bottom: 20px;
-  padding: 4px 16px 14px;
+  margin-bottom: 32px;
+  padding: 0 16px 14px;
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   border-radius: var(--radius-md);
-  background: var(--fill);
-  box-shadow: inset 0 1px 0 var(--raised-edge);
+  background: color-mix(in srgb, var(--surface-raised) 40%, transparent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
   scroll-margin-block: 24px;
 }
 
@@ -131,7 +133,7 @@
   > :last-child:is(.setting-row, .response-density-setting, .runtime-log-setting, .theme-library, .mascot-sprites, .working-indicator-advanced, .completion-sound-options),
   > :last-child > :last-child:is(.setting-row, .response-density-setting, .runtime-log-setting, .mascot-sprites, .mascot-settings-controls, .working-indicator-advanced, .completion-sound-options)
 ) {
-  padding-bottom: 4px;
+  padding-bottom: 0;
 }
 
 .settings-card-heading {
@@ -188,7 +190,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  padding: 10px 0;
+  padding: 12px 0;
 }
 
 :where(.setting-row, .response-density-setting, .settings-rows, .completion-sound-settings) + :where(.setting-row, .response-density-setting, .settings-rows, .completion-sound-settings) {
@@ -208,7 +210,7 @@
 .response-density-setting > span > strong {
   color: var(--text);
   font-size: var(--text-sm);
-  font-weight: 400;
+  font-weight: 500;
   line-height: var(--leading-chrome);
 }
 
@@ -386,10 +388,11 @@
   min-width: 0;
   min-height: var(--control-height);
   padding: 6px 9px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-sm);
   color: var(--text);
-  background: var(--fill);
+  background: var(--field-surface);
+  box-shadow: var(--field-shadow);
   font: inherit;
   font-size: var(--text-sm);
 }
@@ -416,7 +419,7 @@
 }
 
 .setting-select:hover:not(:disabled):not([aria-disabled="true"]) {
-  border-color: var(--line-strong);
+  border-color: color-mix(in srgb, var(--text) 24%, transparent);
 }
 
 .setting-select::picker(select) {
@@ -433,7 +436,7 @@
 .setting-select option {
   min-height: var(--control-height-small);
   padding: 5px 8px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-2xs);
   overflow-wrap: anywhere;
 }
 
@@ -544,14 +547,25 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .setting-disclosure-chevron {
-    transition: transform var(--dur-fast) var(--ease);
+    transition: transform var(--dur-disclosure) var(--ease);
+  }
+
+  .setting-disclosure[open] > :not(summary) {
+    animation: setting-disclosure-in var(--dur-disclosure) var(--ease-out-soft) both;
+  }
+}
+
+@keyframes setting-disclosure-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
   }
 }
 
 .setting-action-row > span > strong {
   color: var(--text);
   font-size: var(--text-sm);
-  font-weight: 400;
+  font-weight: 500;
   line-height: var(--leading-chrome);
 }
 

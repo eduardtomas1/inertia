@@ -394,6 +394,11 @@ export function CommandPalette({ open, initialView = "search", currentProjectId,
             ? <p className="palette-empty">No matching projects</p>
             : !search.loading && !search.error && !search.result?.incomplete && <p className="palette-empty">No matches</p>)}
         </div>
+        <footer className="palette-footer" aria-hidden="true">
+          <span><kbd className="kbd-chip">↑↓</kbd>Navigate</span>
+          <span><kbd className="kbd-chip">↵</kbd>Select</span>
+          <span><kbd className="kbd-chip">Esc</kbd>{choosingProject && initialView === "search" ? "Back" : "Close"}</span>
+        </footer>
       </section>
     </div>
   );

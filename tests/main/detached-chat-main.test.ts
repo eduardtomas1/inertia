@@ -334,9 +334,9 @@ describe("detached chat main-process boundary", () => {
         movable: true,
         resizable: true,
         skipTaskbar: false,
-        backgroundColor: "#18181b",
+        backgroundColor: "#000000",
         titleBarStyle: "hidden",
-        titleBarOverlay: { color: "#00000000", symbolColor: "#ededf7", height: 48 },
+        titleBarOverlay: { color: "#00000000", symbolColor: "#eeeeee", height: 48 },
         webPreferences: {
           preload: join(value.directory, "detached-chat.cjs"),
           partition: expect.stringMatching(/^inertia-detached-chat-/u),
@@ -509,7 +509,7 @@ describe("detached chat main-process boundary", () => {
         args: [],
       });
       value.coordinator.setTheme("light");
-      expect(popup.backgroundColor).toBe("#fafafd");
+      expect(popup.backgroundColor).toBe("#fcfcff");
       expect(popup.titleBarOverlay).toEqual({ color: "#00000000", symbolColor: "#212126", height: 48 });
     } finally {
       await cleanup(value);

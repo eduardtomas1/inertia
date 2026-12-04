@@ -429,7 +429,7 @@ describe("glass surfaces", () => {
     expect([glassWeight("light"), root.get("glass-blur"), root.get("glass-saturate")]).toEqual([0.88, "12px", "1.14"]);
     expect([glassWeight("dark"), dark.get("glass-blur"), dark.get("glass-saturate")]).toEqual([0.92, "16px", "1.08"]);
     expect(root.get("glass-filter")).toBe("blur(var(--glass-blur)) saturate(var(--glass-saturate))");
-    expect(root.get("glass-edge")).toBe("1px solid var(--line-soft)");
+    expect(root.get("glass-edge")).toBe("1px solid var(--line)");
     expect(dark.has("glass-filter")).toBe(false);
   });
 

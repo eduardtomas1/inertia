@@ -865,7 +865,6 @@ export function WorkLog({
   onBeforeToggle,
   onAfterToggle,
   fold = null,
-  foldedDetails = null,
 }: MarkdownRoutingProps & {
   turn: ResponseTurn;
   autoCollapse: boolean;
@@ -881,7 +880,6 @@ export function WorkLog({
   onAfterToggle?: () => void;
   fold?: TurnFoldControl | null;
   /** Kept mounted inside the fold's region, so it keeps its state, and hidden with it while the fold is closed. */
-  foldedDetails?: React.ReactNode;
 }): React.JSX.Element | null {
   const markdown: MarkdownRoutingProps = { projectRoot, projectBaseRoot, projectId, conversationId, defaultCodeWrap, onOpenProjectFile, onPreviewMedia };
   const [expanded, setExpanded] = useState(!autoCollapse);
@@ -1088,7 +1086,6 @@ export function WorkLog({
                 {traceDetails}
               </>
             )}
-            {foldedDetails}
           </div>
         )}
         {failureTitle && (

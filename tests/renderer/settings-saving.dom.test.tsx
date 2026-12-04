@@ -1,7 +1,8 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsView } from "../../src/renderer/src/components/SettingsView";
+import { loadDevicesSections } from "../../src/renderer/src/components/settings/sections/DevicesSettings";
 import { settingsSaveActions } from "../../src/renderer/src/components/workspace-scene/createWorkspaceSceneModel";
 import { useAppRuntimeActions } from "../../src/renderer/src/hooks/useAppRuntimeActions";
 import { useBackendProfiles } from "../../src/renderer/src/hooks/useBackendProfiles";
@@ -53,6 +54,10 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(window, "inertia");
+});
+
+beforeAll(async () => {
+  await loadDevicesSections();
 });
 
 describe("Settings saving", () => {

@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppView } from "../../src/renderer/src/appView";
 import { SettingsView } from "../../src/renderer/src/components/SettingsView";
+import { loadDevicesSections } from "../../src/renderer/src/components/settings/sections/DevicesSettings";
 import { useSettingsMode } from "../../src/renderer/src/hooks/useSettingsMode";
 import { conversation } from "./composer-fixtures";
 import { settingsViewProps } from "./settings-view-fixtures";
@@ -71,6 +72,10 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(window, "inertia");
+});
+
+beforeAll(async () => {
+  await loadDevicesSections();
 });
 
 describe("Settings as a mode", () => {

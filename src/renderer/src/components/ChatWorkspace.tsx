@@ -115,6 +115,7 @@ export function ChatWorkspace({
   agentContextRequestEnabled = conversationContextHandoffEnabled,
   goal,
   approvals,
+  allApprovals,
   inputRequests,
   providers,
   backendProfiles,
@@ -404,7 +405,7 @@ export function ChatWorkspace({
   const composerQuestion = useMemo(() => drawerRequests[0] ? { request: drawerRequests[0], onRespond: onRespondToInput } : null, [drawerRequests, onRespondToInput]);
   const pendingInputRequest = visibleInputRequests.filter(({ id }) => !drawerRequestIds.has(id)).at(-1) ?? null;
   const pendingSecret = useMemo(() => pendingSecretRequest(ownedMessages), [ownedMessages]);
-  useNativePreviewSuspension(ownedApprovals.length > 0 || inputRequests.length > 0 || pendingSecret !== null);
+  useNativePreviewSuspension(approvals.length > 0 || inputRequests.length > 0 || pendingSecret !== null);
   const contentSignal = `${ownedTurns.length}:${ownedTurns.at(-1)?.updatedAt ?? ""}:${ownedMessages.length}:${ownedMessages.at(-1)?.content.length ?? 0}:${ownedActivities.length}:${ownedSubagents.length}:${ownedSubagents.at(-1)?.updatedAt ?? ""}:${ownedPlans.length}:${ownedCheckpoints.length}:${ownedTurnGitArtifacts.length}:${ownedTurnGitArtifacts.at(-1)?.status ?? ""}:${ownedTurnGitArtifacts.at(-1)?.capturedAt ?? ""}:${ownedApprovals.length}:${ownedInputRequests.length}:${pendingSecret?.secretRequest.requestId ?? ""}`;
 
   const clearReaderIntent = useCallback((): void => {
@@ -962,7 +963,7 @@ export function ChatWorkspace({
 
       <div ref={composerRegionRef} className="composer-region">
         <TimelineJumpToLatest visible={showJump} scrollElementRef={scrollRef} onJump={scrollToLatest} />
-        {delegation?.asParent && approvals.length > ownedApprovals.length && <AboveComposer host={readOnlyBar ? null : aboveHost}><Suspense fallback={null}><ChildAgentApprovals approvals={approvals} onRespond={onRespondToApproval} /></Suspense></AboveComposer>}
+        {delegation?.asParent && allApprovals && allApprovals.length > ownedApprovals.length && <AboveComposer host={readOnlyBar ? null : aboveHost}><Suspense fallback={null}><ChildAgentApprovals approvals={allApprovals} onRespond={onRespondToApproval} /></Suspense></AboveComposer>}
         <ComposerRegionNotices
           host={readOnlyBar ? null : bannerHost}
           conversationId={conversation.id}

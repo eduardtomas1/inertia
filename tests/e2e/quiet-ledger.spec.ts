@@ -318,9 +318,7 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
           const answer = element.querySelector<HTMLElement>(
             '[data-turn-layer="final-answer"]',
           )?.getBoundingClientRect();
-          const metadata = element.querySelector<HTMLElement>(
-            ".turn-meta",
-          )?.getBoundingClientRect();
+          const metadata = element.querySelector<HTMLElement>(".turn-meta")?.getBoundingClientRect();
           const answerEnd = Math.max(answer?.bottom ?? 0, element.querySelector<HTMLElement>(".turn-changed-files")?.getBoundingClientRect().bottom ?? 0);
           return request && execution && answer && metadata
             ? {

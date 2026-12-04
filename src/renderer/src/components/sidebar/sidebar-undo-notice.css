@@ -1,24 +1,36 @@
 .sidebar-undo-notice {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: calc(100% + 6px);
+  left: 0;
   display: flex;
-  height: 24px;
+  height: 32px;
   min-width: 0;
-  flex: 1 1 0;
-  flex-flow: row-reverse wrap;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: space-between;
   column-gap: 6px;
+  padding: 0 3px 0 10px;
   overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
   color: var(--text-muted);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-float);
   font-size: var(--text-xs);
   line-height: 24px;
   white-space: nowrap;
 }
 
 .sidebar-undo-notice[data-visible="false"] {
-  position: absolute;
+  right: auto;
+  bottom: auto;
+  left: auto;
   width: 1px;
   height: 1px;
-  overflow: hidden;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
   clip-path: inset(50%);
 }
 
@@ -27,7 +39,10 @@
 }
 
 .sidebar-undo-notice-label {
-  flex: 0 0 auto;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sidebar-undo-notice-action {

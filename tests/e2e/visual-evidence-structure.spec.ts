@@ -566,6 +566,7 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
       const notice = page.locator('.sidebar-undo-notice[data-visible="true"]');
       await expect(notice).toContainText("Settled");
       const box = await notice.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThan(120);
       const pointer = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : undefined;
       const shown = await capture("sidebar-undo-notice", theme, size, { quick: true, pointer, ready: () => notice.isVisible() });
       const undo = sidebar().getByRole("button", { name: `Undo settled ${title}` });

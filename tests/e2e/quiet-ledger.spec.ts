@@ -12,7 +12,6 @@ import { verifyAgentExecutionStateSequence } from "./support/agent-execution-sta
 import { createQuietLedgerFixture } from "./support/quiet-ledger-fixture";
 import { verifyFailureDiagnostics } from "./support/failure-diagnostics";
 import {
-  revealTranscriptRowTop,
   revealVirtualizedTimelineTurn,
   expandCompletedTurnDetails,
   verifyDesktopMarkdownControls,
@@ -443,19 +442,22 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     await revealTurn(detailedTurn, detailed.turn.id);
     const detailsSummary = detailedTurn.getByRole("button", { name: "Worked for 42s" });
     await expect(detailsSummary).toHaveAttribute("aria-expanded", "false");
-    const followingKimiTurn = page.locator(`[data-turn-id="${kimi.turn.id}"]`);
-    await revealTranscriptRowTop(page, followingKimiTurn);
     await expect(detailsSummary).toBeInViewport({ ratio: 1 });
-    const beforeFollowingTurnTop = await followingKimiTurn.evaluate((element) => element.getBoundingClientRect().top);
+    const anchorRowId = await page.evaluate((sourceId) => {
+      const viewport = document.querySelector<HTMLElement>('[aria-label="Thread transcript"]')!.getBoundingClientRect();
+      const rows = [...document.querySelectorAll<HTMLElement>("[data-response-row-id]")];
+      return rows.slice(rows.findIndex((row) => row.dataset.responseRowId === sourceId) + 1).find((row) => row.getBoundingClientRect().top >= viewport.top + 8
+        && row.getBoundingClientRect().top < viewport.bottom - 8)?.dataset.responseRowId ?? sourceId;
+    }, detailed.turn.id);
+    const anchorRow = page.locator(`[data-response-row-id="${anchorRowId}"]`);
+    const beforeAnchorTop = await anchorRow.evaluate((element) => element.getBoundingClientRect().top);
     await detailsSummary.click();
     await expect(detailsSummary).toHaveAttribute("aria-expanded", "true");
     await expect(detailedTurn.locator(".turn-fold-body")).toBeVisible();
     await expect(detailedTurn.locator(".turn-fold-body")
       .getByRole("list", { name: "Agent work transcript" })).toBeVisible();
-    await expect.poll(() => followingKimiTurn.evaluate(
-      (element, top) => Math.abs(element.getBoundingClientRect().top - top),
-      beforeFollowingTurnTop,
-    )).toBeLessThanOrEqual(2);
+    await expect.poll(() => anchorRow.evaluate((element, top) => Math.abs(element.getBoundingClientRect().top - top), beforeAnchorTop))
+      .toBeLessThanOrEqual(2);
     await captureScenario("expanded-details");
     await detailsSummary.press("Enter");
     await expect(detailsSummary).toHaveAttribute("aria-expanded", "false");

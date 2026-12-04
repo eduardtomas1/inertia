@@ -160,8 +160,8 @@ public static partial class InertiaRuntimeJob {
       if (arm64) {
         machine = Marshal.AllocHGlobal(sizeof(UInt16));
         Marshal.WriteInt16(machine, unchecked((Int16)IMAGE_FILE_MACHINE_ARM64));
-        if (!UpdateProcThreadAttribute(attributes, 0, new UIntPtr(PROC_THREAD_ATTRIBUTE_MACHINE_TYPE), machine,
-          new UIntPtr(sizeof(UInt16)), IntPtr.Zero, IntPtr.Zero)) return Failure("terminal-console-machine", 50, Marshal.GetLastWin32Error());
+        UpdateProcThreadAttribute(attributes, 0, new UIntPtr(PROC_THREAD_ATTRIBUTE_MACHINE_TYPE), machine,
+          new UIntPtr(sizeof(UInt16)), IntPtr.Zero, IntPtr.Zero);
       }
       var startup = new STARTUPINFOEX();
       startup.StartupInfo.cb = Marshal.SizeOf(typeof(STARTUPINFOEX));

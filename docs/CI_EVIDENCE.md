@@ -136,8 +136,9 @@ v0.0.89 and v0.0.90 releases:
 
 The first row is a primary-tier pull request. Its CI runs Linux x64, Windows x64
 and macOS arm64, so the release runs the macOS x64, Linux ARM64 and Windows
-ARM64 checks itself. A native-tier pull request and the nightly run all six
-targets. No CI run covers the full Windows ARM64 unit shards. A release tagged
+ARM64 checks itself. A native-tier pull request runs units on all six targets
+but Electron only on the primary three; the nightly runs both on all six. No CI
+run covers the full Windows ARM64 unit shards. A release tagged
 on a commit that has passed its nightly is the fastest. With all 32 checks,
 macOS jobs also queue for the account's limit of five macOS runners.
 

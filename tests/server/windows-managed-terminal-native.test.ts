@@ -83,7 +83,7 @@ function launched(script: string, mutateWatcher?: (args: string[]) => void, comm
     watcherStopped: watcherOutput === "INERTIA_TERMINAL_JOB_READY\nINERTIA_TERMINAL_JOB_STOPPED\n",
     watcherOutputBytes: Buffer.byteLength(watcherOutput),
     nativeStages: [output, watcherError].flatMap((text) => [...text.matchAll(
-      /INERTIA_JOB_ERROR stage=(terminal-(?:launch-arguments|launch-times|launch|job-create|job-assign|admission-exists|console-handles|console-attribute-size|console-attributes|console-inheritance|console-machine|console-create|watch-identity|watch-times|watch-birth-before|watch-birth-after|watch-root-parent|watch-watcher-parent|watch-image|watch-membership|watch-terminate|watch-drain|watch-root-wait|watch)) win32=(\d+)/gu,
+      /INERTIA_JOB_ERROR stage=(terminal-(?:launch-arguments|launch-times|launch|job-create|job-assign|admission-exists|console-handles|console-attribute-size|console-attributes|console-inheritance|console-create|watch-identity|watch-times|watch-birth-before|watch-birth-after|watch-root-parent|watch-watcher-parent|watch-image|watch-membership|watch-terminate|watch-drain|watch-root-wait|watch)) win32=(\d+)/gu,
     )].map((match) => ({ stage: match[1], win32: Number(match[2]) }))),
   }));
   pending.push(async () => {

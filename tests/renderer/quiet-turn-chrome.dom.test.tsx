@@ -410,9 +410,9 @@ describe("quiet turn chrome", () => {
     };
     expect(bubble(legacy)).toEqual(bubble(current));
     expect(bubble(legacy)).toEqual({
-      background: "var(--fill)",
-      radius: "var(--radius-md)",
-      padding: "12px 16px",
+      background: "var(--message-surface)",
+      radius: "16px",
+      padding: "12px",
     });
   });
 });

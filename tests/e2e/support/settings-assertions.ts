@@ -21,9 +21,9 @@ export async function expectCardSettingsSections(settings: Locator): Promise<voi
       };
     });
     expect(style.spacing).toBeGreaterThan(0);
-    expect(style.border).toBe(0);
+    expect(style.border).toBe(1);
     expect(style.background).not.toBe("rgba(0, 0, 0, 0)");
-    expect(style.radius).toBe("14px");
+    expect(style.radius).toBe("12px");
     expect(style.overflow).toBe("visible");
   }
 }

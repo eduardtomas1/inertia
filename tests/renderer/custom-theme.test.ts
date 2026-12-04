@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { buildCustomPaletteTokens, buildPaletteTokens, FILL_INK, inkOver, PALETTE_FAMILIES } from "../../src/shared/theme/color-theme-spec";
+import { ARCHITECTURE, buildCustomPaletteTokens, buildPaletteTokens, FILL_INK, inkOver, PALETTE_FAMILIES } from "../../src/shared/theme/color-theme-spec";
 import { contrastRatio, hexToOklch, oklchToHex } from "../../src/shared/theme/color-palette";
 import { cacheCustomColor, cachedCustomColor, CUSTOM_COLOR_CACHE_KEY } from "../../src/renderer/src/utils/customTheme";
 
@@ -8,13 +8,14 @@ const colors = ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#00ffff", "#ff00ff"
 const modes = ["light", "dark"] as const;
 
 describe("custom appearance palettes", () => {
-  it.each(modes)("preserves the Inertia %s roles, elevations, and readable contrast", (mode) => {
+  it.each(modes)("preserves the Inertia %s roles, the shared tinted elevations, and readable contrast", (mode) => {
     const builtIn = Object.fromEntries(buildPaletteTokens("inertia", mode));
+    const ladder: Record<string, number> = ARCHITECTURE[mode].ladder;
     for (const color of colors) {
       const palette = Object.fromEntries(buildCustomPaletteTokens(color, mode));
       expect(Object.keys(palette)).toEqual(Object.keys(builtIn));
       for (const role of ["app-bg", "sidebar-bg", "surface", "surface-strong", "surface-muted", "surface-hover"]) {
-        expect(Math.abs(hexToOklch(palette[role]!).l - hexToOklch(builtIn[role]!).l)).toBeLessThan(0.006);
+        expect(Math.abs(hexToOklch(palette[role]!).l - ladder[role]!)).toBeLessThan(0.006);
         expect(contrastRatio(palette.text!, palette[role]!)).toBeGreaterThanOrEqual(7);
         for (const text of ["text-muted", "danger", "warning", "status-completed", "status-input"]) {
           expect(contrastRatio(palette[text]!, palette[role]!), `${color} ${text} on ${role}`).toBeGreaterThanOrEqual(4.5);
@@ -36,9 +37,9 @@ describe("custom appearance palettes", () => {
   it("keeps the preset palettes byte-identical and pins the vivid custom palettes", () => {
     const digest = (value: unknown): string => createHash("sha256").update(JSON.stringify(value)).digest("hex");
     expect(digest(PALETTE_FAMILIES.flatMap((family) => modes.map((mode) => [family, mode, buildPaletteTokens(family, mode)]))))
-      .toBe("4ea80b5880ccd91ccfba1a19ebf65def4522db27f8fc8652dc81b13aa6397994");
+      .toBe("385a56432eb2be6dc0c74d731018addf03ab5cd325d33512cb8e6695fd31cebe");
     expect(digest([...colors, "#0d9488", "#f97316"].flatMap((color) => modes.map((mode) => [color, mode, buildCustomPaletteTokens(color, mode)]))))
-      .toBe("00bdfaa2e72d98d3de6d6beceb8091488a8800f98a8c08598016bdaae6ee02ca");
+      .toBe("86665176e18d207309f44f9adfb4b335c566329211a118e41d9fe01bfdbcfe08");
   });
 
   it.each(modes)("uses the picked colour as the %s accent and moves it only as far as contrast requires", (mode) => {

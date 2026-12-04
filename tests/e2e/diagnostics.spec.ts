@@ -71,7 +71,7 @@ test("real operation failures survive restart and remain readable/copyable after
     });
     expect(column.left).toBeGreaterThanOrEqual(20);
     expect(column.right).toBeGreaterThanOrEqual(20);
-    expect(column.width).toBeLessThanOrEqual(862);
+    expect(column.width).toBeLessThanOrEqual(896);
     const path = testInfo.outputPath(`diagnostics-${theme}.png`);
     await page.screenshot({ path, animations: "disabled" });
     await testInfo.attach(`diagnostics-${theme}`, { path, contentType: "image/png" });

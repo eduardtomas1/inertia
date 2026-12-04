@@ -81,6 +81,7 @@ const MODEL_CHOOSER_INITIAL_VIRTUAL_RECT = {
 };
 const MODEL_CHOOSER_ESTIMATED_ROW_SIZE = 54;
 const MODEL_CHOOSER_FALLBACK_RENDER_COUNT = 16;
+const INTERACTIVE_FOCUS_TARGET = ":is(button, input, textarea, select, summary, iframe, [href], [contenteditable]:not([contenteditable=\"false\"]), [tabindex]:not([tabindex=\"-1\"]))";
 
 export function nextModelChooserIndex(
   routes: readonly ComposerModelRoute[],
@@ -245,6 +246,7 @@ export function ModelChooser({
   const searchRef = useRef<HTMLInputElement>(null);
   const resultsScrollRef = useRef<HTMLDivElement>(null);
   const restoreFocusWhenEnabledRef = useRef(false);
+  const stopWatchingFocusRef = useRef<(() => void) | null>(null);
   const activeRouteKeyRef = useRef<string | null>(null);
   const activeSelectionContextRef = useRef<string | null>(null);
   const ModelSourceRail = useLoadedSurface(loadModelSourceRail, open);
@@ -395,26 +397,44 @@ export function ModelChooser({
         || route.configuration.fastMode === configuration?.fastMode)
     )), [configuration, selectedKey]);
 
+  const stopWatchingFocus = useCallback((): void => {
+    stopWatchingFocusRef.current?.();
+    stopWatchingFocusRef.current = null;
+  }, []);
+
   const restoreTriggerFocus = useCallback((): void => {
     const trigger = triggerRef.current;
-    if (!trigger || trigger.disabled) return;
+    if (!trigger || trigger.disabled || !restoreFocusWhenEnabledRef.current) return;
     restoreFocusWhenEnabledRef.current = false;
+    stopWatchingFocus();
     trigger.focus();
-  }, [triggerRef]);
+  }, [stopWatchingFocus, triggerRef]);
 
   const close = useCallback((restoreFocus = true): void => {
     setOpen(false);
     setQuery("");
     onOpenChange?.(false);
+    stopWatchingFocus();
     restoreFocusWhenEnabledRef.current = restoreFocus;
-    if (restoreFocus) window.requestAnimationFrame(restoreTriggerFocus);
-  }, [onOpenChange, restoreTriggerFocus, setOpen]);
+    if (!restoreFocus) return;
+    const handleFocusIn = (event: FocusEvent): void => {
+      if (!(event.target instanceof Element) || !event.target.matches(INTERACTIVE_FOCUS_TARGET)) return;
+      if (anchorRef.current?.contains(event.target)) return;
+      restoreFocusWhenEnabledRef.current = false;
+      stopWatchingFocus();
+    };
+    document.addEventListener("focusin", handleFocusIn, true);
+    stopWatchingFocusRef.current = () => document.removeEventListener("focusin", handleFocusIn, true);
+    window.requestAnimationFrame(restoreTriggerFocus);
+  }, [anchorRef, onOpenChange, restoreTriggerFocus, setOpen, stopWatchingFocus]);
 
   useEffect(() => {
     if (open || disabled || !restoreFocusWhenEnabledRef.current) return;
     const frame = window.requestAnimationFrame(restoreTriggerFocus);
     return () => window.cancelAnimationFrame(frame);
   }, [disabled, open, restoreTriggerFocus]);
+
+  useEffect(() => stopWatchingFocus, [stopWatchingFocus]);
 
   useLayoutEffect(() => {
     if (!open) {

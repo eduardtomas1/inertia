@@ -192,7 +192,7 @@ export function Tooltip({
       style={position ? { top: position.top, left: position.left } : undefined}
     >
       {label}
-      {shortcut && <kbd>{shortcut}</kbd>}
+      {shortcut && <kbd className="kbd-chip">{shortcut}</kbd>}
     </div>,
     layer,
   );

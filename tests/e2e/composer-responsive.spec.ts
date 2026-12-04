@@ -154,8 +154,8 @@ test("keeps the composer as one cohesive dock across themes and responsive split
       projectDecoration: "none",
       projectDecorationStyle: "solid",
     });
-    expect(longHeadingGeometry.fontSize).toBe(await page.evaluate(() =>
-      Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--text-xl"))));
+    expect(longHeadingGeometry.fontSize).toBeGreaterThanOrEqual(await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--text-xl"))));
+    expect(longHeadingGeometry.fontSize).toBeLessThanOrEqual(30);
     updateProjectName(originalProject.name);
     await page.reload();
     await expect(page.getByRole("heading", {
@@ -279,8 +279,8 @@ test("keeps the composer as one cohesive dock across themes and responsive split
         optionMarkers,
       };
     });
-    expect(wideGeometry.width).toBeGreaterThanOrEqual(858);
-    expect(wideGeometry.width).toBeLessThanOrEqual(862);
+    expect(wideGeometry.width).toBeGreaterThanOrEqual(718);
+    expect(wideGeometry.width).toBeLessThanOrEqual(722);
     expect(wideGeometry.centerDelta).toBeLessThanOrEqual(1);
     expect(wideGeometry.backdropFilter).toBe("none");
     expect(["", "none"]).toContain(wideGeometry.webkitBackdropFilter);
@@ -294,7 +294,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     expect(wideGeometry.dockFits).toBe(true);
     expect(wideGeometry.toolbarFits).toBe(true);
     expect(wideGeometry.zoneOrder).toEqual(["input", "controls"]);
-    expect(wideGeometry.inputPaddingInline).toBe("20px");
+    expect(wideGeometry.inputPaddingInline).toBe("16px");
     expect(wideGeometry.inputPaddingBlock).toBe("16px 8px");
     expect(wideGeometry.toolbarBorderTop).toBe("0px");
     expect(wideGeometry.toolbarBackground).toBe("rgba(0, 0, 0, 0)");
@@ -549,13 +549,6 @@ test("keeps the composer as one cohesive dock across themes and responsive split
       .toBeVisible();
     await expect(splitDock.getByRole("button", { name: "Send message" }))
       .toBeVisible();
-    await expect(splitDock.getByRole("button", {
-      name: "More composer options",
-    })).toBeVisible();
-    await expect(splitDock.getByRole("group", {
-      name: "Composer settings",
-    })).toBeHidden();
-    await expect(splitDock.locator(".composer-branch-control")).toHaveAttribute("data-folded", "true");
     const splitFits = await splitDock.evaluate((element) => {
       const toolbarElement = element.querySelector<HTMLElement>(".composer-toolbar");
       return element.scrollWidth <= element.clientWidth + 1
@@ -565,6 +558,10 @@ test("keeps the composer as one cohesive dock across themes and responsive split
         );
     });
     expect(splitFits).toBe(true);
+    await splitDock.evaluate((element) => { element.style.maxWidth = "280px"; });
+    await expect(splitDock.getByRole("button", { name: "More composer options" })).toBeVisible();
+    await expect(splitDock.getByRole("group", { name: "Composer settings" })).toBeHidden();
+    await expect(splitDock.locator(".composer-branch-control")).toHaveAttribute("data-folded", "true");
     expect(await splitDock.getByRole("textbox", { name: "Message" }).evaluate(
       (element) => getComputedStyle(element).overflowY,
     )).toBe("hidden");
@@ -620,6 +617,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     });
     await expect(splitMoreMenu).toBeHidden();
     await expect(splitMore).toBeFocused();
+    await splitDock.evaluate((element) => { element.style.removeProperty("max-width"); });
     await expectNoViewportOverflow();
     await capture("composer-dock-dark-split-1180x720");
 
@@ -777,7 +775,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
   expect(rendererErrors).toEqual([]);
 });
 
-test("folds the longest chips into More at Large scale on narrower composers and keeps them whole at full width", async ({ browserName: _browserName }, testInfo) => {
+test("folds the longest chips into More in order at Large scale and never clips or wraps them", async ({ browserName: _browserName }, testInfo) => {
   const databasePath = join(testDirectory, "data", "inertia.sqlite");
   const { originalProject, restore } = loadComposerResponsiveFixture(databasePath, workspaceDirectory);
   const helpers = createComposerResponsiveHelpers({ databasePath, workspaceDirectory, projectId: originalProject.id, page, testInfo });

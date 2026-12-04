@@ -2,12 +2,17 @@
  * constants mirror the reference implementation for compatible surfaces. */
 .response-stream-block,
 .response-markdown.is-streaming:not(.is-plain-stream) > * {
-  animation: beautiful-fade-in var(--dur-slow) var(--ease-fade) both;
+  transition: opacity 600ms ease-out;
+}
+@starting-style {
+  .response-stream-block,
+  .response-markdown.is-streaming:not(.is-plain-stream) > * { opacity: 0; }
 }
 @keyframes beautiful-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes beautiful-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes beautiful-pop-in { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: scale(1); } }
 
+.agent-request-card { animation: beautiful-fade-up var(--dur-slow) var(--ease) both; }
 .agent-input-question { animation: beautiful-fade-in var(--dur-slow) var(--ease-fade) both; }
 .agent-input-question[hidden] { display: none; }
 .agent-input-options label { transition: background var(--dur-fast) var(--ease); }
@@ -44,7 +49,7 @@
 
 .composer-suggestion-menu { transform-origin: bottom center; }
 .composer-attachment {
-  animation: beautiful-fade-in var(--dur-slow) var(--ease-fade) both;
+  animation: beautiful-pop-in var(--dur-slow) var(--ease) both;
   animation-delay: calc(var(--motion-index, 0) * var(--stagger));
 }
 
@@ -211,7 +216,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .response-stream-block, .response-markdown.is-streaming:not(.is-plain-stream) > *,
-  .agent-input-question,
+  .agent-request-card, .agent-input-question,
   .composer-attachment, .diff-selection-popover,
   .turn-changed-files-body, .turn-changed-files-list > span,
   .turn-work-log details[open] > .turn-work-details,
@@ -223,6 +228,7 @@
   .subagent-detail-reveal, .subagent-detail-reveal .subagent-trace-details > div {
     animation: none; filter: none; transform: none;
   }
+  .response-stream-block, .response-markdown.is-streaming:not(.is-plain-stream) > * { transition: none; }
   .turn-working-status .turn-working-copy strong { color: var(--text-muted); background: none; animation: none; }
   .agent-pixel-loader[data-animated="true"] > span { animation: none; opacity: .15; }
   .agent-pixel-loader[data-animated="true"][data-phase="thinking"] > span:nth-child(5) { opacity: .07; }

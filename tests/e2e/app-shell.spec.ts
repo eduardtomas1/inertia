@@ -628,9 +628,17 @@ test("keeps every ordinary New chat entry point isolated from the viewed chat", 
     workspaceDirectory,
   );
   await ensureWorkspaceTools(page);
+  const foldingComposer = page.locator(".composer");
+  await foldingComposer.evaluate((element) => {
+    element.style.maxWidth = "340px";
+  });
+  await expect(page.locator('[data-composer-fold="branch"]')).toHaveAttribute("data-folded", "true");
   const markedMore = page.getByRole("button", { name: "More composer options, Checkout context differs", exact: true });
   await expect(markedMore).toBeVisible();
   await expect(markedMore).toHaveAttribute("data-attention", "true");
+  await foldingComposer.evaluate((element) => {
+    element.style.removeProperty("max-width");
+  });
   await closeWorkspaceTools(page);
   const contextTrigger = page.getByRole("button", { name: /^Checkout context differs/u });
   await expect(contextTrigger).toBeVisible();

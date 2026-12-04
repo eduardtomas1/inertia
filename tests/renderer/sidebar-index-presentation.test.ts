@@ -25,7 +25,9 @@ describe("sidebar index presentation contracts", () => {
   it("keeps the trailing action hit target stable during press feedback", () => {
     expect(css).toMatch(/\.activity-thread-trailing\s*\{[^}]*pointer-events:\s*none;/su);
     expect(css).not.toContain(".activity-thread-menu-button");
-    expect(css).toMatch(/\.thread-inline-actions\s*\{[^}]*position:\s*absolute;[^}]*top:\s*6px;[^}]*right:\s*4px;/su);
+    expect(css).toMatch(/\.thread-inline-actions\s*\{[^}]*position:\s*absolute;[^}]*top:\s*28px;[^}]*right:\s*4px;/su);
+    expect(css).toMatch(/\.activity-thread\.has-thread-inline-actions:is\(:hover, :focus-within, \.has-open-menu\) \.activity-thread-trailing \{\s*display: none;/u);
+    expect(css).toMatch(/\.activity-thread\.has-thread-inline-actions:is\(:hover, :focus-within, \.has-open-menu\) \.activity-thread-projectline \{\s*padding-right: 48px;/u);
     expect(css).toMatch(/\.thread-inline-actions \.icon-button\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;/su);
     expect(css).not.toMatch(/\.thread-inline-actions[^{}]*\{[^}]*transform:/su);
   });
@@ -70,10 +72,13 @@ describe("sidebar index presentation contracts", () => {
     expect(css).toMatch(/\.activity-thread-status-label \{[^}]*font-weight: 500;/u);
   });
 
-  it("raises the selected row as a tile whose ring stays inside the clipped list", () => {
-    expect(css).toContain(".activity-thread.is-active {\n  background: var(--paper);\n  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), inset 0 0 0 1px var(--line-soft);\n}");
-    expect(css).toContain(':root[data-theme="dark"] .activity-thread.is-active {\n  background: var(--surface-raised);\n  box-shadow: inset 0 1px 0 var(--raised-edge), 0 1px 2px rgb(0 0 0 / 0.5);\n}');
-    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*?\.activity-thread\.is-active,\n  :root\[data-theme="dark"\] \.activity-thread\.is-active \{[^}]*background: Highlight;[^}]*box-shadow: none;/u);
+  it("marks the selected row with the shared sidebar row ladder and an inset ring that stays inside the clipped list", () => {
+    expect(css).toContain(".activity-thread.is-active {\n  background: var(--sidebar-row-active);\n  box-shadow: var(--sidebar-row-ring);\n}");
+    expect(css).toContain(".activity-thread:hover {\n  background: var(--sidebar-row-hover);\n}");
+    expect(css).toContain("--sidebar-row-ring: inset 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);");
+    expect(css).toMatch(/:root\[data-theme="dark"\] \{[^}]*--sidebar-row-active: color-mix\(in srgb, var\(--text\) 11%, transparent\);[^}]*--sidebar-row-ring: none;/u);
+    expect(css).not.toContain(':root[data-theme="dark"] .activity-thread.is-active');
+    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*?\.activity-thread\.is-active \{[^}]*background: Highlight;[^}]*box-shadow: none;/u);
   });
 });
 

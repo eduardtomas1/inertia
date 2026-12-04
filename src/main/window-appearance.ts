@@ -9,12 +9,12 @@ export type ResolvedWindowTheme = "light" | "dark";
 
 export const WINDOW_APPEARANCE_FILENAME = "window-appearance.json";
 export const WINDOW_BACKGROUND = {
-  light: "#fafafd",
-  dark: "#18181b",
+  light: "#fcfcff",
+  dark: "#000000",
 } as const;
 export const WINDOW_TITLE_BAR_SYMBOL = {
   light: "#212126",
-  dark: "#ededf7",
+  dark: "#eeeeee",
 } as const;
 
 export function isWindowThemePreference(value: unknown): value is WindowThemePreference {

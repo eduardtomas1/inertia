@@ -46,7 +46,7 @@ describe("window appearance", () => {
 
   it("hides the native title bar on macOS with traffic lights centred on the 48px header", () => {
     expect(windowChromeOptions("darwin", "light")).toEqual({
-      backgroundColor: "#fafafd",
+      backgroundColor: "#fcfcff",
       titleBarStyle: "hiddenInset",
       trafficLightPosition: { x: 16, y: 17 },
     });
@@ -56,9 +56,9 @@ describe("window appearance", () => {
 
   it.each(["win32", "linux"] as const)("draws a transparent %s title bar overlay sized to the header with themed symbols", (platform) => {
     expect(windowChromeOptions(platform, "dark")).toEqual({
-      backgroundColor: "#18181b",
+      backgroundColor: "#000000",
       titleBarStyle: "hidden",
-      titleBarOverlay: { color: platform === "linux" ? "#01000000" : "#00000000", symbolColor: "#ededf7", height: 48 },
+      titleBarOverlay: { color: platform === "linux" ? "#01000000" : "#00000000", symbolColor: "#eeeeee", height: 48 },
     });
   });
 
@@ -70,12 +70,12 @@ describe("window appearance", () => {
     };
     applyWindowTheme(window, platform, "light");
     expect(calls).toEqual([
-      ["background", "#fafafd"],
+      ["background", "#fcfcff"],
       ["overlay", { color: platform === "linux" ? "#01000000" : "#00000000", symbolColor: "#212126", height: 48 }],
     ]);
     calls.length = 0;
     applyWindowTheme(window, "darwin", "dark");
-    expect(calls).toEqual([["background", "#18181b"]]);
+    expect(calls).toEqual([["background", "#000000"]]);
   });
 
   it("paints the overlay symbols in the text colour of each theme", () => {

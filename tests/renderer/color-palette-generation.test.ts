@@ -154,7 +154,18 @@ describe("generated color palettes", () => {
     expect(WINDOW_BACKGROUND.dark).toBe(windowBackground("dark"));
   });
 
-  it.each(cases)("spaces the %s %s elevation ramp evenly in lightness", (family, appearance) => {
+  const tintedCases = cases.filter(([family, appearance]) => !FAMILY_SPECS[family]!.appearance?.[appearance]?.ladder);
+
+  it("paints the default dark as true black with a #111 raised tier and keeps the default light near white", () => {
+    const dark = palette("inertia", "dark");
+    expect([dark.surface, dark["surface-strong"], dark["surface-muted"]]).toEqual(["#000000", "#000000", "#111111"]);
+    expect(oklchOf(dark.text!).c).toBeLessThan(0.002);
+    const light = palette("inertia", "light");
+    expect([light.surface, light["surface-strong"]]).toEqual(["#fafafd", "#fcfcff"]);
+    expect(tintedCases.filter(([family]) => family !== "inertia")).toHaveLength(cases.length - 2);
+  });
+
+  it.each(tintedCases)("spaces the %s %s elevation ramp evenly in lightness", (family, appearance) => {
     const tokens = palette(family, appearance);
     const ordered = [...LADDER_ROLES]
       .map((role) => oklchOf(tokens[role]!).l)

@@ -55,11 +55,11 @@ describe("composer project actions menu", () => {
       .map(([, query, body]) => ({ query: query!, body: body! }));
     const more = blocks.filter(({ body }) => /\.composer-more-control\[data-actions="true"\] \{\n(?:\s+--[\w-]+: [^;\n]+;\n)*\s+display: block;/u.test(body));
     const hidden = blocks.filter(({ body }) => /\.composer-action-control[^{]*\{\n\s+display: none;/u.test(body));
-    expect(more.map(({ query }) => query)).toEqual(["(max-width: 820px) or ((max-width: 900px) and style(--interface-scale: large))"]);
+    expect(more.map(({ query }) => query)).toEqual(["(max-width: 640px) or ((max-width: 720px) and style(--interface-scale: large))"]);
     expect(hidden.length).toBeGreaterThan(0);
     const widest = (query: string): number => Math.max(...[...query.matchAll(/max-width: (\d+)px/gu)].map(([, width]) => Number(width)));
     for (const { query } of hidden) {
-      expect(query === more[0]!.query || widest(query) <= 820, query).toBe(true);
+      expect(query === more[0]!.query || widest(query) <= 640, query).toBe(true);
     }
   });
 });

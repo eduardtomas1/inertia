@@ -14,8 +14,8 @@
 }
 
 .workspace-frame:has(> .workspace-body > .workspace-panel.is-inline.is-maximized:not([hidden])) > .status-overlay-stack {
-  right: 12px;
-  width: min(440px, calc(100% - 24px));
+  right: 16px;
+  width: min(360px, calc(100% - 32px));
 }
 
 .conversation-pane-workspace > .workspace-panel.is-maximized:not([hidden]) {

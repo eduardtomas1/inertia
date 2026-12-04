@@ -446,7 +446,7 @@ describe("CommandPalette behavior", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("lists actions by name only, ends without a hint band and says no matches in one line", async () => {
+  it("lists actions by name only, ends with a keyboard legend hidden from assistive tech and says no matches in one line", async () => {
     const user = userEvent.setup();
     render(
       <CommandPalette open currentProjectId={project.id} projects={[project]}
@@ -457,14 +457,18 @@ describe("CommandPalette behavior", () => {
     const dialog = screen.getByRole("dialog", { name: "Search Inertia" });
     const newChat = screen.getAllByRole("option")[0]!;
     expect(newChat.querySelector("small")).toBeNull();
-    expect(dialog.querySelector("footer")).toBeNull();
+    const legend = dialog.querySelector("footer.palette-footer");
+    expect(legend).toHaveAttribute("aria-hidden", "true");
+    expect([...legend!.querySelectorAll("kbd.kbd-chip")].map((key) => key.textContent)).toEqual(["↑↓", "↵", "Esc"]);
+    expect(legend).toHaveTextContent("↑↓Navigate↵SelectEscClose");
     await user.keyboard("zzqqxx");
     const empty = await screen.findByText("No matches");
     expect(empty.tagName).toBe("P");
     expect(dialog.querySelector(".palette-empty svg")).toBeNull();
     const css = readSourceText("src/renderer/src/styles.css");
-    expect(css).toMatch(/\n\.palette-group button\.is-active \{ background: var\(--fill-strong\); \}/u);
-    expect(css).not.toMatch(/\.palette-footer \{|\.palette-actions \{/u);
+    expect(css).toMatch(/\n\.palette-group button\.is-active \{ background: color-mix\(in srgb, var\(--text\) 9%, transparent\); \}/u);
+    expect(css).toMatch(/\n\.palette-footer \{[^}]*border-top: 1px solid color-mix\(in srgb, var\(--text\) 7%, transparent\);/u);
+    expect(css).not.toMatch(/\.palette-actions \{/u);
   });
 
   it("reaches the new chat project choice from search and steps back to it", async () => {
@@ -482,7 +486,7 @@ describe("CommandPalette behavior", () => {
     const search = screen.getByRole("combobox", { name: "Search projects for the new chat" });
     expect(search).toHaveFocus();
     expect(search).toHaveValue("");
-    expect(screen.getByRole("dialog", { name: "New chat in project" }).querySelector("footer")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "New chat in project" }).querySelector("footer")).toHaveTextContent("EscBack");
 
     screen.getByRole("button", { name: "Close search" }).focus();
     await user.keyboard("{Escape}");

@@ -259,7 +259,8 @@ describe("ModelChooserRow", () => {
     expect(badge.has("padding")).toBe(false);
     expect(declarationsFor(rules, ".model-source-rail-item.is-selected").get("background")).toBe("var(--fill-strong)");
     expect(declarationsFor(rules, ".model-source-rail-item").get("border-radius")).toBe("var(--radius-xs)");
-    expect(declarationsFor(rules, ".model-source-rail-mark").get("background")).toBe("var(--text-muted)");
+    const mark = declarationsFor(rules, ".model-source-rail-mark");
+    expect([mark.get("width"), mark.get("background"), mark.get("transition")]).toEqual(["3px", "var(--accent)", "top 200ms ease-out"]);
     expect(declarationsFor(rules, ".selected-model-chip-glyph").has("border-radius")).toBe(false);
     expect(declarationsFor(rules, ".model-chooser-palette").get("bottom")).toBe("calc(100% + var(--popover-offset))");
     const css = readRendererCss("styles.css");
@@ -268,6 +269,6 @@ describe("ModelChooserRow", () => {
     expect(declarationsFor(rules, '.model-chooser-row-favorite[aria-pressed="true"]').get("color")).toBe("var(--accent-strong)");
     expect(declarationsFor(rules, ".model-chooser-row-favorite").get("color")).toBe("var(--text-muted)");
     expect(chooserCss).toContain(savedStar);
-    expect(chooserCss.replace(savedStar, "")).not.toContain("--accent");
+    expect(chooserCss.replace(savedStar, "").replace(/\n\.model-source-rail-mark \{[^}]*\}/u, "")).not.toContain("--accent");
   });
 });

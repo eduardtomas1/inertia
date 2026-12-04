@@ -443,12 +443,11 @@ test("shows the automatic wake setting in Settings", async ({ browserName: _brow
   await expect(page.getByRole("heading", { name: TITLE, level: 1 })).toBeVisible();
 });
 
-test("opens the observed child panel from a turn's subagent group", async ({ browserName: _browserName }, info) => {
+test("opens a turn's provider-native agent from its subagent row, with no extra details line", async ({ browserName: _browserName }, info) => {
   const { page } = app;
   await sendPrompt(NATIVE_PROMPT);
   const answer = page.getByText("The helper found three parsers.", { exact: true });
   await expect(answer).toBeVisible();
-  // A settled turn folds its work, subagent group and Agent details behind "Worked for".
   const turn = page.locator("[data-turn-id]").filter({ has: answer }).last();
   await expect(turn.locator('[data-turn-status="completed"]').first()).toBeVisible();
   const fold = turn.locator(".turn-fold-toggle");
@@ -456,15 +455,12 @@ test("opens the observed child panel from a turn's subagent group", async ({ bro
     await fold.click();
     await expect(fold).toHaveAttribute("aria-expanded", "true");
   }
-  const details = turn.getByRole("button", { name: "Agent details" });
-  await details.click();
-  const observed = page.getByRole("region", { name: "Provider-managed agents" }).last();
-  await expect(observed).toContainText("Provider-managed · read-only");
-  await expect(observed).toContainText("Completed");
-  await expect(observed).toContainText("Found three parsers in src/server/provider.");
-  await expect(observed).toContainText("Stop unavailable:");
-  await capture(info, "observed-child-panel", async () => {
-    await observed.scrollIntoViewIfNeeded();
-    await expect(observed).toContainText("Provider-managed · read-only");
+  await expect(turn.getByRole("button", { name: "Agent details" })).toHaveCount(0);
+  await turn.getByRole("button", { name: /^Open .* in side panel, Completed$/u }).click();
+  const pane = page.locator("[data-native-agent-pane]");
+  await expect(pane.locator("[data-native-agent-bar]").locator(".native-agent-bar-status")).toHaveText(/^Completed/u);
+  await expect(pane).toContainText("Found three parsers in src/server/provider.");
+  await capture(info, "native-agent-pane-from-row", async () => {
+    await expect(pane).toContainText("Found three parsers in src/server/provider.");
   });
 });

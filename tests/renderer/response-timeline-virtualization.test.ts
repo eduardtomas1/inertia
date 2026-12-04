@@ -32,7 +32,6 @@ import {
   type ResponseTurn,
 } from "../../src/renderer/src/utils/responseTimeline";
 import {
-  AGENT_DETAILS_ROW_HEIGHT,
   estimateCompletedTurnSpacing,
   groupSubagentsByTurn,
   readerScrollReachesLatest,
@@ -798,7 +797,7 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     });
     const plain = estimateTimelineRowSize(running);
     const withLinked = estimateTimelineRowSize(running, { subagents: [linked] });
-    expect(withLinked - plain).toBeGreaterThanOrEqual(AGENT_DETAILS_ROW_HEIGHT + 40);
+    expect(withLinked - plain).toBeGreaterThanOrEqual(40);
     const settledLinked = { ...linked, isLive: false, status: "completed" as const };
     expect(estimateTimelineRowSize(running, { subagents: [settledLinked] })).toBe(withLinked);
     expect(estimateTimelineRowSize(running, { subagents: [linked, { ...linked, id: "trace-second" }] })).toBe(withLinked);
@@ -807,19 +806,17 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     const settled = buildItem({ id: "turn-codex" });
     const codex = taskTrace({ id: "trace-codex", turnId: "turn-codex", providerId: "codex", status: "completed" });
     expect(estimateTimelineRowSize(settled, { subagents: [codex] }) - estimateTimelineRowSize(settled))
-      .toBeGreaterThanOrEqual(AGENT_DETAILS_ROW_HEIGHT + 40);
+      .toBeGreaterThanOrEqual(40);
   });
 
-  it("counts the Agent details line only while a turn's subagents are visible", () => {
+  it("adds nothing under a folded turn's subagents beyond their group row", () => {
     const owner = "turn-agent-details";
     const settled = buildItem({ id: owner });
     const trace = taskTrace({ id: "trace-details", turnId: owner, activityId: null, status: "completed" });
     const folded = { subagents: [trace], settledSubagentsFoldable: true };
-    const closed = estimateTimelineRowSize(settled, folded);
-    expect(closed).toBe(estimateTimelineRowSize(settled, { settledSubagentsFoldable: true }));
-    const opened = estimateTimelineRowSize(settled, { ...folded, turnFoldExpanded: true });
-    const openedWithoutAgents = estimateTimelineRowSize(settled, { settledSubagentsFoldable: true, turnFoldExpanded: true });
-    expect(opened - openedWithoutAgents).toBe(AGENT_DETAILS_ROW_HEIGHT);
+    expect(estimateTimelineRowSize(settled, folded)).toBe(estimateTimelineRowSize(settled, { settledSubagentsFoldable: true }));
+    expect(estimateTimelineRowSize(settled, { ...folded, turnFoldExpanded: true }))
+      .toBe(estimateTimelineRowSize(settled, { settledSubagentsFoldable: true, turnFoldExpanded: true }));
   });
 
   it("groups delegated tasks by turn and keeps an unchanged turn's array", () => {

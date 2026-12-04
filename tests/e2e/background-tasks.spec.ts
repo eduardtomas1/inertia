@@ -628,7 +628,7 @@ test("shows each turn's agents as one group row whose agents open in the side pa
     await expect(tools.getByRole("tab", { name: "Map every place that parses provider token usage., running" })).toHaveAttribute("aria-selected", "true");
     const agentPane = page.locator("[data-native-agent-pane]");
     await expect(agentPane).toContainText("Mapping the token usage pipeline");
-    await expect(agentPane.locator("[data-native-agent-bar]")).toContainText("Runs on its own");
+    await expect(agentPane.locator("[data-native-agent-bar]")).toContainText(/\S+ tokens · 14 tool uses[\s\S]*Runs on its own/u);
     await expect(agentPane.getByRole("textbox")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Jump to latest", exact: true })).toHaveCount(0);
     await expect(page.locator(".composer-region > .timeline-jump")).toHaveCount(0);

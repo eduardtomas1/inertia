@@ -58,7 +58,6 @@ import { customAgentsById, partitionSubagentCalls } from "../../utils/response-t
 import type { DelegatedWork } from "../../utils/response-timeline/subagentGroups";
 import type { TurnDelegatedTask } from "../../utils/turnAgentStatus";
 import { SubagentGroup } from "./SubagentGroup";
-import { ObservedAgentsDetails } from "../orchestration/observed-agents-details";
 import {
   createSubagentActivityStore,
   SubagentActivityContext,
@@ -400,21 +399,6 @@ export function AgentExecutionLayer({
     tasks: delegatedTasks,
     foldable: groupInFold,
   }), [delegatedTasks, groupInFold, subagentCalls]);
-  // Observed native children of the turn's subagents, once per turn: below the
-  // work log, inside a settled fold's region when the agents fold with the work
-  // (kept mounted there, so it keeps its state), or below a quiet settled turn.
-  const observedDetails = subagents.length > 0
-    ? (
-      <ObservedAgentsDetails
-        conversationId={props.conversationId}
-        turnId={turn.id}
-        turnIndex={turn.index}
-        onBeforeToggle={onBeforeToggle}
-        onAfterToggle={onAfterToggle}
-      />
-    )
-    : null;
-  const observedDetailsInFold = groupInFold && fold?.visible === true;
   const delegatedWork = (
     <>
       <SubagentGroup
@@ -426,7 +410,6 @@ export function AgentExecutionLayer({
         onBeforeToggle={onBeforeToggle}
         onAfterToggle={onAfterToggle}
       />
-      {observedDetails}
     </>
   );
   return (
@@ -503,7 +486,6 @@ export function AgentExecutionLayer({
             onBeforeToggle={onBeforeToggle}
             onAfterToggle={onAfterToggle}
           />
-          {observedDetails}
         </div>
       ) : !consolidatesSettledWork ? (
         <div
@@ -530,9 +512,7 @@ export function AgentExecutionLayer({
             onBeforeToggle={onBeforeToggle}
             onAfterToggle={onAfterToggle}
             fold={fold}
-            foldedDetails={observedDetailsInFold ? observedDetails : null}
           />
-          {!observedDetailsInFold && observedDetails}
         </div>
       ) : null}
       {settledCompactions.map((entry) => (

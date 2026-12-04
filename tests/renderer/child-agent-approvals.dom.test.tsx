@@ -144,7 +144,7 @@ describe("child agent approvals above the composer", () => {
         <div className="composer-region">
           <AboveComposer host={withComposer ? host : null}><p>Stack</p></AboveComposer>
           {withComposer && (
-            <ComposerAboveHostProvider register={setHost}>
+            <ComposerAboveHostProvider register={setHost} active>
               <div className="composer-shell"><ComposerAboveSlot /><section className="composer" /></div>
             </ComposerAboveHostProvider>
           )}
@@ -159,9 +159,13 @@ describe("child agent approvals above the composer", () => {
     expect(view.container.querySelector(".composer-region > p")).toHaveTextContent("Stack");
   });
 
-  it("renders no lane outside a composer host", () => {
+  it("renders no lane outside a composer host or while nothing waits above the composer", () => {
     const view = render(<ComposerAboveSlot />);
     expect(view.container).toBeEmptyDOMElement();
+    const register = vi.fn();
+    view.rerender(<ComposerAboveHostProvider register={register} active={false}><ComposerAboveSlot /></ComposerAboveHostProvider>);
+    expect(view.container).toBeEmptyDOMElement();
+    expect(register).not.toHaveBeenCalledWith(expect.any(HTMLElement));
   });
 });
 

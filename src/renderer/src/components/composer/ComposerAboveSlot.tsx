@@ -13,12 +13,14 @@ export function ComposerAboveSlot(): React.JSX.Element | null {
 
 export function ComposerAboveHostProvider({
   register,
+  active,
   children,
 }: {
   register: AboveHostRegistrar;
+  active: boolean;
   children: ReactNode;
 }): React.JSX.Element {
-  return <ComposerAboveHostContext.Provider value={register}>{children}</ComposerAboveHostContext.Provider>;
+  return <ComposerAboveHostContext.Provider value={active ? register : null}>{children}</ComposerAboveHostContext.Provider>;
 }
 
 export function AboveComposer({

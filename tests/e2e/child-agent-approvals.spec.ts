@@ -7,6 +7,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
 import { closeChatDetails, expectDockedLaneClearsCard } from "./support/chat-details";
+import { expectComposerEndsAtDock } from "./support/layout-assertions";
 
 const TITLE = "Release checks";
 const TASKS = {
@@ -245,6 +246,8 @@ test("answers each subagent's approval from the parent chat, above its composer"
   await expect.poll(() => captured().filter(({ kind }) => kind === "approval").map(({ key, decision }) => `${key}:${decision}`))
     .toEqual(["a:accept", "b:decline"]);
   await expect(approvals(page)).toHaveCount(0);
+  await expect(page.locator(".composer-above-slot")).toHaveCount(0);
+  await expectComposerEndsAtDock(chatColumn(page).getByRole("region", { name: "Message composer" }));
   await expect(chatColumn(page).getByRole("textbox", { name: "Message" })).toBeFocused();
   expect(app.rendererErrors).toEqual([]);
 });

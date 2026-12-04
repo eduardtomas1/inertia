@@ -400,6 +400,7 @@ export function ChatWorkspace({
     : null, [conversationId, latestTurnSummary]);
   const [bannerHost, setBannerHost] = useComposerBannerHost();
   const [aboveHost, setAboveHost] = useState<HTMLElement | null>(null);
+  const childApprovalsWaiting = Boolean(delegation?.asParent && allApprovals && allApprovals.length > ownedApprovals.length);
   const drawerRequests = useMemo(() => readOnlyBar ? [] : questionDrawerRequests(visibleInputRequests), [readOnlyBar, visibleInputRequests]);
   const drawerRequestIds = useMemo<ReadonlySet<string>>(() => new Set(drawerRequests.map(({ id }) => id)), [drawerRequests]);
   const composerQuestion = useMemo(() => drawerRequests[0] ? { request: drawerRequests[0], onRespond: onRespondToInput } : null, [drawerRequests, onRespondToInput]);
@@ -963,7 +964,7 @@ export function ChatWorkspace({
 
       <div ref={composerRegionRef} className="composer-region">
         <TimelineJumpToLatest visible={showJump} scrollElementRef={scrollRef} onJump={scrollToLatest} />
-        {delegation?.asParent && allApprovals && allApprovals.length > ownedApprovals.length && <AboveComposer host={readOnlyBar ? null : aboveHost}><Suspense fallback={null}><ChildAgentApprovals approvals={allApprovals} onRespond={onRespondToApproval} /></Suspense></AboveComposer>}
+        {childApprovalsWaiting && allApprovals && <AboveComposer host={readOnlyBar ? null : aboveHost}><Suspense fallback={null}><ChildAgentApprovals approvals={allApprovals} onRespond={onRespondToApproval} /></Suspense></AboveComposer>}
         <ComposerRegionNotices
           host={readOnlyBar ? null : bannerHost}
           conversationId={conversation.id}
@@ -984,7 +985,7 @@ export function ChatWorkspace({
           secretRequestAnswerable={Boolean(onSecretRequestCommand && typeof (window as Partial<Window>).inertia?.saveAgentSecret === "function")}
           onReveal={revealPendingRequest}
         />
-        {readOnlyBar ?? <ComposerBannerHostProvider register={setBannerHost}><ComposerAboveHostProvider register={setAboveHost}><Composer
+        {readOnlyBar ?? <ComposerBannerHostProvider register={setBannerHost}><ComposerAboveHostProvider register={setAboveHost} active={childApprovalsWaiting}><Composer
           conversation={conversation}
           question={composerQuestion}
           checkoutBranch={checkoutBranch}

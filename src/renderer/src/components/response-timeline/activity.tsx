@@ -789,7 +789,7 @@ function ThinkingSummary({
               )}
             </span>
           )
-        : <small>{count}</small>}
+        : count && <small>{count}</small>}
     </>
   );
 }
@@ -968,12 +968,10 @@ export function WorkLog({
   const thinkingLine = useReadableThinkingLine(reasoningContent, activeReasoning);
   const thinkingLive = activeReasoning || (includesReasoning && thinkingLine.holding);
   const reasoningSpan = useReasoningSpan(activeReasoning);
-  const activeTraceCount = [
-    includesReasoning ? "reasoning summary" : null,
-    planStepCount > 0
-      ? `${planStepCount} ${planStepCount === 1 ? "step" : "steps"}`
-      : null,
-  ].filter(Boolean).join(" · ") || `${supplementalCount} update`;
+  const planCount = planStepCount > 0
+    ? `${planStepCount} ${planStepCount === 1 ? "step" : "steps"}`
+    : null;
+  const activeTraceCount = includesReasoning ? planCount ?? "" : planCount ?? `${supplementalCount} update`;
   const traceDetails = supplementalCount > 0 && (
     <details
       className={includesReasoning ? "turn-thinking" : undefined}

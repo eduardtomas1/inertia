@@ -293,7 +293,7 @@ describe("agent loading and trace DOM", () => {
     const trace = container.querySelector("[data-agent-trace=reasoning] > summary");
     expect(trace).not.toBeNull();
     if (!trace) throw new Error("Expected a reasoning trace disclosure.");
-    expect(trace).toHaveTextContent("Thoughtreasoning summary");
+    expect(trace).toHaveTextContent(/^Thought$/u);
     expect(trace).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Inspecting state ownership")).not
       .toBeInTheDocument();
@@ -530,7 +530,7 @@ describe("agent loading and trace DOM", () => {
       expect(details).toHaveAttribute("data-thinking-state", "folded");
       expect(details).not.toHaveAttribute("data-thinking-hold");
       expect(details.querySelector("summary")).toHaveTextContent(
-        /^Thought for \d+sreasoning summary/u,
+        /^Thought for \d+s$/u,
       );
       expect(details.querySelector(".turn-thinking-line")).toBeNull();
 

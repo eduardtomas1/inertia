@@ -3,11 +3,18 @@ import { readFileSync } from "node:fs";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Profiler } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ResponseTimeline } from "../../src/renderer/src/components/ResponseTimeline";
 import type { ResponseTimelineProps } from "../../src/renderer/src/components/ResponseTimeline";
 import { LiveElapsed } from "../../src/renderer/src/components/response-timeline/activity";
+import { TurnEditSurfaceProvider } from "../../src/renderer/src/components/response-timeline/turnEditSurface";
+import type { ForkCommandRunner } from "../../src/renderer/src/components/orchestration/fork-surface";
+import {
+  registerComposerEditRestoreTarget,
+  type ComposerEditDraft,
+  type ComposerEditRestoreDetail,
+} from "../../src/renderer/src/utils/composerEditRestore";
 import { PROVIDER_STOP_NOTICE_TITLE } from "../../src/shared/activity-display";
 import type {
   AgentActivity,
@@ -504,7 +511,9 @@ describe("finished-turn fold", () => {
 
     const recoveredTurn = document.querySelector<HTMLElement>("[data-turn-id='turn-recovered']")!;
     expect(foldToggle("turn-recovered")).toHaveAttribute("aria-expanded", "false");
-    expect(within(recoveredTurn).getByText("Failed · Provider stream dropped")).toBeVisible();
+    const failureHeading = recoveredTurn.querySelector<HTMLElement>(".turn-fold-failure .turn-failure-heading")!;
+    expect(within(failureHeading).getByText("Failed")).toBeVisible();
+    expect(within(failureHeading).getByText("Provider stream dropped")).toHaveClass("turn-failure-reason");
     expect(recoveredTurn.querySelector("[data-activity-group='activity-group:attention:turn-recovered']"))
       .not.toBeNull();
 
@@ -724,7 +733,8 @@ describe("finished-turn fold", () => {
     expect(turn.querySelector(".turn-fold-row")).toBeNull();
     expect(turn.querySelector(".turn-fold-toggle")).toBeNull();
     expect(turn.querySelector("[data-agent-request-state='approval']")).not.toBeNull();
-    expect(within(turn).getByText("Approve the cleanup")).toBeVisible();
+    expect(within(turn).getByRole("group", { name: "Approve the cleanup" })).toBeVisible();
+    expect(within(turn).getByText("npm run clean")).toBeVisible();
   });
 
   it("shows No file changes in Run details for a quiet turn whose capture found none", async () => {
@@ -864,7 +874,7 @@ describe("running timer", () => {
     const initialCommits = commits.mock.calls.length;
 
     await act(async () => vi.advanceTimersByTime(3_000));
-    expect(view.getByText("3.0s")).toBeInTheDocument();
+    expect(view.getByText("3s")).toBeInTheDocument();
     expect(commits).toHaveBeenCalledTimes(initialCommits);
   });
 });
@@ -900,15 +910,252 @@ describe("user request meta", () => {
   });
 
   it("reveals the meta row on hover or focus without shifting the transcript", () => {
-    const meta = cssBlock(".turn-user-request-meta");
-    expect(meta).toContain("min-height: 24px");
+    const footerCss = readFileSync("src/renderer/src/components/response-timeline/TurnFooter.css", "utf8").replace(/\r\n/gu, "\n");
+    const block = (selector: string): string => {
+      const start = footerCss.indexOf(`${selector} {`);
+      expect(start, `${selector} should exist`).toBeGreaterThanOrEqual(0);
+      return footerCss.slice(footerCss.indexOf("{", start) + 1, footerCss.indexOf("}", start));
+    };
+    const meta = block(".turn-user-request-meta");
+    expect(meta).toContain("min-height: 26px");
     expect(meta).toContain("opacity: 0");
     expect(meta).toContain("font-size: var(--text-xs)");
     expect(meta).toContain("color: var(--text-muted)");
-    expect(meta).toContain("transition: opacity var(--dur) var(--ease-fade)");
-    expect(cssBlock(".turn-user-request:is(:hover, :focus-within) + .turn-user-request-meta,\n.turn-user-request-meta:is(:hover, :focus-within)"))
+    expect(meta).toContain("transition: opacity 200ms var(--ease-fade)");
+    expect(meta).not.toMatch(/(?:^|\s)height:/u);
+    expect(block(".turn-user-request:is(:hover, :focus-within) + .turn-user-request-meta,\n.turn-user-request-meta:is(:hover, :focus-within),\n.turn-user-request-meta[data-editing],\n.turn-user-request-meta:has(> .turn-edit-outcome)"))
       .toContain("opacity: 1");
-    expect(css).toMatch(/@media \(pointer: coarse\) \{\n {2}\.turn-user-request-meta \{\n {4}opacity: 1;/u);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\n {2}\.turn-user-request-meta \{\n {4}transition: none;/u);
+    expect(footerCss).toMatch(/@media \(pointer: coarse\) \{\n {2}\.turn-user-request-meta \{\n {4}opacity: 1;/u);
+    expect(footerCss).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\n {2}\.turn-user-request-meta,\n {2}\.turn-meta-primary,\n {2}\.turn-run-diagnostics-toggle svg \{\n {4}transition: none;/u);
+    expect(footerCss).toMatch(/@media \(forced-colors: active\) \{\n {2}\.turn-user-request-meta,\n {2}\.turn-meta-primary \{\n {4}opacity: 1;/u);
+  });
+});
+
+describe("edit from here", () => {
+  function rollbackResult(retainedTurnId: string | null, outcome: "unchanged" | "restored" = "unchanged") {
+    return {
+      type: "request.result",
+      result: {
+        kind: "conversation.rollback",
+        conversationId,
+        rollbackId: "rollback-1",
+        retainedTurnId,
+        rolledBackTurns: 1,
+        transfer: "native",
+        reason: null,
+        files: { outcome, message: null },
+      },
+    } as never;
+  }
+
+  function renderEditable(
+    fixtures: TurnFixture[],
+    run: ForkCommandRunner,
+    update: Partial<ResponseTimelineProps> = {},
+    rolledBackTurnIds?: string[],
+    surface: { canRollBackToStart?: boolean; hasOlderHistory?: boolean } = {},
+  ) {
+    return render(
+      <TurnEditSurfaceProvider conversationId={conversationId} run={run} rolledBackTurnIds={rolledBackTurnIds}
+        canRollBackToStart={surface.canRollBackToStart ?? true} hasOlderHistory={surface.hasOlderHistory ?? false}>
+        <ResponseTimeline {...props(fixtures, update)} />
+      </TurnEditSurfaceProvider>,
+    );
+  }
+
+  function composerTarget(draft: ComposerEditDraft = { text: false, extras: false }, attached = true) {
+    const restored = vi.fn<(detail: ComposerEditRestoreDetail) => void>();
+    const unregister = registerComposerEditRestoreTarget(conversationId, {
+      draft: () => draft,
+      restore: async (detail) => {
+        restored(detail);
+        return {
+          status: "restored",
+          attachmentsRestored: attached ? detail.attachments.length : 0,
+          attachmentFailure: attached ? null : "This file is no longer stored. Attach the original file again.",
+        };
+      },
+    });
+    return { restored, unregister };
+  }
+
+  const first: TurnFixture = { id: "turn-first", request: "Draft the parser." };
+  const second: TurnFixture = { id: "turn-second", request: "Now add tests.", start: 120 };
+
+  it("orders time, Edit from here and Copy under the bubble and marks only the latest turn", () => {
+    renderEditable([first, second], vi.fn());
+    const meta = document.querySelector<HTMLElement>("[data-turn-id='turn-second'] .turn-user-request-meta")!;
+    const names = within(meta).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    expect(names).toEqual(["Edit from here (Turn 2)", "Copy message"]);
+    expect(meta.firstElementChild?.querySelector("time")).not.toBeNull();
+    expect(document.querySelector("[data-turn-id='turn-second']")).toHaveAttribute("data-latest-turn", "true");
+    expect(document.querySelector("[data-turn-id='turn-first']")).not.toHaveAttribute("data-latest-turn");
+  });
+
+  it("confirms inline, rewinds to the turn before this message and returns the prompt to the composer", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ForkCommandRunner>(async () => rollbackResult("turn-first"));
+    const { restored, unregister } = composerTarget();
+    try {
+      renderEditable([first, second], run);
+      const trigger = screen.getByRole("button", { name: "Edit from here (Turn 2)" });
+      await user.click(trigger);
+      const group = screen.getByRole("group", { name: "Confirm edit from here" });
+      const confirm = within(group).getByRole("button", { name: "Rewind and edit" });
+      expect(confirm).toHaveFocus();
+      expect(run).not.toHaveBeenCalled();
+      await user.click(confirm);
+      await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+      expect(run).toHaveBeenCalledWith("conversation.rollback", {
+        type: "conversation.rollback",
+        payload: { conversationId, turnId: "turn-first", restoreFiles: false },
+      }, { reportError: false });
+      expect(restored).toHaveBeenCalledWith({
+        conversationId,
+        messageId: "request-turn-second",
+        text: "Now add tests.",
+        attachments: [],
+      });
+      expect(await screen.findByText("Your prompt is back in the composer.")).toHaveAttribute("role", "status");
+    } finally {
+      unregister();
+    }
+  });
+
+  it("returns the message's attachments with the prompt and reports any that could not come back", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ForkCommandRunner>(async () => rollbackResult("turn-first"));
+    const withFile: TurnFixture = { ...second, requestAttachments: working.requestAttachments };
+    const target = composerTarget();
+    try {
+      const { unmount } = renderEditable([first, withFile], run);
+      await user.click(screen.getByRole("button", { name: "Edit from here (Turn 2)" }));
+      await user.click(screen.getByRole("button", { name: "Rewind and edit" }));
+      expect(await screen.findByText("Your prompt is back in the composer with 1 attachment.")).toBeInTheDocument();
+      expect(target.restored).toHaveBeenCalledWith(expect.objectContaining({
+        attachments: [{ id: "11111111-1111-4111-8111-111111111111", name: "parser.png", mimeType: "image/png", size: 2_048 }],
+      }));
+      unmount();
+    } finally {
+      target.unregister();
+    }
+    const failing = composerTarget({ text: false, extras: false }, false);
+    try {
+      renderEditable([first, withFile], run);
+      await user.click(screen.getByRole("button", { name: "Edit from here (Turn 2)" }));
+      await user.click(screen.getByRole("button", { name: "Rewind and edit" }));
+      expect(await screen.findByText(
+        "Your prompt is back in the composer, but 1 attachment could not be restored. This file is no longer stored. Attach the original file again.",
+      )).toHaveAttribute("data-warning", "true");
+    } finally {
+      failing.unregister();
+    }
+  });
+
+  it("says what happens to a draft already in the composer before rewinding", async () => {
+    const user = userEvent.setup();
+    const target = composerTarget({ text: true, extras: true });
+    try {
+      renderEditable([first, second], vi.fn<ForkCommandRunner>());
+      await user.click(screen.getByRole("button", { name: "Edit from here (Turn 2)" }));
+      const confirm = screen.getByRole("button", { name: "Rewind and edit" });
+      expect(confirm).toHaveAccessibleDescription(
+        "Rewind the chat to before this message. Your prompt returns to the composer."
+          + " It replaces the current draft text, which you can get back with ↓ in the composer."
+          + " Attachments and context already in the composer stay there and are sent with it.",
+      );
+    } finally {
+      target.unregister();
+    }
+  });
+
+  it("asks for earlier messages instead of rewinding to the chat start when older history is not loaded", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ForkCommandRunner>(async () => rollbackResult("turn-first"));
+    renderEditable([first, second], run, {}, undefined, { hasOlderHistory: true });
+    const earliest = screen.getByRole("button", { name: "Edit from here (Turn 1)" });
+    expect(earliest).toHaveAttribute("aria-disabled", "true");
+    expect(earliest).toHaveAccessibleDescription("Load earlier messages to edit from here");
+    await user.click(earliest);
+    expect(screen.queryByRole("group", { name: "Confirm edit from here" })).toBeNull();
+    const later = screen.getByRole("button", { name: "Edit from here (Turn 2)" });
+    expect(later).not.toHaveAttribute("aria-disabled");
+    await user.click(later);
+    await user.click(screen.getByRole("button", { name: "Rewind and edit" }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith("conversation.rollback", {
+      type: "conversation.rollback",
+      payload: { conversationId, turnId: "turn-first", restoreFiles: false },
+    }, { reportError: false }));
+  });
+
+  it("keeps the chat-start rewind behind the same guard as the history rollback", () => {
+    renderEditable([first, second], vi.fn<ForkCommandRunner>(), {}, undefined, { canRollBackToStart: false });
+    const earliest = screen.getByRole("button", { name: "Edit from here (Turn 1)" });
+    expect(earliest).toHaveAttribute("aria-disabled", "true");
+    expect(earliest).toHaveAccessibleDescription("Stop the active run before editing from here");
+    expect(screen.getByRole("button", { name: "Edit from here (Turn 2)" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("rewinds the first turn to the chat start and can restore files", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ForkCommandRunner>(async () => rollbackResult(null, "restored"));
+    const target = composerTarget();
+    onTestFinished(target.unregister);
+    renderEditable([first, second], run);
+    await user.click(screen.getByRole("button", { name: "Edit from here (Turn 1)" }));
+    await user.click(screen.getByRole("checkbox", { name: "Also restore files" }));
+    await user.click(screen.getByRole("button", { name: "Rewind and edit" }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith("conversation.rollback", {
+      type: "conversation.rollback",
+      payload: { conversationId, turnId: null, restoreFiles: true },
+    }, { reportError: false }));
+    expect(await screen.findByText("Your prompt is back in the composer. Files restored.")).toBeInTheDocument();
+  });
+
+  it("cancels with Escape and returns focus to the pencil", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ForkCommandRunner>();
+    renderEditable([first], run);
+    const trigger = screen.getByRole("button", { name: "Edit from here (Turn 1)" });
+    await user.click(trigger);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Confirm edit from here" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit from here (Turn 1)" })).toHaveFocus());
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("reports a refused rewind and keeps the prompt out of the composer", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ForkCommandRunner>(async () => ({ type: "request.error", message: "nope" }) as never);
+    renderEditable([first], run);
+    await user.click(screen.getByRole("button", { name: "Edit from here (Turn 1)" }));
+    await user.click(screen.getByRole("button", { name: "Rewind and edit" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The service did not confirm the rewind.");
+  });
+
+  it("stays inert while a run is active, skips rolled-back turns and hides without a fork runner", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ForkCommandRunner>(async () => rollbackResult(null));
+    const { unmount } = renderEditable([first, second], run, { checkpointRestoreDisabled: true });
+    const disabled = screen.getByRole("button", { name: "Edit from here (Turn 2)" });
+    expect(disabled).toHaveAttribute("aria-disabled", "true");
+    expect(disabled).toHaveAccessibleDescription("Stop the active run before editing from here");
+    await user.click(disabled);
+    expect(screen.queryByRole("group", { name: "Confirm edit from here" })).toBeNull();
+    unmount();
+
+    const third: TurnFixture = { id: "turn-third", request: "Then the docs.", start: 240 };
+    const rerun = renderEditable([first, second, third], run, {}, ["turn-second"]);
+    expect(screen.queryByRole("button", { name: "Edit from here (Turn 2)" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Edit from here (Turn 3)" }));
+    await user.click(screen.getByRole("button", { name: "Rewind and edit" }));
+    await waitFor(() => expect(run).toHaveBeenLastCalledWith("conversation.rollback", {
+      type: "conversation.rollback",
+      payload: { conversationId, turnId: "turn-first", restoreFiles: false },
+    }, { reportError: false }));
+    rerun.unmount();
+
+    render(<ResponseTimeline {...props([first])} />);
+    expect(screen.queryByRole("button", { name: /Edit from here/u })).toBeNull();
   });
 });

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -6,7 +8,6 @@ import { CheckoutBranchControlProvider } from "../../src/renderer/src/components
 import { composerCheckoutStrip } from "../../src/renderer/src/components/composer/ComposerToolbar";
 import {
   COMPOSER_FOLD_ORDER,
-  composerFoldOrder,
   nextComposerFoldCount,
 } from "../../src/renderer/src/components/composer/useComposerChipFolding";
 import type { GitStatusSnapshot, Project, ProviderInfo } from "../../src/shared/contracts";
@@ -92,7 +93,7 @@ afterEach(() => {
 });
 
 describe("composer layout", () => {
-  it("shows the checkout as the last chip of the left group, with everything the footer showed", async () => {
+  it("shows the checkout in the context strip below the card, with everything the footer showed", async () => {
     const base = { showCheckoutContext: true, scratchWorkspace: false, newChatProjectPicker: false, worktreePath: null, repository: true };
     expect(composerCheckoutStrip(base)).toBe("branch");
     expect(composerCheckoutStrip({ ...base, repository: false })).toBe("hidden");
@@ -109,11 +110,15 @@ describe("composer layout", () => {
       </CheckoutBranchControlProvider>,
     );
     const options = screen.getByRole("group", { name: "Model and run settings" });
-    const checkout = within(options).getByRole("group", { name: "Chat checkout context" });
+    const strip = screen.getByRole("group", { name: "Run context" });
+    const checkout = within(strip).getByRole("group", { name: "Chat checkout context" });
     expect(checkout).toHaveAttribute("data-checkout-context", "branch");
-    expect(screen.queryByRole("group", { name: "Composer controls" })?.querySelectorAll(".composer-checkout-strip")).toHaveLength(0);
-    const groups = [...options.children].filter((child) => child.matches('[role="group"]'));
-    expect(groups.map((group) => group.getAttribute("aria-label"))).toEqual(["Composer settings", "Chat checkout context"]);
+    expect(options.contains(checkout)).toBe(false);
+    expect(strip.parentElement).toBe(screen.getByRole("group", { name: "Composer controls" }));
+    expect(strip.parentElement!.lastElementChild).toBe(strip);
+    expect([...options.children].filter((child) => child.matches('[role="group"]')).map((group) => group.getAttribute("aria-label")))
+      .toEqual(["Composer settings"]);
+    expect([...strip.children].map((group) => group.getAttribute("aria-label"))).toEqual(["Run settings", "Chat checkout context"]);
     const branch = await within(checkout).findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
     expect(branch).toHaveTextContent(/^main$/u);
     expect(branch).toHaveAttribute("title", "main");
@@ -193,27 +198,52 @@ describe("composer layout", () => {
     expect(picker.compareDocumentPosition(branch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("puts the ring, More tools, Attach and Send on the right, in that order, after every chip", () => {
+  it("puts the ring, More tools, Attach and Send on the right after the model chips, with access and mode in the strip below", () => {
     render(<Composer {...composerProps(settingsConversation("right-cluster"), { providers: [settingsProvider] })} />);
     const toolbar = screen.getByRole("group", { name: "Composer controls" });
     const options = within(toolbar).getByRole("group", { name: "Model and run settings" });
     const attach = within(toolbar).getByRole("button", { name: "Attach images, documents, or spreadsheets" });
     expect(options.contains(attach)).toBe(false);
     expect(attach.closest('[role="group"]')).toHaveAttribute("aria-label", "Attach");
+    const strip = within(toolbar).getByRole("group", { name: "Run context" });
+    expect(within(options).queryByRole("button", { name: /^Choose project access/u })).toBeNull();
+    expect(within(options).queryByRole("button", { name: /^Choose work mode/u })).toBeNull();
     const sequence = [
       within(toolbar).getByRole("button", { name: /^Choose model/u }),
-      within(toolbar).getByRole("button", { name: /^Choose project access/u }),
-      within(toolbar).getByRole("button", { name: /^Choose work mode/u }),
+      within(toolbar).getByRole("button", { name: /^Choose reasoning level/u }),
       within(toolbar).getByRole("group", { name: "Usage" }),
       within(toolbar).getByRole("button", { name: "More tools" }),
       attach,
       within(toolbar).getByRole("button", { name: "Send message" }),
+      within(strip).getByRole("button", { name: /^Choose project access/u }),
+      within(strip).getByRole("button", { name: /^Choose work mode/u }),
     ];
     for (let index = 1; index < sequence.length; index += 1) {
       expect(sequence[index - 1]!.compareDocumentPosition(sequence[index]!) & Node.DOCUMENT_POSITION_FOLLOWING, String(index)).toBeTruthy();
     }
     expect(attach.querySelector("svg")).toHaveAttribute("width", "16");
-    expect(toolbar.querySelectorAll(":scope > *")).toHaveLength(2);
+    expect(toolbar.querySelectorAll(":scope > *")).toHaveLength(3);
+  });
+
+  it("dims the run context strip while a turn runs and draws it below the card with tokens only", () => {
+    const current = settingsConversation("strip-running");
+    const view = render(<Composer {...composerProps(current, { providers: [settingsProvider] })} />);
+    const strip = screen.getByRole("group", { name: "Run context" });
+    expect(strip).not.toHaveAttribute("data-running");
+    view.rerender(<Composer {...composerProps({ ...current, status: "running" }, { providers: [settingsProvider], running: true })} />);
+    expect(screen.getByRole("group", { name: "Run context" })).toHaveAttribute("data-running", "true");
+    expect(within(screen.getByRole("group", { name: "Run context" })).getByRole("button", { name: /^Choose work mode/u })).toBeEnabled();
+
+    const css = readFileSync("src/renderer/src/components/composer/ComposerContextStrip.css", "utf8");
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/iu);
+    expect(css).not.toMatch(/transition:[^;]*height/u);
+    expect(css).not.toContain("mask-image");
+    expect(css).not.toMatch(/\.composer-shell \.composer-context-strip \{[^}]*overflow/u);
+    expect(css).toMatch(/\.composer-context-strip\[data-running="true"\] \{\s*opacity: 0\.6;/u);
+    expect(css).toMatch(/> \.composer-surface \{\s*bottom: var\(--composer-strip-offset\);/u);
+    expect(css).toMatch(/\.composer-context-strip \.composer-chip \{[^}]*min-height: 26px;/u);
+    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(css).toContain("@media (forced-colors: active)");
   });
 
   it("keeps Send as an accent disc that focuses the message while the draft is empty, disables it while sending is blocked, and shows Stop while running", () => {
@@ -261,7 +291,7 @@ describe("composer layout", () => {
     expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
   });
 
-  it("folds the branch first, then mode, access, speed and reasoning into More as the composer narrows", async () => {
+  it("folds speed, then reasoning, into More as the composer narrows while the strip keeps access, mode and branch", async () => {
     layout = simulateComposerLayout(1_000);
     renderWithBranch("fold-order");
     await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
@@ -269,11 +299,8 @@ describe("composer layout", () => {
     expect(document.querySelector(".composer-more-control")).not.toHaveAttribute("data-overflow");
 
     const expectations: Array<[number, string[]]> = [
-      [600, ["branch"]],
-      [520, ["mode", "branch"]],
-      [420, ["access", "mode", "branch"]],
-      [300, ["speed", "access", "mode", "branch"]],
-      [200, ["reasoning", "speed", "access", "mode", "branch"]],
+      [300, ["speed"]],
+      [200, ["reasoning", "speed"]],
     ];
     for (const [width, expected] of expectations) {
       layout.setAvailableWidth(width);
@@ -281,23 +308,24 @@ describe("composer layout", () => {
       expect(document.querySelector(".composer-more-control"), String(width)).toHaveAttribute("data-overflow", "true");
     }
     expect(document.querySelector(".composer-options")).toHaveAttribute("data-fold-exhausted", "true");
+    const strip = screen.getByRole("group", { name: "Run context" });
+    for (const name of [/^Choose project access/u, /^Choose work mode/u, /^Branch main$/u]) {
+      expect(within(strip).getByRole("button", { name })).toBeVisible();
+    }
 
     fireEvent.click(screen.getByRole("button", { name: "More composer options" }));
     const more = screen.getByRole("menu", { name: "More composer options" });
     expect(within(more).getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
       "ReasoningHigh",
       "Response speedStandard",
-      "ModeBuild",
-      "AccessSupervised",
-      "Branchmain",
     ]);
     fireEvent.keyDown(more, { key: "Escape" });
 
-    layout.setAvailableWidth(520);
-    expect(foldedChips().sort()).toEqual(["branch", "mode"]);
+    layout.setAvailableWidth(300);
+    expect(foldedChips()).toEqual(["speed"]);
     fireEvent.click(screen.getByRole("button", { name: "More composer options" }));
     expect(within(screen.getByRole("menu", { name: "More composer options" })).getAllByRole("menuitem").map((row) => row.textContent))
-      .toEqual(["ModeBuild", "Branchmain"]);
+      .toEqual(["Response speedStandard"]);
     fireEvent.keyDown(screen.getByRole("menu", { name: "More composer options" }), { key: "Escape" });
 
     layout.setAvailableWidth(1_000);
@@ -305,10 +333,7 @@ describe("composer layout", () => {
     expect(document.querySelector(".composer-more-control")).not.toHaveAttribute("data-overflow");
   });
 
-  it("folds a branch that needs attention last and marks More when it folds anyway", async () => {
-    expect(composerFoldOrder([])).toEqual(COMPOSER_FOLD_ORDER);
-    expect(composerFoldOrder(["branch"])).toEqual(["mode", "access", "speed", "reasoning", "branch"]);
-
+  it("keeps a branch that needs attention in the strip and never marks More for it", async () => {
     layout = simulateComposerLayout(1_000);
     const current = settingsConversation("fold-attention");
     const props = composerProps(current, { providers: [settingsProvider], promptPresetsEnabled: false, promptStashEnabled: false });
@@ -319,28 +344,14 @@ describe("composer layout", () => {
     );
     const chip = await screen.findByRole("button", { name: "Checkout context differs, current branch main" });
     expect(chip).toHaveAttribute("data-attention", "true");
-    expect(foldedChips()).toEqual([]);
-
-    const expectations: Array<[number, string[]]> = [
-      [600, ["mode"]],
-      [520, ["mode", "access"]],
-      [420, ["mode", "access", "speed"]],
-      [300, ["mode", "access", "speed", "reasoning"]],
-    ];
-    for (const [width, expected] of expectations) {
-      layout.setAvailableWidth(width);
-      expect(foldedChips().sort(), String(width)).toEqual([...expected].sort());
-      const more = screen.getByRole("button", { name: "More composer options" });
-      expect(more, String(width)).not.toHaveAttribute("data-attention");
-    }
-
     layout.setAvailableWidth(200);
-    expect(foldedChips().sort()).toEqual([...COMPOSER_FOLD_ORDER].sort());
-    const marked = screen.getByRole("button", { name: "More composer options, Checkout context differs" });
-    expect(marked).toHaveAttribute("data-attention", "true");
-    fireEvent.click(marked);
+    expect(foldedChips().sort()).toEqual(["reasoning", "speed"]);
+    expect(chip).toBeVisible();
+    expect(screen.getByRole("group", { name: "Run context" }).contains(chip)).toBe(true);
+    expect(screen.getByRole("button", { name: "More composer options" })).not.toHaveAttribute("data-attention");
+    fireEvent.click(screen.getByRole("button", { name: "More composer options" }));
     expect(within(screen.getByRole("menu", { name: "More composer options" })).getAllByRole("menuitem").map((row) => row.textContent))
-      .toEqual(["ReasoningHigh", "Response speedStandard", "ModeBuild", "AccessSupervised", "BranchCurrent checkout · main"]);
+      .toEqual(["ReasoningHigh", "Response speedStandard"]);
     fireEvent.keyDown(screen.getByRole("menu", { name: "More composer options" }), { key: "Escape" });
 
     view.rerender(
@@ -348,24 +359,13 @@ describe("composer layout", () => {
         <Composer {...props} />
       </CheckoutBranchControlProvider>,
     );
-    expect(await screen.findByRole("button", { name: "Detached HEAD, create or check out a branch", hidden: true }))
+    expect(await screen.findByRole("button", { name: "Detached HEAD, create or check out a branch" }))
       .toHaveAttribute("data-attention", "true");
-    await waitFor(() => expect(screen.getByRole("button", { name: "More composer options, Detached HEAD" }))
-      .toHaveAttribute("data-attention", "true"));
-
-    view.rerender(
-      <CheckoutBranchControlProvider value={checkoutModel("main")}>
-        <Composer {...props} />
-      </CheckoutBranchControlProvider>,
-    );
-    expect(await screen.findByRole("button", { name: "Branch main", hidden: true }, { timeout: 5_000 })).not.toHaveAttribute("data-attention");
-    layout.setAvailableWidth(600);
-    expect(foldedChips()).toEqual(["branch"]);
     expect(screen.getByRole("button", { name: "More composer options" })).not.toHaveAttribute("data-attention");
   });
 
   it("unfolds the chips once a status beside them gives its space back", async () => {
-    layout = simulateComposerLayout(700);
+    layout = simulateComposerLayout(440);
     let finishChoosing: (() => void) | null = null;
     render(
       <CheckoutBranchControlProvider value={checkoutModel("main")}>
@@ -382,8 +382,8 @@ describe("composer layout", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Attach images, documents, or spreadsheets" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Adding attachments…");
-    layout.setAvailableWidth(700);
-    expect(foldedChips().sort()).toEqual(["branch", "mode"]);
+    layout.setAvailableWidth(440);
+    expect(foldedChips()).toEqual(["speed"]);
 
     finishChoosing!();
     await waitFor(() => expect(screen.queryByText("Adding attachments…")).toBeNull());
@@ -391,63 +391,38 @@ describe("composer layout", () => {
   });
 
   it("keeps every chip in place while a setting menu that overflows the row is open", async () => {
-    layout = simulateComposerLayout(700);
+    layout = simulateComposerLayout(400);
     renderWithBranch("open-menu-overflow");
     await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
     expect(foldedChips()).toEqual([]);
-    fireEvent.click(screen.getByRole("button", { name: /^Choose work mode/u }));
-    const menu = screen.getByRole("menu", { name: "Work mode" });
+    fireEvent.click(screen.getByRole("button", { name: /^Choose response speed/u }));
+    const menu = screen.getByRole("menu", { name: "Response speed" });
     await waitFor(() => expect(document.querySelector(".composer-popover")).not.toBeNull());
-    layout.setAvailableWidth(700);
+    layout.setAvailableWidth(400);
     expect(foldedChips()).toEqual([]);
     expect(menu).toBeInTheDocument();
-    expect(screen.getByRole("menu", { name: "Work mode" })).toBe(menu);
+    expect(screen.getByRole("menu", { name: "Response speed" })).toBe(menu);
   });
 
-  it("opens the same branch menu from More once the branch chip has folded", async () => {
-    layout = simulateComposerLayout(600);
-    renderWithBranch("folded-branch");
-    await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
-    await waitFor(() => expect(foldedChips()).toEqual(["branch"]));
-    const more = screen.getByRole("button", { name: "More composer options" });
-    fireEvent.click(more);
-    fireEvent.click(within(screen.getByRole("menu", { name: "More composer options" })).getByRole("menuitem", { name: /^Branch/u }));
-    expect(screen.queryByRole("menu", { name: "More composer options" })).toBeNull();
-    const branches = await screen.findByRole("menu", { name: "Branches" }, { timeout: 5_000 });
-    expect(screen.getByRole("button", { name: "Branch main", hidden: true })).toHaveAttribute("aria-expanded", "true");
-    await waitFor(() => expect(branches.contains(document.activeElement)).toBe(true));
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("menu", { name: "Branches" })).toBeNull());
-    await waitFor(() => expect(more).toHaveFocus());
-
-    fireEvent.click(more);
-    fireEvent.keyDown(within(screen.getByRole("menu", { name: "More composer options" })).getByRole("menuitem", { name: /^Branch/u }), { key: "ArrowRight" });
-    expect(screen.queryByRole("menu", { name: "More composer options" })).toBeNull();
+  it("opens the branch menu from the strip chip and never lists the strip settings in More", async () => {
+    layout = simulateComposerLayout(200);
+    renderWithBranch("strip-branch");
+    const branch = await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
+    await waitFor(() => expect(foldedChips().sort()).toEqual(["reasoning", "speed"]));
+    fireEvent.click(screen.getByRole("button", { name: "More composer options" }));
+    const more = screen.getByRole("menu", { name: "More composer options" });
+    expect(within(more).queryByRole("menuitem", { name: /^(Branch|Mode|Access)/u })).toBeNull();
+    fireEvent.keyDown(more, { key: "Escape" });
+    fireEvent.click(branch);
+    expect(branch).toHaveAttribute("aria-expanded", "true");
     expect(await screen.findByRole("menu", { name: "Branches" }, { timeout: 5_000 })).toBeInTheDocument();
   });
 
-  it("closes Branches opened from More when More is pressed again, so only one menu is open", async () => {
-    layout = simulateComposerLayout(600);
-    renderWithBranch("borrowed-anchor");
-    await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
-    await waitFor(() => expect(foldedChips()).toEqual(["branch"]));
-    const more = screen.getByRole("button", { name: "More composer options" });
-    fireEvent.click(more);
-    fireEvent.click(within(screen.getByRole("menu", { name: "More composer options" })).getByRole("menuitem", { name: /^Branch/u }));
-    await screen.findByRole("menu", { name: "Branches" }, { timeout: 5_000 });
-
-    fireEvent.pointerDown(more);
-    fireEvent.click(more);
-    await waitFor(() => expect(screen.queryByRole("menu", { name: "Branches" })).toBeNull());
-    expect(screen.getByRole("menu", { name: "More composer options" })).toBeInTheDocument();
-    expect(more).toHaveAttribute("aria-expanded", "true");
-  });
-
   it("closes More once nothing is folded and moves focus off a chip that folds", async () => {
-    layout = simulateComposerLayout(600);
+    layout = simulateComposerLayout(300);
     renderWithBranch("fold-focus");
     await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
-    await waitFor(() => expect(foldedChips()).toEqual(["branch"]));
+    await waitFor(() => expect(foldedChips()).toEqual(["speed"]));
     fireEvent.click(screen.getByRole("button", { name: "More composer options" }));
     within(screen.getByRole("menu", { name: "More composer options" })).getAllByRole("menuitem")[0]!.focus();
 
@@ -456,26 +431,26 @@ describe("composer layout", () => {
     await waitFor(() => expect(screen.queryByRole("menu", { name: "More composer options" })).toBeNull());
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
 
-    const mode = screen.getByRole("button", { name: /^Choose work mode/u });
-    mode.focus();
-    layout.setAvailableWidth(520);
-    expect(foldedChips().sort()).toEqual(["branch", "mode"]);
+    const reasoning = screen.getByRole("button", { name: /^Choose reasoning level/u });
+    reasoning.focus();
+    layout.setAvailableWidth(200);
+    expect(foldedChips().sort()).toEqual(["reasoning", "speed"]);
     await waitFor(() => expect(screen.getByRole("button", { name: "More composer options" })).toHaveFocus());
   });
 
   it("decides each fold from the spill, the free space and the remembered chip widths", () => {
-    const widths = new Map([["branch", 90], ["mode", 80]] as const);
+    const widths = new Map([["speed", 90], ["reasoning", 80]] as const);
     const present = COMPOSER_FOLD_ORDER;
-    expect(present).toEqual(["branch", "mode", "access", "speed", "reasoning"]);
+    expect(present).toEqual(["speed", "reasoning"]);
     const measure = { present, widths, gap: 12, freedWhenUnfolded: 0 };
     expect(nextComposerFoldCount({ ...measure, folded: 0, spill: 0, slack: 0 })).toBe(0);
     expect(nextComposerFoldCount({ ...measure, folded: 0, spill: 4, slack: 0 })).toBe(1);
-    expect(nextComposerFoldCount({ ...measure, folded: 5, spill: 4, slack: 0 })).toBe(5);
+    expect(nextComposerFoldCount({ ...measure, folded: 2, spill: 4, slack: 0 })).toBe(2);
     expect(nextComposerFoldCount({ ...measure, folded: 2, spill: 0, slack: 93 })).toBe(1);
     expect(nextComposerFoldCount({ ...measure, folded: 2, spill: 0, slack: 92.5 })).toBe(2);
     expect(nextComposerFoldCount({ ...measure, folded: 1, spill: 0, slack: 60 })).toBe(1);
     expect(nextComposerFoldCount({ ...measure, folded: 1, spill: 0, slack: 60, freedWhenUnfolded: 40 })).toBe(1);
     expect(nextComposerFoldCount({ ...measure, folded: 1, spill: 0, slack: 60, freedWhenUnfolded: 43 })).toBe(0);
-    expect(nextComposerFoldCount({ ...measure, folded: 3, spill: 0, slack: 500 })).toBe(3);
+    expect(nextComposerFoldCount({ ...measure, folded: 2, spill: 0, slack: 500 })).toBe(1);
   });
 });

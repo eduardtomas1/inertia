@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { RESTORE_DEFAULTS_RESETS } from "@shared/restore-defaults";
 import type { SettingsSection } from "../lib/settingsTarget";
 import { createSurfaceLoader, type SurfaceLoader } from "../utils/surfaceLoader";
 import { AgentsSettings } from "./settings/sections/AgentsSettings";
@@ -38,11 +39,40 @@ type SectionLoader<Props> = SurfaceLoader<{ default: ComponentType<Props> }>;
 const EMPTY_AGENTS: NonNullable<SettingsSectionContext["customAgents"]> = [];
 const EMPTY_SKILLS: NonNullable<SettingsSectionContext["skills"]> = [];
 
+type RestoreDefaultsGroup = (typeof RESTORE_DEFAULTS_RESETS)[number];
+
+export type SettingsResetKey =
+  | RestoreDefaultsGroup["keys"][number]
+  | "lightColorTheme"
+  | "darkColorTheme"
+  | "lightCustomColor"
+  | "darkCustomColor";
+
+export interface SettingsSectionReset {
+  label: string;
+  keys: readonly SettingsResetKey[];
+}
+
+function restoreDefaultsKeys(label: RestoreDefaultsGroup["label"]): RestoreDefaultsGroup["keys"] {
+  const group = RESTORE_DEFAULTS_RESETS.find((candidate) => candidate.label === label);
+  if (!group) throw new Error(`Unknown restore-defaults group: ${label}`);
+  return group.keys;
+}
+
+const APPEARANCE_RESET_KEYS: readonly SettingsResetKey[] = [
+  ...restoreDefaultsKeys("appearance"),
+  "lightColorTheme",
+  "darkColorTheme",
+  "lightCustomColor",
+  "darkCustomColor",
+];
+
 export interface SettingsSectionDefinition {
   id: SettingsSection;
   label: string;
   icon: LucideIcon;
   contentClassName?: string;
+  reset?: SettingsSectionReset;
   load: SectionLoader<object>;
   prefetch: readonly SurfaceLoader<unknown>[];
   rows: readonly SettingsRowMetadata[];
@@ -80,6 +110,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("appearance"),
     icon: Palette,
+    reset: { label: "Restore appearance defaults", keys: APPEARANCE_RESET_KEYS },
     load: staticSection(AppearanceSettings),
     prefetch: [],
     select: (context) => ({
@@ -105,19 +136,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
     }),
   }),
   defineSection({
-    ...settingsSectionRows("custom-agents"),
-    icon: Users,
-    load: lazySection(async () => (await import("./custom-agents/CustomAgentsSettings")).CustomAgentsSettings),
-    prefetch: [],
-    select: (context) => ({
-      agents: context.customAgents ?? EMPTY_AGENTS,
-      skills: context.skills ?? EMPTY_SKILLS,
-      confirmDestructiveActions: context.settings.confirmDestructiveActions,
-      disabled: context.disabled,
-      request: context.onSaveCommand ?? context.onReportCommand,
-    }),
-  }),
-  defineSection({
     ...settingsSectionRows("notifications"),
     icon: Bell,
     load: sectionAfter(NotificationsSettings, loadMascotSettings),
@@ -138,28 +156,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
       disabled: context.disabled,
       onUpdate: context.onUpdate,
     }),
-  }),
-  defineSection({
-    ...settingsSectionRows("projects"),
-    icon: FolderOpen,
-    load: lazySection(async () => (await import("./ProjectSettings")).ProjectSettings),
-    prefetch: [],
-    select: (context) => ({
-      initialProjectId: chosenProjectId(context.memory, context.target) ?? undefined,
-      target: context.target,
-      memory: context.memory,
-      projects: context.regularProjects,
-      conversations: context.conversations,
-      providers: context.providers,
-      settings: context.settings,
-      backendDefaults: context.backendDefaults,
-      backendProfiles: context.backendProfiles,
-      disabled: context.disabled,
-      request: context.onSaveCommand ?? context.onReportCommand,
-      onOpenConversation: context.onOpenConversation,
-      onUpdateSettings: context.onUpdate,
-    }),
-    instanceKey: (context) => context.target?.section === "projects" ? context.target.projectId ?? "all" : "all",
   }),
   defineSection({
     ...settingsSectionRows("agents"),
@@ -196,6 +192,41 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
     instanceKey: (context) => context.target?.section === "agents"
       ? `${context.target.profileId ?? "all"}:${context.target.profilePanel ?? ""}`
       : "all",
+  }),
+  defineSection({
+    ...settingsSectionRows("custom-agents"),
+    icon: Users,
+    load: lazySection(async () => (await import("./custom-agents/CustomAgentsSettings")).CustomAgentsSettings),
+    prefetch: [],
+    select: (context) => ({
+      agents: context.customAgents ?? EMPTY_AGENTS,
+      skills: context.skills ?? EMPTY_SKILLS,
+      confirmDestructiveActions: context.settings.confirmDestructiveActions,
+      disabled: context.disabled,
+      request: context.onSaveCommand ?? context.onReportCommand,
+    }),
+  }),
+  defineSection({
+    ...settingsSectionRows("projects"),
+    icon: FolderOpen,
+    load: lazySection(async () => (await import("./ProjectSettings")).ProjectSettings),
+    prefetch: [],
+    select: (context) => ({
+      initialProjectId: chosenProjectId(context.memory, context.target) ?? undefined,
+      target: context.target,
+      memory: context.memory,
+      projects: context.regularProjects,
+      conversations: context.conversations,
+      providers: context.providers,
+      settings: context.settings,
+      backendDefaults: context.backendDefaults,
+      backendProfiles: context.backendProfiles,
+      disabled: context.disabled,
+      request: context.onSaveCommand ?? context.onReportCommand,
+      onOpenConversation: context.onOpenConversation,
+      onUpdateSettings: context.onUpdate,
+    }),
+    instanceKey: (context) => context.target?.section === "projects" ? context.target.projectId ?? "all" : "all",
   }),
   defineSection({
     ...settingsSectionRows("devices"),
@@ -265,3 +296,21 @@ export function prefetchSettingsSection(definition: SettingsSectionDefinition): 
   void definition.load();
   for (const loader of definition.prefetch) void loader();
 }
+
+export interface SettingsNavigationGroup {
+  label: string | null;
+  sections: readonly SettingsSectionDefinition[];
+}
+
+const NAVIGATION_GROUPS: readonly { label: string | null; ids: readonly SettingsSection[] }[] = [
+  { label: null, ids: ["appearance", "chats", "notifications", "keyboard"] },
+  { label: "Agents", ids: ["agents", "custom-agents"] },
+  { label: "Code", ids: ["projects"] },
+  { label: "Connections", ids: ["devices"] },
+  { label: null, ids: ["data", "help"] },
+];
+
+export const SETTINGS_NAVIGATION_GROUPS: readonly SettingsNavigationGroup[] = NAVIGATION_GROUPS.map(({ label, ids }) => ({
+  label,
+  sections: ids.map((id) => settingsSectionDefinition(id)),
+}));

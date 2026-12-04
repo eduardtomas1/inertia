@@ -625,13 +625,16 @@ describe("authoritative response timeline", () => {
     expect(html).toContain("turn-execution-rail is-live");
     expect(html).toContain("Codex · Codex App Server is running a command");
     expect(html.match(/Codex · Codex App Server is running a command/g))
-      .toHaveLength(1);
+      .toHaveLength(2);
+    expect(html).toContain('<strong class="visually-hidden">Codex · Codex App Server is running a command</strong>');
+    expect(html).toMatch(/<p class="turn-working-live-line" aria-hidden="true" data-live-phase="command"><span>Codex · Codex App Server is running a command<\/span>/u);
+    expect(html).toContain('<span class="turn-working-heading" aria-hidden="true">Working for</span>');
     expect(html).toContain('data-active-work-region=""');
     expect(html).toContain('data-active-work-state="running"');
     expect(html).toContain('data-active-agent-phase="command"');
     expect(html).toContain('data-work-identity-source="persisted-model-selection"');
-    expect(html).toContain('aria-label="Stop Codex · Codex App Server run"');
-    expect(html).toContain(">Stop</span></button>");
+    expect(html).not.toContain("turn-stop-action");
+    expect(html).not.toContain('aria-label="Stop Codex · Codex App Server run"');
     expect(html.match(/data-activity-group=/g)).toHaveLength(2);
     expect(html).toContain(
       'aria-label="Ran 4 commands, made 1 edit and 1 other action, 1 failed, 1 warning"',
@@ -805,7 +808,7 @@ describe("authoritative response timeline", () => {
       status: "partial",
       completeness: "truncated",
       patchState: "truncated",
-      failureReason: "The complete file summary is retained, but the stored patch reached its size limit.",
+      failureReason: "The diff for this turn was too large to keep in full. The file list is complete.",
       insertions: 84,
       deletions: 21,
       files: [
@@ -854,18 +857,20 @@ describe("authoritative response timeline", () => {
 
     expect(html).toContain('class="turn-changed-files"');
     expect(html).toContain('aria-label="Changed by this turn"');
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('<strong>2 files changed</strong><small>· <span class="turn-changed-files-insertions">+84</span> <span class="turn-changed-files-deletions">−21</span> · main</small>');
-    expect(html).toContain("View");
+    expect(html).toContain('data-expanded="true"');
+    expect(html).toContain('class="turn-changed-files-disclosure" aria-expanded="true"');
+    expect(html).toContain('<strong>2 files changed</strong><small><span class="turn-changed-files-insertions">+84</span> <span class="turn-changed-files-deletions">−21</span><span class="turn-changed-files-branch"> · main</span></small>');
+    expect(html).toContain("<span>Review</span>");
     expect(html).toContain('class="turn-changed-files-list"');
-    expect(html).toContain("modified · +64 −9");
-    expect(html).toContain("added · +20 −12");
+    expect(html).toContain('+64</span> <span class="turn-changed-files-deletions">−9</span><span class="visually-hidden"> · modified</span>');
+    expect(html).toContain('+20</span> <span class="turn-changed-files-deletions">−12</span><span class="visually-hidden"> · added</span>');
     expect(html).toContain('data-language-family="java"');
     expect(html).not.toMatch(/<span[^>]*\btitle="[^"]*"[^>]*role="listitem"/u);
     expect(html).toContain("Open exact turn diff");
     expect(html).toContain('aria-label="Open src/history.ts"');
-    expect(html).toContain("The complete file summary is retained, but the stored patch reached its size limit.");
-    expect(html.indexOf("2 files changed")).toBeGreaterThan(html.indexOf('aria-label="Final answer actions and run metadata"'));
+    expect(html).toContain("The diff for this turn was too large to keep in full. The file list is complete.");
+    expect(html).not.toContain("Show ");
+    expect(html.indexOf("2 files changed")).toBeLessThan(html.indexOf('aria-label="Final answer actions and run metadata"'));
 
     const expired = {
       ...gitArtifact,
@@ -875,13 +880,13 @@ describe("authoritative response timeline", () => {
     };
     expect(turnGitArtifactPatchAvailable(expired)).toBe(false);
     expect(turnGitArtifactCompletenessWarning(expired)).toBe(
-      "The stored patch has expired; the historical file summary is still available.",
+      "The diff for this turn is no longer kept. The file list is still here.",
     );
     expect(turnGitArtifactCompletenessWarning({
       ...expired,
       completeness: "partial",
     })).toBe(
-      "Only a partial historical Git capture is available for this turn. The stored patch has expired; the historical file summary is still available.",
+      "Only some of this turn's changes were recorded. The diff for this turn is no longer kept. The file list is still here.",
     );
     expect(turnGitArtifactPatchAvailable({
       ...expired,
@@ -937,8 +942,9 @@ describe("authoritative response timeline", () => {
       onStop: () => undefined,
     }));
 
-    expect(html.match(/Compare with previous turn/gu)).toHaveLength(1);
-    expect(html.indexOf("Compare with previous turn")).toBeGreaterThan(html.indexOf("src/latest.ts"));
+    expect(html.match(/aria-label="More changed-file actions"/gu)).toHaveLength(1);
+    expect(html.indexOf('aria-label="More changed-file actions"')).toBeGreaterThan(html.indexOf('data-turn-git-artifact-id="artifact-3"'));
+    expect(html).not.toContain("Compare with previous turn");
   });
 
   it("labels a historical Kimi turn from its persisted selection", () => {
@@ -1011,7 +1017,7 @@ describe("authoritative response timeline", () => {
     expect(html).toContain('data-final-answer-identity="historical-model-selection">Claude · Kimi · K3</span>');
     expect(html.match(/data-final-answer-identity=/gu)).toHaveLength(1);
     expect(html.indexOf("data-final-answer-identity")).toBeGreaterThan(html.indexOf("Codex answer"));
-    expect(html).toContain("<span>Run details</span>");
+    expect(html).toContain('<span class="visually-hidden">Run details</span>');
     expect(html).not.toContain("Claude harness ·");
   });
 
@@ -1083,14 +1089,15 @@ describe("authoritative response timeline", () => {
     const runDetails = html.slice(primaryEnd, detailsEnd);
 
     expect(footerStart).toBeGreaterThan(html.indexOf("Footer complete."));
-    expect(html.indexOf("1 file changed")).toBeGreaterThan(footerStart);
+    expect(html.indexOf("1 file changed")).toBeLessThan(footerStart);
+    expect(html.indexOf("1 file changed")).toBeGreaterThan(html.indexOf('data-turn-layer="supporting-ledger"'));
     expect(footerPrimary).toContain('aria-label="Copy final answer"');
     expect(footerPrimary).toContain(`dateTime="${turn.completedAt}"`);
     expect(footerPrimary).not.toContain(">Completed</span>");
     expect(footerPrimary).toContain('class="turn-duration" data-turn-status="completed">Worked for 7s</span>');
     expect(footerPrimary).toContain('aria-expanded="false"');
     expect(footerPrimary).toContain('aria-controls="turn-run-details-turn-footer"');
-    expect(footerPrimary).toContain("<span>Run details</span>");
+    expect(footerPrimary).toContain('<span class="visually-hidden">Run details</span>');
     expect(footerPrimary).not.toContain("vendor-harness-v2");
     expect(runDetails).toContain(
       'id="turn-run-details-turn-footer" aria-labelledby="turn-run-details-turn-footer-label" hidden=""',
@@ -1524,6 +1531,8 @@ describe("authoritative response timeline", () => {
     expect(formatElapsed(42_000)).toBe("42s");
     expect(formatElapsed(125_000)).toBe("2m 5s");
     expect(formatElapsed(3_720_000)).toBe("1h 2m");
+    expect(formatElapsed(190_900, true)).toBe("3m 10s");
+    expect(formatElapsed(42_900, true)).toBe("42s");
   });
 });
 

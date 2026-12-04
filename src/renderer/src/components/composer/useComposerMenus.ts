@@ -40,8 +40,6 @@ export function moreSectionLabel(section: MoreSection): string {
     actions: "Actions",
     reasoning: "Reasoning",
     speed: RESPONSE_SPEED_LABEL,
-    mode: "Mode",
-    access: "Access",
   })[section];
 }
 

@@ -29,6 +29,7 @@ import {
   type SavedAnswerEntry,
 } from "./library/libraryModel";
 import { IconButton, LoadingMark } from "./ui";
+import { UtilityEmptyState } from "./UtilityEmptyState";
 import "./LibraryView.css";
 
 const HtmlRenderDialog = lazy(async () => ({
@@ -65,16 +66,6 @@ const TABS: readonly { id: LibraryTab; label: string }[] = [
   { id: "pages", label: "Pages" },
 ];
 
-function EmptyState({ icon, title, detail }: { icon: React.ReactNode; title: string; detail: string }): React.JSX.Element {
-  return (
-    <div className="library-empty">
-      <span className="library-empty-mark" aria-hidden="true">{icon}</span>
-      <p className="library-empty-title">{title}</p>
-      <p className="library-empty-detail">{detail}</p>
-    </div>
-  );
-}
-
 export function LibraryView({
   snapshot,
   status,
@@ -97,6 +88,11 @@ export function LibraryView({
   const [restoreTick, setRestoreTick] = useState(0);
   const tabRefs = useRef(new Map<LibraryTab, HTMLButtonElement>());
   const pagesRequest = useRef(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const clearSearch = useCallback((): void => {
+    setQuery("");
+    searchInputRef.current?.focus({ preventScroll: true });
+  }, []);
   useMinuteClock(true);
   const offline = status !== "online";
   const library = snapshot?.library;
@@ -387,10 +383,7 @@ export function LibraryView({
     <main className="library-view" aria-labelledby="library-view-heading">
       <div className="library-layout">
         <header className="library-header">
-          <div className="library-heading">
-            <h1 id="library-view-heading">Library</h1>
-            <p>{summary}</p>
-          </div>
+          <h1 className="visually-hidden" id="library-view-heading">Library</h1>
           <div className="library-toolbar">
             <div className="library-tabs" role="tablist" aria-label="Library sections">
               {TABS.map(({ id, label }) => (
@@ -420,9 +413,11 @@ export function LibraryView({
                 </button>
               ))}
             </div>
+            <p className="library-summary">{summary}</p>
             <div className="library-search">
               <Search size={14} aria-hidden="true" />
               <input
+                ref={searchInputRef}
                 type="search"
                 value={query}
                 placeholder="Search"
@@ -437,7 +432,7 @@ export function LibraryView({
                 }}
               />
               {query && (
-                <IconButton label="Clear search" className="library-search-clear" onClick={() => setQuery("")}>
+                <IconButton label="Clear search" className="library-search-clear" onClick={clearSearch}>
                   <X size={14} aria-hidden="true" />
                 </IconButton>
               )}
@@ -473,18 +468,23 @@ export function LibraryView({
             <div className="library-answer-column">
               <h2 className="visually-hidden">{filterName}</h2>
               {entries.length === 0 ? (
-                <EmptyState
-                  icon={<Bookmark size={16} />}
+                <UtilityEmptyState
+                  icon={Bookmark}
+                  headingLevel={3}
+                  className="library-empty"
                   title="Nothing saved yet"
                   detail="Keep an answer worth returning to: choose the bookmark beside Copy under any reply. It waits for you here."
                 />
               ) : visibleEntries.length === 0 ? (
-                <EmptyState
-                  icon={searching ? <Search size={16} /> : <Bookmark size={16} />}
+                <UtilityEmptyState
+                  icon={searching ? Search : Bookmark}
+                  headingLevel={3}
+                  className="library-empty"
                   title={searching ? `Nothing matches “${query.trim()}”` : `${filterName} is empty`}
                   detail={searching
                     ? "Try another word from a title, the answer or its chat."
                     : "Move answers here from their card, or pick this category as you save."}
+                  action={searching ? { label: "Show all saved answers", onClick: clearSearch } : null}
                 />
               ) : (
                 <ul className="library-answer-list" aria-label={`${filterName} answers`}>
@@ -512,16 +512,18 @@ export function LibraryView({
             aria-busy={pages === null && !pagesError ? true : undefined}
           >
             {pagesError && pages === null ? (
-              <EmptyState icon={<LayoutTemplate size={16} />} title="Pages could not be loaded" detail={pagesError} />
+              <UtilityEmptyState icon={LayoutTemplate} className="library-empty" role="alert" title="Pages could not be loaded" detail={pagesError} />
             ) : pages === null ? (
               <LoadingMark label="Loading pages" />
             ) : visiblePages.length === 0 ? (
-              <EmptyState
-                icon={searching ? <Search size={16} /> : <LayoutTemplate size={16} />}
+              <UtilityEmptyState
+                icon={searching ? Search : LayoutTemplate}
+                className="library-empty"
                 title={searching ? `Nothing matches “${query.trim()}”` : "No pages yet"}
                 detail={searching
                   ? "Try a word from the page title or its chat."
                   : "When an agent draws you a page — a chart, a table, a mockup — it is kept here to open again."}
+                action={searching ? { label: "Show all pages", onClick: clearSearch } : null}
               />
             ) : (
               <ul className="library-page-grid" aria-label="Pages">

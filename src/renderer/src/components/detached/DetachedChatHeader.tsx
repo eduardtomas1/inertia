@@ -158,6 +158,7 @@ export function DetachedChatHeader({
         onOpenFolder={() => openCheckout("open-externally")}
         onRevealFolder={() => openCheckout("reveal")}
         onOpenFiles={() => layout.openSurface("files")}
+        onOpenChanges={() => layout.openSurface("changes")}
         onOpenInEditor={openCheckoutInEditor}
         onRefreshBranches={() => tools.loadBranches()}
         onSwitchBranch={(name, remote) => tools.mutateBranch("git.branch.switch", name, remote)}

@@ -107,6 +107,96 @@ describe("workspace header overflow", () => {
     expect(headerActionsCollapsed({ containerWidth: 1200, compact: true })).toBe(true);
   });
 
+  it("folds the groups at any width where the title truncated, until the header grows past it", () => {
+    expect(headerActionsCollapsed({ containerWidth: 640, compact: false, titleTruncatedAt: 640 })).toBe(true);
+    expect(headerActionsCollapsed({ containerWidth: 600, compact: false, titleTruncatedAt: 640 })).toBe(true);
+    expect(headerActionsCollapsed({ containerWidth: 641, compact: false, titleTruncatedAt: 640 })).toBe(false);
+    expect(headerActionsCollapsed({ containerWidth: 900, compact: false, titleTruncatedAt: null })).toBe(false);
+  });
+
+  it("expands the actions again when a narrowed header grows back to a width where the title fits", async () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal("ResizeObserver", class implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      disconnect(): void {}
+      observe(): void {}
+      unobserve(): void {}
+    });
+    let width = 1_000;
+    const inline = (): boolean => document.querySelector(".header-actions > .header-actions-portal") !== null;
+    const scrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+    const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+    Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
+      configurable: true,
+      get(this: HTMLElement) { return this.classList.contains("header-title-text") ? 300 : 0; },
+    });
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.classList.contains("header-title-text")) return Math.min(300, Math.max(0, width - (inline() ? 500 : 100)));
+        return this.classList.contains("workspace-header") ? width : 0;
+      },
+    });
+    const resize = (next: number): void => {
+      width = next;
+      act(() => { for (const observer of observers) observer([], {} as ResizeObserver); });
+    };
+    try {
+      render(<WorkspaceHeader {...headerProps()} />);
+      const anchor = document.querySelector<HTMLElement>(".header-overflow-anchor")!;
+      await waitFor(() => expect(inline()).toBe(true));
+      expect(anchor).toHaveAttribute("hidden");
+      resize(700);
+      await waitFor(() => expect(anchor).not.toHaveAttribute("hidden"));
+      expect(inline()).toBe(false);
+      resize(760);
+      expect(anchor).not.toHaveAttribute("hidden");
+      resize(1_000);
+      await waitFor(() => expect(anchor).toHaveAttribute("hidden"));
+      expect(inline()).toBe(true);
+      expect(await screen.findByRole("group", { name: "Project actions" })).toBeInTheDocument();
+    } finally {
+      if (scrollWidth) Object.defineProperty(HTMLElement.prototype, "scrollWidth", scrollWidth);
+      if (clientWidth) Object.defineProperty(HTMLElement.prototype, "clientWidth", clientWidth);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("moves the actions into the overflow menu when they would truncate the chat title, in the same place", async () => {
+    const scrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+    const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+    Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
+      configurable: true,
+      get(this: HTMLElement) { return this.classList.contains("header-title-text") ? 400 : 0; },
+    });
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.classList.contains("header-title-text")) return 180;
+        return this.classList.contains("workspace-header") ? 700 : 0;
+      },
+    });
+    try {
+      const props = headerProps();
+      const view = render(<WorkspaceHeader {...props} />);
+      const anchor = document.querySelector<HTMLElement>(".header-overflow-anchor")!;
+      await waitFor(() => expect(anchor).not.toHaveAttribute("hidden"));
+      const more = screen.getByRole("button", { name: "More header actions" });
+      expect(screen.queryByRole("group", { name: "Project actions" })).not.toBeInTheDocument();
+      fireEvent.click(more);
+      const menu = await screen.findByRole("menu", { name: "Header actions" });
+      expect(await within(menu).findByRole("menuitem", { name: "Commit" })).toBeInTheDocument();
+      fireEvent.keyDown(menu, { key: "Escape" });
+      Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get: () => 0 });
+      view.rerender(<WorkspaceHeader {...props} project={{ ...project, name: "Short" }} />);
+      await waitFor(() => expect(document.querySelector(".header-overflow-anchor")).toHaveAttribute("hidden"));
+      expect(await screen.findByRole("group", { name: "Project actions" })).toBeInTheDocument();
+    } finally {
+      if (scrollWidth) Object.defineProperty(HTMLElement.prototype, "scrollWidth", scrollWidth);
+      if (clientWidth) Object.defineProperty(HTMLElement.prototype, "clientWidth", clientWidth);
+    }
+  });
+
   it("keeps Run, Open and Git in the same order inside the overflow menu", async () => {
     const props = headerProps({ compact: true });
     render(<WorkspaceHeader {...props} />);

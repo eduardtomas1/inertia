@@ -223,7 +223,7 @@ describe("Quiet Ledger transcript accessibility", () => {
     const metadata = html.indexOf('aria-label="Final answer actions and run metadata"');
     const changedFiles = html.indexOf('aria-label="Changed by this turn"');
     const workEnd = html.indexOf("</section>", work);
-    const ledgerEnd = html.indexOf("</section>", ledger);
+    const ledgerEnd = html.indexOf("</section>", html.indexOf("</footer>", ledger));
 
     expect(user).toBeGreaterThanOrEqual(0);
     expect(work).toBeGreaterThan(user);
@@ -231,9 +231,9 @@ describe("Quiet Ledger transcript accessibility", () => {
     expect(workNotice).toBeLessThan(workEnd);
     expect(answer).toBeGreaterThan(workEnd);
     expect(ledger).toBeGreaterThan(answer);
-    expect(metadata).toBeGreaterThan(ledger);
-    expect(changedFiles).toBeGreaterThan(metadata);
-    expect(changedFiles).toBeLessThan(ledgerEnd);
+    expect(changedFiles).toBeGreaterThan(ledger);
+    expect(metadata).toBeGreaterThan(changedFiles);
+    expect(metadata).toBeLessThan(ledgerEnd);
     expect([...html.matchAll(/data-turn-layer="([^"]+)"/gu)].map((match) => match[1]))
       .toEqual(["user-request", "user-request-meta", "agent-execution", "final-answer", "supporting-ledger"]);
     expect(html).toContain('aria-label="Agent system notice"');

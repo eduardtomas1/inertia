@@ -133,7 +133,7 @@ test("shows project-free chats, the selector and the palette entries in both the
     await expandSection(page, "done");
     await expandSection(page, "no-project-done");
     await expandSection(page, "no-project-snoozed");
-    await expect(page.getByRole("button", { name: "Done 1, No project", exact: true })).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "Settled 1, No project", exact: true })).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("button", { name: "Snoozed 1, No project", exact: true })).toHaveAttribute("aria-expanded", "true");
     await blurFocus(page);
     await expectSidebarGeometry(page);
@@ -161,7 +161,9 @@ test("shows project-free chats, the selector and the palette entries in both the
     await app.resizeWindow(1440, 920);
     await page.getByRole("button", { name: "Start a new chat", exact: true }).click();
     await expect(page.getByRole("heading", { name: "What should we work on?" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Project", exact: true })).toHaveText("No project");
+    await expect(page.getByRole("button", { name: "Project", exact: true })).toHaveCount(0);
+    const chooseProject = page.getByRole("button", { name: "or choose a project", exact: true });
+    await expect(chooseProject).toBeVisible();
     await page.getByRole("textbox", { name: "Message" }).fill("Help me plan a relaxed weekend in a new city.");
     await blurFocus(page);
     await expectLayoutHolds(app);
@@ -169,7 +171,7 @@ test("shows project-free chats, the selector and the palette entries in both the
     await setAppearanceInPlace(app, "light");
     await capture(page, info, "no-project-draft-light-wide");
 
-    await page.getByRole("button", { name: "Project", exact: true }).click();
+    await chooseProject.click();
     const noProject = page.getByRole("option", { name: "No project", exact: true });
     await expect(noProject).toHaveAttribute("aria-selected", "true");
     await expect(noProject).toHaveAccessibleDescription("Start in a separate local folder");
@@ -178,6 +180,7 @@ test("shows project-free chats, the selector and the palette entries in both the
     await capture(page, info, "no-project-picker-dark-wide");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("option", { name: "No project", exact: true })).toHaveCount(0);
+    await expect(chooseProject).toBeFocused();
 
     await page.getByRole("button", { name: "Filter work by project", exact: true }).click();
     await expect(page.getByRole("option", { name: "No project", exact: true })).toHaveCount(0);

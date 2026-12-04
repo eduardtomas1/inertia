@@ -239,6 +239,13 @@ describe("finished-turn fold rule", () => {
       completedAt: "2030-05-01T10:00:12.000Z",
     } }))).toBe("Stopped after 12s");
     expect(turnFoldLabel(responseTurn({ turn: { status: "interrupted", completedAt: null } }))).toBe("Stopped");
+    expect(turnFoldLabel(responseTurn({ turn: {
+      status: "cancelled",
+      terminalReason: "user-cancelled",
+      completedAt: "2030-05-01T10:00:12.000Z",
+    } }))).toBe("You stopped after 12s");
+    expect(turnFoldLabel(responseTurn({ turn: { status: "cancelled", terminalReason: "user-cancelled", completedAt: null } }))).toBe("You stopped");
+    expect(turnFoldLabel(responseTurn({ turn: { status: "interrupted", terminalReason: "user-cancelled", completedAt: null } }))).toBe("Stopped");
     expect(turnFoldLabel(responseTurn({ turn: { completedAt: null } }))).toBe("Worked");
     expect(turnFoldLabel(responseTurn({ turn: { startedAt: null } }))).toBe("Worked");
   });

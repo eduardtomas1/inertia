@@ -77,14 +77,6 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
       ["terminal-font-size", "Terminal font size", ["font", "text size", "zoom", "terminal"]],
     ],
   }),
-  section("custom-agents", "Custom agents", {
-    "Your agents": [
-      ["custom-agent-new", "New agent", ["custom agents", "calling", "/calling", "subagent", "create agent", "add agent", "persona", "instructions", "handle"]],
-      ["custom-agent-import", "Import agents", ["custom agents", "import", "json", "file", "share"]],
-      ["custom-agent-export", "Export all agents", ["custom agents", "export", "backup", "json", "file", "share"]],
-      ["custom-agent-presets", "Presets", ["custom agents", "starter", "template", "reviewer", "test writer", "docs writer", "refactorer"]],
-    ],
-  }),
   section("notifications", "Notifications", {
     Alerts: [
       ["desktop-notifications", "Desktop notifications", ["alerts", "notify", "mute", "general"]],
@@ -116,11 +108,32 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
       ["snapshot-shortcut", "Window snapshot", ["capture", "screenshot", "snapshot", "shortcut", "hotkey", "keybindings"]],
     ],
   }),
+  section("agents", "Agents", {
+    Providers: [
+      ["provider-accounts", "Providers", ["agents", "accounts", "connect", "sign in", "refresh", "codex", "claude", "model", "connections"]],
+      ["add-provider", "Add provider", ["add account", "provider menu", "chatgpt", "sign in", "api key", "codex", "claude", "cursor", "grok", "opencode", "antigravity", "kimi", "pi"]],
+      ["provider-display-name", "Account name", ["alias", "display name", "provider"]],
+      ["provider-binary-path", "Executable", ["binary path", "codex path", "use automatic", "cli"]],
+      ["provider-updates", "Provider updates", ["maintenance", "upgrade", "update", "version"]],
+    ],
+    "Accounts and API keys": [
+      ["model-backends", "Accounts and API keys", ["api key", "api keys", "anthropic", "openai", "console", "credits", "billing", "sign in", "account", "custom backends", "model backends", "backends", "token", "openai compatible", "endpoint", "model", "kimi", "prompt cache", "cache", "1 hour"]],
+    ],
+  }),
+  section("custom-agents", "Custom agents", {
+    "Your agents": [
+      ["custom-agent-new", "New agent", ["custom agents", "calling", "/calling", "subagent", "create agent", "add agent", "persona", "instructions", "handle"]],
+      ["custom-agent-import", "Import agents", ["custom agents", "import", "json", "file", "share"]],
+      ["custom-agent-export", "Export all agents", ["custom agents", "export", "backup", "json", "file", "share"]],
+      ["custom-agent-presets", "Presets", ["custom agents", "starter", "template", "reviewer", "test writer", "docs writer", "refactorer"]],
+    ],
+  }),
   section("projects", "Projects", {
     "All projects": [
       ["project-chooser", "Project", ["choose project", "select project", "all projects"]],
       ["project-grouping", "Group projects", ["repository", "folder", "grouping", "logical project grouping", "general"]],
       ["compact-sidebar", "Compact sidebar", ["sidebar", "density", "navigation", "compact project navigation", "general"]],
+      ["working-shelf", "Working section", ["sidebar", "running chats", "working shelf", "dock", "inbox", "general"]],
     ],
     General: [
       ["project-name", "Name", ["rename project", "project name"]],
@@ -149,18 +162,6 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
     ],
     "Danger zone": [
       ["project-remove", "Remove project", ["delete project"]],
-    ],
-  }),
-  section("agents", "Agents", {
-    Providers: [
-      ["provider-accounts", "Providers", ["agents", "accounts", "connect", "sign in", "refresh", "codex", "claude", "model", "connections"]],
-      ["add-provider", "Add provider", ["add account", "provider menu", "chatgpt", "sign in", "api key", "codex", "claude", "cursor", "grok", "opencode", "antigravity", "kimi", "pi"]],
-      ["provider-display-name", "Account name", ["alias", "display name", "provider"]],
-      ["provider-binary-path", "Executable", ["binary path", "codex path", "use automatic", "cli"]],
-      ["provider-updates", "Provider updates", ["maintenance", "upgrade", "update", "version"]],
-    ],
-    "Accounts and API keys": [
-      ["model-backends", "Accounts and API keys", ["api key", "api keys", "anthropic", "openai", "console", "credits", "billing", "sign in", "account", "custom backends", "model backends", "backends", "token", "openai compatible", "endpoint", "model", "kimi", "prompt cache", "cache", "1 hour"]],
     ],
   }),
   section("devices", "Devices & integrations", {

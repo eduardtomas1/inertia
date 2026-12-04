@@ -789,7 +789,7 @@ function ThinkingSummary({
               )}
             </span>
           )
-        : <small>{count}</small>}
+        : count && <small>{count}</small>}
     </>
   );
 }
@@ -865,7 +865,6 @@ export function WorkLog({
   onBeforeToggle,
   onAfterToggle,
   fold = null,
-  foldedDetails = null,
 }: MarkdownRoutingProps & {
   turn: ResponseTurn;
   autoCollapse: boolean;
@@ -881,7 +880,6 @@ export function WorkLog({
   onAfterToggle?: () => void;
   fold?: TurnFoldControl | null;
   /** Kept mounted inside the fold's region, so it keeps its state, and hidden with it while the fold is closed. */
-  foldedDetails?: React.ReactNode;
 }): React.JSX.Element | null {
   const markdown: MarkdownRoutingProps = { projectRoot, projectBaseRoot, projectId, conversationId, defaultCodeWrap, onOpenProjectFile, onPreviewMedia };
   const [expanded, setExpanded] = useState(!autoCollapse);
@@ -968,12 +966,10 @@ export function WorkLog({
   const thinkingLine = useReadableThinkingLine(reasoningContent, activeReasoning);
   const thinkingLive = activeReasoning || (includesReasoning && thinkingLine.holding);
   const reasoningSpan = useReasoningSpan(activeReasoning);
-  const activeTraceCount = [
-    includesReasoning ? "reasoning summary" : null,
-    planStepCount > 0
-      ? `${planStepCount} ${planStepCount === 1 ? "step" : "steps"}`
-      : null,
-  ].filter(Boolean).join(" · ") || `${supplementalCount} update`;
+  const planCount = planStepCount > 0
+    ? `${planStepCount} ${planStepCount === 1 ? "step" : "steps"}`
+    : null;
+  const activeTraceCount = includesReasoning ? planCount ?? "" : planCount ?? `${supplementalCount} update`;
   const traceDetails = supplementalCount > 0 && (
     <details
       className={includesReasoning ? "turn-thinking" : undefined}
@@ -1059,11 +1055,8 @@ export function WorkLog({
   const latestFailure = failureDiagnostics.at(-1);
   if (fold) {
     const foldId = `turn-fold-${turn.id}`;
-    const failureTitle = latestFailure
-      ? activityTitleConveysSeverity(latestFailure.title, "failure")
-        ? latestFailure.title
-        : `Failed · ${latestFailure.title}`
-      : null;
+    const failureReason = latestFailure && !activityTitleConveysSeverity(latestFailure.title, "failure") ? latestFailure.title : null;
+    const failureTitle = latestFailure ? failureReason ? "Failed" : latestFailure.title : null;
     const staticFold = needsStaticFoldRow(turn, fold.visible);
     if (!fold.visible && !staticFold && !failureTitle && !attentionGroup && exchange.length === 0) return null;
     return (
@@ -1093,7 +1086,6 @@ export function WorkLog({
                 {traceDetails}
               </>
             )}
-            {foldedDetails}
           </div>
         )}
         {failureTitle && (
@@ -1109,7 +1101,7 @@ export function WorkLog({
               {...anchorToggleHandlers}
             >
               <TriangleAlert size={14} aria-hidden="true" />
-              <span>{failureTitle}</span>
+              <span className="turn-failure-heading"><strong>{failureTitle}</strong>{failureReason && <span className="turn-failure-reason">{failureReason}</span>}</span>
               <small>Details</small>
               <ChevronRight size={14} className="turn-work-chevron" aria-hidden="true" />
             </summary>

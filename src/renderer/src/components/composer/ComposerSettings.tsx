@@ -59,6 +59,7 @@ interface ComposerSettingsProps {
   ) => Promise<void>;
   conversationUpdatePending: boolean;
   folded?: ReadonlySet<ComposerFoldKey>;
+  part?: "all" | "model" | "run";
 }
 
 const NOTHING_FOLDED: ReadonlySet<ComposerFoldKey> = new Set();
@@ -77,6 +78,7 @@ export function ComposerSettings({
   onUpdateConversation,
   conversationUpdatePending,
   folded = NOTHING_FOLDED,
+  part = "all",
 }: ComposerSettingsProps): React.JSX.Element {
   const {
     menu,
@@ -104,11 +106,11 @@ export function ComposerSettings({
 
   return (
     <div
-      className="composer-setting-family"
+      className={clsx("composer-setting-family", part === "run" && "composer-run-settings")}
       role="group"
-      aria-label="Composer settings"
+      aria-label={part === "run" ? "Run settings" : "Composer settings"}
     >
-      {selectedModel && selectedModel.reasoningOptions.length > 0 && (
+      {part !== "run" && selectedModel && selectedModel.reasoningOptions.length > 0 && (
         <div className="popover-anchor composer-setting-control composer-reasoning-control" {...fold("reasoning")}>
           <button
             ref={(node) => setMenuTrigger("reasoning", node)}
@@ -172,7 +174,7 @@ export function ComposerSettings({
           )}
         </div>
       )}
-      {showResponseSpeed && (
+      {part !== "run" && showResponseSpeed && (
         <div className="popover-anchor composer-setting-control composer-speed-control" {...fold("speed")}>
           <button
             ref={(node) => setMenuTrigger("speed", node)}
@@ -213,12 +215,12 @@ export function ComposerSettings({
           )}
         </div>
       )}
-      {runLocked ? (
+      {part === "model" ? null : runLocked ? (
         <span className="composer-pill composer-chip composer-run-lock" data-composer-setting="run-lock">
           {WATCHER_RUN_LOCK_LABEL}
         </span>
       ) : <>
-      <div className="popover-anchor composer-setting-control access-control composer-access-control" {...fold("access")}>
+      <div className="popover-anchor composer-setting-control access-control composer-access-control">
         <button
           ref={(node) => setMenuTrigger("access", node)}
           type="button"
@@ -275,7 +277,7 @@ export function ComposerSettings({
           </div>
         )}
       </div>
-      <div className="popover-anchor composer-setting-control composer-mode-control" {...fold("mode")}>
+      <div className="popover-anchor composer-setting-control composer-mode-control">
         <button
           ref={(node) => setMenuTrigger("mode", node)}
           type="button"
@@ -325,6 +327,7 @@ export function ComposerSettings({
               >
                 <span>
                   <strong>{mode === "build" ? "Build" : "Plan"}</strong>
+                  <small>{mode === "build" ? "Work directly in the project" : "Inspect and propose steps first"}</small>
                 </span>
                 {conversation.interactionMode === mode && <Check className="composer-option-check" size={14} aria-hidden="true" />}
               </button>

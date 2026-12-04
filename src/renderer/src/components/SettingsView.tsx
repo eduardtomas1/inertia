@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 
 import type { SettingsSection, SettingsTarget } from "../lib/settingsTarget";
@@ -7,12 +7,14 @@ import { useLoadedSurface } from "../hooks/useLoadedSurface";
 import { structurallyEqual } from "../utils/structuralEquality";
 import { SettingsPage } from "./settings/SettingsLayout";
 import { SettingsSearch } from "./settings/SettingsSearch";
+import { SettingsSectionResetAction } from "./settings/SettingsSectionReset";
 import { SettingsSectionFallback } from "./settings/SettingsSectionFallback";
 import { chosenProjectId, type SettingsSectionMemory } from "./settings/sectionMemory";
 import type { SettingsSectionContext, SettingsViewProps } from "./settings/settingsTypes";
 import {
   prefetchSettingsSection,
   settingsSectionDefinition,
+  SETTINGS_NAVIGATION_GROUPS,
   SETTINGS_SECTIONS,
   type SettingsSectionDefinition,
 } from "./settingsSections";
@@ -113,6 +115,7 @@ const SettingsShell = memo(function SettingsShell({
   const rootRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  const navigationId = useId();
   const [section, setSection] = useState<SettingsSection>(target?.section ?? initialSection);
   const [memory] = useState<SettingsSectionMemory>(() => new Map());
   const focusRequest = useRef<FocusRequest | null>(target?.anchor ? { anchor: target.anchor } : null);
@@ -190,28 +193,53 @@ const SettingsShell = memo(function SettingsShell({
           if (nav.scrollWidth <= nav.clientWidth || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
           nav.scrollLeft += event.deltaY;
         }}>
-          {SETTINGS_SECTIONS.map((item) => {
-            const Icon = item.icon;
-            const prefetch = (): void => prefetchSettingsSection(item);
-            return (
-              <button
-                type="button"
-                className={clsx(section === item.id && "is-active")}
-                aria-current={section === item.id ? "page" : undefined}
-                onFocus={prefetch}
-                onPointerDown={prefetch}
-                onPointerEnter={prefetch}
-                onClick={() => navigate(item.id)}
-                key={item.id}
-              >
-                <Icon size={14} />
-                <span>{item.label}</span>
-              </button>
-            );
+          {SETTINGS_NAVIGATION_GROUPS.map((group, index) => {
+            const buttons = group.sections.map((item) => {
+              const Icon = item.icon;
+              const prefetch = (): void => prefetchSettingsSection(item);
+              return (
+                <button
+                  type="button"
+                  className={clsx(section === item.id && "is-active")}
+                  aria-current={section === item.id ? "page" : undefined}
+                  onFocus={prefetch}
+                  onPointerDown={prefetch}
+                  onPointerEnter={prefetch}
+                  onClick={() => navigate(item.id)}
+                  key={item.id}
+                >
+                  <Icon size={14} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            });
+            const groupKey = group.label ?? `group-${index}`;
+            return group.label
+              ? (
+                  <div className="settings-navigation-group" role="group" aria-labelledby={`${navigationId}-${groupKey}`} key={groupKey}>
+                    <span className="settings-navigation-group-label" id={`${navigationId}-${groupKey}`}>{group.label}</span>
+                    {buttons}
+                  </div>
+                )
+              : <div className="settings-navigation-group" key={groupKey}>{buttons}</div>;
           })}
         </nav>}
       </aside>
-      <SettingsPage title={definition.label} headingRef={headingRef} className={definition.contentClassName}>
+      <SettingsPage
+        title={definition.label}
+        headingRef={headingRef}
+        className={definition.contentClassName}
+        action={definition.reset && (
+          <SettingsSectionResetAction
+            key={definition.id}
+            reset={definition.reset}
+            sectionLabel={definition.label}
+            settings={view.settings}
+            disabled={view.disabled}
+            onUpdate={view.onUpdate}
+          />
+        )}
+      >
         <SettingsSectionHost key={definition.id} definition={definition} context={context} onReady={resolveFocus} />
       </SettingsPage>
     </main>

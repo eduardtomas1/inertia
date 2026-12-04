@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useContext, useLayoutEffect, useMemo, useState } from "react";
 import { MessagesSquare, RotateCcw } from "lucide-react";
 import { isOwnConversationContext } from "@shared/conversation-context";
 import clsx from "clsx";
@@ -21,7 +21,6 @@ import { formatFullDateTime, formatMessageTime } from "../../lib/format";
 import { finalAnswerIdentityLabel } from "../../utils/finalAnswerIdentity";
 import { sessionRecoveryDetail } from "../../utils/sessionRecovery";
 import { markTestStreamingStage } from "../../utils/testStreamingTrace";
-import { STOP_REPEAT_LATCH_MS } from "../../utils/composerPrimaryAction";
 import {
   collapsedUserRequestPreview,
   shouldCollapseUserRequest,
@@ -33,7 +32,12 @@ import {
   type ActiveAgentPhase,
   type ResponseTurn,
 } from "../../utils/responseTimeline";
-import { ApprovalCard, InputRequestCard } from "../AgentRequestCard";
+import { InputRequestCard } from "../AgentRequestCard";
+import { InputRequestRow } from "../agent-request/InputRequestRow";
+import { QuestionDrawerContext } from "../agent-request/questionDrawer";
+import { ApprovalRow } from "./ApprovalRow";
+import "./TurnLane.css";
+import "./TurnLiveHeader.css";
 import { messageContextMenu } from "./messageContextMenu";
 import { useTaskCreator } from "../tasks/taskCreation";
 import { ResponseMarkdown } from "../ResponseMarkdown";
@@ -96,6 +100,16 @@ export function TurnSubagentActivities({
   useLayoutEffect(() => store.publish(subagents), [store, subagents]);
   return <SubagentActivityContext.Provider value={store}>{children}</SubagentActivityContext.Provider>;
 }
+
+const WORKING_PHASES: ReadonlySet<string> = new Set([
+  "thinking",
+  "searching",
+  "coding",
+  "command",
+  "tool",
+  "responding",
+  "working",
+]);
 
 export function AgentPixelLoader({
   animated,
@@ -352,7 +366,6 @@ export function AgentExecutionLayer({
   onAfterToggle?: () => void;
 }): React.JSX.Element {
   const runState = agentRunStateForTurn(turn.agentTurn);
-  const stopping = runState === "cancelling";
   const shellTurn = props.latestTurnSummary?.conversationId === props.conversationId
     && props.latestTurnSummary.turn.id === turn.id
     ? props.latestTurnSummary.turn
@@ -361,13 +374,6 @@ export function AgentExecutionLayer({
     || runState === "delegated" || runState === "retrying"
     ? shellTurn?.providerActivityAt ?? null
     : null;
-  const stopPressedAtRef = useRef(Number.NEGATIVE_INFINITY);
-  const pressStop = (): void => {
-    const pressedAt = Date.now();
-    if (pressedAt - stopPressedAtRef.current < STOP_REPEAT_LATCH_MS) return;
-    stopPressedAtRef.current = pressedAt;
-    props.onStop();
-  };
   const consolidatesSettledWork = isQuietSettledTurn(turn, fold?.visible ?? false);
   const settledCompactions = useMemo(
     () => turn.isActive
@@ -381,6 +387,7 @@ export function AgentExecutionLayer({
     providerLabel,
     streamingChannel: props.streamingChannel ?? null,
   });
+  const working = WORKING_PHASES.has(activePresentation.phase);
   usePublishLiveAgentPhase(turn.isActive
     ? { conversationId: props.conversationId, turnId: turn.id, phase: activePresentation.phase }
     : null);
@@ -399,6 +406,15 @@ export function AgentExecutionLayer({
     tasks: delegatedTasks,
     foldable: groupInFold,
   }), [delegatedTasks, groupInFold, subagentCalls]);
+  const questionsInComposer = useContext(QuestionDrawerContext);
+  const requestRows = turn.approvals.length + turn.inputRequests.length > 0 ? (
+    <>
+      {turn.approvals.map((request) => <ApprovalRow key={request.id} request={request} onRespond={props.onRespondToApproval} />)}
+      {turn.inputRequests.map((request) => questionsInComposer.has(request.id)
+        ? <InputRequestRow key={request.id} request={request} />
+        : <InputRequestCard key={request.id} request={request} onRespond={props.onRespondToInput} />)}
+    </>
+  ) : null;
   const delegatedWork = (
     <>
       <SubagentGroup
@@ -429,7 +445,7 @@ export function AgentExecutionLayer({
           data-active-agent-phase={activePresentation.phase}
           data-work-identity-source="persisted-model-selection"
         >
-          <header className="turn-working-state">
+          <header className="turn-working-state" data-working-header={working ? "working" : "lifecycle"}>
             <span className="turn-working-status" role="status" aria-live="polite" aria-atomic="true">
               <AgentPixelLoader
                 animated={activePresentation.animated}
@@ -437,33 +453,21 @@ export function AgentExecutionLayer({
                 conversationId={props.conversationId}
               />
               <span className="turn-working-copy">
-                <strong className={activePresentation.detail ? "visually-hidden" : undefined}>
+                <strong className={working ? "visually-hidden" : undefined}>
                   {activePresentation.label}
                 </strong>
-                {activePresentation.detail && (
-                  <small className="turn-working-detail" aria-hidden="true">
-                    {activePresentation.detail}
-                  </small>
-                )}
               </span>
             </span>
             <span className="turn-working-elapsed" aria-live="off">
-              <span className="turn-working-separator" aria-hidden="true">·</span>
+              {working
+                ? <span className="turn-working-heading" aria-hidden="true">Working for</span>
+                : <span className="turn-working-separator" aria-hidden="true">·</span>}
               <LiveElapsed
                 startedAt={timerStart}
                 excludedMs={turn.agentTurn.suspendedDurationMs}
               />
               {providerActivityAt && <ProviderSilenceNote activityAt={providerActivityAt} />}
             </span>
-            <button
-              type="button"
-              className="turn-stop-action"
-              aria-label={`Stop ${providerLabel} run`}
-              aria-busy={stopping || undefined}
-              onClick={pressStop}
-            >
-              <span>{stopping ? "Stopping" : "Stop"}</span>
-            </button>
           </header>
           <WorkLog
             key="work-log"
@@ -486,6 +490,13 @@ export function AgentExecutionLayer({
             onBeforeToggle={onBeforeToggle}
             onAfterToggle={onAfterToggle}
           />
+          {working && activePresentation.phase !== "responding" && (
+            <p className="turn-working-live-line" aria-hidden="true" data-live-phase={activePresentation.phase}>
+              <span>{activePresentation.label}</span>
+              {activePresentation.detail && <span className="turn-working-detail">{activePresentation.detail}</span>}
+            </p>
+          )}
+          {requestRows}
         </div>
       ) : !consolidatesSettledWork ? (
         <div
@@ -532,8 +543,7 @@ export function AgentExecutionLayer({
       >
         {completionAnnouncement}
       </span>
-      {turn.approvals.map((request) => <ApprovalCard key={request.id} request={request} onRespond={props.onRespondToApproval} />)}
-      {turn.inputRequests.map((request) => <InputRequestCard key={request.id} request={request} onRespond={props.onRespondToInput} />)}
+      {!turn.isActive && requestRows}
       {turn.systemMessages.map((message) => (
         <article
           className="message is-system turn-system-notice"
@@ -673,22 +683,23 @@ export function SupportingLedgerLayer({
       aria-label="Supporting turn ledger"
       data-turn-layer="supporting-ledger"
     >
+      {showChangedFiles && turn.gitArtifact && (
+        <ChangedFilesSummary
+          artifact={turn.gitArtifact}
+          previousTurnId={previousArtifactTurnId}
+          previousCompareExpired={previousArtifactCompareExpired}
+          defaultOpen={props.turns.at(-1)?.id === turn.agentTurn.id}
+          props={props}
+          onBeforeToggle={onBeforeToggle}
+          onAfterToggle={onAfterToggle}
+        />
+      )}
       {showsFooter && (
         <TurnMetadata
           turn={turn}
           terminalAnswer={turn.terminalAssistantMessage}
           showTimestamp={props.showTimestamps}
           durationShownAbove={durationShownAbove}
-          onBeforeToggle={onBeforeToggle}
-          onAfterToggle={onAfterToggle}
-        />
-      )}
-      {showChangedFiles && turn.gitArtifact && (
-        <ChangedFilesSummary
-          artifact={turn.gitArtifact}
-          previousTurnId={previousArtifactTurnId}
-          previousCompareExpired={previousArtifactCompareExpired}
-          props={props}
           onBeforeToggle={onBeforeToggle}
           onAfterToggle={onAfterToggle}
         />

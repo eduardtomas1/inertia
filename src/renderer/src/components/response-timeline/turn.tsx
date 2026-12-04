@@ -51,6 +51,9 @@ import { useTurnDelegatedTasks } from "./subagent-trace-store";
 import type { TurnFoldControl } from "./TurnFold";
 import { setTurnFoldOpen, useTurnFoldOpen } from "./turn-fold-store";
 import { UserRequestMeta } from "./UserRequestMeta";
+import type { EditFromHereTarget } from "./EditFromHereAction";
+import { editFromHereDisabledReason, retainedTurnBefore, useTurnEditSurface } from "./turnEditSurface";
+import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import type { ResponseTimelineProps } from "./types";
 
 const TURN_SETTLEMENT_TRANSITION_MS = 200;
@@ -298,6 +301,23 @@ function TurnTimelineComponent({
   }, [isSettling]);
 
   const rolledBack = useTurnRolledBack(turn.agentTurn.id);
+  const editSurface = useTurnEditSurface();
+  const latestTurn = props.turns.at(-1)?.id === turn.agentTurn.id;
+  const editable = editSurface !== null && !turn.isActive && !turn.watcherWake
+    && !turn.userMessage.delegatedCompletion && !turn.userMessage.duoComparison
+    && isAgentTurnTerminalStatus(turn.agentTurn.status) && turn.userMessage.content.trim() !== "";
+  const retainedTurnId = editable ? retainedTurnBefore(props.turns, turn.agentTurn.id, editSurface.rolledBack) : null;
+  const editTarget = useMemo<EditFromHereTarget | null>(() => editable
+    ? {
+        retainedTurnId,
+        messageId: turn.userMessage.id,
+        prompt: turn.userMessage.content,
+        attachments: turn.userMessage.attachments,
+        turnIndex: turn.index,
+        rolledBack: rolledBack || editSurface.rolledBack.has(turn.agentTurn.id),
+        disabledReason: editFromHereDisabledReason(editSurface, retainedTurnId, props.checkpointRestoreDisabled),
+      }
+    : null, [editSurface, editable, props.checkpointRestoreDisabled, retainedTurnId, rolledBack, turn.agentTurn.id, turn.index, turn.userMessage.attachments, turn.userMessage.content, turn.userMessage.id]);
   return (
     <section
       className={clsx(
@@ -311,6 +331,7 @@ function TurnTimelineComponent({
       data-completion-transition={isSettling ? "active-to-settled" : undefined}
       data-response-row-id={turn.id}
       data-turn-id={turn.id}
+      data-latest-turn={latestTurn || undefined}
       data-turn-association={turn.agentTurn.association}
       data-turn-git-artifact-slot={turn.id}
       tabIndex={-1}
@@ -326,6 +347,7 @@ function TurnTimelineComponent({
           content={turn.userMessage.content}
           createdAt={turn.userMessage.createdAt}
           showTime={props.showTimestamps}
+          edit={editTarget}
         />
       )}
 

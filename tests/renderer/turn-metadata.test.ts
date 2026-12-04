@@ -314,7 +314,7 @@ describe("final-answer turn metadata", () => {
     expect(withoutTimestamp).toContain(
       '<button type="button" class="turn-run-details-toggle" id="turn-run-details-turn-metadata-label" aria-expanded="false" aria-controls="turn-run-details-turn-metadata">',
     );
-    expect(withoutTimestamp).toContain("<span>Run details</span>");
+    expect(withoutTimestamp).toContain('<span class="visually-hidden">Run details</span>');
     expect(withoutTimestamp).toContain(
       'id="turn-run-details-turn-metadata" aria-labelledby="turn-run-details-turn-metadata-label" hidden=""',
     );
@@ -327,11 +327,17 @@ describe("final-answer turn metadata", () => {
     );
     expect(css).toMatch(/^:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus-ring\)/mu);
     expect(css).not.toMatch(/\.turn-run-details-toggle[^{]*\{[^}]*outline:\s*(?:0|none)/su);
+    const footerCss = readFileSync(
+      new URL("../../src/renderer/src/components/response-timeline/TurnFooter.css", import.meta.url),
+      "utf8",
+    );
+    expect(footerCss).toContain(".turn-run-details-toggle");
+    expect(footerCss).not.toMatch(/\.turn-run-details-toggle[^{]*\{[^}]*outline:\s*(?:0|none)/su);
   });
 
   it("separates the tooltip-wrapped time from the next footer item", () => {
     const css = readFileSync(
-      new URL("../../src/renderer/src/styles.css", import.meta.url),
+      new URL("../../src/renderer/src/components/response-timeline/TurnFooter.css", import.meta.url),
       "utf8",
     );
     const separator = /\.turn-meta-primary > :is\((?<list>[^)]*(?:\([^)]*\)[^)]*)*)\):not\(:last-child\)::after \{[^}]*content: "·";/u.exec(css)?.groups?.list ?? "";

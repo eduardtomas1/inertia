@@ -18,7 +18,10 @@ describe("changed-file row actions", () => {
     expect(cluster).toContain("position: absolute;");
     expect(cluster).toContain("display: flex;");
     expect(block(".workspace-repository-files .workspace-repository-row-actions .icon-button"))
-      .toContain("position: static;");
+      .not.toContain("position: absolute;");
+    expect(css).not.toMatch(/(?:^|\n)\.workspace-repository-files \.icon-button \{/u);
+    expect(block(".workspace-repository-files > li > .workspace-repository-row-actions .icon-button"))
+      .toContain("opacity: 0;");
   });
 
   it("keeps file names at their resting width: the cluster overlays stats only on hover or focus", () => {

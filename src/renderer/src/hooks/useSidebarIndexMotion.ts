@@ -27,8 +27,9 @@ export function useSidebarIndexMotion({
       return;
     }
     runtimePromise ??= import("../utils/sidebarIndexMotionRuntime");
+    const identities = new Set(layoutKey.split("\0").slice(1));
     void runtimePromise.then((runtime) => {
-      if (container.isConnected) runtime.updateSidebarIndexMotion(container);
+      if (container.isConnected) runtime.updateSidebarIndexMotion(container, identities);
     }, () => undefined);
   }, [containerRef, documentActive, enabled, layoutKey]);
 }

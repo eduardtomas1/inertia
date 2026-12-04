@@ -1,254 +1,45 @@
 // @inertia-e2e-resource isolated
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
 
-import type { ColorThemeId } from "../../src/shared/contracts";
-import { createAppFixture, type AppFixture } from "./support/app-fixture";
-import { waitForStableSample } from "./support/stable-sample";
-import { setAppearanceInPlace, updateSettingsInPlace } from "./support/appearance";
-import { capturePageWebSockets, publishCapturedWebSocketEvent } from "./support/browser-websocket-fixture";
-import { openTerminalDock, closeWorkspaceTools, ensureWorkspaceTools, selectWorkspaceTool } from "./support/workspace-tools";
+import type { AppFixture } from "./support/app-fixture";
+import { setAppearanceInPlace } from "./support/appearance";
+import { openTerminalDock, closeWorkspaceTools } from "./support/workspace-tools";
+import type { VisualSeed } from "./support/visual-evidence-fixture";
 import {
-  prepareVisualWorkspaces,
-  seedVisualHistory,
-  seedVisualLiveTurns,
-  VISUAL_FIXED_NOW,
-  VISUAL_TITLES,
-  visualClaudeAuthSource,
-  visualCodexAppServerSource,
-  type VisualChat,
-  type VisualSeed,
-} from "./support/visual-evidence-fixture";
-
-const evidenceDirectory = process.env.INERTIA_VISUAL_EVIDENCE_DIR
-  ? resolve(process.env.INERTIA_VISUAL_EVIDENCE_DIR)
-  : null;
-
-const selectedSurfaces = new Set((process.env.INERTIA_VISUAL_EVIDENCE_SURFACES ?? "")
-  .split(",").map((name) => name.trim()).filter(Boolean));
-const WINDOW = { width: 1440, height: 860 } as const;
-const ALL_THEMES = ["light", "dark"] as const;
-type Theme = (typeof ALL_THEMES)[number];
-const selectedThemes = new Set((process.env.INERTIA_VISUAL_EVIDENCE_APPEARANCES ?? "")
-  .split(",").map((name) => name.trim()).filter(Boolean));
-const THEMES = ALL_THEMES.filter((theme) => selectedThemes.size === 0 || selectedThemes.has(theme));
-const colors = process.env.INERTIA_VISUAL_EVIDENCE_COLORS ?? "";
-interface Size { width: number; height: number }
-const WIDE: Size = { width: 1440, height: 920 };
-const EXTRA_SIZES: readonly Size[] = [{ width: 760, height: 600 }, { width: 1920, height: 1200 }];
+  attachVisualFailure,
+  capture,
+  closeVisualEvidence,
+  composerInput,
+  ensureLiveRequest,
+  evidenceDirectory,
+  EXTRA_SIZES,
+  launchVisualEvidence,
+  openChat,
+  openPanel,
+  publishLiveRequests,
+  releaseTranscriptEdge,
+  resetTerminalPrompt,
+  scrollTranscript,
+  selectedSurfaces,
+  settingsSettled,
+  settle,
+  setViewport,
+  THEMES,
+  waitForDeclaredPlacement,
+  WIDE,
+  type Size,
+  type Theme,
+} from "./support/visual-evidence";
 
 test.skip(!evidenceDirectory, "Set INERTIA_VISUAL_EVIDENCE_DIR to capture the visual evidence set.");
 
 let app!: AppFixture;
 let page!: Page;
 let seed!: VisualSeed;
-const captured = new Set<string>();
-
-async function setViewport(size: Size): Promise<void> {
-  await page.setViewportSize(size);
-  await expect.poll(() => page.evaluate(() => ({
-    width: window.innerWidth,
-    height: window.innerHeight,
-    scale: window.devicePixelRatio,
-  }))).toEqual({ ...size, scale: 1 });
-}
-
-const TRANSIENT_TEXT = /Checking installation and connection|Saved model availability is not current|Checking Git changes…|Loading diff…|Loading…|Starting a local terminal|Detached HEAD|Searching messages…|Preparing review…|Preparing the complete diff/u;
-
-async function settle(): Promise<void> {
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await settledSample();
-  await page.waitForTimeout(300);
-  await settledSample();
-}
-
-async function settledSample(): Promise<void> {
-  await waitForStableSample(() => page.evaluate(() => new Promise<{
-    text: string;
-    layout: string;
-    moving: string;
-    rawModelChip: boolean;
-  }>((resolveFrame) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const layout = [...document.querySelectorAll<HTMLElement>("body, body *")]
-        .filter((element) => element.scrollHeight > element.clientHeight + 1)
-        .map((element) => `${element.scrollHeight}:${Math.round(element.scrollTop)}`)
-        .concat([...document.querySelectorAll<HTMLElement>("[role='dialog'], [role='menu'], [role='listbox'], [role='alert'], [aria-expanded='true']")]
-          .map((element) => {
-            const box = element.getBoundingClientRect();
-            return `${Math.round(box.left)},${Math.round(box.top)},${Math.round(box.width)},${Math.round(box.height)}`;
-          }))
-        .join("|");
-      const moving = document.getAnimations()
-        .filter((animation) => animation.playState === "running"
-          && animation.timeline === document.timeline
-          && animation.effect?.getTiming().iterations !== Infinity)
-        .map((animation) => (animation as CSSAnimation).animationName
-          ?? (animation as CSSTransition).transitionProperty ?? "animation")
-        .join(", ");
-      const rawModelChip = [...document.querySelectorAll<HTMLElement>(".selected-model-chip")]
-        .some((chip) => /^[a-z0-9][a-z0-9.-]*$/u.test((chip.textContent ?? "").trim()));
-      resolveFrame({ text: document.body.innerText, layout, moving, rawModelChip });
-    }));
-  })), {
-    accept: ({ text, moving, rawModelChip }) => moving === "" && !rawModelChip && !TRANSIENT_TEXT.test(text),
-    timeout: 30_000,
-  });
-}
-
-async function capture(surface: string, theme: Theme, size: Size, options: { keepFocus?: boolean; pointer?: { x: number; y: number } } = {}): Promise<void> {
-  const name = `${surface}-${theme}-${size.width}x${size.height}`;
-  if (captured.has(name)) throw new Error(`${name} was captured twice.`);
-  captured.add(name);
-  const pointer = options.pointer ?? { x: Math.min(size.width, WINDOW.width) - 1, y: 0 };
-  await page.mouse.move(pointer.x, pointer.y);
-  await settle();
-  for (let attempt = 0; attempt < 5 && await keepPinnedEdge(); attempt += 1) await settle();
-  if (!options.keepFocus) {
-    await expect.poll(() => page.evaluate(() => {
-      (document.activeElement as HTMLElement | null)?.blur();
-      return document.activeElement === document.body;
-    })).toBe(true);
-    await settle();
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await settledSample();
-  }
-  await page.screenshot({
-    path: join(evidenceDirectory!, `${name}.png`),
-    animations: "disabled",
-    caret: "hide",
-  });
-}
-
-function heading(title: string): Locator {
-  return page.getByRole("heading", { name: title, level: 1 });
-}
 
 function finishedTurn(): Locator {
   return page.locator(`[data-turn-id="${seed.turns.finished.id}"]`);
-}
-
-function transcript(): Locator {
-  return page.getByLabel("Thread transcript", { exact: true });
-}
-
-function composerInput(): Locator {
-  return page.getByRole("textbox", { name: "Message" });
-}
-
-function sidebarRow(chat: VisualChat): Locator {
-  return page.getByRole("complementary", { name: "Project navigation", exact: true })
-    .getByRole("list", { name: "Work" })
-    .getByRole("button", { name: new RegExp(`^${VISUAL_TITLES[chat]}, `, "u") });
-}
-
-async function openChat(chat: VisualChat): Promise<void> {
-  const title = VISUAL_TITLES[chat];
-  if (!await heading(title).isVisible().catch(() => false)) {
-    await sidebarRow(chat).click();
-    await expect(heading(title)).toBeVisible();
-  }
-  await expect(composerInput()).toBeVisible();
-}
-
-let pinnedEdge: "top" | "bottom" | null = null;
-
-async function scrollTranscript(edge: "top" | "bottom"): Promise<void> {
-  pinnedEdge = edge;
-  await transcript().evaluate((element, target) => {
-    element.scrollTop = target === "top" ? 0 : element.scrollHeight;
-  }, edge);
-  await page.waitForTimeout(200);
-  await transcript().evaluate((element, target) => {
-    element.scrollTop = target === "top" ? 0 : element.scrollHeight;
-  }, edge);
-}
-
-async function keepPinnedEdge(): Promise<boolean> {
-  if (!pinnedEdge || await transcript().count() === 0) return false;
-  const offEdge = await transcript().evaluate((element, target) => (target === "top"
-    ? element.scrollTop
-    : element.scrollHeight - element.clientHeight - element.scrollTop) > 1, pinnedEdge);
-  if (offEdge) await scrollTranscript(pinnedEdge);
-  return offEdge;
-}
-
-async function publishLiveRequests(): Promise<void> {
-  await publishCapturedWebSocketEvent(page, { type: "agent.approval.requested", request: seed.approvalRequest });
-  await publishCapturedWebSocketEvent(page, { type: "agent.input.requested", request: seed.inputRequest });
-}
-
-async function ensureLiveRequest(kind: "approval" | "question"): Promise<void> {
-  const card = page.locator(`[data-agent-request-state="${kind}"]`);
-  await expect(async () => {
-    if (await card.count() === 0) {
-      await publishCapturedWebSocketEvent(page, kind === "approval"
-        ? { type: "agent.approval.requested", request: seed.approvalRequest }
-        : { type: "agent.input.requested", request: seed.inputRequest });
-    }
-    await expect(card).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
-}
-
-async function openPanel(name: string): Promise<Locator> {
-  const panel = await ensureWorkspaceTools(page);
-  await selectWorkspaceTool(panel, name);
-  return panel;
-}
-
-async function resetTerminalPrompt(dock: Locator): Promise<void> {
-  const rows = dock.locator(".xterm-rows");
-  await expect(rows).toContainText(/\S/u, { timeout: 30_000 });
-  await expect(rows).not.toContainText("Starting a local terminal", { timeout: 30_000 });
-  await dock.locator(".xterm").click();
-  const reset = process.platform === "win32" ? ["prompt $$$S", "cls"] : ["PS1='$ '", "clear"];
-  for (const command of reset) {
-    await page.keyboard.type(command);
-    await page.keyboard.press("Enter");
-  }
-  await expect.poll(() => rows.evaluate((element) => (element.textContent ?? "").trim())).toBe("$");
-}
-
-/**
- * Composer popovers record the horizontal placement they chose. Main can
- * leave the model chooser at its unanchored CSS position for one measuring
- * pass; a viewport resize makes the app measure again until the popover sits
- * where its own recorded placement says, reopening the popover when a
- * resize alone does not move it.
- */
-async function waitForDeclaredPlacement(popover: Locator, trigger: Locator, size: Size): Promise<void> {
-  await settle();
-  const consistent = async (): Promise<boolean> => {
-    const placement = await popover.getAttribute("data-popover-horizontal");
-    const box = await popover.boundingBox();
-    const anchor = await trigger.boundingBox();
-    if (!box || !anchor) return false;
-    if (placement === "start") return Math.abs(box.x - anchor.x) <= 1;
-    if (placement === "end") return Math.abs(box.x + box.width - anchor.x - anchor.width) <= 1;
-    return true;
-  };
-  for (let attempt = 0; attempt < 8 && !await consistent(); attempt += 1) {
-    if (attempt % 2 === 0) {
-      await setViewport({ width: size.width, height: size.height - 1 });
-      await setViewport(size);
-    } else {
-      await trigger.click();
-      await expect(popover).toHaveCount(0);
-      await trigger.click();
-      await expect(popover).toBeVisible();
-    }
-    await settle();
-  }
-  if (!await consistent()) throw new Error("The popover did not settle where its recorded placement says.");
-}
-
-async function settingsSettled(): Promise<void> {
-  const content = page.locator(".settings-content");
-  await expect(content).toBeVisible();
-  await expect(content.locator("[aria-busy='true']")).toHaveCount(0);
-  await expect(content).not.toContainText(/Loading .*…/u);
-  await content.evaluate((element) => { element.scrollTop = 0; });
 }
 
 type SurfaceCapture = (theme: Theme, size: Size) => Promise<void>;
@@ -304,7 +95,7 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
         await fold.click();
         await expect(fold).toHaveAttribute("aria-expanded", "true");
         await fold.evaluate((element) => element.scrollIntoView({ block: "start" }));
-        pinnedEdge = null;
+        releaseTranscriptEdge();
       }
       await capture("transcript-finished-expanded", theme, size);
       if (folded) {
@@ -475,7 +266,9 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
     run: async (theme, size) => {
       await openChat("finished");
       const panel = await openPanel("Changes");
-      await panel.getByRole("button", { name: /Button\.tsx/u }).first().click();
+      const changedFile = panel.getByRole("button", { name: /Button\.tsx/u }).first();
+      if (await changedFile.getAttribute("aria-expanded") !== "true") await changedFile.click();
+      await expect(changedFile).not.toHaveAttribute("aria-expanded", "false");
       await expect(panel.getByText("Loading diff…")).toHaveCount(0);
       await expect(panel.getByText("data-tone={tone}", { exact: false }).first()).toBeVisible();
       await capture("panel-changes", theme, size);
@@ -595,59 +388,16 @@ test.beforeAll(async () => {
   const unknown = [...selectedSurfaces].filter((name) => !surfaces.some((surface) => surface.name === name));
   expect(unknown, "Unknown surfaces in INERTIA_VISUAL_EVIDENCE_SURFACES").toEqual([]);
   test.setTimeout(300_000);
-  let history!: ReturnType<typeof seedVisualHistory>;
-  app = await createAppFixture({
-    name: "visual-evidence",
-    initialState: "conversation",
-    codexAppServerSource: visualCodexAppServerSource,
-    claudeAuthSource: visualClaudeAuthSource,
-    additionalEnvironment: { PROMPT: "$$$S" },
-    beforeLaunch: async ({ testDirectory, workspaceDirectory }) => {
-      const directories = await prepareVisualWorkspaces({ testDirectory, workspaceDirectory });
-      history = seedVisualHistory({ testDirectory, workspaceDirectory, ...directories });
-    },
-  });
-  page = app.page;
-  const live = seedVisualLiveTurns({
-    testDirectory: app.testDirectory,
-    workspaceDirectory: app.workspaceDirectory,
-    conversations: history.conversations,
-  });
-  seed = {
-    conversations: history.conversations,
-    turns: { ...live.turns, finished: history.turns.finished },
-    approvalRequest: live.approvalRequest,
-    inputRequest: live.inputRequest,
-  };
-  await app.resizeWindow(WINDOW.width, WINDOW.height);
-  await capturePageWebSockets(page);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.clock.setFixedTime(VISUAL_FIXED_NOW);
-  await page.reload();
-  await expect(composerInput()).toBeVisible();
-  await expect(heading(VISUAL_TITLES.finished)).toBeVisible();
-  await publishLiveRequests();
-  await closeWorkspaceTools(page);
-  if (colors.startsWith("#")) {
-    const [color, muted] = colors.split(":");
-    await updateSettingsInPlace(app, { lightCustomColor: color, darkCustomColor: color, mutedCustomColors: muted === "muted" });
-  } else if (colors) {
-    const family = colors as ColorThemeId;
-    await updateSettingsInPlace(app, { lightColorTheme: family, darkColorTheme: family });
-  }
+  ({ app, page, seed } = await launchVisualEvidence({ name: "visual-evidence" }));
 });
 
 test.afterEach(async ({ browserName: _browserName }, testInfo) => {
-  if (testInfo.status === testInfo.expectedStatus || !page || page.isClosed()) return;
-  const path = testInfo.outputPath("visual-evidence-failure.png");
-  await page.screenshot({ path }).catch(() => undefined);
-  await testInfo.attach("visual-evidence-failure", { path, contentType: "image/png" }).catch(() => undefined);
-  const snapshot = await page.locator("body").ariaSnapshot().catch(() => null);
-  if (snapshot) await testInfo.attach("visual-evidence-failure-aria", { body: snapshot, contentType: "text/yaml" });
+  if (testInfo.status === testInfo.expectedStatus) return;
+  await attachVisualFailure(testInfo);
 });
 
 test.afterAll(async () => {
-  await app?.close();
+  await closeVisualEvidence();
 });
 
 test("captures the visual evidence set", async () => {
@@ -658,7 +408,7 @@ test("captures the visual evidence set", async () => {
     for (const surface of surfaces.filter(({ name }) => selectedSurfaces.size === 0 || selectedSurfaces.has(name))) {
       for (const size of surface.sizes === "all" ? [WIDE, ...EXTRA_SIZES] : [WIDE]) {
         await test.step(`${surface.name} ${theme} ${size.width}x${size.height}`, async () => {
-          pinnedEdge = null;
+          releaseTranscriptEdge();
           await setViewport(size);
           await surface.run(theme, size);
         });

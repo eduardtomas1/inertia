@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -257,8 +257,13 @@ describe("expired checkpoint UI state", () => {
       onStop: () => undefined,
     }));
 
-    const compareButton = screen.getByRole("button", { name: "Compare unavailable" });
-    expect(compareButton).toBeDisabled();
+    const more = screen.getAllByRole("button", { name: "More changed-file actions" });
+    expect(more).toHaveLength(1);
+    fireEvent.click(more[0]!);
+    expect(more[0]).toHaveAttribute("aria-expanded", "true");
+    const compareButton = within(screen.getByRole("menu", { name: "Changed-file actions" }))
+      .getByRole("menuitem", { name: "Compare unavailable" });
+    expect(compareButton).toHaveAttribute("aria-disabled", "true");
     expect(compareButton).toHaveAccessibleDescription(TURN_COMPARE_EXPIRED_DESCRIPTION);
     fireEvent.click(compareButton);
     expect(onCompareTurnArtifacts).not.toHaveBeenCalled();

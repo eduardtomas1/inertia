@@ -8,11 +8,11 @@ import { createAppFixture } from "./support/app-fixture";
 for (const { projectName, truncated } of [
   { projectName: "sample", truncated: false },
   {
-    projectName: "A deliberately long project name that needs truncation inside the composer",
+    projectName: "A deliberately long project name that wraps inside the new-chat heading",
     truncated: true,
   },
 ]) {
-  test(`keeps ${truncated ? "long" : "short"} project names readable at full and split composer widths`, async () => {
+  test(`offers one ${truncated ? "long" : "short"} project switcher in the new-chat heading`, async () => {
     const app = await createAppFixture({
       name: "composer-project-picker",
       initialState: "conversation",
@@ -36,58 +36,43 @@ for (const { projectName, truncated } of [
       await app.resizeWindow(1440, 920);
       await page.getByRole("button", { name: "Start a new chat" }).click();
       const composer = page.getByRole("region", { name: "Message composer" });
-      const picker = composer.getByRole("button", { name: "Project", exact: true });
+      const heading = page.getByRole("heading", { name: `What should we build in ${projectName}?` });
+      await expect(heading).toBeVisible();
+      const picker = heading.getByRole("button", { name: `Switch project, ${projectName}` });
       await expect(picker).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Project", exact: true })).toHaveCount(0);
+      await expect(composer.locator(".composer-project-picker")).toHaveCount(0);
 
-      await expect(picker.locator("span")).toHaveText(projectName);
       const checkout = composer.getByRole("group", { name: "Chat checkout context" });
-      // The chip waits for Git status and then names the real branch. A long
-      // project name can leave it folded into More, so accept either
-      // placement, as the width checks below do.
       const branchControl = checkout.locator(".composer-branch-control");
-      await expect.poll(async () => await branchControl.isVisible()
-        || await branchControl.getAttribute("data-folded") === "true").toBe(true);
+      await expect(branchControl).toBeVisible();
       await expect(branchControl.locator(".composer-checkout-branch")).toHaveAttribute("title", /\S/u);
       await expect(checkout).not.toContainText("Detached HEAD");
-      for (const width of [760, 480, 360]) {
-        // Constrain the real new-chat composer to the space a split pane gets.
-        await composer.evaluate((element, maxWidth) => {
-          element.style.maxWidth = `${maxWidth}px`;
-        }, width);
+
+      await picker.press("ArrowDown");
+      const dialog = page.getByRole("dialog", { name: "Choose project", exact: true });
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(picker).toBeFocused();
+
+      for (const width of [1440, 1024]) {
+        await app.resizeWindow(width, 920);
+        const geometry = await heading.evaluate((element) => {
+          const trigger = element.querySelector<HTMLElement>(".empty-thread-project.is-picker")!;
+          const scroll = element.closest<HTMLElement>(".message-scroll")!;
+          const triggerBounds = trigger.getBoundingClientRect();
+          const scrollBounds = scroll.getBoundingClientRect();
+          return {
+            contained: triggerBounds.left >= scrollBounds.left - 1 && triggerBounds.right <= scrollBounds.right + 1,
+            headingFits: element.scrollWidth <= element.clientWidth + 1,
+          };
+        });
+        expect(geometry, `heading picker at ${width}px`).toEqual({ contained: true, headingFits: true });
         await expect.poll(() => composer.evaluate((element) => {
           const rail = element.querySelector<HTMLElement>(".composer-primary-rail")!;
           return rail.scrollWidth <= rail.clientWidth + 1;
         })).toBe(true);
-        const geometry = await composer.evaluate((element) => {
-          const trigger = element.querySelector<HTMLElement>(".composer-project-picker-trigger")!;
-          const label = trigger.querySelector<HTMLElement>("span")!;
-          const rail = element.querySelector<HTMLElement>(".composer-primary-rail")!;
-          const branch = element.querySelector<HTMLElement>(".composer-checkout-context .composer-branch-control");
-          const branchShown = Boolean(branch && getComputedStyle(branch).display !== "none");
-          const triggerBounds = trigger.getBoundingClientRect();
-          const railBounds = rail.getBoundingClientRect();
-          return {
-            width: element.getBoundingClientRect().width,
-            labelWidth: label.clientWidth,
-            labelScrollWidth: label.scrollWidth,
-            triggerContained: triggerBounds.left >= railBounds.left
-              && triggerBounds.right <= railBounds.right,
-            controlsSeparated: !branchShown || triggerBounds.right < branch!.getBoundingClientRect().left,
-            railFits: rail.scrollWidth <= rail.clientWidth + 1,
-          };
-        });
-        expect(geometry.width).toBeCloseTo(width, 0);
-        expect(geometry).toMatchObject({
-          triggerContained: true,
-          controlsSeparated: true,
-          railFits: true,
-        });
-        if (!truncated) {
-          expect(geometry.labelScrollWidth).toBeLessThanOrEqual(geometry.labelWidth);
-        } else {
-          expect(geometry.labelWidth).toBeGreaterThan(60);
-          expect(geometry.labelScrollWidth).toBeGreaterThan(geometry.labelWidth);
-        }
       }
       await app.expectNoViewportOverflow();
       expect(app.rendererErrors).toEqual([]);

@@ -261,7 +261,7 @@ async function sendPrompt(text: string): Promise<void> {
 }
 
 async function approveDelegation(info: TestInfo | null, key: keyof typeof TASKS, screenshot: string | null): Promise<void> {
-  const approval = app.page.getByRole("region", { name: `Delegate “${TASKS[key].title}”` });
+  const approval = app.page.getByRole("group", { name: `Delegate “${TASKS[key].title}”` });
   await expect(approval).toBeVisible();
   await expect(approval).toContainText("delegated task · wakes this chat on result");
   if (info && screenshot) {
@@ -418,6 +418,10 @@ test("a restart keeps a held delivery and sending it continues the parent once",
     await expect(await taskRow(TASKS.c.title)).toContainText("Result ready");
   });
 
+  const detailsToggle = app.page.getByRole("button", { name: "Toggle chat details" });
+  await detailsToggle.click();
+  await expect(detailsToggle).toHaveAttribute("aria-pressed", "false");
+  await expect(app.page.locator(".chat-details-card")).toHaveCount(0);
   await queue().getByRole("button", { name: "Send delegated results now" }).click();
   await expect.poll(() => wakes()).toHaveLength(3);
   expect(wakes()[2]).toBe(`Delegated task "${TASKS.c.title}" finished`);

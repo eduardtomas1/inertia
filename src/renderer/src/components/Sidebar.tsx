@@ -1,6 +1,5 @@
 import {
-  lazy,
-  Suspense,
+  Fragment,
   memo,
   useEffect,
   useId,
@@ -11,21 +10,10 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import {
-  ArrowLeft,
-  Bookmark,
-  ChevronRight,
-  CircleCheck,
   Check,
-  Clock,
   Columns2,
-  Folder,
-  FolderGit2,
   FolderOpen,
-  GitBranch,
-  ListTodo,
   Pencil,
-  RefreshCw,
-  RotateCcw,
   Search,
   Settings,
   SquarePen,
@@ -34,10 +22,8 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import type { Conversation, ConversationShell, Project, ProjectGroupingMode } from "@shared/contracts";
-import { canOrganizeThread } from "../../../shared/thread-organization";
 import { projectRepositoryLimitChoices } from "../../../shared/project-repository-limit";
 import { useThreadPreview } from "./sidebar/useThreadPreview";
-import { ProjectIcon, ProjectName } from "./ProjectIcon";
 import { HintButton } from "./HintButton";
 import { agentRequestProviderName } from "../utils/agentInput";
 import { focusModalOnAnimationFrame, trapModalFocus } from "../utils/modalFocus";
@@ -60,7 +46,7 @@ import {
   sidebarThreadView,
   sidebarThreadViewMap,
   sortSidebarThreadViews,
-  type SidebarThreadStatus,
+  type SidebarThreadView,
   type SidebarWorkSectionId,
 } from "../utils/sidebarModel";
 import {
@@ -73,59 +59,42 @@ import {
 } from "../utils/sidebarListing";
 import { navigateMenuItems } from "../utils/menuKeyboard";
 import { startChatDrag } from "../utils/chatDrag";
-import { ProviderBrandIcon } from "./ProviderBrandIcon";
 import { WatcherWorkRow } from "./sidebar/WatcherWorkRow";
 import { nestWatcherThreads } from "../utils/watcherSidebar";
-import { watcherRowName } from "../utils/watcherLinks";
 import { loadThreadActions } from "./sidebar/threadActionLoader";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
 import "./sidebar/thread-actions.css";
-import { DailyWorkMark } from "./DailyWorkMark";
 import { IconButton, LoadingMark } from "./ui";
-import { loadDailyWorkDialog, loadLibraryView, loadMultiSpawnDialog, loadScheduledTasksView, loadSettingsView, loadTasksView } from "./lazySurfaceLoaders";
-import { sidebarTasksLabel, tasksNeedingYou } from "./sidebar/sidebarTaskCount";
+import { loadMultiSpawnDialog } from "./lazySurfaceLoaders";
+import { tasksNeedingYou } from "./sidebar/sidebarTaskCount";
 import type { AppView } from "../appView";
 import { ProjectScopePicker } from "./sidebar/ProjectScopePicker";
 import { SidebarAurora } from "./sidebar/SidebarAurora";
 import { sidebarAuroraActivity } from "./sidebar/sidebarAuroraActivity";
-import { SidebarHelpButton } from "./sidebar/SidebarHelpButton";
 import "./sidebar/workspace-navigation.css";
 import type { SidebarProps } from "./sidebar/SidebarProps";
+import { EMPTY_DETACHED_CONVERSATION_IDS } from "./sidebar/SidebarConversationMarks";
 import {
-  EMPTY_DETACHED_CONVERSATION_IDS,
-  SidebarConversationMarks,
-} from "./sidebar/SidebarConversationMarks";
-import { SidebarSubagentBadge, subagentsRunningLabel } from "./sidebar/SidebarSubagentBadge";
-import { SidebarUsageButton } from "./sidebar/SidebarUsageButton";
-import { WorkStatusCue as LiveWorkStatusCue } from "./sidebar/WorkStatusCue";
-import { INTERFACE_LOCALE } from "../lib/locale";
-const WorkStatusCue = memo(LiveWorkStatusCue);
-const SidebarUpdateControl = lazy(async () => ({
-  default: (await import("./sidebar/SidebarUpdateControl")).SidebarUpdateControl,
-}));
+  ActivityThreadRow,
+  statusLabels,
+  workProjectLabel,
+  workRepositoryLabel,
+  type ActivityRowContext,
+} from "./sidebar/ActivityThreadRow";
+import { WorkSectionHeading, WorkShowMore } from "./sidebar/WorkIndexSection";
+import { WorkingShelf } from "./sidebar/WorkingShelf";
+import { SidebarFooter } from "./sidebar/SidebarFooter";
+import { SIDEBAR_UNDO_TIMEOUT_MS, SidebarUndoNotice, useSidebarUndo } from "./sidebar/SidebarUndoNotice";
+import { useWorkingShelfEnabled } from "./sidebar/sidebarPreferences";
 const WORK_DONE_PAGE_SIZE = 10;
 const INITIAL_DONE_VISIBLE: Readonly<Record<PaginatedWorkSectionId, number>> = {
   done: WORK_DONE_PAGE_SIZE,
   "no-project-done": WORK_DONE_PAGE_SIZE,
 };
 const WORK_SECTIONS_STORAGE_KEY = "inertia:sidebar:work-sections:v1";
+const PERSISTED_WORK_SECTIONS: readonly SidebarWorkSectionId[] = [...COLLAPSIBLE_WORK_SECTIONS, "working"];
 const EMPTY_CONVERSATIONS: readonly ConversationShell[] = [];
 const EMPTY_ARCHIVED_LINEAGE: readonly ArchivedLineageShell[] = [];
-
-const statusLabels: Record<SidebarThreadStatus, string> = {
-  working: "Working",
-  waiting: "Waiting",
-  approval: "Approval",
-  input: "Input",
-  failed: "Failed",
-  limited: "Limited",
-  completed: "Completed",
-  idle: "Idle",
-};
-
-function workProjectLabel(project: Project | undefined): string {
-  return project?.name ?? "Unknown project";
-}
 
 function groupingLabel(mode: ProjectGroupingMode): string {
   if (mode === "repository") return "Repository";
@@ -133,30 +102,16 @@ function groupingLabel(mode: ProjectGroupingMode): string {
   return "Keep separate";
 }
 
-function workRepositoryLabel(project: Project | undefined): string | null {
-  if (!project?.repositoryRoot) return null;
-  const relativeSegments = project.repositoryRelativePath && project.repositoryRelativePath !== "."
-    ? project.repositoryRelativePath.split("/").filter(Boolean)
-    : [];
-  const pathSegments = project.path.split(/[\\/]/u).filter(Boolean);
-  const tail = pathSegments.slice(pathSegments.length - relativeSegments.length - 1);
-  const aligned = tail.length === relativeSegments.length + 1
-    && tail.slice(1).join("/").toLocaleLowerCase() === relativeSegments.join("/").toLocaleLowerCase();
-  const repositoryName = aligned
-    ? tail[0]
-    : project.repositoryRoot.split(/[\\/]/u).filter(Boolean).at(-1);
-  if (!repositoryName) return null;
-  if (relativeSegments.length > 0) {
-    return `${repositoryName}/${(aligned ? tail.slice(1) : relativeSegments).join("/")}`;
-  }
-  return repositoryName.toLocaleLowerCase() !== project.name.toLocaleLowerCase()
-    ? repositoryName
-    : null;
-}
-
 function workFocusConversationId(identity: string): string | null {
   const prefix = ["thread-actions:", "thread:", "watcher:"].find((candidate) => identity.startsWith(candidate));
   return prefix ? identity.slice(prefix.length) : null;
+}
+
+function focusShelfIdentity(shelf: HTMLElement | null, identity: string): boolean {
+  const target = [...(shelf?.querySelectorAll<HTMLElement>("[data-work-focus-id]") ?? [])]
+    .find((candidate) => candidate.dataset.workFocusId === identity);
+  target?.focus({ preventScroll: false });
+  return Boolean(target);
 }
 
 function workConversationIdentities(conversationId: string): readonly string[] {
@@ -188,6 +143,8 @@ function SidebarView({
   onOpenDailyWork,
   onOpenAgentSettings,
   newChatShortcut,
+  tasksShortcut,
+  settingsShortcut,
   dailyWorkOpen,
   onRenameConversation,
   onMarkConversationUnread,
@@ -198,6 +155,7 @@ function SidebarView({
   onArchiveConversation,
   onSettleConversation,
   onRestoreConversation,
+  onUnarchiveConversation,
   onDeleteConversation,
   onAcknowledgeRun,
   onDismissRun,
@@ -236,7 +194,7 @@ function SidebarView({
     try {
       const stored = (window.localStorage.getItem(WORK_SECTIONS_STORAGE_KEY) ?? "")
         .split(",");
-      return new Set([...COLLAPSIBLE_WORK_SECTIONS].filter((section) => (
+      return new Set(PERSISTED_WORK_SECTIONS.filter((section) => (
         stored.includes(section)
       )));
     } catch { return new Set(); }
@@ -254,6 +212,7 @@ function SidebarView({
   const snoozeNow = useSnoozeClock(conversations);
   const sidebarRef = useRef<HTMLElement>(null);
   const navigationRef = useRef<HTMLDivElement>(null);
+  const shelfRef = useRef<HTMLElement>(null);
   const workFocusIdentityRef = useRef<string | null>(null);
   const workFocusIndexRef = useRef<number | null>(null);
   const workFocusConversationIdsRef = useRef<readonly string[]>([]);
@@ -266,6 +225,7 @@ function SidebarView({
       || (mobile && open),
   ));
   const compact = snapshot?.settings.compactSidebar ?? false;
+  const workingShelfEnabled = useWorkingShelfEnabled();
   const newChatShortcutId = useId();
   const globalGrouping = snapshot?.settings.projectGrouping ?? "separate";
 
@@ -419,8 +379,25 @@ function SidebarView({
     [activityThreads, watcherLinks],
   );
   const workSections = useMemo(
-    () => groupWorkThreads(nestedWork.threads, snoozeNow, scratchProjectIds),
-    [nestedWork.threads, snoozeNow, scratchProjectIds],
+    () => groupWorkThreads(nestedWork.threads, snoozeNow, scratchProjectIds, { workingShelf: workingShelfEnabled }),
+    [nestedWork.threads, snoozeNow, scratchProjectIds, workingShelfEnabled],
+  );
+  const listSections = useMemo(() => workSections.filter(({ id }) => id !== "working"), [workSections]);
+  const shelfSection = workSections.find(({ id }) => id === "working");
+  const shelfExpanded = expandedWorkSections.has("working");
+  const shelfThreadIds = useMemo(
+    () => new Set((shelfSection?.threads ?? []).map(({ conversation }) => conversation.id)),
+    [shelfSection],
+  );
+  const shelfVisibleIds = useMemo(() => new Set((shelfSection?.threads ?? [])
+    .filter(({ conversation }) => shelfExpanded || conversation.id === highlightedConversationId)
+    .flatMap(({ conversation }) => {
+      const watcher = nestedWork.watchersByParent.get(conversation.id);
+      return watcher ? [conversation.id, watcher.conversation.id] : [conversation.id];
+    })), [highlightedConversationId, nestedWork.watchersByParent, shelfExpanded, shelfSection]);
+  const showProvider = useMemo(
+    () => new Set(activityThreads.map(({ conversation }) => conversation.providerId)).size > 1,
+    [activityThreads],
   );
   const workSearchActive = Boolean(query.trim());
   const [
@@ -445,14 +422,14 @@ function SidebarView({
     motionEnabled: !reducedMotion,
     navigationRef,
     searchActive: workSearchActive,
-    sections: workSections,
+    sections: listSections,
     watchersByParent: nestedWork.watchersByParent,
   });
   useLayoutEffect(() => {
-    if (conversationMenu && !visibleWorkConversationIds.has(conversationMenu)) {
+    if (conversationMenu && !visibleWorkConversationIds.has(conversationMenu) && !shelfVisibleIds.has(conversationMenu)) {
       dismissMenu("context-change");
     }
-    if (renaming && !visibleWorkConversationIds.has(renaming)) {
+    if (renaming && !visibleWorkConversationIds.has(renaming) && !shelfVisibleIds.has(renaming)) {
       setRenaming(null);
       setRenameDraft("");
     }
@@ -460,14 +437,15 @@ function SidebarView({
     conversationMenu,
     dismissMenu,
     renaming,
+    shelfVisibleIds,
     visibleWorkConversationIds,
   ]);
   useLayoutEffect(() => {
     if (!virtualizedWorkIndex) return;
-    if (conversationMenu && !renderedWorkConversationIds.has(conversationMenu)) {
+    if (conversationMenu && !renderedWorkConversationIds.has(conversationMenu) && !shelfVisibleIds.has(conversationMenu)) {
       dismissMenu("context-change");
     }
-    if (renaming && !renderedWorkConversationIds.has(renaming)) {
+    if (renaming && !renderedWorkConversationIds.has(renaming) && !shelfVisibleIds.has(renaming)) {
       setRenaming(null);
       setRenameDraft("");
     }
@@ -476,13 +454,14 @@ function SidebarView({
     dismissMenu,
     renaming,
     renderedWorkConversationIds,
+    shelfVisibleIds,
     virtualizedWorkIndex,
   ]);
   useLayoutEffect(() => {
     const conversationId = renameFocusRef.current;
     if (renaming || !conversationId) return;
     renameFocusRef.current = null;
-    workConversationIdentities(conversationId).some((identity) => focusWorkIdentity(identity));
+    workConversationIdentities(conversationId).some((identity) => focusWorkIdentity(identity) || focusShelfIdentity(shelfRef.current, identity));
   }, [focusWorkIdentity, renaming]);
   useLayoutEffect(() => {
     const identity = workFocusIdentityRef.current;
@@ -533,6 +512,18 @@ function SidebarView({
     const currentItemIdentity = identity.startsWith("thread-actions:")
       ? `thread:${identity.slice("thread-actions:".length)}`
       : identity;
+    const shelfIdentity = workIndexByIdentity.has(currentItemIdentity) || destinationThreadIdentity
+      ? undefined
+      : [
+          currentItemIdentity,
+          ...focusedConversationIds.flatMap(workConversationIdentities),
+          ...(focusedConversationIds.some((conversationId) => shelfThreadIds.has(conversationId)) ? ["section:working"] : []),
+        ].find((candidate) => focusShelfIdentity(shelfRef.current, candidate));
+    if (shelfIdentity) {
+      workFocusIdentityRef.current = shelfIdentity;
+      workFocusIndexRef.current = null;
+      return;
+    }
     const fallbackIdentity = previousIndex === null
       ? undefined
       : workFocusOrder[Math.min(previousIndex, workFocusOrder.length - 1)];
@@ -558,6 +549,7 @@ function SidebarView({
     doneVisible,
     expandedWorkSections,
     focusWorkIdentity,
+    shelfThreadIds,
     snoozeNow,
     workIndexByIdentity,
     workFocusOrder,
@@ -580,6 +572,59 @@ function SidebarView({
     onViewChange("workspace");
     onSelectConversation(conversation);
     onClose();
+  };
+
+  const undo = useSidebarUndo({
+    settle: onSettleConversation,
+    reopen: onRestoreConversation,
+    snooze: onSnoozeConversation,
+    unarchive: onUnarchiveConversation,
+  }, {
+    armed: !concealed && !(mobile && !open),
+    scope: view,
+    conversations: allConversations,
+  });
+  const undoFocusRef = useRef<string | null>(null);
+  const undoFromNotice = (): void => {
+    const conversationId = undo.action?.conversation.id ?? null;
+    undoFocusRef.current = conversationId;
+    undo.undo();
+    window.setTimeout(() => {
+      if (undoFocusRef.current === conversationId) undoFocusRef.current = null;
+    }, SIDEBAR_UNDO_TIMEOUT_MS);
+  };
+  useLayoutEffect(() => {
+    const conversationId = undoFocusRef.current;
+    if (!conversationId || undo.action) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !active.closest(".sidebar-undo-notice")) {
+      undoFocusRef.current = null;
+      return;
+    }
+    if (workConversationIdentities(conversationId).some((identity) => focusWorkIdentity(identity) || focusShelfIdentity(shelfRef.current, identity))) {
+      undoFocusRef.current = null;
+    }
+  }, [focusWorkIdentity, renderedWorkConversationIds, shelfVisibleIds, undo.action]);
+  const settleConversation = (conversation: Conversation): void => {
+    onSettleConversation(conversation);
+    undo.record({ kind: "settle", conversation });
+  };
+  const reopenConversation = (conversation: Conversation): void => {
+    onRestoreConversation(conversation);
+    undo.record({ kind: "reopen", conversation });
+  };
+  const snoozeConversation = (conversation: Conversation, until: string | null): void => {
+    onSnoozeConversation(conversation, until);
+    if (until) undo.record({ kind: "snooze", conversation, until, previousSnoozedUntil: conversation.snoozedUntil ?? null });
+  };
+  const archiveConversation = (conversation: Conversation): void => {
+    onArchiveConversation(conversation);
+    undo.record({ kind: "archive", conversation });
+  };
+  const openConversationMenu = (conversation: Conversation, anchor: { x: number; y: number }, submenu?: "snooze"): void => {
+    setMenuAnchor(anchor);
+    setInitialSubmenu(submenu);
+    if (conversationMenu !== conversation.id) toggleMenu(conversation.id);
   };
 
   const handleNavigationKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -733,7 +778,7 @@ function SidebarView({
         splitViewFull={splitViewFull}
         thread={thread}
         onAcknowledgeRun={onAcknowledgeRun}
-        onArchiveConversation={onArchiveConversation}
+        onArchiveConversation={archiveConversation}
         onCloseConversationSplit={onCloseConversationSplit}
         onDeleteConversation={onDeleteConversation}
         onDismiss={dismissMenu}
@@ -741,10 +786,10 @@ function SidebarView({
         onOpenConversationInSplit={onOpenConversationInSplit}
         onOpenConversationInWindow={onOpenConversationInWindow}
         onPinConversation={onPinConversation}
-        onRestoreConversation={onRestoreConversation}
+        onRestoreConversation={reopenConversation}
         onSetPopover={(node) => setMenuPopover(conversation.id, node)}
-        onSettleConversation={onSettleConversation}
-        onSnoozeConversation={onSnoozeConversation}
+        onSettleConversation={settleConversation}
+        onSnoozeConversation={snoozeConversation}
         onStartRename={() => {
           renameOriginalRef.current = conversation.title;
           setRenameDraft(conversation.title);
@@ -789,241 +834,127 @@ function SidebarView({
     </form>
   );
 
-  const activityRow = (
-    conversation: Conversation,
-    position: number,
-    sectionId: SidebarWorkSectionId,
-  ) => {
-    const model = threadViewsById.get(conversation.id)
-      ?? sidebarThreadView(conversation, snapshot?.activeConversationId ?? null);
-    const project = projectById.get(conversation.projectId);
-    const isActive = highlightedConversationId === conversation.id && view === "workspace";
-    const providerLabel = snapshot?.settings.providerIdentityLabels[conversation.providerId]
-      ?? agentRequestProviderName(conversation.providerId);
-    const projectLabel = workProjectLabel(project);
-    const repositoryLabel = workRepositoryLabel(project);
-    const chatFolder = project?.workspaceKind === "scratch";
-    const isDetached = detachedConversationIds.has(conversation.id);
-    const canOrganize = canOrganizeThread(conversation, snapshot?.runs ?? []);
-    const workingSince = model.run?.status === "running" ? model.run.startedAt : null;
-    const watcherLink = nestedWork.topLevelWatchers.get(conversation.id);
-    const unread = model.unread && (!watcherLink || Boolean(conversation.markedUnreadAt));
-    const watcherParent = watcherLink?.watchedConversationId
-      ? allConversations.find(({ id }) => id === watcherLink.watchedConversationId)
-      : undefined;
-    const subagentCount = runningSubagents.get(conversation.id) ?? 0;
-    const accessibleContext = [
-      conversation.title,
-      watcherLink
-        ? `${watcherRowName(watcherLink.preset)}${watcherParent ? `, watching ${watcherParent.title}` : ""}`
-        : null,
-      providerLabel,
-      projectLabel,
-      repositoryLabel ? `Repository ${repositoryLabel}` : null,
-      conversation.branch ? `Branch ${conversation.branch}` : conversation.worktreePath ? "Worktree" : null,
-      statusLabels[model.status],
-      subagentCount > 0 ? subagentsRunningLabel(subagentCount) : null,
-      conversation.snoozedUntil && Date.parse(conversation.snoozedUntil) > snoozeNow
-        ? "Snoozed"
-        : null,
-      conversation.pinnedAt ? "Pinned" : null,
-      isDetached ? "Open in a separate chat window" : null,
-      splitConversationIds.has(conversation.id) ? "Open in split view" : null,
-      unread ? conversation.markedUnreadAt ? "Unread" : "New completion" : null,
-    ].filter((value): value is string => Boolean(value)).join(", ");
+  const rowContext: ActivityRowContext = {
+    view,
+    highlightedConversationId,
+    activeConversationId,
+    conversations: allConversations,
+    threadViewsById,
+    projectById,
+    providerLabel: (conversation) => snapshot?.settings.providerIdentityLabels[conversation.providerId]
+      ?? agentRequestProviderName(conversation.providerId),
+    showProvider,
+    detachedConversationIds,
+    splitConversationIds,
+    runs: snapshot?.runs ?? [],
+    topLevelWatchers: nestedWork.topLevelWatchers,
+    runningSubagents,
+    snoozeNow,
+    conversationMenu,
+    renaming,
+    preview,
+    renameForm,
+    conversationActions,
+    setMenuTrigger,
+    openMenu: openConversationMenu,
+    activate: activateConversation,
+    settle: settleConversation,
+    reopen: reopenConversation,
+  };
+
+  const watcherRow = (watcher: Conversation, parentId: string, position: number, setSize: number): React.JSX.Element => {
+    const model = threadViewsById.get(watcher.id);
+    const isDetached = detachedConversationIds.has(watcher.id);
     return (
-      <div
-        className={clsx(
-          "activity-thread",
-          `status-${model.status}`,
-          isActive && "is-active",
-          isDetached && "is-detached",
-          splitConversationIds.has(conversation.id) && "is-split",
-          unread && "is-unread",
-          conversationMenu === conversation.id && "has-open-menu",
-          canOrganize && "has-thread-inline-actions",
-        )}
-        role="listitem"
-        aria-posinset={position}
-        aria-setsize={visibleWorkConversationIds.size}
-        data-sidebar-motion-id={`thread:${conversation.id}`}
-        data-work-section={sectionId}
-        onContextMenu={(event) => {
-          if ((event.target as HTMLElement).closest("input")) return;
-          event.preventDefault(); preview.close();
-          setMenuAnchor({ x: event.clientX, y: event.clientY });
-          setInitialSubmenu(undefined);
-          if (conversationMenu !== conversation.id) toggleMenu(conversation.id);
+      <WatcherWorkRow
+        conversation={watcher}
+        parentTitle={threadViewsById.get(parentId)?.conversation.title ?? "this chat"}
+        link={watcherLinks?.find(({ watcherConversationId }) => watcherConversationId === watcher.id)}
+        position={position}
+        setSize={setSize}
+        active={highlightedConversationId === watcher.id && view === "workspace"}
+        statusLabel={statusLabels[model?.status ?? "idle"]}
+        menu={{
+          open: conversationMenu === watcher.id,
+          actions: conversationMenu === watcher.id ? conversationActions(watcher) : null,
+          renameForm: renaming === watcher.id ? renameForm(watcher) : null,
+          triggerRef: (node) => setMenuTrigger(watcher.id, node),
+          onOpen: (anchor) => {
+            preview.close();
+            openConversationMenu(watcher, anchor);
+          },
+          onPointerDown: view === "workspace" && !isDetached && watcher.archivedAt === null
+            ? (event) => startChatDrag(event, { conversationId: watcher.id, title: watcher.title }, preview.close)
+            : undefined,
         }}
-      >
-        {renaming === conversation.id ? renameForm(conversation) : (
-          <button
-            type="button"
-            ref={(node) => setMenuTrigger(conversation.id, node)}
-            className="activity-thread-select"
-            data-sidebar-nav
-            data-work-focus-id={`thread:${conversation.id}`}
-            aria-current={isActive ? "page" : undefined}
-            aria-label={accessibleContext}
-            aria-description={`${workingSince ? `Working since ${new Date(workingSince).toLocaleString(INTERFACE_LOCALE)}. ` : ""}Right-click or press Shift+F10 for thread actions.`}
-            aria-haspopup="menu"
-            aria-expanded={conversationMenu === conversation.id}
-            aria-controls={conversationMenu === conversation.id ? `conversation-actions-${conversation.id}` : undefined}
-            aria-describedby={preview.conversationId === conversation.id ? preview.describedId : undefined}
-            onPointerEnter={(event) => preview.enter(conversation.id, event.currentTarget)}
-            onPointerLeave={preview.leave}
-            onFocus={(event) => preview.enter(conversation.id, event.currentTarget)}
-            onBlur={preview.leave}
-            onPointerDown={view === "workspace" && !isDetached && conversation.archivedAt === null
-              ? (event) => startChatDrag(event, { conversationId: conversation.id, title: conversation.title }, preview.close)
-              : undefined}
-            onKeyDown={(event) => {
-              if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-              event.preventDefault(); event.stopPropagation(); preview.close();
-              const bounds = event.currentTarget.getBoundingClientRect();
-              setMenuAnchor({ x: bounds.right, y: bounds.top });
-              setInitialSubmenu(undefined);
-              if (conversationMenu !== conversation.id) toggleMenu(conversation.id);
-            }}
-            onClick={() => activateConversation(conversation)}
-          >
-            <span className="activity-thread-topline">
-              <span className="activity-thread-provider" aria-hidden="true"><ProviderBrandIcon providerId={conversation.providerId} size={14} /></span>
-              <span className="activity-thread-title">{conversation.title}</span>
-              {watcherLink && <span className="thread-watcher-mark" aria-hidden="true">Watcher</span>}
-              {unread && <span className="thread-unread-mark">{conversation.markedUnreadAt ? "Unread" : "New"}</span>}
-              <SidebarConversationMarks pinned={Boolean(conversation.pinnedAt)} detached={isDetached} split={splitConversationIds.has(conversation.id)} />
-              <SidebarSubagentBadge count={subagentCount} />
-            </span>
-            <span className="activity-thread-projectline">
-              {chatFolder ? <Folder size={14} aria-hidden="true" /> : project ? <ProjectIcon project={project} size={14} /> : <FolderGit2 size={14} aria-hidden="true" />}
-              {chatFolder ? <span className="activity-thread-project-meta">Chat folder</span>
-                : <ProjectName project={project} className="activity-thread-project-meta">{projectLabel}</ProjectName>}
-              {conversation.branch
-                ? <span className="activity-thread-branch-meta"><GitBranch size={14} aria-hidden="true" /><span>{conversation.branch}</span></span>
-                : conversation.worktreePath
-                  ? <span className="activity-thread-branch-meta"><GitBranch size={14} aria-hidden="true" /><span>Worktree</span></span>
-                  : !chatFolder && repositoryLabel && <span className="activity-thread-branch-meta"><span>{repositoryLabel}</span></span>}
-              <span className="activity-thread-trailing" aria-hidden="true">
-                <WorkStatusCue
-                  conversationId={conversation.id}
-                  status={model.status}
-                  label={statusLabels[model.status]}
-                  updatedAt={conversation.updatedAt}
-                  workingSince={workingSince}
-                  latestTurn={(conversation as Partial<ConversationShell>).latestTurn}
-                />
-              </span>
-            </span>
-          </button>
-        )}
-        {canOrganize && <div className="thread-inline-actions" data-work-focus-owner={`thread-actions:${conversation.id}`}>
-            <IconButton label="Snooze thread" aria-label={`Snooze ${conversation.title}`}
-              onClick={(event) => {
-                preview.close(); setInitialSubmenu("snooze");
-                const bounds = event.currentTarget.getBoundingClientRect();
-                setMenuAnchor({ x: bounds.right, y: bounds.bottom });
-                if (conversationMenu !== conversation.id) toggleMenu(conversation.id);
-              }}><Clock size={14} /></IconButton>
-            <IconButton label={conversation.settledAt ? "Reopen thread" : "Settle thread"}
-              aria-label={`${conversation.settledAt ? "Reopen" : "Settle"} ${conversation.title}`}
-              onClick={() => { preview.close(); if (conversation.settledAt) onRestoreConversation(conversation); else onSettleConversation(conversation); }}>
-              {conversation.settledAt ? <RotateCcw size={14} /> : <CircleCheck size={14} />}
-            </IconButton>
-        </div>}
-        {conversationMenu === conversation.id && conversationActions(conversation)}
-      </div>
+        onActivate={activateConversation}
+      />
     );
+  };
+
+  const renderShelfThreads = (threads: readonly SidebarThreadView[]): React.JSX.Element[] => {
+    const setSize = threads.reduce((count, { conversation }) => (
+      count + (nestedWork.watchersByParent.has(conversation.id) ? 2 : 1)
+    ), 0);
+    let position = 0;
+    return threads.map(({ conversation }) => {
+      const watcher = nestedWork.watchersByParent.get(conversation.id);
+      position += 1;
+      const rowPosition = position;
+      if (watcher) position += 1;
+      return (
+        <Fragment key={conversation.id}>
+          <ActivityThreadRow conversation={conversation} position={rowPosition} setSize={setSize} sectionId="working" context={rowContext} />
+          {watcher && watcherRow(watcher.conversation, conversation.id, rowPosition + 1, setSize)}
+        </Fragment>
+      );
+    });
+  };
+
+  const toggleWorkSection = (sectionId: SidebarWorkSectionId): void => {
+    dismissMenu("context-change");
+    setExpandedWorkSections((current) => {
+      const next = new Set(current);
+      if (next.has(sectionId)) next.delete(sectionId);
+      else next.add(sectionId);
+      return next;
+    });
   };
 
   const renderWorkIndexItem = (item: WorkIndexItem): React.JSX.Element => {
     if (item.kind === "thread") {
-      return activityRow(item.conversation, item.position, item.sectionId);
-    }
-    if (item.kind === "watcher") {
-      const watcher = item.conversation;
-      const model = threadViewsById.get(watcher.id);
-      const isDetached = detachedConversationIds.has(watcher.id);
       return (
-        <WatcherWorkRow
-          conversation={watcher}
-          parentTitle={threadViewsById.get(item.parentId)?.conversation.title ?? "this chat"}
-          link={watcherLinks?.find(({ watcherConversationId }) => watcherConversationId === watcher.id)}
+        <ActivityThreadRow
+          conversation={item.conversation}
           position={item.position}
           setSize={visibleWorkConversationIds.size}
-          active={highlightedConversationId === watcher.id && view === "workspace"}
-          statusLabel={statusLabels[model?.status ?? "idle"]}
-          menu={{
-            open: conversationMenu === watcher.id,
-            actions: conversationMenu === watcher.id ? conversationActions(watcher) : null,
-            renameForm: renaming === watcher.id ? renameForm(watcher) : null,
-            triggerRef: (node) => setMenuTrigger(watcher.id, node),
-            onOpen: (anchor) => {
-              preview.close();
-              setMenuAnchor(anchor);
-              setInitialSubmenu(undefined);
-              if (conversationMenu !== watcher.id) toggleMenu(watcher.id);
-            },
-            onPointerDown: view === "workspace" && !isDetached && watcher.archivedAt === null
-              ? (event) => startChatDrag(event, { conversationId: watcher.id, title: watcher.title }, preview.close)
-              : undefined,
-          }}
-          onActivate={activateConversation}
+          sectionId={item.sectionId}
+          context={rowContext}
         />
       );
     }
+    if (item.kind === "watcher") {
+      return watcherRow(item.conversation, item.parentId, item.position, visibleWorkConversationIds.size);
+    }
     if (item.kind === "show-more") {
       return (
-        <button
-          type="button"
-          className="activity-show-more"
-          data-sidebar-nav
-          data-work-focus-id={item.id}
-          onClick={() => setDoneVisible((current) => ({
+        <WorkShowMore
+          id={item.id}
+          remaining={item.remaining}
+          onShowMore={() => setDoneVisible((current) => ({
             ...current,
             [item.sectionId]: current[item.sectionId] + WORK_DONE_PAGE_SIZE,
           }))}
-        >
-          Show more <span>{item.remaining} older</span>
-        </button>
+        />
       );
     }
-    const { disclosure, expanded, section } = item;
     return (
-      <div
-        className={`work-thread-section is-${section.id}`}
-        role="presentation"
-      >
-        {disclosure ? (
-          <h2 id={`work-section-${section.id}`}>
-            <button
-              type="button"
-              className="work-thread-section-toggle"
-              data-sidebar-nav
-              data-work-focus-id={`section:${section.id}`}
-              aria-expanded={expanded}
-              aria-label={section.id.startsWith("no-project-") ? `${section.label} ${section.threads.length}, No project` : undefined}
-              onClick={() => {
-                dismissMenu("context-change");
-                setExpandedWorkSections((current) => {
-                  const next = new Set(current);
-                  if (next.has(section.id)) next.delete(section.id);
-                  else next.add(section.id);
-                  return next;
-                });
-              }}
-            >
-              <span>{section.label}</span>
-              <ChevronRight size={14} aria-hidden="true" />
-              <span>{section.threads.length}</span>
-            </button>
-          </h2>
-        ) : (
-          <h2 id={`work-section-${section.id}`}>
-            <span>{section.label}</span><span>{section.totalCount ?? section.threads.length}</span>
-          </h2>
-        )}
-      </div>
+      <WorkSectionHeading
+        section={item.section}
+        expanded={item.expanded}
+        disclosure={item.disclosure}
+        onToggle={() => toggleWorkSection(item.section.id)}
+      />
     );
   };
 
@@ -1074,7 +1005,7 @@ function SidebarView({
           workFocusIndexRef.current = identityIndex >= 0 ? identityIndex : null;
         }}
       >
-        <SidebarAurora moving={!reducedMotion && (!mobile || open)} activity={auroraActivity} />
+        <SidebarAurora moving={!reducedMotion && (!mobile || open) && auroraActivity !== "idle"} activity={auroraActivity} />
         <div className="window-drag-strip drag-region" aria-hidden="true" />
         <div className="sidebar-brand drag-region">
           {preview.preview}
@@ -1097,31 +1028,18 @@ function SidebarView({
           </button>
           <IconButton label="New duo" className="multi-spawn-button" disabled={connectionStatus !== "online" || !regularProjects.length} onFocus={() => void loadMultiSpawnDialog()} onPointerDown={() => void loadMultiSpawnDialog()} onPointerEnter={() => void loadMultiSpawnDialog()} onClick={onOpenMultiSpawn}><Columns2 size={16} /></IconButton>
         </div>
-        <button type="button" className={clsx("sidebar-primary-action sidebar-tasks-action", view === "tasks" && "is-active")} aria-current={view === "tasks" ? "page" : undefined} aria-label={tasksNeedYou > 0 ? sidebarTasksLabel(tasksNeedYou) : undefined} onFocus={() => void loadTasksView()} onPointerDown={() => void loadTasksView()} onPointerEnter={() => void loadTasksView()} onClick={() => navigate("tasks")}>
-          <ListTodo size={16} aria-hidden="true" />
-          <span>Tasks</span>
-          {tasksNeedYou > 0 && <span className="sidebar-tasks-count" aria-hidden="true">{tasksNeedYou}</span>}
-        </button>
-        <button type="button" className={clsx("sidebar-primary-action sidebar-schedules-action", view === "schedules" && "is-active")} aria-current={view === "schedules" ? "page" : undefined} onFocus={() => void loadScheduledTasksView()} onPointerDown={() => void loadScheduledTasksView()} onPointerEnter={() => void loadScheduledTasksView()} onClick={() => navigate("schedules")}>
-          <Clock size={16} aria-hidden="true" />
-          <span>Schedules</span>
-        </button>
-        <button type="button" className={clsx("sidebar-primary-action sidebar-library-action", view === "library" && "is-active")} aria-current={view === "library" ? "page" : undefined} onFocus={() => void loadLibraryView()} onPointerDown={() => void loadLibraryView()} onPointerEnter={() => void loadLibraryView()} onClick={() => navigate("library")}>
-          <Bookmark size={16} aria-hidden="true" />
-          <span>Library</span>
-        </button>
-        <div className="sidebar-search-wrap">
-          <Search size={16} aria-hidden="true" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search projects and conversations" placeholder="Search" type="search" />
-          {query && <IconButton label="Clear search" className="search-clear" onClick={() => setQuery("")}><X size={14} /></IconButton>}
-        </div>
-        <div className="sidebar-project-navigation">
-        <ProjectScopePicker projects={regularProjects} selectedId={scopedProjectId} onSelect={onProjectScopeChange} onAdd={onImportProject} disabled={busy || connectionStatus !== "online"}
-          onCustomize={connectionStatus === "online" ? onUpdateProjectAppearance : undefined} onOpenSettings={onOpenProjectSettings} onManage={(project, trigger) => {
-          setMenuTrigger(`:${project.id}`, trigger);
-          toggleMenu(`:${project.id}`);
-        }} />
-        {projectMenu && projectById.get(projectMenu) && <div className="sidebar-scope-actions">{projectActions(projectById.get(projectMenu)!)}</div>}
+        <div className="sidebar-project-navigation sidebar-search-row">
+          <div className="sidebar-search-wrap">
+            <Search size={16} aria-hidden="true" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search projects and conversations" placeholder="Search" type="search" />
+            {query && <IconButton label="Clear search" className="search-clear" onClick={() => setQuery("")}><X size={14} /></IconButton>}
+          </div>
+          <ProjectScopePicker projects={regularProjects} selectedId={scopedProjectId} onSelect={onProjectScopeChange} onAdd={onImportProject} disabled={busy || connectionStatus !== "online"}
+            onCustomize={connectionStatus === "online" ? onUpdateProjectAppearance : undefined} onOpenSettings={onOpenProjectSettings} onManage={(project, trigger) => {
+              setMenuTrigger(`:${project.id}`, trigger);
+              toggleMenu(`:${project.id}`);
+            }} />
+          {projectMenu && projectById.get(projectMenu) && <div className="sidebar-scope-actions">{projectActions(projectById.get(projectMenu)!)}</div>}
         </div>
 
         {activeRenameProject && (
@@ -1161,7 +1079,8 @@ function SidebarView({
             >
               {visibleWorkCount === 0 && (
                 <div className="sidebar-empty">
-                  <span>{query ? "No matching work" : regularProjects.length === 0 ? "No projects yet" : "No work yet"}</span>
+                  <span>{query ? "No matching work" : regularProjects.length === 0 ? "No projects yet"
+                    : scopedProjectId ? `No work in ${projectById.get(scopedProjectId)?.name ?? "this project"}` : "No work yet"}</span>
                 </div>
               )}
               {renderedWorkItems.map((rendered) => {
@@ -1189,20 +1108,32 @@ function SidebarView({
           )}
         </div>
 
-        <div className="sidebar-footer sidebar-utility-footer">
-          {view !== "workspace" && view !== "home" && <IconButton label="Back to workspace" aria-label="Workspace" className="sidebar-destination" onClick={() => navigate("workspace")}><ArrowLeft size={16} /></IconButton>}
-          <IconButton label="Daily work" className={clsx("sidebar-destination", dailyWorkOpen && "is-open")} aria-haspopup="dialog" aria-expanded={dailyWorkOpen} onFocus={() => void loadDailyWorkDialog()} onPointerDown={() => void loadDailyWorkDialog()} onPointerEnter={() => void loadDailyWorkDialog()} onClick={() => { onOpenDailyWork(); onClose(); }}>
-            <DailyWorkMark size={16} />
-          </IconButton>
-          <SidebarUsageButton onOpen={onClose} />
-          <IconButton label="Settings" className={clsx("sidebar-destination", view === "settings" && "is-active")} aria-current={view === "settings" ? "page" : undefined} onFocus={() => void loadSettingsView()} onPointerDown={() => void loadSettingsView()} onPointerEnter={() => void loadSettingsView()} onClick={() => navigate("settings")}>
-            <Settings size={16} />
-          </IconButton>
-          <SidebarHelpButton />
-          {appUpdate && <Suspense fallback={<IconButton label="Loading application updates" className="sidebar-update-button" disabled><RefreshCw size={16} /></IconButton>}>
-            <SidebarUpdateControl controller={appUpdate} everything={updateEverything} snapshot={snapshot} onOpenAgentSettings={onOpenAgentSettings} />
-          </Suspense>}
-        </div>
+        {shelfSection && (
+          <WorkingShelf
+            section={shelfSection}
+            expanded={shelfExpanded}
+            highlightedConversationId={view === "workspace" ? highlightedConversationId : null}
+            shelfRef={shelfRef}
+            onToggle={() => toggleWorkSection("working")}
+            renderThreads={renderShelfThreads}
+          />
+        )}
+
+        <SidebarFooter
+          view={view}
+          tasksNeedYou={tasksNeedYou}
+          tasksShortcut={tasksShortcut}
+          settingsShortcut={settingsShortcut}
+          dailyWorkOpen={dailyWorkOpen}
+          appUpdate={appUpdate}
+          updateEverything={updateEverything}
+          snapshot={snapshot}
+          undoNotice={<SidebarUndoNotice action={undo.action} onUndo={undoFromNotice} onHold={undo.hold} />}
+          onNavigate={navigate}
+          onOpenDailyWork={onOpenDailyWork}
+          onClose={onClose}
+          onOpenAgentSettings={onOpenAgentSettings}
+        />
       </aside>
     </>
   );

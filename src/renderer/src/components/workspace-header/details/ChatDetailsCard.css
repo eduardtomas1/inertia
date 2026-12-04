@@ -207,6 +207,106 @@ button.chat-details-row[aria-disabled="true"]:hover {
   background: var(--fill);
 }
 
+.chat-details-row-state {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.chat-details-row-stat {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-details-split {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  border-radius: 8px;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.chat-details-split:is(:hover, [data-open]) {
+  background: var(--fill);
+}
+
+.chat-details-split > .chat-details-split-primary {
+  min-width: 0;
+  flex: 1;
+  border-radius: 8px 0 0 8px;
+}
+
+.chat-details-split-separator {
+  width: 1px;
+  height: 16px;
+  flex: none;
+  background: transparent;
+}
+
+.chat-details-split:is(:hover, :focus-within, [data-open]) > .chat-details-split-separator {
+  background: var(--line);
+}
+
+.chat-details-split-chevron {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0 8px 8px 0;
+  color: var(--text-muted);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.chat-details-split-chevron:is(:hover, [aria-expanded="true"]) {
+  color: var(--text);
+  background: var(--fill);
+}
+
+.chat-details-split-chevron:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.conversation-menu.chat-details-editor-menu {
+  z-index: 60;
+  width: 220px;
+  border-radius: 8px;
+}
+
+.chat-details-editor-menu > button > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-details-editor-menu > button > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+@media (forced-colors: active) {
+  .chat-details-split:is(:hover, :focus-within, [data-open]) > .chat-details-split-separator {
+    background: CanvasText;
+  }
+
+  .chat-details-row-stat > :is(.stat-additions, .stat-deletions) {
+    color: CanvasText;
+  }
+}
+
 .workspace-header:has(> [data-chat-details-docked]) ~ .workspace-body .workspace-chat-column > .chat-workspace > .message-scroll > .response-timeline {
   --chat-details-lane-end: calc((100cqi + 100%) / 2 - 324px);
   width: min(100%, max(var(--chat-details-lane-end), calc(2 * var(--chat-details-lane-end) - var(--transcript-max-width))));
@@ -221,7 +321,9 @@ button.chat-details-row[aria-disabled="true"]:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button.chat-details-row {
+  button.chat-details-row,
+  .chat-details-split,
+  .chat-details-split-chevron {
     transition: none;
   }
 

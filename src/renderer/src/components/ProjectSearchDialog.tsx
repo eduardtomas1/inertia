@@ -1,5 +1,5 @@
-import { Check, Folder, MessageSquare, Palette, Pin, Search, Settings, X } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { Check, Folder, FolderPlus, MessageSquare, Palette, Pin, Search, Settings, X } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Project } from "@shared/contracts";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
@@ -15,7 +15,7 @@ function pinnedFirst<T extends { preferences?: Project["preferences"] }>(project
   return [...projects.filter((project) => project.preferences?.pinned), ...projects.filter((project) => !project.preferences?.pinned)];
 }
 
-export function ProjectSearchDialog({ projects, selectedId, includeAll = false, label, trigger, onClose, onSelect, onSelectNoProject, onManage, onCustomize, onOpenSettings }: {
+export function ProjectSearchDialog({ projects, selectedId, includeAll = false, label, trigger, onClose, onSelect, onSelectNoProject, onManage, onCustomize, onOpenSettings, onAdd, width, mark, className }: {
   projects: readonly Project[];
   selectedId: string | null;
   includeAll?: boolean;
@@ -27,6 +27,10 @@ export function ProjectSearchDialog({ projects, selectedId, includeAll = false, 
   onManage?: (project: Project) => void;
   onCustomize?: ProjectAppearanceUpdate;
   onOpenSettings?: (project: Project) => void;
+  onAdd?: () => void;
+  width?: number;
+  mark?: (project: Project) => ReactNode;
+  className?: string;
 }): React.JSX.Element {
   const [query, setQuery] = useState("");
   const [customizingId, setCustomizingId] = useState<string | null>(null);
@@ -54,14 +58,14 @@ export function ProjectSearchDialog({ projects, selectedId, includeAll = false, 
     const position = (): void => {
       if (!popup || !trigger) return;
       const bounds = trigger.getBoundingClientRect();
-      const width = Math.min(Math.max(bounds.width, 240), window.innerWidth - 16);
+      const popupWidth = Math.min(Math.max(bounds.width, width ?? 240), window.innerWidth - 16);
       const below = window.innerHeight - bounds.bottom - 12;
       const above = bounds.top - 12;
       const upward = below < 220 && above > below;
-      popup.style.left = `${Math.max(8, Math.min(bounds.left, window.innerWidth - width - 8))}px`;
+      popup.style.left = `${Math.max(8, Math.min(bounds.left, window.innerWidth - popupWidth - 8))}px`;
       popup.style.top = upward ? "auto" : `${Math.max(8, bounds.bottom + 4)}px`;
       popup.style.bottom = upward ? `${window.innerHeight - bounds.top + 4}px` : "auto";
-      popup.style.width = `${width}px`;
+      popup.style.width = `${popupWidth}px`;
       popup.style.setProperty("--project-popup-height", `${Math.max(80, upward ? above : below)}px`);
     };
     position();
@@ -72,7 +76,7 @@ export function ProjectSearchDialog({ projects, selectedId, includeAll = false, 
       window.removeEventListener("resize", position);
       if (restoreFocus.current && trigger?.isConnected) trigger.focus({ preventScroll: true });
     };
-  }, [trigger]);
+  }, [trigger, width]);
   useLayoutEffect(() => {
     document.getElementById(`${id}-${activeIndex}`)?.scrollIntoView?.({ block: "nearest" });
   }, [activeIndex, id]);
@@ -93,7 +97,7 @@ export function ProjectSearchDialog({ projects, selectedId, includeAll = false, 
   };
 
   return createPortal(
-    <div ref={surface} className="project-search-popover" popover="auto" role="presentation"
+    <div ref={surface} className={className ? `project-search-popover ${className}` : "project-search-popover"} popover="auto" role="presentation"
       onToggle={(event) => {
         if (event.newState !== "closed") return;
         restoreFocus.current = false;
@@ -145,7 +149,7 @@ export function ProjectSearchDialog({ projects, selectedId, includeAll = false, 
                   aria-describedby={project.path || "detail" in project ? `${id}-${index}-path` : undefined}
                   aria-selected={project.id === selection} className={index === activeIndex ? "is-active" : undefined}
                   onPointerMove={() => setActiveId(project.id)} onClick={() => choose(project.id)}>
-                  {"color" in project ? <ProjectIcon project={project} size={14} /> : project.id === "no-project" ? <MessageSquare size={14} aria-hidden="true" className="project-all-icon" /> : <Folder size={14} aria-hidden="true" className="project-all-icon" />}
+                  {"color" in project ? mark ? mark(project) : <ProjectIcon project={project} size={14} /> : project.id === "no-project" ? <MessageSquare size={14} aria-hidden="true" className="project-all-icon" /> : <Folder size={14} aria-hidden="true" className="project-all-icon" />}
                   <span><strong><ProjectName project={"color" in project ? project : undefined}>{project.name}</ProjectName></strong>{(project.path || "detail" in project) && <small id={`${id}-${index}-path`}>{"detail" in project ? project.detail : project.path}</small>}</span>
                   {"color" in project && project.preferences?.pinned && <Pin size={14} aria-hidden="true" className="project-search-pin" />}
                   {project.id === selection && <Check size={14} aria-hidden="true" />}
@@ -165,6 +169,13 @@ export function ProjectSearchDialog({ projects, selectedId, includeAll = false, 
           </div>
           {!items.length && <p className="palette-empty">No matching projects</p>}
         </div>
+        {onAdd && <div className="project-search-footer">
+          <button type="button" className="project-search-add" onClick={() => {
+            restoreFocus.current = false;
+            onClose();
+            onAdd();
+          }}><FolderPlus size={14} aria-hidden="true" />Add project…</button>
+        </div>}
         </>}
       </section>
     </div>, document.body,

@@ -64,16 +64,23 @@ describe("project colour marks", () => {
       expect(name).toHaveClass("project-name-tinted");
       expect(name.style.getPropertyValue("--project-tint-dark")).toBe(PROJECT_COLOR_PALETTE.blue.dark);
       expect(name.style.getPropertyValue("--project-tint-light")).toBe(PROJECT_COLOR_PALETTE.blue.light);
-      expect(line.querySelector("svg")).toHaveAttribute("data-project-tinted", "true");
+      const mark = line.querySelector<HTMLElement>(".project-monogram")!;
+      expect(mark).toHaveTextContent("ST");
+      expect(mark).toHaveAttribute("data-project-tinted", "true");
+      expect(mark).toHaveClass("has-project-tint");
+      expect(mark.style.getPropertyValue("--project-tint-dark")).toBe(PROJECT_COLOR_PALETTE.blue.dark);
     }
     const untinted = projectLine("Other task");
     expect(untinted.querySelector(".project-name-tinted")).toBeNull();
-    expect(untinted.querySelector("svg")).not.toHaveAttribute("data-project-tinted");
-    expect(untinted.querySelector<SVGElement>("svg")?.getAttribute("style")).toBeNull();
+    const neutral = untinted.querySelector<HTMLElement>(".project-monogram")!;
+    expect(neutral).toHaveTextContent("OT");
+    expect(neutral).not.toHaveAttribute("data-project-tinted");
+    expect(neutral).not.toHaveClass("has-project-tint");
+    expect(neutral.style.getPropertyValue("--project-tint-dark")).toBe("");
     const iconOnly = { ...studio, preferences: { ...studio.preferences!, colorEmphasis: "icon" as const } };
     view.rerender(<Sidebar {...sidebarProps(snapshot([iconOnly, other], conversations), null, noop)} />);
     expect(projectLine("Studio review").querySelector(".project-name-tinted")).toBeNull();
-    expect(projectLine("Studio review").querySelector("svg")).toHaveAttribute("data-project-tinted", "true");
+    expect(projectLine("Studio review").querySelector(".project-monogram")).toHaveAttribute("data-project-tinted", "true");
     const cleared = { ...studio, preferences: { ...studio.preferences!, color: null } };
     view.rerender(<Sidebar {...sidebarProps(snapshot([cleared, other], conversations), null, noop)} />);
     expect(projectLine("Studio polish").querySelector("[data-project-tinted]")).toBeNull();
@@ -95,8 +102,8 @@ describe("project colour marks", () => {
     expect(screen.getByRole("option", { name: "Runtime, pinned" }).querySelector(".project-name-tinted")).toHaveTextContent("Runtime");
     fireEvent.click(screen.getByRole("option", { name: "Runtime, pinned" }));
     expect(trigger.querySelector(".lucide-folder")).toBeNull();
-    expect(trigger.querySelector("svg[data-project-tinted]")).not.toBeNull();
-    expect(trigger.querySelector(".project-name-tinted")).toHaveTextContent("Runtime");
+    expect(trigger.querySelector(".project-monogram[data-project-tinted]")).toHaveTextContent("RU");
+    expect(trigger).toHaveClass("is-filtered");
     expect(trigger).toHaveAccessibleDescription("Showing Runtime");
   });
 

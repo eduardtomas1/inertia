@@ -155,6 +155,9 @@ test("follows the phase in Automatic and keeps the sidebar row in step with the 
   await expect(activeTurn().locator('[data-active-agent-phase="responding"]')).toBeVisible();
   await expect(workingRowOrb()).toHaveAttribute("data-orb-design", "composing");
   await expect(sidebarOrb("Working indicator fixture")).toHaveAttribute("data-orb-design", "composing");
+  const shelfToggle = page.locator(".sidebar-working-shelf").getByRole("button", { name: /^Working \d+$/u });
+  if (await shelfToggle.getAttribute("aria-expanded") === "false") await shelfToggle.click();
+  await expect(shelfToggle).toHaveAttribute("aria-expanded", "true");
   await expect(sidebarOrb("Polish the release notes")).toHaveAttribute("data-orb-design", "working");
   await expect.poll(() => shownDesign(workingRowOrb())).toBe("composing");
   expect(await shownDesign(sidebarOrb("Working indicator fixture"))).toBe("composing");

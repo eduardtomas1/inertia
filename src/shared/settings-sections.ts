@@ -1,11 +1,11 @@
 export const SETTINGS_SECTION_IDS = [
   "appearance",
   "chats",
-  "custom-agents",
   "notifications",
   "keyboard",
-  "projects",
   "agents",
+  "custom-agents",
+  "projects",
   "devices",
   "data",
   "help",

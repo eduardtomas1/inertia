@@ -94,6 +94,7 @@ export function useComposerPromptHistory({
   navigate: (direction: ComposerPromptHistoryDirection) => boolean;
   replaceMessage: (message: string) => void;
   reset: (scratch?: string) => void;
+  restoreEdit: (messageId: string, text: string) => void;
 } {
   const signature = historySignature(entries);
   const sessionRef = useRef<PromptHistorySession>(
@@ -288,6 +289,23 @@ export function useComposerPromptHistory({
     });
   }, [latestTurn?.id, latestTurn?.status]);
 
+  const restoreEdit = (messageId: string, text: string): void => {
+    pendingStopRestoreRef.current = null;
+    const session = currentSession();
+    const known = entries.some(({ id }) => id === messageId);
+    if (session.cursorId === null) session.scratch = message;
+    else if (session.cursorId !== messageId) session.edits.set(session.cursorId, message);
+    session.cursorId = known ? messageId : null;
+    if (known) session.edits.set(messageId, text);
+    onApplyMessage(text);
+    window.requestAnimationFrame(() => {
+      const textarea = textareaRef.current;
+      if (!textarea?.isConnected) return;
+      textarea.focus();
+      textarea.setSelectionRange(text.length, text.length);
+    });
+  };
+
   useEffect(() => {
     pendingStopRestoreRef.current = null;
   }, [conversationId]);
@@ -304,5 +322,5 @@ export function useComposerPromptHistory({
     );
   }, []);
 
-  return { onMessageChange: changeMessage, navigate, replaceMessage, reset };
+  return { onMessageChange: changeMessage, navigate, replaceMessage, reset, restoreEdit };
 }

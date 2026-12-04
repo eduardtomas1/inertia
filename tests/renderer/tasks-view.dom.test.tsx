@@ -41,11 +41,32 @@ afterEach(() => {
 });
 
 describe("Tasks view", () => {
+  it("waits for the todos to load before inviting the first task, and names the project scope", () => {
+    const view = harness({ ...snapshot([]), todos: undefined });
+    expect(screen.queryByRole("heading", { level: 2, name: /^No tasks/u })).toBeNull();
+    view.update(snapshot([todo(firstId, "Ship the release", { projectId: secondProjectId })]));
+    expect(screen.queryByRole("heading", { level: 2, name: /^No tasks/u })).toBeNull();
+    view.setProps({ projectScopeId: firstProjectId });
+    expect(screen.getByRole("heading", { level: 2, name: "No tasks in Inertia" })).toBeInTheDocument();
+    expect(screen.getByText(/^1 task is in other projects\./u)).toBeInTheDocument();
+    view.update(snapshot([]));
+    expect(screen.getByRole("heading", { level: 2, name: "No tasks in Inertia yet" })).toBeInTheDocument();
+    view.setProps({ projectScopeId: null });
+    expect(screen.getByRole("heading", { level: 2, name: "No tasks yet" })).toBeInTheDocument();
+  });
+
   it("invites the first task and adds one with Enter", async () => {
     const user = userEvent.setup();
     const view = harness(snapshot([]));
     expect(screen.getByRole("main", { name: "Tasks" })).toBeVisible();
     expect(screen.getByText("Add anything you need to do")).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "Tasks" })).toHaveClass("visually-hidden");
+    expect(screen.getByText("Add anything you need to do").closest(".tasks-heading")).not.toBeNull();
+    const empty = screen.getByRole("heading", { level: 2, name: "No tasks yet" }).closest(".utility-empty")!;
+    expect(empty).toHaveClass("tasks-empty");
+    expect(empty.querySelector("svg.utility-empty-icon")).toHaveAttribute("stroke-width", "1.25");
+    expect(empty.querySelector("svg.utility-empty-icon")).toHaveAttribute("width", "48");
+    expect(empty.querySelector("button")).toBeNull();
     const input = screen.getByRole("textbox", { name: "Add a task" });
     expect(input).toHaveAttribute("placeholder", "Add a task, or press Tab to hand it to an agent");
 

@@ -1,89 +1,10 @@
 import { useRef, useState } from "react";
-import { ChevronLeft, MessageCircleQuestion, ShieldAlert } from "lucide-react";
-import type { AgentApprovalDecision, AgentApprovalRequest, AgentInputRequest } from "@shared/contracts";
+import { ChevronLeft, MessageCircleQuestion } from "lucide-react";
+import type { AgentInputRequest } from "@shared/contracts";
 import { buildAgentInputAnswers, inputRequestTitle } from "../utils/agentInput";
-import { composerFocusRestorer } from "../utils/composerFocusRestore";
-
-type ApprovalCardProps = {
-  request: AgentApprovalRequest;
-  onRespond: (request: AgentApprovalRequest, decision: AgentApprovalDecision) => Promise<void>;
-};
-
-const APPROVAL_BUTTONS = [
-  ["cancel", "Cancel turn"],
-  ["deny", "Deny"],
-  ["approve", "Approve once"],
-] as const;
-
-async function runResponse(
-  card: HTMLElement | null,
-  setBusy: (busy: boolean) => void,
-  respond: () => Promise<void>,
-): Promise<void> {
-  const restoreFocus = composerFocusRestorer(card);
-  setBusy(true);
-  try {
-    await respond();
-  } catch {
-    return;
-  } finally {
-    setBusy(false);
-  }
-  restoreFocus();
-}
-
-export function ApprovalCard({ request, onRespond }: ApprovalCardProps): React.JSX.Element {
-  const [busy, setBusy] = useState(false);
-  const cardRef = useRef<HTMLElement>(null);
-  const descriptionId = `approval-${request.id}-description`;
-  const detailRows = ([
-    ["Reason", request.reason],
-    ["Location", request.cwd],
-    ["Network", request.networkScope && `${request.networkScope.protocol.toUpperCase()} · ${request.networkScope.host}`],
-    ["Requested access", request.permissionRoots.length > 0 && request.permissionRoots.map(({ access, path }) => `${access}: ${path}`).join(" · ")],
-  ] as [string, string | null | false | undefined][]).filter(([, value]) => value);
-  const respond = (decision: AgentApprovalDecision) => {
-    if (busy) return;
-    return runResponse(cardRef.current, setBusy, () => onRespond(request, decision));
-  };
-
-  return (
-    <section
-      ref={cardRef}
-      className="agent-request-card is-approval"
-      role="region"
-      aria-busy={busy}
-      aria-labelledby={`approval-${request.id}`}
-      aria-describedby={request.detail ? descriptionId : undefined}
-      data-agent-request-kind={request.kind}
-      data-agent-request-state="approval"
-    >
-      <div className="agent-request-heading">
-        <ShieldAlert className="agent-request-icon" size={16} aria-hidden="true" />
-        <span className="agent-request-title">
-          <span className="agent-request-eyebrow">Approval</span>
-          <strong id={`approval-${request.id}`}>{request.title}</strong>
-        </span>
-      </div>
-      {request.command && (
-        <code className="agent-request-command" aria-label="Command awaiting approval">
-          {request.command}
-        </code>
-      )}
-      {request.detail && <p id={descriptionId} className="agent-request-detail">{request.detail}</p>}
-      {detailRows.length > 0 && (
-        <dl className="agent-request-details">
-          {detailRows.flatMap(([label, value]) => [<dt key={label}>{label}</dt>, <dd key={`${label}-value`}>{value}</dd>])}
-        </dl>
-      )}
-      <div className="agent-request-actions">
-        {APPROVAL_BUTTONS.map(([decision, label]) => request.availableDecisions.includes(decision) && (
-          <button type="button" className={decision === "approve" ? "primary-button" : "secondary-button"} data-agent-request-decision={decision} disabled={busy} onClick={() => void respond(decision)} key={decision}>{label}</button>
-        ))}
-      </div>
-    </section>
-  );
-}
+import { runRequestResponse } from "./agent-request/requestResponse";
+import { questionCustomAnswer, useAgentQuestionState } from "./agent-request/useAgentQuestionState";
+import "./agent-request/AgentRequestCard.css";
 
 type InputRequestCardProps = {
   request: AgentInputRequest;
@@ -91,19 +12,15 @@ type InputRequestCardProps = {
 };
 
 export function InputRequestCard({ request, onRespond }: InputRequestCardProps): React.JSX.Element {
-  const [answers, setAnswers] = useState<Record<string, string[]>>({});
-  const [activeQuestionIndex, setActiveQuestionIndex] = useState(0);
+  const state = useAgentQuestionState(request);
+  const { answers, activeIndex, isLast, complete, hasAnswer, setActiveIndex, selectOption, enterCustomAnswer } = state;
   const [busy, setBusy] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
+  const activeQuestionComplete = hasAnswer(request.questions[activeIndex]?.id ?? "");
 
-  const hasAnswer = (id: string) => (answers[id] ?? []).some((value) => Boolean(value.trim()));
-  const complete = request.questions.every(({ id }) => hasAnswer(id));
-  const lastQuestion = activeQuestionIndex === request.questions.length - 1;
-  const activeQuestionComplete = hasAnswer(request.questions[activeQuestionIndex]?.id ?? "");
-
-  const submit = () => {
+  const submit = (): void => {
     if (!complete || busy) return;
-    return runResponse(cardRef.current, setBusy, () => onRespond(request, buildAgentInputAnswers(request, answers)));
+    void runRequestResponse(cardRef.current, setBusy, () => onRespond(request, buildAgentInputAnswers(request, answers)));
   };
 
   return (
@@ -125,34 +42,8 @@ export function InputRequestCard({ request, onRespond }: InputRequestCardProps):
         </span>
       </div>
       <div className="agent-input-questions">
-        {request.questions.slice(activeQuestionIndex, activeQuestionIndex + 1).map((question) => {
-          const optionIds = new Set(question.options.map(({ id }) => id));
+        {request.questions.slice(activeIndex, activeIndex + 1).map((question) => {
           const selected = answers[question.id] ?? [];
-          const otherValue = selected.find((value) => !optionIds.has(value)) ?? "";
-          const selectOption = (optionId: string, checked: boolean): void => {
-            setAnswers((current) => {
-              const values = current[question.id] ?? [];
-              const custom = values.filter((value) => !optionIds.has(value));
-              if (!question.allowMultiple) return { ...current, [question.id]: [optionId] };
-              const selectedIds = values.filter((value) => optionIds.has(value) && value !== optionId);
-              return {
-                ...current,
-                [question.id]: checked ? [...selectedIds, optionId, ...custom] : [...selectedIds, ...custom],
-              };
-            });
-          };
-          const enterCustomAnswer = (value: string): void => {
-            setAnswers((current) => {
-              const selectedIds = (current[question.id] ?? []).filter((answer) => optionIds.has(answer));
-              return {
-                ...current,
-                [question.id]: [
-                  ...(question.allowMultiple ? selectedIds : []),
-                  ...(value ? [value] : []),
-                ],
-              };
-            });
-          };
           return (
             <fieldset className="agent-input-question" key={question.id} disabled={busy}>
               <legend>{question.header.trim() && <span className="agent-input-question-header">{question.header}</span>}{question.question}</legend>
@@ -165,7 +56,7 @@ export function InputRequestCard({ request, onRespond }: InputRequestCardProps):
                         name={`${request.id}-${question.id}`}
                         value={option.id}
                         checked={selected.includes(option.id)}
-                        onChange={(event) => selectOption(option.id, event.target.checked)}
+                        onChange={(event) => selectOption(question, option.id, event.target.checked)}
                       />
                       <span><strong>{option.label}</strong>{option.description && <small>{option.description}</small>}</span>
                     </label>
@@ -179,11 +70,11 @@ export function InputRequestCard({ request, onRespond }: InputRequestCardProps):
                   autoComplete="off"
                   autoCapitalize={question.isSecret ? "none" : undefined}
                   spellCheck={question.isSecret ? false : undefined}
-                  value={otherValue}
+                  value={questionCustomAnswer(answers, question)}
                   maxLength={4_000}
                   placeholder={question.isOther && question.options.length > 0 ? "Or enter another answer" : "Your answer"}
                   aria-label={question.question}
-                  onChange={(event) => enterCustomAnswer(event.target.value)}
+                  onChange={(event) => enterCustomAnswer(question, event.target.value)}
                 />
               )}
             </fieldset>
@@ -198,8 +89,8 @@ export function InputRequestCard({ request, onRespond }: InputRequestCardProps):
               type="button"
               className="agent-input-page-arrow"
               aria-label="Previous question"
-              disabled={busy || activeQuestionIndex === 0}
-              onClick={() => setActiveQuestionIndex(activeQuestionIndex - 1)}
+              disabled={busy || activeIndex === 0}
+              onClick={() => setActiveIndex(activeIndex - 1)}
             >
               <ChevronLeft size={16} aria-hidden="true" />
             </button>
@@ -208,10 +99,10 @@ export function InputRequestCard({ request, onRespond }: InputRequestCardProps):
                 <button
                   type="button"
                   aria-label={`Go to question ${questionIndex + 1}`}
-                  aria-current={questionIndex === activeQuestionIndex}
+                  aria-current={questionIndex === activeIndex}
                   data-answered={hasAnswer(question.id)}
                   disabled={busy}
-                  onClick={() => setActiveQuestionIndex(questionIndex)}
+                  onClick={() => setActiveIndex(questionIndex)}
                   key={question.id}
                 />
               ))}
@@ -221,10 +112,10 @@ export function InputRequestCard({ request, onRespond }: InputRequestCardProps):
             <button
               type="button"
               className="primary-button"
-              disabled={busy || (lastQuestion ? !complete : !activeQuestionComplete)}
-              onClick={() => lastQuestion ? void submit() : setActiveQuestionIndex(activeQuestionIndex + 1)}
+              disabled={busy || (isLast ? !complete : !activeQuestionComplete)}
+              onClick={() => isLast ? submit() : setActiveIndex(activeIndex + 1)}
             >
-              {lastQuestion ? "Continue" : "Next"}
+              {isLast ? "Continue" : "Next"}
             </button>
           </div>
         </div>

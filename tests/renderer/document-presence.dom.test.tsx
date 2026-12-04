@@ -83,20 +83,20 @@ describe("document presence", () => {
       .mockImplementation(() => visibility);
     const view = render(<LiveElapsed startedAt={startedAt} />);
 
-    expect(view.getByText("0.0s")).toBeInTheDocument();
+    expect(view.getByText("0s")).toBeInTheDocument();
     await act(async () => vi.advanceTimersByTime(999));
-    expect(view.getByText("0.0s")).toBeInTheDocument();
+    expect(view.getByText("0s")).toBeInTheDocument();
     await act(async () => vi.advanceTimersByTime(1));
-    expect(view.getByText("1.0s")).toBeInTheDocument();
+    expect(view.getByText("1s")).toBeInTheDocument();
 
     visibility = "hidden";
     await act(async () => document.dispatchEvent(new Event("visibilitychange")));
     await act(async () => vi.advanceTimersByTime(2_000));
-    expect(view.getByText("1.0s")).toBeInTheDocument();
+    expect(view.getByText("1s")).toBeInTheDocument();
 
     visibility = "visible";
     await act(async () => document.dispatchEvent(new Event("visibilitychange")));
-    expect(view.getByText("3.0s")).toBeInTheDocument();
+    expect(view.getByText("3s")).toBeInTheDocument();
   });
 
   it("keeps visible elapsed timers live on blur and suspends them only while hidden", async () => {
@@ -106,23 +106,23 @@ describe("document presence", () => {
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     const view = render(<><LiveElapsed startedAt={startedAt} /><LiveElapsed startedAt={startedAt} /></>);
     await act(async () => vi.advanceTimersByTime(1_000));
-    expect(view.getAllByText("1.0s")).toHaveLength(2);
+    expect(view.getAllByText("1s")).toHaveLength(2);
     vi.mocked(document.hasFocus).mockReturnValue(false);
     await act(async () => window.dispatchEvent(new Event("blur")));
     expect(vi.getTimerCount()).toBe(2);
     await act(async () => vi.advanceTimersByTime(4_000));
-    expect(view.getAllByText("5.0s")).toHaveLength(2);
+    expect(view.getAllByText("5s")).toHaveLength(2);
     visibility.mockReturnValue("hidden");
     await act(async () => document.dispatchEvent(new Event("visibilitychange")));
     expect(vi.getTimerCount()).toBe(0);
     await act(async () => vi.advanceTimersByTime(4_000));
-    expect(view.getAllByText("5.0s")).toHaveLength(2);
+    expect(view.getAllByText("5s")).toHaveLength(2);
     vi.mocked(document.hasFocus).mockReturnValue(true);
     await act(async () => window.dispatchEvent(new Event("focus")));
     expect(vi.getTimerCount()).toBe(0);
     visibility.mockReturnValue("visible");
     await act(async () => document.dispatchEvent(new Event("visibilitychange")));
-    expect(view.getAllByText("9.0s")).toHaveLength(2);
+    expect(view.getAllByText("9s")).toHaveLength(2);
     expect(vi.getTimerCount()).toBe(2);
     await act(async () => window.dispatchEvent(new Event("focus")));
     expect(vi.getTimerCount()).toBe(2);
@@ -139,13 +139,13 @@ describe("document presence", () => {
       <LiveElapsed startedAt={startedAt} excludedMs={7_000} />,
     );
 
-    expect(view.getByText("3.0s")).toBeInTheDocument();
+    expect(view.getByText("3s")).toBeInTheDocument();
     await act(async () => vi.advanceTimersByTime(999));
-    expect(view.getByText("3.0s")).toBeInTheDocument();
+    expect(view.getByText("3s")).toBeInTheDocument();
     await act(async () => vi.advanceTimersByTime(1));
-    expect(view.getByText("4.0s")).toBeInTheDocument();
+    expect(view.getByText("4s")).toBeInTheDocument();
 
     view.rerender(<LiveElapsed startedAt={startedAt} excludedMs={9_000} />);
-    expect(view.getByText("2.0s")).toBeInTheDocument();
+    expect(view.getByText("2s")).toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { DEFAULT_PROVIDER_CANCEL_GRACE_MS } from "../../src/server/provider/run-cleanup-settlement";
+import { STOP_REPEAT_LATCH_MS } from "../../src/renderer/src/utils/composerPrimaryAction";
 import { executableProcessExists } from "../helpers/executable-process";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { closeElectronAfterTest } from "./support/electron-failure-evidence";
@@ -98,8 +99,10 @@ test("forces the stop at once when Stop is pressed again while stopping", {
     const { app, page, pid, exitedAt } = await startIgnoringKimiTurn("stop-escalates-double");
     const composer = page.getByRole("region", { name: "Message composer" });
     await composer.getByRole("button", { name: "Stop agent" }).click();
-    const stopping = page.locator('[data-active-work-state="cancelling"]').locator(".turn-stop-action");
-    await expect(stopping).toHaveText("Stopping");
+    await expect(page.locator('[data-active-work-state="cancelling"]')).toBeVisible();
+    const stopping = composer.getByRole("button", { name: "Stopping agent" });
+    await expect(stopping).toBeEnabled();
+    await page.waitForTimeout(STOP_REPEAT_LATCH_MS + 100);
     await stopping.click();
     const cancelledAt = await cancelRequestedAt(app, pid);
     const exitMs = (await exitedAt) - cancelledAt;

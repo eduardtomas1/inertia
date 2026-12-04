@@ -21,6 +21,7 @@ import { ProjectWorktrees } from "./settings/sections/ProjectWorktrees";
 import { folderName } from "./WorktreeList";
 import { useSettingAction } from "./settings/useSettingAction";
 import { rememberProjectChoice, type SettingsSectionMemory } from "./settings/sectionMemory";
+import { setWorkingShelfEnabled, useWorkingShelfEnabled } from "./sidebar/sidebarPreferences";
 import "./ProjectSettings.css";
 
 const CliConversationImportDialog = lazy(async () => ({ default: (await import("./CliConversationImportDialog")).CliConversationImportDialog }));
@@ -254,6 +255,7 @@ export function ProjectSettings(props: Props): React.JSX.Element {
   }, [memory, selectedId, target]);
   const [chooserOpen, setChooserOpen] = useState(false);
   const chooser = useRef<HTMLButtonElement>(null);
+  const workingShelf = useWorkingShelfEnabled();
   const selected = props.projects.find(({ id }) => id === selectedId);
   return <div className="project-settings">
     <SettingRow id="project-chooser" title="Project" className="project-chooser-row"
@@ -273,6 +275,9 @@ export function ProjectSettings(props: Props): React.JSX.Element {
         onChange={(projectGrouping) => props.onUpdateSettings({ projectGrouping })} />
       <SettingSwitch id="compact-sidebar" title="Compact sidebar" checked={props.settings.compactSidebar} disabled={props.disabled}
         onChange={(compactSidebar) => props.onUpdateSettings({ compactSidebar })} />
+      <SettingSwitch id="working-shelf" title="Working section" checked={workingShelf}
+        description="Running chats leave the list and wait in a Working section at the bottom of the sidebar until they need you or finish."
+        onChange={setWorkingShelfEnabled} />
     </SettingsGroup>
       : <ProjectEditor key={selected.id} {...props} project={selected} onRemoved={() => setSelectedId(null)} />}
   </div>;

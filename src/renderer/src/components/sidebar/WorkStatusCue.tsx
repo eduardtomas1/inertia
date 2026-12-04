@@ -26,6 +26,8 @@ import {
 
 const NO_ACTIVITIES: readonly never[] = [];
 
+export type WorkUnreadMark = "done" | "unread";
+
 type SettledCueStatus = Exclude<SidebarThreadStatus, "idle" | "working">;
 
 const SETTLED_CUE_ICONS: Record<SettledCueStatus, LucideIcon> = {
@@ -118,6 +120,7 @@ export function WorkStatusCue({
   updatedAt,
   workingSince,
   latestTurn = null,
+  unreadMark = null,
 }: {
   conversationId: string;
   status: SidebarThreadStatus;
@@ -126,6 +129,7 @@ export function WorkStatusCue({
   /** Start of the running workspace run, when the snapshot knows it. */
   workingSince: string | null;
   latestTurn?: Pick<ConversationLatestTurnSummary, "id" | "status" | "runState"> | null;
+  unreadMark?: WorkUnreadMark | null;
 }): React.JSX.Element {
   const indicator = useWorkingIndicator();
   const livePhase = useLiveAgentPhase(
@@ -133,10 +137,20 @@ export function WorkStatusCue({
     usesOrbs(indicator) && status === "working" ? latestTurn?.id : null,
   );
   const arrived = useStatusArrival(conversationId, status);
+  const showsTime = (status === "idle" && unreadMark !== "unread") || (status === "completed" && !unreadMark);
   useCoarseClock(status === "working" && workingSince !== null);
-  useIdleClock(status === "idle");
+  useIdleClock(showsTime);
 
-  if (status === "idle") {
+  if (status === "idle" && unreadMark === "unread") {
+    return (
+      <span className="activity-thread-status-label" data-work-unread="">
+        <span data-work-status="unread"><span className="work-status-dot" /></span>
+        Unread
+      </span>
+    );
+  }
+
+  if (showsTime) {
     return (
       <time dateTime={updatedAt} title={formatRelativeTime(updatedAt)}>
         {formatWorkAge(updatedAt)}
@@ -177,13 +191,13 @@ export function WorkStatusCue({
     );
   }
 
-  const Icon = SETTLED_CUE_ICONS[status];
+  const Icon = SETTLED_CUE_ICONS[status as SettledCueStatus];
   return (
-    <span className="activity-thread-status-label">
+    <span className="activity-thread-status-label" data-work-unread={unreadMark ? "" : undefined}>
       <span data-work-status={status} data-work-arrival={arrived ? "" : undefined}>
         <Icon size={14} />
       </span>
-      {label}
+      {status === "completed" && unreadMark === "unread" ? "Unread" : label}
     </span>
   );
 }

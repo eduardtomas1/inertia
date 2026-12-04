@@ -12,9 +12,9 @@ const execFileAsync = promisify(execFile);
 
 export const VISUAL_FIXED_NOW = Date.parse("2026-10-03T10:30:00.000Z");
 
-const SECOND = 1_000;
-const MINUTE = 60 * SECOND;
-const HOUR = 60 * MINUTE;
+export const SECOND = 1_000;
+export const MINUTE = 60 * SECOND;
+export const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export const VISUAL_TITLES = {
@@ -45,7 +45,7 @@ export interface VisualSeed {
   inputRequest: AgentInputRequest;
 }
 
-function at(offset: number): string {
+export function at(offset: number): string {
   return new Date(VISUAL_FIXED_NOW - offset).toISOString();
 }
 
@@ -198,7 +198,7 @@ interface TurnSeed {
   sessionRecovery?: { restoredMessageCount: number; omittedMessageCount: number };
 }
 
-function beginTurn(store: RuntimeStore, seed: TurnSeed) {
+export function beginTurn(store: RuntimeStore, seed: TurnSeed) {
   const providerId = seed.providerId ?? "codex";
   const modelSelection = selection(providerId, seed.modelId ?? "gpt-5.3-codex");
   store.updateConversation(seed.conversationId, { providerId, modelSelection });
@@ -226,7 +226,7 @@ function beginTurn(store: RuntimeStore, seed: TurnSeed) {
   return { turn, startedAt: seed.requestedAt - 2 * SECOND };
 }
 
-function settleTurn(
+export function settleTurn(
   store: RuntimeStore,
   conversationId: string,
   begun: ReturnType<typeof beginTurn>,
@@ -272,7 +272,7 @@ function settleTurn(
   return message;
 }
 
-function activity(
+export function activity(
   store: RuntimeStore,
   conversationId: string,
   turn: { id: string; runId: string },

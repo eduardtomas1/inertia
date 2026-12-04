@@ -1,0 +1,141 @@
+.panel-toolbar.changes-toolbar {
+  min-height: 40px;
+  gap: 8px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--line-soft);
+  container-type: inline-size;
+  container-name: changes-toolbar;
+}
+
+.changes-toolbar-leading,
+.changes-toolbar-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.changes-toolbar-leading {
+  flex: 1 1 auto;
+}
+
+.changes-toolbar-actions {
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.changes-toolbar-count {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.changes-toolbar .panel-stats {
+  flex: 0 0 auto;
+}
+
+.changes-review-anchor {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.changes-review-chip {
+  display: inline-flex;
+  min-height: var(--control-height-small);
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  background: transparent;
+  font: 500 var(--text-xs)/var(--leading-chrome) var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.changes-review-chip strong {
+  color: var(--text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.changes-review-chip:is(:hover, [aria-expanded="true"]) {
+  color: var(--text);
+  background: var(--fill);
+}
+
+.changes-review-filter-label {
+  padding-left: 4px;
+  border-left: 1px solid var(--line-soft);
+  color: var(--text);
+}
+
+.header-popover.changes-review-menu {
+  right: auto;
+  left: 0;
+  width: 220px;
+}
+
+.changes-review-menu [role="group"] {
+  display: grid;
+}
+
+.changes-review-menu button > span:first-of-type {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+.changes-review-menu-count {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.changes-review-menu-check {
+  color: var(--text-muted);
+  visibility: hidden;
+}
+
+.changes-review-menu [aria-checked="true"] > .changes-review-menu-check {
+  visibility: visible;
+}
+
+.changes-toolbar-summarize {
+  gap: 6px;
+}
+
+@container changes-toolbar (max-width: 420px) {
+  .changes-toolbar-summarize-label {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .changes-toolbar-count {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .changes-review-chip {
+    border-color: ButtonText;
+  }
+
+  .changes-review-chip:is(:hover, [aria-expanded="true"]) {
+    outline: 1px solid Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .changes-review-chip {
+    transition: none;
+  }
+}

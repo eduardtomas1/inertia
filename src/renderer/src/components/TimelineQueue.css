@@ -1,0 +1,113 @@
+.timeline-queue-slot {
+  width: 100%;
+  min-width: 0;
+  max-width: var(--chat-lane);
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.timeline-queue-slot:empty {
+  display: none;
+}
+
+.timeline-queue-slot > .composer-queue {
+  display: grid;
+  justify-items: end;
+  gap: var(--turn-step-tight);
+  margin: 0 0 var(--response-turn-gap);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.timeline-queue-slot .composer-queue [role="list"] {
+  display: grid;
+  width: 100%;
+  justify-items: end;
+  gap: var(--turn-step-tight);
+}
+
+.timeline-queue-slot .composer-queue-scroll {
+  max-height: none;
+  overflow: visible;
+}
+
+.timeline-queue-slot .composer-queue-item {
+  display: flex;
+  max-width: min(80%, 640px);
+  min-height: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 8px;
+  padding: 8px 6px 4px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  color: var(--text-muted);
+  background: transparent;
+  box-sizing: border-box;
+}
+
+.timeline-queue-slot .composer-queue-item + .composer-queue-item {
+  border-top: 1px dashed var(--line-strong);
+}
+
+.timeline-queue-slot .composer-queue-item.is-editing {
+  border-color: var(--focus-ring);
+  background: transparent;
+}
+
+.timeline-queue-slot .composer-queue-item > svg:first-child {
+  display: none;
+}
+
+.timeline-queue-slot .composer-queue-copy {
+  display: -webkit-box;
+  min-width: 0;
+  flex: 1 1 100%;
+  padding-inline-end: 8px;
+  color: var(--text);
+  font-size: var(--response-font-size);
+  line-height: var(--leading-prose);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.timeline-queue-slot .composer-queue-item :is(.composer-queue-send, .composer-queue-remove) {
+  opacity: 0;
+  transition: opacity 200ms var(--ease-fade);
+}
+
+.timeline-queue-slot .composer-queue-item:is(:hover, :focus-within, .is-editing, :first-child) :is(.composer-queue-send, .composer-queue-remove) {
+  opacity: 1;
+}
+
+.timeline-queue-slot .composer-queue-held,
+.timeline-queue-slot .composer-queue-toggle,
+.timeline-queue-slot .composer-queue-notice,
+.timeline-queue-slot .composer-queue-alert {
+  justify-self: end;
+  border: 0;
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-queue-slot .composer-queue-item :is(.composer-queue-send, .composer-queue-remove) {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .timeline-queue-slot .composer-queue-item {
+    border-color: CanvasText;
+  }
+
+  .timeline-queue-slot .composer-queue-item :is(.composer-queue-send, .composer-queue-remove) {
+    opacity: 1;
+  }
+}

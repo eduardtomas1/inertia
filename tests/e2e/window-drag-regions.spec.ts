@@ -298,7 +298,7 @@ test("leaves the top of an open popup's backdrop to dismiss it instead of draggi
 });
 
 test("keeps a view title selectable while the rest of its header drags", async () => {
-  await page.locator(".sidebar .sidebar-tasks-action").click();
+  await page.locator(".sidebar .sidebar-destination-tasks").click();
   await expect(page.getByRole("main", { name: "Tasks" })).toBeVisible();
   await expect(page.locator(".header-title-wrap h1 > .header-title-text")).toBeVisible();
   const title = await page.locator(".header-title-wrap h1").evaluate((element) => {

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TerminalPanel } from "../../src/renderer/src/components/TerminalPanel";
 import type { ClientCommand, ServerEvent } from "../../src/shared/contracts";
+import { readSourceText } from "../helpers/source-text";
 
 vi.mock("@xterm/addon-fit", () => ({
   FitAddon: class { fit(): void {} },
@@ -96,6 +97,66 @@ describe("TerminalPanel retained ownership", () => {
     expect(sendCommand).toHaveBeenCalledWith(expect.objectContaining({
       type: "terminal.close", payload: expect.objectContaining({ terminalId: firstTerminalId }),
     }));
+  });
+
+  it("marks a lone unsplit terminal as single so the dock floats its actions, and two terminals or a split as tabs", async () => {
+    window.sessionStorage.setItem(
+      `inertia:terminal-sessions:v1:${projectId}:${firstConversationId}`,
+      JSON.stringify([firstTerminalId]),
+    );
+    const sendCommand = vi.fn(async (command: ClientCommand): Promise<ServerEvent> =>
+      command.type === "terminal.attach"
+        ? { type: "terminal.created", requestId: command.requestId, terminalId: command.payload.terminalId }
+        : command.type === "terminal.create"
+          ? { type: "terminal.created", requestId: command.requestId, terminalId: "44444444-4444-4444-8444-444444444447" }
+          : { type: "request.ok", requestId: command.requestId });
+    render(<TerminalPanel projectId={projectId} conversationId={firstConversationId}
+      projectName="Inertia" status="online" fontSize={13} theme="dark" visible
+      sendCommand={sendCommand} subscribe={() => () => undefined} onClose={() => undefined} />);
+    await waitFor(() => expect(document.querySelectorAll('[data-terminal-state="ready"]')).toHaveLength(1));
+    const host = document.querySelector<HTMLElement>(".terminal-tabs-panel")!;
+    expect(host).toHaveAttribute("data-terminal-layout", "single");
+    expect(screen.getByRole("button", { name: "New terminal" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide terminal" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fit terminal" }).closest(".terminal-tabbar")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "New terminal" }));
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(2));
+    expect(host).toHaveAttribute("data-terminal-layout", "tabs");
+    fireEvent.click(screen.getByRole("button", { name: `Close ${screen.getAllByRole("tab")[1]!.textContent}` }));
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(1));
+    expect(host).toHaveAttribute("data-terminal-layout", "single");
+    fireEvent.click(screen.getByRole("button", { name: "Split terminals" }));
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(2));
+    expect(host).toHaveAttribute("data-terminal-layout", "tabs");
+  });
+
+  it("keeps a lone terminal's tab in the accessibility tree while the dock hides it visually", async () => {
+    window.sessionStorage.setItem(
+      `inertia:terminal-sessions:v1:${projectId}:${firstConversationId}`,
+      JSON.stringify([firstTerminalId]),
+    );
+    const style = document.createElement("style");
+    style.textContent = readSourceText("src/renderer/src/components/terminal-dock.css");
+    document.head.append(style);
+    try {
+      const sendCommand = vi.fn(async (command: ClientCommand): Promise<ServerEvent> =>
+        command.type === "terminal.attach"
+          ? { type: "terminal.created", requestId: command.requestId, terminalId: command.payload.terminalId }
+          : { type: "request.ok", requestId: command.requestId });
+      render(<div className="terminal-dock"><TerminalPanel projectId={projectId} conversationId={firstConversationId}
+        projectName="Inertia" status="online" fontSize={13} theme="dark" visible
+        sendCommand={sendCommand} subscribe={() => () => undefined} onClose={() => undefined} /></div>);
+      await waitFor(() => expect(document.querySelectorAll('[data-terminal-state="ready"]')).toHaveLength(1));
+      expect(document.querySelector(".terminal-tabs-panel")).toHaveAttribute("data-terminal-layout", "single");
+      const tablist = screen.getByRole("tablist", { name: "Terminals" });
+      const tab = screen.getByRole("tab", { name: "Terminal 1" });
+      expect(tablist).toContainElement(tab);
+      expect(getComputedStyle(tab).display).not.toBe("none");
+      expect(getComputedStyle(tab).position).toBe("absolute");
+      expect(tab).toHaveAccessibleDescription("Terminal 1 · Inertia");
+    } finally {
+      style.remove();
+    }
   });
 
   it("scrolls the session strip with the wheel and fades the edge that hides sessions", async () => {

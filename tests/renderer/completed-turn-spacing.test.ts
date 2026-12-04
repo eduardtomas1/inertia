@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(
-  new URL("../../src/renderer/src/styles.css", import.meta.url),
-  "utf8",
-).replace(/\r\n/gu, "\n");
+const css = [
+  "../../src/renderer/src/styles.css",
+  "../../src/renderer/src/components/response-timeline/TurnLane.css",
+  "../../src/renderer/src/components/response-timeline/TurnFooter.css",
+  "../../src/renderer/src/components/response-timeline/ChangedFilesCard.css",
+].map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n").replace(/\r\n/gu, "\n");
 
 function cssBlock(marker: string): string {
   const markerIndex = css.indexOf(marker);
@@ -25,11 +27,11 @@ function cssBlock(marker: string): string {
 describe("completed-turn spacing", () => {
   it("does not shrink active work or interactive disclosure targets", () => {
     expect(cssBlock("\n.agent-run-flow {"))
-      .toContain("margin-bottom: var(--response-block-gap)");
+      .toContain("margin-bottom: var(--turn-step)");
     expect(cssBlock(".turn-working-state {")).toContain("min-height: var(--ledger-row)");
-    expect(cssBlock(".turn-changed-files > summary {"))
-      .toContain("min-height: var(--ledger-row)");
-    expect(cssBlock(".turn-meta-primary {")).toContain("min-height: 28px");
+    expect(cssBlock(".turn-changed-files-disclosure {"))
+      .toContain("min-height: max(26px, var(--ledger-row))");
+    expect(cssBlock("\n.turn-meta-primary {")).toContain("min-height: 28px");
     expect(css).toContain(".turn-action,\n.response-details > summary {\n  min-height: var(--ui-control-height);");
   });
 

@@ -79,6 +79,7 @@
 }
 
 .activity-thread {
+  --thread-actions-width: 96px;
   position: relative;
   display: flex;
   min-width: 0;
@@ -137,26 +138,21 @@
   min-width: 0;
   flex: 1 1 auto;
   overflow: hidden;
-  font-weight: 400;
+  color: var(--text);
+  font-weight: 500;
   white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-fade);
   -webkit-mask-image: linear-gradient(to right, black calc(100% - 20px), transparent);
   mask-image: linear-gradient(to right, black calc(100% - 20px), transparent);
 }
 
-.activity-thread.is-active .activity-thread-title,
-.activity-thread.is-unread .activity-thread-title {
-  font-weight: 500;
-}
-
-:root[data-theme="dark"] :is(.activity-thread.is-active, .activity-thread.is-unread) .activity-thread-title {
+.activity-thread.is-receded .activity-thread-title {
+  color: color-mix(in srgb, var(--text) 75%, transparent);
   font-weight: 400;
 }
 
-.thread-unread-mark {
-  flex: 0 0 auto;
-  color: var(--status-completed);
-  font-size: var(--text-xs);
-  font-weight: 500;
+.activity-thread.is-receded:is(:hover, :focus-within, .has-open-menu) .activity-thread-title {
+  color: var(--text);
 }
 
 .activity-thread-topline > :is(.conversation-pin, .conversation-detached-mark, .conversation-split-mark),
@@ -165,6 +161,10 @@
   flex: 0 0 auto;
   align-items: center;
   color: var(--text-muted);
+}
+
+.activity-thread-projectline > .activity-thread-provider {
+  color: var(--text-faint);
 }
 
 .activity-thread-projectline > svg,
@@ -248,17 +248,22 @@
 .activity-thread.status-input .activity-thread-status-label { color: var(--status-input); }
 .activity-thread.status-failed .activity-thread-status-label { color: var(--status-failed); }
 .activity-thread.status-limited .activity-thread-status-label { color: var(--warning); }
-.activity-thread.status-completed .activity-thread-status-label {
-  color: var(--text-faint);
-  font-weight: 400;
-}
-
-.activity-thread.is-active.status-completed .activity-thread-status-label {
-  color: var(--text-muted);
-}
-
-.activity-thread.status-completed .activity-thread-status-label > [data-work-status] {
+.activity-thread.status-completed .activity-thread-status-label,
+.activity-thread-status-label[data-work-unread] {
   color: var(--status-completed);
+}
+
+.activity-thread.is-receded.status-failed .activity-thread-status-label {
+  color: color-mix(in srgb, var(--status-failed) 72%, var(--text-muted));
+}
+
+.work-status-dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  margin: 4px;
+  border-radius: 50%;
+  background: currentcolor;
 }
 
 .work-status-separator {
@@ -274,10 +279,16 @@
   position: absolute;
   z-index: 2;
   top: 28px;
-  right: 4px;
+  right: 6px;
   display: flex;
+  height: 24px;
+  align-items: center;
   gap: 2px;
   visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--dur-fast) var(--ease-fade),
+    visibility 0s linear var(--dur-fast);
 }
 
 .thread-inline-actions .icon-button {
@@ -285,18 +296,50 @@
   height: 24px;
 }
 
+.thread-inline-settle {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  background: transparent;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-fade),
+    color var(--dur-fast) var(--ease-fade);
+}
+
+.thread-inline-settle:hover,
+.thread-inline-settle:focus-visible {
+  color: var(--text);
+  background: var(--fill);
+}
+
 .activity-thread:hover .thread-inline-actions,
 .activity-thread:focus-within .thread-inline-actions,
 .activity-thread.has-open-menu .thread-inline-actions {
   visibility: visible;
+  opacity: 1;
+  transition:
+    opacity var(--dur-fast) var(--ease-fade),
+    visibility 0s linear 0s;
+}
+
+.activity-thread-trailing {
+  transition: opacity var(--dur-fast) var(--ease-fade);
 }
 
 .activity-thread.has-thread-inline-actions:is(:hover, :focus-within, .has-open-menu) .activity-thread-trailing {
-  display: none;
+  opacity: 0;
 }
 
 .activity-thread.has-thread-inline-actions:is(:hover, :focus-within, .has-open-menu) .activity-thread-projectline {
-  padding-right: 48px;
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
+  mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
 }
 
 .activity-show-more {
@@ -353,20 +396,22 @@
 }
 
 .sidebar.is-compact .thread-inline-actions {
-  top: 23px;
+  top: 24px;
 }
 
 @media (hover: none) {
   .thread-inline-actions {
     visibility: visible;
+    opacity: 1;
   }
 
   .activity-thread.has-thread-inline-actions .activity-thread-trailing {
-    display: none;
+    opacity: 0;
   }
 
   .activity-thread.has-thread-inline-actions .activity-thread-projectline {
-    padding-right: 48px;
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
+    mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
   }
 }
 
@@ -432,6 +477,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .activity-thread,
+  .activity-thread-title,
+  .activity-thread-trailing,
+  .thread-inline-actions,
   .work-thread-section-toggle {
     transition: none;
   }
@@ -475,8 +523,16 @@
   .activity-thread.is-active .activity-thread-provider,
   .activity-thread.is-active .activity-thread-projectline,
   .activity-thread.is-active .activity-thread-branch-meta,
-  .activity-thread.is-active .thread-unread-mark {
+  .activity-thread.is-active .activity-thread-title {
     color: HighlightText;
+  }
+
+  .activity-thread.is-receded .activity-thread-title {
+    color: CanvasText;
+  }
+
+  .thread-inline-settle {
+    border: 1px solid ButtonText;
   }
 
   .activity-thread-select:focus-visible,

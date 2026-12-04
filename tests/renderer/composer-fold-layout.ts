@@ -4,9 +4,6 @@ import { vi } from "vitest";
 import type { ComposerFoldKey } from "../../src/renderer/src/components/composer/useComposerChipFolding";
 
 export const SIMULATED_CHIP_WIDTHS: Readonly<Record<ComposerFoldKey, number>> = {
-  branch: 90,
-  mode: 80,
-  access: 120,
   speed: 100,
   reasoning: 110,
 };

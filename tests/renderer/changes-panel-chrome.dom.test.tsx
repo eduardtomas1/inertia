@@ -90,8 +90,11 @@ describe("changes panel chrome", () => {
     const toolbar = document.querySelector(".changes-panel > .panel-toolbar")!;
     expect(within(toolbar as HTMLElement).getByRole("heading", { name: "Changes" })).toHaveClass("visually-hidden");
     expect(toolbar.querySelector(".panel-heading > svg")).toBeNull();
-    expect(document.querySelector(".diff-review-toolbar progress")).toBeNull();
-    expect(document.querySelector(".diff-review-toolbar")).toHaveTextContent("0/1 hunks reviewed");
+    expect(document.querySelector("progress")).toBeNull();
+    expect(document.querySelector(".diff-review-toolbar")).toBeNull();
+    expect(within(toolbar as HTMLElement).getByRole("button", { name: "0 of 1 hunks reviewed" })).toHaveTextContent("0/1 reviewed");
+    expect(toolbar.querySelector(".changes-toolbar-count")).toHaveTextContent(/^\d+ files?$/u);
+    expect(toolbar.querySelectorAll(":scope > *")).toHaveLength(2);
   });
 
   it("keeps hints in tooltips instead of native titles on the Git row and file rows", async () => {
@@ -121,6 +124,56 @@ describe("changes panel chrome", () => {
     const boundary = await screen.findByRole("button", { name: "Nested repo" });
     expect(boundary).not.toHaveAttribute("title");
     expect(boundary).toHaveAccessibleDescription(/Agent summaries and revisions remain available only for the project-root repository/u);
+  });
+});
+
+describe("single toolbar and adaptive layout", () => {
+  it("folds the single repository row to its branch and actions, and keeps the full row for several repositories", async () => {
+    await renderPanel(snapshotWith("."));
+    await screen.findByRole("button", { name: "+ after" });
+    const scope = screen.getByLabelText("Git repository scope");
+    expect(scope).toHaveAttribute("data-single-repository", "true");
+    expect(scope.querySelector(".workspace-repository-scope-status")).toBeNull();
+    expect(scope.querySelector(".workspace-repository-scope-stats")).toBeNull();
+    expect(scope.querySelector(".workspace-repository-scope-leading > svg")).toBeNull();
+    expect(within(scope).getByText("Inertia")).toHaveClass("visually-hidden");
+    expect(scope.querySelector(".workspace-repository-scope-branch")).toHaveTextContent("main");
+    expect(screen.getByLabelText("Actions for Inertia")).toBeInTheDocument();
+  });
+
+  it("keeps the repository status and totals when the scope switches between several repositories", async () => {
+    await renderPanel(snapshotWith(".", "modules/alpha"));
+    await screen.findByRole("button", { name: "+ after" });
+    const scope = screen.getByLabelText("Git repository scope");
+    expect(scope).not.toHaveAttribute("data-single-repository");
+    expect(scope.querySelector(".workspace-repository-scope-status")).toHaveTextContent("1 file");
+    expect(document.querySelector(".changes-toolbar-count")).toHaveTextContent("2 files in 2 repositories");
+  });
+
+  it("expands the selected repository file inline below 640 pixels and collapses it from a separate toggle", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({
+      x: 0, y: 0, width: 520, height: 600, top: 0, left: 0, right: 520, bottom: 600, toJSON: () => ({}),
+    }));
+    await renderPanel(snapshotWith("."));
+    const list = await screen.findByRole("navigation", { name: "Git repositories and changed files" });
+    expect(list).toHaveClass("is-accordion");
+    const row = list.querySelector<HTMLElement>(".workspace-repository-file")!;
+    expect(row).not.toHaveAttribute("aria-expanded");
+    const toggle = await within(list).findByRole("button", { name: /^Collapse /u, expanded: true });
+    const body = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(body).toHaveClass("changes-diff");
+    expect(list).not.toContainElement(body);
+    expect(await within(body).findByRole("button", { name: "+ after" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /^Diff layout/u })).toBeNull();
+    fireEvent.click(row);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(body).toHaveAttribute("hidden");
+    fireEvent.click(row);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(body).not.toHaveAttribute("hidden");
+    vi.restoreAllMocks();
   });
 });
 

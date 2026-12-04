@@ -536,7 +536,7 @@ test("opens a settled chat directly and does not redirect when Work filters hide
   await expect(page.getByText("Start with a clear chat.")).toHaveCount(0);
 
   const sidebar = page.getByRole("complementary", { name: "Project navigation", exact: true });
-  await expect(sidebar.getByRole("list", { name: "Work" })).toBeVisible();
+  await expect(sidebar.getByRole("list", { name: "Work", exact: true })).toBeVisible();
 
   const restored = new Database(databasePath);
   restored.prepare(`
@@ -628,17 +628,11 @@ test("keeps every ordinary New chat entry point isolated from the viewed chat", 
     workspaceDirectory,
   );
   await ensureWorkspaceTools(page);
-  const foldingComposer = page.locator(".composer");
-  await foldingComposer.evaluate((element) => {
-    element.style.maxWidth = "340px";
-  });
-  await expect(page.locator('[data-composer-fold="branch"]')).toHaveAttribute("data-folded", "true");
-  const markedMore = page.getByRole("button", { name: "More composer options, Checkout context differs", exact: true });
-  await expect(markedMore).toBeVisible();
-  await expect(markedMore).toHaveAttribute("data-attention", "true");
-  await foldingComposer.evaluate((element) => {
-    element.style.removeProperty("max-width");
-  });
+  const narrowContextTrigger = page.getByRole("group", { name: "Run context" })
+    .getByRole("button", { name: /^Checkout context differs/u });
+  await expect(narrowContextTrigger).toBeVisible();
+  await expect(narrowContextTrigger).toHaveAttribute("data-attention", "true");
+  await expect(page.getByRole("button", { name: /^More composer options, /u })).toHaveCount(0);
   await closeWorkspaceTools(page);
   const contextTrigger = page.getByRole("button", { name: /^Checkout context differs/u });
   await expect(contextTrigger).toBeVisible();
@@ -680,7 +674,7 @@ test("keeps every ordinary New chat entry point isolated from the viewed chat", 
   await page.screenshot({ path: testInfo.outputPath("project-quick-chat.png") });
   await projectQuickChat.click();
   await expectIsolatedConversation(count);
-  await expect(sidebar.getByRole("list", { name: "Work" })).toBeVisible();
+  await expect(sidebar.getByRole("list", { name: "Work", exact: true })).toBeVisible();
   await expect(sidebar.getByRole("menu", { name: "Project actions for Inertia" })).toHaveCount(0);
 
   count = await seedViewedConversationContext(

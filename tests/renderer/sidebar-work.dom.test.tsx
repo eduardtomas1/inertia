@@ -1,26 +1,31 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Profiler } from "react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 
-import { Sidebar } from "../../src/renderer/src/components/Sidebar";
-import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
 import { sidebarTasksLabel, tasksNeedingYou } from "../../src/renderer/src/components/sidebar/sidebarTaskCount";
-import { useProjectScope } from "../../src/renderer/src/hooks/useProjectScope";
+import { setWorkingShelfEnabled, WORKING_SHELF_STORAGE_KEY } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import { currentChatDrag } from "../../src/renderer/src/utils/chatDrag";
 import type {
-  AppSnapshot,
   ConversationShell,
   Project,
   WorkspaceRun,
 } from "../../src/shared/contracts";
-import { defaultSettings } from "../../src/shared/contracts";
 import type { Todo } from "../../src/shared/todos";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
+import { defaultProjectPreferences } from "../../src/shared/project-preferences";
 import { INTERFACE_LOCALE } from "../../src/renderer/src/lib/locale";
 import { WATCHED_ID, WATCHER_ID, link } from "./watcher-fixtures";
 import { resetWatcherDockStore, watcherDockStorageKey } from "../../src/renderer/src/hooks/useWatcherDock";
 import { applyConversationShellEvent } from "../../src/renderer/src/utils/runtimeSnapshotProjection";
+import {
+  conversation,
+  dismissedRun,
+  project,
+  renderSidebar,
+  runningRun,
+  SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
+  snapshot,
+} from "./sidebar-work-fixtures";
 
 const workRenders = vi.hoisted(() => ({ statusCue: 0 }));
 vi.mock("../../src/renderer/src/components/sidebar/WorkStatusCue", async (importOriginal) => {
@@ -34,198 +39,13 @@ vi.mock("../../src/renderer/src/components/sidebar/WorkStatusCue", async (import
   };
 });
 
-const SIDEBAR_WORK_SECTIONS_STORAGE_KEY = "inertia:sidebar:work-sections:v1";
 beforeAll(async () => { await loadThreadActions(); });
-
-const project: Project = {
-  id: "project-studio",
-  name: "Studio",
-  path: "/workspace/acme-monorepo/apps/studio",
-  normalizedPath: "/workspace/acme-monorepo/apps/studio",
-  repositoryIdentity: "git:/workspace/acme-monorepo/.git",
-  repositoryRoot: "/workspace/acme-monorepo",
-  repositoryRelativePath: "apps/studio",
-  groupingMode: null,
-  gitRepositoryLimit: 128,
-  color: "#5661d8",
-  status: "working",
-  createdAt: new Date(2026, 7, 1, 9).toISOString(),
-  updatedAt: new Date(2026, 7, 11, 9).toISOString(),
-};
-
-function conversation(
-  id: string,
-  title: string,
-  updatedAt: Date,
-  overrides: Partial<ConversationShell> = {},
-): ConversationShell {
-  const providerId = overrides.providerId ?? "codex";
-  return {
-    id,
-    projectId: project.id,
-    title,
-    providerId,
-    modelSelection: providerNativeModelSelection({ providerId }),
-    continuationIdentity: null,
-    model: "",
-    reasoningEffort: "",
-    interactionMode: "build",
-    accessMode: "supervised",
-    status: "idle",
-    attentionKind: null,
-    branch: null,
-    worktreePath: null,
-    providerSessionId: null,
-    archivedAt: null,
-    settledAt: null,
-    completedAt: null,
-    lastViewedAt: updatedAt.toISOString(),
-    pinnedAt: null,
-    snoozedUntil: null,
-    createdAt: updatedAt.toISOString(),
-    updatedAt: updatedAt.toISOString(),
-    latestTurn: null,
-    pendingApproval: false,
-    pendingInput: false,
-    ...overrides,
-  };
-}
-
-function snapshot(
-  conversations: ConversationShell[],
-  runs: WorkspaceRun[] = [],
-  projects: Project[] = [project],
-): AppSnapshot {
-  return {
-    projects,
-    conversations,
-    runs,
-    providers: [],
-    settings: {
-      ...defaultSettings,
-      providerIdentityLabels: {
-        codex: "OpenAI",
-        claude: "Anthropic",
-      },
-    },
-    activeProjectId: project.id,
-    activeConversationId: conversations[0]?.id ?? null,
-  };
-}
-
-function dismissedRun(conversation: ConversationShell): WorkspaceRun {
-  return {
-    id: `run-${conversation.id}`,
-    kind: "agent",
-    projectId: conversation.projectId,
-    conversationId: conversation.id,
-    actionId: null,
-    label: conversation.title,
-    detail: null,
-    status: "failed",
-    attentionState: "dismissed",
-    canStop: false,
-    port: null,
-    startedAt: conversation.updatedAt,
-    finishedAt: new Date(Date.parse(conversation.updatedAt) + 60_000).toISOString(),
-  };
-}
-
-function ScopedSidebar({
-  collapsed = false,
-  ...props
-}: Omit<SidebarProps, "projectScopeId" | "onProjectScopeChange"> & { collapsed?: boolean }) {
-  const [projectScopeId, setProjectScopeId] = useProjectScope(props.snapshot);
-  return collapsed ? null : <Sidebar {...props} projectScopeId={projectScopeId} onProjectScopeChange={setProjectScopeId} />;
-}
-
-function renderSidebar(
-  conversations: ConversationShell[],
-  onSelectConversation = vi.fn(),
-  runs: WorkspaceRun[] = [],
-  options: {
-    projects?: Project[];
-    splitConversationId?: string | null;
-    detachedConversationIds?: ReadonlySet<string>;
-    dailyWorkOpen?: boolean;
-    view?: "workspace" | "settings" | "tasks" | "library" | "home";
-    onRender?: () => void;
-  } = {},
-) {
-  const onSnoozeConversation = vi.fn();
-  const onOpenDailyWork = vi.fn();
-  const onClose = vi.fn();
-  const onViewChange = vi.fn();
-  const sidebarProps = {
-    connectionStatus: "online" as const,
-    view: options.view ?? "workspace" as const,
-    open: true,
-    busy: false,
-    layoutWidth: 276,
-    onClose,
-    onViewChange,
-    onOpenHome: vi.fn(),
-    onImportProject: vi.fn(),
-    onSelectConversation,
-    splitConversationIds: new Set(options.splitConversationId ? [options.splitConversationId] : []),
-    detachedConversationIds: options.detachedConversationIds,
-    onOpenConversationInSplit: vi.fn(),
-    onCloseConversationSplit: vi.fn(),
-    onCreateConversation: vi.fn(),
-    onChooseNewChatProject: vi.fn(),
-    onOpenMultiSpawn: vi.fn(),
-    onOpenDailyWork,
-    dailyWorkOpen: options.dailyWorkOpen ?? false,
-    onRenameConversation: vi.fn(),
-    onPinConversation: vi.fn(),
-    onSnoozeConversation,
-    onArchiveConversation: vi.fn(),
-    onSettleConversation: vi.fn(),
-    onRestoreConversation: vi.fn(),
-    onDeleteConversation: vi.fn(),
-    onAcknowledgeRun: vi.fn(),
-    onDismissRun: vi.fn(),
-    onOpenProject: vi.fn(),
-    onRenameProject: vi.fn(),
-    onSetProjectGrouping: vi.fn(),
-    onSetProjectGitRepositoryLimit: vi.fn(),
-    onRemoveProject: vi.fn(),
-  };
-  const initialSnapshot = snapshot(conversations, runs, options.projects);
-  const onRender = options.onRender ?? (() => undefined);
-  const view = render(
-    <Profiler id="sidebar" onRender={onRender}>
-      <ScopedSidebar
-        snapshot={initialSnapshot}
-        {...sidebarProps}
-      />
-    </Profiler>,
-  );
-  return {
-    onCreateConversation: sidebarProps.onCreateConversation,
-    onRenameConversation: sidebarProps.onRenameConversation,
-    onRenameProject: sidebarProps.onRenameProject,
-    onChooseNewChatProject: sidebarProps.onChooseNewChatProject,
-    onSelectConversation,
-    onSnoozeConversation,
-    onOpenDailyWork,
-    onClose,
-    onViewChange,
-    rerenderSnapshot(nextSnapshot: AppSnapshot, collapsed = false) {
-      view.rerender(
-        <Profiler id="sidebar" onRender={onRender}>
-          <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} />
-        </Profiler>,
-      );
-    },
-    ...view,
-  };
-}
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.localStorage.removeItem(SIDEBAR_WORK_SECTIONS_STORAGE_KEY);
+  setWorkingShelfEnabled(true);
 });
 
 describe("compact Work sidebar", () => {
@@ -302,7 +122,7 @@ describe("compact Work sidebar", () => {
       .toHaveAttribute("aria-posinset", "81");
   });
 
-  it("keeps settled project-free chats out of project Done and paginates them independently", () => {
+  it("keeps settled project-free chats out of project Settled and paginates them independently", () => {
     const now = new Date();
     const scratch: Project = { ...project, id: "scratch", name: "No project", workspaceKind: "scratch" };
     const ordinary = conversation("ordinary", "Project task", now, { settledAt: now.toISOString() });
@@ -311,8 +131,8 @@ describe("compact Work sidebar", () => {
     }));
     renderSidebar([ordinary, ...free], undefined, [], { projects: [project, scratch] });
     expect(screen.getByRole("heading", { name: "No project 11" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Done 1" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Done 11, No project" }));
+    expect(screen.getByRole("button", { name: "Settled 1" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Settled 11, No project" }));
     expect(document.querySelectorAll('[data-work-section="no-project-done"]')).toHaveLength(10);
     expect(screen.queryByRole("button", { name: /^Project task,/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show more 1 older" }));
@@ -325,7 +145,7 @@ describe("compact Work sidebar", () => {
     expect(screen.getByText("No projects yet")).toBeInTheDocument();
   });
 
-  it("pages project Done and project-free Done separately", () => {
+  it("pages project Settled and project-free Settled separately", () => {
     const now = new Date();
     const scratch: Project = { ...project, id: "scratch", name: "No project", workspaceKind: "scratch" };
     const ordinary = Array.from({ length: 11 }, (_, index) => conversation(`ordinary-${index}`, `Task ${index}`, now, {
@@ -335,8 +155,8 @@ describe("compact Work sidebar", () => {
       projectId: scratch.id, settledAt: now.toISOString(),
     }));
     renderSidebar([...ordinary, ...free], undefined, [], { projects: [project, scratch] });
-    fireEvent.click(screen.getByRole("button", { name: "Done 11" }));
-    fireEvent.click(screen.getByRole("button", { name: "Done 12, No project" }));
+    fireEvent.click(screen.getByRole("button", { name: "Settled 11" }));
+    fireEvent.click(screen.getByRole("button", { name: "Settled 12, No project" }));
     expect(document.querySelectorAll('[data-work-section="done"]')).toHaveLength(10);
     expect(document.querySelectorAll('[data-work-section="no-project-done"]')).toHaveLength(10);
     fireEvent.click(screen.getByRole("button", { name: "Show more 1 older" }));
@@ -366,15 +186,18 @@ describe("compact Work sidebar", () => {
     expect(screen.getByRole("button", { name: /^Weekend plans,/ })).toHaveFocus();
   });
 
-  it("opens Daily work from the footer above Usage and Settings", () => {
+  it("opens Daily work from the footer after the destinations and before Usage", () => {
     const view = renderSidebar([]);
     const footerButtons = within(view.container.querySelector(".sidebar-footer")!)
       .getAllByRole("button");
 
     expect(footerButtons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Settings",
+      "Tasks",
+      "Schedules",
+      "Library",
       "Daily work",
       "Usage",
-      "Settings",
       "Help",
     ]);
     const dailyWork = screen.getByRole("button", { name: "Daily work" });
@@ -399,43 +222,60 @@ describe("compact Work sidebar", () => {
     fireEvent.pointerLeave(trigger, { pointerType: "mouse" });
   });
 
-  it("opens Tasks from its own labelled row between New chat and Search", () => {
+  it("keeps New chat on its own row and puts Search with the project filter on the next", () => {
     const view = renderSidebar([]);
     const primaryRow = view.container.querySelector<HTMLElement>(".sidebar-primary-row")!;
+    expect(within(primaryRow).getByRole("button", { name: /^New chat/u })).toHaveClass("sidebar-primary-action");
     expect(within(primaryRow).queryByRole("button", { name: "Tasks" })).toBeNull();
-    const tasks = screen.getByRole("button", { name: "Tasks" });
-    expect(tasks).toHaveClass("sidebar-primary-action");
-    expect(tasks).not.toHaveAttribute("aria-label");
-    expect(tasks.querySelector("span")).toHaveTextContent(/^Tasks$/u);
-    expect(tasks.querySelector(".lucide-list-todo")).toHaveAttribute("aria-hidden", "true");
-    expect(tasks.previousElementSibling).toBe(primaryRow);
-    const schedules = screen.getByRole("button", { name: "Schedules" });
-    expect(tasks.nextElementSibling).toBe(schedules);
-    expect(schedules).toHaveClass("sidebar-primary-action");
-    expect(schedules.querySelector(".lucide-clock")).toHaveAttribute("aria-hidden", "true");
-    const library = screen.getByRole("button", { name: "Library" });
-    expect(schedules.nextElementSibling).toBe(library);
-    expect(library).toHaveClass("sidebar-primary-action");
-    expect(library.querySelector(".lucide-bookmark")).toHaveAttribute("aria-hidden", "true");
-    expect(library.nextElementSibling).toHaveClass("sidebar-search-wrap");
+    const searchRow = primaryRow.nextElementSibling as HTMLElement;
+    expect(searchRow).toHaveClass("sidebar-search-row");
+    expect(within(searchRow).getByRole("searchbox", { name: "Search projects and conversations" })).toBeVisible();
+    expect(within(searchRow).getByRole("button", { name: "Filter work by project" })).toBeVisible();
+    expect(within(searchRow).getByRole("button", { name: "Add project" })).toBeVisible();
+    expect(view.container.querySelector(".sidebar-primary-action.sidebar-tasks-action")).toBeNull();
     const order = [...view.container.querySelectorAll<HTMLElement>("button, input")]
       .map((element) => element.getAttribute("aria-label") ?? element.textContent?.trim());
     const start = order.indexOf("New chat");
-    expect(order.slice(start, start + 6)).toEqual(["New chat", "New duo", "Tasks", "Schedules", "Library", "Search projects and conversations"]);
+    expect(order.slice(start, start + 5)).toEqual(["New chat", "New duo", "Search projects and conversations", "Filter work by project", "Add project"]);
+  });
+
+  it("opens Tasks, Schedules and Settings from labelled footer icons with tooltips and shortcuts", async () => {
+    const view = renderSidebar([], vi.fn(), [], { tasksShortcut: "Ctrl+T", settingsShortcut: "Ctrl+," });
+    const footer = view.container.querySelector<HTMLElement>(".sidebar-footer")!;
+    const tasks = within(footer).getByRole("button", { name: "Tasks" });
+    expect(tasks).toHaveClass("sidebar-destination");
+    expect(tasks.querySelector(".lucide-list-todo")).toHaveAttribute("aria-hidden", "true");
+    expect(tasks).toHaveAccessibleDescription("Ctrl+T");
+    const schedules = within(footer).getByRole("button", { name: "Schedules" });
+    expect(schedules.querySelector(".lucide-clock")).toHaveAttribute("aria-hidden", "true");
+    const settings = within(footer).getByRole("button", { name: "Settings" });
+    expect(settings).toHaveAccessibleDescription("Ctrl+,");
+    fireEvent.pointerEnter(schedules, { pointerType: "mouse" });
+    await waitFor(() => expect(document.querySelector('[role="tooltip"]')).toHaveTextContent(/^Schedules/u));
+    fireEvent.pointerLeave(schedules, { pointerType: "mouse" });
     expect(tasks).not.toHaveAttribute("aria-current");
     expect(tasks).not.toHaveClass("is-active");
     fireEvent.click(tasks);
     expect(view.onViewChange).toHaveBeenCalledWith("tasks");
-    expect(view.onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(schedules);
+    expect(view.onViewChange).toHaveBeenCalledWith("schedules");
+    fireEvent.click(settings);
+    expect(view.onViewChange).toHaveBeenCalledWith("settings");
+    expect(view.onClose).toHaveBeenCalledTimes(3);
     view.unmount();
 
-    renderSidebar([], vi.fn(), [], { view: "tasks" });
-    const active = screen.getByRole("button", { name: "Tasks" });
-    expect(active).toHaveAttribute("aria-current", "page");
-    expect(active).toHaveClass("is-active");
+    for (const destination of ["tasks", "schedules", "settings"] as const) {
+      const active = renderSidebar([], vi.fn(), [], { view: destination });
+      const button = within(active.container.querySelector<HTMLElement>(".sidebar-footer")!)
+        .getByRole("button", { name: destination === "tasks" ? "Tasks" : destination === "schedules" ? "Schedules" : "Settings" });
+      expect(button).toHaveAttribute("aria-current", "page");
+      expect(button).toHaveClass("is-active");
+      expect(within(active.container.querySelector<HTMLElement>(".sidebar-footer")!).getByRole("button", { name: "Workspace" })).toBeVisible();
+      active.unmount();
+    }
   });
 
-  it("opens the Library from its row below Tasks", () => {
+  it("opens the Library from its footer icon after Schedules", () => {
     const view = renderSidebar([]);
     const library = screen.getByRole("button", { name: "Library" });
     expect(library).not.toHaveAttribute("aria-current");
@@ -471,10 +311,10 @@ describe("compact Work sidebar", () => {
       ...overrides,
     });
     const view = renderSidebar([ready, asking, running]);
-    const tasks = () => view.container.querySelector<HTMLButtonElement>(".sidebar-tasks-action")!;
+    const tasks = () => view.container.querySelector<HTMLButtonElement>(".sidebar-destination-tasks")!;
     const classes = tasks().getAttribute("class");
     expect(tasks()).toHaveAccessibleName("Tasks");
-    expect(tasks().querySelector(".sidebar-tasks-count")).toBeNull();
+    expect(tasks().querySelector(".sidebar-tasks-dot")).toBeNull();
 
     const todos = [
       task("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", ready.id),
@@ -485,10 +325,9 @@ describe("compact Work sidebar", () => {
     ];
     view.rerenderSnapshot({ ...snapshot([ready, asking, running]), todos });
     expect(tasks()).toHaveAccessibleName("Tasks, 2 need you");
-    const count = tasks().querySelector(".sidebar-tasks-count")!;
-    expect(count).toHaveTextContent(/^2$/u);
-    expect(count).toHaveAttribute("aria-hidden", "true");
-    expect(count.previousElementSibling).toHaveTextContent(/^Tasks$/u);
+    const dot = tasks().querySelector(".sidebar-tasks-dot")!;
+    expect(dot).toHaveAttribute("aria-hidden", "true");
+    expect(dot).toHaveTextContent("");
     expect(tasks().getAttribute("class")).toBe(classes);
 
     view.rerenderSnapshot({ ...snapshot([ready, asking, running]), todos: todos.slice(1) });
@@ -496,8 +335,7 @@ describe("compact Work sidebar", () => {
 
     view.rerenderSnapshot({ ...snapshot([ready, asking, { ...running, archivedAt: now.toISOString() }]), todos: todos.slice(2) });
     expect(tasks()).toHaveAccessibleName("Tasks");
-    expect(tasks()).not.toHaveAttribute("aria-label");
-    expect(tasks().querySelector(".sidebar-tasks-count")).toBeNull();
+    expect(tasks().querySelector(".sidebar-tasks-dot")).toBeNull();
   });
 
   it("counts only the tasks the sidebar's project scope shows", () => {
@@ -590,12 +428,14 @@ describe("compact Work sidebar", () => {
     )).not.toBeNull();
 
     const yesterdayRow = screen.getByRole("button", {
-      name: "Review provider metadata, Anthropic, Studio, Repository acme-monorepo/apps/studio, Branch main, Completed, New completion",
+      name: "Review provider metadata, Anthropic, Studio, Repository acme-monorepo/apps/studio, Branch main, Done, New completion",
     });
-    expect(yesterdayRow).toHaveTextContent("New");
+    expect(yesterdayRow.querySelector(".activity-thread-trailing")).toHaveTextContent(/^Done$/u);
+    expect(yesterdayRow).not.toHaveTextContent("New");
     expect(yesterdayRow.querySelector(
-      '[data-provider-id="claude"][data-provider-brand="anthropic"][data-provider-icon-kind="official"]',
+      '.activity-thread-projectline > .activity-thread-provider [data-provider-id="claude"][data-provider-brand="anthropic"][data-provider-icon-kind="official"]',
     )).not.toBeNull();
+    expect(yesterdayRow.querySelector(".activity-thread-topline .activity-thread-provider")).toBeNull();
 
     const earlierToggle = screen.getByRole("button", { name: "Earlier 1" });
     expect(earlierToggle).toHaveAttribute("aria-expanded", "false");
@@ -749,9 +589,9 @@ describe("compact Work sidebar", () => {
 
     fireEvent.change(search, { target: { value: "completed cleanup" } });
     expect(within(work).getByText("Ship completed cleanup")).toBeInTheDocument();
-    expect(within(work).queryByRole("button", { name: "Done 1" }))
+    expect(within(work).queryByRole("button", { name: "Settled 1" }))
       .not.toBeInTheDocument();
-    expect(within(work).getByRole("heading", { name: "Done 1" }))
+    expect(within(work).getByRole("heading", { name: "Settled 1" }))
       .toBeInTheDocument();
 
     fireEvent.change(search, { target: { value: "no-such-work" } });
@@ -759,7 +599,7 @@ describe("compact Work sidebar", () => {
     expect(within(work).queryByRole("heading")).not.toBeInTheDocument();
   });
 
-  it("paginates Done without mounting older rows until requested", () => {
+  it("paginates Settled without mounting older rows until requested", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 11, 12));
     const entries = Array.from({ length: 11 }, (_, index) => conversation(
@@ -770,7 +610,7 @@ describe("compact Work sidebar", () => {
     ));
     const view = renderSidebar(entries);
 
-    fireEvent.click(screen.getByRole("button", { name: "Done 11" }));
+    fireEvent.click(screen.getByRole("button", { name: "Settled 11" }));
     const work = view.container.querySelector(".activity-thread-stream");
     expect(work).not.toBeNull();
     expect(work?.querySelectorAll(".activity-thread")).toHaveLength(10);
@@ -903,6 +743,7 @@ describe("compact Work sidebar", () => {
     };
     const initial = snapshot(entries, [agentRun]);
     const view = renderSidebar(entries, vi.fn(), [agentRun]);
+    fireEvent.click(screen.getByRole("button", { name: "Working 1" }));
     const commandRun: WorkspaceRun = {
       ...agentRun,
       id: "command-run",
@@ -1489,7 +1330,7 @@ describe("compact Work sidebar", () => {
     expect(view.onSnoozeConversation).toHaveBeenCalledWith(idle, expect.any(String));
   });
 
-  it("moves focus to Done after a row's inline Settle action regroups the thread", () => {
+  it("moves focus to Settled after a row's inline Settle action regroups the thread", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 11, 12));
     const settling = conversation("inline-settle", "Settle from the row", new Date(2026, 7, 11, 9));
@@ -1501,7 +1342,7 @@ describe("compact Work sidebar", () => {
     fireEvent.click(settle);
     view.rerenderSnapshot(snapshot([other, { ...settling, settledAt: new Date(2026, 7, 11, 12).toISOString() }]));
 
-    expect(screen.getByRole("button", { name: "Done 1" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Settled 1" })).toHaveFocus();
   });
 
   it("refreshes local-day groups at midnight without a snapshot update", () => {
@@ -1544,7 +1385,7 @@ describe("compact Work sidebar", () => {
     });
 
     expect(screen.getByRole("button", { name: "Earlier 2" })).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Done 1" })).not.toHaveFocus();
+    expect(screen.getByRole("button", { name: "Settled 1" })).not.toHaveFocus();
   });
 
   it("does not reclaim focus after the user points at blank sidebar space", () => {
@@ -1611,7 +1452,7 @@ describe("compact Work sidebar", () => {
     });
 
     expect(screen.getByRole("button", { name: "Earlier 1" })).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Done 1" })).not.toHaveFocus();
+    expect(screen.getByRole("button", { name: "Settled 1" })).not.toHaveFocus();
   });
 
   it("tracks the remaining owner of a disclosure across staggered regrouping", () => {
@@ -1642,7 +1483,7 @@ describe("compact Work sidebar", () => {
     expect(screen.getByRole("button", { name: "Earlier 1" })).toHaveFocus();
     expect(screen.getByRole("button", { name: /^First snooze expires,/ }))
       .not.toHaveFocus();
-    expect(screen.getByRole("button", { name: "Done 1" })).not.toHaveFocus();
+    expect(screen.getByRole("button", { name: "Settled 1" })).not.toHaveFocus();
   });
 
   it("refreshes a surviving disclosure's fallback position before it disappears", () => {
@@ -1674,7 +1515,7 @@ describe("compact Work sidebar", () => {
     act(() => {
       vi.advanceTimersByTime(100);
     });
-    expect(screen.getByRole("button", { name: "Done 1" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Settled 1" })).toHaveFocus();
     expect(screen.getByRole("button", {
       name: /^First snooze expires,/u,
     })).not.toHaveFocus();
@@ -1797,8 +1638,9 @@ describe("compact Work sidebar", () => {
       id,
       `${id} task`,
       new Date(2026, 7, 11, 9),
-      { status, attentionKind },
+      { status, attentionKind, completedAt: status === "completed" ? new Date(2026, 7, 11, 10).toISOString() : null },
     )));
+    fireEvent.click(screen.getByRole("button", { name: "Working 1" }));
 
     for (const [id, , , iconClass] of statusCases) {
       const cue = document.querySelector(`[data-work-status="${id}"]`);
@@ -1859,7 +1701,7 @@ describe("compact Work sidebar", () => {
     const scope = screen.getByRole("button", { name: "Filter work by project" });
     fireEvent.click(scope);
     fireEvent.click(screen.getByRole("option", { name }));
-    expect(scope).toHaveTextContent(name);
+    expect(scope).toHaveAccessibleDescription(name === "All projects" ? "Showing all projects" : `Showing ${name}`);
     return scope;
   }
 
@@ -1890,9 +1732,9 @@ describe("compact Work sidebar", () => {
       activeConversationId: null,
     });
 
-    expect(scope).toHaveTextContent("Launchpad");
+    expect(scope).toHaveAccessibleDescription("Showing Launchpad");
     expect(screen.queryByText("Polish studio")).not.toBeInTheDocument();
-    expect(screen.getByText("No work yet")).toBeInTheDocument();
+    expect(screen.getByText("No work in Launchpad")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^New chat$/u }), { shiftKey: true });
     expect(view.onCreateConversation).toHaveBeenCalledExactlyOnceWith(launchpad);
   });
@@ -1904,22 +1746,22 @@ describe("compact Work sidebar", () => {
     const runtime = otherProject("project-runtime", "Runtime");
     const launchpad = otherProject("project-launchpad", "Launchpad");
     const view = renderSidebar([studioThread], vi.fn(), [], { projects: [project, runtime] });
-    expect(screen.getByRole("button", { name: "Filter work by project" })).toHaveTextContent("All projects");
+    expect(screen.getByRole("button", { name: "Filter work by project" })).toHaveAccessibleDescription("Showing all projects");
     const scope = scopeTo("Studio");
 
     view.rerenderSnapshot(snapshot([studioThread], [], [project, runtime]));
-    expect(scope).toHaveTextContent("Studio");
+    expect(scope).toHaveAccessibleDescription("Showing Studio");
 
     view.rerenderSnapshot({ ...snapshot([studioThread], [], [project, runtime]), activeProjectId: runtime.id });
-    expect(scope).toHaveTextContent("Studio");
+    expect(scope).toHaveAccessibleDescription("Showing Studio");
 
     view.rerenderSnapshot({ ...snapshot([studioThread], [], [project, runtime, launchpad]), activeProjectId: runtime.id });
-    expect(scope).toHaveTextContent("Studio");
+    expect(scope).toHaveAccessibleDescription("Showing Studio");
     expect(screen.getByText("Polish studio")).toBeInTheDocument();
 
     scopeTo("All projects");
     view.rerenderSnapshot({ ...snapshot([studioThread], [], [project, runtime, launchpad]), activeProjectId: launchpad.id });
-    expect(scope).toHaveTextContent("All projects");
+    expect(scope).toHaveAccessibleDescription("Showing all projects");
   });
 
   it("keeps the scope while collapsed and selects a project created before reopening", () => {
@@ -1933,7 +1775,7 @@ describe("compact Work sidebar", () => {
     view.rerenderSnapshot(snapshot([studioThread]), true);
     expect(screen.queryByRole("button", { name: "Filter work by project" })).not.toBeInTheDocument();
     view.rerenderSnapshot(snapshot([studioThread]));
-    expect(screen.getByRole("button", { name: "Filter work by project" })).toHaveTextContent("Studio");
+    expect(screen.getByRole("button", { name: "Filter work by project" })).toHaveAccessibleDescription("Showing Studio");
 
     const created = {
       ...snapshot([studioThread], [], [project, launchpad]),
@@ -1944,7 +1786,7 @@ describe("compact Work sidebar", () => {
     view.rerenderSnapshot(created, true);
     view.rerenderSnapshot(created);
 
-    expect(screen.getByRole("button", { name: "Filter work by project" })).toHaveTextContent("Launchpad");
+    expect(screen.getByRole("button", { name: "Filter work by project" })).toHaveAccessibleDescription("Showing Launchpad");
     expect(screen.queryByText("Polish studio")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^New chat$/u }), { shiftKey: true });
     expect(view.onCreateConversation).toHaveBeenCalledExactlyOnceWith(launchpad);
@@ -2077,6 +1919,7 @@ describe("compact Work sidebar", () => {
     const watched = conversation(WATCHED_ID, "Refactor parser", new Date(2026, 7, 11, 11));
     const watcher = conversation(WATCHER_ID, "Watcher · Reviewer · Refactor parser", now, { status: "running" });
     const docs = conversation("docs", "Docs", new Date(2026, 7, 11, 10));
+    window.localStorage.setItem(SIDEBAR_WORK_SECTIONS_STORAGE_KEY, "working");
     const runs: WorkspaceRun[] = [{
       id: "run-watcher",
       kind: "agent",
@@ -2099,6 +1942,7 @@ describe("compact Work sidebar", () => {
     const settled = { ...watched, settledAt: new Date(2026, 7, 11, 12).toISOString() };
     view.rerenderSnapshot({ ...snapshot([settled, watcher, docs], runs), watchers: [link({ projectId: project.id, status: "waking" })] });
     const topLevel = screen.getByRole("button", { name: /^Watcher · Reviewer · Refactor parser, Watcher · Reviewer, watching Refactor parser,/u });
+    expect(topLevel.closest("[data-work-section]")).toHaveAttribute("data-work-section", "working");
     expect(topLevel).toHaveFocus();
   });
 
@@ -2141,7 +1985,7 @@ describe("compact Work sidebar", () => {
     expect(row.closest(".activity-thread")!.querySelector(".thread-unread-mark")).toBeNull();
   });
 
-  it("lists a watcher running its final check while its chat sits in a collapsed Done section", () => {
+  it("lists a watcher running its final check while its chat sits in a collapsed Settled section", () => {
     vi.useFakeTimers();
     const now = new Date(2026, 7, 11, 12, 30);
     vi.setSystemTime(now);
@@ -2166,9 +2010,213 @@ describe("compact Work sidebar", () => {
     }];
     const view = renderSidebar([watched, watcher], vi.fn(), runs);
     view.rerenderSnapshot({ ...snapshot([watched, watcher], runs), watchers: [link({ projectId: project.id, status: "waking" })] });
-    expect(screen.getByRole("button", { name: /^Done/u })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: /^Settled/u })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: /^Refactor parser,/u })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Working 1" }));
     const row = screen.getByRole("button", { name: /^Watcher · Reviewer · Refactor parser, Watcher · Reviewer, watching Refactor parser,/u });
+    expect(row.closest("[data-work-section]")).toHaveAttribute("data-work-section", "working");
     expect(row.querySelector(".thread-watcher-mark")).not.toBeNull();
+  });
+});
+
+describe("inbox sidebar structure", () => {
+
+  it("docks running chats in a collapsed Working shelf that keeps the open chat visible", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 11, 12));
+    const open = conversation("open-run", "Open running chat", new Date(2026, 7, 11, 11), { status: "running" });
+    const background = conversation("bg-run", "Background running chat", new Date(2026, 7, 11, 10), { status: "running" });
+    const idle = conversation("idle", "Quiet chat", new Date(2026, 7, 11, 9));
+    const runs = [runningRun(open), runningRun(background)];
+    const view = renderSidebar([open, background, idle], vi.fn(), runs);
+    const work = screen.getByRole("list", { name: "Work" });
+    const toggle = screen.getByRole("button", { name: "Working 2" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle.closest(".sidebar-working-shelf")).not.toBeNull();
+    expect(within(work).queryByText("Open running chat")).not.toBeInTheDocument();
+    expect(within(work).getByText("Quiet chat")).toBeInTheDocument();
+    const shelf = screen.getByRole("list", { name: "Working" });
+    expect(within(shelf).getByRole("button", { name: /^Open running chat,.*Working/u })).toHaveAttribute("aria-current", "page");
+    expect(within(shelf).queryByText("Background running chat")).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(within(shelf).getByText("Background running chat")).toBeInTheDocument();
+    expect(window.localStorage.getItem(SIDEBAR_WORK_SECTIONS_STORAGE_KEY)).toContain("working");
+    const shelfRows = within(shelf).getAllByRole("listitem");
+    expect(shelfRows.map((row) => row.getAttribute("aria-posinset"))).toEqual(["1", "2"]);
+    expect(shelfRows.every((row) => row.getAttribute("aria-setsize") === "2")).toBe(true);
+    within(shelf).getByRole("button", { name: /^Open running chat,/u }).focus();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(within(shelf).getByRole("button", { name: /^Background running chat,/u })).toHaveFocus();
+
+    const asking = { ...background, status: "needs-input" as const, attentionKind: "input" as const, pendingInput: true };
+    const finished = {
+      ...open,
+      status: "completed" as const,
+      completedAt: new Date(2026, 7, 11, 11, 30).toISOString(),
+    };
+    view.rerenderSnapshot(snapshot([finished, asking, idle], [
+      { ...runningRun(open), status: "succeeded", canStop: false, finishedAt: new Date(2026, 7, 11, 11, 30).toISOString() },
+    ]));
+    expect(screen.queryByRole("button", { name: /^Working/u })).not.toBeInTheDocument();
+    expect(within(work).getByRole("button", { name: /^Background running chat,.*Input/u })).toBeInTheDocument();
+    expect(within(work).getByRole("button", { name: /^Open running chat,/u })).toBeInTheDocument();
+  });
+
+  it("keeps running chats in the list when the Working section is turned off", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 11, 12));
+    const running = conversation("run", "Running chat", new Date(2026, 7, 11, 11), { status: "running" });
+    const idle = conversation("idle", "Quiet chat", new Date(2026, 7, 11, 9));
+    renderSidebar([idle, running], vi.fn(), [runningRun(running)], { workingShelf: false });
+    expect(window.localStorage.getItem(WORKING_SHELF_STORAGE_KEY)).toBe("off");
+    expect(screen.queryByRole("button", { name: /^Working/u })).not.toBeInTheDocument();
+    const row = within(screen.getByRole("list", { name: "Work" })).getByRole("button", { name: /^Running chat,.*Working/u });
+    expect(row.closest("[data-work-section]")).toHaveAttribute("data-work-section", "recent");
+
+    act(() => setWorkingShelfEnabled(true));
+    expect(window.localStorage.getItem(WORKING_SHELF_STORAGE_KEY)).toBe("on");
+    expect(screen.getByRole("button", { name: "Working 1" })).toBeVisible();
+    expect(within(screen.getByRole("list", { name: "Work" })).queryByText("Running chat")).not.toBeInTheDocument();
+  });
+
+  it("shows Done only for unseen completions and lets seen rows recede", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 11, 12));
+    const active = conversation("active", "Open chat", new Date(2026, 7, 11, 11, 30));
+    const unseen = conversation("unseen", "Unseen finish", new Date(2026, 7, 11, 11), {
+      status: "completed",
+      completedAt: new Date(2026, 7, 11, 11).toISOString(),
+      lastViewedAt: new Date(2026, 7, 11, 10).toISOString(),
+    });
+    const seen = conversation("seen", "Seen finish", new Date(2026, 7, 11, 10), {
+      status: "completed",
+      completedAt: new Date(2026, 7, 11, 10).toISOString(),
+      lastViewedAt: new Date(2026, 7, 11, 10, 30).toISOString(),
+    });
+    const marked = conversation("marked", "Marked for later", new Date(2026, 7, 11, 9), {
+      markedUnreadAt: new Date(2026, 7, 11, 9, 30).toISOString(),
+    });
+    const approval = conversation("approval", "Needs approval", new Date(2026, 7, 11, 8), {
+      status: "needs-input",
+      attentionKind: "approval",
+      pendingApproval: true,
+    });
+    const failed = conversation("failed", "Failed quietly", new Date(2026, 7, 11, 7), { status: "failed" });
+    renderSidebar([active, unseen, seen, marked, approval, failed]);
+    const row = (title: string) => screen.getByRole("button", { name: new RegExp(`^${title},`, "u") }).closest<HTMLElement>(".activity-thread")!;
+    const trailing = (title: string) => row(title).querySelector(".activity-thread-trailing")!;
+
+    expect(trailing("Unseen finish")).toHaveTextContent(/^Done$/u);
+    expect(row("Unseen finish")).toHaveClass("is-unread");
+    expect(row("Unseen finish")).not.toHaveClass("is-receded");
+    expect(screen.getByRole("button", { name: /^Unseen finish,/u })).toHaveAccessibleName(/, Done, New completion$/u);
+
+    expect(trailing("Seen finish").querySelector("time")).not.toBeNull();
+    expect(trailing("Seen finish")).not.toHaveTextContent("Done");
+    expect(row("Seen finish")).toHaveClass("is-receded");
+    expect(screen.getByRole("button", { name: /^Seen finish,/u })).toHaveAccessibleName(/, Completed$/u);
+    expect(screen.getByRole("button", { name: /^Seen finish,/u })).not.toHaveAccessibleName(/Done/u);
+
+    expect(trailing("Marked for later")).toHaveTextContent(/^Unread$/u);
+    expect(row("Marked for later")).not.toHaveClass("is-receded");
+    expect(row("Needs approval")).not.toHaveClass("is-receded");
+    expect(trailing("Needs approval")).toHaveTextContent("Approval");
+    expect(row("Open chat")).not.toHaveClass("is-receded");
+    expect(row("Failed quietly")).toHaveClass("is-receded");
+    expect(trailing("Failed quietly")).toHaveTextContent("Failed");
+    expect(document.querySelector(".thread-unread-mark")).toBeNull();
+  });
+
+  it("shows the provider icon on the meta line only while the visible chats mix providers", () => {
+    const codexOne = conversation("one", "First codex chat", new Date());
+    const codexTwo = conversation("two", "Second codex chat", new Date());
+    const view = renderSidebar([codexOne, codexTwo]);
+    expect(document.querySelector(".activity-thread-provider")).toBeNull();
+    const claude = conversation("three", "Claude chat", new Date(), {
+      providerId: "claude",
+      modelSelection: providerNativeModelSelection({ providerId: "claude" }),
+    });
+    view.rerenderSnapshot(snapshot([codexOne, codexTwo, claude]));
+    const rows = screen.getAllByRole("listitem").filter((row) => row.classList.contains("activity-thread"));
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row.querySelector(".activity-thread-projectline > .activity-thread-provider")).not.toBeNull();
+      expect(row.querySelector(".activity-thread-topline .activity-thread-provider")).toBeNull();
+    }
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "codex" } });
+    expect(document.querySelector(".activity-thread-provider")).toBeNull();
+  });
+
+  it("marks each row with the project's monogram unless the project has its own icon", () => {
+    const docs: Project = { ...project, id: "project-docs", name: "Docs site", path: "/workspace/docs" };
+    const iconic: Project = {
+      ...project,
+      id: "project-iconic",
+      name: "Iconic",
+      path: "/workspace/iconic",
+      preferences: { ...defaultProjectPreferences(), icon: { kind: "symbol", name: "globe" } },
+    };
+    renderSidebar([
+      conversation("studio", "Studio chat", new Date()),
+      conversation("docs", "Docs chat", new Date(), { projectId: docs.id }),
+      conversation("iconic", "Iconic chat", new Date(), { projectId: iconic.id }),
+    ], vi.fn(), [], { projects: [project, docs, iconic] });
+    const mark = (title: string) => screen.getByRole("button", { name: new RegExp(`^${title},`, "u") })
+      .querySelector(".activity-thread-projectline > .project-monogram");
+    expect(mark("Studio chat")).toHaveTextContent(/^ST$/u);
+    expect(mark("Studio chat")).toHaveAttribute("aria-hidden", "true");
+    expect(mark("Docs chat")).toHaveTextContent(/^DS$/u);
+    expect(mark("Iconic chat")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Iconic chat,/u }).querySelector(".lucide-globe")).not.toBeNull();
+  });
+
+  it("swaps a row's Snooze and Settle actions into its status slot", () => {
+    const row = conversation("row", "Hover me", new Date());
+    const settled = conversation("settled", "Settled chat", new Date(), { settledAt: new Date().toISOString() });
+    renderSidebar([row, settled]);
+    const item = screen.getByRole("button", { name: /^Hover me,/u }).closest<HTMLElement>(".activity-thread")!;
+    const actions = item.querySelector(".thread-inline-actions")!;
+    expect(actions.parentElement).toBe(item);
+    expect(item.querySelector(".activity-thread-trailing")).not.toBeNull();
+    expect(within(actions as HTMLElement).getByRole("button", { name: "Snooze Hover me" })).toBeInTheDocument();
+    expect(within(actions as HTMLElement).getByRole("button", { name: "Settle Hover me" })).toHaveTextContent(/^Settle$/u);
+    fireEvent.click(screen.getByRole("button", { name: "Settled 1" }));
+    expect(screen.getByRole("button", { name: "Reopen Settled chat" })).toHaveTextContent(/^Reopen$/u);
+  });
+
+  it("filters by project from an anchored popover that can also add a project", () => {
+    const docs: Project = { ...project, id: "project-docs", name: "Docs", path: "/workspace/docs" };
+    const view = renderSidebar([conversation("studio", "Studio chat", new Date())], vi.fn(), [], { projects: [project, docs] });
+    const trigger = screen.getByRole("button", { name: "Filter work by project" });
+    expect(trigger).toHaveAccessibleDescription("Showing all projects");
+    expect(trigger.querySelector(".lucide-folder")).not.toBeNull();
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const dialog = screen.getByRole("dialog", { name: "Choose project filter" });
+    expect(dialog.closest(".project-scope-popover")).not.toBeNull();
+    expect(within(dialog).getByRole("option", { name: "All projects" })).toHaveAttribute("aria-selected", "true");
+    expect(within(dialog).getByRole("option", { name: "Docs" }).querySelector(".project-monogram")).toHaveTextContent("DO");
+    fireEvent.click(within(dialog).getByRole("option", { name: "Docs" }));
+    expect(trigger).toHaveAccessibleDescription("Showing Docs");
+    expect(trigger).toHaveClass("is-filtered");
+    expect(trigger.querySelector(".project-monogram")).toHaveTextContent("DO");
+
+    fireEvent.click(trigger);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Choose project filter" })).getByRole("button", { name: "Add project…" }));
+    expect(view.props.onImportProject).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog", { name: "Choose project filter" })).not.toBeInTheDocument();
+  });
+
+  it("rests the aurora light while nothing runs or waits", () => {
+    const idle = conversation("idle", "Quiet chat", new Date());
+    const view = renderSidebar([idle]);
+    const aurora = view.container.querySelector(".sidebar-aurora")!;
+    expect(aurora).toHaveClass("is-still");
+    const running = { ...idle, status: "running" as const };
+    view.rerenderSnapshot(snapshot([running], [runningRun(running)]));
+    expect(aurora).toHaveClass("is-moving");
+    expect(aurora).toHaveAttribute("data-activity", "working");
   });
 });

@@ -230,7 +230,7 @@ async function sendParentPrompt(page: Page, text: string): Promise<void> {
 
 async function delegate(page: Page, key: keyof typeof TASKS): Promise<void> {
   await sendParentPrompt(page, PARENT_PROMPTS[key]);
-  const approval = page.getByRole("region", { name: `Delegate “${TASKS[key].title}”` });
+  const approval = page.getByRole("group", { name: `Delegate “${TASKS[key].title}”` });
   await expect(approval).toBeVisible();
   await approval.getByRole("button", { name: "Approve once", exact: true }).click();
   await expect.poll(() => captured().find(({ kind, key: entry }) => kind === "tool-result" && entry === key)?.success).toBe(true);

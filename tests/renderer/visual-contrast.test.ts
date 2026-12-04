@@ -422,6 +422,23 @@ function expectReadableGlass(tokens: Map<string, string>, layers: Map<string, st
 
 const EXTREME_BACKDROPS = [["pure white", "#ffffff"], ["pure black", "#000000"]] as const;
 
+describe("single dock terminal floating actions", () => {
+  const dock = readFileSync(new URL("../../src/renderer/src/components/terminal-dock.css", import.meta.url), "utf8");
+  const resting = Number.parseFloat(
+    /\[data-terminal-layout="single"\]:not\(:has\(\.terminal-resume-status\)\) > \.terminal-tabbar \{[^}]*opacity: (?<opacity>[\d.]+);/u
+      .exec(dock)?.groups?.opacity ?? "0",
+  );
+
+  it.each(themeCases)("keeps the resting %s %s icons at 3:1 on the terminal", (colorTheme, theme) => {
+    expect(resting).toBeGreaterThanOrEqual(0.8);
+    const tokens = themeTokens(theme, colorTheme);
+    const background = tokens.get("terminal-bg")!;
+    expect(contrast(blend(tokens.get("text-muted")!, background, resting), background),
+      `${colorTheme} ${theme} resting terminal action`)
+      .toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe("glass surfaces", () => {
   it("declares lighter, less saturated glass in light and a denser, wider blur in dark", () => {
     const root = tokenDeclarations(cssBlock(":root"));

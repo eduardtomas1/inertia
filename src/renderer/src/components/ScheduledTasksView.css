@@ -6,7 +6,7 @@
   flex: 1 1 auto;
   container: scheduled-tasks-view / inline-size;
   overflow: hidden auto;
-  padding: 40px clamp(16px, 4vw, 48px) 56px;
+  padding: 20px clamp(16px, 4vw, 48px) 56px;
   color: var(--text);
   background: var(--bg);
   scrollbar-gutter: stable;
@@ -35,14 +35,6 @@
   flex: 1 1 auto;
 }
 
-.scheduled-tasks-heading h1 {
-  margin: 0;
-  font-size: var(--text-xl);
-  font-weight: 600;
-  line-height: var(--leading-heading);
-  letter-spacing: var(--tracking-heading);
-}
-
 .scheduled-tasks-subtitle,
 .scheduled-task-meta {
   display: flex;
@@ -55,7 +47,6 @@
 }
 
 .scheduled-tasks-subtitle {
-  margin-top: 4px;
   font-size: var(--text-sm);
 }
 
@@ -118,8 +109,7 @@
   margin-right: -8px;
 }
 
-.scheduled-form-header h2,
-.scheduled-empty h2 {
+.scheduled-form-header h2 {
   margin: 0;
   font-size: var(--text-md);
   font-weight: 600;
@@ -390,29 +380,6 @@ select.scheduled-control option:focus-visible {
   padding: 32px 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
-}
-
-.scheduled-empty {
-  flex-direction: column;
-  gap: 6px;
-  padding: 56px 16px;
-  text-align: center;
-}
-
-.scheduled-empty > svg {
-  margin-bottom: 6px;
-  color: var(--text-faint);
-}
-
-.scheduled-empty h2 {
-  color: var(--text);
-  font-size: var(--text-base);
-  font-weight: 500;
-}
-
-.scheduled-empty p {
-  margin: 0;
-  line-height: var(--leading-chrome);
 }
 
 .scheduled-task-list,

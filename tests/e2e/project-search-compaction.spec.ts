@@ -17,7 +17,10 @@ test("uses the command palette surface for project search and keeps keyboard foc
     const search = dialog.getByRole("combobox", { name: "Search projects" });
     await expect(search).toBeFocused();
     await search.press("Shift+Tab");
+    await expect(dialog.getByRole("button", { name: "Add project…", exact: true })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
     await expect(dialog.getByRole("button", { name: /^Project actions for/u }).last()).toBeFocused();
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await expect(search).toBeFocused();
     await search.fill("missing-project");

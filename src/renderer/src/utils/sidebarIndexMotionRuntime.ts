@@ -5,10 +5,14 @@ interface RowPosition {
 
 interface MotionState {
   animations: Map<string, Animation>;
+  identities: ReadonlySet<string> | null;
   positions: Map<string, RowPosition>;
 }
 
 const POSITION_EPSILON = 0.75;
+export const SIDEBAR_INDEX_MOTION_MS = 150;
+export const SIDEBAR_INDEX_MAX_TRAVEL = 40;
+const SIDEBAR_INDEX_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 const stateByContainer = new WeakMap<HTMLElement, MotionState>();
 const ignoreAnimationCancellation = (): void => undefined;
 
@@ -20,15 +24,31 @@ function cancelAnimation(animation: Animation): void {
 function motionState(container: HTMLElement): MotionState {
   const current = stateByContainer.get(container);
   if (current) return current;
-  const created = {
+  const created: MotionState = {
     animations: new Map<string, Animation>(),
+    identities: null,
     positions: new Map<string, RowPosition>(),
   };
   stateByContainer.set(container, created);
   return created;
 }
 
-export function updateSidebarIndexMotion(container: HTMLElement): void {
+function clampTravel(delta: number, distance: number): number {
+  return distance > SIDEBAR_INDEX_MAX_TRAVEL ? (delta / distance) * SIDEBAR_INDEX_MAX_TRAVEL : delta;
+}
+
+function track(state: MotionState, identity: string, animation: Animation): void {
+  state.animations.set(identity, animation);
+  for (const event of ["finish", "cancel"]) {
+    animation.addEventListener(event, () => {
+      if (state.animations.get(identity) === animation) {
+        state.animations.delete(identity);
+      }
+    }, { once: true });
+  }
+}
+
+export function updateSidebarIndexMotion(container: HTMLElement, identities?: ReadonlySet<string>): void {
   const state = motionState(container);
   const rows = [...container.querySelectorAll<HTMLElement>(
     "[data-sidebar-motion-id]",
@@ -55,6 +75,13 @@ export function updateSidebarIndexMotion(container: HTMLElement): void {
       if (!identity || typeof row.animate !== "function") continue;
       const previous = state.positions.get(identity);
       const next = nextPositions.get(identity);
+      if (!previous && next && identities && state.identities && !state.identities.has(identity)) {
+        track(state, identity, row.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: SIDEBAR_INDEX_MOTION_MS,
+          easing: SIDEBAR_INDEX_EASING,
+        }));
+        continue;
+      }
       if (!previous || !next) continue;
       const deltaX = previous.left - next.left;
       const deltaY = previous.top - next.top;
@@ -65,24 +92,21 @@ export function updateSidebarIndexMotion(container: HTMLElement): void {
       const previousAnimation = state.animations.get(identity);
       if (previousAnimation) cancelAnimation(previousAnimation);
       const distance = Math.hypot(deltaX, deltaY);
-      const animation = row.animate([
-        { opacity: 0.86, transform: `translate(${deltaX}px, ${deltaY}px)` },
+      const capped = distance > SIDEBAR_INDEX_MAX_TRAVEL;
+      track(state, identity, row.animate([
+        {
+          opacity: capped ? 0.4 : 0.86,
+          transform: `translate(${clampTravel(deltaX, distance)}px, ${clampTravel(deltaY, distance)}px)`,
+        },
         { opacity: 1, transform: "translate(0, 0)" },
       ], {
-        duration: Math.min(210, 130 + distance * 0.12),
-        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-      });
-      state.animations.set(identity, animation);
-      for (const event of ["finish", "cancel"]) {
-        animation.addEventListener(event, () => {
-          if (state.animations.get(identity) === animation) {
-            state.animations.delete(identity);
-          }
-        }, { once: true });
-      }
+        duration: SIDEBAR_INDEX_MOTION_MS,
+        easing: SIDEBAR_INDEX_EASING,
+      }));
     }
   }
   state.positions = nextPositions;
+  state.identities = identities ?? null;
 }
 
 export function cancelSidebarIndexMotion(container: HTMLElement): void {

@@ -68,12 +68,12 @@ test("colours a project from the filter menu, updates every surface and window l
   const colours = panel.getByRole("radiogroup", { name: "Project colour" });
   await expect(colours.getByRole("radio", { name: "Default" })).toBeFocused();
   await colours.getByRole("radio", { name: "Teal" }).click();
-  await expect(rows.first().locator("svg.project-icon-symbol")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.teal.dark));
-  await expect(rows.nth(1).locator("svg.project-icon-symbol")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.teal.dark));
+  await expect(rows.first().locator(".project-monogram")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.teal.dark));
+  await expect(rows.nth(1).locator(".project-monogram")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.teal.dark));
   expect(await color(rows.first().locator(".activity-thread-project-meta"))).toBe(untintedName);
   await page.keyboard.press("ArrowRight");
   await expect(colours.getByRole("radio", { name: "Blue" })).toBeFocused();
-  await expect(rows.first().locator("svg.project-icon-symbol")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
+  await expect(rows.first().locator(".project-monogram")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
   await panel.getByRole("radio", { name: "Icon and name" }).click();
   for (const row of [rows.first(), rows.nth(1)]) {
     await expect(row.locator(".activity-thread-project-meta")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
@@ -95,7 +95,8 @@ test("colours a project from the filter menu, updates every surface and window l
 
   await trigger.click();
   await page.getByRole("option", { name: "Munich - Etendo" }).click();
-  await expect(trigger.locator(".project-name-tinted")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
+  await expect(trigger.locator(".project-monogram")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
+  await expect(trigger).toHaveAccessibleDescription("Showing Munich - Etendo");
   await expect(otherRows).toHaveCount(0);
   await trigger.click();
   await page.getByRole("option", { name: "All projects" }).click();
@@ -120,7 +121,7 @@ test("pins a project to the top of the filter and applies a typed custom colour"
   await expect(panel.getByRole("radio", { name: "Custom #ff7a00" })).toHaveAttribute("aria-checked", "true");
   await panel.getByRole("switch", { name: "Pin to top of project lists" }).click();
   await expect(panel.getByRole("switch", { name: "Pin to top of project lists" })).toHaveAttribute("aria-checked", "true");
-  await expect(projectRows(page, "Atlas billing").first().locator("svg.project-icon-symbol")).toHaveCSS("color", rgb(adaptProjectColor("#ff7a00", "dark")));
+  await expect(projectRows(page, "Atlas billing").first().locator(".project-monogram")).toHaveCSS("color", rgb(adaptProjectColor("#ff7a00", "dark")));
   await panel.getByRole("button", { name: "Back to projects" }).click();
   await expect(page.getByRole("option").nth(1)).toHaveAccessibleName("Atlas billing, pinned");
   await page.keyboard.press("Escape");

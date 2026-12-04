@@ -343,7 +343,7 @@ export async function expandCompletedTurnDetails(turn: Locator): Promise<void> {
   await toggle.click();
   await expect(toggle).toBeInViewport();
   await expect(turn.page().getByRole("button", { name: "Jump to latest" })).toBeVisible();
-  await turn.getByLabel("Changed by this turn").locator("summary").click();
+  await turn.getByLabel("Changed by this turn").locator(".turn-changed-files-disclosure").click();
 }
 
 export async function verifyNarrowDesktopMarkdownControls(input: {

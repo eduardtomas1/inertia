@@ -95,6 +95,7 @@ export type WorkspacePanelProps = {
   onToggleMaximize?: () => void;
   onSurfacesClosed?: (surfaces: readonly WorkspacePanelSurface[]) => void;
   panelHost?: string;
+  navigationKey?: string;
 };
 
 function maximizeShortcut(): { keys: string; label: string } {
@@ -158,6 +159,7 @@ export function WorkspacePanel({
   onToggleMaximize,
   onSurfacesClosed,
   panelHost,
+  navigationKey = "",
 }: WorkspacePanelProps): React.JSX.Element {
   const panelId = useId();
   const panelRef = useRef<HTMLElement>(null);
@@ -238,6 +240,20 @@ export function WorkspacePanel({
     useDismissibleMenu<"add" | "tabs" | "tab">();
   const [tabMenu, setTabMenu] = useState<{ surface: WorkspacePanelSurface; top: number; left: number } | null>(null);
   useNativePreviewSuspension(menu !== null);
+  const animationGateRef = useRef<{ key: string; visible: boolean; selected: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const previous = animationGateRef.current;
+    animationGateRef.current = { key: navigationKey, visible, selected: selected !== null };
+    if (!panel) return;
+    if (!previous || previous.key !== navigationKey) {
+      panel.dataset.panelAnimations = "false";
+      return;
+    }
+    if ((visible && !previous.visible) || (selected !== null && !previous.selected)) {
+      panel.dataset.panelAnimations = "true";
+    }
+  }, [navigationKey, selected, visible]);
   const wasVisibleRef = useRef(visible);
   useLayoutEffect(() => {
     const opened = visible && !wasVisibleRef.current;
@@ -634,38 +650,36 @@ export function WorkspacePanel({
             )}
           </div>
         )}
-        {visibleSurfaces.length > 0 && (
-          <div className="workspace-panel-add-anchor no-drag">
-            <IconButton
-              ref={(node) => setMenuTrigger("add", node)}
-              className="workspace-panel-add"
-              label="Add panel surface"
-              aria-haspopup="menu"
-              aria-expanded={menu === "add"}
-              aria-controls={`${panelId}-add-menu`}
-              onFocus={() => void loadWorkspacePanelLauncher()}
-              onPointerEnter={() => void loadWorkspacePanelLauncher()}
-              onClick={() => toggleMenu("add")}
+        <div className="workspace-panel-add-anchor no-drag">
+          <IconButton
+            ref={(node) => setMenuTrigger("add", node)}
+            className="workspace-panel-add"
+            label="Add panel surface"
+            aria-haspopup="menu"
+            aria-expanded={menu === "add"}
+            aria-controls={`${panelId}-add-menu`}
+            onFocus={() => void loadWorkspacePanelLauncher()}
+            onPointerEnter={() => void loadWorkspacePanelLauncher()}
+            onClick={() => toggleMenu("add")}
+          >
+            <Plus size={14} aria-hidden="true" />
+          </IconButton>
+          {menu === "add" && (
+            <div
+              ref={(node) => setMenuPopover("add", node)}
+              id={`${panelId}-add-menu`}
+              className="header-popover workspace-panel-add-menu"
+              role="menu"
+              aria-label="Add panel surface"
+              onKeyDownCapture={handleAddMenuKeyDown}
             >
-              <Plus size={14} aria-hidden="true" />
-            </IconButton>
-            {menu === "add" && (
-              <div
-                ref={(node) => setMenuPopover("add", node)}
-                id={`${panelId}-add-menu`}
-                className="header-popover workspace-panel-add-menu"
-                role="menu"
-                aria-label="Add panel surface"
-                onKeyDownCapture={handleAddMenuKeyDown}
-              >
-                <Suspense fallback={<p className="header-menu-hint-text" role="status">Loading…</p>}>
-                  <AddSurfaceMenuItems actions={actions} openSurfaces={visibleSurfaces.filter(isRightPanelSurface)} onOpen={openSurface} />
-                  <FocusFirstMenuItem menuId={`${panelId}-add-menu`} />
-                </Suspense>
-              </div>
-            )}
-          </div>
-        )}
+              <Suspense fallback={<p className="header-menu-hint-text" role="status">Loading…</p>}>
+                <AddSurfaceMenuItems actions={actions} openSurfaces={visibleSurfaces.filter(isRightPanelSurface)} onOpen={openSurface} />
+                <FocusFirstMenuItem menuId={`${panelId}-add-menu`} />
+              </Suspense>
+            </div>
+          )}
+        </div>
         {onToggleMaximize && (
           <IconButton
             className="workspace-panel-maximize no-drag"

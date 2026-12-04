@@ -122,8 +122,9 @@ test("mascot follows three provider chats by priority, lists the others and spea
     await capture(app, overlay, "question-shown-approval-listed", info);
 
     await select("A");
-    await app.page.getByRole("radio", { name: /Keep finished chats visible/u }).check();
-    await app.page.getByRole("button", { name: "Continue", exact: true }).click();
+    const composer = app.page.getByRole("region", { name: "Message composer" });
+    await composer.getByRole("radio", { name: /Keep finished chats visible/u }).click();
+    await composer.getByRole("button", { name: "Submit", exact: true }).click();
     await expect(title).toHaveText(TITLES.B);
     await expect(mascot).toHaveAttribute("data-phase", "waiting-for-approval");
     await expect(message).toHaveText("Run rm -rf node_modules/.vite && npm ci? — Clear the Vite cache and reinstall dependencies, because the failure only appears with a stale optimized dependency bundle.");
@@ -133,7 +134,7 @@ test("mascot follows three provider chats by priority, lists the others and spea
 
     await overlay.getByRole("button", { name: /Review approval/u }).click();
     await expect(app.page.getByRole("heading", { name: TITLES.B, level: 1 })).toBeVisible();
-    const approval = app.page.getByRole("region", { name: "Approve command" });
+    const approval = app.page.getByRole("group", { name: "Approve command" });
     await approval.getByRole("button", { name: "Approve once", exact: true }).click();
     await expect(approval).toHaveCount(0);
     await select("C");

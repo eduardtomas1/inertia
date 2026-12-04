@@ -195,6 +195,9 @@ export function TasksView({
   );
   liveIds.current = useMemo(() => new Set(knownTodos.keys()), [knownTodos]);
   const visibleIds = useMemo(() => new Set(visibleTodos.map(({ id }) => id)), [visibleTodos]);
+  const scopeName = projectScopeId
+    ? (snapshot?.projects ?? []).find(({ id }) => id === projectScopeId)?.name ?? null
+    : null;
 
   const conversationsById = useMemo(
     () => new Map((snapshot?.conversations ?? []).map((conversation) => [conversation.id, conversation])),
@@ -715,7 +718,7 @@ export function TasksView({
       <div className={clsx("tasks-layout", selected && "has-detail")}>
         <section className="tasks-main" ref={mainRef}>
           <header className="tasks-heading">
-            <h1 id="tasks-view-heading">Tasks</h1>
+            <h1 className="visually-hidden" id="tasks-view-heading">Tasks</h1>
             <p>{summary}</p>
           </header>
           <TaskList
@@ -728,6 +731,9 @@ export function TasksView({
             menuTodoId={rowMenuTodo?.id ?? null}
             doneMenuOpen={menu?.name === "done"}
             disabled={offline}
+            loaded={todosLoaded}
+            scopeName={scopeName}
+            tasksElsewhere={knownTodos.size - visibleTodos.length}
             addInputRef={addInputRef}
             onCreate={createTodo}
             onToggleDoneList={() => setDoneOpen((open) => !open)}

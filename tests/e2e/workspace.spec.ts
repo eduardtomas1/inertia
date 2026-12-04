@@ -71,7 +71,7 @@ test("filters Work by project and manages chat history", async () => {
   const newChatAccessibleName = `New chat, Codex, Inertia, Branch ${branchName}, Idle`;
 
   await expect(sidebar).toHaveClass(/sidebar-mode-activity/u);
-  await expect(sidebar.getByRole("list", { name: "Work" })).toBeVisible();
+  await expect(sidebar.getByRole("list", { name: "Work", exact: true })).toBeVisible();
   const activityCard = sidebar.locator(".activity-thread.is-active");
   const threadCard = activityCard.getByRole("button", {
     name: newChatAccessibleName,
@@ -79,12 +79,15 @@ test("filters Work by project and manages chat history", async () => {
   await expect(threadCard).toBeVisible();
   const trailing = activityCard.locator(".activity-thread-trailing");
   await expect(trailing.locator("time")).toBeVisible();
+  const trailingBox = await trailing.boundingBox();
   await activityCard.hover();
-  await expect(trailing).toBeHidden();
+  await expect(trailing).toHaveCSS("opacity", "0");
+  expect(await trailing.boundingBox()).toEqual(trailingBox);
   await expect(activityCard.getByRole("button", { name: "Thread actions for New chat" })).toHaveCount(0);
   const inlineActions = activityCard.locator(".thread-inline-actions");
   await expect(inlineActions).toBeVisible();
-  await expect(inlineActions.getByRole("button", { name: "Settle New chat" })).toHaveText("");
+  await expect(inlineActions.getByRole("button", { name: "Settle New chat" })).toHaveText("Settle");
+  await expect(inlineActions.getByRole("button", { name: "Snooze New chat" })).toBeVisible();
 
   const firstNavigationItem = sidebar.locator("[data-sidebar-nav]").first();
   await firstNavigationItem.focus();
@@ -93,7 +96,7 @@ test("filters Work by project and manages chat history", async () => {
 
   await threadCard.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Settle thread" }).click();
-  const doneToggle = sidebar.getByRole("button", { name: "Done 1" });
+  const doneToggle = sidebar.getByRole("button", { name: "Settled 1" });
   await expect(doneToggle).toHaveAttribute("aria-expanded", "false");
   await doneToggle.click();
   const doneCard = sidebar.locator('.activity-thread[data-work-section="done"].is-active');
@@ -138,31 +141,22 @@ test("collapses composer settings without displacing send and right-aligns user 
   await composer.evaluate((element) => {
     element.style.maxWidth = "340px";
   });
-  await expect(page.locator('[data-composer-fold="mode"]')).toHaveAttribute("data-folded", "true");
-  await expect(more).toBeVisible();
+  await expect(page.locator('.composer-primary-rail [data-composer-fold="reasoning"]')).toHaveCount(0);
+  const strip = page.getByRole("group", { name: "Run context" });
+  await expect(strip.getByRole("button", { name: /^Choose work mode\./u })).toBeVisible();
+  await expect(strip.getByRole("button", { name: /^Choose project access\./u })).toBeVisible();
+  await expect.poll(() => strip.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   const narrowSendBounds = await send.boundingBox();
   const narrowBounds = await composer.boundingBox();
   expect((narrowSendBounds?.x ?? 0) + (narrowSendBounds?.width ?? 0))
     .toBeLessThanOrEqual((narrowBounds?.x ?? 0) + (narrowBounds?.width ?? 0));
-  await more.click();
-  const compactOptions = page.getByRole("menu", { name: "More composer options" });
-  await expect(compactOptions.getByRole("menuitem", { name: /^Backend\b/ })).toHaveCount(0);
-  await expect(compactOptions.getByRole("menuitem", { name: /^Model\b/ })).toHaveCount(0);
-  const modeItem = compactOptions.getByRole("menuitem", { name: /^Mode\b/ });
-  await expect(modeItem).toBeVisible();
-  const accessFolded = await page.locator('[data-composer-fold="access"]').getAttribute("data-folded") === "true";
-  await expect(compactOptions.getByRole("menuitem", { name: /^Access\b/ })).toHaveCount(accessFolded ? 1 : 0);
-  if (!accessFolded) await expect(page.getByRole("button", { name: /^Choose project access\./u })).toBeVisible();
-  await modeItem.hover();
-  const modeOptions = page.getByRole("menu", { name: "Mode options" });
-  await expect(modeOptions).toHaveCount(0);
-  await modeItem.click();
-  await expect(modeOptions).toBeVisible();
-  await expect(modeOptions.getByRole("menuitemradio").first()).toBeFocused();
-  await modeOptions.getByRole("button", { name: "Back to composer options" }).click();
-  await expect(compactOptions).toBeVisible();
-  await expect(modeItem).toBeFocused();
-  await page.keyboard.press("Escape");
+  if (await more.isVisible()) {
+    await more.click();
+    const compactOptions = page.getByRole("menu", { name: "More composer options" });
+    await expect(compactOptions).toBeVisible();
+    await expect(compactOptions.getByRole("menuitem", { name: /^(Backend|Model|Mode|Access)\b/u })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  }
   await composer.evaluate((element) => {
     element.style.removeProperty("max-width");
   });
@@ -232,10 +226,12 @@ test("keeps the macOS brand in the native titlebar row and starts a new chat", a
   const visibleStars = await aurora.evaluate((element) =>
     [...element.querySelectorAll(".sidebar-star")].filter((star) => getComputedStyle(star).display !== "none").length);
   expect(visibleStars).toBeGreaterThan(0);
-  const initialAuroraTimes = await auroraTimes();
-  expect(initialAuroraTimes).toHaveLength(5 + visibleStars);
-  await expect.poll(async () => Math.min(...(await auroraTimes()).map((time, index) => time - initialAuroraTimes[index]!)))
-    .toBeGreaterThan(500);
+  await expect(aurora).toHaveAttribute("data-activity", "idle");
+  await expect(aurora).toHaveClass(/\bis-still\b/u);
+  const idleAuroraTimes = await auroraTimes();
+  expect(idleAuroraTimes).toHaveLength(5);
+  await page.evaluate(() => new Promise((resolve) => window.setTimeout(resolve, 600)));
+  expect(await auroraTimes()).toEqual(idleAuroraTimes);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(async () => (await auroraTimes()).length).toBe(0);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -297,12 +293,14 @@ test("keeps the macOS brand in the native titlebar row and starts a new chat", a
     .toHaveAttribute("aria-current", "page");
   await brand.click();
   await expect(page.getByRole("heading", {
-    name: "What should we build today?",
+    name: /^What should we build in .+\?$/u,
   })).toBeVisible();
   // A background snapshot refresh must not dismiss the newly opened draft.
   await refreshCapturedRuntimeSnapshot(page);
   const composer = page.getByLabel("Message composer");
-  const projectPicker = composer.getByRole("button", { name: "Project", exact: true });
+  await expect(composer.getByRole("button", { name: "Project", exact: true })).toHaveCount(0);
+  const projectPicker = page.getByRole("heading", { name: /^What should we build in .+\?$/u })
+    .getByRole("button", { name: /^Switch project, /u });
   await projectPicker.click();
   const projectSearch = page.getByRole("dialog", { name: "Choose project" });
   await expect(projectSearch.getByRole("combobox", { name: "Search projects" })).toBeFocused();

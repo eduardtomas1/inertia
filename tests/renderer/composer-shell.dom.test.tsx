@@ -223,7 +223,8 @@ describe("composer shell", () => {
     const queue = await screen.findByRole("list", { name: "Queued messages" }, { timeout: 5_000 });
     const composer = screen.getByRole("region", { name: "Message composer" });
     expect(queue.closest(".composer-queue-slot")?.parentElement).toBe(composer);
-    expect(composer.firstElementChild).toHaveClass("composer-queue-slot");
+    expect(composer.firstElementChild).toHaveAttribute("data-composer-banner-dock");
+    expect(composer.firstElementChild?.nextElementSibling).toHaveClass("composer-queue-slot");
     const row = within(queue).getByRole("listitem");
     expect(row.firstElementChild?.tagName.toLowerCase()).toBe("svg");
     expect(row.firstElementChild).toHaveAttribute("aria-hidden", "true");

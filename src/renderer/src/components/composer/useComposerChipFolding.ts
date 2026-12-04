@@ -1,17 +1,9 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
-export const COMPOSER_FOLD_ORDER = ["branch", "mode", "access", "speed", "reasoning"] as const;
+export const COMPOSER_FOLD_ORDER = ["speed", "reasoning"] as const;
 
 export type ComposerFoldKey = (typeof COMPOSER_FOLD_ORDER)[number];
-
-export function composerFoldOrder(attention: readonly ComposerFoldKey[]): readonly ComposerFoldKey[] {
-  if (attention.length === 0) return COMPOSER_FOLD_ORDER;
-  return [
-    ...COMPOSER_FOLD_ORDER.filter((key) => !attention.includes(key)),
-    ...COMPOSER_FOLD_ORDER.filter((key) => attention.includes(key)),
-  ];
-}
 
 interface ComposerChipFolding {
   folded: ReadonlySet<ComposerFoldKey>;
@@ -63,9 +55,7 @@ const NOTHING_FOLDED: readonly ComposerFoldKey[] = [];
 
 export function useComposerChipFolding(
   railRef: RefObject<HTMLElement | null>,
-  attention: readonly ComposerFoldKey[],
 ): ComposerChipFolding {
-  const order = useMemo(() => composerFoldOrder(attention), [attention]);
   const [state, setState] = useState<{ folded: readonly ComposerFoldKey[]; present: readonly ComposerFoldKey[] }>({
     folded: NOTHING_FOLDED,
     present: NOTHING_FOLDED,
@@ -79,7 +69,7 @@ export function useComposerChipFolding(
     const options = rail?.querySelector<HTMLElement>(":scope > .composer-options");
     if (!rail?.isConnected || !options || !shown(options)) return;
     const chips = [...options.querySelectorAll<HTMLElement>("[data-composer-fold]")];
-    const present = order.filter((key) => chips.some((chip) => foldKey(chip) === key));
+    const present = COMPOSER_FOLD_ORDER.filter((key) => chips.some((chip) => foldKey(chip) === key));
     for (const chip of chips) {
       const key = foldKey(chip);
       if (!key || !shown(chip)) continue;
@@ -138,7 +128,7 @@ export function useComposerChipFolding(
     const update = (): void => setState({ folded, present });
     if (synchronous) flushSync(update);
     else update();
-  }, [order, railRef]);
+  }, [railRef]);
 
   useLayoutEffect(() => {
     measure(false);

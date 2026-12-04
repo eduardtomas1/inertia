@@ -10,7 +10,7 @@ const css = readFileSync(
 describe("Minimal Workstream conversation canvas", () => {
   it("animates the overlay sheet only when reduced motion is not requested", () => {
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.workspace-body > \.workspace-panel\.is-sheet:not\(\[hidden\]\)\s*\{[^}]*animation:/su,
+      /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.workspace-body > \.workspace-panel\.is-sheet\[data-panel-animations="true"\]:not\(\[hidden\]\)\s*\{[^}]*animation:/su,
     );
   });
 });

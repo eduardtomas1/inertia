@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
 import clsx from "clsx";
@@ -14,6 +14,7 @@ export interface TasksMenuItem {
   checked?: boolean;
   danger?: boolean;
   disabled?: boolean;
+  description?: string;
   restoreFocus?: boolean;
   onSelect: () => void;
 }
@@ -24,6 +25,7 @@ interface TasksMenuProps {
   anchor: { x: number; y: number };
   items: readonly TasksMenuItem[];
   radio?: boolean;
+  className?: string;
   trigger: HTMLElement | null;
   onDismiss: (reason: TasksMenuDismissReason) => void;
 }
@@ -38,6 +40,7 @@ export function TasksMenu({
   anchor,
   items,
   radio = false,
+  className,
   trigger,
   onDismiss,
 }: TasksMenuProps): React.JSX.Element {
@@ -56,8 +59,8 @@ export function TasksMenu({
     };
     position();
     window.addEventListener("resize", position);
-    const checked = menu.querySelector<HTMLButtonElement>('[aria-checked="true"]:not(:disabled)');
-    (checked ?? menu.querySelector<HTMLButtonElement>("button:not(:disabled)"))?.focus({ preventScroll: true });
+    const checked = menu.querySelector<HTMLButtonElement>('[aria-checked="true"]:not([aria-disabled="true"])');
+    (checked ?? menu.querySelector<HTMLButtonElement>('button:not([aria-disabled="true"])'))?.focus({ preventScroll: true });
     return () => window.removeEventListener("resize", position);
   }, [anchor]);
 
@@ -98,7 +101,7 @@ export function TasksMenu({
     <div
       ref={menuRef}
       id={id}
-      className="conversation-menu tasks-menu"
+      className={clsx("conversation-menu tasks-menu", className)}
       role="menu"
       aria-label={label}
       onKeyDown={(event) => {
@@ -108,24 +111,27 @@ export function TasksMenu({
           dismissRef.current("escape");
           return;
         }
-        navigateMenuItems(event);
+        navigateMenuItems(event, "button");
       }}
     >
       {items.map((item) => (
-        <button
-          type="button"
-          key={item.id}
-          role={radio ? "menuitemradio" : "menuitem"}
-          aria-checked={radio ? item.checked === true : undefined}
-          tabIndex={-1}
-          disabled={item.disabled}
-          className={clsx(item.danger && "is-danger")}
-          onClick={() => select(item)}
-        >
-          {item.icon}
-          {item.label}
-          {radio && item.checked && <Check size={14} className="tasks-menu-check" aria-hidden="true" />}
-        </button>
+        <Fragment key={item.id}>
+          <button
+            type="button"
+            role={radio ? "menuitemradio" : "menuitem"}
+            aria-checked={radio ? item.checked === true : undefined}
+            tabIndex={-1}
+            aria-disabled={item.disabled || undefined}
+            aria-describedby={item.description ? `${id}-${item.id}-description` : undefined}
+            className={clsx(item.danger && "is-danger")}
+            onClick={() => select(item)}
+          >
+            {item.icon}
+            {item.label}
+            {radio && item.checked && <Check size={14} className="tasks-menu-check" aria-hidden="true" />}
+          </button>
+          {item.description && <span id={`${id}-${item.id}-description`} className="visually-hidden">{item.description}</span>}
+        </Fragment>
       ))}
     </div>,
     document.body,

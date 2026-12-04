@@ -346,7 +346,7 @@ test("confirms cross-workspace sharing inline and restores keyboard input", asyn
   const closePreview = page.getByRole("button", { name: "Close preview" });
   if (await closePreview.isVisible()) await closePreview.click();
   await page.getByRole("button", { name: "Start a new chat", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "What should we build today?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^What should we build in .+\?$/u })).toBeVisible();
   // Its role changes to combobox while the retained mention menu is open.
   const editor = page.getByLabel("Message", { exact: true });
   const reference = async (accept: boolean): Promise<void> => {

@@ -107,8 +107,8 @@ afterEach(() => {
 describe("Settings section registry", () => {
   it("lists the ten sections once, in order, with distinct icons and unique row ids", () => {
     expect(SETTINGS_SECTIONS.map(({ id, label }) => [id, label])).toEqual([
-      ["appearance", "Appearance"], ["chats", "Chats"], ["custom-agents", "Custom agents"], ["notifications", "Notifications"], ["keyboard", "Keyboard"],
-      ["projects", "Projects"], ["agents", "Agents"], ["devices", "Devices & integrations"], ["data", "Data"], ["help", "Help"],
+      ["appearance", "Appearance"], ["chats", "Chats"], ["notifications", "Notifications"], ["keyboard", "Keyboard"],
+      ["agents", "Agents"], ["custom-agents", "Custom agents"], ["projects", "Projects"], ["devices", "Devices & integrations"], ["data", "Data"], ["help", "Help"],
     ]);
     expect([...SETTINGS_SECTION_IDS]).toEqual(SETTINGS_SECTIONS.map(({ id }) => id));
     expect(new Set(SETTINGS_SECTIONS.map(({ icon }) => icon)).size).toBe(SETTINGS_SECTIONS.length);

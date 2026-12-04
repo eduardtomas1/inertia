@@ -68,8 +68,8 @@ describe("transcript work log chrome", () => {
     expect(details.has("border-left")).toBe(false);
   });
 
-  it("sizes the stop action, follow-up rows and legacy disclosure on the shared grid", () => {
-    expect(declarationsFor(rules, ".turn-stop-action").get("min-height")).toBe("28px");
+  it("leaves Stop to the composer and sizes follow-up rows and legacy disclosure on the shared grid", () => {
+    expect(declarationsFor(rules, ".turn-stop-action").size).toBe(0);
     const followUp = declarationsFor(rules, ".turn-follow-up-row");
     expect([followUp.get("border-radius"), followUp.get("background")]).toEqual(["16px", "var(--message-surface)"]);
     expect(declarationsFor(rules, ".turn-follow-up-row > p").get("line-height")).toBe("var(--leading-prose)");

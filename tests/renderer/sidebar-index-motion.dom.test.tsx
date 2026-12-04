@@ -31,7 +31,7 @@ function MotionHarness({
   useSidebarIndexMotion({
     containerRef,
     enabled,
-    layoutKey: order.join(":"),
+    layoutKey: sidebarWorkLayoutKey(false, order.map((id) => ({ id }))),
   });
   return (
     <div
@@ -140,13 +140,51 @@ describe("sidebar index position motion", () => {
     await vi.dynamicImportSettled();
     expect(animate).toHaveBeenCalledTimes(2);
     expect(animate.mock.calls[0]?.[0]).toEqual([
-      { opacity: 0.86, transform: "translate(0px, 48px)" },
+      { opacity: 0.4, transform: "translate(0px, 40px)" },
+      { opacity: 1, transform: "translate(0, 0)" },
+    ]);
+    expect(animate.mock.calls[1]?.[0]).toEqual([
+      { opacity: 0.4, transform: "translate(0px, -40px)" },
       { opacity: 1, transform: "translate(0, 0)" },
     ]);
     expect(animate.mock.calls[0]?.[1]).toMatchObject({
-      duration: expect.any(Number),
+      duration: 150,
       easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
     });
+  });
+
+  it("keeps short moves at their real distance and fades rows that newly join the list", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function getBounds(this: HTMLElement) {
+        const top = this.hasAttribute("data-sidebar-motion-id")
+          ? [...(this.parentElement?.children ?? [])].indexOf(this) * 30
+          : 0;
+        return {
+          bottom: top + 30, height: 30, left: 0, right: 240, top, width: 240, x: 0, y: top, toJSON: () => ({}),
+        };
+      });
+    const animate = installAnimateStub();
+    const view = render(<MotionHarness enabled order={["thread:alpha", "thread:beta"]} />);
+    await vi.dynamicImportSettled();
+    expect(animate).not.toHaveBeenCalled();
+
+    view.rerender(<MotionHarness enabled order={["thread:gamma", "thread:alpha", "thread:beta"]} />);
+    await vi.dynamicImportSettled();
+    expect(animate).toHaveBeenCalledTimes(3);
+    const byIdentity = new Map(animate.mock.contexts.map((row, index) => [
+      (row as HTMLElement).dataset.sidebarMotionId,
+      animate.mock.calls[index],
+    ]));
+    expect(byIdentity.get("thread:gamma")?.[0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(byIdentity.get("thread:gamma")?.[1]).toMatchObject({ duration: 150 });
+    expect(byIdentity.get("thread:alpha")?.[0]).toEqual([
+      { opacity: 0.86, transform: "translate(0px, -30px)" },
+      { opacity: 1, transform: "translate(0, 0)" },
+    ]);
+    expect(byIdentity.get("thread:beta")?.[0]).toEqual([
+      { opacity: 0.86, transform: "translate(0px, -30px)" },
+      { opacity: 1, transform: "translate(0, 0)" },
+    ]);
   });
 
   it("does not read rectangles again for metadata-only row updates", async () => {

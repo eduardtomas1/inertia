@@ -27,6 +27,10 @@ export function turnHasFoldableWork(
   return turn.commentaryMessages.some((message) => !answers.has(message));
 }
 
+export function userStoppedTurn(turn: { agentTurn: { status: string; terminalReason?: string | null } }): boolean {
+  return turn.agentTurn.status === "cancelled" && turn.agentTurn.terminalReason === "user-cancelled";
+}
+
 export function turnFoldLabel(
   turn: Pick<ResponseTurn, "startedAt" | "completedAt" | "isActive" | "agentTurn">,
   now = Date.now(),
@@ -34,6 +38,7 @@ export function turnFoldLabel(
   const execution = turnExecutionElapsedMs(turn, now);
   const duration = execution === null ? null : formatElapsed(execution);
   const stopped = turn.agentTurn.status === "cancelled" || turn.agentTurn.status === "interrupted";
+  if (stopped && userStoppedTurn(turn)) return duration ? `You stopped after ${duration}` : "You stopped";
   if (stopped) return duration ? `Stopped after ${duration}` : "Stopped";
   return duration ? `Worked for ${duration}` : "Worked";
 }

@@ -375,9 +375,12 @@ test("opens Usage as a popup and estimates cost at list prices", async ({ browse
   await resizeWindow(1360, 1000);
   expect(await page.locator(".sidebar-footer .sidebar-destination").evaluateAll((buttons) =>
     buttons.map((button) => button.getAttribute("aria-label")))).toEqual([
+    "Settings",
+    "Tasks",
+    "Schedules",
+    "Library",
     "Daily work",
     "Usage",
-    "Settings",
     "Help",
   ]);
   const dailyWorkDestination = page.getByRole("button", { name: "Daily work", exact: true });

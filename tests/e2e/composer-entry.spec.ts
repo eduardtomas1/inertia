@@ -46,7 +46,7 @@ test("new draft has a painted, clickable composer and can reference a chat", asy
     const editor = page.getByLabel("Message", { exact: true });
     await expect(editor).toBeVisible();
     await expect(editor).toBeFocused();
-    await page.getByRole("heading", { name: "What should we build today?" }).click();
+    await page.getByRole("heading", { name: /^What should we build in .+\?$/u }).click({ position: { x: 4, y: 4 } });
     const empty = await page.screenshot({ animations: "disabled", scale: "css",
       path: testInfo.outputPath(`composer-empty-${theme}.png`) });
     await testInfo.attach(`Empty new-chat composer (${theme})`, { body: empty, contentType: "image/png" });

@@ -116,6 +116,7 @@ export function useComposerQuestion({
   const activeComplete = question !== null && (selected.length > 0 || customActive);
   const isLast = index === lastIndex;
   const busyRef = useRef(false);
+  const advanceOrigin = useRef<Element | null | undefined>(undefined);
 
   const update = (next: Partial<DrawerState>): void => {
     if (!state) return;
@@ -140,6 +141,7 @@ export function useComposerQuestion({
       return;
     }
     const custom = customAnswer ? { ...state.custom, [question.id]: "" } : state.custom;
+    if (!isLast) advanceOrigin.current = document.activeElement;
     update({ answers, custom, index: isLast ? index : index + 1 });
   };
   const submit = async (): Promise<void> => {
@@ -177,6 +179,18 @@ export function useComposerQuestion({
     event.preventDefault();
     if (!event.repeat) choose(option.id);
   });
+  const requestId = request?.id;
+  useEffect(() => {
+    const origin = advanceOrigin.current;
+    if (origin === undefined) return;
+    advanceOrigin.current = undefined;
+    if (!focusWasLost(origin)) return;
+    const option = question?.options.length
+      ? composerRef.current?.querySelector<HTMLElement>(".composer-question-options [tabindex=\"0\"]")
+      : null;
+    (option ?? textareaRef.current)?.focus({ preventScroll: true });
+  }, [composerRef, index, question, requestId, textareaRef]);
+
   const listening = request !== null;
   useEffect(() => {
     const root = composerRef.current;

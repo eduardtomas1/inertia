@@ -199,6 +199,7 @@ describe("composer question drawer", () => {
     expect(count()).toHaveTextContent("Question 2 of 2");
     expect(within(drawer()).getByText("Anything else?")).toBeVisible();
     expect(textarea()).toHaveAttribute("placeholder", "Type your answer");
+    expect(textarea()).toHaveFocus();
 
     await userEvent.type(textarea(), "Keep the crown");
     await userEvent.click(within(drawer()).getByRole("button", { name: "Previous question" }));
@@ -210,6 +211,26 @@ describe("composer question drawer", () => {
 
     await userEvent.click(within(composer).getByRole("button", { name: "Submit" }));
     expect(onRespond).toHaveBeenCalledExactlyOnceWith(request, { scope: ["wide"], notes: ["Keep the crown"] });
+  });
+
+  it("keeps keyboard focus on the next question's options after a single choice advances", async () => {
+    const onRespond = vi.fn(async () => undefined);
+    const request = inputRequest([
+      scopeQuestion(),
+      scopeQuestion({
+        id: "tone",
+        header: "Tone",
+        question: "Which tone fits?",
+        options: [{ id: "calm", label: "Calm", description: "" }, { id: "bold", label: "Bold", description: "" }],
+      }),
+    ]);
+    const { composer, drawer } = renderDrawer(request, onRespond);
+    await userEvent.click(within(drawer()).getByRole("radio", { name: /^Whole renderer/u }));
+    expect(within(drawer()).getByRole("radio", { name: /^Calm/u })).toHaveFocus();
+    await userEvent.keyboard("2");
+    expect(within(drawer()).getByRole("radio", { name: /^Bold/u })).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(within(composer).getByRole("button", { name: "Submit" }));
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(request, { scope: ["wide"], tone: ["bold"] });
   });
 
   it("moves focus through the options with arrows without choosing, and Escape returns to the editor", async () => {

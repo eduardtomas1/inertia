@@ -155,6 +155,7 @@ describe("release checks map onto CI jobs that run the same commands", () => {
         artifact: check.platform,
         phase: check.phase,
         isolated_workers: check.isolated_workers,
+        runtime_recovery: check.runtime_recovery,
       });
       expect(entry?.shard, name).toBe(check.shard);
       expect(ciInstance(name!).jobId, name).toBe("electron");

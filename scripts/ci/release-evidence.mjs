@@ -88,6 +88,7 @@ export const RELEASE_ELECTRON_CHECKS = Object.freeze(PLATFORMS.flatMap((target) 
     phase: entry.phase,
     ...(entry.shard && { shard: entry.shard }),
     isolated_workers: target.isolated_workers,
+    runtime_recovery: entry.runtime_recovery,
     evidence: entry.evidence_artifact,
     timeout_minutes: target.electron_timeout_minutes,
     ci_jobs: Object.freeze([entry.check]),

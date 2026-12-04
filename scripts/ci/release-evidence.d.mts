@@ -17,6 +17,7 @@ export interface ReleaseElectronCheck {
   phase: "display-sensitive" | "isolated";
   shard?: string;
   isolated_workers: number;
+  runtime_recovery: boolean;
   evidence: string;
   timeout_minutes: number;
   ci_jobs: readonly string[];

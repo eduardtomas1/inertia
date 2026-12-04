@@ -23,6 +23,7 @@ export interface MatrixPlatform extends NativePlatform {
 export interface ElectronMatrixEntry extends NativePlatform {
   phase: "display-sensitive" | "isolated";
   shard?: string;
+  runtime_recovery: boolean;
   check: string;
   evidence_artifact: string;
 }

@@ -229,6 +229,14 @@ describe("evidence plan tiers and lanes", () => {
       "macOS x64 Electron (isolated 1/2)",
       "macOS x64 Electron (isolated 2/2)",
     ]);
+    expect(nightly.electronMatrix.include.filter((entry) => entry.runtime_recovery).map(({ check }) => check)).toEqual([
+      "Linux x64 Electron (isolated)",
+      "Linux ARM64 Electron (isolated)",
+      "Windows x64 Electron (isolated 2/2)",
+      "Windows ARM64 Electron (isolated 2/2)",
+      "macOS arm64 Electron (isolated 2/2)",
+      "macOS x64 Electron (isolated 2/2)",
+    ]);
   });
 
   it("treats draft PRs, main pushes, main-reused pushes, and unknown events (including removed merge_group) properly", () => {

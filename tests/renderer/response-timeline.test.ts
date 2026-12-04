@@ -808,7 +808,7 @@ describe("authoritative response timeline", () => {
       status: "partial",
       completeness: "truncated",
       patchState: "truncated",
-      failureReason: "The complete file summary is retained, but the stored patch reached its size limit.",
+      failureReason: "The diff for this turn was too large to keep in full. The file list is complete.",
       insertions: 84,
       deletions: 21,
       files: [
@@ -868,7 +868,7 @@ describe("authoritative response timeline", () => {
     expect(html).not.toMatch(/<span[^>]*\btitle="[^"]*"[^>]*role="listitem"/u);
     expect(html).toContain("Open exact turn diff");
     expect(html).toContain('aria-label="Open src/history.ts"');
-    expect(html).toContain("The complete file summary is retained, but the stored patch reached its size limit.");
+    expect(html).toContain("The diff for this turn was too large to keep in full. The file list is complete.");
     expect(html).not.toContain("Show ");
     expect(html.indexOf("2 files changed")).toBeLessThan(html.indexOf('aria-label="Final answer actions and run metadata"'));
 
@@ -880,13 +880,13 @@ describe("authoritative response timeline", () => {
     };
     expect(turnGitArtifactPatchAvailable(expired)).toBe(false);
     expect(turnGitArtifactCompletenessWarning(expired)).toBe(
-      "The stored patch has expired; the historical file summary is still available.",
+      "The diff for this turn is no longer kept. The file list is still here.",
     );
     expect(turnGitArtifactCompletenessWarning({
       ...expired,
       completeness: "partial",
     })).toBe(
-      "Only a partial historical Git capture is available for this turn. The stored patch has expired; the historical file summary is still available.",
+      "Only some of this turn's changes were recorded. The diff for this turn is no longer kept. The file list is still here.",
     );
     expect(turnGitArtifactPatchAvailable({
       ...expired,
@@ -1531,6 +1531,8 @@ describe("authoritative response timeline", () => {
     expect(formatElapsed(42_000)).toBe("42s");
     expect(formatElapsed(125_000)).toBe("2m 5s");
     expect(formatElapsed(3_720_000)).toBe("1h 2m");
+    expect(formatElapsed(190_900, true)).toBe("3m 10s");
+    expect(formatElapsed(42_900, true)).toBe("42s");
   });
 });
 

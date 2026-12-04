@@ -88,7 +88,7 @@ export function EditFromHereAction({
           cancel();
         }}
       >
-        <span id={describedBy}>{confirmationText(draft)}</span>
+        <span id={describedBy} className="turn-edit-confirm-text">{confirmationText(draft)}</span>
         <label className="turn-edit-files-toggle">
           <input
             type="checkbox"
@@ -98,6 +98,7 @@ export function EditFromHereAction({
           />
           <span>Also restore files</span>
         </label>
+        <button type="button" className="turn-edit-confirm-action" disabled={busy} onClick={cancel}>Cancel</button>
         <button
           ref={confirm}
           type="button"
@@ -108,7 +109,6 @@ export function EditFromHereAction({
         >
           {busy ? "Rewinding…" : "Rewind and edit"}
         </button>
-        <button type="button" className="turn-edit-confirm-action" disabled={busy} onClick={cancel}>Cancel</button>
       </span>
     );
   }

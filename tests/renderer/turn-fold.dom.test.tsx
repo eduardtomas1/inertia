@@ -874,7 +874,7 @@ describe("running timer", () => {
     const initialCommits = commits.mock.calls.length;
 
     await act(async () => vi.advanceTimersByTime(3_000));
-    expect(view.getByText("3.0s")).toBeInTheDocument();
+    expect(view.getByText("3s")).toBeInTheDocument();
     expect(commits).toHaveBeenCalledTimes(initialCommits);
   });
 });

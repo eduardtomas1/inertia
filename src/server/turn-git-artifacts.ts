@@ -210,13 +210,13 @@ function truncatedCaptureReason(input: {
   patchTruncated: boolean;
 }): string | null {
   if (input.summaryTruncated && input.patchTruncated) {
-    return "The historical file summary and stored patch reached their capture limits.";
+    return "This turn changed more than could be recorded, so the file list and diff are incomplete.";
   }
   if (input.summaryTruncated) {
-    return "The historical file list or change totals reached their capture limit.";
+    return "This turn changed more than could be recorded, so the file list may be incomplete.";
   }
   if (input.patchTruncated) {
-    return "The complete file summary is retained, but the stored patch reached its size limit.";
+    return "The diff for this turn was too large to keep in full. The file list is complete.";
   }
   return null;
 }
@@ -434,7 +434,7 @@ export class TurnGitArtifactManager {
         beforeCheckpointId: input.checkpointId,
         status: "unavailable",
         completeness: "unavailable",
-        failureReason: "The pre-turn repository snapshot was not captured.",
+        failureReason: "No Git snapshot was taken before this turn.",
         createdAt: this.now().toISOString(),
       });
       return;
@@ -502,7 +502,7 @@ export class TurnGitArtifactManager {
           patchState: "none",
           capturedAt: this.now().toISOString(),
           terminalAssistantMessageId: input.terminalAssistantMessageId ?? null,
-          failureReason: "The repository or worktree changed identity during the turn.",
+          failureReason: "The repository or worktree was switched during this turn.",
         });
         return;
       }
@@ -604,7 +604,7 @@ export class TurnGitArtifactManager {
         beforeCheckpointId: turn.checkpointId,
         status: "unavailable",
         completeness: "unavailable",
-        failureReason: "No authoritative pre-turn Git capture was persisted.",
+        failureReason: "No Git snapshot was taken before this turn.",
         createdAt: turn.completedAt ?? turn.updatedAt,
       }));
       await this.prune();

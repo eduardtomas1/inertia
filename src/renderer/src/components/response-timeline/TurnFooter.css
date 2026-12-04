@@ -60,12 +60,25 @@
   text-align: end;
 }
 
+.turn-edit-confirm-text {
+  flex: 0 0 100%;
+  padding-inline-start: 12%;
+  text-wrap: pretty;
+}
+
 .turn-edit-files-toggle {
   display: inline-flex;
   min-height: 26px;
   align-items: center;
   gap: 6px;
+  margin-inline-end: 4px;
   color: var(--text-muted);
+  cursor: pointer;
+}
+
+.turn-edit-files-toggle input {
+  margin: 0;
+  accent-color: var(--text);
 }
 
 .turn-edit-confirm-action {

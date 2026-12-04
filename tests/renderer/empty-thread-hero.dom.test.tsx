@@ -92,6 +92,7 @@ describe("empty thread hero", () => {
     expect(css).not.toMatch(/transition:[^;]*height/u);
     expect(css).toMatch(/\.empty-thread-project \{[^}]*color: var\(--text\);[^}]*font-weight: 500;/u);
     expect(css).toMatch(/\.empty-thread-subline \{[^}]*min-height: 26px;/u);
+    expect(css).toMatch(/\.empty-thread-project\.is-picker > svg \{\s*display: inline-block;/u);
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
     expect(css).toContain("@media (forced-colors: active)");
     expect(readFileSync("src/renderer/src/styles.css", "utf8")).not.toContain(".empty-thread");

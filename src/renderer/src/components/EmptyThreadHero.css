@@ -81,6 +81,7 @@
 }
 
 .empty-thread-project.is-picker > svg {
+  display: inline-block;
   margin-inline-start: 2px;
   color: var(--text-faint);
   vertical-align: -0.1em;

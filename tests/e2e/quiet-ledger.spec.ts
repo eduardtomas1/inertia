@@ -418,12 +418,12 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     await expect(changedFiles.getByRole("button", { name: "Review" })).toBeDisabled();
     const unavailablePatch = changedFiles.locator('[role="listitem"] > button').first();
     await expect(unavailablePatch).toBeDisabled();
-    await expect(unavailablePatch).toHaveAccessibleDescription("The stored patch is unavailable");
+    await expect(unavailablePatch).toHaveAccessibleDescription("Diff not available for this turn");
     await unavailablePatch.hover();
-    await expect(page.locator('[role="tooltip"]')).toHaveText("The stored patch is unavailable");
+    await expect(page.locator('[role="tooltip"]')).toHaveText("Diff not available for this turn");
     await page.mouse.move(1, 1);
     await expect(changedFiles).toContainText(
-      "The historical file summary is available without a stored patch.",
+      "No diff was saved for this turn. The file list is still here.",
     );
     await expect(changedFiles.getByRole("button", {
       name: "Open src/renderer/src/components/ResponseTimeline.tsx",

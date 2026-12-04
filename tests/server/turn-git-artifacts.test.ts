@@ -343,7 +343,7 @@ describe("turn Git artifacts", () => {
         status: "unavailable",
         completeness: "unavailable",
         beforeCheckpointId: turn.checkpointId,
-        failureReason: "No authoritative pre-turn Git capture was persisted.",
+        failureReason: "No Git snapshot was taken before this turn.",
         createdAt: turn.completedAt ?? turn.updatedAt,
       });
     }
@@ -910,7 +910,7 @@ describe("turn Git artifacts", () => {
       patchState: "available",
       insertions: 201,
       deletions: 0,
-      failureReason: "The historical file list or change totals reached their capture limit.",
+      failureReason: "This turn changed more than could be recorded, so the file list may be incomplete.",
     });
     expect(runtime.store.turnGitArtifact(turn.id)?.files).toHaveLength(200);
     runtime.store.close();

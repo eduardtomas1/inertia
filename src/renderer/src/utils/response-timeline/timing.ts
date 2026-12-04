@@ -7,13 +7,7 @@ function timestamp(value: string): number {
 }
 
 export function formatElapsed(milliseconds: number, precise = false): string {
-  if (precise) {
-    const tenths = Math.floor(Math.max(0, milliseconds) / 100);
-    const minutes = Math.floor(tenths / 600);
-    const seconds = ((tenths % 600) / 10).toFixed(1);
-    return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
-  }
-  const seconds = Math.max(0, Math.round(milliseconds / 1_000));
+  const seconds = Math.max(0, precise ? Math.floor(milliseconds / 1_000) : Math.round(milliseconds / 1_000));
   if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
   const remaining = seconds % 60;

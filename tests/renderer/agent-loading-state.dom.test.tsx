@@ -320,7 +320,7 @@ describe("agent loading and trace DOM", () => {
     expect(container.querySelectorAll(".turn-working-status .agent-pixel-loader > span"))
       .toHaveLength(9);
     expect(container.querySelector("[data-agent-trace=thinking] > summary"))
-      .toHaveTextContent(/^Thinking·\s*\d+\.\ds\s*Live provider summary/u);
+      .toHaveTextContent(/^Thinking·\s*\d+s\s*Live provider summary/u);
   });
 
   it("streams the newest readable reasoning sentence in a paced brain strip, then folds to its duration", () => {
@@ -349,7 +349,7 @@ describe("agent loading and trace DOM", () => {
       expect(brain).toHaveAttribute("aria-hidden", "true");
       expect(brain?.nextElementSibling).toHaveClass("turn-thinking-label");
       const elapsed = pulse?.querySelector(".turn-thinking-elapsed");
-      expect(elapsed).toHaveTextContent(/^·\s*\d+\.\ds$/u);
+      expect(elapsed).toHaveTextContent(/^·\s*\d+s$/u);
       expect(
         elapsed!.compareDocumentPosition(summary.querySelector(".turn-thinking-line")!)
           & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -577,7 +577,7 @@ describe("agent loading and trace DOM", () => {
       expect(stream).toContainElement(live);
       expect(live).toHaveAttribute("data-compaction-state", "live");
       expect(live.querySelector(".context-compaction-marker"))
-        .toHaveTextContent("Compacting context·4.0s");
+        .toHaveTextContent("Compacting context·4s");
       expect(live.querySelector(".context-compaction-marker")).toHaveAttribute("aria-hidden", "true");
       expect(live.closest("[role=status], [aria-live]")).toBeNull();
       const rows = [...stream!.querySelectorAll('[role="listitem"]')];

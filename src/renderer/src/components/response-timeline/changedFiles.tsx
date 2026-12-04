@@ -170,7 +170,7 @@ export function ChangedFilesSummary({
         <TooltipButton
           className="turn-changed-files-review"
           disabled={!patchAvailable}
-          tooltip={patchAvailable ? "Open exact turn diff" : "The stored patch is unavailable"}
+          tooltip={patchAvailable ? "Open exact turn diff" : "Diff not available for this turn"}
           onClick={() => props.onOpenTurnDiff(artifact.turnId)}
         >
           <GitCompareArrows size={14} aria-hidden="true" />
@@ -202,7 +202,7 @@ export function ChangedFilesSummary({
               >
                 <TooltipButton
                   disabled={!patchAvailable}
-                  tooltip={patchAvailable ? `Open this turn's diff for ${file.path}` : "The stored patch is unavailable"}
+                  tooltip={patchAvailable ? `Open this turn's diff for ${file.path}` : "Diff not available for this turn"}
                   onClick={() => props.onOpenTurnDiff(artifact.turnId, file.path)}
                 >
                   <FileCode2
@@ -265,17 +265,17 @@ export function turnGitArtifactCompletenessWarning(
   const warnings: string[] = [];
   if (artifact.completeness === "truncated") {
     warnings.push(
-      "This historical artifact reached a capture limit; its file list, totals, or stored patch may be incomplete.",
+      "This turn changed more than could be recorded, so the file list or diff may be incomplete.",
     );
   } else if (artifact.completeness === "partial") {
-    warnings.push("Only a partial historical Git capture is available for this turn.");
+    warnings.push("Only some of this turn's changes were recorded.");
   }
   if (artifact.patchState === "expired") {
-    warnings.push("The stored patch has expired; the historical file summary is still available.");
+    warnings.push("The diff for this turn is no longer kept. The file list is still here.");
   } else if (artifact.patchState === "failed") {
-    warnings.push("The historical file summary is available, but its stored patch could not be read.");
+    warnings.push("The diff for this turn couldn't be read. The file list is still here.");
   } else if (artifact.patchState === "none") {
-    warnings.push("The historical file summary is available without a stored patch.");
+    warnings.push("No diff was saved for this turn. The file list is still here.");
   }
   return warnings.length > 0 ? warnings.join(" ") : null;
 }

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChildAgentApprovals } from "../../src/renderer/src/components/orchestration/ChildAgentApprovals";
-import { approvalAccessLines, childAgentApprovals } from "../../src/renderer/src/components/orchestration/child-agent-approvals";
+import { approvalAccessLines, approvalDetail, childAgentApprovals } from "../../src/renderer/src/components/orchestration/child-agent-approvals";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import type { AgentApprovalDecision, AgentApprovalRequest } from "../../src/shared/contracts";
 import type { DelegatedTaskSummary } from "../../src/shared/orchestration-delegation";
@@ -74,6 +74,13 @@ describe("child agent approvals above the composer", () => {
     expect(approvalAccessLines(approval(childId(1), { reason: null }))).toEqual([]);
   });
 
+  it("drops a detail that only repeats the command or the reason", () => {
+    expect(approvalDetail(approval(childId(1), { detail: "npm test -- --run" }))).toBeNull();
+    expect(approvalDetail(approval(childId(1), { detail: "The supervised command needs your approval before it runs." }))).toBeNull();
+    expect(approvalDetail(approval(childId(1), { detail: "  " }))).toBeNull();
+    expect(approvalDetail(approval(childId(1)))).toBe("Runs the unit tests once; nothing is written.");
+  });
+
   it("renders nothing when no subagent is waiting for approval", () => {
     const view = stack([summary(1)], [approval(PARENT_ID)]);
     expect(view.container).toBeEmptyDOMElement();
@@ -123,6 +130,7 @@ describe("child agent approvals above the composer", () => {
   it("draws the stack with the composer's width and the shared surface tokens", () => {
     const css = readFileSync(join(process.cwd(), "src/renderer/src/components/orchestration/child-agent-approvals.css"), "utf8");
     expect(css).toMatch(/\.child-agent-approvals \{[^}]*width: min\(var\(--composer-max-width\), calc\(100% - 36px\)\);[^}]*max-height: 320px;[^}]*overflow: auto;/u);
-    expect(css).toMatch(/\.child-agent-approval \{[^}]*border: 1px solid var\(--line-soft\);[^}]*border-radius: var\(--radius-sm\);[^}]*background: var\(--surface-raised\);[^}]*box-shadow: var\(--shadow-float\);/u);
+    expect(css).toMatch(/\.child-agent-approval \{[^}]*border: 1px solid var\(--line-soft\);[^}]*border-radius: var\(--radius-sm\);[^}]*background: var\(--surface-raised\);/u);
+    expect(css).not.toMatch(/box-shadow/u);
   });
 });

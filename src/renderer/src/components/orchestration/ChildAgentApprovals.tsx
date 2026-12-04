@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import type { AgentApprovalDecision, AgentApprovalRequest } from "@shared/contracts";
 import { composerFocusRestorer } from "../../utils/composerFocusRestore";
-import { approvalAccessLines, childAgentApprovals, type ChildAgentApproval } from "./child-agent-approvals";
+import { approvalAccessLines, approvalDetail, childAgentApprovals, type ChildAgentApproval } from "./child-agent-approvals";
 import { useDelegationSurface } from "./delegation-surface";
 import "./child-agent-approvals.css";
 
@@ -22,6 +22,7 @@ function ChildAgentApprovalCard({ entry, onRespond }: {
   const [busy, setBusy] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
   const lines = approvalAccessLines(request);
+  const detail = approvalDetail(request);
   const respond = async (decision: AgentApprovalDecision): Promise<void> => {
     if (busy) return;
     const restoreFocus = composerFocusRestorer(cardRef.current);
@@ -52,7 +53,7 @@ function ChildAgentApprovalCard({ entry, onRespond }: {
       {request.command && (
         <code className="child-agent-approval-command" aria-label="Command awaiting approval">{request.command}</code>
       )}
-      {request.detail && <p className="child-agent-approval-detail">{request.detail}</p>}
+      {detail && <p className="child-agent-approval-detail">{detail}</p>}
       {lines.map((line) => <p key={line} className="child-agent-approval-meta">{line}</p>)}
       <div className="child-agent-approval-actions">
         {DECISIONS.map(([decision, label]) => request.availableDecisions.includes(decision) && (

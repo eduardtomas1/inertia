@@ -785,6 +785,7 @@ export function createWorkspaceSceneModel({
         onClearGoal: clearGoal,
       } : null,
       approvals: projection.pendingApprovals,
+      allApprovals: projection.allPendingApprovals,
       inputRequests: projection.pendingInputs,
       providers: connection.snapshot?.providers ?? [],
       backendProfiles: connection.snapshot?.backendProfiles ?? [],

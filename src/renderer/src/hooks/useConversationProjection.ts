@@ -1145,6 +1145,7 @@ export function useConversationProjection({
     streaming: streamingStore,
     terminalProjections,
     pendingApprovals: approvals,
+    allPendingApprovals: pendingApprovals,
     pendingInputs: inputRequests,
   };
 }

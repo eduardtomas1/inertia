@@ -20,7 +20,6 @@
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-float);
   font-size: var(--text-xs);
   line-height: var(--leading-chrome);
   transition: opacity var(--dur) var(--ease-fade);

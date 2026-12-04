@@ -264,7 +264,9 @@ export function WorkspaceHeader({
       const titleText = node.querySelector<HTMLElement>(".header-breadcrumb .header-title-text");
       const overflow = titleText ? titleText.scrollWidth - titleText.clientWidth : 0;
       if (overflow > 1) {
-        setTitleTruncation({ title, width: Math.max(width + Math.ceil(overflow) - 1, record?.width ?? 0), actionsWidth });
+        const truncatedAt = Math.max(width + Math.ceil(overflow) - 1, record?.width ?? 0);
+        if (record?.width === truncatedAt && record.actionsWidth === actionsWidth) return;
+        setTitleTruncation({ title, width: truncatedAt, actionsWidth });
       } else if (record && Math.abs(record.actionsWidth - actionsWidth) > 1) {
         setTitleTruncation(null);
       }

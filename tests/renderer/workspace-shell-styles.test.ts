@@ -155,6 +155,8 @@ describe("terminal", () => {
     expect(floating).toContain("top: 6px;");
     expect(floating).toContain("right: 8px;");
     expect(floating).toContain("opacity: 0.85;");
+    const zIndex = (css: string) => Number(/z-index: (\d+);/u.exec(css)?.[1]);
+    expect(zIndex(floating)).toBeGreaterThan(zIndex(block(".terminal-overlay")));
     expect(block(`${single}:is(:hover, :focus-within)`, dock)).toContain("opacity: 1;");
     expect(block(`${single} > .terminal-tablist`, dock)).toContain("order: 1;");
     const lead = '.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status))';

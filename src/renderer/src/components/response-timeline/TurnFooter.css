@@ -193,7 +193,7 @@
 
 .turn-meta .turn-action,
 .turn-meta .history-turn-action:has(> svg),
-.turn-run-details-toggle {
+.turn-meta-primary > .turn-run-details-toggle {
   display: inline-grid;
   min-width: 26px;
   min-height: max(26px, calc(var(--ui-control-height) - 6px));
@@ -223,6 +223,20 @@
 .turn-meta .fork-turn-action > :is([role="status"], [role="alert"]),
 .turn-meta .history-rollback-confirm {
   font-size: var(--text-xs);
+}
+
+.turn-run-details-toggle {
+  display: inline-flex;
+  min-height: max(26px, calc(var(--ui-control-height) - 6px));
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  color: var(--text-faint);
+  background: transparent;
+  font-size: inherit;
+  font-weight: 400;
 }
 
 .turn-run-diagnostics-toggle {

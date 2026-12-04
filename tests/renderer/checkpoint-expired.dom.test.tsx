@@ -263,7 +263,7 @@ describe("expired checkpoint UI state", () => {
     expect(more[0]).toHaveAttribute("aria-expanded", "true");
     const compareButton = within(screen.getByRole("menu", { name: "Changed-file actions" }))
       .getByRole("menuitem", { name: "Compare unavailable" });
-    expect(compareButton).toBeDisabled();
+    expect(compareButton).toHaveAttribute("aria-disabled", "true");
     expect(compareButton).toHaveAccessibleDescription(TURN_COMPARE_EXPIRED_DESCRIPTION);
     fireEvent.click(compareButton);
     expect(onCompareTurnArtifacts).not.toHaveBeenCalled();

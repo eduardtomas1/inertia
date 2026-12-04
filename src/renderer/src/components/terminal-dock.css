@@ -25,7 +25,7 @@
 
 .terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status)) > .terminal-tabbar {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   top: 6px;
   right: 8px;
   min-height: 0;

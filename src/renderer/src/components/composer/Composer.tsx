@@ -102,6 +102,7 @@ export const Composer = memo(function Composer({
   showCheckoutContext = true,
   scratchWorkspace = false,
   newChatProjectPicker,
+  newChatCheckout = false,
   timelineQueueHost = null,
   providers,
   actions,
@@ -1165,7 +1166,7 @@ export const Composer = memo(function Composer({
           selectedFastMode={selectedFastMode} onUpdateReasoningEffort={toolbarActions.updateReasoningEffort}
           onUpdateFastMode={toolbarActions.updateFastMode} conversation={conversation}
           checkoutBranch={checkoutBranch} showCheckoutContext={showCheckoutContext} scratchWorkspace={scratchWorkspace}
-          newChatProjectPicker={newChatProjectPicker} onUpdateConversation={toolbarActions.updateConversation}
+          newChatProjectPicker={newChatProjectPicker} newChatCheckout={newChatCheckout} onUpdateConversation={toolbarActions.updateConversation}
           conversationUpdatePending={conversationUpdatePending} conversationUpdateError={conversationUpdateError}
           menuController={menuController} selectedProvider={selectedProvider} selectedBackendProfile={selectedBackendProfile}
           selectedIdentityLabel={selectedIdentityLabel} usage={usage} usageDisplayMode={usageDisplayMode}

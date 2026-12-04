@@ -43,6 +43,7 @@ export interface ComposerProps {
   showCheckoutContext?: boolean;
   scratchWorkspace?: boolean;
   newChatProjectPicker?: NewChatProjectPicker;
+  newChatCheckout?: boolean;
   timelineQueueHost?: HTMLElement | null;
   providers: ProviderInfo[];
   actions: ProjectAction[];

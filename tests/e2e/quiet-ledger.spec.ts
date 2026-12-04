@@ -380,7 +380,8 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     const changedFilesSummary = changedFiles.locator(".turn-changed-files-disclosure");
     await expect(changedFiles).toContainText("3 files changed");
     await expect(changedFiles).toContainText("+162 −29 · main");
-    await expect(changedFilesSummary).toHaveAttribute("aria-expanded", "true");
+    await expect(changedFilesSummary).toHaveAttribute("aria-expanded", "false");
+    await expect(changedFiles.locator('[role="listitem"]').first()).toBeHidden();
     const supportingGeometry = await completedTurn.evaluate((element) => {
       const metadata = element.querySelector<HTMLElement>(".turn-meta")
         ?.getBoundingClientRect();
@@ -408,9 +409,6 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
       expect(supportingGeometry.runDetailsTargetHeight).toBeGreaterThanOrEqual(26);
       expect(supportingGeometry.changedFilesTargetHeight).toBeGreaterThanOrEqual(26);
     }
-    await changedFilesSummary.click();
-    await expect(changedFilesSummary).toHaveAttribute("aria-expanded", "false");
-    await expect(changedFiles.locator('[role="listitem"]').first()).toBeHidden();
     await changedFilesSummary.click();
     await expect(changedFilesSummary).toHaveAttribute("aria-expanded", "true");
     await expect(changedFiles.locator('[role="listitem"]')).toHaveCount(3);

@@ -183,7 +183,7 @@ describe("delegated children in the sidebar", () => {
     expect(screen.queryByText("Grandchild")).toBeNull();
     expect(document.querySelector(".is-unread")).toBeNull();
     expect(screen.getByRole("button", { name: /^Coordinate the release,/u })).toHaveAccessibleName(/, Waiting, 1 subagent running/u);
-    expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "idle");
+    expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "working");
   });
 
   it("keeps children out of the Done and Snoozed shelves and their counts", () => {
@@ -299,7 +299,7 @@ describe("delegated children in the sidebar", () => {
     expect(waiting).not.toHaveAccessibleName(/Approval/u);
     expect(waiting).toHaveAccessibleName(/, Waiting, 1 subagent running/u);
     expect(waiting.closest(".activity-thread")).toHaveClass("status-waiting");
-    expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "idle");
+    expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "working");
     act(() => view.rerenderSnapshot([parent, plain, { ...child, pendingApproval: false, status: "completed", attentionKind: null }], null));
     expect(rowTitles()).toEqual(["Plain chat", "Coordinate the release"]);
     expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "idle");

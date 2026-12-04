@@ -170,6 +170,7 @@ export interface ComposerToolbarProps {
   showCheckoutContext: boolean;
   scratchWorkspace?: boolean;
   newChatProjectPicker?: NewChatProjectPicker;
+  newChatCheckout?: boolean;
   onUpdateConversation: (
     update: Partial<Pick<
       Conversation,
@@ -253,6 +254,7 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   showCheckoutContext,
   scratchWorkspace = false,
   newChatProjectPicker,
+  newChatCheckout = false,
   onUpdateConversation,
   conversationUpdatePending,
   conversationUpdateError,
@@ -312,7 +314,7 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   const checkoutStrip = composerCheckoutStrip({
     showCheckoutContext,
     scratchWorkspace,
-    newChatProjectPicker: Boolean(newChatProjectPicker),
+    newChatProjectPicker: Boolean(newChatProjectPicker) || newChatCheckout,
     worktreePath: conversation.worktreePath,
     repository: checkoutGitStatus
       ? checkoutGitStatus.isRepository

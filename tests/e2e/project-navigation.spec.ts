@@ -101,7 +101,9 @@ test("reopens project filters and changes the new-chat project without leaving t
     commands.length = 0;
     await page.keyboard.press("ControlOrMeta+n");
     await expect.poll(() => commands.find((command) => command.type === "conversation.create")?.payload.projectId).toBe(inertiaProjectId);
-    await expect(heading).toBeHidden();
+    await expect(page.getByRole("heading", { name: "What should we build in Inertia?", exact: true })).toBeVisible();
+    await expect(project).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "or start without a project", exact: true })).toHaveCount(0);
     expect(app.rendererErrors).toEqual([]);
   } finally { await app.close(); }
 });

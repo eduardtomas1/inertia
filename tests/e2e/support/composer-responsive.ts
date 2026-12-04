@@ -102,11 +102,14 @@ export async function expectRoundSendLiftsOnHover(page: Page, send: Locator): Pr
   await expect.poll(async () => (await face()).field).toBe("none");
 }
 
-export async function expectSettingChips(settingFamily: Locator): Promise<void> {
-  const settingGeometry = await settingFamily.evaluate((element) => {
+export async function expectSettingChips(
+  settingFamily: Locator,
+  { gap = "4px", ink = "color-mix(in srgb, var(--text) 80%, transparent)" }: { gap?: string; ink?: string } = {},
+): Promise<void> {
+  const settingGeometry = await settingFamily.evaluate((element, labelInk) => {
     const textColor = (scope: Element): string => {
       const probe = document.createElement("span");
-      probe.style.color = "color-mix(in srgb, var(--text) 80%, transparent)";
+      probe.style.color = labelInk;
       scope.append(probe);
       const color = getComputedStyle(probe).color;
       probe.remove();
@@ -147,14 +150,14 @@ export async function expectSettingChips(settingFamily: Locator): Promise<void> 
           : [];
       }),
     };
-  });
+  }, ink);
   expect(settingGeometry.borderLeft).toBe("0px");
   expect(settingGeometry.borderRight).toBe("0px");
   expect(Math.max(...settingGeometry.heights)
     - Math.min(...settingGeometry.heights)).toBeLessThanOrEqual(1);
   expect(new Set(settingGeometry.borders)).toEqual(new Set(["0px"]));
   expect(new Set(settingGeometry.fontSizes).size).toBe(1);
-  expect(settingGeometry.gap).toBe("4px");
+  expect(settingGeometry.gap).toBe(gap);
   expect(settingGeometry.anatomy).toEqual(settingGeometry.settings.map((setting) =>
     setting === "reasoning" ? "icon 16 + label + chevron 12 at 0.7" : "label + chevron 12 at 0.7"));
   expect(new Set(settingGeometry.fontWeights)).toEqual(new Set(["500"]));

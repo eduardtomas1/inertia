@@ -102,4 +102,22 @@ describe("composer checkout branch while Git status loads", () => {
     expect(trigger.closest("[aria-label='Chat checkout context']")).not.toBeNull();
     expect(trigger).toHaveTextContent("master");
   });
+
+  it("keeps the live branch in a new chat whose project switcher sits in the heading", async () => {
+    const current: Conversation = { ...conversation("new-chat-draft"), branch: null, worktreePath: null };
+    const draft = (newChatCheckout: boolean) => (
+      <CheckoutBranchControlProvider value={null}>
+        <Composer {...composerProps(current, { checkoutBranch: "main", newChatCheckout })} />
+      </CheckoutBranchControlProvider>
+    );
+    const view = render(draft(false));
+    await screen.findByRole("group", { name: "Run context" });
+    expect(screen.queryByRole("group", { name: "Chat checkout context" })).toBeNull();
+
+    view.rerender(draft(true));
+    const strip = await screen.findByRole("group", { name: "Chat checkout context" });
+    expect(strip).toHaveAttribute("data-checkout-context", "context");
+    expect(strip.querySelector(".composer-branch-control")).toHaveTextContent(/^main$/u);
+    expect(strip.querySelector(".composer-project-picker")).toBeNull();
+  });
 });

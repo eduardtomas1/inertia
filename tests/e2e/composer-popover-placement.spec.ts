@@ -343,7 +343,14 @@ test("keeps every composer utility popover inside both split panes", async (
       }, maxWidth);
     }
   };
+  const toolsToggle = primary.getByRole("button", { name: "More tools", exact: true });
+  await expect(toolsToggle).toHaveAttribute("aria-expanded", "true");
+  await toolsToggle.click();
+  await expect(toolsToggle).toHaveAttribute("aria-expanded", "false");
   await squeezeComposers("300px");
+  for (const pane of [primary, secondary]) {
+    await expect(pane.locator('[data-composer-fold="reasoning"]')).toHaveAttribute("data-folded", "true");
+  }
   const primaryMore = primary.getByRole("button", {
     name: "More composer options",
   });
@@ -355,21 +362,22 @@ test("keeps every composer utility popover inside both split panes", async (
   const primaryRootSurface = primary.locator(".composer-more-popover");
   await expect(primaryRoot).toBeVisible();
   await expectContained(primaryRoot);
-  const primaryModeItem = primaryRoot.getByRole("menuitem", {
-    name: /^Mode\b/u,
+  await expect(primaryRoot.getByRole("menuitem", { name: /^(Access|Mode|Branch)\b/u })).toHaveCount(0);
+  const primaryReasoningItem = primaryRoot.getByRole("menuitem", {
+    name: /^Reasoning\b/u,
   });
-  await expect(primaryModeItem).toBeEnabled();
-  await primaryModeItem.focus();
-  await primaryModeItem.press("ArrowRight");
-  const primaryModeMenu = primary.getByRole("menu", {
-    name: "Mode options",
+  await expect(primaryReasoningItem).toBeEnabled();
+  await primaryReasoningItem.focus();
+  await primaryReasoningItem.press("ArrowRight");
+  const primaryReasoningMenu = primary.getByRole("menu", {
+    name: "Reasoning options",
     exact: true,
   });
-  await expect(primaryModeMenu).toBeVisible();
-  await expect(primaryModeMenu.getByRole("menuitemradio").first()).toBeFocused();
+  await expect(primaryReasoningMenu).toBeVisible();
+  await expect(primaryReasoningMenu.getByRole("menuitemradio").first()).toBeFocused();
   await expectContained(primaryRootSurface);
-  await expectContained(primaryModeMenu);
-  await capture(testInfo, "pr-221-popover-left-mode");
+  await expectContained(primaryReasoningMenu);
+  await capture(testInfo, "pr-221-popover-left-reasoning");
   await page.keyboard.press("Escape");
   await expect(primaryMore).toBeFocused();
   await separator.focus();
@@ -385,27 +393,28 @@ test("keeps every composer utility popover inside both split panes", async (
     name: "More composer options",
   });
   const secondaryRootSurface = secondary.locator(".composer-more-popover");
-  const modeItem = secondaryRoot.getByRole("menuitem", {
-    name: /^Mode\b/u,
+  const reasoningItem = secondaryRoot.getByRole("menuitem", {
+    name: /^Reasoning\b/u,
   });
-  await expect(modeItem).toBeVisible();
-  await modeItem.focus();
-  await modeItem.press("ArrowRight");
-  const modeMenu = secondary.getByRole("menu", {
-    name: "Mode options",
+  await expect(reasoningItem).toBeVisible();
+  await reasoningItem.focus();
+  await reasoningItem.press("ArrowRight");
+  const reasoningMenu = secondary.getByRole("menu", {
+    name: "Reasoning options",
     exact: true,
   });
-  await expect(modeMenu).toBeVisible();
-  await expect(modeMenu.getByRole("menuitemradio").first()).toBeFocused();
+  await expect(reasoningMenu).toBeVisible();
+  await expect(reasoningMenu.getByRole("menuitemradio").first()).toBeFocused();
   await expectContained(secondaryRootSurface);
-  await expectContained(modeMenu);
+  await expectContained(reasoningMenu);
   await app.resizeWindow(1_840, 680);
   await expectContained(secondaryRootSurface);
-  await expectContained(modeMenu);
-  await capture(testInfo, "pr-221-popover-right-mode");
+  await expectContained(reasoningMenu);
+  await capture(testInfo, "pr-221-popover-right-reasoning");
   await page.keyboard.press("Escape");
   await expect(secondaryMore).toBeFocused();
   await squeezeComposers(null);
+  await openComposerTools(page);
 
   await app.resizeWindow(1_180, 640);
   await separator.focus();

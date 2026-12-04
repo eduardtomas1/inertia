@@ -986,6 +986,7 @@ export function ChatWorkspace({
           showCheckoutContext={showCheckoutContext}
           scratchWorkspace={project.workspaceKind === "scratch"}
           newChatProjectPicker={isEmptyThread ? undefined : newChatProjectPicker}
+          newChatCheckout={Boolean(newChatProjectPicker)}
           timelineQueueHost={isEmptyThread ? null : timelineQueueHost}
           providers={providers}
           actions={actions}

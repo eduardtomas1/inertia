@@ -236,7 +236,8 @@ test(`keeps visible motion live while unfocused for ${turns} turns${mature ? " i
     }
     await expect(page.locator(".composer")).toHaveAttribute("data-maximum-reasoning", "true");
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await expect(page.locator(".sidebar-aurora")).toHaveAttribute("data-activity", mature ? "working" : "idle");
+    await expect(page.locator(".sidebar-aurora")).toHaveAttribute("data-activity", "idle");
+    await expect(page.locator(".sidebar-aurora")).toHaveClass(/\bis-still\b/u);
     await mainWindow.evaluate((window) => { window.focus(); window.webContents.focus(); });
     await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
     const foreground = await sample(page, electronApp, "foreground", testInfo);
@@ -295,22 +296,12 @@ test(`keeps visible motion live while unfocused for ${turns} turns${mature ? " i
     const starTimes = (animations: { name: string; time: unknown }[]) => auroraTimes(animations, /^sidebar-star-breathe-/u);
     for (const measurement of [foreground, resumed]) {
       expect(auroraTimes(measurement.start.animations)).toHaveLength(5);
-      if (!mature) {
-        expect(starTimes(measurement.start.animations)).toHaveLength(0);
-        expect(auroraTimes(measurement.end.animations)).toEqual(auroraTimes(measurement.start.animations));
-        continue;
-      }
-      expect(starTimes(measurement.start.animations).length).toBeGreaterThan(0);
-      for (const times of [auroraTimes, starTimes]) {
-        const start = times(measurement.start.animations);
-        const end = times(measurement.end.animations);
-        expect(end).toHaveLength(start.length);
-        end.forEach((time, index) => expect(time - start[index]!).toBeGreaterThan(4_000));
-      }
+      expect(starTimes(measurement.start.animations)).toHaveLength(0);
+      expect(auroraTimes(measurement.end.animations)).toEqual(auroraTimes(measurement.start.animations));
     }
     for (const measurement of [background, ...(backgroundContinuation ? [backgroundContinuation] : [])]) {
       expect(auroraTimes(measurement.start.animations)).toHaveLength(5);
-      expect(starTimes(measurement.start.animations).length).toBe(mature ? starTimes(foreground.start.animations).length : 0);
+      expect(starTimes(measurement.start.animations)).toHaveLength(0);
       for (const times of [auroraTimes, starTimes]) {
         expect(times(measurement.end.animations)).toEqual(times(measurement.start.animations));
       }

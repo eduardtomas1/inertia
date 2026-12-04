@@ -580,7 +580,7 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
     const compactMore = composer.getByRole("button", {
       name: "More composer options",
     });
-    await expect(composer.getByRole("group", { name: "Run settings" }))
+    await expect(composer.getByRole("group", { name: "Run settings", exact: true }))
       .toBeVisible();
     const compactRailGeometry = await measureComposerRail(composer);
     expect(compactRailGeometry.dockWidth).toBeLessThanOrEqual(760);

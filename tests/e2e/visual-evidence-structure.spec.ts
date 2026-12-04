@@ -558,10 +558,10 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
     name: "sidebar-undo-notice",
     run: async (theme, size) => {
       await openChat("finished");
-      const title = VISUAL_TITLES.yesterday;
-      await expect(sidebarRow("yesterday")).toBeVisible();
+      const title = VISUAL_TITLES.handoff;
+      await expect(sidebarRow("handoff")).toBeVisible();
       await settle();
-      await sidebarRow("yesterday").hover();
+      await sidebarRow("handoff").hover();
       await sidebar().getByRole("button", { name: `Settle ${title}` }).click();
       const notice = page.locator('.sidebar-undo-notice[data-visible="true"]');
       await expect(notice).toContainText("Settled");
@@ -571,7 +571,7 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
       const undo = sidebar().getByRole("button", { name: `Undo settled ${title}` });
       if (await undo.isVisible().catch(() => false)) await undo.click();
       else await reopenSettled(title);
-      await expect(sidebarRow("yesterday")).toBeVisible();
+      await expect(sidebarRow("handoff")).toBeVisible();
       await expect(page.locator('.sidebar-undo-notice[data-visible="true"]')).toHaveCount(0, { timeout: 10_000 });
       if (!shown) throw new Error("The undo notice cleared before it could be captured.");
     },

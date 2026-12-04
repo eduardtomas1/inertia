@@ -98,7 +98,7 @@ async function expectLayoutHolds(app: AppFixture, row: Locator): Promise<void> {
   await app.expectNoViewportOverflow();
   const composer = app.page.getByRole("region", { name: "Message composer" });
   await expectComposerEndsAtDock(composer);
-  const layout = await row.evaluate((element) => {
+  const measure = () => row.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
     const dock = element.closest(".composer")!.getBoundingClientRect();
     const frame = element.closest(".composer")!.querySelector(":scope > .composer-surface")!.getBoundingClientRect();
@@ -112,6 +112,8 @@ async function expectLayoutHolds(app: AppFixture, row: Locator): Promise<void> {
       clipped: buttons.filter((button) => button.scrollWidth > button.clientWidth + 1).length,
     };
   });
+  await expect.poll(async () => (await measure()).attached).toBe(true);
+  const layout = await measure();
   expect(layout.inside).toBe(true);
   expect(layout.attached).toBe(true);
   expect(layout.narrower).toBe(true);

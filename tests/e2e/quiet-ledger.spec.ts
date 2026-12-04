@@ -12,6 +12,7 @@ import { verifyAgentExecutionStateSequence } from "./support/agent-execution-sta
 import { createQuietLedgerFixture } from "./support/quiet-ledger-fixture";
 import { verifyFailureDiagnostics } from "./support/failure-diagnostics";
 import {
+  revealTranscriptRowTop,
   revealVirtualizedTimelineTurn,
   expandCompletedTurnDetails,
   verifyDesktopMarkdownControls,
@@ -443,9 +444,9 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     const detailsSummary = detailedTurn.getByRole("button", { name: "Worked for 42s" });
     await expect(detailsSummary).toHaveAttribute("aria-expanded", "false");
     const followingKimiTurn = page.locator(`[data-turn-id="${kimi.turn.id}"]`);
-    const beforeFollowingTurnTop = await followingKimiTurn.evaluate(
-      (element) => element.getBoundingClientRect().top,
-    );
+    await revealTranscriptRowTop(page, followingKimiTurn);
+    await expect(detailsSummary).toBeInViewport({ ratio: 1 });
+    const beforeFollowingTurnTop = await followingKimiTurn.evaluate((element) => element.getBoundingClientRect().top);
     await detailsSummary.click();
     await expect(detailsSummary).toHaveAttribute("aria-expanded", "true");
     await expect(detailedTurn.locator(".turn-fold-body")).toBeVisible();

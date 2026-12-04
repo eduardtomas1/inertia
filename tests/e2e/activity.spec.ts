@@ -657,7 +657,7 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
     expect(Math.min(...expandedRailGeometry.groupGaps)).toBeGreaterThanOrEqual(4);
     expect(expandedRailGeometry.attachmentBeforeMessage).toBe(true);
     await expect(compactMore).toBeHidden();
-    await expect(composer.getByRole("group", { name: "Composer settings" }))
+    await expect(composer.getByRole("group", { name: "Run settings", exact: true }))
       .toBeVisible();
     await expectNoViewportOverflow();
     const attachmentComposerScreenshot = testInfo.outputPath("composer-working-attachment-expanded-933x800.png");

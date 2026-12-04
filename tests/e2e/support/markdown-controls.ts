@@ -6,6 +6,8 @@ import {
   type TestInfo,
 } from "@playwright/test";
 
+import { waitForTranscriptSettled } from "./stable-sample";
+
 const TARGET_REVEAL_RETRY_INTERVAL_MS = 50;
 const CODE_COPY_NAME = /^(?:Copy|Copying|Copied|Copy failed)$/u;
 
@@ -132,6 +134,23 @@ export async function revealVirtualizedTimelineTurn(input: {
     });
     throw error;
   }
+}
+
+export async function revealTranscriptRowTop(page: Page, row: Locator): Promise<void> {
+  const transcript = page.getByLabel("Thread transcript", { exact: true });
+  const rowInset = (): Promise<{ fromTop: number; fromBottom: number }> => row.evaluate((element) => {
+    const viewport = element.closest<HTMLElement>('[aria-label="Thread transcript"]')?.getBoundingClientRect();
+    const top = element.getBoundingClientRect().top;
+    return { fromTop: top - (viewport?.top ?? top), fromBottom: (viewport?.bottom ?? top) - top };
+  });
+  const { fromBottom } = await rowInset();
+  await transcript.evaluate((element, distance) => {
+    element.scrollTop += distance;
+  }, Math.max(0, 48 - fromBottom));
+  await waitForTranscriptSettled(transcript);
+  const settled = await rowInset();
+  expect(settled.fromTop).toBeGreaterThanOrEqual(8);
+  expect(settled.fromBottom).toBeGreaterThanOrEqual(24);
 }
 
 export async function verifyDesktopMarkdownControls(input: {

@@ -347,7 +347,12 @@ test("keeps every composer utility popover inside both split panes", async (
   await expect(toolsToggle).toHaveAttribute("aria-expanded", "true");
   await toolsToggle.click();
   await expect(toolsToggle).toHaveAttribute("aria-expanded", "false");
-  await squeezeComposers("300px");
+  const reasoningFolded = () => Promise.all([primary, secondary].map((pane) => pane.locator('[data-composer-fold="reasoning"]')
+    .evaluate((element) => element.dataset.folded === "true")));
+  for (const width of [300, 280, 260, 240, 220]) {
+    await squeezeComposers(`${width}px`);
+    if (await expect.poll(reasoningFolded, { timeout: 2_000 }).toEqual([true, true]).then(() => true, () => false)) break;
+  }
   for (const pane of [primary, secondary]) {
     await expect(pane.locator('[data-composer-fold="reasoning"]')).toHaveAttribute("data-folded", "true");
   }

@@ -682,8 +682,8 @@ test("shows each turn's agents as one group row whose agents open in the side pa
     await closeWorkspaceTools(page);
     const finished = page.getByRole("button", { name: "4 subagents, 3 done · 1 failed" });
     await expect(page.locator(".subagent-group.is-idle")).toHaveCount(1);
-    await expect(finished).toHaveCSS("opacity", "0.55"); await finished.hover();
-    await expect(finished).toHaveCSS("opacity", "1");
+    await expect(finished).toHaveCSS("opacity", "0.55");
+    await expect(async () => { await finished.hover(); await expect(finished).toHaveCSS("opacity", "1", { timeout: 2_000 }); }).toPass();
     expect(await finished.evaluate((element) => element.getBoundingClientRect().height)).toBe(workingHeight);
     await expectInStatusColumn(finished);
     await capture(page, info, "after-chat-subagent-group-finished-dark");

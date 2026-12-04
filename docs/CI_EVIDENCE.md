@@ -49,7 +49,8 @@ classify
         ├─► test (matrix)              (packaging, units/portable, fuses, guardian, smoke;
         │                               non-primary PR targets also run runtime-recovery E2E)
         ├─► electron (matrix)          (display-sensitive + isolated projects; isolated shard
-        │                               and worker counts come from scripts/ci/platforms.json)
+        │                               and worker counts come from scripts/ci/platforms.json;
+        │                               the last isolated shard also runs runtime-recovery)
         ├─► windows-unit ×4            (duration-balanced LPT shards, single-worker)
         ├─► macos-arm64-unit ×2        (sharded macOS arm64 unit runs)
         └─► macos-x64-unit ×2          (sharded macOS x64 unit runs whenever macOS x64 is planned)
@@ -131,6 +132,7 @@ v0.0.89 and v0.0.90 releases:
 | Tagged commit has | Checks that still run | Longest test job | Tag to published |
 | --- | --- | --- | ---: |
 | Its pull-request run only | 9 unit, 8 Electron | macOS x64 unit shard, 28–38 min | about 40–44 min |
+| Its native-tier pull-request run (rehearsed on `3e261469`) | 6 unit, 8 Electron | macOS x64 isolated Electron shard 1/2, 32.0 min | test phase measured at 33.9 min, so about 36–38 min |
 | Its pull-request run and a green nightly | the 6 Windows ARM64 unit shards | Windows ARM64 unit shard, 22–25 min | about 30 min |
 | Before reuse (v0.0.89, v0.0.90) | all 32 | | 74–78 min |
 
@@ -141,6 +143,14 @@ but Electron only on the primary three; the nightly runs both on all six. No CI
 run covers the full Windows ARM64 unit shards. A release tagged
 on a commit that has passed its nightly is the fastest. With all 32 checks,
 macOS jobs also queue for the account's limit of five macOS runners.
+
+The rehearsal ran the release's own quality, planner, unit and Electron jobs from
+a throwaway workflow, so builds, signing and publishing (8–21 min builds in
+parallel, then 2–4 min publishing) are taken from the v0.0.89 and v0.0.90
+releases. In every two-shard run measured, the first isolated shard's own tests
+were the heavier half, and it also ran the sequential runtime-recovery suite
+(1.8–4.0 min). The recovery suite now runs on the last shard, so it fills
+the lighter shard instead of lengthening the heavier one.
 
 `tests/scripts/release-evidence.test.ts` keeps the mapping honest: each named
 CI job must exist, run on the same runner, and run the release command (Linux

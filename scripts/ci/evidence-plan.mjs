@@ -39,12 +39,20 @@ function isolatedShards(platform) {
   return count === 1 ? [null] : Array.from({ length: count }, (_, index) => `${index + 1}/${count}`);
 }
 
+function runsRuntimeRecovery(phase, shard) {
+  if (phase !== "isolated") return false;
+  if (!shard) return true;
+  const [index, count] = shard.split("/");
+  return index === count;
+}
+
 function phaseEntry(platform, phase, shard = null) {
   const shardSlug = shard ? `-${shard.replace("/", "-of-")}` : "";
   return {
     ...platform,
     phase,
     ...(shard && { shard }),
+    runtime_recovery: runsRuntimeRecovery(phase, shard),
     check: `${platform.label} Electron (${shard ? `${phase} ${shard}` : phase})`,
     evidence_artifact: `${platform.artifact}-${phase}${shardSlug}`,
   };

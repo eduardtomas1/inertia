@@ -295,19 +295,6 @@ describe("useConversationProjection delegated task reconciliation", () => {
 });
 
 describe("useConversationProjection pending interactions", () => {
-  it("scopes the open chat's approvals while still exposing every chat's pending approval", () => {
-    const source = createEventSource();
-    const hook = renderProjection(source, { enabled: true, targetConversationId: primaryId });
-    const own = approval(primaryId);
-    const child = approval(secondaryId);
-    source.emit({ type: "agent.approval.requested", request: own });
-    source.emit({ type: "agent.approval.requested", request: child });
-    expect(hook.result.current.pendingApprovals).toEqual([own]);
-    expect(hook.result.current.allPendingApprovals).toEqual([own, child]);
-    source.emit({ type: "agent.approval.resolved", conversationId: secondaryId, runId: child.runId, turnId: child.turnId, requestId: child.id, decision: "approve" });
-    expect(hook.result.current.allPendingApprovals).toEqual([own]);
-  });
-
   it("keeps the runtime listener stable across unrelated shell refreshes", () => {
     const source = createEventSource();
     const request = vi.fn(

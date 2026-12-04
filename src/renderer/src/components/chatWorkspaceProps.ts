@@ -89,7 +89,6 @@ export type ChatWorkspaceProps = {
   agentContextRequestEnabled?: boolean;
   goal?: ChatGoalControlProps | null;
   approvals: AgentApprovalRequest[];
-  allApprovals?: readonly AgentApprovalRequest[];
   inputRequests: AgentInputRequest[];
   providers: ProviderInfo[];
   backendProfiles: ModelBackendProfileView[];

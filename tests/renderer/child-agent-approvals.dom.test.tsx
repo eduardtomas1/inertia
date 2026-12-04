@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useState } from "react";
@@ -8,7 +8,8 @@ import { AboveComposer, ComposerAboveHostProvider, ComposerAboveSlot } from "../
 import { ChildAgentApprovals } from "../../src/renderer/src/components/orchestration/ChildAgentApprovals";
 import { approvalAccessLines, approvalDetail, childAgentApprovals } from "../../src/renderer/src/components/orchestration/child-agent-approvals";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
-import type { AgentApprovalDecision, AgentApprovalRequest } from "../../src/shared/contracts";
+import { useConversationProjection } from "../../src/renderer/src/hooks/useConversationProjection";
+import { defaultSettings, type AgentApprovalDecision, type AgentApprovalRequest, type AppSnapshot, type ServerEvent } from "../../src/shared/contracts";
 import type { DelegatedTaskSummary } from "../../src/shared/orchestration-delegation";
 import { PARENT_ID, childId, finished, parentDelegation, summary } from "./delegation-fixtures";
 
@@ -161,5 +162,29 @@ describe("child agent approvals above the composer", () => {
   it("renders no lane outside a composer host", () => {
     const view = render(<ComposerAboveSlot />);
     expect(view.container).toBeEmptyDOMElement();
+  });
+});
+
+describe("the parent chat's projection", () => {
+  it("keeps the open chat's approvals to itself while handing every pending approval to the stack", () => {
+    const listeners = new Set<(event: ServerEvent) => void>();
+    const emit = (event: ServerEvent) => act(() => { for (const listener of listeners) listener(event); });
+    const snapshot: AppSnapshot = { projects: [], conversations: [], providers: [], backendProfiles: [], backendDefaults: [],
+      runs: [], activeProjectId: null, activeConversationId: null, settings: { ...defaultSettings } };
+    const options = {
+      snapshot, status: "offline" as const, request: vi.fn().mockResolvedValue({ type: "request.ok", requestId: "ok" }),
+      targetConversationId: PARENT_ID, enabled: true, autoOpenPlan: false, onOpenPlan: vi.fn(), onTerminal: vi.fn(),
+      subscribe: (listener: (event: ServerEvent) => void) => { listeners.add(listener); return () => listeners.delete(listener); },
+    };
+    const hook = renderHook(() => useConversationProjection(options));
+    const child = approval(childId(1));
+    const other = approval(childId(2), { id: "request-other" });
+    emit({ type: "agent.approval.requested", request: child });
+    emit({ type: "agent.approval.requested", request: other });
+    expect(hook.result.current.pendingApprovals).toEqual([]);
+    expect(hook.result.current.allPendingApprovals).toEqual([child, other]);
+    emit({ type: "agent.approval.resolved", conversationId: child.conversationId, runId: child.runId, turnId: child.turnId,
+      requestId: child.id, decision: "approve" });
+    expect(hook.result.current.allPendingApprovals).toEqual([other]);
   });
 });

@@ -2,6 +2,61 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.91 — 2026-12-04
+
+A new look built on T3 Code's layout with Synara's motion, subagents that stay
+in one group and say why they failed, and subagent approvals you can answer
+from the parent chat.
+
+### Look and feel
+
+- Inertia is restyled on T3 Code's visual system: a true black dark theme, a
+  near-white light one, Inter on Linux and Windows, and T3's radii,
+  shadows and controls. Your color theme and custom colors still apply.
+- Answers stream in smoothly and new blocks fade in. Reduced motion turns this
+  off.
+- The sidebar has a **Working** shelf above the list for chats that are
+  running or waiting on their subagents. **Settled** replaces Done: a chat
+  reads **Done** until you've seen it, then **Completed**. Rows have Snooze
+  and Settle actions, each with an undo notice.
+- The composer's notices dock to it as banners, questions open as a drawer
+  above it, and Work mode, Access and Branch sit in a strip under it.
+- Answers end with a footer that has **Edit from here**, which restores the
+  prompt and its attachments, and a card lists the files the turn changed.
+- The Changes panel has one toolbar with review filters and hunk navigation,
+  and stacks files in place on narrow windows.
+- Timers count whole seconds ("3m 10s"), and folded reasoning reads "Thought
+  for Ns".
+
+### Agents and subagents
+
+- One turn's subagents now form one group, placed right after the call that
+  started them, instead of splitting into several groups as they finished.
+- When a subagent fails, its result and the message sent back to the parent
+  carry the provider's real error, not "the provider reported an error".
+- Codex subagents no longer fail on Codex 0.172 and later, which rejected the
+  way Inertia sent its tools.
+- After the turn ends, the chat shows **Waiting on N subagents** with a timer,
+  **Details** and **Stop**, and the sidebar reads **Waiting** until they finish.
+  **Details** opens a Background work dialog with each running subagent.
+- A subagent's approval appears as a card above the parent's composer, so you
+  can approve or deny it without opening the subagent.
+- An agent's pane shows its usage, for example "128K tokens · 14 tool uses".
+  The separate "Agent details" line under subagents is gone.
+- Deleting a chat now removes all of its orchestration records, so it can't
+  come back after a rebuild.
+
+### Fixes
+
+- On Windows on ARM, terminal shells ran under x64 emulation and the first one
+  could take up to 16 seconds to appear. They now run natively and start in
+  under a second.
+- The new-chat composer shows its branch again, and a lone terminal's Close
+  works after its session ends.
+- Approval details no longer repeat the command they're asking about.
+- The terminal no longer shows a black strip under its last row in light
+  themes.
+
 ## 0.0.90 — 2026-12-03
 
 Subagents now live entirely under the chat that started them, and stopping,

@@ -305,7 +305,7 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
     name: "chat-failure-row",
     run: async (theme, size) => {
       await openChat("failed");
-      const row = page.locator(".turn-fold-failure").first();
+      const row = transcript().locator('.turn-work-log[data-settled-work-status="failed"]').first();
       await expect(row).toBeVisible();
       await scrollIntoTranscriptView(row);
       await capture("chat-failure-row", theme, size);
@@ -324,14 +324,17 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
     name: "chat-queued-bubbles",
     run: async (theme, size) => {
       await openChat("running");
-      for (const message of [
+      const queue = page.locator(".timeline-queue-slot").getByRole("list", { name: "Queued messages" });
+      for (const [index, message] of [
         "When this lands, also check the timeline at 760 wide.",
         "Then run the scroll anchor tests once more.",
-      ]) {
+      ].entries()) {
         await composerInput().fill(message);
+        await expect(composerInput()).toHaveValue(message);
         await composerInput().press("Tab");
+        await expect(queue.getByRole("listitem")).toHaveCount(index + 1);
+        await expect(composerInput()).toHaveValue("");
       }
-      const queue = page.locator(".timeline-queue-slot").getByRole("list", { name: "Queued messages" });
       await expect(queue.getByRole("listitem")).toHaveCount(2);
       await scrollTranscript("bottom");
       await capture("chat-queued-bubbles", theme, size);
@@ -562,7 +565,9 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
       await sidebar().getByRole("button", { name: `Settle ${title}` }).click();
       const notice = page.locator('.sidebar-undo-notice[data-visible="true"]');
       await expect(notice).toContainText("Settled");
-      const shown = await capture("sidebar-undo-notice", theme, size, { quick: true, ready: () => notice.isVisible() });
+      const box = await notice.boundingBox();
+      const pointer = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : undefined;
+      const shown = await capture("sidebar-undo-notice", theme, size, { quick: true, pointer, ready: () => notice.isVisible() });
       const undo = sidebar().getByRole("button", { name: `Undo settled ${title}` });
       if (await undo.isVisible().catch(() => false)) await undo.click();
       else await reopenSettled(title);

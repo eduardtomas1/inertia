@@ -79,6 +79,27 @@ describe("sidebar undo", () => {
     expect(view.props.onRestoreConversation).not.toHaveBeenCalled();
   });
 
+  it("holds the Undo notice while the pointer or focus is on it", () => {
+    vi.useFakeTimers();
+    const row = conversation("row", "Hold me", new Date());
+    const view = renderSidebar([row]);
+    fireEvent.click(screen.getByRole("button", { name: "Settle Hold me" }));
+    const notice = view.container.querySelector<HTMLElement>(".sidebar-undo-notice")!;
+    fireEvent.pointerEnter(notice);
+    act(() => { vi.advanceTimersByTime(20_000); });
+    expect(notice).toHaveTextContent("Settled");
+    const undo = within(notice).getByRole("button", { name: "Undo settled Hold me" });
+    act(() => { undo.focus(); });
+    fireEvent.pointerLeave(notice);
+    act(() => { vi.advanceTimersByTime(20_000); });
+    expect(notice).toHaveTextContent("Settled");
+    act(() => { undo.blur(); });
+    act(() => { vi.advanceTimersByTime(5_999); });
+    expect(notice).toHaveTextContent("Settled");
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(notice).toBeEmptyDOMElement();
+  });
+
   it("ignores the undo shortcut inside a terminal, an editable region or a modal dialog", () => {
     const row = conversation("row", "Guard me", new Date());
     const view = renderSidebar([row]);

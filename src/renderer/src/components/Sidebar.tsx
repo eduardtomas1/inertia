@@ -1128,7 +1128,7 @@ function SidebarView({
           appUpdate={appUpdate}
           updateEverything={updateEverything}
           snapshot={snapshot}
-          undoNotice={<SidebarUndoNotice action={undo.action} onUndo={undoFromNotice} />}
+          undoNotice={<SidebarUndoNotice action={undo.action} onUndo={undoFromNotice} onHold={undo.hold} />}
           onNavigate={navigate}
           onOpenDailyWork={onOpenDailyWork}
           onClose={onClose}

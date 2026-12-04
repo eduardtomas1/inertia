@@ -56,8 +56,10 @@ export function useSidebarUndo(handlers: SidebarUndoHandlers, { armed, scope, co
   action: SidebarUndoAction | null;
   record: (action: SidebarUndoAction) => void;
   undo: () => void;
+  hold: (held: boolean) => void;
 } {
   const [action, setAction] = useState<SidebarUndoAction | null>(null);
+  const [held, setHeld] = useState(false);
   const actionRef = useRef<SidebarUndoAction | null>(null);
   const appliedRef = useRef(false);
   const handlersRef = useRef(handlers);
@@ -69,6 +71,7 @@ export function useSidebarUndo(handlers: SidebarUndoHandlers, { armed, scope, co
     actionRef.current = null;
     appliedRef.current = false;
     setAction(null);
+    setHeld(false);
   }, []);
   const record = useCallback((next: SidebarUndoAction) => {
     if (next.kind === "archive" && !handlersRef.current.unarchive) return;
@@ -108,8 +111,12 @@ export function useSidebarUndo(handlers: SidebarUndoHandlers, { armed, scope, co
     if (actionRef.current) clear();
   }, [armed, clear, scope]);
   useEffect(() => {
-    if (!action || !armed) return;
+    if (!action || !armed || held) return;
     const timer = window.setTimeout(clear, SIDEBAR_UNDO_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [action, armed, clear, held]);
+  useEffect(() => {
+    if (!action || !armed) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.altKey || event.shiftKey || event.key.toLowerCase() !== "z") return;
       if (!(event.metaKey || event.ctrlKey) || editableTarget(event.target)) return;
@@ -119,21 +126,34 @@ export function useSidebarUndo(handlers: SidebarUndoHandlers, { armed, scope, co
       undo();
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [action, armed, clear, undo]);
-  return { action, record, undo };
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [action, armed, undo]);
+  return { action, record, undo, hold: setHeld };
 }
 
-export function SidebarUndoNotice({ action, onUndo }: {
+export function SidebarUndoNotice({ action, onUndo, onHold }: {
   action: SidebarUndoAction | null;
   onUndo: () => void;
+  onHold?: (held: boolean) => void;
 }): React.JSX.Element {
   const shortcut = undoShortcutLabel();
+  const holding = useRef({ pointer: false, focus: false });
+  const hold = (key: "pointer" | "focus", value: boolean): void => {
+    holding.current[key] = value;
+    onHold?.(holding.current.pointer || holding.current.focus);
+  };
   return (
-    <div className="sidebar-undo-notice" role="status" data-visible={action ? "true" : "false"}>
+    <div
+      className="sidebar-undo-notice"
+      role="status"
+      data-visible={action ? "true" : "false"}
+      onPointerEnter={() => hold("pointer", true)}
+      onPointerLeave={() => hold("pointer", false)}
+      onFocus={() => hold("focus", true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) hold("focus", false);
+      }}
+    >
       {action && (
         <>
           <span className="sidebar-undo-notice-label">{NOTICE_LABELS[action.kind]}</span>

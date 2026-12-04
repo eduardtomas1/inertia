@@ -42,7 +42,8 @@ export function ApprovalRow({
   const { Icon } = presentation;
   const can = (decision: AgentApprovalDecision): boolean => request.availableDecisions.includes(decision);
   const detailRows = approvalDetailRows(request);
-  const hasDetails = Boolean(request.command && request.title) || Boolean(request.detail) || detailRows.length > 0 || can("cancel");
+  const detail = request.detail && request.detail !== request.command && request.detail !== request.reason ? request.detail : null;
+  const hasDetails = Boolean(request.command && request.title) || Boolean(detail) || detailRows.length > 0 || can("cancel");
   const respond = (decision: AgentApprovalDecision): void => {
     if (busy || !can(decision)) return;
     void runRequestResponse(rowRef.current, setBusy, () => onRespond(request, decision));
@@ -122,7 +123,7 @@ export function ApprovalRow({
         {hasDetails && (
           <div id={detailsId} className="approval-row-details" hidden={!detailsOpen}>
             {request.command && request.title && <p className="approval-row-detail-title">{presentation.noun} · {request.title}</p>}
-            {request.detail && <p className="approval-row-detail">{request.detail}</p>}
+            {detail && <p className="approval-row-detail">{detail}</p>}
             {detailRows.length > 0 && (
               <dl className="approval-row-facts">
                 {detailRows.flatMap(([label, value]) => [<dt key={label}>{label}</dt>, <dd key={`${label}-value`}>{value}</dd>])}

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -51,6 +51,15 @@ describe("inline approval row", () => {
     expect(onRespond).toHaveBeenLastCalledWith(approval, "approve");
     await userEvent.click(within(row).getByRole("button", { name: "Deny" }));
     expect(onRespond).toHaveBeenLastCalledWith(approval, "deny");
+  });
+
+  it("does not repeat a detail that only restates the command or the reason", () => {
+    for (const detail of [approval.command!, approval.reason!]) {
+      const { row } = renderRow({ ...approval, id: `approval-${detail}`, detail });
+      expect(within(row).getAllByText(detail, { exact: true })).toHaveLength(1);
+      expect(row.querySelector(".approval-row-detail")).toBeNull();
+      cleanup();
+    }
   });
 
   it("keeps every detail and Cancel turn one click away behind the details toggle", async () => {

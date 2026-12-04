@@ -41,6 +41,7 @@ import {
   loadConversationDetail,
   loadConversationDetailResult,
 } from "../support/runtime-conversation-detail";
+import { npmPackumentResponse } from "../support/npm-registry-packument";
 import { SecureFileTestBroker } from "../support/secure-file-test-broker";
 import { startTestRuntime as startRuntime } from "../support/test-runtime";
 import { RuntimeTestCleanup } from "../support/runtime-test-cleanup";
@@ -49,6 +50,8 @@ const runtimeIdentity = {
   runtimeGenerationId: "00000000-0000-4000-8000-000000000001:1",
   systemBootId: "test:00000000-0000-4000-8000-000000000001",
 } as const;
+const fakeCodexLatestVersion = process.version.slice(1);
+const unmockedFetch = globalThis.fetch;
 
 function send(socket: WebSocket, command: object): void { socket.send(JSON.stringify(command)); }
 function providerReady(provider: ProviderInfo): boolean {
@@ -249,6 +252,12 @@ process.exit(child.status ?? 1);
     vi.spyOn(providerEnvironmentModule, "providerEnvironment").mockResolvedValue({
       env: environment,
       pathEntries: [executableDirectory],
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      return url.origin === "https://registry.npmjs.org"
+        ? npmPackumentResponse(fakeCodexLatestVersion)
+        : await unmockedFetch(input, init);
     });
 
     return { authFile, executable };
@@ -1768,6 +1777,13 @@ process.exit(child.status ?? 1);
     await client.events.next(
       (event): event is Extract<ServerEvent, { type: "request.ok" }> =>
         event.type === "request.ok" && event.requestId === refreshRequestId,
+    );
+    await client.events.next(
+      (event): event is Extract<ServerEvent, { type: "provider.maintenance.updated" }> =>
+        event.type === "provider.maintenance.updated"
+        && event.providers.some(({ providerId, latestVersion, freshness }) => (
+          providerId === "codex" && latestVersion === fakeCodexLatestVersion && freshness === "fresh"
+        )),
     );
   });
 

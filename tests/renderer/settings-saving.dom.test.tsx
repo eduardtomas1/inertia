@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { SettingsView } from "../../src/renderer/src/components/SettingsView";
 import { loadDevicesSections } from "../../src/renderer/src/components/settings/sections/DevicesSettings";
-import { settingsSaveActions } from "../../src/renderer/src/components/workspace-scene/createWorkspaceSceneModel";
+import { settingsSaveActions } from "../../src/renderer/src/components/workspace-scene/settingsSaveActions";
 import { useAppRuntimeActions } from "../../src/renderer/src/hooks/useAppRuntimeActions";
 import { useBackendProfiles } from "../../src/renderer/src/hooks/useBackendProfiles";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";

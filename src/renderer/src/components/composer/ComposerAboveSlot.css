@@ -1,0 +1,14 @@
+.composer-above-slot {
+  max-width: var(--composer-max-width);
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.composer-above-slot:empty {
+  display: none;
+}
+
+.composer-above-slot > .child-agent-approvals {
+  width: auto;
+  margin: 0 0 8px;
+}

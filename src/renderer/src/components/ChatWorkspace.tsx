@@ -31,6 +31,7 @@ import { EMPTY_STREAMING_AGENT_SOURCE } from "../hooks/useStreamingAgentState";
 import { turnEventOwner } from "../utils/terminalTurnProjection";
 import { ComposerRegionNotices } from "./composer/ComposerRegionNotices";
 import { ComposerBannerHostProvider, useComposerBannerHost } from "./composer/ComposerBannerDock";
+import { AboveComposer, ComposerAboveHostProvider } from "./composer/ComposerAboveSlot";
 import { QuestionDrawerContext, questionDrawerRequests } from "./agent-request/questionDrawer";
 import { createPendingRequestRevealer } from "../utils/agentInputNavigation";
 import { pendingSecretRequest } from "../utils/response-timeline/secretRequests";
@@ -68,6 +69,7 @@ import "./ChatWorkspace.css";
 import "./TimelineQueue.css";
 
 const SubagentNowLines = lazy(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }));
+const ChildAgentApprovals = lazy(async () => ({ default: (await import("./orchestration/ChildAgentApprovals")).ChildAgentApprovals }));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
 const EMPTY_CONTEXT_PACKETS: readonly ConversationContextPacketSummary[] = [];
@@ -113,6 +115,7 @@ export function ChatWorkspace({
   agentContextRequestEnabled = conversationContextHandoffEnabled,
   goal,
   approvals,
+  allApprovals,
   inputRequests,
   providers,
   backendProfiles,
@@ -396,6 +399,8 @@ export function ChatWorkspace({
     ? { conversationId, turn: latestTurnSummary }
     : null, [conversationId, latestTurnSummary]);
   const [bannerHost, setBannerHost] = useComposerBannerHost();
+  const [aboveHost, setAboveHost] = useState<HTMLElement | null>(null);
+  const childApprovalsWaiting = Boolean(delegation?.asParent && allApprovals && allApprovals.length > ownedApprovals.length);
   const drawerRequests = useMemo(() => readOnlyBar ? [] : questionDrawerRequests(visibleInputRequests), [readOnlyBar, visibleInputRequests]);
   const drawerRequestIds = useMemo<ReadonlySet<string>>(() => new Set(drawerRequests.map(({ id }) => id)), [drawerRequests]);
   const composerQuestion = useMemo(() => drawerRequests[0] ? { request: drawerRequests[0], onRespond: onRespondToInput } : null, [drawerRequests, onRespondToInput]);
@@ -959,6 +964,7 @@ export function ChatWorkspace({
 
       <div ref={composerRegionRef} className="composer-region">
         <TimelineJumpToLatest visible={showJump} scrollElementRef={scrollRef} onJump={scrollToLatest} />
+        {childApprovalsWaiting && allApprovals && <AboveComposer host={readOnlyBar ? null : aboveHost}><Suspense fallback={null}><ChildAgentApprovals approvals={allApprovals} onRespond={onRespondToApproval} /></Suspense></AboveComposer>}
         <ComposerRegionNotices
           host={readOnlyBar ? null : bannerHost}
           conversationId={conversation.id}
@@ -979,7 +985,7 @@ export function ChatWorkspace({
           secretRequestAnswerable={Boolean(onSecretRequestCommand && typeof (window as Partial<Window>).inertia?.saveAgentSecret === "function")}
           onReveal={revealPendingRequest}
         />
-        {readOnlyBar ?? <ComposerBannerHostProvider register={setBannerHost}><Composer
+        {readOnlyBar ?? <ComposerBannerHostProvider register={setBannerHost}><ComposerAboveHostProvider register={setAboveHost} active={childApprovalsWaiting}><Composer
           conversation={conversation}
           question={composerQuestion}
           checkoutBranch={checkoutBranch}
@@ -1047,7 +1053,7 @@ export function ChatWorkspace({
           onUsageDisplayModeChange={onUsageDisplayModeChange}
           onStop={stopWithPromptRestore}
           onClearPromptContext={onClearPromptContext}
-        /></ComposerBannerHostProvider>}
+        /></ComposerAboveHostProvider></ComposerBannerHostProvider>}
       </div>
     </Root>
     </AssistantCitationNavigationContext.Provider>

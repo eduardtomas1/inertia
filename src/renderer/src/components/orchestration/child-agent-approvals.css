@@ -1,0 +1,96 @@
+.child-agent-approvals {
+  display: flex;
+  width: min(var(--composer-max-width), calc(100% - 36px));
+  max-height: 320px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 auto 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.child-agent-approval {
+  display: grid;
+  min-width: 0;
+  flex: none;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  background: var(--surface-raised);
+  font-size: var(--text-xs);
+  line-height: var(--leading-chrome);
+  transition: opacity var(--dur) var(--ease-fade);
+}
+
+@starting-style {
+  .child-agent-approval {
+    opacity: 0;
+  }
+}
+
+.child-agent-approval[aria-busy="true"] {
+  opacity: 0.7;
+}
+
+.child-agent-approval p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.child-agent-approval-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.child-agent-approval-heading > svg {
+  flex: none;
+  color: var(--status-approval);
+}
+
+.child-agent-approval-heading strong,
+.child-agent-approval-title {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.child-agent-approval-command {
+  display: block;
+  max-height: 96px;
+  margin-top: 2px;
+  padding: 6px 8px;
+  overflow: auto;
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  background: var(--fill);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: var(--leading-chrome);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.child-agent-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.child-agent-approval-actions > button {
+  min-height: var(--control-height-small);
+  padding: 0 10px;
+  font-size: var(--text-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .child-agent-approval {
+    transition: none;
+  }
+}

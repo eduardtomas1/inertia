@@ -23,8 +23,9 @@ describe("sidebar aurora activity", () => {
     expect(sidebarAuroraActivity([view("completed"), view("idle"), view("limited")])).toBe("idle");
   });
 
-  it("works while any chat runs", () => {
+  it("works while any chat runs or waits on its subagents", () => {
     expect(sidebarAuroraActivity([view("completed"), view("working")])).toBe("working");
+    expect(sidebarAuroraActivity([view("idle"), view("waiting")])).toBe("working");
   });
 
   it("lets a waiting approval, answer or failure win over running work", () => {

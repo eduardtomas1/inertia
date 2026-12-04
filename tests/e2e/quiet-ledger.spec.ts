@@ -321,11 +321,12 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
           const metadata = element.querySelector<HTMLElement>(
             ".turn-meta",
           )?.getBoundingClientRect();
+          const answerEnd = Math.max(answer?.bottom ?? 0, element.querySelector<HTMLElement>(".turn-changed-files")?.getBoundingClientRect().bottom ?? 0);
           return request && execution && answer && metadata
             ? {
                 requestToExecution: execution.top - request.bottom,
                 executionToAnswer: answer.top - execution.bottom,
-                answerToMetadata: metadata.top - answer.bottom,
+                answerToMetadata: metadata.top - answerEnd,
                 metadataHeight: metadata.height,
               }
             : null;

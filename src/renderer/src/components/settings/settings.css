@@ -185,10 +185,14 @@
   font-weight: 500;
 }
 
-.settings-section-reset-confirm small {
+.header-popover.settings-section-reset-confirm small {
+  overflow: visible;
   color: var(--text-muted);
   font-size: var(--text-xs);
   line-height: var(--leading-chrome);
+  text-overflow: clip;
+  text-wrap: pretty;
+  white-space: normal;
 }
 
 .settings-section-reset-confirm > div {

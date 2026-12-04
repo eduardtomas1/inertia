@@ -7165,6 +7165,10 @@ html.is-resizing-horizontal * { cursor: row-resize !important; user-select: none
   height: 100%;
 }
 
+.terminal-mount .xterm .xterm-viewport {
+  background-color: var(--terminal-bg);
+}
+
 .terminal-overlay {
   position: absolute;
   inset: 0;

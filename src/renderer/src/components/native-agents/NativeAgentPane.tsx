@@ -109,6 +109,7 @@ function NativeAgentView({ agent, source, loaded, host }: NativeAgentViewProps):
     description: text.description ?? listed.description,
     progress: text.progress ?? listed.progress,
     result: text.result ?? listed.result,
+    usage: text.usage ?? listed.usage,
     toolUseCount: text.toolUseCount ?? listed.toolUseCount,
     durationMs: text.durationMs ?? listed.durationMs,
   } : listed, [listed, text]);

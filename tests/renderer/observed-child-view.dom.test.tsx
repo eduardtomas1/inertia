@@ -1,10 +1,11 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ObservedChildView } from "../../src/renderer/src/components/orchestration/observed-child-view";
 import type { DelegationCommandRunner } from "../../src/renderer/src/components/orchestration/delegation-model";
 import { SubagentTraceDetails } from "../../src/renderer/src/components/SubagentTraceDetails";
+import { useNativeAgentText } from "../../src/renderer/src/components/native-agents/useNativeAgentText";
 import { RuntimeCommandError } from "../../src/renderer/src/utils/connectionMessages";
 import {
   OBSERVED_CHILD_READ_ONLY_REASON,
@@ -71,6 +72,15 @@ function readResult(children = [root, nested]) {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("observed child view", () => {
+  it("hydrates a listed native agent's token usage from the provider read for its pane", async () => {
+    const request = vi.fn(async () => readResult());
+    const { result } = renderHook(() => useNativeAgentText({ ownerConversationId: conversationId, traceId: "trace-root" },
+      { id: "trace-root", turnId, sequence: 1 }, false, request));
+    await waitFor(() => expect(result.current?.usage?.totalTokens).toBe(12_400));
+    expect(result.current?.toolUseCount).toBe(3);
+    expect(request).toHaveBeenCalledWith({ type: "observed-child.read", payload: { conversationId, turnId } });
+  });
+
   it("shows a read-only lineage view with Stop only where the provider supports it", async () => {
     const run = vi.fn<DelegationCommandRunner>().mockResolvedValue(readResult());
     render(<ObservedChildView conversationId={conversationId} turnId={turnId} turnLabel="Turn 2" run={run} />);

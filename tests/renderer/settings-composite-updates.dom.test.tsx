@@ -6,10 +6,11 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 
 import { SettingsView } from "../../src/renderer/src/components/SettingsView";
+import { loadDevicesSections } from "../../src/renderer/src/components/settings/sections/DevicesSettings";
 import {
   defaultSettings,
   type ProviderInfo,
@@ -153,6 +154,10 @@ async function openAgents(): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name: "Agents" }));
   await screen.findByRole("tab", { name: "Configuration" });
 }
+
+beforeAll(async () => {
+  await loadDevicesSections();
+});
 
 describe("Settings composite updates", () => {
   it("keeps a newer indicator edit when an earlier save rejects", async () => {

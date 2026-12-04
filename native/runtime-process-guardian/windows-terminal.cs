@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -15,6 +16,11 @@ public static partial class InertiaRuntimeJob {
     IntPtr sourceProcess, IntPtr source, IntPtr targetProcess,
     out IntPtr target, UInt32 access, bool inherit, UInt32 options
   );
+  [DllImport("kernel32.dll", SetLastError = true)]
+  private static extern bool IsWow64Process2(IntPtr process, out UInt16 processMachine, out UInt16 nativeMachine);
+
+  private const UInt32 PROC_THREAD_ATTRIBUTE_MACHINE_TYPE = 0x00020019;
+  private const UInt16 IMAGE_FILE_MACHINE_ARM64 = 0xAA64;
 
   private const int TERMINAL_ADMISSION_MS = 3000;
   private const int TERMINAL_DRAIN_MS = 2000;
@@ -96,10 +102,36 @@ public static partial class InertiaRuntimeJob {
     finally { if (job != IntPtr.Zero) CloseHandle(job); }
   }
 
+  private static bool TerminalArm64Image(string application) {
+    if (application == null) return false;
+    try {
+      using (var reader = new BinaryReader(new FileStream(application, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))) {
+        Stream image = reader.BaseStream;
+        if (image.Length < 64 || reader.ReadUInt16() != 0x5A4D) return false;
+        image.Position = 0x3C;
+        UInt32 header = reader.ReadUInt32();
+        if (header > image.Length - 6) return false;
+        image.Position = header;
+        return reader.ReadUInt32() == 0x00004550 && reader.ReadUInt16() == IMAGE_FILE_MACHINE_ARM64;
+      }
+    } catch { return false; }
+  }
+
+  private static bool TerminalArm64Host() {
+    UInt16 processMachine, nativeMachine;
+    try {
+      using (var self = Process.GetCurrentProcess()) {
+        return IsWow64Process2(self.Handle, out processMachine, out nativeMachine)
+          && nativeMachine == IMAGE_FILE_MACHINE_ARM64;
+      }
+    } catch (EntryPointNotFoundException) { return false; }
+  }
+
   private static int TerminalConsolePayload(string executable, string arguments) {
     var information = new PROCESS_INFORMATION();
     IntPtr attributes = IntPtr.Zero;
     IntPtr handleList = IntPtr.Zero;
+    IntPtr machine = IntPtr.Zero;
     bool initialized = false;
     var handles = new IntPtr[3];
     try {
@@ -109,11 +141,14 @@ public static partial class InertiaRuntimeJob {
             out handles[index], 0, true, 2)) return Failure("terminal-console-handles", 50, Marshal.GetLastWin32Error());
         }
       }
+      string application = executable.IndexOfAny(new char[] { '\\', '/' }) < 0 ? null : executable;
+      bool arm64 = TerminalArm64Image(application) && TerminalArm64Host();
+      int attributeCount = arm64 ? 2 : 1;
       UIntPtr size = UIntPtr.Zero;
-      InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
+      InitializeProcThreadAttributeList(IntPtr.Zero, attributeCount, 0, ref size);
       if (size.ToUInt64() == 0 || size.ToUInt64() > 65536) return Failure("terminal-console-attribute-size", 50, 0);
       attributes = Marshal.AllocHGlobal((Int32)size.ToUInt64());
-      if (!InitializeProcThreadAttributeList(attributes, 1, 0, ref size)) return Failure("terminal-console-attributes", 50, Marshal.GetLastWin32Error());
+      if (!InitializeProcThreadAttributeList(attributes, attributeCount, 0, ref size)) return Failure("terminal-console-attributes", 50, Marshal.GetLastWin32Error());
       initialized = true;
       handleList = Marshal.AllocHGlobal(handles.Length * IntPtr.Size);
       for (int index = 0; index < handles.Length; index += 1) {
@@ -122,6 +157,12 @@ public static partial class InertiaRuntimeJob {
       if (!UpdateProcThreadAttribute(attributes, 0,
         new UIntPtr(PROC_THREAD_ATTRIBUTE_HANDLE_LIST), handleList,
         new UIntPtr((UInt32)(handles.Length * IntPtr.Size)), IntPtr.Zero, IntPtr.Zero)) return Failure("terminal-console-inheritance", 50, Marshal.GetLastWin32Error());
+      if (arm64) {
+        machine = Marshal.AllocHGlobal(sizeof(UInt16));
+        Marshal.WriteInt16(machine, unchecked((Int16)IMAGE_FILE_MACHINE_ARM64));
+        UpdateProcThreadAttribute(attributes, 0, new UIntPtr(PROC_THREAD_ATTRIBUTE_MACHINE_TYPE), machine,
+          new UIntPtr(sizeof(UInt16)), IntPtr.Zero, IntPtr.Zero);
+      }
       var startup = new STARTUPINFOEX();
       startup.StartupInfo.cb = Marshal.SizeOf(typeof(STARTUPINFOEX));
       startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
@@ -131,7 +172,6 @@ public static partial class InertiaRuntimeJob {
       startup.lpAttributeList = attributes;
       // Keep the existing ConPTY console, environment, cwd and argument bytes.
       // Only its three standard handles are inherited; never the Job or event.
-      string application = executable.IndexOfAny(new char[] { '\\', '/' }) < 0 ? null : executable;
       if (!CreateProcessW(application, new StringBuilder("\"" + executable + "\" " + arguments),
         IntPtr.Zero, IntPtr.Zero, true, EXTENDED_STARTUPINFO_PRESENT,
         IntPtr.Zero, null, ref startup, out information)) return Failure("terminal-console-create", 50, Marshal.GetLastWin32Error());
@@ -145,6 +185,7 @@ public static partial class InertiaRuntimeJob {
       if (initialized) DeleteProcThreadAttributeList(attributes);
       if (attributes != IntPtr.Zero) Marshal.FreeHGlobal(attributes);
       if (handleList != IntPtr.Zero) Marshal.FreeHGlobal(handleList);
+      if (machine != IntPtr.Zero) Marshal.FreeHGlobal(machine);
       foreach (IntPtr handle in handles) if (handle != IntPtr.Zero) CloseHandle(handle);
     }
   }

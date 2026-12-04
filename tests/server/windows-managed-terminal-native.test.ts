@@ -112,11 +112,18 @@ describe.runIf(process.platform === "win32")("native managed Windows terminal Jo
     const command = userShell("win32").executable;
     expect(command).toBe(join(process.env.SystemRoot!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"));
     const action = launched("", undefined, command, ["-NoProfile", "-NonInteractive", "-Command", "[Console]::WriteLine('FALLBACK_READY'); exit 7"]);
-    // Cold ARM64 helper-path startup took 8.212s in run 34727886221; see the
-    // open observation in docs/ISSUE_356_TRIAGE.md. This new fixture allowance
-    // does not change the native 3s admission or 2s complete-Job Stop deadlines.
-    await expect.poll(action.output, { timeout: process.arch === "arm64" ? 15000 : 4000 }).toContain("FALLBACK_READY");
+    await expect.poll(action.output, { timeout: 4000 }).toContain("FALLBACK_READY");
     await expect.poll(action.exit, { timeout: 4000 }).toBe(7);
+    expect(await action.owned.waitForGuardianStop()).toBe(true);
+  });
+
+  it.runIf(process.arch === "arm64")("runs an ARM64 payload natively although the helper itself is emulated", async () => {
+    const command = join(process.env.SystemRoot!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const action = launched("", undefined, command, ["-NoProfile", "-NonInteractive", "-Command",
+      "$m = [Diagnostics.Process]::GetCurrentProcess().Modules | ? { $_.ModuleName -like 'xtajit*' }; [Console]::WriteLine('EMULATED=' + [bool]$m); exit 0"]);
+    await expect.poll(action.output, { timeout: 4000 }).toMatch(/EMULATED=(?:True|False)/u);
+    expect(action.output()).toContain("EMULATED=False");
+    await expect.poll(action.exit, { timeout: 4000 }).toBe(0);
     expect(await action.owned.waitForGuardianStop()).toBe(true);
   });
 

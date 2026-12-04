@@ -32,27 +32,35 @@ resolved. PR #357 incorporates the bounded corrections below.
 - **D2:** actual SQLite query plans confirm compaction queries can scan history
   by turn ID. No user-visible latency threshold was established by that query
   plan alone. Indexing remains a separate measured performance follow-up.
-- **Windows ARM64 cold shell startup (Refs #356):** the new managed-action
-  helper took 7.045s and 8.212s to emit the ComSpec-unset PowerShell fixture's
-  first marker on fresh hosted runners. Both exited normally with code 7 and
-  exact complete-Job cleanup. The [8.212s observation](https://github.com/eduardtomas1/inertia/actions/runs/34727886221)
-  recorded only 843ms of payload CPU, but did not identify the wait's cause.
-  Direct and inherited-Node controls were faster; parent image, environment
-  reconstruction and Job nesting were not independently isolated. This remains
-  an open performance observation, not a claimed latency fix. Only the new
-  ARM64 fallback fixture permits 15s for its marker; x64 remains at 4s. Native
-  admission stays at 3s, complete-Job Stop at 2s, and all exit, I/O, sibling and
-  ownership assertions remain unchanged. The fixture exceeded 15s once, in the
-  v0.0.90 release. Probes on fresh hosted runners narrowed the cause without
-  closing it. A direct first launch of Windows PowerShell took 3.6-3.9s on
-  ARM64 and 1.8-2.0s on x64, and later launches took 0.1-0.2s with or without
-  ComSpec ([run 47098290523](https://github.com/eduardtomas1/inertia/actions/runs/47098290523),
-  [run 47125665413](https://github.com/eduardtomas1/inertia/actions/runs/47125665413)).
-  Starting PowerShell once before the suite did not help: in the release shard
-  the helper-launched fixture still printed nothing within 4s
-  ([run 47101771990](https://github.com/eduardtomas1/inertia/actions/runs/47101771990)).
-  The rest of the wait is therefore in the managed helper or ConPTY path on
-  ARM64.
+- **Windows ARM64 cold shell startup (Refs #356):** the managed-action
+  helper's ComSpec-unset PowerShell fixture took 5.8-16.5s to print its first
+  marker on fresh `windows-11-arm` runners (0.3s on x64). The cause was
+  architecture, not ConPTY. The helper is an AnyCPU .NET Framework image built
+  by the in-box `csc`, which cannot target ARM64, and Windows 11 ARM64 runs
+  every such image as x64 under emulation (`xtajit64se.dll` and
+  `Framework64\clr.dll` loaded, with or without a 4.8.1 TargetFramework
+  attribute). Windows PowerShell is an ARM64X image, so when the emulated
+  helper created it, it also ran as x64. That first x64 PowerShell on a runner
+  paid the one-time emulation cost for its x64 .NET images, about 6-16s.
+  Later launches took 1.0s, against 0.25s natively. Direct launches from
+  native Node were never affected; they loaded `FrameworkArm64\clr.dll`.
+  This is also why warming PowerShell from Node did not help: it warmed the
+  native ARM64 images, not the x64 ones the helper used
+  ([run 47189239427](https://github.com/eduardtomas1/inertia/actions/runs/47189239427),
+  [run 47283876523](https://github.com/eduardtomas1/inertia/actions/runs/47283876523)).
+  The helper now reads the payload's PE machine. On an ARM64 host it creates
+  an ARM64 or ARM64X image with `PROC_THREAD_ATTRIBUTE_MACHINE_TYPE` set to
+  ARM64, which is what a native parent gets by default. x64, x86 and AnyCPU
+  payloads keep their default architecture, because forcing ARM64 on them
+  fails with error 216. Bare command names and x64 hosts are unchanged. On
+  three fresh ARM64 runners the first helper-launched PowerShell printed its
+  marker in 0.66-0.76s, and later launches took 0.6s
+  ([run 47284929217](https://github.com/eduardtomas1/inertia/actions/runs/47284929217)).
+  The fixture is back on the shared 4s marker deadline. A new ARM64-only case
+  asserts that the helper-launched shell loads no x64 emulator. Both passed in
+  two complete release shards 5/6 on fresh ARM64 runners (302 files), in a
+  single-file ARM64 run and on x64
+  ([run 47286599408](https://github.com/eduardtomas1/inertia/actions/runs/47286599408)).
 
 The database permission and worktree permission witnesses require an
 unprivileged POSIX user. Their Windows cases remain covered by injected

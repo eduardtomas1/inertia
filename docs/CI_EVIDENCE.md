@@ -124,6 +124,24 @@ identical in the workflow commit and the release tree: the mapping is proved by
 the release tree's own tests, so a dispatch that rebuilds an older tag from a
 newer workflow runs every check.
 
+What a release runs therefore depends on which CI runs the tagged commit
+already has. Measured against `main` on 2026-12-04, with job durations from the
+v0.0.89 and v0.0.90 releases:
+
+| Tagged commit has | Checks that still run | Longest test job | Tag to published |
+| --- | --- | --- | ---: |
+| Its pull-request run only | 9 unit, 8 Electron | macOS x64 unit shard, 28–38 min | about 40–44 min |
+| Its pull-request run and a green nightly | the 6 Windows ARM64 unit shards | Windows ARM64 unit shard, 22–25 min | about 30 min |
+| Before reuse (v0.0.89, v0.0.90) | all 32 | | 74–78 min |
+
+The first row is a primary-tier pull request. Its CI runs Linux x64, Windows x64
+and macOS arm64, so the release runs the macOS x64, Linux ARM64 and Windows
+ARM64 checks itself. A native-tier pull request runs units on all six targets
+but Electron only on the primary three; the nightly runs both on all six. No CI
+run covers the full Windows ARM64 unit shards. A release tagged
+on a commit that has passed its nightly is the fastest. With all 32 checks,
+macOS jobs also queue for the account's limit of five macOS runners.
+
 `tests/scripts/release-evidence.test.ts` keeps the mapping honest: each named
 CI job must exist, run on the same runner, and run the release command (Linux
 x64 CI runs the same suite under coverage) in a step whose condition depends

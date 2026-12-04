@@ -8,14 +8,9 @@ import type { CursorSdkTransport } from "../../src/renderer/src/components/curso
 import { useCursorSdkAccount } from "../../src/renderer/src/components/cursor-sdk/useCursorSdkAccount";
 import { DelegatedTasksManager } from "../../src/renderer/src/components/orchestration/delegation-panel";
 import type { DelegationCommandRunner } from "../../src/renderer/src/components/orchestration/delegation-model";
-import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import { ForkHistoryView } from "../../src/renderer/src/components/orchestration/fork-history-view";
 import { ForkSurfaceProvider, ForkTurnAction, type ForkCommandRunner } from "../../src/renderer/src/components/orchestration/fork-surface";
 import { requestStartRollback } from "../../src/renderer/src/components/orchestration/history-session";
-import {
-  clearObservedAgentsDetailsState,
-  ObservedAgentsDetails,
-} from "../../src/renderer/src/components/orchestration/observed-agents-details";
 import { ObservedChildView } from "../../src/renderer/src/components/orchestration/observed-child-view";
 import { ConversationPane } from "../../src/renderer/private-connect/src/workspace/ConversationPane";
 import { WorkspaceShell } from "../../src/renderer/private-connect/src/workspace/WorkspaceShell";
@@ -133,7 +128,6 @@ function observedReadResult(conversationId: string, turnId: string, children: Ob
 
 afterEach(() => {
   cleanup();
-  clearObservedAgentsDetailsState();
   vi.restoreAllMocks();
 });
 
@@ -316,37 +310,6 @@ describe("orchestration UI fixes (Bugs #1-#10)", () => {
     act(() => { latest.start(); });
     view.unmount();
     expect(sendCommand.mock.calls.some(([cmd]) => cmd.type === "provider.cursor-sdk.login.cancel")).toBe(true);
-  });
-
-  it("Bug #5: persists expanded state across remounts and fires scroll-anchor callbacks on ObservedAgentsDetails", async () => {
-    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => { cb(0); return 1; });
-    const run = vi.fn<DelegationCommandRunner>().mockResolvedValue(observedReadResult(CONV_A, TURN_1, []));
-    const onBefore = vi.fn();
-    const onAfter = vi.fn();
-
-    const observedView = render(
-      <DelegationSurfaceProvider conversationId={CONV_A} delegation={undefined} conversations={undefined}
-        run={run} openConversation={undefined}>
-        <ObservedAgentsDetails conversationId={CONV_A} turnId={TURN_1} turnIndex={1}
-          onBeforeToggle={onBefore} onAfterToggle={onAfter} />
-      </DelegationSurfaceProvider>,
-    );
-    await userEvent.setup().click(screen.getByRole("button", { name: "Agent details" }));
-    expect(onBefore).toHaveBeenCalledTimes(1);
-    expect(onAfter).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Hide agent details" })).toHaveAttribute("aria-expanded", "true");
-
-    // Simulate virtualized scroll off-screen (unmount) and back on-screen (remount).
-    observedView.unmount();
-    render(
-      <DelegationSurfaceProvider conversationId={CONV_A} delegation={undefined} conversations={undefined}
-        run={run} openConversation={undefined}>
-        <ObservedAgentsDetails conversationId={CONV_A} turnId={TURN_1} turnIndex={1} />
-      </DelegationSurfaceProvider>,
-    );
-    expect(screen.getByRole("button", { name: "Hide agent details" })).toHaveAttribute("aria-expanded", "true");
-
-    raf.mockRestore();
   });
 
   it("Bug #6: ObservedChildView resets stale children on turn change, offers Retry on failure, guards stop unmount, and falls back on empty stop.reason", async () => {

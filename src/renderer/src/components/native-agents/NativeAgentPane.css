@@ -229,6 +229,7 @@
 }
 
 .native-agent-bar-effort,
+.native-agent-bar-usage,
 .native-agent-bar-note,
 .native-agent-bar-status {
   flex: none;

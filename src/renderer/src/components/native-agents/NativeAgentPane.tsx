@@ -16,6 +16,7 @@ import { nativeAgentRow, nativeAgentTabView } from "./nativeAgentRows";
 import {
   nativeAgentAnnouncement,
   nativeAgentBarStatus,
+  nativeAgentUsageLabel,
   nativeAgentEffortLabel,
   nativeAgentModelLabel,
   nativeAgentParagraphs,
@@ -51,6 +52,7 @@ export function NativeAgentBar({ trace, onOpenParent }: {
   onOpenParent: (() => void) | null;
 }): JSX.Element {
   const effort = nativeAgentEffortLabel(trace);
+  const usage = nativeAgentUsageLabel(trace);
   return (
     <div className="native-agent-bar" data-native-agent-bar="">
       <div className="native-agent-bar-copy">
@@ -58,6 +60,7 @@ export function NativeAgentBar({ trace, onOpenParent }: {
           {trace && <DelegatedAgentIcon providerId={trace.providerId} size={16} />}
           <span className="native-agent-bar-model">{nativeAgentModelLabel(trace)}</span>
           {effort && <span className="native-agent-bar-effort">{effort}</span>}
+          {usage && <span className="native-agent-bar-usage">{usage}</span>}
         </span>
         <BarStatus trace={trace} />
       </div>

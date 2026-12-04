@@ -47,8 +47,6 @@ const TIMELINE_MINIMAP_MAX_MARKERS = 40;
 const WATCHER_NOTE_ROW_HEIGHT = 64;
 const USER_REQUEST_META_HEIGHT = 28;
 const SUBAGENT_GROUP_ROW_HEIGHT = 52;
-/** The observed-children "Agent details" line under a turn's subagents. */
-export const AGENT_DETAILS_ROW_HEIGHT = 28;
 const WATCHER_WAKE_REQUEST_HEIGHT = 44;
 const DUO_COMPARISON_REQUEST_HEIGHT = 136;
 export const DUO_COMPARISON_REQUEST_LABEL = "Comparing A and B";
@@ -688,10 +686,9 @@ function estimateTurnRowSize(
     && foldVisible
     && options.settledSubagentsFoldable === true;
   const subagentRowsHeight = estimateSubagentRowsHeight(options.subagents, !delegatedInFold);
-  const foldedSubagentsHeight = (workExpanded && options.settledSubagentsFoldable === true
+  const foldedSubagentsHeight = workExpanded && options.settledSubagentsFoldable === true
     ? SUBAGENT_GROUP_ROW_HEIGHT
-    : 0)
-    + ((options.subagents?.length ?? 0) > 0 && (!delegatedInFold || workExpanded) ? AGENT_DETAILS_ROW_HEIGHT : 0);
+    : 0;
   const exceptionalHeight = turn.approvals.reduce((total, approval) =>
     total + estimateApprovalHeight(approval, answerColumns), 0)
     + turn.inputRequests.reduce((total, request) =>

@@ -17,6 +17,7 @@ import {
   nativeAgentEffortLabel,
   nativeAgentModelLabel,
   nativeAgentParagraphs,
+  nativeAgentUsageLabel,
 } from "../../src/renderer/src/components/native-agents/nativeAgentPresentation";
 import {
   isNativeAgentRef,
@@ -142,6 +143,15 @@ describe("native agent rows", () => {
 });
 
 describe("native agent bar copy", () => {
+  it("names the tokens and tool uses an agent reported, and nothing when it reported none", () => {
+    expect(nativeAgentUsageLabel(null)).toBeNull();
+    expect(nativeAgentUsageLabel(trace(TRACE_A, { usage: null, toolUseCount: null }))).toBeNull();
+    expect(nativeAgentUsageLabel(trace(TRACE_A, { usage: null, toolUseCount: 1 }))).toBe("1 tool use");
+    const reported = trace(TRACE_A, { toolUseCount: 14 });
+    const withTokens = { ...reported, usage: { ...reported.usage, totalTokens: 12_800 } } as typeof reported;
+    expect(nativeAgentUsageLabel(withTokens)).toMatch(/^\S+ tokens · 14 tool uses$/u);
+  });
+
   it("says what the agent runs on and how long it has worked, like the provider subagent bar", () => {
     const now = Date.parse("2030-01-01T00:00:12.400Z");
     expect(nativeAgentBarStatus(null, now)).toBe("Starting");

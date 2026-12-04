@@ -3,10 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ObservedChildView } from "../../src/renderer/src/components/orchestration/observed-child-view";
-import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import type { DelegationCommandRunner } from "../../src/renderer/src/components/orchestration/delegation-model";
-import { SubagentGroup } from "../../src/renderer/src/components/response-timeline/SubagentGroup";
-import { clearObservedAgentsDetailsState, ObservedAgentsDetails } from "../../src/renderer/src/components/orchestration/observed-agents-details";
 import { SubagentTraceDetails } from "../../src/renderer/src/components/SubagentTraceDetails";
 import { RuntimeCommandError } from "../../src/renderer/src/utils/connectionMessages";
 import {
@@ -71,7 +68,7 @@ function readResult(children = [root, nested]) {
     controls: Object.fromEntries(children.map((entry) => [entry.id, entry.controls])), omitted: 0, truncated: false }));
 }
 
-afterEach(() => { cleanup(); clearObservedAgentsDetailsState(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("observed child view", () => {
   it("shows a read-only lineage view with Stop only where the provider supports it", async () => {
@@ -125,48 +122,6 @@ describe("observed child view", () => {
     expect(within(scout).getByRole("alert")).toHaveTextContent("That delegated Claude task is no longer live or cannot be stopped.");
     expect(run.mock.calls.map(([key]) => key)).toEqual([`observed-child.read:${conversationId}:${turnId}`,
       "agent.subagent.stop:trace-root", `observed-child.read:${conversationId}:${turnId}`]);
-  });
-
-  it("opens from the turn subagent group by keyboard and reaches Stop with Tab", async () => {
-    const run = vi.fn<DelegationCommandRunner>().mockResolvedValue(readResult());
-    render(<DelegationSurfaceProvider conversationId={conversationId} delegation={undefined}
-      conversations={undefined} run={run} openConversation={undefined}>
-      <SubagentGroup conversationId={conversationId} turnId={turnId}
-        subagents={[taskTrace({ id: "a", conversationId, turnId })]} onOpenSurface={() => undefined} />
-      <ObservedAgentsDetails conversationId={conversationId} turnId={turnId} turnIndex={2} />
-    </DelegationSurfaceProvider>);
-    const user = userEvent.setup();
-    const toggle = screen.getByRole("button", { name: "Agent details" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    toggle.focus();
-    await user.keyboard("{Enter}");
-    expect(screen.getByRole("button", { name: "Hide agent details" })).toHaveAttribute("aria-expanded", "true");
-    const view = await screen.findByRole("region", { name: "Provider-managed agents" });
-    await within(view).findByRole("article", { name: "Evidence scout" });
-    expect(within(view).getAllByText("Turn 2")).toHaveLength(2);
-    await user.tab();
-    expect(within(view).getByRole("button", { name: "Stop Evidence scout" })).toHaveFocus();
-  });
-
-  it("keeps one subagent group row per turn beside the details disclosure", () => {
-    const run = vi.fn<DelegationCommandRunner>().mockResolvedValue(readResult());
-    const { container } = render(<DelegationSurfaceProvider conversationId={conversationId} delegation={undefined}
-      conversations={undefined} run={run} openConversation={undefined}>
-      <SubagentGroup conversationId={conversationId} turnId={turnId}
-        subagents={[taskTrace({ id: "a", conversationId, turnId }), taskTrace({ id: "b", conversationId, turnId })]}
-        onOpenSurface={() => undefined} />
-      <ObservedAgentsDetails conversationId={conversationId} turnId={turnId} turnIndex={2} />
-    </DelegationSurfaceProvider>);
-    const row = screen.getByRole("button", { name: /^2 subagents, / });
-    const details = screen.getByRole("button", { name: "Agent details" });
-    expect([...container.querySelectorAll(".subagent-group-row")]).toEqual([row]);
-    expect(details).toHaveClass("subagent-group-inspect");
-  });
-
-  it("keeps the turn subagent group unchanged without a command runner", () => {
-    render(<><SubagentGroup conversationId={conversationId} turnId={turnId} subagents={[taskTrace({ id: "a" })]} />
-      <ObservedAgentsDetails conversationId={conversationId} turnId={turnId} /></>);
-    expect(screen.queryByRole("button", { name: "Agent details" })).toBeNull();
   });
 
   it("opens a single agent's provider view from its trace details", async () => {

@@ -1,5 +1,5 @@
 import type { SubagentTrace } from "@shared/contracts";
-import { subagentReportedElapsedMs } from "../../utils/subagentDisclosure";
+import { subagentReportedElapsedMs, subagentTokensLabel } from "../../utils/subagentDisclosure";
 import { formatElapsed } from "../../utils/response-timeline/timing";
 
 const BAR_STATUS_LABELS: Record<SubagentTrace["status"], string> = {
@@ -28,6 +28,13 @@ export function nativeAgentBarStatus(trace: SubagentTrace | null, now: number): 
   if (elapsed === null) return label;
   const shown = formatElapsed(Math.max(1_000, Math.floor(elapsed / 1_000) * 1_000));
   return trace.isLive ? `${label} ${shown}` : `${label} in ${shown}`;
+}
+
+export function nativeAgentUsageLabel(trace: SubagentTrace | null): string | null {
+  if (!trace) return null;
+  const tools = trace.toolUseCount;
+  const parts = [subagentTokensLabel(trace), tools == null ? null : `${tools} ${tools === 1 ? "tool use" : "tool uses"}`];
+  return parts.filter(Boolean).join(" · ") || null;
 }
 
 export function nativeAgentModelLabel(trace: Pick<SubagentTrace, "model"> | null): string {

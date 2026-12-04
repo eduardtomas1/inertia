@@ -242,6 +242,13 @@ describe("stop", () => {
 });
 
 describe("Delegated tasks entry", () => {
+  it("counts tasks without repeating the running count the Lineage heading already shows", () => {
+    render_({ delegation: parentDelegation([summary(1, { childConversationId: child(1).id }), summary(2, { childConversationId: childId(9) })]) });
+    const entry = screen.getByRole("button", { name: /Delegated tasks/u });
+    expect(entry.querySelector(".delegated-agents-group-count")).toHaveTextContent(/^2$/u);
+    expect(entry).toHaveAccessibleDescription("2 tasks working");
+  });
+
   it("summarises the tasks, expands to manage them and opens a task's chat through the resolved target", async () => {
     const { run, openAgent } = render_({ delegation: parentDelegation([summary(1, { childConversationId: child(1).id }), finished(2, { childConversationId: childId(9) })]) });
     const entry = screen.getByRole("button", { name: /Delegated tasks/u });
@@ -557,6 +564,7 @@ describe("CI screenshot fixes", () => {
     const css = readFileSync(join(process.cwd(), "src/renderer/src/components/orchestration/delegated-agents.css"), "utf8");
     expect(css).toMatch(/\[data-waiting-for="approval"\] \.delegated-agent-dot \{\s*background: var\(--status-approval\);/u);
     expect(css).toMatch(/\[data-waiting-for="input"\] \.delegated-agent-dot \{\s*background: var\(--status-input\);/u);
+    expect(css).toMatch(/\.delegated-agent-dot \{\s*position: absolute;\s*right: -4px;\s*bottom: -4px;/u);
   });
 
   it("shows the result preview as plain text without markdown", () => {

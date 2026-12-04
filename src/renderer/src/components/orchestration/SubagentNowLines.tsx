@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { CircleDashed, MessageCircle, ShieldQuestion } from "lucide-react";
 import type { DelegatedTaskSummary } from "@shared/orchestration-delegation";
 import { delegationTaskRows } from "./delegation-model";
@@ -6,6 +6,7 @@ import { useDelegationSurface } from "./delegation-surface";
 import { useDelegatedAgentOpenerContext } from "./delegated-agent-opener";
 import { delegatedAgentClickIntent } from "./delegated-agent-open-target";
 import { useDelegatedAgentCommands } from "./useDelegatedAgentCommands";
+import { SubagentDetailsDialog } from "./SubagentDetailsDialog";
 import { subscribeLiveElapsed } from "../SubagentElapsed";
 import { useDocumentVisibility } from "../../hooks/useDocumentPresence";
 import { formatElapsed } from "../../utils/responseTimeline";
@@ -51,7 +52,6 @@ export function SubagentNowLines({ parentWorking, parentAwaitingUser }: {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
-  const detailsId = useId();
   const running = useMemo(
     () => (delegationTaskRows(surface?.delegation) as NowTask[]).filter(({ status }) => status === "running").reverse(),
     [surface?.delegation],
@@ -59,6 +59,7 @@ export function SubagentNowLines({ parentWorking, parentAwaitingUser }: {
   const waiting = running.filter(({ needsAction }) => Boolean(needsAction));
   const showWork = !parentWorking && running.length > 0;
   const showAttention = waiting.length > 0 && !parentAwaitingUser;
+  if (detailsOpen && !showWork) setDetailsOpen(false);
   if (!showWork && !showAttention) return null;
   const open = (task: NowTask, event?: React.MouseEvent): void => {
     openAgent?.(task.childConversationId, event ? delegatedAgentClickIntent(event) : "primary");
@@ -121,8 +122,8 @@ export function SubagentNowLines({ parentWorking, parentAwaitingUser }: {
           </span>
           <span className="subagent-now-actions">
             {only && <NowElapsed startedAt={only.createdAt} />}
-            <button type="button" className="subagent-now-inline" aria-expanded={detailsOpen} aria-controls={detailsId}
-              onClick={() => setDetailsOpen((current) => !current)}>
+            <button type="button" className="subagent-now-inline" aria-haspopup="dialog"
+              onClick={() => setDetailsOpen(true)}>
               Details
             </button>
             <button type="button" className="subagent-now-inline" disabled={stopping || !commands.can("delegation.task.cancel")}
@@ -134,15 +135,9 @@ export function SubagentNowLines({ parentWorking, parentAwaitingUser }: {
       )}
       {showWork && stopError && <p className="subagent-now-error" role="alert">{stopError}</p>}
       {showWork && detailsOpen && (
-        <ul id={detailsId} className="subagent-now-details" aria-label="Running subagents">
-          {running.map((task) => (
-            <li key={task.taskId} className="subagent-now-task">
-              <span className="subagent-now-task-title">{nameButton(task)}</span>
-              <span className="subagent-now-task-detail">{task.needsAction ? "Waiting" : "Running"}</span>
-              <NowElapsed startedAt={task.createdAt} />
-            </li>
-          ))}
-        </ul>
+        <SubagentDetailsDialog tasks={running} elapsed={(task) => <NowElapsed startedAt={task.createdAt} />}
+          onOpen={openAgent ? (task, intent) => openAgent(task.childConversationId, intent) : undefined}
+          onClose={() => setDetailsOpen(false)} />
       )}
     </div>
   );

@@ -68,6 +68,7 @@ import "./ChatWorkspace.css";
 import "./TimelineQueue.css";
 
 const SubagentNowLines = lazy(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }));
+const ChildAgentApprovals = lazy(async () => ({ default: (await import("./orchestration/ChildAgentApprovals")).ChildAgentApprovals }));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
 const EMPTY_CONTEXT_PACKETS: readonly ConversationContextPacketSummary[] = [];
@@ -959,6 +960,7 @@ export function ChatWorkspace({
 
       <div ref={composerRegionRef} className="composer-region">
         <TimelineJumpToLatest visible={showJump} scrollElementRef={scrollRef} onJump={scrollToLatest} />
+        {delegation?.asParent && approvals.length > ownedApprovals.length && <Suspense fallback={null}><ChildAgentApprovals approvals={approvals} onRespond={onRespondToApproval} /></Suspense>}
         <ComposerRegionNotices
           host={readOnlyBar ? null : bannerHost}
           conversationId={conversation.id}

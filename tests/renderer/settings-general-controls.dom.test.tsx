@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsView } from "../../src/renderer/src/components/SettingsView";
 import type { SettingsSection } from "../../src/renderer/src/lib/settingsTarget";
 import { defaultSettings } from "../../src/shared/contracts";
-import { RESTORE_DEFAULTS_SCOPE } from "../../src/shared/restore-defaults";
+import { RESTORE_DEFAULTS_DESCRIPTION } from "../../src/renderer/src/components/settings/RestoreDefaults";
 import { settingsViewProps } from "./settings-view-fixtures";
 
 beforeEach(() => {
@@ -59,8 +59,8 @@ describe("Restore defaults confirmation", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(within(group).getByText("Restore defaults?")).toBeInTheDocument();
     expect(within(group).getByText("This cannot be undone.")).toBeInTheDocument();
-    expect(within(group).queryByText(RESTORE_DEFAULTS_SCOPE)).toBeNull();
-    expect(screen.getAllByText(RESTORE_DEFAULTS_SCOPE)).toHaveLength(1);
+    expect(within(group).queryByText(RESTORE_DEFAULTS_DESCRIPTION)).toBeNull();
+    expect(screen.getAllByText(RESTORE_DEFAULTS_DESCRIPTION)).toHaveLength(1);
     expect(within(group).getByRole("button", { name: "Cancel" })).toHaveFocus();
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
     act(() => { within(group).getByRole("button", { name: "Cancel" }).dispatchEvent(escape); });

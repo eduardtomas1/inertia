@@ -25,7 +25,7 @@ test("reopens project filters and changes the new-chat project without leaving t
       await expect(filterDialog).toBeVisible();
       await filterDialog.getByRole("option", { name, exact: true }).click();
       await expect(filterDialog).toBeHidden();
-      await expect(filter).toHaveText(name);
+      await expect(filter).toHaveAccessibleDescription(name === "All projects" ? "Showing all projects" : `Showing ${name}`);
       if (name !== "All projects") {
         await sidebar.locator(".activity-thread-select").first().click();
         await refreshCapturedRuntimeSnapshot(page);
@@ -48,7 +48,7 @@ test("reopens project filters and changes the new-chat project without leaving t
     await refreshCapturedRuntimeSnapshot(page);
     await sidebar.getByRole("button", { name: "Start a new chat" }).click();
     commands.length = 0;
-    const heading = page.getByRole("heading", { name: "What should we build today?" });
+    const heading = page.getByRole("heading", { name: /^What should we build in .+\?$/u });
     await expect(heading).toBeVisible();
     const input = page.getByRole("textbox", { name: "Message", exact: true });
     await input.fill("Keep this draft while I choose a project");
@@ -57,11 +57,13 @@ test("reopens project filters and changes the new-chat project without leaving t
     }, app.attachmentImagePath);
     await page.getByRole("button", { name: "Attach images, documents, or spreadsheets" }).click();
     await expect(page.getByRole("button", { name: "Remove attachment" })).toBeVisible();
-    const project = page.getByRole("button", { name: "Project", exact: true });
+    const project = heading.getByRole("button", { name: /^Switch project, /u });
+    await expect(page.getByRole("button", { name: "Project", exact: true })).toHaveCount(0);
     await project.click();
     await page.getByRole("dialog", { name: "Choose project", exact: true }).getByRole("option", { name: "Companion", exact: true }).click();
     await expect(project).toHaveText("Companion");
-    await expect(heading).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What should we build in Companion?" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Switch project, Companion" })).toBeVisible();
     await expect(input).toHaveValue("Keep this draft while I choose a project");
     await expect(page.getByRole("button", { name: "Remove attachment" })).toBeVisible();
     await refreshCapturedRuntimeSnapshot(page);

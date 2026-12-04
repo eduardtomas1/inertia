@@ -20,7 +20,7 @@ describe("project scope picker", () => {
       fireEvent.click(trigger);
       expect(trigger).toHaveAttribute("aria-expanded", "true");
       fireEvent.click(screen.getByRole("option", { name }));
-      expect(trigger).toHaveTextContent(name);
+      expect(trigger).toHaveAccessibleDescription(name === "All projects" ? "Showing all projects" : `Showing ${name}`);
       expect(trigger).toHaveAttribute("aria-expanded", "false");
     }
     fireEvent.click(trigger);

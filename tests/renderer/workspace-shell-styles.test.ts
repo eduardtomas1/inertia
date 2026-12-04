@@ -59,10 +59,8 @@ describe("changes panel", () => {
     expect(css).toContain(".diff-code .diff-line:not(:disabled, .is-selected):hover { background-image: linear-gradient(var(--fill), var(--fill)); }");
   });
 
-  it("shows the review filter as plain buttons with --fill-strong for the pressed one", () => {
-    expect(motion).toContain('.diff-review-filter button[aria-pressed="true"] { color: var(--text); background: var(--fill-strong); }');
-    expect(motion).not.toMatch(/\.diff-review-filter[^{]*\{[^}]*accent/u);
-    expect(motion).not.toMatch(/\.diff-review-filter \{[^}]*border/u);
+  it("keeps no styles for the removed review filter", () => {
+    expect(motion).not.toContain(".diff-review-filter");
   });
 
   it("puts the diff selection popover on the shared popover base", () => {
@@ -130,7 +128,9 @@ describe("browser panel", () => {
 describe("interface scale layer", () => {
   it("scales the review controls from the small control height and leaves the toolbar count at chrome size", () => {
     const scale = css.slice(css.indexOf(" * Interface scale is a semantic layer"));
-    expect(block(".diff-review-toolbar", scale)).toContain("min-height: calc(var(--ui-control-height) + 8px);");
+    expect(css).not.toContain(".diff-review-toolbar");
+    const toolbar = readSourceText("src/renderer/src/components/ChangesToolbar.css");
+    expect(/\.changes-review-chip \{([^}]*)\}/u.exec(toolbar)?.[1]).toContain("min-height: var(--control-height-small);");
     expect(block(".diff-file-review-heading button,\n.diff-hunk-actions button,\n.diff-review-note > button,\n.diff-selection-actions > button,\n.diff-selection-popover .primary-button", scale)).toContain("min-height: var(--control-height-small);");
     expect(block(".change-file-button,\n.file-entry", scale)).toContain("min-height: max(36px, calc(var(--ui-control-height) + 4px));");
     expect(scale).not.toContain(".panel-heading-copy span,");
@@ -145,6 +145,31 @@ describe("terminal", () => {
     expect(tile).not.toContain("border");
     expect(tile).not.toContain("accent");
     expect(block(".terminal-overlay")).toContain("font-size: var(--text-sm);");
+  });
+
+  it("floats a lone dock terminal's actions top-right and keeps a 28px strip for several", () => {
+    const dock = readSourceText("src/renderer/src/components/terminal-dock.css");
+    const single = '.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status)) > .terminal-tabbar';
+    const floating = block(single, dock);
+    expect(floating).toContain("position: absolute;");
+    expect(floating).toContain("top: 6px;");
+    expect(floating).toContain("right: 8px;");
+    expect(floating).toContain("opacity: 0.85;");
+    expect(block(`${single}:is(:hover, :focus-within)`, dock)).toContain("opacity: 1;");
+    expect(block(`${single} > .terminal-tablist`, dock)).toContain("order: 1;");
+    const lead = '.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status))';
+    const hiddenTab = block(`${lead} .terminal-tablist > .panel-tab > [role="tab"]:not(:focus-visible)`, dock);
+    expect(hiddenTab).toContain("clip-path: inset(50%);");
+    expect(hiddenTab).not.toContain("display: none;");
+    expect(dock).not.toMatch(/\[role="tab"\][^{]*\{[^}]*display: none/u);
+    expect(block(`${lead} .terminal-tablist > .panel-tab > .panel-tab-close`, dock)).toContain("width: 24px;");
+    expect(block(".terminal-dock .terminal-tabs-panel > .terminal-tabbar", dock)).toContain("min-height: 28px;");
+    const button = block(".terminal-dock .terminal-tab-actions .icon-button", dock);
+    expect(button).toContain("width: 24px;");
+    expect(button).toContain("height: 24px;");
+    expect(dock).toContain("@media (forced-colors: active)");
+    expect(dock).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(dock).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/iu);
   });
 
   it("keeps split headers on the grid with a quiet title", () => {
@@ -332,6 +357,9 @@ describe("sidebar", () => {
     expect(workIndex).not.toContain(".activity-thread.is-split:not(.is-active)");
     expect(workbench).not.toContain(".activity-thread.is-detached:not(.is-active) {");
     expect(block(".thread-inline-actions .icon-button", workIndex)).toContain("width: 24px;");
+    expect(block(".thread-inline-actions .icon-button", workIndex)).toContain("height: 24px;");
+    expect(block(".thread-inline-settle", workIndex)).toContain("height: 24px;");
+    expect(block(".activity-thread", workIndex)).toContain("--thread-actions-width: 96px;");
     const inset = /^:is\(\n(?<list>[\s\S]*?)\n\):focus-visible \{\n  outline-offset: -2px;\n\}/mu.exec(css)?.groups?.list ?? "";
     expect(inset).toContain(".activity-show-more");
   });

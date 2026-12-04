@@ -129,7 +129,7 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     await expect(activeTurn.locator(".turn-activity-group")).toHaveCount(2);
     await expect(activeTurn.getByRole("button", { name: "Ran 1 command and 1 other action" })).toHaveAttribute("aria-expanded", "false");
     await expect(activeTurn.locator('[data-activity-group-state="live"] [data-folded="false"]')).toHaveCount(2);
-    await expect(activeTurn.getByRole("button", { name: "Stop Codex · OpenAI run" })).toBeVisible();
+    await expect(activeTurn.locator(".turn-working-heading")).toHaveText("Working for");
     await expect(activeTurn.locator(".turn-working-elapsed")).toHaveAttribute("aria-live", "off");
     await expect(activeTurn.locator('[data-active-agent-phase="command"]')).toBeVisible();
     await expect(activeTurn.locator(".agent-pixel-loader > span")).toHaveCount(9);
@@ -274,9 +274,12 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
       `[data-turn-id="${providerQuestion.turn.id}"]`,
     );
     await revealTurn(providerQuestionTurn, providerQuestion.turn.id);
-    const providerQuestionCard = providerQuestionTurn.locator(
-      '[data-agent-request-state="question"]',
-    );
+    await expect(providerQuestionTurn.locator(
+      '[data-agent-request-state="question-row"]',
+    )).toContainText("Input requested");
+    const providerQuestionCard = page
+      .getByRole("region", { name: "Message composer" })
+      .locator('[data-agent-request-state="question"]');
     await expect(providerQuestionCard).toBeVisible();
     await expect(providerQuestionCard).toContainText(
       "Claude needs your input",
@@ -375,10 +378,10 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
       page, turn: completedTurn, selection: codexSelection, capture: captureElementScenario,
     });
     const changedFiles = completedTurn.getByLabel("Changed by this turn");
-    const changedFilesSummary = changedFiles.locator("summary");
+    const changedFilesSummary = changedFiles.locator(".turn-changed-files-disclosure");
     await expect(changedFiles).toContainText("3 files changed");
     await expect(changedFiles).toContainText("+162 −29 · main");
-    await expect(changedFilesSummary).toHaveAttribute("aria-expanded", "false");
+    await expect(changedFilesSummary).toHaveAttribute("aria-expanded", "true");
     const supportingGeometry = await completedTurn.evaluate((element) => {
       const metadata = element.querySelector<HTMLElement>(".turn-meta")
         ?.getBoundingClientRect();
@@ -389,11 +392,11 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
         ".turn-run-details-toggle",
       )?.getBoundingClientRect();
       const changedFilesSummary = element.querySelector<HTMLElement>(
-        ".turn-changed-files > summary",
+        ".turn-changed-files-disclosure",
       )?.getBoundingClientRect();
       return metadata && changedFiles && runDetailsToggle && changedFilesSummary
         ? {
-            metadataToArtifact: changedFiles.top - metadata.bottom,
+            artifactToMetadata: metadata.top - changedFiles.bottom,
             runDetailsTargetHeight: runDetailsToggle.height,
             changedFilesTargetHeight: changedFilesSummary.height,
           }
@@ -401,15 +404,18 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     });
     expect(supportingGeometry).not.toBeNull();
     if (supportingGeometry) {
-      expect(supportingGeometry.metadataToArtifact).toBeGreaterThanOrEqual(0);
-      expect(supportingGeometry.metadataToArtifact).toBeLessThanOrEqual(6);
+      expect(supportingGeometry.artifactToMetadata).toBeGreaterThanOrEqual(0);
+      expect(supportingGeometry.artifactToMetadata).toBeLessThanOrEqual(8);
       expect(supportingGeometry.runDetailsTargetHeight).toBeGreaterThanOrEqual(26);
       expect(supportingGeometry.changedFilesTargetHeight).toBeGreaterThanOrEqual(26);
     }
     await changedFilesSummary.click();
+    await expect(changedFilesSummary).toHaveAttribute("aria-expanded", "false");
+    await expect(changedFiles.locator('[role="listitem"]').first()).toBeHidden();
+    await changedFilesSummary.click();
     await expect(changedFilesSummary).toHaveAttribute("aria-expanded", "true");
     await expect(changedFiles.locator('[role="listitem"]')).toHaveCount(3);
-    await expect(changedFiles.getByRole("button", { name: "Open exact turn diff" })).toBeDisabled();
+    await expect(changedFiles.getByRole("button", { name: "Review" })).toBeDisabled();
     const unavailablePatch = changedFiles.locator('[role="listitem"] > button').first();
     await expect(unavailablePatch).toBeDisabled();
     await expect(unavailablePatch).toHaveAccessibleDescription("The stored patch is unavailable");
@@ -527,7 +533,7 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
 
     const cancelledTurn = page.locator(`[data-turn-id="${cancelled.turn.id}"]`);
     await revealTurn(cancelledTurn, cancelled.turn.id);
-    await expect(cancelledTurn.getByRole("button", { name: "Stopped after 42s" })).toBeVisible();
+    await expect(cancelledTurn.getByRole("button", { name: "You stopped after 42s" })).toBeVisible();
     await expect(cancelledTurn.locator(".turn-meta [data-turn-status]")).toHaveCount(0);
     const lightSettings = new RuntimeStore(databasePath, workspaceDirectory, { recoverInterruptedRuns: false });
     lightSettings.updateSettings({ theme: "light" });
@@ -562,7 +568,7 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     await revealTurn(kimiTurn, kimi.turn.id);
     await captureScenario("settled-history-narrow-760x680");
     await revealTurn(activeTurn, active.turn.id);
-    await expect(activeTurn.getByRole("button", { name: "Stop Codex · OpenAI run" })).toBeVisible();
+    await expect(activeTurn.locator(".turn-working-state")).toBeVisible();
     await expect(activeTurn.locator('[data-active-agent-phase="command"]')).toBeVisible();
     await expect(activeTurn.locator(".agent-pixel-loader > span")).toHaveCount(9);
     await expectNoViewportOverflow();

@@ -122,6 +122,8 @@ test("captures the Browser approval cards for the new actions", async () => {
     });
     const card = app.page.locator('[data-agent-request-state="approval"]').last();
     await expect(card).toContainText(entry.text);
+    await card.getByRole("button", { name: "Show approval details" }).click();
+    await expect(card.locator(".approval-row-details")).toBeVisible();
     await card.scrollIntoViewIfNeeded();
     await card.screenshot({ animations: "disabled", path: join(evidenceDirectory!, entry.file) });
     await publishCapturedWebSocketEvent(app.page, {

@@ -56,8 +56,19 @@ const HEADER_OVERFLOW_MENU_ID = "workspace-header-overflow-menu";
 export function headerActionsCollapsed(input: {
   containerWidth: number;
   compact: boolean;
+  titleTruncatedAt?: number | null;
 }): boolean {
-  return input.compact || input.containerWidth < HEADER_ACTIONS_COLLAPSE_WIDTH;
+  return input.compact
+    || input.containerWidth < HEADER_ACTIONS_COLLAPSE_WIDTH
+    || (input.titleTruncatedAt != null && input.containerWidth <= input.titleTruncatedAt);
+}
+
+function headerContentWidth(node: HTMLElement): number {
+  const style = window.getComputedStyle(node);
+  const width = node.clientWidth
+    - (Number.parseFloat(style.paddingLeft) || 0)
+    - (Number.parseFloat(style.paddingRight) || 0);
+  return width > 0 ? width : Number.POSITIVE_INFINITY;
 }
 
 export function resolveRenameCommit(input: {
@@ -113,6 +124,7 @@ type WorkspaceHeaderProps = {
   onOpenFolder: () => void;
   onRevealFolder: () => void;
   onOpenFiles: () => void;
+  onOpenChanges?: () => void;
   onOpenInEditor?: (editor: EditorId) => void;
   onAddAction?: () => void;
   onRefreshBranches: () => void;
@@ -164,6 +176,7 @@ export function WorkspaceHeader({
   onOpenFolder,
   onRevealFolder,
   onOpenFiles,
+  onOpenChanges,
   onOpenInEditor,
   onAddAction,
   onRefreshBranches,
@@ -186,8 +199,22 @@ export function WorkspaceHeader({
   const headerRef = useRef<HTMLElement>(null);
   const titleButtonRef = useRef<HTMLButtonElement | null>(null);
   const titleHintId = useId();
+  const title = view === "home"
+    ? "New chat"
+    : view === "settings"
+      ? "Settings"
+      : view === "tasks"
+        ? "Tasks"
+        : view === "schedules"
+          ? "Schedules"
+          : view === "library"
+          ? "Library"
+          : conversation?.title ?? project?.name ?? "Workspace";
   const [headerWidth, setHeaderWidth] = useState(Number.POSITIVE_INFINITY);
-  const collapsed = headerActionsCollapsed({ containerWidth: headerWidth, compact });
+  const [titleTruncation, setTitleTruncation] = useState<{ title: string; width: number; actionsWidth: number } | null>(null);
+  const titleTruncatedAt = titleTruncation?.title === title ? titleTruncation.width : null;
+  const collapsed = headerActionsCollapsed({ containerWidth: headerWidth, compact, titleTruncatedAt });
+  const checkTitleTruncation = useRef<() => void>(() => undefined);
   const [titleAnchor, setTitleAnchor] = useState<{ x: number; y: number } | null>(null);
   const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } =
     useDismissibleMenu<"overflow" | "title" | "branches">();
@@ -210,19 +237,40 @@ export function WorkspaceHeader({
   useLayoutEffect(() => {
     const node = headerRef.current;
     if (!node) return;
-    const update = (): void => {
-      const style = window.getComputedStyle(node);
-      const width = node.clientWidth
-        - (Number.parseFloat(style.paddingLeft) || 0)
-        - (Number.parseFloat(style.paddingRight) || 0);
-      setHeaderWidth(width > 0 ? width : Number.POSITIVE_INFINITY);
-    };
+    const update = (): void => setHeaderWidth(headerContentWidth(node));
     update();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(() => {
+      update();
+      checkTitleTruncation.current();
+    });
     observer.observe(node);
+    const breadcrumb = node.querySelector(".header-breadcrumb");
+    if (breadcrumb) observer.observe(breadcrumb);
+    const cluster = node.querySelector(".header-actions");
+    if (cluster) observer.observe(cluster);
     return () => observer.disconnect();
   }, []);
+
+  useLayoutEffect(() => {
+    checkTitleTruncation.current = () => {
+      const node = headerRef.current;
+      const cluster = node?.querySelector<HTMLElement>(".header-actions");
+      if (!node || !cluster || actionsContainer.parentElement !== cluster) return;
+      const width = headerContentWidth(node);
+      if (!Number.isFinite(width) || headerActionsCollapsed({ containerWidth: width, compact })) return;
+      const actionsWidth = cluster.getBoundingClientRect().width;
+      const record = titleTruncation?.title === title ? titleTruncation : null;
+      const titleText = node.querySelector<HTMLElement>(".header-breadcrumb .header-title-text");
+      const overflow = titleText ? titleText.scrollWidth - titleText.clientWidth : 0;
+      if (overflow > 1) {
+        setTitleTruncation({ title, width: Math.max(width + Math.ceil(overflow) - 1, record?.width ?? 0), actionsWidth });
+      } else if (record && Math.abs(record.actionsWidth - actionsWidth) > 1) {
+        setTitleTruncation(null);
+      }
+    };
+    checkTitleTruncation.current();
+  });
 
   useEffect(() => {
     dismissMenu("context-change");
@@ -270,17 +318,6 @@ export function WorkspaceHeader({
     };
   });
   useEffect(() => onHeaderBranchMenuRequest(() => branchRequestRef.current()), []);
-  const title = view === "home"
-    ? "New chat"
-    : view === "settings"
-      ? "Settings"
-      : view === "tasks"
-        ? "Tasks"
-        : view === "schedules"
-          ? "Schedules"
-          : view === "library"
-          ? "Library"
-          : conversation?.title ?? project?.name ?? "Workspace";
   const showProjectCrumb = view === "workspace" && project !== null && conversation !== null;
   const newChatInProjectLabel = project?.workspaceKind === "scratch" ? "New chat without a project" : `New chat in ${project?.name}`;
   const titleMenuAvailable = view === "workspace"
@@ -547,6 +584,7 @@ export function WorkspaceHeader({
             gitBusy={busy}
             onOpenBranches={showGit ? openBranches : undefined}
             onOpenPullRequest={onOpenPullRequest}
+            onOpenChanges={showGit && filesAvailable ? onOpenChanges : undefined}
           />
         </Suspense>
       )}

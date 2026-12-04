@@ -95,6 +95,7 @@ describe("focus ring", () => {
     "components/UsageLimitsPanel.css",
     "components/ThemeLibrary.css",
     "components/response-timeline/SecretRequestCard.css",
+    "components/response-timeline/TurnLane.css",
   ].map((path) => readSourceText(`src/renderer/src/${path}`)).join("\n");
 
   it("draws one accent ring, outset on controls and inset on rows, tabs and menu items", () => {

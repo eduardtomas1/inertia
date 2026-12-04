@@ -30,7 +30,8 @@ it("scrolls the hunk inside its own panel when split panes show the same diff", 
   render(<><Panel /><Panel /></>);
   await waitFor(() => expect(screen.getAllByText(diffLineText("second after"))).toHaveLength(2));
   const [, secondPanel] = screen.getAllByRole("region", { name: "Workspace changes" });
-  fireEvent.click(within(secondPanel!).getByRole("button", { name: "Next review hunk (N)" }));
+  fireEvent.click(within(secondPanel!).getByRole("button", { name: /hunks reviewed/u }));
+  fireEvent.click(within(secondPanel!).getByRole("menuitem", { name: /^Next hunk/u }));
   await waitFor(() => expect(scrolled).toHaveLength(1));
   expect(secondPanel).toContainElement(scrolled[0] as HTMLElement);
   expect(scrolled[0]).toHaveTextContent("second after");

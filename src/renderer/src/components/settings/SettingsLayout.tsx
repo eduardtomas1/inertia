@@ -9,17 +9,28 @@ export function SettingsPage({
   title,
   headingRef,
   className,
+  action,
   children,
 }: {
   title: string;
   headingRef?: Ref<HTMLHeadingElement>;
   className?: string;
+  action?: ReactNode;
   children: ReactNode;
 }): React.JSX.Element {
   return (
-    <div className={clsx("settings-content", className)}>
-      <h2 ref={headingRef} className="settings-page-title" tabIndex={-1}>{title}</h2>
-      {children}
+    <div className="settings-page">
+      <header className="settings-breadcrumb-bar">
+        <div className="settings-breadcrumb">
+          <span className="settings-breadcrumb-root">Settings</span>
+          <span className="settings-breadcrumb-separator" aria-hidden="true">/</span>
+          <h2 ref={headingRef} className="settings-page-title" tabIndex={-1}>{title}</h2>
+        </div>
+        {action && <div className="settings-breadcrumb-actions">{action}</div>}
+      </header>
+      <div className={clsx("settings-content", className)}>
+        {children}
+      </div>
     </div>
   );
 }

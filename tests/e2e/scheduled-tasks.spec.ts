@@ -59,21 +59,27 @@ test("creates, pauses, resumes, runs now, and deletes a scheduled task from the 
   });
   try {
     const page = app.page;
-    const tasksNav = page.getByRole("button", { name: "Tasks", exact: true });
-    const schedulesNav = page.getByRole("button", { name: "Schedules", exact: true });
-    const libraryNav = page.getByRole("button", { name: "Library", exact: true });
+    const footer = page.locator(".sidebar .sidebar-utility-footer");
+    const settingsNav = footer.getByRole("button", { name: "Settings", exact: true });
+    const tasksNav = footer.getByRole("button", { name: "Tasks", exact: true });
+    const schedulesNav = footer.getByRole("button", { name: "Schedules", exact: true });
+    const libraryNav = footer.getByRole("button", { name: "Library", exact: true });
     await expect(schedulesNav).toBeVisible({ timeout: 20_000 });
-    const [tasksBox, schedulesBox, libraryBox] = await Promise.all([
+    const [settingsBox, tasksBox, schedulesBox, libraryBox] = await Promise.all([
+      settingsNav.boundingBox(),
       tasksNav.boundingBox(),
       schedulesNav.boundingBox(),
       libraryNav.boundingBox(),
     ]);
-    expect(tasksBox).not.toBeNull();
-    expect(schedulesBox).not.toBeNull();
-    expect(libraryBox).not.toBeNull();
-    expect(schedulesBox!.height).toBeLessThanOrEqual(36);
-    expect(schedulesBox!.y - (tasksBox!.y + tasksBox!.height)).toBeLessThanOrEqual(8);
-    expect(libraryBox!.y - (schedulesBox!.y + schedulesBox!.height)).toBeLessThanOrEqual(8);
+    expect(settingsBox).not.toBeNull();
+    for (const box of [tasksBox, schedulesBox, libraryBox]) {
+      expect(box).not.toBeNull();
+      expect(Math.abs(box!.y - settingsBox!.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box!.height - settingsBox!.height)).toBeLessThanOrEqual(1);
+    }
+    expect(Math.abs(tasksBox!.x - (settingsBox!.x + settingsBox!.width + 2))).toBeLessThanOrEqual(1);
+    expect(Math.abs(schedulesBox!.x - (tasksBox!.x + tasksBox!.width + 2))).toBeLessThanOrEqual(1);
+    expect(Math.abs(libraryBox!.x - (schedulesBox!.x + schedulesBox!.width + 2))).toBeLessThanOrEqual(1);
     await schedulesNav.click();
 
     await expect(page.getByRole("heading", { name: "Schedules" })).toBeVisible({ timeout: 15_000 });

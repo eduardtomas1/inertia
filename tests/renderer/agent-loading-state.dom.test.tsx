@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ResponseTimeline } from "../../src/renderer/src/components/ResponseTimeline";
 import { ActivityGroup } from "../../src/renderer/src/components/response-timeline/activity";
-import { STOP_REPEAT_LATCH_MS } from "../../src/renderer/src/utils/composerPrimaryAction";
 import { PROVIDER_SILENCE_NOTICE_MS } from "../../src/renderer/src/components/response-timeline/ProviderSilenceNote";
 import { PROVIDER_ACTIVITY_PUBLISH_INTERVAL_MS } from "../../src/shared/run-state";
 import {
@@ -207,7 +206,7 @@ describe("agent loading and trace DOM", () => {
     expect(screen.queryByRole("button", { name: /running operations/u })).not.toBeInTheDocument();
   });
 
-  it("renders an inert pixel grid, stable live label, exact activity, and quiet timer", () => {
+  it("renders an inert pixel grid, a Working for header, the exact activity on the live line, and a quiet timer", () => {
     const { container, onStop } = renderState({
       activities: [activity("Web search")],
     });
@@ -218,10 +217,16 @@ describe("agent loading and trace DOM", () => {
     expect(container.querySelector(".turn-working-status")).toHaveTextContent(
       "Codex · Codex App Server is searching",
     );
-    expect(container.querySelector(".turn-working-copy small"))
-      .toHaveTextContent("Web search");
+    expect(container.querySelector(".turn-working-copy small")).toBeNull();
     expect(container.querySelector(".turn-working-copy strong"))
       .toHaveClass("visually-hidden");
+    expect(container.querySelector(".turn-working-heading")).toHaveTextContent("Working for");
+    expect(container.querySelector(".turn-working-separator")).toBeNull();
+    const liveLine = container.querySelector(".turn-working-live-line")!;
+    expect(liveLine).toHaveAttribute("aria-hidden", "true");
+    expect(liveLine).toHaveTextContent("Codex · Codex App Server is searchingWeb search");
+    expect(liveLine.querySelector(".turn-working-detail")).toHaveTextContent("Web search");
+    expect(rail!.lastElementChild === liveLine || liveLine.compareDocumentPosition(rail!.querySelector(".turn-work-log")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(container.querySelector(".turn-working-detail-chip")).toBeNull();
     expect(grid).toHaveAttribute("aria-hidden", "true");
     expect(grid).toHaveAttribute("data-animated", "true");
@@ -232,10 +237,9 @@ describe("agent loading and trace DOM", () => {
     expect(container.querySelector('[data-activity-category="searching"]'))
       .toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", {
-      name: "Stop Codex · Codex App Server run",
-    }));
-    expect(onStop).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: /^Stop /u })).toBeNull();
+    expect(container.querySelector(".turn-stop-action")).toBeNull();
+    expect(onStop).not.toHaveBeenCalled();
   });
 
   it("keeps a bounded live window under one summary control that expands and folds the full history", () => {
@@ -901,9 +905,10 @@ describe("agent loading and trace DOM", () => {
       .not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Guide parent" }))
       .not.toBeInTheDocument();
-    expect(screen.getByRole("button", {
+    expect(screen.queryByRole("button", {
       name: "Stop Codex · Codex App Server run",
-    })).toBeInTheDocument();
+    })).not.toBeInTheDocument();
+    expect(container.querySelector("[data-active-work-region] .turn-working-heading")).toHaveTextContent("Working for");
   });
 
   it("renders delegated, retrying, and exact-process cancellation as live states", () => {
@@ -942,13 +947,11 @@ describe("agent loading and trace DOM", () => {
       .toBeInTheDocument();
     expect(container.querySelector(".turn-working-status"))
       .toHaveTextContent("Codex · Codex App Server stopping");
-    const stopping = screen.getByRole("button", {
-      name: "Stop Codex · Codex App Server run",
-    });
-    expect(stopping).toBeEnabled();
-    expect(stopping).toHaveTextContent("Stopping");
-    fireEvent.click(stopping);
-    expect(onStop).toHaveBeenCalledOnce();
+    expect(container.querySelector(".turn-working-state")).toHaveAttribute("data-working-header", "lifecycle");
+    expect(container.querySelector(".turn-working-copy strong")).not.toHaveClass("visually-hidden");
+    expect(container.querySelector(".turn-working-live-line")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Stop /u })).toBeNull();
+    expect(onStop).not.toHaveBeenCalled();
   });
 
   it("says how long the provider has been silent on the working line once it passes three minutes", () => {
@@ -997,21 +1000,20 @@ describe("agent loading and trace DOM", () => {
     }
   });
 
-  it("ignores a double click on the working line Stop but lets a later press force the stop", () => {
-    vi.useFakeTimers();
-    try {
-      const { onStop } = renderState({
-        runState: { state: "cancelling", providerState: "cancel/requested", revision: 5 },
-      });
-      const stopping = screen.getByRole("button", { name: "Stop Codex · Codex App Server run" });
-      fireEvent.click(stopping);
-      fireEvent.click(stopping);
-      expect(onStop).toHaveBeenCalledOnce();
-      act(() => { vi.advanceTimersByTime(STOP_REPEAT_LATCH_MS); });
-      fireEvent.click(stopping);
-      expect(onStop).toHaveBeenCalledTimes(2);
-    } finally {
-      vi.useRealTimers();
-    }
+  it("drops the bottom live line while the answer itself streams", () => {
+    const { container } = renderState({ streamingChannel: "text", streamingText: "Here is the plan" });
+    expect(container.querySelector("[data-active-work-region]")).toHaveAttribute("data-active-agent-phase", "responding");
+    expect(container.querySelector(".turn-working-heading")).toHaveTextContent("Working for");
+    expect(container.querySelector(".turn-working-live-line")).toBeNull();
+  });
+
+  it("leaves stopping to the composer while the live header keeps the stopping state", () => {
+    const { container, onStop } = renderState({
+      runState: { state: "cancelling", providerState: "cancel/requested", revision: 5 },
+    });
+    expect(container.querySelector(".turn-working-status")).toHaveTextContent("Codex · Codex App Server stopping");
+    expect(container.querySelector(".turn-working-separator")).toHaveTextContent("·");
+    expect(screen.queryByRole("button", { name: /^Stop /u })).toBeNull();
+    expect(onStop).not.toHaveBeenCalled();
   });
 });

@@ -139,13 +139,19 @@ function composerInput(): Locator {
 
 function sidebarRow(chat: VisualChat): Locator {
   return page.getByRole("complementary", { name: "Project navigation", exact: true })
-    .getByRole("list", { name: "Work" })
+    .getByRole("list", { name: /^Work(?:ing)?$/u })
     .getByRole("button", { name: new RegExp(`^${VISUAL_TITLES[chat]}, `, "u") });
+}
+
+async function expandWorkingShelf(): Promise<void> {
+  const toggle = page.locator(".sidebar-working-shelf").getByRole("button", { name: /^Working \d+$/u });
+  if (await toggle.count() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
 }
 
 async function openChat(chat: VisualChat): Promise<void> {
   const title = VISUAL_TITLES[chat];
   if (!await heading(title).isVisible().catch(() => false)) {
+    await expandWorkingShelf();
     await sidebarRow(chat).click();
     await expect(heading(title)).toBeVisible();
   }
@@ -475,7 +481,9 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
     run: async (theme, size) => {
       await openChat("finished");
       const panel = await openPanel("Changes");
-      await panel.getByRole("button", { name: /Button\.tsx/u }).first().click();
+      const changedFile = panel.getByRole("button", { name: /Button\.tsx/u }).first();
+      if (await changedFile.getAttribute("aria-expanded") !== "true") await changedFile.click();
+      await expect(changedFile).not.toHaveAttribute("aria-expanded", "false");
       await expect(panel.getByText("Loading diff…")).toHaveCount(0);
       await expect(panel.getByText("data-tone={tone}", { exact: false }).first()).toBeVisible();
       await capture("panel-changes", theme, size);

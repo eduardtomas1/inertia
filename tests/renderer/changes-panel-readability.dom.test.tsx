@@ -77,6 +77,11 @@ function Panel(props: Partial<ChangesPanelProps> & { patchText?: string }): Reac
   );
 }
 
+function stepHunk(name: RegExp): void {
+  fireEvent.click(screen.getByRole("button", { name: /hunks reviewed/u }));
+  fireEvent.click(screen.getByRole("menuitem", { name }));
+}
+
 const diffRegion = () => screen.getByRole("region", { name: `Diff content for ${path}` });
 const layoutGroup = () => screen.getByRole("group", { name: /^Diff layout/u });
 
@@ -138,7 +143,7 @@ it("persists a keyboard-reachable Unified | Split toggle per chat", async () => 
 });
 
 it("falls back to unified in narrow panels with the reason in the toggle label", async () => {
-  width = 600;
+  width = 680;
   window.localStorage.setItem(diffViewModeStorageKey(scope), "split");
   render(<Panel />);
   await screen.findByText(diffLineText("const extra = page;"));
@@ -271,10 +276,16 @@ it("keeps the diff pane and file list mounted, focused and scrolled across layou
 
   width = 600;
   act(() => { for (const observer of observers) observer([], {} as ResizeObserver); });
+  expect(document.querySelector(".changes-layout")).toHaveClass("is-accordion");
   expect(diffRegion()).toBe(region);
   expect(region).not.toHaveClass("is-split");
   expect(region).toHaveFocus();
+  expect(region.scrollTop).toBe(120);
   expect(screen.getByRole("navigation", { name: "Changed files" })).toBe(list);
+
+  width = 640;
+  act(() => { for (const observer of observers) observer([], {} as ResizeObserver); });
+  expect(document.querySelector(".changes-layout")).toHaveClass("is-accordion");
 
   width = 1_000;
   act(() => { for (const observer of observers) observer([], {} as ResizeObserver); });
@@ -283,4 +294,87 @@ it("keeps the diff pane and file list mounted, focused and scrolled across layou
   fireEvent.click(within(layoutGroup()).getByRole("button", { name: "Unified" }));
   expect(diffRegion()).toBe(region);
   expect(screen.getByRole("navigation", { name: "Changed files" })).toBe(list);
+});
+
+it("folds the two panes into an accordion below 640 pixels, with a separate toggle that collapses the diff", async () => {
+  const observers: ResizeObserverCallback[] = [];
+  vi.stubGlobal("ResizeObserver", class implements ResizeObserver {
+    constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+    disconnect(): void {}
+    observe(): void {}
+    unobserve(): void {}
+  });
+  width = 600;
+  const view = render(<Panel />);
+  await screen.findByText(diffLineText("const extra = page;"));
+  expect(screen.queryByRole("group", { name: /^Diff layout/u })).toBeNull();
+  expect(view.container.querySelector(".changes-layout")).toHaveClass("is-accordion");
+  const list = screen.getByRole("navigation", { name: "Changed files" });
+  expect(list).toHaveClass("is-accordion");
+  expect(list).not.toContainElement(diffRegion());
+  const row = within(list).getByRole("button", { pressed: true });
+  expect(row).not.toHaveAttribute("aria-expanded");
+  const toggle = within(list).getByRole("button", { name: `Collapse ${path}` });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(toggle).not.toHaveAttribute("aria-pressed");
+  const body = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+  expect(body).toHaveClass("changes-diff");
+  expect(body).toContainElement(diffRegion());
+  const region = diffRegion();
+
+  fireEvent.click(row);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(toggle).toHaveAccessibleName(`Expand ${path}`);
+  expect(body).toHaveAttribute("hidden");
+  expect(screen.queryByRole("region", { name: `Diff content for ${path}` })).toBeNull();
+  fireEvent.click(row);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(diffRegion()).toBe(region);
+
+  width = 1_000;
+  act(() => { for (const observer of observers) observer([], {} as ResizeObserver); });
+  expect(view.container.querySelector(".changes-layout")).not.toHaveClass("is-accordion");
+  expect(diffRegion()).toBe(region);
+  expect(within(screen.getByRole("navigation", { name: "Changed files" })).queryByRole("button", { name: `Collapse ${path}` })).toBeNull();
+  expect(layoutGroup()).toBeInTheDocument();
+});
+
+it("places the expanded diff after its own row and expands a collapsed file when stepping to its hunk", async () => {
+  const second: ChangedFile = { ...file, path: "src/other.ts" };
+  const secondPatch = [
+    "diff --git a/src/other.ts b/src/other.ts", "--- a/src/other.ts", "+++ b/src/other.ts",
+    "@@ -1 +1 @@", "-const other = 1;", "+const other = 2;", "",
+  ].join("\n");
+  width = 600;
+  function Navigable(): React.JSX.Element {
+    const [selected, setSelected] = useState<string>(path);
+    return <Panel files={[file, second]} diff={{ patch: patch + secondPatch, truncated: false, files: [file, second] }} selectedPath={selected} onSelectFile={setSelected} />;
+  }
+  render(<Navigable />);
+  await screen.findByText(diffLineText("const extra = page;"));
+  const list = screen.getByRole("navigation", { name: "Changed files" });
+  const rows = list.querySelectorAll(".change-file-row");
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).not.toHaveAttribute("data-accordion-after");
+  expect(rows[1]).toHaveAttribute("data-accordion-after");
+  fireEvent.click(within(list).getByRole("button", { name: `Collapse ${path}` }));
+  expect(screen.queryByRole("region", { name: `Diff content for ${path}` })).toBeNull();
+  stepHunk(/^Previous hunk/u);
+  await screen.findByRole("region", { name: "Diff content for src/other.ts" });
+  expect(within(list).getByRole("button", { name: "Collapse src/other.ts" })).toHaveAttribute("aria-expanded", "true");
+  expect(rows[0]).not.toHaveAttribute("data-accordion-after");
+  expect(rows[1]).not.toHaveAttribute("data-accordion-after");
+});
+
+it("expands the collapsed file when the hunk step stays inside it", async () => {
+  width = 600;
+  render(<Panel />);
+  await screen.findByText(diffLineText("const extra = page;"));
+  fireEvent.click(screen.getByRole("button", { name: `Collapse ${path}` }));
+  expect(screen.queryByRole("region", { name: `Diff content for ${path}` })).toBeNull();
+  stepHunk(/^Next hunk/u);
+  expect(screen.getByRole("button", { name: `Collapse ${path}` })).toHaveAttribute("aria-expanded", "true");
+  expect(diffRegion()).toBeInTheDocument();
 });

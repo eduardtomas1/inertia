@@ -182,3 +182,39 @@
   .composer-shell .composer-input-actions .send-button > .composer-send-motion-icon { filter: none !important; }
   .composer-shell .composer-input-actions .send-button:focus-visible { outline-color: Highlight; }
 }
+
+.composer-shell .composer-input-actions .composer-question-stop {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--fill);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.composer-shell .composer-input-actions .composer-question-stop:hover {
+  background: var(--fill-strong);
+}
+
+.composer-shell .composer-input-actions .composer-question-stop:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-shell .composer-input-actions .composer-question-stop {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .composer-shell .composer-input-actions .composer-question-stop {
+    border-color: ButtonText;
+    color: ButtonText;
+  }
+}

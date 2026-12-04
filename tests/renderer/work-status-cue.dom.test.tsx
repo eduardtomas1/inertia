@@ -23,15 +23,29 @@ describe("bounded Work status cues", () => {
     ))}</>);
     recent.unmount();
 
-    const retained = render(<WorkStatusCue {...base} conversationId="cache-recent-1023" status="completed" />);
+    const retained = render(<WorkStatusCue {...base} conversationId="cache-recent-1023" status="completed" unreadMark="done" />);
     expect(retained.container.querySelector('[data-work-status="completed"]'))
       .toHaveAttribute("data-work-arrival");
     retained.unmount();
 
-    const evicted = render(<WorkStatusCue {...base} conversationId="cache-old" status="completed" />);
+    const evicted = render(<WorkStatusCue {...base} conversationId="cache-old" status="completed" unreadMark="done" />);
     expect(evicted.container.querySelector('[data-work-status="completed"]'))
       .not.toHaveAttribute("data-work-arrival");
     evicted.unmount();
+  });
+
+  it("shows Done only while a completion is unseen, Unread for marked idle rows, and time once seen", () => {
+    const view = render(<WorkStatusCue {...base} label="Done" conversationId="inbox-done" status="completed" unreadMark="done" />);
+    expect(view.container.querySelector('[data-work-status="completed"]')).not.toBeNull();
+    expect(view.container.querySelector("[data-work-unread]")).toHaveTextContent("Done");
+    view.rerender(<WorkStatusCue {...base} label="Done" conversationId="inbox-done" status="completed" />);
+    expect(view.container.querySelector('[data-work-status="completed"]')).toBeNull();
+    expect(view.container.querySelector("[data-work-unread]")).toBeNull();
+    expect(view.container).toHaveTextContent("3m");
+    view.rerender(<WorkStatusCue {...base} label="Idle" conversationId="inbox-done" status="idle" unreadMark="unread" />);
+    expect(view.container.querySelector("[data-work-unread]")).toHaveTextContent("Unread");
+    expect(view.container.querySelector('[data-work-status="unread"] .work-status-dot')).not.toBeNull();
+    view.unmount();
   });
 
   it("does not pop on initial render or remount, and replaces the SVG for consecutive settled states", () => {

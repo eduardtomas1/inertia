@@ -44,11 +44,12 @@ test("Git actions and Changes share a subfolder's containing repository and open
     await selectWorkspaceTool(tools, "Changes");
 
     const changes = page.getByLabel("Workspace changes");
-    await expect(changes.getByText("2 files in 1 repository", { exact: true })).toBeVisible();
+    await expect(changes.getByText("2 files", { exact: true })).toBeVisible();
     await changes.getByRole("button", { name: "Refresh changes", exact: true }).click();
-    await expect(changes.getByText("2 files in 1 repository", { exact: true })).toBeVisible();
+    await expect(changes.getByText("2 files", { exact: true })).toBeVisible();
     const files = changes.getByRole("navigation", { name: "Git repositories and changed files" });
-    await files.locator(".workspace-repository-file").filter({ hasText: "index.ts" }).click();
+    const indexRow = files.locator(".workspace-repository-file").filter({ hasText: "index.ts" });
+    if (await indexRow.getAttribute("aria-expanded") !== "true") await indexRow.click();
     await expect(changes.locator(".diff-line.is-addition").filter({ hasText: "subfolderChange" })).toBeVisible();
     await expect(files.getByRole("button", { name: "Open sample.ts from Subfolder" })).toBeDisabled();
     const changesScreenshot = testInfo.outputPath("subfolder-changes.png");

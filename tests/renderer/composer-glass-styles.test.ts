@@ -196,7 +196,7 @@ describe("composer control chips", () => {
     expect(declarationsFor(surfaceRules, `.composer-shell .composer-chip:not([data-attention="true"]) .composer-setting-icon`).get("color"))
       .toBe("var(--text-muted)");
     expect(declarationsFor(surfaceRules, ".composer-shell .selected-model-chip-glyph").get("color")).toBe("var(--text-muted)");
-    expect(declarationsFor(surfaceRules, `.composer-shell :is(.composer-chip, .composer-more-trigger)[data-attention="true"]`).get("color"))
+    expect(declarationsFor(surfaceRules, `.composer-shell .composer-chip[data-attention="true"]`).get("color"))
       .toBe("var(--warning)");
     const chip = declarationsFor(surfaceRules, CHIP);
     expect([

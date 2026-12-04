@@ -1059,11 +1059,8 @@ export function WorkLog({
   const latestFailure = failureDiagnostics.at(-1);
   if (fold) {
     const foldId = `turn-fold-${turn.id}`;
-    const failureTitle = latestFailure
-      ? activityTitleConveysSeverity(latestFailure.title, "failure")
-        ? latestFailure.title
-        : `Failed · ${latestFailure.title}`
-      : null;
+    const failureReason = latestFailure && !activityTitleConveysSeverity(latestFailure.title, "failure") ? latestFailure.title : null;
+    const failureTitle = latestFailure ? failureReason ? "Failed" : latestFailure.title : null;
     const staticFold = needsStaticFoldRow(turn, fold.visible);
     if (!fold.visible && !staticFold && !failureTitle && !attentionGroup && exchange.length === 0) return null;
     return (
@@ -1109,7 +1106,7 @@ export function WorkLog({
               {...anchorToggleHandlers}
             >
               <TriangleAlert size={14} aria-hidden="true" />
-              <span>{failureTitle}</span>
+              <span className="turn-failure-heading"><strong>{failureTitle}</strong>{failureReason && <span className="turn-failure-reason">{failureReason}</span>}</span>
               <small>Details</small>
               <ChevronRight size={14} className="turn-work-chevron" aria-hidden="true" />
             </summary>

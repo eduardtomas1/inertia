@@ -367,30 +367,6 @@ test("keeps a long transcript bounded, anchored, and keyboard navigable", async 
         ? { anchorId: anchorTurn.dataset.turnId, sourceId: sourceTurn.dataset.turnId }
         : null;
     }, summarySelector);
-    const expectExpansionAnchored = async (summarySelector: string): Promise<void> => {
-      await scrollToMiddle();
-      await waitForTranscriptSettled(transcript);
-      let probe = await expansionProbe(summarySelector);
-      expect(probe).not.toBeNull();
-      if (!probe) return;
-      let details = page.locator(`[data-turn-id="${probe.sourceId}"]`).locator(summarySelector).locator("..");
-      if (await details.getAttribute("open") !== null) {
-        await details.locator("summary").click();
-        await waitForTranscriptSettled(transcript);
-        probe = await expansionProbe(summarySelector);
-        expect(probe).not.toBeNull();
-        if (!probe) return;
-        details = page.locator(`[data-turn-id="${probe.sourceId}"]`).locator(summarySelector).locator("..");
-      }
-      const before = await page.locator(`[data-turn-id="${probe.anchorId}"]`).evaluate(
-        (element) => element.getBoundingClientRect().top,
-      );
-      await details.locator("summary").click();
-      await expect.poll(() => page.locator(`[data-turn-id="${probe.anchorId}"]`).evaluate(
-        (element, anchorTop) => Math.abs(element.getBoundingClientRect().top - anchorTop),
-        before,
-      )).toBeLessThanOrEqual(2);
-    };
     const expectButtonExpansionAnchored = async (
       selector: string,
       expectedExpandedContent?: string,
@@ -424,7 +400,7 @@ test("keeps a long transcript bounded, anchored, and keyboard navigable", async 
       ".turn-run-details-toggle",
       "Diagnostics",
     );
-    await expectExpansionAnchored(".turn-changed-files > summary");
+    await expectButtonExpansionAnchored(".turn-changed-files-disclosure");
 
     await page.getByRole("button", { name: "Jump to latest" }).click();
     await expect.poll(() => transcript.evaluate((element) =>

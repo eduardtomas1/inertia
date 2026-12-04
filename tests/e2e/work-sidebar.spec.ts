@@ -119,8 +119,8 @@ test("keeps two-line Work sidebar geometry", async ({
       await expect(icon).toBeVisible();
       const box = await icon.boundingBox();
       expect(box).not.toBeNull();
-      expect(box!.width).toBeCloseTo(14, 3);
-      expect(box!.height).toBeCloseTo(14, 3);
+      expect(box!.width).toBeCloseTo(12, 3);
+      expect(box!.height).toBeCloseTo(12, 3);
       const imageSize = await icon.locator("img").first().evaluate((image) => ({
         naturalWidth: (image as HTMLImageElement).naturalWidth,
         naturalHeight: (image as HTMLImageElement).naturalHeight,
@@ -216,7 +216,7 @@ test("keeps two-line Work sidebar geometry", async ({
       .toHaveCount(0);
     await expect(sidebar.getByRole("button", { name: "Earlier 1" }))
       .toHaveAttribute("aria-expanded", "false");
-    await expect(sidebar.getByRole("button", { name: "Done 1" }))
+    await expect(sidebar.getByRole("button", { name: "Settled 1" }))
       .toHaveAttribute("aria-expanded", "false");
     expect(await sidebar.locator(".project-list").evaluate((element) => (
       element.scrollWidth <= element.clientWidth

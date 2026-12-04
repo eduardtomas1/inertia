@@ -35,9 +35,8 @@ import {
   contextUsageQualityForTurn,
   usageQuotaSourceForSelection,
 } from "../../utils/usageDisplay";
-import { CheckoutBranchControlContext, CheckoutBranchSlot } from "../CheckoutBranchControl";
-import { checkoutBranchChip, type CheckoutBranchMenuOpener } from "../checkoutBranchChip";
-import { conversationContextMismatch } from "../../lib/newConversation";
+import { CheckoutBranchControlContext } from "../CheckoutBranchControl";
+import type { CheckoutBranchMenuOpener } from "../checkoutBranchChip";
 import { setComposerToolsOpen, useComposerToolsOpen } from "../../hooks/useComposerToolsOpen";
 import { ModelChooser } from "../ModelChooser";
 import { IconButton, LoadingMark } from "../ui";
@@ -48,14 +47,15 @@ import {
   type ComposerSettingsModel,
 } from "./ComposerSettings";
 import { ComposerSendActionsFallback } from "./ComposerSendActionsFallback";
-import { ProjectPicker } from "./ProjectPicker";
+import { ComposerContextStrip } from "./ComposerContextStrip";
 import type { ComposerMenuController } from "./useComposerMenus";
-import { useComposerChipFolding, type ComposerFoldKey } from "./useComposerChipFolding";
+import { useComposerChipFolding } from "./useComposerChipFolding";
 import type { NewChatProjectPicker, PromptPresetCommandRunner } from "./types";
 import type { AgentTurnStatus } from "../../../../shared/turn-lifecycle";
 import type { PromptStashEntry } from "../../utils/promptStash";
 import type { QueueCommandRunner, QueuedMessageEdit } from "./runtimeQueueClient";
 import type { ComposerCompactOnReturnAction } from "./ComposerSendActions";
+import type { ComposerQuestionAction } from "./useComposerQuestion";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
 
 const PromptStashMenu = lazy(async () => ({
@@ -78,8 +78,6 @@ const ComposerMoreMenu = lazy(async () => ({
 }));
 
 const COMPOSER_TOOL_MENUS: ReadonlySet<string> = new Set(["presets", "stash", "action"]);
-const BRANCH_ATTENTION: readonly ComposerFoldKey[] = ["branch"];
-const NO_ATTENTION: readonly ComposerFoldKey[] = [];
 
 export function composerCheckoutStrip({
   showCheckoutContext,
@@ -189,6 +187,7 @@ export interface ComposerToolbarProps {
   latestTurn: AgentTurn | null;
   onUsageDisplayModeChange: (mode: UsageDisplayMode) => void;
   primaryAction: ComposerPrimaryActionState;
+  questionAction?: ComposerQuestionAction | null;
   compactOnReturn?: ComposerCompactOnReturnAction | null;
   compacting?: boolean;
   promptCache?: Pick<PromptCacheFacts, "lastRequestStartedAt" | "lifetimeMs" | "source"> | null;
@@ -266,6 +265,7 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   latestTurn,
   onUsageDisplayModeChange,
   primaryAction,
+  questionAction = null,
   compactOnReturn = null,
   compacting = false,
   promptCache = null,
@@ -322,20 +322,7 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   const branchMenuRef = useRef<CheckoutBranchMenuOpener | null>(null);
   const showBranch = checkoutStrip !== "hidden" && !scratchWorkspace && visibleCheckoutBranch !== null;
   const worktree = Boolean(conversation.worktreePath);
-  const branchChip = showBranch
-    ? checkoutBranchChip(
-        visibleCheckoutBranch,
-        checkoutModel,
-        worktree,
-        checkoutModel
-          ? conversationContextMismatch(checkoutModel.project, checkoutModel.conversation, checkoutGitStatus) !== null
-          : false,
-      )
-    : null;
-  const { folded, exhausted } = useComposerChipFolding(
-    railRef,
-    branchChip?.attention ? BRANCH_ATTENTION : NO_ATTENTION,
-  );
+  const { folded, exhausted } = useComposerChipFolding(railRef);
   const moreTrigger = useCallback(
     (): HTMLButtonElement | null =>
       railRef.current?.querySelector<HTMLButtonElement>(".composer-more-trigger") ?? null,
@@ -349,7 +336,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   const handleModelChooserOpenChange = useCallback((open: boolean) => {
     if (open) dismissMenu("context-change");
   }, [dismissMenu]);
-  const handleOpenBranch = useCallback(() => branchMenuRef.current?.() ?? false, []);
   useEffect(() => {
     const more = moreTrigger();
     const moreShown = Boolean(more?.getClientRects().length);
@@ -357,9 +343,7 @@ export const ComposerToolbar = memo(function ComposerToolbar({
     const focusHidden = active instanceof HTMLElement
       && Boolean(railRef.current?.contains(active))
       && active.getClientRects().length === 0;
-    if (menu === "reasoning" || menu === "speed" || menu === "access" || menu === "mode") {
-      if (folded.has(menu)) dismissMenu("context-change");
-    }
+    if ((menu === "reasoning" || menu === "speed") && folded.has(menu)) dismissMenu("context-change");
     if (menu === "more" && !moreShown) {
       dismissMenu("context-change");
       if (focusHidden || active === document.body) onFocusInput?.();
@@ -368,6 +352,20 @@ export const ComposerToolbar = memo(function ComposerToolbar({
       else onFocusInput?.();
     }
   }, [dismissMenu, folded, menu, moreTrigger, onFocusInput]);
+  const settingsProps = {
+    selectedModel,
+    selectedReasoning,
+    reasoningLabel,
+    selectedFastMode,
+    conversation,
+    disabled,
+    running,
+    menuController,
+    onUpdateReasoningEffort,
+    onUpdateFastMode,
+    onUpdateConversation,
+    conversationUpdatePending,
+  };
   const toolsId = useId();
   const toolsOpen = useComposerToolsOpen();
   const toolsVisible = toolsOpen || (menu !== null && COMPOSER_TOOL_MENUS.has(menu));
@@ -403,45 +401,7 @@ export const ComposerToolbar = memo(function ComposerToolbar({
               {conversationUpdateError}
             </p>
           ) : null}
-          <ComposerSettings
-            selectedModel={selectedModel}
-            selectedReasoning={selectedReasoning}
-            reasoningLabel={reasoningLabel}
-            selectedFastMode={selectedFastMode}
-            conversation={conversation}
-            disabled={disabled}
-            running={running}
-            menuController={menuController}
-            onUpdateReasoningEffort={onUpdateReasoningEffort}
-            onUpdateFastMode={onUpdateFastMode}
-            onUpdateConversation={onUpdateConversation}
-            conversationUpdatePending={conversationUpdatePending}
-            folded={folded}
-          />
-          {checkoutStrip !== "hidden" && (
-            <div
-              className="composer-checkout-context"
-              role="group"
-              aria-label="Chat checkout context"
-              data-checkout-context={checkoutStrip}
-            >
-              {newChatProjectPicker ? <ProjectPicker picker={newChatProjectPicker} /> : null}
-              {showBranch && (
-                <div
-                  className="composer-branch-control"
-                  data-composer-fold="branch"
-                  data-folded={folded.has("branch") ? "true" : undefined}
-                >
-                  <CheckoutBranchSlot
-                    branch={visibleCheckoutBranch}
-                    worktree={worktree}
-                    menuRef={branchMenuRef}
-                    fallbackAnchor={moreTrigger}
-                  />
-                </div>
-              )}
-            </div>
-          )}
+          <ComposerSettings {...settingsProps} part="model" folded={folded} />
           <Suspense fallback={null}>
             <ComposerMoreMenu
               actions={actions}
@@ -449,20 +409,14 @@ export const ComposerToolbar = memo(function ComposerToolbar({
               selectedReasoning={selectedReasoning}
               reasoningLabel={reasoningLabel}
               selectedFastMode={selectedFastMode}
-              conversation={conversation}
               disabled={disabled}
               running={running}
               menuController={menuController}
               onRunAction={onRunAction}
               onUpdateReasoningEffort={onUpdateReasoningEffort}
               onUpdateFastMode={onUpdateFastMode}
-              onUpdateConversation={onUpdateConversation}
               conversationUpdatePending={conversationUpdatePending}
               folded={folded}
-              branch={branchChip
-                ? { label: branchChip.text, available: branchChip.interactive, attention: branchChip.attention }
-                : null}
-              onOpenBranch={handleOpenBranch}
             />
           </Suspense>
         </div>
@@ -662,6 +616,7 @@ export const ComposerToolbar = memo(function ComposerToolbar({
           fallback={(
             <ComposerSendActionsFallback
               primaryAction={primaryAction}
+              questionAction={questionAction}
               compactOnReturnMode={compactOnReturn?.mode ?? null}
               compacting={compacting}
               onSubmit={onSubmit}
@@ -674,6 +629,7 @@ export const ComposerToolbar = memo(function ComposerToolbar({
           <ComposerSendActions
             conversationId={conversation.id}
             primaryAction={primaryAction}
+            questionAction={questionAction}
             canSendQueuedNow={canSendQueuedNow}
             running={running}
             canSteer={canSteer}
@@ -701,6 +657,15 @@ export const ComposerToolbar = memo(function ComposerToolbar({
           />
         </Suspense>
       </div>
+      <ComposerContextStrip
+        settings={settingsProps}
+        checkoutStrip={checkoutStrip}
+        newChatProjectPicker={newChatProjectPicker}
+        branch={showBranch ? visibleCheckoutBranch : null}
+        worktree={worktree}
+        branchMenuRef={branchMenuRef}
+        fallbackAnchor={moreTrigger}
+      />
     </div>
   );
 });

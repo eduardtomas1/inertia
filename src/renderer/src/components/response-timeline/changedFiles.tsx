@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ChevronDown,
+  Ellipsis,
   ExternalLink,
   FileCode2,
   Files,
@@ -14,13 +15,73 @@ import {
 import { sourceLanguageForFile } from "@shared/source-language";
 import { TURN_COMPARE_EXPIRED_DESCRIPTION } from "@shared/turn-checkpoint";
 import { TooltipButton } from "../TooltipButton";
-import { useAnchoredDetailsToggle } from "./activity";
+import { TasksMenu } from "../tasks/TasksMenu";
+import "./ChangedFilesCard.css";
 import type { ResponseTimelineProps } from "./types";
+
+const CHANGED_FILES_PREVIEW = 5;
+const CHANGED_FILES_LIMIT = 100;
+
+function ChangedFilesMore({
+  artifactId,
+  compareExpired,
+  onCompare,
+}: {
+  artifactId: string;
+  compareExpired: boolean;
+  onCompare: () => void;
+}): React.JSX.Element {
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menuId = `turn-changed-files-menu-${artifactId}`;
+  return (
+    <>
+      <TooltipButton
+        ref={trigger}
+        className="turn-changed-files-icon"
+        tooltip="More changed-file actions"
+        aria-label="More changed-file actions"
+        aria-haspopup="menu"
+        aria-expanded={anchor !== null}
+        aria-controls={anchor ? menuId : undefined}
+        onClick={(event) => {
+          if (anchor) {
+            setAnchor(null);
+            return;
+          }
+          const box = event.currentTarget.getBoundingClientRect();
+          setAnchor({ x: box.right - 200, y: box.bottom + 4 });
+        }}
+      >
+        <Ellipsis size={14} aria-hidden="true" />
+      </TooltipButton>
+      {anchor && (
+        <TasksMenu
+          id={menuId}
+          label="Changed-file actions"
+          className="turn-changed-files-menu"
+          anchor={anchor}
+          trigger={trigger.current}
+          items={[{
+            id: "compare",
+            label: compareExpired ? "Compare unavailable" : "Compare with previous turn",
+            icon: <GitCompareArrows size={14} aria-hidden="true" />,
+            disabled: compareExpired,
+            ...(compareExpired ? { description: TURN_COMPARE_EXPIRED_DESCRIPTION } : {}),
+            onSelect: onCompare,
+          }]}
+          onDismiss={() => setAnchor(null)}
+        />
+      )}
+    </>
+  );
+}
 
 export function ChangedFilesSummary({
   artifact,
   previousTurnId,
   previousCompareExpired = false,
+  defaultOpen = false,
   props,
   onBeforeToggle,
   onAfterToggle,
@@ -28,12 +89,14 @@ export function ChangedFilesSummary({
   artifact: TurnGitArtifactSummary;
   previousTurnId: string | null;
   previousCompareExpired?: boolean;
+  defaultOpen?: boolean;
   props: ResponseTimelineProps;
   onBeforeToggle?: () => void;
   onAfterToggle?: () => void;
 }): React.JSX.Element {
-  const [expanded, setExpanded] = useState(false);
-  const anchorToggleHandlers = useAnchoredDetailsToggle(onBeforeToggle, onAfterToggle);
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const expanded = chosen ?? defaultOpen;
   const detailsId = `turn-changed-files-details-${artifact.id}`;
   if (artifact.status === "pending") {
     return (
@@ -69,37 +132,59 @@ export function ChangedFilesSummary({
   }
   const patchAvailable = turnGitArtifactPatchAvailable(artifact);
   const completenessWarning = turnGitArtifactCompletenessWarning(artifact);
+  const toggle = (): void => {
+    onBeforeToggle?.();
+    setChosen(!expanded);
+    window.requestAnimationFrame(() => onAfterToggle?.());
+  };
+  const visibleFiles = artifact.files.slice(0, showAll ? CHANGED_FILES_LIMIT : CHANGED_FILES_PREVIEW);
+  const hiddenCount = Math.min(artifact.files.length, CHANGED_FILES_LIMIT) - visibleFiles.length;
+  const compareExpired = Boolean(artifact.afterSnapshotExpired || previousCompareExpired);
   return (
-    <details
+    <section
       className="turn-changed-files"
-      open={expanded}
       aria-label="Changed by this turn"
       data-turn-git-artifact-id={artifact.id}
       data-turn-jump-target="artifact"
+      data-expanded={expanded ? "true" : "false"}
       tabIndex={-1}
-      onToggle={(event) => {
-        setExpanded(event.currentTarget.open);
-      }}
     >
-      <summary
-        aria-expanded={expanded}
-        aria-controls={detailsId}
-        {...anchorToggleHandlers}
-      >
-        <Files size={14} aria-hidden="true" />
-        <span className="turn-changed-files-summary-copy">
-          <strong>{artifact.files.length} {artifact.files.length === 1 ? "file" : "files"} changed</strong>
-          <small>
-            · <span className="turn-changed-files-insertions">+{artifact.insertions}</span> <span className="turn-changed-files-deletions">−{artifact.deletions}</span>
-            {artifact.branch && ` · ${artifact.branch}`}
-          </small>
-        </span>
-        <span className="turn-changed-files-toggle">
-          {expanded ? "Hide" : "View"}
-          <ChevronDown size={14} aria-hidden="true" />
-        </span>
-      </summary>
-      <div className="turn-changed-files-body" id={detailsId}>
+      <header className="turn-changed-files-header">
+        <button
+          type="button"
+          className="turn-changed-files-disclosure"
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={toggle}
+        >
+          <Files size={14} aria-hidden="true" />
+          <span className="turn-changed-files-summary-copy">
+            <strong>{artifact.files.length} {artifact.files.length === 1 ? "file" : "files"} changed</strong>
+            <small>
+              <span className="turn-changed-files-insertions">+{artifact.insertions}</span> <span className="turn-changed-files-deletions">−{artifact.deletions}</span>
+              {artifact.branch && <span className="turn-changed-files-branch"> · {artifact.branch}</span>}
+            </small>
+          </span>
+          <ChevronDown size={14} className="turn-changed-files-chevron" aria-hidden="true" />
+        </button>
+        <TooltipButton
+          className="turn-changed-files-review"
+          disabled={!patchAvailable}
+          tooltip={patchAvailable ? "Open exact turn diff" : "The stored patch is unavailable"}
+          onClick={() => props.onOpenTurnDiff(artifact.turnId)}
+        >
+          <GitCompareArrows size={14} aria-hidden="true" />
+          <span>Review</span>
+        </TooltipButton>
+        {previousTurnId && (
+          <ChangedFilesMore
+            artifactId={artifact.id}
+            compareExpired={compareExpired}
+            onCompare={() => props.onCompareTurnArtifacts(previousTurnId, artifact.turnId)}
+          />
+        )}
+      </header>
+      <div className="turn-changed-files-body" id={detailsId} hidden={!expanded}>
         {completenessWarning && (
           <p className="turn-changed-files-warning">
             <TriangleAlert size={14} aria-hidden="true" />
@@ -107,7 +192,7 @@ export function ChangedFilesSummary({
           </p>
         )}
         <div className="turn-changed-files-list" role="list">
-          {artifact.files.slice(0, 12).map((file) => {
+          {visibleFiles.map((file) => {
             const language = sourceLanguageForFile(file.path);
             return (
               <span
@@ -126,7 +211,11 @@ export function ChangedFilesSummary({
                     aria-hidden="true"
                   />
                   <code>{file.path}</code>
-                  <small>{file.status} · +{file.insertions} −{file.deletions}</small>
+                  <small>
+                    <span className="turn-changed-files-insertions">+{file.insertions}</span>{" "}
+                    <span className="turn-changed-files-deletions">−{file.deletions}</span>
+                    <span className="visually-hidden"> · {file.status}</span>
+                  </small>
                 </TooltipButton>
                 <TooltipButton
                   tooltip={`Open ${file.path}`}
@@ -139,30 +228,27 @@ export function ChangedFilesSummary({
             );
           })}
         </div>
-        {artifact.files.length > 12 && <p className="turn-changed-files-overflow">{artifact.files.length - 12} more files</p>}
-        <div className="turn-changed-files-actions">
-          <button type="button" disabled={!patchAvailable} onClick={() => props.onOpenTurnDiff(artifact.turnId)}>
-            <GitCompareArrows size={14} aria-hidden="true" />Open exact turn diff
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            className="turn-changed-files-more-files"
+            aria-controls={detailsId}
+            onClick={() => {
+              onBeforeToggle?.();
+              setShowAll(true);
+              window.requestAnimationFrame(() => onAfterToggle?.());
+            }}
+          >
+            Show {hiddenCount} more {hiddenCount === 1 ? "file" : "files"}
           </button>
-          {previousTurnId && (() => {
-            const compareExpired = Boolean(artifact.afterSnapshotExpired || previousCompareExpired);
-            return (
-              <TooltipButton
-                disabled={compareExpired}
-                data-compare-expired={compareExpired ? "true" : undefined}
-                tooltip={compareExpired ? TURN_COMPARE_EXPIRED_DESCRIPTION : "Compare changes with the previous turn"}
-                onClick={() => {
-                  if (!compareExpired) props.onCompareTurnArtifacts(previousTurnId, artifact.turnId);
-                }}
-              >
-                <GitCompareArrows size={14} aria-hidden="true" />
-                {compareExpired ? "Compare unavailable" : "Compare with previous turn"}
-              </TooltipButton>
-            );
-          })()}
-        </div>
+        )}
+        {artifact.files.length > CHANGED_FILES_LIMIT && showAll && (
+          <p className="turn-changed-files-overflow">
+            {artifact.files.length - CHANGED_FILES_LIMIT} more files in the turn diff
+          </p>
+        )}
       </div>
-    </details>
+    </section>
   );
 }
 

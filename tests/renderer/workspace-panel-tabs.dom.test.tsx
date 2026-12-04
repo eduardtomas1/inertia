@@ -555,3 +555,62 @@ describe("workspace panel tab row", () => {
     expect(inset).not.toContain(".workspace-panel-add");
   });
 });
+
+describe("workspace panel launcher shell", () => {
+  it("keeps the add button with no tab open, next to the launcher, and opens a surface from its menu", async () => {
+    render(<Host initial={{ isOpen: true, surfaces: [], activeSurfaceId: null }} />);
+    expect(screen.queryByRole("tablist", { name: "Panel surfaces" })).toBeNull();
+    expect(await screen.findByRole("group", { name: "Open a surface" })).toBeInTheDocument();
+    const add = screen.getByRole("button", { name: "Add panel surface" });
+    expect(add.closest(".workspace-panel-tabs")?.firstElementChild).toBe(add.parentElement);
+    fireEvent.click(add);
+    const menu = await screen.findByRole("menu", { name: "Add panel surface" });
+    fireEvent.click(await within(menu).findByRole("menuitem", { name: /^Files/u }));
+    expect(tabNames()).toEqual(["files"]);
+    expect(screen.queryByRole("group", { name: "Open a surface" })).toBeNull();
+  });
+
+  it("anchors the add menu from the left edge when the add button leads the empty tab row", () => {
+    const css = readSourceText("src/renderer/src/styles.css");
+    expect(css).toContain(".workspace-panel-tabs > .workspace-panel-add-anchor:first-child > .header-popover.workspace-panel-add-menu {\n  right: auto;\n  left: 0;\n}");
+  });
+
+  it("animates the panel only when the user opens it in the same chat, never across a chat switch", () => {
+    function Gate({ visible, navigationKey, active }: { visible: boolean; navigationKey: string; active: WorkspacePanelTab | null }): React.JSX.Element {
+      return (
+        <WorkspacePanel
+          surfaces={active ? [active] : []}
+          activeSurface={active}
+          visible={visible}
+          navigationKey={navigationKey}
+          onActivateSurface={() => undefined}
+          onOpenSurface={() => undefined}
+          onCloseSurface={() => undefined}
+        >
+          <span>content</span>
+        </WorkspacePanel>
+      );
+    }
+    const view = render(<Gate visible navigationKey="chat-a" active="changes" />);
+    const panel = document.querySelector<HTMLElement>(".workspace-panel")!;
+    expect(panel.dataset.panelAnimations).toBe("false");
+    view.rerender(<Gate visible={false} navigationKey="chat-a" active="changes" />);
+    expect(panel.dataset.panelAnimations).toBe("false");
+    view.rerender(<Gate visible navigationKey="chat-a" active="changes" />);
+    expect(panel.dataset.panelAnimations).toBe("true");
+    view.rerender(<Gate visible navigationKey="chat-b" active="files" />);
+    expect(panel.dataset.panelAnimations).toBe("false");
+    view.rerender(<Gate visible={false} navigationKey="chat-c" active="files" />);
+    view.rerender(<Gate visible navigationKey="chat-d" active="files" />);
+    expect(panel.dataset.panelAnimations).toBe("false");
+    view.rerender(<Gate visible navigationKey="chat-d" active={null} />);
+    view.rerender(<Gate visible navigationKey="chat-d" active="changes" />);
+    expect(panel.dataset.panelAnimations).toBe("true");
+
+    const css = readSourceText("src/renderer/src/styles.css");
+    for (const animation of ["workspace-panel-content-in", "workspace-panel-content-rise", "workspace-panel-tabs-in", "workspace-panel-sheet-in"]) {
+      const rule = new RegExp(`([^{}]+)\\{\\s*animation: ${animation} `, "u").exec(css)?.[1] ?? "";
+      expect(rule, animation).toContain('[data-panel-animations="true"]');
+    }
+  });
+});

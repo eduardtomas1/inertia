@@ -335,6 +335,15 @@ test("keeps every composer utility popover inside both split panes", async (
   await separator.press("Home");
   await expect(separator).toHaveAttribute("aria-valuenow", "30");
 
+  const squeezeComposers = async (maxWidth: string | null): Promise<void> => {
+    for (const pane of [primary, secondary]) {
+      await pane.locator(".composer").evaluate((element, width) => {
+        if (width) element.style.maxWidth = width;
+        else element.style.removeProperty("max-width");
+      }, maxWidth);
+    }
+  };
+  await squeezeComposers("300px");
   const primaryMore = primary.getByRole("button", {
     name: "More composer options",
   });
@@ -396,6 +405,7 @@ test("keeps every composer utility popover inside both split panes", async (
   await capture(testInfo, "pr-221-popover-right-mode");
   await page.keyboard.press("Escape");
   await expect(secondaryMore).toBeFocused();
+  await squeezeComposers(null);
 
   await app.resizeWindow(1_180, 640);
   await separator.focus();

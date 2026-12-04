@@ -267,7 +267,7 @@
   color: var(--text);
   background: var(--fill-strong);
 }
-.composer-shell :is(.composer-chip, .composer-more-trigger)[data-attention="true"] {
+.composer-shell .composer-chip[data-attention="true"] {
   color: var(--warning);
 }
 @container (max-width: 640px) or ((max-width: 720px) and style(--interface-scale: large)) {

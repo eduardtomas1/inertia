@@ -1,4 +1,3 @@
-import { accessModeUnavailableReason, effectiveAccessMode } from "@shared/access-modes";
 import {
   ArrowLeft,
   Check,
@@ -7,18 +6,12 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import clsx from "clsx";
-import type {
-  Conversation,
-  InteractionMode,
-  ProjectAction,
-} from "@shared/contracts";
+import type { ProjectAction } from "@shared/contracts";
 import {
-  accessOptions,
   menuId,
   RESPONSE_SPEED_LABEL,
 } from "./config";
 import type { ComposerSettingsModel } from "./ComposerSettings";
-import { useWatcherRunLock } from "../watcher/watcherContext";
 import { ComposerResponseSpeedOptions } from "./ComposerResponseSpeedOptions";
 import type { MoreSection } from "./types";
 import type { ComposerFoldKey } from "./useComposerChipFolding";
@@ -33,26 +26,17 @@ export interface ComposerMoreMenuProps {
   selectedReasoning: string;
   reasoningLabel: string;
   selectedFastMode: boolean;
-  conversation: Conversation;
   disabled: boolean;
   running: boolean;
   menuController: ComposerMenuController;
   onRunAction: (action: ProjectAction) => void;
   onUpdateReasoningEffort: (reasoningEffort: string) => Promise<void>;
   onUpdateFastMode: (enabled: boolean) => Promise<void>;
-  onUpdateConversation: (
-    update: Partial<Pick<
-      Conversation,
-      "interactionMode" | "accessMode"
-    >>,
-  ) => Promise<void>;
   conversationUpdatePending: boolean;
   folded: ReadonlySet<ComposerFoldKey>;
-  branch: { label: string; available: boolean; attention: string | null } | null;
-  onOpenBranch: () => boolean;
 }
 
-const FOLDABLE_SECTIONS: readonly Extract<MoreSection, ComposerFoldKey>[] = ["reasoning", "speed", "mode", "access"];
+const FOLDABLE_SECTIONS: readonly Extract<MoreSection, ComposerFoldKey>[] = ["reasoning", "speed"];
 
 export function ComposerMoreMenu({
   actions,
@@ -60,18 +44,14 @@ export function ComposerMoreMenu({
   selectedReasoning,
   reasoningLabel,
   selectedFastMode,
-  conversation,
   disabled,
   running: _running,
   menuController,
   onRunAction,
   onUpdateReasoningEffort,
   onUpdateFastMode,
-  onUpdateConversation,
   conversationUpdatePending,
   folded,
-  branch,
-  onOpenBranch,
 }: ComposerMoreMenuProps): React.JSX.Element {
   const {
     menu,
@@ -91,14 +71,7 @@ export function ComposerMoreMenu({
     handleMoreMenuNavigation,
     handleComposerMenuTriggerKeyDown,
   } = menuController;
-  const effectiveAccess = effectiveAccessMode(conversation.providerId, conversation.accessMode);
-  const access = accessOptions.find(
-    (item) => item.value === effectiveAccess,
-  ) ?? accessOptions[2]!;
-  const runLocked = useWatcherRunLock(conversation.id);
   const settingsLocked = disabled || conversationUpdatePending;
-  const branchFolded = branch !== null && folded.has("branch");
-  const foldedAttention = branchFolded ? branch.attention : null;
 
   const renderMoreSectionOptions = (section: MoreSection) => {
     if (section === "actions") {
@@ -168,57 +141,7 @@ export function ComposerMoreMenu({
         />,
       ];
     }
-    if (section === "mode") {
-      return (["build", "plan"] as InteractionMode[]).map((mode) => (
-        <button
-          type="button"
-          role="menuitemradio"
-          aria-checked={conversation.interactionMode === mode}
-          key={mode}
-          disabled={conversationUpdatePending}
-          onClick={() => {
-            void onUpdateConversation({ interactionMode: mode }).then(
-              () => dismissMenu("selection"),
-              () => undefined,
-            );
-          }}
-        >
-          <span>
-            <strong>{mode === "build" ? "Build" : "Plan"}</strong>
-            <small>
-              {mode === "build"
-                ? "Work directly in the project"
-                : "Inspect and propose steps first"}
-            </small>
-          </span>
-          {conversation.interactionMode === mode && <Check className="composer-option-check" size={14} aria-hidden="true" />}
-        </button>
-      ));
-    }
-    return accessOptions.map((option) => {
-      const unavailable = accessModeUnavailableReason(conversation.providerId, option.value);
-      return (
-        <button
-          type="button"
-          role="menuitemradio"
-          aria-checked={effectiveAccess === option.value}
-          key={option.value}
-          disabled={conversationUpdatePending || unavailable !== null}
-          onClick={() => {
-            void onUpdateConversation({ accessMode: option.value }).then(
-              () => dismissMenu("selection"),
-              () => undefined,
-            );
-          }}
-        >
-          <span>
-            <strong>{option.label}</strong>
-            <small>{unavailable ?? option.description}</small>
-          </span>
-          {effectiveAccess === option.value && <Check className="composer-option-check" size={14} aria-hidden="true" />}
-        </button>
-      );
-    });
+    return null;
   };
 
   const foldedSettings: Record<Extract<MoreSection, ComposerFoldKey>, {
@@ -235,16 +158,6 @@ export function ComposerMoreMenu({
       label: RESPONSE_SPEED_LABEL,
       value: selectedFastMode ? "Fast" : "Standard",
       disabled: settingsLocked,
-    },
-    mode: {
-      label: "Mode",
-      value: conversation.interactionMode === "build" ? "Build" : "Plan",
-      disabled: settingsLocked || runLocked,
-    },
-    access: {
-      label: "Access",
-      value: access.label,
-      disabled: disabled || conversationUpdatePending || runLocked,
     },
   };
   const moreRootItems: Array<{
@@ -278,12 +191,11 @@ export function ComposerMoreMenu({
           "icon-button composer-more-trigger",
           menu === "more" && "is-active",
         )}
-        aria-label={foldedAttention ? `More composer options, ${foldedAttention}` : "More composer options"}
-        data-attention={foldedAttention ? "true" : undefined}
+        aria-label="More composer options"
         aria-haspopup="menu"
         aria-controls={menuId("more")}
         aria-expanded={menu === "more"}
-        disabled={settingsLocked && !branchFolded}
+        disabled={settingsLocked}
         onClick={() => {
           if (menu !== "more") returnToMoreRoot();
           toggleMenu("more");
@@ -374,32 +286,6 @@ export function ComposerMoreMenu({
                       <ChevronRight size={14} />
                     </button>
                   ))}
-                  {branchFolded && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      aria-haspopup="menu"
-                      disabled={!branch.available}
-                      data-more-branch
-                      onPointerEnter={closeMorePreview}
-                      onClick={() => {
-                        dismissMenu("context-change");
-                        onOpenBranch();
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key !== "ArrowRight") return;
-                        event.preventDefault();
-                        dismissMenu("context-change");
-                        onOpenBranch();
-                      }}
-                    >
-                      <span>
-                        <strong>Branch</strong>
-                        <small translate="no">{branch.label}</small>
-                      </span>
-                      <ChevronRight size={14} />
-                    </button>
-                  )}
                 </div>
               </>
             )}

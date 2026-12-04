@@ -16,7 +16,8 @@ export async function verifyQuietTurnFooter(input: {
     turnMetaPrimary.evaluate((element) => getComputedStyle(element).opacity);
   await page.mouse.move(1, 1);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await expect.poll(footerOpacity).toBe("0");
+  const latest = await turn.getAttribute("data-latest-turn") === "true";
+  await expect.poll(footerOpacity).toBe(latest ? "1" : "0");
   await runDetailsToggle.focus();
   await expect.poll(footerOpacity).toBe("1");
   await expect(turnMetaPrimary).not.toContainText("Completed");

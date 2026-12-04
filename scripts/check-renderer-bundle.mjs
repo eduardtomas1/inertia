@@ -94,7 +94,7 @@ const budgets = {
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
   // The cross-window citation opener and its main-window target add 1,445
   // bytes. See docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
-  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250 + 282 + 4_839 + 383 + 7_458 + 1_445 + 5_440 + 22 + 36 + 6_036 + 349 + 199 + 721 + 874,
+  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250 + 282 + 4_839 + 383 + 7_458 + 1_445 + 5_440 + 22 + 36 + 6_036 + 349 + 199 + 721 + 874 + 22_347,
   // Immediate prompt-history caret placement is also used in detached chats.
   // With Snapshot integration this route measures 579,589 bytes on macOS ARM64;
   // allow the new behavior 0.25 KiB while retaining only 251 bytes of headroom.
@@ -112,7 +112,7 @@ const budgets = {
   // See docs/pr-evidence/assistant-citations/renderer-bundle.json.
   // The cross-window citation opener adds 481 bytes. See
   // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
-  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_952 + 412 + 3_231 + 938 + 1_158 + 282 + 7_458 + 481 + 4_942 + 36 + 5_061 + 202 + 199 + 721 + 871,
+  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_952 + 412 + 3_231 + 938 + 1_158 + 282 + 7_458 + 481 + 4_942 + 36 + 5_061 + 202 + 199 + 721 + 871 + 19_451,
   // The token pass and the plain surfaces measure 241,004 bytes on every
   // platform; keep only narrow cross-platform headroom.
   // The accent-derived selection token adds 324 bytes (242,870 measured).
@@ -135,7 +135,7 @@ const budgets = {
   // docs/pr-evidence/custom-agents/renderer-bundle.json.
   // Main sync onto b1b41fbf (#781 + #780) with Orchestrator V2 measures 115_989 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
-  settingsJavaScript: 115_989 + 512,
+  settingsJavaScript: 115_989 + 512 + 3_958,
   deferredIssueReportJavaScript: 13 * kibibyte + 824,
   // Account quotas, source setup and deliberate reset confirmation load on demand.
   deferredUsageLimitsJavaScript: 19.7 * kibibyte + 1_591 + 6 + 1 + 242 + 2 + 1_623,
@@ -179,7 +179,7 @@ const budgets = {
   // docs/pr-evidence/subagent-task-visibility/renderer-bundle.json.
   // Grok in the shared provider lists adds 83 bytes (24,133 measured).
   // The Agent CAD tools row adds 465 bytes (24,598 measured on Linux and macOS). Keep 256 bytes.
-  deferredProjectSettingsJavaScript: 12.5 * kibibyte + 567 + 3_226 + 1_065 + 6_387 + 5 + 83 + 465 + 256,
+  deferredProjectSettingsJavaScript: 12.5 * kibibyte + 567 + 3_226 + 1_065 + 6_387 + 5 + 83 + 465 + 256 + 265,
   // Role labels for the themed marks: 40,166 deferred bytes (+5).
   // Larger unframed gallery labels and preview sizes: 40,313 bytes (+147).
   deferredCustomAgentsSettingsJavaScript: 29_962 + 8_423 + 1_353 + 423 + 5 + 147,
@@ -201,7 +201,7 @@ const budgets = {
   // Assistant citations: the Cite action, selection capture, quote cards,
   // source reveal and notices add 19,684 bytes. See
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
-  transcriptJavaScript: 726_926 + 2_072 + 512 + 1_935 + 872 + 19_684 + 1_982 + 392 + 4_150 + 807 + 9_979 + 1_210,
+  transcriptJavaScript: 726_926 + 2_072 + 512 + 1_935 + 872 + 19_684 + 1_982 + 392 + 4_150 + 807 + 9_979 + 1_210 + 10_912,
   deferredFailureDiagnosticsJavaScript: 8 * kibibyte,
   // Inspectable snapshot accessibility context brings the deferred preview to 12.0 KiB.
   // Pointer/keyboard image zoom and its pan arithmetic add 4,418 measured
@@ -253,7 +253,7 @@ const budgets = {
   deferredGitMenusJavaScript: 8.875 * kibibyte + 245 + 50,
   deferredWorkspaceHeaderActionsJavaScript: 18.75 * kibibyte + 2_850 + 32,
   deferredChatDetailsJavaScript: 32_569 + 512 + 1_311 + 524 + 1_203,
-  deferredDelegatedAgentPaneJavaScript: 8_746 + 512 + 141 + 295,
+  deferredDelegatedAgentPaneJavaScript: 8_746 + 512 + 141 + 295 + 140,
   // Tools-offer integration onto main 2f470060 (#630): a longer minified import
   // alias from the grown shared chunks add 22 bytes over main's cap (22,149
   // measured on Windows x64). See
@@ -262,7 +262,7 @@ const budgets = {
   // macOS arm64; the cap keeps the branch's 512-byte cross-platform headroom.
   // A detached window hands cited quotes to the main window: 278 bytes. See
   // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
-  detachedChatJavaScript: 22_225 + 512 + 195 + 531 + 84 + 278 + 510,
+  detachedChatJavaScript: 22_225 + 512 + 195 + 531 + 84 + 278 + 510 + 149,
   preMergeConfidenceJavaScript: 28 * kibibyte,
   morphiconsJavaScript: 20 * kibibyte + 205 + 47,
   deferredIconRegionJavaScript: 12_995,
@@ -313,7 +313,7 @@ const budgets = {
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
   // Citation review fixes add 1,954 bytes. See
   // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
-  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538 + 2_283 + 209 + 937,
+  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538 + 2_283 + 209 + 937 + 49_745,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,
 };

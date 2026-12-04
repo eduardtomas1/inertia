@@ -313,12 +313,14 @@ export async function exerciseComposerQueue({
   await page.reload();
   try {
     const dock = page.getByRole("region", { name: "Message composer" });
-    await expect(dock.getByRole("list", { name: "Queued messages" }))
-      .toBeVisible();
+    const queueList = page.getByRole("list", { name: "Queued messages" });
+    await expect(queueList).toBeVisible();
+    await queueList.scrollIntoViewIfNeeded();
     await expect(dock.getByRole("button", { name: "Stop agent" })).toBeVisible();
     expect(await dock.evaluate((element) => {
       const dockBounds = element.getBoundingClientRect();
-      const queueBounds = element.querySelector<HTMLElement>(".composer-queue")
+      const queueBounds = (element.querySelector<HTMLElement>(".composer-queue")
+        ?? document.querySelector<HTMLElement>(".timeline-queue-slot .composer-queue [role='list']"))
         ?.getBoundingClientRect();
       return {
         queueAboveDock: Boolean(queueBounds && queueBounds.bottom <= dockBounds.top),
@@ -467,7 +469,7 @@ async function resizeToComposerWidth(
   return measured;
 }
 
-const FOLD_ORDER = ["branch", "mode", "access", "speed", "reasoning"] as const;
+const FOLD_ORDER = ["speed", "reasoning"] as const;
 
 async function inspectComposerChipRow(dock: Locator): Promise<{
   folded: string[];
@@ -491,8 +493,8 @@ async function inspectComposerChipRow(dock: Locator): Promise<{
         .map((node) => node.dataset.composerFold ?? "")
         .sort((first, second) => order.indexOf(first) - order.indexOf(second)),
       overflow: shown(element.querySelector(".composer-more-control")),
-      labels: [...element.querySelectorAll<HTMLElement>(".composer-setting-value")].filter(shown).map((label) => label.textContent ?? ""),
-      branch: shown(element.querySelector(".composer-branch-control")),
+      labels: [...rail.querySelectorAll<HTMLElement>(".composer-setting-value")].filter(shown).map((label) => label.textContent ?? ""),
+      branch: shown(element.querySelector(".composer-context-strip .composer-branch-control")),
       clipped: [...rail.querySelectorAll<HTMLElement>("*")]
         .filter((node) => shown(node) && getComputedStyle(node).overflowX !== "visible" && node.scrollWidth > node.clientWidth + 1)
         .map(describe),
@@ -543,7 +545,7 @@ async function inspectComposerAnatomy(dock: Locator): Promise<{
     const attach = rail.querySelector<HTMLElement>(".composer-attach-actions .icon-button")!;
     const attachGroup = rail.querySelector<HTMLElement>(".composer-attach-actions")!;
     const edges = [usage, tools, attachGroup, send].map((node) => node.getBoundingClientRect());
-    const centers = [...toolbar.querySelectorAll<HTMLElement>("button")].filter(shown).map((button) => {
+    const centers = [...toolbar.querySelectorAll<HTMLElement>("button")].filter((button) => shown(button) && !button.closest(".composer-context-strip")).map((button) => {
       const bounds = button.getBoundingClientRect();
       return bounds.top + bounds.height / 2;
     });
@@ -582,7 +584,7 @@ async function expectBranchChip(dock: Locator, branch: string): Promise<void> {
   await expect(chip).toBeVisible();
   await expect(chip).toHaveAttribute("title", branch);
   expect(await chip.evaluate((button) => {
-    const options = button.closest(".composer-options")!;
+    const options = button.closest(".composer-context-strip")!;
     const chips = [...options.querySelectorAll<HTMLElement>("button.composer-chip")]
       .filter((node) => getComputedStyle(node).display !== "none" && node.getBoundingClientRect().width > 0);
     const icon = button.querySelector(".composer-setting-icon")!.getBoundingClientRect();
@@ -605,7 +607,7 @@ export async function expectRestingComposerAnatomy(dock: Locator, branch: string
   expect(await inspectComposerAnatomy(dock)).toEqual({
     rows: 2,
     toolbarRowHeight: 40,
-    toolbarPaddingBottom: "12px",
+    toolbarPaddingBottom: "0px",
     textareaMinHeight: 46.4,
     rightCluster: ["usage", "tools", "attach", "send"],
     rightGaps: [4, 4, 4],
@@ -642,13 +644,13 @@ export async function expectLongestChipsFoldAtLarge(
   const fullComposerWidth = await dock.evaluate((element) => element.getBoundingClientRect().width);
   expect(fullComposerWidth).toBeGreaterThanOrEqual(736);
   expect(fullComposerWidth).toBeLessThanOrEqual(742);
-  const longest = ["Extra high", "Standard", "Auto-accept edits", "Build"];
-  const settingsByFold: Record<string, string> = { mode: "Build", access: "Auto-accept edits", speed: "Standard", reasoning: "Extra high" };
+  const longest = ["Extra high", "Standard"];
+  const settingsByFold: Record<string, string> = { speed: "Standard", reasoning: "Extra high" };
+  const strip = dock.getByRole("group", { name: "Run context" });
+  await expect(strip.getByRole("button", { name: /^Choose project access/u })).toHaveText("Auto-accept edits");
+  await expect(strip.getByRole("button", { name: /^Choose work mode/u })).toHaveText("Build");
   await expect(dock.locator(".composer-checkout-context .composer-branch-control")).toBeAttached();
-  await expect.poll(async () => {
-    const row = await inspectComposerChipRow(dock);
-    return row.branch || row.folded.includes("branch");
-  }).toBe(true);
+  await expect.poll(async () => (await inspectComposerChipRow(dock)).branch).toBe(true);
   const fullWidth = await inspectComposerChipRow(dock);
   expect(fullWidth.folded, "full-width composer folds in order").toEqual(FOLD_ORDER.slice(0, fullWidth.folded.length));
   expect(fullWidth.folded.length, "full-width composer keeps the reasoning chip").toBeLessThan(FOLD_ORDER.length);
@@ -656,7 +658,7 @@ export async function expectLongestChipsFoldAtLarge(
     folded: fullWidth.folded,
     overflow: fullWidth.folded.length > 0,
     labels: longest.filter((label) => !fullWidth.folded.some((key) => settingsByFold[key] === label)),
-    branch: !fullWidth.folded.includes("branch"),
+    branch: true,
     clipped: [],
     wrapped: [],
     railFits: true,
@@ -668,15 +670,14 @@ export async function expectLongestChipsFoldAtLarge(
     const width = await resizeToComposerWidth(page, resizeWindow, dock, target);
     expect(Math.abs(width - target), `composer width for ${target}`).toBeLessThanOrEqual(4);
     const row = await inspectComposerChipRow(dock);
-    expect(row.folded.length, `composer at ${width}px folds`).toBeGreaterThan(0);
     expect(row.folded.length, `composer at ${width}px folds at least as much as wider`).toBeGreaterThanOrEqual(widerFolds);
     widerFolds = row.folded.length;
     expect(row.folded, `composer at ${width}px folds in order`).toEqual(FOLD_ORDER.slice(0, row.folded.length));
     expect(row, `composer at ${width}px`).toEqual({
       folded: row.folded,
-      overflow: true,
+      overflow: row.folded.length > 0,
       labels: longest.filter((label) => !row.folded.some((key) => settingsByFold[key] === label)),
-      branch: false,
+      branch: true,
       clipped: [],
       wrapped: [],
       railFits: true,

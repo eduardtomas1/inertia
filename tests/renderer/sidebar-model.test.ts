@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  belongsInWorkingShelf,
   groupWorkThreads,
   hasUnreadCompletion,
+  isWorkingLikeStatus,
   nextSidebarNavigationIndex,
   sidebarThreadView,
   sidebarThreadViewMap,
@@ -451,6 +453,65 @@ describe("work-first chat model", () => {
     expect(nextSidebarNavigationIndex(1, "Home", 3)).toBe(0);
     expect(nextSidebarNavigationIndex(1, "End", 3)).toBe(2);
     expect(nextSidebarNavigationIndex(-1, "ArrowDown", 0)).toBe(-1);
+  });
+});
+
+describe("working shelf grouping", () => {
+  const now = new Date(2026, 7, 11, 12).getTime();
+  const sectionIds = (sections: ReturnType<typeof groupWorkThreads>) => sections.map((section) => ({
+    id: section.id,
+    label: section.label,
+    threads: section.threads.map(({ conversation: entry }) => entry.id),
+  }));
+
+  it("treats only working-priority statuses as working-like", () => {
+    expect((["approval", "input", "working", "failed", "limited", "completed", "idle"] as const)
+      .filter(isWorkingLikeStatus)).toEqual(["working"]);
+  });
+
+  it("docks running work in a trailing Working section and keeps everything else in the inbox", () => {
+    const today = new Date(2026, 7, 11, 11).toISOString();
+    const entries = [
+      conversation({ id: "running", projectId: "p", status: "running", updatedAt: today }),
+      conversation({ id: "settled-running", projectId: "p", status: "running", settledAt: today, updatedAt: today }),
+      conversation({ id: "snoozed-running", projectId: "p", status: "running", snoozedUntil: new Date(2026, 7, 12).toISOString(), updatedAt: today }),
+      conversation({ id: "input", projectId: "p", status: "needs-input", attentionKind: "input", updatedAt: today }),
+      conversation({ id: "completed", projectId: "p", status: "completed", completedAt: today, updatedAt: today }),
+      conversation({ id: "settled", projectId: "p", settledAt: today, updatedAt: today }),
+    ];
+    const sorted = sortActivityThreads(entries, null);
+    expect(sectionIds(groupWorkThreads(sorted, now, new Set(), { workingShelf: true }))).toEqual([
+      { id: "recent", label: "Recent", threads: ["input", "completed"] },
+      { id: "yesterday", label: "Yesterday", threads: [] },
+      { id: "earlier", label: "Earlier", threads: [] },
+      { id: "done", label: "Settled", threads: ["settled"] },
+      { id: "snoozed", label: "Snoozed", threads: [] },
+      { id: "working", label: "Working", threads: ["running", "snoozed-running", "settled-running"] },
+    ]);
+    expect(groupWorkThreads(sorted, now).map(({ id }) => id)).not.toContain("working");
+    expect(groupWorkThreads(sorted, now, new Set(), { workingShelf: true })
+      .flatMap(({ threads }) => threads)).toHaveLength(entries.length);
+  });
+
+  it("keeps running work that needs you, or that a run hides, out of the shelf", () => {
+    const running = sidebarThreadView(conversation({ id: "running", projectId: "p", status: "running" }), null);
+    expect(belongsInWorkingShelf(running)).toBe(true);
+    expect(belongsInWorkingShelf({ ...running, needsAttention: true })).toBe(false);
+    expect(belongsInWorkingShelf({ ...running, hidden: true })).toBe(false);
+    expect(belongsInWorkingShelf({ ...running, status: "completed" })).toBe(false);
+    expect(belongsInWorkingShelf({ ...running, status: "input" })).toBe(false);
+  });
+
+  it("shelves scratch chats that are running instead of listing them under No project", () => {
+    const today = new Date(2026, 7, 11, 11).toISOString();
+    const entries = [
+      conversation({ id: "scratch-running", projectId: "scratch", status: "running", updatedAt: today }),
+      conversation({ id: "scratch-idle", projectId: "scratch", updatedAt: today }),
+      conversation({ id: "project-idle", projectId: "p", updatedAt: today }),
+    ];
+    const sections = groupWorkThreads(sortActivityThreads(entries, null), now, new Set(["scratch"]), { workingShelf: true });
+    expect(sections.find(({ id }) => id === "no-project")?.threads.map(({ conversation: entry }) => entry.id)).toEqual(["scratch-idle"]);
+    expect(sections.at(-1)?.threads.map(({ conversation: entry }) => entry.id)).toEqual(["scratch-running"]);
   });
 });
 

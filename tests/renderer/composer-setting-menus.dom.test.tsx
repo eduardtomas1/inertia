@@ -101,12 +101,18 @@ describe("composer setting menus", () => {
     const workMode = screen.getByRole("menu", { name: "Work mode" });
     expectQuietMenu(workMode);
     expectCheckOnChosenRowOnly(workMode);
+    const build = within(workMode).getByRole("menuitemradio", { name: /^Build/u });
+    const plan = within(workMode).getByRole("menuitemradio", { name: /^Plan/u });
+    expect(build.querySelector("small")).toHaveTextContent("Work directly in the project");
+    expect(plan.querySelector("small")).toHaveTextContent("Inspect and propose steps first");
   });
 
   it("draws reasoning as icon, label and chevron and the other settings as label and chevron", () => {
     renderComposer();
     const family = screen.getByRole("group", { name: "Composer settings" });
-    const chips = [...family.querySelectorAll<HTMLButtonElement>("button[data-composer-setting]")];
+    const run = screen.getByRole("group", { name: "Run settings" });
+    expect(family.contains(run)).toBe(false);
+    const chips = [family, run].flatMap((group) => [...group.querySelectorAll<HTMLButtonElement>("button[data-composer-setting]")]);
     expect(chips.map((chip) => chip.dataset.composerSetting)).toEqual(["reasoning", "access", "mode"]);
     for (const chip of chips) {
       const reasoning = chip.dataset.composerSetting === "reasoning";
@@ -126,6 +132,7 @@ describe("composer setting menus", () => {
     }
     expect(chips.map((chip) => chip.textContent)).toEqual(["High", "Supervised", "Build"]);
     expect(family.textContent).not.toContain("·");
+    expect(run.textContent).not.toContain("·");
   });
 
   it("opens each chip's menu by click and by ArrowDown and marks the open chip expanded", () => {
@@ -149,7 +156,7 @@ describe("composer setting menus", () => {
     }
   });
 
-  it("keeps the longest chip labels whole at Large scale and folds them into More, in order, when they cannot fit", async () => {
+  it("keeps the longest chip labels whole at Large scale and folds the model chips into More, in order, when they cannot fit", async () => {
     document.documentElement.dataset.interfaceScale = "large";
     layout = simulateComposerLayout(1_200);
     render(<Composer {...composerProps({
@@ -158,8 +165,8 @@ describe("composer setting menus", () => {
       modelSelection: providerNativeModelSelection({ providerId: "codex", modelId: "agent", reasoningEffort: "xhigh" }),
       reasoningEffort: "xhigh",
     }, { providers: [longestLabelProvider] })} />);
-    const family = screen.getByRole("group", { name: "Composer settings" });
-    const chips = [...family.querySelectorAll<HTMLButtonElement>("button[data-composer-setting]")];
+    const groups = [screen.getByRole("group", { name: "Composer settings" }), screen.getByRole("group", { name: "Run settings" })];
+    const chips = groups.flatMap((group) => [...group.querySelectorAll<HTMLButtonElement>("button[data-composer-setting]")]);
     expect(chips.map((chip) => [chip.dataset.composerSetting, chip.textContent])).toEqual([
       ["reasoning", "Extra high"],
       ["speed", "Standard"],
@@ -181,9 +188,9 @@ describe("composer setting menus", () => {
     expect(within(more).getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
       "ReasoningExtra high",
       "Response speedStandard",
-      "ModeBuild",
-      "AccessAuto-accept edits",
     ]);
+    expect(screen.getByRole("button", { name: /^Choose project access/u })).toHaveTextContent("Auto-accept edits");
+    expect(screen.getByRole("button", { name: /^Choose work mode/u })).toHaveTextContent("Build");
 
     const css = parseCssRules([
       readSourceText("src/renderer/src/styles.css"),
@@ -256,19 +263,18 @@ describe("composer setting menus", () => {
     expectCheckOnChosenRowOnly(container);
   });
 
-  it("keeps the More menu to rows and a back header, with the mode consequences and a check on the chosen row", async () => {
+  it("keeps the More menu to rows and a back header, with a check on the chosen row", async () => {
     layout = simulateComposerLayout(150);
     renderComposer();
     fireEvent.click(await screen.findByRole("button", { name: "More composer options" }));
     const root = screen.getByRole("menu", { name: "More composer options" });
     expectQuietMenu(root);
-    fireEvent.click(within(root).getByRole("menuitem", { name: /^Mode/u }));
-    const mode = screen.getByRole("menu", { name: "Mode options" });
-    expectQuietMenu(mode);
-    expect(mode).not.toHaveTextContent("Composer options");
-    expect(within(mode).getByRole("menuitemradio", { name: /Build/u })).toHaveTextContent("Work directly in the project");
-    expect(within(mode).getByRole("menuitemradio", { name: /Plan/u })).toHaveTextContent("Inspect and propose steps first");
-    expectCheckOnChosenRowOnly(mode);
+    expect(within(root).queryByRole("menuitem", { name: /^(Mode|Access)/u })).toBeNull();
+    fireEvent.click(within(root).getByRole("menuitem", { name: /^Reasoning/u }));
+    const reasoning = screen.getByRole("menu", { name: "Reasoning options" });
+    expectQuietMenu(reasoning);
+    expect(reasoning).not.toHaveTextContent("Composer options");
+    expectCheckOnChosenRowOnly(reasoning);
   });
 
   it("opens the More tools tray to its options only, without a Chat tools label", async () => {

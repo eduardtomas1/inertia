@@ -1,4 +1,3 @@
-import type { LimitResetCommandRunner } from "./composer/limitResetClient";
 import { readTranscriptPosition, forgetTranscriptPosition } from "../utils/transcriptPosition";
 import { useOlderHistoryNearTop } from "../hooks/useOlderHistoryNearTop";
 import {
@@ -12,64 +11,29 @@ import {
   useReducer,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
 import { FolderPlus, SquarePen } from "lucide-react";
 import clsx from "clsx";
 import type {
-  AgentActivity,
-  AgentSkillSummary,
-  AgentWorkflowSkillsCapability,
-  AgentApprovalDecision,
-  AgentApprovalRequest,
-  AgentInputRequest,
-  AgentPlan,
-  AgentReasoning,
-  AgentTurn,
   ChatAttachment,
   ConversationCompactAndSendResult,
-  ChatMessage,
-  CheckpointSummary,
-  ConversationLatestTurnSummary,
-  Conversation,
   ConversationContextPacketSummary,
-  ModelBackendProfileView,
-  Project,
-  ProjectAction,
-  ProviderId,
-  ProviderInfo,
   PromptPreset,
-  ProviderMaintenanceOperation,
-  ProviderMaintenanceStatus,
-  ResponseDensity,
-  SubagentTrace,
-  ThreadUsageSnapshot,
-  TurnGitArtifact,
   TurnRequestContext,
-  UsageDisplayMode,
-  WorkspaceEntry,
 } from "@shared/contracts";
-import type { CompactOnReturnSetting, ConversationCompactionState } from "@shared/compact-on-return";
 import type { ContextCompactionTrigger } from "@shared/context-compaction";
-import type { WorkspaceMediaPreviewTarget } from "@shared/workspace-media-preview";
-import type { WorkspaceFileLocation } from "../utils/workspaceFileReference";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
-import type { ComposerAttachmentImportLease } from "../utils/composerAttachments";
-import type { ProviderIdentityLabels } from "@shared/provider-identities";
-import type { CustomAgent } from "@shared/custom-agents";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { useReaderScrollIntent } from "../hooks/useReaderScrollIntent";
 import { readerScrollFollow } from "../utils/responseTimeline";
-import {
-  EMPTY_STREAMING_AGENT_SOURCE,
-  type StreamingAgentSource,
-} from "../hooks/useStreamingAgentState";
-import { turnEventOwner, type TerminalTurnProjections } from "../utils/terminalTurnProjection";
-import { PendingRequestNotices } from "./PendingRequestNotices";
+import { EMPTY_STREAMING_AGENT_SOURCE } from "../hooks/useStreamingAgentState";
+import { turnEventOwner } from "../utils/terminalTurnProjection";
+import { ComposerRegionNotices } from "./composer/ComposerRegionNotices";
+import { ComposerBannerHostProvider, useComposerBannerHost } from "./composer/ComposerBannerDock";
+import { QuestionDrawerContext, questionDrawerRequests } from "./agent-request/questionDrawer";
 import { createPendingRequestRevealer } from "../utils/agentInputNavigation";
-import { pendingSecretRequest, type SecretRequestCommandRunner } from "../utils/response-timeline/secretRequests";
-import { DuoJudgeNoticeSlot } from "./DuoJudgeNoticeContext";
+import { pendingSecretRequest } from "../utils/response-timeline/secretRequests";
 import {
   initialTranscriptNavigation,
   isTranscriptReaderNavigationKey,
@@ -79,45 +43,30 @@ import {
   transcriptNavigationReducer,
 } from "../utils/transcriptNavigation";
 import { Composer } from "./Composer";
-import type { QueueCommandRunner } from "./composer/runtimeQueueClient";
 import type { ChatGoalControlProps } from "./ChatGoalControl";
-import type { WorkspacePanelTab } from "./workspacePanelTypes";
-import type {
-  NewChatProjectPicker,
-  PromptPresetCommandRunner,
-} from "./composer/types";
-import type { ProviderTerminalResumeOption } from "./providerResumeOptions";
-import type {
-  ConversationContextCommandRunner,
-  ConversationContextSourceOption,
-} from "./conversation-context/types";
-import type {
-  FinalAnswerAutoScrollEvent,
-} from "./response-timeline/types";
+import type { ConversationContextSourceOption } from "./conversation-context/types";
+import type { FinalAnswerAutoScrollEvent } from "./response-timeline/types";
 import { LoadingMark } from "./ui";
+import { EmptyThreadHero } from "./EmptyThreadHero";
+import { useComposerDockFlip } from "../hooks/useComposerDockFlip";
 import { TimelineJumpToLatest } from "./TimelineJumpToLatest";
 import { startReaderIntentGuard } from "../utils/readerIntentGuard";
 import { afterSmoothScroll } from "../utils/smoothScrollSettle";
 import { markComposerSent, noteRequestSent } from "../utils/requestLiftOff";
-import type { WatcherWakeSummary } from "@shared/watcher";
 import { loadResponseTimeline } from "./chatSurfaceLoaders";
 import { notifyComposerStopRestore } from "../utils/composerStopRestore";
 import { composerFocusRestorer } from "../utils/composerFocusRestore";
 import { StreamingResponseTimeline } from "./response-timeline/streaming-timeline";
-import { ForkSurfaceProvider, ForkHistoryPanel, type ForkCommandRunner } from "./orchestration/fork-surface";
+import { ForkSurfaceProvider, ForkHistoryPanel } from "./orchestration/fork-surface";
+import { TurnEditSurfaceProvider } from "./response-timeline/turnEditSurface";
 import { DelegatedByBreadcrumb, DelegationSurfaceProvider } from "./orchestration/delegation-surface";
 import { DelegatedAgentOpenerProvider } from "./orchestration/delegated-agent-opener";
-import type { OpenDelegatedAgent } from "./orchestration/delegated-agents-contract";
 import { DelegatedLineageSlot } from "./delegated-agents/DelegatedLineageSlot";
-import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
-import type { OpenNativeAgent } from "./native-agents/native-agents-contract";
-import type { DelegationCommandRunner, DelegationSurface } from "./orchestration/delegation-model";
 import { AssistantCitationNavigationContext, useAssistantCitationOpener } from "./citations/AssistantCitationNavigation";
+import type { ChatWorkspaceProps } from "./chatWorkspaceProps";
 import "./ChatWorkspace.css";
+import "./TimelineQueue.css";
 
-const ProviderMaintenanceNotice = lazy(async () => ({
-  default: (await import("./ProviderMaintenanceNotice")).ProviderMaintenanceNotice,
-}));
 const SubagentNowLines = lazy(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
@@ -133,141 +82,6 @@ function recordsOwnedByConversation<T extends { conversationId: string }>(
     : records.filter((record) => record.conversationId === conversationId);
 }
 
-type ChatWorkspaceProps = {
-  embedded?: boolean;
-  project: Project | null;
-  conversation: Conversation | null;
-  newChatProjectPicker?: NewChatProjectPicker;
-  checkoutBranch?: string | null;
-  showCheckoutContext?: boolean;
-  latestTurnSummary: ConversationLatestTurnSummary | null;
-  turns: AgentTurn[];
-  messages: ChatMessage[];
-  activities: AgentActivity[];
-  subagents: SubagentTrace[];
-  reasonings: AgentReasoning[];
-  plans: AgentPlan[];
-  checkpoints: CheckpointSummary[];
-  turnGitArtifacts: TurnGitArtifact[];
-  streaming?: StreamingAgentSource;
-  terminalProjections?: TerminalTurnProjections;
-  usage: ThreadUsageSnapshot | null;
-  skills: AgentSkillSummary[];
-  skillsCapability: AgentWorkflowSkillsCapability | null;
-  skillsLoading: boolean;
-  skillsError: string | null;
-  promptPresets?: readonly PromptPreset[];
-  promptPresetsEnabled?: boolean;
-  customAgents?: readonly CustomAgent[];
-  onOpenCustomAgentSettings?: () => void;
-  onStopSubagent?: (trace: SubagentTrace) => Promise<void>;
-  promptStashEnabled?: boolean;
-  conversationContextHandoffEnabled?: boolean;
-  agentContextRequestEnabled?: boolean;
-  goal?: ChatGoalControlProps | null;
-  approvals: AgentApprovalRequest[];
-  inputRequests: AgentInputRequest[];
-  providers: ProviderInfo[];
-  backendProfiles: ModelBackendProfileView[];
-  maintenanceStatus: ProviderMaintenanceStatus | null;
-  maintenanceOperation: ProviderMaintenanceOperation | null;
-  actions: ProjectAction[];
-  mentionResults: WorkspaceEntry[];
-  showTimestamps: boolean;
-  showThinking: boolean;
-  usageDisplayMode: UsageDisplayMode;
-  responseDensity: ResponseDensity;
-  defaultCodeWrap: boolean;
-  autoCollapseWorkLog: boolean;
-  showChangedFileSummaries: boolean;
-  autoScrollToFinalAnswer: boolean;
-  promptContext?: string | null;
-  contextSources?: readonly ConversationContextSourceOption[];
-  contextPackets?: readonly ConversationContextPacketSummary[];
-  rolledBackTurnIds?: readonly string[];
-  watcherWakes?: readonly WatcherWakeSummary[];
-  delegation?: DelegationSurface["delegation"];
-  conversations?: DelegationSurface["conversations"];
-  onDelegationCommand?: DelegationCommandRunner;
-  onOpenConversation?: (conversationId: string) => boolean;
-  onConversationContextCommand?: ConversationContextCommandRunner;
-  onSecretRequestCommand?: SecretRequestCommandRunner;
-  onQueueCommand?: QueueCommandRunner;
-  onForkCommand?: ForkCommandRunner;
-  onLimitResetCommand?: LimitResetCommandRunner;
-  previewContextUrl?: string | null;
-  providerIdentityLabels?: ProviderIdentityLabels;
-  loading: boolean;
-  detailLoading?: boolean;
-  history?: { hasOlder: boolean; loading: boolean; error: string | null; loadOlder: () => void;
-    online: boolean; omittedTurnIds?: readonly string[] };
-  sending: boolean;
-  onAddProject: () => void;
-  onCreateConversation: () => void;
-  onSendMessage: (
-    content: string,
-    attachments: ChatAttachment[],
-    context?: TurnRequestContext,
-  ) => Promise<TranscriptMessageSendAcceptance | null>;
-  onCompactConversation?: (instruction?: string) => Promise<{
-    message: string;
-    instructionForwarded: boolean;
-  }>;
-  compaction?: ConversationCompactionState | null;
-  compactOnReturnSetting?: CompactOnReturnSetting;
-  onCompactAndSendMessage?: (
-    content: string,
-    attachments: ChatAttachment[],
-    context?: TurnRequestContext,
-  ) => Promise<ConversationCompactAndSendResult>;
-  onListSkills: (forceReload?: boolean) => Promise<void>;
-  onListProviderCommands?: import("../hooks/useAgentWorkflows").ProviderCommandsLoader;
-  onPromptPresetCommand?: PromptPresetCommandRunner;
-  onRespondToApproval: (request: AgentApprovalRequest, decision: AgentApprovalDecision) => Promise<void>;
-  onRespondToInput: (request: AgentInputRequest, answers: Record<string, string[]>) => Promise<void>;
-  onUpdateConversation: (update: Partial<Pick<Conversation, "providerId" | "modelSelection" | "model" | "reasoningEffort" | "interactionMode" | "accessMode">>) => Promise<void>;
-  onChooseAttachments: (
-    mode?: import("@shared/desktop").AttachmentPickerMode,
-  ) => Promise<ComposerAttachmentImportLease | null>;
-  onImportAttachments: (
-    files: File[],
-  ) => Promise<ComposerAttachmentImportLease | null>;
-  onReleaseAttachment: (id: string) => Promise<void>;
-  onRunAction: (action: ProjectAction) => void;
-  onMentionQuery: (query: string) => void;
-  onConnectProvider: (providerId: ProviderId) => void;
-  onRefreshProvider: (providerId: ProviderId) => void;
-  onOpenProviderSetup: (providerId: ProviderId) => void;
-  onOpenBackendSetup: (profileId: string, panel?: "key" | "models") => void;
-  onProbeBackendProfile: (profileId: string, modelIds?: readonly string[]) => Promise<unknown>;
-  onRefreshProviderMaintenance: () => Promise<void>;
-  onUpdateProvider: () => Promise<void>;
-  onCancelProviderUpdate: (operationId: string) => Promise<void>;
-  onOpenProviderUpdateInstructions: (url: string) => void;
-  onOpenResume: () => void;
-  resumeOptions?: readonly ProviderTerminalResumeOption[];
-  onResumeConversation?: (conversationId: string) => void;
-  onUsageDisplayModeChange: (mode: UsageDisplayMode) => void;
-  onStop: () => Promise<void>;
-  onOpenSurface?: (surface: WorkspacePanelTab) => void;
-  onRevertCheckpoint: (checkpoint: CheckpointSummary) => void;
-  onOpenTurnDiff: (turnId: string, path?: string) => void;
-  onCompareTurnArtifacts: (earlierTurnId: string, laterTurnId: string) => void;
-  onOpenTurnFile: (
-    path: string,
-    location?: WorkspaceFileLocation,
-    literalPath?: boolean,
-    headingId?: string,
-  ) => void;
-  projectBaseRoot?: string;
-  onPreviewMedia?: (target: WorkspaceMediaPreviewTarget) => void;
-  onClearPromptContext?: () => void;
-  onLatestContentVisibilityChange?: (visible: boolean) => void;
-  readOnlyBar?: ReactNode;
-  sidePanel?: boolean;
-  delegatedAgentOpener?: { openAgent: OpenDelegatedAgent; openNativeAgent?: OpenNativeAgent | undefined; panelUnavailableReason?: string } | null;
-  lineage?: ChatDetailsSource | null;
-};
 
 export function ChatWorkspace({
   embedded = false,
@@ -440,6 +254,7 @@ export function ChatWorkspace({
     setChatGoal,
   ]);
   const conversationId = conversation?.id ?? null;
+  const [timelineQueueHost, setTimelineQueueHost] = useState<HTMLDivElement | null>(null);
   const [compacting, setCompacting] = useState<ReadonlyMap<string | null, { since: string; trigger: ContextCompactionTrigger }>>(() => new Map());
   const trackCompaction = useCallback(async <Result,>(
     trigger: ContextCompactionTrigger,
@@ -580,7 +395,11 @@ export function ChatWorkspace({
   const timelineLatestTurnSummary = useMemo(() => latestTurnSummary && conversationId
     ? { conversationId, turn: latestTurnSummary }
     : null, [conversationId, latestTurnSummary]);
-  const pendingInputRequest = visibleInputRequests.at(-1) ?? null;
+  const [bannerHost, setBannerHost] = useComposerBannerHost();
+  const drawerRequests = useMemo(() => readOnlyBar ? [] : questionDrawerRequests(visibleInputRequests), [readOnlyBar, visibleInputRequests]);
+  const drawerRequestIds = useMemo<ReadonlySet<string>>(() => new Set(drawerRequests.map(({ id }) => id)), [drawerRequests]);
+  const composerQuestion = useMemo(() => drawerRequests[0] ? { request: drawerRequests[0], onRespond: onRespondToInput } : null, [drawerRequests, onRespondToInput]);
+  const pendingInputRequest = visibleInputRequests.filter(({ id }) => !drawerRequestIds.has(id)).at(-1) ?? null;
   const pendingSecret = useMemo(() => pendingSecretRequest(ownedMessages), [ownedMessages]);
   useNativePreviewSuspension(approvals.length > 0 || inputRequests.length > 0 || pendingSecret !== null);
   const contentSignal = `${ownedTurns.length}:${ownedTurns.at(-1)?.updatedAt ?? ""}:${ownedMessages.length}:${ownedMessages.at(-1)?.content.length ?? 0}:${ownedActivities.length}:${ownedSubagents.length}:${ownedSubagents.at(-1)?.updatedAt ?? ""}:${ownedPlans.length}:${ownedCheckpoints.length}:${ownedTurnGitArtifacts.length}:${ownedTurnGitArtifacts.at(-1)?.status ?? ""}:${ownedTurnGitArtifacts.at(-1)?.capturedAt ?? ""}:${ownedApprovals.length}:${ownedInputRequests.length}:${pendingSecret?.secretRequest.requestId ?? ""}`;
@@ -903,6 +722,10 @@ export function ChatWorkspace({
     });
   }, [clearPendingFinalAnswerNavigation, clearReaderIntent, navigate]);
 
+  const isEmptyThread = Boolean(conversation && project) && !sidePanel && !detailLoading
+    && ownedMessages.length === 0
+    && ownedTurns.length === 0;
+  const captureComposerDock = useComposerDockFlip(composerRegionRef, isEmptyThread, `${conversation?.id ?? ""}:${detailLoading ? "loading" : "ready"}`);
   const sendMessage = useCallback(async (
     content: string,
     attachments: ChatAttachment[],
@@ -910,6 +733,7 @@ export function ChatWorkspace({
   ): Promise<TranscriptMessageSendAcceptance | null> => {
     const sourceConversationId = conversationId;
     noteRequestSent(sourceConversationId, content);
+    captureComposerDock();
     markComposerSent(composerRegionRef.current);
     const acceptance = await onSendMessage(
       content,
@@ -919,7 +743,7 @@ export function ChatWorkspace({
     if (!acceptance) return null;
     followAcceptedMessage(acceptance, sourceConversationId);
     return acceptance;
-  }, [conversationId, followAcceptedMessage, onSendMessage]);
+  }, [captureComposerDock, conversationId, followAcceptedMessage, onSendMessage]);
 
   const compactAndSendMessage = useCallback(async (
     content: string,
@@ -928,6 +752,7 @@ export function ChatWorkspace({
   ): Promise<ConversationCompactAndSendResult> => {
     const sourceConversationId = conversationId;
     noteRequestSent(sourceConversationId, content);
+    captureComposerDock();
     markComposerSent(composerRegionRef.current);
     const result = await trackCompaction("on-return", () => onCompactAndSendMessage!(content, attachments, context));
     if (result.outcome === "sent") {
@@ -940,7 +765,7 @@ export function ChatWorkspace({
       }, sourceConversationId);
     }
     return result;
-  }, [conversationId, followAcceptedMessage, onCompactAndSendMessage, trackCompaction]);
+  }, [captureComposerDock, conversationId, followAcceptedMessage, onCompactAndSendMessage, trackCompaction]);
 
   const turnAnchorId = activeNavigation.mode === "await-turn"
     ? activeNavigation.turnId
@@ -995,18 +820,14 @@ export function ChatWorkspace({
     );
   }
 
-  const projectPromptName = project.name.trim();
-  const emptyThreadProject = projectPromptName || "this project";
-  const emptyThreadTitle = `What should we build in ${emptyThreadProject}?`;
-  const isEmptyThread = !sidePanel && !detailLoading
-    && ownedMessages.length === 0
-    && ownedTurns.length === 0;
   const canRollBackToStart = (!stopTurnStatus || isAgentTurnTerminalStatus(stopTurnStatus))
     && ownedTurns.some(({ id, status }) => isAgentTurnTerminalStatus(status) && !rolledBackTurnIds?.includes(id));
 
   return (
     <ForkSurfaceProvider projectId={project.id} conversationId={conversation.id} run={onForkCommand}
       rolledBackTurnIds={rolledBackTurnIds} canRollBackToStart={canRollBackToStart}>
+    <TurnEditSurfaceProvider conversationId={conversation.id} run={readOnlyBar ? undefined : onForkCommand}
+      rolledBackTurnIds={rolledBackTurnIds} canRollBackToStart={canRollBackToStart} hasOlderHistory={history?.hasOlder ?? false}>
     <DelegatedAgentOpenerProvider value={delegatedAgentOpener?.openAgent} openNativeAgent={delegatedAgentOpener?.openNativeAgent} panelUnavailableReason={delegatedAgentOpener?.panelUnavailableReason}>
     <DelegationSurfaceProvider conversationId={conversation.id} delegation={delegation}
       conversations={conversations} run={onDelegationCommand} openConversation={onOpenConversation}>
@@ -1064,18 +885,8 @@ export function ChatWorkspace({
             </div>
           )}
           {detailLoading && <LoadingMark label="Loading conversation" />}
-          {isEmptyThread && (
-            <div className="empty-thread">
-              {newChatProjectPicker || project.workspaceKind === "scratch" ? (
-                <h3>{project.workspaceKind === "scratch" ? "What should we work on?" : "What should we build today?"}</h3>
-              ) : (
-                <h3 aria-label={emptyThreadTitle}>
-                  What should we build in{" "}
-                  <span className="empty-thread-project">{emptyThreadProject}</span>?
-                </h3>
-              )}
-            </div>
-          )}
+          {isEmptyThread && <EmptyThreadHero project={project} picker={newChatProjectPicker} />}
+          <QuestionDrawerContext.Provider value={drawerRequestIds}>
           <Suspense fallback={<LoadingMark label="Loading conversation" />}>
             {ResponseTimeline ? <StreamingResponseTimeline
               ResponseTimeline={ResponseTimeline}
@@ -1140,40 +951,42 @@ export function ChatWorkspace({
               onOpenSurface={onOpenSurface}
             /> : <LoadingMark label="Loading conversation" />}
           </Suspense>
+          </QuestionDrawerContext.Provider>
           {delegation?.asParent?.tasks.some(({ status }) => status === "running") && <Suspense fallback={null}><SubagentNowLines parentWorking={conversation.status === "running"} parentAwaitingUser={conversation.status === "needs-input"} /></Suspense>}
+          {!isEmptyThread && <div ref={setTimelineQueueHost} className="timeline-queue-slot" />}
         </div>
       </div>
 
       <div ref={composerRegionRef} className="composer-region">
         <TimelineJumpToLatest visible={showJump} scrollElementRef={scrollRef} onJump={scrollToLatest} />
-        <PendingRequestNotices inputRequest={pendingInputRequest} secretRequest={pendingSecret} secretRequestAnswerable={Boolean(onSecretRequestCommand && typeof (window as Partial<Window>).inertia?.saveAgentSecret === "function")} onReveal={revealPendingRequest} />
-        <DuoJudgeNoticeSlot
+        <ComposerRegionNotices
+          host={readOnlyBar ? null : bannerHost}
           conversationId={conversation.id}
           conversationStatus={conversation.status}
+          maintenance={maintenanceStatus && (maintenanceOperation || maintenanceStatus.versionStatus === "update-available") ? {
+            providerLabel: providerIdentityLabels?.[conversation.providerId]
+              ?? providers.find(({ id }) => id === conversation.providerId)?.label
+              ?? conversation.providerId,
+            status: maintenanceStatus,
+            operation: maintenanceOperation,
+            onRefresh: onRefreshProviderMaintenance,
+            onUpdate: onUpdateProvider,
+            onCancel: onCancelProviderUpdate,
+            onOpenInstructions: onOpenProviderUpdateInstructions,
+          } : null}
+          inputRequest={pendingInputRequest}
+          secretRequest={pendingSecret}
+          secretRequestAnswerable={Boolean(onSecretRequestCommand && typeof (window as Partial<Window>).inertia?.saveAgentSecret === "function")}
+          onReveal={revealPendingRequest}
         />
-        {maintenanceStatus && (maintenanceOperation
-          || maintenanceStatus.versionStatus === "update-available") && (
-          <Suspense fallback={null}>
-            <ProviderMaintenanceNotice
-              providerLabel={providerIdentityLabels?.[conversation.providerId]
-                ?? providers.find(({ id }) =>
-                  id === conversation.providerId)?.label
-                ?? conversation.providerId}
-              status={maintenanceStatus}
-              operation={maintenanceOperation}
-              onRefresh={onRefreshProviderMaintenance}
-              onUpdate={onUpdateProvider}
-              onCancel={onCancelProviderUpdate}
-              onOpenInstructions={onOpenProviderUpdateInstructions}
-            />
-          </Suspense>
-        )}
-        {readOnlyBar ?? <Composer
+        {readOnlyBar ?? <ComposerBannerHostProvider register={setBannerHost}><Composer
           conversation={conversation}
+          question={composerQuestion}
           checkoutBranch={checkoutBranch}
           showCheckoutContext={showCheckoutContext}
           scratchWorkspace={project.workspaceKind === "scratch"}
-          newChatProjectPicker={newChatProjectPicker}
+          newChatProjectPicker={isEmptyThread ? undefined : newChatProjectPicker}
+          timelineQueueHost={isEmptyThread ? null : timelineQueueHost}
           providers={providers}
           actions={actions}
           mentionResults={mentionResults}
@@ -1233,12 +1046,13 @@ export function ChatWorkspace({
           onUsageDisplayModeChange={onUsageDisplayModeChange}
           onStop={stopWithPromptRestore}
           onClearPromptContext={onClearPromptContext}
-        />}
+        /></ComposerBannerHostProvider>}
       </div>
     </Root>
     </AssistantCitationNavigationContext.Provider>
     </DelegationSurfaceProvider>
     </DelegatedAgentOpenerProvider>
+    </TurnEditSurfaceProvider>
     </ForkSurfaceProvider>
   );
 }

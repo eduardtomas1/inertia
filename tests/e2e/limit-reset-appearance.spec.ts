@@ -101,7 +101,7 @@ async function expectLayoutHolds(app: AppFixture, row: Locator): Promise<void> {
   const layout = await row.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
     const dock = element.closest(".composer")!.getBoundingClientRect();
-    const frame = element.parentElement!.querySelector(":scope > .composer-surface")!.getBoundingClientRect();
+    const frame = element.closest(".composer")!.querySelector(":scope > .composer-surface")!.getBoundingClientRect();
     const buttons = [...element.querySelectorAll("button")];
     return {
       inside: bounds.left >= dock.left - 0.5 && bounds.right <= dock.right + 0.5 && bounds.top >= dock.top,

@@ -178,7 +178,7 @@ describe("screens preloaded at idle", () => {
 
   it("opens Tasks on the first commit", async () => {
     const container = await renderPreloadedWorkbench();
-    const tasks = container.querySelector<HTMLElement>(".sidebar-tasks-action");
+    const tasks = container.querySelector<HTMLElement>(".sidebar-destination-tasks");
     if (!tasks) throw new Error("The Tasks button is missing.");
 
     act(() => { fireEvent.click(tasks); });
@@ -202,7 +202,7 @@ describe("screens preloaded at idle", () => {
         throw new Error("missing chunk");
       });
       const container = await renderPreloadedWorkbench();
-      const tasks = container.querySelector<HTMLElement>(".sidebar-tasks-action");
+      const tasks = container.querySelector<HTMLElement>(".sidebar-destination-tasks");
       if (!tasks) throw new Error("The Tasks button is missing.");
 
       await act(async () => {

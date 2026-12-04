@@ -3,6 +3,7 @@ import { useLoadedSurface } from "../hooks/useLoadedSurface";
 import { createSurfaceLoader } from "../utils/surfaceLoader";
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -11,21 +12,22 @@ import {
   type ReactNode,
 } from "react";
 import clsx from "clsx";
-import { Check, ChevronDown, ChevronUp, CircleHelp, ExternalLink, FileCode2, MessageSquarePlus, Pencil, RefreshCw, RotateCcw, Square, StickyNote, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleHelp, ExternalLink, FileCode2, MessageSquarePlus, Pencil, RotateCcw, Square, StickyNote, Trash2, X } from "lucide-react";
 import type { ChangedFile, DiffFile, DiffHunk, DiffReviewClassificationHint, DiffReviewNote, DiffReviewState, DiffReviewSummary, DiffReversalOperation, DiffSelectionReviewAnswer, GitDiffSnapshot } from "@shared/contracts";
 import { buildDiffContext, diffFileFingerprint, diffHunkFingerprint, selectedLineFingerprint } from "@shared/diff-review";
 import { sourceLanguageForFile } from "@shared/source-language";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { useParsedUnifiedDiff } from "../hooks/useParsedUnifiedDiff";
 import { IconButton, LoadingMark } from "./ui";
-import { HintButton } from "./HintButton";
 import { SelectionReviewAnswerCard } from "./SelectionReviewAnswerCard";
 import type { RetainedDiffLock } from "../utils/retainedDiffLock";
 import { scopedReviewDispatch } from "../utils/scopedReviewDispatch";
 import { TooltipText } from "./TooltipText";
 import { ChangesDiffLines } from "./ChangesDiffLines";
 import { ChangesSplitLayout } from "./ChangesSplitLayout";
-import { useDiffViewMode, type DiffViewMode } from "../hooks/useDiffViewMode";
+import { ChangesToolbar, type ReviewFilter } from "./ChangesToolbar";
+import "./changes-panel.css";
+import { useDiffViewMode } from "../hooks/useDiffViewMode";
 import { diffFileRenders, type DiffHunkRender } from "../utils/diffHighlighting";
 
 export type DiffSelection = {
@@ -52,7 +54,7 @@ export type ChangesPanelProps = {
   questionRunning?: boolean;
   wrapLines?: boolean;
   lastReversal?: DiffReversalOperation | null;
-  fileNavigator?: ReactNode;
+  fileNavigator?: (accordion: ChangesAccordion | null) => ReactNode;
   compactFileNavigator?: ReactNode;
   scopeNavigator?: ReactNode;
   notice?: ReactNode;
@@ -84,10 +86,23 @@ export type ChangesPanelProps = {
   onAddToPrompt: (selection: DiffSelection) => void;
 };
 
+export interface ChangesAccordion {
+  expanded: boolean;
+  bodyId: string;
+  onToggle: () => void;
+}
+
+const CHANGES_ACCORDION_ENTER_WIDTH = 624;
+const CHANGES_ACCORDION_LEAVE_WIDTH = 656;
+
+export function changesAccordionActive(width: number, active: boolean): boolean {
+  if (width <= 0) return false;
+  return active ? width <= CHANGES_ACCORDION_LEAVE_WIDTH : width < CHANGES_ACCORDION_ENTER_WIDTH;
+}
+
 const emptyHunkRender: DiffHunkRender = { html: [], ranges: [], intralineCells: 0 };
 const loadReviewNoteDialog = createSurfaceLoader(() => import("./ReviewNoteDialog"));
 type ReviewAction = "ask" | "revise" | "revert" | "note";
-type ReviewFilter = "all" | "unreviewed" | "reviewed";
 
 export function changedFilePathParts(path: string): { name: string; parent: string } {
   // Git's wire paths use "/" on every platform. A backslash can be a literal
@@ -237,6 +252,7 @@ export function ChangesPanel({
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [activeHunkId, setActiveHunkId] = useState<string | null>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const accordionId = useId();
   const toolbarRef = useRef<HTMLElement>(null);
   const restoreQuestionFocusRef = useRef(false);
   const draftRef = useRef({ selection, reviewAction, comment });
@@ -293,6 +309,35 @@ export function ChangesPanel({
   const fingerprintsRef = useRef(fingerprints);
   fingerprintsRef.current = fingerprints;
   const diffView = useDiffViewMode(diffLayoutScope ?? null, panelRef);
+  const accordionActiveRef = useRef(false);
+  const accordion = changesAccordionActive(diffView.width, accordionActiveRef.current);
+  accordionActiveRef.current = accordion;
+  const [collapsedPath, setCollapsedPath] = useState<string | null>(null);
+  const accordionPath = selectedFile?.path ?? selectedPath;
+  useEffect(() => setCollapsedPath(null), [accordionPath]);
+  const diffScrollRef = useRef(0);
+  const appliedAccordionRef = useRef(accordion);
+  useLayoutEffect(() => {
+    if (appliedAccordionRef.current === accordion) return;
+    appliedAccordionRef.current = accordion;
+    const layout = panelRef.current?.querySelector<HTMLElement>(".changes-layout");
+    const code = panelRef.current?.querySelector<HTMLElement>(".changes-diff:not([hidden]) .diff-code");
+    if (!layout || !code) return;
+    const offset = diffScrollRef.current;
+    if (accordion) layout.scrollTop += code.getBoundingClientRect().top - layout.getBoundingClientRect().top + offset;
+    else code.scrollTop = offset;
+  }, [accordion]);
+  useEffect(() => {
+    if (!accordion) return;
+    const layout = panelRef.current?.querySelector<HTMLElement>(".changes-layout");
+    if (!layout) return;
+    const track = (): void => {
+      const code = layout.querySelector<HTMLElement>(".changes-diff:not([hidden]) .diff-code");
+      if (code) diffScrollRef.current = Math.max(0, layout.getBoundingClientRect().top - code.getBoundingClientRect().top);
+    };
+    layout.addEventListener("scroll", track, { passive: true });
+    return () => layout.removeEventListener("scroll", track);
+  }, [accordion]);
   const hunkRenders = useMemo(() => {
     const renders = new Map<DiffHunk, DiffHunkRender>();
     if (!selectedFile) return renders;
@@ -549,6 +594,7 @@ export function ChangesPanel({
     const base = active >= 0 ? active : selectedFileStart >= 0 ? selectedFileStart : 0;
     const next = all[(base + direction + all.length) % all.length]!;
     setActiveHunkId(next.hunk.id);
+    setCollapsedPath(null);
     onSelectFile(next.file.path);
     window.setTimeout(() => panelRef.current?.querySelector(`#${CSS.escape(`review-${next.hunk.id}`)}`)?.scrollIntoView({ block: "center" }), 0);
   };
@@ -556,113 +602,67 @@ export function ChangesPanel({
   return (
     <section className="changes-panel" ref={panelRef} aria-label="Workspace changes" aria-busy={diffBusy}>
       {noteDraft && ReviewNoteDialog && <ReviewNoteDialog draft={noteDraft} onClose={() => setNoteDraft(null)} />}
-      <header className="panel-toolbar" ref={toolbarRef} tabIndex={-1}>
-        <div className="panel-heading">
-          <div className="panel-heading-copy"><h2 className="visually-hidden">Changes</h2><span>{toolbarFiles} {toolbarFiles === 1 ? "file" : "files"}{headerMetrics?.repositories !== undefined ? ` in ${headerMetrics.repositories} ${headerMetrics.repositories === 1 ? "repository" : "repositories"}` : ""}</span></div>
-        </div>
-        <div className="panel-stats" aria-label={`${toolbarInsertions} insertions and ${toolbarDeletions} deletions`}>
-          <span className="stat-additions">+{toolbarInsertions}</span><span className="stat-deletions">−{toolbarDeletions}</span>
-          {lastReversal && onUndoReversal && (
-            <HintButton className="subtle-button" hint={`Restore ${repositoryPath === "." ? lastReversal.filePath : `${repositoryPath}/${lastReversal.filePath}`} to its staged and working-tree state before the reversal`} onClick={() => void undoReversal()}>
-              <RotateCcw size={14} />Undo revert
-            </HintButton>
-          )}
-          {toolbarFiles > 0 && (
-            <div
-              className="diff-view-toggle"
-              role="group"
-              aria-label={diffView.narrow ? "Diff layout: split view needs a panel at least 720 pixels wide" : "Diff layout"}
-              title={diffView.narrow ? "Widen the panel to use the split view" : undefined}
-            >
-              {([["unified", "Unified"], ["split", "Split"]] as const satisfies readonly (readonly [DiffViewMode, string])[]).map(([value, label]) => (
-                <button type="button" aria-pressed={diffView.renderedMode === value} disabled={diffView.narrow} onClick={() => diffView.setMode(value)} key={value}>{label}</button>
-              ))}
-            </div>
-          )}
-          {onGenerateSummary && toolbarFiles > 0 && (
-            <button
-              type="button"
-              className="subtle-button"
-              aria-label={summaryLoading ? "Stop summarizing" : "Summarize changes"}
-              onClick={() => {
-                const action = summaryLoading ? onCancelSummary?.() : onGenerateSummary();
-                if (action) void action.catch(() => undefined);
-              }}
-              disabled={Boolean(diffParsingError) || diffBusy || (summaryLoading && !onCancelSummary)}
-            >
-              {summaryLoading ? <><LoadingMark aria-hidden="true" />Stop</> : "Summarize"}
-            </button>
-          )}
-          {questionRunning && !(reviewAction === "ask" && submitting) && onCancelAsk && (
-            <button
-              type="button"
-              className="subtle-button"
-              disabled={stoppingAsk}
-              onClick={requestQuestionStop}
-            >
-              {stoppingAsk ? <LoadingMark label="Stopping review question" /> : <Square size={14} />}
-              {stoppingAsk ? "Stopping…" : "Stop asking"}
-            </button>
-          )}
-          {onRefresh && <IconButton label="Refresh changes" onClick={onRefresh} disabled={diffBusy}>{diffBusy ? <LoadingMark label="Refreshing changes" /> : <RefreshCw size={14} />}</IconButton>}
-        </div>
-      </header>
+      <ChangesToolbar
+        toolbarRef={toolbarRef}
+        files={toolbarFiles}
+        repositories={headerMetrics?.repositories}
+        insertions={toolbarInsertions}
+        deletions={toolbarDeletions}
+        review={totalHunks > 0 && persistentReview ? {
+          reviewed: reviewedHunks,
+          total: totalHunks,
+          filter: reviewFilter,
+          onFilter: setReviewFilter,
+          onPrevious: () => navigateHunk(-1),
+          onNext: () => navigateHunk(1),
+        } : null}
+        undo={lastReversal && onUndoReversal ? {
+          hint: `Restore ${repositoryPath === "." ? lastReversal.filePath : `${repositoryPath}/${lastReversal.filePath}`} to its staged and working-tree state before the reversal`,
+          onUndo: () => void undoReversal(),
+        } : null}
+        stopAsk={questionRunning && !(reviewAction === "ask" && submitting) && onCancelAsk ? { stopping: stoppingAsk, onStop: requestQuestionStop } : null}
+        summarize={onGenerateSummary && toolbarFiles > 0 ? {
+          loading: summaryLoading,
+          disabled: Boolean(diffParsingError) || diffBusy || (summaryLoading && !onCancelSummary),
+          onToggle: () => {
+            const action = summaryLoading ? onCancelSummary?.() : onGenerateSummary();
+            if (action) void action.catch(() => undefined);
+          },
+        } : null}
+        diffView={{ show: toolbarFiles > 0 && !accordion, narrow: diffView.narrow, renderedMode: diffView.renderedMode, setMode: diffView.setMode }}
+        refresh={onRefresh ? { busy: diffBusy, onRefresh } : null}
+      />
 
       {notice}
       {scopeNavigator}
       {activeSummary && <div className="diff-overall-summary"><span><strong>Summary</strong>{activeSummary.overall}<ClassificationHints hints={activeSummary.classifications} /></span></div>}
-      {totalHunks > 0 && persistentReview && (
-        <div className="diff-review-toolbar">
-          <span><strong>{reviewedHunks}/{totalHunks}</strong> hunks reviewed</span>
-          <div className="diff-review-filter" role="group" aria-label="Filter review state">
-            {([
-              ["all", totalHunks],
-              ["unreviewed", totalHunks - reviewedHunks],
-              ["reviewed", reviewedHunks],
-            ] as const).map(([value, count]) => (
-              <button type="button" aria-pressed={reviewFilter === value} onClick={() => setReviewFilter(value)} key={value}>
-                {value}<span>{count}</span>
-              </button>
-            ))}
-          </div>
-          <IconButton label="Previous review hunk (P)" onClick={() => navigateHunk(-1)}><ChevronUp size={14} /></IconButton>
-          <IconButton label="Next review hunk (N)" onClick={() => navigateHunk(1)}><ChevronDown size={14} /></IconButton>
-        </div>
-      )}
 
       {files.length === 0 && !fileNavigator ? (
         <div className="panel-empty changes-empty"><h3>{emptyState?.title ?? "No local changes"}</h3>{emptyState?.detail && <p>{emptyState.detail}</p>}{onRefresh && <button type="button" className="secondary-button" onClick={onRefresh} disabled={diffBusy}>Refresh</button>}</div>
       ) : (
         (() => {
-          const fileList = fileNavigator ?? <nav className="changes-file-list" aria-label="Changed files">
-            {files.filter((file) => visibleFiles.some((visible) => visible.path === file.path)).map((file) => {
-              const parts = changedFilePathParts(file.path);
-              const diffFile = structured.files.find((candidate) => candidate.path === file.path);
-              const language = sourceLanguageForFile(file.path);
-              return <button type="button" className={clsx("change-file-button", file.path === selectedPath && "is-selected")} data-language-family={language.family} aria-pressed={file.path === selectedPath} onClick={() => { clearSelection(); onSelectFile(file.path); }} key={file.path}>
-                <span className="change-file-leading"><FileCode2 className="file-language-icon" size={14} /><TooltipText className="change-file-status" aria-hidden="true" tooltip={changedFileStatusTitle(file)}>{changedFileStatusCode(file)}</TooltipText><span className="visually-hidden">{changedFileStatusTitle(file)}</span></span>
-                <span className="change-file-copy"><span className="change-file-name">{parts.name}</span>{parts.parent && <span className="change-file-path">{parts.parent}</span>}</span>
-                <span className="change-file-stats">
-                  <span className="file-insertions">+{file.insertions}</span>
-                  <span className="file-deletions">−{file.deletions}</span>
-                </span>
-                {diffFile && fileReviewed(diffFile) && <Check className="change-file-reviewed" size={14} aria-label="File reviewed" />}
-              </button>;
-            })}
-          </nav>;
+          const accordionModel: ChangesAccordion | null = accordion ? {
+            expanded: accordionPath !== null && collapsedPath !== accordionPath,
+            bodyId: accordionId,
+            onToggle: () => setCollapsedPath((current) => current === accordionPath ? null : accordionPath),
+          } : null;
           const diffPane = (
-          <div className="changes-diff" aria-label={selectedFile ? `Diff for ${selectedFile.path}` : "Unified diff"}>
+          <div className="changes-diff" id={accordionId} hidden={accordionModel !== null && !accordionModel.expanded} aria-label={selectedFile ? `Diff for ${selectedFile.path}` : "Unified diff"}>
             {diffParsingError ? <div className="panel-empty changes-empty" role="alert"><h3>Diff unavailable</h3><p>{diffParsingError}</p></div> : diffBusy && (!diff || diffParsing) ? <div className="panel-loading"><LoadingMark label="Loading diff" /><span>Loading diff…</span></div> : selectedFile ? (
-              <div className={clsx("diff-code", wrapLines && "wraps", diffView.renderedMode === "split" && "is-split")} role="region" aria-label={`Diff content for ${selectedFile.path}`} tabIndex={0} onKeyDown={(event) => {
+              <div className={clsx("diff-code", wrapLines && "wraps", diffView.renderedMode === "split" && "is-split")} role="region" aria-label={`Diff content for ${selectedFile.path}`} tabIndex={0} onScroll={(event) => {
+                if (!accordion) diffScrollRef.current = event.currentTarget.scrollTop;
+              }} onKeyDown={(event) => {
                 if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) return;
                 if (event.key.toLowerCase() === "n") { event.preventDefault(); navigateHunk(1); }
                 if (event.key.toLowerCase() === "p") { event.preventDefault(); navigateHunk(-1); }
               }}>
                 <div className="diff-file-review-heading">
                   <span><strong>{selectedFile.path}</strong>{fileSummary && <small>{fileSummary.summary}</small>}<ClassificationHints hints={fileSummary?.classifications} /></span>
-                  {onOpenFile && <button type="button" onClick={() => onOpenFile(selectedFile.path)}><ExternalLink size={14} />Open file</button>}
-                  {persistentReview && <button type="button" className={clsx(fileReviewed(selectedFile) && "is-reviewed")} aria-disabled={reviewLocked || undefined} onClick={() => void toggleState(selectedFile)}><Check size={14} />{fileReviewed(selectedFile) ? "Reviewed" : "Mark file reviewed"}</button>}
-                  {persistentReview && <button type="button" aria-disabled={reviewLocked || undefined} onClick={() => void createScopedNote(selectedFile)}><StickyNote size={14} />Note</button>}
+                  <span className="diff-review-icon-actions">
+                    {onOpenFile && <IconButton label="Open file" onClick={() => onOpenFile(selectedFile.path)}><ExternalLink size={14} /></IconButton>}
+                    {persistentReview && <IconButton label={fileReviewed(selectedFile) ? "Reviewed" : "Mark file reviewed"} className={clsx(fileReviewed(selectedFile) && "is-reviewed")} aria-disabled={reviewLocked || undefined} onClick={() => void toggleState(selectedFile)}><Check size={14} /></IconButton>}
+                    {persistentReview && <IconButton label="Note" aria-disabled={reviewLocked || undefined} onClick={() => void createScopedNote(selectedFile)}><StickyNote size={14} /></IconButton>}
+                  </span>
                 </div>
                 {notes.filter((note) => note.path === selectedFile.path && note.hunkId === null).map((note) => (
                   <div className={clsx("diff-review-note", note.stale && "is-stale")} key={note.id}>
@@ -700,9 +700,9 @@ export function ChangesPanel({
                   return <div className="diff-filter-row" inert={!shown} key={hunk.id}><div><section className="diff-hunk" id={`review-${hunk.id}`}>
                     <div className="diff-hunk-header">
                       <code>{hunk.header}</code>{hunkSummary && <span>{hunkSummary}<ClassificationHints hints={fileSummary?.hunks.find((item) => item.hunkId === hunk.id)?.classifications} /></span>}
-                      <span className="diff-hunk-actions">
-                        {persistentReview && <button type="button" className={clsx(hunkReviewed(selectedFile, hunk) && "is-reviewed")} aria-disabled={reviewLocked || undefined} onClick={() => void toggleState(selectedFile, hunk)}><Check size={14} />{hunkReviewed(selectedFile, hunk) ? "Reviewed" : "Mark reviewed"}</button>}
-                        {persistentReview && <button type="button" aria-disabled={reviewLocked || undefined} onClick={() => void createScopedNote(selectedFile, hunk)}><StickyNote size={14} />Note</button>}
+                      <span className="diff-hunk-actions diff-review-icon-actions">
+                        {persistentReview && <IconButton label={hunkReviewed(selectedFile, hunk) ? "Reviewed" : "Mark reviewed"} className={clsx(hunkReviewed(selectedFile, hunk) && "is-reviewed")} aria-disabled={reviewLocked || undefined} onClick={() => void toggleState(selectedFile, hunk)}><Check size={14} /></IconButton>}
+                        {persistentReview && <IconButton label="Note" aria-disabled={reviewLocked || undefined} onClick={() => void createScopedNote(selectedFile, hunk)}><StickyNote size={14} /></IconButton>}
                       </span>
                     </div>
                     {hunkAnswer && <SelectionReviewAnswerCard answer={hunkAnswer} onDismiss={onDismissSelectionAnswer} />}
@@ -780,9 +780,62 @@ export function ChangesPanel({
             {diff?.truncated && <p className="panel-notice diff-truncated">This diff is truncated to keep the workspace responsive.</p>}
           </div>
           );
+          const fileList = fileNavigator?.(accordionModel) ?? <nav className={clsx("changes-file-list", accordion && "is-accordion")} aria-label="Changed files">
+            {(() => {
+              const shown = files.filter((file) => visibleFiles.some((visible) => visible.path === file.path));
+              const selectedIndex = shown.findIndex((file) => file.path === accordionPath);
+              return shown.map((file, index) => {
+                const parts = changedFilePathParts(file.path);
+                const diffFile = structured.files.find((candidate) => candidate.path === file.path);
+                const language = sourceLanguageForFile(file.path);
+                const current = file.path === accordionPath;
+                const open = accordionModel !== null && current && accordionModel.expanded;
+                return (
+                  <div className="change-file-row" data-accordion-after={accordionModel && selectedIndex >= 0 && index > selectedIndex ? "" : undefined} key={file.path}>
+                    {accordionModel && (
+                      <button
+                        type="button"
+                        className="changes-accordion-toggle"
+                        aria-label={open ? `Collapse ${file.path}` : `Expand ${file.path}`}
+                        aria-expanded={open}
+                        aria-controls={current ? accordionModel.bodyId : undefined}
+                        onClick={() => {
+                          if (current) {
+                            accordionModel.onToggle();
+                            return;
+                          }
+                          clearSelection();
+                          onSelectFile(file.path);
+                        }}
+                      >
+                        {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+                      </button>
+                    )}
+                    <button type="button" className={clsx("change-file-button", file.path === selectedPath && "is-selected")} data-language-family={language.family} aria-pressed={file.path === selectedPath} onClick={() => {
+                      if (current) {
+                        if (accordionModel && !accordionModel.expanded) accordionModel.onToggle();
+                        return;
+                      }
+                      clearSelection();
+                      onSelectFile(file.path);
+                    }}>
+                      <span className="change-file-leading"><FileCode2 className="file-language-icon" size={14} /><TooltipText className="change-file-status" aria-hidden="true" tooltip={changedFileStatusTitle(file)}>{changedFileStatusCode(file)}</TooltipText><span className="visually-hidden">{changedFileStatusTitle(file)}</span></span>
+                      <span className="change-file-copy"><span className="change-file-name">{parts.name}</span>{parts.parent && <span className="change-file-path">{parts.parent}</span>}</span>
+                      <span className="change-file-stats">
+                        <span className="file-insertions">+{file.insertions}</span>
+                        <span className="file-deletions">−{file.deletions}</span>
+                      </span>
+                      {diffFile && fileReviewed(diffFile) && <Check className="change-file-reviewed" size={14} aria-label="File reviewed" />}
+                    </button>
+                  </div>
+                );
+              });
+            })()}
+          </nav>;
           return (
             <ChangesSplitLayout
               split={diffView.renderedMode === "split"}
+              accordion={accordion}
               fileCount={toolbarFiles}
               selectedPath={selectedFile?.path ?? selectedPath}
               picker={compactFileNavigator ?? <div className="changes-file-picker"><select aria-label="Changed file" value={selectedPath ?? files[0]?.path ?? ""} onChange={(event) => { clearSelection(); onSelectFile(event.target.value); }}>{files.map((file) => <option value={file.path} key={file.path}>{changedFileStatusCode(file)} · {file.path}</option>)}</select></div>}

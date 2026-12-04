@@ -203,7 +203,7 @@ async function capture(info: TestInfo, name: string): Promise<void> {
 }
 
 async function openLibrary(): Promise<Locator> {
-  const destination = page.locator(".sidebar .sidebar-library-action");
+  const destination = page.locator(".sidebar .sidebar-destination-library");
   await destination.click();
   await expect(destination).toHaveAttribute("aria-current", "page");
   const library = page.getByRole("main", { name: "Library" });

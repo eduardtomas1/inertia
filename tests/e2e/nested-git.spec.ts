@@ -230,12 +230,12 @@ test("discovers and reviews dirty nested Openbravo repositories without a root G
     document.documentElement.dataset.theme = "dark";
     document.documentElement.style.colorScheme = "dark";
   });
-  const picker = changes.getByRole("combobox", { name: "Repository and changed file" });
-  await expect(picker).toBeVisible();
-  await expect(picker.locator("option:checked")).toHaveText(
-    "M · src/Main.java",
-  );
-  await expect(repositoryList).toBeHidden();
+  await expect(changes.getByRole("combobox", { name: "Repository and changed file" })).toHaveCount(0);
+  await expect(repositoryList).toBeVisible();
+  await expect(changes.locator(".changes-layout.is-accordion")).toBeVisible();
+  const expandedFile = repositoryList.getByRole("button", { name: "Collapse src/Main.java", expanded: true });
+  await expect(expandedFile).toBeVisible();
+  await expect(changes.getByLabel("Diff for src/Main.java")).toBeVisible();
   const narrowDark = testInfo.outputPath("nested-git-openbravo-narrow-dark.png");
   await page.screenshot({ animations: "disabled", path: narrowDark });
 

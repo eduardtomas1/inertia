@@ -155,6 +155,19 @@ describe("Library view", () => {
     await user.keyboard("{Escape}");
     expect(search).toHaveValue("");
     expect(cardTitles()).toHaveLength(3);
+    await user.type(search, "nothing like this");
+    const empty = screen.getByRole("heading", { level: 3, name: "Nothing matches “nothing like this”" }).closest(".utility-empty")!;
+    await user.click(within(empty as HTMLElement).getByRole("button", { name: "Show all saved answers" }));
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(cardTitles()).toHaveLength(3);
+    await user.type(search, "backoff");
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(screen.getByRole("heading", { level: 1, name: "Library" })).toHaveClass("visually-hidden");
+    const toolbar = document.querySelector(".library-toolbar")!;
+    expect([...toolbar.children].map((child) => child.className)).toEqual(["library-tabs", "library-summary", "library-search"]);
   });
 
   it("creates a category from the rail with Enter and cancels with Escape", async () => {
@@ -320,7 +333,7 @@ describe("Library view", () => {
 
   it("invites the first save when the Library is empty", () => {
     harness(appSnapshot(library([], [])));
-    expect(screen.getByText("Nothing saved yet", { selector: ".library-empty-title" })).toBeVisible();
+    expect(screen.getByText("Nothing saved yet", { selector: ".utility-empty-title" })).toBeVisible();
   });
 
   it("lists rendered pages when the Pages tab opens and sends Go to answer to the turn", async () => {

@@ -203,8 +203,10 @@ function WorkspaceToolSurface({
   terminalTarget,
   onPreviewMedia,
   detached = false,
+  navigationKey,
 }: Pick<ConversationPaneScene, "resizeHandle" | "tools"> & {
   owner: WorkspacePreviewOwner;
+  navigationKey: string;
   terminalTarget: (node: HTMLDivElement | null) => void;
   onPreviewMedia?: MediaPreviewHandler;
   detached?: boolean;
@@ -214,7 +216,7 @@ function WorkspaceToolSurface({
       {resizeHandle && <PaneResizeHandle {...resizeHandle} />}
       {tools && (
         <Suspense fallback={<WorkspacePanelFallback {...tools.panel} />}>
-          <WorkspacePanel {...tools.panel}>
+          <WorkspacePanel {...tools.panel} navigationKey={navigationKey}>
             <Suspense fallback={<WorkspaceToolFallback />}>
               {tools.activeTool === "terminal" && <div ref={terminalTarget} className="terminal-surface-slot" />}
               {tools.activeTool === "attachments" && <AttachmentsSurface {...tools.attachments} />}
@@ -356,6 +358,7 @@ function ConversationPane({
         terminalTarget={setTerminalTarget}
         onPreviewMedia={onPreviewMedia}
         detached={detached}
+        navigationKey={chat.conversation?.id ?? ""}
       />
     </div>
   );
@@ -626,6 +629,7 @@ function WorkspaceSceneView({
           terminalTarget={setTerminalTarget}
           onPreviewMedia={onPrimaryPreviewMedia}
           detached={isDetachedWindow}
+          navigationKey={chat.conversation?.id ?? ""}
         />
       )}
 

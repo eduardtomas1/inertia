@@ -28,6 +28,7 @@ interface DiffViewModeState {
   /** The mode actually rendered: split falls back to unified when narrow. */
   renderedMode: DiffViewMode;
   narrow: boolean;
+  width: number;
   setMode: (mode: DiffViewMode) => void;
 }
 
@@ -63,5 +64,5 @@ export function useDiffViewMode(
   }, [scope]);
 
   const narrow = width < DIFF_SPLIT_MIN_WIDTH;
-  return { mode, renderedMode: narrow ? "unified" : mode, narrow, setMode };
+  return { mode, renderedMode: narrow ? "unified" : mode, narrow, width, setMode };
 }

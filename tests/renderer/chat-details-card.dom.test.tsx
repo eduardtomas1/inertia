@@ -558,6 +558,81 @@ describe("version control section", () => {
   });
 });
 
+describe("changes and editor rows", () => {
+  it("ends the version control section with a Changes row that opens the changes surface", async () => {
+    const user = userEvent.setup();
+    const onOpenChanges = vi.fn();
+    const files: GitStatusSnapshot["files"] = [
+      { path: "src/a.ts", status: "M", insertions: 10, deletions: 3, untracked: false, staged: false, unstaged: true, indexStatus: ".", worktreeStatus: "M" },
+      { path: "src/b.ts", status: "A", insertions: 8, deletions: 0, untracked: false, staged: false, unstaged: true, indexStatus: ".", worktreeStatus: "A" },
+    ];
+    const view = render(<WorkspaceHeader {...props({ gitStatus: gitStatus({ files, insertions: 18, deletions: 3 }), onOpenChanges })} />);
+    await user.click(await toggleButton());
+    const section = await screen.findByRole("region", { name: "Version control" });
+    const rows = section.querySelectorAll(":scope > .chat-details-row, :scope > .chat-details-split");
+    const changes = within(section).getByRole("button", { name: "Changes, 2 files uncommitted, 18 added, 3 removed" });
+    expect(rows[rows.length - 1]).toBe(changes);
+    expect(changes).toHaveAttribute("data-chat-details-changes", "Uncommitted");
+    expect(changes.querySelector(".stat-additions")).toHaveTextContent("+18");
+    expect(changes.querySelector(".stat-deletions")).toHaveTextContent("−3");
+    await user.click(changes);
+    expect(onOpenChanges).toHaveBeenCalledOnce();
+
+    view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus(), onOpenChanges })} />);
+    expect(within(section).getByRole("button", { name: "Changes, working tree clean, 0 added, 0 removed" }))
+      .toHaveAttribute("data-chat-details-changes", "Clean");
+    view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus({ files, truncated: true }), onOpenChanges })} />);
+    expect(within(section).getByRole("button", { name: /^Changes, at least 2 files changed/u }))
+      .toHaveAttribute("data-chat-details-changes", "Partial");
+    view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus({ files }), onOpenChanges, filesAvailable: false })} />);
+    expect(within(section).queryByRole("button", { name: /^Changes/u })).toBeNull();
+    expect(within(section).getByRole("group", { name: /^Changes, 2 files uncommitted/u })).toBeInTheDocument();
+  });
+
+  it("splits Open in into the preferred editor and a chevron menu of the detected editors", async () => {
+    const user = userEvent.setup();
+    const onOpenInEditor = vi.fn();
+    render(<WorkspaceHeader {...props({
+      preferredEditor: "vscode",
+      detectedEditors: [{ id: "vscode", label: "VS Code" }, { id: "zed", label: "Zed" }],
+      onOpenInEditor,
+    })} />);
+    await user.click(await toggleButton());
+    const workspace = await screen.findByRole("region", { name: "Workspace" });
+    await user.click(within(workspace).getByRole("button", { name: "Open in VS Code" }));
+    expect(onOpenInEditor).toHaveBeenLastCalledWith("vscode");
+    const chevron = within(workspace).getByRole("button", { name: "Choose editor" });
+    expect(chevron).toHaveAttribute("aria-expanded", "false");
+    await user.click(chevron);
+    expect(chevron).toHaveAttribute("aria-expanded", "true");
+    const menu = screen.getByRole("menu", { name: "Open in editor" });
+    expect(chevron).toHaveAttribute("aria-controls", menu.id);
+    expect(menu).toHaveAttribute("data-chat-details-layer");
+    expect(within(menu).getByRole("menuitemradio", { name: "VS Code" })).toHaveFocus();
+    expect(within(menu).getByRole("menuitemradio", { name: "VS Code" })).toHaveAttribute("aria-checked", "true");
+    await user.keyboard("{ArrowDown}");
+    expect(within(menu).getByRole("menuitemradio", { name: "Zed" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu", { name: "Open in editor" })).toBeNull();
+    expect(chevron).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    await user.click(chevron);
+    await user.click(within(screen.getByRole("menu", { name: "Open in editor" })).getByRole("menuitemradio", { name: "Zed" }));
+    expect(onOpenInEditor).toHaveBeenLastCalledWith("zed");
+    expect(screen.queryByRole("menu", { name: "Open in editor" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+  });
+
+  it("keeps a single editor as one plain row without a chevron", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props({ preferredEditor: "vscode", onOpenInEditor: vi.fn() })} />);
+    await user.click(await toggleButton());
+    const workspace = await screen.findByRole("region", { name: "Workspace" });
+    expect(within(workspace).getByRole("button", { name: "Open in VS Code" })).toBeInTheDocument();
+    expect(within(workspace).queryByRole("button", { name: "Choose editor" })).toBeNull();
+  });
+});
+
 describe("chat details review fixes", () => {
   it("returns focus to the toggle when Mod+Shift+B or a narrowing resize closes the card with focus inside", async () => {
     const user = userEvent.setup();

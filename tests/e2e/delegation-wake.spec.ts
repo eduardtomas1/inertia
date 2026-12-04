@@ -261,7 +261,7 @@ async function sendPrompt(text: string): Promise<void> {
 }
 
 async function approveDelegation(info: TestInfo | null, key: keyof typeof TASKS, screenshot: string | null): Promise<void> {
-  const approval = app.page.getByRole("region", { name: `Delegate “${TASKS[key].title}”` });
+  const approval = app.page.getByRole("group", { name: `Delegate “${TASKS[key].title}”` });
   await expect(approval).toBeVisible();
   await expect(approval).toContainText("delegated task · wakes this chat on result");
   if (info && screenshot) {

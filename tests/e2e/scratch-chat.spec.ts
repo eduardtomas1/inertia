@@ -64,7 +64,8 @@ test("starts without a project, runs in separate folders, and restores after res
     await app.resizeWindow(1440, 1000);
     await start.click();
     await expect(page.getByRole("heading", { name: "What should we work on?" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Project", exact: true })).toHaveText("No project");
+    await expect(page.getByRole("button", { name: "Project", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "or choose a project", exact: true })).toBeVisible();
     await expect(page.locator(".chat-workspace .loading-mark")).toHaveCount(0);
     expect(await readdir(join(app.testDirectory, "data", "scratch"))).toEqual([]);
     await page.getByRole("textbox", { name: "Message" }).fill("Help me plan a relaxed weekend in a new city.");
@@ -102,11 +103,12 @@ test("starts without a project, runs in separate folders, and restores after res
     await page.getByRole("button", { name: "Start a new chat", exact: true }).click();
     const composer = page.getByRole("textbox", { name: "Message" });
     await composer.fill("Keep this prompt while I choose where to work.");
-    await page.getByRole("button", { name: "Project", exact: true }).click();
+    await page.getByRole("button", { name: /^Switch project, /u }).click();
     await expect(page.getByRole("option", { name: "No project", exact: true })).toHaveCount(1);
     await page.screenshot({ path: info.outputPath("scratch-project-selector.png"), animations: "disabled" });
     await page.getByRole("option", { name: "No project", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Project", exact: true })).toHaveText("No project");
+    await expect(page.getByRole("heading", { name: "What should we work on?" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "or choose a project", exact: true })).toBeVisible();
     await expect(composer).toHaveValue("Keep this prompt while I choose where to work.");
     await app.resizeWindow(1000, 800);
     await app.expectNoViewportOverflow();

@@ -61,34 +61,46 @@ function ReviewedChanges(): React.JSX.Element {
   );
 }
 
-it("filters hunks through counted review-state chips instead of a passive select", async () => {
+it("filters hunks through the counted review menu of the toolbar chip instead of a passive select", async () => {
   const view = render(<ReviewedChanges />);
   await screen.findByText(diffLineText("first after"));
-  const filter = screen.getByRole("group", { name: "Filter review state" });
-  const chip = (name: string) => within(filter).getByRole("button", { name: new RegExp(`^${name} \\d+$`, "u") });
+  const trigger = screen.getByRole("button", { name: /^\d+ of \d+ hunks reviewed/u });
+  const openFilter = () => {
+    if (trigger.getAttribute("aria-expanded") !== "true") fireEvent.click(trigger);
+    return within(screen.getByRole("menu", { name: "Review" })).getByRole("group", { name: "Filter review state" });
+  };
+  const option = (name: string) => within(openFilter()).getByRole("menuitemradio", { name: new RegExp(`^${name} \\d`, "iu") });
+  const counts = () => within(openFilter()).getAllByRole("menuitemradio").map((item) => item.textContent);
   const rows = () => [...view.container.querySelectorAll(".diff-filter-row")];
 
   expect(screen.queryByRole("combobox", { name: "Filter review state" })).not.toBeInTheDocument();
-  expect(within(filter).getAllByRole("button").map((button) => button.textContent))
-    .toEqual(["all2", "unreviewed2", "reviewed0"]);
-  expect(chip("all")).toHaveAttribute("aria-pressed", "true");
+  expect(trigger).toHaveAccessibleName("0 of 2 hunks reviewed");
+  expect(trigger).toHaveTextContent("0/2 reviewed");
+  expect(counts()).toEqual(["All2", "Unreviewed2", "Reviewed0"]);
+  expect(option("all")).toHaveAttribute("aria-checked", "true");
+  expect(option("all")).toHaveFocus();
+  fireEvent.keyDown(option("all"), { key: "Escape" });
+  expect(screen.queryByRole("menu", { name: "Review" })).toBeNull();
+  expect(trigger).toHaveFocus();
   expect(rows()).toHaveLength(2);
   expect(rows().every((row) => !row.hasAttribute("inert"))).toBe(true);
 
   fireEvent.click(screen.getAllByRole("button", { name: "Mark reviewed" })[0]!);
-  await waitFor(() => expect(within(filter).getAllByRole("button").map((button) => button.textContent))
-    .toEqual(["all2", "unreviewed1", "reviewed1"]));
+  await waitFor(() => expect(trigger).toHaveAccessibleName("1 of 2 hunks reviewed"));
+  expect(counts()).toEqual(["All2", "Unreviewed1", "Reviewed1"]);
 
-  fireEvent.click(chip("reviewed"));
-  expect(chip("reviewed")).toHaveAttribute("aria-pressed", "true");
-  expect(chip("all")).toHaveAttribute("aria-pressed", "false");
-  expect(chip("unreviewed")).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(option("reviewed"));
+  expect(screen.queryByRole("menu", { name: "Review" })).toBeNull();
+  expect(trigger).toHaveAccessibleName("1 of 2 hunks reviewed, showing reviewed");
+  expect(option("reviewed")).toHaveAttribute("aria-checked", "true");
+  expect(option("all")).toHaveAttribute("aria-checked", "false");
+  expect(option("unreviewed")).toHaveAttribute("aria-checked", "false");
   expect(rows().map((row) => row.hasAttribute("inert"))).toEqual([false, true]);
 
-  fireEvent.click(chip("unreviewed"));
-  expect(chip("unreviewed")).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(option("unreviewed"));
+  expect(option("unreviewed")).toHaveAttribute("aria-checked", "true");
   expect(rows().map((row) => row.hasAttribute("inert"))).toEqual([true, false]);
 
-  fireEvent.click(chip("all"));
+  fireEvent.click(option("all"));
   expect(rows().map((row) => row.hasAttribute("inert"))).toEqual([false, false]);
 });

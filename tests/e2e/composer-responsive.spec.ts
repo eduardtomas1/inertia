@@ -268,7 +268,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
           ":scope > .composer-primary-rail > .composer-options, :scope > .composer-primary-rail > .composer-tools, :scope > .composer-primary-rail > .composer-actions",
         ) ?? [])].map((group) => group.className.replace("composer-", "")),
         checkoutText: toolbarElement
-          ?.querySelector<HTMLElement>(".composer-options > .composer-checkout-context")
+          ?.querySelector<HTMLElement>(".composer-context-strip > .composer-checkout-context")
           ?.innerText ?? "",
         checkoutStrips: element.querySelectorAll(".composer-checkout-strip").length,
         textareaBorder: textareaStyle?.borderTopWidth,
@@ -308,10 +308,10 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     expect(wideGeometry.optionMarkers.filter((marker) => marker !== "reasoning"))
       .toEqual([
       "model",
+      "usage",
       "access",
       "mode",
       "branch",
-      "usage",
     ]);
     if (wideGeometry.optionMarkers.includes("reasoning")) {
       expect(wideGeometry.optionMarkers.indexOf("reasoning")).toBe(1);
@@ -543,12 +543,13 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     const splitDock = page.getByRole("region", { name: "Message composer" });
     await expectComposerEndsAtDock(splitDock);
     await expectComposerReadinessContained(splitDock);
-    await expect(splitDock.getByRole("button", { name: /^Choose model\./u }))
-      .toBeVisible();
-    await expect(splitDock.getByRole("region", { name: "Usage and context" }))
-      .toBeVisible();
+    await expect(splitDock.getByRole("button", { name: /^Choose model\./u })).toBeVisible();
+    await expect(splitDock.getByRole("region", { name: "Usage and context" })).toBeVisible();
     await expect(splitDock.getByRole("button", { name: "Send message" }))
       .toBeVisible();
+    await expect(splitDock.getByRole("group", { name: "Run context" })).toBeVisible();
+    await expect(splitDock.getByRole("button", { name: /^Choose work mode/u })).toBeVisible();
+    await expect(splitDock.locator(".composer-context-strip [data-composer-fold]")).toHaveCount(0);
     const splitFits = await splitDock.evaluate((element) => {
       const toolbarElement = element.querySelector<HTMLElement>(".composer-toolbar");
       return element.scrollWidth <= element.clientWidth + 1
@@ -561,7 +562,6 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     await splitDock.evaluate((element) => { element.style.maxWidth = "280px"; });
     await expect(splitDock.getByRole("button", { name: "More composer options" })).toBeVisible();
     await expect(splitDock.getByRole("group", { name: "Composer settings" })).toBeHidden();
-    await expect(splitDock.locator(".composer-branch-control")).toHaveAttribute("data-folded", "true");
     expect(await splitDock.getByRole("textbox", { name: "Message" }).evaluate(
       (element) => getComputedStyle(element).overflowY,
     )).toBe("hidden");
@@ -576,16 +576,17 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     await expect(splitMoreMenu).toBeVisible();
     await expect(splitMoreMenu.locator("button:not(:disabled)").first())
       .toBeFocused();
-    const splitAccessItem = splitMoreMenu.getByRole("menuitem", {
-      name: /^Access\b/u,
+    await expect(splitMoreMenu.getByRole("menuitem", { name: /^(Access|Mode|Branch)\b/u })).toHaveCount(0);
+    const splitReasoningItem = splitMoreMenu.getByRole("menuitem", {
+      name: /^Reasoning\b/u,
     });
-    await splitAccessItem.focus();
-    await splitAccessItem.press("ArrowRight");
-    const splitAccessMenu = page.getByRole("menu", {
-      name: "Access options",
+    await splitReasoningItem.focus();
+    await splitReasoningItem.press("ArrowRight");
+    const splitReasoningMenu = page.getByRole("menu", {
+      name: "Reasoning options",
     });
-    await expect(splitAccessMenu).toBeVisible();
-    await expect(splitAccessMenu.getByRole("menuitemradio").first())
+    await expect(splitReasoningMenu).toBeVisible();
+    await expect(splitReasoningMenu.getByRole("menuitemradio").first())
       .toBeFocused();
     await expect(splitDock.locator(".composer-more-submenu")).toHaveCount(0);
     const splitPopoverGeometry = await splitDock.evaluate((element) => {

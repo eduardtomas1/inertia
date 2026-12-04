@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -62,6 +62,7 @@ vi.mock("../../src/renderer/src/components/Composer", async () => {
       running,
       promptHistory,
       onStop,
+      question,
     }: {
       onSend(
         content: string,
@@ -72,6 +73,7 @@ vi.mock("../../src/renderer/src/components/Composer", async () => {
       running: boolean;
       promptHistory?: readonly { id: string; content: string }[];
       onStop: () => Promise<void>;
+      question?: { request: AgentInputRequest; onRespond: unknown } | null;
     }): React.JSX.Element {
       composerRenderCount.value += 1;
       composerHistoryProjection.value = [...(promptHistory ?? [])];
@@ -93,7 +95,7 @@ vi.mock("../../src/renderer/src/components/Composer", async () => {
           <button type="button" onClick={() => void onStop()}>
             Stop from composer mock
           </button>
-          <section aria-label="Message composer">
+          <section aria-label="Message composer" data-question-request={question?.request.id}>
             <textarea aria-label="Message" />
           </section>
           {onCompact && (
@@ -541,6 +543,20 @@ describe("draft turn anchoring", () => {
     expect(stop).toHaveFocus();
   });
 
+  it("keeps queued messages after the last turn, and keeps them in the composer on an empty chat", () => {
+    const activeConversation = conversation("conversation-queue-slot");
+    const view = render(<ChatWorkspace
+      {...workspaceProps(activeConversation, async () => null)}
+      turns={[agentTurn(activeConversation, "running")]}
+    />);
+    const timeline = document.querySelector(".response-timeline")!;
+    const slot = timeline.querySelector(":scope > .timeline-queue-slot");
+    expect(slot).not.toBeNull();
+    expect(timeline.lastElementChild).toBe(slot);
+    view.rerender(<ChatWorkspace {...workspaceProps(conversation("conversation-empty-queue"), async () => null)} />);
+    expect(document.querySelector(".timeline-queue-slot")).toBeNull();
+  });
+
   it("uses a restrained project-aware prompt for an empty chat", () => {
     const view = render(
       <ChatWorkspace
@@ -563,6 +579,27 @@ describe("draft turn anchoring", () => {
       name: "What should we build in this project?",
       level: 3,
     })).toBeVisible();
+  });
+
+  it("offers one project switcher on a new chat, in the heading, and keeps the composer free of it", () => {
+    const onChange = vi.fn();
+    const other = { ...project, id: "other-project", name: "Other project" };
+    const picker = { projects: [project, other], selectedProject: project, disabled: false, onChange };
+    render(
+      <ChatWorkspace
+        {...workspaceProps(conversation("conversation-new-chat"), async () => null)}
+        newChatProjectPicker={picker}
+      />,
+    );
+
+    const heading = screen.getByRole("heading", { name: "What should we build in Anchor project?", level: 3 });
+    const switcher = within(heading).getByRole("button", { name: "Switch project, Anchor project" });
+    expect(screen.queryByRole("button", { name: "Project" })).toBeNull();
+    expect(document.querySelector(".composer-project-picker")).toBeNull();
+    fireEvent.keyDown(switcher, { key: "ArrowDown" });
+    const dialog = screen.getByRole("dialog", { name: "Choose project" });
+    fireEvent.click(within(dialog).getByRole("option", { name: /Other project/u }));
+    expect(onChange).toHaveBeenCalledWith(other);
   });
 
   it("keeps keyboard focus through loading earlier messages and after the last page", async () => {
@@ -1403,9 +1440,42 @@ describe("draft turn anchoring", () => {
       />,
     );
 
+    expect(screen.getByRole("region", { name: "Message composer" }))
+      .toHaveAttribute("data-question-request", "question-1");
+    expect(screen.queryByText("Agent needs your answer")).toBeNull();
+  });
+
+  it("keeps secret questions and questions queued behind the active one out of the drawer, with the notice beside the composer", async () => {
+    const question = (id: string, isSecret: boolean): AgentInputRequest => ({
+      id,
+      providerId: "codex",
+      conversationId: "conversation-1",
+      runId: "run-1",
+      turnId: "turn-1",
+      questions: [{
+        id: "scope",
+        header: "Scope",
+        question: `Question ${id}`,
+        isOther: false,
+        isSecret,
+        allowMultiple: false,
+        options: [],
+      }],
+      autoResolutionMs: null,
+    });
+    HTMLElement.prototype.scrollTo = vi.fn();
+    render(
+      <ChatWorkspace
+        {...workspaceProps(conversation("conversation-1"), async () => null)}
+        inputRequests={[question("secret", true), question("active", false), question("queued", false)]}
+      />,
+    );
+
+    expect(screen.getByRole("region", { name: "Message composer" }))
+      .toHaveAttribute("data-question-request", "active");
     expect(screen.getByText("Agent needs your answer")).toBeVisible();
     expect(screen.getByRole("button", { name: "Answer" }))
-      .toHaveAttribute("aria-controls", "agent-input-request-question-1");
+      .toHaveAttribute("aria-controls", "agent-input-request-queued");
   });
 
   it("projects the accepted turn after the draft becomes server-owned", async () => {

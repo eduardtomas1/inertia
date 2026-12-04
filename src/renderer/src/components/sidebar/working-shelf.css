@@ -1,0 +1,23 @@
+.sidebar-working-shelf {
+  display: grid;
+  flex: 0 0 auto;
+  margin: 0 0 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.sidebar-working-shelf .work-thread-section {
+  height: 32px;
+  padding-top: 4px;
+}
+
+.sidebar-working-shelf-list {
+  max-height: min(34vh, 236px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sidebar-working-shelf-list > .activity-thread:last-child {
+  margin-bottom: 0;
+}

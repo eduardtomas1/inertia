@@ -1,0 +1,43 @@
+.project-scope-popover .project-search-dialog {
+  max-height: min(360px, var(--project-popup-height, 60vh));
+}
+
+.project-scope-popover .palette-search {
+  min-height: 36px;
+}
+
+.project-scope-popover .project-search-row > button[role="option"] {
+  min-height: 32px;
+}
+
+.project-scope-popover .project-search-row small {
+  display: none;
+}
+
+.project-search-footer {
+  padding: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.project-search-add {
+  display: flex;
+  width: 100%;
+  height: 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  background: transparent;
+  font-size: var(--text-sm);
+  text-align: left;
+  transition:
+    background-color var(--dur-fast) var(--ease-fade),
+    color var(--dur-fast) var(--ease-fade);
+}
+
+.project-search-add:hover,
+.project-search-add:focus-visible {
+  color: var(--text);
+  background: var(--fill);
+}

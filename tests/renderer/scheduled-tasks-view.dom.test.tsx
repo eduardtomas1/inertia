@@ -196,6 +196,15 @@ describe("ScheduledTasksView", () => {
     await waitFor(() => {
       expect(screen.getByText("No scheduled tasks yet")).toBeVisible();
     });
+    expect(screen.getByRole("heading", { level: 1, name: "Scheduled tasks" })).toHaveClass("visually-hidden");
+    const empty = screen.getByRole("heading", { level: 2, name: "No scheduled tasks yet" }).closest(".utility-empty")!;
+    expect(empty.querySelector("svg.utility-empty-icon")).toHaveAttribute("width", "48");
+    await user.click(within(empty as HTMLElement).getByRole("button", { name: "Create a schedule" }));
+    expect(screen.getByLabelText("Title")).toBeVisible();
+    expect(screen.queryByText("No scheduled tasks yet")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.getByText("No scheduled tasks yet")).toBeVisible());
+    expect(screen.getByRole("button", { name: "New schedule" })).toHaveFocus();
 
     // 1. Interval task
     await user.click(screen.getByRole("button", { name: "New schedule" }));

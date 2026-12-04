@@ -400,9 +400,16 @@ describe("Task list keyboard", () => {
 
     await user.keyboard("{Shift>}{F10}{/Shift}");
     const menu = screen.getByRole("menu", { name: "Actions for Linked" });
-    expect(within(menu).getAllByRole("menuitem").map((item) => [item.textContent, (item as HTMLButtonElement).disabled]))
+    expect(within(menu).getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("aria-disabled") === "true"]))
       .toEqual([["Rename", true], ["Open chat", false], ["Mark as done", true], ["Delete", true]]);
+    expect(within(menu).getAllByRole("menuitem").every((item) => !(item as HTMLButtonElement).disabled)).toBe(true);
     expect(within(menu).getByRole("menuitem", { name: "Open chat" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    const markDone = within(menu).getByRole("menuitem", { name: "Mark as done" });
+    expect(markDone).toHaveFocus();
+    await user.click(markDone);
+    expect(view.request).not.toHaveBeenCalled();
+    expect(screen.getByRole("menu", { name: "Actions for Linked" })).toBeInTheDocument();
   });
 });
 

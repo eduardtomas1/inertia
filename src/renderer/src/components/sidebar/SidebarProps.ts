@@ -42,6 +42,8 @@ export interface SidebarProps {
   onOpenDailyWork: () => void;
   onOpenAgentSettings?: () => void;
   newChatShortcut?: string;
+  tasksShortcut?: string;
+  settingsShortcut?: string;
   dailyWorkOpen: boolean;
   onRenameConversation: (conversation: Conversation, title: string) => void;
   onMarkConversationUnread?: (conversation: Conversation) => void;
@@ -52,6 +54,7 @@ export interface SidebarProps {
   onArchiveConversation: (conversation: Conversation) => void;
   onSettleConversation: (conversation: Conversation) => void;
   onRestoreConversation: (conversation: Conversation) => void;
+  onUnarchiveConversation?: (conversation: Conversation) => void;
   onDeleteConversation: (conversation: Conversation) => void;
   onAcknowledgeRun: (run: WorkspaceRun) => void;
   onDismissRun: (run: WorkspaceRun) => void;

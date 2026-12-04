@@ -1,0 +1,221 @@
+import { render } from "@testing-library/react";
+import { Profiler } from "react";
+import { vi } from "vitest";
+
+import { Sidebar } from "../../src/renderer/src/components/Sidebar";
+import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
+import { useProjectScope } from "../../src/renderer/src/hooks/useProjectScope";
+import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
+import type {
+  AppSnapshot,
+  ConversationShell,
+  Project,
+  WorkspaceRun,
+} from "../../src/shared/contracts";
+import { defaultSettings } from "../../src/shared/contracts";
+import { providerNativeModelSelection } from "../../src/shared/model-routing";
+
+export const SIDEBAR_WORK_SECTIONS_STORAGE_KEY = "inertia:sidebar:work-sections:v1";
+
+export const project: Project = {
+  id: "project-studio",
+  name: "Studio",
+  path: "/workspace/acme-monorepo/apps/studio",
+  normalizedPath: "/workspace/acme-monorepo/apps/studio",
+  repositoryIdentity: "git:/workspace/acme-monorepo/.git",
+  repositoryRoot: "/workspace/acme-monorepo",
+  repositoryRelativePath: "apps/studio",
+  groupingMode: null,
+  gitRepositoryLimit: 128,
+  color: "#5661d8",
+  status: "working",
+  createdAt: new Date(2026, 7, 1, 9).toISOString(),
+  updatedAt: new Date(2026, 7, 11, 9).toISOString(),
+};
+
+export function conversation(
+  id: string,
+  title: string,
+  updatedAt: Date,
+  overrides: Partial<ConversationShell> = {},
+): ConversationShell {
+  const providerId = overrides.providerId ?? "codex";
+  return {
+    id,
+    projectId: project.id,
+    title,
+    providerId,
+    modelSelection: providerNativeModelSelection({ providerId }),
+    continuationIdentity: null,
+    model: "",
+    reasoningEffort: "",
+    interactionMode: "build",
+    accessMode: "supervised",
+    status: "idle",
+    attentionKind: null,
+    branch: null,
+    worktreePath: null,
+    providerSessionId: null,
+    archivedAt: null,
+    settledAt: null,
+    completedAt: null,
+    lastViewedAt: updatedAt.toISOString(),
+    pinnedAt: null,
+    snoozedUntil: null,
+    createdAt: updatedAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
+    latestTurn: null,
+    pendingApproval: false,
+    pendingInput: false,
+    ...overrides,
+  };
+}
+
+export function snapshot(
+  conversations: ConversationShell[],
+  runs: WorkspaceRun[] = [],
+  projects: Project[] = [project],
+): AppSnapshot {
+  return {
+    projects,
+    conversations,
+    runs,
+    providers: [],
+    settings: {
+      ...defaultSettings,
+      providerIdentityLabels: {
+        codex: "OpenAI",
+        claude: "Anthropic",
+      },
+    },
+    activeProjectId: project.id,
+    activeConversationId: conversations[0]?.id ?? null,
+  };
+}
+
+export function dismissedRun(conversation: ConversationShell): WorkspaceRun {
+  return {
+    id: `run-${conversation.id}`,
+    kind: "agent",
+    projectId: conversation.projectId,
+    conversationId: conversation.id,
+    actionId: null,
+    label: conversation.title,
+    detail: null,
+    status: "failed",
+    attentionState: "dismissed",
+    canStop: false,
+    port: null,
+    startedAt: conversation.updatedAt,
+    finishedAt: new Date(Date.parse(conversation.updatedAt) + 60_000).toISOString(),
+  };
+}
+
+export function ScopedSidebar({
+  collapsed = false,
+  ...props
+}: Omit<SidebarProps, "projectScopeId" | "onProjectScopeChange"> & { collapsed?: boolean }) {
+  const [projectScopeId, setProjectScopeId] = useProjectScope(props.snapshot);
+  return collapsed ? null : <Sidebar {...props} projectScopeId={projectScopeId} onProjectScopeChange={setProjectScopeId} />;
+}
+
+export function renderSidebar(
+  conversations: ConversationShell[],
+  onSelectConversation = vi.fn(),
+  runs: WorkspaceRun[] = [],
+  options: {
+    projects?: Project[];
+    splitConversationId?: string | null;
+    detachedConversationIds?: ReadonlySet<string>;
+    dailyWorkOpen?: boolean;
+    view?: "workspace" | "settings" | "tasks" | "schedules" | "library" | "home";
+    tasksShortcut?: string;
+    settingsShortcut?: string;
+    workingShelf?: boolean;
+    onRender?: () => void;
+  } = {},
+) {
+  if (options.workingShelf !== undefined) setWorkingShelfEnabled(options.workingShelf);
+  const onSnoozeConversation = vi.fn();
+  const onOpenDailyWork = vi.fn();
+  const onClose = vi.fn();
+  const onViewChange = vi.fn();
+  const sidebarProps = {
+    connectionStatus: "online" as const,
+    view: options.view ?? "workspace" as const,
+    open: true,
+    busy: false,
+    layoutWidth: 276,
+    onClose,
+    onViewChange,
+    onOpenHome: vi.fn(),
+    onImportProject: vi.fn(),
+    onSelectConversation,
+    splitConversationIds: new Set(options.splitConversationId ? [options.splitConversationId] : []),
+    detachedConversationIds: options.detachedConversationIds,
+    onOpenConversationInSplit: vi.fn(),
+    onCloseConversationSplit: vi.fn(),
+    onCreateConversation: vi.fn(),
+    onChooseNewChatProject: vi.fn(),
+    onOpenMultiSpawn: vi.fn(),
+    onOpenDailyWork,
+    tasksShortcut: options.tasksShortcut,
+    settingsShortcut: options.settingsShortcut,
+    dailyWorkOpen: options.dailyWorkOpen ?? false,
+    onRenameConversation: vi.fn(),
+    onPinConversation: vi.fn(),
+    onSnoozeConversation,
+    onArchiveConversation: vi.fn(),
+    onSettleConversation: vi.fn(),
+    onRestoreConversation: vi.fn(),
+    onUnarchiveConversation: vi.fn(),
+    onDeleteConversation: vi.fn(),
+    onAcknowledgeRun: vi.fn(),
+    onDismissRun: vi.fn(),
+    onOpenProject: vi.fn(),
+    onRenameProject: vi.fn(),
+    onSetProjectGrouping: vi.fn(),
+    onSetProjectGitRepositoryLimit: vi.fn(),
+    onRemoveProject: vi.fn(),
+  };
+  const initialSnapshot = snapshot(conversations, runs, options.projects);
+  const onRender = options.onRender ?? (() => undefined);
+  const view = render(
+    <Profiler id="sidebar" onRender={onRender}>
+      <ScopedSidebar
+        snapshot={initialSnapshot}
+        {...sidebarProps}
+      />
+    </Profiler>,
+  );
+  return {
+    props: sidebarProps,
+    onCreateConversation: sidebarProps.onCreateConversation,
+    onRenameConversation: sidebarProps.onRenameConversation,
+    onRenameProject: sidebarProps.onRenameProject,
+    onChooseNewChatProject: sidebarProps.onChooseNewChatProject,
+    onSelectConversation,
+    onSnoozeConversation,
+    onOpenDailyWork,
+    onClose,
+    onViewChange,
+    rerenderSnapshot(nextSnapshot: AppSnapshot, collapsed = false) {
+      view.rerender(
+        <Profiler id="sidebar" onRender={onRender}>
+          <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} />
+        </Profiler>,
+      );
+    },
+    ...view,
+  };
+}
+
+export function runningRun(conversation: ConversationShell): WorkspaceRun {
+  return {
+    ...dismissedRun(conversation),
+    status: "running",
+    attentionState: "acknowledged",
+    canStop: true,
+    finishedAt: null,
+  };
+}

@@ -239,6 +239,8 @@ test("captures the Browser panel at each agent viewport", async () => {
   });
   const card = app.page.locator('[data-agent-request-state="approval"]').last();
   await expect(card).toContainText("Set the Browser viewport to 1280×800 desktop");
+  await card.getByRole("button", { name: "Show approval details" }).click();
+  await expect(card.locator(".approval-row-details")).toBeVisible();
   await card.scrollIntoViewIfNeeded();
   await card.screenshot({ animations: "disabled", path: join(evidenceDirectory!, "approval-resize-desktop-light.png") });
   await publishCapturedWebSocketEvent(app.page, {

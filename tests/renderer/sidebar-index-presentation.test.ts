@@ -25,10 +25,13 @@ describe("sidebar index presentation contracts", () => {
   it("keeps the trailing action hit target stable during press feedback", () => {
     expect(css).toMatch(/\.activity-thread-trailing\s*\{[^}]*pointer-events:\s*none;/su);
     expect(css).not.toContain(".activity-thread-menu-button");
-    expect(css).toMatch(/\.thread-inline-actions\s*\{[^}]*position:\s*absolute;[^}]*top:\s*28px;[^}]*right:\s*4px;/su);
-    expect(css).toMatch(/\.activity-thread\.has-thread-inline-actions:is\(:hover, :focus-within, \.has-open-menu\) \.activity-thread-trailing \{\s*display: none;/u);
-    expect(css).toMatch(/\.activity-thread\.has-thread-inline-actions:is\(:hover, :focus-within, \.has-open-menu\) \.activity-thread-projectline \{\s*padding-right: 48px;/u);
+    expect(css).toMatch(/\.thread-inline-actions\s*\{[^}]*position:\s*absolute;[^}]*top:\s*28px;[^}]*right:\s*6px;/su);
+    expect(css).toMatch(/\.activity-thread\.has-thread-inline-actions:is\(:hover, :focus-within, \.has-open-menu\) \.activity-thread-trailing \{\s*opacity: 0;/u);
+    expect(css).toMatch(/\.activity-thread\.has-thread-inline-actions:is\(:hover, :focus-within, \.has-open-menu\) \.activity-thread-projectline \{[^}]*mask-image: linear-gradient\(to right, black calc\(100% - var\(--thread-actions-width\) - 12px\), transparent calc\(100% - var\(--thread-actions-width\)\)\);/u);
+    expect(css).not.toMatch(/\.activity-thread-projectline \{[^}]*padding-right:/u);
+    expect(css).not.toMatch(/\.activity-thread-trailing \{[^}]*display: none;/u);
     expect(css).toMatch(/\.thread-inline-actions \.icon-button\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;/su);
+    expect(css).toMatch(/\.thread-inline-settle\s*\{[^}]*height:\s*24px;[^}]*font-weight:\s*500;/su);
     expect(css).not.toMatch(/\.thread-inline-actions[^{}]*\{[^}]*transform:/su);
   });
 
@@ -62,10 +65,13 @@ describe("sidebar index presentation contracts", () => {
     expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*?\.activity-thread-status-label \.agent-pixel-loader > span\s*\{[^}]*background:\s*CanvasText;/u);
   });
 
-  it("keeps colour for statuses that need you and lets Completed recede to its green check", () => {
-    expect(css).toContain(".activity-thread.status-completed .activity-thread-status-label {\n  color: var(--text-faint);\n  font-weight: 400;\n}");
-    expect(css).toContain(".activity-thread.status-completed .activity-thread-status-label > [data-work-status] {\n  color: var(--status-completed);\n}");
-    expect(css).toContain(".activity-thread.is-active.status-completed .activity-thread-status-label {\n  color: var(--text-muted);\n}");
+  it("keeps colour for statuses that need you, shows Done in green and lets seen rows recede", () => {
+    expect(css).toContain(".activity-thread.status-completed .activity-thread-status-label,\n.activity-thread-status-label[data-work-unread] {\n  color: var(--status-completed);\n}");
+    expect(css).toContain(".activity-thread.is-receded.status-failed .activity-thread-status-label {\n  color: color-mix(in srgb, var(--status-failed) 72%, var(--text-muted));\n}");
+    expect(css).toMatch(/\.activity-thread-title \{[^}]*color: var\(--text\);[^}]*font-weight: 500;/u);
+    expect(css).toContain(".activity-thread.is-receded .activity-thread-title {\n  color: color-mix(in srgb, var(--text) 75%, transparent);\n  font-weight: 400;\n}");
+    expect(css).toContain(".activity-thread.is-receded:is(:hover, :focus-within, .has-open-menu) .activity-thread-title {\n  color: var(--text);\n}");
+    expect(css).not.toContain(".thread-unread-mark");
     for (const [status, token] of [["approval", "status-approval"], ["input", "status-input"], ["failed", "status-failed"], ["limited", "warning"]]) {
       expect(css).toContain(`.activity-thread.status-${status} .activity-thread-status-label { color: var(--${token}); }`);
     }

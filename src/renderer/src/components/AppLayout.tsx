@@ -465,6 +465,12 @@ export const AppLayout = memo(function AppLayout({
         payload: { conversationId: thread.id },
       }).catch(() => undefined);
     },
+    unarchiveConversation: (thread: Conversation) => {
+      void actions.run("conversation.unarchive", {
+        type: "conversation.unarchive",
+        payload: { conversationId: thread.id },
+      }).catch(() => undefined);
+    },
     deleteConversation: (thread: Conversation) => {
       const confirmed = !settings.confirmDestructiveActions
         || window.confirm(conversationDeletionPrompt(thread, connection.snapshot));
@@ -811,6 +817,8 @@ export const AppLayout = memo(function AppLayout({
             onOpenDailyWork={sidebarActions.openDailyWork}
             onOpenAgentSettings={sidebarActions.openAgentSettings}
             newChatShortcut={formatAppShortcutLabel(platform, settings.keybindings["new-chat"])}
+            tasksShortcut={formatAppShortcutLabel(platform, settings.keybindings.tasks)}
+            settingsShortcut={formatAppShortcutLabel(platform, ",")}
             dailyWorkOpen={dailyWorkOpen}
             onRenameConversation={sidebarActions.renameConversation}
             onPinConversation={sidebarActions.pinConversation}
@@ -821,6 +829,7 @@ export const AppLayout = memo(function AppLayout({
             onRegenerateConversationTitle={sidebarActions.regenerateConversationTitle}
             onOpenProjectSettings={sidebarActions.openProjectSettings}
             onRestoreConversation={sidebarActions.restoreConversation}
+            onUnarchiveConversation={sidebarActions.unarchiveConversation}
             onDeleteConversation={sidebarActions.deleteConversation}
             onAcknowledgeRun={sidebarActions.acknowledgeRun}
             onDismissRun={sidebarActions.dismissRun}
@@ -903,6 +912,7 @@ export const AppLayout = memo(function AppLayout({
             onOpenFolder={() => openCheckout("open-externally")}
             onRevealFolder={() => openCheckout("reveal")}
             onOpenFiles={() => scenePanel.openSurface("files")}
+            onOpenChanges={() => scenePanel.openSurface("changes")}
             onOpenInEditor={openCheckoutInEditor}
             {...(project && actions.openProjectSettings ? {
               onAddAction: () => actions.openProjectSettings?.(project.id),

@@ -246,7 +246,7 @@ describe("composer Resume primary action, shared Stop/Resume latch, and unlocked
 
     await screen.findByText("Already queued", undefined, { timeout: 5_000 });
     const composer = document.querySelector(".composer")!;
-    expect(composer.firstElementChild).toHaveClass("composer-queue-slot");
+    expect(composer.querySelector(":scope > [data-composer-banner-dock] + .composer-queue-slot")).not.toBeNull();
 
     // Controls are unlocked while running (Decision 4.8).
     expect(screen.getByRole("button", { name: /Choose project access/u })).toBeEnabled();

@@ -33,6 +33,7 @@ export interface ChatDetailsCardProps {
   gitBusy: boolean;
   onOpenBranches: (() => void) | undefined;
   onOpenPullRequest: (() => void) | undefined;
+  onOpenChanges?: (() => void) | undefined;
 }
 
 export interface ChatDetailsProps extends ChatDetailsCardProps {

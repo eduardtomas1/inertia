@@ -36,10 +36,22 @@ test("keeps the Changes panel readable when the side tool area is narrow", async
   await resizeWindow(1040, 800);
   await ensureWorkspaceTools(page);
   await selectWorkspaceTool(page.locator(".workspace-panel"), "Changes");
-  const picker = page.getByRole("combobox", { name: "Repository and changed file" });
-  await expect(picker).toBeVisible();
-  await expect(picker.locator("option:checked")).toHaveText("M · sample.ts");
-  await expect(page.getByLabel("Git repositories and changed files")).toBeHidden();
+  const files = page.getByRole("navigation", { name: "Git repositories and changed files" });
+  await expect(files).toBeVisible();
+  await expect(page.locator(".changes-layout.is-accordion")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Repository and changed file" })).toHaveCount(0);
+  const sample = files.locator(".workspace-repository-file").filter({ hasText: "sample.ts" });
+  const sampleToggle = files.getByRole("button", { name: /^(?:Collapse|Expand) (?:.*\/)?sample\.ts$/u });
+  await expect(sample).not.toHaveAttribute("aria-expanded");
+  await expect(sampleToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByLabel(/Diff for|Unified diff/)).toBeVisible();
+  await sample.click();
+  await expect(sampleToggle).toHaveAttribute("aria-expanded", "true");
+  await sampleToggle.click();
+  await expect(sampleToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByLabel(/Diff for|Unified diff/)).toBeHidden();
+  await sample.click();
+  await expect(sampleToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByLabel(/Diff for|Unified diff/)).toBeVisible();
   await expect(gitMenuTrigger).toHaveCount(0);
 

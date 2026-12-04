@@ -14,6 +14,7 @@ import type { ConnectionStatus } from "../hooks/useInertiaConnection";
 import { projectNameFromPath } from "../lib/format";
 import { resultEvent, type CommandWithoutId, type ResultEvent } from "../lib/runtimeCommands";
 import { IconButton, LoadingMark } from "./ui";
+import { UtilityEmptyState } from "./UtilityEmptyState";
 import "./ScheduledTasksView.css";
 import { isListedConversation } from "@shared/conversation-listing";
 
@@ -298,7 +299,9 @@ export function ScheduledTasksView({
     const target = formReturnFocusRef.current;
     formReturnFocusRef.current = null;
     const active = document.activeElement;
-    if (target?.isConnected && (active === null || active === document.body)) target.focus();
+    if (active !== null && active !== document.body) return;
+    if (target?.isConnected) target.focus();
+    else if (target) newScheduleButtonRef.current?.focus();
   }, [formOpen]);
 
   useEffect(() => {
@@ -451,7 +454,7 @@ export function ScheduledTasksView({
       <div className="scheduled-tasks-container">
         <header className="scheduled-tasks-header">
           <div className="scheduled-tasks-heading">
-            <h1 id={headingId}>Scheduled tasks</h1>
+            <h1 className="visually-hidden" id={headingId}>Scheduled tasks</h1>
             <p className="scheduled-tasks-subtitle">
               {scopedProjectName && <span>{scopedProjectName}</span>}
               <span>{summaries.length === 0 ? "No schedules" : `${activeCount} active of ${summaries.length}`}</span>
@@ -635,11 +638,13 @@ export function ScheduledTasksView({
           </p>
         ) : summaries.length === 0 && !loadError ? (
           formOpen ? null : (
-            <div className="scheduled-state scheduled-empty">
-              <CalendarClock size={16} aria-hidden="true" />
-              <h2>No scheduled tasks yet</h2>
-              <p>Run a prompt on an interval, at a set time each day, or once.</p>
-            </div>
+            <UtilityEmptyState
+              icon={CalendarClock}
+              className="scheduled-empty"
+              title="No scheduled tasks yet"
+              detail="Run a prompt on an interval, at a set time each day, or once."
+              action={{ label: "Create a schedule", icon: Plus, disabled: offline || projects.length === 0, onClick: openCreateForm }}
+            />
           )
         ) : (
           <ul className="scheduled-task-list" aria-label="Scheduled tasks">

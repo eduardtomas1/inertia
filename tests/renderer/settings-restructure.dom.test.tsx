@@ -2,9 +2,11 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsView } from "../../src/renderer/src/components/SettingsView";
-import { defaultSettings, type ModelBackendProfileView } from "../../src/shared/contracts";
+import { COLOR_THEME_IDS, defaultSettings, type ModelBackendProfileView } from "../../src/shared/contracts";
 import { modelSelectionSchema, providerNativeModelSelection } from "../../src/shared/model-routing";
-import { RESTORE_DEFAULTS_SCOPE } from "../../src/shared/restore-defaults";
+import { RESTORE_DEFAULTS_DESCRIPTION } from "../../src/renderer/src/components/settings/RestoreDefaults";
+import { RESTORE_DEFAULTS_KEEPS, RESTORE_DEFAULTS_RESETS } from "../../src/shared/restore-defaults";
+import { setWorkingShelfEnabled, WORKING_SHELF_STORAGE_KEY } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import { modelRouteIdentityKey } from "../../src/renderer/src/utils/modelFavorites";
 import { conversation } from "./composer-fixtures";
 import { settingsProvider, settingsViewProps } from "./settings-view-fixtures";
@@ -96,12 +98,41 @@ afterEach(() => {
 });
 
 describe("Settings navigation landmark", () => {
-  it("lists the ten sections in a labelled navigation landmark", () => {
+  it("lists the ten sections in a labelled navigation landmark, grouped like T3", () => {
     render(<SettingsView {...settingsViewProps({ target: { section: "appearance" } })} />);
     const navigation = screen.getByRole("navigation", { name: "Settings sections" });
     expect(within(navigation).getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Appearance", "Chats", "Custom agents", "Notifications", "Keyboard", "Projects", "Agents", "Devices & integrations", "Data", "Help",
+      "Appearance", "Chats", "Notifications", "Keyboard", "Agents", "Custom agents", "Projects", "Devices & integrations", "Data", "Help",
     ]);
+    const groups = within(navigation).getAllByRole("group");
+    expect(groups.map((group) => [group.getAttribute("aria-labelledby") && document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent,
+      within(group).getAllByRole("button").map((button) => button.textContent)])).toEqual([
+      ["Agents", ["Agents", "Custom agents"]],
+      ["Code", ["Projects"]],
+      ["Connections", ["Devices & integrations"]],
+    ]);
+    expect(within(groups[0]!).getByRole("button", { name: "Agents" })).not.toHaveAttribute("aria-current");
+    const groupBlocks = navigation.querySelectorAll(":scope > .settings-navigation-group");
+    expect(groupBlocks).toHaveLength(5);
+    expect([...groupBlocks[0]!.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Appearance", "Chats", "Notifications", "Keyboard"]);
+    expect(groupBlocks[0]).not.toHaveAttribute("role");
+    expect([...groupBlocks[4]!.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Data", "Help"]);
+  });
+
+  it("names the section in a Settings breadcrumb bar instead of a content heading", async () => {
+    render(<SettingsView {...settingsViewProps({ target: { section: "keyboard" } })} />);
+    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
+    const breadcrumb = document.querySelector<HTMLElement>(".settings-breadcrumb-bar .settings-breadcrumb")!;
+    expect(breadcrumb).toHaveTextContent("Settings/Keyboard");
+    expect(breadcrumb.querySelector(".settings-breadcrumb-separator")).toHaveAttribute("aria-hidden", "true");
+    expect(within(breadcrumb).queryAllByRole("listitem")).toHaveLength(0);
+    const heading = within(breadcrumb).getByRole("heading", { level: 2, name: "Keyboard" });
+    expect(heading).toHaveAttribute("tabindex", "-1");
+    expect(document.querySelector(".settings-content .settings-page-title")).toBeNull();
+    expect(document.querySelector(".settings-breadcrumb-actions")).toBeNull();
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", { name: "Help" }));
+    await waitFor(() => expect(within(breadcrumb).getByRole("heading", { level: 2 })).toHaveTextContent("Help"));
+    expect(document.querySelector(".settings-content")).toHaveClass("is-diagnostics");
   });
 });
 
@@ -316,12 +347,102 @@ describe("Discord release post", () => {
   });
 });
 
+describe("Section reset in the breadcrumb bar", () => {
+  it("restores only the appearance settings after a confirmation and is unavailable at the defaults", async () => {
+    const onUpdate = vi.fn(async () => undefined);
+    const changed = { ...defaultSettings, theme: "light" as const, interfaceScale: "large" as const, compactSidebar: true, confirmDestructiveActions: true };
+    const view = render(<SettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: changed, onUpdate })} />);
+    const bar = document.querySelector<HTMLElement>(".settings-breadcrumb-bar")!;
+    const trigger = within(bar).getByRole("button", { name: "Restore appearance defaults" });
+    expect(trigger).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const confirm = screen.getByRole("group", { name: "Confirm restore appearance defaults" });
+    expect(within(confirm).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    fireEvent.keyDown(confirm, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Confirm restore appearance defaults" })).toBeNull();
+    expect(trigger).toHaveFocus();
+    expect(onUpdate).not.toHaveBeenCalled();
+    fireEvent.click(trigger);
+    fireEvent.click(within(screen.getByRole("group", { name: "Confirm restore appearance defaults" })).getByRole("button", { name: "Restore" }));
+    await act(async () => undefined);
+    expect(onUpdate).toHaveBeenCalledOnce();
+    const update = (onUpdate.mock.calls[0] as unknown as [Record<string, unknown>])[0];
+    expect(Object.keys(update).sort()).toEqual([
+      "colorTheme", "darkColorTheme", "darkCustomColor", "interfaceScale", "lightColorTheme", "lightCustomColor",
+      "mutedCustomColors", "responseDensity", "theme", "workingIndicator",
+    ]);
+    expect(update).toMatchObject({ lightColorTheme: defaultSettings.colorTheme, darkColorTheme: defaultSettings.colorTheme, lightCustomColor: null, darkCustomColor: null });
+    expect(update.theme).toBe(defaultSettings.theme);
+    expect(update.interfaceScale).toBe(defaultSettings.interfaceScale);
+    expect(update).not.toHaveProperty("compactSidebar");
+    expect(await within(bar).findByText("Defaults restored.")).toBeInTheDocument();
+    view.rerender(<SettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: { ...defaultSettings, compactSidebar: true }, onUpdate })} />);
+    const atDefaults = within(bar).getByRole("button", { name: "Restore appearance defaults" });
+    expect(atDefaults).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(atDefaults);
+    expect(screen.queryByRole("group", { name: "Confirm restore appearance defaults" })).toBeNull();
+    expect(onUpdate).toHaveBeenCalledOnce();
+  });
+
+  it("offers the reset while only a per-appearance colour theme or custom colour differs from the defaults", () => {
+    const onUpdate = vi.fn(async () => undefined);
+    const props = (settings: typeof defaultSettings) => settingsViewProps({ target: { section: "appearance" }, settings, onUpdate });
+    const view = render(<SettingsView {...props({ ...defaultSettings, lightColorTheme: defaultSettings.colorTheme, darkColorTheme: defaultSettings.colorTheme, lightCustomColor: null })} />);
+    const trigger = () => screen.getByRole("button", { name: "Restore appearance defaults" });
+    expect(trigger()).toHaveAttribute("aria-disabled", "true");
+    const other = COLOR_THEME_IDS.find((id) => id !== defaultSettings.colorTheme)!;
+    view.rerender(<SettingsView {...props({ ...defaultSettings, darkColorTheme: other })} />);
+    expect(trigger()).not.toHaveAttribute("aria-disabled");
+    view.rerender(<SettingsView {...props({ ...defaultSettings, lightCustomColor: "#336699" })} />);
+    expect(trigger()).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("closes the reset confirmation when focus leaves it", () => {
+    const onUpdate = vi.fn(async () => undefined);
+    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: { ...defaultSettings, theme: "light", confirmDestructiveActions: true }, onUpdate })} />);
+    const trigger = screen.getByRole("button", { name: "Restore appearance defaults" });
+    fireEvent.click(trigger);
+    const confirm = screen.getByRole("group", { name: "Confirm restore appearance defaults" });
+    const cancel = within(confirm).getByRole("button", { name: "Cancel" });
+    fireEvent.blur(cancel, { relatedTarget: within(confirm).getByRole("button", { name: "Restore" }) });
+    expect(screen.getByRole("group", { name: "Confirm restore appearance defaults" })).toBeInTheDocument();
+    const elsewhere = within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", { name: "Chats" });
+    fireEvent.blur(cancel, { relatedTarget: elsewhere });
+    expect(screen.queryByRole("group", { name: "Confirm restore appearance defaults" })).toBeNull();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it("restores at once when destructive actions need no confirmation, and other sections carry no reset", async () => {
+    const onUpdate = vi.fn(async () => undefined);
+    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: { ...defaultSettings, theme: "light", confirmDestructiveActions: false }, onUpdate })} />);
+    const trigger = screen.getByRole("button", { name: "Restore appearance defaults" });
+    expect(trigger).not.toHaveAttribute("aria-expanded");
+    fireEvent.click(trigger);
+    await act(async () => undefined);
+    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ theme: defaultSettings.theme }));
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", { name: "Chats" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Restore appearance defaults" })).toBeNull());
+    expect(document.querySelector(".settings-breadcrumb-actions")).toBeNull();
+  });
+});
+
 describe("Restore defaults", () => {
+  it("describes every restored group and every kept setting", () => {
+    for (const { label } of RESTORE_DEFAULTS_RESETS) {
+      if (label === "project grouping and the compact sidebar") continue;
+      expect(RESTORE_DEFAULTS_DESCRIPTION).toContain(label);
+    }
+    expect(RESTORE_DEFAULTS_DESCRIPTION).toContain("project grouping, the compact sidebar, the Working section");
+    for (const kept of RESTORE_DEFAULTS_KEEPS) expect(RESTORE_DEFAULTS_DESCRIPTION).toContain(kept);
+  });
+
   it("states what it resets and keeps, asks first and runs the restore command", async () => {
     const onRestoreDefaults = vi.fn(async () => undefined);
     const onUpdate = vi.fn(async () => undefined);
     render(<SettingsView {...settingsViewProps({ target: { section: "data" }, onRestoreDefaults, onUpdate })} />);
-    const restore = within(await screen.findByText(RESTORE_DEFAULTS_SCOPE).then(() => row("restore-defaults")));
+    const restore = within(await screen.findByText(RESTORE_DEFAULTS_DESCRIPTION).then(() => row("restore-defaults")));
     fireEvent.click(restore.getByRole("button", { name: "Restore defaults…" }));
     expect(onRestoreDefaults).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole("group", { name: "Confirm restore defaults" })).getByRole("button", { name: "Restore defaults" }));
@@ -329,5 +450,36 @@ describe("Restore defaults", () => {
     expect(onRestoreDefaults).toHaveBeenCalledOnce();
     expect(onUpdate).not.toHaveBeenCalled();
     expect(await restore.findByText("Defaults restored.")).toBeInTheDocument();
+  });
+
+  it("turns the Working section back on with the other defaults and names it in the scope", async () => {
+    setWorkingShelfEnabled(false);
+    expect(window.localStorage.getItem(WORKING_SHELF_STORAGE_KEY)).toBe("off");
+    let finish: () => void = () => undefined;
+    const onRestoreDefaults = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    render(<SettingsView {...settingsViewProps({ target: { section: "data" }, onRestoreDefaults })} />);
+    expect(await screen.findByText(RESTORE_DEFAULTS_DESCRIPTION)).toHaveTextContent("the compact sidebar, the Working section");
+    const restore = within(row("restore-defaults"));
+    fireEvent.click(restore.getByRole("button", { name: "Restore defaults…" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Confirm restore defaults" })).getByRole("button", { name: "Restore defaults" }));
+    await act(async () => undefined);
+    expect(onRestoreDefaults).toHaveBeenCalledOnce();
+    expect(window.localStorage.getItem(WORKING_SHELF_STORAGE_KEY)).toBe("off");
+    await act(async () => finish());
+    expect(window.localStorage.getItem(WORKING_SHELF_STORAGE_KEY)).toBe("on");
+    expect(await restore.findByText("Defaults restored.")).toBeInTheDocument();
+  });
+
+  it("keeps the Working section off when the restore command fails", async () => {
+    setWorkingShelfEnabled(false);
+    const onRestoreDefaults = vi.fn(async () => { throw new Error("offline"); });
+    render(<SettingsView {...settingsViewProps({ target: { section: "data" }, onRestoreDefaults })} />);
+    const restore = within(await screen.findByText(RESTORE_DEFAULTS_DESCRIPTION).then(() => row("restore-defaults")));
+    fireEvent.click(restore.getByRole("button", { name: "Restore defaults…" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Confirm restore defaults" })).getByRole("button", { name: "Restore defaults" }));
+    await act(async () => undefined);
+    expect(onRestoreDefaults).toHaveBeenCalledOnce();
+    expect(window.localStorage.getItem(WORKING_SHELF_STORAGE_KEY)).toBe("off");
+    setWorkingShelfEnabled(true);
   });
 });

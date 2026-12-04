@@ -14,6 +14,7 @@ const COLLAPSED: CSSProperties = { display: "none" };
 type ChangesSplitLayoutProps = {
   /** Split view: the file list collapses into a strip above the diff. */
   split: boolean;
+  accordion?: boolean;
   fileCount: number;
   selectedPath: string | null;
   /** The compact file picker shown above the list in unified view. */
@@ -34,6 +35,7 @@ type ChangesSplitLayoutProps = {
  */
 export function ChangesSplitLayout({
   split,
+  accordion = false,
   fileCount,
   selectedPath,
   picker,
@@ -60,7 +62,7 @@ export function ChangesSplitLayout({
 
   const parts = selectedPath ? pathParts(selectedPath) : null;
   return (
-    <div className={clsx("changes-layout", split && "is-split-view")}>
+    <div className={clsx("changes-layout", split && "is-split-view", accordion && "is-accordion")}>
       {split ? (
         <div className="changes-split-files" key="split-files">
           <button
@@ -76,7 +78,7 @@ export function ChangesSplitLayout({
           </button>
           {parts && <span className="changes-split-files-current" title={selectedPath ?? undefined}><strong>{parts.name}</strong>{parts.parent && <small>{parts.parent}</small>}</span>}
         </div>
-      ) : <div className="changes-layout-picker" key="picker" style={TRANSPARENT}>{picker}</div>}
+      ) : <div className="changes-layout-picker" key="picker" style={TRANSPARENT}>{accordion ? null : picker}</div>}
       <div className={split ? "changes-split-body" : undefined} key="body" style={split ? undefined : TRANSPARENT}>
         <div
           className={overlayOpen ? "changes-split-files-overlay" : undefined}

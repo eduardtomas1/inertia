@@ -70,7 +70,7 @@ describe("quota reset banner", () => {
     const action = /\.limit-reset-action\.secondary-button \{([^}]*)\}/u.exec(css)?.[1] ?? "";
     expect(action).toContain("min-height: calc(var(--control-height-small) - 4px);");
     expect(action).toContain("font-size: var(--text-sm);");
-    const styles = readFileSync(join(process.cwd(), "src/renderer/src/styles.css"), "utf8");
+    const styles = readFileSync(join(process.cwd(), "src/renderer/src/components/composer/ComposerBannerDock.css"), "utf8");
     expect(/\n\.pending-input-notice button(?:,\r?\n[^{]*)? \{([^}]*)\}/u.exec(styles)?.[1]).toContain("min-height: calc(var(--control-height-small) - 4px);");
   });
   it("drops a late response from a different chat", async () => {

@@ -14,6 +14,7 @@ import {
 } from "../../src/shared/model-routing";
 import type { ComposerAttachmentImportLease } from "../../src/renderer/src/utils/composerAttachments";
 import { notifyComposerStopRestore } from "../../src/renderer/src/utils/composerStopRestore";
+import { composerEditDraft, requestComposerEditRestore } from "../../src/renderer/src/utils/composerEditRestore";
 
 const provider: ProviderInfo = {
   id: "codex",
@@ -283,6 +284,73 @@ describe("composer prompt history", () => {
     await waitFor(() => expect(input.selectionStart).toBe(input.value.length));
     press(input, "ArrowDown");
     expect(input).toHaveValue("Unsent scratch");
+  });
+
+  it("puts an edited-from-here prompt in the composer and keeps the unsent draft one step newer", async () => {
+    render(<Composer {...props({ conversation: conversation("edit-from-here") })} />);
+    const input = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+    expect(composerEditDraft("edit-from-here")).toEqual({ text: false, extras: false });
+    fireEvent.change(input, { target: { value: "Unsent scratch" } });
+    expect(composerEditDraft("edit-from-here")).toEqual({ text: true, extras: false });
+
+    await expect(requestComposerEditRestore({
+      conversationId: "other-chat", messageId: "message-middle", text: "Middle prompt", attachments: [],
+    })).resolves.toEqual({ status: "unavailable" });
+    expect(input).toHaveValue("Unsent scratch");
+
+    let outcome: Awaited<ReturnType<typeof requestComposerEditRestore>> | undefined;
+    await act(async () => {
+      outcome = await requestComposerEditRestore({
+        conversationId: "edit-from-here", messageId: "message-middle", text: "Middle prompt", attachments: [],
+      });
+    });
+    expect(outcome).toEqual({ status: "restored", attachmentsRestored: 0, attachmentFailure: null });
+    expect(input).toHaveValue("Middle prompt");
+    await waitFor(() => expect(input).toHaveFocus());
+    await waitFor(() => expect(input.selectionStart).toBe("Middle prompt".length));
+
+    press(input, "ArrowDown");
+    expect(input).toHaveValue("Latest prompt");
+    input.setSelectionRange(input.value.length, input.value.length);
+    press(input, "ArrowDown");
+    expect(input).toHaveValue("Unsent scratch");
+  });
+
+  it("re-attaches an edited-from-here message's files through the stored-attachment path", async () => {
+    const original = window.inertia;
+    const stored = { id: "stored-diagram", name: "diagram.png", mimeType: "image/png" as const, size: 64 };
+    const reattach = vi.fn(async ({ attachmentId }: { conversationId: string; attachmentId: string }) => attachmentId === stored.id
+      ? { batchId: "batch-edit", attachments: [{ ...stored, id: "draft-diagram", path: "draft-diagram" }] }
+      : Promise.reject(new Error("This file is no longer stored. Attach the original file again.")));
+    window.inertia = {
+      ...original,
+      reattachAttachment: reattach,
+      commitAttachmentImport: vi.fn(async () => undefined),
+      cancelAttachmentImport: vi.fn(async () => undefined),
+    } as typeof window.inertia;
+    try {
+      render(<Composer {...props({ conversation: conversation("edit-attachments") })} />);
+      let outcome: Awaited<ReturnType<typeof requestComposerEditRestore>> | undefined;
+      await act(async () => {
+        outcome = await requestComposerEditRestore({
+          conversationId: "edit-attachments",
+          messageId: "message-latest",
+          text: "Latest prompt",
+          attachments: [stored, { ...stored, id: "stored-gone", name: "gone.png" }],
+        });
+      });
+      expect(reattach).toHaveBeenCalledWith({ conversationId: "edit-attachments", attachmentId: "stored-diagram" });
+      expect(outcome).toEqual({
+        status: "restored",
+        attachmentsRestored: 1,
+        attachmentFailure: "This file is no longer stored. Attach the original file again.",
+      });
+      expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Latest prompt");
+      expect(await screen.findByText("diagram.png")).toBeVisible();
+      expect(composerEditDraft("edit-attachments")).toEqual({ text: true, extras: true });
+    } finally {
+      window.inertia = original;
+    }
   });
 
   it("keeps edits to recalled prompts while browsing the same history", async () => {

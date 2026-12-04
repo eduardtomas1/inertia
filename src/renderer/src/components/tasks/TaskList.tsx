@@ -7,12 +7,13 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
 } from "react";
-import { ChevronRight, Ellipsis, Flag } from "lucide-react";
+import { ChevronRight, Ellipsis, Flag, ListTodo } from "lucide-react";
 import clsx from "clsx";
 import { MAX_TODO_TITLE_CHARS, type Todo } from "@shared/todos";
 
 import type { TodoDueLabel } from "../../utils/todoDates";
 import { IconButton } from "../ui";
+import { UtilityEmptyState } from "../UtilityEmptyState";
 import type { TaskStatus } from "./taskStatus";
 
 export type TaskMenuAnchor = { x: number; y: number };
@@ -242,6 +243,9 @@ interface TaskListProps extends Omit<TaskRowHandlers, "onRowFocus" | "onNavigate
   menuTodoId: string | null;
   doneMenuOpen: boolean;
   disabled: boolean;
+  loaded: boolean;
+  scopeName: string | null;
+  tasksElsewhere: number;
   addInputRef: RefObject<HTMLInputElement | null>;
   onCreate: (title: string, handOff: boolean) => Promise<boolean>;
   onToggleDoneList: () => void;
@@ -264,6 +268,9 @@ export function TaskList({
   menuTodoId,
   doneMenuOpen,
   disabled,
+  loaded,
+  scopeName,
+  tasksElsewhere,
   addInputRef,
   onCreate,
   onToggle,
@@ -395,6 +402,16 @@ export function TaskList({
           }}
         />
       </div>
+      {loaded && openRows.length === 0 && doneCount === 0 && (
+        <UtilityEmptyState
+          icon={ListTodo}
+          className="tasks-empty"
+          title={scopeName === null ? "No tasks yet" : tasksElsewhere > 0 ? `No tasks in ${scopeName}` : `No tasks in ${scopeName} yet`}
+          detail={scopeName !== null && tasksElsewhere > 0
+            ? `${tasksElsewhere} ${tasksElsewhere === 1 ? "task is" : "tasks are"} in other projects. Type above to add one to ${scopeName}, or show all projects to see them.`
+            : "Type above and press Enter to keep it here, or Tab to hand it to an agent."}
+        />
+      )}
       {doneCount > 0 && (
         <div className="tasks-done">
           <div className={clsx("tasks-done-heading", doneMenuOpen && "has-menu")}>

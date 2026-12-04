@@ -34,6 +34,7 @@ import {
 import { TerminalSession } from "./TerminalPanelSession";
 import { IconButton } from "./ui";
 import { TooltipButton } from "./TooltipButton";
+import "./terminal-dock.css";
 function ScopedTerminalPanel(props: TerminalPanelProps): React.JSX.Element {
   const subscribe = props.subscribe;
   const sendCommand = props.sendCommand;
@@ -411,7 +412,7 @@ function ScopedTerminalPanel(props: TerminalPanelProps): React.JSX.Element {
   const tabRow = usePanelTabRow({ keys: tabs.map((tab) => tab.id), activeKey: activeId });
 
   return (
-    <aside className="terminal-tabs-panel" aria-label="Terminal panel" hidden={!props.visible}>
+    <aside className="terminal-tabs-panel" aria-label="Terminal panel" hidden={!props.visible} data-terminal-layout={tabs.length === 1 && !split ? "single" : "tabs"}>
       <header className="terminal-tabbar">
         <div
           className="panel-tab-row terminal-tablist"

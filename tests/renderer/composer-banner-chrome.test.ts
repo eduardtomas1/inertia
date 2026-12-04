@@ -6,7 +6,8 @@ import { declarationsFor, parseCssRules, readRendererCss } from "./css-rules";
 
 const banner = readRendererCss("components/composer/LimitResetBanner.css");
 const base = readRendererCss("styles.css");
-const rules = parseCssRules([base, banner].join("\n"));
+const dock = readRendererCss("components/composer/ComposerBannerDock.css");
+const rules = parseCssRules([base, dock, banner].join("\n"));
 
 describe("composer banner chrome", () => {
   it("gives every banner action the same quiet secondary look", () => {
@@ -35,8 +36,12 @@ describe("composer banner chrome", () => {
     expect(declarationsFor(rules, ".provider-quota-notice strong").get("font-weight")).toBe("500");
   });
 
-  it("outlines the limit drawer with the composer's soft line", () => {
-    expect(declarationsFor(rules, ".limit-reset").get("border")).toBe("1px solid var(--line-soft)");
+  it("outlines the banner dock, and every banner in it, with the composer's soft line", () => {
+    const shell = declarationsFor(rules, ".composer-banner-dock");
+    expect(shell.get("border")).toBe("1px solid var(--line-soft)");
+    expect(shell.get("border-bottom")).toBe("0");
+    expect(shell.get("margin")).toBe("0 var(--composer-drawer-inset)");
+    expect(declarationsFor(rules, ".limit-reset").has("border")).toBe(false);
   });
 
   it("keeps quota notices in the shared toast stack without a fixed fallback or dead palette selectors", () => {

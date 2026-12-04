@@ -1,22 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import clsx from "clsx";
 import {
   CloudDownload,
   CloudUpload,
-  ExternalLink,
-  FileCode2,
   FolderGit2,
   GitBranch,
   GitCommitHorizontal,
   Info,
-  Minus,
-  Plus,
   RefreshCw,
   TriangleAlert,
 } from "lucide-react";
 
 import type {
-  ChangedFile,
   DiffReviewNote,
   DiffReviewState,
   WorkspaceGitDiffSnapshot,
@@ -25,7 +19,6 @@ import type {
   ServerEvent,
 } from "@shared/contracts";
 import { GIT_INDEX_REFRESH_WARNING } from "@shared/git-staging";
-import { sourceLanguageForFile } from "@shared/source-language";
 import { useParsedUnifiedDiff } from "../hooks/useParsedUnifiedDiff";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import { headerGitActions } from "../utils/headerGitActions";
@@ -43,16 +36,14 @@ import {
   type WorkspaceGitFileIdentity,
 } from "../utils/workspaceGit";
 import {
-  changedFilePathParts,
   changedFileStatusCode,
-  changedFileStatusTitle,
   ChangesPanel,
+  type ChangesAccordion,
   type ChangesPanelProps,
   type DiffSelection,
 } from "./ChangesPanel";
+import { WorkspaceRepositoryFileList } from "./WorkspaceRepositoryFileList";
 import { HintButton } from "./HintButton";
-import { TooltipButton } from "./TooltipButton";
-import { projectPathContextMenu } from "../utils/contextMenu";
 import { CommitDialog } from "./CommitDialog";
 import {
   confidenceTitle,
@@ -113,15 +104,6 @@ export interface WorkspaceChangesPanelProps extends ForwardedChangesProps {
 
 /** Matches the runtime's per-request path bound for `git.stage` / `git.unstage`. */
 const STAGING_BATCH_SIZE = 200;
-
-/** Unmerged paths are resolved in the terminal, never staged from this list. */
-function stageableFile(file: ChangedFile): boolean {
-  return file.unstaged && file.status !== "unmerged";
-}
-
-function unstageableFile(file: ChangedFile): boolean {
-  return file.staged && file.status !== "unmerged";
-}
 
 function repositoryStatus(repository: WorkspaceGitRepositorySnapshot): string {
   if (repository.state === "error") return "Unavailable";
@@ -704,6 +686,7 @@ export function WorkspaceChangesPanel({
       activeRepository.repositoryPath,
     );
     const nested = activeRepository.repositoryPath !== ".";
+    const single = snapshot.repositories.length === 1;
     const canRunRepositoryActions = activeRepository.state === "ready"
       && projectId
       && run;
@@ -715,9 +698,9 @@ export function WorkspaceChangesPanel({
       ({ id }) => id === "pull-request",
     );
     return (
-      <div className="workspace-repository-scope" aria-label="Git repository scope">
+      <div className="workspace-repository-scope" aria-label="Git repository scope" data-single-repository={single || undefined}>
         <span className="workspace-repository-scope-leading">
-          <FolderGit2 size={14} aria-hidden="true" />
+          {!single && <FolderGit2 size={14} aria-hidden="true" />}
           {snapshot.repositories.length > 1 ? (
             <select
               aria-label="Repository scope"
@@ -743,7 +726,7 @@ export function WorkspaceChangesPanel({
               ))}
             </select>
           ) : (
-            <strong title={label}>{label}</strong>
+            <strong className={single ? "visually-hidden" : undefined} title={label}>{label}</strong>
           )}
         </span>
         <span className="workspace-repository-scope-meta">
@@ -752,10 +735,12 @@ export function WorkspaceChangesPanel({
               <GitBranch size={14} aria-hidden="true" /><TooltipText tooltip={activeRepository.branch}>{activeRepository.branch}</TooltipText>
             </span>
           )}
-          <span className="workspace-repository-scope-status">
-            {repositoryStatus(activeRepository)}
-          </span>
-          {!activeRepository.clean && activeRepository.state === "ready" && (
+          {!single && (
+            <span className="workspace-repository-scope-status">
+              {repositoryStatus(activeRepository)}
+            </span>
+          )}
+          {!single && !activeRepository.clean && activeRepository.state === "ready" && (
             <span
               className="workspace-repository-scope-stats"
               aria-label={`${activeRepository.insertions} insertions and ${activeRepository.deletions} deletions`}
@@ -882,141 +867,28 @@ export function WorkspaceChangesPanel({
     snapshot,
   ]);
 
-  const navigator = useMemo(() => {
-    if (
-      !snapshot
-      || !activeRepository
-      || activeRepository.state === "error"
-      || activeRepository.files.length === 0
-    ) {
-      return undefined;
-    }
-    const label = workspaceGitRepositoryLabel(
-      projectName,
-      activeRepository.repositoryPath,
-    );
-    const stagedFiles = activeRepository.files.filter(
-      (file) => file.staged && !file.unstaged,
-    );
-    const workingFiles = activeRepository.files.filter(
-      (file) => !file.staged || file.unstaged,
-    );
-    const groups = stagedFiles.length > 0 || stagingAvailable
-      ? [
-          { label: "Staged", files: stagedFiles, index: "staged" as const },
-          { label: "Changes", files: workingFiles, index: "working" as const },
-        ]
-      : [{ label: null, files: workingFiles, index: "working" as const }];
-    const allStageable = activeRepository.files.filter(stageableFile).map(({ path }) => path);
-    const allUnstageable = activeRepository.files.filter(unstageableFile).map(({ path }) => path);
+  const navigatorRepository = snapshot && activeRepository?.state !== "error" && (activeRepository?.files.length ?? 0) > 0
+    ? activeRepository
+    : null;
+  const navigator = useCallback((accordion: ChangesAccordion | null) => {
+    if (!navigatorRepository) return null;
     return (
-      <nav className="changes-file-list workspace-repository-list" aria-label="Git repositories and changed files">
-        <ul className="workspace-repository-files workspace-repository-flat-files" role="list">
-          {groups.flatMap((group) => [
-            ...(group.label && group.files.length > 0
-              ? [<li className="workspace-change-section-heading" key={`heading:${group.label}`}>
-                  <span className="workspace-change-section-title">{group.label}<span>{group.files.length}</span></span>
-                  {stagingAvailable && (group.index === "staged"
-                    ? allUnstageable.length > 0 && (
-                        <button
-                          type="button"
-                          className="text-button workspace-change-section-action"
-                          aria-label={`Unstage all ${allUnstageable.length} staged ${allUnstageable.length === 1 ? "file" : "files"} in ${label}`}
-                          disabled={stagingDisabled}
-                          onClick={() => changeIndex("git.unstage", allUnstageable)}
-                        >Unstage all</button>
-                      )
-                    : allStageable.length > 0 && (
-                        <button
-                          type="button"
-                          className="text-button workspace-change-section-action"
-                          aria-label={`Stage all ${allStageable.length} changed ${allStageable.length === 1 ? "file" : "files"} in ${label}`}
-                          disabled={stagingDisabled}
-                          onClick={() => changeIndex("git.stage", allStageable)}
-                        >Stage all</button>
-                      ))}
-                </li>]
-              : []),
-            ...group.files.map((file) => {
-              const language = sourceLanguageForFile(file.path);
-              const identity = {
-                repositoryPath: activeRepository.repositoryPath,
-                filePath: file.path,
-              };
-              const openPath = workspaceGitOpenFilePath(activeRepository, file.path);
-              const isSelected = effectiveSelection
-                ? workspaceGitIdentity(effectiveSelection) === workspaceGitIdentity(identity)
-                : false;
-              const { name, parent } = changedFilePathParts(file.path);
-              const canStageFile = stagingAvailable && !stagingDisabled && stageableFile(file);
-              const canUnstageFile = stagingAvailable && !stagingDisabled && unstageableFile(file);
-              // A partially staged file is listed under Changes and offers both.
-              const rowIndexActions = !stagingAvailable
-                ? []
-                : [
-                    ...(group.index === "working" && stageableFile(file) ? ["git.stage" as const] : []),
-                    ...(unstageableFile(file) ? ["git.unstage" as const] : []),
-                  ];
-              const menu = openPath !== null && projectId && projectRoot
-                ? projectPathContextMenu<HTMLButtonElement>("diff-file", {
-                    projectId,
-                    conversationId,
-                    projectRoot,
-                    relativePath: openPath,
-                    open: () => onOpenWorkspaceFile(openPath),
-                    ...(canStageFile ? { stage: () => changeIndex("git.stage", [file.path]) } : {}),
-                    ...(canUnstageFile ? { unstage: () => changeIndex("git.unstage", [file.path]) } : {}),
-                  })
-                : undefined;
-              return (
-                <li key={file.path}>
-                  <button
-                    type="button"
-                    className={clsx("workspace-repository-file", isSelected && "is-selected")}
-                    data-language-family={language.family}
-                    aria-current={isSelected ? "true" : undefined}
-                    onClick={() => setSelected(identity)}
-                    onContextMenu={menu?.onContextMenu}
-                    onKeyDown={menu?.onKeyDown}
-                  >
-                    <span className="change-file-leading"><FileCode2 className="file-language-icon" size={14} /><TooltipText className="change-file-status" aria-hidden="true" tooltip={changedFileStatusTitle(file)}>{changedFileStatusCode(file)}</TooltipText><span className="visually-hidden">{changedFileStatusTitle(file)}</span></span>
-                    <span className="workspace-repository-file-copy"><strong title={file.path}>{name}</strong>{parent && <small>{parent}</small>}</span>
-                    <span className="workspace-repository-file-stats"><span><b>+{file.insertions}</b><i>−{file.deletions}</i></span></span>
-                  </button>
-                  <span className="workspace-repository-row-actions">
-                  {rowIndexActions.map((rowIndexAction) => (
-                    <TooltipButton
-                      key={rowIndexAction}
-                      className="icon-button workspace-repository-index-action"
-                      aria-label={`${rowIndexAction === "git.stage" ? "Stage" : "Unstage"} ${file.path} in ${label}`}
-                      tooltip={rowIndexAction === "git.stage"
-                        ? file.staged ? `Stage the rest of ${file.path}` : `Stage ${file.path}`
-                        : file.unstaged ? `Unstage the staged part of ${file.path}` : `Unstage ${file.path}`}
-                      disabled={stagingDisabled}
-                      onClick={() => changeIndex(rowIndexAction, [file.path])}
-                    >
-                      {rowIndexAction === "git.stage" ? <Plus size={14} /> : <Minus size={14} />}
-                    </TooltipButton>
-                  ))}
-                  <TooltipButton
-                    className="icon-button"
-                    aria-label={`Open ${file.path} from ${label}`}
-                    tooltip={openPath === null ? "This file is outside the project folder." : `Open ${file.path} from ${label}`}
-                    disabled={openPath === null}
-                    onClick={() => { if (openPath !== null) onOpenWorkspaceFile(openPath); }}
-                  >
-                    <ExternalLink size={14} />
-                  </TooltipButton>
-                  </span>
-                </li>
-              );
-            }),
-          ])}
-        </ul>
-        {activeRepository.truncated && <p className="workspace-repository-warning">Status is truncated; some changed files are not shown.</p>}
-      </nav>
+      <WorkspaceRepositoryFileList
+        repository={navigatorRepository}
+        projectName={projectName}
+        selection={effectiveSelection}
+        stagingAvailable={stagingAvailable}
+        stagingDisabled={stagingDisabled}
+        projectId={projectId}
+        projectRoot={projectRoot}
+        conversationId={conversationId}
+        accordion={accordion}
+        onSelect={setSelected}
+        onChangeIndex={changeIndex}
+        onOpenWorkspaceFile={onOpenWorkspaceFile}
+      />
     );
-  }, [activeRepository, changeIndex, conversationId, effectiveSelection, onOpenWorkspaceFile, projectId, projectName, projectRoot, snapshot, stagingAvailable, stagingDisabled]);
+  }, [changeIndex, conversationId, effectiveSelection, navigatorRepository, onOpenWorkspaceFile, projectId, projectName, projectRoot, stagingAvailable, stagingDisabled]);
 
   const compactNavigator = useMemo(() => {
     if (!snapshot || snapshot.files === 0 || !effectiveSelection) return undefined;
@@ -1122,7 +994,7 @@ export function WorkspaceChangesPanel({
           ? lastReversal
           : null
       }
-      fileNavigator={navigator}
+      fileNavigator={navigatorRepository ? navigator : undefined}
       compactFileNavigator={compactNavigator}
       scopeNavigator={scopeNavigator}
       notice={notice}

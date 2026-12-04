@@ -7,6 +7,7 @@ import {
 import {
   ChevronDown,
   Files,
+  Info,
 } from "lucide-react";
 import type {
   AgentTurn,
@@ -32,6 +33,8 @@ import { checkMorphIcon, copyMorphIcon } from "../motion/lucideMorphData";
 import { TooltipButton } from "../TooltipButton";
 import { TooltipText } from "../TooltipText";
 import { LibrarySaveButton } from "../library/LibrarySaveButton";
+import { HistoryActionTooltips } from "./HistoryActionTooltips";
+import "./TurnFooter.css";
 
 export function CopyAnswerButton({
   content,
@@ -246,27 +249,31 @@ export function TurnMetadata({
       data-run-details-expanded={detailsExpanded || undefined}
     >
       <div className="turn-meta-primary">
-        <ForkTurnAction turnId={agentTurn.id} turnIndex={turn.index} />
         {terminalAnswer && (
           <CopyAnswerButton content={terminalAnswer.content} answerId={terminalAnswer.id} ariaLabel="Copy final answer" />
         )}
+        <HistoryActionTooltips>
+          <ForkTurnAction turnId={agentTurn.id} turnIndex={turn.index} />
+        </HistoryActionTooltips>
         {terminalAnswer && <LibrarySaveButton answer={terminalAnswer} turnId={turn.id} />}
+        <TooltipButton
+          className="turn-run-details-toggle"
+          id={detailsLabelId}
+          tooltip="Run details"
+          describeTooltip={false}
+          aria-expanded={detailsExpanded}
+          aria-controls={detailsId}
+          onClick={toggleDetails}
+        >
+          <Info size={14} aria-hidden="true" />
+          <span className="visually-hidden">Run details</span>
+        </TooltipButton>
+        <span className="turn-meta-spacer" aria-hidden="true" />
         {showTimestamp && (
           <TooltipText tooltip={formatFullDateTime(time)}><time dateTime={time}>{formatMessageTime(time)}</time></TooltipText>
         )}
         {!durationShownAbove && !completed && <span data-turn-status={agentTurn.status}>{presentation.statusLabel}</span>}
         {!durationShownAbove && <span className="turn-duration" data-turn-status={completed ? agentTurn.status : undefined}>{presentation.durationLabel}</span>}
-        <button
-          type="button"
-          className="turn-run-details-toggle"
-          id={detailsLabelId}
-          aria-expanded={detailsExpanded}
-          aria-controls={detailsId}
-          onClick={toggleDetails}
-        >
-          <span>Run details</span>
-          <ChevronDown size={14} aria-hidden="true" />
-        </button>
       </div>
       <div
         className="turn-run-details"

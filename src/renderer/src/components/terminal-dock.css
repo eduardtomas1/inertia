@@ -1,0 +1,105 @@
+.terminal-dock .terminal-tabs-panel {
+  position: relative;
+  background: var(--terminal-bg);
+}
+
+.terminal-dock .terminal-tabs-panel > .terminal-tabbar {
+  min-height: 28px;
+  border-bottom-color: var(--line-soft);
+  background: var(--terminal-bg);
+}
+
+.terminal-dock .terminal-tablist > .panel-tab {
+  height: 24px;
+}
+
+.terminal-dock .terminal-tab-actions {
+  gap: 2px;
+}
+
+.terminal-dock .terminal-tab-actions .icon-button {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-xs);
+}
+
+.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status)) > .terminal-tabbar {
+  position: absolute;
+  z-index: 3;
+  top: 6px;
+  right: 8px;
+  min-height: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--terminal-bg) 86%, transparent);
+  opacity: 0.85;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status)) > .terminal-tabbar:is(:hover, :focus-within) {
+  opacity: 1;
+}
+
+.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status)) > .terminal-tabbar > .terminal-tablist {
+  flex: 0 0 auto;
+  order: 1;
+  padding: 0;
+  overflow: visible;
+}
+
+.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status)) .terminal-tablist > .panel-tab {
+  min-width: 0;
+  background: transparent;
+}
+
+.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status)) .terminal-tablist > .panel-tab > [role="tab"]:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status)) .terminal-tablist > .panel-tab > .panel-tab-close {
+  position: static;
+  width: 24px;
+  height: 24px;
+  margin-top: 0;
+  opacity: 1;
+}
+
+.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status)) > .terminal-tabbar {
+  gap: 2px;
+}
+
+.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status)) .terminal-tab-actions {
+  padding: 0;
+}
+
+.terminal-dock .terminal-tabs-panel[data-terminal-layout="single"]:not(:has(.terminal-resume-status)) .terminal-mount {
+  padding-top: 8px;
+}
+
+@media (hover: none) {
+  .terminal-dock .terminal-tabs-panel[data-terminal-layout="single"] > .terminal-tabbar {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .terminal-dock .terminal-tabs-panel[data-terminal-layout="single"] > .terminal-tabbar {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal-dock .terminal-tabs-panel > .terminal-tabbar {
+    transition: none;
+  }
+}

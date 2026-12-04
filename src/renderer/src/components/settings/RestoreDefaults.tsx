@@ -1,9 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 
-import { RESTORE_DEFAULTS_SCOPE } from "@shared/restore-defaults";
+import { setWorkingShelfEnabled } from "../sidebar/sidebarPreferences";
 import { SettingActionRow } from "./SettingsLayout";
 import { useSettingAction } from "./useSettingAction";
+
+export const RESTORE_DEFAULTS_DESCRIPTION = "Resets appearance, chat and notification preferences, project grouping, "
+  + "the compact sidebar, the Working section, keyboard shortcuts, the new-chat defaults, including a custom backend "
+  + "chosen for new chats, provider display names, the Codex executable, the Discord repository URL and attachment "
+  + "storage limits. Keeps imported sounds, projects and their overrides, custom backend profiles, window snapshots "
+  + "and their shortcut, the desktop mascot, Private Connect and the Discord webhook.";
 
 export function RestoreDefaults({
   confirmDestructiveActions,
@@ -28,7 +34,10 @@ export function RestoreDefaults({
   const restore = (): void => {
     if (action.busy) return;
     close();
-    void action.run(onRestoreDefaults, { exclusive: true, success: "Defaults restored." });
+    void action.run(async () => {
+      await onRestoreDefaults();
+      setWorkingShelfEnabled(true);
+    }, { exclusive: true, success: "Defaults restored." });
   };
   return (
     <>
@@ -36,7 +45,7 @@ export function RestoreDefaults({
         id="restore-defaults"
         className="runtime-log-setting"
         title="Restore defaults"
-        description={RESTORE_DEFAULTS_SCOPE}
+        description={RESTORE_DEFAULTS_DESCRIPTION}
         notice={action.notice}
         actions={(
           <button

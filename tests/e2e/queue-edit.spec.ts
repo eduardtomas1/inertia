@@ -147,7 +147,8 @@ test("queued messages sit in-flow above the composer and support in-place editin
     await expect(queueList).toBeVisible();
     await expect(queueList).toContainText("Original queued step");
 
-    // Verify in-flow geometry: queue slot sits strictly above the composer with zero overlap.
+    await queueList.scrollIntoViewIfNeeded();
+    await expect(page.locator(".timeline-queue-slot").getByRole("list", { name: "Queued messages" })).toBeVisible();
     const [queueBox, composerBox] = await Promise.all([
       queueList.boundingBox(),
       composer.boundingBox(),

@@ -22,7 +22,7 @@ export interface SidebarThreadView {
 }
 
 export type SidebarWorkSectionId = "recent" | "yesterday" | "earlier" | "done" | "snoozed"
-  | "no-project" | "no-project-done" | "no-project-snoozed";
+  | "no-project" | "no-project-done" | "no-project-snoozed" | "working";
 
 export interface SidebarWorkSection {
   id: SidebarWorkSectionId;
@@ -145,6 +145,14 @@ const statusPriority: Record<SidebarThreadStatus, number> = {
   idle: 5,
 };
 
+export function isWorkingLikeStatus(status: SidebarThreadStatus): boolean {
+  return statusPriority[status] === statusPriority.working;
+}
+
+export function belongsInWorkingShelf({ hidden, needsAttention, status }: SidebarThreadView): boolean {
+  return !hidden && !needsAttention && isWorkingLikeStatus(status);
+}
+
 export function sortActivityThreads(
   conversations: readonly SidebarConversation[],
   activeConversationId: string | null,
@@ -197,7 +205,14 @@ export function groupWorkThreads(
   threads: readonly SidebarThreadView[],
   now = Date.now(),
   scratchProjectIds: ReadonlySet<string> = new Set(),
+  options: { workingShelf?: boolean } = {},
 ): SidebarWorkSection[] {
+  if (options.workingShelf) {
+    return [
+      ...groupWorkThreads(threads.filter((thread) => !belongsInWorkingShelf(thread)), now, scratchProjectIds),
+      { id: "working", label: "Working", threads: threads.filter(belongsInWorkingShelf) },
+    ];
+  }
   if (scratchProjectIds.size > 0) {
     const scratch = groupWorkThreads(threads.filter(({ conversation }) => (
       scratchProjectIds.has(conversation.projectId)
@@ -227,7 +242,7 @@ export function groupWorkThreads(
     conversation.snoozedUntil
     && Date.parse(conversation.snoozedUntil) > now
     && !needsAttention
-    && status !== "working"
+    && !isWorkingLikeStatus(status)
   );
   const currentDay = localCalendarDayStart(now);
   const recent: SidebarThreadView[] = [];
@@ -239,7 +254,7 @@ export function groupWorkThreads(
     if (isOrdinarilySnoozed(thread)) snoozed.push(thread);
     else if (thread.hidden) continue;
     else if (thread.settled) done.push(thread);
-    else if (thread.needsAttention || thread.status === "working") recent.push(thread);
+    else if (thread.needsAttention || isWorkingLikeStatus(thread.status)) recent.push(thread);
     else {
       const offset = Math.round(
         (currentDay - localCalendarDayStart(thread.conversation.updatedAt)) / 86_400_000,
@@ -267,7 +282,7 @@ export function groupWorkThreads(
     },
     {
       id: "done",
-      label: "Done",
+      label: "Settled",
       threads: done,
     },
     {

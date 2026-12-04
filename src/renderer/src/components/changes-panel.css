@@ -1,0 +1,180 @@
+.changes-layout.is-accordion {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  padding: 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.changes-layout.is-accordion :is(.changes-file-list, .workspace-repository-files) {
+  display: contents;
+}
+
+.changes-layout.is-accordion :is(.workspace-repository-files > li, .change-file-row, .workspace-repository-warning) {
+  flex: 0 0 auto;
+}
+
+.changes-layout.is-accordion :is(.workspace-repository-files > li:not(.workspace-change-section-heading), .change-file-row) {
+  margin: 0 4px;
+}
+
+.changes-layout.is-accordion [data-accordion-after] {
+  order: 2;
+}
+
+.changes-layout.is-accordion .changes-diff {
+  display: block;
+  min-height: 0;
+  flex: 0 0 auto;
+  order: 1;
+  margin: 2px 0 6px;
+  overflow: visible;
+  border-block: 1px solid var(--line-soft);
+}
+
+.changes-layout.is-accordion .changes-diff .diff-code {
+  overflow-x: auto;
+  overflow-y: visible;
+}
+
+.changes-layout .changes-diff[hidden] {
+  display: none;
+}
+
+.change-file-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border-radius: var(--radius-xs);
+}
+
+.change-file-row > .change-file-button {
+  flex: 1 1 auto;
+}
+
+.changes-layout.is-accordion .change-file-row:hover {
+  background: var(--fill);
+}
+
+.changes-layout.is-accordion .change-file-row:has(.change-file-button.is-selected) {
+  background: var(--fill-strong);
+}
+
+.changes-layout.is-accordion .change-file-row > .change-file-button {
+  background: transparent;
+}
+
+.changes-accordion-toggle {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  place-items: center;
+  margin-left: 2px;
+  padding: 0;
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.changes-accordion-toggle:hover {
+  color: var(--text);
+  background: var(--fill-strong);
+}
+
+.changes-accordion-toggle:focus-visible {
+  outline-offset: -2px;
+}
+
+.workspace-repository-files .workspace-repository-file,
+.changes-file-list .change-file-button {
+  min-height: 32px;
+  padding-block: 4px;
+}
+
+.workspace-repository-files .workspace-repository-file-copy,
+.changes-file-list .change-file-button .change-file-copy {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.workspace-repository-files .workspace-repository-file-copy > small,
+.changes-file-list .change-file-button .change-file-path {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.workspace-repository-files .workspace-repository-file-copy > strong,
+.changes-file-list .change-file-button .change-file-name {
+  flex: 0 1 auto;
+}
+
+.workspace-repository-files .workspace-repository-file-stats > span,
+.changes-file-list .change-file-button .change-file-stats {
+  flex-direction: row;
+  gap: 4px;
+}
+
+.workspace-repository-scope[data-single-repository] {
+  min-height: 36px;
+  padding-block: 2px;
+  border-bottom-color: var(--line-soft);
+}
+
+.diff-review-icon-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.diff-review-icon-actions > .icon-button {
+  width: var(--control-height-small);
+  min-height: 0;
+  height: var(--control-height-small);
+  justify-content: center;
+  padding: 0;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+.diff-review-icon-actions > .icon-button.is-reviewed {
+  color: var(--status-completed);
+  opacity: 1;
+}
+
+:is(.diff-file-review-heading, .diff-hunk-header):is(:hover, :focus-within) .diff-review-icon-actions > .icon-button,
+.diff-review-icon-actions > .icon-button:focus-visible {
+  opacity: 1;
+}
+
+.diff-review-icon-actions > .icon-button:hover:not([aria-disabled="true"]) {
+  color: var(--text);
+  background: var(--fill);
+}
+
+@media (hover: none) {
+  .diff-review-icon-actions > .icon-button {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .diff-review-icon-actions > .icon-button {
+    opacity: 1;
+  }
+
+  .diff-code .diff-line:is(.is-addition, .is-deletion) > .diff-line-number:first-child {
+    border-left: 3px solid CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diff-review-icon-actions > .icon-button {
+    transition: none;
+  }
+}

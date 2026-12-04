@@ -127,8 +127,13 @@ test("projects exact live run states in the real Electron shell", async ({
     });
     await closeWorkspaceTools(app.page);
     await expect(workspacePanel).toBeHidden();
+    const workingShelf = sidebar.locator(".sidebar-working-shelf");
+    const shelfToggle = workingShelf.getByRole("button", { name: `Working ${states.length}`, exact: true });
+    await expect(shelfToggle).toHaveAttribute("aria-expanded", "false");
+    await shelfToggle.click();
+    await expect(shelfToggle).toHaveAttribute("aria-expanded", "true");
     for (const state of states) {
-      const row = sidebar.locator(".activity-thread").filter({ hasText: state.title });
+      const row = workingShelf.locator(".activity-thread").filter({ hasText: state.title });
       await expect(row.locator('[data-work-status="working"]')).toBeVisible();
     }
     const cancellingTurn = app.page.locator(`[data-turn-id="${turns.get("cancelling")}"]`);
@@ -137,9 +142,9 @@ test("projects exact live run states in the real Electron shell", async ({
     await expect(cancellingTurn.locator(".turn-working-status"))
       .toContainText("Codex App Server · OpenAI stopping");
     await expect(cancellingTurn.locator(".turn-stop-action"))
-      .toBeEnabled();
-    await expect(cancellingTurn.locator(".turn-stop-action"))
-      .toHaveText("Stopping");
+      .toHaveCount(0);
+    await expect(cancellingTurn.locator(".turn-working-state"))
+      .toHaveAttribute("data-working-header", "lifecycle");
     const stoppingScreenshot = testInfo.outputPath(
       "authoritative-run-state-stopping-wide-dark.png",
     );

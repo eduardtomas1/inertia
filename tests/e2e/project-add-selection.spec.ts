@@ -37,7 +37,7 @@ test("selects a newly added project as the sidebar scope and active workspace", 
     const filter = sidebar.getByRole("button", { name: "Filter work by project" });
     await filter.click();
     await page.getByRole("dialog", { name: "Choose project filter" }).getByRole("option", { name: "Inertia", exact: true }).click();
-    await expect(filter).toHaveText("Inertia");
+    await expect(filter).toHaveAccessibleDescription("Showing Inertia");
     await expect(page.getByText(/Checking/u)).toHaveCount(0);
     const beforeScreenshot = testInfo.outputPath("before-add-project.png");
     await page.screenshot({ path: beforeScreenshot });
@@ -57,8 +57,8 @@ test("selects a newly added project as the sidebar scope and active workspace", 
     const afterScreenshot = testInfo.outputPath("after-add-project.png");
     await page.screenshot({ path: afterScreenshot });
     await testInfo.attach("after-add-project", { path: afterScreenshot, contentType: "image/png" });
-    await expect(filter).toHaveText("Launchpad");
-    await expect(sidebar.getByRole("list", { name: "Work" }).getByRole("button", { name: /Inertia/u })).toHaveCount(0);
+    await expect(filter).toHaveAccessibleDescription("Showing Launchpad");
+    await expect(sidebar.getByRole("list", { name: "Work", exact: true }).getByRole("button", { name: /Inertia/u })).toHaveCount(0);
     await startNewChatInScopedProject(page, sidebar, "Launchpad");
     await expect.poll(() => activeChatProject(app.testDirectory)).toBe("Launchpad");
 
@@ -75,7 +75,7 @@ test("selects a newly added project as the sidebar scope and active workspace", 
     await openLocalProjectFromDialog(page);
     await expect(page.getByRole("heading", { name: "What should we build in Orbit?" })).toBeVisible();
     await toggleNavigation.click();
-    await expect(filter).toHaveText("Orbit");
+    await expect(filter).toHaveAccessibleDescription("Showing Orbit");
     await startNewChatInScopedProject(page, sidebar, "Orbit");
     await expect.poll(() => activeChatProject(app.testDirectory)).toBe("Orbit");
     expect(app.rendererErrors).toEqual([]);
@@ -91,7 +91,7 @@ test("keeps the chosen project scope after a cancelled or failed import", async 
     const filter = sidebar.getByRole("button", { name: "Filter work by project" });
     await filter.click();
     await page.getByRole("dialog", { name: "Choose project filter" }).getByRole("option", { name: "Companion", exact: true }).click();
-    await expect(filter).toHaveText("Companion");
+    await expect(filter).toHaveAccessibleDescription("Showing Companion");
 
     await app.electronApp.evaluate(({ dialog }) => {
       Reflect.set(dialog, "showOpenDialog", async () => ({ canceled: true, filePaths: [], bookmarks: [] }));
@@ -103,7 +103,7 @@ test("keeps the chosen project scope after a cancelled or failed import", async 
     await expect(dialog.getByRole("button", { name: "Open project", exact: true })).toBeDisabled();
     await dialog.getByRole("button", { name: "Close add project" }).click();
     await expect(page.locator(".add-project-dialog")).toHaveCount(0);
-    await expect(filter).toHaveText("Companion");
+    await expect(filter).toHaveAccessibleDescription("Showing Companion");
 
     await sidebar.getByRole("button", { name: "Add project", exact: true }).click();
     await dialog.getByRole("button", { name: /Local folder/u }).click();
@@ -112,7 +112,7 @@ test("keeps the chosen project scope after a cancelled or failed import", async 
     await expect(dialog.getByRole("alert")).toContainText("Project path must be an existing directory.");
     await dialog.getByRole("button", { name: "Close add project" }).click();
     await expect(page.locator(".add-project-dialog")).toHaveCount(0);
-    await expect(filter).toHaveText("Companion");
+    await expect(filter).toHaveAccessibleDescription("Showing Companion");
     await startNewChatInScopedProject(page, sidebar, "Companion");
     await expect.poll(() => activeChatProject(app.testDirectory)).toBe("Companion");
     expect(app.rendererErrors).toEqual([]);

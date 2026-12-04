@@ -61,8 +61,8 @@ test("releases a chat whose provider tree cannot be confirmed stopped within the
     await composer.getByRole("button", { name: "Stop agent" }).click();
     const live = page.locator('[data-active-work-state="cancelling"]');
     await expect(live).toBeVisible();
-    await expect(live.locator(".turn-stop-action")).toHaveText("Stopping");
-    await expect(live.locator(".turn-stop-action")).toBeEnabled();
+    await expect(live.locator(".turn-working-status")).toContainText("stopping");
+    await expect(live.locator(".turn-stop-action")).toHaveCount(0);
     await expect(composer.getByRole("button", { name: "Stopping agent" })).toBeEnabled();
     await expect(turn.locator('[data-turn-status="cancelled"]')).toBeVisible({ timeout: ladderMs + 10_000 });
     const settledAfterMs = Date.now() - stopRequestedAt;

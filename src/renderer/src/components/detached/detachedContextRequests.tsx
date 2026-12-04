@@ -1,4 +1,5 @@
 import { MessagesSquare, PanelTopOpen } from "lucide-react";
+import "../composer/ComposerBannerDock.css";
 import type { AgentInputRequest } from "@shared/contracts";
 
 import type { ConversationContextSourceOption } from "../conversation-context/types";

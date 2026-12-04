@@ -53,18 +53,6 @@
   animation-delay: calc(var(--motion-index, 0) * var(--stagger));
 }
 
-.diff-review-filter {
-  display: inline-flex; align-items: center; gap: 2px; margin-left: auto;
-}
-.diff-review-filter button {
-  display: inline-flex; min-height: var(--control-height-small); align-items: center; gap: 4px; padding: 0 8px;
-  border-radius: var(--radius-xs); color: var(--text-muted); background: transparent; font-size: var(--text-sm); font-weight: 500; text-transform: capitalize; white-space: nowrap;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
-}
-.diff-review-filter button:hover { color: var(--text); background: var(--fill); }
-.diff-review-filter button > span { color: var(--text-faint); font-weight: 400; font-variant-numeric: tabular-nums; }
-.diff-review-filter button[aria-pressed="true"] { color: var(--text); background: var(--fill-strong); }
-
 .diff-filter-row {
   display: grid; min-width: max-content; grid-template-rows: 1fr; opacity: 1;
   transition: grid-template-rows var(--dur-slow) var(--ease), opacity var(--dur-slow) var(--ease);
@@ -234,7 +222,7 @@
   .agent-pixel-loader[data-animated="true"][data-phase="thinking"] > span:nth-child(5) { opacity: .07; }
   .agent-input-options input, .agent-input-options input::before,
   .agent-input-page-arrow, .agent-input-page-dots > button,
-  .diff-filter-row, .diff-review-filter button, .diff-hunk, .diff-code .diff-line,
+  .diff-filter-row, .diff-hunk, .diff-code .diff-line,
   .turn-work-chevron, .turn-changed-files-toggle svg { transition: none; }
   .turn-reasoning-step { opacity: 1; transform: none; animation: none; }
   .turn-reasoning-step.is-active::before { animation: none; }

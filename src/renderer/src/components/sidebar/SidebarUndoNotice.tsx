@@ -1,0 +1,153 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Conversation } from "@shared/contracts";
+import "./sidebar-undo-notice.css";
+
+export const SIDEBAR_UNDO_TIMEOUT_MS = 6_000;
+
+export type SidebarUndoAction =
+  | { kind: "settle" | "reopen" | "archive"; conversation: Conversation }
+  | { kind: "snooze"; conversation: Conversation; until: string; previousSnoozedUntil: string | null };
+
+type UndoConversationState = Pick<Conversation, "id" | "settledAt" | "archivedAt" | "snoozedUntil">;
+
+export interface SidebarUndoOptions {
+  armed: boolean;
+  scope: string;
+  conversations: readonly UndoConversationState[];
+}
+
+export interface SidebarUndoHandlers {
+  settle: (conversation: Conversation) => void;
+  reopen: (conversation: Conversation) => void;
+  snooze: (conversation: Conversation, until: string | null) => void;
+  unarchive?: (conversation: Conversation) => void;
+}
+
+const NOTICE_LABELS: Record<SidebarUndoAction["kind"], string> = {
+  settle: "Settled",
+  reopen: "Reopened",
+  snooze: "Snoozed",
+  archive: "Archived",
+};
+
+function undoShortcutLabel(): string {
+  return typeof navigator !== "undefined" && navigator.platform.includes("Mac") ? "⌘Z" : "Ctrl+Z";
+}
+
+function sameInstant(left: string | null | undefined, right: string | null): boolean {
+  if (!left || !right) return !left && !right;
+  return Date.parse(left) === Date.parse(right);
+}
+
+export function sidebarUndoActionHolds(action: SidebarUndoAction, conversation: UndoConversationState | undefined): boolean {
+  if (action.kind === "archive") return !conversation || conversation.archivedAt !== null;
+  if (!conversation || conversation.archivedAt !== null) return false;
+  if (action.kind === "snooze") return sameInstant(conversation.snoozedUntil, action.until);
+  return action.kind === "settle" ? conversation.settledAt !== null : conversation.settledAt === null;
+}
+
+function editableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target instanceof HTMLElement && target.isContentEditable) return true;
+  return Boolean(target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], .xterm"));
+}
+
+export function useSidebarUndo(handlers: SidebarUndoHandlers, { armed, scope, conversations }: SidebarUndoOptions): {
+  action: SidebarUndoAction | null;
+  record: (action: SidebarUndoAction) => void;
+  undo: () => void;
+} {
+  const [action, setAction] = useState<SidebarUndoAction | null>(null);
+  const actionRef = useRef<SidebarUndoAction | null>(null);
+  const appliedRef = useRef(false);
+  const handlersRef = useRef(handlers);
+  const conversationsRef = useRef(conversations);
+  useEffect(() => {
+    handlersRef.current = handlers;
+  }, [handlers]);
+  const clear = useCallback(() => {
+    actionRef.current = null;
+    appliedRef.current = false;
+    setAction(null);
+  }, []);
+  const record = useCallback((next: SidebarUndoAction) => {
+    if (next.kind === "archive" && !handlersRef.current.unarchive) return;
+    actionRef.current = next;
+    appliedRef.current = false;
+    setAction(next);
+  }, []);
+  const undo = useCallback(() => {
+    const current = actionRef.current;
+    const applied = appliedRef.current;
+    clear();
+    if (!current) return;
+    const latest = conversationsRef.current.find(({ id }) => id === current.conversation.id);
+    if (applied && !sidebarUndoActionHolds(current, latest)) return;
+    const { conversation } = current;
+    const target = handlersRef.current;
+    if (current.kind === "settle") target.reopen(conversation);
+    else if (current.kind === "reopen") target.settle(conversation);
+    else if (current.kind === "archive") target.unarchive?.(conversation);
+    else if (current.kind === "snooze") {
+      const previous = current.previousSnoozedUntil;
+      target.snooze(conversation, previous && Date.parse(previous) > Date.now() ? previous : null);
+    }
+  }, [clear]);
+  useEffect(() => {
+    conversationsRef.current = conversations;
+    const current = actionRef.current;
+    if (!current) return;
+    const latest = conversations.find(({ id }) => id === current.conversation.id);
+    if (sidebarUndoActionHolds(current, latest)) appliedRef.current = true;
+    else if (appliedRef.current) clear();
+  }, [clear, conversations]);
+  const scopeRef = useRef(scope);
+  useEffect(() => {
+    if (scopeRef.current === scope && armed) return;
+    scopeRef.current = scope;
+    if (actionRef.current) clear();
+  }, [armed, clear, scope]);
+  useEffect(() => {
+    if (!action || !armed) return;
+    const timer = window.setTimeout(clear, SIDEBAR_UNDO_TIMEOUT_MS);
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.altKey || event.shiftKey || event.key.toLowerCase() !== "z") return;
+      if (!(event.metaKey || event.ctrlKey) || editableTarget(event.target)) return;
+      const ownerDocument = event.target instanceof Node ? event.target.ownerDocument : document;
+      if (ownerDocument?.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      event.preventDefault();
+      undo();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [action, armed, clear, undo]);
+  return { action, record, undo };
+}
+
+export function SidebarUndoNotice({ action, onUndo }: {
+  action: SidebarUndoAction | null;
+  onUndo: () => void;
+}): React.JSX.Element {
+  const shortcut = undoShortcutLabel();
+  return (
+    <div className="sidebar-undo-notice" role="status" data-visible={action ? "true" : "false"}>
+      {action && (
+        <>
+          <span className="sidebar-undo-notice-label">{NOTICE_LABELS[action.kind]}</span>
+          <button
+            type="button"
+            className="sidebar-undo-notice-action"
+            aria-label={`Undo ${NOTICE_LABELS[action.kind].toLocaleLowerCase()} ${action.conversation.title}`}
+            aria-keyshortcuts={shortcut === "⌘Z" ? "Meta+Z" : "Control+Z"}
+            onClick={onUndo}
+          >
+            Undo <kbd>{shortcut}</kbd>
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

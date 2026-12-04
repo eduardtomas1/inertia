@@ -1,0 +1,95 @@
+.composer-shell {
+  --composer-context-strip-height: 26px;
+  --composer-context-strip-gap: 4px;
+}
+
+.composer-shell .composer:has(> .composer-toolbar > .composer-context-strip) {
+  --composer-strip-offset: calc(var(--composer-context-strip-height) + var(--composer-context-strip-gap));
+}
+
+.composer-shell .composer:has(> .composer-toolbar > .composer-context-strip) > .composer-surface {
+  bottom: var(--composer-strip-offset);
+}
+
+.composer-shell:has(.composer-context-strip) {
+  padding-bottom: max(6px, calc(var(--composer-bottom-breathing-room) - var(--composer-context-strip-height) + 6px));
+}
+
+.composer-shell .composer-toolbar:has(> .composer-context-strip) {
+  grid-template-rows: var(--composer-toolbar-height) var(--composer-context-strip-height);
+  grid-template-areas:
+    "rail send"
+    "strip strip";
+  row-gap: calc(var(--composer-toolbar-padding-bottom) + var(--composer-context-strip-gap));
+  padding-bottom: 0;
+}
+
+.composer-shell .composer-context-strip {
+  display: flex;
+  min-width: 0;
+  height: var(--composer-context-strip-height);
+  grid-area: strip;
+  align-items: center;
+  gap: 2px;
+  transition: opacity 200ms var(--ease-fade);
+}
+
+.composer-shell .composer-context-strip[data-running="true"] {
+  opacity: 0.6;
+}
+
+.composer-shell .composer-context-strip[data-running="true"]:is(:hover, :focus-within),
+.composer-shell .composer-context-strip:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+
+.composer-shell .composer-context-strip > :is(.composer-setting-family, .composer-checkout-context) {
+  min-width: 0;
+  gap: 2px;
+}
+
+.composer-shell .composer-context-strip > .composer-checkout-context {
+  flex: 0 1 auto;
+}
+
+.composer-shell .composer-context-strip .composer-checkout-context > *,
+.composer-shell .composer-context-strip .composer-branch-control {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.composer-shell .composer-context-strip .composer-chip {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 6px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.composer-shell .composer-context-strip .composer-chip:hover:not(:disabled),
+.composer-shell .composer-context-strip .composer-chip[aria-expanded="true"] {
+  color: var(--text);
+}
+
+.composer-shell .composer-context-strip .composer-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-shell .composer-context-strip .composer-run-lock {
+  color: var(--text-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-shell .composer-context-strip {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .composer-shell .composer-context-strip[data-running="true"] {
+    opacity: 1;
+  }
+}

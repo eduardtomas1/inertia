@@ -456,6 +456,11 @@ describe("Quiet Ledger settled work summary", () => {
     expect(styles.replace(/\r\n?/gu, "\n")).toContain(
       '.turn-work-log.is-settled:is([data-settled-work-status="failed"], [data-settled-work-status="limited"]) {\n  margin-bottom: 4px;\n}',
     );
-    expect(styles).toMatch(/\.response-turn:not\(\.is-active\) > \.agent-run-flow:not\(\.is-quiet-settled\) \{\s*margin-bottom: var\(--settled-layer-spacing\);/u);
+    const lane = readFileSync(
+      new URL("../../src/renderer/src/components/response-timeline/TurnLane.css", import.meta.url),
+      "utf8",
+    );
+    expect(lane).toMatch(/\n\.agent-run-flow \{[^}]*margin-bottom: var\(--turn-step\);/u);
+    expect(styles).toMatch(/--settled-layer-spacing: var\(--turn-step\);/u);
   });
 });

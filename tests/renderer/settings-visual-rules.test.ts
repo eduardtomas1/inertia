@@ -280,6 +280,27 @@ describe("settings shell rules", () => {
     expect(source(styles)).not.toMatch(/\n\s*\.settings-card\s*\{/u);
   });
 
+  it("tops each section with a 48px Settings breadcrumb bar and labels navigation groups quietly", () => {
+    const bar = rule(settings, ".settings-breadcrumb-bar");
+    expect(bar).toContain("min-height: 48px;");
+    expect(bar).toContain("border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);");
+    expect(bar).toContain("padding: 0 12px 0 20px;");
+    expect(rule(settings, ".settings-breadcrumb-root")).toContain("color: var(--text-muted);");
+    expect(rule(settings, ".settings-breadcrumb-separator")).toContain("color: color-mix(in srgb, var(--text-muted) 70%, transparent);");
+    expect(settings).not.toContain(".settings-breadcrumb li");
+    const title = rule(settings, ".settings-page-title");
+    expect(title).toContain("margin: 0;");
+    expect(title).toContain("font-weight: 500;");
+    const label = rule(settings, ".settings-navigation-group-label");
+    expect(label).toContain("font-size: var(--text-xs);");
+    expect(label).toContain("font-weight: 500;");
+    expect(label).toContain("color: var(--text-muted);");
+    expect(rule(settings, ".settings-navigation-group + .settings-navigation-group")).toContain("padding-top: 12px;");
+    expect(rule(settings, ".header-popover.settings-section-reset-confirm")).toContain("border-radius: 8px;");
+    expect(source(settings)).toMatch(/\.settings-navigation-group \{\s*display: contents;/u);
+    expect(rule(settings, ".settings-breadcrumb-bar")).not.toMatch(/mask-image|overflow:/u);
+  });
+
   it("gives action rows the same title weight, gap and divider as other rows", () => {
     expect(rule(settings, ".setting-action-row > span > strong")).toContain("font-weight: 500;");
     expect(rule(settings, ".setting-copy strong,\n.response-density-setting > span > strong")).toContain("font-weight: 500;");

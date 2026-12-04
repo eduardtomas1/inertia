@@ -123,7 +123,10 @@ let stylesheet: HTMLStyleElement | null = null;
 
 function loadStyles(): void {
   stylesheet = document.createElement("style");
-  stylesheet.textContent = readSourceText("src/renderer/src/styles.css");
+  stylesheet.textContent = [
+    readSourceText("src/renderer/src/styles.css"),
+    readSourceText("src/renderer/src/components/response-timeline/TurnFooter.css"),
+  ].join("\n");
   document.head.append(stylesheet);
 }
 
@@ -162,11 +165,22 @@ describe("quiet turn chrome", () => {
     expect(request).toHaveTextContent(/^Request turn-bubble$/u);
   });
 
-  it("hides the footer at rest and reveals it while the turn holds focus or its details are open", () => {
+  it("hides an older footer at rest and reveals it while the turn holds focus or its details are open", () => {
     loadStyles();
-    timeline([turn("turn-footer", "codex", "2026-09-01T10:00:00.000Z", {
-      completedAt: "2026-09-01T10:00:42.000Z",
-    })]);
+    timeline([
+      turn("turn-footer", "codex", "2026-09-01T10:00:00.000Z", {
+        completedAt: "2026-09-01T10:00:42.000Z",
+      }),
+      turn("turn-latest", "codex", "2026-09-01T10:05:00.000Z", {
+        completedAt: "2026-09-01T10:05:10.000Z",
+      }),
+    ]);
+    const latestFooter = within(turnElement("turn-latest")).getByRole("contentinfo", {
+      name: "Final answer actions and run metadata",
+    });
+    expect(turnElement("turn-latest")).toHaveAttribute("data-latest-turn", "true");
+    expect(turnElement("turn-footer")).not.toHaveAttribute("data-latest-turn");
+    expect(getComputedStyle(latestFooter.querySelector<HTMLElement>(".turn-meta-primary")!).opacity).toBe("1");
     const footer = within(turnElement("turn-footer")).getByRole("contentinfo", {
       name: "Final answer actions and run metadata",
     });
@@ -181,7 +195,7 @@ describe("quiet turn chrome", () => {
     runDetails.focus();
     expect(runDetails).toHaveFocus();
     expect(stylesheet!.textContent).toMatch(
-      /\.response-turn:is\(:hover, :focus-within\) \.turn-meta-primary,\n\.turn-meta\[data-run-details-expanded\] \.turn-meta-primary \{\n {2}opacity: 1;/u,
+      /\.response-turn:is\(:hover, :focus-within\) \.turn-meta-primary,\n\.response-turn\[data-latest-turn\] \.turn-meta-primary,\n\.turn-meta\[data-run-details-expanded\] \.turn-meta-primary \{\n {2}opacity: 1;/u,
     );
     fireEvent.click(runDetails);
     runDetails.blur();

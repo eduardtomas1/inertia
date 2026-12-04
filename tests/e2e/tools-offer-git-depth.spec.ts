@@ -107,7 +107,8 @@ async function openChanges(): Promise<{ panel: Locator; files: Locator; diff: Lo
   await selectWorkspaceTool(panel, "Changes");
   const files = page.getByRole("navigation", { name: "Git repositories and changed files" });
   await expect(files).toBeVisible();
-  await files.locator(".workspace-repository-file", { hasText: SAMPLE }).click();
+  const sampleRow = files.locator(".workspace-repository-file", { hasText: SAMPLE });
+  if (await sampleRow.getAttribute("aria-expanded") !== "true") await sampleRow.click();
   const diff = page.getByRole("region", { name: `Diff content for ${SAMPLE}`, exact: true });
   await expect(diff).toBeVisible();
   return { panel, files, diff };

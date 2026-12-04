@@ -58,7 +58,7 @@ function todoExists(id: string): boolean {
 }
 
 async function openTasks(): Promise<Locator> {
-  const destination = app.page.locator(".sidebar .sidebar-tasks-action");
+  const destination = app.page.locator(".sidebar .sidebar-destination-tasks");
   await destination.click();
   await expect(destination).toHaveAttribute("aria-current", "page");
   return app.page.getByRole("main", { name: "Tasks" });

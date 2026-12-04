@@ -1,0 +1,33 @@
+.project-monogram {
+  --project-monogram-ink: var(--text-muted);
+  display: inline-grid;
+  width: var(--project-monogram-size, 14px);
+  height: var(--project-monogram-size, 14px);
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 25%;
+  color: var(--project-monogram-ink);
+  background: color-mix(in srgb, var(--project-monogram-ink) 18%, transparent);
+  font-family: var(--font-mono);
+  font-size: calc(var(--project-monogram-size, 14px) * 0.54);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-transform: none;
+  user-select: none;
+}
+
+.project-monogram.has-project-tint {
+  --project-monogram-ink: var(--project-tint);
+  background: color-mix(in srgb, var(--project-tint) 25%, transparent);
+}
+
+@media (forced-colors: active) {
+  .project-monogram {
+    border: 1px solid CanvasText;
+    color: CanvasText;
+    background: Canvas;
+    forced-color-adjust: none;
+  }
+}

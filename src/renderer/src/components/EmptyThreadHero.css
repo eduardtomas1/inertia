@@ -1,0 +1,147 @@
+.empty-thread {
+  display: grid;
+  width: min(720px, 92%);
+  justify-items: center;
+  gap: 6px;
+  margin: 70px auto 25px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.chat-workspace.is-empty-thread {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(48px, 1.2fr);
+}
+
+.chat-workspace.is-empty-thread .message-scroll {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 22px;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+.chat-workspace.is-empty-thread .response-timeline {
+  width: 100%;
+}
+
+.chat-workspace.is-empty-thread .empty-thread {
+  margin: 0 auto;
+}
+
+.chat-workspace.is-empty-thread .composer-region {
+  width: 100%;
+  align-self: start;
+}
+
+@media (max-height: 800px) {
+  .chat-workspace.is-empty-thread {
+    grid-template-rows: minmax(0, 1.7fr) auto minmax(18px, .3fr);
+  }
+}
+
+.empty-thread h3 {
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: clamp(var(--text-xl), 2.4cqi, 30px);
+  letter-spacing: -0.025em;
+  font-weight: 400;
+  line-height: var(--leading-heading);
+}
+
+.empty-thread-project {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.empty-thread-project.is-picker {
+  display: inline;
+  max-width: 100%;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.empty-thread-project.is-picker > span {
+  overflow-wrap: anywhere;
+}
+
+.empty-thread-project.is-picker > svg {
+  margin-inline-start: 2px;
+  color: var(--text-faint);
+  vertical-align: -0.1em;
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.empty-thread-project.is-picker:is(:hover, [aria-expanded="true"]) {
+  background: var(--fill);
+}
+
+.empty-thread-project.is-picker:is(:hover, [aria-expanded="true"]) > svg {
+  color: var(--text-muted);
+}
+
+.empty-thread-project.is-picker:disabled {
+  cursor: default;
+  background: transparent;
+}
+
+.empty-thread-subline {
+  display: inline-flex;
+  min-height: 26px;
+  align-items: center;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: var(--text-faint);
+  background: transparent;
+  font-size: var(--text-sm);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.empty-thread-subline:hover:not(:disabled) {
+  color: var(--text-muted);
+}
+
+.empty-thread-subline:disabled {
+  opacity: var(--disabled-opacity);
+}
+
+@container conversation-workspace (max-width: 620px) {
+  .empty-thread {
+    width: min(460px, 94%);
+  }
+
+  .empty-thread h3 {
+    font-size: var(--text-xl);
+    letter-spacing: var(--tracking-heading);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-thread-project.is-picker,
+  .empty-thread-project.is-picker > svg,
+  .empty-thread-subline {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .empty-thread-project.is-picker {
+    text-decoration: underline;
+  }
+}

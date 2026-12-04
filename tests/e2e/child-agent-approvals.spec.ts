@@ -199,6 +199,7 @@ test("answers each subagent's approval from the parent chat, above its composer"
   const first = childCard(page, "a");
   await expect(first).toContainText(`Approval needed from ${TASKS.a.title}`);
   await expect(first.getByLabel("Command awaiting approval")).toHaveText(TASKS.a.command);
+  await expect(first.getByText(TASKS.a.command, { exact: true })).toHaveCount(1);
   await expect(first.getByRole("button")).toHaveText(["Cancel turn", "Deny", "Approve once"]);
   await expect(childCard(page, "b").getByLabel("Command awaiting approval")).toHaveText(TASKS.b.command);
   const composerTop = await chatColumn(page).getByRole("region", { name: "Message composer" }).evaluate((node) => node.getBoundingClientRect().top);

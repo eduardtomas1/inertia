@@ -114,6 +114,7 @@ export function ChatWorkspace({
   agentContextRequestEnabled = conversationContextHandoffEnabled,
   goal,
   approvals,
+  allApprovals,
   inputRequests,
   providers,
   backendProfiles,
@@ -960,7 +961,7 @@ export function ChatWorkspace({
 
       <div ref={composerRegionRef} className="composer-region">
         <TimelineJumpToLatest visible={showJump} scrollElementRef={scrollRef} onJump={scrollToLatest} />
-        {delegation?.asParent && approvals.length > ownedApprovals.length && <Suspense fallback={null}><ChildAgentApprovals approvals={approvals} onRespond={onRespondToApproval} /></Suspense>}
+        {delegation?.asParent && allApprovals && allApprovals.length > ownedApprovals.length && <Suspense fallback={null}><ChildAgentApprovals approvals={allApprovals} onRespond={onRespondToApproval} /></Suspense>}
         <ComposerRegionNotices
           host={readOnlyBar ? null : bannerHost}
           conversationId={conversation.id}

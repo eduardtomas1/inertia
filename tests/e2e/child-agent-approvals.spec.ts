@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
+import { closeChatDetails, expectDockedLaneClearsCard } from "./support/chat-details";
 
 const TITLE = "Release checks";
 const TASKS = {
@@ -176,10 +177,23 @@ function childCard(page: Page, key: keyof typeof TASKS): Locator {
   return approvals(page).getByRole("region", { name: `Approval from ${TASKS[key].title}` });
 }
 
+async function expectStackOnComposer(page: Page): Promise<void> {
+  await expect.poll(async () => await page.evaluate(() => {
+    const stack = document.querySelector<HTMLElement>(".workspace-chat-column .child-agent-approvals");
+    const composer = document.querySelector<HTMLElement>(".workspace-chat-column .composer-shell > .composer");
+    if (!stack || !composer) return "missing";
+    const a = stack.getBoundingClientRect();
+    const b = composer.getBoundingClientRect();
+    const off = [a.left - b.left, a.right - b.right].map((value) => Math.round(Math.abs(value)));
+    if (off.some((value) => value > 1)) return `edges off by ${off.join(",")}`;
+    return a.bottom <= b.top + 1 ? "on composer" : `overlaps composer by ${Math.round(a.bottom - b.top)}`;
+  })).toBe("on composer");
+}
+
 async function delegate(page: Page, key: keyof typeof TASKS): Promise<void> {
   await chatColumn(page).getByRole("textbox", { name: "Message" }).fill(PARENT_PROMPTS[key]);
   await chatColumn(page).getByRole("button", { name: "Send message", exact: true }).click();
-  const delegation = page.getByRole("region", { name: `Delegate “${TASKS[key].title}”` });
+  const delegation = page.getByRole("group", { name: `Delegate “${TASKS[key].title}”` });
   await expect(delegation).toBeVisible();
   await delegation.getByRole("button", { name: "Approve once", exact: true }).click();
   await expect.poll(() => captured().find(({ kind, key: entry }) => kind === "tool-result" && entry === key)?.success).toBe(true);
@@ -202,14 +216,20 @@ test("answers each subagent's approval from the parent chat, above its composer"
   await expect(first.getByText(TASKS.a.command, { exact: true })).toHaveCount(1);
   await expect(first.getByRole("button")).toHaveText(["Cancel turn", "Deny", "Approve once"]);
   await expect(childCard(page, "b").getByLabel("Command awaiting approval")).toHaveText(TASKS.b.command);
-  const composerTop = await chatColumn(page).getByRole("region", { name: "Message composer" }).evaluate((node) => node.getBoundingClientRect().top);
-  const stackBottom = await approvals(page).evaluate((node) => node.getBoundingClientRect().bottom);
-  expect(stackBottom).toBeLessThanOrEqual(composerTop + 1);
+  await expectDockedLaneClearsCard(page);
+  await expectStackOnComposer(page);
   expect(captured().filter(({ kind }) => kind === "approval")).toEqual([]);
   await capture(page, info, "child-agent-approvals-stack", async () => {
     await expect(childCard(page, "a")).toBeVisible();
     await expect(childCard(page, "b")).toBeVisible();
   });
+  await closeChatDetails(page);
+  await expectStackOnComposer(page);
+  await capture(page, info, "child-agent-approvals-stack-undocked", async () => {
+    await expect(childCard(page, "a")).toBeVisible();
+    await expect(childCard(page, "b")).toBeVisible();
+  });
+  await expectDockedLaneClearsCard(page);
 
   await first.getByRole("button", { name: "Approve once", exact: true }).click();
   await expect.poll(() => captured().filter(({ kind }) => kind === "approval").map(({ key, decision }) => `${key}:${decision}`))

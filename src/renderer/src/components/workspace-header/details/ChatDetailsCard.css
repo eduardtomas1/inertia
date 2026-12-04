@@ -313,7 +313,7 @@ button.chat-details-row[aria-disabled="true"]:hover {
   margin-left: 0;
 }
 
-.workspace-header:has(> [data-chat-details-docked]) ~ .workspace-body .workspace-chat-column > .chat-workspace > .composer-region .composer-shell > .composer {
+.workspace-header:has(> [data-chat-details-docked]) ~ .workspace-body .workspace-chat-column > .chat-workspace > .composer-region .composer-shell > :is(.composer, .composer-above-slot) {
   --chat-details-lane-end: calc((100cqi + 100%) / 2 - 324px);
   max-width: min(var(--composer-max-width), var(--chat-details-lane-end));
   margin-right: auto;

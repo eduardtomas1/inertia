@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { useState } from "react";
+import { AboveComposer, ComposerAboveHostProvider, ComposerAboveSlot } from "../../src/renderer/src/components/composer/ComposerAboveSlot";
 import { ChildAgentApprovals } from "../../src/renderer/src/components/orchestration/ChildAgentApprovals";
 import { approvalAccessLines, approvalDetail, childAgentApprovals } from "../../src/renderer/src/components/orchestration/child-agent-approvals";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
@@ -132,5 +134,32 @@ describe("child agent approvals above the composer", () => {
     expect(css).toMatch(/\.child-agent-approvals \{[^}]*width: min\(var\(--composer-max-width\), calc\(100% - 36px\)\);[^}]*max-height: 320px;[^}]*overflow: auto;/u);
     expect(css).toMatch(/\.child-agent-approval \{[^}]*border: 1px solid var\(--line-soft\);[^}]*border-radius: var\(--radius-sm\);[^}]*background: var\(--surface-raised\);/u);
     expect(css).not.toMatch(/box-shadow/u);
+  });
+
+  it("seats the stack in the composer's own lane, or inline when no composer is mounted", async () => {
+    function Region({ withComposer }: { withComposer: boolean }) {
+      const [host, setHost] = useState<HTMLElement | null>(null);
+      return (
+        <div className="composer-region">
+          <AboveComposer host={withComposer ? host : null}><p>Stack</p></AboveComposer>
+          {withComposer && (
+            <ComposerAboveHostProvider register={setHost}>
+              <div className="composer-shell"><ComposerAboveSlot /><section className="composer" /></div>
+            </ComposerAboveHostProvider>
+          )}
+        </div>
+      );
+    }
+    const view = render(<Region withComposer />);
+    await waitFor(() => expect(view.container.querySelector(".composer-shell > .composer-above-slot")).toHaveTextContent("Stack"));
+    expect(view.container.querySelector(".composer-shell")?.firstElementChild).toHaveClass("composer-above-slot");
+    view.rerender(<Region withComposer={false} />);
+    expect(view.container.querySelector(".composer-above-slot")).toBeNull();
+    expect(view.container.querySelector(".composer-region > p")).toHaveTextContent("Stack");
+  });
+
+  it("renders no lane outside a composer host", () => {
+    const view = render(<ComposerAboveSlot />);
+    expect(view.container).toBeEmptyDOMElement();
   });
 });

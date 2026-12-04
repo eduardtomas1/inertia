@@ -68,6 +68,7 @@ import { clearPersistedComposerDraft, persistComposerDraft, readComposerDraft } 
 import { keepComposerDraftAttachments, takeComposerDraftAttachments } from "../../utils/composerDraftAttachments";
 import { ComposerRouteBanners } from "./ComposerRouteBanners";
 import { ComposerBannerDock } from "./ComposerBannerDock";
+import { ComposerAboveSlot } from "./ComposerAboveSlot";
 import { ComposerQuestionDrawer } from "./ComposerQuestionDrawer";
 import { useComposerQuestion } from "./useComposerQuestion";
 import { DEFAULT_COMPACT_ON_RETURN } from "@shared/compact-on-return";
@@ -1044,6 +1045,7 @@ export const Composer = memo(function Composer({
   };
   return (
     <div className="composer-shell">
+      <ComposerAboveSlot />
       <section
         ref={composerRef}
         className={clsx(

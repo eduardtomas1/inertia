@@ -94,6 +94,27 @@ When an agent needs a credential, such as an API token for a test environment, i
 - With a system keychain, the secret is kept there too and survives a restart; otherwise it lasts until Inertia quits. **Settings → Data → Agent secrets** lists active secrets, and **Revoke** there or on the card deletes them.
 - You can answer from the chat's own window. The agent waits up to ten minutes (four and a half on Cursor and Kimi Code); providers without Inertia's tools are told never to ask you for a secret in the chat.
 
+## Etendo and Openbravo builds
+
+In a project that is an Etendo or Openbravo environment, the run settings under the message box show who runs the ERP's database update, compile, build and deploy actions (`update.database`, `smartbuild`, `compile.complete.deploy`, `export.database`, `install` and similar, through `./gradlew`, `gradlew.bat` or `ant`):
+
+- **Tell me what to run** (the default): the agent leaves these actions to you. When its changes need one, it finishes the rest of the work and tells you which command to run, from which folder, and why.
+- **Agent runs ERP builds**: the agent runs them itself when its changes need them and reports the result.
+
+Inertia recognizes an environment from its `config/Openbravo.properties` (or its template), an Etendo Gradle plugin in `build.gradle`, the Openbravo Ant `build.xml`, or a module's `src-db/database/sourcedata/AD_MODULE.xml`, read only inside the project folder. The choice is saved per chat, applies from the next message, and is kept by forks; a subagent follows the chat that started it until you choose for the subagent itself. Once you choose, the choice applies even if those files later move.
+
+With **Tell me what to run**, every provider is told the rule. Where Inertia sees a shell command before it runs, it also refuses a matching one and tells the agent to report the action to you instead:
+
+| Provider | Supervised or Auto-accept edits | Full access |
+|---|---|---|
+| Claude Code | Refused | Refused |
+| Cursor and Kimi Code | Refused | Refused |
+| Codex, OpenCode, Grok and Antigravity | Refused | Instruction only |
+| Cursor with the Cursor SDK | No shell commands | Instruction only |
+| Pi | Instruction only | Instruction only |
+
+"Instruction only" means the provider runs commands without asking Inertia, so the choice relies on the agent following the instruction; the control's menu says so for the chat's current provider and access. Refusal recognizes the command line the provider asks to run, including wrappers such as `sudo`, `bash -c`, `cmd /c`, PowerShell and `docker exec`. It cannot see inside a script the agent writes and then runs, and a command your own provider settings already allow (an allow list in the provider's configuration) runs without asking Inertia, except on Claude Code.
+
 ## Keep work organized
 
 Right-click a chat in the sidebar, or focus it and press Shift+F10 or the Menu key, to open its actions:

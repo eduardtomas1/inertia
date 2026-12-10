@@ -115,7 +115,9 @@ function antigravityCandidateIsIdentified(executable: string): boolean {
 
 const ANCHORED_VERSION_LINES: Partial<Record<ProviderId, RegExp>> = {
   claude: /^(v?\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?) \(Claude Code\)$/mu,
-  opencode: /^(?:opencode\s+)?(v?\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)(?:\s.*)?$/mu,
+  // OpenCode 2.x prints `opencode v2.5.1`; every 1.x/2.x branch compares the
+  // bare version, and the OpenCode 2 server reports `/api/info` without a v.
+  opencode: /^(?:opencode\s+)?v?(\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)(?:\s.*)?$/mu,
   antigravity: /^(?:(?:agy|antigravity)\s+)?(v?\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)(?:\s.*)?$/mu,
 };
 

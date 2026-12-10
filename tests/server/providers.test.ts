@@ -29,6 +29,7 @@ import {
   portableNodeExecutable,
   removePortableFixture,
   waitFor,
+  writeNodeFlagExecutable,
   writeNodeSubcommand,
 } from "../helpers/portable-provider-fixture";
 import { nativeProviderRunInput } from "./model-route-fixture";
@@ -1010,6 +1011,48 @@ setInterval(() => {}, 1000);
       ["--version"],
       ["serve", "--help"],
     ]);
+  });
+
+  it("normalizes the v-prefixed OpenCode 2 version and takes the v2 path", async () => {
+    const root = temporaryRoot();
+    // Captured from the real `@opencode/cli` 2.5.1 `--version` and `serve --help`.
+    const executable = writeNodeFlagExecutable(root, "opencode", `
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(join(root, "argv.log"))}, JSON.stringify(args) + "\\n");
+if (args[0] === "--version") {
+  process.stdout.write("opencode v2.5.1\\n");
+} else if (args[0] === "serve" && args[1] === "--help") {
+  process.stdout.write([
+    "DESCRIPTION", "  Start the v2 API and web server", "", "USAGE", "  opencode serve [flags]", "",
+    "FLAGS", "  --hostname string", "  --port integer",
+    "  --cors string        Additional allowed CORS origin (repeat for multiple origins)",
+    "  --service", "  --stdio", "",
+  ].join("\\n"));
+} else {
+  process.stderr.write("unexpected OpenCode invocation\\n");
+  process.exit(2);
+}
+`);
+    const isolationProbe = vi.fn(async () => ({ cleanupConfirmed: true, outcome: "verified" as const }));
+    const detection = await detectProvider("opencode", { command: executable, timeoutMs: 10_000 }, {
+      executableCandidates: async () => [executable],
+      probeOpenCodePureIsolation: isolationProbe,
+    });
+    expect(detection).toMatchObject({
+      executable,
+      version: "2.5.1",
+      available: true,
+      installState: "installed",
+      authState: "unknown",
+      canRun: true,
+      cleanupConfirmed: true,
+      statusMessage: "Installed; OpenCode verifies authentication when a request starts",
+    });
+    expect(isolationProbe).toHaveBeenCalledWith(executable, "2.5.1", expect.anything(), expect.anything());
+    // The v2 path never runs the 1.x `auth list` probe.
+    expect(readFileSync(join(root, "argv.log"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as string[]))
+      .toEqual([["--version"], ["serve", "--help"]]);
   });
 
   it("falls back to OpenCode 1.x when the OpenCode 2 serve flags are unverified", async () => {

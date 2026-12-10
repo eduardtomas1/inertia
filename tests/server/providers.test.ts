@@ -1345,25 +1345,40 @@ if (args[0] === "--version") {
     ...commands,
     "",
   ].join("\n");
+  // Excerpt of the real signed-out `grok agent --help` (exit 0) from both
+  // versions; only a bare `grok agent` exits 1 with "Not signed in".
+  const grokAgentHelp = [
+    "Run Grok without the interactive UI",
+    "",
+    "Usage: grok agent [OPTIONS] [COMMAND]",
+    "",
+    "Commands:",
+    "  stdio     Run the agent over stdio",
+    "  headless  Run the agent headlessly over the Grok WebSocket relay",
+    "  serve     Run the agent as a WebSocket server",
+    "  leader    Run as the shared leader process for other clients",
+    "  help      Print this message or the help of the given subcommand(s)",
+    "",
+  ].join("\n");
   const grokSignedOut = "Error: Not signed in. To authenticate without a browser, run:\n  grok login --device-code\n";
 
   it.each([
     ["1.0.110", "grok 1.0.110 (f243aa6ba900)", "  agent        Run Grok without the interactive UI"],
     ["2.0.15", "grok 2.0.15 (f5c6f2a85b5a, public 1.0.106) [unified]", "  agent          Run Grok without the interactive UI"],
-  ])("finds a signed-out Grok Build %s from its help instead of agent help", async (version, versionOutput, agentCommand) => {
+  ])("finds a signed-out Grok Build %s from its top-level help", async (version, versionOutput, agentCommand) => {
     const executable = join(temporaryRoot(), "grok");
     const probes: string[][] = [];
     const detection = await detectProvider("grok", { command: executable }, {
       executableCandidates: async () => [executable],
       probeProcess: async (_candidate, args) => {
         probes.push([...args]);
-        // Signed out, every `agent` invocation, even `agent --help`, fails.
-        const known = args.length === 1 && (args[0] === "--version" || args[0] === "--help");
+        const agentHelp = args[0] === "agent" && args[1] === "--help";
+        const bareAgent = args[0] === "agent" && args.length === 1;
         return {
-          exitCode: known ? 0 : 1,
+          exitCode: bareAgent ? 1 : 0,
           output: args[0] === "--version"
             ? `${versionOutput}\n`
-            : known ? grokHelp([agentCommand, "  login        Sign in to Grok"]) : grokSignedOut,
+            : agentHelp ? grokAgentHelp : bareAgent ? grokSignedOut : grokHelp([agentCommand, "  login        Sign in to Grok"]),
           started: true,
           timedOut: false,
           cleanupConfirmed: true,
@@ -1381,15 +1396,17 @@ if (args[0] === "--version") {
     expect(probes).toEqual([["--version"], ["--help"]]);
   });
 
-  it("refuses a grok executable whose help lists no agent command", async () => {
+  it("refuses a non-Grok executable named grok whose help merely mentions grok", async () => {
     const executable = join(temporaryRoot(), "grok");
+    // An unrelated pattern tool that answers every invocation with its usage.
+    // The old probe accepted any help that named "grok".
     await expect(detectProvider("grok", { command: executable }, {
       executableCandidates: async () => [executable],
       probeProcess: async (_candidate, args) => ({
         exitCode: 0,
         output: args[0] === "--version"
-          ? "grok 1.0.110 (f243aa6ba900)"
-          : grokHelp(["  login        Sign in to Grok"]),
+          ? "grok 0.4.2"
+          : "grok 0.4.2 - search text with grok patterns\n\nusage: grok [-f FILE] PATTERN [PATH...]\n",
         started: true,
         timedOut: false,
         cleanupConfirmed: true,

@@ -106,8 +106,10 @@ function grokCandidateIsIdentified(
 
 /**
  * Grok's own help lists the `agent` command that serves ACP (`agent stdio`).
- * `grok agent --help` cannot be used: signed out, Grok Build 1.x and 2.x
- * answer every `agent` invocation with "Not signed in" instead of help.
+ * Requiring Grok's usage line and that command line is stricter than the
+ * earlier check, which accepted any help that merely mentioned "grok". Both
+ * `grok --help` and `grok agent --help` work signed out (exit 0); only a bare
+ * `grok agent` exits 1 with "Not signed in".
  */
 function grokAgentModeReady(output: string): boolean {
   return /^Usage:\s+grok\b/imu.test(output) && /^[ \t]+agent[ \t]{2,}\S/mu.test(output);

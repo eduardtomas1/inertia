@@ -317,12 +317,12 @@ process.exit(1);
 
 function antigravityFake(state: string): string {
   return `${fakePrelude("antigravity", state)}
-if (args[0] === "--version") { console.log("1.5.18"); process.exit(0); }
+if (args[0] === "--version") { console.log("1.5.28"); process.exit(0); }
 if (args[0] === "acp" && args[1] === "--help") { console.log("Usage: agy acp [options]\\n\\nStart the Agent Client Protocol (ACP) stdio server"); process.exit(0); }
 if (args.join(" ") === "acp --login" || args.length === 0) {
   record({ kind: "login", tty: process.stdin.isTTY === true, data: args.join(" ") });
   (async () => {
-    await write("Antigravity CLI 1.5.18\\r\\n\\r\\nYou are not signed in. Open this URL, approve access, then paste the authorization code:\\r\\nhttps://accounts.google.com/o/oauth2/v2/auth?client_id=fixture&redirect_uri=https%3A%2F%2Fantigravity.google%2Fauth%2Fcode&response_type=code&scope=openid%20email&state=fixture-state\\r\\n\\r\\n");
+    await write("Antigravity CLI 1.5.28\\r\\n\\r\\nYou are not signed in. Open this URL, approve access, then paste the authorization code:\\r\\nhttps://accounts.google.com/o/oauth2/v2/auth?client_id=fixture&redirect_uri=https%3A%2F%2Fantigravity.google%2Fauth%2Fcode&response_type=code&scope=openid%20email&state=fixture-state\\r\\n\\r\\n");
     for (;;) { const code = await readCode("Authorization code: ", true); if (code === EXPECTED) break; await write("Invalid authorization code. Try again.\\r\\n"); }
     signIn(); await finish("Signed in as synthetic@example.com.\\r\\n", 0);
   })(); return;
@@ -333,7 +333,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
   const message = JSON.parse(line);
   if (message.method === "initialize") {
     const authMethods = [{ id: "oauth-personal", name: "Log in with Google" }, { id: "gemini-api-key", name: "Gemini API key" }, ...(message.params?.clientCapabilities?.auth?.terminal === true ? [{ id: "terminal-login", name: "Log in from the terminal", type: "terminal", args: ["--login"] }] : [])];
-    return send({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: 1, agentInfo: { name: "Antigravity ACP Server", version: "1.5.18" }, agentCapabilities: { loadSession: true, promptCapabilities: { image: true, audio: false, embeddedContext: true }, mcpCapabilities: { http: true }, sessionCapabilities: { resume: {}, close: {}, load: {} } }, authMethods } });
+    return send({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: 1, agentInfo: { name: "Antigravity ACP Server", version: "1.5.28" }, agentCapabilities: { loadSession: true, promptCapabilities: { image: true, audio: false, embeddedContext: true }, mcpCapabilities: { http: true }, sessionCapabilities: { resume: {}, close: {}, load: {} } }, authMethods } });
   }
   if (message.id !== undefined) send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: "Authentication required" } });
 });

@@ -121,7 +121,7 @@ function initReply(capabilities: Record<string, unknown>, authMethods: unknown =
     protocolVersion: 1,
     agentCapabilities: capabilities,
     authMethods,
-    agentInfo: { name: agentName, version: "1.5.18" },
+    agentInfo: { name: agentName, version: "1.5.28" },
   });
 }
 

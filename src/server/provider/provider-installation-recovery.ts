@@ -8,7 +8,7 @@ import {
   type ProviderInstallationLeaseCoordinator,
   type ProviderInstallationUseKind,
 } from "./installation-lease";
-import { clearOpenCodePureIsolationCleanupFailures } from "./opencode-pure-isolation";
+import { clearOpenCodePureIsolationFailures } from "./opencode-pure-isolation";
 
 type ProviderInstallationEventKind =
   | "run-start-failed"
@@ -53,7 +53,7 @@ export class ProviderInstallationRecovery {
   }
 
   liftForUser(providerId: ProviderId): boolean {
-    if (providerId === "opencode") clearOpenCodePureIsolationCleanupFailures();
+    if (providerId === "opencode") clearOpenCodePureIsolationFailures();
     if (this.hasActiveRun(providerId)) return false;
     this.leases?.liftProviderQuarantines(providerId, USER_RECOVERABLE_QUARANTINE_KINDS);
     return true;

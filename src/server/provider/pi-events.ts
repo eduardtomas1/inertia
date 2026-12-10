@@ -88,7 +88,13 @@ export class PiEvents {
   private toolCount = 0;
   private readonly tools = new Map<string, { activityId: string; name: string; label: string }>();
   private readonly budget = new ProviderRunEventBudget("Pi", 32 * 1024 * 1024, 8192, 64 * 1024 * 1024);
-  constructor(private readonly emit: AgentHarnessEmitter, private readonly environment: NodeJS.ProcessEnv) {
+  private compactionActivityId: string | undefined;
+  /**
+   * @param options.manualCompactionReceipted Inertia's own compact operation records a receipt for the manual
+   *   compaction it requests, so Pi's events for that compaction would only repeat it.
+   */
+  constructor(private readonly emit: AgentHarnessEmitter, private readonly environment: NodeJS.ProcessEnv,
+    private readonly options: { manualCompactionReceipted?: boolean } = {}) {
     this.redact = new AcpSecretRedactor(environment);
   }
   /** The run's final text, its assistant messages separated by a blank line. */
@@ -253,6 +259,26 @@ export class PiEvents {
     }
     for (const kind of ["text", "thinking"] as const) if (this.dirty[kind]) this.republish(kind);
   }
+  /**
+   * Pi 1.x: `compaction_start` {reason}, then `compaction_end` {reason, aborted, willRetry, errorMessage?}. A failed
+   * overflow recovery can end without a start. Pi's error text is redacted and clipped before it is shown.
+   */
+  private compaction(event: JsonObject): void {
+    if (this.options.manualCompactionReceipted && event.reason === "manual") return;
+    if (event.type === "compaction_start") {
+      this.compactionActivityId = `pi-compaction:${randomUUID()}`;
+      this.emit.activity("system", "started", "Compacting Pi context", { activityId: this.compactionActivityId });
+      return;
+    }
+    const activityId = this.compactionActivityId ?? `pi-compaction:${randomUUID()}`;
+    this.compactionActivityId = undefined;
+    const failure = event.aborted === true ? "Pi stopped compacting the context."
+      : typeof event.errorMessage === "string" ? clipCodeUnits(event.errorMessage, 2_000) || "Pi could not compact the context."
+        : undefined;
+    this.emit.activity("system", failure === undefined ? "completed" : "failed", "Pi context compaction",
+      { activityId, ...(failure === undefined ? {} : { detail: failure }) });
+  }
+
   receive(raw: JsonObject): void {
     this.budget.observe(raw);
     if (raw.type === "message_update") {
@@ -304,8 +330,7 @@ export class PiEvents {
     else if (event.type === "auto_retry_end") {
       if (event.success === false) this.failed = true;
       this.emit.status("running");
-    } else if (event.type === "auto_compaction_start") this.emit.activity("system", "started", "Compacting Pi context", { activityId: "pi-compaction" });
-    else if (event.type === "auto_compaction_end") this.emit.activity("system", event.aborted === true ? "failed" : "completed", "Pi context compaction", { activityId: "pi-compaction" });
+    } else if (event.type === "compaction_start" || event.type === "compaction_end") this.compaction(event);
     else if (event.type === "extension_error") this.emit.activity("tool", "failed", "Pi extension failed");
   }
 }

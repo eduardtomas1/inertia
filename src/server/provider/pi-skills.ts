@@ -46,5 +46,5 @@ export async function readPiSkills(executable: string, environment: NodeJS.Proce
         scope: isOwnAttachmentPath(source.path, [roots[1]!]) ? "repo" : "user" });
     }
     return skills.filter((skill) => skills.filter((other) => other.name === skill.name).length === 1).slice(0, 256);
-  } finally { await connection.close(); }
+  } finally { await connection.shutdown(); }
 }

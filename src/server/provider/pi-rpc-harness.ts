@@ -100,6 +100,8 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
   let resources: Awaited<ReturnType<typeof stagePiBridge>> | undefined;
   let cancelled = false; let live = false; let finished = false;
   let timedOut = false; let uncertainSteer = false; let imageInputAvailable = false;
+  // Pi 1.1+ says whether a settled run was aborted; Pi 1.0.x omits it and keeps the generic failure.
+  let settledAborted = false;
   let sessionId = input.sessionId;
   // Set while the resumed session cannot be found or moved here: the turn can only continue on a new session.
   let sessionUnavailable = false;
@@ -141,7 +143,7 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
         emitClearedQueueNotice(cleared);
         await connection!.request("abort", {}, 2_000);
       }
-      finally { await connection!.close(true); }
+      finally { await connection!.shutdown(); }
     })();
     void stopped.catch(() => undefined); settled();
   };
@@ -196,7 +198,7 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
         mcp = createProviderHostToolMcpSession(host);
       }
       resources = await stagePiBridge(options, await mcp?.start());
-      events = new PiEvents(emit, resources.environment);
+      events = new PiEvents(emit, resources.environment, { manualCompactionReceipted: input.operation?.kind === "compact" });
       redact.addSecrets(Object.values(resources.environment).filter((value): value is string => !!value && value === resources?.environment.INERTIA_PI_MCP_TOKEN));
       controller.signal.throwIfAborted();
       const onEvent = (event: JsonObject): void => {
@@ -212,7 +214,7 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
           return;
         }
         events.receive(event);
-        if (event.type === "agent_settled") { live = false; settled(); }
+        if (event.type === "agent_settled") { live = false; settledAborted = event.aborted === true; settled(); }
       };
       connection = openPiRpcConnection({ executable: config.executable, args: piRpcArguments(config, {
         sessionFile, newSessionId: continuation?.nativeConversationId, extensionFile: resources.file,
@@ -279,12 +281,14 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
       status = cancelled && !timedOut && !uncertainSteer ? "cancelled" : "failed";
       if (timedOut) error = "Pi exceeded the bounded run deadline.";
       else if (uncertainSteer) error = "Pi could not confirm follow-up delivery.";
+      // Inertia did not ask for this stop, so it is not a cancellation, and the model or sign-in is not the cause.
+      else if (!cancelled && settledAborted) error = "Pi stopped the request before it finished.";
       else if (!cancelled) error = "Pi could not complete the request. Check its model, authentication, and native session configuration.";
     } finally {
       finished = true; live = false; clearTimeout(watchdog); clearTimeout(startupTimer);
       dialogs?.close(); host?.settle();
       if (connection) {
-        try { if (stopped) await stopped; await connection.close(true); }
+        try { if (stopped) await stopped; await connection.shutdown(); }
         catch { cleanupConfirmed = false; }
       }
       try { await mcp?.close(); } catch { cleanupConfirmed = false; hostCleanupFailed = true; }

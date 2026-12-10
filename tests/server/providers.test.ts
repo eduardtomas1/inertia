@@ -1229,7 +1229,7 @@ if (args[0] === "--version") {
             return {
               exitCode: 0,
               output: args[0] === "--version"
-                ? "1.5.18"
+                ? "1.5.28"
                 : "Start an Agent Client Protocol (ACP) server",
               started: true,
               timedOut: false,
@@ -1241,7 +1241,7 @@ if (args[0] === "--version") {
     ).resolves.toMatchObject({
       available: true,
       executable,
-      version: "1.5.18",
+      version: "1.5.28",
       installState: "installed",
       authState: "unknown",
       canRun: true,
@@ -1279,7 +1279,7 @@ if (args[0] === "--version") {
       installState: "installed",
       canRun: false,
       statusMessage:
-        "Antigravity 1.1.0 is installed, but Inertia needs 1.5.17 or newer. Run 'agy update' and refresh.",
+        "Antigravity 1.1.0 is installed, but Inertia needs 1.5.28 or newer. Update Antigravity from Settings → Agents, or run 'agy update', then refresh.",
     });
   });
 
@@ -1293,7 +1293,7 @@ if (args[0] === "--version") {
           executableCandidates: async () => [executable],
           probeProcess: async () => ({
             exitCode: 0,
-            output: "1.5.18",
+            output: "1.5.28",
             started: true,
             timedOut: false,
             cleanupConfirmed: true,

@@ -136,22 +136,6 @@ const CLAUDE_SUBAGENT_LIMITS = {
   CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: "20",
 } as const;
 
-/** Oldest Claude Code version verified to accept `--thinking-display`. */
-const CLAUDE_THINKING_DISPLAY_MIN_VERSION = [2, 1, 269] as const;
-
-export function claudeSupportsThinkingDisplay(
-  version: string | null | undefined,
-): boolean {
-  const match = version?.match(/(\d+)\.(\d+)\.(\d+)/u);
-  if (!match) return false;
-  const parts = match.slice(1, 4).map(Number);
-  for (let index = 0; index < 3; index += 1) {
-    const minimum = CLAUDE_THINKING_DISPLAY_MIN_VERSION[index]!;
-    if (parts[index] !== minimum) return parts[index]! > minimum;
-  }
-  return true;
-}
-
 export function claudeRunEnvironment(
   environment: NodeJS.ProcessEnv | undefined,
   readOnlyProfile?: ProviderRunInput["readOnlyProfile"],

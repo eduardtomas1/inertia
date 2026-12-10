@@ -141,7 +141,7 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
         emitClearedQueueNotice(cleared);
         await connection!.request("abort", {}, 2_000);
       }
-      finally { await connection!.close(true); }
+      finally { await connection!.shutdown(); }
     })();
     void stopped.catch(() => undefined); settled();
   };
@@ -284,7 +284,7 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
       finished = true; live = false; clearTimeout(watchdog); clearTimeout(startupTimer);
       dialogs?.close(); host?.settle();
       if (connection) {
-        try { if (stopped) await stopped; await connection.close(true); }
+        try { if (stopped) await stopped; await connection.shutdown(); }
         catch { cleanupConfirmed = false; }
       }
       try { await mcp?.close(); } catch { cleanupConfirmed = false; hostCleanupFailed = true; }

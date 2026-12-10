@@ -9,6 +9,9 @@ import { createPiRpcHarness } from "../../src/server/provider/pi-rpc-harness";
 import { piLaunchConfiguration, piNativeTools, piRpcArguments } from "../../src/server/provider/pi-launch";
 import { piModels, piUsage } from "../../src/server/provider/pi-models";
 import { openPiRpcConnection } from "../../src/server/provider/pi-rpc";
+import { readPiModels } from "../../src/server/provider/pi-models";
+import { readPiSkills } from "../../src/server/provider/pi-skills";
+import { terminateProcessTreeAndWait } from "../../src/server/process-lifecycle";
 import * as piResources from "../../src/server/provider/pi-resources";
 import { portableFixtureRoot, removePortableFixture, waitFor, writeNodeFlagExecutable } from "../helpers/portable-provider-fixture";
 import { nativeProviderRunInput } from "./model-route-fixture";
@@ -31,6 +34,7 @@ function fixture(body: string, options: { images?: boolean; sessionId?: string; 
   const home = join(root, "pi-home"); mkdirSync(home);
   const capture = join(root, "requests.jsonl");
   const spawns = join(root, "spawns.jsonl");
+  const lifecycle = join(root, "lifecycle.log");
   const executable = writeNodeFlagExecutable(root, "pi", `
 const fs = require("node:fs"); const path = require("node:path");
 const args = process.argv.slice(2); const at = (flag) => args[args.indexOf(flag) + 1];
@@ -69,6 +73,7 @@ const model = { provider: "test", id: "model", name: "Test model", reasoning: tr
 const emit = (event) => process.stdout.write(JSON.stringify(event) + "\\n");
 const reply = (request, data) => emit({type: "response", id: request.id, command: request.type, success: true, data});
 let streaming = false;
+process.stdin.once("end", () => fs.appendFileSync(${JSON.stringify(lifecycle)}, "stdin-eof\\n"));
 emit({type:"extension_ui_request", id:"ready", method:"notify", message:"inertia-ready:"+process.env.INERTIA_PI_READY});
 require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
   const request = JSON.parse(line); fs.appendFileSync(${JSON.stringify(capture)}, line + "\\n");
@@ -88,7 +93,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
     input: extra ?? nativeProviderRunInput({providerId:"pi",cwd:root,conversationId:"pi-chat",prompt:"Hello",access:"supervised",interactionMode:"build"}),
     providerNativeToolsAvailable: true, callbacks: { onEvent: (event) => events.push(event) },
   });
-  return { root, home, executable, events, start, requests: () => readFileSync(capture,"utf8").trim().split("\n").map((line) => JSON.parse(line) as Record<string,unknown>),
+  return { root, home, executable, events, start, lifecycle: () => existsSync(lifecycle) ? readFileSync(lifecycle, "utf8") : "", requests: () => readFileSync(capture,"utf8").trim().split("\n").map((line) => JSON.parse(line) as Record<string,unknown>),
     spawns: () => (existsSync(spawns) ? readFileSync(spawns, "utf8").trim().split("\n") : []).map((line) => JSON.parse(line) as { args: string[]; cwd: string }) };
 }
 
@@ -182,6 +187,8 @@ describe("Pi RPC production harness", () => {
       const before = readFileSync(source, "utf8");
       const result = await test.start(resumeInput(test, "moved-session")).result;
       expect(result).toMatchObject({ status: "completed", sessionId: FORKED, cleanupConfirmed: true });
+      // Both the fork process and the run's process were asked to exit through stdin.
+      expect(test.lifecycle().trim().split("\n")).toEqual(["stdin-eof", "stdin-eof"]);
       const [fork, run] = test.spawns();
       expect(fork!.cwd).toBe(test.root);
       expect(fork!.args[fork!.args.indexOf("--fork") + 1]).toBe(source);
@@ -488,6 +495,104 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
     const connection = openPiRpcConnection({executable:test.executable,args:[],environment:process.env,cwd:test.root,timeoutMs:30});
     await expect(connection.request("hang")).rejects.toThrow("timed out");
     await connection.close();
+  });
+});
+
+describe("Pi RPC shutdown", () => {
+  // Pi saves state on an orderly exit, including an OAuth token it refreshed
+  // at startup; killing it first leaves a spent refresh token (Pi 1.5.1).
+  const shutdownFixture = (behaviour: "save" | "ignore-eof" | "ignore-all") => {
+    const root = realpathSync(portableFixtureRoot("pi-rpc-shutdown")); roots.push(root);
+    const lifecycle = join(root, "lifecycle.log"); const pidFile = join(root, "pid");
+    const executable = writeNodeFlagExecutable(root, "pi", `
+const fs = require("node:fs");
+const record = (entry) => fs.appendFileSync(${JSON.stringify(lifecycle)}, entry + "\\n");
+fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+const behaviour = ${JSON.stringify(behaviour)};
+const emit = (event) => process.stdout.write(JSON.stringify(event) + "\\n");
+process.on("SIGTERM", () => { record("sigterm"); if (behaviour !== "ignore-all") process.exit(0); });
+if (behaviour !== "save") setInterval(() => undefined, 1_000);
+process.stdin.once("end", () => {
+  record("stdin-eof");
+  if (behaviour === "save") setTimeout(() => { record("saved"); process.exit(0); }, 100);
+});
+require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
+  const request = JSON.parse(line);
+  const data = request.type === "get_available_models"
+    ? { models: [{ provider: "test", id: "model", name: "Model", reasoning: false, input: ["text"] }] }
+    : request.type === "get_commands" ? { commands: [] }
+    : { model: { provider: "test", id: "model" }, isStreaming: false, isCompacting: false, pendingMessageCount: 0 };
+  emit({ type: "response", id: request.id, command: request.type, success: true, data });
+});
+`);
+    return { root, executable, lifecycle: () => existsSync(lifecycle) ? readFileSync(lifecycle, "utf8").trim().split("\n") : [],
+      running: () => { try { process.kill(Number(readFileSync(pidFile, "utf8")), 0); return true; } catch { return false; } } };
+  };
+  const quickTermination = (child: Parameters<typeof terminateProcessTreeAndWait>[0], force: boolean) =>
+    terminateProcessTreeAndWait(child, force, { waitMs: 500 });
+
+  it("closes stdin and lets Pi finish saving before its process tree is stopped", async () => {
+    const test = shutdownFixture("save");
+    const connection = openPiRpcConnection({ executable: test.executable, args: [], environment: process.env, cwd: test.root });
+    await connection.request("get_state");
+    await connection.shutdown();
+    expect(test.lifecycle()).toEqual(["stdin-eof", "saved"]);
+    expect(test.running()).toBe(false);
+  });
+
+  it("shuts Pi down gracefully after reading its models", async () => {
+    const test = shutdownFixture("save");
+    await expect(readPiModels(test.executable, process.env, test.root)).resolves.toHaveLength(1);
+    expect(test.lifecycle()).toEqual(["stdin-eof", "saved"]);
+  });
+
+  it("shuts Pi down gracefully after reading its skills", async () => {
+    const test = shutdownFixture("save");
+    await expect(readPiSkills(test.executable, process.env, test.root)).resolves.toEqual([]);
+    expect(test.lifecycle()).toEqual(["stdin-eof", "saved"]);
+  });
+
+  it("gracefully stops a completed turn's Pi process through stdin", async () => {
+    const test = fixture(handled);
+    expect(await test.start().result).toMatchObject({ status: "completed", cleanupConfirmed: true });
+    expect(test.lifecycle()).toContain("stdin-eof");
+  });
+
+  it.runIf(process.platform !== "win32")("sends SIGTERM only after Pi ignores stdin EOF for the grace period", async () => {
+    const test = shutdownFixture("ignore-eof");
+    const connection = openPiRpcConnection({ executable: test.executable, args: [], environment: process.env, cwd: test.root,
+      shutdownGraceMs: 150, terminateProcessTree: quickTermination });
+    await connection.request("get_state");
+    const startedAt = performance.now();
+    await connection.shutdown();
+    expect(performance.now() - startedAt).toBeGreaterThanOrEqual(140);
+    expect(test.lifecycle()).toEqual(["stdin-eof", "sigterm"]);
+    expect(test.running()).toBe(false);
+  });
+
+  it("force-stops a Pi that ignores stdin EOF and graceful termination", async () => {
+    const test = shutdownFixture("ignore-all");
+    const connection = openPiRpcConnection({ executable: test.executable, args: [], environment: process.env, cwd: test.root,
+      shutdownGraceMs: 100, terminateProcessTree: quickTermination });
+    await connection.request("get_state");
+    await connection.shutdown();
+    expect(test.lifecycle()[0]).toBe("stdin-eof");
+    expect(test.running()).toBe(false);
+  });
+
+  it("stops waiting for an orderly exit when its lifetime is cancelled", async () => {
+    const test = shutdownFixture("ignore-all");
+    const lifetime = new AbortController();
+    const connection = openPiRpcConnection({ executable: test.executable, args: [], environment: process.env, cwd: test.root,
+      signal: lifetime.signal, shutdownGraceMs: 10_000, terminateProcessTree: quickTermination });
+    await connection.request("get_state");
+    const startedAt = performance.now();
+    const shutdown = connection.shutdown();
+    setTimeout(() => lifetime.abort(), 50);
+    await shutdown;
+    expect(performance.now() - startedAt).toBeLessThan(5_000);
+    expect(test.lifecycle()).not.toContain("sigterm");
+    expect(test.running()).toBe(false);
   });
 });
 

@@ -59,5 +59,5 @@ export async function readPiModels(executable: string, environment: NodeJS.Proce
     const redact = new AcpSecretRedactor(environment);
     return piModels(await connection.request("get_available_models"), state?.model)
       .filter((model) => redact.payload(model.id) === model.id).map((model) => redact.payload(model));
-  } finally { await connection.close(); }
+  } finally { await connection.shutdown(); }
 }

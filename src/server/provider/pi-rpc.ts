@@ -11,6 +11,10 @@ const MAX_FRAME_BYTES = 32 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 128 * 1024 * 1024;
 const MAX_INPUT_BYTES = 96 * 1024 * 1024;
 const MAX_PENDING = 64;
+// Pi saves state on an orderly exit, including an OAuth token it refreshed at
+// startup; a kill before that save leaves a spent refresh token (invalid_grant).
+const DEFAULT_SHUTDOWN_GRACE_MS = 2_000;
+const MAX_SHUTDOWN_GRACE_MS = 10_000;
 
 export interface PiRpcOptions {
   executable: string;
@@ -23,6 +27,8 @@ export interface PiRpcOptions {
   installationUse?: ProviderInstallationUseTransfer;
   spawnProcess?: typeof spawn;
   terminateProcessTree?: ProcessTreeTerminator;
+  /** How long `shutdown` waits for Pi to exit after stdin EOF before signalling it. */
+  shutdownGraceMs?: number;
 }
 
 export interface PiRpcConnection {
@@ -31,7 +37,15 @@ export interface PiRpcConnection {
   failure: Promise<Error>;
   request(command: string, params?: JsonObject, timeoutMs?: number): Promise<unknown>;
   send(record: JsonObject): void;
+  /** Stops the owned process tree now: forced by default, or the platform's graceful-then-forced termination. */
   close(force?: boolean): Promise<void>;
+  /**
+   * Pi's documented orderly shutdown: close stdin and give Pi a bounded grace
+   * to exit, then the owned tree's graceful termination (SIGTERM on POSIX,
+   * taskkill on Windows), which escalates to a forced stop. A failed or
+   * already-closing connection is stopped as `close(true)` would.
+   */
+  shutdown(): Promise<void>;
 }
 
 interface Pending {
@@ -170,15 +184,44 @@ export function openPiRpcConnection(options: PiRpcOptions): PiRpcConnection {
   child.once("error", () => fail(new Error("Pi process could not start.")));
   child.once("close", () => fail(new Error("Pi process exited before settling.")));
   if (options.signal?.aborted) abort();
-  return {
-    child, failure, request, send,
-    close: async (force = true) => {
-      closing = true;
-      clearClosedOutputTimer();
-      decoder.stop();
-      options.signal?.removeEventListener("abort", abort);
-      rejectPending(new Error("Pi RPC connection closed."));
-      await stop(force);
-    },
+  const shutdownGraceMs = Number.isFinite(options.shutdownGraceMs)
+    ? Math.max(0, Math.min(options.shutdownGraceMs!, MAX_SHUTDOWN_GRACE_MS))
+    : DEFAULT_SHUTDOWN_GRACE_MS;
+  const beginClose = (): void => {
+    closing = true;
+    clearClosedOutputTimer();
+    decoder.stop();
+    options.signal?.removeEventListener("abort", abort);
+    rejectPending(new Error("Pi RPC connection closed."));
   };
+  const close = async (force = true): Promise<void> => {
+    beginClose();
+    await stop(force);
+  };
+  const exited = (): boolean => child.exitCode !== null || child.signalCode !== null;
+  const shutdown = async (): Promise<void> => {
+    if (closing || error || stopped || exited()) { await close(true); return; }
+    beginClose();
+    let forced = false;
+    await new Promise<void>((resolve) => {
+      const finish = (): void => {
+        clearTimeout(timer);
+        child.off("exit", onExit);
+        options.signal?.removeEventListener("abort", onAbort);
+        resolve();
+      };
+      // Start the owned termination while Node still holds the exited root's
+      // capability, so it can retire the whole tree rather than a bare PID.
+      const onExit = (): void => { void stop(false).catch(() => undefined); finish(); };
+      const onAbort = (): void => { forced = true; finish(); };
+      const timer = setTimeout(finish, shutdownGraceMs);
+      timer.unref();
+      child.once("exit", onExit);
+      options.signal?.addEventListener("abort", onAbort, { once: true });
+      if (options.signal?.aborted) { onAbort(); return; }
+      try { child.stdin.end(); } catch { finish(); }
+    });
+    await stop(forced);
+  };
+  return { child, failure, request, send, close, shutdown };
 }

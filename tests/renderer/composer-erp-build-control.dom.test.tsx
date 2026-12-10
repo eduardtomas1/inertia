@@ -66,6 +66,28 @@ describe("ComposerErpBuildControl", () => {
     expect(none.container).toBeEmptyDOMElement();
   });
 
+  it("reads from the runtime's cache on a chat switch and fresh only when the menu opens", async () => {
+    const client = fakeClient(state());
+    const view = renderControl(client);
+    const trigger = await screen.findByRole("button", { name: /Current: Tell me what to run/u });
+    expect(client.read).toHaveBeenCalledTimes(1);
+    expect(client.read).toHaveBeenLastCalledWith(CONVERSATION);
+    fireEvent.click(trigger);
+    await waitFor(() => expect(client.read).toHaveBeenLastCalledWith(CONVERSATION, { fresh: true }));
+    expect(client.read).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    expect(client.read).toHaveBeenCalledTimes(2);
+    const other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    view.rerender(
+      <ErpBuildControlContext.Provider value={client}>
+        <Harness chat={conversation({ id: other })} />
+      </ErpBuildControlContext.Provider>,
+    );
+    await waitFor(() => expect(client.read).toHaveBeenLastCalledWith(other));
+    expect(client.read).toHaveBeenCalledTimes(3);
+  });
+
   it("names the current choice and opens a labelled radio menu from the keyboard", async () => {
     const client = fakeClient(state());
     renderControl(client);

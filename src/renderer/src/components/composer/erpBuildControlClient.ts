@@ -6,7 +6,8 @@ import type { CommandWithoutId } from "../../lib/runtimeCommands";
 
 /** Reads and sets a chat's Etendo/Openbravo build policy through the runtime. */
 export interface ErpBuildControlClient {
-  read(conversationId: string): Promise<ErpBuildControlState>;
+  /** `fresh` re-reads the workspace markers; otherwise a recent detection is reused. */
+  read(conversationId: string, options?: { fresh?: boolean }): Promise<ErpBuildControlState>;
   set(conversationId: string, policy: ErpBuildPolicy): Promise<ErpBuildControlState>;
 }
 
@@ -29,8 +30,11 @@ export function createErpBuildControlClient(
   request: (command: CommandWithoutId) => Promise<ServerEvent>,
 ): ErpBuildControlClient {
   return {
-    read: async (conversationId) => stateFrom(
-      await request({ type: "conversation.erp-builds.get", payload: { conversationId } }),
+    read: async (conversationId, options = {}) => stateFrom(
+      await request({
+        type: "conversation.erp-builds.get",
+        payload: { conversationId, ...(options.fresh ? { fresh: true as const } : {}) },
+      }),
       conversationId,
     ),
     set: async (conversationId, policy) => stateFrom(

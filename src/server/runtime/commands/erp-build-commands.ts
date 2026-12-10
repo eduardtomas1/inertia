@@ -30,7 +30,7 @@ export function createErpBuildCommandHandler(
         dependencies.store.conversation(conversationId);
         const state = command.type === "conversation.erp-builds.set"
           ? dependencies.erpBuildPolicies.set(conversationId, command.payload.policy)
-          : dependencies.erpBuildPolicies.state(conversationId, { fresh: true });
+          : dependencies.erpBuildPolicies.state(conversationId, { fresh: command.payload.fresh === true });
         dependencies.send(socket, {
           type: "request.result",
           requestId: command.requestId,

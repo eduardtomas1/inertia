@@ -69,12 +69,23 @@ export function ComposerErpBuildControl({
   const open = menu === "erp";
   const conversationId = conversation.id;
 
-  // Read on chat change and each time the menu opens, so a choice made in
-  // another window or a workspace that became an ERP checkout shows up.
+  // Read on chat change from the runtime's short detection cache, and again
+  // with fresh workspace markers when the menu opens (only in ERP chats), so
+  // a choice made in another window shows up without re-reading on every
+  // chat switch.
   useEffect(() => {
     if (!client) return;
     let active = true;
     client.read(conversationId).then(
+      (next) => { if (active) setState(next); },
+      () => undefined,
+    );
+    return () => { active = false; };
+  }, [client, conversationId]);
+  useEffect(() => {
+    if (!client || !open) return;
+    let active = true;
+    client.read(conversationId, { fresh: true }).then(
       (next) => { if (active) setState(next); },
       () => undefined,
     );

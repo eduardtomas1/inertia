@@ -365,7 +365,8 @@ export const appCommandSchemas = [
   z.strictObject({
     ...requestBase,
     type: z.literal("conversation.erp-builds.get"),
-    payload: z.strictObject({ conversationId: z.string().uuid() }),
+    // fresh re-reads the workspace markers instead of using the short cache.
+    payload: z.strictObject({ conversationId: z.string().uuid(), fresh: z.literal(true).optional() }),
   }),
   z.strictObject({
     ...requestBase,

@@ -29,6 +29,8 @@ describe("ERP build command contracts", () => {
     expect(parse({ type: "conversation.erp-builds.set", requestId: REQUEST, payload: { conversationId: CONVERSATION, policy: "agent-runs" } })).toBe(true);
     expect(parse({ type: "conversation.erp-builds.set", requestId: REQUEST, payload: { conversationId: CONVERSATION, policy: "always" } })).toBe(false);
     expect(parse({ type: "conversation.erp-builds.set", requestId: REQUEST, payload: { conversationId: CONVERSATION } })).toBe(false);
+    expect(parse({ type: "conversation.erp-builds.get", requestId: REQUEST, payload: { conversationId: CONVERSATION, fresh: true } })).toBe(true);
+    expect(parse({ type: "conversation.erp-builds.get", requestId: REQUEST, payload: { conversationId: CONVERSATION, fresh: false } })).toBe(false);
     expect(parse({ type: "conversation.erp-builds.get", requestId: REQUEST, payload: { conversationId: "../other" } })).toBe(false);
     expect(parse({ type: "conversation.erp-builds.get", requestId: REQUEST, payload: { conversationId: CONVERSATION, policy: "user-runs" } })).toBe(false);
   });
@@ -84,6 +86,24 @@ describe("createErpBuildCommandHandler", () => {
       { kind: "conversation.erp-builds", state: { conversationId: conversation.id, workspace: "etendo", policy: "user-runs", source: "default", applies: true } },
       { kind: "conversation.erp-builds", state: { conversationId: conversation.id, workspace: "etendo", policy: "agent-runs", source: "conversation", applies: true } },
     ]);
+  });
+
+  it("reuses a recent workspace detection unless a fresh read is asked for", async () => {
+    const calls: Array<{ fresh?: boolean }> = [];
+    const handler = createErpBuildCommandHandler({
+      store: { conversation: () => ({}) } as never,
+      erpBuildPolicies: {
+        state: (conversationId: string, options: { fresh?: boolean } = {}) => {
+          calls.push(options);
+          return { conversationId, workspace: null, policy: "user-runs", source: "default", applies: false };
+        },
+        set: () => { throw new Error("unexpected"); },
+      } as never,
+      send: () => undefined,
+    });
+    await handler({} as never, { type: "conversation.erp-builds.get", requestId: REQUEST, payload: { conversationId: CONVERSATION } });
+    await handler({} as never, { type: "conversation.erp-builds.get", requestId: REQUEST, payload: { conversationId: CONVERSATION, fresh: true } });
+    expect(calls).toEqual([{ fresh: false }, { fresh: true }]);
   });
 
   it("refuses an unknown conversation before writing anything", async () => {

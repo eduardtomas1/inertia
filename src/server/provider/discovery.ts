@@ -45,7 +45,11 @@ import {
 } from "./claude-launch-target";
 import { windowsCodexExecutableCandidates } from "./windows-codex";
 import { MAX_PROBE_DEADLINE_MS, slowMachineProbeDeadline } from "./probe-deadline";
-import { cursorAgentCommandArgs } from "./cursor-command";
+import {
+  CURSOR_GROK_AGENT_HOST_MESSAGE,
+  cursorAgentCommandArgs,
+  cursorVersionIsGrokAgentHost,
+} from "./cursor-command";
 import {
   probeOpenCodePureIsolation,
   type OpenCodePureIsolationProbe,
@@ -636,11 +640,15 @@ async function detectProviderRecordingCleanup(
     const latencyMs = Math.round(now() - versionStartedAt);
     const followUpTimeoutMs = slowMachineProbeDeadline(timeoutMs, latencyMs);
     const version = versionFromOutput(providerId, probe);
+    const versionResponded = probe.started && !probe.timedOut && probe.exitCode === 0;
+    const grokAgentHost = providerId === "cursor"
+      && versionResponded
+      && cursorVersionIsGrokAgentHost(probe.output);
     const belowFloor = versionFloor !== null
       && providerVersionBelowFloor(version, versionFloor.minimumVersion);
     const antigravityVersionReady = providerId !== "antigravity"
       || (antigravityCandidateIsIdentified(executable) && antigravityVersionSupported(version));
-    const acpProbe = (
+    const acpProbe = !grokAgentHost && (
       providerId === "cursor"
       || providerId === "kimi"
       || providerId === "grok"
@@ -659,7 +667,7 @@ async function detectProviderRecordingCleanup(
           followUpTimeoutMs,
         )
       : undefined;
-    const acpReady = !acpProbe || (
+    const acpReady = !grokAgentHost && (!acpProbe || (
       acpProbe.started
       && !acpProbe.timedOut
       && acpProbe.exitCode === 0
@@ -674,7 +682,7 @@ async function detectProviderRecordingCleanup(
               ? cursorCandidateIsIdentified(executable, probe.output, acpProbe.output)
               : kimiCandidateIsIdentified(executable, probe.output, acpProbe.output)
                 && !KIMI_LEGACY_CLI.test(`${probe.output}\n${acpProbe.output}`)))
-    );
+    ));
     const appServerProbe = providerId === "codex" && probe.started && !probe.timedOut && probe.exitCode === 0
       ? await runProbe(executable, ["app-server", "--help"], probeEnvironment, cwd, followUpTimeoutMs)
       : undefined;
@@ -695,13 +703,13 @@ async function detectProviderRecordingCleanup(
         ? /--hostname\b/u.test(serveProbe.output) && /--port\b/u.test(serveProbe.output)
         : /(?:^|\s)--pure(?:\s|,|$)/mu.test(serveProbe.output))
     );
-    const versionResponded = probe.started && !probe.timedOut && probe.exitCode === 0;
     return {
       executable,
       probe,
       version,
       latencyMs,
-      identified: versionResponded && Boolean(version) && (
+      grokAgentHost,
+      identified: versionResponded && Boolean(version) && !grokAgentHost && (
         providerId === "cursor"
           ? cursorCandidateIsIdentified(executable, probe.output, acpProbe?.output ?? "")
           : providerId === "kimi"
@@ -714,7 +722,7 @@ async function detectProviderRecordingCleanup(
                 ? openCodeVersionIsSupported(version)
                 : true
       ),
-      versionReady: (providerId === "antigravity"
+      versionReady: !grokAgentHost && (providerId === "antigravity"
         ? antigravityVersionReady
         : providerId === "pi"
           ? (version ?? "").startsWith("1.")
@@ -799,6 +807,24 @@ async function detectProviderRecordingCleanup(
               - cursorExecutablePreference(left.executable)
             : 0)
           || compareVersions(right.version, left.version))[0];
+    // Only Grok Build's agent host answered to Cursor's names: no Cursor CLI
+    // is installed, and the user most likely wants the Grok provider.
+    if (
+      providerId === "cursor"
+      && !cleanupUnconfirmed
+      && !identifiedInstall
+      && versionProbes.some(({ grokAgentHost }) => grokAgentHost)
+    ) {
+      return {
+        provider,
+        available: false,
+        installState: "not-installed",
+        authState: "unknown",
+        canRun: false,
+        cleanupConfirmed: true,
+        statusMessage: CURSOR_GROK_AGENT_HOST_MESSAGE,
+      };
+    }
     const antigravityInstall = providerId === "antigravity"
       ? identifiedInstall ?? versionProbes.find(({ executable, probe }) =>
           antigravityCandidateIsIdentified(executable)

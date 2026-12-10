@@ -1416,6 +1416,65 @@ if (args[0] === "--version") {
     });
   });
 
+  it("refuses Grok Build's unified agent host behind cursor-agent and agent", async () => {
+    const root = temporaryRoot();
+    const cursorAgent = join(root, "cursor-agent");
+    const genericAgent = join(root, "agent");
+    const probes: string[][] = [];
+    // `--version` from the real unified Grok Build 2.0.15 agent host. The ACP
+    // help stands in for a signed-in host, which would otherwise pass as Cursor.
+    const detection = await detectProvider("cursor", { cwd: root }, {
+      executableCandidates: async (command) => command === "cursor-agent" ? [cursorAgent] : [genericAgent],
+      probeProcess: async (_executable, args) => {
+        probes.push([...args]);
+        return {
+          started: true,
+          timedOut: false,
+          exitCode: 0,
+          output: args[0] === "--version"
+            ? "grok 2.0.15 (f5c6f2a85b5a, public 1.0.106) [unified]\n"
+            : args[0] === "status"
+              ? "Logged in"
+              : "Start the Cursor Agent as an ACP (Agent Client Protocol) server",
+          cleanupConfirmed: true,
+        };
+      },
+    });
+    expect(detection).toMatchObject({
+      available: false,
+      installState: "not-installed",
+      canRun: false,
+      cleanupConfirmed: true,
+      statusMessage: expect.stringContaining("use the Grok provider"),
+    });
+    expect(detection.executable).toBeUndefined();
+    expect(probes).toEqual([["--version"], ["--version"]]);
+  });
+
+  it("keeps a real Cursor CLI when Grok Build's agent host holds the other name", async () => {
+    const root = temporaryRoot();
+    const grokHost = join(root, "cursor-agent");
+    const cursor = join(root, "agent");
+    await expect(detectProvider("cursor", { cwd: root }, {
+      executableCandidates: async (command) => command === "cursor-agent" ? [grokHost] : [cursor],
+      probeProcess: async (executable, args) => ({
+        started: true,
+        timedOut: false,
+        exitCode: 0,
+        output: args[0] === "--version"
+          ? executable === grokHost ? "grok 2.0.15 (f5c6f2a85b5a, public 1.0.106) [unified]" : "2026.12.10-878bda3"
+          : args[0] === "status"
+            ? "Logged in"
+            : "Start the Cursor Agent as an ACP (Agent Client Protocol) server",
+        cleanupConfirmed: true,
+      }),
+    })).resolves.toMatchObject({
+      executable: cursor,
+      version: "2026.12.10-878bda3",
+      canRun: true,
+    });
+  });
+
   it("probes a configured Cursor editor launcher through its agent subcommand", async () => {
     const root = temporaryRoot();
     const editor = join(root, "cursor");

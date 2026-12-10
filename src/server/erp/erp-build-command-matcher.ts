@@ -174,6 +174,16 @@ const MAX_INSPECTION_STEPS = 4_096;
 const MAX_LAUNCHER_OPERANDS = 64;
 
 /**
+ * Launchers that run a quoted operand as a command string. Only their quoted
+ * operands are read as commands; a quoted operand of any other program is a
+ * message, a file name or other data (`python3 notify.py "ant smartbuild
+ * finished"`, `svn commit -m "ant smartbuild fix"`).
+ */
+const QUOTED_COMMAND_LAUNCHERS: ReadonlySet<string> = new Set([
+  "watch", "flock", "script", "tmux", "screen", "parallel", "entr", "iex", "invoke-expression",
+]);
+
+/**
  * `scanLaunchers` is false for text that only counts when it starts a command
  * itself (a quoted operand of an unmodelled launcher), so prose that merely
  * mentions a build is not read as one.
@@ -328,10 +338,10 @@ const SUBSTITUTION_PLACEHOLDER = "__inertia_substitution__";
  * Index of the `)` closing a `$(` or `(` whose body starts at `start`,
  * skipping quoted text, or -1 when it is never closed.
  */
-function closingParenthesis(command: string, start: number): number {
+function closingParenthesis(command: string, start: number, limit = command.length): number {
   let depth = 1;
   let quote: "'" | "\"" | null = null;
-  for (let index = start; index < command.length; index += 1) {
+  for (let index = start; index < limit; index += 1) {
     const character = command[index]!;
     if (quote) {
       if (character === quote) quote = null;
@@ -344,6 +354,33 @@ function closingParenthesis(command: string, start: number): number {
     else if (character === ")" && (depth -= 1) === 0) return index;
   }
   return -1;
+}
+
+/**
+ * Adds the bodies of the `$(…)` and backtick substitutions in
+ * `command[start, end)` to `into`. Every search stays inside that span, so a
+ * brace expansion is scanned once however its substitutions are nested.
+ */
+function collectSubstitutions(command: string, start: number, end: number, into: string[]): void {
+  for (let index = start; index < end && into.length < MAX_SEGMENTS; index += 1) {
+    const character = command[index]!;
+    if (!((character === "$" && command[index + 1] === "(") || character === "`")) continue;
+    const bodyStart = index + (character === "`" ? 1 : 2);
+    let close = -1;
+    if (character === "`") {
+      for (let cursor = bodyStart; cursor < end; cursor += 1) {
+        if (command[cursor] === "`") {
+          close = cursor;
+          break;
+        }
+      }
+    } else {
+      close = closingParenthesis(command, bodyStart, end);
+    }
+    const bodyEnd = close < 0 ? end : close;
+    into.push(command.slice(bodyStart, bodyEnd));
+    index = bodyEnd;
+  }
 }
 
 /** Index just past the `}` closing a `${` whose body starts at `start`. */
@@ -407,6 +444,9 @@ function splitSegments(command: string): { segments: Segment[]; substitutions: s
     }
     if (character === "$" && command[index + 1] === "{") {
       const end = closingBrace(command, index + 2);
+      // The expansion stays in the word, but a substitution inside it, as in
+      // `${X:-$(ant smartbuild)}`, still runs.
+      collectSubstitutions(command, index + 2, end, substitutions);
       current += command.slice(index, end);
       index = end - 1;
       continue;
@@ -582,11 +622,12 @@ function matchSegment(
   // Launchers this matcher does not model (docker exec, xargs, watch, flock,
   // tmux, Invoke-Expression, a custom wrapper): an unquoted Ant, Gradle or
   // shell invocation among their operands still runs, and so does a quoted
-  // operand that is itself a command starting with one.
+  // operand of a launcher that runs it as a command string.
+  const runsQuotedCommands = QUOTED_COMMAND_LAUNCHERS.has(program);
   for (let offset = 0; offset < Math.min(args.length, MAX_LAUNCHER_OPERANDS); offset += 1) {
     const arg = args[offset]!;
     if (quoted[index + 1 + offset]) {
-      if (!TOOL_MENTION.test(arg)) continue;
+      if (!runsQuotedCommands || !TOOL_MENTION.test(arg)) continue;
       const match = matchCommandText(arg, depth + 1, budget, false);
       if (match) return match;
       continue;

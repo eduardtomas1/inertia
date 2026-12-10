@@ -62,7 +62,7 @@ import {
   MAX_CONVERSATION_CONTEXT_MESSAGES,
   MAX_CONVERSATION_CONTEXT_NOTE_BYTES,
 } from "../../conversation-context";
-import { ERP_BUILD_POLICIES } from "../../erp-build-policy";
+import { ERP_BUILD_POLICIES } from "../../erp-build-policy-contract";
 
 const duoSideSchema = conversationCreatePayloadSchema.extend({
   activate: z.literal(false).optional(),

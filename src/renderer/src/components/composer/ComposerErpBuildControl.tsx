@@ -1,73 +1,30 @@
 import { useContext, useEffect, useState } from "react";
-import clsx from "clsx";
-import { Check, Hammer } from "lucide-react";
 
-import { effectiveAccessMode } from "@shared/access-modes";
-import type { Conversation } from "@shared/contracts";
-import {
-  ERP_BUILD_POLICIES,
-  ERP_BUILD_POLICY_LABELS,
-  ERP_WORKSPACE_LABELS,
-  erpBuildEnforcement,
-  erpBuildEnforcementText,
-  erpBuildPolicyDescription,
-  type ErpBuildControlState,
-  type ErpBuildPolicy,
-} from "@shared/erp-build-policy";
-import { BACKEND_SETTINGS_PROVIDER_NAMES } from "../../utils/backendSettingsModel";
-import { menuId } from "./config";
-import type { ComposerMenuController } from "./useComposerMenus";
-import { ERP_BUILD_CONTROL_FAILED, ErpBuildControlContext } from "./erpBuildControlClient";
+import type { ErpBuildControlState } from "@shared/erp-build-policy-contract";
+import { createSurfaceLoader } from "../../utils/surfaceLoader";
+import type { ComposerErpBuildControlProps } from "./erpBuildControlTypes";
+import { ErpBuildControlContext } from "./erpBuildControlClient";
 
-const CHIP_LABELS: Readonly<Record<ErpBuildPolicy, string>> = {
-  "user-runs": "ERP: you run",
-  "agent-runs": "ERP: agent runs",
-};
-
-interface ComposerErpBuildControlProps {
-  conversation: Pick<Conversation, "id" | "providerId" | "modelSelection" | "accessMode" | "interactionMode">;
-  disabled: boolean;
-  /** The composer's shared chip chevron. */
-  chevron: React.ReactNode;
-  menuController: Pick<
-    ComposerMenuController,
-    | "menu"
-    | "toggleMenu"
-    | "dismissMenu"
-    | "setMenuTrigger"
-    | "setMenuPopover"
-    | "handleComposerMenuNavigation"
-    | "handleComposerMenuTriggerKeyDown"
-  >;
-}
+/** The chip, menu, labels and enforcement notes; loaded only for ERP chats. */
+export const loadComposerErpBuildMenu = createSurfaceLoader(() => import("./ComposerErpBuildMenu"));
 
 /**
  * Chooses who runs Etendo/Openbravo build, database update and deploy actions
- * in this chat. Shown only for ERP workspaces or chats that already carry a
- * choice; the note says honestly how far Inertia can hold the agent to it on
- * the chat's current provider and access mode.
+ * in this chat. This eager part only reads whether the policy applies to the
+ * chat; the control itself is a lazy chunk loaded for ERP workspaces or chats
+ * that already carry a choice, and nothing renders until it has loaded, so
+ * other chats never load it and ERP chats see no placeholder.
  */
-export function ComposerErpBuildControl({
-  conversation,
-  disabled,
-  chevron,
-  menuController,
-}: ComposerErpBuildControlProps): React.JSX.Element | null {
+export function ComposerErpBuildControl(props: ComposerErpBuildControlProps): React.JSX.Element | null {
   const client = useContext(ErpBuildControlContext);
-  const {
-    menu,
-    toggleMenu,
-    dismissMenu,
-    setMenuTrigger,
-    setMenuPopover,
-    handleComposerMenuNavigation,
-    handleComposerMenuTriggerKeyDown,
-  } = menuController;
   const [state, setState] = useState<ErpBuildControlState | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const open = menu === "erp";
-  const conversationId = conversation.id;
+  const [, setLoads] = useState(0);
+  const open = props.menuController.menu === "erp";
+  const conversationId = props.conversation.id;
+  const current = client !== null && state !== null && state.conversationId === conversationId && state.applies
+    ? state
+    : null;
+  const Menu = loadComposerErpBuildMenu.peek()?.ComposerErpBuildMenu ?? null;
 
   // Read on chat change from the runtime's short detection cache, and again
   // with fresh workspace markers when the menu opens (only in ERP chats), so
@@ -92,89 +49,19 @@ export function ComposerErpBuildControl({
     return () => { active = false; };
   }, [client, conversationId, open]);
 
-  useEffect(() => { setError(null); }, [conversationId, open]);
-
-  if (!client || !state || state.conversationId !== conversationId || !state.applies) return null;
-
-  const choose = (policy: ErpBuildPolicy): void => {
-    if (policy === state.policy && state.source === "conversation") {
-      dismissMenu("selection");
-      return;
-    }
-    setPending(true);
-    setError(null);
-    client.set(conversationId, policy).then(
-      (next) => {
-        setState(next);
-        setPending(false);
-        dismissMenu("selection");
-      },
-      () => {
-        setPending(false);
-        setError(ERP_BUILD_CONTROL_FAILED);
-      },
+  // A failed load renders nothing and is tried again on the next chat that
+  // the policy applies to (the loader forgets a failed attempt).
+  const loadWanted = current !== null && Menu === null;
+  useEffect(() => {
+    if (!loadWanted) return;
+    let active = true;
+    void loadComposerErpBuildMenu().then(
+      () => { if (active) setLoads((loads) => loads + 1); },
+      () => undefined,
     );
-  };
+    return () => { active = false; };
+  }, [loadWanted, conversationId]);
 
-  const providerName = BACKEND_SETTINGS_PROVIDER_NAMES[conversation.providerId];
-  const enforcement = erpBuildEnforcement(
-    conversation.modelSelection.harnessId,
-    effectiveAccessMode(conversation.providerId, conversation.accessMode),
-    conversation.interactionMode,
-  );
-  const environment = state.workspace ? ERP_WORKSPACE_LABELS[state.workspace] : "Etendo/Openbravo";
-  const current = ERP_BUILD_POLICY_LABELS[state.policy];
-
-  return (
-    <div className="popover-anchor composer-setting-control composer-erp-build-control">
-      <button
-        ref={(node) => setMenuTrigger("erp", node)}
-        type="button"
-        className={clsx("composer-pill composer-setting-trigger composer-chip", open && "is-active")}
-        aria-label={`Choose who runs ${environment} builds and deploys. Current: ${current}.`}
-        aria-haspopup="menu"
-        aria-controls={menuId("erp")}
-        aria-expanded={open}
-        disabled={disabled || pending}
-        data-composer-setting="erp-builds"
-        onClick={() => toggleMenu("erp")}
-        onKeyDown={(event) => handleComposerMenuTriggerKeyDown("erp", event)}
-      >
-        <Hammer className="composer-setting-icon" size={16} aria-hidden="true" />
-        <span className="composer-setting-value">{CHIP_LABELS[state.policy]}</span>
-        {chevron}
-      </button>
-      {open && (
-        <div
-          ref={(node) => setMenuPopover("erp", node)}
-          id={menuId("erp")}
-          className="composer-popover composer-setting-popover access-popover composer-erp-build-popover"
-          role="menu"
-          aria-label={`${environment} builds and deploys`}
-          onKeyDown={handleComposerMenuNavigation}
-        >
-          {ERP_BUILD_POLICIES.map((policy) => (
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={state.policy === policy}
-              key={policy}
-              disabled={pending}
-              onClick={() => choose(policy)}
-            >
-              <span>
-                <strong>{ERP_BUILD_POLICY_LABELS[policy]}</strong>
-                <small>{erpBuildPolicyDescription(policy)}</small>
-              </span>
-              {state.policy === policy && <Check className="composer-option-check" size={14} aria-hidden="true" />}
-            </button>
-          ))}
-          {state.policy === "user-runs" && <p>{erpBuildEnforcementText(providerName, enforcement)}</p>}
-          {state.source === "parent" && <p>Follows the chat that started this one until you choose here.</p>}
-          <p>A change applies from the next message.</p>
-          {error && <p className="composer-control-error" role="alert">{error}</p>}
-        </div>
-      )}
-    </div>
-  );
+  if (!client || !current || !Menu) return null;
+  return <Menu {...props} client={client} state={current} onState={setState} />;
 }

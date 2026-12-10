@@ -171,6 +171,15 @@ describe("matchErpBuildCommand", () => {
     ["tmux new -d './gradlew smartbuild'", "gradle", ["smartbuild"]],
     ["Invoke-Expression './gradlew smartbuild'", "gradle", ["smartbuild"]],
     ["iex \"ant smartbuild\"", "ant", ["smartbuild"]],
+    ["tmux send-keys -t erp './gradlew smartbuild' Enter", "gradle", ["smartbuild"]],
+    ["screen -dm bash -c 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["parallel ::: 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["ls build.xml | entr -r 'ant smartbuild'", "ant", ["smartbuild"]],
+    // Substitutions inside a parameter expansion still run.
+    ["echo ${X:-$(./gradlew smartbuild)}", "gradle", ["smartbuild"]],
+    ["X=${Y:-$(ant smartbuild)} true", "ant", ["smartbuild"]],
+    ["echo ${X:-`ant update.database`}", "ant", ["update.database"]],
+    ["echo ${X:-${Y:-$(ant smartbuild)}}", "ant", ["smartbuild"]],
     // Scripts piped into a shell.
     ["cat <<'EOF' | bash\n./gradlew smartbuild\nEOF", "gradle", ["smartbuild"]],
     ["cat <<EOF | sh -s\nant update.database\nEOF", "ant", ["update.database"]],
@@ -202,6 +211,18 @@ describe("matchErpBuildCommand", () => {
     "./gradlew core",
     "./gradlew wad",
     "echo {a,b}",
+    // Quoted operands of programs that do not run them as commands.
+    "python3 notify.py \"ant smartbuild finished\"",
+    "node scripts/log.js \"./gradlew smartbuild\"",
+    "npx some-cli --message 'ant update.database failed'",
+    "svn commit -m \"ant smartbuild fix\"",
+    "hg commit -m \"ant smartbuild\"",
+    "jira issue create --summary \"ant smartbuild fails on CI\"",
+    "notify-send \"./gradlew smartbuild\" \"done\"",
+    "say \"ant smartbuild done\"",
+    "claude -p \"ant smartbuild\"",
+    "echo ${X:-$(echo ant smartbuild)}",
+    "echo ${X:-done}",
   ])("still does not match %s", (command) => {
     expect(matchErpBuildCommand(command)).toBeNull();
   });
@@ -240,6 +261,8 @@ describe("matchErpBuildCommand", () => {
     expect(matchErpBuildCommand(`x ${"ant ".repeat(8_000)}`)).toBeNull();
     expect(matchErpBuildCommand(`${"true; ".repeat(9_000)}./gradlew smartbuild`)).toEqual({ tool: "gradle", tasks: [], uninspected: true });
     expect(matchErpBuildCommand(`${"true; ".repeat(9_000)}echo ant`)).toBeNull();
+    expect(matchErpBuildCommand(`echo ${"${$(".repeat(10_000)}`)).toBeNull();
+    expect(matchErpBuildCommand(`echo ${"${`}".repeat(10_000)}`)).toBeNull();
     expect(performance.now() - started).toBeLessThan(2_000);
   });
 

@@ -190,4 +190,28 @@ describe("New duo help", () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "New duo" })).toBeInTheDocument();
   });
+
+  it("keeps the duo and its brief when Escape is pressed on the help button with the help open", async () => {
+    const onClose = vi.fn();
+    renderDialog({ onClose });
+    act(() => setSurfaceHelpShown("duo", true));
+    const brief = screen.getByLabelText("Brief for both chats");
+    fireEvent.change(brief, { target: { value: "Review the updater." } });
+    const help = screen.getByRole("button", { name: "Duo help" });
+    fireEvent.click(help);
+    await screen.findByRole("dialog", { name: "Duo" });
+    // Shift+Tab from the help returns focus to its button while the help stays open.
+    help.focus();
+    expect(screen.getByRole("dialog", { name: "Duo" })).toBeInTheDocument();
+
+    fireEvent.keyDown(help, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Duo" })).toBeNull();
+    expect(help).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(brief).toHaveValue("Review the updater.");
+
+    // The next Escape belongs to the duo dialog again.
+    fireEvent.keyDown(help, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

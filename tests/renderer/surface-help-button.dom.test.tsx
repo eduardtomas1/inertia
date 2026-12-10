@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsView } from "../../src/renderer/src/components/SettingsView";
 import { SurfaceHelpButton } from "../../src/renderer/src/components/SurfaceHelpButton";
+import { settingsEscapeAction } from "../../src/renderer/src/hooks/useSettingsMode";
 import { setSurfaceHelpShown, SURFACE_HELP_STORAGE_KEY } from "../../src/renderer/src/utils/surfaceHelp";
 import { settingsViewProps } from "./settings-view-fixtures";
 
@@ -16,6 +17,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.localStorage.removeItem(SURFACE_HELP_STORAGE_KEY);
   Reflect.deleteProperty(window, "inertia");
 });
@@ -51,26 +53,63 @@ describe("SurfaceHelpButton", () => {
     expect(dialog.querySelector(".welcome-demo .d-stage.is-diagnostics")).not.toBeNull();
   });
 
-  it("closes on Escape without reaching the surface, and returns focus to the button", async () => {
+  it("closes on Escape before the surface or Settings sees it, and returns focus to the button", async () => {
     const onKeyDown = vi.fn();
-    render(<Surface onKeyDown={onKeyDown} />);
+    // Settings leaves on an Escape that reaches window unhandled.
+    const settingsActions: Array<ReturnType<typeof settingsEscapeAction>> = [];
+    const settingsEscape = (event: KeyboardEvent): void => { settingsActions.push(settingsEscapeAction(event)); };
+    window.addEventListener("keydown", settingsEscape);
+    try {
+      render(<Surface onKeyDown={onKeyDown} />);
+      const trigger = screen.getByRole("button", { name: "Diagnostics help" });
+      fireEvent.click(trigger);
+      const dialog = screen.getByRole("dialog", { name: "Diagnostics" });
+      await within(dialog).findByText("What exports leave out");
+
+      const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      act(() => { within(dialog).getByRole("button", { name: "Close Diagnostics help" }).dispatchEvent(escape); });
+
+      expect(escape.defaultPrevented).toBe(true);
+      expect(onKeyDown).not.toHaveBeenCalled();
+      expect(settingsActions).toEqual([]);
+      expect(screen.queryByRole("dialog", { name: "Diagnostics" })).toBeNull();
+      expect(trigger).toHaveFocus();
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+      // Escape from the trigger itself, with the help open, still closes only the help.
+      fireEvent.click(trigger);
+      expect(screen.getByRole("dialog", { name: "Diagnostics" })).toBeInTheDocument();
+      trigger.focus();
+      fireEvent.keyDown(trigger, { key: "Escape" });
+      expect(screen.queryByRole("dialog", { name: "Diagnostics" })).toBeNull();
+      expect(onKeyDown).not.toHaveBeenCalled();
+      expect(settingsActions).toEqual([]);
+
+      // With the help closed, Escape belongs to the surface and Settings again.
+      fireEvent.keyDown(trigger, { key: "Escape" });
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      expect(settingsActions).toEqual(["leave"]);
+    } finally {
+      window.removeEventListener("keydown", settingsEscape);
+    }
+  });
+
+  it("follows its button when the page scrolls, and closes if the button is hidden", () => {
+    render(<Surface />);
     const trigger = screen.getByRole("button", { name: "Diagnostics help" });
+    let top = 100;
+    vi.spyOn(trigger, "getBoundingClientRect").mockImplementation(() => DOMRect.fromRect({ x: 300, y: top, width: 28, height: 28 }));
     fireEvent.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "Diagnostics" });
-    await within(dialog).findByText("What exports leave out");
+    expect(dialog.style.top).toBe("136px");
 
-    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
-    act(() => { within(dialog).getByRole("button", { name: "Close Diagnostics help" }).dispatchEvent(escape); });
+    top = 40;
+    fireEvent.scroll(document.body);
+    expect(dialog.style.top).toBe("76px");
 
-    expect(escape.defaultPrevented).toBe(true);
-    expect(onKeyDown).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog", { name: "Diagnostics" })).toBeNull();
-    expect(trigger).toHaveFocus();
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
-
-    // With the help closed, Escape belongs to the surface again.
-    fireEvent.keyDown(trigger, { key: "Escape" });
-    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    vi.spyOn(trigger, "getClientRects").mockImplementation(() => [] as unknown as DOMRectList);
+    fireEvent(window, new Event("resize"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("closes from its Close button and when the pointer goes down elsewhere", async () => {
@@ -121,6 +160,28 @@ describe("SurfaceHelpButton", () => {
     });
     expect(screen.getByRole("button", { name: "Duo help" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Review and ship help" })).toBeInTheDocument();
+  });
+
+  it("keeps choices this version does not know when it writes its own", () => {
+    window.localStorage.setItem(SURFACE_HELP_STORAGE_KEY, JSON.stringify({ terminal: true, ship: true, duo: "yes" }));
+    act(() => setSurfaceHelpShown("split", true));
+    expect(JSON.parse(window.localStorage.getItem(SURFACE_HELP_STORAGE_KEY)!))
+      .toEqual({ terminal: true, ship: true, duo: "yes", split: true });
+  });
+
+  it("keeps a choice for this session when storage refuses it", () => {
+    render(<SurfaceHelpButton surface="split" />);
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("Storage is full.");
+    });
+    try {
+      act(() => setSurfaceHelpShown("split", true));
+      expect(screen.getByRole("button", { name: "Split view help" })).toBeInTheDocument();
+    } finally {
+      setItem.mockRestore();
+    }
+    act(() => setSurfaceHelpShown("split", false));
+    expect(screen.queryByRole("button", { name: "Split view help" })).toBeNull();
   });
 });
 

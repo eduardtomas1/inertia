@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MultiSpawnDialog } from "../../src/renderer/src/components/MultiSpawnDialog";
 import type { MultiSpawnDraft } from "../../src/renderer/src/utils/multiSpawn";
+import { setSurfaceHelpShown } from "../../src/renderer/src/utils/surfaceHelp";
 import {
   defaultSettings,
   type AppSnapshot,
@@ -166,5 +167,27 @@ describe("New duo validation", () => {
     const starting = screen.getByRole("button", { name: /Starting…/u });
     expect(starting).toBeDisabled();
     expect(starting).toHaveTextContent(/^Starting…$/u);
+  });
+});
+
+describe("New duo help", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it("offers Duo help once turned on, and Escape closes only the help", async () => {
+    const onClose = vi.fn();
+    renderDialog({ onClose });
+    // Duo has no destructive action, so its help button starts hidden.
+    expect(screen.queryByRole("button", { name: "Duo help" })).toBeNull();
+    act(() => setSurfaceHelpShown("duo", true));
+    const help = screen.getByRole("button", { name: "Duo help" });
+    fireEvent.click(help);
+    const popover = await screen.findByRole("dialog", { name: "Duo" });
+    expect(popover).toHaveFocus();
+
+    fireEvent.keyDown(popover, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Duo" })).toBeNull();
+    expect(help).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "New duo" })).toBeInTheDocument();
   });
 });

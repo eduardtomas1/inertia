@@ -41,7 +41,7 @@ export const loadWorkspaceTerminal = createSurfaceLoader(async () => ({
 }));
 export const loadTerminalPanel = createSurfaceLoader(() => import("./TerminalPanel"));
 export const loadWorkspaceChangesPanel = createSurfaceLoader(() => import("./WorkspaceChangesPanel"));
-export const loadWelcomeGuide = createSurfaceLoader(() => import("./welcome-guide/WelcomeGuide"));
+export { loadWelcomeGuide } from "./welcomeGuideLoader";
 
 const frequentSurfaceLoads = [
   loadCommandPalette,

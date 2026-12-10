@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { CircleHelp, X } from "lucide-react";
 
 import { SURFACE_HELP, useSurfaceHelpShown, type SurfaceHelpId } from "../utils/surfaceHelp";
-import { loadWelcomeGuide } from "./lazySurfaceLoaders";
+import { loadWelcomeGuide } from "./welcomeGuideLoader";
 import { IconButton, LoadingMark } from "./ui";
 import "./SurfaceHelpButton.css";
 

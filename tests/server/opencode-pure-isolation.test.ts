@@ -607,6 +607,31 @@ describe("selected OpenCode semantic isolation", () => {
       expect(proofFixture.starts).toHaveLength(4);
     });
 
+    it("proves an executable rewritten in place with its modification time restored", async () => {
+      const data = dataDirectory();
+      const executable = selectedExecutable();
+      // Whole seconds, so utimes can restore the modification time exactly.
+      const modified = new Date("2026-01-01T00:00:00.000Z");
+      utimesSync(executable, modified, modified);
+      const before = statSync(executable, { bigint: true });
+      await prove(await freshRuntimeProbe(data), executable);
+      expect(proofFixture.starts).toHaveLength(2);
+
+      // Same size, same inode, same mtime (`touch -r`): only ctime moves.
+      let after = before;
+      for (let attempt = 0; attempt < 50 && after.ctimeNs === before.ctimeNs; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        writeFileSync(executable, "SELECTED EXECUTABLE", "utf8");
+        utimesSync(executable, modified, modified);
+        after = statSync(executable, { bigint: true });
+      }
+      expect([after.ino, after.size, after.mtimeNs]).toEqual([before.ino, before.size, before.mtimeNs]);
+      expect(after.ctimeNs).not.toBe(before.ctimeNs);
+      await expect(prove(await freshRuntimeProbe(data), executable))
+        .resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      expect(proofFixture.starts).toHaveLength(4);
+    });
+
     it("ignores remembered proofs it cannot trust and keeps the record bounded", async () => {
       const data = dataDirectory();
       const executable = selectedExecutable();

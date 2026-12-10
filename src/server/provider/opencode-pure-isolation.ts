@@ -110,6 +110,11 @@ async function executableIdentity(
     metadata.ino,
     metadata.size,
     metadata.mtimeNs,
+    // A same-size rewrite in place can restore the old mtime (`touch -r`);
+    // the inode change time cannot be set back. Birth time, where the
+    // platform reports it, also separates a re-created file.
+    metadata.ctimeNs,
+    metadata.birthtimeNs,
   ].join("\0");
 }
 

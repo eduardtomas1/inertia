@@ -302,6 +302,9 @@
 .d-stage.is-ship { --demo-cycle: 3800ms; }
 .d-stage.is-limits { --demo-cycle: 2800ms; }
 .d-stage.is-keys { --demo-cycle: 3600ms; }
+.d-stage.is-report { --demo-cycle: 4200ms; }
+.d-stage.is-projects { --demo-cycle: 3400ms; }
+.d-stage.is-diagnostics { --demo-cycle: 3600ms; }
 
 .welcome-demo:not(.is-compact) > .d-stage {
   animation: d-enter var(--dur) ease-out both;
@@ -502,7 +505,10 @@
 .d-stage.is-duo,
 .d-stage.is-ship,
 .d-stage.is-limits,
-.d-stage.is-keys {
+.d-stage.is-keys,
+.d-stage.is-report,
+.d-stage.is-projects,
+.d-stage.is-diagnostics {
   display: grid;
   align-content: center;
   gap: 10px;
@@ -1059,6 +1065,211 @@
 .app-shell[data-document-visible="false"] .welcome-demo *,
 .app-shell[data-document-visible="false"] .welcome-demo *::after {
   animation-play-state: paused;
+}
+
+/* Report an issue: describe, preview with private details replaced, create. */
+.d-steps {
+  display: flex;
+  gap: 6px;
+}
+
+.d-steps > span {
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--fill);
+  font-weight: 600;
+}
+
+.d-steps > .is-1 { animation: d-report-step-1 var(--demo-run); }
+.d-steps > .is-2 { animation: d-report-step-2 var(--demo-run); }
+.d-steps > .is-3 { animation: d-report-step-3 var(--demo-run); }
+
+.d-issue {
+  display: grid;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.d-issue b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.d-issue > i {
+  width: 72%;
+  height: 5px;
+  border-radius: var(--radius-xs);
+  background: var(--fill-strong);
+}
+
+.d-redact {
+  display: grid;
+  justify-items: start;
+}
+
+.d-redact em {
+  grid-area: 1 / 1;
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-style: normal;
+  background: var(--fill);
+}
+
+.d-redact .is-raw {
+  opacity: 0;
+  animation: d-report-raw var(--demo-run);
+}
+
+.d-redact .is-safe {
+  color: var(--status-completed);
+  animation: d-report-safe var(--demo-run);
+}
+
+.d-stage.is-report .d-button {
+  opacity: 1;
+  animation: d-report-button var(--demo-run);
+}
+
+/* Projects: one folder, its chats, one of them in its own worktree. */
+.d-chats {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+}
+
+.d-chat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.d-chat b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.d-chat em {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.d-chat.is-1 em {
+  color: var(--status-completed);
+  animation: d-projects-worktree var(--demo-run);
+}
+
+.d-chat.is-1 { animation: d-projects-chat-1 var(--demo-run); }
+.d-chat.is-2 { animation: d-projects-chat-2 var(--demo-run); }
+
+/* Diagnostics: an incident, its facts, and what an export leaves out. */
+.d-incident > svg {
+  color: var(--status-failed);
+}
+
+.d-facts {
+  display: flex;
+  gap: 6px;
+  animation: d-diagnostics-facts var(--demo-run);
+}
+
+.d-facts > span {
+  display: grid;
+  padding: 4px 10px;
+  border-radius: var(--radius-xs);
+  background: var(--fill);
+  font-weight: 600;
+}
+
+.d-facts small {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.d-export {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: var(--radius-xs);
+  color: var(--status-completed);
+  background: var(--fill);
+  font-weight: 600;
+  white-space: nowrap;
+  animation: d-diagnostics-export var(--demo-run);
+}
+
+@keyframes d-report-step-1 {
+  0%, 30% { opacity: 1; }
+  36%, 100% { opacity: 0.45; }
+}
+
+@keyframes d-report-step-2 {
+  0%, 30% { opacity: 0.45; }
+  36%, 66% { opacity: 1; }
+  72%, 100% { opacity: 0.45; }
+}
+
+@keyframes d-report-step-3 {
+  0%, 66% { opacity: 0.45; }
+  72%, 100% { opacity: 1; }
+}
+
+@keyframes d-report-raw {
+  0%, 34% { opacity: 1; }
+  44%, 100% { opacity: 0; }
+}
+
+@keyframes d-report-safe {
+  0%, 38% { opacity: 0; transform: scale(0.94); }
+  48%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes d-report-button {
+  0%, 70% { opacity: 0.35; }
+  78%, 100% { opacity: 1; }
+}
+
+@keyframes d-projects-chat-1 {
+  0%, 18% { opacity: 0; transform: translateY(4px); }
+  30%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes d-projects-chat-2 {
+  0%, 38% { opacity: 0; transform: translateY(4px); }
+  50%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes d-projects-worktree {
+  0%, 62% { opacity: 0; transform: scale(0.9); }
+  74%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes d-diagnostics-facts {
+  0%, 26% { opacity: 0; transform: translateY(-4px); }
+  38%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes d-diagnostics-export {
+  0%, 62% { opacity: 0; transform: scale(0.94); }
+  74%, 100% { opacity: 1; transform: none; }
 }
 
 @keyframes welcome-step-in {

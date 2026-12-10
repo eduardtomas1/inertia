@@ -1,7 +1,7 @@
 import type { AppShortcutAction } from "@shared/keybindings";
 
 import type { SettingsSection } from "../../lib/settingsTarget";
-import type { WelcomeTopicId } from "./welcomeGuideModel";
+import type { GuideTopicId } from "./guideTopics";
 
 export const HELP_COMMANDS = [
   "add-project",
@@ -31,7 +31,7 @@ export interface HelpTopic {
   id: string;
   title: string;
   summary: string;
-  demo?: WelcomeTopicId;
+  demo?: GuideTopicId;
   entries: readonly HelpEntry[];
   jumps: readonly HelpJump[];
 }
@@ -46,6 +46,15 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         name: "Add a project",
         detail: "Open a local folder or clone a repository from an HTTPS or SSH Git URL. Use Add project in the sidebar or the command palette.",
         jump: "Add a project",
+      },
+      {
+        name: "Projects and repositories",
+        detail: "A project is a directory on this computer. When it is inside a Git repository, Changes, branches, commits and worktrees use that repository; a project outside Git still works for chats. Each chat belongs to one project.",
+      },
+      {
+        name: "Remove a project",
+        detail: "Remove project, under Danger zone in Settings → Projects, removes the project and its chats from Inertia. Files on disk are not touched.",
+        jump: "Open Settings → Projects",
       },
       {
         name: "Connect an agent",
@@ -517,10 +526,26 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         anchor: "diagnostics-incidents",
       },
       {
+        name: "Reading an incident",
+        detail: "Each incident names its source, its level (Info, Warning or Error) and its outcome: Failed, Outcome unknown, Recovered, Not started, Observing or Observation ended. Outcome unknown means Inertia could not tell whether the operation took effect, so check before repeating it. Exit code and HTTP status appear when the failure reported one.",
+      },
+      {
+        name: "What exports leave out",
+        detail: "Copy incident, Export… and Report this incident share one record that leaves out project, chat and request identifiers, names, paths, URLs, credentials and all prompt and provider text. Events stay on this device for 7 days, and nothing is uploaded automatically.",
+      },
+      {
         name: "Report an issue",
         detail: "Report an issue in Settings → Help drafts a report. You review the exact text before anything is submitted to GitHub.",
         jump: "Open Settings → Help",
         anchor: "report-issue",
+      },
+      {
+        name: "Before anything is published",
+        detail: "Preview issue builds the public issue from your description, the app version, OS and install kind and, while Attach diagnostics is on, the last 24 hours of diagnostics with names and paths removed. Paths, URLs, email addresses and credentials it recognizes are replaced. Edit the title and body freely: Create on GitHub publishes exactly what you see with your GitHub CLI sign-in, while Copy and Open GitHub manually send nothing.",
+      },
+      {
+        name: "Report this incident",
+        detail: "Report this incident, on an incident under Diagnostics, starts Report an issue from that incident's record. You still edit, preview and confirm the issue.",
       },
       {
         name: "Support summary",

@@ -104,8 +104,13 @@ function grokCandidateIsIdentified(
   return name === "grok" || /\bgrok\b/iu.test(`${versionOutput}\n${acpOutput}`);
 }
 
+/**
+ * Grok's own help lists the `agent` command that serves ACP (`agent stdio`).
+ * `grok agent --help` cannot be used: signed out, Grok Build 1.x and 2.x
+ * answer every `agent` invocation with "Not signed in" instead of help.
+ */
 function grokAgentModeReady(output: string): boolean {
-  return /(?:\bagent\b|\bstdio\b|\bacp\b|\bgrok\b)/iu.test(output);
+  return /^Usage:\s+grok\b/imu.test(output) && /^[ \t]+agent[ \t]{2,}\S/mu.test(output);
 }
 
 function providerShortName(name: string): string {
@@ -660,7 +665,7 @@ async function detectProviderRecordingCleanup(
           providerId === "cursor"
             ? cursorAgentCommandArgs(executable, ["acp", "--help"])
             : providerId === "grok"
-              ? ["agent", "--help"]
+              ? ["--help"]
               : ["acp", "--help"],
           probeEnvironment,
           cwd,

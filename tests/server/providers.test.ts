@@ -1329,6 +1329,78 @@ if (args[0] === "--version") {
     expect(unidentified.executable).toBeUndefined();
   });
 
+  // Excerpts of the real `grok --help` from Grok Build 1.0.110 and 2.0.15.
+  const grokHelp = (commands: readonly string[]): string => [
+    "Grok Build TUI",
+    "",
+    "Usage: grok [OPTIONS] [PROMPT]... [COMMAND]",
+    "",
+    "Options:",
+    "      --agent <NAME>",
+    "          Agent name or definition file path",
+    "  -h, --help",
+    "          Print help (see more with 'grok help')",
+    "",
+    "Commands:",
+    ...commands,
+    "",
+  ].join("\n");
+  const grokSignedOut = "Error: Not signed in. To authenticate without a browser, run:\n  grok login --device-code\n";
+
+  it.each([
+    ["1.0.110", "grok 1.0.110 (f243aa6ba900)", "  agent        Run Grok without the interactive UI"],
+    ["2.0.15", "grok 2.0.15 (f5c6f2a85b5a, public 1.0.106) [unified]", "  agent          Run Grok without the interactive UI"],
+  ])("finds a signed-out Grok Build %s from its help instead of agent help", async (version, versionOutput, agentCommand) => {
+    const executable = join(temporaryRoot(), "grok");
+    const probes: string[][] = [];
+    const detection = await detectProvider("grok", { command: executable }, {
+      executableCandidates: async () => [executable],
+      probeProcess: async (_candidate, args) => {
+        probes.push([...args]);
+        // Signed out, every `agent` invocation, even `agent --help`, fails.
+        const known = args.length === 1 && (args[0] === "--version" || args[0] === "--help");
+        return {
+          exitCode: known ? 0 : 1,
+          output: args[0] === "--version"
+            ? `${versionOutput}\n`
+            : known ? grokHelp([agentCommand, "  login        Sign in to Grok"]) : grokSignedOut,
+          started: true,
+          timedOut: false,
+          cleanupConfirmed: true,
+        };
+      },
+    });
+    expect(detection).toMatchObject({
+      available: true,
+      executable,
+      version,
+      installState: "installed",
+      canRun: true,
+      cleanupConfirmed: true,
+    });
+    expect(probes).toEqual([["--version"], ["--help"]]);
+  });
+
+  it("refuses a grok executable whose help lists no agent command", async () => {
+    const executable = join(temporaryRoot(), "grok");
+    await expect(detectProvider("grok", { command: executable }, {
+      executableCandidates: async () => [executable],
+      probeProcess: async (_candidate, args) => ({
+        exitCode: 0,
+        output: args[0] === "--version"
+          ? "grok 1.0.110 (f243aa6ba900)"
+          : grokHelp(["  login        Sign in to Grok"]),
+        started: true,
+        timedOut: false,
+        cleanupConfirmed: true,
+      }),
+    })).resolves.toMatchObject({
+      installState: "installed",
+      canRun: false,
+      statusMessage: "Grok CLI found, but ACP is unavailable",
+    });
+  });
+
   it.each([
     ["cursor", "cursor-agent", "2026.10.01-e373342", "2026.10.01-e373342", "Cursor CLI found, but ACP is unavailable"],
     ["kimi", "kimi", "kimi 0.30.0", "0.30.0", "Kimi Code CLI found, but ACP is unavailable"],

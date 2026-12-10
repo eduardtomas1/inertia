@@ -318,7 +318,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "1.14.0",
+    "@anthropic-ai/sdk": "1.17.0",
     "@babel/parser": "7.29.17",
     "@cursor/sdk": "1.5.4",
     "@playwright/test": "^1.65.1",

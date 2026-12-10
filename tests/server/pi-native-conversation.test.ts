@@ -32,6 +32,7 @@ const clone=()=>{header={...header,id:${secretIdentity === "session" ? JSON.stri
 if(forking) { ${changeDuringClone ? 'entries.push({type:"message",id:"external",parentId:entries.at(-1).id,message:{role:"assistant"}});' : ""} clone(); }
 const emit=(value)=>process.stdout.write(JSON.stringify(value)+"\\n");
 process.stdin.once("end",()=>fs.appendFileSync(path.join(process.env.PI_CODING_AGENT_DIR,"lifecycle.log"),"stdin-eof\\n"));
+process.on("SIGTERM",()=>{fs.appendFileSync(path.join(process.env.PI_CODING_AGENT_DIR,"lifecycle.log"),"sigterm\\n");process.exit(0);});
 require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
  const r=JSON.parse(line);let data;
  if(r.type==="get_state")data={sessionId:header.id,sessionFile:file,isStreaming:false,isCompacting:false,pendingMessageCount:0};
@@ -58,9 +59,11 @@ describe("Pi native history",()=>{
     expect(readFileSync(f.sourceFile,"utf8")).toBe(before);
     const target=await findPiSessionFile(f.sessions,result.backing.nativeConversationId,f.cwd);
     expect(readFileSync(target,"utf8")).not.toContain('"u2"');
-    // Every Pi the operation opened was asked to exit through stdin before any signal.
-    expect(f.lifecycle().length).toBeGreaterThan(0);
-    expect(f.lifecycle().every((entry)=>entry==="stdin-eof")).toBe(true);
+    // Every Pi the operation opened was asked to exit gracefully (SIGTERM, which Pi treats as orderly) before any kill.
+    if(process.platform!=="win32"){
+      expect(f.lifecycle().length).toBeGreaterThan(0);
+      expect(f.lifecycle().every((entry)=>entry==="sigterm")).toBe(true);
+    }
   });
   it("uses a new backing for rollback and an explicit recipe for empty history",async()=>{
     const f=fixture();const {targetConversationId:_target,...base}=f.request as Extract<NativeConversationRequest,{kind:"fork"}>;

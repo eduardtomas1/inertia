@@ -13,8 +13,6 @@ const MAX_INPUT_BYTES = 96 * 1024 * 1024;
 const MAX_PENDING = 64;
 // Pi saves state on an orderly exit, including an OAuth token it refreshed at
 // startup; a kill before that save leaves a spent refresh token (invalid_grant).
-const DEFAULT_SHUTDOWN_GRACE_MS = 2_000;
-const MAX_SHUTDOWN_GRACE_MS = 10_000;
 
 export interface PiRpcOptions {
   executable: string;
@@ -27,8 +25,6 @@ export interface PiRpcOptions {
   installationUse?: ProviderInstallationUseTransfer;
   spawnProcess?: typeof spawn;
   terminateProcessTree?: ProcessTreeTerminator;
-  /** How long `shutdown` waits for Pi to exit after stdin EOF before signalling it. */
-  shutdownGraceMs?: number;
 }
 
 export interface PiRpcConnection {
@@ -40,10 +36,12 @@ export interface PiRpcConnection {
   /** Stops the owned process tree now: forced by default, or the platform's graceful-then-forced termination. */
   close(force?: boolean): Promise<void>;
   /**
-   * Pi's documented orderly shutdown: close stdin and give Pi a bounded grace
-   * to exit, then the owned tree's graceful termination (SIGTERM on POSIX,
-   * taskkill on Windows), which escalates to a forced stop. A failed or
-   * already-closing connection is stopped as `close(true)` would.
+   * Pi's orderly shutdown, requested of the whole owned tree while Pi still
+   * leads it: the tree's graceful termination (SIGTERM to the process group on
+   * POSIX, which Pi 1.x handles as an orderly exit; taskkill /T without /F on
+   * Windows), escalating to a forced tree stop within that termination's
+   * bound. Cancelling the lifetime requests the forced stop.
+   * A failed or already-closing connection is stopped as `close(true)` would.
    */
   shutdown(): Promise<void>;
 }
@@ -184,9 +182,6 @@ export function openPiRpcConnection(options: PiRpcOptions): PiRpcConnection {
   child.once("error", () => fail(new Error("Pi process could not start.")));
   child.once("close", () => fail(new Error("Pi process exited before settling.")));
   if (options.signal?.aborted) abort();
-  const shutdownGraceMs = Number.isFinite(options.shutdownGraceMs)
-    ? Math.max(0, Math.min(options.shutdownGraceMs!, MAX_SHUTDOWN_GRACE_MS))
-    : DEFAULT_SHUTDOWN_GRACE_MS;
   const beginClose = (): void => {
     closing = true;
     clearClosedOutputTimer();
@@ -202,26 +197,15 @@ export function openPiRpcConnection(options: PiRpcOptions): PiRpcConnection {
   const shutdown = async (): Promise<void> => {
     if (closing || error || stopped || exited()) { await close(true); return; }
     beginClose();
-    let forced = false;
-    await new Promise<void>((resolve) => {
-      const finish = (): void => {
-        clearTimeout(timer);
-        child.off("exit", onExit);
-        options.signal?.removeEventListener("abort", onAbort);
-        resolve();
-      };
-      // Start the owned termination while Node still holds the exited root's
-      // capability, so it can retire the whole tree rather than a bare PID.
-      const onExit = (): void => { void stop(false).catch(() => undefined); finish(); };
-      const onAbort = (): void => { forced = true; finish(); };
-      const timer = setTimeout(finish, shutdownGraceMs);
-      timer.unref();
-      child.once("exit", onExit);
-      options.signal?.addEventListener("abort", onAbort, { once: true });
-      if (options.signal?.aborted) { onAbort(); return; }
-      try { child.stdin.end(); } catch { finish(); }
-    });
-    await stop(forced);
+    if (options.signal?.aborted) { await stop(true); return; }
+    // The graceful request must reach Pi's descendants before Pi can exit:
+    // once the leader is gone its process group, or its Windows tree, can no
+    // longer be signalled safely, so stdin EOF (after which Pi exits alone) is
+    // not used. Pi 1.x handles SIGTERM as an orderly exit; sending stdin EOF
+    // too could cut that cleanup short before Pi 1.5.1.
+    const onAbort = (): void => { void stop(true).catch(() => undefined); };
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    try { await stop(false); } finally { options.signal?.removeEventListener("abort", onAbort); }
   };
   return { child, failure, request, send, close, shutdown };
 }

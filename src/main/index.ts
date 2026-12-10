@@ -115,7 +115,7 @@ import { registerContextMenuIpc } from "./context-menu-ipc.js";
 import { registerCredentialVaultIpc } from "./credential-vault-ipc.js";
 import { registerAgentSecretIpc } from "./agent-secret-ipc.js";
 import { runtimeCredentialBroker } from "./runtime-credential-broker.js";
-import { runtimeIssueEvidenceBroker } from "./runtime-issue-evidence-broker.js";
+import { issueInstallKind, runtimeIssueEvidenceBroker } from "./runtime-issue-evidence-broker.js";
 import { createDetachedChatMain, type DetachedChatMain } from "./detached-chat-bootstrap.js";
 import { mainWindowTargetHandlers } from "./main-window-targets.js";
 import * as detachedChatClose from "./detached-chat-close-coordinator.js";
@@ -1032,7 +1032,10 @@ async function bootstrap(safetyAssets: ReturnType<typeof resolveDesktopRuntimePr
     requestExplicitRecovery: () => runtimeSupervisor !== null && liveDarwinRecovery.request(runtimeSupervisor),
     ...(windowsRuntimeJobAssembly ? { windowsRuntimeJobAssembly } : {}),
     agentBrowserBroker: previewBroker,
-    issueEvidenceBroker: runtimeIssueEvidenceBroker({ channel: releaseChannel.channel }),
+    issueEvidenceBroker: runtimeIssueEvidenceBroker({
+      channel: releaseChannel.channel,
+      install: issueInstallKind({ packaged: app.isPackaged, platform: process.platform, appImage: process.env.APPIMAGE }),
+    }),
     getProcessMetrics: () => app.getAppMetrics(),
     systemBootId: bootstrapSafety.systemBootId,
     onSystemSuspendResult: (id, generation, recorded) =>

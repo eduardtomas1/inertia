@@ -53,7 +53,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       },
       {
         name: "Remove a project",
-        detail: "Remove project, under Danger zone in Settings → Projects, removes the project and its chats from Inertia. Files on disk are not touched.",
+        detail: "Remove project, under Danger zone in Settings → Projects, removes the project and its chats from Inertia. Files on disk stay as they are.",
         jump: "Open Settings → Projects",
       },
       {
@@ -531,7 +531,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       },
       {
         name: "What exports leave out",
-        detail: "Copy incident, Export… and Report this incident share one record that leaves out project, chat and request identifiers, names, paths, URLs, credentials and all prompt and provider text. Events stay on this device for 7 days, and nothing is uploaded automatically.",
+        detail: "Copy incident, Export… and Report this incident share one record that leaves out project, chat and request identifiers, names, paths, URLs, credentials and all prompt and provider text. Events stay on this device for 7 days and are never uploaded automatically.",
       },
       {
         name: "Report an issue",

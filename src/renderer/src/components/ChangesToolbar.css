@@ -122,6 +122,12 @@
   .changes-toolbar-count {
     display: none;
   }
+
+  /* Nothing here shrinks any more, so the optional help gives way rather
+     than pushing Refresh past the edge; Help still covers Review and ship. */
+  .changes-toolbar-help {
+    display: none;
+  }
 }
 
 @media (forced-colors: active) {

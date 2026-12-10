@@ -207,7 +207,7 @@ export function ChangesToolbar({
             ))}
           </div>
         )}
-        <SurfaceHelpButton surface="ship" />
+        <SurfaceHelpButton surface="ship" className="changes-toolbar-help" />
         {refresh && (
           <IconButton label="Refresh changes" onClick={refresh.onRefresh} disabled={refresh.busy}>
             {refresh.busy ? <LoadingMark label="Refreshing changes" /> : <RefreshCw size={14} />}

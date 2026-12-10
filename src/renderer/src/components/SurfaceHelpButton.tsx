@@ -48,6 +48,22 @@ export function SurfaceHelpButton({ surface, className }: {
 
   useEffect(() => {
     if (!open) return;
+    // Window capture runs before any surface's own Escape handling, including
+    // the Duo dialog's document listener, so Escape closes only this help even
+    // while focus is back on the trigger.
+    const closeOnEscape = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    window.addEventListener("keydown", closeOnEscape, true);
+    return () => window.removeEventListener("keydown", closeOnEscape, true);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const dismissOutside = (event: PointerEvent): void => {
       const target = event.target as Node | null;
       if (!trigger.current?.contains(target) && !popup.current?.contains(target)) setOpen(false);
@@ -61,6 +77,11 @@ export function SurfaceHelpButton({ surface, className }: {
     const node = popup.current;
     const position = (): void => {
       if (!node || !trigger.current) return;
+      // A trigger hidden by its surface's layout leaves nothing to anchor to.
+      if (trigger.current.getClientRects().length === 0) {
+        setOpen(false);
+        return;
+      }
       const bounds = trigger.current.getBoundingClientRect();
       const width = Math.min(360, window.innerWidth - MARGIN * 2);
       const above = bounds.top - GAP - MARGIN;
@@ -75,20 +96,19 @@ export function SurfaceHelpButton({ surface, className }: {
     position();
     node?.showPopover?.();
     node?.focus({ preventScroll: true });
+    // Settings and panels scroll; keep the help attached to its button.
     window.addEventListener("resize", position);
-    return () => window.removeEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
   }, [open]);
 
   if (!shown) return null;
   return (
     <span
       className={clsx("surface-help", className)}
-      onKeyDown={(event) => {
-        if (!open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
-        event.preventDefault();
-        event.stopPropagation();
-        close(true);
-      }}
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null;
         if (open && next && !event.currentTarget.contains(next)) setOpen(false);

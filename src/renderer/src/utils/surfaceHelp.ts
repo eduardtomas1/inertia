@@ -70,9 +70,19 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** The stored object as written, so choices for surfaces this version does not know survive a write. */
+function storedObject(): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(SURFACE_HELP_STORAGE_KEY) ?? "null");
+    return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Stores the choice for every window; keeps it for this session when storage is unavailable. */
 export function setSurfaceHelpShown(id: SurfaceHelpId, shown: boolean): void {
-  const next = { ...storedChoices(), [id]: shown };
+  const next = { ...(unstored ?? storedObject()), [id]: shown };
   const raw = JSON.stringify(next);
   let stored = false;
   try {
@@ -81,10 +91,11 @@ export function setSurfaceHelpShown(id: SurfaceHelpId, shown: boolean): void {
   } catch {
     stored = false;
   }
-  unstored = stored ? null : next;
+  unstored = stored ? null : parseSurfaceHelpChoices(raw);
   for (const listener of listeners) listener();
 }
 
 export function useSurfaceHelpShown(id: SurfaceHelpId): boolean {
-  return useSyncExternalStore(subscribe, () => surfaceHelpShown(storedChoices(), id));
+  const read = (): boolean => surfaceHelpShown(storedChoices(), id);
+  return useSyncExternalStore(subscribe, read, read);
 }

@@ -12,7 +12,7 @@ export const ERP_BUILD_INSTRUCTION_LABEL = "erp-build-actions";
 
 const EXAMPLES: Readonly<Record<ErpWorkspaceKind, string>> = {
   etendo: "`./gradlew update.database`, `./gradlew smartbuild`, `./gradlew compile.complete.deploy`, `./gradlew export.database`, `./gradlew install`",
-  openbravo: "`ant update.database`, `ant smartbuild`, `ant compile.complete.deploy`, `ant export.database`, `ant install.source`",
+  openbravo: "`ant update.database`, `ant smartbuild`, `ant compile.complete.deploy`, `ant export.database`, `ant install.source`, `ant core.lib`, `ant wad.lib`, `ant trl.lib`",
 };
 
 export function erpBuildInstructionText(policy: ErpBuildPolicy, kind: ErpWorkspaceKind | null): string {

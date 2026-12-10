@@ -151,6 +151,68 @@ describe("matchErpBuildCommand", () => {
     expect(matchErpBuildCommand(command)).toBeNull();
   });
 
+  it.each([
+    // Substitutions inside a word before the task.
+    ["ant -Dbasedir=${PWD} update.database", "ant", ["update.database"]],
+    ["./gradlew -PdbHost=${HOST} update.database", "gradle", ["update.database"]],
+    ["ant -f $(pwd)/build.xml smartbuild", "ant", ["smartbuild"]],
+    ["./gradlew -p $(git rev-parse --show-toplevel) smartbuild", "gradle", ["smartbuild"]],
+    ["ant -Dx=`pwd` smartbuild", "ant", ["smartbuild"]],
+    ["bash -c \"ant -Dx=${HOME} smartbuild\"", "ant", ["smartbuild"]],
+    // Shell option groups that take a value, and `--` before the script.
+    ["bash -euo pipefail -c './gradlew smartbuild'", "gradle", ["smartbuild"]],
+    ["bash -eo pipefail -c 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["bash -xeuo pipefail -c 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["bash -c -- 'ant smartbuild'", "ant", ["smartbuild"]],
+    // Launchers that take the command as one quoted string.
+    ["watch -n 60 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["flock /tmp/erp.lock -c './gradlew smartbuild'", "gradle", ["smartbuild"]],
+    ["script -q -c './gradlew smartbuild' /dev/null", "gradle", ["smartbuild"]],
+    ["tmux new -d './gradlew smartbuild'", "gradle", ["smartbuild"]],
+    ["Invoke-Expression './gradlew smartbuild'", "gradle", ["smartbuild"]],
+    ["iex \"ant smartbuild\"", "ant", ["smartbuild"]],
+    // Scripts piped into a shell.
+    ["cat <<'EOF' | bash\n./gradlew smartbuild\nEOF", "gradle", ["smartbuild"]],
+    ["cat <<EOF | sh -s\nant update.database\nEOF", "ant", ["update.database"]],
+    ["echo './gradlew smartbuild' | bash", "gradle", ["smartbuild"]],
+    ["printf '%s\\n' 'ant smartbuild' | sh", "ant", ["smartbuild"]],
+    ["echo ant smartbuild | bash -s", "ant", ["smartbuild"]],
+    // Openbravo library targets.
+    ["ant core.lib", "ant", ["core.lib"]],
+    ["ant wad.lib", "ant", ["wad.lib"]],
+    ["ant trl.lib", "ant", ["trl.lib"]],
+  ] as const)("matches the reviewed form %s", (command, tool, tasks) => {
+    expect(matchErpBuildCommand(command)).toEqual({ tool, tasks });
+  });
+
+  it.each([
+    "git commit -m \"run ant smartbuild\"",
+    "git commit -m 'run ./gradlew smartbuild' && git push",
+    "echo './gradlew smartbuild' | grep gradlew",
+    "echo './gradlew smartbuild' | bash ./other-script.sh",
+    "echo './gradlew smartbuild' | bash -c 'cat'",
+    "cat <<'EOF' | tee notes.md\n./gradlew smartbuild\nEOF",
+    "cat <<'EOF' | bash -c 'cat > out.txt'\n./gradlew smartbuild\nEOF",
+    "bash -c 'ant -Dx=${HOME} clean'",
+    "ant -Dx=$(echo smartbuild) clean",
+    "watch -n 60 'ls -la'",
+    "tmux new -d 'echo ant smartbuild'",
+    "jira create --summary \"Run ant smartbuild\"",
+    "deploy-notes \"Remember: ./gradlew smartbuild runs later\"",
+    "./gradlew core",
+    "./gradlew wad",
+    "echo {a,b}",
+  ])("still does not match %s", (command) => {
+    expect(matchErpBuildCommand(command)).toBeNull();
+  });
+
+  it("checks the body of a substitution as its own command", () => {
+    expect(matchErpBuildCommand("export OUT=$(ant smartbuild)")).not.toBeNull();
+    expect(matchErpBuildCommand("ls `./gradlew update.database`")).not.toBeNull();
+    expect(matchErpBuildCommand("{ ant smartbuild; }")).not.toBeNull();
+    expect(matchErpBuildCommand("(cd /srv && ant smartbuild)")).not.toBeNull();
+  });
+
   it("ignores non-string input from untrusted providers", () => {
     expect(matchErpBuildCommand(undefined)).toBeNull();
     expect(matchErpBuildCommand(null)).toBeNull();

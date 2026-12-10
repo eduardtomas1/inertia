@@ -299,6 +299,7 @@ describe("ERP build instructions", () => {
   it("names the environment's own commands and supersedes the other policy", () => {
     expect(erpBuildInstructionText("user-runs", "etendo")).toContain("./gradlew update.database");
     expect(erpBuildInstructionText("user-runs", "openbravo")).toContain("ant compile.complete.deploy");
+    expect(erpBuildInstructionText("user-runs", "openbravo")).toContain("`ant core.lib`, `ant wad.lib`, `ant trl.lib`");
     expect(erpBuildInstructionText("user-runs", "etendo")).toContain("tell the user exactly which command to run");
     expect(erpBuildInstructionText("agent-runs", "openbravo")).toContain("no longer applies");
     expect(erpBuildInstructionText("user-runs", null)).toContain("ant update.database");

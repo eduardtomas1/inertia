@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { ProviderRunInput } from "../../src/server/provider/contracts";
 import { TurnController } from "../../src/server/runtime/turns/turn-controller";
+import { ERP_BUILD_DECLINE_ACTIVITY_LIMIT } from "../../src/server/runtime/turns/turn-interaction-coordinator";
 import type { TurnControllerHooks } from "../../src/server/runtime/turns/turn-controller-types";
 import { ErpBuildPolicyService } from "../../src/server/erp/erp-build-policy-service";
 import type { ErpBuildControlState, ErpBuildPolicy } from "../../src/shared/erp-build-policy";
@@ -185,6 +186,35 @@ describe("ERP build policy in turns", () => {
     });
     expect(responses).toHaveLength(1);
     expect(runtime.store.agentTurn(queued.turn.id).status).toBe("waiting-for-approval");
+  });
+
+  it("declines every retry but lists only the first few declines in a turn", async () => {
+    const { runtime, responses } = await policyRuntime("user-runs");
+    const queued = runtime.controller.queue({ conversationId: runtime.conversationId, content: "build it" });
+    runtime.controller.start(queued.turn.id);
+    const attempts = ERP_BUILD_DECLINE_ACTIVITY_LIMIT + 4;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      runtime.provider.emit({
+        ...turnControllerTestIdentity(runtime),
+        type: "approval",
+        request: {
+          requestId: `erp-retry-${attempt}`,
+          kind: "command",
+          title: "Run",
+          command: "./gradlew smartbuild",
+          permissionRoots: [],
+          availableDecisions: ["approve", "deny"],
+        },
+      });
+    }
+    expect(responses).toHaveLength(attempts);
+    expect(responses.every(({ decision }) => decision === "deny")).toBe(true);
+    const declined = runtime.events
+      .filter((event) => event.type === "agent.activity" && event.activity.title.startsWith("Declined"))
+      .map((event) => event.type === "agent.activity" ? event.activity.title : "");
+    expect(declined).toHaveLength(ERP_BUILD_DECLINE_ACTIVITY_LIMIT + 1);
+    expect(declined.at(-1)).toContain("Further ones in this turn are declined without a note.");
+    expect(runtime.store.agentTurn(queued.turn.id).status).not.toBe("waiting-for-approval");
   });
 
   it("reads the policy live, so a change applies to a running turn", async () => {

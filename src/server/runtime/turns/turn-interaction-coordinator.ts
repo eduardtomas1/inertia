@@ -32,6 +32,9 @@ import {
   readOnlyViolationDetail,
 } from "./turn-read-only-watcher";
 
+/** Declined ERP build commands listed individually per turn before one summary line. */
+export const ERP_BUILD_DECLINE_ACTIVITY_LIMIT = 3;
+
 function maxIsoTimestamp(values: readonly (string | null | undefined)[]): string | null {
   return values.reduce<string | null>((current, value) => {
     if (!value) return current;
@@ -81,6 +84,8 @@ export class TurnInteractionCoordinator {
   }>();
   /** Approvals the runtime declined itself (read-only watchers, ERP build policy). */
   private readonly deniedReadOnlyApprovals = new WeakMap<ActiveTurn, Set<string>>();
+  /** ERP build commands declined per turn, to bound the activity lines they add. */
+  private readonly erpBuildDeclines = new WeakMap<ActiveTurn, number>();
   private readonly secretWaits = new WeakMap<ActiveTurn, Map<string, string>>();
 
   constructor(private readonly options: TurnInteractionCoordinatorOptions) {}
@@ -237,10 +242,13 @@ export class TurnInteractionCoordinator {
 
   /**
    * Declines a command approval the chat's Etendo/Openbravo build policy
-   * leaves to the user, without asking. The policy is read when the request
-   * arrives, so switching to "Tell me what to run" applies to a running turn.
-   * Returns false (ask the user as usual) when the command may run or the
-   * provider cannot take the decline.
+   * leaves to the user, without asking. This path reads the policy when the
+   * approval arrives, so a change applies to approvals the runtime mediates
+   * in a running turn; harness gates (such as the Claude hook) use the policy
+   * from the turn's start and follow a change from the next message. Every
+   * matching command is declined, but only the first few per turn add an
+   * activity line. Returns false (ask the user as usual) when the command may
+   * run or the provider cannot take the decline.
    */
   declineErpBuildCommand(
     active: ActiveTurn,
@@ -267,6 +275,9 @@ export class TurnInteractionCoordinator {
       denied.delete(request.requestId);
       return false;
     }
+    const declines = (this.erpBuildDeclines.get(active) ?? 0) + 1;
+    this.erpBuildDeclines.set(active, declines);
+    if (declines > ERP_BUILD_DECLINE_ACTIVITY_LIMIT + 1) return true;
     const command = (request.command ?? "").replace(/\s+/gu, " ").trim();
     const shown = command.length > 160 ? `${command.slice(0, 157)}...` : command;
     const activity = this.options.store.addActivity({
@@ -274,7 +285,9 @@ export class TurnInteractionCoordinator {
       runId: active.turn.runId,
       turnId: active.turn.id,
       kind: "status",
-      title: `Declined ${shown ? `\`${shown}\`` : "an ERP build command"}: this chat is set to Tell me what to run`,
+      title: declines > ERP_BUILD_DECLINE_ACTIVITY_LIMIT
+        ? "Declined more ERP build commands: this chat is set to Tell me what to run. Further ones in this turn are declined without a note."
+        : `Declined ${shown ? `\`${shown}\`` : "an ERP build command"}: this chat is set to Tell me what to run`,
       detail: null,
       status: "completed",
     });

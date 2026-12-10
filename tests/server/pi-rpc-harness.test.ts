@@ -195,6 +195,18 @@ describe("Pi RPC production harness", () => {
     expect(compactions(operation)).toEqual([]);
   });
 
+  it.each([
+    ["Pi 1.1+", ",aborted:true", "Pi stopped the request before it finished."],
+    ["Pi 1.0.x", "", "Pi could not complete the request. Check its model, authentication, and native session configuration."],
+  ])("explains a run %s reports aborted without Inertia stopping it", async (_version, aborted, error) => {
+    const test = fixture(`if(request.type === "prompt") {
+      streaming=true; reply(request,{disposition:"started"});
+      emit({type:"message_start",message:{role:"assistant"}});
+      emit({type:"message_end",message:{role:"assistant",stopReason:"aborted",content:[]}});
+      streaming=false; emit({type:"agent_settled"${aborted}}); }`);
+    expect(await test.start().result).toMatchObject({ status: "failed", error, cleanupConfirmed: true });
+  });
+
   it("does not silently replace missing native sessions", async () => {
     const test = fixture("");
     const input = nativeProviderRunInput({providerId:"pi",cwd:test.root,conversationId:"pi-chat",prompt:"Hello",access:"supervised",interactionMode:"build",sessionId:"missing-session"});

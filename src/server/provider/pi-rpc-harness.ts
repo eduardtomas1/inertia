@@ -100,6 +100,8 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
   let resources: Awaited<ReturnType<typeof stagePiBridge>> | undefined;
   let cancelled = false; let live = false; let finished = false;
   let timedOut = false; let uncertainSteer = false; let imageInputAvailable = false;
+  // Pi 1.1+ says whether a settled run was aborted; Pi 1.0.x omits it and keeps the generic failure.
+  let settledAborted = false;
   let sessionId = input.sessionId;
   // Set while the resumed session cannot be found or moved here: the turn can only continue on a new session.
   let sessionUnavailable = false;
@@ -212,7 +214,7 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
           return;
         }
         events.receive(event);
-        if (event.type === "agent_settled") { live = false; settled(); }
+        if (event.type === "agent_settled") { live = false; settledAborted = event.aborted === true; settled(); }
       };
       connection = openPiRpcConnection({ executable: config.executable, args: piRpcArguments(config, {
         sessionFile, newSessionId: continuation?.nativeConversationId, extensionFile: resources.file,
@@ -279,6 +281,8 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
       status = cancelled && !timedOut && !uncertainSteer ? "cancelled" : "failed";
       if (timedOut) error = "Pi exceeded the bounded run deadline.";
       else if (uncertainSteer) error = "Pi could not confirm follow-up delivery.";
+      // Inertia did not ask for this stop, so it is not a cancellation, and the model or sign-in is not the cause.
+      else if (!cancelled && settledAborted) error = "Pi stopped the request before it finished.";
       else if (!cancelled) error = "Pi could not complete the request. Check its model, authentication, and native session configuration.";
     } finally {
       finished = true; live = false; clearTimeout(watchdog); clearTimeout(startupTimer);

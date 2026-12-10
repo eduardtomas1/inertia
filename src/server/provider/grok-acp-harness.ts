@@ -104,6 +104,7 @@ import {
 } from "./grok-acp-extensions";
 import { markdownPlanSteps } from "./markdown-plan-steps";
 import { clipCodeUnits } from "../../shared/code-units";
+import { acpErpBuildPermissionRefusal } from "./acp-erp-build-permission";
 
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
@@ -863,6 +864,8 @@ async function grokPermission(
   if (allow && acpAttachmentReadAllowed(params, options.input.attachmentReadRoots)) {
     return { outcome: { outcome: "selected", optionId: allow.optionId } };
   }
+  const erpRefusal = acpErpBuildPermissionRefusal(params, options.input);
+  if (erpRefusal) return erpRefusal;
   if (options.input.interactionMode === "plan" && !acpReadOnlyWatcher(options.input)) {
     return { outcome: { outcome: "cancelled" } };
   }

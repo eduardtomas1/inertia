@@ -21,6 +21,7 @@ import {
 import { acpReadOnlyWatcher } from "./acp-watcher";
 import type { AgentApprovalDecision } from "./interactions";
 import { clipCodeUnits } from "../../shared/code-units";
+import { acpErpBuildPermissionRefusal } from "./acp-erp-build-permission";
 
 export const MAX_PENDING_CURSOR_INTERACTIONS = 64;
 const MAX_APPROVAL_TEXT_CHARS = 1024 * 1024;
@@ -76,6 +77,8 @@ export async function cursorPermission(
   if (allow && acpAttachmentReadAllowed(params, options.input.attachmentReadRoots)) {
     return { outcome: { outcome: "selected", optionId: allow.optionId } };
   }
+  const erpRefusal = acpErpBuildPermissionRefusal(params, options.input);
+  if (erpRefusal) return erpRefusal;
   if (acpReadOnlyWatcher(options.input)) {
     return askCursorPermission(params, displayParams, signal, options, emit, approvals);
   }

@@ -109,6 +109,7 @@ import {
   waitForProviderNaturalClose,
 } from "./provider-natural-close";
 import { providerUnconfirmedCleanup } from "./provider-unconfirmed-cleanup";
+import { acpErpBuildPermissionRefusal } from "./acp-erp-build-permission";
 
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
@@ -855,6 +856,8 @@ async function antigravityPermission(
   if (allow && acpAttachmentReadAllowed(params, options.input.attachmentReadRoots)) {
     return { outcome: { outcome: "selected", optionId: allow.optionId } };
   }
+  const erpRefusal = acpErpBuildPermissionRefusal(params, options.input);
+  if (erpRefusal) return erpRefusal;
   const readOnlyWatcher = acpReadOnlyWatcher(options.input);
   const fileMutation = isFileMutationKind(params.toolCall.kind);
   if (!readOnlyWatcher) {

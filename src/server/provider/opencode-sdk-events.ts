@@ -52,6 +52,25 @@ import {
   todoStep,
 } from "./opencode-sdk-support";
 import { OPENCODE_COMPACTED_CONTEXT_TITLE } from "./context-compaction-activity";
+import { matchErpBuildCommand } from "../erp/erp-build-command-matcher";
+
+/**
+ * OpenCode asks for a bash permission with each command it parsed as a
+ * pattern (and may repeat the command in metadata). Any ERP build action among
+ * them refuses the whole request.
+ */
+export function openCodeErpBuildCommandRefused(
+  permission: string,
+  properties: Record<string, unknown>,
+): boolean {
+  if (permission !== "bash" && permission !== "shell") return false;
+  const candidates: unknown[] = Array.isArray(properties.patterns) ? properties.patterns.slice(0, 256) : [];
+  const metadata = properties.metadata;
+  if (typeof metadata === "object" && metadata !== null && !Array.isArray(metadata)) {
+    candidates.push((metadata as Record<string, unknown>).command);
+  }
+  return candidates.some((candidate) => matchErpBuildCommand(candidate) !== null);
+}
 
 const MAX_PENDING_INTERACTIONS = 64;
 const MAX_OBSERVED_INTERACTIONS = 256;
@@ -152,6 +171,11 @@ export function handleOpenCodeInteractionEvent(
     const permission = stringValue(properties.permission)
       ?? stringValue(properties.action)
       ?? "tool";
+    if (options.input.erpBuildGuard && openCodeErpBuildCommandRefused(permission, properties)) {
+      void replies.permission({ protocol, sessionId, nativeId }, "reject")
+        .catch(onFailure);
+      return true;
+    }
     if (
       options.input.access === "full"
       || (options.input.access === "auto-edit" && permission === "edit")

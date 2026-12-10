@@ -11,7 +11,9 @@ export class OpenCode2Interactions {
   private readonly seen = new Set<string>();
   private readonly replies = new Set<Promise<void>>();
   constructor(private readonly client: OpenCode2Api, private readonly emit: AgentHarnessEmitter,
-    private readonly redact: AcpSecretRedactor, private readonly onFailure: () => void) {}
+    private readonly redact: AcpSecretRedactor, private readonly onFailure: () => void,
+    /** Refuses a shell command without asking (the chat's ERP build policy). */
+    private readonly refusesCommand?: (command: string) => boolean) {}
 
   receive(type: string, raw: JsonObject, sessionId: string): boolean {
     if (["form.replied", "form.cancelled", "permission.replied"].includes(type) && raw.sessionID === sessionId) {
@@ -39,6 +41,12 @@ export class OpenCode2Interactions {
     if (!form) {
       if (typeof safe.action !== "string" || safe.action.length > 256 || !Array.isArray(safe.resources)
         || safe.resources.length > 64 || safe.resources.some((value) => typeof value !== "string" || value.length > 8192)) throw new Error("Invalid OpenCode 2 permission payload.");
+      const refuses = this.refusesCommand;
+      if (refuses && (safe.action === "shell" || safe.action === "bash") && Array.isArray(record.resources)
+        && record.resources.some((value) => typeof value === "string" && refuses(value))) {
+        this.deliver(id, "POST", `${openCode2SessionPath(sessionId)}/permission/${record.id}/reply`, { decision: "reject" }, "deny");
+        return true;
+      }
       this.emit.rich({ type: "approval", request: { requestId: id,
         kind: safe.action === "shell" ? "command" : safe.action === "edit" ? "file-change" : "permissions",
         title: `OpenCode: ${safe.action}`, detail: clipCodeUnits(safe.resources.join("\n"), 32_768),

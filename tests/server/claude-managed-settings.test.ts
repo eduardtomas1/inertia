@@ -35,6 +35,7 @@ const EXPECTED_MANAGED_SETTINGS = {
   disableClaudeAiConnectors: true,
   syncClaudeAiSkills: false,
   allowedMcpServers: [],
+  deniedMcpServers: [{ serverName: "claude-artifacts" }],
   strictPluginOnlyCustomization: ["skills", "agents", "hooks", "mcp"],
   useAutoModeDuringPlan: false,
 };

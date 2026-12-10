@@ -66,6 +66,9 @@ export const CLAUDE_ISOLATED_SKILL_SETTINGS = {
   disableClaudeAiConnectors: true,
   syncClaudeAiSkills: false,
   allowedMcpServers: [],
+  // Since Claude Code 2.1.337 an empty allowlist no longer keeps out Claude
+  // Code's built-in Artifacts server; only a denylist entry does.
+  deniedMcpServers: [{ serverName: "claude-artifacts" }],
   strictPluginOnlyCustomization: ["skills", "agents", "hooks", "mcp"],
   useAutoModeDuringPlan: false,
 } as const satisfies Settings;

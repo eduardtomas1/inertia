@@ -13,6 +13,7 @@ import {
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
 import { closeWorkspaceTools, ensureWorkspaceTools, selectWorkspaceTool } from "./support/workspace-tools";
+import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
 
 const WATCHED_TITLE = "Parser cleanup";
 const SPLIT_TITLES = ["Release notes", "Docs sweep", "Flaky test triage"];
@@ -33,6 +34,7 @@ const watcherAppServer = `
 const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
+${FIXTURE_PROCESS_TOKEN_SOURCE}
 const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 if (process.argv[2] === "--help") {
   process.stdout.write("Usage: codex app-server [OPTIONS] - Run the app server\\n");
@@ -45,7 +47,7 @@ const steps = [
   ["main-step-2b", "git status --short", " M src/parser.ts"],
   ["main-step-3", "npm test -- parser", "4 passing"],
 ];
-let threadId = "watcher-thread-" + process.pid;
+let threadId = "watcher-thread-" + FIXTURE_PROCESS_TOKEN;
 let threadCount = 0;
 const watcherThreads = new Set();
 let active = null;
@@ -107,7 +109,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (message.method === "thread/goal/get") return send({ id: message.id, result: { goal: null } });
   if (message.method === "thread/start" || message.method === "thread/resume") {
     threadCount += 1;
-    threadId = message.params.threadId || "watcher-thread-" + process.pid + "-" + threadCount;
+    threadId = message.params.threadId || "watcher-thread-" + FIXTURE_PROCESS_TOKEN + "-" + threadCount;
     if (String(message.params.developerInstructions || "").includes("[inertia-watcher]")) watcherThreads.add(threadId);
     return send({ id: message.id, result: { thread: { id: threadId }, cwd: process.cwd(), model: "fixture", serviceTier: null, initialTurnsPage: null } });
   }
@@ -121,7 +123,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     return;
   }
   sequence += 1;
-  const turn = { id: "watcher-turn-" + process.pid + "-" + sequence, threadId: message.params.threadId || threadId, settled: false, timer: null };
+  const turn = { id: "watcher-turn-" + FIXTURE_PROCESS_TOKEN + "-" + sequence, threadId: message.params.threadId || threadId, settled: false, timer: null };
   active = turn;
   send({ id: message.id, result: { turn: { id: turn.id, status: "inProgress", items: [], error: null } } });
   send({ method: "turn/started", params: { threadId: turn.threadId, turn: { id: turn.id, status: "inProgress", items: [], error: null } } });

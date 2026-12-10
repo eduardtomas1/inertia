@@ -8,6 +8,7 @@ import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
 import { closeChatDetails, expectDockedLaneClearsCard } from "./support/chat-details";
 import { expectComposerEndsAtDock } from "./support/layout-assertions";
+import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
 
 const TITLE = "Release checks";
 const TASKS = {
@@ -25,6 +26,7 @@ const appServer = `
 const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
+${FIXTURE_PROCESS_TOKEN_SOURCE}
 const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 if (process.argv[2] === "--help") {
   process.stdout.write("Usage: codex app-server [OPTIONS] - Run the app server\\n");
@@ -81,7 +83,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (message.method === "thread/goal/get") return send({ id: message.id, result: { goal: null } });
   if (message.method === "thread/start" || message.method === "thread/resume") {
     threadCounter += 1;
-    const threadId = message.params.threadId || "child-approvals-thread-" + process.pid + "-" + threadCounter;
+    const threadId = message.params.threadId || "child-approvals-thread-" + FIXTURE_PROCESS_TOKEN + "-" + threadCounter;
     return send({ id: message.id, result: { thread: { id: threadId }, model: "fixture", cwd: process.cwd(), serviceTier: null } });
   }
   if (message.method === "turn/steer") {
@@ -96,7 +98,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (message.method === "turn/start") {
     const prompt = (message.params.input || []).filter((item) => item.type === "text").map((item) => item.text).join("\\n");
     turnCounter += 1;
-    const turn = { id: "child-approvals-turn-" + process.pid + "-" + turnCounter, threadId: message.params.threadId, settled: false };
+    const turn = { id: "child-approvals-turn-" + FIXTURE_PROCESS_TOKEN + "-" + turnCounter, threadId: message.params.threadId, settled: false };
     live.set(turn.id, turn);
     const body = { id: turn.id, status: "inProgress", items: [], error: null };
     send({ id: message.id, result: { turn: body } });

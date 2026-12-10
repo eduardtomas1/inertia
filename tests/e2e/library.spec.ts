@@ -13,6 +13,7 @@ import {
   HTML_RENDER_TITLE,
   seedHtmlRenderConversation,
 } from "./support/html-render-fixture";
+import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
 
 const REQUEST = "Summarise the settled row review in one paragraph.";
 const ANSWER = "Ship treatment A: one quiet 36 px line per finished turn, with the duration folded in from B.";
@@ -25,6 +26,7 @@ const shotsDirectory = process.env.INERTIA_LIBRARY_SHOTS_DIR;
 
 const libraryAppServer = `
 const readline = require("node:readline");
+${FIXTURE_PROCESS_TOKEN_SOURCE}
 const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 if (process.argv[2] === "--help") {
   process.stdout.write("Usage: codex app-server [OPTIONS] - Run the app server\\n");
@@ -41,14 +43,14 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (message.method === "thread/goal/get") return send({ id: message.id, result: { goal: null } });
   if (message.method === "turn/interrupt") return send({ id: message.id, result: {} });
   if (message.method === "thread/start" || message.method === "thread/resume") {
-    const threadId = message.params.threadId || "library-thread-" + process.pid;
+    const threadId = message.params.threadId || "library-thread-" + FIXTURE_PROCESS_TOKEN;
     return send({ id: message.id, result: { thread: { id: threadId }, model: "fixture", cwd: process.cwd(), serviceTier: null, initialTurnsPage: null } });
   }
   if (message.method === "thread/inject_items") return send({ id: message.id, error: { code: -32601, message: "Method not found" } });
   if (message.method !== "turn/start") return;
   sequence += 1;
   const threadId = message.params.threadId;
-  const turnId = "library-turn-" + process.pid + "-" + sequence;
+  const turnId = "library-turn-" + FIXTURE_PROCESS_TOKEN + "-" + sequence;
   const turn = { id: turnId, status: "inProgress", items: [], error: null };
   send({ id: message.id, result: { turn } });
   send({ method: "turn/started", params: { threadId, turn } });

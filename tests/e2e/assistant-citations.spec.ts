@@ -11,6 +11,7 @@ import {
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
 import { focusAppWindow } from "./support/window-focus";
+import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
 
 const TITLE = "Config cache plan";
 const OTHER_TITLE = "Release notes";
@@ -23,6 +24,7 @@ const appServer = `
 const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
+${FIXTURE_PROCESS_TOKEN_SOURCE}
 const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 if (process.argv[2] === "--help") {
   process.stdout.write("Usage: codex app-server [OPTIONS] - Run the app server\\n");
@@ -43,7 +45,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (message.method === "thread/goal/get") return send({ id: message.id, result: { goal: null } });
   if (message.method === "thread/start" || message.method === "thread/resume") {
     threadCounter += 1;
-    const threadId = message.params.threadId || "cite-thread-" + process.pid + "-" + threadCounter;
+    const threadId = message.params.threadId || "cite-thread-" + FIXTURE_PROCESS_TOKEN + "-" + threadCounter;
     return send({ id: message.id, result: { thread: { id: threadId }, model: "fixture", cwd: process.cwd(), serviceTier: null } });
   }
   if (message.method === "turn/steer") {
@@ -54,7 +56,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     const prompt = (message.params.input || []).filter((item) => item.type === "text").map((item) => item.text).join("\\n");
     capture({ kind: "prompt", prompt });
     turnCounter += 1;
-    const turn = { id: "cite-turn-" + process.pid + "-" + turnCounter, threadId: message.params.threadId };
+    const turn = { id: "cite-turn-" + FIXTURE_PROCESS_TOKEN + "-" + turnCounter, threadId: message.params.threadId };
     const body = { id: turn.id, status: "inProgress", items: [], error: null };
     send({ id: message.id, result: { turn: body } });
     send({ method: "turn/started", params: { threadId: turn.threadId, turn: body } });

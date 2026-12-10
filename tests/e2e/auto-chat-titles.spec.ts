@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
+import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
 
 const evidenceDirectory = process.env.INERTIA_AUTO_TITLES_EVIDENCE_DIR
   ? resolve(process.env.INERTIA_AUTO_TITLES_EVIDENCE_DIR)
@@ -23,6 +24,7 @@ if (process.argv[2] === "--help") {
   process.stdout.write("Usage: codex app-server [OPTIONS] - Run the app server\\n");
   process.exit(0);
 }
+${FIXTURE_PROCESS_TOKEN_SOURCE}
 const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 const gitDirectory = path.join(process.cwd(), ".git");
 const record = (entry) => fs.appendFileSync(path.join(gitDirectory, "title-requests.jsonl"),
@@ -71,7 +73,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   }
   if (message.method === "thread/start" && message.params.threadSource === "thread_title") {
     record({ method: "title/thread/start", params: message.params });
-    const titleThreadId = "title-thread-" + process.pid;
+    const titleThreadId = "title-thread-" + FIXTURE_PROCESS_TOKEN;
     titleThreads.add(titleThreadId);
     send({ id: message.id, result: {
       thread: { id: titleThreadId, ephemeral: message.params.ephemeral === true },
@@ -97,7 +99,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   }
   if (message.method !== "turn/start") return;
   turnSequence += 1;
-  const turnId = "auto-titles-turn-" + process.pid + "-" + turnSequence;
+  const turnId = "auto-titles-turn-" + FIXTURE_PROCESS_TOKEN + "-" + turnSequence;
   if (titleThreads.has(message.params.threadId)) {
     record({ method: "title/turn/start", params: message.params });
     send({ id: message.id, result: { turn: turn(turnId, "inProgress") } });

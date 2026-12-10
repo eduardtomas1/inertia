@@ -3,10 +3,12 @@ import { expect, test } from "@playwright/test";
 
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { closeElectronAfterTest } from "./support/electron-failure-evidence";
+import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
 
 const scheduledAppServer = `
 const readline = require("node:readline");
 const args = process.argv.slice(2);
+${FIXTURE_PROCESS_TOKEN_SOURCE}
 const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 if (args[0] === "--help") {
   process.stdout.write("Usage: codex app-server [OPTIONS] - Run the app server\\n");
@@ -24,14 +26,14 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (message.method === "thread/goal/get") return send({ id: message.id, result: { goal: null } });
   if (message.method === "thread/start" || message.method === "thread/resume") {
     threadSequence += 1;
-    const threadId = message.params.threadId || "sched-thread-" + process.pid + "-" + threadSequence;
+    const threadId = message.params.threadId || "sched-thread-" + FIXTURE_PROCESS_TOKEN + "-" + threadSequence;
     return send({ id: message.id, result: { thread: { id: threadId }, cwd: process.cwd(), model: "fixture", serviceTier: null, initialTurnsPage: null } });
   }
   if (message.method === "turn/interrupt") return send({ id: message.id, result: {} });
   if (message.method !== "turn/start") return;
   turnSequence += 1;
   const threadId = message.params.threadId;
-  const turnId = "sched-turn-" + process.pid + "-" + turnSequence;
+  const turnId = "sched-turn-" + FIXTURE_PROCESS_TOKEN + "-" + turnSequence;
   send({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [], error: null } } });
   send({ method: "turn/started", params: { threadId, turn: { id: turnId, status: "inProgress", items: [], error: null } } });
   send({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: "msg-" + turnId, delta: "Scheduled task completed cleanly." } });

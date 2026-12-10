@@ -162,6 +162,32 @@ describe("SurfaceHelpButton", () => {
     expect(screen.getByRole("button", { name: "Review and ship help" })).toBeInTheDocument();
   });
 
+  it("lets Escape through again once its open help is turned off from another window", async () => {
+    const onKeyDown = vi.fn();
+    render(<Surface onKeyDown={onKeyDown} />);
+    fireEvent.click(screen.getByRole("button", { name: "Diagnostics help" }));
+    await within(screen.getByRole("dialog", { name: "Diagnostics" })).findByText("What exports leave out");
+
+    act(() => {
+      window.localStorage.setItem(SURFACE_HELP_STORAGE_KEY, JSON.stringify({ diagnostics: false }));
+      window.dispatchEvent(new StorageEvent("storage", { key: SURFACE_HELP_STORAGE_KEY }));
+    });
+    expect(screen.queryByRole("button", { name: "Diagnostics help" })).toBeNull();
+
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => { elsewhere.dispatchEvent(escape); });
+    expect(escape.defaultPrevented).toBe(false);
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+
+    // Turned back on, it starts closed.
+    act(() => {
+      window.localStorage.setItem(SURFACE_HELP_STORAGE_KEY, JSON.stringify({ diagnostics: true }));
+      window.dispatchEvent(new StorageEvent("storage", { key: SURFACE_HELP_STORAGE_KEY }));
+    });
+    expect(screen.getByRole("button", { name: "Diagnostics help" })).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("keeps choices this version does not know when it writes its own", () => {
     window.localStorage.setItem(SURFACE_HELP_STORAGE_KEY, JSON.stringify({ terminal: true, ship: true, duo: "yes" }));
     act(() => setSurfaceHelpShown("split", true));

@@ -35,6 +35,12 @@ export function SurfaceHelpButton({ surface, className }: {
     if (restoreFocus) trigger.current?.focus();
   };
 
+  // Turning this surface's help off (here or from another window) must not
+  // leave an invisible open help holding the Escape listener below.
+  useEffect(() => {
+    if (!shown) setOpen(false);
+  }, [shown]);
+
   useEffect(() => {
     if (!open || Panel) return;
     let current = true;

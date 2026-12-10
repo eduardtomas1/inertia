@@ -125,7 +125,9 @@
 
   /* Nothing here shrinks any more, so the optional help gives way rather
      than pushing Refresh past the edge; Help still covers Review and ship. */
-  .changes-toolbar-help {
+  /* Scoped under the toolbar so it outranks .surface-help's display
+     regardless of stylesheet order in the built bundle. */
+  .changes-toolbar .changes-toolbar-help {
     display: none;
   }
 }

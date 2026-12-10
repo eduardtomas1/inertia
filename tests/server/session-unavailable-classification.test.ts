@@ -94,5 +94,10 @@ describe("unrelated not-found errors during a resume", () => {
     expect(claudeSessionUnavailable(result(["No conversation found with session ID: abc"], 1))).toBe(false);
     expect(claudeSessionUnavailable(result(["File not found: /x"]))).toBe(false);
     expect(claudeSessionUnavailable(result(["Working directory /x does not exist"]))).toBe(false);
+    const reasoned = (reason: string, numTurns = 0) => ({ type: "result", subtype: "error_during_execution",
+      num_turns: numTurns, errors: ["No conversation found with session ID: abc"], startup_failure_reason: reason }) as never;
+    expect(claudeSessionUnavailable(reasoned("resume_target_not_found"))).toBe(true);
+    expect(claudeSessionUnavailable(reasoned("resume_target_not_found", 1))).toBe(false);
+    expect(claudeSessionUnavailable(reasoned("org_signin_ended"))).toBe(false);
   });
 });

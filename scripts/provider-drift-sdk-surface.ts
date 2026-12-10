@@ -281,6 +281,10 @@ export const claudeHandledStartupFailureReasons = {
   managed_settings_not_delivered: true,
   initialize_fields_not_delivered: true,
   sideload_flags_disabled: true,
+  resume_target_not_found: true,
+  consumer_terms_review_in_terminal: true,
+  consumer_terms_accept_on_web: true,
+  org_signin_ended: true,
 } as const satisfies Record<SDKStartupFailureReason, true>;
 
 type ClaudeSystemMessageSurface = Extract<SDKMessage, { type: "system" }>;

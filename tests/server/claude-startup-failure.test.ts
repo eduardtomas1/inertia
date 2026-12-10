@@ -101,6 +101,12 @@ describe("Claude startup failures", () => {
   const missingSession = failedResult({
     errors: [`No conversation found with session ID: ${savedSessionId}`],
   });
+  // Claude Code 2.1.334 and later: the same answer, now with a reason, written whether or not the host asked for
+  // structured startup failures.
+  const resumeTargetNotFound = failedResult({
+    errors: [`No conversation found with session ID: ${savedSessionId}`],
+    startup_failure_reason: "resume_target_not_found",
+  });
 
   it("recognises the results Claude Code returns when it cannot resume a session", () => {
     expect(claudeSessionUnavailable(missingSession)).toBe(true);
@@ -118,6 +124,64 @@ describe("Claude startup failures", () => {
     expect(claudeSessionNotFound(failedResult({ startup_failure_reason: "worktree_resume_refused",
       errors: [`No conversation found with session ID: ${savedSessionId}`] }))).toBe(false);
     expect(claudeSessionNotFound(failedResult({ num_turns: 3, errors: [`No conversation found with session ID: ${savedSessionId}`] }))).toBe(false);
+  });
+
+  it("recognises a current Claude Code's resume_target_not_found as an unavailable session", () => {
+    expect(claudeSessionUnavailable(resumeTargetNotFound)).toBe(true);
+    expect(claudeSessionUnavailable(failedResult({ startup_failure_reason: "resume_target_not_found", errors: [] }))).toBe(true);
+    expect(claudeSessionUnavailable(failedResult({ startup_failure_reason: "resume_target_not_found", num_turns: 2,
+      errors: [`No conversation found with session ID: ${savedSessionId}`] }))).toBe(false);
+    expect(claudeSessionUnavailable({ ...resumeTargetNotFound, subtype: "success" } as SDKMessage)).toBe(false);
+    // A current Claude Code searched beyond the cwd's project folder itself, so a transcript elsewhere explains nothing.
+    expect(claudeSessionNotFound(resumeTargetNotFound)).toBe(false);
+    expect(claudeStartupFailure(resumeTargetNotFound as Extract<SDKMessage, { type: "result" }>)).toEqual({
+      reason: "resume_target_not_found",
+      message: "Claude Code couldn't find this chat's saved session to resume. Send your message again to continue in a new Claude session.",
+    });
+  });
+
+  it.each([
+    ["org_signin_ended", "Your Claude Code sign-in to your organization has ended. Sign in again, for example with claude auth login in a terminal, then try again."],
+    ["consumer_terms_review_in_terminal", "Anthropic has updated its Consumer Terms and Privacy Policy. Run claude in a terminal to review them, then try again."],
+    ["consumer_terms_accept_on_web", "Anthropic has updated its Consumer Terms and Privacy Policy. Accept them on claude.ai at the link in the details, then try again."],
+  ] as const)("explains the sign-in and terms gate %s without offering a fresh session", (reason, message) => {
+    const result = failedResult({
+      startup_failure_reason: reason,
+      errors: ["Claude Code did not start."],
+    }) as Extract<SDKMessage, { type: "result" }>;
+    expect(claudeStartupFailure(result)).toEqual({ reason, message });
+    expect(claudeSessionUnavailable(result)).toBe(false);
+    expect(claudeSessionNotFound(result)).toBe(false);
+  });
+
+  it("shows the sign-in gate's message with Claude Code's own text kept to Technical details, as a refusal that delivered nothing", async () => {
+    const root = portableFixtureRoot("Claude sign-in ended");
+    roots.push(root);
+    const harness = createClaudeAgentSdkHarness({
+      createQuery: () => fixtureClaudeQuery((async function* (): AsyncGenerator<SDKMessage> {
+        yield failedResult({
+          startup_failure_reason: "consumer_terms_accept_on_web",
+          errors: ["[ACTION REQUIRED] We've updated our Consumer Terms and Privacy Policy. You'll need to accept them at https://claude.ai/settings/data-privacy-controls to continue."],
+        });
+      })()),
+    });
+    const result = await harness.start({
+      input: nativeProviderRunInput({ providerId: "claude", conversationId: "claude-terms-gate", cwd: root, prompt: "Continue",
+        interactionMode: "build", access: "supervised", sessionId: savedSessionId }),
+      executable: process.execPath,
+      environment: {},
+      providerNativeToolsAvailable: true,
+    }).result;
+    expect(result).toMatchObject({
+      status: "failed",
+      error: "Anthropic has updated its Consumer Terms and Privacy Policy. Accept them on claude.ai at the link in the details, then try again.",
+      failure: {
+        terminalEvent: "result/consumer_terms_accept_on_web",
+        technicalDetail: expect.stringContaining("https://claude.ai/settings/data-privacy-controls"),
+        notDelivered: true,
+      },
+    });
+    expect(result.failure?.sessionUnavailable).toBeUndefined();
   });
 
   it("explains a session on an API provider that managed settings do not allow", () => {
@@ -255,5 +319,85 @@ describe("Claude startup failures", () => {
     expect(statuses).not.toContain("failed");
     expect(statuses.filter((status) => status === "starting")).toHaveLength(1);
     expect(statuses.at(-1)).toBe("completed");
+  });
+
+  it("answers from a fresh Claude session after a current Claude Code reports resume_target_not_found", async () => {
+    const root = portableFixtureRoot("Claude resume target fallback");
+    roots.push(root);
+    const launches: Array<Options | undefined> = [];
+    const harness = createClaudeAgentSdkHarness({
+      createQuery: ({ options }) => {
+        launches.push(options);
+        const resumed = options?.resume !== undefined;
+        return fixtureClaudeQuery((async function* (): AsyncGenerator<SDKMessage> {
+          if (resumed) {
+            yield resumeTargetNotFound;
+            return;
+          }
+          yield claudeSystem("init");
+          yield claudeSuccessResult("Answered from a fresh session");
+        })());
+      },
+    });
+    const statuses: string[] = [];
+    const priors: unknown[] = [];
+    const run = startHarnessWithFreshSessionFallback(harness, {
+      input: nativeProviderRunInput({
+        providerId: "claude",
+        conversationId: "claude-resume-target-fallback",
+        cwd: root,
+        prompt: "Continue",
+        interactionMode: "build",
+        access: "supervised",
+        sessionId: savedSessionId,
+      }),
+      executable: process.execPath,
+      environment: {},
+      providerNativeToolsAvailable: true,
+      callbacks: {
+        onEvent: (event) => {
+          if (event.type === "status") statuses.push(event.status);
+        },
+      },
+    }, (prior) => {
+      priors.push(prior);
+      return { prompt: "Continue with the restored history." };
+    });
+
+    await expect(run.result).resolves.toMatchObject({
+      status: "completed",
+      sessionId: CLAUDE_PROTOCOL_SESSION_ID,
+      text: "Answered from a fresh session",
+    });
+    expect(launches).toHaveLength(2);
+    expect(launches[0]?.resume).toBe(savedSessionId);
+    expect(launches[1]?.resume).toBeUndefined();
+    expect(priors).toEqual([{ priorCleanup: "confirmed" }]);
+    expect(statuses).not.toContain("failed");
+    expect(statuses.at(-1)).toBe("completed");
+  });
+
+  it("keeps resume_target_not_found as the turn's failure, marked unavailable, when nothing can start fresh", async () => {
+    const root = portableFixtureRoot("Claude resume target failure");
+    roots.push(root);
+    const harness = createClaudeAgentSdkHarness({
+      createQuery: () => fixtureClaudeQuery((async function* (): AsyncGenerator<SDKMessage> {
+        yield resumeTargetNotFound;
+      })()),
+    });
+    const result = await harness.start({
+      input: nativeProviderRunInput({ providerId: "claude", conversationId: "claude-resume-target-failure", cwd: root,
+        prompt: "Continue", interactionMode: "build", access: "supervised", sessionId: savedSessionId }),
+      executable: process.execPath,
+      environment: {},
+      providerNativeToolsAvailable: true,
+    }).result;
+    expect(result).toMatchObject({
+      status: "failed",
+      cleanupConfirmed: true,
+      error: "Claude Code couldn't find this chat's saved session to resume. Send your message again to continue in a new Claude session.",
+      failure: { terminalEvent: "result/resume_target_not_found", sessionUnavailable: true, notDelivered: true },
+    });
+    expect(result.failure?.sessionStoredElsewhere).toBeUndefined();
   });
 });

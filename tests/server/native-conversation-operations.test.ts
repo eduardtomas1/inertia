@@ -75,7 +75,7 @@ describe("Codex native conversation control", () => {
       targetConversationId: "target-app-conversation",
       backing: { nativeConversationId: "fork-native-thread", nativeSessionId: "native-session-tree", headId: "turn-2", persistedHeadId: "turn-2" },
     });
-    expect(rpc).toHaveBeenCalledWith("thread/fork", expect.objectContaining({ threadId: "source-native-thread", lastTurnId: "turn-2", approvalPolicy: "never", sandbox: "read-only" }));
+    expect(rpc).toHaveBeenCalledWith("thread/fork", expect.objectContaining({ threadId: "source-native-thread", lastTurnId: "turn-2", approvalPolicy: "never", approvalsReviewer: "user", sandbox: "read-only" }));
     expect(sessions.get("source-native-thread")).toEqual(["turn-3", "turn-2", "turn-1"]);
     expect(sessions.get("fork-native-thread")).toEqual(["turn-2", "turn-1"]);
   });
@@ -86,6 +86,9 @@ describe("Codex native conversation control", () => {
     expect(result).toMatchObject({ status: "completed", effect: "native-revert", backing: { headId: "turn-2" } });
     expect(rpc).toHaveBeenCalledWith("thread/revert", { threadId: "source-native-thread", beforeTurnId: "turn-3" });
     expect(rpc.mock.calls.some(([method]) => method === "thread/resume")).toBe(!loaded);
+    if (!loaded) {
+      expect(rpc).toHaveBeenCalledWith("thread/resume", expect.objectContaining({ threadId: "source-native-thread", approvalPolicy: "never", approvalsReviewer: "user", sandbox: "read-only" }));
+    }
     expect(sessions.get("source-native-thread")).toEqual(["turn-2", "turn-1"]);
   });
 

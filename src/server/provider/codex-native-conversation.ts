@@ -173,7 +173,12 @@ export function createCodexNativeConversationOperations(
         signal.throwIfAborted();
         // Control requests never authorize tools or execute a prompt. A normal
         // subsequent run supplies its own current route and permission policy.
-        const config: JsonObject = { cwd: launch.cwd, approvalPolicy: "never", sandbox: "read-only", excludeTurns: true };
+        // The reviewer applies to the thread and its later turns, and eligible
+        // OpenAI sessions default to auto_review; keep it with the user as
+        // thread/start and turn/start do.
+        const config: JsonObject = {
+          cwd: launch.cwd, approvalPolicy: "never", approvalsReviewer: "user", sandbox: "read-only", excludeTurns: true,
+        };
         if (modelProvider) {
           const effective = modelProvider.credentialEnvironmentKey
             ? await client.request("config/read", { includeLayers: false, cwd: launch.cwd }) : null;

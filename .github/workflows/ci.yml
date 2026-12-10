@@ -1086,6 +1086,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+    outputs:
+      failures: ${{ steps.evidence.outputs.failures }}
     steps:
       - name: Check out exact candidate verifier
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1095,6 +1097,7 @@ jobs:
           persist-credentials: false
 
       - name: Require complete exact-candidate evidence
+        id: evidence
         env:
           PLAN_JSON: ${{ needs.classify.outputs.plan_json }}
           SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -1137,12 +1140,15 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MERGE_READY_RESULT: ${{ needs.merge-ready.result }}
+          MERGE_READY_FAILURES: ${{ needs.merge-ready.outputs.failures }}
         with:
           script: |
             const { reportNightly } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/nightly-report.mjs`);
             await reportNightly({
               github,
               context,
+              core,
               mergeReadyResult: process.env.MERGE_READY_RESULT,
+              mergeReadyFailures: process.env.MERGE_READY_FAILURES,
               workflowId: "ci.yml",
             });

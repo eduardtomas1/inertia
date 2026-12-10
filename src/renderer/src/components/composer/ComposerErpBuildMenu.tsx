@@ -15,7 +15,7 @@ import {
 } from "@shared/erp-build-policy";
 import { BACKEND_SETTINGS_PROVIDER_NAMES } from "../../utils/backendSettingsModel";
 import { menuId } from "./config";
-import type { ComposerErpBuildControlProps } from "./ComposerErpBuildControl";
+import type { ComposerErpBuildControlProps } from "./erpBuildControlTypes";
 import { ERP_BUILD_CONTROL_FAILED, type ErpBuildControlClient } from "./erpBuildControlClient";
 
 const CHIP_LABELS: Readonly<Record<ErpBuildPolicy, string>> = {

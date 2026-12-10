@@ -1,27 +1,9 @@
 import { useContext, useEffect, useState } from "react";
 
-import type { Conversation } from "@shared/contracts";
 import type { ErpBuildControlState } from "@shared/erp-build-policy-contract";
 import { createSurfaceLoader } from "../../utils/surfaceLoader";
-import type { ComposerMenuController } from "./useComposerMenus";
+import type { ComposerErpBuildControlProps } from "./erpBuildControlTypes";
 import { ErpBuildControlContext } from "./erpBuildControlClient";
-
-export interface ComposerErpBuildControlProps {
-  conversation: Pick<Conversation, "id" | "providerId" | "modelSelection" | "accessMode" | "interactionMode">;
-  disabled: boolean;
-  /** The composer's shared chip chevron. */
-  chevron: React.ReactNode;
-  menuController: Pick<
-    ComposerMenuController,
-    | "menu"
-    | "toggleMenu"
-    | "dismissMenu"
-    | "setMenuTrigger"
-    | "setMenuPopover"
-    | "handleComposerMenuNavigation"
-    | "handleComposerMenuTriggerKeyDown"
-  >;
-}
 
 /** The chip, menu, labels and enforcement notes; loaded only for ERP chats. */
 export const loadComposerErpBuildMenu = createSurfaceLoader(() => import("./ComposerErpBuildMenu"));

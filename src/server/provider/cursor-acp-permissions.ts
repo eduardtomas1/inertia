@@ -13,7 +13,6 @@ import type {
   createAgentHarnessEmitter,
 } from "./agent-harness";
 import { isSafeApprovalDisplayText } from "./approval-display";
-import { acpAttachmentReadAllowed } from "./attachment-read-grant";
 import {
   acpHostMcpAllowOption,
   isInertiaHostMcpPermissionRequest,
@@ -21,7 +20,7 @@ import {
 import { acpReadOnlyWatcher } from "./acp-watcher";
 import type { AgentApprovalDecision } from "./interactions";
 import { clipCodeUnits } from "../../shared/code-units";
-import { acpErpBuildPermissionRefusal } from "./acp-erp-build-permission";
+import { acpPermissionPreflight } from "./acp-erp-build-permission";
 
 export const MAX_PENDING_CURSOR_INTERACTIONS = 64;
 const MAX_APPROVAL_TEXT_CHARS = 1024 * 1024;
@@ -74,11 +73,8 @@ export async function cursorPermission(
     }
   }
   const allow = cursorOneShotPermissionOption(params.options, true);
-  if (allow && acpAttachmentReadAllowed(params, options.input.attachmentReadRoots)) {
-    return { outcome: { outcome: "selected", optionId: allow.optionId } };
-  }
-  const erpRefusal = acpErpBuildPermissionRefusal(params, options.input);
-  if (erpRefusal) return erpRefusal;
+  const preflight = acpPermissionPreflight(params, options.input, allow);
+  if (preflight) return preflight;
   if (acpReadOnlyWatcher(options.input)) {
     return askCursorPermission(params, displayParams, signal, options, emit, approvals);
   }

@@ -12,6 +12,7 @@ import {
   erpBuildCommandRefusal,
   erpBuildInstructionText,
 } from "../../src/server/erp/erp-build-policy-service";
+import { resolveTurnErpBuildInstruction } from "../../src/server/runtime/turns/turn-erp-build-instruction";
 import { detectErpWorkspace, ErpWorkspaceDetector } from "../../src/server/erp/erp-workspace-detection";
 import {
   ConversationErpBuildPolicyRepository,
@@ -351,5 +352,59 @@ describe("erpBuildEnforcement", () => {
     ["unknown", "supervised", "build", "instruction-only"],
   ] as const)("%s with %s access in %s mode is %s", (harness, access, mode, expected) => {
     expect(erpBuildEnforcement(harness, access, mode)).toBe(expected);
+  });
+});
+
+describe("resolveTurnErpBuildInstruction", () => {
+  const userRuns = {
+    conversationId: "c1", workspace: "etendo" as const, policy: "user-runs" as const, source: "default" as const, applies: true,
+  };
+  const base = {
+    hooks: { erpBuildPolicyForTurn: () => userRuns },
+    deliveries: undefined,
+    conversationId: "c1",
+    watcherTurn: false,
+    instructionAllowed: true,
+    latestTurnId: "t1",
+    sessionHeldLatestTurn: true,
+  };
+
+  it("guards and instructs an ordinary turn, and only guards a goal start or provider command", () => {
+    const ordinary = resolveTurnErpBuildInstruction(base);
+    expect(ordinary.due.map(({ label }) => label)).toEqual([ERP_BUILD_INSTRUCTION_LABEL]);
+    expect(ordinary.freshSession).toEqual([]);
+    expect(ordinary.providerInput).toEqual({ erpBuildGuard: true });
+    const command = resolveTurnErpBuildInstruction({ ...base, instructionAllowed: false });
+    expect(command.due).toEqual([]);
+    expect(command.freshSession).toEqual([]);
+    expect(command.providerInput).toEqual({ erpBuildGuard: true });
+  });
+
+  it("keeps a delivered policy for a fresh session only and records what was sent", () => {
+    const deliveries = new ErpBuildInstructionDeliveries();
+    deliveries.record("c1", "t1", "user-runs");
+    const held = resolveTurnErpBuildInstruction({ ...base, deliveries });
+    expect(held.due).toEqual([]);
+    expect(held.freshSession).toHaveLength(1);
+    const agentRuns = resolveTurnErpBuildInstruction({
+      ...base, deliveries, hooks: { erpBuildPolicyForTurn: () => ({ ...userRuns, policy: "agent-runs" as const }) },
+    });
+    expect(agentRuns.due).toHaveLength(1);
+    expect(agentRuns.providerInput).toEqual({});
+    agentRuns.record("t2");
+    expect(deliveries.due({ conversationId: "c1", policy: "agent-runs", latestTurnId: "t2", sessionHeldLatestTurn: true })).toBe(false);
+  });
+
+  it("carries nothing for watcher turns, unrelated chats or a failing read", () => {
+    for (const input of [
+      { ...base, watcherTurn: true },
+      { ...base, hooks: { erpBuildPolicyForTurn: () => ({ ...userRuns, workspace: null, applies: false }) } },
+      { ...base, hooks: { erpBuildPolicyForTurn: () => null } },
+      { ...base, hooks: {} },
+      { ...base, hooks: { erpBuildPolicyForTurn: () => { throw new Error("unavailable"); } } },
+    ]) {
+      const result = resolveTurnErpBuildInstruction(input);
+      expect(result).toMatchObject({ due: [], freshSession: [], providerInput: {} });
+    }
   });
 });

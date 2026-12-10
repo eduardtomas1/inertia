@@ -1,6 +1,5 @@
 import { AcpSecretRedactor } from "./acp-redaction";
 import { acpPermissionDetail } from "./acp-permission-detail";
-import { acpAttachmentReadAllowed } from "./attachment-read-grant";
 import { acpHostMcpAllowOption, isInertiaHostMcpPermissionRequest } from "./acp-host-tool-permission";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -104,7 +103,7 @@ import {
   type KimiInputOptions,
 } from "./kimi-input-options";
 import { clipCodeUnits } from "../../shared/code-units";
-import { acpErpBuildPermissionRefusal } from "./acp-erp-build-permission";
+import { acpPermissionPreflight } from "./acp-erp-build-permission";
 
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
@@ -828,11 +827,8 @@ async function kimiPermission(
   }
 
   const allow = oneShotPermissionOption(params.options, true);
-  if (allow && acpAttachmentReadAllowed(params, options.input.attachmentReadRoots)) {
-    return { outcome: { outcome: "selected", optionId: allow.optionId } };
-  }
-  const erpRefusal = acpErpBuildPermissionRefusal(params, options.input);
-  if (erpRefusal) return erpRefusal;
+  const preflight = acpPermissionPreflight(params, options.input, allow);
+  if (preflight) return preflight;
   if (options.input.interactionMode === "plan" && !acpReadOnlyWatcher(options.input)) {
     return { outcome: { outcome: "cancelled" } };
   }

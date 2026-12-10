@@ -4,6 +4,7 @@ import type {
 } from "@agentclientprotocol/sdk/unstable";
 
 import { matchErpBuildCommand } from "../erp/erp-build-command-matcher";
+import { acpAttachmentReadAllowed } from "./attachment-read-grant";
 import type { ProviderRunInput } from "./contracts";
 
 const COMMAND_KEYS = ["command", "cmd", "CommandLine", "command_line", "commandLine", "script"] as const;
@@ -61,4 +62,21 @@ export function acpErpBuildPermissionRefusal(
   return reject
     ? { outcome: { outcome: "selected", optionId: reject.optionId } }
     : { outcome: { outcome: "cancelled" } };
+}
+
+/**
+ * Answers an ACP permission request Inertia decides without asking anyone: a
+ * read of this chat's own attachments is allowed once (`allow` is the
+ * harness's one-shot allow option), and an ERP build command the chat leaves
+ * to the user is refused. Null continues with the harness's usual policy.
+ */
+export function acpPermissionPreflight(
+  params: RequestPermissionRequest,
+  input: Pick<ProviderRunInput, "attachmentReadRoots" | "erpBuildGuard">,
+  allow: { optionId: string } | null | undefined,
+): RequestPermissionResponse | null {
+  if (allow && acpAttachmentReadAllowed(params, input.attachmentReadRoots)) {
+    return { outcome: { outcome: "selected", optionId: allow.optionId } };
+  }
+  return acpErpBuildPermissionRefusal(params, input);
 }

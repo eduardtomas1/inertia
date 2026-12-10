@@ -1,4 +1,4 @@
-import type { AccessMode, InteractionMode } from "./contracts";
+import type { AccessMode, InteractionMode } from "./contracts/app";
 
 /**
  * Who runs Etendo/Openbravo database update, compile and deploy actions in a

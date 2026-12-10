@@ -105,7 +105,7 @@ export function erpBuildEnforcementText(
 ): string {
   switch (enforcement) {
     case "blocked":
-      return `Inertia also refuses these commands when ${providerName} asks to run them. A script the agent writes and then runs is not recognized.`;
+      return `Inertia also refuses these commands when ${providerName} asks to run them. Commands put together at run time (from variables, loops, scripts, xargs, make or npm, or python -c) are not recognized, which is why the agent is also told the rule.`;
     case "no-shell":
       return `${providerName} cannot run shell commands in this mode.`;
     case "instruction-only":

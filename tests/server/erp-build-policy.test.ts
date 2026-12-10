@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RuntimeStore } from "../../src/server/database";
 import {
@@ -367,7 +367,7 @@ describe("resolveTurnErpBuildInstruction", () => {
     watcherTurn: false,
     instructionAllowed: true,
     latestTurnId: "t1",
-    sessionHeldLatestTurn: true,
+    sessionHeldLatestTurn: () => true,
   };
 
   it("guards and instructs an ordinary turn, and only guards a goal start or provider command", () => {
@@ -394,6 +394,20 @@ describe("resolveTurnErpBuildInstruction", () => {
     expect(agentRuns.providerInput).toEqual({});
     agentRuns.record("t2");
     expect(deliveries.due({ conversationId: "c1", policy: "agent-runs", latestTurnId: "t2", sessionHeldLatestTurn: true })).toBe(false);
+  });
+
+  it("does not read the session ledger unless an ERP instruction could be sent", () => {
+    for (const input of [
+      { ...base, hooks: { erpBuildPolicyForTurn: () => null } },
+      { ...base, hooks: {} },
+      { ...base, watcherTurn: true },
+      { ...base, instructionAllowed: false },
+      { ...base, latestTurnId: null, deliveries: new ErpBuildInstructionDeliveries() },
+    ]) {
+      const sessionHeldLatestTurn = vi.fn(() => true);
+      resolveTurnErpBuildInstruction({ ...input, sessionHeldLatestTurn });
+      expect(sessionHeldLatestTurn).not.toHaveBeenCalled();
+    }
   });
 
   it("carries nothing for watcher turns, unrelated chats or a failing read", () => {

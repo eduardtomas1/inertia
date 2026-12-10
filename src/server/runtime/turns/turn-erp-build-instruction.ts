@@ -34,7 +34,8 @@ export function resolveTurnErpBuildInstruction(input: {
   watcherTurn: boolean;
   instructionAllowed: boolean;
   latestTurnId: string | null;
-  sessionHeldLatestTurn: boolean;
+  /** Read only when an ERP instruction could be sent, so other chats pay nothing for it. */
+  sessionHeldLatestTurn: () => boolean;
 }): TurnErpBuildInstruction {
   if (input.watcherTurn) return NONE;
   let state;
@@ -52,7 +53,7 @@ export function resolveTurnErpBuildInstruction(input: {
     conversationId: input.conversationId,
     policy,
     latestTurnId: input.latestTurnId,
-    sessionHeldLatestTurn: input.sessionHeldLatestTurn,
+    sessionHeldLatestTurn: input.latestTurnId !== null && input.sessionHeldLatestTurn(),
   }) ?? true;
   return {
     due: due ? instruction : [],

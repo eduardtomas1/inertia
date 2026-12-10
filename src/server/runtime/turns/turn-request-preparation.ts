@@ -749,7 +749,7 @@ export function resolveTurnRequest(
   let conversationContexts: ConversationContextMaterialization | undefined;
   const erpBuild = resolveTurnErpBuildInstruction({ hooks: dependencies.hooks, deliveries: dependencies.erpInstructionDeliveries,
     conversationId: conversation.id, watcherTurn: watcherTurn !== undefined, instructionAllowed: request.goalStart === undefined && !providerCommand,
-    latestTurnId: latestTurn?.id ?? null, sessionHeldLatestTurn: canResume && instructionDelivery.latestTurnHeldBySession });
+    latestTurnId: latestTurn?.id ?? null, sessionHeldLatestTurn: () => canResume && instructionDelivery.latestTurnHeldBySession() });
   const turnInstructions = [
     ...erpBuild.due,
     ...watcherInstructions,

@@ -214,7 +214,9 @@ export class TurnProviderEventProjector {
       case "approval":
         this.options.activities.flushPending(active);
         if (active.readOnlyWatcher) this.options.interactions.denyForReadOnly(active, event.request);
-        else this.options.interactions.openApproval(active, event.request);
+        else if (!this.options.interactions.declineErpBuildCommand(active, event.request)) {
+          this.options.interactions.openApproval(active, event.request);
+        }
         break;
       case "approval-resolved":
         this.options.interactions.resolveApproval(

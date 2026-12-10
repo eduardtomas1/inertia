@@ -192,6 +192,21 @@ export interface TurnControllerHooks {
   capabilityOfferForTurn?(input: {
     conversation: Conversation;
   }): TurnCapabilityOffer;
+  /**
+   * The chat's Etendo/Openbravo build policy, read once per turn. Absent or
+   * null means no ERP policy applies.
+   */
+  erpBuildPolicyForTurn?(input: {
+    conversationId: string;
+  }): import("../../../shared/erp-build-policy").ErpBuildControlState | null;
+  /**
+   * Live check for a provider approval: the refusal to send for a command the
+   * chat's ERP build policy leaves to the user, or null.
+   */
+  erpBuildCommandRefusal?(input: {
+    conversationId: string;
+    command: unknown;
+  }): string | null;
   watcherInstructionsForTurn?(input: {
     conversation: Conversation;
     hostTools: boolean;

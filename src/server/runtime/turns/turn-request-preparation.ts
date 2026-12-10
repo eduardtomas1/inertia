@@ -83,6 +83,12 @@ import {
 } from "../inertia-harness-capabilities";
 import { codexThreadRegisteredPack } from "../../codex/app-server-thread-tools";
 import { SECRET_REQUEST_FALLBACK_INSTRUCTION } from "../../../node/agent-secrets";
+import {
+  ERP_BUILD_INSTRUCTION_LABEL,
+  erpBuildInstructionText,
+  type ErpBuildInstructionDeliveries,
+} from "../../erp/erp-build-policy-service";
+import type { ErpBuildControlState } from "../../../shared/erp-build-policy";
 import type {
   ActiveTurn,
   QueuedTurn,
@@ -132,6 +138,22 @@ export class QueuedSelectionProviderUnavailableError extends RuntimeRequestError
   }
 }
 
+/**
+ * Reads the chat's ERP build policy for this turn. A failed read must not
+ * block the turn; the runtime's live approval check still applies.
+ */
+function erpBuildPolicyForTurn(
+  dependencies: Pick<PrepareTurnRequestDependencies, "hooks">,
+  conversationId: string,
+): ErpBuildControlState | null {
+  try {
+    const state = dependencies.hooks.erpBuildPolicyForTurn?.({ conversationId }) ?? null;
+    return state?.applies ? state : null;
+  } catch {
+    return null;
+  }
+}
+
 function selectionsMatch(left: ModelSelection, right: ModelSelection): boolean {
   return left.harnessId === right.harnessId
     && left.backendProfileId === right.backendProfileId
@@ -153,6 +175,7 @@ export interface PrepareTurnRequestDependencies {
   providers: TurnProviderRuntime & TurnContextProbes;
   hooks: TurnControllerHooks;
   instructionDeliveries?: PromptInstructionDeliveries;
+  erpInstructionDeliveries?: ErpBuildInstructionDeliveries;
   id(): string;
   now(): string;
   clock(): Date;
@@ -543,6 +566,7 @@ export function resolveTurnRequest(
       `${providerName} runs ${request.content.trim().split(/\s/u, 1)[0]} on its own. Remove the attached files and context, then send it again.`,
     );
   }
+  const erpBuild = watcherTurn ? null : erpBuildPolicyForTurn(dependencies, conversation.id);
   const hostToolBridgeAttested = routeHostBridgeAttested(providerInfo, route);
   // Read once: the prompt's instructions and the tools attached at provider
   // start must describe the same offer even if project settings change.
@@ -744,7 +768,21 @@ export function resolveTurnRequest(
   }
   const requestedAt = dependencies.now();
   let conversationContexts: ConversationContextMaterialization | undefined;
+  // The ERP build instruction goes with a turn whose provider session may not
+  // know the current policy: a new session, a flip since the latest turn, or a
+  // session the latest turn did not settle on.
+  const erpInstructionDeliverable = erpBuild !== null && request.goalStart === undefined && !providerCommand;
+  const erpInstruction = erpInstructionDeliverable
+    ? [{ label: ERP_BUILD_INSTRUCTION_LABEL, text: erpBuildInstructionText(erpBuild.policy, erpBuild.workspace) }]
+    : [];
+  const erpInstructionDue = erpInstructionDeliverable && (dependencies.erpInstructionDeliveries?.due({
+    conversationId: conversation.id,
+    policy: erpBuild.policy,
+    latestTurnId: latestTurn?.id ?? null,
+    sessionHeldLatestTurn: canResume && instructionDelivery.latestTurnHeldBySession,
+  }) ?? true);
   const turnInstructions = [
+    ...(erpInstructionDue ? erpInstruction : []),
     ...watcherInstructions,
     ...(interruptedTurnId === null ? [] : [runtimeInterruptionInstruction(
       sharesInterruptionEndpoint(
@@ -879,7 +917,11 @@ export function resolveTurnRequest(
     const assembled = assembleTurnRequest({
     ...assemblyInput,
     interactionMode: conversation.interactionMode,
-    internalInstructions: [...instructionDelivery.freshSessionPromptPack, ...turnInstructions],
+    internalInstructions: [
+      ...instructionDelivery.freshSessionPromptPack,
+      ...(erpInstructionDue ? [] : erpInstruction),
+      ...turnInstructions,
+    ],
     restoredHistory: ownChatPacketId === null
       ? (capacityBytes: number, currentPromptBytes: number) => prepareHistory(capacityBytes, currentPromptBytes,
         { ...(excludedMessageId === undefined ? {} : { excludedMessageId }), target: null })
@@ -1069,6 +1111,7 @@ export function resolveTurnRequest(
     ...(autoCompactWindow !== null ? { autoCompactWindow } : {}),
     ...(autoCompactTokenLimit !== null ? { autoCompactTokenLimit } : {}),
     ...(readOnlyWatcher ? { readOnlyProfile: "watcher" as const } : {}),
+    ...(erpBuild?.policy === "user-runs" ? { erpBuildGuard: true as const } : {}),
     ...(systemInstruction !== undefined ? { systemInstruction } : {}),
     ...(instructionDelivery.sessionInstruction !== undefined
       ? { sessionInstruction: instructionDelivery.sessionInstruction }
@@ -1146,6 +1189,9 @@ export function resolveTurnRequest(
       const replaced = replacedBacking ? dependencies.store.orchestration.backings.get(replacedBacking.backing.id) : null;
       if (replaced) dependencies.store.orchestration.backings.invalidate(replaced, replacedBacking!.reason);
       instructionDelivery.recordPromptPack(queued.turn.id);
+      if (erpInstructionDeliverable) {
+        dependencies.erpInstructionDeliveries?.record(conversation.id, queued.turn.id, erpBuild.policy);
+      }
       const runningActivities =
         new Map<ProviderActivityEvent["kind"], AgentActivity[]>();
       const isolateOverrideSession = hasSelectionOverride

@@ -555,10 +555,11 @@ describe("TurnProviderEventProjector plan updates", () => {
 });
 
 describe("TurnProviderEventProjector read-only watcher turns", () => {
-  function watcherProjector(readOnly: boolean) {
+  function watcherProjector(readOnly: boolean, declinesErpBuild = false) {
     const interactions = {
       openApproval: vi.fn(),
       denyForReadOnly: vi.fn(),
+      declineErpBuildCommand: vi.fn(() => declinesErpBuild),
       openInput: vi.fn(),
       stopForReadOnly: vi.fn(),
     };
@@ -632,8 +633,31 @@ describe("TurnProviderEventProjector read-only watcher turns", () => {
       permissionRoots: [], availableDecisions: ["approve" as const, "deny" as const],
     };
     projector.project(active, { ...identity, type: "approval", request });
+    expect(interactions.declineErpBuildCommand).toHaveBeenCalledWith(active, request);
     expect(interactions.openApproval).toHaveBeenCalledWith(active, request);
     expect(interactions.denyForReadOnly).not.toHaveBeenCalled();
     expect(interactions.stopForReadOnly).not.toHaveBeenCalled();
+  });
+
+  it("does not open an approval for an ERP build command the chat declines", () => {
+    const { active, identity, interactions, projector } = watcherProjector(false, true);
+    const request = {
+      requestId: "approval-erp", kind: "command" as const, title: "Run", command: "./gradlew smartbuild",
+      permissionRoots: [], availableDecisions: ["approve" as const, "deny" as const],
+    };
+    projector.project(active, { ...identity, type: "approval", request });
+    expect(interactions.declineErpBuildCommand).toHaveBeenCalledWith(active, request);
+    expect(interactions.openApproval).not.toHaveBeenCalled();
+  });
+
+  it("denies a read-only watcher's approval before the ERP build check", () => {
+    const { active, identity, interactions, projector } = watcherProjector(true, true);
+    const request = {
+      requestId: "approval-erp", kind: "command" as const, title: "Run", command: "ant smartbuild",
+      permissionRoots: [], availableDecisions: ["approve" as const, "deny" as const],
+    };
+    projector.project(active, { ...identity, type: "approval", request });
+    expect(interactions.denyForReadOnly).toHaveBeenCalledWith(active, request);
+    expect(interactions.declineErpBuildCommand).not.toHaveBeenCalled();
   });
 });

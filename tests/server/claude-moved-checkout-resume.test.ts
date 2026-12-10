@@ -154,7 +154,8 @@ describe("a Claude session resumed in a moved checkout", () => {
       launches.push(options!);
       return fixtureClaudeQuery((async function* (): AsyncGenerator<SDKMessage> {
         if (options?.resume !== undefined) {
-          yield { ...claudeSuccessResult(""), subtype: "error_during_execution", session_id: randomUUID(), is_error: true,
+          // Claude Code 2.1.337 echoes the requested session id on this result.
+          yield { ...claudeSuccessResult(""), subtype: "error_during_execution", session_id: sessionId, is_error: true,
             num_turns: 0, duration_ms: 0, duration_api_ms: 0, result: undefined, startup_failure_reason: "resume_target_not_found",
             errors: [`No conversation found with session ID: ${sessionId}`] } as unknown as SDKMessage;
           return;

@@ -27,7 +27,9 @@ export const PROVIDER_VERSION_FLOORS = {
     // unrelated interrupted conversations, which raced session/resume.
     minimumVersion: "1.5.28",
     reason: "older versions save Inertia's tool connection credentials into saved conversations and can resume an unrelated interrupted conversation",
-    remedy: "Run 'agy update' and refresh.",
+    // This text does not know whether Inertia installed the copy. `agy update` in a shell runs whichever
+    // copy is on PATH, not necessarily the one Inertia manages; Settings updates either kind.
+    remedy: "Update Antigravity from Settings → Agents, or run 'agy update', then refresh.",
   },
 } as const satisfies Partial<Record<ProviderId, ProviderVersionFloor>>;
 

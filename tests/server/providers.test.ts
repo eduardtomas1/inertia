@@ -1236,7 +1236,7 @@ setInterval(() => {}, 1000);
       installState: "installed",
       canRun: false,
       statusMessage:
-        "Antigravity 1.1.0 is installed, but Inertia needs 1.5.28 or newer. Run 'agy update' and refresh.",
+        "Antigravity 1.1.0 is installed, but Inertia needs 1.5.28 or newer. Update Antigravity from Settings → Agents, or run 'agy update', then refresh.",
     });
   });
 

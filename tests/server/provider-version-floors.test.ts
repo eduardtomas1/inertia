@@ -53,6 +53,8 @@ describe("provider version floors", { concurrent: false }, () => {
       product: "Antigravity",
       minimumVersion: "1.5.28",
     });
+    // `agy update` need not reach an Inertia-managed copy; Settings updates it.
+    expect(PROVIDER_VERSION_FLOORS.antigravity.remedy).toContain("Settings → Agents");
     expect(OPENCODE_VERSION_CEILING.firstUnsupportedMajor).toBe(3);
     for (const floor of Object.values(PROVIDER_VERSION_FLOORS)) {
       expect(floor.reason.length).toBeGreaterThan(0);
@@ -336,7 +338,7 @@ describe("provider version floors", { concurrent: false }, () => {
     expect(detection).toMatchObject({
       canRun: false,
       updateRequired: { installedVersion: "1.1.0", minimumVersion: "1.5.28" },
-      statusMessage: "Antigravity 1.1.0 is installed, but Inertia needs 1.5.28 or newer. Run 'agy update' and refresh.",
+      statusMessage: "Antigravity 1.1.0 is installed, but Inertia needs 1.5.28 or newer. Update Antigravity from Settings → Agents, or run 'agy update', then refresh.",
     });
     expect(calls).toEqual([["--version"]]);
   });
@@ -356,7 +358,7 @@ describe("provider version floors", { concurrent: false }, () => {
         installState: "installed",
         canRun: false,
         updateRequired: { installedVersion: version, minimumVersion: "1.5.28" },
-        statusMessage: `Antigravity ${version} is installed, but Inertia needs 1.5.28 or newer. Run 'agy update' and refresh.`,
+        statusMessage: `Antigravity ${version} is installed, but Inertia needs 1.5.28 or newer. Update Antigravity from Settings → Agents, or run 'agy update', then refresh.`,
       });
     },
   );
@@ -378,7 +380,7 @@ describe("provider version floors", { concurrent: false }, () => {
       executable: newer,
       version: "1.5.27",
       updateRequired: { installedVersion: "1.5.27", minimumVersion: "1.5.28" },
-      statusMessage: "Antigravity 1.5.27 is installed, but Inertia needs 1.5.28 or newer. Run 'agy update' and refresh.",
+      statusMessage: "Antigravity 1.5.27 is installed, but Inertia needs 1.5.28 or newer. Update Antigravity from Settings → Agents, or run 'agy update', then refresh.",
     });
   });
 

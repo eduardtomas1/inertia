@@ -196,7 +196,9 @@ const budgets = {
   // Windows x64). See
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // Main sync onto cd0949a8 (#784 media preview polish) with Orchestrator V2; keep 512-byte cross-platform headroom.
-  filesFirstLoadJavaScript: 169_649 + 512 + 1_982 + 1_314 + 19,
+  // The Dependabot batch for v0.0.92 (lucide-react 1.87.0, #811) adds 1,033 bytes
+  // (174,509 measured on macOS arm64 and Linux x64).
+  filesFirstLoadJavaScript: 169_649 + 512 + 1_982 + 1_314 + 19 + 1_033,
   deferredMarkdownJavaScript: 459_962 + 2_111 + 512,
   // Assistant citations: the Cite action, selection capture, quote cards,
   // source reveal and notices add 19,684 bytes. See

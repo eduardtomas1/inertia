@@ -1,4 +1,4 @@
-import { Check, Search } from "lucide-react";
+import { Check, CircleAlert, Folder, GitBranch, Search } from "lucide-react";
 
 import type { WelcomeShortcut } from "../../utils/welcomeGuide";
 import { AgentPixelGrid } from "../AgentPixelGrid";
@@ -10,7 +10,7 @@ import {
   usesOrbs,
 } from "../working-indicator/orbMotion";
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
-import type { WelcomeTopicId } from "./welcomeGuideModel";
+import type { GuideTopicId } from "./guideTopics";
 
 const SPLIT_CHATS = [
   { slot: "a", title: "Onboarding" },
@@ -152,12 +152,67 @@ function KeysDemo({ shortcuts }: { shortcuts: readonly WelcomeShortcut[] }): Rea
   );
 }
 
+function ReportDemo(): React.JSX.Element {
+  return (
+    <>
+      <span className="d-steps">
+        <span className="is-1">Describe</span>
+        <span className="is-2">Preview</span>
+        <span className="is-3">Create</span>
+      </span>
+      <span className="d-issue">
+        <b>Chat stops after cancelling a turn</b>
+        <span className="d-redact">
+          <em className="is-raw">/home/you/app</em>
+          <em className="is-safe">[private path]</em>
+        </span>
+        <i />
+      </span>
+      <span className="d-action">
+        <span className="d-button">Create on GitHub</span>
+      </span>
+    </>
+  );
+}
+
+function ProjectsDemo(): React.JSX.Element {
+  return (
+    <>
+      <span className="d-row d-project">
+        <Folder size={14} />
+        <span className="d-row-text"><b>inertia</b><small>Git repository · main</small></span>
+      </span>
+      <span className="d-chats">
+        <span className="d-chat is-1"><b>Fix login</b><em><GitBranch size={10} />worktree</em></span>
+        <span className="d-chat is-2"><b>Add tests</b><em>main</em></span>
+      </span>
+    </>
+  );
+}
+
+function DiagnosticsDemo(): React.JSX.Element {
+  return (
+    <>
+      <span className="d-row d-incident">
+        <CircleAlert size={14} />
+        <span className="d-row-text"><b>A Git operation could not complete</b><small>Git · Error</small></span>
+        <span className="d-time">2×</span>
+      </span>
+      <span className="d-facts">
+        <span><small>Outcome</small>Unknown</span>
+        <span><small>Exit code</small>128</span>
+      </span>
+      <span className="d-export"><Check size={11} />Export leaves out names, paths and IDs</span>
+    </>
+  );
+}
+
 export function WelcomeDemo({
   demo,
   shortcuts = [],
   leaving = false,
 }: {
-  demo: WelcomeTopicId;
+  demo: GuideTopicId;
   shortcuts?: readonly WelcomeShortcut[];
   leaving?: boolean;
 }): React.JSX.Element {
@@ -169,6 +224,9 @@ export function WelcomeDemo({
       {demo === "ship" && <ShipDemo />}
       {demo === "limits" && <LimitsDemo />}
       {demo === "keys" && <KeysDemo shortcuts={shortcuts} />}
+      {demo === "report" && <ReportDemo />}
+      {demo === "projects" && <ProjectsDemo />}
+      {demo === "diagnostics" && <DiagnosticsDemo />}
     </span>
   );
 }

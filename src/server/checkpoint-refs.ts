@@ -13,6 +13,11 @@ import { normalizeIdentityPath } from "./project-identity";
 
 export class CheckpointError extends Error {}
 
+/** Keeps a Git failure as the cause so diagnostics can record its exit status; nothing else is retained. */
+function gitCause(error: unknown): ErrorOptions | undefined {
+  return error instanceof GitError ? { cause: error } : undefined;
+}
+
 export interface CheckpointOperationOptions {
   deadlineAt?: number;
   signal?: AbortSignal;
@@ -68,7 +73,7 @@ async function runRefGit(
         throw new CheckpointError("not-repository");
       }
     }
-    throw new CheckpointError(CHECKPOINT_FAILURE);
+    throw new CheckpointError(CHECKPOINT_FAILURE, gitCause(error));
   }
 }
 
@@ -118,7 +123,7 @@ export async function resolveCheckpointRepository(
         throw new CheckpointError("not-found");
       }
     }
-    throw new CheckpointError(CHECKPOINT_FAILURE);
+    throw new CheckpointError(CHECKPOINT_FAILURE, gitCause(error));
   }
 }
 
@@ -166,7 +171,7 @@ export async function resolveCheckpointCommonGitDir(
     if (error instanceof GitError && error.code === "timeout") {
       throw new CheckpointError("Checkpoint operation timed out.");
     }
-    throw new CheckpointError(CHECKPOINT_FAILURE);
+    throw new CheckpointError(CHECKPOINT_FAILURE, gitCause(error));
   }
 }
 

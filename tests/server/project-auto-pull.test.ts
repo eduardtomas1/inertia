@@ -6,6 +6,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { defaultProjectPreferences } from "../../src/shared/project-preferences";
 import { startProjectAutoPull } from "../../src/server/runtime/project-auto-pull";
 import { automaticPull, automaticPullCandidate } from "../../src/server/git/automatic-pull";
+import { GitError } from "../../src/server/git/types";
 
 vi.mock("../../src/server/git/automatic-pull", () => ({ automaticPull: vi.fn(), automaticPullCandidate: vi.fn() }));
 vi.mock("../../src/server/runtime/worktree-source-identity", () => ({
@@ -72,5 +73,15 @@ describe("opt-in project pull scheduling", () => {
     expect(signal?.aborted).toBe(true);
     expect(automaticPull).toHaveBeenCalledTimes(2);
     expect(f.dependencies.reportIncident).not.toHaveBeenCalled();
+  });
+  it("records a failed pull's Git exit status, and nothing from its message, in the incident", async () => {
+    const f = fixture();
+    vi.mocked(automaticPull).mockRejectedValue(new GitError("operation-failed", "fatal: could not read from a private path", 128));
+    startProjectAutoPull(f.dependencies);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(f.dependencies.reportIncident).toHaveBeenCalledWith({
+      code: "git.command-failed", outcome: "unknown", context: { projectId: f.project.id }, metadata: { exitCode: 128 },
+    });
+    expect(JSON.stringify(vi.mocked(f.dependencies.reportIncident).mock.calls)).not.toContain("private path");
   });
 });

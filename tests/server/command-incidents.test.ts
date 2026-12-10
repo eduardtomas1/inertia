@@ -89,6 +89,14 @@ describe("command incidents", () => {
     expect(sink.mock.calls[0]![0]).toMatchObject({ code: "git.command-failed", metadata: { exitCode: 128 } });
     expect(JSON.stringify(sink.mock.calls[0]![0])).not.toContain("private path");
 
+    // A wrapper that keeps the Git failure as its cause (checkpoint errors) still records it.
+    const wrapped = command("git.status");
+    incidents.run(wrapped, () => {
+      incidents.noteFailure(wrapped, new Error("Git could not create the checkpoint.", { cause: gitError }));
+      return incidents.observe(requestError(wrapped));
+    });
+    expect(sink.mock.calls.at(-1)![0].metadata).toEqual({ exitCode: 128 });
+
     // A signalled process, an out-of-range status, another request's error or
     // a non-Git error leaves the metadata empty.
     for (const error of [

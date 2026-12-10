@@ -18,6 +18,9 @@ interface IssueEvidenceContext {
 
 const SAFE_VERSION = /^v?[0-9][0-9A-Za-z.+_-]{0,63}$/u;
 const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = { darwin: "macOS", win32: "Windows", linux: "Linux" };
+const INSTALL_NAMES: Record<NonNullable<IssueHostEvidence["install"]>, string> = {
+  appimage: "AppImage", packaged: "packaged app", development: "development build",
+};
 
 function lifecycleLine(lifecycle: RuntimeLifecycleDiagnosticSnapshot | null): string {
   if (!lifecycle) return "unavailable";
@@ -53,6 +56,7 @@ export function collectIssueEnvironment(input: IssueReportInput, context: IssueE
     `- Inertia: ${INERTIA_VERSION} (${context.host?.channel ?? "channel unknown"})`,
     `- OS: ${OS_NAMES[platform] ?? "other"} ${context.host?.osVersion ?? "version unknown"} (${["arm64", "x64", "ia32"].includes(architecture) ? architecture : "other"})`,
     `- Electron: ${electron && SAFE_VERSION.test(electron) ? electron : "unknown"}`,
+    `- Install: ${context.host?.install ? INSTALL_NAMES[context.host.install] : "unknown"}`,
     `- Provider: ${providerLine(input, context, lifecycle)}`,
     `- Lifecycle: ${lifecycleLine(lifecycle)}`,
   ].join("\n");

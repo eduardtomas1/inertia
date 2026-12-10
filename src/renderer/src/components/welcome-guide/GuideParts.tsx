@@ -12,7 +12,7 @@ import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspensi
 import { captureModalFocus, trapModalFocus } from "../../utils/modalFocus";
 import type { WelcomeShortcut } from "../../utils/welcomeGuide";
 import { WelcomeDemo } from "./WelcomeDemos";
-import type { WelcomeTopicId } from "./welcomeGuideModel";
+import type { GuideTopicId } from "./guideTopics";
 
 export function order(index: number): CSSProperties {
   return { "--i": index } as CSSProperties;
@@ -180,7 +180,7 @@ export function GuideDemo({
   stages,
   shortcuts,
 }: {
-  stages: ReadonlyArray<{ key: string; demo: WelcomeTopicId; leaving: boolean }>;
+  stages: ReadonlyArray<{ key: string; demo: GuideTopicId; leaving: boolean }>;
   shortcuts: readonly WelcomeShortcut[];
 }): React.JSX.Element {
   return (

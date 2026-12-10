@@ -1,6 +1,7 @@
 import type { ProviderInfo } from "@shared/contracts";
 
 import type { WelcomeShortcut } from "../../utils/welcomeGuide";
+import { GUIDE_TOPICS, type GuideTopicId } from "./guideTopics";
 
 export const WELCOME_STEPS = [
   { id: "welcome", title: "Welcome", primary: "Take the tour" },
@@ -9,44 +10,16 @@ export const WELCOME_STEPS = [
   { id: "start", title: "Start", primary: "Start using Inertia" },
 ] as const;
 
-export type WelcomeTopicId = "split" | "work" | "duo" | "ship" | "limits" | "keys";
+export type WelcomeTopicId = Extract<GuideTopicId, "split" | "work" | "duo" | "ship" | "limits" | "keys">;
+
+/** The first-run tour's topics, in tour order, drawn from the shared guide catalog. */
+const WELCOME_TOPIC_IDS: readonly WelcomeTopicId[] = ["split", "work", "duo", "ship", "limits", "keys"];
 
 export const WELCOME_TOPICS: ReadonlyArray<{
   id: WelcomeTopicId;
   title: string;
   detail: string;
-}> = [
-  {
-    id: "split",
-    title: "Split view",
-    detail: "Drag a chat onto the workspace to split it, up to four chats at once.",
-  },
-  {
-    id: "work",
-    title: "Work tab",
-    detail: "Running chats show live progress in the Work tab and check off when they finish.",
-  },
-  {
-    id: "duo",
-    title: "Duo",
-    detail: "Send one brief to two agents, then let a third model judge the results.",
-  },
-  {
-    id: "ship",
-    title: "Review and ship",
-    detail: "Mark reviewed hunks, commit the files you choose and open a pull request.",
-  },
-  {
-    id: "limits",
-    title: "Limits",
-    detail: "See each account's remaining quota and next reset at a glance.",
-  },
-  {
-    id: "keys",
-    title: "Shortcuts",
-    detail: "Press {search} to search everything and {newChat} for a new chat.",
-  },
-];
+}> = WELCOME_TOPIC_IDS.map((id) => ({ id, ...GUIDE_TOPICS[id] }));
 
 export const WELCOME_TILES: ReadonlyArray<{
   demo: WelcomeTopicId;

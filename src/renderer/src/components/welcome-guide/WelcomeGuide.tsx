@@ -34,6 +34,7 @@ import {
 import "./WelcomeGuide.css";
 
 export { HelpGuide } from "./HelpGuide";
+export { SurfaceHelpPanel } from "./SurfaceHelpPanel";
 
 function TourStep({
   titleId,

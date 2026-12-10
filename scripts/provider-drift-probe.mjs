@@ -3,7 +3,11 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { requireAcpInitializeHandshake } from "./provider-drift-process.mjs";
-import { stageKimiTerminalAuthPolicy, stageOpenCodeRuntime } from "./provider-drift-staging.mjs";
+import {
+  openCodeRuntimeTimeoutMs,
+  stageKimiTerminalAuthPolicy,
+  stageOpenCodeRuntime,
+} from "./provider-drift-staging.mjs";
 import { runBounded } from "./bounded-process-tree.mjs";
 import {
   providerDriftEnvironment,
@@ -382,6 +386,7 @@ async function main() {
               throw new Error("OpenCode runtime ownership admission failed.");
             }
           },
+          timeoutMs: openCodeRuntimeTimeoutMs(mode),
         },
       );
       await requireOwnedRuntime("discover");

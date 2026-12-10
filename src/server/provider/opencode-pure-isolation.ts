@@ -47,8 +47,13 @@ const PLUGIN_ALLOWED_PROOF_TIMEOUT_MS = 120_000;
 const PLUGIN_OBSERVATION_MS = 5_000;
 const MAX_PROOF_CACHE_ENTRIES = 16;
 const CLEANUP_FAILURE_RETRY_MS = 60_000;
+// Offline or behind a blocking proxy, the plugin-allowed control waits out its
+// whole deadline on every refresh. Remember that timeout for the same
+// executable, in memory only, and never as a verified result.
+const PLUGIN_ALLOWED_TIMEOUT_RETRY_MS = 10 * 60_000;
 const proofCache = new Set<string>();
 const cleanupFailureCache = new Map<string, number>();
+const pluginAllowedTimeoutCache = new Map<string, number>();
 const inFlightProofs = new Map<string, Promise<void>>();
 const lifetimeInFlightProofs = new WeakMap<AbortSignal, Map<string, Promise<void>>>();
 
@@ -86,6 +91,9 @@ export type OpenCodePureIsolationProbe = (
 ) => Promise<OpenCodePureIsolationProof>;
 
 class OpenCodePureIsolationIncompatibleError extends Error {}
+
+/** The plugin-allowed control's plugin load outlasted its deadline. */
+class OpenCodePluginAllowedTimeoutError extends OpenCodeServerTimeoutError {}
 
 class OpenCodePureIsolationCleanupError extends Error {
   constructor(cause: unknown) {
@@ -263,7 +271,12 @@ async function exerciseServer(
         );
       },
       signal,
-    );
+    ).catch((error: unknown) => {
+      if (!pure && error instanceof OpenCodeServerTimeoutError && !signal.aborted) {
+        throw new OpenCodePluginAllowedTimeoutError(error.message, { cause: error });
+      }
+      throw error;
+    });
     await waitForSentinel(sentinel, !pure, observationMs, signal);
     }
   } catch (error) {
@@ -400,8 +413,10 @@ export function openCodePureIsolationProbeWithDataDirectory(
     );
 }
 
-export function clearOpenCodePureIsolationCleanupFailures(): void {
+/** The user's Refresh: forget remembered failures, never verified proofs. */
+export function clearOpenCodePureIsolationFailures(): void {
   cleanupFailureCache.clear();
+  pluginAllowedTimeoutCache.clear();
 }
 
 export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
@@ -454,6 +469,14 @@ export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
       rememberProof(identity);
       return { cleanupConfirmed: true, outcome: "verified" };
     }
+    const pluginAllowedTimedOutAt = pluginAllowedTimeoutCache.get(identity);
+    if (
+      pluginAllowedTimedOutAt !== undefined
+      && performance.now() - pluginAllowedTimedOutAt < PLUGIN_ALLOWED_TIMEOUT_RETRY_MS
+    ) {
+      return { cleanupConfirmed: true, outcome: "timed-out" };
+    }
+    pluginAllowedTimeoutCache.delete(identity);
     const proofKey = identity;
     const lifetimeSignal = options?.signal;
     let scopedProofs = lifetimeSignal
@@ -509,6 +532,16 @@ export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
   } catch (error) {
     if (identity && error instanceof OpenCodePureIsolationCleanupError) {
       cleanupFailureCache.set(identity, performance.now());
+    }
+    if (
+      identity
+      && error instanceof OpenCodePluginAllowedTimeoutError
+      && !options?.signal?.aborted
+    ) {
+      if (pluginAllowedTimeoutCache.size >= MAX_PROOF_CACHE_ENTRIES) {
+        pluginAllowedTimeoutCache.delete(pluginAllowedTimeoutCache.keys().next().value as string);
+      }
+      pluginAllowedTimeoutCache.set(identity, performance.now());
     }
     if (error instanceof OpenCodePureIsolationCleanupError) {
       return { cleanupConfirmed: false, outcome: "operational-error" };

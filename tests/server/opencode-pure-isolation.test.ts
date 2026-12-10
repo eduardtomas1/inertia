@@ -24,6 +24,7 @@ const proofFixture = vi.hoisted(() => ({
   cleanupFails: false,
   controlSkipsPlugin: false,
   controlProviderListDelayMs: 0,
+  deadlines: [] as Array<{ pure: boolean | undefined; timeoutMs: number }>,
   healthVersion: "1.18.26",
   neverResolveVersionHealth: false,
   pureLoadsPlugin: false,
@@ -140,12 +141,21 @@ vi.mock("../../src/server/provider/opencode-owned-server", async (importOriginal
         url: "http://127.0.0.1:1",
       };
     }),
-    waitForOpenCodeHealth: vi.fn(async () => undefined),
+    waitForOpenCodeHealth: vi.fn(async (_client: unknown, _child: unknown, timeoutMs: number) => {
+      proofFixture.deadlines.push({ pure: proofFixture.starts.at(-1)?.pure, timeoutMs });
+    }),
+    withOpenCodeRequestDeadline: vi.fn(async (
+      timeoutMs: number,
+      ...rest: Parameters<typeof original.withOpenCodeRequestDeadline> extends [unknown, ...infer Rest] ? Rest : never
+    ) => {
+      proofFixture.deadlines.push({ pure: proofFixture.starts.at(-1)?.pure, timeoutMs });
+      return await original.withOpenCodeRequestDeadline(timeoutMs, ...rest);
+    }),
   };
 });
 
 import {
-  clearOpenCodePureIsolationCleanupFailures,
+  clearOpenCodePureIsolationFailures,
   openCodePureIsolationProbeWithDataDirectory,
   probeOpenCodePureIsolation,
 } from "../../src/server/provider/opencode-pure-isolation";
@@ -165,6 +175,7 @@ describe("selected OpenCode semantic isolation", () => {
     proofFixture.cleanupFails = false;
     proofFixture.controlSkipsPlugin = false;
     proofFixture.controlProviderListDelayMs = 0;
+    proofFixture.deadlines = [];
     proofFixture.healthVersion = "1.18.26";
     proofFixture.neverResolveVersionHealth = false;
     proofFixture.pureLoadsPlugin = false;
@@ -355,7 +366,7 @@ describe("selected OpenCode semantic isolation", () => {
       const clock = recovery === "the retry window passes"
         ? vi.spyOn(performance, "now").mockImplementation(() => monotonicNow() + 60_001)
         : null;
-      if (!clock) clearOpenCodePureIsolationCleanupFailures();
+      if (!clock) clearOpenCodePureIsolationFailures();
       try {
         await expect(prove()).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
       } finally {
@@ -424,6 +435,99 @@ describe("selected OpenCode semantic isolation", () => {
     )).resolves.toEqual({ cleanupConfirmed: true, outcome: "timed-out" });
     expect(proofFixture.starts).toHaveLength(1);
     expect(proofFixture.terminateCalls).toBe(1);
+  });
+
+  it("waits 120 s for the plugin-allowed control's plugin load and 10 s for every other request", async () => {
+    // No test overrides: the production deadlines.
+    const executable = selectedExecutable();
+    await expect(probeOpenCodePureIsolation(
+      executable,
+      "1.18.26",
+      { env: process.env, pathEntries: [] },
+      vi.fn(),
+      { pluginObservationMs: 1 },
+    )).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+    expect(proofFixture.deadlines).toEqual([
+      { pure: false, timeoutMs: 10_000 },
+      { pure: false, timeoutMs: 10_000 },
+      { pure: false, timeoutMs: 120_000 },
+      { pure: true, timeoutMs: 10_000 },
+      { pure: true, timeoutMs: 10_000 },
+      { pure: true, timeoutMs: 10_000 },
+    ]);
+  });
+
+  describe("plugin-allowed timeouts", () => {
+    const timingOut = (executable: string, version = "1.19.6") => async () =>
+      await probeOpenCodePureIsolation(
+        executable,
+        version,
+        { env: process.env, pathEntries: [] },
+        vi.fn(),
+        { pluginObservationMs: 1, requestTimeoutMs: 50, pluginAllowedRequestTimeoutMs: 100 },
+      );
+    const timedOut = { cleanupConfirmed: true, outcome: "timed-out" };
+
+    it("does not wait out the same executable's plugin load again for ten minutes", async () => {
+      const prove = timingOut(selectedExecutable());
+      proofFixture.healthVersion = "1.19.6";
+      proofFixture.controlProviderListDelayMs = 5_000;
+      await expect(prove()).resolves.toEqual(timedOut);
+      expect(proofFixture.starts).toHaveLength(1);
+      await expect(prove()).resolves.toEqual(timedOut);
+      expect(proofFixture.starts).toHaveLength(1);
+
+      proofFixture.controlProviderListDelayMs = 0;
+      const monotonicNow = performance.now.bind(performance);
+      const clock = vi.spyOn(performance, "now").mockImplementation(() => monotonicNow() + 9 * 60_000);
+      try {
+        await expect(prove()).resolves.toEqual(timedOut);
+        expect(proofFixture.starts).toHaveLength(1);
+        clock.mockImplementation(() => monotonicNow() + 10 * 60_000 + 1);
+        await expect(prove()).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      } finally {
+        clock.mockRestore();
+      }
+      expect(proofFixture.starts).toHaveLength(3);
+    });
+
+    it("forgets a remembered timeout when the user refreshes", async () => {
+      const prove = timingOut(selectedExecutable());
+      proofFixture.healthVersion = "1.19.6";
+      proofFixture.controlProviderListDelayMs = 5_000;
+      await expect(prove()).resolves.toEqual(timedOut);
+      proofFixture.controlProviderListDelayMs = 0;
+      clearOpenCodePureIsolationFailures();
+      await expect(prove()).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      expect(proofFixture.starts).toHaveLength(3);
+    });
+
+    it("never persists a timeout and never remembers a --pure timeout", async () => {
+      const data = realpathSync(mkdtempSync(join(tmpdir(), "inertia-opencode-data-")));
+      roots.push(data);
+      const executable = selectedExecutable();
+      proofFixture.healthVersion = "1.19.6";
+      proofFixture.controlProviderListDelayMs = 5_000;
+      const persistent = openCodePureIsolationProbeWithDataDirectory(data);
+      const options = { pluginObservationMs: 1, requestTimeoutMs: 50, pluginAllowedRequestTimeoutMs: 100 };
+      await expect(persistent(executable, "1.19.6", { env: process.env, pathEntries: [] }, vi.fn(), options))
+        .resolves.toEqual(timedOut);
+      expect(existsSync(join(data, "providers", "opencode-isolation", "verified-proofs.json"))).toBe(false);
+      // A restart forgets it.
+      vi.resetModules();
+      const restarted = await import("../../src/server/provider/opencode-pure-isolation");
+      await expect(restarted.openCodePureIsolationProbeWithDataDirectory(data)(
+        executable, "1.19.6", { env: process.env, pathEntries: [] }, vi.fn(), options,
+      )).resolves.toEqual(timedOut);
+      expect(proofFixture.starts).toHaveLength(2);
+
+      const pureTimeout = timingOut(selectedExecutable());
+      proofFixture.controlProviderListDelayMs = 0;
+      proofFixture.pureProviderListDelayMs = 300;
+      await expect(pureTimeout()).resolves.toEqual(timedOut);
+      await expect(pureTimeout()).resolves.toEqual(timedOut);
+      expect(proofFixture.starts.slice(2).map(({ pure }) => pure)).toEqual([false, true, false, true]);
+    });
   });
 
   describe("npm cache", () => {

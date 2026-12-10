@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  isErpBuildTask,
+  matchErpBuildCommand,
+  MAX_INSPECTED_COMMAND_CHARS,
+} from "../../src/server/erp/erp-build-command-matcher";
+
+describe("matchErpBuildCommand", () => {
+  it.each([
+    ["ant update.database", "ant", ["update.database"]],
+    ["ant compile.complete.deploy", "ant", ["compile.complete.deploy"]],
+    ["ant smartbuild -Dlocal=no", "ant", ["smartbuild"]],
+    ["ant -f build.xml export.database", "ant", ["export.database"]],
+    ["ant -Dtab=xx compile", "ant", ["compile"]],
+    ["ant update.database.force", "ant", ["update.database.force"]],
+    ["/opt/apache-ant/bin/ant smartbuild", "ant", ["smartbuild"]],
+    ["ant.bat smartbuild", "ant", ["smartbuild"]],
+    ["ant.cmd compile.complete", "ant", ["compile.complete"]],
+    ["%ANT_HOME%\\bin\\ant.bat update.database", "ant", ["update.database"]],
+    ["./gradlew update.database", "gradle", ["update.database"]],
+    ["./gradlew smartbuild --info", "gradle", ["smartbuild"]],
+    ["./gradlew --offline compile.complete.deploy", "gradle", ["compile.complete.deploy"]],
+    ["./gradlew :smartbuild", "gradle", ["smartbuild"]],
+    ["./gradlew install -Pforce=true", "gradle", ["install"]],
+    ["gradle export.database", "gradle", ["export.database"]],
+    ["sh gradlew smartbuild", "gradle", ["smartbuild"]],
+    ["bash ./gradlew update.database", "gradle", ["update.database"]],
+    ["gradlew.bat smartbuild", "gradle", ["smartbuild"]],
+    [".\\gradlew.bat smartbuild", "gradle", ["smartbuild"]],
+    ["C:\\etendo\\gradlew.bat compile.complete.deploy", "gradle", ["compile.complete.deploy"]],
+    ["\"C:/Program Files/etendo/gradlew.bat\" update.database", "gradle", ["update.database"]],
+    ["./gradlew -p /opt/etendo smartbuild", "gradle", ["smartbuild"]],
+    ["./gradlew smartbuild -x test", "gradle", ["smartbuild"]],
+    ["./gradlew update.database smartbuild", "gradle", ["update.database", "smartbuild"]],
+    ["java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain smartbuild", "gradle", ["smartbuild"]],
+    ["java -cp lib/ant-launcher.jar org.apache.tools.ant.launch.Launcher update.database", "ant", ["update.database"]],
+  ])("matches %s", (command, tool, tasks) => {
+    expect(matchErpBuildCommand(command)).toEqual({ tool, tasks });
+  });
+
+  it.each([
+    "cd /opt/etendo && ./gradlew update.database",
+    "cd /opt/etendo; ant smartbuild",
+    "./gradlew setup || ./gradlew smartbuild",
+    "./gradlew smartbuild | tee build.log",
+    "./gradlew smartbuild &",
+    "(cd /opt/etendo && ant compile.complete.deploy)",
+    "{ ant smartbuild; }",
+    "echo $(./gradlew smartbuild)",
+    "echo \"$(./gradlew smartbuild)\"",
+    "echo \"`ant smartbuild`\"",
+    "result=`ant update.database`",
+    "ANT_OPTS=-Xmx2g ant smartbuild",
+    "env ANT_OPTS=-Xmx2g ant smartbuild",
+    "env -u JAVA_HOME ./gradlew smartbuild",
+    "sudo -u tomcat ant compile.complete.deploy",
+    "sudo -E ./gradlew smartbuild",
+    "nohup ./gradlew smartbuild > build.log 2>&1",
+    "time ant update.database",
+    "nice -n 10 ./gradlew smartbuild",
+    "timeout 3600 ./gradlew smartbuild",
+    "timeout -s KILL 1h ant smartbuild",
+    "command ant smartbuild",
+    "exec ./gradlew update.database",
+    "bash -c './gradlew smartbuild'",
+    "bash -lc \"cd /opt/etendo && ./gradlew update.database\"",
+    "/bin/zsh -ec 'ant smartbuild'",
+    "sh -c \"bash -c 'ant smartbuild'\"",
+    "cmd /c gradlew.bat smartbuild",
+    "cmd.exe /C \"cd C:\\etendo && gradlew.bat update.database\"",
+    "powershell -Command \"& .\\gradlew.bat smartbuild\"",
+    "pwsh -c './gradlew update.database'",
+    "& .\\gradlew.bat compile.complete.deploy",
+    "call gradlew.bat smartbuild",
+    "start /wait gradlew.bat smartbuild",
+    "./gradlew \\\n  smartbuild",
+    "bash <<'EOF'\ncd /opt/etendo\n./gradlew smartbuild\nEOF",
+    "cd /opt/etendo\n./gradlew update.database",
+    "docker exec -it etendo ./gradlew smartbuild",
+    "docker exec etendo sh -c 'cd /opt/etendo && ./gradlew update.database'",
+    "xargs -a tasks.txt ant smartbuild",
+    "setsid ant smartbuild",
+    "eval \"./gradlew smartbuild\"",
+    "su tomcat -c 'ant compile.complete.deploy'",
+    "ssh erp-host './gradlew update.database'",
+    "ssh -i key.pem erp-host \"cd /opt/etendo && ant smartbuild\"",
+    "./gradlew smartb",
+    "./gradlew update",
+    "./gradlew :compile.complete",
+    "# build\n./gradlew smartbuild",
+  ])("matches through shell structure: %s", (command) => {
+    expect(matchErpBuildCommand(command)).not.toBeNull();
+  });
+
+  it.each([
+    "",
+    "ls -la",
+    "./gradlew test",
+    "./gradlew build",
+    "./gradlew tasks --all",
+    "./gradlew help --task smartbuild",
+    "./gradlew dependencies --configuration compile",
+    "./gradlew test -x smartbuild",
+    "./gradlew test --exclude-task smartbuild",
+    "./gradlew test --exclude-task=smartbuild",
+    "ant -projecthelp",
+    "ant clean",
+    "ant -f build.xml",
+    "npm install",
+    "pip install requests",
+    "make install",
+    "mvn compile",
+    "tsc --build",
+    "grep -rn update.database build.xml",
+    "grep -rn \"ant smartbuild\" docs",
+    "rg 'gradlew smartbuild' .",
+    "echo ant smartbuild",
+    "echo './gradlew update.database'",
+    "printf '%s\\n' \"./gradlew smartbuild\"",
+    "git commit -m \"Run ant update.database; then ant smartbuild\"",
+    "git log --grep smartbuild",
+    "cat build.gradle | grep smartbuild",
+    "cat > README.md <<'EOF'\nRun ./gradlew update.database after pulling.\nEOF",
+    "cat <<EOF > notes.txt\nant smartbuild\nEOF\necho done",
+    "vim build.xml",
+    "less docs/install.md",
+    "elephant smartbuild",
+    "ant-contrib smartbuild",
+    "gradle-profiler smartbuild",
+    "./mygradlew smartbuild",
+    "bash -c 'echo ant smartbuild'",
+    "echo 'echo \"$(ant smartbuild)\"'",
+    "# ./gradlew smartbuild",
+    "ls # ant update.database",
+    "gh pr create --body \"Run ant smartbuild after merging\"",
+    "curl -d 'ant smartbuild' https://example.invalid",
+    "node -e \"console.log('ant smartbuild')\"",
+    "./gradlew wa",
+    "./gradlew upd",
+    "./gradlew compileJava",
+    "./gradlew wrapper",
+    "./gradlew publish",
+    "./gradlew expandModules",
+    "ant -Dsmartbuild=true clean",
+    "su - tomcat",
+    "ssh erp-host uptime",
+    "docker exec etendo ls",
+    "Write-Host \"`nant smartbuild`n\"",
+  ])("does not match %s", (command) => {
+    expect(matchErpBuildCommand(command)).toBeNull();
+  });
+
+  it("ignores non-string input from untrusted providers", () => {
+    expect(matchErpBuildCommand(undefined)).toBeNull();
+    expect(matchErpBuildCommand(null)).toBeNull();
+    expect(matchErpBuildCommand(42)).toBeNull();
+    expect(matchErpBuildCommand(["ant", "smartbuild"])).toBeNull();
+  });
+
+  it("treats oversized commands that name an ERP task and a build tool as matches without parsing them", () => {
+    const padding = "x".repeat(MAX_INSPECTED_COMMAND_CHARS);
+    expect(matchErpBuildCommand(`${padding} ./gradlew smartbuild`)).toEqual({ tool: "gradle", tasks: [], uninspected: true });
+    expect(matchErpBuildCommand(`${padding} ant update.database`)).toEqual({ tool: "ant", tasks: [], uninspected: true });
+    expect(matchErpBuildCommand(`${"y".repeat(MAX_INSPECTED_COMMAND_CHARS)} npm install`)).toBeNull();
+  });
+
+  it("bounds nested shell recursion", () => {
+    let command = "ant smartbuild";
+    for (let depth = 0; depth < 10; depth += 1) command = `sh -c ${JSON.stringify(command)}`;
+    expect(() => matchErpBuildCommand(command)).not.toThrow();
+    expect(matchErpBuildCommand("sh -c \"sh -c 'ant smartbuild'\"")).not.toBeNull();
+  });
+
+  it("stops pathological input early and still refuses a buried ERP action", () => {
+    const started = performance.now();
+    expect(matchErpBuildCommand(`x ${"sh ".repeat(8_000)}`)).toBeNull();
+    expect(matchErpBuildCommand(`x ${"ant ".repeat(8_000)}`)).toBeNull();
+    expect(matchErpBuildCommand(`${"true; ".repeat(9_000)}./gradlew smartbuild`)).toEqual({ tool: "gradle", tasks: [], uninspected: true });
+    expect(matchErpBuildCommand(`${"true; ".repeat(9_000)}echo ant`)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
+  it("survives malformed shell text", () => {
+    for (const command of ["ant \"smartbuild", "$(ant smartbuild", "echo \"$(ant smartbuild", "`ant smartbuild", "bash -c", "cmd /c", "<<EOF\nant smartbuild"]) {
+      expect(() => matchErpBuildCommand(command)).not.toThrow();
+    }
+    expect(matchErpBuildCommand("$(ant smartbuild")).not.toBeNull();
+  });
+});
+
+describe("isErpBuildTask", () => {
+  it("accepts curated tasks, their extensions and Gradle task paths", () => {
+    expect(isErpBuildTask("update.database")).toBe(true);
+    expect(isErpBuildTask("UPDATE.DATABASE")).toBe(true);
+    expect(isErpBuildTask("export.database.mod")).toBe(true);
+    expect(isErpBuildTask(":compile.complete.deploy")).toBe(true);
+    expect(isErpBuildTask("update.database.")).toBe(false);
+    expect(isErpBuildTask("update")).toBe(false);
+    expect(isErpBuildTask("test")).toBe(false);
+    expect(isErpBuildTask(":")).toBe(false);
+  });
+});

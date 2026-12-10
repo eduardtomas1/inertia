@@ -531,6 +531,126 @@ describe("selected OpenCode semantic isolation", () => {
     });
   });
 
+  describe("remembered proofs", () => {
+    const dataDirectory = (): string => {
+      const root = mkdtempSync(join(tmpdir(), "inertia-opencode-data-"));
+      roots.push(root);
+      return realpathSync(root);
+    };
+    const proofsFile = (data: string): string =>
+      join(data, "providers", "opencode-isolation", "verified-proofs.json");
+    // A restart: fresh module state, so only the data directory remembers.
+    const freshRuntimeProbe = async (data: string) => {
+      vi.resetModules();
+      const isolation = await import("../../src/server/provider/opencode-pure-isolation");
+      return isolation.openCodePureIsolationProbeWithDataDirectory(data);
+    };
+    const prove = async (
+      probe: Awaited<ReturnType<typeof freshRuntimeProbe>>,
+      executable: string,
+      version = "1.18.26",
+    ) => await probe(
+      executable,
+      version,
+      { env: process.env, pathEntries: [] },
+      vi.fn(),
+      { pluginObservationMs: 1 },
+    );
+
+    it("reuses a proof of the same executable identity after a restart", async () => {
+      const data = dataDirectory();
+      const executable = selectedExecutable();
+      await expect(prove(await freshRuntimeProbe(data), executable))
+        .resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      expect(proofFixture.starts).toHaveLength(2);
+      if (process.platform !== "win32") {
+        expect(statSync(proofsFile(data)).mode & 0o777).toBe(0o600);
+      }
+      expect(readFileSync(proofsFile(data), "utf8")).not.toContain(executable);
+
+      await expect(prove(await freshRuntimeProbe(data), executable))
+        .resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      expect(proofFixture.starts).toHaveLength(2);
+    });
+
+    it("proves a replaced executable or a new version again after a restart", async () => {
+      const data = dataDirectory();
+      const executable = selectedExecutable();
+      await prove(await freshRuntimeProbe(data), executable);
+      expect(proofFixture.starts).toHaveLength(2);
+
+      const modified = new Date(Date.now() + 60_000);
+      utimesSync(executable, modified, modified);
+      await expect(prove(await freshRuntimeProbe(data), executable))
+        .resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      expect(proofFixture.starts).toHaveLength(4);
+
+      writeFileSync(executable, "selected executable, replaced", "utf8");
+      utimesSync(executable, modified, modified);
+      await prove(await freshRuntimeProbe(data), executable);
+      expect(proofFixture.starts).toHaveLength(6);
+
+      proofFixture.healthVersion = "1.18.27";
+      await prove(await freshRuntimeProbe(data), executable, "1.18.27");
+      expect(proofFixture.starts).toHaveLength(8);
+    });
+
+    it("never remembers a failed proof", async () => {
+      const data = dataDirectory();
+      const executable = selectedExecutable();
+      proofFixture.pureLoadsPlugin = true;
+      await expect(prove(await freshRuntimeProbe(data), executable))
+        .resolves.toEqual({ cleanupConfirmed: true, outcome: "incompatible" });
+      expect(existsSync(proofsFile(data))).toBe(false);
+      await expect(prove(await freshRuntimeProbe(data), executable))
+        .resolves.toEqual({ cleanupConfirmed: true, outcome: "incompatible" });
+      expect(proofFixture.starts).toHaveLength(4);
+    });
+
+    it("ignores remembered proofs it cannot trust and keeps the record bounded", async () => {
+      const data = dataDirectory();
+      const executable = selectedExecutable();
+      await prove(await freshRuntimeProbe(data), executable);
+      const remembered = readFileSync(proofsFile(data), "utf8");
+      const restart = async (contents: string, mode = 0o600) => {
+        writeFileSync(proofsFile(data), contents, { encoding: "utf8", mode });
+        chmodSync(proofsFile(data), mode);
+        const before = proofFixture.starts.length;
+        await prove(await freshRuntimeProbe(data), executable);
+        return proofFixture.starts.length - before;
+      };
+      // An earlier proof revision, malformed JSON and an oversized record.
+      expect(await restart(remembered.replace('"revision":1', '"revision":0'))).toBe(2);
+      expect(await restart("{")).toBe(2);
+      expect(await restart(`${remembered.trimEnd()}${" ".repeat(5_000)}`)).toBe(2);
+      if (process.platform !== "win32") {
+        expect(await restart(remembered, 0o666)).toBe(2);
+      }
+      expect(await restart(remembered)).toBe(0);
+
+      const probe = await freshRuntimeProbe(data);
+      for (let index = 0; index < 20; index += 1) {
+        await prove(probe, selectedExecutable());
+      }
+      const record = JSON.parse(readFileSync(proofsFile(data), "utf8")) as { proofs: string[] };
+      expect(record.proofs).toHaveLength(16);
+      const before = proofFixture.starts.length;
+      await prove(await freshRuntimeProbe(data), executable);
+      expect(proofFixture.starts.length - before).toBe(2);
+    });
+
+    it.runIf(process.platform !== "win32")("does not follow a symlinked proof record", async () => {
+      const data = dataDirectory();
+      const executable = selectedExecutable();
+      await prove(await freshRuntimeProbe(data), executable);
+      const elsewhere = join(dataDirectory(), "proofs.json");
+      renameSync(proofsFile(data), elsewhere);
+      symlinkSync(elsewhere, proofsFile(data));
+      await prove(await freshRuntimeProbe(data), executable);
+      expect(proofFixture.starts).toHaveLength(4);
+    });
+  });
+
   it("always terminates a started server when SDK client construction throws", async () => {
     const executable = selectedExecutable();
     proofFixture.clientCreationFails = true;

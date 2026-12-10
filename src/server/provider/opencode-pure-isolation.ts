@@ -23,7 +23,11 @@ import {
   ownedOpenCodeEnvironment,
 } from "./opencode-boundary";
 import { CappedProviderBuffer } from "./io";
-import { acquirePersistentNpmCache } from "./opencode-isolation-state";
+import {
+  acquirePersistentNpmCache,
+  hasPersistedIsolationProof,
+  persistIsolationProof,
+} from "./opencode-isolation-state";
 import { OpenCode2Client } from "./opencode2-client";
 import { openCode2Environment } from "./opencode2-server";
 import {
@@ -370,6 +374,14 @@ async function runProof(
   }
 }
 
+function rememberProof(identity: string): void {
+  if (proofCache.has(identity)) return;
+  if (proofCache.size >= MAX_PROOF_CACHE_ENTRIES) {
+    proofCache.delete(proofCache.values().next().value as string);
+  }
+  proofCache.add(identity);
+}
+
 export function openCodePureIsolationProbeWithDataDirectory(
   dataDirectory: string,
 ): OpenCodePureIsolationProbe {
@@ -430,6 +442,13 @@ export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
     if (proofCache.has(identity)) {
       return { cleanupConfirmed: true, outcome: "verified" };
     }
+    if (
+      options?.dataDirectory
+      && await hasPersistedIsolationProof(options.dataDirectory, identity)
+    ) {
+      rememberProof(identity);
+      return { cleanupConfirmed: true, outcome: "verified" };
+    }
     const proofKey = identity;
     const lifetimeSignal = options?.signal;
     let scopedProofs = lifetimeSignal
@@ -458,10 +477,10 @@ export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
         if (await executableIdentity(executable, version) !== proofKey) {
           throw new Error("The selected OpenCode executable changed during isolation proof.");
         }
-        if (proofCache.size >= MAX_PROOF_CACHE_ENTRIES) {
-          proofCache.delete(proofCache.values().next().value as string);
+        rememberProof(proofKey);
+        if (options?.dataDirectory) {
+          await persistIsolationProof(options.dataDirectory, proofKey);
         }
-        proofCache.add(proofKey);
       })();
       scopedProofs.set(proofKey, proof);
       void proof.then(

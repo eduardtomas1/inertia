@@ -28,3 +28,23 @@ export const CURSOR_GROK_AGENT_HOST_MESSAGE =
 export function cursorVersionIsGrokAgentHost(versionOutput: string): boolean {
   return /^\s*grok\s+v?\d/imu.test(versionOutput) || /\[unified\]/iu.test(versionOutput);
 }
+
+/**
+ * The same agent host offers the `grok.com` auth method and `x.ai/*` metadata
+ * in its ACP initialize, which the Cursor CLI never does. Driving it as Cursor
+ * would skip Cursor's login and run Grok under Cursor's name.
+ */
+export function cursorInitializeIsGrokAgentHost(initialized: {
+  authMethods?: unknown;
+  _meta?: unknown;
+  agentCapabilities?: { _meta?: unknown } | null;
+}): boolean {
+  const methods = initialized.authMethods;
+  if (Array.isArray(methods) && methods.some((method: unknown) => {
+    const id = typeof method === "object" && method !== null ? (method as { id?: unknown }).id : undefined;
+    return typeof id === "string" && id.toLowerCase() === "grok.com";
+  })) return true;
+  return [initialized._meta, initialized.agentCapabilities?._meta].some((meta) =>
+    typeof meta === "object" && meta !== null && !Array.isArray(meta)
+    && Object.keys(meta).some((key) => key.startsWith("x.ai/")));
+}

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { RuntimeStore } from "../database";
 import type { CommandIncidents } from "./command-incidents";
 import { automaticPull, automaticPullCandidate } from "../git/automatic-pull";
+import { gitFailureMetadata } from "../git/failure-metadata";
 import { isGitProcessTreeTerminationFailure } from "../git/types";
 import type { WorkspaceRunController } from "./workspace-run-controller";
 import { pinWorktreeSourceIdentity, verifyWorktreeSourceIdentity } from "./worktree-source-identity";
@@ -65,7 +66,7 @@ export function startProjectAutoPull(dependencies: Dependencies): void {
       }
     }).catch((error: unknown) => {
       if (isGitProcessTreeTerminationFailure(error)) dependencies.cleanupFailed?.();
-      else if (!dependencies.signal.aborted) dependencies.reportIncident({ code: "git.command-failed", outcome: "unknown", context: { projectId: project.id } });
+      else if (!dependencies.signal.aborted) dependencies.reportIncident({ code: "git.command-failed", outcome: "unknown", context: { projectId: project.id }, metadata: gitFailureMetadata(error) });
     }).finally(schedule);
   };
   dependencies.signal.addEventListener("abort", () => clearTimeout(timer), { once: true });

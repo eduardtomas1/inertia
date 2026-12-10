@@ -10,6 +10,7 @@ import {
 } from "./checkpoints";
 import type { RuntimeStore } from "./database";
 import { mayBeInsideGitRepository } from "./git/paths";
+import { gitFailureMetadata } from "./git/failure-metadata";
 import { isGitProcessTreeTerminationFailure } from "./git/types";
 import { normalizeIdentityPath } from "./project-identity";
 import type {
@@ -177,6 +178,7 @@ function recordPruneFailure(
       ...(failure.projectId ? { projectId: failure.projectId } : {}),
       commandType: "checkpoint.prune",
     },
+    metadata: gitFailureMetadata(failure.error),
   });
   options.onFailure?.(failure);
 }

@@ -577,6 +577,8 @@ describe("bounded retention for Git checkpoint refs", () => {
             conversationId: fixture.conversation.id,
             commandType: "conversation.delete",
           }),
+          // The held packed-refs lock makes Git exit with status 128.
+          metadata: { exitCode: 128 },
         }),
       ]);
     } finally {
@@ -647,7 +649,9 @@ describe("bounded retention for Git checkpoint refs", () => {
         deleteCheckpointRefs: async (repoPath, refs, options) => {
           deleteAttempts += 1;
           if (shouldFail) {
-            throw new CheckpointError("Simulated ref lock failure.");
+            throw new CheckpointError("Simulated ref lock failure.", {
+              cause: Object.assign(new Error("fatal: cannot lock ref in a private path"), { name: "GitError", exitCode: 128 }),
+            });
           }
           return await deleteCheckpointRefs(repoPath, refs, options);
         },
@@ -675,7 +679,11 @@ describe("bounded retention for Git checkpoint refs", () => {
       expect(fixture.store.turnGitArtifact(second.turn.id)?.status).toBe("ready");
       expect(deleteAttempts).toBeGreaterThanOrEqual(1);
       expect(warnSpy).toHaveBeenCalled();
-      expect(incidents.some(({ code }) => code === "git.command-failed")).toBe(true);
+      const pruneFailures = incidents.filter(({ code }) => code === "git.command-failed");
+      expect(pruneFailures.length).toBeGreaterThan(0);
+      // The exit status the failed Git process reported is kept; its message is not.
+      expect(pruneFailures.every(({ metadata }) => metadata?.exitCode === 128)).toBe(true);
+      expect(JSON.stringify(pruneFailures)).not.toContain("private path");
       expect(fixture.store.checkpoint(first.checkpointId).expiredAt).toBeUndefined();
       expect(listAllRefs(fixture.repository, `refs/inertia/checkpoints/${fixture.conversation.id}/`)).toContain(
         fixture.store.checkpoint(first.checkpointId).ref,

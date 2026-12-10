@@ -196,7 +196,7 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
         mcp = createProviderHostToolMcpSession(host);
       }
       resources = await stagePiBridge(options, await mcp?.start());
-      events = new PiEvents(emit, resources.environment);
+      events = new PiEvents(emit, resources.environment, { manualCompactionReceipted: input.operation?.kind === "compact" });
       redact.addSecrets(Object.values(resources.environment).filter((value): value is string => !!value && value === resources?.environment.INERTIA_PI_MCP_TOKEN));
       controller.signal.throwIfAborted();
       const onEvent = (event: JsonObject): void => {

@@ -83,7 +83,13 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
   if (request.type === "get_entries" && fileBacked) { const entries = fileEntries(); return reply(request, {entries, leafId: entries.at(-1)?.id ?? null}); }
   if (request.type === "get_entries") return reply(request, {entries:[{type:"message",id:${JSON.stringify(options.headId ?? "entry-1")},parentId:null,message:{role:"assistant"}}],leafId:${JSON.stringify(options.headId ?? "entry-1")}});
   if (request.type === "get_session_stats") return reply(request, {tokens:{input:12,output:3,total:15},contextUsage:{tokens:13,contextWindow:32000}});
-  if (["set_model","set_thinking_level","clear_queue","abort","compact"].includes(request.type)) { if(request.type === "abort") streaming=false; return reply(request); }
+  if (request.type === "compact") {
+    // Pi 1.x announces the manual compaction it runs for this command.
+    emit({type:"compaction_start",reason:"manual"});
+    emit({type:"compaction_end",reason:"manual",result:{summary:"s",firstKeptEntryId:"entry-1",tokensBefore:10},aborted:false,willRetry:false});
+    return reply(request,{summary:"s",firstKeptEntryId:"entry-1",tokensBefore:10});
+  }
+  if (["set_model","set_thinking_level","clear_queue","abort"].includes(request.type)) { if(request.type === "abort") streaming=false; return reply(request); }
   ${body}
 });
 `);
@@ -167,6 +173,26 @@ describe("Pi RPC production harness", () => {
     expect(await run.result).toMatchObject({status:"cancelled",cleanupConfirmed:true});
     const commands = test.requests().map((request) => request.type);
     expect(commands.indexOf("clear_queue")).toBeLessThan(commands.indexOf("abort"));
+  });
+
+  it("shows Pi's automatic compaction in a turn but leaves a requested compaction to its receipt", async () => {
+    const turn = fixture(`if(request.type === "prompt") {
+      streaming=true; reply(request,{disposition:"started"});
+      emit({type:"compaction_start",reason:"threshold"});
+      emit({type:"compaction_end",reason:"threshold",result:{summary:"s"},aborted:false,willRetry:false});
+      streaming=false; emit({type:"agent_settled",aborted:false}); }`);
+    expect(await turn.start().result).toMatchObject({ status: "completed" });
+    const compactions = (test: ReturnType<typeof fixture>) => test.events.filter((event) =>
+      event.type === "activity" && /compact/iu.test(event.label));
+    expect(compactions(turn).map((event) => event.type === "activity" && event.phase)).toEqual(["started", "completed"]);
+
+    const operation = fixture("");
+    const session = "f4d51282-5f59-4a8c-9bfc-fd7573ae46aa";
+    sessionIn(operation, session, operation.root);
+    const result = await operation.start({ ...resumeInput(operation, session), operation: { kind: "compact" } }).result;
+    expect(result).toMatchObject({ status: "completed" });
+    expect(operation.requests().map((request) => request.type)).toContain("compact");
+    expect(compactions(operation)).toEqual([]);
   });
 
   it("does not silently replace missing native sessions", async () => {

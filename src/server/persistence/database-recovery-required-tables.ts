@@ -13,6 +13,7 @@ import { CODEX_COMPACTION_LIMIT_SCHEMA_VERSION } from "./migrations/codex-compac
 import { AGENT_SECRET_REQUESTS_SCHEMA_VERSION } from "./migrations/agent-secret-requests";
 import { SENT_TO_USER_MESSAGES_SCHEMA_VERSION } from "./migrations/sent-to-user-messages";
 import { CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION } from "./migrations/conversation-subagent-lineage";
+import { CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION } from "./migrations/conversation-erp-build-policies";
 
 export type DatabaseRequiredTables = readonly (
   readonly [number, readonly string[]]
@@ -359,6 +360,7 @@ export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
   [128, ["delegated_tasks", "delegated_task_turns"]],
   [ORCHESTRATION_V2_RECEIPT_STATUS_SCHEMA_VERSION, ["orchestration_v2_projection_metadata"]],
   [SCHEDULED_TASKS_SCHEMA_VERSION, ["scheduled_tasks", "scheduled_task_runs"]],
+  [CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION, ["conversation_erp_build_policies"]],
 ];
 
 export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {

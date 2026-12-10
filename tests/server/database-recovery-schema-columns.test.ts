@@ -17,6 +17,7 @@ import { ORCHESTRATION_V2_RECEIPT_STATUS_SCHEMA_VERSION } from "../../src/server
 import { QUEUE_ITEMS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/queue-items";
 import { SCHEDULED_TASKS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/scheduled-tasks";
 import { CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-subagent-lineage";
+import { CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-erp-build-policies";
 import { removeDelegatedTasksFromFixture } from "../support/legacy-project-settings-schema";
 import { CUSTOM_AGENTS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/custom-agents";
 import { LIBRARY_SCHEMA_VERSION } from "../../src/server/persistence/migrations/library";
@@ -101,6 +102,9 @@ const queueItemColumns = [
 ];
 
 function labelSchema(database: Database.Database, version: number): void {
+  if (version < CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION) {
+    database.exec("DROP TABLE conversation_erp_build_policies");
+  }
   if (version < CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION) {
     database.exec(`
       DROP TRIGGER conversations_lineage_immutable;

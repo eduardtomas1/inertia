@@ -71,6 +71,7 @@ import { runtimeSafetyAllowsCommand } from "./runtime/commands/runtime-safety";
 import { createWatcherRuntime, type WatcherRuntime } from "./runtime/watcher/watcher-runtime";
 import { createWatcherTurnPolicy } from "./runtime/watcher/watcher-turn-policy";
 import { watcherAwareTurnHooks } from "./runtime/watcher/watcher-turn-hooks";
+import { ErpBuildPolicyService } from "./erp/erp-build-policy-service";
 import type { TurnInteractionCommandDependencies } from "./runtime/commands/turn-interaction-commands";
 import { createQueuedMessageRuntime } from "./runtime/queued-message-runtime";
 import { createCachedAccountUsageLimitHold } from "./runtime/queued-message-runtime-helpers";
@@ -701,6 +702,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<RunningRunt
   });
   let queuedMessages: ReturnType<typeof createQueuedMessageRuntime> | undefined;
   const watcherPolicy = createWatcherTurnPolicy(store, (input) => agentThreads?.manager.contextOnlyBridgeFor(input));
+  const erpBuildPolicies = new ErpBuildPolicyService(store);
   turns = new TurnController(
     store,
     providers,
@@ -714,6 +716,8 @@ export async function startRuntime(options: RuntimeOptions): Promise<RunningRunt
       providerInfo: () => providerInfo,
       reportIncident: commandIncidents.report,
       ...watcherAwareTurnHooks(watcherPolicy, () => agentThreads?.manager),
+      erpBuildPolicyForTurn: ({ conversationId }) => erpBuildPolicies.state(conversationId),
+      erpBuildCommandRefusal: ({ conversationId, command }) => erpBuildPolicies.refusal(conversationId, command),
       onReadOnlyViolation: (turn, violation) => watchers?.onReadOnlyViolation(turn, violation),
       onPlanHandoff: (turn, text) => watchers?.onPlanHandoff(turn, text),
       applyProviderMetadata: (event) => {
@@ -839,6 +843,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<RunningRunt
   const executeCommand = createRuntimeCommandExecutor({
     handlers: createRuntimeCommandHandlers({
       store,
+      erpBuildPolicies,
       providers,
       turns,
       enableProviders,

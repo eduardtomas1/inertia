@@ -253,6 +253,12 @@ export function validateProviderRunInput(input: ProviderRunInput): string {
       "The read-only profile is invalid.",
     );
   }
+  if (input.erpBuildGuard !== undefined && input.erpBuildGuard !== true) {
+    throw new ProviderRuntimeError(
+      "invalid_input",
+      "The ERP build guard is invalid.",
+    );
+  }
   if (!validSystemLevelInstruction(input.systemInstruction, watcherHarnessProfile(input.harnessId).systemInstruction)) {
     throw new ProviderRuntimeError(
       "invalid_input",

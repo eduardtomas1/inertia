@@ -1210,6 +1210,19 @@ describe("detached chat title menu authority", () => {
     expect(rejection(update({}))).toBe(REJECTED);
   });
 
+  it("reads and sets the ERP build policy only for the owned conversation", () => {
+    for (const command of [
+      { type: "conversation.erp-builds.get", payload: {} },
+      { type: "conversation.erp-builds.set", payload: { policy: "agent-runs" } },
+    ] as const) {
+      const owned = { ...command, requestId: REQUEST, payload: { ...command.payload, conversationId: CONVERSATION } } as ClientCommand;
+      const other = { ...command, requestId: REQUEST, payload: { ...command.payload, conversationId: OTHER_CONVERSATION } } as ClientCommand;
+      expect(rejection(owned)).toBeNull();
+      expect(rejection(other)).toBe(REJECTED);
+      expect(mainRejection(other)).toBeNull();
+    }
+  });
+
   it("settles, reopens, marks unread and regenerates the title only for the owned conversation", () => {
     const commands = (conversationId: string): ClientCommand[] => ([
       "conversation.settle",

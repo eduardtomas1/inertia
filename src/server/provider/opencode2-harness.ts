@@ -16,6 +16,7 @@ import { OpenCode2Interactions } from "./opencode2-interactions";
 import { openOwnedOpenCode2Server } from "./opencode2-server";
 import { openCode2Images, openCode2Models, openCode2Permissions, openCode2Selection } from "./opencode2-support";
 import { providerUnconfirmedCleanup } from "./provider-unconfirmed-cleanup";
+import { matchErpBuildCommand } from "../erp/erp-build-command-matcher";
 
 export interface OpenCode2HarnessOptions {
   openServer?: typeof openOwnedOpenCode2Server;
@@ -131,7 +132,9 @@ export function startOpenCode2Run(options: AgentHarnessStartOptions, dependencie
       const nativeModel = (openCode2Data(nativeModels) as unknown[]).map(objectValue).find((raw) => raw?.providerID === model.providerID && raw.id === model.id);
       const context = objectValue(nativeModel?.limit)?.context;
       events = new OpenCode2Events(emit, options.environment, redact, typeof context === "number" ? context : undefined, server.redactionSecrets);
-      interactions = new OpenCode2Interactions(client, emit, redact, fail);
+      interactions = new OpenCode2Interactions(client, emit, redact, fail, options.input.erpBuildGuard
+        ? (command) => matchErpBuildCommand(command) !== null
+        : undefined);
       if (redact.payload(sessionId) !== sessionId) throw new Error("OpenCode 2 returned an unsafe session identity.");
       emit.session(sessionId);
       emit.rich({ type: "metadata", metadata: { models: redact.payload(models) }, source: "session", complete: true });

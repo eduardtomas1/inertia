@@ -5,6 +5,7 @@ import type { ConnectionStatus } from "../../hooks/useInertiaConnection";
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
 import { ActivityDetailReaderContext, createActivityDetailReader } from "./activityDetailContext";
 import { HtmlRenderRuntimeStatusContext } from "./html-render-runtime";
+import { createErpBuildControlClient, ErpBuildControlContext } from "../composer/erpBuildControlClient";
 
 export function TimelineRuntimeProviders({
   status,
@@ -16,9 +17,12 @@ export function TimelineRuntimeProviders({
   children: ReactNode;
 }): React.JSX.Element {
   const reader = useMemo(() => createActivityDetailReader(request), [request]);
+  const erpBuilds = useMemo(() => createErpBuildControlClient(request), [request]);
   return (
     <HtmlRenderRuntimeStatusContext.Provider value={status}>
-      <ActivityDetailReaderContext.Provider value={reader}>{children}</ActivityDetailReaderContext.Provider>
+      <ActivityDetailReaderContext.Provider value={reader}>
+        <ErpBuildControlContext.Provider value={erpBuilds}>{children}</ErpBuildControlContext.Provider>
+      </ActivityDetailReaderContext.Provider>
     </HtmlRenderRuntimeStatusContext.Provider>
   );
 }

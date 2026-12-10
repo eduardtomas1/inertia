@@ -1,3 +1,4 @@
+import { ErpBuildInstructionDeliveries } from "../../erp/erp-build-policy-service";
 import { randomUUID } from "node:crypto";
 import { monotonicTurnClock } from "./turn-clock";
 import { releaseTurnAttachments } from "./turn-attachment-release";
@@ -120,6 +121,7 @@ export class TurnController {
   private readonly timeouts: TurnTimeoutCoordinator;
   private readonly nativeGoalMutations = new TurnNativeGoalMutationGate();
   private readonly instructionDeliveries = new PromptInstructionDeliveries();
+  private readonly erpInstructionDeliveries = new ErpBuildInstructionDeliveries();
   private closing = false;
 
   constructor(
@@ -574,6 +576,7 @@ export class TurnController {
       providers: this.providers,
       hooks: this.hooks,
       instructionDeliveries: this.instructionDeliveries,
+      erpInstructionDeliveries: this.erpInstructionDeliveries,
       id: this.id,
       now: () => this.now(),
       clock: this.clock,
@@ -609,6 +612,7 @@ export class TurnController {
       providers: this.providers,
       hooks: this.hooks,
       instructionDeliveries: this.instructionDeliveries,
+      erpInstructionDeliveries: this.erpInstructionDeliveries,
       id: this.id,
       now: () => this.now(),
       clock: this.clock,

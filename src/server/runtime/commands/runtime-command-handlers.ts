@@ -45,6 +45,7 @@ import { createTerminalLinkCommandHandler } from "./terminal-link-commands";
 import { createScheduledTaskCommandHandler } from "./scheduled-task-commands";
 import type { ScheduledTaskService } from "../scheduled-tasks/scheduled-task-service";
 import type { TurnInteractionCommandDependencies } from "./turn-interaction-commands";
+import { createErpBuildCommandHandler, type ErpBuildCommandDependencies } from "./erp-build-commands";
 
 type IsolatedReviewDependencies = Parameters<typeof createIsolatedReviewCommandHandler>[0];
 type ReadDependencies = Parameters<typeof createReadCommandHandlers>[0];
@@ -99,6 +100,7 @@ interface RuntimeCommandHandlerServices {
   queuedMessages: ReturnType<typeof createQueuedMessageRuntime>;
   usageHandlers: readonly RuntimeCommandHandler[];
   turnInteraction: TurnInteractionCommandDependencies;
+  erpBuildPolicies: ErpBuildCommandDependencies["erpBuildPolicies"];
 }
 
 export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServices): RuntimeCommandHandler[] {
@@ -238,6 +240,7 @@ export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServ
       broadcastSnapshot,
       send,
     }),
+    createErpBuildCommandHandler({ store, erpBuildPolicies: services.erpBuildPolicies, send }),
     createSettingsBackendCommandHandler({
       store,
       turns,

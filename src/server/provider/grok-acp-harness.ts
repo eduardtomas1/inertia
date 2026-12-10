@@ -1,6 +1,5 @@
 import { AcpSecretRedactor } from "./acp-redaction";
 import { acpPermissionDetail } from "./acp-permission-detail";
-import { acpAttachmentReadAllowed } from "./attachment-read-grant";
 import { acpHostMcpAllowOption, isInertiaHostMcpPermissionRequest } from "./acp-host-tool-permission";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -104,6 +103,7 @@ import {
 } from "./grok-acp-extensions";
 import { markdownPlanSteps } from "./markdown-plan-steps";
 import { clipCodeUnits } from "../../shared/code-units";
+import { acpPermissionPreflight } from "./acp-erp-build-permission";
 
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
@@ -860,9 +860,8 @@ async function grokPermission(
     if (hostAllow) return { outcome: { outcome: "selected", optionId: hostAllow.optionId } };
   }
   const allow = oneShotPermissionOption(params.options, true);
-  if (allow && acpAttachmentReadAllowed(params, options.input.attachmentReadRoots)) {
-    return { outcome: { outcome: "selected", optionId: allow.optionId } };
-  }
+  const preflight = acpPermissionPreflight(params, options.input, allow);
+  if (preflight) return preflight;
   if (options.input.interactionMode === "plan" && !acpReadOnlyWatcher(options.input)) {
     return { outcome: { outcome: "cancelled" } };
   }

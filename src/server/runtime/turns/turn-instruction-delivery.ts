@@ -133,6 +133,11 @@ interface HiddenInstructionDelivery {
   promptPack: readonly HiddenProviderInstruction[];
   freshSessionPromptPack: readonly HiddenProviderInstruction[];
   buildModeDue: boolean;
+  /**
+   * Whether the turn resumes the session the latest turn completed on, with no
+   * compaction since. Computed on demand: it reads the turn ledger.
+   */
+  latestTurnHeldBySession(): boolean;
   recordPromptPack(turnId: string): void;
 }
 
@@ -182,6 +187,7 @@ export function resolveHiddenInstructionDelivery(
     buildModeDue: resumedSessionId === null
       || input.latestTurn?.interactionMode !== conversation.interactionMode
       || !settledOnSession(input.latestTurn),
+    latestTurnHeldBySession: () => resumedSessionId !== null && settledOnSession(input.latestTurn),
     recordPromptPack: (turnId) => {
       if (promptPack.length > 0 && !input.promptWithheld) input.deliveries?.record(conversation.id, turnId, digest);
     },

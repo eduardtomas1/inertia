@@ -235,7 +235,7 @@ const drivers: Record<Exclude<ProviderId, "cursor" | "pi">, (root: string) => {
       if (message.id === undefined) return;
       if (message.method === "initialize") {
         send({ jsonrpc: "2.0", id: message.id, result: {
-          protocolVersion: 1, agentInfo: { name: "Antigravity ACP Server", version: "1.5.18" },
+          protocolVersion: 1, agentInfo: { name: "Antigravity ACP Server", version: "1.5.28" },
           agentCapabilities: { mcpCapabilities: { http: true } }, authMethods: [],
         } });
       } else if (message.method === "session/new") {

@@ -47,9 +47,11 @@ describe("provider version floors", { concurrent: false }, () => {
       product: "OpenCode",
       minimumVersion: "1.18.22",
     });
+    // 1.5.26 stopped saving client MCP credentials (Inertia's host-tool bearer header) into saved
+    // conversations; 1.5.28 stopped ACP workers resuming unrelated interrupted conversations.
     expect(PROVIDER_VERSION_FLOORS.antigravity).toMatchObject({
       product: "Antigravity",
-      minimumVersion: "1.5.17",
+      minimumVersion: "1.5.28",
     });
     expect(OPENCODE_VERSION_CEILING.firstUnsupportedMajor).toBe(3);
     for (const floor of Object.values(PROVIDER_VERSION_FLOORS)) {
@@ -333,11 +335,31 @@ describe("provider version floors", { concurrent: false }, () => {
     });
     expect(detection).toMatchObject({
       canRun: false,
-      updateRequired: { installedVersion: "1.1.0", minimumVersion: "1.5.17" },
-      statusMessage: "Antigravity 1.1.0 is installed, but Inertia needs 1.5.17 or newer. Run 'agy update' and refresh.",
+      updateRequired: { installedVersion: "1.1.0", minimumVersion: "1.5.28" },
+      statusMessage: "Antigravity 1.1.0 is installed, but Inertia needs 1.5.28 or newer. Run 'agy update' and refresh.",
     });
     expect(calls).toEqual([["--version"]]);
   });
+
+  it.each(["1.5.17", "1.5.25", "1.5.27"])(
+    "asks for an Antigravity update when %s could save Inertia's tool credentials or race a resume",
+    async (version) => {
+      const command = executable("agy");
+      const detection = await detectProvider("antigravity", { command }, {
+        executableCandidates: async () => [command],
+        probeProcess: async () => ({
+          started: true, timedOut: false, cleanupConfirmed: true, exitCode: 0, output: `agy ${version}`,
+        }),
+      });
+      expect(detection).toMatchObject({
+        available: true,
+        installState: "installed",
+        canRun: false,
+        updateRequired: { installedVersion: version, minimumVersion: "1.5.28" },
+        statusMessage: `Antigravity ${version} is installed, but Inertia needs 1.5.28 or newer. Run 'agy update' and refresh.`,
+      });
+    },
+  );
 
   it("reports the Antigravity floor for the newest identified install", async () => {
     const older = executable("agy");
@@ -349,18 +371,18 @@ describe("provider version floors", { concurrent: false }, () => {
         timedOut: false,
         cleanupConfirmed: true,
         exitCode: 0,
-        output: candidate === older ? "1.1.0" : "1.5.16",
+        output: candidate === older ? "1.1.0" : "1.5.27",
       }),
     });
     expect(detection).toMatchObject({
       executable: newer,
-      version: "1.5.16",
-      updateRequired: { installedVersion: "1.5.16", minimumVersion: "1.5.17" },
-      statusMessage: "Antigravity 1.5.16 is installed, but Inertia needs 1.5.17 or newer. Run 'agy update' and refresh.",
+      version: "1.5.27",
+      updateRequired: { installedVersion: "1.5.27", minimumVersion: "1.5.28" },
+      statusMessage: "Antigravity 1.5.27 is installed, but Inertia needs 1.5.28 or newer. Run 'agy update' and refresh.",
     });
   });
 
-  it.each(["1.5.17-beta.1", "0.0.0", "0.0.0-dev", "unknown"])(
+  it.each(["1.5.28-beta.1", "0.0.0", "0.0.0-dev", "unknown"])(
     "blocks Antigravity prerelease-of-floor, zero, or unknown version %s",
     async (output) => {
       const command = executable("agy");
@@ -383,7 +405,7 @@ describe("provider version floors", { concurrent: false }, () => {
         available: true,
         installState: "installed",
         canRun: false,
-        statusMessage: expect.stringContaining("Inertia needs 1.5.17 or newer"),
+        statusMessage: expect.stringContaining("Inertia needs 1.5.28 or newer"),
       });
       expect(calls).toEqual([["--version"]]);
     },
@@ -398,14 +420,14 @@ describe("provider version floors", { concurrent: false }, () => {
         timedOut: false,
         cleanupConfirmed: true,
         exitCode: 0,
-        output: "Warning: Node v22.1.0 is deprecated\nagy 1.5.16\n",
-        stdout: "Warning: Node v22.1.0 is deprecated\nagy 1.5.16\n",
+        output: "Warning: Node v22.1.0 is deprecated\nagy 1.5.27\n",
+        stdout: "Warning: Node v22.1.0 is deprecated\nagy 1.5.27\n",
       }),
     });
     expect(detection).toMatchObject({
-      version: "1.5.16",
+      version: "1.5.27",
       canRun: false,
-      updateRequired: { installedVersion: "1.5.16", minimumVersion: "1.5.17" },
+      updateRequired: { installedVersion: "1.5.27", minimumVersion: "1.5.28" },
     });
   });
 
@@ -418,13 +440,13 @@ describe("provider version floors", { concurrent: false }, () => {
         timedOut: false,
         cleanupConfirmed: true,
         exitCode: args[0] === "--version" ? 0 : 2,
-        output: args[0] === "--version" ? "1.5.18" : "unknown command acp",
+        output: args[0] === "--version" ? "1.5.28" : "unknown command acp",
       }),
     });
     expect(detection).toMatchObject({
       available: true,
       executable: command,
-      version: "1.5.18",
+      version: "1.5.28",
       installState: "installed",
       canRun: false,
       statusMessage: "Antigravity CLI found, but ACP is unavailable",

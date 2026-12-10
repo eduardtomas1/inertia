@@ -92,6 +92,37 @@ describe("detectErpWorkspace", () => {
     });
   });
 
+  it("detects an environment's modules folder from a module inside it", () => {
+    const environment = temporaryDirectory();
+    const modules = join(environment, "modules");
+    mkdirSync(join(modules, "notes"), { recursive: true });
+    writeFileSync(join(modules, "README.md"), "modules\n");
+    write(modules, "com.example.sales/src-db/database/sourcedata/AD_MODULE.xml", "<data><AD_MODULE/></data>\n");
+    write(modules, "com.example.sales/build.gradle", "dependencies { }\n");
+    expect(detectErpWorkspace(modules)).toEqual({
+      kind: "etendo",
+      markers: ["com.example.sales/src-db/database/sourcedata/AD_MODULE.xml"],
+    });
+    const openbravo = join(temporaryDirectory(), "modules_core");
+    write(openbravo, "org.example.core/src-db/database/sourcedata/AD_MODULE.xml", "<data><AD_MODULE/></data>\n");
+    expect(detectErpWorkspace(openbravo)?.kind).toBe("openbravo");
+  });
+
+  it("lists only a modules folder, and never follows a symlinked module out of it", () => {
+    const outside = temporaryDirectory("inertia-erp-outside-");
+    write(outside, "src-db/database/sourcedata/AD_MODULE.xml", "<data><AD_MODULE/></data>\n");
+    const modules = join(temporaryDirectory(), "modules");
+    mkdirSync(modules);
+    symlinkSync(outside, join(modules, "linked"), "dir");
+    expect(detectErpWorkspace(modules)).toBeNull();
+    const other = join(temporaryDirectory(), "packages");
+    write(other, "com.example.sales/src-db/database/sourcedata/AD_MODULE.xml", "<data><AD_MODULE/></data>\n");
+    expect(detectErpWorkspace(other)).toBeNull();
+    const below = join(temporaryDirectory(), "src");
+    mkdirSync(below);
+    expect(detectErpWorkspace(below)).toBeNull();
+  });
+
   it("does not detect ordinary projects or near-miss markers", () => {
     const node = temporaryDirectory();
     write(node, "package.json", "{}\n");

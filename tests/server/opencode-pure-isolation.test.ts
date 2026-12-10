@@ -1,15 +1,23 @@
 import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
+  statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const NPM_CACHE_NAME = "npm-cache";
 
 const proofFixture = vi.hoisted(() => ({
   clientCreationFails: false,
@@ -24,7 +32,13 @@ const proofFixture = vi.hoisted(() => ({
   pureWallClockStepMs: 0,
   restoreWallClock: (): void => undefined,
   startupTimesOut: false,
-  starts: [] as Array<{ executable: string; pure: boolean; root: string }>,
+  starts: [] as Array<{
+    environment: NodeJS.ProcessEnv;
+    executable: string;
+    npmCacheExisted: boolean;
+    pure: boolean;
+    root: string;
+  }>,
   terminateCalls: 0,
 }));
 
@@ -72,14 +86,21 @@ vi.mock("../../src/server/provider/opencode-owned-server", async (importOriginal
     startOwnedOpenCodeServer: vi.fn(async (
       executable: string,
       root: string,
-      _environment: NodeJS.ProcessEnv,
+      environment: NodeJS.ProcessEnv,
       _output: unknown,
       _terminate: unknown,
       _subject: string,
       _signal: AbortSignal | undefined,
       pure: boolean,
     ) => {
-      proofFixture.starts.push({ executable, pure, root });
+      const npmCache = environment.npm_config_cache;
+      proofFixture.starts.push({
+        environment,
+        executable,
+        npmCacheExisted: npmCache !== undefined && existsSync(npmCache),
+        pure,
+        root,
+      });
       if (proofFixture.startupTimesOut) {
         throw new original.OpenCodeServerTimeoutError(
           "Timed out waiting for the OpenCode server to start.",
@@ -125,6 +146,7 @@ vi.mock("../../src/server/provider/opencode-owned-server", async (importOriginal
 
 import {
   clearOpenCodePureIsolationCleanupFailures,
+  openCodePureIsolationProbeWithDataDirectory,
   probeOpenCodePureIsolation,
 } from "../../src/server/provider/opencode-pure-isolation";
 
@@ -402,6 +424,111 @@ describe("selected OpenCode semantic isolation", () => {
     )).resolves.toEqual({ cleanupConfirmed: true, outcome: "timed-out" });
     expect(proofFixture.starts).toHaveLength(1);
     expect(proofFixture.terminateCalls).toBe(1);
+  });
+
+  describe("npm cache", () => {
+    const dataDirectory = (): string => {
+      const root = mkdtempSync(join(tmpdir(), "inertia-opencode-data-"));
+      roots.push(root);
+      return realpathSync(root);
+    };
+    const npmCaches = (): Array<string | undefined> =>
+      proofFixture.starts.map(({ environment }) => environment.npm_config_cache);
+    const cacheRoot = (data: string): string =>
+      join(data, "providers", "opencode-isolation", "npm-cache");
+    const prove = async (
+      data: string | undefined,
+      version = "1.19.6",
+      env: NodeJS.ProcessEnv = process.env,
+    ) => {
+      proofFixture.healthVersion = version;
+      const probe = data
+        ? openCodePureIsolationProbeWithDataDirectory(data)
+        : probeOpenCodePureIsolation;
+      return await probe(
+        selectedExecutable(),
+        version,
+        { env, pathEntries: [] },
+        vi.fn(),
+        { pluginObservationMs: 1 },
+      );
+    };
+
+    it("keeps one persistent owner-only cache per OpenCode version in the data directory", async () => {
+      const data = dataDirectory();
+      await expect(prove(data, "1.19.6", {
+        ...process.env,
+        NPM_CONFIG_CACHE: "/user/npm-cache",
+        npm_config_cache: "/user/other-npm-cache",
+      })).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      const [cache] = npmCaches();
+      expect(cache).toBeDefined();
+      expect(cache!.startsWith(`${cacheRoot(data)}${sep}`)).toBe(true);
+      expect(npmCaches()).toEqual([cache, cache]);
+      for (const { environment } of proofFixture.starts) {
+        expect(Object.keys(environment).filter((key) => key.toUpperCase() === "NPM_CONFIG_CACHE"))
+          .toEqual(["npm_config_cache"]);
+      }
+      expect(existsSync(cache!)).toBe(true);
+      if (process.platform !== "win32") {
+        for (const path of [
+          join(data, "providers"),
+          join(data, "providers", "opencode-isolation"),
+          cacheRoot(data),
+          cache!,
+        ]) {
+          expect(statSync(path).mode & 0o777).toBe(0o700);
+        }
+      }
+
+      // A later proof of another executable with the same version reuses the
+      // warm cache even though each proof root is discarded.
+      writeFileSync(join(cache!, "warm"), "cached", "utf8");
+      await expect(prove(data)).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      expect(npmCaches().slice(2)).toEqual([cache, cache]);
+      expect(proofFixture.starts[2]!.npmCacheExisted).toBe(true);
+      expect(readFileSync(join(cache!, "warm"), "utf8")).toBe("cached");
+    });
+
+    it("removes the cache of a version that is no longer being proven", async () => {
+      const data = dataDirectory();
+      await prove(data, "1.19.6");
+      const previous = npmCaches()[0]!;
+      expect(existsSync(previous)).toBe(true);
+      await expect(prove(data, "1.19.7")).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      const current = npmCaches()[2]!;
+      expect(current).not.toBe(previous);
+      expect(existsSync(current)).toBe(true);
+      expect(existsSync(previous)).toBe(false);
+    });
+
+    it.runIf(process.platform !== "win32")("tightens a group-readable cache directory to owner-only", async () => {
+      const data = dataDirectory();
+      mkdirSync(cacheRoot(data), { recursive: true, mode: 0o755 });
+      chmodSync(cacheRoot(data), 0o755);
+      await expect(prove(data)).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      expect(statSync(cacheRoot(data)).mode & 0o777).toBe(0o700);
+    });
+
+    it("refuses a symlinked state directory and keeps the cache inside the discarded proof root", async () => {
+      const data = dataDirectory();
+      const elsewhere = dataDirectory();
+      mkdirSync(join(data, "providers"), { mode: 0o700 });
+      symlinkSync(elsewhere, join(data, "providers", "opencode-isolation"), "junction");
+      await expect(prove(data)).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      for (const { environment, root } of proofFixture.starts) {
+        expect(environment.npm_config_cache).toBe(join(root, "npm-cache"));
+      }
+      expect(existsSync(join(elsewhere, NPM_CACHE_NAME))).toBe(false);
+    });
+
+    it("never uses the user's npm cache when no data directory is available", async () => {
+      await expect(prove(undefined, "1.19.6", { ...process.env, npm_config_cache: "/user/npm-cache" }))
+        .resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      for (const { environment, root } of proofFixture.starts) {
+        expect(environment.npm_config_cache).toBe(join(root, "npm-cache"));
+      }
+    });
   });
 
   it("always terminates a started server when SDK client construction throws", async () => {

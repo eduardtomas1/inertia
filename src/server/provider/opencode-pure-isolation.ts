@@ -23,6 +23,7 @@ import {
   ownedOpenCodeEnvironment,
 } from "./opencode-boundary";
 import { CappedProviderBuffer } from "./io";
+import { acquirePersistentNpmCache } from "./opencode-isolation-state";
 import { OpenCode2Client } from "./opencode2-client";
 import { openCode2Environment } from "./opencode2-server";
 import {
@@ -68,6 +69,8 @@ interface OpenCodePureIsolationProbeOptions {
   readonly pluginAllowedRequestTimeoutMs?: number;
   /** Cancels proofs owned by this runtime lifetime without affecting another runtime. */
   readonly signal?: AbortSignal;
+  /** Inertia's data directory; holds the proof's persistent npm cache. */
+  readonly dataDirectory?: string;
 }
 
 export type OpenCodePureIsolationProbe = (
@@ -109,7 +112,10 @@ async function executableIdentity(
 function isolatedEnvironment(
   root: string,
   source: NodeJS.ProcessEnv,
+  npmCache: string,
 ): NodeJS.ProcessEnv {
+  // The credential-free base drops every inherited npm_config_* spelling, so
+  // this is the child's only npm cache setting on case-insensitive Windows.
   const environment = credentialFreeProviderEnvironment(source);
   const home = join(root, "home");
   const temporary = join(root, "tmp");
@@ -118,6 +124,7 @@ function isolatedEnvironment(
     APPDATA: join(root, "appdata"),
     HOME: home,
     LOCALAPPDATA: join(root, "local-appdata"),
+    npm_config_cache: npmCache,
     OPENCODE_CONFIG_DIR: join(root, "opencode-config"),
     OPENCODE_DISABLE_AUTOUPDATE: "1",
     TEMP: temporary,
@@ -273,9 +280,15 @@ async function runProof(
   requestTimeoutMs: number,
   pluginAllowedRequestTimeoutMs: number,
   signal: AbortSignal,
+  dataDirectory: string | undefined,
 ): Promise<void> {
   const root = await realpath(await mkdtemp(join(tmpdir(), "inertia-opencode-isolation-")));
   let preserveForCleanupFailure = false;
+  // Without a usable data directory the cache stays inside the discarded
+  // proof root, as before: never the user's own ~/.npm.
+  const persistentCache = dataDirectory
+    ? await acquirePersistentNpmCache(dataDirectory, version).catch(() => undefined)
+    : undefined;
   try {
     if (process.platform !== "win32") await chmod(root, 0o700);
     const pluginDirectory = join(root, ".opencode", "plugins");
@@ -290,7 +303,11 @@ async function runProof(
       ...(version2 ? ['export default { id: "inertia-isolation-proof", setup: async () => {} };'] : []),
       "",
     ].join("\n"), { encoding: "utf8", mode: 0o600 });
-    const proofEnvironment = isolatedEnvironment(root, environment.env);
+    const proofEnvironment = isolatedEnvironment(
+      root,
+      environment.env,
+      persistentCache?.path ?? join(root, "npm-cache"),
+    );
     for (const path of [
       proofEnvironment.APPDATA,
       proofEnvironment.HOME,
@@ -346,10 +363,24 @@ async function runProof(
     preserveForCleanupFailure = error instanceof OpenCodePureIsolationCleanupError;
     throw error;
   } finally {
+    persistentCache?.release();
     if (!preserveForCleanupFailure) {
       await rm(root, { recursive: true, force: true });
     }
   }
+}
+
+export function openCodePureIsolationProbeWithDataDirectory(
+  dataDirectory: string,
+): OpenCodePureIsolationProbe {
+  return async (executable, version, environment, terminateProcessTree, options) =>
+    await probeOpenCodePureIsolation(
+      executable,
+      version,
+      environment,
+      terminateProcessTree,
+      { ...options, dataDirectory },
+    );
 }
 
 export function clearOpenCodePureIsolationCleanupFailures(): void {
@@ -422,6 +453,7 @@ export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
           requestTimeoutMs,
           pluginAllowedRequestTimeoutMs,
           proofSignal,
+          options?.dataDirectory,
         );
         if (await executableIdentity(executable, version) !== proofKey) {
           throw new Error("The selected OpenCode executable changed during isolation proof.");

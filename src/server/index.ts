@@ -843,6 +843,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<RunningRunt
   const executeCommand = createRuntimeCommandExecutor({
     handlers: createRuntimeCommandHandlers({
       store,
+      erpBuildPolicies,
       providers,
       turns,
       enableProviders,

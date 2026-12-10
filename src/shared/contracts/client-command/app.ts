@@ -62,6 +62,7 @@ import {
   MAX_CONVERSATION_CONTEXT_MESSAGES,
   MAX_CONVERSATION_CONTEXT_NOTE_BYTES,
 } from "../../conversation-context";
+import { ERP_BUILD_POLICIES } from "../../erp-build-policy";
 
 const duoSideSchema = conversationCreatePayloadSchema.extend({
   activate: z.literal(false).optional(),
@@ -359,6 +360,19 @@ export const appCommandSchemas = [
     payload: z.strictObject({
       packetId: z.string().uuid(),
       targetConversationId: z.string().uuid(),
+    }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.erp-builds.get"),
+    payload: z.strictObject({ conversationId: z.string().uuid() }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.erp-builds.set"),
+    payload: z.strictObject({
+      conversationId: z.string().uuid(),
+      policy: z.enum(ERP_BUILD_POLICIES),
     }),
   }),
   z

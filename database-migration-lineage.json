@@ -992,6 +992,11 @@
       "version": 136,
       "name": "PersistConversationSubagentLineage",
       "digest": "24dd0bf42bbb332795eb2400fc4bb341b267ce81895bdf7606d053dcd20bcdf0"
+    },
+    {
+      "version": 137,
+      "name": "PersistConversationErpBuildPolicies",
+      "digest": "b63d3bb721c9d77ea002a264c3555d08a740b1be7610bd4039b4165133dd8897"
     }
   ]
 }

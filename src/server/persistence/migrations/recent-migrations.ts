@@ -9,6 +9,7 @@ import { incoherentContinuationIdentitiesMigration } from "./incoherent-continua
 import { agentContextReadProjectAccessMigration } from "./agent-context-read-project-access";
 import { assistantCitationSearchTextMigration } from "./assistant-citation-search-text";
 import { conversationSubagentLineageMigration } from "./conversation-subagent-lineage";
+import { conversationErpBuildPoliciesMigration } from "./conversation-erp-build-policies";
 import { limitResetMigration } from "./limit-reset";
 import { orchestrationV2Migration } from "./orchestration-v2";
 import { nativePiProviderMigration } from "./native-pi-provider";
@@ -123,4 +124,5 @@ export const recentMigrationDefinitions: readonly DatabaseMigrationDefinition[] 
   agentContextReadProjectAccessMigration,
   assistantCitationSearchTextMigration,
   conversationSubagentLineageMigration,
+  conversationErpBuildPoliciesMigration,
 ];

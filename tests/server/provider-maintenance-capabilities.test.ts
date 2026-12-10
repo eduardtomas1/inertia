@@ -34,6 +34,14 @@ function target(
 }
 
 describe("provider maintenance capabilities", () => {
+  it("points Grok at the current Grok Build docs, not the retired docs.x.ai path", async () => {
+    const capabilities = await resolveProviderMaintenanceCapabilities(
+      target({ providerId: "grok", executable: null, installedVersion: null, installed: false }),
+      { environment: async () => environment },
+    );
+    expect(capabilities.instructionsUrl).toBe("https://docs.grok.com/build/overview");
+  });
+
   it("keeps unknown Codex paths instructions-only without guessing npm", async () => {
     const loadEnvironment = vi.fn(async () => environment);
     const resolveExecutable = vi.fn(async () => ["/tools/npm"]);

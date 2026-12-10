@@ -33,7 +33,9 @@ const DIGEST_FILE_MAX_BYTES = 4 * 1024;
 const ANTIGRAVITY_MAX_BYTES = 512 * 1024 * 1024;
 const GROK_MAX_BYTES = 1024 * 1024 * 1024;
 const METADATA_TIMEOUT_MS = 20_000;
-const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1_000;
+// Bounded so the three downloads plus OpenCode's discover run fit well inside
+// the probe step's own timeout (see provider-contract-drift.yml).
+const DOWNLOAD_TIMEOUT_MS = 4 * 60 * 1_000;
 const SEMVER = /^\d+\.\d+\.\d+$/u;
 
 // The public feed and its fallback, as https://x.ai/cli/unified/install.sh reads them.
@@ -43,6 +45,25 @@ export const GROK_UNIFIED_FEEDS = Object.freeze([
 ]);
 
 export const PI_PACKAGE = "@earendil-works/pi-coding-agent";
+
+// Every final (post-redirect) origin a canary download may come from: x.ai's
+// feed, its Google Cloud Storage fallback (which also hosts Antigravity's
+// releases), and Antigravity's release-manifest service. A redirect anywhere
+// else is refused, so a feed cannot hand the canary a binary and a matching
+// digest from an unrelated host.
+export const OFFICIAL_DOWNLOAD_ORIGINS = Object.freeze([
+  "https://x.ai",
+  "https://storage.googleapis.com",
+  "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app",
+]);
+
+export function isOfficialDownloadUrl(value) {
+  try {
+    return OFFICIAL_DOWNLOAD_ORIGINS.includes(new URL(value).origin);
+  } catch {
+    return false;
+  }
+}
 
 // Mirrors of src/server/provider/discovery.ts, guarded by the test file.
 const ANTIGRAVITY_VERSION_LINE =
@@ -296,7 +317,7 @@ export function requirePiSessionSurface({ state, entries, stats, root }) {
 
 async function boundedText(url, maxBytes) {
   const response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(METADATA_TIMEOUT_MS) });
-  if (!response.ok || !response.url.startsWith("https://")) {
+  if (!response.ok || !isOfficialDownloadUrl(response.url)) {
     throw new Error(`${url} answered ${response.status}.`);
   }
   const declared = Number(response.headers.get("content-length"));
@@ -313,7 +334,7 @@ async function boundedText(url, maxBytes) {
  */
 export async function downloadVerified({ url, destination, algorithm, expectedDigest, maxBytes, gunzip = false }) {
   const response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
-  if (!response.ok || !response.body || !response.url.startsWith("https://")) {
+  if (!response.ok || !response.body || !isOfficialDownloadUrl(response.url)) {
     throw new Error(`${url} answered ${response.status}.`);
   }
   const declared = Number(response.headers.get("content-length"));

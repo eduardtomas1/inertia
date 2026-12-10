@@ -16,7 +16,7 @@ jobs:
   provider-drift:
     name: Latest provider compatibility canary
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     permissions:
       contents: read
     outputs:
@@ -111,6 +111,9 @@ jobs:
         id: latest_probe
         if: steps.locked_install.outcome == 'success'
         continue-on-error: true
+        # Its own bound, inside the job's, so a slow download or install still
+        # leaves time for the privacy-limited result and the issue report.
+        timeout-minutes: 25
         shell: bash
         env:
           CURSOR_AGENT: ${{ steps.cursor_install.outputs.cursor_agent }}

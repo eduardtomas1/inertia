@@ -338,15 +338,72 @@ describe("reporting a runner-starved nightly", () => {
     expect(core.warning).toHaveBeenCalledWith(expect.stringContaining("4 job(s) never got a GitHub-hosted runner"));
   });
 
-  it.each([["closed" as const], [null]])("neither opens nor reopens the issue when it is %s", async (issueState) => {
-    const { github, rest } = fakeGitHub({ issueState, jobs: starvedNight });
+  it.each([["closed" as const], [null]])(
+    "neither opens nor reopens the issue (%s) for one starved night after a passing nightly",
+    async (issueState) => {
+      const { github, rest } = fakeGitHub({
+        issueState, jobs: starvedNight, runs: [{ id: 899, run_number: 49, conclusion: "success" }],
+      });
+      expect(await reportNightly({
+        github, context, mergeReadyResult: "failure",
+        mergeReadyFailures: starvedMergeReadyFailures, workflowId: "ci.yml",
+      })).toBe("runner-starved-ignored");
+      expect(rest.issues.create).not.toHaveBeenCalled();
+      expect(rest.issues.update).not.toHaveBeenCalled();
+      expect(rest.issues.createComment).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([["failure"], ["cancelled"]])(
+    "reopens the closed issue when the previous nightly concluded %s (starved again)",
+    async (previous) => {
+      const { github, rest } = fakeGitHub({
+        issueState: "closed", jobs: starvedNight, runs: [{ id: 899, run_number: 49, conclusion: previous }],
+      });
+      expect(await reportNightly({
+        github, context, mergeReadyResult: "failure",
+        mergeReadyFailures: starvedMergeReadyFailures, workflowId: "ci.yml",
+      })).toBe("runner-starved-reopened");
+      expect(rest.issues.update).toHaveBeenCalledWith(expect.objectContaining({ issue_number: 272, state: "open" }));
+      const body = commentBody(rest);
+      expect(body).not.toContain(MARKER);
+      expect(body).toContain("<!-- inertia-nightly-runner-capacity -->");
+      expect(body).toContain(`The previous scheduled nightly also concluded \`${previous}\``);
+      expect(body).toContain("- macOS arm64 unit tests (1/2)");
+      expect(body).not.toContain("Failing invariant");
+      expect(rest.issues.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it("opens a tracked issue when none exists and the previous nightly did not pass", async () => {
+    const { github, rest } = fakeGitHub({
+      issueState: null, jobs: starvedNight, runs: [{ id: 899, run_number: 49, conclusion: "failure" }],
+    });
     expect(await reportNightly({
       github, context, mergeReadyResult: "failure",
       mergeReadyFailures: starvedMergeReadyFailures, workflowId: "ci.yml",
-    })).toBe("runner-starved-ignored");
-    expect(rest.issues.create).not.toHaveBeenCalled();
+    })).toBe("runner-starved-created");
+    expect(rest.issues.create).toHaveBeenCalledTimes(1);
+    const created = (rest.issues.create.mock.calls[0] as unknown as [{ body: string; title: string }])[0];
+    // The issue body carries the tracking marker so later nights find it.
+    expect(created.body.startsWith(`${MARKER}\n<!-- inertia-nightly-runner-capacity -->`)).toBe(true);
+    expect(created.body).toContain("### Jobs that never got a GitHub runner");
+    expect(created.body).not.toContain("Failing invariant");
     expect(rest.issues.update).not.toHaveBeenCalled();
     expect(rest.issues.createComment).not.toHaveBeenCalled();
+  });
+
+  it("escalates when the previous nightly cannot be read", async () => {
+    const { github, rest } = fakeGitHub({
+      issueState: "closed",
+      jobs: starvedNight,
+      listWorkflowRuns: async () => { throw new Error("api down"); },
+    });
+    expect(await reportNightly({
+      github, context, mergeReadyResult: "failure",
+      mergeReadyFailures: starvedMergeReadyFailures, workflowId: "ci.yml",
+    })).toBe("runner-starved-reopened");
+    expect(commentBody(rest)).toContain("The previous scheduled nightly could not be read");
   });
 
   it("reports a mixed night as a failure, exactly as before, with the starved jobs in their own section", async () => {

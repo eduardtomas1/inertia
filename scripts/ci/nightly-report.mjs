@@ -162,34 +162,74 @@ async function reportGreenNightly({ github, context, workflowId, timeoutMs }) {
   return "closed";
 }
 
-async function reportRunnerStarvedNightly({ github, context, core, starvedJobs }) {
+function runnerCapacityBody(context, starvedJobs, footer) {
+  return [
+    RUNNER_CAPACITY_MARKER,
+    "The scheduled nightly produced no certification verdict because GitHub did not",
+    "provide hosted runners for some jobs. Every job that ran passed; merge-ready",
+    "failed only because the jobs below have no result.",
+    "",
+    `- Exact SHA: \`${context.sha}\``,
+    `- [Runner logs and retained artifacts](${runUrl(context)})`,
+    "",
+    ...starvedJobSection(starvedJobs),
+    "",
+    ...footer,
+  ].join("\n");
+}
+
+/**
+ * One starved night after a green one is only a warning. A starved night that
+ * follows another non-green (or unreadable) nightly is escalated: the jobs it
+ * skipped have now gone uncertified at least twice, so the tracked issue is
+ * opened or reopened instead of letting starvation hide for weeks.
+ */
+async function reportRunnerStarvedNightly({ github, context, core, starvedJobs, workflowId, timeoutMs }) {
   core?.warning?.(
     `The nightly produced no certification verdict: ${starvedJobs.length} job(s) never got a GitHub-hosted runner (${starvedJobs.join(", ")}).`,
   );
   const existing = await trackedIssue(github, context);
-  if (existing?.state !== "open") return "runner-starved-ignored";
+  if (existing?.state === "open") {
+    await github.rest.issues.createComment({
+      ...context.repo,
+      issue_number: existing.number,
+      body: runnerCapacityBody(context, starvedJobs, [
+        "This is GitHub runner capacity, not a certification failure, so it is not counted",
+        "as an occurrence. The issue stays open until two consecutive nightlies pass.",
+      ]),
+    });
+    return "runner-starved-commented";
+  }
+  const previous = await previousNightlyConclusion({ github, context, workflowId, timeoutMs });
+  if (previous === "success") return "runner-starved-ignored";
+  const escalation = [
+    previous === null
+      ? "The previous scheduled nightly could not be read, so these jobs may have gone"
+      : `The previous scheduled nightly also concluded \`${previous}\`, so these jobs have gone`,
+    previous === null
+      ? "uncertified for more than one night. This issue is open until two consecutive nightlies pass."
+      : "uncertified for at least two nights. This issue is open until two consecutive nightlies pass.",
+  ];
+  if (!existing) {
+    await github.rest.issues.create({
+      ...context.repo,
+      title: TITLE,
+      body: `${MARKER}\n${runnerCapacityBody(context, starvedJobs, escalation)}`,
+    });
+    return "runner-starved-created";
+  }
+  await github.rest.issues.update({ ...context.repo, issue_number: existing.number, state: "open" });
   await github.rest.issues.createComment({
     ...context.repo,
     issue_number: existing.number,
-    body: [
-      RUNNER_CAPACITY_MARKER,
-      "The scheduled nightly produced no certification verdict because GitHub did not",
-      "provide hosted runners for some jobs. Every job that ran passed; merge-ready",
-      "failed only because the jobs below have no result.",
-      "",
-      `- Exact SHA: \`${context.sha}\``,
-      `- [Runner logs and retained artifacts](${runUrl(context)})`,
-      "",
-      ...starvedJobSection(starvedJobs),
-      "",
-      "This is GitHub runner capacity, not a certification failure, so it is not counted",
-      "as an occurrence. The issue stays open until two consecutive nightlies pass.",
-    ].join("\n"),
+    body: runnerCapacityBody(context, starvedJobs, escalation),
   });
-  return "runner-starved-commented";
+  return "runner-starved-reopened";
 }
 
-async function reportFailedNightly({ github, context, core, mergeReadyResult, mergeReadyFailures }) {
+async function reportFailedNightly({
+  github, context, core, mergeReadyResult, mergeReadyFailures, workflowId, timeoutMs,
+}) {
   const jobs = await github.paginate(
     github.rest.actions.listJobsForWorkflowRun,
     { ...context.repo, run_id: context.runId, filter: "latest", per_page: 100 },
@@ -200,7 +240,7 @@ async function reportFailedNightly({ github, context, core, mergeReadyResult, me
     mergeReadyFailures: parseMergeReadyFailures(mergeReadyFailures),
   });
   if (verdict === "runner-starved") {
-    return reportRunnerStarvedNightly({ github, context, core, starvedJobs });
+    return reportRunnerStarvedNightly({ github, context, core, starvedJobs, workflowId, timeoutMs });
   }
   const existing = await trackedIssue(github, context);
   const priorComments = existing
@@ -260,5 +300,7 @@ export async function reportNightly({
   if (mergeReadyResult === "cancelled") return "ignored-cancelled";
   return mergeReadyResult === "success"
     ? reportGreenNightly({ github, context, workflowId, timeoutMs })
-    : reportFailedNightly({ github, context, core, mergeReadyResult, mergeReadyFailures });
+    : reportFailedNightly({
+      github, context, core, mergeReadyResult, mergeReadyFailures, workflowId, timeoutMs,
+    });
 }

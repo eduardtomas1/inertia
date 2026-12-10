@@ -19,6 +19,9 @@ import {
   requirePiDiscoverySurface,
   requirePiSessionSurface,
   requirePiVersion,
+  GROK_UNIFIED_FEEDS,
+  isOfficialDownloadUrl,
+  OFFICIAL_DOWNLOAD_ORIGINS,
 } from "../../scripts/provider-drift-native-clis.mjs";
 import { antigravityAcpLaunchArguments } from "../../src/server/provider/antigravity-acp-harness";
 import { grokAcpLaunchArguments } from "../../src/server/provider/grok-acp-harness";
@@ -360,5 +363,39 @@ describe("mirrored discovery checks", () => {
   ])("discovery and the canary both use %s", (literal) => {
     expect(discovery).toContain(literal);
     expect(canary).toContain(literal);
+  });
+});
+
+describe("canary download origins", () => {
+  it("accepts only the official feeds, release storage and manifest service", () => {
+    expect(isOfficialDownloadUrl("https://x.ai/cli/unified/latest")).toBe(true);
+    expect(isOfficialDownloadUrl(
+      "https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest",
+    )).toBe(true);
+    expect(isOfficialDownloadUrl(
+      "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.28-linux-x64.tar.gz",
+    )).toBe(true);
+    expect(isOfficialDownloadUrl(
+      "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/x.json",
+    )).toBe(true);
+    for (const refused of [
+      "http://x.ai/cli/unified/latest",
+      "https://x.ai.example.com/cli/unified/latest",
+      "https://evil.example/storage.googleapis.com/a",
+      "https://storage.googleapis.com:8443/a",
+      "https://user@evil.example/a",
+      "not a url",
+      "",
+    ]) {
+      expect(isOfficialDownloadUrl(refused), refused).toBe(false);
+    }
+  });
+
+  it("covers every Grok feed and the product's Antigravity hosts", () => {
+    for (const feed of GROK_UNIFIED_FEEDS) expect(isOfficialDownloadUrl(`${feed}/latest`)).toBe(true);
+    const release = readFileSync("src/server/provider/antigravity-cli-release.ts", "utf8");
+    const hosts = [...release.matchAll(/"(https:\/\/[^"/]+)\//gu)].map((match) => match[1]);
+    expect(hosts.length).toBeGreaterThan(0);
+    for (const host of hosts) expect(OFFICIAL_DOWNLOAD_ORIGINS).toContain(host);
   });
 });

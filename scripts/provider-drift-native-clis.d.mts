@@ -1,5 +1,7 @@
 export const GROK_UNIFIED_FEEDS: readonly string[];
 export const PI_PACKAGE: string;
+export const OFFICIAL_DOWNLOAD_ORIGINS: readonly string[];
+export function isOfficialDownloadUrl(value: string): boolean;
 export const ANTIGRAVITY_ACP_FLAGS: readonly string[];
 export const GROK_GLOBAL_OPTIONS: readonly string[];
 export const GROK_AGENT_OPTIONS: readonly string[];

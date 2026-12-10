@@ -93,7 +93,12 @@ hold:
 
 A runner-starved night adds a run warning. While the issue is open it also
 adds a comment under its own marker, which does not count as an occurrence.
-It never opens or reopens the issue, and it does not count as a passing night.
+A single starved night after a passing nightly never opens or reopens the
+issue. A starved night that follows a nightly that did not pass (or whose
+conclusion cannot be read) does: those jobs have then gone uncertified at least
+twice, so the issue is opened or reopened with a runner-capacity comment rather
+than letting starvation hide for weeks. A starved night never counts as a
+passing night.
 Any other failure is reported exactly as before. Starved jobs are listed in
 their own section, not as failing invariants. `merge-ready`'s verdict is
 unchanged for every event: the output only exposes its existing failure lines.
@@ -248,6 +253,13 @@ few checks private, so the probe mirrors them, and
 `tests/scripts/provider-drift-native-clis.test.ts` fails if the two differ. That
 test also compares the probe's Pi checks and launch-flag lists with the
 product's own functions.
+
+Every download must end, after redirects, on one of the official origins in
+`OFFICIAL_DOWNLOAD_ORIGINS` (x.ai, `storage.googleapis.com` and Antigravity's
+manifest service); a redirect elsewhere is refused even when its digest would
+match. Each download is bounded to 4 minutes, and the probe step has its own
+25-minute timeout inside the job's 45, so a slow network still leaves time to
+collect the privacy-limited result and update the issue.
 
 OpenCode's handshake runs twice: a discover run with project plugins allowed,
 which must load a project plugin (the positive control), then a `--pure` run,

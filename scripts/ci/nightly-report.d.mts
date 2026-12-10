@@ -27,7 +27,9 @@ export type NightlyReportAction =
   | "closed"
   | "ignored-cancelled"
   | "runner-starved-commented"
-  | "runner-starved-ignored";
+  | "runner-starved-ignored"
+  | "runner-starved-created"
+  | "runner-starved-reopened";
 export interface NightlyReportCore {
   warning(message: string): void;
 }

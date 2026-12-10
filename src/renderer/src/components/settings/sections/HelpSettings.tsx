@@ -1,4 +1,4 @@
-
+import { useState } from "react";
 import type {
   Conversation,
   Project,
@@ -8,6 +8,7 @@ import type {
 import { useLoadedSurface } from "../../../hooks/useLoadedSurface";
 import type { DiagnosticSelection } from "../../../lib/settingsTarget";
 import { openWelcomeGuide } from "../../../utils/welcomeGuide";
+import type { IssueReportSeed } from "../../incidentReportSeed";
 import type { IssueReportSettingsProps } from "../../IssueReportSettings";
 import {
   loadDiagnosticsSettings,
@@ -48,11 +49,12 @@ export function HelpSettings({
 }: HelpSettingsProps): React.JSX.Element {
   const IssueReportSettings = useLoadedSurface(loadIssueReportSettings, true);
   const DiagnosticsSettings = useLoadedSurface(loadDiagnosticsSettings, true);
+  const [reportSeed, setReportSeed] = useState<IssueReportSeed | null>(null);
   if (!IssueReportSettings || !DiagnosticsSettings) return <SettingsSectionFallback />;
   return (
     <>
       {onReportCommand && (
-        <IssueReportSettings providers={providers} disabled={disabled} request={onReportCommand} />
+        <IssueReportSettings providers={providers} disabled={disabled} request={onReportCommand} seed={reportSeed} />
       )}
       <DiagnosticsSettings
         projects={projects}
@@ -63,6 +65,7 @@ export function HelpSettings({
         appUpdateStatus={appUpdate.appUpdateStatus}
         onRevealRuntimeLogs={onRevealRuntimeLogs}
         onCopyRuntimeDiagnosticReport={onCopyRuntimeDiagnosticReport}
+        onReportIncident={onReportCommand ? setReportSeed : undefined}
       />
       <SettingsGroup title="Support" headingId="support-heading">
         <SettingActionRow

@@ -15,6 +15,7 @@ import { SettingsGroup } from "./settings/SettingsLayout";
 import { DiagnosticsClearDialog } from "./DiagnosticsClearDialog";
 import { DiagnosticsEventRow, SOURCE_NAMES, formatDiagnosticTime, type DiagnosticsListEntry } from "./DiagnosticsEventRow";
 import { DiagnosticsHealth } from "./DiagnosticsHealth";
+import { incidentReportSeed, type IssueReportSeed } from "./incidentReportSeed";
 import "./DiagnosticsSettings.css";
 
 interface Props {
@@ -26,6 +27,8 @@ interface Props {
   appUpdateStatus: AppUpdateStatus | null;
   onRevealRuntimeLogs: () => Promise<string>;
   onCopyRuntimeDiagnosticReport: () => Promise<{ copied: boolean; eventCount: number }>;
+  /** Opens Report an issue started from this incident; it still needs the user's review and confirmation. */
+  onReportIncident?: (seed: IssueReportSeed) => void;
 }
 
 const SOURCES = ["application", "runtime", "provider", "git", "terminal", "discord"] as const;
@@ -256,6 +259,9 @@ export function DiagnosticsSettings(props: Props): React.JSX.Element {
             runtimeReady={page?.runtime === "ready"}
             currentIncident={page?.runtime === "ready" && page.currentIncidentIds.includes(item.id)}
             copying={copying === item.id} onCopy={(record) => void copyIncident(record)}
+            onReport={props.onReportIncident && ((record) => props.onReportIncident!(incidentReportSeed(record, {
+              persistence: page.persistence, generatedAt: new Date().toISOString(),
+            })))}
             providerLabel={(providerId) => providerById.get(providerId as ProviderInfo["id"])?.label ?? providerId}
             projectLabel={(projectId) => projectById.get(projectId)?.name ?? "Unavailable project"}
             conversationTitle={(conversationId) => conversationById.get(conversationId)?.title} />)}

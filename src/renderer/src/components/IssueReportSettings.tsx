@@ -5,6 +5,7 @@ import { ISSUE_REPOSITORY, ISSUE_REPOSITORY_URL, REPORT_BODY_LIMIT, REPORT_TEXT_
 import { ISSUE_GITHUB_MESSAGES, manualIssueUrl } from "@shared/issue-report-github";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import { writeClipboardText } from "../utils/clipboard";
+import type { IssueReportSeed } from "./incidentReportSeed";
 import { readIssueReportDraft, writeIssueReportDraft } from "./issueReportDraft";
 import "./IssueReportSettings.css";
 
@@ -12,11 +13,13 @@ export interface IssueReportSettingsProps {
   providers: ProviderInfo[];
   disabled: boolean;
   request(command: CommandWithoutId): Promise<ServerEvent>;
+  /** A new object starts the form from it, e.g. Report this incident in Diagnostics. */
+  seed?: IssueReportSeed | null;
 }
 
-type FocusTarget = "description" | "title" | "issue" | "check" | "retire" | "retire-trigger" | "replace" | null;
+type FocusTarget = "description" | "title" | "issue" | "check" | "retire" | "retire-trigger" | "replace" | "seed" | null;
 
-export function IssueReportSettings({ providers, disabled, request }: IssueReportSettingsProps): React.JSX.Element {
+export function IssueReportSettings({ providers, disabled, request, seed = null }: IssueReportSettingsProps): React.JSX.Element {
   const [report, setReport] = useState<IssueReport | null>(null);
   const [github, setGithub] = useState<IssueGitHubState | null>(null);
   const [view, setView] = useState<"form" | "preview">("form");
@@ -38,6 +41,8 @@ export function IssueReportSettings({ providers, disabled, request }: IssueRepor
   const [handEdited, setHandEdited] = useState(false);
   const [retiring, setRetiring] = useState(false);
   const [focusTarget, setFocusTarget] = useState<FocusTarget>(null);
+  const [pendingSeed, setPendingSeed] = useState<IssueReportSeed | null>(null);
+  const appliedSeed = useRef<IssueReportSeed | null>(null);
   const seeded = useRef("");
   const busyRef = useRef(false);
   const mounted = useRef(true);
@@ -50,9 +55,10 @@ export function IssueReportSettings({ providers, disabled, request }: IssueRepor
   const retireRef = useRef<HTMLDivElement>(null);
   const retireTriggerRef = useRef<HTMLButtonElement>(null);
   const replaceRef = useRef<HTMLDivElement>(null);
+  const seedRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const targets = { description: descriptionRef, title: titleRef, issue: issueRef, check: checkRef, retire: retireRef, "retire-trigger": retireTriggerRef, replace: replaceRef };
+    const targets = { description: descriptionRef, title: titleRef, issue: issueRef, check: checkRef, retire: retireRef, "retire-trigger": retireTriggerRef, replace: replaceRef, seed: seedRef };
     if (!focusTarget) return;
     targets[focusTarget].current?.focus();
     setFocusTarget(null);
@@ -63,6 +69,17 @@ export function IssueReportSettings({ providers, disabled, request }: IssueRepor
     setSteps(next.steps);
     setProviderId(next.providerId ?? "");
     setAttachDiagnostics(next.attachDiagnostics);
+  }, []);
+
+  const applySeed = useCallback((next: IssueReportSeed) => {
+    setPendingSeed(null);
+    setDescription(next.description);
+    setSteps("");
+    setProviderId(next.providerId);
+    setFormInvalid(false);
+    setView("form");
+    setStatus("Incident details added. Edit them, then preview the issue.");
+    setFocusTarget("description");
   }, []);
 
   const apply = useCallback((next: IssueReport | null, initial = false) => {
@@ -92,9 +109,11 @@ export function IssueReportSettings({ providers, disabled, request }: IssueRepor
   }, [apply]);
 
   const draftReady = useRef(false);
+  const [draftRestored, setDraftRestored] = useState(false);
   const restoreDraft = useCallback((saved: IssueReport | null) => {
     const draft = readIssueReportDraft(saved?.id ?? null, saved?.revision ?? null);
     draftReady.current = true;
+    if (mounted.current) setDraftRestored(true);
     if (!draft || !mounted.current) return;
     setDescription(draft.description);
     setSteps(draft.steps);
@@ -117,6 +136,7 @@ export function IssueReportSettings({ providers, disabled, request }: IssueRepor
       () => {
         draftReady.current = true;
         if (!mounted.current) return;
+        setDraftRestored(true);
         setLoaded(true);
         setLoadFailed(true);
       },
@@ -137,6 +157,29 @@ export function IssueReportSettings({ providers, disabled, request }: IssueRepor
     const timer = setInterval(() => { void command({ type: "support.report.get" }).catch(() => undefined); }, 2_000);
     return () => clearInterval(timer);
   }, [report?.status, busy, command]);
+
+  // A seed applies once the saved report is known, so a pending publication is
+  // never bypassed and an unsent draft is only replaced after the user agrees.
+  useEffect(() => {
+    if (!seed || !draftRestored || appliedSeed.current === seed) return;
+    appliedSeed.current = seed;
+    setError("");
+    if (report?.status === "submitting" || report?.status === "uncertain") {
+      setView("preview");
+      setStatus("Check the pending GitHub submission before reporting this incident.");
+      if (report.status === "uncertain") setFocusTarget("check");
+      return;
+    }
+    const finished = view === "preview" && (report?.status === "submitted" || report?.status === "retired");
+    if (!finished && (description.trim() || steps.trim()) && description !== seed.description) {
+      setReplacing(false);
+      setView("form");
+      setPendingSeed(seed);
+      setFocusTarget("seed");
+      return;
+    }
+    applySeed(seed);
+  }, [applySeed, description, draftRestored, report?.status, seed, steps, view]);
 
   const locked = !loaded || disabled;
   const perform = async (operation: () => Promise<unknown>): Promise<void> => {
@@ -284,6 +327,10 @@ export function IssueReportSettings({ providers, disabled, request }: IssueRepor
     setFocusTarget("description");
   };
 
+  const keepDraft = (): void => {
+    setPendingSeed(null);
+    setFocusTarget("description");
+  };
   const notice = report?.notice ?? "";
   const githubMessage = github && github !== "ready" ? ISSUE_GITHUB_MESSAGES[github] : "";
   const showPreview = view === "preview" && report;
@@ -310,7 +357,15 @@ export function IssueReportSettings({ providers, disabled, request }: IssueRepor
         <input type="checkbox" checked={attachDiagnostics} disabled={locked} aria-describedby="issue-report-diagnostics-help" onChange={(event) => setAttachDiagnostics(event.target.checked)} />
         <span>Attach diagnostics<small id="issue-report-diagnostics-help">Adds the last 24 hours of diagnostics, with names and paths removed.</small></span>
       </label>
-      {!replacing && <div className="issue-report-actions">
+      {pendingSeed && <div className="issue-report-confirm" role="group" aria-labelledby="issue-report-seed-heading" tabIndex={-1} ref={seedRef}>
+        <strong id="issue-report-seed-heading">Replace your draft with this incident?</strong>
+        <p>The incident summary replaces what you wrote here. Keeping your draft leaves the incident out.</p>
+        <div className="issue-report-actions">
+          <button type="button" className="secondary-button" onClick={keepDraft}>Keep my draft</button>
+          <button type="button" className="primary-button" onClick={() => applySeed(pendingSeed)}>Replace draft</button>
+        </div>
+      </div>}
+      {!replacing && !pendingSeed && <div className="issue-report-actions">
         <button type="submit" className="primary-button" aria-disabled={unavailable}>{busy ? "Preparing…" : "Preview issue"}</button>
       </div>}
       {replacing && <div className="issue-report-confirm" role="group" aria-labelledby="issue-report-replace-heading" tabIndex={-1} ref={replaceRef}>

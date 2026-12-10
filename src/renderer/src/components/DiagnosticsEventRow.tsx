@@ -1,4 +1,4 @@
-import { Check, ChevronDown, CircleAlert, Copy, Info, TriangleAlert } from "lucide-react";
+import { Bug, Check, ChevronDown, CircleAlert, Copy, Info, TriangleAlert } from "lucide-react";
 import { INTERFACE_LOCALE } from "../lib/locale";
 import {
   diagnosticDefinition,
@@ -44,6 +44,8 @@ interface RowProps {
   currentIncident: boolean;
   copying: boolean;
   onCopy(record: DiagnosticRecord): void;
+  /** Present only where the issue reporter is available on the same page. */
+  onReport?: (record: DiagnosticRecord) => void;
   providerLabel(id: string): string;
   projectLabel(id: string): string;
   conversationTitle(id: string): string | undefined;
@@ -126,6 +128,9 @@ function IncidentDetail(props: RowProps & { record: DiagnosticRecord }): React.J
       <button type="button" className="secondary-button" aria-disabled={props.copying} onClick={() => { if (!props.copying) props.onCopy(record); }}>
         <Copy size={14} aria-hidden="true" />Copy incident
       </button>
+      {props.onReport && <button type="button" className="secondary-button" onClick={() => props.onReport!(record)}>
+        <Bug size={14} aria-hidden="true" />Report this incident
+      </button>}
     </div>
   </>;
 }

@@ -29,6 +29,7 @@ import {
   portableNodeExecutable,
   removePortableFixture,
   waitFor,
+  writeNodeFlagExecutable,
   writeNodeSubcommand,
 } from "../helpers/portable-provider-fixture";
 import { nativeProviderRunInput } from "./model-route-fixture";
@@ -1012,6 +1013,48 @@ setInterval(() => {}, 1000);
     ]);
   });
 
+  it("normalizes the v-prefixed OpenCode 2 version and takes the v2 path", async () => {
+    const root = temporaryRoot();
+    // Captured from the real `@opencode/cli` 2.5.1 `--version` and `serve --help`.
+    const executable = writeNodeFlagExecutable(root, "opencode", `
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(join(root, "argv.log"))}, JSON.stringify(args) + "\\n");
+if (args[0] === "--version") {
+  process.stdout.write("opencode v2.5.1\\n");
+} else if (args[0] === "serve" && args[1] === "--help") {
+  process.stdout.write([
+    "DESCRIPTION", "  Start the v2 API and web server", "", "USAGE", "  opencode serve [flags]", "",
+    "FLAGS", "  --hostname string", "  --port integer",
+    "  --cors string        Additional allowed CORS origin (repeat for multiple origins)",
+    "  --service", "  --stdio", "",
+  ].join("\\n"));
+} else {
+  process.stderr.write("unexpected OpenCode invocation\\n");
+  process.exit(2);
+}
+`);
+    const isolationProbe = vi.fn(async () => ({ cleanupConfirmed: true, outcome: "verified" as const }));
+    const detection = await detectProvider("opencode", { command: executable, timeoutMs: 10_000 }, {
+      executableCandidates: async () => [executable],
+      probeOpenCodePureIsolation: isolationProbe,
+    });
+    expect(detection).toMatchObject({
+      executable,
+      version: "2.5.1",
+      available: true,
+      installState: "installed",
+      authState: "unknown",
+      canRun: true,
+      cleanupConfirmed: true,
+      statusMessage: "Installed; OpenCode verifies authentication when a request starts",
+    });
+    expect(isolationProbe).toHaveBeenCalledWith(executable, "2.5.1", expect.anything(), expect.anything());
+    // The v2 path never runs the 1.x `auth list` probe.
+    expect(readFileSync(join(root, "argv.log"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as string[]))
+      .toEqual([["--version"], ["serve", "--help"]]);
+  });
+
   it("falls back to OpenCode 1.x when the OpenCode 2 serve flags are unverified", async () => {
     const root = temporaryRoot();
     const legacy = join(root, "legacy", "opencode");
@@ -1186,7 +1229,7 @@ setInterval(() => {}, 1000);
             return {
               exitCode: 0,
               output: args[0] === "--version"
-                ? "1.5.18"
+                ? "1.5.28"
                 : "Start an Agent Client Protocol (ACP) server",
               started: true,
               timedOut: false,
@@ -1198,7 +1241,7 @@ setInterval(() => {}, 1000);
     ).resolves.toMatchObject({
       available: true,
       executable,
-      version: "1.5.18",
+      version: "1.5.28",
       installState: "installed",
       authState: "unknown",
       canRun: true,
@@ -1236,7 +1279,7 @@ setInterval(() => {}, 1000);
       installState: "installed",
       canRun: false,
       statusMessage:
-        "Antigravity 1.1.0 is installed, but Inertia needs 1.5.17 or newer. Run 'agy update' and refresh.",
+        "Antigravity 1.1.0 is installed, but Inertia needs 1.5.28 or newer. Update Antigravity from Settings → Agents, or run 'agy update', then refresh.",
     });
   });
 
@@ -1250,7 +1293,7 @@ setInterval(() => {}, 1000);
           executableCandidates: async () => [executable],
           probeProcess: async () => ({
             exitCode: 0,
-            output: "1.5.18",
+            output: "1.5.28",
             started: true,
             timedOut: false,
             cleanupConfirmed: true,
@@ -1284,6 +1327,95 @@ setInterval(() => {}, 1000);
       statusMessage: "Cursor CLI found, but ACP is unavailable",
     });
     expect(unidentified.executable).toBeUndefined();
+  });
+
+  // Excerpts of the real `grok --help` from Grok Build 1.0.110 and 2.0.15.
+  const grokHelp = (commands: readonly string[]): string => [
+    "Grok Build TUI",
+    "",
+    "Usage: grok [OPTIONS] [PROMPT]... [COMMAND]",
+    "",
+    "Options:",
+    "      --agent <NAME>",
+    "          Agent name or definition file path",
+    "  -h, --help",
+    "          Print help (see more with 'grok help')",
+    "",
+    "Commands:",
+    ...commands,
+    "",
+  ].join("\n");
+  // Excerpt of the real signed-out `grok agent --help` (exit 0) from both
+  // versions; only a bare `grok agent` exits 1 with "Not signed in".
+  const grokAgentHelp = [
+    "Run Grok without the interactive UI",
+    "",
+    "Usage: grok agent [OPTIONS] [COMMAND]",
+    "",
+    "Commands:",
+    "  stdio     Run the agent over stdio",
+    "  headless  Run the agent headlessly over the Grok WebSocket relay",
+    "  serve     Run the agent as a WebSocket server",
+    "  leader    Run as the shared leader process for other clients",
+    "  help      Print this message or the help of the given subcommand(s)",
+    "",
+  ].join("\n");
+  const grokSignedOut = "Error: Not signed in. To authenticate without a browser, run:\n  grok login --device-code\n";
+
+  it.each([
+    ["1.0.110", "grok 1.0.110 (f243aa6ba900)", "  agent        Run Grok without the interactive UI"],
+    ["2.0.15", "grok 2.0.15 (f5c6f2a85b5a, public 1.0.106) [unified]", "  agent          Run Grok without the interactive UI"],
+  ])("finds a signed-out Grok Build %s from its top-level help", async (version, versionOutput, agentCommand) => {
+    const executable = join(temporaryRoot(), "grok");
+    const probes: string[][] = [];
+    const detection = await detectProvider("grok", { command: executable }, {
+      executableCandidates: async () => [executable],
+      probeProcess: async (_candidate, args) => {
+        probes.push([...args]);
+        const agentHelp = args[0] === "agent" && args[1] === "--help";
+        const bareAgent = args[0] === "agent" && args.length === 1;
+        return {
+          exitCode: bareAgent ? 1 : 0,
+          output: args[0] === "--version"
+            ? `${versionOutput}\n`
+            : agentHelp ? grokAgentHelp : bareAgent ? grokSignedOut : grokHelp([agentCommand, "  login        Sign in to Grok"]),
+          started: true,
+          timedOut: false,
+          cleanupConfirmed: true,
+        };
+      },
+    });
+    expect(detection).toMatchObject({
+      available: true,
+      executable,
+      version,
+      installState: "installed",
+      canRun: true,
+      cleanupConfirmed: true,
+    });
+    expect(probes).toEqual([["--version"], ["--help"]]);
+  });
+
+  it("refuses a non-Grok executable named grok whose help merely mentions grok", async () => {
+    const executable = join(temporaryRoot(), "grok");
+    // An unrelated pattern tool that answers every invocation with its usage.
+    // The old probe accepted any help that named "grok".
+    await expect(detectProvider("grok", { command: executable }, {
+      executableCandidates: async () => [executable],
+      probeProcess: async (_candidate, args) => ({
+        exitCode: 0,
+        output: args[0] === "--version"
+          ? "grok 0.4.2"
+          : "grok 0.4.2 - search text with grok patterns\n\nusage: grok [-f FILE] PATTERN [PATH...]\n",
+        started: true,
+        timedOut: false,
+        cleanupConfirmed: true,
+      }),
+    })).resolves.toMatchObject({
+      installState: "installed",
+      canRun: false,
+      statusMessage: "Grok CLI found, but ACP is unavailable",
+    });
   });
 
   it.each([
@@ -1370,6 +1502,65 @@ setInterval(() => {}, 1000);
       installState: "installed",
       canRun: false,
       statusMessage: "Cursor CLI found, but ACP is unavailable",
+    });
+  });
+
+  it("refuses Grok Build's unified agent host behind cursor-agent and agent", async () => {
+    const root = temporaryRoot();
+    const cursorAgent = join(root, "cursor-agent");
+    const genericAgent = join(root, "agent");
+    const probes: string[][] = [];
+    // `--version` from the real unified Grok Build 2.0.15 agent host. The ACP
+    // help stands in for a signed-in host, which would otherwise pass as Cursor.
+    const detection = await detectProvider("cursor", { cwd: root }, {
+      executableCandidates: async (command) => command === "cursor-agent" ? [cursorAgent] : [genericAgent],
+      probeProcess: async (_executable, args) => {
+        probes.push([...args]);
+        return {
+          started: true,
+          timedOut: false,
+          exitCode: 0,
+          output: args[0] === "--version"
+            ? "grok 2.0.15 (f5c6f2a85b5a, public 1.0.106) [unified]\n"
+            : args[0] === "status"
+              ? "Logged in"
+              : "Start the Cursor Agent as an ACP (Agent Client Protocol) server",
+          cleanupConfirmed: true,
+        };
+      },
+    });
+    expect(detection).toMatchObject({
+      available: false,
+      installState: "not-installed",
+      canRun: false,
+      cleanupConfirmed: true,
+      statusMessage: expect.stringContaining("use the Grok provider"),
+    });
+    expect(detection.executable).toBeUndefined();
+    expect(probes).toEqual([["--version"], ["--version"]]);
+  });
+
+  it("keeps a real Cursor CLI when Grok Build's agent host holds the other name", async () => {
+    const root = temporaryRoot();
+    const grokHost = join(root, "cursor-agent");
+    const cursor = join(root, "agent");
+    await expect(detectProvider("cursor", { cwd: root }, {
+      executableCandidates: async (command) => command === "cursor-agent" ? [grokHost] : [cursor],
+      probeProcess: async (executable, args) => ({
+        started: true,
+        timedOut: false,
+        exitCode: 0,
+        output: args[0] === "--version"
+          ? executable === grokHost ? "grok 2.0.15 (f5c6f2a85b5a, public 1.0.106) [unified]" : "2026.12.10-878bda3"
+          : args[0] === "status"
+            ? "Logged in"
+            : "Start the Cursor Agent as an ACP (Agent Client Protocol) server",
+        cleanupConfirmed: true,
+      }),
+    })).resolves.toMatchObject({
+      executable: cursor,
+      version: "2026.12.10-878bda3",
+      canRun: true,
     });
   });
 

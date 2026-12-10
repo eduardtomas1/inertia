@@ -145,6 +145,33 @@ describe("a Claude session resumed in a moved checkout", () => {
     expect(priors).toEqual([{ priorCleanup: "confirmed" }]);
   });
 
+  it("starts fresh without claiming a stored session when a current Claude Code reports resume_target_not_found", async () => {
+    // Claude Code 2.1.334 and later name the miss resume_target_not_found, after a search that already reaches beyond the
+    // cwd's project folder. The transcript in A's folder therefore does not explain the miss, and is not claimed.
+    const launches: Options[] = [];
+    const priors: ProviderFreshSessionPrior[] = [];
+    const current: NonNullable<ClaudeAgentSdkHarnessOptions["createQuery"]> = ({ options }) => {
+      launches.push(options!);
+      return fixtureClaudeQuery((async function* (): AsyncGenerator<SDKMessage> {
+        if (options?.resume !== undefined) {
+          // Claude Code 2.1.337 echoes the requested session id on this result.
+          yield { ...claudeSuccessResult(""), subtype: "error_during_execution", session_id: sessionId, is_error: true,
+            num_turns: 0, duration_ms: 0, duration_api_ms: 0, result: undefined, startup_failure_reason: "resume_target_not_found",
+            errors: [`No conversation found with session ID: ${sessionId}`] } as unknown as SDKMessage;
+          return;
+        }
+        yield claudeSystem("init");
+        yield claudeSuccessResult("Answered from a fresh session in B");
+      })());
+    };
+    await expect(start(current, [], priors).result).resolves.toMatchObject({ status: "completed",
+      text: "Answered from a fresh session in B" });
+    expect(launches).toHaveLength(2);
+    expect(launches[0]).toMatchObject({ cwd: moved, resume: sessionId });
+    expect(launches[1]!.resume).toBeUndefined();
+    expect(priors).toEqual([{ priorCleanup: "confirmed" }]);
+  });
+
   it("does not claim a stored session when Claude Code resolves a relative configuration folder itself", async () => {
     // Inertia would read HOME/.claude, which holds the transcript here, while Claude Code searched another home.
     const home = join(root, "home");

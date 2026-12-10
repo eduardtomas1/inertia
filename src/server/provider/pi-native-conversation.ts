@@ -107,7 +107,7 @@ export async function forkPiSessionIntoCheckout(input: {
     if (!await piSessionInCheckout(located.cwd, input.cwd)) throw new Error("Pi's copy names another checkout.");
     forked = created;
   } catch (error) { failure = error; }
-  try { await target.close(); } catch { throw new PiForkCleanupError(target.child); }
+  try { await target.shutdown(); } catch { throw new PiForkCleanupError(target.child); }
   if (!forked) {
     if (created) await removeUnannouncedPiSession(input.root, created.id, created.file);
     throw failure;
@@ -138,7 +138,7 @@ export function createPiNativeConversationOperations(active: ReadonlySet<string>
         catch (error) { cleanupConfirmed = false; throw error; }
       };
       const close = async (connection: ReturnType<typeof open>): Promise<void> => {
-        try { await connection.close(); } catch (error) { cleanupConfirmed = false; throw error; }
+        try { await connection.shutdown(); } catch (error) { cleanupConfirmed = false; throw error; }
       };
       const quiet = { ...config, args: [] };
       try {

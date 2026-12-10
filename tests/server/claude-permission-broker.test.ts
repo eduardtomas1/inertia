@@ -349,6 +349,9 @@ describe("Claude permission broker", () => {
     ["Task", { description: "explore", prompt: "go" }, {}],
     ["Agent", { description: "explore", prompt: "go" }, {}],
     ["mcp__github__create_issue", { title: "x" }, { mcpServer: { name: "github", source: "project" } }],
+    // Claude Code's built-in Artifacts server is denied by name; a watcher
+    // refuses its tools too if a CLI still offers them.
+    ["mcp__claude-artifacts__publish_files", { files: [] }, {}],
     ["SomethingNew", {}, {}],
   ])("declines the watcher tool %s with a reason and not as a write", async (toolName, input, extra) => {
     const { request, result } = await declinedThroughRuntime(toolName, input, extra);

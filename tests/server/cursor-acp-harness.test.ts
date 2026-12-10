@@ -1163,6 +1163,63 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     expect(messages.some(({ method }) => method === "authenticate")).toBe(false);
   });
 
+  // Grok Build 2.0's unified installer links cursor-agent to its agent host,
+  // which answers ACP initialize as Grok (shape from the real 2.0.15 binary).
+  it.each([
+    ["the grok.com auth method", {
+      authMethods: [{ id: "grok.com", name: "Cursor", description: "Sign in with Cursor" }],
+    }],
+    ["x.ai capability metadata", {
+      agentCapabilities: { loadSession: true, _meta: { "x.ai/fs_notify": true, "x.ai/session/turns/list": true } },
+    }],
+    ["x.ai response metadata", {
+      _meta: { agentVersion: "2.0.15", "x.ai/mcp/sdk": false, "x.ai/pluginDirs": false },
+    }],
+  ])("refuses a Grok agent host behind cursor-agent that advertises %s", async (_label, advertised) => {
+    const root = portableFixtureRoot("cursor ACP grok host");
+    roots.push(root);
+    const capturePath = join(root, "capture.json");
+    const command = portableNodeExecutable(root, "cursor-agent");
+    writeNodeSubcommand(root, "acp", `
+const fs = require("node:fs");
+const readline = require("node:readline");
+const messages = [];
+const send = (value) => process.stdout.write(JSON.stringify(value) + "\\n");
+readline.createInterface({ input: process.stdin }).on("line", (line) => {
+  const message = JSON.parse(line);
+  messages.push(message);
+  fs.writeFileSync(${JSON.stringify(capturePath)}, JSON.stringify(messages));
+  if (message.method === "initialize") return send({ jsonrpc: "2.0", id: message.id, result: {
+    protocolVersion: 1,
+    agentCapabilities: { loadSession: true },
+    authMethods: [],
+    ...${JSON.stringify(advertised)},
+  } });
+  if (message.method === "session/new") return send({ jsonrpc: "2.0", id: message.id, result: { sessionId: "grok-should-not-run", configOptions: [] } });
+  if (message.method === "session/prompt") return send({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
+});
+`);
+    const manager = ProviderManager.createForTests(
+      { commands: { cursor: command } },
+      new AgentHarnessRegistry([createCursorAcpHarness()]),
+    );
+
+    await expect(manager.run(nativeProviderRunInput({
+      providerId: "cursor",
+      conversationId: "cursor-grok-host",
+      cwd: root,
+      prompt: "Must not reach Grok",
+      interactionMode: "build",
+      access: "supervised",
+    }))).resolves.toMatchObject({
+      status: "failed",
+      error: expect.stringContaining("use the Grok provider"),
+      failure: { phase: "initialize", terminalEvent: "initialize" },
+    });
+    const messages = JSON.parse(readFileSync(capturePath, "utf8")) as Array<{ method?: string }>;
+    expect(messages.map(({ method }) => method)).toEqual(["initialize"]);
+  });
+
   it("fails closed on malformed ACP frames", async () => {
     const root = portableFixtureRoot("cursor ACP invalid");
     roots.push(root);

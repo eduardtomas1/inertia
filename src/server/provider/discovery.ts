@@ -45,7 +45,11 @@ import {
 } from "./claude-launch-target";
 import { windowsCodexExecutableCandidates } from "./windows-codex";
 import { MAX_PROBE_DEADLINE_MS, slowMachineProbeDeadline } from "./probe-deadline";
-import { cursorAgentCommandArgs } from "./cursor-command";
+import {
+  CURSOR_GROK_AGENT_HOST_MESSAGE,
+  cursorAgentCommandArgs,
+  cursorVersionIsGrokAgentHost,
+} from "./cursor-command";
 import {
   probeOpenCodePureIsolation,
   type OpenCodePureIsolationProbe,
@@ -100,8 +104,15 @@ function grokCandidateIsIdentified(
   return name === "grok" || /\bgrok\b/iu.test(`${versionOutput}\n${acpOutput}`);
 }
 
+/**
+ * Grok's own help lists the `agent` command that serves ACP (`agent stdio`).
+ * Requiring Grok's usage line and that command line is stricter than the
+ * earlier check, which accepted any help that merely mentioned "grok". Both
+ * `grok --help` and `grok agent --help` work signed out (exit 0); only a bare
+ * `grok agent` exits 1 with "Not signed in".
+ */
 function grokAgentModeReady(output: string): boolean {
-  return /(?:\bagent\b|\bstdio\b|\bacp\b|\bgrok\b)/iu.test(output);
+  return /^Usage:\s+grok\b/imu.test(output) && /^[ \t]+agent[ \t]{2,}\S/mu.test(output);
 }
 
 function providerShortName(name: string): string {
@@ -115,7 +126,9 @@ function antigravityCandidateIsIdentified(executable: string): boolean {
 
 const ANCHORED_VERSION_LINES: Partial<Record<ProviderId, RegExp>> = {
   claude: /^(v?\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?) \(Claude Code\)$/mu,
-  opencode: /^(?:opencode\s+)?(v?\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)(?:\s.*)?$/mu,
+  // OpenCode 2.x prints `opencode v2.5.1`; every 1.x/2.x branch compares the
+  // bare version, and the OpenCode 2 server reports `/api/info` without a v.
+  opencode: /^(?:opencode\s+)?v?(\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)(?:\s.*)?$/mu,
   antigravity: /^(?:(?:agy|antigravity)\s+)?(v?\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)(?:\s.*)?$/mu,
 };
 
@@ -634,11 +647,15 @@ async function detectProviderRecordingCleanup(
     const latencyMs = Math.round(now() - versionStartedAt);
     const followUpTimeoutMs = slowMachineProbeDeadline(timeoutMs, latencyMs);
     const version = versionFromOutput(providerId, probe);
+    const versionResponded = probe.started && !probe.timedOut && probe.exitCode === 0;
+    const grokAgentHost = providerId === "cursor"
+      && versionResponded
+      && cursorVersionIsGrokAgentHost(probe.output);
     const belowFloor = versionFloor !== null
       && providerVersionBelowFloor(version, versionFloor.minimumVersion);
     const antigravityVersionReady = providerId !== "antigravity"
       || (antigravityCandidateIsIdentified(executable) && antigravityVersionSupported(version));
-    const acpProbe = (
+    const acpProbe = !grokAgentHost && (
       providerId === "cursor"
       || providerId === "kimi"
       || providerId === "grok"
@@ -650,14 +667,14 @@ async function detectProviderRecordingCleanup(
           providerId === "cursor"
             ? cursorAgentCommandArgs(executable, ["acp", "--help"])
             : providerId === "grok"
-              ? ["agent", "--help"]
+              ? ["--help"]
               : ["acp", "--help"],
           probeEnvironment,
           cwd,
           followUpTimeoutMs,
         )
       : undefined;
-    const acpReady = !acpProbe || (
+    const acpReady = !grokAgentHost && (!acpProbe || (
       acpProbe.started
       && !acpProbe.timedOut
       && acpProbe.exitCode === 0
@@ -672,7 +689,7 @@ async function detectProviderRecordingCleanup(
               ? cursorCandidateIsIdentified(executable, probe.output, acpProbe.output)
               : kimiCandidateIsIdentified(executable, probe.output, acpProbe.output)
                 && !KIMI_LEGACY_CLI.test(`${probe.output}\n${acpProbe.output}`)))
-    );
+    ));
     const appServerProbe = providerId === "codex" && probe.started && !probe.timedOut && probe.exitCode === 0
       ? await runProbe(executable, ["app-server", "--help"], probeEnvironment, cwd, followUpTimeoutMs)
       : undefined;
@@ -693,13 +710,13 @@ async function detectProviderRecordingCleanup(
         ? /--hostname\b/u.test(serveProbe.output) && /--port\b/u.test(serveProbe.output)
         : /(?:^|\s)--pure(?:\s|,|$)/mu.test(serveProbe.output))
     );
-    const versionResponded = probe.started && !probe.timedOut && probe.exitCode === 0;
     return {
       executable,
       probe,
       version,
       latencyMs,
-      identified: versionResponded && Boolean(version) && (
+      grokAgentHost,
+      identified: versionResponded && Boolean(version) && !grokAgentHost && (
         providerId === "cursor"
           ? cursorCandidateIsIdentified(executable, probe.output, acpProbe?.output ?? "")
           : providerId === "kimi"
@@ -712,7 +729,7 @@ async function detectProviderRecordingCleanup(
                 ? openCodeVersionIsSupported(version)
                 : true
       ),
-      versionReady: (providerId === "antigravity"
+      versionReady: !grokAgentHost && (providerId === "antigravity"
         ? antigravityVersionReady
         : providerId === "pi"
           ? (version ?? "").startsWith("1.")
@@ -797,6 +814,24 @@ async function detectProviderRecordingCleanup(
               - cursorExecutablePreference(left.executable)
             : 0)
           || compareVersions(right.version, left.version))[0];
+    // Only Grok Build's agent host answered to Cursor's names: no Cursor CLI
+    // is installed, and the user most likely wants the Grok provider.
+    if (
+      providerId === "cursor"
+      && !cleanupUnconfirmed
+      && !identifiedInstall
+      && versionProbes.some(({ grokAgentHost }) => grokAgentHost)
+    ) {
+      return {
+        provider,
+        available: false,
+        installState: "not-installed",
+        authState: "unknown",
+        canRun: false,
+        cleanupConfirmed: true,
+        statusMessage: CURSOR_GROK_AGENT_HOST_MESSAGE,
+      };
+    }
     const antigravityInstall = providerId === "antigravity"
       ? identifiedInstall ?? versionProbes.find(({ executable, probe }) =>
           antigravityCandidateIsIdentified(executable)

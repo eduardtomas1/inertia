@@ -156,13 +156,13 @@ describe("antigravity-managed-install", () => {
       const dataDirectory = await createTempDataDir();
       const script = Buffer.from([
         "#!/bin/sh",
-        'if [ "$1" = "--version" ]; then echo "agy 1.5.18"; exit 0; fi',
+        'if [ "$1" = "--version" ]; then echo "agy 1.5.29"; exit 0; fi',
         'if [ "$1" = "acp" ] && [ "$2" = "--help" ]; then echo "Run the Agent Client Protocol (ACP) server"; exit 0; fi',
         "exit 1",
         "",
       ].join("\n"));
       const archive = buildTarGz([{ name: "antigravity", content: script }]);
-      const asset = linuxAsset("1.5.18", archive);
+      const asset = linuxAsset("1.5.29", archive);
 
       const installed = await installManagedAntigravityRelease({
         dataDirectory,
@@ -172,7 +172,7 @@ describe("antigravity-managed-install", () => {
         arch: "x64",
       });
 
-      expect(installed.version).toBe("1.5.18");
+      expect(installed.version).toBe("1.5.29");
       expect(installed.releaseId).toBe(asset.sha512.slice(0, 64));
       expect(installed.executablePath).toBe(
         join(
@@ -190,8 +190,8 @@ describe("antigravity-managed-install", () => {
 
   it("installs and resolves a Windows executable pack atomically", async () => {
     const dataDirectory = await createTempDataDir();
-    const binary = Buffer.from("MZ-fake-windows-agy-binary-1.5.18");
-    const asset = windowsAsset("1.5.18", binary);
+    const binary = Buffer.from("MZ-fake-windows-agy-binary-1.5.29");
+    const asset = windowsAsset("1.5.29", binary);
     const validateExecutable = vi.fn(async () => undefined);
 
     const installed = await installManagedAntigravityRelease({
@@ -204,7 +204,7 @@ describe("antigravity-managed-install", () => {
     });
 
     expect(validateExecutable).toHaveBeenCalledTimes(1);
-    expect(installed.version).toBe("1.5.18");
+    expect(installed.version).toBe("1.5.29");
     expect(installed.executablePath.endsWith(join("versions", asset.sha512.slice(0, 64), "agy.exe"))).toBe(true);
     await expect(
       resolveManagedAntigravityExecutable(dataDirectory, "win32", "x64"),
@@ -215,7 +215,7 @@ describe("antigravity-managed-install", () => {
     const dataDirectory = await createTempDataDir();
     const archive = buildTarGz([{ name: "antigravity", content: Buffer.from("#!/bin/sh\n") }]);
     const asset: AntigravityCliReleaseAsset = {
-      ...linuxAsset("1.5.18", archive),
+      ...linuxAsset("1.5.29", archive),
       sha512: "f".repeat(128),
     };
 
@@ -246,7 +246,7 @@ describe("antigravity-managed-install", () => {
       ];
 
       for (const archive of maliciousArchives) {
-        const asset = linuxAsset("1.5.18", archive);
+        const asset = linuxAsset("1.5.29", archive);
         await expect(installManagedAntigravityRelease({
           dataDirectory,
           asset,
@@ -267,9 +267,9 @@ describe("antigravity-managed-install", () => {
     "rejects symlink escapes, size mismatches, missing execute bits, and corrupted records on resolve",
     async () => {
       const dataDirectory = await createTempDataDir();
-      const script = Buffer.from("#!/bin/sh\necho 1.5.18\n");
+      const script = Buffer.from("#!/bin/sh\necho 1.5.29\n");
       const archive = buildTarGz([{ name: "antigravity", content: script }]);
-      const asset = linuxAsset("1.5.18", archive);
+      const asset = linuxAsset("1.5.29", archive);
 
       const installed = await installManagedAntigravityRelease({
         dataDirectory,
@@ -376,7 +376,7 @@ describe("antigravity-managed-install", () => {
     async () => {
       const dataDirectory = await createTempDataDir();
       const archive = buildTarGz([{ name: "antigravity", content: Buffer.from("#!/bin/sh\n") }]);
-      const asset = linuxAsset("1.5.18", archive);
+      const asset = linuxAsset("1.5.29", archive);
       let cancelled = false;
       const stalledStream = new ReadableStream<Uint8Array>({
         start(controller) {
@@ -408,8 +408,8 @@ describe("antigravity-managed-install", () => {
     "rejects symlinked ancestor directories (tools and tools/antigravity) for both install and discovery",
     async () => {
       const outside = await createTempDataDir();
-      const archive = buildTarGz([{ name: "antigravity", content: Buffer.from("#!/bin/sh\necho 1.5.18\n") }]);
-      const asset = linuxAsset("1.5.18", archive);
+      const archive = buildTarGz([{ name: "antigravity", content: Buffer.from("#!/bin/sh\necho 1.5.29\n") }]);
+      const asset = linuxAsset("1.5.29", archive);
       await installManagedAntigravityRelease({
         dataDirectory: outside,
         asset,
@@ -471,8 +471,8 @@ describe("antigravity-managed-install", () => {
         return { archive, asset: posixHostAsset(version, archive) };
       };
 
-      const v1 = makeRelease("1.5.17");
-      const v2 = makeRelease("1.5.18");
+      const v1 = makeRelease("1.5.28");
+      const v2 = makeRelease("1.5.29");
       const installedV1 = await installManagedAntigravityRelease({
         dataDirectory,
         asset: v1.asset,
@@ -544,7 +544,7 @@ describe("antigravity-managed-install", () => {
         expect(advisory).toMatchObject({
           installMethod: "provider-managed",
           updateAvailability: "available",
-          latestVersion: "1.5.18",
+          latestVersion: "1.5.29",
           versionStatus: "update-available",
         });
 
@@ -561,8 +561,8 @@ describe("antigravity-managed-install", () => {
 
         expect(terminal).toMatchObject({
           status: "succeeded",
-          beforeVersion: "1.5.17",
-          afterVersion: "1.5.18",
+          beforeVersion: "1.5.28",
+          afterVersion: "1.5.29",
         });
         expect(controller.hasBlockingAuthority("antigravity")).toBe(false);
         const active = await resolveManagedAntigravityExecutable(
@@ -570,7 +570,7 @@ describe("antigravity-managed-install", () => {
           process.platform,
           process.arch,
         );
-        expect(active?.version).toBe("1.5.18");
+        expect(active?.version).toBe("1.5.29");
 
         const cancelled = new AbortController();
         cancelled.abort();
@@ -600,14 +600,14 @@ describe("antigravity-managed-install", () => {
           message: expect.stringContaining("does not match the active managed runtime"),
         });
 
-        // S8: Controller preserves queued target (1.5.19) when refreshed manifest rolls back to 1.5.18
+        // S8: Controller preserves queued target (1.5.30) when refreshed manifest rolls back to 1.5.29
         const rollbackOps: ProviderMaintenanceOperation[] = [];
         let manifestCalls = 0;
         const rollbackControllerFetch = vi.fn(async () => {
           manifestCalls += 1;
-          const version = manifestCalls === 1 ? "1.5.19" : v2.asset.version;
+          const version = manifestCalls === 1 ? "1.5.30" : v2.asset.version;
           const url = manifestCalls === 1
-            ? posixHostAssetUrl("1.5.19")
+            ? posixHostAssetUrl("1.5.30")
             : v2.asset.url;
           return new Response(
             JSON.stringify({ version, url, sha512: v2.asset.sha512 }),
@@ -625,7 +625,7 @@ describe("antigravity-managed-install", () => {
           target: () => ({
             providerId: "antigravity",
             executable: active!.executablePath,
-            installedVersion: "1.5.17",
+            installedVersion: "1.5.28",
             installed: true,
           }),
           installationIdentity: (target) => providerInstallationIdentity({
@@ -640,7 +640,7 @@ describe("antigravity-managed-install", () => {
           refreshTarget: async () => ({
             providerId: "antigravity",
             executable: active!.executablePath,
-            installedVersion: "1.5.17",
+            installedVersion: "1.5.28",
             installed: true,
           }),
           onOperation: (operation) => rollbackOps.push(operation),
@@ -659,7 +659,7 @@ describe("antigravity-managed-install", () => {
         }
         expect(rollbackTerminal).toMatchObject({
           status: "failed",
-          message: expect.stringContaining("older than approved release 1.5.19"),
+          message: expect.stringContaining("older than approved release 1.5.30"),
         });
         expect(rollbackController.hasBlockingAuthority("antigravity")).toBe(false);
         vi.stubGlobal("fetch", stubFetch);
@@ -672,8 +672,8 @@ describe("antigravity-managed-install", () => {
         await expect(runManagedAntigravityUpdate({
           dataDirectory,
           expectedExecutable: active!.executablePath,
-          beforeVersion: "1.5.18",
-          minimumVersion: "1.5.18",
+          beforeVersion: "1.5.29",
+          minimumVersion: "1.5.29",
           signal: new AbortController().signal,
           fetch: rollbackFetch as unknown as typeof fetch,
         })).resolves.toMatchObject({
@@ -682,7 +682,7 @@ describe("antigravity-managed-install", () => {
           message: expect.stringContaining("Refused to downgrade"),
         });
 
-        // S8: Active runtime version (1.5.18) enforces anti-downgrade even when beforeVersion is omitted or stale
+        // S8: Active runtime version (1.5.29) enforces anti-downgrade even when beforeVersion is omitted or stale
         await expect(runManagedAntigravityUpdate({
           dataDirectory,
           expectedExecutable: active!.executablePath,
@@ -691,21 +691,21 @@ describe("antigravity-managed-install", () => {
         })).resolves.toMatchObject({
           status: "failed",
           cleanupConfirmed: true,
-          message: expect.stringContaining("Refused to downgrade Antigravity from 1.5.18 to 1.5.17"),
+          message: expect.stringContaining("Refused to downgrade Antigravity from 1.5.29 to 1.5.28"),
         });
         await expect(runManagedAntigravityUpdate({
           dataDirectory,
           expectedExecutable: active!.executablePath,
-          beforeVersion: "1.5.17",
+          beforeVersion: "1.5.28",
           signal: new AbortController().signal,
           fetch: rollbackFetch as unknown as typeof fetch,
         })).resolves.toMatchObject({
           status: "failed",
           cleanupConfirmed: true,
-          message: expect.stringContaining("Refused to downgrade Antigravity from 1.5.18 to 1.5.17"),
+          message: expect.stringContaining("Refused to downgrade Antigravity from 1.5.29 to 1.5.28"),
         });
 
-        const belowFloor = makeRelease("1.5.16");
+        const belowFloor = makeRelease("1.5.27");
         await expect(installManagedAntigravityRelease({
           dataDirectory,
           asset: belowFloor.asset,
@@ -718,7 +718,7 @@ describe("antigravity-managed-install", () => {
         // S7: Propagate unconfirmed process-tree termination as cleanupConfirmed: false
         const stallingScript = Buffer.from("#!/bin/sh\nsleep 30\n");
         const stallingArchive = buildTarGz([{ name: "antigravity", content: stallingScript }]);
-        const stallingAsset = posixHostAsset("1.5.19", stallingArchive);
+        const stallingAsset = posixHostAsset("1.5.30", stallingArchive);
         const abortForCleanup = new AbortController();
         const unconfirmedFetch = vi.fn(async (input: RequestInfo | URL) => {
           const url = String(input);
@@ -734,8 +734,8 @@ describe("antigravity-managed-install", () => {
         const unconfirmedResult = await runManagedAntigravityUpdate({
           dataDirectory,
           expectedExecutable: active!.executablePath,
-          beforeVersion: "1.5.18",
-          minimumVersion: "1.5.19",
+          beforeVersion: "1.5.29",
+          minimumVersion: "1.5.30",
           signal: abortForCleanup.signal,
           fetch: unconfirmedFetch as unknown as typeof fetch,
           terminateProcessTree: async (child) => {

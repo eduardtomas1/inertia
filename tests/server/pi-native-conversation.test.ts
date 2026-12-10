@@ -31,6 +31,8 @@ const persist=()=>fs.writeFileSync(file,[header,...entries].map(JSON.stringify).
 const clone=()=>{header={...header,id:${secretIdentity === "session" ? JSON.stringify("fixture-pi-native-secret") : "randomUUID()"},cwd:process.cwd()};file=path.join(root,"2026_"+header.id+".jsonl");persist();};
 if(forking) { ${changeDuringClone ? 'entries.push({type:"message",id:"external",parentId:entries.at(-1).id,message:{role:"assistant"}});' : ""} clone(); }
 const emit=(value)=>process.stdout.write(JSON.stringify(value)+"\\n");
+process.stdin.once("end",()=>fs.appendFileSync(path.join(process.env.PI_CODING_AGENT_DIR,"lifecycle.log"),"stdin-eof\\n"));
+process.on("SIGTERM",()=>{fs.appendFileSync(path.join(process.env.PI_CODING_AGENT_DIR,"lifecycle.log"),"sigterm\\n");process.exit(0);});
 require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
  const r=JSON.parse(line);let data;
  if(r.type==="get_state")data={sessionId:header.id,sessionFile:file,isStreaming:false,isCompacting:false,pendingMessageCount:0};
@@ -43,7 +45,8 @@ require("node:readline").createInterface({input:process.stdin}).on("line",line=>
     source:{identity:{projectId:"project",conversationId:"source-chat",workspaceId:"workspace",repositoryId:"repository",providerInstanceId:"pi-instance"},nativeConversationId:sourceId,expectedHeadId:"a2"},
     boundary:{kind:"turn",nativeTurnId:retainedId}};
   const launch = {cwd,executable,environment:{...process.env,PI_CODING_AGENT_DIR:home,...(secretIdentity ? { TEST_API_KEY: "fixture-pi-native-secret" } : {})}};
-  return {cwd,sourceFile,sourceId,sessions,request,launch};
+  const lifecycle = () => { try { return readFileSync(join(home,"lifecycle.log"),"utf8").trim().split("\n"); } catch { return []; } };
+  return {cwd,sourceFile,sourceId,sessions,request,launch,lifecycle};
 }
 
 describe("Pi native history",()=>{
@@ -56,6 +59,11 @@ describe("Pi native history",()=>{
     expect(readFileSync(f.sourceFile,"utf8")).toBe(before);
     const target=await findPiSessionFile(f.sessions,result.backing.nativeConversationId,f.cwd);
     expect(readFileSync(target,"utf8")).not.toContain('"u2"');
+    // Every Pi the operation opened was asked to exit gracefully (SIGTERM, which Pi treats as orderly) before any kill.
+    if(process.platform!=="win32"){
+      expect(f.lifecycle().length).toBeGreaterThan(0);
+      expect(f.lifecycle().every((entry)=>entry==="sigterm")).toBe(true);
+    }
   });
   it("uses a new backing for rollback and an explicit recipe for empty history",async()=>{
     const f=fixture();const {targetConversationId:_target,...base}=f.request as Extract<NativeConversationRequest,{kind:"fork"}>;

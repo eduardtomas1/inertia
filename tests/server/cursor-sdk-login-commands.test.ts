@@ -24,7 +24,7 @@ function runtime() {
   });
   const dependencies = {
     enabled: true, signal: lifetime.signal, login,
-    status: vi.fn(async (_signal: AbortSignal) => ({ available: true, hasCredential: false, sdkVersion: "1.5.2" as const })),
+    status: vi.fn(async (_signal: AbortSignal) => ({ available: true, hasCredential: false, sdkVersion: "1.5.4" as const })),
     models: vi.fn(async (_signal: AbortSignal) => [{ id: "fixture-model", displayName: "Fixture model" }]),
     track: <T>(operation: () => Promise<T>) => operation(),
     send: (socket: WebSocket, event: ServerEvent) => { events.push({ socket, event }); },
@@ -100,13 +100,13 @@ describe("Cursor SDK login command ownership", () => {
     const secondCheck = run.handle(second, secondRequest);
     await flush();
     await expect(run.handle(first, start())).rejects.toThrow("availability check");
-    finish({ available: true, hasCredential: true, sdkVersion: "1.5.2", apiKey: "fixture-private-value",
+    finish({ available: true, hasCredential: true, sdkVersion: "1.5.4", apiKey: "fixture-private-value",
       message: "fixture-private-error" } as Awaited<ReturnType<typeof run.dependencies.status>>);
     await Promise.all([firstCheck, secondCheck]);
     expect(run.dependencies.status).toHaveBeenCalledTimes(1);
     expect(run.events.map(({ event }) => event)).toEqual([firstRequest, secondRequest].map(({ requestId }) => ({
       type: "request.result", requestId,
-      result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: "1.5.2" },
+      result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: "1.5.4" },
     })));
     expect(run.events.map(({ socket }) => socket)).toEqual([first, second]);
   });
@@ -134,7 +134,7 @@ describe("Cursor SDK login command ownership", () => {
     const models = { type: "provider.cursor-sdk.models" as const, requestId: randomUUID() };
     await expect(run.handle(socket, models)).rejects.toThrow("availability check");
     expect(run.dependencies.models).not.toHaveBeenCalled();
-    finish({ available: true, hasCredential: true, sdkVersion: "1.5.2" });
+    finish({ available: true, hasCredential: true, sdkVersion: "1.5.4" });
     await status;
     run.dependencies.models.mockResolvedValue([{ id: "catalogue-id", displayName: "Catalogue model",
       apiKey: "fixture-private-value" } as { id: string; displayName: string }]);

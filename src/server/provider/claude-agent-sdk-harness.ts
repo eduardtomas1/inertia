@@ -25,12 +25,12 @@ import {
   claudeResultFailure,
   claudeResultReason,
   claudeRunEnvironment,
+  claudeAcceptsThinkingDisplay,
   claudeRuntimeFailure,
-  claudeSupportsThinkingDisplay,
   safeError,
   stringValue,
 } from "./claude-agent-sdk-errors";
-export { claudeRunEnvironment, claudeSupportsThinkingDisplay };
+export { claudeRunEnvironment };
 import {
   createClaudeOwnedQueryProcess,
   type ClaudeOwnedQueryDependencies,
@@ -481,9 +481,8 @@ function startClaudeRun(
             // it omitted, Inertia had nothing to show until the final answer.
             // Summaries stream through the reasoning channel. Only the display
             // flag is set, so each model keeps its own thinking mode, and only
-            // on Claude Code versions verified to accept it.
-            ...(usesNativeAnthropic
-              && claudeSupportsThinkingDisplay(options.installationVersion)
+            // for a Claude Code version known to accept it.
+            ...(usesNativeAnthropic && claudeAcceptsThinkingDisplay(options.installationVersion)
               ? { extraArgs: { "thinking-display": "summarized" } }
               : {}),
             // Inertia owns the approval boundary. Loading filesystem settings

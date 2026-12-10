@@ -434,7 +434,7 @@ it.each([
   '{"access_token":"SYNTHETIC_ACCESS_VALUE","refresh_token":"SYNTHETIC_REFRESH_VALUE"}',
   '{"clientSecret":"SYNTHETIC_CLIENT_VALUE","secret_access_key":"SYNTHETIC_KEY_VALUE"}',
   "'token': 'SYNTHETIC_TOKEN_VALUE'",
-  '{"API_KEY":"SYNTHETIC_ESCAPED_\\\"SECRET_VALUE"}',
+  '{"API_KEY":"SYNTHETIC_ESCAPED_\\"SECRET_VALUE"}',
 ])("removes quoted secrets from prepare, edit and publication: %s", async (privateText) => {
   const { dispatch, store, publisher } = setup();
   const description = `The chat stopped. Configuration follows:\n${privateText}`;

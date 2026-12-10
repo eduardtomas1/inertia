@@ -36,17 +36,25 @@ const STARTUP_FAILURE_MESSAGES: Record<SDKStartupFailureReason, string> = {
   managed_settings_not_delivered: "Claude Code couldn't read the managed settings Inertia sends when it starts. If Claude Code runs through a wrapper script, make sure it passes Inertia's arguments and input through unchanged.",
   initialize_fields_not_delivered: "Claude Code couldn't read the settings Inertia sends when it starts. If Claude Code runs through a wrapper script, make sure it passes Inertia's arguments and input through unchanged.",
   sideload_flags_disabled: "Your organization's Claude Code settings don't allow the tools, agents and plugins Inertia adds to a chat. Ask your administrator to allow them.",
+  resume_target_not_found: "Claude Code couldn't find this chat's saved session to resume. Send your message again to continue in a new Claude session.",
+  consumer_terms_review_in_terminal: "Anthropic has updated its Consumer Terms and Privacy Policy. Run claude in a terminal to review them, then try again.",
+  consumer_terms_accept_on_web: "Anthropic has updated its Consumer Terms and Privacy Policy. Accept them on claude.ai at the link in the details, then try again.",
+  org_signin_ended: "Your Claude Code sign-in to your organization has ended. Sign in again, for example with claude auth login in a terminal, then try again.",
 };
 
 export function claudeSessionUnavailable(message: SDKMessage): boolean {
   if (message.type !== "result" || message.subtype === "success") return false;
-  return message.startup_failure_reason === "worktree_resume_refused" || claudeSessionNotFound(message);
+  return message.startup_failure_reason === "worktree_resume_refused"
+    || (message.startup_failure_reason === "resume_target_not_found" && message.num_turns === 0)
+    || claudeSessionNotFound(message);
 }
 
 /**
- * Claude Code did not find the session to resume ("No conversation found with session ID"), as opposed to a
- * deliberate refusal such as `worktree_resume_refused`. Only this answer can come from a Claude Code that
- * looks for transcripts in the cwd's project folder alone.
+ * An older Claude Code did not find the session to resume ("No conversation found with session ID", with no
+ * startup failure reason), as opposed to a deliberate refusal such as `worktree_resume_refused`. Only this
+ * answer can come from a Claude Code that looks for transcripts in the cwd's project folder alone. A current
+ * Claude Code reports the same miss as `resume_target_not_found` after its own search beyond the cwd's folder,
+ * so a transcript Inertia finds elsewhere does not explain it; `claudeSessionUnavailable` covers that reason.
  */
 export function claudeSessionNotFound(message: SDKMessage): boolean {
   if (message.type !== "result" || message.subtype === "success" || message.startup_failure_reason !== undefined) return false;

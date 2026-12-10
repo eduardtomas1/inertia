@@ -33,7 +33,7 @@ const readline = require("node:readline");
 const args = process.argv.slice(2);
 const record = (event) => fs.appendFileSync(${JSON.stringify(wirePath)}, JSON.stringify({ pid: process.pid, executable: process.argv[1], args, ...event }) + "\\n");
 record({ kind: "launch" });
-if (args[0] === "--version") { console.log("1.5.18"); process.exit(0); }
+if (args[0] === "--version") { console.log("1.5.28"); process.exit(0); }
 if (args[0] === "acp" && args[1] === "--help") {
   console.log("Usage: agy acp [options]\\n\\nStart the Agent Client Protocol (ACP) stdio server");
   process.exit(0);
@@ -99,7 +99,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       id: message.id,
       result: {
         protocolVersion: 1,
-        agentInfo: { name: "Antigravity ACP Server", version: "1.5.18" },
+        agentInfo: { name: "Antigravity ACP Server", version: "1.5.28" },
         agentCapabilities: {
           loadSession: true,
           promptCapabilities: { image: true, audio: false, embeddedContext: true },

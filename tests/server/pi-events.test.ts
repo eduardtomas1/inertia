@@ -4,13 +4,73 @@ import { createAgentHarnessEmitter, type AgentHarnessEvent } from "../../src/ser
 import { PiEvents, segmentClosingEmitter } from "../../src/server/provider/pi-events";
 
 /** Wired like the harness: every segment-closing emission (here `emit`, as the extension UI uses it) tells Pi first. */
-function fixture() {
+function fixture(options: ConstructorParameters<typeof PiEvents>[2] = {}) {
   const output: AgentHarnessEvent[] = [];
   const emit = segmentClosingEmitter(createAgentHarnessEmitter("pi", "chat", { onEvent: (event) => output.push(event) }, "run",
     "turn", "/workspace"), () => events.closeSegment());
-  const events = new PiEvents(emit, { TEST_API_KEY: "fixture-secret-value" });
+  const events = new PiEvents(emit, { TEST_API_KEY: "fixture-secret-value" }, options);
   return { output, events, emit };
 }
+
+describe("Pi compaction lifecycle", () => {
+  // Pi 1.0.2 through 1.9.0 emit compaction_start {reason} and compaction_end {reason, result, aborted, willRetry, errorMessage?}.
+  const activities = (f: ReturnType<typeof fixture>) => f.output.flatMap((event) => event.type === "activity"
+    ? [{ activityId: event.activityId, phase: event.phase, title: event.label, detail: event.detail }] : []);
+
+  it("shows each automatic compaction as one activity from start to completion", () => {
+    const f = fixture();
+    for (const reason of ["threshold", "overflow"]) {
+      f.events.receive({ type: "compaction_start", reason });
+      f.events.receive({ type: "compaction_end", reason, result: { summary: "s", tokensBefore: 10 }, aborted: false, willRetry: reason === "overflow" });
+    }
+    const shown = activities(f);
+    expect(shown.map(({ phase, title }) => [phase, title])).toEqual([
+      ["started", "Compacting Pi context"], ["completed", "Pi context compaction"],
+      ["started", "Compacting Pi context"], ["completed", "Pi context compaction"],
+    ]);
+    expect(shown[0]!.activityId).toBe(shown[1]!.activityId);
+    expect(shown[2]!.activityId).toBe(shown[3]!.activityId);
+    expect(shown[0]!.activityId).not.toBe(shown[2]!.activityId);
+    expect(shown[0]!.activityId).toMatch(/^pi-compaction:/u);
+    expect(f.events.failed).toBe(false);
+  });
+
+  it("marks an aborted or failed compaction failed, with Pi's error redacted", () => {
+    const f = fixture();
+    f.events.receive({ type: "compaction_start", reason: "threshold" });
+    f.events.receive({ type: "compaction_end", reason: "threshold", aborted: true, willRetry: false });
+    f.events.receive({ type: "compaction_start", reason: "threshold" });
+    f.events.receive({ type: "compaction_end", reason: "threshold", aborted: false, willRetry: false,
+      errorMessage: "Auto-compaction failed: fixture-secret-value rejected" });
+    const ended = activities(f).filter(({ phase }) => phase !== "started");
+    expect(ended).toEqual([
+      expect.objectContaining({ phase: "failed", detail: "Pi stopped compacting the context." }),
+      expect.objectContaining({ phase: "failed", detail: "Auto-compaction failed: [redacted] rejected" }),
+    ]);
+    expect(JSON.stringify(f.output)).not.toContain("fixture-secret-value");
+  });
+
+  it("reports a failed overflow recovery that never announced a start", () => {
+    const f = fixture();
+    f.events.receive({ type: "compaction_end", reason: "overflow", aborted: false, willRetry: false,
+      errorMessage: "Context overflow recovery failed after one compact-and-retry attempt." });
+    expect(activities(f)).toEqual([expect.objectContaining({ phase: "failed", title: "Pi context compaction",
+      detail: "Context overflow recovery failed after one compact-and-retry attempt." })]);
+  });
+
+  it("leaves a compaction Inertia requested to its receipt, but still shows automatic ones", () => {
+    const f = fixture({ manualCompactionReceipted: true });
+    f.events.receive({ type: "compaction_start", reason: "manual" });
+    f.events.receive({ type: "compaction_end", reason: "manual", result: { summary: "s" }, aborted: false, willRetry: false });
+    expect(activities(f)).toEqual([]);
+    f.events.receive({ type: "compaction_start", reason: "threshold" });
+    expect(activities(f)).toHaveLength(1);
+
+    const turn = fixture();
+    turn.events.receive({ type: "compaction_start", reason: "manual" });
+    expect(activities(turn)).toHaveLength(1);
+  });
+});
 
 describe("Pi bounded event projection", () => {
   it("correlates exact private tool IDs even when their redacted forms collide", () => {

@@ -19,7 +19,7 @@ export interface CursorSdkConfiguration {
 export interface CursorSdkStatus {
   available: boolean;
   hasCredential: boolean;
-  sdkVersion: "1.5.2";
+  sdkVersion: "1.5.4";
   message?: string;
 }
 
@@ -32,7 +32,7 @@ export async function cursorSdkStateRoot(configuration: CursorSdkConfiguration):
 }
 
 export async function cursorSdkStatus(configuration: CursorSdkConfiguration | undefined, environment: NodeJS.ProcessEnv, signal: AbortSignal): Promise<CursorSdkStatus> {
-  if (!configuration?.credentials) return { available: false, hasCredential: false, sdkVersion: "1.5.2", message: "Cursor SDK vault is unavailable." };
+  if (!configuration?.credentials) return { available: false, hasCredential: false, sdkVersion: "1.5.4", message: "Cursor SDK vault is unavailable." };
   const status = await configuration.credentials.status(CURSOR_SDK_SECRET_REFERENCE, signal);
   try {
     const cwd = await cursorSdkStateRoot(configuration);
@@ -41,14 +41,14 @@ export async function cursorSdkStatus(configuration: CursorSdkConfiguration | un
       const inspected = await worker.channel.request("inspect", null, 30_000) as {
         sdkVersion?: unknown; nativeStore?: unknown; storeKind?: unknown;
       } | null;
-      if (inspected?.sdkVersion !== "1.5.2" || inspected.nativeStore !== true || inspected.storeKind !== "inertia-journal-v1") {
+      if (inspected?.sdkVersion !== "1.5.4" || inspected.nativeStore !== true || inspected.storeKind !== "inertia-journal-v1") {
         throw new Error("Cursor SDK package verification failed.");
       }
     } finally { await worker.close(); }
-    return { available: true, hasCredential: status.hasSecret, sdkVersion: "1.5.2" };
+    return { available: true, hasCredential: status.hasSecret, sdkVersion: "1.5.4" };
   } catch (error) {
     if (isProcessTreeTerminationUnconfirmed(error)) throw error;
-    return { available: false, hasCredential: status.hasSecret, sdkVersion: "1.5.2", message: "Cursor SDK requires Linux, the owned worker and external Node 22.13+." };
+    return { available: false, hasCredential: status.hasSecret, sdkVersion: "1.5.4", message: "Cursor SDK requires Linux, the owned worker and external Node 22.13+." };
   }
 }
 

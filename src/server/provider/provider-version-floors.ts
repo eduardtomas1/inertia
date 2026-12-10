@@ -22,9 +22,14 @@ export const PROVIDER_VERSION_FLOORS = {
   },
   antigravity: {
     product: "Antigravity",
-    minimumVersion: "1.5.17",
-    reason: "older versions lack required ACP fixes and security updates",
-    remedy: "Run 'agy update' and refresh.",
+    // 1.5.26 stopped `agy acp` saving client MCP environment, headers and tokens (Inertia's host-tool bearer
+    // header among them) into saved conversations and forks; 1.5.28 stopped ACP workers auto-resuming
+    // unrelated interrupted conversations, which raced session/resume.
+    minimumVersion: "1.5.28",
+    reason: "older versions save Inertia's tool connection credentials into saved conversations and can resume an unrelated interrupted conversation",
+    // This text does not know whether Inertia installed the copy. `agy update` in a shell runs whichever
+    // copy is on PATH, not necessarily the one Inertia manages; Settings updates either kind.
+    remedy: "Update Antigravity from Settings → Agents, or run 'agy update', then refresh.",
   },
 } as const satisfies Partial<Record<ProviderId, ProviderVersionFloor>>;
 

@@ -82,7 +82,7 @@ describe("Antigravity catalog", () => {
     const executable = writeNodeFlagExecutable(root, "agy", `
 const fs = require("node:fs");
 const args = process.argv.slice(2);
-if (args[0] === "--version") { console.log("1.5.18"); process.exit(0); }
+if (args[0] === "--version") { console.log("1.5.28"); process.exit(0); }
 if (args[0] === "acp" && args[1] === "--help") { console.log("Antigravity Agent Client Protocol (ACP)"); process.exit(0); }
 fs.writeFileSync(${JSON.stringify(capture)}, JSON.stringify({ args, home: process.env.HOME, injected: process.env.NODE_OPTIONS, unrelatedSecret: process.env.OPENAI_API_KEY, noColor: process.env.NO_COLOR }));
 process.stdin.resume();

@@ -59,7 +59,7 @@ export async function openCursorSdkWorker(options: {
   try {
     if (runtimeOwnedProcessStopConfirmation(child) === null) throw new Error("Cursor SDK worker has no ownership enrollment.");
     const hello = await channel.request("hello", null, 10_000) as { version?: unknown; node?: unknown } | null;
-    if (!hello || hello.version !== "1.5.2" || typeof hello.node !== "string" || !/^22\.(?:1[3-9]|[2-9]\d)\./u.test(hello.node)) throw new Error("Cursor SDK worker runtime verification failed.");
+    if (!hello || hello.version !== "1.5.4" || typeof hello.node !== "string" || !/^22\.(?:1[3-9]|[2-9]\d)\./u.test(hello.node)) throw new Error("Cursor SDK worker runtime verification failed.");
     options.signal.throwIfAborted();
     return { child, channel, close: async () => {
       options.signal.removeEventListener("abort", stop);

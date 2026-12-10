@@ -50,6 +50,7 @@ import {
   type ProviderSteerInput,
 } from "./provider/contracts";
 import { detectProvider } from "./provider/discovery";
+import { openCodePureIsolationProbeWithDataDirectory } from "./provider/opencode-pure-isolation";
 import { resolveModelRoute } from "./provider/model-route-resolution";
 import type {
   ProviderInstallationReadContext,
@@ -620,7 +621,7 @@ export class ProviderManager {
     );
     let detection: ProviderDetection;
     try {
-      detection = await this.detectProviderImplementation(providerId, {
+      detection = await this.runDiscovery(providerId, {
         ...detectionOptions,
         ...(this.dataDirectory && detectionOptions.dataDirectory === undefined
           ? { dataDirectory: this.dataDirectory }
@@ -688,6 +689,20 @@ export class ProviderManager {
     return detection;
   }
 
+  private async runDiscovery(
+    providerId: ProviderId,
+    options: Parameters<typeof detectProvider>[1] & {},
+  ): Promise<ProviderDetection> {
+    // OpenCode's isolation proof keeps its npm cache in Inertia's data
+    // directory so a cold plugin install is paid once, not on every launch.
+    const dataDirectory = options.dataDirectory ?? this.dataDirectory;
+    return providerId === "opencode" && dataDirectory
+      ? await this.detectProviderImplementation(providerId, options, {
+          probeOpenCodePureIsolation: openCodePureIsolationProbeWithDataDirectory(dataDirectory),
+        })
+      : await this.detectProviderImplementation(providerId, options);
+  }
+
   validateCommand(
     providerId: ProviderId,
     command: string,
@@ -723,7 +738,7 @@ export class ProviderManager {
     );
     let detection: ProviderDetection;
     try {
-      detection = await this.detectProviderImplementation(providerId, {
+      detection = await this.runDiscovery(providerId, {
         ...detectionOptions,
         command,
         signal: this.lifetimeSignal,

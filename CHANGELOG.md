@@ -2,6 +2,48 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.92 — 2026-12-10
+
+Provider updates for the latest Claude Code, Codex, OpenCode, Grok,
+Antigravity and Pi releases, and the December dependency updates.
+
+### Providers
+
+- With Claude Code 2.1.334 and later, a chat whose saved Claude session can no
+  longer be found failed instead of continuing. It again continues in a new
+  Claude session.
+- Claude Code's new startup refusals have their own messages: your
+  organization sign-in ended (sign in again), or updated terms are waiting
+  (review them in a terminal or accept them on claude.ai).
+- Claude runs that Inertia isolates keep Claude Code's built-in Artifacts
+  server switched off, which Claude Code 2.1.337 no longer did on its own.
+- Codex 0.175 is supported, and forked or resumed Codex chats keep approvals
+  with you instead of Codex's new automatic reviewer.
+- OpenCode 2 is detected correctly again; its `v`-prefixed version made
+  Inertia report plugin-free mode as unavailable.
+- OpenCode's first plugin-free check could time out while OpenCode downloaded
+  its plugin package. That step now gets up to two minutes, and the download
+  is cached in Inertia's data folder, so later checks are fast.
+- Grok Build 2.0's installer can take over the `cursor-agent` and `agent`
+  commands. Inertia no longer runs Grok in their place as if it were Cursor:
+  Cursor reads as not installed with a pointer to the Grok provider. Grok is
+  also found while you are signed out.
+- Antigravity needs 1.5.28 or newer. Older versions saved Inertia's tool
+  connection credentials into saved conversations and could resume an
+  unrelated conversation. Update it from Settings → Agents, or run
+  `agy update`, then refresh.
+- Pi shows its compaction again, ends its processes gracefully instead of
+  killing them (which could invalidate a sign-in that was refreshing), and
+  says so when Pi itself stopped a run.
+
+### Dependencies
+
+- Updated the Claude Agent SDK (0.3.336), Agent Client Protocol SDK (2.12.1),
+  Cursor SDK (1.5.4), Anthropic SDK, Lucide icons, TanStack Virtual, oxlint,
+  Babel parser, user-event and `actions/setup-node`. Three tar advisories in
+  the development-only packaging chain are recorded as reviewed exceptions
+  until a fixed tar can be used.
+
 ## 0.0.91 — 2026-12-04
 
 A new look built on T3 Code's layout with Synara's motion, subagents that stay

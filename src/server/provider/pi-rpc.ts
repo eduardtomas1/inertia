@@ -11,6 +11,8 @@ const MAX_FRAME_BYTES = 32 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 128 * 1024 * 1024;
 const MAX_INPUT_BYTES = 96 * 1024 * 1024;
 const MAX_PENDING = 64;
+// Pi saves state on an orderly exit, including an OAuth token it refreshed at
+// startup; a kill before that save leaves a spent refresh token (invalid_grant).
 
 export interface PiRpcOptions {
   executable: string;
@@ -31,7 +33,17 @@ export interface PiRpcConnection {
   failure: Promise<Error>;
   request(command: string, params?: JsonObject, timeoutMs?: number): Promise<unknown>;
   send(record: JsonObject): void;
+  /** Stops the owned process tree now: forced by default, or the platform's graceful-then-forced termination. */
   close(force?: boolean): Promise<void>;
+  /**
+   * Pi's orderly shutdown, requested of the whole owned tree while Pi still
+   * leads it: the tree's graceful termination (SIGTERM to the process group on
+   * POSIX, which Pi 1.x handles as an orderly exit; taskkill /T without /F on
+   * Windows), escalating to a forced tree stop within that termination's
+   * bound. Cancelling the lifetime requests the forced stop.
+   * A failed or already-closing connection is stopped as `close(true)` would.
+   */
+  shutdown(): Promise<void>;
 }
 
 interface Pending {
@@ -170,15 +182,30 @@ export function openPiRpcConnection(options: PiRpcOptions): PiRpcConnection {
   child.once("error", () => fail(new Error("Pi process could not start.")));
   child.once("close", () => fail(new Error("Pi process exited before settling.")));
   if (options.signal?.aborted) abort();
-  return {
-    child, failure, request, send,
-    close: async (force = true) => {
-      closing = true;
-      clearClosedOutputTimer();
-      decoder.stop();
-      options.signal?.removeEventListener("abort", abort);
-      rejectPending(new Error("Pi RPC connection closed."));
-      await stop(force);
-    },
+  const beginClose = (): void => {
+    closing = true;
+    clearClosedOutputTimer();
+    decoder.stop();
+    options.signal?.removeEventListener("abort", abort);
+    rejectPending(new Error("Pi RPC connection closed."));
   };
+  const close = async (force = true): Promise<void> => {
+    beginClose();
+    await stop(force);
+  };
+  const exited = (): boolean => child.exitCode !== null || child.signalCode !== null;
+  const shutdown = async (): Promise<void> => {
+    if (closing || error || stopped || exited()) { await close(true); return; }
+    beginClose();
+    if (options.signal?.aborted) { await stop(true); return; }
+    // The graceful request must reach Pi's descendants before Pi can exit:
+    // once the leader is gone its process group, or its Windows tree, can no
+    // longer be signalled safely, so stdin EOF (after which Pi exits alone) is
+    // not used. Pi 1.x handles SIGTERM as an orderly exit; sending stdin EOF
+    // too could cut that cleanup short before Pi 1.5.1.
+    const onAbort = (): void => { void stop(true).catch(() => undefined); };
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    try { await stop(false); } finally { options.signal?.removeEventListener("abort", onAbort); }
+  };
+  return { child, failure, request, send, close, shutdown };
 }

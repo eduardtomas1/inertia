@@ -48,7 +48,7 @@ import type {
 import { providerActivityDetailSections } from "./activity-detail";
 import { CappedProviderBuffer, ProviderRunEventBudget } from "./io";
 import { providerProcessInvocation } from "./process";
-import { cursorAgentCommandArgs } from "./cursor-command";
+import { CURSOR_GROK_AGENT_HOST_MESSAGE, cursorAgentCommandArgs, cursorInitializeIsGrokAgentHost } from "./cursor-command";
 import { ProviderHostToolRuntime } from "./host-tool-runtime";
 import {
   createProviderHostToolMcpSession,
@@ -1151,6 +1151,7 @@ export async function cursorPrompt(
 
 function validateCursorInitialize(initialized: InitializeResponse): void {
   if (initialized.protocolVersion !== 1) throw new Error(`Unsupported Cursor ACP protocol version: ${initialized.protocolVersion}.`);
+  if (cursorInitializeIsGrokAgentHost(initialized)) throw new Error(CURSOR_GROK_AGENT_HOST_MESSAGE);
   const name = initialized.agentInfo?.name?.toLowerCase() ?? "";
   if (name && !name.includes("cursor")) throw new Error(`The selected executable exposed ACP as '${initialized.agentInfo?.name}', not Cursor.`);
 }

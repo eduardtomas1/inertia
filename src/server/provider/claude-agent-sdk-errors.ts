@@ -13,6 +13,7 @@ import {
 import type { ProviderRunFailure, ProviderRunInput } from "./contracts";
 import type { ClaudeDelegateCompletion } from "./claude-delegate-lifecycle";
 import { CLAUDE_IDENTITY_ENVIRONMENT } from "./claude-identity";
+import { PROVIDER_VERSION_FLOORS, providerVersionBelowFloor } from "./provider-version-floors";
 import {
   CLAUDE_STARTUP_FAILURE_RESULTS,
   CLAUDE_TRANSCRIPT_FLUSH,
@@ -136,20 +137,17 @@ const CLAUDE_SUBAGENT_LIMITS = {
   CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: "20",
 } as const;
 
-/** Oldest Claude Code version verified to accept `--thinking-display`. */
-const CLAUDE_THINKING_DISPLAY_MIN_VERSION = [2, 1, 269] as const;
-
-export function claudeSupportsThinkingDisplay(
-  version: string | null | undefined,
-): boolean {
-  const match = version?.match(/(\d+)\.(\d+)\.(\d+)/u);
-  if (!match) return false;
-  const parts = match.slice(1, 4).map(Number);
-  for (let index = 0; index < 3; index += 1) {
-    const minimum = CLAUDE_THINKING_DISPLAY_MIN_VERSION[index]!;
-    if (parts[index] !== minimum) return parts[index]! > minimum;
-  }
-  return true;
+/**
+ * Claude Code accepts `--thinking-display` from 2.1.269, below the security
+ * floor. The floor admits a version it cannot parse (such as `0.0.0-dev`), and
+ * Claude Code exits with "unknown option" on a flag it lacks, so only a parsed
+ * version at or above the floor gets the flag.
+ */
+export function claudeAcceptsThinkingDisplay(version: string | null | undefined): boolean {
+  const parts = version?.trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$/u)?.slice(1).map(Number);
+  return parts !== undefined
+    && parts.some((part) => part > 0)
+    && !providerVersionBelowFloor(version!, PROVIDER_VERSION_FLOORS.claude.minimumVersion);
 }
 
 export function claudeRunEnvironment(

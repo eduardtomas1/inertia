@@ -22,7 +22,7 @@ export class CursorSdkController {
     this.sdkCredentialGeneration = credentials?.credentialGeneration ?? null;
     let before: CursorSdkInstallation;
     try { before = inspectCursorSdkInstallation(this.environment(), this.sdkCredentialGeneration); }
-    catch { return { available: false, hasCredential: credentials?.hasSecret ?? false, sdkVersion: "1.5.2", message: "Cursor SDK runtime or platform assets are unavailable." }; }
+    catch { return { available: false, hasCredential: credentials?.hasSecret ?? false, sdkVersion: "1.5.4", message: "Cursor SDK runtime or platform assets are unavailable." }; }
     const status = await cursorSdkStatus(this.cursorSdk, this.environment(), signal);
     if (status.available) {
       const after = inspectCursorSdkInstallation(this.environment(), this.sdkCredentialGeneration);

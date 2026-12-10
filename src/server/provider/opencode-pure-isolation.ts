@@ -23,6 +23,11 @@ import {
   ownedOpenCodeEnvironment,
 } from "./opencode-boundary";
 import { CappedProviderBuffer } from "./io";
+import {
+  acquirePersistentNpmCache,
+  hasPersistedIsolationProof,
+  persistIsolationProof,
+} from "./opencode-isolation-state";
 import { OpenCode2Client } from "./opencode2-client";
 import { openCode2Environment } from "./opencode2-server";
 import {
@@ -34,11 +39,21 @@ import {
 } from "./opencode-owned-server";
 
 const PROOF_TIMEOUT_MS = 10_000;
+// With project plugins allowed, OpenCode 1.19 installs @opencode-ai/plugin
+// (about 190 MB) into the fresh isolated home before provider.list answers:
+// 62-97 s with a cold npm cache. Only that positive control waits this long;
+// the --pure run, which is the security proof, keeps PROOF_TIMEOUT_MS.
+const PLUGIN_ALLOWED_PROOF_TIMEOUT_MS = 120_000;
 const PLUGIN_OBSERVATION_MS = 5_000;
 const MAX_PROOF_CACHE_ENTRIES = 16;
 const CLEANUP_FAILURE_RETRY_MS = 60_000;
+// Offline or behind a blocking proxy, the plugin-allowed control waits out its
+// whole deadline on every refresh. Remember that timeout for the same
+// executable, in memory only, and never as a verified result.
+const PLUGIN_ALLOWED_TIMEOUT_RETRY_MS = 10 * 60_000;
 const proofCache = new Set<string>();
 const cleanupFailureCache = new Map<string, number>();
+const pluginAllowedTimeoutCache = new Map<string, number>();
 const inFlightProofs = new Map<string, Promise<void>>();
 const lifetimeInFlightProofs = new WeakMap<AbortSignal, Map<string, Promise<void>>>();
 
@@ -59,8 +74,12 @@ interface OpenCodePureIsolationProbeOptions {
   readonly pluginObservationMs?: number;
   /** Test-only request-deadline shortening; production always uses the full deadline. */
   readonly requestTimeoutMs?: number;
+  /** Test-only plugin-allowed deadline shortening; production always uses the full deadline. */
+  readonly pluginAllowedRequestTimeoutMs?: number;
   /** Cancels proofs owned by this runtime lifetime without affecting another runtime. */
   readonly signal?: AbortSignal;
+  /** Inertia's data directory; holds the proof's persistent npm cache. */
+  readonly dataDirectory?: string;
 }
 
 export type OpenCodePureIsolationProbe = (
@@ -72,6 +91,9 @@ export type OpenCodePureIsolationProbe = (
 ) => Promise<OpenCodePureIsolationProof>;
 
 class OpenCodePureIsolationIncompatibleError extends Error {}
+
+/** The plugin-allowed control's plugin load outlasted its deadline. */
+class OpenCodePluginAllowedTimeoutError extends OpenCodeServerTimeoutError {}
 
 class OpenCodePureIsolationCleanupError extends Error {
   constructor(cause: unknown) {
@@ -96,13 +118,21 @@ async function executableIdentity(
     metadata.ino,
     metadata.size,
     metadata.mtimeNs,
+    // A same-size rewrite in place can restore the old mtime (`touch -r`);
+    // the inode change time cannot be set back. Birth time, where the
+    // platform reports it, also separates a re-created file.
+    metadata.ctimeNs,
+    metadata.birthtimeNs,
   ].join("\0");
 }
 
 function isolatedEnvironment(
   root: string,
   source: NodeJS.ProcessEnv,
+  npmCache: string,
 ): NodeJS.ProcessEnv {
+  // The credential-free base drops every inherited npm_config_* spelling, so
+  // this is the child's only npm cache setting on case-insensitive Windows.
   const environment = credentialFreeProviderEnvironment(source);
   const home = join(root, "home");
   const temporary = join(root, "tmp");
@@ -111,6 +141,7 @@ function isolatedEnvironment(
     APPDATA: join(root, "appdata"),
     HOME: home,
     LOCALAPPDATA: join(root, "local-appdata"),
+    npm_config_cache: npmCache,
     OPENCODE_CONFIG_DIR: join(root, "opencode-config"),
     OPENCODE_DISABLE_AUTOUPDATE: "1",
     TEMP: temporary,
@@ -171,6 +202,7 @@ async function exerciseServer(
   expectedVersion: string,
   observationMs: number,
   requestTimeoutMs: number,
+  pluginLoadTimeoutMs: number,
   signal: AbortSignal,
 ): Promise<void> {
   const credentials = ownedOpenCodeCredentials(environment);
@@ -226,7 +258,7 @@ async function exerciseServer(
       throw new OpenCodePureIsolationIncompatibleError("OpenCode isolation proof observed a different executable version.");
     }
     await withOpenCodeRequestDeadline(
-      requestTimeoutMs,
+      pluginLoadTimeoutMs,
       "Timed out exercising the OpenCode isolation-proof server.",
       async (signal) => {
         await client.provider.list(
@@ -239,7 +271,12 @@ async function exerciseServer(
         );
       },
       signal,
-    );
+    ).catch((error: unknown) => {
+      if (!pure && error instanceof OpenCodeServerTimeoutError && !signal.aborted) {
+        throw new OpenCodePluginAllowedTimeoutError(error.message, { cause: error });
+      }
+      throw error;
+    });
     await waitForSentinel(sentinel, !pure, observationMs, signal);
     }
   } catch (error) {
@@ -263,10 +300,17 @@ async function runProof(
   terminateProcessTree: ProcessTreeTerminator,
   observationMs: number,
   requestTimeoutMs: number,
+  pluginAllowedRequestTimeoutMs: number,
   signal: AbortSignal,
+  dataDirectory: string | undefined,
 ): Promise<void> {
   const root = await realpath(await mkdtemp(join(tmpdir(), "inertia-opencode-isolation-")));
   let preserveForCleanupFailure = false;
+  // Without a usable data directory the cache stays inside the discarded
+  // proof root, as before: never the user's own ~/.npm.
+  const persistentCache = dataDirectory
+    ? await acquirePersistentNpmCache(dataDirectory, version).catch(() => undefined)
+    : undefined;
   try {
     if (process.platform !== "win32") await chmod(root, 0o700);
     const pluginDirectory = join(root, ".opencode", "plugins");
@@ -281,7 +325,11 @@ async function runProof(
       ...(version2 ? ['export default { id: "inertia-isolation-proof", setup: async () => {} };'] : []),
       "",
     ].join("\n"), { encoding: "utf8", mode: 0o600 });
-    const proofEnvironment = isolatedEnvironment(root, environment.env);
+    const proofEnvironment = isolatedEnvironment(
+      root,
+      environment.env,
+      persistentCache?.path ?? join(root, "npm-cache"),
+    );
     for (const path of [
       proofEnvironment.APPDATA,
       proofEnvironment.HOME,
@@ -315,6 +363,7 @@ async function runProof(
       version,
       observationMs,
       requestTimeoutMs,
+      pluginAllowedRequestTimeoutMs,
       signal,
     );
     await unlink(sentinel);
@@ -329,20 +378,45 @@ async function runProof(
       version,
       observationMs,
       requestTimeoutMs,
+      requestTimeoutMs,
       signal,
     );
   } catch (error) {
     preserveForCleanupFailure = error instanceof OpenCodePureIsolationCleanupError;
     throw error;
   } finally {
+    persistentCache?.release();
     if (!preserveForCleanupFailure) {
       await rm(root, { recursive: true, force: true });
     }
   }
 }
 
-export function clearOpenCodePureIsolationCleanupFailures(): void {
+function rememberProof(identity: string): void {
+  if (proofCache.has(identity)) return;
+  if (proofCache.size >= MAX_PROOF_CACHE_ENTRIES) {
+    proofCache.delete(proofCache.values().next().value as string);
+  }
+  proofCache.add(identity);
+}
+
+export function openCodePureIsolationProbeWithDataDirectory(
+  dataDirectory: string,
+): OpenCodePureIsolationProbe {
+  return async (executable, version, environment, terminateProcessTree, options) =>
+    await probeOpenCodePureIsolation(
+      executable,
+      version,
+      environment,
+      terminateProcessTree,
+      { ...options, dataDirectory },
+    );
+}
+
+/** The user's Refresh: forget remembered failures, never verified proofs. */
+export function clearOpenCodePureIsolationFailures(): void {
   cleanupFailureCache.clear();
+  pluginAllowedTimeoutCache.clear();
 }
 
 export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
@@ -368,6 +442,14 @@ export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
       && (options?.requestTimeoutMs ?? 0) > 0
       ? Math.min(options?.requestTimeoutMs ?? PROOF_TIMEOUT_MS, PROOF_TIMEOUT_MS)
       : PROOF_TIMEOUT_MS;
+    const pluginAllowedRequestTimeoutMs = process.env.NODE_ENV === "test"
+      && Number.isSafeInteger(options?.pluginAllowedRequestTimeoutMs)
+      && (options?.pluginAllowedRequestTimeoutMs ?? 0) > 0
+      ? Math.min(
+        options?.pluginAllowedRequestTimeoutMs ?? PLUGIN_ALLOWED_PROOF_TIMEOUT_MS,
+        PLUGIN_ALLOWED_PROOF_TIMEOUT_MS,
+      )
+      : PLUGIN_ALLOWED_PROOF_TIMEOUT_MS;
     identity = await executableIdentity(executable, version);
     const cleanupFailedAt = cleanupFailureCache.get(identity);
     if (
@@ -380,6 +462,21 @@ export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
     if (proofCache.has(identity)) {
       return { cleanupConfirmed: true, outcome: "verified" };
     }
+    if (
+      options?.dataDirectory
+      && await hasPersistedIsolationProof(options.dataDirectory, identity)
+    ) {
+      rememberProof(identity);
+      return { cleanupConfirmed: true, outcome: "verified" };
+    }
+    const pluginAllowedTimedOutAt = pluginAllowedTimeoutCache.get(identity);
+    if (
+      pluginAllowedTimedOutAt !== undefined
+      && performance.now() - pluginAllowedTimedOutAt < PLUGIN_ALLOWED_TIMEOUT_RETRY_MS
+    ) {
+      return { cleanupConfirmed: true, outcome: "timed-out" };
+    }
+    pluginAllowedTimeoutCache.delete(identity);
     const proofKey = identity;
     const lifetimeSignal = options?.signal;
     let scopedProofs = lifetimeSignal
@@ -401,15 +498,17 @@ export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
           terminateProcessTree,
           observationMs,
           requestTimeoutMs,
+          pluginAllowedRequestTimeoutMs,
           proofSignal,
+          options?.dataDirectory,
         );
         if (await executableIdentity(executable, version) !== proofKey) {
           throw new Error("The selected OpenCode executable changed during isolation proof.");
         }
-        if (proofCache.size >= MAX_PROOF_CACHE_ENTRIES) {
-          proofCache.delete(proofCache.values().next().value as string);
+        rememberProof(proofKey);
+        if (options?.dataDirectory) {
+          await persistIsolationProof(options.dataDirectory, proofKey);
         }
-        proofCache.add(proofKey);
       })();
       scopedProofs.set(proofKey, proof);
       void proof.then(
@@ -433,6 +532,16 @@ export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
   } catch (error) {
     if (identity && error instanceof OpenCodePureIsolationCleanupError) {
       cleanupFailureCache.set(identity, performance.now());
+    }
+    if (
+      identity
+      && error instanceof OpenCodePluginAllowedTimeoutError
+      && !options?.signal?.aborted
+    ) {
+      if (pluginAllowedTimeoutCache.size >= MAX_PROOF_CACHE_ENTRIES) {
+        pluginAllowedTimeoutCache.delete(pluginAllowedTimeoutCache.keys().next().value as string);
+      }
+      pluginAllowedTimeoutCache.set(identity, performance.now());
     }
     if (error instanceof OpenCodePureIsolationCleanupError) {
       return { cleanupConfirmed: false, outcome: "operational-error" };

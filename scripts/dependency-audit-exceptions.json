@@ -113,6 +113,24 @@
       "package": "tar",
       "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts.",
       "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-9239-v992-p74f",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts. Fixed only in tar 8.0.0, outside the ^7 range app-builder-lib 26.18.0 (latest) declares.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-5qxq-cgm8-6j7r",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts. Fixed only in tar 8.0.0, outside the ^7 range app-builder-lib 26.18.0 (latest) declares.",
+      "expires": "2027-02-15"
+    },
+    {
+      "advisory": "GHSA-343g-5v7x-x325",
+      "package": "tar",
+      "reason": "Dev-only packaging chain (electron-builder -> app-builder-lib -> @electron/rebuild -> node-gyp -> tar@7.5.22); absent from production dependencies (npm audit --omit=dev reports 0 vulnerabilities) and only extracts trusted build artifacts. Fixed only in tar 8.0.0, outside the ^7 range app-builder-lib 26.18.0 (latest) declares.",
+      "expires": "2027-02-15"
     }
   ]
 }

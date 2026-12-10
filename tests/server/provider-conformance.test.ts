@@ -150,13 +150,13 @@ function controlledManager(
   if (route.harnessId === "cursor-sdk") {
     const installation = () => {
       const identity = providerInstallationIdentity({ providerId: "cursor", executable: "/synthetic/node", installationRootIdentity: null,
-        packageIdentity: "@cursor/sdk", version: "1.5.2", directFileIdentity: String(sdkRevision), replacementBoundaryIdentity: "sdk-fixture" });
+        packageIdentity: "@cursor/sdk", version: "1.5.4", directFileIdentity: String(sdkRevision), replacementBoundaryIdentity: "sdk-fixture" });
       return { node: "/synthetic/node", fingerprint: identity.fingerprint, identity,
-        evidence: { executable: "/synthetic/node", version: "1.5.2", harnessId: "cursor-sdk" as const,
+        evidence: { executable: "/synthetic/node", version: "1.5.4", harnessId: "cursor-sdk" as const,
           manifestDigest: providerCapabilityManifest("cursor-sdk")!.digest, installationFingerprint: identity.fingerprint } };
     };
     vi.spyOn(cursorSdkInstallation, "inspectCursorSdkInstallation").mockImplementation(installation);
-    vi.spyOn(cursorSdkService, "cursorSdkStatus").mockResolvedValue({ available: true, hasCredential: true, sdkVersion: "1.5.2" });
+    vi.spyOn(cursorSdkService, "cursorSdkStatus").mockResolvedValue({ available: true, hasCredential: true, sdkVersion: "1.5.4" });
     vi.spyOn(cursorSdkService, "cursorSdkModels").mockResolvedValue([{ id: "provider-default", displayName: "Controlled fixture model" }]);
     if (!attestInstallation) vi.spyOn(CursorSdkController.prototype, "currentInstallation").mockImplementation(installation);
     additionalOptions = { ...additionalOptions, cursorSdk: { stateRoot: "/synthetic/state", credentials: {

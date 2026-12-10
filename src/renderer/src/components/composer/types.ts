@@ -171,6 +171,7 @@ export type ComposerMenu =
   | "speed"
   | "mode"
   | "access"
+  | "erp"
   | "action"
   | "skills"
   | "presets"

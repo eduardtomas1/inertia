@@ -2,7 +2,7 @@
 
 Update, 2026-11-26: Inertia now runs Antigravity over the native Go ACP server
 built directly into the `agy` CLI (`agy acp --stdio --process-per-session`,
-harness `antigravity-acp`, requiring `agy >= 1.5.17`), superseding both the
+harness `antigravity-acp`, requiring `agy >= 1.5.28`), superseding both the
 September 2026 standalone Python `antigravity-acp` 1.1.1 archive investigated
 below and the temporary headless `stream-json` wrapper (`antigravity-cli`).
 Built-in `agy acp` ships across all desktop platforms and architectures

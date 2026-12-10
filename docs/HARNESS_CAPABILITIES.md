@@ -795,7 +795,7 @@ floor and the OpenCode major-version ceiling are defined together in
 | --- | --- | --- |
 | Claude Code | 2.1.309 or newer | Inertia passes `managedSettings` with `disableAllHooks`, `disableSkillShellExecution` and `useAutoModeDuringPlan: false`, so plan-mode commands reach Inertia's approval instead of the auto mode classifier, which reviews them by default whenever auto mode is available; Claude Code before 2.1.309 dropped host-supplied managed settings, so those hook and skill-shell restrictions silently did not apply. 2.1.309 also carries the fixes for GHSA-5j29-h97v-84ch (a symlink race lets writes escape the project; fixed in 2.1.129) and GHSA-pq7j-f95f-qfcv (a plugin pinned-commit bypass; fixed in 2.1.179). |
 | OpenCode | 1.18.22 or newer, below 3 | GHSA-632h-h47v-g4x4: a cross-site request to `/global/upgrade` on `opencode serve` installs arbitrary packages (fixed in 1.18.22). The random basic-auth password Inertia gives its owned server reduces this risk but does not remove it. OpenCode 3 is not supported yet. |
-| Antigravity | 1.5.17 or newer | Built-in `agy acp` with project-cwd shell execution, specific turn errors, subagent approval and cleanup fixes, `session/load` replay fixes, proactive 1-hour OAuth refresh, and Enterprise non-workspace sensitive-file protection. |
+| Antigravity | 1.5.28 or newer | Built-in `agy acp` with project-cwd shell execution, specific turn errors, subagent approval and cleanup fixes, `session/load` replay fixes, proactive 1-hour OAuth refresh, and Enterprise non-workspace sensitive-file protection. Before 1.5.26, `agy acp` saved the MCP environment, headers and tokens a client gave it, Inertia's host-tool bearer header among them, into saved conversations and forks. 1.5.28 stopped ACP workers auto-resuming unrelated interrupted conversations, which raced `session/resume`. |
 
 Below a security floor, discovery runs only the version probe. It never runs
 OpenCode's `serve --help` probe, never checks sign-in and never starts the
@@ -806,10 +806,10 @@ status message naming both versions, the reason and the fix, for example
 *Claude Code 2.1.150 is installed. Inertia needs 2.1.309 or newer because
 older versions ignore the restrictions Inertia sets and can write outside the
 project. Update Claude Code and refresh.*
-Antigravity below 1.5.17 reports `updateRequired` too when its version is
+Antigravity below 1.5.28 reports `updateRequired` too when its version is
 known, for the newest identified `agy` install, the same one whose executable
-and version the detection reports, and its message ends *Run 'agy update' and
-refresh.*
+and version the detection reports, and its message ends *Update Antigravity
+from Settings → Agents, or run 'agy update', then refresh.*
 
 The provider manager refuses again at each later use of that installation,
 with the same message and before anything is spawned: sign-in launch, model
@@ -846,7 +846,7 @@ is removed. Database schema 76 moved Gemini chats to Antigravity, and the
 upgrade from `antigravity-cli` to `antigravity-acp` preserves transcripts while
 starting fresh ACP sessions rather than reusing legacy headless session IDs.
 
-Inertia connects to the user's own locally installed `agy` (`1.5.17` or newer)
+Inertia connects to the user's own locally installed `agy` (`1.5.28` or newer)
 over its built-in Agent Client Protocol (ACP) v1 server:
 `agy acp --stdio --process-per-session`
 ([ACP CLI reference](https://antigravity.google/docs/cli/acp),
@@ -883,7 +883,7 @@ compliance boundaries strictly:
 
 ### Discovery, modes, and protocol mapping
 
-Detection runs `agy --version` (requiring `>= 1.5.17`) and `agy acp --help` on
+Detection runs `agy --version` (requiring `>= 1.5.28`) and `agy acp --help` on
 the selected executable (`agy` or `antigravity`). Session initialization
 negotiates ACP v1, inspects `agentCapabilities` (including
 `promptCapabilities.image`, `mcpCapabilities.http`, and `sessionCapabilities`),

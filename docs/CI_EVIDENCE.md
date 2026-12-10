@@ -249,6 +249,25 @@ few checks private, so the probe mirrors them, and
 test also compares the probe's Pi checks and launch-flag lists with the
 product's own functions.
 
+OpenCode's handshake runs twice: a discover run with project plugins allowed,
+which must load a project plugin (the positive control), then a `--pure` run,
+which must not (the isolation proof). With plugins allowed, OpenCode 1.x
+installs `@opencode-ai/plugin` (about 62 MB) into every distinct config folder
+it reads: the global `$XDG_CONFIG_HOME/opencode`, `OPENCODE_CONFIG_DIR`, and
+each project `.opencode`. It loads no plugin until all of them finish. The
+canary used to set `OPENCODE_CONFIG_DIR` to a folder of its own, which meant
+three cold installs, and run 48649350436 (OpenCode 1.19.6) hit the 120 s
+discover bound. The canary now points `OPENCODE_CONFIG_DIR` at the global
+folder. Both are empty, isolated folders, so OpenCode reads the same absent
+global config. Measured on macOS arm64 from the canary's cache state, two
+installs took 63 s and three took 97 s. The discover bound is now 180 s, about
+twice the time two installs should take on a slower hosted runner. The
+`--pure` run installs nothing and keeps its 20 s bound. The app's own
+OpenCode 1.x isolation proof
+(`src/server/provider/opencode-pure-isolation.ts`) uses the same layout. Its
+OpenCode 2.x proof writes a global plugin into a separate config folder, so it
+keeps that folder.
+
 ## Cache Isolation
 
 - **Strictly uncached lanes:** `.github/workflows/release-platforms.yml` and the

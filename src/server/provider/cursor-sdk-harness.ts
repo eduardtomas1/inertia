@@ -71,7 +71,7 @@ export function startCursorSdkRun(options: AgentHarnessStartOptions, dependencie
   let checkpoint: { agentId: string; runId: string; checkpointed: boolean } | undefined;
   /**
    * Cursor summarized the conversation during the run (T3 `context.compacted`, set on `summary-completed`). SDK 1.5.2
-   * streams `summary-started` and `summary-completed` as `summary` messages, and a completed one is the signal here.
+   * and later stream `summary-started` and `summary-completed` as `summary` messages, and a completed one is the signal here.
    */
   let compacted = false;
   let text = "";

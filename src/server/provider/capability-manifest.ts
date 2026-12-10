@@ -317,7 +317,7 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     harnessId: "claude-agent-sdk",
     implementationRevision: 1,
     protocolRevision: "claude-agent-sdk/messages-v1",
-    bundledSdkVersion: "0.3.332",
+    bundledSdkVersion: "0.3.336",
     requiresConfiguration: ["custom-backend", "endpoint-selection"],
     support: {
       ...CORE_NATIVE,
@@ -338,8 +338,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "cursor",
     harnessId: "cursor-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.12.0/cursor",
-    bundledSdkVersion: "2.12.0",
+    protocolRevision: "acp-v1/sdk-2.12.1/cursor",
+    bundledSdkVersion: "2.12.1",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -353,7 +353,7 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
   },
   {
     providerId: "cursor", harnessId: "cursor-sdk", implementationRevision: 1,
-    protocolRevision: "cursor-sdk/1.5.2/owned-worker-v1", bundledSdkVersion: "1.5.2",
+    protocolRevision: "cursor-sdk/1.5.4/owned-worker-v1", bundledSdkVersion: "1.5.4",
     support: { "text-streaming": "native", reasoning: "native", "tool-activity": "native",
       "session-resume": "native", "native-session-id": "native", cancellation: "native",
       "follow-up-steer": "native", "provider-native-tools": "native", "host-tool-bridge": "host-exact-turn",
@@ -363,8 +363,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "kimi",
     harnessId: "kimi-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.12.0/kimi",
-    bundledSdkVersion: "2.12.0",
+    protocolRevision: "acp-v1/sdk-2.12.1/kimi",
+    bundledSdkVersion: "2.12.1",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -392,8 +392,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "antigravity",
     harnessId: "antigravity-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.12.0/antigravity",
-    bundledSdkVersion: "2.12.0",
+    protocolRevision: "acp-v1/sdk-2.12.1/antigravity",
+    bundledSdkVersion: "2.12.1",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -408,8 +408,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "grok",
     harnessId: "grok-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.12.0/grok",
-    bundledSdkVersion: "2.12.0",
+    protocolRevision: "acp-v1/sdk-2.12.1/grok",
+    bundledSdkVersion: "2.12.1",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",

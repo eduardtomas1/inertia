@@ -17,7 +17,7 @@ const sdkOnlyScopes = ["@cursor", "@bufbuild", "@connectrpc", "@statsig"];
 describe("Cursor SDK packaging boundary", () => {
   it("keeps the exact SDK a development dependency that packaged builds never contain", () => {
     const manifest = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as Manifest;
-    expect(manifest.devDependencies["@cursor/sdk"]).toBe("1.5.2");
+    expect(manifest.devDependencies["@cursor/sdk"]).toBe("1.5.4");
     expect(Object.keys(manifest.dependencies).filter((name) => sdkOnlyScopes.some((scope) => name.startsWith(`${scope}/`)))).toEqual([]);
     expect(manifest.build.electronFuses.runAsNode).toBe(false);
     for (const pattern of manifest.build.asarUnpack) {

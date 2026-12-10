@@ -22,7 +22,7 @@ async function handle(method: string, params: unknown): Promise<unknown> {
   if (method === "hello") {
     const [major, minor] = process.versions.node.split(".").map(Number);
     if (process.versions.electron || major !== 22 || minor! < 13) throw new Error("Unsupported Node runtime.");
-    return { version: "1.5.2", node: process.versions.node };
+    return { version: "1.5.4", node: process.versions.node };
   }
   if (method === "cancel") { controller.abort(); await session?.cancel(); return null; }
   if (method === "steer") {
@@ -59,7 +59,7 @@ async function handle(method: string, params: unknown): Promise<unknown> {
     try {
       const store = await openCursorSdkStore(directory, workspace);
       await store.dispose();
-      return { sdkVersion: "1.5.2", nativeStore: true, storeKind: "inertia-journal-v1" };
+      return { sdkVersion: "1.5.4", nativeStore: true, storeKind: "inertia-journal-v1" };
     } finally { await rm(directory, { recursive: true, force: true }); }
   }
   if (method !== "start") throw new Error("Unknown operation.");

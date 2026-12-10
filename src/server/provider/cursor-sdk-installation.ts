@@ -24,7 +24,7 @@ export function inspectCursorSdkInstallation(environment: NodeJS.ProcessEnv, cre
   const require = createRequire(import.meta.url);
   const sdk = dirname(dirname(dirname(require.resolve("@cursor/sdk")))).replace(/([/\\])app\.asar([/\\])/u, "$1app.asar.unpacked$2");
   const manifest = JSON.parse(readFileSync(join(sdk, "package.json"), "utf8")) as { version?: unknown };
-  if (manifest.version !== "1.5.2") throw new Error("Cursor SDK version mismatch.");
+  if (manifest.version !== "1.5.4") throw new Error("Cursor SDK version mismatch.");
   const platform = join(dirname(sdk), `sdk-${process.platform}-${process.arch}`);
   const files: string[] = [realpathSync(node), cursorSdkWorkerPath()];
   const walk = (path: string): void => {
@@ -45,9 +45,9 @@ export function inspectCursorSdkInstallation(environment: NodeJS.ProcessEnv, cre
   }
   const fingerprint = digest.update(credentialGeneration ?? "logged-out").digest("hex");
   const identity = providerInstallationIdentity({ providerId: "cursor", executable: realpathSync(node),
-    installationRootIdentity: null, packageIdentity: "@cursor/sdk", version: "1.5.2", directFileIdentity: fingerprint,
+    installationRootIdentity: null, packageIdentity: "@cursor/sdk", version: "1.5.4", directFileIdentity: fingerprint,
     replacementBoundaryIdentity: "inertia-bundled-cursor-sdk", environmentIdentity: "credential-free-v1", profileIdentity: "builtin:cursor" });
-  return { node: realpathSync(node), fingerprint, identity, evidence: { executable: realpathSync(node), version: "1.5.2", harnessId: "cursor-sdk",
+  return { node: realpathSync(node), fingerprint, identity, evidence: { executable: realpathSync(node), version: "1.5.4", harnessId: "cursor-sdk",
     manifestDigest: providerCapabilityManifest("cursor-sdk")!.digest, installationFingerprint: identity.fingerprint } };
 }
 

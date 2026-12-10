@@ -6,14 +6,14 @@ export function loadCursorSdk() {
   const require = createRequire(import.meta.url);
   const entry = require.resolve("@cursor/sdk");
   const manifest = JSON.parse(readFileSync(resolve(dirname(entry), "../../package.json"), "utf8")) as { version?: unknown };
-  if (manifest.version !== "1.5.2") throw new Error("The bundled Cursor SDK version is unsupported.");
+  if (manifest.version !== "1.5.4") throw new Error("The bundled Cursor SDK version is unsupported.");
   return require("@cursor/sdk") as typeof import("@cursor/sdk");
 }
 
 export function verifyCursorSdkPlatform(): void {
   const require = createRequire(import.meta.url);
   const verifyVersion = (manifest: { version?: unknown }) => {
-    if (manifest.version !== "1.5.2") throw new Error("Cursor SDK platform version mismatch.");
+    if (manifest.version !== "1.5.4") throw new Error("Cursor SDK platform version mismatch.");
   };
   switch (`${process.platform}-${process.arch}`) {
     case "darwin-arm64":

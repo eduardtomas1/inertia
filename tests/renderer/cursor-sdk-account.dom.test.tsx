@@ -11,7 +11,7 @@ function fixture() {
   const sendCommand = vi.fn(async (command: ClientCommand): Promise<ServerEvent> => {
     if (command.type === "provider.cursor-sdk.status") return {
       type: "request.result", requestId: command.requestId,
-      result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: "1.5.2" },
+      result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: "1.5.4" },
     };
     if (command.type === "provider.cursor-sdk.models") return {
       type: "request.result", requestId: command.requestId,

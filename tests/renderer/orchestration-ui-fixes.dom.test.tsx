@@ -280,7 +280,7 @@ describe("orchestration UI fixes (Bugs #1-#10)", () => {
         return {
           type: "request.result",
           requestId: command.requestId,
-          result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: false, sdkVersion: "1.5.2" },
+          result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: false, sdkVersion: "1.5.4" },
         };
       }
       return { type: "request.ok", requestId: command.requestId };

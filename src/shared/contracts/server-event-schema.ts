@@ -1055,7 +1055,7 @@ import { issueReportResult } from "../issue-report";
 import { messageQueueResultSchema } from "../queued-messages";
 import { updatesRunResultSchema } from "../updates"; import { libraryRequestResultValidators } from "../library";
 import { secretRequestResultValidators } from "./secret-request-results";
-import { isErpBuildControlState } from "../erp-build-policy";
+import { isErpBuildControlState } from "../erp-build-policy-contract";
 
 type RequestResult = Extract<ServerEvent, { type: "request.result" }>["result"];
 type RequestResultKind = RequestResult["kind"];

@@ -1,7 +1,7 @@
 import { createContext } from "react";
 
 import type { ServerEvent } from "@shared/contracts";
-import type { ErpBuildControlState, ErpBuildPolicy } from "@shared/erp-build-policy";
+import type { ErpBuildControlState, ErpBuildPolicy } from "@shared/erp-build-policy-contract";
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
 
 /** Reads and sets a chat's Etendo/Openbravo build policy through the runtime. */

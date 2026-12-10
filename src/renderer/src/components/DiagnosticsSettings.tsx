@@ -15,6 +15,7 @@ import { SettingsGroup } from "./settings/SettingsLayout";
 import { DiagnosticsClearDialog } from "./DiagnosticsClearDialog";
 import { DiagnosticsEventRow, SOURCE_NAMES, formatDiagnosticTime, type DiagnosticsListEntry } from "./DiagnosticsEventRow";
 import { DiagnosticsHealth } from "./DiagnosticsHealth";
+import { SurfaceHelpButton } from "./SurfaceHelpButton";
 import { incidentReportSeed, type IssueReportSeed } from "./incidentReportSeed";
 import "./DiagnosticsSettings.css";
 
@@ -190,7 +191,8 @@ export function DiagnosticsSettings(props: Props): React.JSX.Element {
     : filters.search || filters.subsystem || filters.after || filters.severity !== "all" ? "No events match these filters." : "No events recorded.";
 
   return <div className="diagnostics">
-    <SettingsGroup title="Diagnostics" headingId="diagnostics-heading" className="diagnostics-overview">
+    <SettingsGroup title="Diagnostics" headingId="diagnostics-heading" className="diagnostics-overview"
+      actions={<SurfaceHelpButton surface="diagnostics" />}>
       <SettingSwitch id="diagnostics-capture" title="Capture diagnostics" description={!capture
         ? readFailed ? "The capture setting could not be read." : "Reading…"
         : capture.enabled ? "Events are kept for 7 days."

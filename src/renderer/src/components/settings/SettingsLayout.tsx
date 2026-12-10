@@ -42,11 +42,14 @@ export function SettingsGroup({
   description,
   notice,
   titleHidden = false,
+  actions,
   className,
   children,
 }: {
   title: string;
   titleHidden?: boolean;
+  /** Controls about the whole group, such as its help button, after the heading. */
+  actions?: ReactNode;
   headingId?: string;
   settingId?: string;
   description?: ReactNode;
@@ -65,6 +68,7 @@ export function SettingsGroup({
             : <span className="setting-title"><h3 id={headingId} className={clsx(titleHidden && "visually-hidden")}>{title}</h3><SettingStatus notice={notice} /></span>}
           {description && <p>{description}</p>}
         </span>
+        {actions}
       </div>
       {children}
     </section>

@@ -214,6 +214,15 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
     Support: [
       ["welcome-guide", "Welcome guide", ["tour", "onboarding", "help"]],
     ],
+    "Help buttons": [
+      ["help-buttons", "Help buttons", ["help icons", "question mark", "demo", "explain", "contextual help", "tips"]],
+      ["help-button-ship", "Review and ship", ["help button", "changes", "commit", "pull request", "demo"]],
+      ["help-button-report", "Report an issue", ["help button", "bug report", "demo"]],
+      ["help-button-projects", "Projects", ["help button", "repository", "worktrees", "demo"]],
+      ["help-button-diagnostics", "Diagnostics", ["help button", "incidents", "demo"]],
+      ["help-button-duo", "Duo", ["help button", "judge", "two agents", "demo"]],
+      ["help-button-split", "Split view", ["help button", "side by side", "demo"]],
+    ],
     "About and updates": [
       ["app-updates", "About and updates", ["version", "update", "check for updates", "release", "release notes", "canary", "general"]],
     ],

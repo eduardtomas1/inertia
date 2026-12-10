@@ -34,6 +34,7 @@ import { IconButton } from "./ui";
 import type { Project } from "@shared/contracts";
 import { ProjectIcon, ProjectName } from "./ProjectIcon";
 import { TooltipText } from "./TooltipText";
+import { SurfaceHelpButton } from "./SurfaceHelpButton";
 
 const GUTTER_PX = 7;
 const POSITION_NAMES = ["Primary", "Second", "Third", "Fourth"];
@@ -189,6 +190,7 @@ export function ConversationSplitView({
               <ProjectName project={details.project}><TooltipText tooltip={details.projectName}>{details.projectName}</TooltipText></ProjectName>
               <strong><TooltipText tooltip={details.title}>{details.title}</TooltipText></strong>
               <span className="conversation-split-actions">
+                {position === 0 && <SurfaceHelpButton surface="split" />}
                 {details.onOpenInWindow && (
                   <IconButton
                     label={`Open ${details.title} in a new window`}

@@ -548,6 +548,12 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         detail: "Report this incident, on an incident under Diagnostics, starts Report an issue from that incident's record. You still edit, preview and confirm the issue.",
       },
       {
+        name: "Help buttons",
+        detail: "The ? button on Duo, Split view, Changes, Report an issue, Projects and Diagnostics shows a short demo of that feature. Choose where they appear under Help buttons in Settings → Help.",
+        jump: "Open Settings → Help",
+        anchor: "help-buttons",
+      },
+      {
         name: "Support summary",
         detail: "Copy support summary, under Diagnostics in Settings → Help, copies a bounded summary to attach to a bug report.",
         jump: "Open Settings → Help",

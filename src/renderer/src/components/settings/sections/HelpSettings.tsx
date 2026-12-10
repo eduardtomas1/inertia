@@ -7,6 +7,7 @@ import type {
 } from "@shared/contracts";
 import { useLoadedSurface } from "../../../hooks/useLoadedSurface";
 import type { DiagnosticSelection } from "../../../lib/settingsTarget";
+import { SURFACE_HELP, setSurfaceHelpShown, useSurfaceHelpShown, type SurfaceHelpId } from "../../../utils/surfaceHelp";
 import { openWelcomeGuide } from "../../../utils/welcomeGuide";
 import type { IssueReportSeed } from "../../incidentReportSeed";
 import type { IssueReportSettingsProps } from "../../IssueReportSettings";
@@ -15,6 +16,7 @@ import {
   loadIssueReportSettings,
 } from "../../settingsSectionLoaders";
 import { AppUpdateSettings, type AppUpdateSettingsProps } from "../AppUpdateSettings";
+import { SettingSwitch } from "../SettingControls";
 import { SettingActionRow, SettingsGroup } from "../SettingsLayout";
 import { SettingsSectionFallback } from "../SettingsSectionFallback";
 
@@ -33,6 +35,11 @@ interface HelpSettingsProps extends AppUpdateSettingsProps {
   onReportCommand?: IssueReportSettingsProps["request"];
   onRevealRuntimeLogs: () => Promise<string>;
   onCopyRuntimeDiagnosticReport: () => Promise<{ copied: boolean; eventCount: number }>;
+}
+
+function SurfaceHelpSwitch({ id, label }: { id: SurfaceHelpId; label: string }): React.JSX.Element {
+  return <SettingSwitch id={`help-button-${id}`} title={label} checked={useSurfaceHelpShown(id)}
+    onChange={(shown) => setSurfaceHelpShown(id, shown)} />;
 }
 
 export function HelpSettings({
@@ -74,6 +81,10 @@ export function HelpSettings({
           title="Welcome guide"
           actions={<button type="button" className="secondary-button" onClick={openWelcomeGuide}>Show welcome guide</button>}
         />
+      </SettingsGroup>
+      <SettingsGroup title="Help buttons" headingId="help-buttons-heading" settingId="help-buttons"
+        description="Each shows a short demo of how that feature works. Buttons start on where a feature can commit, publish or remove something.">
+        {SURFACE_HELP.map(({ id, label }) => <SurfaceHelpSwitch key={id} id={id} label={label} />)}
       </SettingsGroup>
       <AppUpdateSettings {...appUpdate} />
     </>

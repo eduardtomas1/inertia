@@ -7,6 +7,7 @@ import type { CommandWithoutId } from "../lib/runtimeCommands";
 import { writeClipboardText } from "../utils/clipboard";
 import type { IssueReportSeed } from "./incidentReportSeed";
 import { readIssueReportDraft, writeIssueReportDraft } from "./issueReportDraft";
+import { SurfaceHelpButton } from "./SurfaceHelpButton";
 import "./IssueReportSettings.css";
 
 export interface IssueReportSettingsProps {
@@ -337,7 +338,7 @@ export function IssueReportSettings({ providers, disabled, request, seed = null 
   const unavailable = busy || locked || undefined;
 
   return <section className="settings-card issue-report" aria-labelledby="issue-report-heading" data-setting-id="report-issue">
-    <div className="settings-card-heading"><span><h3 id="issue-report-heading">Report an issue</h3><p>Creates a public issue in {ISSUE_REPOSITORY} after you review it.</p></span></div>
+    <div className="settings-card-heading"><span><h3 id="issue-report-heading">Report an issue</h3><p>Creates a public issue in {ISSUE_REPOSITORY} after you review it.</p></span><SurfaceHelpButton surface="report" /></div>
     {githubMessage && (!showPreview || editable) && <p className="issue-report-github" role="status"><TriangleAlert size={14} aria-hidden="true" />{githubMessage}</p>}
     {!showPreview && <form className="issue-report-fields" noValidate onSubmit={(event) => { event.preventDefault(); preview(); }}>
       <label className="issue-report-field"><span>What happened</span>

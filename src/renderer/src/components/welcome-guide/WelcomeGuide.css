@@ -1216,6 +1216,35 @@
   animation: d-diagnostics-export var(--demo-run);
 }
 
+.welcome-demo.is-surface {
+  height: 150px;
+}
+
+.surface-help-detail {
+  margin: 10px 0 0;
+  line-height: var(--leading-prose);
+}
+
+.surface-help-entries {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line-soft);
+  list-style: none;
+}
+
+.surface-help-entries strong {
+  font-weight: 600;
+}
+
+.surface-help-entries p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-prose);
+}
+
 @keyframes d-report-step-1 {
   0%, 30% { opacity: 1; }
   36%, 100% { opacity: 0.45; }

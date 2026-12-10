@@ -30,6 +30,7 @@ import { useMultiSpawn } from "../../src/renderer/src/hooks/useMultiSpawn";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import { RuntimeCommandError } from "../../src/renderer/src/utils/connectionMessages";
 import { MULTI_SPAWN_PENDING_LAUNCH_STORAGE_KEY } from "../../src/renderer/src/utils/duoPendingLaunch";
+import { setSurfaceHelpShown, SURFACE_HELP_STORAGE_KEY } from "../../src/renderer/src/utils/surfaceHelp";
 import {
   type MultiSpawnDraft,
 } from "../../src/renderer/src/utils/multiSpawn";
@@ -505,6 +506,41 @@ describe("multi-spawn", () => {
 
     fireEvent.keyDown(trigger, { key: "Escape" });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("offers Duo help once turned on, and Escape closes only the help", async () => {
+    const onClose = vi.fn();
+    const dialog = (): React.JSX.Element => (
+      <MultiSpawnDialog
+        open
+        snapshot={snapshot}
+        settings={settings}
+        submitting={false}
+        error={null}
+        onClose={onClose}
+        onSubmit={vi.fn(async () => undefined)}
+        onOpenProviderSetup={vi.fn()}
+        onOpenBackendSetup={vi.fn()}
+      />
+    );
+    try {
+      render(dialog());
+      // Duo has no destructive action, so its help button starts hidden.
+      expect(screen.queryByRole("button", { name: "Duo help" })).toBeNull();
+      act(() => setSurfaceHelpShown("duo", true));
+      const help = screen.getByRole("button", { name: "Duo help" });
+      fireEvent.click(help);
+      const popover = await screen.findByRole("dialog", { name: "Duo" });
+      expect(popover).toHaveFocus();
+
+      fireEvent.keyDown(popover, { key: "Escape" });
+      expect(screen.queryByRole("dialog", { name: "Duo" })).toBeNull();
+      expect(help).toHaveFocus();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole("dialog", { name: "New duo" })).toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem(SURFACE_HELP_STORAGE_KEY);
+    }
   });
 
   it("keeps an out-of-box provider default unpinned and ready", () => {

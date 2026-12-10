@@ -9,6 +9,7 @@ import { SettingsPage } from "./settings/SettingsLayout";
 import { SettingsSearch } from "./settings/SettingsSearch";
 import { SettingsSectionResetAction } from "./settings/SettingsSectionReset";
 import { SettingsSectionFallback } from "./settings/SettingsSectionFallback";
+import { SurfaceHelpButton } from "./SurfaceHelpButton";
 import { chosenProjectId, type SettingsSectionMemory } from "./settings/sectionMemory";
 import type { SettingsSectionContext, SettingsViewProps } from "./settings/settingsTypes";
 import {
@@ -229,16 +230,19 @@ const SettingsShell = memo(function SettingsShell({
         title={definition.label}
         headingRef={headingRef}
         className={definition.contentClassName}
-        action={definition.reset && (
-          <SettingsSectionResetAction
-            key={definition.id}
-            reset={definition.reset}
-            sectionLabel={definition.label}
-            settings={view.settings}
-            disabled={view.disabled}
-            onUpdate={view.onUpdate}
-          />
-        )}
+        action={(definition.reset || definition.help) && <>
+          {definition.help && <SurfaceHelpButton key={definition.help} surface={definition.help} />}
+          {definition.reset && (
+            <SettingsSectionResetAction
+              key={definition.id}
+              reset={definition.reset}
+              sectionLabel={definition.label}
+              settings={view.settings}
+              disabled={view.disabled}
+              onUpdate={view.onUpdate}
+            />
+          )}
+        </>}
       >
         <SettingsSectionHost key={definition.id} definition={definition} context={context} onReady={resolveFocus} />
       </SettingsPage>

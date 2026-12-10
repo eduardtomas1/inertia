@@ -86,5 +86,6 @@ export function setSurfaceHelpShown(id: SurfaceHelpId, shown: boolean): void {
 }
 
 export function useSurfaceHelpShown(id: SurfaceHelpId): boolean {
-  return useSyncExternalStore(subscribe, () => surfaceHelpShown(storedChoices(), id));
+  const read = (): boolean => surfaceHelpShown(storedChoices(), id);
+  return useSyncExternalStore(subscribe, read, read);
 }

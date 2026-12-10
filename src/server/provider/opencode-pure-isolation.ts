@@ -34,6 +34,11 @@ import {
 } from "./opencode-owned-server";
 
 const PROOF_TIMEOUT_MS = 10_000;
+// With project plugins allowed, OpenCode 1.19 installs @opencode-ai/plugin
+// (about 190 MB) into the fresh isolated home before provider.list answers:
+// 62-97 s with a cold npm cache. Only that positive control waits this long;
+// the --pure run, which is the security proof, keeps PROOF_TIMEOUT_MS.
+const PLUGIN_ALLOWED_PROOF_TIMEOUT_MS = 120_000;
 const PLUGIN_OBSERVATION_MS = 5_000;
 const MAX_PROOF_CACHE_ENTRIES = 16;
 const CLEANUP_FAILURE_RETRY_MS = 60_000;
@@ -59,6 +64,8 @@ interface OpenCodePureIsolationProbeOptions {
   readonly pluginObservationMs?: number;
   /** Test-only request-deadline shortening; production always uses the full deadline. */
   readonly requestTimeoutMs?: number;
+  /** Test-only plugin-allowed deadline shortening; production always uses the full deadline. */
+  readonly pluginAllowedRequestTimeoutMs?: number;
   /** Cancels proofs owned by this runtime lifetime without affecting another runtime. */
   readonly signal?: AbortSignal;
 }
@@ -171,6 +178,7 @@ async function exerciseServer(
   expectedVersion: string,
   observationMs: number,
   requestTimeoutMs: number,
+  pluginLoadTimeoutMs: number,
   signal: AbortSignal,
 ): Promise<void> {
   const credentials = ownedOpenCodeCredentials(environment);
@@ -226,7 +234,7 @@ async function exerciseServer(
       throw new OpenCodePureIsolationIncompatibleError("OpenCode isolation proof observed a different executable version.");
     }
     await withOpenCodeRequestDeadline(
-      requestTimeoutMs,
+      pluginLoadTimeoutMs,
       "Timed out exercising the OpenCode isolation-proof server.",
       async (signal) => {
         await client.provider.list(
@@ -263,6 +271,7 @@ async function runProof(
   terminateProcessTree: ProcessTreeTerminator,
   observationMs: number,
   requestTimeoutMs: number,
+  pluginAllowedRequestTimeoutMs: number,
   signal: AbortSignal,
 ): Promise<void> {
   const root = await realpath(await mkdtemp(join(tmpdir(), "inertia-opencode-isolation-")));
@@ -315,6 +324,7 @@ async function runProof(
       version,
       observationMs,
       requestTimeoutMs,
+      pluginAllowedRequestTimeoutMs,
       signal,
     );
     await unlink(sentinel);
@@ -328,6 +338,7 @@ async function runProof(
       sentinel,
       version,
       observationMs,
+      requestTimeoutMs,
       requestTimeoutMs,
       signal,
     );
@@ -368,6 +379,14 @@ export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
       && (options?.requestTimeoutMs ?? 0) > 0
       ? Math.min(options?.requestTimeoutMs ?? PROOF_TIMEOUT_MS, PROOF_TIMEOUT_MS)
       : PROOF_TIMEOUT_MS;
+    const pluginAllowedRequestTimeoutMs = process.env.NODE_ENV === "test"
+      && Number.isSafeInteger(options?.pluginAllowedRequestTimeoutMs)
+      && (options?.pluginAllowedRequestTimeoutMs ?? 0) > 0
+      ? Math.min(
+        options?.pluginAllowedRequestTimeoutMs ?? PLUGIN_ALLOWED_PROOF_TIMEOUT_MS,
+        PLUGIN_ALLOWED_PROOF_TIMEOUT_MS,
+      )
+      : PLUGIN_ALLOWED_PROOF_TIMEOUT_MS;
     identity = await executableIdentity(executable, version);
     const cleanupFailedAt = cleanupFailureCache.get(identity);
     if (
@@ -401,6 +420,7 @@ export const probeOpenCodePureIsolation: OpenCodePureIsolationProbe = async (
           terminateProcessTree,
           observationMs,
           requestTimeoutMs,
+          pluginAllowedRequestTimeoutMs,
           proofSignal,
         );
         if (await executableIdentity(executable, version) !== proofKey) {

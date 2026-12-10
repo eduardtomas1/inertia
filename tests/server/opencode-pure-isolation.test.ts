@@ -15,10 +15,12 @@ const proofFixture = vi.hoisted(() => ({
   clientCreationFails: false,
   cleanupFails: false,
   controlSkipsPlugin: false,
+  controlProviderListDelayMs: 0,
   healthVersion: "1.18.26",
   neverResolveVersionHealth: false,
   pureLoadsPlugin: false,
   pureLoadsPluginAfterMs: null as number | null,
+  pureProviderListDelayMs: 0,
   pureWallClockStepMs: 0,
   restoreWallClock: (): void => undefined,
   startupTimesOut: false,
@@ -46,7 +48,15 @@ vi.mock("../../src/server/provider/opencode-boundary", async (importOriginal) =>
             : { data: { healthy: true, version: proofFixture.healthVersion } }),
         },
         provider: {
-          list: vi.fn(async () => ({ data: { all: [], connected: [], default: {} } })),
+          list: vi.fn(async () => {
+            const delayMs = proofFixture.starts.at(-1)?.pure
+              ? proofFixture.pureProviderListDelayMs
+              : proofFixture.controlProviderListDelayMs;
+            if (delayMs > 0) {
+              await new Promise((resolve) => setTimeout(resolve, delayMs).unref());
+            }
+            return { data: { all: [], connected: [], default: {} } };
+          }),
         },
       };
     },
@@ -132,10 +142,12 @@ describe("selected OpenCode semantic isolation", () => {
     proofFixture.clientCreationFails = false;
     proofFixture.cleanupFails = false;
     proofFixture.controlSkipsPlugin = false;
+    proofFixture.controlProviderListDelayMs = 0;
     proofFixture.healthVersion = "1.18.26";
     proofFixture.neverResolveVersionHealth = false;
     proofFixture.pureLoadsPlugin = false;
     proofFixture.pureLoadsPluginAfterMs = null;
+    proofFixture.pureProviderListDelayMs = 0;
     proofFixture.pureWallClockStepMs = 0;
     proofFixture.restoreWallClock();
     proofFixture.restoreWallClock = () => undefined;
@@ -340,6 +352,53 @@ describe("selected OpenCode semantic isolation", () => {
       { env: process.env, pathEntries: [] },
       vi.fn(),
       { pluginObservationMs: 1, requestTimeoutMs: 5 },
+    )).resolves.toEqual({ cleanupConfirmed: true, outcome: "timed-out" });
+    expect(proofFixture.starts).toHaveLength(1);
+    expect(proofFixture.terminateCalls).toBe(1);
+  });
+
+  it("lets the plugin-allowed control outlast the --pure request deadline", async () => {
+    // OpenCode 1.19 installs its plugin package before provider.list answers
+    // in a fresh home; the control run must not inherit the --pure deadline.
+    const executable = selectedExecutable();
+    proofFixture.healthVersion = "1.19.6";
+    proofFixture.controlProviderListDelayMs = 300;
+    await expect(probeOpenCodePureIsolation(
+      executable,
+      "1.19.6",
+      { env: process.env, pathEntries: [] },
+      vi.fn(),
+      { pluginObservationMs: 1, requestTimeoutMs: 50, pluginAllowedRequestTimeoutMs: 5_000 },
+    )).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+    expect(proofFixture.starts.map(({ pure }) => pure)).toEqual([false, true]);
+    expect(proofFixture.terminateCalls).toBe(2);
+  });
+
+  it("still times out a slow --pure run and stops both servers", async () => {
+    const executable = selectedExecutable();
+    proofFixture.healthVersion = "1.19.6";
+    proofFixture.pureProviderListDelayMs = 300;
+    await expect(probeOpenCodePureIsolation(
+      executable,
+      "1.19.6",
+      { env: process.env, pathEntries: [] },
+      vi.fn(),
+      { pluginObservationMs: 1, requestTimeoutMs: 50, pluginAllowedRequestTimeoutMs: 5_000 },
+    )).resolves.toEqual({ cleanupConfirmed: true, outcome: "timed-out" });
+    expect(proofFixture.starts.map(({ pure }) => pure)).toEqual([false, true]);
+    expect(proofFixture.terminateCalls).toBe(2);
+  });
+
+  it("bounds a plugin-allowed control that never finishes loading", async () => {
+    const executable = selectedExecutable();
+    proofFixture.healthVersion = "1.19.6";
+    proofFixture.controlProviderListDelayMs = 5_000;
+    await expect(probeOpenCodePureIsolation(
+      executable,
+      "1.19.6",
+      { env: process.env, pathEntries: [] },
+      vi.fn(),
+      { pluginObservationMs: 1, requestTimeoutMs: 50, pluginAllowedRequestTimeoutMs: 100 },
     )).resolves.toEqual({ cleanupConfirmed: true, outcome: "timed-out" });
     expect(proofFixture.starts).toHaveLength(1);
     expect(proofFixture.terminateCalls).toBe(1);

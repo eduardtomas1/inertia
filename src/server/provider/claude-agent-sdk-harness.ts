@@ -25,6 +25,7 @@ import {
   claudeResultFailure,
   claudeResultReason,
   claudeRunEnvironment,
+  claudeAcceptsThinkingDisplay,
   claudeRuntimeFailure,
   safeError,
   stringValue,
@@ -479,9 +480,9 @@ function startClaudeRun(
             // turns Claude often narrates between tools inside thinking. With
             // it omitted, Inertia had nothing to show until the final answer.
             // Summaries stream through the reasoning channel. Only the display
-            // flag is set, so each model keeps its own thinking mode. Claude
-            // Code accepts it from 2.1.269, below the 2.1.309 security floor.
-            ...(usesNativeAnthropic
+            // flag is set, so each model keeps its own thinking mode, and only
+            // for a Claude Code version known to accept it.
+            ...(usesNativeAnthropic && claudeAcceptsThinkingDisplay(options.installationVersion)
               ? { extraArgs: { "thinking-display": "summarized" } }
               : {}),
             // Inertia owns the approval boundary. Loading filesystem settings

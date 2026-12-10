@@ -393,8 +393,8 @@ describe("Claude turn reliability", () => {
     expect(labels).toContain("Bash:completed");
   });
 
-  it("pins subagent limits, forwards the spend limit and asks Claude Code for thinking summaries", async () => {
-    const verified = attestedClaudeManager(() => replay(perBlockTurn()));
+  it("pins subagent limits, forwards the spend limit and asks Claude Code at the floor for thinking summaries", async () => {
+    const verified = attestedClaudeManager(() => replay(perBlockTurn()), "2.1.309");
     await verified.manager.detect("claude");
     await verified.manager.run(claudeInput("claude-options", { maxBudgetUsd: 2.5 }));
     const options = verified.queryOptions[0]!;
@@ -404,14 +404,16 @@ describe("Claude turn reliability", () => {
     });
     expect(options.maxBudgetUsd).toBe(2.5);
     expect(options.extraArgs).toEqual({ "thinking-display": "summarized" });
+  });
 
-    // Every Claude Code that clears the 2.1.309 security floor accepts
-    // --thinking-display (added in 2.1.269), so the run no longer reads the
-    // version for it: an unparsed version still gets summaries.
-    const unparsed = attestedClaudeManager(() => replay(perBlockTurn()), "unreported");
+  // The floor lets an unparsable version through, and Claude Code exits with
+  // "unknown option" on a flag it does not know, so those runs omit the flag.
+  it.each(["0.0.0-dev", "unreported"])("runs Claude Code %s without the thinking-display flag", async (version) => {
+    const unparsed = attestedClaudeManager(() => replay(perBlockTurn()), version);
     await unparsed.manager.detect("claude");
-    await unparsed.manager.run(claudeInput("claude-unparsed-cli"));
-    expect(unparsed.queryOptions[0]!.extraArgs).toEqual({ "thinking-display": "summarized" });
+    await unparsed.manager.run(claudeInput(`claude-unparsed-${version}`));
+    expect(unparsed.queryOptions).toHaveLength(1);
+    expect(unparsed.queryOptions[0]!.extraArgs).toBeUndefined();
     expect(unparsed.queryOptions[0]!.maxBudgetUsd).toBeUndefined();
   });
 

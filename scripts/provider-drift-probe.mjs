@@ -1,7 +1,23 @@
-import { copyFile, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {
+  downloadLatestAntigravity,
+  downloadLatestGrok,
+  parsePiRpcResponses,
+  PI_DISCOVERY_ARGUMENTS,
+  PI_PACKAGE,
+  piRpcInput,
+  piSessionArguments,
+  piSessionDirectory,
+  requireAntigravityArchiveListing,
+  requireAntigravityCliSurface,
+  requireGrokCliSurface,
+  requirePiDiscoverySurface,
+  requirePiSessionSurface,
+  requirePiVersion,
+} from "./provider-drift-native-clis.mjs";
 import { requireAcpInitializeHandshake } from "./provider-drift-process.mjs";
 import {
   openCodeRuntimeTimeoutMs,
@@ -56,8 +72,9 @@ function parseArguments(argv) {
 async function commandResult(command, args, options = {}) {
   const timeoutMs = options.timeoutMs ?? CLI_TIMEOUT_MS;
   return await runBounded(command, args, {
-    combineOutput: true,
+    combineOutput: options.combineOutput ?? true,
     cwd: options.cwd,
+    ...(options.input !== undefined ? { input: options.input } : {}),
     env: options.environment,
     label: `${basename(command)} provider drift command`,
     maxOutputBytes: MAX_OUTPUT_BYTES,
@@ -392,6 +409,123 @@ async function main() {
       await requireOwnedRuntime("discover");
       await unlink(sentinel);
       await requireOwnedRuntime("pure");
+    });
+  }
+
+  await check("Antigravity latest official release installs and exposes its ACP surface", async () => {
+    const root = join(options.workspace, "antigravity");
+    const { archive, release } = await downloadLatestAntigravity(root);
+    const listing = { cwd: root, environment, combineOutput: false };
+    requireAntigravityArchiveListing({
+      names: await requireSuccessfulCommand("tar", ["-tzf", archive], listing),
+      details: await requireSuccessfulCommand("tar", ["-tvzf", archive], listing),
+      executableName: release.executableName,
+    });
+    await requireSuccessfulCommand(
+      "tar",
+      ["-xzf", archive, "-C", root, release.executableName],
+      { ...listing, allowEmpty: true },
+    );
+    const executable = join(root, release.executableName);
+    await chmod(executable, 0o755);
+    const antigravityEnvironment = { ...environment, AGY_CLI_DISABLE_AUTO_UPDATE: "true" };
+    const run = { cwd: options.workspace, environment: antigravityEnvironment };
+    report.latestPackages["antigravity-cli"] = requireAntigravityCliSurface({
+      versionOutput: await requireSuccessfulCommand(executable, ["--version"], run),
+      acpHelp: await requireSuccessfulCommand(executable, ["acp", "--help"], run),
+      expectedVersion: release.version,
+    });
+  });
+
+  await check("Grok Build latest unified release installs and exposes its agent surface", async () => {
+    const { grok, version } = await downloadLatestGrok(join(options.workspace, "grok"));
+    const run = {
+      cwd: options.workspace,
+      environment: { ...environment, GROK_DISABLE_AUTOUPDATER: "1" },
+    };
+    report.latestPackages["grok-build-cli"] = requireGrokCliSurface({
+      versionOutput: await requireSuccessfulCommand(grok, ["--version"], run),
+      help: await requireSuccessfulCommand(grok, ["--help"], run),
+      agentHelp: await requireSuccessfulCommand(grok, ["agent", "--help"], run),
+      expectedVersion: version,
+    });
+  });
+
+  const piRoot = join(options.workspace, "pi");
+  const piExecutable = join(piRoot, "node_modules", ".bin", "pi");
+  const piEnvironment = { ...environment, PI_CODING_AGENT_DIR: join(isolatedConfig, "pi-agent") };
+  let piInstalled = false;
+  await check("Pi latest CLI installs in isolation and reports a supported version", async () => {
+    await mkdir(piRoot, { recursive: true });
+    await mkdir(piEnvironment.PI_CODING_AGENT_DIR, { recursive: true });
+    await writeFile(
+      join(piRoot, "package.json"),
+      `${JSON.stringify({ private: true }, null, 2)}\n`,
+      "utf8",
+    );
+    // Pi publishes no install script, and Inertia's maintenance allows it none.
+    await requireSuccessfulCommand(
+      "npm",
+      [
+        "install",
+        "--ignore-scripts",
+        "--package-lock=false",
+        "--no-audit",
+        "--no-fund",
+        "--save-exact",
+        `${PI_PACKAGE}@latest`,
+      ],
+      { cwd: piRoot, environment, timeoutMs: INSTALL_TIMEOUT_MS },
+    );
+    report.latestPackages[PI_PACKAGE] = await packageVersion(piRoot, PI_PACKAGE);
+    requirePiVersion(await requireSuccessfulCommand(
+      piExecutable,
+      ["--version"],
+      { cwd: options.workspace, environment: piEnvironment },
+    ));
+    piInstalled = true;
+  });
+
+  if (piInstalled) {
+    // Pi answers every queued request, then exits when its input closes.
+    const piRpc = async (args, requests) => parsePiRpcResponses(
+      await commandResult(piExecutable, args, {
+        cwd: options.workspace,
+        environment: piEnvironment,
+        input: piRpcInput(requests),
+        combineOutput: false,
+      }),
+      requests,
+    );
+
+    await check("Pi latest CLI passes Inertia's secret-free RPC discovery", async () => {
+      const responses = await piRpc(PI_DISCOVERY_ARGUMENTS, [
+        { id: "drift-state", type: "get_state" },
+        { id: "drift-levels", type: "get_available_thinking_levels" },
+        { id: "drift-models", type: "get_available_models" },
+        { id: "drift-commands", type: "get_commands" },
+      ]);
+      requirePiDiscoverySurface({
+        state: responses.get("drift-state"),
+        levels: responses.get("drift-levels"),
+        models: responses.get("drift-models"),
+        commands: responses.get("drift-commands"),
+      });
+    });
+
+    await check("Pi latest CLI attests an owned RPC session without credentials", async () => {
+      const root = await piSessionDirectory(options.workspace);
+      const responses = await piRpc(piSessionArguments(root), [
+        { id: "drift-state", type: "get_state" },
+        { id: "drift-entries", type: "get_entries" },
+        { id: "drift-stats", type: "get_session_stats" },
+      ]);
+      requirePiSessionSurface({
+        state: responses.get("drift-state"),
+        entries: responses.get("drift-entries"),
+        stats: responses.get("drift-stats"),
+        root,
+      });
     });
   }
 

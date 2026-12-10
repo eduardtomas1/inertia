@@ -607,6 +607,22 @@ describe("selected OpenCode semantic isolation", () => {
       expect(proofFixture.starts).toHaveLength(4);
     });
 
+    it("proves again after Inertia itself is upgraded", async () => {
+      const data = dataDirectory();
+      const executable = selectedExecutable();
+      const runtimeOfInertia = async (version: string) => {
+        vi.doMock("../../src/shared/version", () => ({ INERTIA_VERSION: version }));
+        try { return await freshRuntimeProbe(data); } finally { vi.doUnmock("../../src/shared/version"); }
+      };
+      await prove(await runtimeOfInertia("0.0.92"), executable);
+      expect(proofFixture.starts).toHaveLength(2);
+      await prove(await runtimeOfInertia("0.0.92"), executable);
+      expect(proofFixture.starts).toHaveLength(2);
+      await expect(prove(await runtimeOfInertia("0.0.93"), executable))
+        .resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      expect(proofFixture.starts).toHaveLength(4);
+    });
+
     it("proves an executable rewritten in place with its modification time restored", async () => {
       const data = dataDirectory();
       const executable = selectedExecutable();

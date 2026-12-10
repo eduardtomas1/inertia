@@ -14,6 +14,7 @@ import {
 import { isAbsolute, join } from "node:path";
 
 import { FILE_OPEN_NO_FOLLOW } from "../../node/platform-file-open-flags";
+import { INERTIA_VERSION } from "../../shared/version";
 
 // Inertia-owned state for OpenCode's isolation proof, kept under the data
 // directory next to other provider state.
@@ -23,8 +24,9 @@ const activeNpmCaches = new Map<string, number>();
 const VERIFIED_PROOFS_FILE = "verified-proofs.json";
 const MAX_VERIFIED_PROOFS = 16;
 const MAX_VERIFIED_PROOFS_BYTES = 4 * 1024;
-// Bump whenever the isolation proof changes so every remembered result is
-// proven again by the new proof.
+// Bump whenever the record format changes. Each key is also bound to the
+// Inertia version, so a release that changes the proof never trusts a result
+// an earlier build recorded, even if nobody bumps this revision.
 const ISOLATION_PROOF_REVISION = 1;
 let verifiedProofWrites: Promise<void> = Promise.resolve();
 
@@ -102,7 +104,7 @@ export async function acquirePersistentNpmCache(
 
 function verifiedProofKey(executableIdentity: string): string {
   return createHash("sha256")
-    .update(`${ISOLATION_PROOF_REVISION}\0${executableIdentity}`, "utf8")
+    .update(`${ISOLATION_PROOF_REVISION}\0${INERTIA_VERSION}\0${executableIdentity}`, "utf8")
     .digest("hex");
 }
 

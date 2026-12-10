@@ -142,6 +142,38 @@ describe("Report this incident", () => {
     expect((screen.getByLabelText("What happened") as HTMLTextAreaElement).value).toMatch(/^Diagnostics incident: /u);
   });
 
+  it("reports the same incident again without asking until the user edits it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-10T12:00:00.000Z"));
+      const request = reporter();
+      render(<HelpPage request={request} />);
+      await waitFor(() => expect(request).toHaveBeenCalledWith({ type: "support.report.github" }));
+      const report = await openIncident();
+      fireEvent.click(report);
+      const description = screen.getByLabelText("What happened") as HTMLTextAreaElement;
+      await waitFor(() => expect(description).toHaveFocus());
+      const first = description.value;
+
+      // A later press stamps a new export time; the untouched incident text is not a draft to protect.
+      vi.setSystemTime(new Date("2026-12-10T12:05:00.000Z"));
+      report.focus();
+      fireEvent.click(report);
+      await waitFor(() => expect(description).toHaveFocus());
+      expect(description.value).not.toBe(first);
+      expect(description.value).toContain("2026-12-10T12:05:00.000Z");
+      expect(screen.queryByRole("group", { name: "Replace your draft with this incident?" })).toBeNull();
+
+      fireEvent.change(description, { target: { value: `It happened after a rebase.\n\n${description.value}` } });
+      vi.setSystemTime(new Date("2026-12-10T12:10:00.000Z"));
+      fireEvent.click(report);
+      expect(await screen.findByRole("group", { name: "Replace your draft with this incident?" })).toBeInTheDocument();
+      expect(description.value).toMatch(/^It happened after a rebase\./u);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("never replaces a pending GitHub publication", async () => {
     const pending: IssueReport = {
       id: reportId, revision: 2, status: "uncertain", description: "Earlier report text.", steps: "", providerId: null,

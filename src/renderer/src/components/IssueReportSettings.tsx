@@ -44,6 +44,8 @@ export function IssueReportSettings({ providers, disabled, request, seed = null 
   const [focusTarget, setFocusTarget] = useState<FocusTarget>(null);
   const [pendingSeed, setPendingSeed] = useState<IssueReportSeed | null>(null);
   const appliedSeed = useRef<IssueReportSeed | null>(null);
+  // The description an incident last filled in, to tell it from text the user wrote.
+  const seededDescription = useRef<string | null>(null);
   const seeded = useRef("");
   const busyRef = useRef(false);
   const mounted = useRef(true);
@@ -74,6 +76,7 @@ export function IssueReportSettings({ providers, disabled, request, seed = null 
 
   const applySeed = useCallback((next: IssueReportSeed) => {
     setPendingSeed(null);
+    seededDescription.current = next.description;
     setDescription(next.description);
     setSteps("");
     setProviderId(next.providerId);
@@ -172,7 +175,10 @@ export function IssueReportSettings({ providers, disabled, request, seed = null 
       return;
     }
     const finished = view === "preview" && (report?.status === "submitted" || report?.status === "retired");
-    if (!finished && (description.trim() || steps.trim()) && description !== seed.description) {
+    // An incident's own untouched text, such as after pressing Report this
+    // incident twice, is not the user's draft and is replaced without asking.
+    const untouchedSeed = description === seededDescription.current && !steps.trim();
+    if (!finished && !untouchedSeed && (description.trim() || steps.trim()) && description !== seed.description) {
       setReplacing(false);
       setView("form");
       setPendingSeed(seed);

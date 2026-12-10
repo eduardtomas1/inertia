@@ -252,3 +252,34 @@ describe("ERP build policy service with the real store", () => {
     expect(input.prompt).toContain("This workspace is an Etendo ERP environment.");
   });
 });
+
+describe("ERP build policy on forks", () => {
+  async function finishedTurn(runtime: TurnControllerTestRuntime) {
+    const queued = runtime.controller.queue({ conversationId: runtime.conversationId, content: "first" });
+    runtime.controller.start(queued.turn.id);
+    runtime.provider.resolve({ text: "done" });
+    await flushTurnControllerTestPromises();
+    return queued.turn;
+  }
+
+  function fork(runtime: TurnControllerTestRuntime, sourceTurnId: string, commandId: string) {
+    const input = { projectId: runtime.store.conversation(runtime.conversationId).projectId,
+      sourceConversationId: runtime.conversationId, sourceTurnId, activate: false };
+    return runtime.store.orchestration.forks.create(input, { actorId: "human", commandId, command: { ...input } });
+  }
+
+  it("gives a fork the source chat's explicit choice and leaves the default alone", async () => {
+    const { randomUUID } = await import("node:crypto");
+    const runtime = await createTurnControllerTestRuntime({}, { id: randomUUID });
+    const turn = await finishedTurn(runtime);
+    const plain = fork(runtime, turn.id, randomUUID());
+    expect(runtime.store.erpBuildPolicies.resolve(plain.id)).toEqual({ policy: "user-runs", source: "default" });
+
+    runtime.store.erpBuildPolicies.set(runtime.conversationId, "agent-runs", "2030-01-01T00:00:00.000Z");
+    const chosen = fork(runtime, turn.id, randomUUID());
+    expect(runtime.store.erpBuildPolicies.resolve(chosen.id)).toEqual({ policy: "agent-runs", source: "conversation" });
+    // The fork's own choice is independent of the source chat afterwards.
+    runtime.store.erpBuildPolicies.set(runtime.conversationId, "user-runs", "2030-01-01T00:00:01.000Z");
+    expect(runtime.store.erpBuildPolicies.resolve(chosen.id).policy).toBe("agent-runs");
+  });
+});

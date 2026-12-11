@@ -39,7 +39,7 @@ describe("provider drift OpenCode runtime bounds", () => {
   it("gives only the plugin-allowed discover run time for OpenCode's cold plugin install", () => {
     // OpenCode 1.19 installs @opencode-ai/plugin before provider.list answers
     // in the canary's fresh home: 62-97 s cold. --pure installs nothing.
-    expect(openCodeRuntimeTimeoutMs("discover")).toBe(120_000);
+    expect(openCodeRuntimeTimeoutMs("discover")).toBe(360_000);
     expect(openCodeRuntimeTimeoutMs("pure")).toBe(20_000);
     expect(() => openCodeRuntimeTimeoutMs("other" as "pure")).toThrow(
       "OpenCode runtime probe mode must be discover or pure.",

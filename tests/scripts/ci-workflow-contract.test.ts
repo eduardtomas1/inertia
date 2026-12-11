@@ -208,6 +208,28 @@ describe("CI trigger, planner, and merge-ready wiring", () => {
     expect(gateStep?.env?.NEEDS_JSON).toBeUndefined();
   });
 
+  it("hands merge-ready's failure lines to the nightly reporter without widening its permissions", () => {
+    const mergeReady = ciWorkflow.jobs["merge-ready"]!;
+    const gateStep = mergeReady.steps?.find((step) => step.run === "node scripts/ci/merge-ready.mjs");
+    expect(gateStep?.id).toBe("evidence");
+    expect(gateStep?.["continue-on-error"]).toBeUndefined();
+    expect(mergeReady.outputs).toEqual({ failures: "${{ steps.evidence.outputs.failures }}" });
+    expect(mergeReady.permissions).toEqual({ contents: "read" });
+
+    const report = ciWorkflow.jobs["report-nightly"]!;
+    expect(report.if).toBe(
+      "${{ !cancelled() && github.event_name == 'schedule' && needs.merge-ready.result != 'cancelled' }}",
+    );
+    expect(report.permissions).toEqual({ actions: "read", contents: "read", issues: "write" });
+    const reportStep = report.steps?.find((step) => step.uses?.startsWith("actions/github-script@"));
+    expect(reportStep?.env).toEqual({
+      MERGE_READY_RESULT: "${{ needs.merge-ready.result }}",
+      MERGE_READY_FAILURES: "${{ needs.merge-ready.outputs.failures }}",
+    });
+    expect(String(reportStep?.with?.script)).toContain("mergeReadyFailures: process.env.MERGE_READY_FAILURES");
+    expect(String(reportStep?.with?.script)).not.toContain("${{");
+  });
+
   it("binds every CI checkout to github.sha and matches emitted plan outputs 1-to-1 with workflow jobs", () => {
     for (const [jobId, job] of Object.entries(ciWorkflow.jobs)) {
       for (const step of job.steps ?? []) {

@@ -82,7 +82,6 @@ import {
   observeAntigravityProcessExit,
 } from "./antigravity-acp-support";
 import { isSafeApprovalDisplayText } from "./approval-display";
-import { acpAttachmentReadAllowed } from "./attachment-read-grant";
 import {
   providerRunTerminal,
   type ProviderRunFailure,
@@ -109,6 +108,7 @@ import {
   waitForProviderNaturalClose,
 } from "./provider-natural-close";
 import { providerUnconfirmedCleanup } from "./provider-unconfirmed-cleanup";
+import { acpPermissionPreflight } from "./acp-erp-build-permission";
 
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
@@ -852,9 +852,8 @@ async function antigravityPermission(
     return antigravityInputPermission(params, inputOptions, signal, emit, inputs);
   }
   const allow = oneShotPermissionOption(params.options, true);
-  if (allow && acpAttachmentReadAllowed(params, options.input.attachmentReadRoots)) {
-    return { outcome: { outcome: "selected", optionId: allow.optionId } };
-  }
+  const preflight = acpPermissionPreflight(params, options.input, allow);
+  if (preflight) return preflight;
   const readOnlyWatcher = acpReadOnlyWatcher(options.input);
   const fileMutation = isFileMutationKind(params.toolCall.kind);
   if (!readOnlyWatcher) {

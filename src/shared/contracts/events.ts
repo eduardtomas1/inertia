@@ -268,6 +268,7 @@ export type ServerEvent =
         | { kind: "conversation.cli.imported"; conversationId: string }
         | { kind: "conversation.context.source"; source: ConversationContextSourceTranscript }
         | { kind: "conversation.context.packet"; packet: ConversationContextPacket }
+        | { kind: "conversation.erp-builds"; state: import("../erp-build-policy-contract").ErpBuildControlState }
         | MessageSendAcceptance
         | MessageQueueResult
         | LimitResetResult

@@ -18,7 +18,7 @@ import type { IssueHostEvidence } from "../../src/node/runtime-issue-evidence-pr
 import { INERTIA_VERSION } from "../../src/shared/version";
 
 const input: IssueReportInput = { description: "The chat stops responding after cancelling a turn. Expected a new message to start.", steps: "", providerId: null, attachDiagnostics: true };
-const host: IssueHostEvidence = { channel: "canary", osVersion: "15.1.0", diagnostics: "2026-10-03T10:00:00Z error app.runtime.crash x1" };
+const host: IssueHostEvidence = { channel: "canary", osVersion: "15.1.0", diagnostics: "2026-10-03T10:00:00Z error app.runtime.crash x1", install: "appimage" };
 const stores: RuntimeStore[] = [];
 const directories: string[] = [];
 afterEach(() => {
@@ -64,6 +64,7 @@ describe("issue reports", () => {
     expect(preview.body).toContain("## Steps to reproduce\n\n1. Start a turn\n2. Cancel it\n3. Send again");
     expect(preview.body).toContain(`- Inertia: ${INERTIA_VERSION} (canary)`);
     expect(preview.body).toMatch(/- OS: (?:macOS|Windows|Linux|other) 15\.1\.0 \(/u);
+    expect(preview.body).toContain("- Install: AppImage");
     expect(preview.body).toContain("- Provider: claude version unknown");
     expect(preview.body).toContain("```text\n2026-10-03T10:00:00Z error app.runtime.crash x1\n```");
   });
@@ -88,6 +89,11 @@ describe("issue reports", () => {
     const unavailable = await dispatch({ type: "support.report.prepare", payload: input });
     expect(unavailable.body).toContain("Diagnostics could not be collected.");
     expect(unavailable.body).toContain(`- Inertia: ${INERTIA_VERSION} (channel unknown)`);
+    expect(unavailable.body).toContain("- Install: unknown");
+    // Evidence from a main process that predates the install label still renders.
+    const { install: _install, ...legacy } = host;
+    evidence.collect.mockResolvedValueOnce(legacy);
+    expect((await dispatch({ type: "support.report.prepare", payload: input })).body).toContain("- Install: unknown");
   });
 
   it("projects only safe codes; rejects hostile lifecycle metadata", () => {

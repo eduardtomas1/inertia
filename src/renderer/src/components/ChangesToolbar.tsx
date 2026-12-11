@@ -4,6 +4,7 @@ import { IconButton, LoadingMark } from "./ui";
 import { HintButton } from "./HintButton";
 import { navigateMenuItems } from "../utils/menuKeyboard";
 import type { DiffViewMode } from "../hooks/useDiffViewMode";
+import { SurfaceHelpButton } from "./SurfaceHelpButton";
 import "./ChangesToolbar.css";
 
 export type ReviewFilter = "all" | "unreviewed" | "reviewed";
@@ -206,6 +207,7 @@ export function ChangesToolbar({
             ))}
           </div>
         )}
+        <SurfaceHelpButton surface="ship" className="changes-toolbar-help" />
         {refresh && (
           <IconButton label="Refresh changes" onClick={refresh.onRefresh} disabled={refresh.busy}>
             {refresh.busy ? <LoadingMark label="Refreshing changes" /> : <RefreshCw size={14} />}

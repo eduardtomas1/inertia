@@ -8,6 +8,7 @@ import {
 } from "../../shared/application-diagnostics";
 import type { IncidentObservation } from "../../node/application-incidents";
 import { createIncidentReporter, type IncidentSink } from "../../node/application-incidents";
+import { gitFailureMetadata } from "../git/failure-metadata";
 import { sendRuntimeEvent } from "../runtime-protocol";
 import { SerializedRuntimeEvent } from "../serialized-runtime-event";
 import type { StreamingTrace } from "./test-streaming-trace";
@@ -22,18 +23,6 @@ interface Operation {
   metadata: DiagnosticMetadata;
   settled: boolean;
   turnId?: string;
-}
-
-/**
- * The exit status a failed Git process reported, when the thrown error is the
- * Git subsystem's own error type. Read structurally so this module needs no
- * Git import; messages and stderr stay out of the incident.
- */
-function failureExitCode(error: unknown): number | null {
-  if (!(error instanceof Error) || error.name !== "GitError" || !("exitCode" in error)) return null;
-  const exitCode = error.exitCode;
-  return typeof exitCode === "number" && Number.isInteger(exitCode)
-    && exitCode >= -255 && exitCode <= 255 ? exitCode : null;
 }
 
 /**
@@ -169,8 +158,7 @@ export class CommandIncidents {
       operation.plain = true;
       return;
     }
-    const exitCode = failureExitCode(error);
-    if (exitCode !== null) operation.metadata = { ...operation.metadata, exitCode };
+    operation.metadata = { ...operation.metadata, ...gitFailureMetadata(error) };
   };
 
   observe(event: ServerEvent): ServerEvent {

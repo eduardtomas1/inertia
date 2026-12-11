@@ -25,7 +25,33 @@ export type NightlyReportAction =
   | "reopened"
   | "commented"
   | "closed"
-  | "ignored-cancelled";
+  | "ignored-cancelled"
+  | "runner-starved-commented"
+  | "runner-starved-ignored"
+  | "runner-starved-created"
+  | "runner-starved-reopened";
+export interface NightlyReportCore {
+  warning(message: string): void;
+}
+export interface NightlyJob {
+  name?: string;
+  conclusion?: string | null;
+  runner_id?: number | null;
+  runner_name?: string | null;
+  steps?: Array<{ name?: string; conclusion?: string | null }>;
+}
+export interface NightlyJobClassification {
+  verdict: "runner-starved" | "failed";
+  failureEvidence: string[];
+  starvedJobs: string[];
+}
+export function jobNeverGotRunner(job: NightlyJob | null | undefined): boolean;
+export function parseMergeReadyFailures(value: unknown): string[] | null;
+export function classifyNightlyJobs(options: {
+  jobs: unknown;
+  mergeReadyResult: string | undefined;
+  mergeReadyFailures: string[] | null;
+}): NightlyJobClassification;
 export function previousNightlyConclusion(options: {
   github: NightlyReportGitHub;
   context: NightlyReportContext;
@@ -35,7 +61,9 @@ export function previousNightlyConclusion(options: {
 export function reportNightly(options: {
   github: NightlyReportGitHub;
   context: NightlyReportContext;
+  core?: NightlyReportCore;
   mergeReadyResult: string | undefined;
+  mergeReadyFailures?: string | undefined;
   workflowId: string;
   timeoutMs?: number;
 }): Promise<NightlyReportAction>;

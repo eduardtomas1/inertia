@@ -58,6 +58,7 @@ import {
 } from "./contracts";
 import { ClaudeDelegateLifecycle, claudeMessageResumesParent, isClaudeNotificationResult, isClaudeQueuedCompletionAck, isClaudeUnansweredPromptResult } from "./claude-delegate-lifecycle";
 import { claudeCredentialCommandHooks } from "./claude-credential-commands";
+import { claudeErpBuildCommandHooks, mergeClaudeHooks } from "./claude-erp-build-hooks";
 import { ClaudeLaunchRedactor } from "./claude-launch-redaction";
 import { ClaudeMessageProjector } from "./claude-message-projector";
 import { ClaudePromptChannel } from "./claude-prompt-channel";
@@ -376,6 +377,10 @@ function startClaudeRun(
     ? null
     : ClaudeLaunchRedactor.forEnvironment(claudeRunEnvironment(options.environment));
   const redactLaunchText = (value: string): string => launchRedaction?.text(value) ?? value;
+  const sdkHooks = mergeClaudeHooks(
+    launchRedaction ? claudeCredentialCommandHooks() : undefined,
+    options.input.erpBuildGuard ? claudeErpBuildCommandHooks() : undefined,
+  );
   const permissions = new ClaudePermissionBroker({
     input: options.input,
     emitter,
@@ -495,7 +500,7 @@ function startClaudeRun(
             permissionMode: claudeSdkPermissionMode(options.input),
             allowDangerouslySkipPermissions: options.input.access === "full",
             canUseTool: permissions.canUseTool,
-            ...(launchRedaction ? { hooks: claudeCredentialCommandHooks() } : {}),
+            ...(sdkHooks ? { hooks: sdkHooks } : {}),
             ...(!options.providerNativeToolsAvailable ? { tools: [] } : {}),
             strictMcpConfig: true,
             ...(claudeHostTools

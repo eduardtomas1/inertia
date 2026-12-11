@@ -46,6 +46,7 @@ import { defaultAccessModeForProject } from "../lib/newConversation";
 import { MultiSpawnRecoveryPanel } from "./MultiSpawnRecoveryPanel";
 import { ModelChooser } from "./ModelChooser";
 import { DialogShell } from "./DialogShell";
+import { SurfaceHelpButton } from "./SurfaceHelpButton";
 import { LoadingMark, Switch } from "./ui";
 import "./MultiSpawnDialog.css";
 
@@ -615,6 +616,7 @@ export function MultiSpawnDialog({
       bodyClassName="multi-spawn-dialog-body is-flush"
       titleId="multi-spawn-title"
       title="New duo"
+      headerActions={<SurfaceHelpButton surface="duo" />}
       closeLabel="Close new duo"
       closeDisabled={cancelling}
       onClose={onClose}

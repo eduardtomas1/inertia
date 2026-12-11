@@ -1,5 +1,8 @@
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  classifyNightlyJobs,
+  jobNeverGotRunner,
+  parseMergeReadyFailures,
   previousNightlyConclusion,
   reportNightly,
   type NightlyReportContext,
@@ -22,14 +25,16 @@ function fakeGitHub({
   runs = [] as Run[],
   listWorkflowRuns,
   jobs = [] as unknown[],
+  issueBody = `${MARKER}\nfailed`,
 }: {
   issueState?: "open" | "closed" | null;
+  issueBody?: string;
   runs?: Run[];
   listWorkflowRuns?: (parameters: Record<string, unknown>) => Promise<unknown>;
   jobs?: unknown[];
 } = {}) {
   const issue = issueState === null ? null
-    : { number: 272, state: issueState, user: { login: "github-actions[bot]" }, body: `${MARKER}\nfailed` };
+    : { number: 272, state: issueState, user: { login: "github-actions[bot]" }, body: issueBody };
   const rest = {
     actions: {
       listJobsForWorkflowRun: vi.fn(async () => ({ data: { jobs } })),
@@ -174,4 +179,280 @@ it("opens the tracked issue on the first failed nightly", async () => {
   expect(await reportNightly({ github, context, mergeReadyResult: "failure", workflowId: "ci.yml" }))
     .toBe("created");
   expect(rest.issues.create).toHaveBeenCalledWith(expect.objectContaining({ title: "Nightly certification failed" }));
+});
+
+// Job shapes as `GET /actions/runs/{id}/jobs?filter=latest` returns them. The
+// starved shape is run 48616517812 (v0.0.92): GitHub cancelled the macOS arm64
+// jobs with "The job was not acquired by Runner of type hosted even after
+// multiple attempts", and merge-ready reported their needs as `abandoned`.
+function starvedJob(name: string) {
+  return { name, conclusion: "cancelled", runner_id: 0, runner_name: "", steps: [] };
+}
+function passedJob(name: string) {
+  return { name, conclusion: "success", runner_id: 1000055286, runner_name: "GitHub Actions 1000055286",
+    steps: [{ name: "Set up job", conclusion: "success" }] };
+}
+const mergeReadyJob = {
+  name: "merge-ready", conclusion: "failure", runner_id: 1000055300, runner_name: "GitHub Actions 1000055300",
+  steps: [
+    { name: "Set up job", conclusion: "success" },
+    { name: "Require complete exact-candidate evidence", conclusion: "failure" },
+  ],
+};
+const reporterJob = { name: "Report nightly certification", conclusion: null, runner_id: 1000055301,
+  runner_name: "GitHub Actions 1000055301", steps: [] };
+const starvedNight = [
+  passedJob("Quality gate"),
+  starvedJob("macOS arm64 unit tests (1/2)"),
+  starvedJob("macOS arm64 unit tests (2/2)"),
+  passedJob("macOS arm64 Electron (display-sensitive)"),
+  starvedJob("macOS arm64 Electron (isolated 1/2)"),
+  starvedJob("macOS arm64 Electron (isolated 2/2)"),
+  { name: "Linux core and portable conformance", conclusion: "skipped", runner_id: 0, runner_name: "", steps: [] },
+  mergeReadyJob,
+  reporterJob,
+];
+const starvedMergeReadyFailures = JSON.stringify([
+  "Required job electron: abandoned.",
+  "Required job macos-arm64-unit: abandoned.",
+]);
+const genuineFailure = {
+  name: "Linux x64", conclusion: "failure", runner_id: 1000055113, runner_name: "GitHub Actions 1000055113",
+  steps: [
+    { name: "Set up job", conclusion: "success" },
+    { name: "Audit all dependencies, including the shipped Electron runtime", conclusion: "failure" },
+  ],
+};
+
+describe("runner starvation classification", () => {
+  it("recognises only a cancelled job with no steps and no runner as never having had a runner", () => {
+    expect(jobNeverGotRunner(starvedJob("a"))).toBe(true);
+    expect(jobNeverGotRunner({ ...starvedJob("a"), runner_id: null, runner_name: null })).toBe(true);
+    expect(jobNeverGotRunner({ ...starvedJob("a"), conclusion: "failure" })).toBe(false);
+    expect(jobNeverGotRunner({ ...starvedJob("a"), conclusion: "timed_out" })).toBe(false);
+    expect(jobNeverGotRunner({ ...starvedJob("a"), steps: [{ name: "Set up job", conclusion: "cancelled" }] }))
+      .toBe(false);
+    expect(jobNeverGotRunner({ ...starvedJob("a"), steps: undefined })).toBe(false);
+    expect(jobNeverGotRunner({ ...starvedJob("a"), runner_id: 1000055286 })).toBe(false);
+    expect(jobNeverGotRunner({ ...starvedJob("a"), runner_name: "GitHub Actions 1000055286" })).toBe(false);
+    expect(jobNeverGotRunner(null)).toBe(false);
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["empty", ""],
+    ["not JSON", "Required job electron: abandoned."],
+    ["not an array", JSON.stringify({ failures: [] })],
+    ["not strings", JSON.stringify([1])],
+    ["oversized", JSON.stringify(Array.from({ length: 65 }, () => "Required job test: abandoned."))],
+  ])("treats %s merge-ready failures as unknown", (_label, value) => {
+    expect(parseMergeReadyFailures(value)).toBeNull();
+  });
+
+  it("classifies a night whose only failures are runner starvation", () => {
+    expect(classifyNightlyJobs({
+      jobs: starvedNight,
+      mergeReadyResult: "failure",
+      mergeReadyFailures: parseMergeReadyFailures(starvedMergeReadyFailures),
+    })).toEqual({
+      verdict: "runner-starved",
+      failureEvidence: ["merge-ready: Require complete exact-candidate evidence"],
+      starvedJobs: [
+        "macOS arm64 unit tests (1/2)",
+        "macOS arm64 unit tests (2/2)",
+        "macOS arm64 Electron (isolated 1/2)",
+        "macOS arm64 Electron (isolated 2/2)",
+      ],
+    });
+  });
+
+  it("keeps a genuine failure a failure and lists the starved jobs apart (mixed night)", () => {
+    const classification = classifyNightlyJobs({
+      jobs: [...starvedNight, genuineFailure],
+      mergeReadyResult: "failure",
+      mergeReadyFailures: ["Required job test: failure.", "Required job macos-arm64-unit: abandoned."],
+    });
+    expect(classification.verdict).toBe("failed");
+    expect(classification.failureEvidence).toEqual([
+      "merge-ready: Require complete exact-candidate evidence",
+      "Linux x64: Audit all dependencies, including the shipped Electron runtime",
+    ]);
+    expect(classification.starvedJobs).toHaveLength(4);
+  });
+
+  it("keeps a failed matrix leg a failure even when GitHub aggregates its needs result as abandoned", () => {
+    // Run 45407998696: one macOS arm64 Electron leg failed while others starved,
+    // and merge-ready still saw `electron: abandoned`.
+    const failedLeg = { ...genuineFailure, name: "macOS arm64 Electron (isolated 2/2)",
+      steps: [{ name: "Run isolated Electron end-to-end tests", conclusion: "failure" }] };
+    expect(classifyNightlyJobs({
+      jobs: [starvedJob("macOS arm64 Electron (display-sensitive)"), failedLeg, mergeReadyJob],
+      mergeReadyResult: "failure",
+      mergeReadyFailures: ["Required job electron: abandoned."],
+    }).verdict).toBe("failed");
+  });
+
+  it.each([
+    ["merge-ready also failed a structural check", ["Required job electron: abandoned.", "Plan event does not match the workflow context."]],
+    ["a required job was skipped", ["Required job electron: abandoned.", "Required job test: skipped."]],
+    ["merge-ready recorded no failure lines", []],
+    ["merge-ready failure lines are unavailable", null],
+  ])("does not call starvation when %s", (_label, mergeReadyFailures) => {
+    expect(classifyNightlyJobs({ jobs: starvedNight, mergeReadyResult: "failure", mergeReadyFailures }).verdict)
+      .toBe("failed");
+  });
+
+  it("does not call starvation without a starved job", () => {
+    expect(classifyNightlyJobs({
+      jobs: [passedJob("Quality gate"), mergeReadyJob],
+      mergeReadyResult: "failure",
+      mergeReadyFailures: ["Required job test: cancelled."],
+    }).verdict).toBe("failed");
+  });
+
+  it("does not call starvation when merge-ready did not fail", () => {
+    expect(classifyNightlyJobs({
+      jobs: starvedNight.filter((job) => job !== mergeReadyJob),
+      mergeReadyResult: "skipped",
+      mergeReadyFailures: parseMergeReadyFailures(starvedMergeReadyFailures),
+    }).verdict).toBe("failed");
+  });
+});
+
+describe("reporting a runner-starved nightly", () => {
+  it("comments on the open issue without counting an occurrence and warns on the run", async () => {
+    const { github, rest } = fakeGitHub({ issueState: "open", jobs: starvedNight });
+    const core = { warning: vi.fn() };
+    expect(await reportNightly({
+      github, context, core, mergeReadyResult: "failure",
+      mergeReadyFailures: starvedMergeReadyFailures, workflowId: "ci.yml",
+    })).toBe("runner-starved-commented");
+    const body = commentBody(rest);
+    expect(body).not.toContain(MARKER);
+    expect(body).toContain("<!-- inertia-nightly-runner-capacity -->");
+    expect(body).toContain("no certification verdict");
+    expect(body).toContain("### Jobs that never got a GitHub runner");
+    expect(body).toContain("- macOS arm64 unit tests (1/2)");
+    expect(body).not.toContain("Failing invariant");
+    expect(rest.issues.create).not.toHaveBeenCalled();
+    expect(rest.issues.update).not.toHaveBeenCalled();
+    expect(rest.issues.listComments).not.toHaveBeenCalled();
+    expect(core.warning).toHaveBeenCalledWith(expect.stringContaining("4 job(s) never got a GitHub-hosted runner"));
+  });
+
+  it.each([["closed" as const], [null]])(
+    "neither opens nor reopens the issue (%s) for one starved night after a passing nightly",
+    async (issueState) => {
+      const { github, rest } = fakeGitHub({
+        issueState, jobs: starvedNight, runs: [{ id: 899, run_number: 49, conclusion: "success" }],
+      });
+      expect(await reportNightly({
+        github, context, mergeReadyResult: "failure",
+        mergeReadyFailures: starvedMergeReadyFailures, workflowId: "ci.yml",
+      })).toBe("runner-starved-ignored");
+      expect(rest.issues.create).not.toHaveBeenCalled();
+      expect(rest.issues.update).not.toHaveBeenCalled();
+      expect(rest.issues.createComment).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([["failure"], ["cancelled"]])(
+    "reopens the closed issue when the previous nightly concluded %s (starved again)",
+    async (previous) => {
+      const { github, rest } = fakeGitHub({
+        issueState: "closed", jobs: starvedNight, runs: [{ id: 899, run_number: 49, conclusion: previous }],
+      });
+      expect(await reportNightly({
+        github, context, mergeReadyResult: "failure",
+        mergeReadyFailures: starvedMergeReadyFailures, workflowId: "ci.yml",
+      })).toBe("runner-starved-reopened");
+      expect(rest.issues.update).toHaveBeenCalledWith(expect.objectContaining({ issue_number: 272, state: "open" }));
+      const body = commentBody(rest);
+      expect(body).not.toContain(MARKER);
+      expect(body).toContain("<!-- inertia-nightly-runner-capacity -->");
+      expect(body).toContain(`The previous scheduled nightly also concluded \`${previous}\``);
+      expect(body).toContain("- macOS arm64 unit tests (1/2)");
+      expect(body).not.toContain("Failing invariant");
+      expect(rest.issues.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it("opens a tracked issue when none exists and the previous nightly did not pass", async () => {
+    const { github, rest } = fakeGitHub({
+      issueState: null, jobs: starvedNight, runs: [{ id: 899, run_number: 49, conclusion: "failure" }],
+    });
+    expect(await reportNightly({
+      github, context, mergeReadyResult: "failure",
+      mergeReadyFailures: starvedMergeReadyFailures, workflowId: "ci.yml",
+    })).toBe("runner-starved-created");
+    expect(rest.issues.create).toHaveBeenCalledTimes(1);
+    const created = (rest.issues.create.mock.calls[0] as unknown as [{ body: string; title: string }])[0];
+    // The issue body carries the tracking marker so later nights find it.
+    expect(created.body.startsWith(`${MARKER}\n<!-- inertia-nightly-runner-capacity -->`)).toBe(true);
+    expect(created.body).toContain("### Jobs that never got a GitHub runner");
+    expect(created.body).not.toContain("Failing invariant");
+    expect(rest.issues.update).not.toHaveBeenCalled();
+    expect(rest.issues.createComment).not.toHaveBeenCalled();
+  });
+
+  it("escalates when the previous nightly cannot be read", async () => {
+    const { github, rest } = fakeGitHub({
+      issueState: "closed",
+      jobs: starvedNight,
+      listWorkflowRuns: async () => { throw new Error("api down"); },
+    });
+    expect(await reportNightly({
+      github, context, mergeReadyResult: "failure",
+      mergeReadyFailures: starvedMergeReadyFailures, workflowId: "ci.yml",
+    })).toBe("runner-starved-reopened");
+    expect(commentBody(rest)).toContain("The previous scheduled nightly could not be read");
+  });
+
+  it("reports a mixed night as a failure, exactly as before, with the starved jobs in their own section", async () => {
+    const { github, rest } = fakeGitHub({ issueState: "closed", jobs: [...starvedNight, genuineFailure] });
+    expect(await reportNightly({
+      github, context, mergeReadyResult: "failure",
+      mergeReadyFailures: JSON.stringify(["Required job test: failure.", "Required job electron: abandoned."]),
+      workflowId: "ci.yml",
+    })).toBe("reopened");
+    const body = commentBody(rest);
+    expect(body).toContain(MARKER);
+    const invariants = body.slice(
+      body.indexOf("### Failing invariant / platform evidence"),
+      body.indexOf("### Jobs that never got a GitHub runner"),
+    );
+    expect(invariants).toContain("- Linux x64: Audit all dependencies, including the shipped Electron runtime");
+    expect(invariants).toContain("- merge-ready: Require complete exact-candidate evidence");
+    expect(invariants).not.toContain("macOS arm64 unit tests");
+    expect(body).toContain("- macOS arm64 Electron (isolated 2/2)");
+  });
+
+  it.each([
+    ["a failed certification", `${MARKER}\nfailed`, 1],
+    ["runner starvation", `${MARKER}\n<!-- inertia-nightly-runner-capacity -->\nno runners`, 0],
+  ])("counts the issue itself as an occurrence only when %s opened it", async (_label, issueBody, occurrences) => {
+    const { github, rest } = fakeGitHub({ issueState: "open", issueBody, jobs: [genuineFailure, mergeReadyJob] });
+    expect(await reportNightly({
+      github, context, mergeReadyResult: "failure",
+      mergeReadyFailures: JSON.stringify(["Required job test: failure."]), workflowId: "ci.yml",
+    })).toBe("commented");
+    expect(commentBody(rest)).toContain(`- Prior occurrences tracked here: ${occurrences}`);
+  });
+
+  it("keeps the failure report unchanged when no job was starved", async () => {
+    const { github, rest } = fakeGitHub({ issueState: "open", jobs: [genuineFailure, mergeReadyJob] });
+    expect(await reportNightly({
+      github, context, mergeReadyResult: "failure",
+      mergeReadyFailures: JSON.stringify(["Required job test: failure."]), workflowId: "ci.yml",
+    })).toBe("commented");
+    const body = commentBody(rest);
+    expect(body).not.toContain("never got a GitHub runner");
+    expect(body).toContain([
+      "### Failing invariant / platform evidence",
+      "- Linux x64: Audit all dependencies, including the shipped Electron runtime",
+      "- merge-ready: Require complete exact-candidate evidence",
+      "",
+      "Provider/version is only applicable when named by a failed provider step; exact",
+    ].join("\n"));
+  });
 });

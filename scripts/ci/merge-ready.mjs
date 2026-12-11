@@ -39,6 +39,11 @@ const report = failures.length
   : `All required evidence succeeded for ${head}; lane=${plan.lane}, tier=${plan.tier}.`;
 
 process.stdout.write(`${report}\n`);
+// The nightly reporter reads these lines to tell runner starvation from a
+// failed invariant. They never change this gate's verdict.
+if (process.env.GITHUB_OUTPUT) {
+  await appendFile(process.env.GITHUB_OUTPUT, `failures=${JSON.stringify(failures)}\n`);
+}
 if (process.env.GITHUB_STEP_SUMMARY) {
   await appendFile(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
 }

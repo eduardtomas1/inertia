@@ -16,7 +16,7 @@ jobs:
   provider-drift:
     name: Latest provider compatibility canary
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     permissions:
       contents: read
     outputs:
@@ -103,10 +103,17 @@ jobs:
           test -x "$cursor_agent"
           printf 'cursor_agent=%s\n' "$cursor_agent" >> "$GITHUB_OUTPUT"
 
+      # Also downloads the latest Antigravity release (Google's manifest and
+      # SHA-512), Grok Build unified build (x.ai's public feed and SHA-256) and
+      # Pi (npm, no install scripts), and runs them only in the isolated,
+      # credential-free environment: version, help and secret-free RPC shapes.
       - name: Probe latest SDK types, runtime surfaces, and official CLI help
         id: latest_probe
         if: steps.locked_install.outcome == 'success'
         continue-on-error: true
+        # Its own bound, inside the job's, so a slow download or install still
+        # leaves time for the privacy-limited result and the issue report.
+        timeout-minutes: 25
         shell: bash
         env:
           CURSOR_AGENT: ${{ steps.cursor_install.outputs.cursor_agent }}
@@ -119,7 +126,8 @@ jobs:
           if [[ -n "$CURSOR_AGENT" ]]; then
             probe_args+=(--cursor-agent "$CURSOR_AGENT")
           fi
-          node scripts/provider-drift-probe.mjs "${probe_args[@]}"
+          # The probe imports product parsers from src/ as TypeScript.
+          node --experimental-strip-types scripts/provider-drift-probe.mjs "${probe_args[@]}"
 
       - name: Collect privacy-limited canary result
         id: collect
@@ -159,6 +167,9 @@ jobs:
                 "@anthropic-ai/claude-code",
                 "@moonshot-ai/kimi-code",
                 "opencode-ai",
+                "@earendil-works/pi-coding-agent",
+                "antigravity-cli",
+                "grok-build-cli",
               ]);
               let report = {};
               try { report = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch {}

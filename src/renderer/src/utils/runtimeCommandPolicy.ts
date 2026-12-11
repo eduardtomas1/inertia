@@ -180,6 +180,8 @@ const RUNTIME_COMMAND_POLICIES = {
   "conversation.unarchive": shortMutation,
   "conversation.unsettle": shortMutation,
   "conversation.update": shortMutation,
+  "conversation.erp-builds.get": shortRetrySafe,
+  "conversation.erp-builds.set": shortMutation,
   "daily.work.get": shortRetrySafe,
   "duo.acknowledge": duoCancellation,
   "duo.comparison.cancel": duoCancellation,

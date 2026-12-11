@@ -211,6 +211,22 @@ describe("selected OpenCode semantic isolation", () => {
     expect(proofFixture.terminateCalls).toBe(2);
   });
 
+  it("points OpenCode 1.x's config folder at XDG_CONFIG_HOME/opencode so the plugin installs once there", async () => {
+    await expect(probeOpenCodePureIsolation(
+      selectedExecutable(),
+      "1.18.26",
+      { env: { ...process.env, OPENCODE_CONFIG_DIR: "/user/opencode", XDG_CONFIG_HOME: "/user/config" }, pathEntries: [] },
+      vi.fn(),
+      { pluginObservationMs: 1 },
+    )).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+    expect(proofFixture.starts).toHaveLength(2);
+    for (const { environment, root } of proofFixture.starts) {
+      expect(environment.XDG_CONFIG_HOME).toBe(join(root, "xdg-config"));
+      expect(environment.OPENCODE_CONFIG_DIR).toBe(join(root, "xdg-config", "opencode"));
+      expect(environment.HOME).toBe(join(root, "home"));
+    }
+  });
+
   it("shares one proof across concurrent callers", async () => {
     const executable = selectedExecutable();
     const prove = async () => await probeOpenCodePureIsolation(

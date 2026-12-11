@@ -63,6 +63,10 @@ describe("provider drift environment isolation", () => {
       expect(environment.SystemRoot).toBe(systemRoot);
       expect(environment.HOME).toBe(join(isolatedRoot, "home"));
       expect(environment.USERPROFILE).toBe(environment.HOME);
+      // OpenCode installs its plugin package into each distinct config folder
+      // it reads; sharing the global one avoids a duplicate cold install.
+      expect(environment.OPENCODE_CONFIG_DIR).toBe(join(isolatedRoot, "xdg-config", "opencode"));
+      expect(environment.XDG_CONFIG_HOME).toBe(join(isolatedRoot, "xdg-config"));
 
       await prepareProviderDriftEnvironment(isolatedRoot, environment);
       expect(readFileSync(join(isolatedRoot, "npmrc"), "utf8")).toBe("");

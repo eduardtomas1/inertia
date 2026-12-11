@@ -94,7 +94,8 @@ const budgets = {
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
   // The cross-window citation opener and its main-window target add 1,445
   // bytes. See docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
-  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250 + 282 + 4_839 + 383 + 7_458 + 1_445 + 5_440 + 22 + 36 + 6_036 + 349 + 199 + 721 + 874 + 22_347 + 232 + 159 + 908,
+  // v0.0.93, measured on macOS arm64 against main afb26f54e: the ERP build control's eager gate, client and policy contract (the menu loads only in ERP chats) and the surface help button add 1,657 bytes.
+  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250 + 282 + 4_839 + 383 + 7_458 + 1_445 + 5_440 + 22 + 36 + 6_036 + 349 + 199 + 721 + 874 + 22_347 + 232 + 159 + 908 + 1_657,
   // Immediate prompt-history caret placement is also used in detached chats.
   // With Snapshot integration this route measures 579,589 bytes on macOS ARM64;
   // allow the new behavior 0.25 KiB while retaining only 251 bytes of headroom.
@@ -112,7 +113,8 @@ const budgets = {
   // See docs/pr-evidence/assistant-citations/renderer-bundle.json.
   // The cross-window citation opener adds 481 bytes. See
   // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
-  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_952 + 412 + 3_231 + 938 + 1_158 + 282 + 7_458 + 481 + 4_942 + 36 + 5_061 + 202 + 199 + 721 + 871 + 19_451 + 232 + 159 + 908,
+  // v0.0.93, measured on macOS arm64 against main afb26f54e: the same ERP build gate and surface help button add 1,657 bytes.
+  detachedChatFirstLoadJavaScript: 895_907 + 512 + 730 + 526 + 1_952 + 412 + 3_231 + 938 + 1_158 + 282 + 7_458 + 481 + 4_942 + 36 + 5_061 + 202 + 199 + 721 + 871 + 19_451 + 232 + 159 + 908 + 1_657,
   // The token pass and the plain surfaces measure 241,004 bytes on every
   // platform; keep only narrow cross-platform headroom.
   // The accent-derived selection token adds 324 bytes (242,870 measured).
@@ -136,7 +138,8 @@ const budgets = {
   // Main sync onto b1b41fbf (#781 + #780) with Orchestrator V2 measures 115_989 bytes on
   // Linux x64; keep 512-byte cross-platform headroom.
   settingsJavaScript: 115_989 + 512 + 3_958,
-  deferredIssueReportJavaScript: 13 * kibibyte + 824,
+  // v0.0.93, measured on macOS arm64 against main afb26f54e: pre-filling a report from a Diagnostics incident and the draft-replace prompt add 1,559 bytes.
+  deferredIssueReportJavaScript: 13 * kibibyte + 824 + 1_559,
   // Account quotas, source setup and deliberate reset confirmation load on demand.
   deferredUsageLimitsJavaScript: 19.7 * kibibyte + 1_591 + 6 + 1 + 242 + 2 + 1_623,
   // The watcher dock (bar, notices, feed, cards, receipts) and the attach
@@ -148,13 +151,15 @@ const budgets = {
   // topic beside the Tasks topic add 370 bytes over main's cap (41,135 measured
   // on Windows x64). See
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
-  deferredWelcomeGuideJavaScript: 13 * kibibyte + 2_133 + 13_691 + 192 + 6_856 + 539 + 197 + 89 + 39 + 198 + 785 + 125 + 202 + 750 + 281 + 8 + 169 + 63 + 69 + 1 + 1_066 + 370 + 697,
+  // v0.0.93, measured on macOS arm64 against main afb26f54e: the shared surface-help panel, the Report, Projects and Diagnostics demos and their Help entries add 5,835 bytes.
+  deferredWelcomeGuideJavaScript: 13 * kibibyte + 2_133 + 13_691 + 192 + 6_856 + 539 + 197 + 89 + 39 + 198 + 785 + 125 + 202 + 750 + 281 + 8 + 169 + 63 + 69 + 1 + 1_066 + 370 + 697 + 5_835,
   deferredWorkingOrbJavaScript: 22 * kibibyte,
   // Dedicated capture setup stays off both chat routes (4.9 KiB measured).
   deferredSnapshotSettingsJavaScript: 5.2 * kibibyte + 886,
   deferredSnapshotControlJavaScript: 7.2 * kibibyte,
   // Global disk usage, quota selection and deletion confirmation load only in Archive & data.
-  deferredAttachmentStorageSettingsJavaScript: 5 * kibibyte + 172 + 128 + 84,
+  // v0.0.93, measured on macOS arm64 against main afb26f54e: shared Settings → Help row helpers add 66 bytes.
+  deferredAttachmentStorageSettingsJavaScript: 5 * kibibyte + 172 + 128 + 84 + 66,
   // Keeping an expanded running task's moving line adds 49 bytes (19,340
   // measured). Background command cards, task titles, short control names and
   // Move to background add 1,766 bytes.
@@ -169,7 +174,8 @@ const budgets = {
   // Main sync onto 6d8ab80f with Orchestrator V2 measures 30_616 bytes on
   // Windows x64; the cap keeps the branch's 512-byte cross-platform headroom.
   deferredLibraryViewJavaScript: 30_616 + 512,
-  deferredDiagnosticsJavaScript: 13 * kibibyte + 6_546,
+  // v0.0.93, measured on macOS arm64 against main afb26f54e: Report this incident and its seed builder add 1,986 bytes.
+  deferredDiagnosticsJavaScript: 13 * kibibyte + 6_546 + 1_986,
   // Tools-offer integration onto main 2f470060 (#630): the worktree section in
   // Project settings add 6,387 bytes over main's cap (24,045 measured on
   // Windows x64). See
@@ -315,7 +321,8 @@ const budgets = {
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
   // Citation review fixes add 1,954 bytes. See
   // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
-  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538 + 2_283 + 209 + 937 + 49_745 + 223 + 329 + 159 + 3_468,
+  // v0.0.93, measured on macOS arm64 against main afb26f54e: #411, #412 and #464 add 12,721 bytes in total, most of it in deferred chunks.
+  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538 + 2_283 + 209 + 937 + 49_745 + 223 + 329 + 159 + 3_468 + 12_721,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,
 };

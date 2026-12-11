@@ -1,7 +1,84 @@
 const PREVIOUS_NIGHTLY_TIMEOUT_MS = 15_000;
 const TITLE = "Nightly certification failed";
 const MARKER = "<!-- inertia-nightly-lifecycle-certification -->";
+const RUNNER_CAPACITY_MARKER = "<!-- inertia-nightly-runner-capacity -->";
 const CONCLUSION = /^[a-z_]{1,32}$/u;
+const FAILED_CONCLUSIONS = ["failure", "cancelled", "timed_out", "action_required"];
+const MERGE_READY_JOB = "merge-ready";
+const MAX_MERGE_READY_FAILURES = 64;
+// merge-ready's line for a required job whose `needs.<job>.result` was not
+// success. GitHub reports a job that no runner ever acquired as `abandoned`.
+const RUNNER_ATTRIBUTABLE_MERGE_READY_FAILURE =
+  /^Required job [a-z0-9][a-z0-9-]{0,63}: (?:abandoned|cancelled)\.$/u;
+
+/**
+ * A job GitHub cancelled before any runner acquired it ("The job was not
+ * acquired by Runner of type hosted even after multiple attempts"). It ran no
+ * step, so it produced no evidence either way. Every condition must hold; a
+ * job with a runner or a step is a real result.
+ */
+export function jobNeverGotRunner(job) {
+  return job?.conclusion === "cancelled"
+    && Array.isArray(job.steps) && job.steps.length === 0
+    && !job.runner_id
+    && (job.runner_name === null || job.runner_name === undefined || job.runner_name === "");
+}
+
+/**
+ * merge-ready's failure lines, as its step output records them. Anything
+ * missing or malformed is null, which never counts as runner starvation.
+ */
+export function parseMergeReadyFailures(value) {
+  if (typeof value !== "string" || value.length === 0 || value.length > 16 * 1024) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return null;
+  }
+  return Array.isArray(parsed)
+    && parsed.length <= MAX_MERGE_READY_FAILURES
+    && parsed.every((line) => typeof line === "string" && line.length <= 512)
+    ? parsed
+    : null;
+}
+
+/**
+ * Splits a failed nightly into genuine failure evidence and jobs that never
+ * got a runner. The night is runner-starved only when every failed job but
+ * merge-ready never got a runner and merge-ready failed for nothing but
+ * required jobs that ended abandoned or cancelled. Otherwise it is a failure,
+ * reported exactly as before, with the starved jobs listed apart.
+ */
+export function classifyNightlyJobs({ jobs, mergeReadyResult, mergeReadyFailures }) {
+  const failed = (Array.isArray(jobs) ? jobs : []).filter((job) => FAILED_CONCLUSIONS.includes(job?.conclusion));
+  const starved = failed.filter((job) => job.name !== MERGE_READY_JOB && jobNeverGotRunner(job));
+  const genuine = failed.filter((job) => !starved.includes(job));
+  const failureEvidence = genuine.flatMap((job) => {
+    const steps = (Array.isArray(job.steps) ? job.steps : [])
+      .filter((step) => ["failure", "cancelled", "timed_out"].includes(step?.conclusion))
+      .map((step) => `${job.name}: ${step.name}`);
+    return steps.length > 0 ? steps : [`${job.name}: ${job.conclusion}`];
+  });
+  const starvedJobs = starved.map((job) => String(job.name));
+  const mergeReadyFailedOnStarvedJobs = mergeReadyResult === "failure"
+    && Array.isArray(mergeReadyFailures)
+    && mergeReadyFailures.length > 0
+    && mergeReadyFailures.every((line) => RUNNER_ATTRIBUTABLE_MERGE_READY_FAILURE.test(line));
+  const runnerStarved = starved.length > 0
+    && genuine.every((job) => job.name === MERGE_READY_JOB)
+    && mergeReadyFailedOnStarvedJobs;
+  return { verdict: runnerStarved ? "runner-starved" : "failed", failureEvidence, starvedJobs };
+}
+
+function starvedJobSection(starvedJobs) {
+  return [
+    "### Jobs that never got a GitHub runner",
+    "GitHub cancelled these jobs before any hosted runner acquired them, so they ran",
+    "no step and produced no evidence. They are not counted as failed invariants.",
+    ...starvedJobs.map((name) => `- ${name}`),
+  ];
+}
 
 function runUrl(context) {
   return `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
@@ -85,20 +162,86 @@ async function reportGreenNightly({ github, context, workflowId, timeoutMs }) {
   return "closed";
 }
 
-async function reportFailedNightly({ github, context }) {
+function runnerCapacityBody(context, starvedJobs, footer) {
+  return [
+    RUNNER_CAPACITY_MARKER,
+    "The scheduled nightly produced no certification verdict because GitHub did not",
+    "provide hosted runners for some jobs. Every job that ran passed; merge-ready",
+    "failed only because the jobs below have no result.",
+    "",
+    `- Exact SHA: \`${context.sha}\``,
+    `- [Runner logs and retained artifacts](${runUrl(context)})`,
+    "",
+    ...starvedJobSection(starvedJobs),
+    "",
+    ...footer,
+  ].join("\n");
+}
+
+/**
+ * One starved night after a green one is only a warning. A starved night that
+ * follows another non-green (or unreadable) nightly is escalated: the jobs it
+ * skipped have now gone uncertified at least twice, so the tracked issue is
+ * opened or reopened instead of letting starvation hide for weeks.
+ */
+async function reportRunnerStarvedNightly({ github, context, core, starvedJobs, workflowId, timeoutMs }) {
+  core?.warning?.(
+    `The nightly produced no certification verdict: ${starvedJobs.length} job(s) never got a GitHub-hosted runner (${starvedJobs.join(", ")}).`,
+  );
+  const existing = await trackedIssue(github, context);
+  if (existing?.state === "open") {
+    await github.rest.issues.createComment({
+      ...context.repo,
+      issue_number: existing.number,
+      body: runnerCapacityBody(context, starvedJobs, [
+        "This is GitHub runner capacity, not a certification failure, so it is not counted",
+        "as an occurrence. The issue stays open until two consecutive nightlies pass.",
+      ]),
+    });
+    return "runner-starved-commented";
+  }
+  const previous = await previousNightlyConclusion({ github, context, workflowId, timeoutMs });
+  if (previous === "success") return "runner-starved-ignored";
+  const escalation = [
+    previous === null
+      ? "The previous scheduled nightly could not be read, so these jobs may have gone"
+      : `The previous scheduled nightly also concluded \`${previous}\`, so these jobs have gone`,
+    previous === null
+      ? "uncertified for more than one night. This issue is open until two consecutive nightlies pass."
+      : "uncertified for at least two nights. This issue is open until two consecutive nightlies pass.",
+  ];
+  if (!existing) {
+    await github.rest.issues.create({
+      ...context.repo,
+      title: TITLE,
+      body: `${MARKER}\n${runnerCapacityBody(context, starvedJobs, escalation)}`,
+    });
+    return "runner-starved-created";
+  }
+  await github.rest.issues.update({ ...context.repo, issue_number: existing.number, state: "open" });
+  await github.rest.issues.createComment({
+    ...context.repo,
+    issue_number: existing.number,
+    body: runnerCapacityBody(context, starvedJobs, escalation),
+  });
+  return "runner-starved-reopened";
+}
+
+async function reportFailedNightly({
+  github, context, core, mergeReadyResult, mergeReadyFailures, workflowId, timeoutMs,
+}) {
   const jobs = await github.paginate(
     github.rest.actions.listJobsForWorkflowRun,
     { ...context.repo, run_id: context.runId, filter: "latest", per_page: 100 },
   );
-  const failed = jobs.filter((job) =>
-    ["failure", "cancelled", "timed_out", "action_required"].includes(job.conclusion)
-  );
-  const failureEvidence = failed.flatMap((job) => {
-    const steps = (job.steps || [])
-      .filter((step) => ["failure", "cancelled", "timed_out"].includes(step.conclusion))
-      .map((step) => `${job.name}: ${step.name}`);
-    return steps.length > 0 ? steps : [`${job.name}: ${job.conclusion}`];
+  const { verdict, failureEvidence, starvedJobs } = classifyNightlyJobs({
+    jobs,
+    mergeReadyResult,
+    mergeReadyFailures: parseMergeReadyFailures(mergeReadyFailures),
   });
+  if (verdict === "runner-starved") {
+    return reportRunnerStarvedNightly({ github, context, core, starvedJobs, workflowId, timeoutMs });
+  }
   const existing = await trackedIssue(github, context);
   const priorComments = existing
     ? await github.paginate(github.rest.issues.listComments, {
@@ -107,8 +250,10 @@ async function reportFailedNightly({ github, context }) {
         per_page: 100,
       })
     : [];
+  // An issue opened for runner starvation is not itself a failed certification.
+  const openedByFailure = existing ? !existing.body?.includes(RUNNER_CAPACITY_MARKER) : false;
   const priorOccurrences = existing
-    ? 1 + priorComments.filter((comment) => comment.body?.includes(MARKER)).length
+    ? (openedByFailure ? 1 : 0) + priorComments.filter((comment) => comment.body?.includes(MARKER)).length
     : 0;
   const manifestUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/blob/${context.sha}/package.json`;
   const body = [
@@ -124,6 +269,7 @@ async function reportFailedNightly({ github, context }) {
     ...(failureEvidence.length > 0
       ? failureEvidence.map((value) => `- ${value}`)
       : ["- The workflow stopped before bounded job evidence was available."]),
+    ...(starvedJobs.length > 0 ? ["", ...starvedJobSection(starvedJobs)] : []),
     "",
     "Provider/version is only applicable when named by a failed provider step; exact",
     "locked versions remain bound to the linked SHA. This issue contains no runner",
@@ -150,10 +296,13 @@ async function reportFailedNightly({ github, context }) {
 }
 
 export async function reportNightly({
-  github, context, mergeReadyResult, workflowId, timeoutMs = PREVIOUS_NIGHTLY_TIMEOUT_MS,
+  github, context, core, mergeReadyResult, mergeReadyFailures, workflowId,
+  timeoutMs = PREVIOUS_NIGHTLY_TIMEOUT_MS,
 }) {
   if (mergeReadyResult === "cancelled") return "ignored-cancelled";
   return mergeReadyResult === "success"
     ? reportGreenNightly({ github, context, workflowId, timeoutMs })
-    : reportFailedNightly({ github, context });
+    : reportFailedNightly({
+      github, context, core, mergeReadyResult, mergeReadyFailures, workflowId, timeoutMs,
+    });
 }

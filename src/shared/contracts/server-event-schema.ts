@@ -1055,6 +1055,7 @@ import { issueReportResult } from "../issue-report";
 import { messageQueueResultSchema } from "../queued-messages";
 import { updatesRunResultSchema } from "../updates"; import { libraryRequestResultValidators } from "../library";
 import { secretRequestResultValidators } from "./secret-request-results";
+import { isErpBuildControlState } from "../erp-build-policy-contract";
 
 type RequestResult = Extract<ServerEvent, { type: "request.result" }>["result"];
 type RequestResultKind = RequestResult["kind"];
@@ -1092,6 +1093,7 @@ const REQUEST_RESULT_VALIDATORS = {
   "todo.started": (value) => stringField(value, "conversationId"),
   "conversation.cli.scan": (value) => cliConversationScanSchema.safeParse(value.scan).success, "conversation.cli.preview": (value) => cliConversationPreviewSchema.safeParse(value.preview).success, "conversation.cli.imported": (value) => stringField(value, "conversationId"),
   "conversation.context.packet": (value) => conversationContextPacket(value.packet),
+  "conversation.erp-builds": (value) => isErpBuildControlState(value.state),
   "conversation.context.source": (value) =>
     conversationContextSource(value.source),
   "project.created": (value) => stringField(value, "projectId"),

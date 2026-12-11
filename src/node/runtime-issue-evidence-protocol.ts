@@ -1,10 +1,15 @@
 export const ISSUE_DIAGNOSTICS_MAX_BYTES = 6_000;
 export const ISSUE_OS_VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z .+_()-]{0,63}$/u;
 
+export const ISSUE_INSTALL_KINDS = ["appimage", "packaged", "development"] as const;
+export type IssueInstallKind = typeof ISSUE_INSTALL_KINDS[number];
+
 export interface IssueHostEvidence {
   channel: "stable" | "canary";
   osVersion: string | null;
   diagnostics: string;
+  /** How this copy of Inertia runs. Absent from a runtime paired with an older main process. */
+  install?: IssueInstallKind;
 }
 
 export interface RuntimeIssueEvidenceRequest {
@@ -27,12 +32,15 @@ function identified(value: unknown, type: string, keys: number): value is Record
 }
 
 function parseIssueHostEvidence(value: unknown): IssueHostEvidence | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value) || Object.keys(value).length !== 3) return null;
-  const { channel, osVersion, diagnostics } = value as Record<string, unknown>;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const { channel, osVersion, diagnostics, install } = value as Record<string, unknown>;
+  if (Object.keys(value).length !== (install === undefined ? 3 : 4)) return null;
   if (channel !== "stable" && channel !== "canary") return null;
   if (osVersion !== null && (typeof osVersion !== "string" || !ISSUE_OS_VERSION_PATTERN.test(osVersion))) return null;
   if (typeof diagnostics !== "string" || Buffer.byteLength(diagnostics) > ISSUE_DIAGNOSTICS_MAX_BYTES) return null;
-  return { channel, osVersion, diagnostics };
+  if (install === undefined) return { channel, osVersion, diagnostics };
+  if (!(ISSUE_INSTALL_KINDS as readonly unknown[]).includes(install)) return null;
+  return { channel, osVersion, diagnostics, install: install as IssueInstallKind };
 }
 
 export function parseRuntimeIssueEvidenceRequest(value: unknown): RuntimeIssueEvidenceRequest | null {

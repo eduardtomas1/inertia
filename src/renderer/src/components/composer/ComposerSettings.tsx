@@ -14,6 +14,7 @@ import { ComposerResponseSpeedOptions } from "./ComposerResponseSpeedOptions";
 import { useWatcherRunLock, WATCHER_RUN_LOCK_LABEL } from "../watcher/watcherContext";
 import type { ComposerMenuController } from "./useComposerMenus";
 import type { ComposerFoldKey } from "./useComposerChipFolding";
+import { ComposerErpBuildControl } from "./ComposerErpBuildControl";
 
 export function SettingChevron(): React.JSX.Element {
   return (
@@ -335,6 +336,12 @@ export function ComposerSettings({
           </div>
         )}
       </div>
+      <ComposerErpBuildControl
+        conversation={conversation}
+        disabled={disabled}
+        chevron={<SettingChevron />}
+        menuController={menuController}
+      />
       </>}
     </div>
   );

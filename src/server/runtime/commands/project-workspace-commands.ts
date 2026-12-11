@@ -22,6 +22,7 @@ import {
   resolveCheckpointCommonGitDir,
 } from "../../checkpoints";
 import { mayBeInsideGitRepository } from "../../git/paths";
+import { gitFailureMetadata } from "../../git/failure-metadata";
 import { importedResumeCwd } from "../../cli-import/resume-cwd";
 import type { RuntimeStore } from "../../database";
 import { cloneProject } from "../../project-clone";
@@ -293,6 +294,7 @@ export function createProjectWorkspaceCommandHandler(
                   code: "git.command-failed",
                   outcome: "failed",
                   context: { projectId, commandType: "project.remove" },
+                  metadata: gitFailureMetadata(error),
                 });
               }
             }

@@ -5,6 +5,7 @@ import { modelSelectionSchema } from "../../shared/model-routing";
 import { forkHistoryPartSchema, forkLineageSchema, type OrchestrationForkEvent } from "../../shared/orchestration-forks";
 import { isAgentTurnTerminalStatus } from "../../shared/turn-lifecycle";
 import type { NewConversationOptions } from "../persistence/types";
+import { ConversationErpBuildPolicyRepository } from "../persistence/conversation-erp-build-policy-repository";
 import type { NativeBoundaryRepository } from "./native-boundary-repository";
 import type { OrchestrationEventStore } from "./event-store";
 import type { HistoryRollbackRepository } from "./history-rollback-repository";
@@ -87,6 +88,9 @@ export class ForkRepository {
         branch: parent.branch, worktreePath: parent.worktreePath, activate: input.activate ?? true,
       });
       if (this.access.conversationPath(target.id) !== workspaceKey) throw new OrchestrationConflict("scope-conflict");
+      // A fork works in the same checkout, so it keeps the source chat's
+      // explicit choice of who runs Etendo/Openbravo builds.
+      new ConversationErpBuildPolicyRepository(() => this.database).copy(parent.id, target.id, target.createdAt);
       const parentLineage = this.get(parent.id);
       const nativeBoundary = this.boundaries.forRun(turn.runId);
       const lineage = forkLineageSchema.parse({ threadId, projectId: parent.projectId,

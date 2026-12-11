@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
+import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
 
 const evidenceDirectory = process.env.INERTIA_UPDATE_EVIDENCE_DIR
   ? resolve(process.env.INERTIA_UPDATE_EVIDENCE_DIR)
@@ -45,6 +46,7 @@ if (args[0] === "login") { process.stdout.write("Logged in using ChatGPT\\n"); p
 if (args[0] !== "app-server") process.exit(2);
 const record = (entry) => fs.appendFileSync(${JSON.stringify(fake.requestsPath)},
   JSON.stringify({ ...entry, pid: process.pid, version: version() }) + "\\n");
+${FIXTURE_PROCESS_TOKEN_SOURCE}
 const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 const turn = (id, status) => ({ id, status, items: [], error: null });
 let threadId = "update-everything-thread";
@@ -73,7 +75,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   }
   if (message.method !== "turn/start") return;
   sequence += 1;
-  const turnId = "update-everything-turn-" + process.pid + "-" + sequence;
+  const turnId = "update-everything-turn-" + FIXTURE_PROCESS_TOKEN + "-" + sequence;
   record({ method: message.method, threadId: message.params.threadId, input: message.params.input });
   send({ id: message.id, result: { turn: turn(turnId, "inProgress") } });
   send({ method: "turn/started", params: { threadId, turn: turn(turnId, "inProgress") } });

@@ -162,6 +162,12 @@ interface ProviderRunRequest {
   autoCompactWindow?: number;
   autoCompactTokenLimit?: number;
   readOnlyProfile?: "watcher";
+  /**
+   * The chat leaves Etendo/Openbravo build, database update and deploy actions
+   * to the user. Harnesses that see a shell command before it runs refuse
+   * matching commands (see src/server/erp/erp-build-command-matcher.ts).
+   */
+  erpBuildGuard?: true;
   systemInstruction?: string;
   sessionInstruction?: string;
   /** Provider-owned control operation that must never become a durable turn. */

@@ -23,6 +23,7 @@ import {
 import { isAgentTurnTerminalStatus } from "../../../shared/turn-lifecycle";
 import { CheckpointError, deleteCheckpoints } from "../../checkpoints";
 import { mayBeInsideGitRepository, repositoryRoot } from "../../git/paths";
+import { gitFailureMetadata } from "../../git/failure-metadata";
 import type { RuntimeStore } from "../../database";
 import {
   inspectOwnedWorktreeCleanupState,
@@ -392,6 +393,7 @@ export async function deleteConversationWithCleanup(
                   conversationId: conversation.id,
                   commandType: "conversation.delete",
                 },
+                metadata: gitFailureMetadata(error),
               });
             }
           }

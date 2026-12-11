@@ -14,12 +14,20 @@ import {
   type DiagnosticQuery,
   type DiagnosticRecord,
 } from "../shared/application-diagnostics.js";
+import {
+  diagnosticExportReferences,
+  projectDiagnosticRecord,
+  renderDiagnosticExport,
+  type DiagnosticExportRecord,
+} from "../shared/diagnostic-export.js";
 
 type DiagnosticFilter = ReturnType<typeof diagnosticQuerySchema.parse>;
 type ExportItem =
   | { kind: "incident"; at: string; id: string; record: DiagnosticRecord }
   | { kind: "event"; at: string; id: string; entry: DiagnosticEventEntry };
-type ProjectedItem = { kind: "incident" | "event"; value: Record<string, unknown>; bytes: number };
+type ProjectedItem =
+  | { kind: "incident"; value: DiagnosticExportRecord; bytes: number }
+  | { kind: "event"; value: Omit<DiagnosticEventEntry, "id">; bytes: number };
 
 const OMITTED_REPORT = "Diagnostics omitted: exceeded the size cap.";
 
@@ -202,39 +210,25 @@ export class ApplicationIncidentIndex {
   }
 
   private project(items: readonly ExportItem[]): ProjectedItem[] {
-    // Per-export pseudonyms preserve correlation within this report without
-    // exporting project/chat/turn/request IDs or stable cross-report identifiers.
-    const references = new Map<string, string>();
-    const reference = (id: string): string => {
-      const current = references.get(id) ?? `incident-${references.size + 1}`;
-      references.set(id, current);
-      return current;
-    };
+    const reference = diagnosticExportReferences();
     return items.map((item): ProjectedItem => {
       if (item.kind === "event") {
         const { id: _id, ...entry } = item.entry;
         return { kind: "event", value: entry, bytes: Buffer.byteLength(JSON.stringify(entry)) };
       }
-      const { id, correlationId, context, runtimeGeneration: _generation, ...record } = item.record;
-      const value = {
-        ...record,
-        id: reference(id), correlation: reference(correlationId),
-        ...(context.providerId ? { provider: context.providerId } : {}),
-        explanation: diagnosticDefinition(record.code),
-      };
+      const value = projectDiagnosticRecord(item.record, reference);
       return { kind: "incident", value, bytes: Buffer.byteLength(JSON.stringify(value)) };
     });
   }
 
   private render(projected: readonly ProjectedItem[], truncated: boolean): string {
-    return JSON.stringify({
-      schemaVersion: 1, generatedAt: new Date(this.options.now()).toISOString(),
-      privacy: "Context identifiers, names, paths, URLs, credentials and all user/provider content are omitted. Correlation references are local to this export.",
+    return renderDiagnosticExport({
+      generatedAt: new Date(this.options.now()).toISOString(),
       persistence: this.persistence,
-      ...(truncated ? { truncated: true } : {}),
+      truncated,
       records: projected.flatMap((item) => item.kind === "incident" ? [item.value] : []),
       events: projected.flatMap((item) => item.kind === "event" ? [item.value] : []),
-    }, null, 2);
+    });
   }
 
   flush(): void {

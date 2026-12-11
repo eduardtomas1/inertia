@@ -22,6 +22,8 @@ import type {
   TurnTerminalCause,
 } from "./turn-controller-types";
 import { requestProviderCancellation } from "./turn-provider-cancellation";
+import { matchErpBuildCommand } from "../../erp/erp-build-command-matcher";
+import { erpBuildCommandRefusal } from "../../erp/erp-build-policy-service";
 import { broadcastTurnSnapshot } from "./turn-controller-support";
 import {
   READ_ONLY_WATCHER_MAX_DENIALS,
@@ -29,6 +31,9 @@ import {
   readOnlyApprovalViolationKind,
   readOnlyViolationDetail,
 } from "./turn-read-only-watcher";
+
+/** Declined ERP build commands listed individually per turn before one summary line. */
+export const ERP_BUILD_DECLINE_ACTIVITY_LIMIT = 3;
 
 function maxIsoTimestamp(values: readonly (string | null | undefined)[]): string | null {
   return values.reduce<string | null>((current, value) => {
@@ -77,7 +82,10 @@ export class TurnInteractionCoordinator {
     approvals: Set<string>;
     inputs: Set<string>;
   }>();
+  /** Approvals the runtime declined itself (read-only watchers, ERP build policy). */
   private readonly deniedReadOnlyApprovals = new WeakMap<ActiveTurn, Set<string>>();
+  /** ERP build commands declined per turn, to bound the activity lines they add. */
+  private readonly erpBuildDeclines = new WeakMap<ActiveTurn, number>();
   private readonly secretWaits = new WeakMap<ActiveTurn, Map<string, string>>();
 
   constructor(private readonly options: TurnInteractionCoordinatorOptions) {}
@@ -230,6 +238,75 @@ export class TurnInteractionCoordinator {
       request: pending,
     });
     this.broadcastConversationShell(active);
+  }
+
+  /**
+   * Declines a command approval the chat's Etendo/Openbravo build policy
+   * leaves to the user, without asking. This path reads the policy when the
+   * approval arrives, so a change applies to approvals the runtime mediates
+   * in a running turn; harness gates (such as the Claude hook) use the policy
+   * from the turn's start and follow a change from the next message. Every
+   * matching command is declined, but only the first few per turn add an
+   * activity line. Returns false (ask the user as usual) when the command may
+   * run or the provider cannot take the decline.
+   */
+  declineErpBuildCommand(
+    active: ActiveTurn,
+    request: Extract<ProviderEvent, { type: "approval" }>["request"],
+  ): boolean {
+    if (request.kind !== "command" || !request.availableDecisions.includes("deny")) return false;
+    const refusal = this.erpBuildCommandRefusal(active, request.command);
+    if (refusal === null) return false;
+    const denied = this.deniedReadOnlyApprovals.get(active) ?? new Set<string>();
+    this.deniedReadOnlyApprovals.set(active, denied);
+    if (denied.has(request.requestId)) {
+      throw new Error("The provider reused an outstanding approval request identity.");
+    }
+    this.options.streams.closeAssistantSegment(active);
+    this.options.streams.flush(active, "reasoning");
+    denied.add(request.requestId);
+    const responded = this.options.providers.respondToApproval(
+      active.conversation.id,
+      request.requestId,
+      "deny",
+      { runId: active.turn.runId, turnId: active.turn.id },
+    );
+    if (!responded) {
+      denied.delete(request.requestId);
+      return false;
+    }
+    const declines = (this.erpBuildDeclines.get(active) ?? 0) + 1;
+    this.erpBuildDeclines.set(active, declines);
+    if (declines > ERP_BUILD_DECLINE_ACTIVITY_LIMIT + 1) return true;
+    const command = (request.command ?? "").replace(/\s+/gu, " ").trim();
+    const shown = command.length > 160 ? `${command.slice(0, 157)}...` : command;
+    const activity = this.options.store.addActivity({
+      conversationId: active.conversation.id,
+      runId: active.turn.runId,
+      turnId: active.turn.id,
+      kind: "status",
+      title: declines > ERP_BUILD_DECLINE_ACTIVITY_LIMIT
+        ? "Declined more ERP build commands: this chat is set to Tell me what to run. Further ones in this turn are declined without a note."
+        : `Declined ${shown ? `\`${shown}\`` : "an ERP build command"}: this chat is set to Tell me what to run`,
+      detail: null,
+      status: "completed",
+    });
+    this.options.hooks.broadcast({ type: "agent.activity", activity });
+    return true;
+  }
+
+  private erpBuildCommandRefusal(active: ActiveTurn, command: string | undefined): string | null {
+    if (command === undefined) return null;
+    const live = this.options.hooks.erpBuildCommandRefusal;
+    if (live) {
+      try {
+        return live({ conversationId: active.conversation.id, command });
+      } catch {
+        // Fall back to the policy the turn started with.
+      }
+    }
+    const match = active.providerInput.erpBuildGuard ? matchErpBuildCommand(command) : null;
+    return match ? erpBuildCommandRefusal(match) : null;
   }
 
   denyForReadOnly(

@@ -83,6 +83,8 @@ import {
 } from "../inertia-harness-capabilities";
 import { codexThreadRegisteredPack } from "../../codex/app-server-thread-tools";
 import { SECRET_REQUEST_FALLBACK_INSTRUCTION } from "../../../node/agent-secrets";
+import type { ErpBuildInstructionDeliveries } from "../../erp/erp-build-policy-service";
+import { resolveTurnErpBuildInstruction } from "./turn-erp-build-instruction";
 import type {
   ActiveTurn,
   QueuedTurn,
@@ -153,6 +155,7 @@ export interface PrepareTurnRequestDependencies {
   providers: TurnProviderRuntime & TurnContextProbes;
   hooks: TurnControllerHooks;
   instructionDeliveries?: PromptInstructionDeliveries;
+  erpInstructionDeliveries?: ErpBuildInstructionDeliveries;
   id(): string;
   now(): string;
   clock(): Date;
@@ -744,7 +747,11 @@ export function resolveTurnRequest(
   }
   const requestedAt = dependencies.now();
   let conversationContexts: ConversationContextMaterialization | undefined;
+  const erpBuild = resolveTurnErpBuildInstruction({ hooks: dependencies.hooks, deliveries: dependencies.erpInstructionDeliveries,
+    conversationId: conversation.id, watcherTurn: watcherTurn !== undefined, instructionAllowed: request.goalStart === undefined && !providerCommand,
+    latestTurnId: latestTurn?.id ?? null, sessionHeldLatestTurn: () => canResume && instructionDelivery.latestTurnHeldBySession() });
   const turnInstructions = [
+    ...erpBuild.due,
     ...watcherInstructions,
     ...(interruptedTurnId === null ? [] : [runtimeInterruptionInstruction(
       sharesInterruptionEndpoint(
@@ -879,7 +886,7 @@ export function resolveTurnRequest(
     const assembled = assembleTurnRequest({
     ...assemblyInput,
     interactionMode: conversation.interactionMode,
-    internalInstructions: [...instructionDelivery.freshSessionPromptPack, ...turnInstructions],
+    internalInstructions: [...instructionDelivery.freshSessionPromptPack, ...erpBuild.freshSession, ...turnInstructions],
     restoredHistory: ownChatPacketId === null
       ? (capacityBytes: number, currentPromptBytes: number) => prepareHistory(capacityBytes, currentPromptBytes,
         { ...(excludedMessageId === undefined ? {} : { excludedMessageId }), target: null })
@@ -1069,6 +1076,7 @@ export function resolveTurnRequest(
     ...(autoCompactWindow !== null ? { autoCompactWindow } : {}),
     ...(autoCompactTokenLimit !== null ? { autoCompactTokenLimit } : {}),
     ...(readOnlyWatcher ? { readOnlyProfile: "watcher" as const } : {}),
+    ...erpBuild.providerInput,
     ...(systemInstruction !== undefined ? { systemInstruction } : {}),
     ...(instructionDelivery.sessionInstruction !== undefined
       ? { sessionInstruction: instructionDelivery.sessionInstruction }
@@ -1146,6 +1154,7 @@ export function resolveTurnRequest(
       const replaced = replacedBacking ? dependencies.store.orchestration.backings.get(replacedBacking.backing.id) : null;
       if (replaced) dependencies.store.orchestration.backings.invalidate(replaced, replacedBacking!.reason);
       instructionDelivery.recordPromptPack(queued.turn.id);
+      erpBuild.record(queued.turn.id);
       const runningActivities =
         new Map<ProviderActivityEvent["kind"], AgentActivity[]>();
       const isolateOverrideSession = hasSelectionOverride

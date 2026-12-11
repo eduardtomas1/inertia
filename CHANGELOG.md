@@ -2,6 +2,51 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.93 — 2026-12-10
+
+Control over who runs Etendo and Openbravo builds, a one-click way to report a
+recorded incident, help next to the features it explains, and clearer CI
+signals.
+
+### Chats
+
+- In chats on an Etendo or Openbravo environment, the composer has a control
+  for who runs ERP builds. **Tell me what to run** (the default) tells the
+  agent to report the build, deploy or database update you need to run
+  (`update.database`, `smartbuild`, `compile.complete.deploy` and the other
+  core build targets), and refuses those commands where Inertia can approve
+  or decline them. **Agent runs ERP builds** lets the agent run them. The
+  choice is saved per chat, and subagents and forks follow it. The control
+  and the user guide say which agents and access modes enforce the refusal
+  and which rely on the instruction alone.
+
+### Diagnostics and help
+
+- Each incident in Settings → Diagnostics has **Report this incident**, which
+  opens the issue reporter with the incident's redacted record and facts
+  already in the description. You still review and confirm the issue before
+  anything is sent, and you can edit everything.
+- Issue reports say how Inertia was installed (AppImage, packaged app or
+  development build), and background Git failures record their exit code.
+- Duo, Split view, Review and ship, Report an issue, Projects and Diagnostics
+  have a small help button with a short demo of how the feature works.
+  Settings → Help lets you choose which ones are shown.
+
+### Providers
+
+- OpenCode 1.x's first plugin-free check installs OpenCode's plugin package
+  once fewer, so it finishes in about two thirds of the time.
+
+### Reliability
+
+- A scheduled nightly check that GitHub never gave a macOS runner is reported
+  as runner capacity, not as a failed certification. Two such nights in a
+  row still reopen the tracking issue.
+- The weekly provider compatibility check also covers the latest Antigravity,
+  Grok Build and Pi releases, downloads only from their official sources,
+  and no longer times out while OpenCode installs its plugin package.
+- End-to-end test fixtures use IDs that can't collide between runs.
+
 ## 0.0.92 — 2026-12-10
 
 Provider updates for the latest Claude Code, Codex, OpenCode, Grok,

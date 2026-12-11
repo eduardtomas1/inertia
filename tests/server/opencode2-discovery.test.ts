@@ -24,9 +24,9 @@ if(!protectedMode||mode==="ignore-policy")load(globalPlugin);
 if(protectedMode&&mode==="ignore-project")load(project);
 return res.end(JSON.stringify({data:[]}));}
 res.end(JSON.stringify({version:mode==="wrong-version"?"2.1.0":"2.0.28",pid:process.pid}));});
-server.listen(0,"127.0.0.1",()=>{fs.appendFileSync(${JSON.stringify(capture)},JSON.stringify({cwd:process.cwd(),port:server.address().port,protectedMode,home:process.env.HOME,db:process.env.OPENCODE_DB,secretPresent:!!process.env.TEST_API_KEY})+"\\n");process.stdout.write("server listening on http://127.0.0.1:"+server.address().port+"\\n");});
+server.listen(0,"127.0.0.1",()=>{fs.appendFileSync(${JSON.stringify(capture)},JSON.stringify({cwd:process.cwd(),port:server.address().port,protectedMode,home:process.env.HOME,configDir:process.env.OPENCODE_CONFIG_DIR,xdgConfig:process.env.XDG_CONFIG_HOME,db:process.env.OPENCODE_DB,secretPresent:!!process.env.TEST_API_KEY})+"\\n");process.stdout.write("server listening on http://127.0.0.1:"+server.address().port+"\\n");});
 `);
-  return { executable, starts: () => readFileSync(capture, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { cwd: string; port: number; protectedMode: boolean; home: string; db: string; secretPresent: boolean }) };
+  return { executable, starts: () => readFileSync(capture, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { cwd: string; port: number; protectedMode: boolean; home: string; configDir: string; xdgConfig: string; db: string; secretPresent: boolean }) };
 }
 const prove = (executable: string) => probeOpenCodePureIsolation(executable, "2.0.28", { env: { ...process.env, TEST_API_KEY: "no-real-credentials" }, pathEntries: [] }, terminateProcessTreeAndWait, { pluginObservationMs: 1, requestTimeoutMs: 1000 });
 
@@ -38,6 +38,8 @@ describe("OpenCode 2 discovery isolation", () => {
     for (const start of starts) {
       expect(start.secretPresent).toBe(false); expect(start.db).toBe(join(start.cwd, "proof.db"));
       expect(start.home).toBe(join(start.cwd, "home")); expect(existsSync(start.cwd)).toBe(false);
+      // The global plugin lives in a config folder of its own, apart from XDG_CONFIG_HOME/opencode.
+      expect(start.configDir).toBe(join(start.cwd, "opencode-config")); expect(start.xdgConfig).toBe(join(start.cwd, "xdg-config"));
       expect(await loopbackPortIsOpen(start.port)).toBe(false);
     }
   });

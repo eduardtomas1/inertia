@@ -16,6 +16,7 @@ import {
 import { RESTORE_DEFAULTS_RESETS } from "@shared/restore-defaults";
 import type { SettingsSection } from "../lib/settingsTarget";
 import { createSurfaceLoader, type SurfaceLoader } from "../utils/surfaceLoader";
+import type { SurfaceHelpId } from "../utils/surfaceHelp";
 import { AgentsSettings } from "./settings/sections/AgentsSettings";
 import { AppearanceSettings } from "./settings/sections/AppearanceSettings";
 import { ChatsSettings } from "./settings/sections/ChatsSettings";
@@ -73,6 +74,8 @@ export interface SettingsSectionDefinition {
   icon: LucideIcon;
   contentClassName?: string;
   reset?: SettingsSectionReset;
+  /** The surface whose help button sits beside the section title. */
+  help?: SurfaceHelpId;
   load: SectionLoader<object>;
   prefetch: readonly SurfaceLoader<unknown>[];
   rows: readonly SettingsRowMetadata[];
@@ -209,6 +212,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("projects"),
     icon: FolderOpen,
+    help: "projects",
     load: lazySection(async () => (await import("./ProjectSettings")).ProjectSettings),
     prefetch: [],
     select: (context) => ({

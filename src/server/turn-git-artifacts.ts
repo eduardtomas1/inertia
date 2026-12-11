@@ -44,6 +44,7 @@ import {
 } from "./git";
 import { mayBeInsideGitRepository } from "./git/paths";
 import { gitInspectionSettlementValues } from "./git/runner";
+import { gitFailureMetadata } from "./git/failure-metadata";
 import { isGitProcessTreeTerminationFailure } from "./git/types";
 import {
   checkpointFailureReason,
@@ -961,6 +962,7 @@ export class TurnGitArtifactManager {
         code: "git.command-failed",
         outcome: "failed",
         context: { commandType: "checkpoint.prune" },
+        metadata: gitFailureMetadata(error),
       });
     }
   }
@@ -989,6 +991,7 @@ export class TurnGitArtifactManager {
           code: "git.command-failed",
           outcome: "failed",
           context: { commandType: "checkpoint.prune" },
+          metadata: gitFailureMetadata(error),
         });
       }
     }

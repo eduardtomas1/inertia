@@ -3,7 +3,8 @@ import type { AttemptObserver } from "./orchestration-v2/attempt-fence";
 import { OrchestratedTurnRepository } from "./orchestration-v2/turn-repository";
 import type { CommandSource } from "./orchestration-v2/types";
 import { RestartContinuationRepository } from "./persistence/restart-continuation-repository"; import { WorkspaceToolReads } from "./persistence/workspace-tool-reads";
-import { HtmlRenderRepository } from "./persistence/html-render-repository"; import { SentToUserRepository } from "./persistence/sent-to-user-repository"; import { WatcherLinkRepository } from "./persistence/watcher-link-repository"; import { CodexThreadToolPackRepository } from "./persistence/codex-thread-tool-pack-repository"; import { IdleCompactionCandidateRepository } from "./persistence/idle-compaction-candidate-repository";
+import { HtmlRenderRepository } from "./persistence/html-render-repository"; import { SentToUserRepository } from "./persistence/sent-to-user-repository"; import { WatcherLinkRepository } from "./persistence/watcher-link-repository"; import { ConversationErpBuildPolicyRepository } from "./persistence/conversation-erp-build-policy-repository";
+import { CodexThreadToolPackRepository } from "./persistence/codex-thread-tool-pack-repository"; import { IdleCompactionCandidateRepository } from "./persistence/idle-compaction-candidate-repository";
 import type { MessageSearchTarget } from "../shared/message-search";
 import { PROVIDER_STOP_NOTICE_TITLE } from "../shared/activity-display";
 import { cliConversationImport, cliSessionOwnership, importCliConversation, type CliConversationImportInput, type CliConversationImportRecord, type CliSessionOwnership } from "./persistence/cli-conversation-import";
@@ -145,6 +146,7 @@ export class RuntimeStore {
   readonly scheduledTasks: ScheduledTaskRepository;
   readonly htmlRenders: HtmlRenderRepository;
   readonly sentToUser: SentToUserRepository;
+  readonly erpBuildPolicies = new ConversationErpBuildPolicyRepository(() => this.database);
   readonly codexThreadToolPacks = new CodexThreadToolPackRepository(() => this.database); readonly idleCompactionCandidates = new IdleCompactionCandidateRepository(() => this.database);
   readonly watcherLinks: WatcherLinkRepository;
   readonly turnLedgerRepository: TurnLedgerRepository;

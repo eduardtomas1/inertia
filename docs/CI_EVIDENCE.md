@@ -12,7 +12,7 @@ planning, cache isolation, and security invariants.
   - No `merge_group` trigger is configured.
 - Superseded `pull_request` and `push` runs cancel their predecessors via workflow-level `concurrency`.
 - **Release (`.github/workflows/release-platforms.yml`)** is a separate, non-cancellable tag owner with queued per-channel publication (`queue: max`, `cancel-in-progress: false`), validated by `npm run check:workflow-concurrency`.
-- **Provider drift (`.github/workflows/provider-contract-drift.yml`)** runs weekly and on manual dispatch outside required merge checks, without repository secrets.
+- **Provider drift (`.github/workflows/provider-contract-drift.yml`)** runs weekly and on manual dispatch outside required merge checks, without repository secrets. See [Provider drift canary](#provider-drift-canary).
 
 ## Change Classification Tiers
 
@@ -71,6 +71,66 @@ classify
   every upstream `needs.<job>.result` directly from GitHub Actions expressions
   (zero REST polling). Any missing, skipped, failed, cancelled, or unplanned
   non-skipped job fails closed.
+
+## Nightly Reporting
+
+`report-nightly` (`scripts/ci/nightly-report.mjs`) runs only on the scheduled
+event. It keeps one bot-owned issue: a failed nightly opens or reopens it and
+adds a comment, and two consecutive passing nightlies close it.
+
+A nightly is **runner-starved**, not failed, when GitHub never gave some jobs
+a hosted runner. Such a job ends `cancelled` with no steps and no runner, and
+GitHub annotates it "The job was not acquired by Runner of type hosted even
+after multiple attempts"; `merge-ready` then sees `needs.<job>.result` as
+`abandoned`. The reporter calls a night runner-starved only when all of these
+hold:
+
+1. Every failed job except `merge-ready` has that starved shape.
+2. `merge-ready` failed, and every line it wrote to its `failures` step
+   output is `Required job <job>: abandoned.` (or `cancelled.`). A missing or
+   malformed output never counts.
+3. At least one job was starved.
+
+A runner-starved night adds a run warning. While the issue is open it also
+adds a comment under its own marker, which does not count as an occurrence.
+A single starved night after a passing nightly never opens or reopens the
+issue. A starved night that follows a nightly that did not pass (or whose
+conclusion cannot be read) does: those jobs have then gone uncertified at least
+twice, so the issue is opened or reopened with a runner-capacity comment rather
+than letting starvation hide for weeks. A starved night never counts as a
+passing night.
+Any other failure is reported exactly as before. Starved jobs are listed in
+their own section, not as failing invariants. `merge-ready`'s verdict is
+unchanged for every event: the output only exposes its existing failure lines.
+
+Measured on the scheduled runs from 2026-11-24 to 2026-12-10:
+
+- **Starvation hits macOS arm64 (`macos-15`) only.** GitHub annotates those
+  jobs "Due to capacity constraints, jobs targeting macOS arm64 runners may
+  experience longer queue times." Six of the eleven failed nights had starved
+  jobs. Only 2026-12-10 (run 48616517812) overlapped a release (v0.0.92). The
+  other five starved nights (2026-11-24, 12-01, 12-07, 12-08, 12-09) ran with
+  no release in progress, so the Release workflow is not the cause.
+- **No retry and no shared concurrency group.** A concurrency group shared
+  with `release-platforms.yml` would only delay one workflow behind the other,
+  and contention with releases is not the cause. GitHub already retries
+  acquisition before giving up. An automatic rerun would need `actions: write`
+  for a scheduled job and a second `workflow_run` workflow. Re-run the failed
+  jobs by hand when a starved night matters, for example before a release
+  that reuses nightly evidence.
+- **The schedule fires late, and GitHub causes it.** The cron is `17 3 * * *`
+  (03:17 UTC). Of the 16 runs created in those 17 days, 14 were created 8.5
+  to 18 hours late (11:56 to 21:25 UTC). The other two were created at 02:33
+  and 04:29 UTC, and no run was created on 2026-12-02. The weekly provider drift
+  schedule (`17 5 * * 1`, 05:17 UTC) was late in the same way for six weeks:
+  its runs were created between 13:35 and 17:07 UTC. GitHub documents that
+  `schedule` events can be delayed or dropped under load. The minute already
+  avoids the top of the hour, and nothing in the repository affects the
+  delay. One effect: a late nightly competes with daytime pull requests and
+  releases for the account's five macOS runners.
+- **The audit failures are fixed.** The Linux x64 "Audit all dependencies"
+  failures of 2026-12-05 to 2026-12-09 were the tar advisories. v0.0.92
+  records them as reviewed exceptions, and the step passed on 2026-12-10.
 
 ## Main-Reused Verification (`main-reused`)
 
@@ -165,6 +225,62 @@ Reused verdicts come from CI runs that may restore the dependency cache. The
 release artifacts never do: every package is still built from a clean
 `npm ci`. This is the same trust that `main-reused` already gives a
 certified pull-request run.
+
+## Provider drift canary
+
+The weekly canary checks the product's locked provider surface, then the
+latest provider releases, with no repository secrets. It writes a
+privacy-limited issue only from a separate `issues: write` job, and only on
+`main`. `scripts/provider-drift-probe.mjs` runs every latest CLI under an
+isolated HOME, config and temporary directory (`provider-drift-environment.mjs`)
+and passes no provider credential. It covers:
+
+| Provider | Source | Secret-free checks |
+| --- | --- | --- |
+| Claude Agent SDK, ACP, Anthropic, MCP and OpenCode SDKs | npm `@latest`, no install scripts | The product's SDK type surface compiles, and its runtime surface constructs |
+| Codex, Claude Code, Kimi Code, OpenCode | npm `@latest` | Version and help shapes; Codex notification and request discriminants against the reviewed tables; Kimi ACP initialize; OpenCode plugin-free runtime handshake |
+| Cursor | `cursor.com/install` download URL, checked against the expected host and path | Version, `acp --help`, ACP initialize |
+| Antigravity | Google's per-target release manifest, parsed by the product's `parseAntigravityCliRelease`; the archive comes from Google's GCS prefix and must match its SHA-512 | The archive holds exactly one regular `antigravity`, as the managed install requires. `--version` is the published version and at or above `PROVIDER_VERSION_FLOORS.antigravity`. `acp --help` lists ACP and every flag Inertia passes (`--stdio`, `--process-per-session`, `--dangerously-skip-permissions`, `--login`) |
+| Grok Build | x.ai's public unified feed (`x.ai/cli/unified`, falling back to its GCS mirror, as `install.sh` does): `latest`, the object's `.sha256`, then the gzip copy, whose decoded bytes must match. It runs through a `grok` link, as installed | `--version` is the published version and still identifies the unified agent host that Cursor discovery refuses. `--help` passes discovery's usage and `agent` command check and lists `--permission-mode`. `agent --help` lists `stdio` and `--always-approve` |
+| Pi | npm `@earendil-works/pi-coding-agent@latest`, `--ignore-scripts` (Pi has no install script, and Inertia allows it none) | Version is 1.x. Discovery's exact offline RPC probe passes (`get_state`, thinking levels, model and command lists). A fresh RPC session under the product's launch arguments attests an owned session file (`piSessionState`'s rules), an entry tree and token usage |
+
+Neither Grok nor Antigravity gets an ACP initialize. Signed out, `grok agent`
+refuses to start, and initializing either agent outside a throwaway HOME
+could touch a person's stored sign-in. Their checks stop at version and help
+output. The probe imports the product parsers it can load without runtime
+wiring, so it runs with `node --experimental-strip-types`. Discovery keeps a
+few checks private, so the probe mirrors them, and
+`tests/scripts/provider-drift-native-clis.test.ts` fails if the two differ. That
+test also compares the probe's Pi checks and launch-flag lists with the
+product's own functions.
+
+Every download must end, after redirects, on one of the official origins in
+`OFFICIAL_DOWNLOAD_ORIGINS` (x.ai, `storage.googleapis.com` and Antigravity's
+manifest service); a redirect elsewhere is refused even when its digest would
+match. Each download is bounded to 4 minutes, and the probe step has its own
+25-minute timeout inside the job's 45, so a slow network still leaves time to
+collect the privacy-limited result and update the issue.
+
+OpenCode's handshake runs twice: a discover run with project plugins allowed,
+which must load a project plugin (the positive control), then a `--pure` run,
+which must not (the isolation proof). With plugins allowed, OpenCode 1.x
+installs `@opencode-ai/plugin` (about 62 MB) into every distinct config folder
+it reads: the global `$XDG_CONFIG_HOME/opencode`, `OPENCODE_CONFIG_DIR`, and
+each project `.opencode`. It loads no plugin until all of them finish. The
+canary used to set `OPENCODE_CONFIG_DIR` to a folder of its own, which meant
+three cold installs, and run 48649350436 (OpenCode 1.19.6) hit the 120 s
+discover bound. The canary now points `OPENCODE_CONFIG_DIR` at the global
+folder. Both are empty, isolated folders, so OpenCode reads the same absent
+global config. Measured on macOS arm64 from the canary's cache state, two
+installs took 63 s and three took 97 s. Hosted runners are much slower: the
+two-install discover run took about 160 to 175 s in run 48681959863. The
+discover bound is now 360 s, about twice that, and the canary logs how long
+each OpenCode run took so drift shows before it fails. The
+`--pure` run installs nothing and keeps its 20 s bound. The app's own
+OpenCode 1.x isolation proof
+(`src/server/provider/opencode-pure-isolation.ts`) uses the same layout. Its
+OpenCode 2.x proof writes a global plugin into a separate config folder, so it
+keeps that folder.
 
 ## Cache Isolation
 

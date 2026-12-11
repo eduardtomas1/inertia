@@ -1,7 +1,7 @@
 import type { DatabaseMigration } from "./runner";
 
 export const LEGACY_SCHEMA_MIGRATION_COUNT = 17;
-export const CURRENT_DATABASE_SCHEMA_VERSION = 136;
+export const CURRENT_DATABASE_SCHEMA_VERSION = 137;
 
 export type DatabaseMigrationDefinition = Omit<DatabaseMigration, "version">;
 

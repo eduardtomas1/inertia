@@ -184,6 +184,9 @@ export function detachedChatCommandRejection(
     case "conversation.context.load":
     case "conversation.context.remove":
       return REJECTION;
+    case "conversation.erp-builds.get":
+    case "conversation.erp-builds.set":
+      return ownsExistingConversation(command.payload.conversationId) ? null : REJECTION;
     case "conversation.update":
       return ownsExistingConversation(command.payload.conversationId)
         && onlyKeys(command.payload, [

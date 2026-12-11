@@ -43,6 +43,7 @@ export function providerDriftEnvironment(
   }
   const home = join(isolatedRoot, "home");
   const temporary = join(isolatedRoot, "tmp");
+  const xdgConfig = join(isolatedRoot, "xdg-config");
   return {
     ...inherited,
     APPDATA: join(isolatedRoot, "appdata"),
@@ -52,14 +53,17 @@ export function providerDriftEnvironment(
     LOCALAPPDATA: join(isolatedRoot, "local-appdata"),
     NO_COLOR: "1",
     NPM_CONFIG_USERCONFIG: join(isolatedRoot, "npmrc"),
-    OPENCODE_CONFIG_DIR: join(isolatedRoot, "opencode-config"),
+    // OpenCode's own global config folder. OpenCode installs
+    // @opencode-ai/plugin into every distinct config folder it reads, so a
+    // separate OPENCODE_CONFIG_DIR only adds one more cold install.
+    OPENCODE_CONFIG_DIR: join(xdgConfig, "opencode"),
     OPENCODE_DISABLE_AUTOUPDATE: "1",
     TEMP: temporary,
     TMP: temporary,
     TMPDIR: temporary,
     USERPROFILE: home,
     XDG_CACHE_HOME: join(isolatedRoot, "xdg-cache"),
-    XDG_CONFIG_HOME: join(isolatedRoot, "xdg-config"),
+    XDG_CONFIG_HOME: xdgConfig,
     XDG_DATA_HOME: join(isolatedRoot, "xdg-data"),
   };
 }

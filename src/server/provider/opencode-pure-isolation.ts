@@ -39,10 +39,13 @@ import {
 } from "./opencode-owned-server";
 
 const PROOF_TIMEOUT_MS = 10_000;
-// With project plugins allowed, OpenCode 1.19 installs @opencode-ai/plugin
-// (about 190 MB) into the fresh isolated home before provider.list answers:
-// 62-97 s with a cold npm cache. Only that positive control waits this long;
-// the --pure run, which is the security proof, keeps PROOF_TIMEOUT_MS.
+// With project plugins allowed, OpenCode 1.x installs @opencode-ai/plugin into
+// every config directory before provider.list answers. isolatedEnvironment
+// keeps that to two installs (the global config folder and the project's
+// .opencode): about 63 s with a cold npm cache on macOS arm64 for 1.19.6,
+// against 97 s for the three installs a separate OPENCODE_CONFIG_DIR causes.
+// Only that positive control waits this long; the --pure run, which is the
+// security proof, keeps PROOF_TIMEOUT_MS.
 const PLUGIN_ALLOWED_PROOF_TIMEOUT_MS = 120_000;
 const PLUGIN_OBSERVATION_MS = 5_000;
 const MAX_PROOF_CACHE_ENTRIES = 16;
@@ -130,26 +133,34 @@ function isolatedEnvironment(
   root: string,
   source: NodeJS.ProcessEnv,
   npmCache: string,
+  version2: boolean,
 ): NodeJS.ProcessEnv {
   // The credential-free base drops every inherited npm_config_* spelling, so
   // this is the child's only npm cache setting on case-insensitive Windows.
   const environment = credentialFreeProviderEnvironment(source);
   const home = join(root, "home");
   const temporary = join(root, "tmp");
+  const xdgConfig = join(root, "xdg-config");
+  // OpenCode 1.x reads config from, and installs @opencode-ai/plugin into,
+  // both $XDG_CONFIG_HOME/opencode and OPENCODE_CONFIG_DIR. Both are empty
+  // folders inside the proof root, so pointing them at one folder loads the
+  // same (absent) global config with one install fewer. The 2.x proof writes
+  // its global plugin into a folder of its own, so it keeps a separate one.
+  const configDirectory = version2 ? join(root, "opencode-config") : join(xdgConfig, "opencode");
   return {
     ...environment,
     APPDATA: join(root, "appdata"),
     HOME: home,
     LOCALAPPDATA: join(root, "local-appdata"),
     npm_config_cache: npmCache,
-    OPENCODE_CONFIG_DIR: join(root, "opencode-config"),
+    OPENCODE_CONFIG_DIR: configDirectory,
     OPENCODE_DISABLE_AUTOUPDATE: "1",
     TEMP: temporary,
     TMP: temporary,
     TMPDIR: temporary,
     USERPROFILE: home,
     XDG_CACHE_HOME: join(root, "xdg-cache"),
-    XDG_CONFIG_HOME: join(root, "xdg-config"),
+    XDG_CONFIG_HOME: xdgConfig,
     XDG_DATA_HOME: join(root, "xdg-data"),
   };
 }
@@ -329,6 +340,7 @@ async function runProof(
       root,
       environment.env,
       persistentCache?.path ?? join(root, "npm-cache"),
+      version2,
     );
     for (const path of [
       proofEnvironment.APPDATA,

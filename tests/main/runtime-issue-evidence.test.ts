@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { setDiagnosticsReportSource } from "../../src/main/diagnostic-export";
-import { runtimeIssueEvidenceBroker } from "../../src/main/runtime-issue-evidence-broker";
+import { issueInstallKind, runtimeIssueEvidenceBroker } from "../../src/main/runtime-issue-evidence-broker";
 import { RuntimeIssueEvidenceCoordinator } from "../../src/main/runtime-issue-evidence-coordinator";
 import { isRuntimeSecureFileBrokerEvent, RuntimeSecureFileCoordinator } from "../../src/main/runtime-secure-file-coordinator";
 import type { RuntimeProcessRecord } from "../../src/main/runtime-supervisor-types";
@@ -14,7 +14,7 @@ import { parseRuntimeWorkerCommand, parseRuntimeWorkerEvent, type RuntimeWorkerE
 import { RuntimeIssueEvidenceBrokerClient } from "../../src/server/runtime/issue-evidence-broker-client";
 
 const requestId = "11111111-1111-4111-8111-111111111111";
-const evidence = { channel: "stable" as const, osVersion: "15.1.0", diagnostics: "incident app.runtime.crash x1" };
+const evidence = { channel: "stable" as const, osVersion: "15.1.0", diagnostics: "incident app.runtime.crash x1", install: "packaged" as const };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -39,17 +39,31 @@ describe("issue evidence protocol", () => {
       { ...evidence, osVersion: "15.1\n/Users/private" },
       { ...evidence, channel: "nightly" },
       { ...evidence, path: "/Users/private" },
+      { ...evidence, install: "/opt/Inertia.AppImage" },
+      { ...evidence, install: null },
     ]) expect(parseRuntimeIssueEvidenceResult({ ...result, evidence: invalid })).toBeNull();
+    // A main process from before the install label still answers.
+    const { install: _install, ...legacy } = evidence;
+    expect(parseRuntimeIssueEvidenceResult({ ...result, evidence: legacy })).toEqual({ ...result, evidence: legacy });
   });
 });
 
 describe("main issue evidence broker", () => {
+  it("labels how Inertia runs without exposing the executable or AppImage path", () => {
+    expect(issueInstallKind({ packaged: false, platform: "linux", appImage: "/tmp/Inertia.AppImage" })).toBe("development");
+    expect(issueInstallKind({ packaged: true, platform: "linux", appImage: "/home/alice/Apps/Inertia.AppImage" })).toBe("appimage");
+    expect(issueInstallKind({ packaged: true, platform: "linux", appImage: undefined })).toBe("packaged");
+    expect(issueInstallKind({ packaged: true, platform: "linux", appImage: "" })).toBe("packaged");
+    expect(issueInstallKind({ packaged: true, platform: "darwin", appImage: "/Applications/x" })).toBe("packaged");
+    expect(issueInstallKind({ packaged: true, platform: "win32", appImage: undefined })).toBe("packaged");
+  });
+
   it("exports diagnostics from the last 24 hours only when the report asks for them", async () => {
     const exportDiagnostics = vi.fn(async () => "incident app.runtime.crash x1\u0007");
-    const broker = runtimeIssueEvidenceBroker({ channel: "canary", now: () => 90_000_000, systemVersion: () => "15.1.0", exportDiagnostics });
-    await expect(broker.collect({ attachDiagnostics: false })).resolves.toEqual({ channel: "canary", osVersion: "15.1.0", diagnostics: "" });
+    const broker = runtimeIssueEvidenceBroker({ channel: "canary", install: "appimage", now: () => 90_000_000, systemVersion: () => "15.1.0", exportDiagnostics });
+    await expect(broker.collect({ attachDiagnostics: false })).resolves.toEqual({ channel: "canary", osVersion: "15.1.0", diagnostics: "", install: "appimage" });
     expect(exportDiagnostics).not.toHaveBeenCalled();
-    await expect(broker.collect({ attachDiagnostics: true })).resolves.toEqual({ channel: "canary", osVersion: "15.1.0", diagnostics: "incident app.runtime.crash x1" });
+    await expect(broker.collect({ attachDiagnostics: true })).resolves.toEqual({ channel: "canary", osVersion: "15.1.0", diagnostics: "incident app.runtime.crash x1", install: "appimage" });
     expect(exportDiagnostics).toHaveBeenCalledWith({ sinceMs: 90_000_000 - 24 * 60 * 60 * 1_000, maxBytes: ISSUE_DIAGNOSTICS_MAX_BYTES });
   });
 
@@ -57,14 +71,14 @@ describe("main issue evidence broker", () => {
     const exportForReport = vi.fn(() => '{"records":[]}');
     setDiagnosticsReportSource(() => ({ exportForReport }));
     try {
-      const broker = runtimeIssueEvidenceBroker({ channel: "stable", now: () => 90_000_000, systemVersion: () => "15.1.0" });
+      const broker = runtimeIssueEvidenceBroker({ channel: "stable", install: "packaged", now: () => 90_000_000, systemVersion: () => "15.1.0" });
       await expect(broker.collect({ attachDiagnostics: true })).resolves.toMatchObject({ diagnostics: '{"records":[]}' });
       expect(exportForReport).toHaveBeenCalledWith(90_000_000 - 24 * 60 * 60 * 1_000, ISSUE_DIAGNOSTICS_MAX_BYTES);
     } finally { setDiagnosticsReportSource(null); }
   });
 
   it("bounds an oversized export and drops an unrecognised OS version", async () => {
-    const broker = runtimeIssueEvidenceBroker({ channel: "stable", systemVersion: () => "15.1\n/Users/private", exportDiagnostics: async () => "é".repeat(ISSUE_DIAGNOSTICS_MAX_BYTES) });
+    const broker = runtimeIssueEvidenceBroker({ channel: "stable", install: "packaged", systemVersion: () => "15.1\n/Users/private", exportDiagnostics: async () => "é".repeat(ISSUE_DIAGNOSTICS_MAX_BYTES) });
     const collected = await broker.collect({ attachDiagnostics: true });
     expect(collected.osVersion).toBeNull();
     expect(Buffer.byteLength(collected.diagnostics)).toBeLessThanOrEqual(ISSUE_DIAGNOSTICS_MAX_BYTES);

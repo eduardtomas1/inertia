@@ -8,6 +8,7 @@ import {
   type AppFixture,
 } from "./support/app-fixture";
 import { expandWorkingShelf } from "./support/working-shelf";
+import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
 
 const sourceAnswerGate = "multi-spawn-source-answer-ready";
 const judgeAnswerGate = "multi-spawn-judge-answer-ready";
@@ -16,13 +17,14 @@ const multiSpawnAppServer = `
 const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
+${FIXTURE_PROCESS_TOKEN_SOURCE}
 const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 const args = process.argv.slice(2);
 if (args[0] === "--help") {
   process.stdout.write("Usage: codex app-server [OPTIONS] - Run the app server\\n");
   process.exit(0);
 }
-let threadId = "multi-spawn-thread-" + process.pid;
+let threadId = "multi-spawn-thread-" + FIXTURE_PROCESS_TOKEN;
 let turnSequence = 0;
 let activeTurnId = null;
 let responseTimer = null;

@@ -66,6 +66,16 @@ describe("privileged usage limits", () => {
     f.read.mockResolvedValueOnce({ ...failed, credentialFingerprint: "d".repeat(64) });
     expect((await f.service.refresh(true)).accounts[0]).toMatchObject({ status: "error", windows: [] });
   });
+  it("does not carry Antigravity windows across a failed read because its login cannot be verified", async () => {
+    const f = setup();
+    const ready = usageAccount({ id: "native:antigravity", providerId: "antigravity", providerLabel: "Antigravity", label: "Antigravity account",
+      email: null, plan: null, identityKey: null, credits: null, canReset: false,
+      windows: [{ id: "antigravity:alpha:alpha-weekly", label: "Alpha · Weekly", remainingPercent: 40, windowMinutes: 10_080, resetsAt: null }] });
+    const failed = { ...ready, status: "error" as const, windows: [], updatedAt: null, detail: "Antigravity did not report account quota." };
+    f.read.mockResolvedValueOnce(ready).mockResolvedValueOnce(failed);
+    expect((await f.service.refresh(true)).accounts[0]).toMatchObject({ status: "ready", windows: ready.windows });
+    expect((await f.service.refresh(true)).accounts[0]).toMatchObject({ status: "error", windows: [], detail: failed.detail });
+  });
   it("does not ask for a manual refresh when an account cannot be read", async () => {
     const f = setup();
     f.read.mockRejectedValueOnce(new Error("unreadable"));

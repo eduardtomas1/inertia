@@ -46,7 +46,7 @@ async function verifiedFileIdentity(client: CodexControlClient, environment: Nod
 }
 const accountSchema = z.object({ type: z.string(), email: z.string().max(256).nullable().optional(), planType: z.string().max(200).nullable().optional() }).nullable();
 export class NativeUsageReader {
-  constructor(private readonly providers: ProviderManager, private readonly cwd: string, private readonly signal: AbortSignal, private readonly subscriptions = new NativeSubscriptionReader({ openCodeAccount: (directory, model, signal) => providers.openCodeUsageAccount(directory, model, signal) }),
+  constructor(private readonly providers: ProviderManager, private readonly cwd: string, private readonly signal: AbortSignal, private readonly subscriptions = new NativeSubscriptionReader({ openCodeAccount: (directory, model, signal) => providers.openCodeUsageAccount(directory, model, signal), antigravityUsage: (signal) => providers.antigravityUsage(signal) }),
     private readonly onRateLimits: (providerId: "codex" | "claude", rateLimits: ProviderRateLimit[]) => void = () => undefined) {}
   async read(info: ProviderInfo, model?: string, cwd = this.cwd): Promise<NativeUsageAccount> {
     const account = await this.readAccount(info, model, cwd);

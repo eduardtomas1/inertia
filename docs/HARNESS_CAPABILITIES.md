@@ -870,6 +870,14 @@ compliance boundaries strictly:
 - **Official ACP transport only.** Inertia launches `agy acp --stdio
   --process-per-session` and never passes `-p`, `--print`, `--prompt`, or
   `--input-format stream-json`.
+- **Read-only metadata commands.** Outside ACP sessions, the user-initiated
+  login and detection (`agy --version`, `agy acp --help`), Inertia runs two
+  read-only commands: `agy models` for the model catalog and `agy usage
+  --json` for the Limits panel. Both run without a shell, with stdin closed,
+  `AGY_CLI_DISABLE_AUTO_UPDATE=true`, bounded output and deadlines, and full
+  process-tree cleanup. Neither sends a prompt, signs in, or reads
+  Antigravity's credential files, and their output never reaches error
+  messages.
 - **Honest `clientInfo`.** Inertia identifies itself honestly as
   `{ name: "inertia", version }` and never spoofs another IDE or passes
   internal Google flags (`--override_user_agent_name`, `--cloud_code_endpoint`,

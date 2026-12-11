@@ -4,6 +4,8 @@ import { providerNativeBackendProfile } from "../../shared/model-routing";
 import { ProviderRuntimeError, type ProviderInstallationUseTransfer } from "./contracts";
 import type { ProviderManagerInstallationAuthority } from "./provider-manager-installation";
 import { readClaudeAgentSdkMetadata } from "./claude-agent-sdk-metadata";
+import { readAntigravityUsage } from "./antigravity-usage";
+import type { UsageWindow } from "../../shared/provider-usage-limits";
 import { isProcessTreeTerminationUnconfirmed, ProcessTreeTerminationError } from "../process-lifecycle";
 
 export interface CodexControlContext {
@@ -65,4 +67,27 @@ export async function readManagedOpenCodeAccount(executable: string | undefined,
   }
   release();
   return openCodeSubscriptionCredential(inventory, model);
+}
+
+export async function readManagedAntigravityUsage(executable: string | undefined, cwd: string, installation: ProviderManagerInstallationAuthority,
+  signal: AbortSignal): Promise<UsageWindow[]> {
+  installation.assertRecoveryComplete("antigravity");
+  if (!executable) throw new Error("Antigravity CLI is unavailable.");
+  const { env } = await providerEnvironment();
+  const admission = installation.acquire("antigravity", executable, providerNativeBackendProfile("antigravity"), "metadata-discovery", installation.operationIdentity("metadata-discovery"));
+  const release = (): void => {
+    if (!installation.release(admission)) {
+      installation.quarantine(admission, "antigravity-usage-release-unconfirmed");
+      throw new ProcessTreeTerminationError("Antigravity usage installation authority");
+    }
+  };
+  let windows: UsageWindow[];
+  try { windows = await readAntigravityUsage(executable, providerChildEnvironment("antigravity", env), cwd, { signal }); }
+  catch (error) {
+    if (isProcessTreeTerminationUnconfirmed(error)) installation.quarantine(admission, "antigravity-usage-cleanup-unconfirmed");
+    else release();
+    throw error;
+  }
+  release();
+  return windows;
 }

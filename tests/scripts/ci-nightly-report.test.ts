@@ -25,14 +25,16 @@ function fakeGitHub({
   runs = [] as Run[],
   listWorkflowRuns,
   jobs = [] as unknown[],
+  issueBody = `${MARKER}\nfailed`,
 }: {
   issueState?: "open" | "closed" | null;
+  issueBody?: string;
   runs?: Run[];
   listWorkflowRuns?: (parameters: Record<string, unknown>) => Promise<unknown>;
   jobs?: unknown[];
 } = {}) {
   const issue = issueState === null ? null
-    : { number: 272, state: issueState, user: { login: "github-actions[bot]" }, body: `${MARKER}\nfailed` };
+    : { number: 272, state: issueState, user: { login: "github-actions[bot]" }, body: issueBody };
   const rest = {
     actions: {
       listJobsForWorkflowRun: vi.fn(async () => ({ data: { jobs } })),
@@ -423,6 +425,18 @@ describe("reporting a runner-starved nightly", () => {
     expect(invariants).toContain("- merge-ready: Require complete exact-candidate evidence");
     expect(invariants).not.toContain("macOS arm64 unit tests");
     expect(body).toContain("- macOS arm64 Electron (isolated 2/2)");
+  });
+
+  it.each([
+    ["a failed certification", `${MARKER}\nfailed`, 1],
+    ["runner starvation", `${MARKER}\n<!-- inertia-nightly-runner-capacity -->\nno runners`, 0],
+  ])("counts the issue itself as an occurrence only when %s opened it", async (_label, issueBody, occurrences) => {
+    const { github, rest } = fakeGitHub({ issueState: "open", issueBody, jobs: [genuineFailure, mergeReadyJob] });
+    expect(await reportNightly({
+      github, context, mergeReadyResult: "failure",
+      mergeReadyFailures: JSON.stringify(["Required job test: failure."]), workflowId: "ci.yml",
+    })).toBe("commented");
+    expect(commentBody(rest)).toContain(`- Prior occurrences tracked here: ${occurrences}`);
   });
 
   it("keeps the failure report unchanged when no job was starved", async () => {

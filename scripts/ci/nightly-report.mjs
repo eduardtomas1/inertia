@@ -250,8 +250,10 @@ async function reportFailedNightly({
         per_page: 100,
       })
     : [];
+  // An issue opened for runner starvation is not itself a failed certification.
+  const openedByFailure = existing ? !existing.body?.includes(RUNNER_CAPACITY_MARKER) : false;
   const priorOccurrences = existing
-    ? 1 + priorComments.filter((comment) => comment.body?.includes(MARKER)).length
+    ? (openedByFailure ? 1 : 0) + priorComments.filter((comment) => comment.body?.includes(MARKER)).length
     : 0;
   const manifestUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/blob/${context.sha}/package.json`;
   const body = [

@@ -57,12 +57,25 @@ export const OFFICIAL_DOWNLOAD_ORIGINS = Object.freeze([
   "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app",
 ]);
 
+// storage.googleapis.com serves every public bucket, so only these vendors'
+// buckets count as official there.
+const OFFICIAL_STORAGE_BUCKETS = Object.freeze(["/grok-build-public-artifacts/", "/antigravity-public/"]);
+
 export function isOfficialDownloadUrl(value) {
   try {
-    return OFFICIAL_DOWNLOAD_ORIGINS.includes(new URL(value).origin);
+    const url = new URL(value);
+    if (!OFFICIAL_DOWNLOAD_ORIGINS.includes(url.origin)) return false;
+    return url.origin !== "https://storage.googleapis.com"
+      || OFFICIAL_STORAGE_BUCKETS.some((bucket) => url.pathname.startsWith(bucket));
   } catch {
     return false;
   }
+}
+
+function refusedResponse(url, response) {
+  return response.ok && !isOfficialDownloadUrl(response.url)
+    ? new Error(`${url} redirected outside the official download hosts.`)
+    : new Error(`${url} answered ${response.status}.`);
 }
 
 // Mirrors of src/server/provider/discovery.ts, guarded by the test file.
@@ -318,7 +331,7 @@ export function requirePiSessionSurface({ state, entries, stats, root }) {
 async function boundedText(url, maxBytes) {
   const response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(METADATA_TIMEOUT_MS) });
   if (!response.ok || !isOfficialDownloadUrl(response.url)) {
-    throw new Error(`${url} answered ${response.status}.`);
+    throw refusedResponse(url, response);
   }
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) throw new Error(`${url} exceeded its size limit.`);
@@ -335,7 +348,7 @@ async function boundedText(url, maxBytes) {
 export async function downloadVerified({ url, destination, algorithm, expectedDigest, maxBytes, gunzip = false }) {
   const response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
   if (!response.ok || !response.body || !isOfficialDownloadUrl(response.url)) {
-    throw new Error(`${url} answered ${response.status}.`);
+    throw refusedResponse(url, response);
   }
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) throw new Error(`${url} exceeded its size limit.`);

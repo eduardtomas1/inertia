@@ -391,7 +391,16 @@ async function main() {
         "utf8",
       );
       const target = await stageOpenCodeRuntime(join(repositoryRoot, "scripts"), options.workspace);
-      const requireOwnedRuntime = async (mode) => await requireSuccessfulCommand(
+      const requireOwnedRuntime = async (mode) => {
+        const started = performance.now();
+        try {
+          return await runOwnedRuntime(mode);
+        } finally {
+          // Only the duration: no paths, output or environment values.
+          process.stdout.write(`OpenCode ${mode} run took ${Math.round((performance.now() - started) / 1_000)} s\n`);
+        }
+      };
+      const runOwnedRuntime = async (mode) => await requireSuccessfulCommand(
         process.execPath,
         [target, bin("opencode"), options.workspace, sentinel, mode],
         {

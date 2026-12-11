@@ -272,8 +272,10 @@ three cold installs, and run 48649350436 (OpenCode 1.19.6) hit the 120 s
 discover bound. The canary now points `OPENCODE_CONFIG_DIR` at the global
 folder. Both are empty, isolated folders, so OpenCode reads the same absent
 global config. Measured on macOS arm64 from the canary's cache state, two
-installs took 63 s and three took 97 s. The discover bound is now 180 s, about
-twice the time two installs should take on a slower hosted runner. The
+installs took 63 s and three took 97 s. Hosted runners are much slower: the
+two-install discover run took about 160 to 175 s in run 48681959863. The
+discover bound is now 360 s, about twice that, and the canary logs how long
+each OpenCode run took so drift shows before it fails. The
 `--pure` run installs nothing and keeps its 20 s bound. The app's own
 OpenCode 1.x isolation proof
 (`src/server/provider/opencode-pure-isolation.ts`) uses the same layout. Its

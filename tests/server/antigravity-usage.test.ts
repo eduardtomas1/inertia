@@ -3,6 +3,20 @@ import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// Counts real owned-process spawns while passing every call through, so a
+// test can prove a read started no process at all.
+const ownedSpawns = vi.hoisted(() => ({ count: 0 }));
+vi.mock("../../src/node/runtime-owned-processes", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/node/runtime-owned-processes")>();
+  return {
+    ...actual,
+    spawnRuntimeOwnedProcess: ((...args: Parameters<typeof actual.spawnRuntimeOwnedProcess>) => {
+      ownedSpawns.count += 1;
+      return actual.spawnRuntimeOwnedProcess(...args);
+    }) as typeof actual.spawnRuntimeOwnedProcess,
+  };
+});
+
 import { RuntimeOwnedProcessJournal } from "../../src/node/runtime-owned-processes";
 import { parseAntigravityUsage, readAntigravityUsage, remainingPercent } from "../../src/server/provider/antigravity-usage";
 import { NativeSubscriptionReader } from "../../src/server/usage/native-subscriptions";
@@ -249,8 +263,13 @@ setInterval(() => {}, 1000);
     const marker = join(root, "spawned.log");
     const command = portableNodeExecutable(root, "agy");
     writeNodeSubcommand(root, "usage", `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "spawned");`);
+    const before = ownedSpawns.count;
     await expect(readAntigravityUsage(command, environment, root, { signal: AbortSignal.abort() })).rejects.toThrow(ERROR);
+    expect(ownedSpawns.count).toBe(before);
     expect(existsSync(marker)).toBe(false);
+    // Control: the same read without cancellation does spawn, so the count is live.
+    await readAntigravityUsage(command, environment, root).catch(() => undefined);
+    expect(ownedSpawns.count).toBe(before + 1);
   });
 
   it.each([[0, 0], [0.004, 1], [0.29, 29], [0.37, 37], [0.996, 99], [1, 100]])(

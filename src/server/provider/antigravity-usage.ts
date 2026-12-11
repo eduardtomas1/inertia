@@ -49,6 +49,17 @@ function resetTime(value: string | null | undefined): string | null {
   return Number.isFinite(time) && time > 0 ? new Date(time).toISOString() : null;
 }
 
+/**
+ * Whole percent left, never overstating: some quota left never shows as 0%,
+ * and a partly used window never shows as 100%.
+ */
+export function remainingPercent(fraction: number): number {
+  const percent = Math.floor(fraction * 100 + 1e-9);
+  if (fraction > 0 && percent === 0) return 1;
+  if (fraction < 1 && percent === 100) return 99;
+  return percent;
+}
+
 function groupKey(groupName: string): string {
   return groupName.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/gu, "").slice(0, 64);
 }
@@ -85,7 +96,7 @@ export function parseAntigravityUsage(output: string): UsageWindow[] {
         id: windowId,
         // A disabled bucket is not in effect; its reported fraction means nothing.
         label: `${group.data.name} · ${period}${disabled ? " · not in effect" : ""}`,
-        remainingPercent: disabled ? null : Math.round(fraction! * 100),
+        remainingPercent: disabled ? null : remainingPercent(fraction!),
         windowMinutes,
         resetsAt: disabled ? null : resetTime(bucket.data.reset_time),
       });

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RuntimeOwnedProcessJournal } from "../../src/node/runtime-owned-processes";
-import { parseAntigravityUsage, readAntigravityUsage } from "../../src/server/provider/antigravity-usage";
+import { parseAntigravityUsage, readAntigravityUsage, remainingPercent } from "../../src/server/provider/antigravity-usage";
 import { NativeSubscriptionReader } from "../../src/server/usage/native-subscriptions";
 import { usageAccountSchema, type UsageAccount } from "../../src/shared/provider-usage-limits";
 import { activatePreparedRuntimeOwnedProcessRegistry } from "../helpers/prepared-runtime-owned-process-registry";
@@ -244,8 +244,21 @@ setInterval(() => {}, 1000);
   }, 30_000);
 
   it("does not spawn after cancellation", async () => {
-    await expect(readAntigravityUsage("must-not-spawn", {}, "/", { signal: AbortSignal.abort() })).rejects.toThrow(ERROR);
+    const root = portableFixtureRoot("antigravity usage cancelled");
+    roots.push(root);
+    const marker = join(root, "spawned.log");
+    const command = portableNodeExecutable(root, "agy");
+    writeNodeSubcommand(root, "usage", `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "spawned");`);
+    await expect(readAntigravityUsage(command, environment, root, { signal: AbortSignal.abort() })).rejects.toThrow(ERROR);
+    expect(existsSync(marker)).toBe(false);
   });
+
+  it.each([[0, 0], [0.004, 1], [0.29, 29], [0.37, 37], [0.996, 99], [1, 100]])(
+    "shows %s of the quota left as %s%% without overstating it",
+    (fraction, percent) => {
+      expect(remainingPercent(fraction)).toBe(percent);
+    },
+  );
 });
 
 describe("Antigravity Limits account", () => {

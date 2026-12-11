@@ -3,7 +3,6 @@ import { CursorSdkController } from "./provider/cursor-sdk-controller";
 import type { CursorSdkStatus } from "./provider/cursor-sdk-service";
 import { codexUsageContext, readManagedAntigravityUsage, readManagedClaudeUsage, readManagedOpenCodeAccount, type CodexControlContext } from "./provider/usage-context";
 import { randomUUID } from "node:crypto";
-import { homedir } from "node:os";
 
 import type { AgentApprovalDecision } from "./provider/interactions";
 import type { ProviderAuthMethod } from "../shared/provider";
@@ -1033,11 +1032,8 @@ export class ProviderManager {
   antigravityUsage(signal: AbortSignal): ReturnType<typeof readManagedAntigravityUsage> {
     return this.trackAuxiliary(async () => {
       this.assertVersionSupported("antigravity");
-      const lifetime = AbortSignal.any([signal, this.lifetimeSignal]);
-      const cwd = homedir();
-      const executable = this.resolvedCommands.get("antigravity")
-        ?? (await this.detect("antigravity", { cwd, signal: lifetime })).executable;
-      return await readManagedAntigravityUsage(executable, cwd, this.installationAuthority, lifetime);
+      return await readManagedAntigravityUsage(this.resolvedCommands.get("antigravity"), this.installationAuthority,
+        AbortSignal.any([signal, this.lifetimeSignal]));
     });
   }
 

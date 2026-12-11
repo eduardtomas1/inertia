@@ -22,6 +22,8 @@ import {
 
 const CLAUDE_BELOW_FLOOR_MESSAGE =
   "Claude Code 2.1.150 is installed. Inertia needs 2.1.309 or newer because older versions ignore the restrictions Inertia sets and can write outside the project. Update Claude Code and refresh.";
+const ANTIGRAVITY_BELOW_FLOOR_MESSAGE =
+  "Antigravity 1.1.0 is installed, but Inertia needs 1.5.28 or newer. Update Antigravity from Settings → Agents, or run 'agy update', then refresh.";
 const OPENCODE_BELOW_FLOOR_MESSAGE =
   "OpenCode 1.18.21 is installed. Inertia needs 1.18.22 or newer because older versions let a website install packages through OpenCode's local server. Update OpenCode and refresh.";
 
@@ -462,14 +464,14 @@ describe("provider version floors", { concurrent: false }, () => {
     }
   });
 
-  async function belowFloorManager(providerId: "claude" | "opencode") {
+  async function belowFloorManager(providerId: "claude" | "opencode" | "antigravity") {
     const root = portableFixtureRoot(`version floor spawn ${providerId}`);
     roots.push(root);
     const marker = join(root, "spawned.log");
     const source = `require("node:fs").appendFileSync(${JSON.stringify(marker)}, process.argv.slice(2).join(" ") + String.fromCharCode(10));`;
     const command = providerId === "claude"
       ? writeNodeClaudeExecutable(root, source)
-      : writeNodeFlagExecutable(root, "opencode", source);
+      : writeNodeFlagExecutable(root, providerId === "antigravity" ? "agy" : "opencode", source);
     const detection = await detectProvider(providerId, { command }, {
       executableCandidates: async () => [command],
       now: () => 0,
@@ -480,7 +482,7 @@ describe("provider version floors", { concurrent: false }, () => {
         cleanupConfirmed: true,
         exitCode: 0,
         output: args[0] === "--version"
-          ? providerId === "claude" ? "2.1.150 (Claude Code)" : "1.18.21"
+          ? providerId === "claude" ? "2.1.150 (Claude Code)" : providerId === "antigravity" ? "1.1.0" : "1.18.21"
           : args[0] === "serve" ? "--pure run without external plugins" : '{"loggedIn":true}',
       }),
     });
@@ -492,7 +494,8 @@ describe("provider version floors", { concurrent: false }, () => {
     return {
       manager,
       root,
-      message: providerId === "claude" ? CLAUDE_BELOW_FLOOR_MESSAGE : OPENCODE_BELOW_FLOOR_MESSAGE,
+      message: providerId === "claude" ? CLAUDE_BELOW_FLOOR_MESSAGE
+        : providerId === "antigravity" ? ANTIGRAVITY_BELOW_FLOOR_MESSAGE : OPENCODE_BELOW_FLOOR_MESSAGE,
       spawned: () => existsSync(marker),
     };
   }
@@ -512,6 +515,10 @@ describe("provider version floors", { concurrent: false }, () => {
     ["opencode", "usage", async (manager: ProviderManager, root: string) => {
       await manager.detect("opencode", { cwd: root });
       return await manager.openCodeUsageAccount(root, "opencode-go/kimi-k2", new AbortController().signal);
+    }],
+    ["antigravity", "usage", async (manager: ProviderManager, root: string) => {
+      await manager.detect("antigravity", { cwd: root });
+      return await manager.antigravityUsage(new AbortController().signal);
     }],
   ] as const)("never starts %s below its floor for %s", async (providerId, _operation, operate) => {
     const { manager, root, message, spawned } = await belowFloorManager(providerId);

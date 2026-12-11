@@ -870,7 +870,7 @@ compliance boundaries strictly:
 - **Official ACP transport only.** Inertia launches `agy acp --stdio
   --process-per-session` and never passes `-p`, `--print`, `--prompt`, or
   `--input-format stream-json`.
-- **Read-only metadata commands.** Outside ACP sessions, the user-initiated
+- **Read-only metadata commands.** Apart from ACP sessions, the user-initiated
   login and detection (`agy --version`, `agy acp --help`), Inertia runs two
   read-only commands: `agy models` for the model catalog and `agy usage
   --json` for the Limits panel. Both run without a shell, with stdin closed,

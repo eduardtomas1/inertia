@@ -1,4 +1,5 @@
 // @inertia-test-suite portable
+import { homedir } from "node:os";
 import { describe, expect, it, vi } from "vitest";
 import { readManagedAntigravityUsage, readManagedClaudeUsage } from "../../src/server/provider/usage-context";
 import { ProcessTreeTerminationError } from "../../src/server/process-lifecycle";
@@ -24,7 +25,7 @@ function fixture(providerId: "claude" | "antigravity" = "claude") {
   vi.spyOn(authority, "release").mockReturnValue(true);
   vi.spyOn(authority, "quarantine").mockImplementation(() => undefined);
   return { admission, authority, read: () => readManagedClaudeUsage("fixture-claude", "/fixture", authority, new AbortController().signal),
-    readAntigravity: () => readManagedAntigravityUsage("fixture-antigravity", "/neutral", authority, new AbortController().signal) };
+    readAntigravity: () => readManagedAntigravityUsage("fixture-antigravity", authority, new AbortController().signal, "/neutral") };
 }
 describe("Claude usage installation ownership", () => {
   it.each(["Claude metadata discovery timed out.", "Claude metadata discovery was cancelled.", "Malformed metadata"]) ("releases the exact admission after confirmed cleanup and %s", async (message) => {
@@ -69,7 +70,13 @@ describe("Antigravity usage installation ownership", () => {
     await expect(f.readAntigravity()).rejects.toBeInstanceOf(ProcessTreeTerminationError);
     expect(f.authority.quarantine).toHaveBeenLastCalledWith(f.admission, "antigravity-usage-release-unconfirmed");
     antigravityUsage.mockClear();
-    await expect(readManagedAntigravityUsage(undefined, "/neutral", f.authority, new AbortController().signal)).rejects.toThrow("unavailable");
+    await expect(readManagedAntigravityUsage(undefined, f.authority, new AbortController().signal, "/neutral")).rejects.toThrow("unavailable");
     expect(antigravityUsage).not.toHaveBeenCalled();
+  });
+  it("runs from the home directory by default, outside any user workspace", async () => {
+    const f = fixture("antigravity");
+    antigravityUsage.mockResolvedValueOnce([]);
+    await readManagedAntigravityUsage("fixture-antigravity", f.authority, new AbortController().signal);
+    expect(antigravityUsage).toHaveBeenLastCalledWith("fixture-antigravity", {}, homedir(), { signal: expect.any(AbortSignal) });
   });
 });

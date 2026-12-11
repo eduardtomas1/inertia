@@ -17,7 +17,7 @@ const UNREPORTED_DETAIL = "Usage is not reported by this agent.";
 const OPENCODE_UNSUPPORTED_DETAIL = "Reset times are available for OpenCode Go models with a Go subscription. "
   + "Other OpenCode backends do not expose a shared quota API.";
 const FAILED_DETAIL = "The provider did not answer the quota check.";
-const ANTIGRAVITY_FAILED_DETAIL = "Antigravity did not report account quota. Check that Antigravity is signed in, then refresh.";
+const ANTIGRAVITY_FAILED_DETAIL = "Antigravity did not report account quota. Check that Antigravity is installed, up to date and signed in, then refresh.";
 const NO_WINDOWS_DETAIL = "The provider did not report quota windows.";
 const REFUSED_DETAIL = "The provider refused the quota check for this login.";
 const DEFAULT_COOLDOWN_MS = 5 * 60_000;

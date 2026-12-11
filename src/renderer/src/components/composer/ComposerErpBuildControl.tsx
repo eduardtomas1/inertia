@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 
 import type { ErpBuildControlState } from "@shared/erp-build-policy-contract";
 import { createSurfaceLoader } from "../../utils/surfaceLoader";
+import { HtmlRenderRuntimeStatusContext as RuntimeStatusContext } from "../response-timeline/html-render-runtime";
 import type { ComposerErpBuildControlProps } from "./erpBuildControlTypes";
 import { ErpBuildControlContext } from "./erpBuildControlClient";
 
@@ -17,6 +18,9 @@ export const loadComposerErpBuildMenu = createSurfaceLoader(() => import("./Comp
  */
 export function ComposerErpBuildControl(props: ComposerErpBuildControlProps): React.JSX.Element | null {
   const client = useContext(ErpBuildControlContext);
+  // Reads run while the runtime is online and again when it reconnects, so a
+  // read that a lost connection rejected does not leave the control hidden.
+  const online = useContext(RuntimeStatusContext) === "online";
   const [state, setState] = useState<ErpBuildControlState | null>(null);
   const [, setLoads] = useState(0);
   const open = props.menuController.menu === "erp";
@@ -31,23 +35,23 @@ export function ComposerErpBuildControl(props: ComposerErpBuildControlProps): Re
   // a choice made in another window shows up without re-reading on every
   // chat switch.
   useEffect(() => {
-    if (!client) return;
+    if (!client || !online) return;
     let active = true;
     client.read(conversationId).then(
       (next) => { if (active) setState(next); },
       () => undefined,
     );
     return () => { active = false; };
-  }, [client, conversationId]);
+  }, [client, conversationId, online]);
   useEffect(() => {
-    if (!client || !open) return;
+    if (!client || !open || !online) return;
     let active = true;
     client.read(conversationId, { fresh: true }).then(
       (next) => { if (active) setState(next); },
       () => undefined,
     );
     return () => { active = false; };
-  }, [client, conversationId, open]);
+  }, [client, conversationId, open, online]);
 
   // A failed load renders nothing and is tried again on the next chat that
   // the policy applies to (the loader forgets a failed attempt).

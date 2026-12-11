@@ -9,6 +9,8 @@ import {
   type ErpBuildControlClient,
 } from "../../src/renderer/src/components/composer/erpBuildControlClient";
 import { useComposerMenus } from "../../src/renderer/src/components/composer/useComposerMenus";
+import { HtmlRenderRuntimeStatusContext } from "../../src/renderer/src/components/response-timeline/html-render-runtime";
+import type { ConnectionStatus } from "../../src/renderer/src/hooks/useInertiaConnection";
 import type { Conversation } from "../../src/shared/contracts";
 import type { ErpBuildControlState, ErpBuildPolicy } from "../../src/shared/erp-build-policy";
 
@@ -191,6 +193,33 @@ describe("ComposerErpBuildControl", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: /^Agent runs ERP builds/u })).toBeEnabled();
     expect(screen.getByRole("menuitemradio", { name: /^Tell me what to run/u })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("reads again when the runtime reconnects after a read the lost connection rejected", async () => {
+    let calls = 0;
+    const client: ErpBuildControlClient = {
+      read: vi.fn(async () => {
+        calls += 1;
+        if (calls === 1) throw new Error("Runtime disconnected.");
+        return state();
+      }),
+      set: vi.fn(async () => state()),
+    };
+    const at = (status: ConnectionStatus) => (
+      <HtmlRenderRuntimeStatusContext.Provider value={status}>
+        <ErpBuildControlContext.Provider value={client}>
+          <Harness chat={conversation()} />
+        </ErpBuildControlContext.Provider>
+      </HtmlRenderRuntimeStatusContext.Provider>
+    );
+    const view = render(at("online"));
+    await waitFor(() => expect(client.read).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("button", { name: /Choose who runs/u })).not.toBeInTheDocument();
+    view.rerender(at("offline"));
+    expect(client.read).toHaveBeenCalledTimes(1);
+    view.rerender(at("online"));
+    expect(await screen.findByRole("button", { name: /Current: Tell me what to run/u })).toBeInTheDocument();
+    expect(client.read).toHaveBeenCalledTimes(2);
   });
 
   it("tells the user honestly how far Inertia enforces the choice on the current provider", async () => {

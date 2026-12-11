@@ -16,7 +16,22 @@ import {
   type TurnControllerTestRuntime,
 } from "../support/turn-controller-runtime";
 
-afterEach(cleanupTurnControllerTestDirectories);
+const openRuntimes: TurnControllerTestRuntime[] = [];
+
+// Close every store before removing its directory: Windows cannot delete an
+// open SQLite database, so cleanup would retry until the hook times out.
+afterEach(async () => {
+  for (const runtime of openRuntimes.splice(0)) runtime.store.close();
+  await cleanupTurnControllerTestDirectories();
+});
+
+async function testRuntime(
+  ...args: Parameters<typeof createTurnControllerTestRuntime>
+): Promise<TurnControllerTestRuntime> {
+  const runtime = await createTurnControllerTestRuntime(...args);
+  openRuntimes.push(runtime);
+  return runtime;
+}
 
 const LABEL = "[erp-build-actions]";
 
@@ -37,7 +52,7 @@ async function policyRuntime(initial: ErpBuildPolicy | null = "user-runs"): Prom
       return typeof command === "string" && /smartbuild|update\.database/u.test(command) ? `REFUSED ${command}` : null;
     },
   };
-  const runtime = await createTurnControllerTestRuntime(hooks);
+  const runtime = await testRuntime(hooks);
   if (initial) {
     state.current = {
       conversationId: runtime.conversationId,
@@ -139,7 +154,7 @@ describe("ERP build policy in turns", () => {
     expect(input.prompt).not.toContain(LABEL);
     expect(input.erpBuildGuard).toBeUndefined();
 
-    const failing = await createTurnControllerTestRuntime({
+    const failing = await testRuntime({
       erpBuildPolicyForTurn: () => {
         throw new Error("database unavailable");
       },
@@ -271,7 +286,7 @@ describe("ERP build policy service with the real store", () => {
     const { writeFile } = await import("node:fs/promises");
     const { join } = await import("node:path");
     let service: ErpBuildPolicyService | null = null;
-    const runtime = await createTurnControllerTestRuntime({
+    const runtime = await testRuntime({
       erpBuildPolicyForTurn: ({ conversationId }) => service!.state(conversationId),
       erpBuildCommandRefusal: ({ conversationId, command }) => service!.refusal(conversationId, command),
     });
@@ -300,7 +315,7 @@ describe("ERP build policy on forks", () => {
 
   it("gives a fork the source chat's explicit choice and leaves the default alone", async () => {
     const { randomUUID } = await import("node:crypto");
-    const runtime = await createTurnControllerTestRuntime({}, { id: randomUUID });
+    const runtime = await testRuntime({}, { id: randomUUID });
     const turn = await finishedTurn(runtime);
     const plain = fork(runtime, turn.id, randomUUID());
     expect(runtime.store.erpBuildPolicies.resolve(plain.id)).toEqual({ policy: "user-runs", source: "default" });

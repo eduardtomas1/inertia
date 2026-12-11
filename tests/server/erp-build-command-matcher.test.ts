@@ -258,6 +258,7 @@ describe("matchErpBuildCommand", () => {
     "claude -c 'ant smartbuild'",
     "codex exec -c 'ant smartbuild'",
     "python3 --exec='ant smartbuild'",
+    "amp --exec='ant smartbuild'",
   ])("still does not match %s", (command) => {
     expect(matchErpBuildCommand(command)).toBeNull();
   });
@@ -321,6 +322,29 @@ describe("matchErpBuildCommand", () => {
     for (let depth = 0; depth < 6; depth += 1) clean = `bash -c ${JSON.stringify(clean)}`;
     expect(matchErpBuildCommand(clean)).toBeNull();
     expect(matchErpBuildCommand("eval eval eval eval eval eval ls")).toBeNull();
+    // Text past the depth limit that names no build tool is not a reason to
+    // refuse the rest of an ordinary command.
+    expect(matchErpBuildCommand(
+      "docker exec app bash -c \"export X=1 && sudo -u app bash -c 'echo $(date) && ./gradlew test'\"",
+    )).toBeNull();
+    expect(matchErpBuildCommand(
+      "docker exec app bash -c \"npm install && sudo -u app bash -c 'echo $(date) && ./gradlew test'\"",
+    )).toBeNull();
+    expect(matchErpBuildCommand(
+      "kubectl exec pod -- bash -c \"cd /srv && su app -c 'bash -c \\\"echo $(hostname)\\\"'\"; ./gradlew test; git apply p.diff",
+    )).toBeNull();
+  });
+
+  it("checks every word of text too long to inspect", () => {
+    const uninspected = { tool: "ant", tasks: [], uninspected: true };
+    expect(matchErpBuildCommand(`${"x;".repeat(20_000)}ant war`)).toEqual(uninspected);
+    expect(matchErpBuildCommand(`${"x;".repeat(20_000)}ant uninstall.module`)).toEqual(uninspected);
+    expect(matchErpBuildCommand(`${"x;".repeat(20_000)}./gradlew smartb`)).toEqual({ tool: "gradle", tasks: [], uninspected: true });
+    // Ordinary words that only start an ERP task's name are not abbreviations.
+    expect(matchErpBuildCommand(`${"export A=1; ".repeat(6_000)}cat build.gradle; git apply p.diff`)).toBeNull();
+    const started = performance.now();
+    expect(matchErpBuildCommand(`${"word ".repeat(200_000)}ant`)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(2_000);
   });
 
   it("stops pathological input early and still refuses a buried ERP action", () => {

@@ -160,25 +160,36 @@ export function matchErpBuildCommand(command: unknown): ErpBuildCommandMatch | n
   return uninspectedMatch(command);
 }
 
-/** Words scanned when text could not be inspected; enough for any real command. */
-const MAX_UNINSPECTED_WORDS = 16_384;
+/**
+ * Gradle abbreviations of ERP tasks that end inside a name part (`smartb`,
+ * `update.data`), looked up in constant time. A whole leading part such as
+ * `export` or `update` is an ordinary word, so it is not one.
+ */
+const UNINSPECTED_ABBREVIATIONS: ReadonlySet<string> = new Set(
+  [...ERP_TASKS]
+    .filter((task) => !UNABBREVIATED_TASKS.has(task))
+    .flatMap((task) => Array.from({ length: Math.max(0, task.length - 4) }, (_, index) => task.slice(0, index + 4)))
+    .filter((prefix) => /^[a-z][a-z.]{3,}$/u.test(prefix) && !prefix.endsWith(".")
+      && [...ERP_TASKS].every((task) => !task.startsWith(`${prefix}.`) && task !== prefix)),
+);
 
 /**
  * Text the matcher could not fully inspect (too long, too many substitutions,
  * nested too deep) is refused when it names Ant or Gradle and any ERP task,
- * including a Gradle abbreviation of one, so the limits fail closed.
+ * including a Gradle abbreviation of one, so the limits fail closed. Every
+ * word is checked; each check is a set lookup.
  */
 function uninspectedMatch(command: string): ErpBuildCommandMatch | null {
   if (!OVERSIZED_TOOL.test(command)) return null;
   const gradle = /gradle/iu.test(command);
-  let words = 0;
   for (const found of command.matchAll(/[A-Za-z][\w.:-]*/gu)) {
-    if ((words += 1) > MAX_UNINSPECTED_WORDS) break;
     const word = found[0].toLowerCase();
-    if (isErpBuildTask(word) || (gradle && isGradleTaskAbbreviation(word))) {
+    const name = word.includes(":") ? word.slice(word.lastIndexOf(":") + 1) : word;
+    if (isErpBuildTask(name) || (gradle && UNINSPECTED_ABBREVIATIONS.has(name))) {
       return { tool: gradle ? "gradle" : "ant", tasks: [], uninspected: true };
     }
   }
+  // Also any core task inside a longer word, as before every task was checked.
   return OVERSIZED_TASK.test(command) ? { tool: gradle ? "gradle" : "ant", tasks: [], uninspected: true } : null;
 }
 
@@ -248,7 +259,7 @@ function matchCommandText(
     const scripts = pipedScripts(words, quoted);
     if (depth >= MAX_NESTED_SHELL_DEPTH) {
       // Nested too deep to inspect: fail closed (see uninspectedMatch).
-      if (scripts.length > 0) budget.remaining = 0;
+      if (scripts.some((script) => TOOL_MENTION.test(script))) budget.remaining = 0;
       continue;
     }
     for (const script of scripts) {
@@ -258,7 +269,10 @@ function matchCommandText(
   }
   const quotedBodies = quotedSubstitutions(text);
   if (depth >= MAX_NESTED_SHELL_DEPTH) {
-    if (shellScripts.length + substitutions.length + quotedBodies.bodies.length > 0 || truncated || quotedBodies.truncated) {
+    // Nested too deep to inspect: fail closed when what is left names a build
+    // tool (see uninspectedMatch).
+    const left = [...shellScripts, ...substitutions, ...quotedBodies.bodies];
+    if (left.some((body) => TOOL_MENTION.test(body)) || ((truncated || quotedBodies.truncated) && TOOL_MENTION.test(text))) {
       budget.remaining = 0;
     }
     return null;
@@ -681,9 +695,9 @@ function matchSegment(
   if (program === "gradle" || program === "gradlew") return matchTool("gradle", args);
   if (depth >= MAX_NESTED_SHELL_DEPTH) {
     // A launcher nested too deep to inspect fails closed (see uninspectedMatch).
-    if (program === "su" || program === "eval" || program === "ssh" || (scanLaunchers && !TEXT_PROGRAMS.has(program))) {
-      budget.remaining = 0;
-    }
+    const launches = program === "su" || program === "eval" || program === "ssh"
+      || (scanLaunchers && !TEXT_PROGRAMS.has(program));
+    if (launches && args.some((arg) => TOOL_MENTION.test(arg))) budget.remaining = 0;
     return null;
   }
   if (program === "su") return matchNestedShell("su", args, depth, budget);
@@ -728,7 +742,7 @@ function matchNestedShell(
 ): ErpBuildCommandMatch | null {
   if (depth >= MAX_NESTED_SHELL_DEPTH) {
     // Nested too deep to inspect: fail closed (see uninspectedMatch).
-    budget.remaining = 0;
+    if (args.some((arg) => TOOL_MENTION.test(arg))) budget.remaining = 0;
     return null;
   }
   if (program === "cmd") {

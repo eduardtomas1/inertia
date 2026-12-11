@@ -73,9 +73,10 @@ export function isOfficialDownloadUrl(value) {
 }
 
 function refusedResponse(url, response) {
-  return response.ok && !isOfficialDownloadUrl(response.url)
-    ? new Error(`${url} redirected outside the official download hosts.`)
-    : new Error(`${url} answered ${response.status}.`);
+  if (!response.ok) return new Error(`${url} answered ${response.status}.`);
+  return isOfficialDownloadUrl(response.url)
+    ? new Error(`${url} answered ${response.status} without a body.`)
+    : new Error(`${url} redirected outside the official download hosts.`);
 }
 
 // Mirrors of src/server/provider/discovery.ts, guarded by the test file.

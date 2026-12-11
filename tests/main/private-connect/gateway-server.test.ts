@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import WebSocket from "ws";
 import { mkdtempSync, writeFileSync } from "node:fs";
-import { request as httpRequest } from "node:http";
+import { Agent, request as httpRequest } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -768,24 +768,36 @@ describe("Private Connect loopback gateway", () => {
     const concurrentAddress = await concurrentServer.start();
     const concurrentHost = hostHeader(concurrentAddress);
     const concurrentOrigin = `https://${concurrentHost}`;
+    // The burst stays concurrent, but over at most 32 sockets: the gateway caps
+    // itself at 128 connections and macOS's listen backlog is 128, so 130
+    // simultaneous connects could be reset on a loaded machine before reaching
+    // the rate limiter this test is about.
+    const burstAgent = new Agent({ keepAlive: true, maxSockets: 32 });
     const concurrentResults = await Promise.all(
-      Array.from({ length: PRIVATE_CONNECT_LIMITS.requestsPerMinute + 10 }, async (_, index) => {
-        const response = await fetch(`http://${concurrentHost}/api/pair/status`, {
-          method: "POST",
-          headers: {
-            Origin: concurrentOrigin,
-            "Content-Type": "application/json",
-            "Tailscale-User-Login": "burst-attacker@example.com",
-          },
-          body: JSON.stringify({
+      Array.from({ length: PRIVATE_CONNECT_LIMITS.requestsPerMinute + 10 }, (_, index) =>
+        new Promise<number>((resolve, reject) => {
+          const body = JSON.stringify({
             requestId: validRequestId,
             browserNonce: `C${String(index).padStart(42, "0")}`,
-          }),
-        });
-        await response.arrayBuffer();
-        return response.status;
-      }),
-    );
+          });
+          const request = httpRequest(`http://${concurrentHost}/api/pair/status`, {
+            agent: burstAgent,
+            method: "POST",
+            headers: {
+              Origin: concurrentOrigin,
+              "Content-Type": "application/json",
+              "Content-Length": Buffer.byteLength(body),
+              "Tailscale-User-Login": "burst-attacker@example.com",
+            },
+          }, (response) => {
+            response.resume();
+            response.once("end", () => resolve(response.statusCode ?? 0));
+            response.once("error", reject);
+          });
+          request.once("error", reject);
+          request.end(body);
+        })),
+    ).finally(() => burstAgent.destroy());
     expect(concurrentCalls).toBe(PRIVATE_CONNECT_LIMITS.requestsPerMinute);
     expect(concurrentResults.filter((status) => status === 400)).toHaveLength(PRIVATE_CONNECT_LIMITS.requestsPerMinute);
     expect(concurrentResults.filter((status) => status === 429)).toHaveLength(10);

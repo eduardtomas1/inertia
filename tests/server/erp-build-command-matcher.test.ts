@@ -340,6 +340,10 @@ describe("matchErpBuildCommand", () => {
     expect(matchErpBuildCommand(`${"x;".repeat(20_000)}ant war`)).toEqual(uninspected);
     expect(matchErpBuildCommand(`${"x;".repeat(20_000)}ant uninstall.module`)).toEqual(uninspected);
     expect(matchErpBuildCommand(`${"x;".repeat(20_000)}./gradlew smartb`)).toEqual({ tool: "gradle", tasks: [], uninspected: true });
+    // A leading name part that names one task is that task to Gradle.
+    for (const word of ["deploy", "generate", "activate", "uninstall"]) {
+      expect(matchErpBuildCommand(`${"x;".repeat(20_000)}./gradlew ${word}`), word).toEqual({ tool: "gradle", tasks: [], uninspected: true });
+    }
     // Ordinary words that only start an ERP task's name are not abbreviations.
     expect(matchErpBuildCommand(`${"export A=1; ".repeat(6_000)}cat build.gradle; git apply p.diff`)).toBeNull();
     const started = performance.now();

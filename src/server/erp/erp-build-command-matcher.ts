@@ -161,16 +161,19 @@ export function matchErpBuildCommand(command: unknown): ErpBuildCommandMatch | n
 }
 
 /**
- * Gradle abbreviations of ERP tasks that end inside a name part (`smartb`,
- * `update.data`), looked up in constant time. A whole leading part such as
- * `export` or `update` is an ordinary word, so it is not one.
+ * Gradle abbreviations of ERP tasks, looked up in constant time: prefixes that
+ * end inside a name part (`smartb`, `update.data`), and whole leading parts
+ * that name a single task (`deploy`, `generate`). A leading part shared by
+ * several tasks (`export`, `update`) is ambiguous to Gradle and an ordinary
+ * word here.
  */
 const UNINSPECTED_ABBREVIATIONS: ReadonlySet<string> = new Set(
   [...ERP_TASKS]
     .filter((task) => !UNABBREVIATED_TASKS.has(task))
     .flatMap((task) => Array.from({ length: Math.max(0, task.length - 4) }, (_, index) => task.slice(0, index + 4)))
-    .filter((prefix) => /^[a-z][a-z.]{3,}$/u.test(prefix) && !prefix.endsWith(".")
-      && [...ERP_TASKS].every((task) => !task.startsWith(`${prefix}.`) && task !== prefix)),
+    .filter((prefix) => /^[a-z][a-z.]{3,}$/u.test(prefix) && !prefix.endsWith(".") && !ERP_TASKS.has(prefix)
+      && (![...ERP_TASKS].some((task) => task.startsWith(`${prefix}.`))
+        || [...ERP_TASKS].filter((task) => task.startsWith(prefix)).length === 1)),
 );
 
 /**

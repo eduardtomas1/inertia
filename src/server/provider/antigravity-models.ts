@@ -1,19 +1,7 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { stripVTControlCharacters } from "node:util";
 
-import {
-  awaitRuntimeOwnedProcessStopped,
-  runtimeOwnedProcessInvocation,
-  spawnRuntimeOwnedProcess,
-} from "../../node/runtime-owned-processes";
 import type { ProviderModel } from "../../shared/contracts";
-import { providerChildEnvironment } from "../environment";
-import {
-  createOwnedProcessTreeTermination,
-  ProcessTreeTerminationError,
-  type ProcessTreeTerminator,
-} from "../process-lifecycle";
-import { providerProcessInvocation } from "./process";
+import { runAntigravityMetadataCommand, type AntigravityCommandOptions } from "./antigravity-command";
 
 const MAX_OUTPUT_BYTES = 64 * 1024;
 const MAX_MODELS = 128;
@@ -56,107 +44,18 @@ export function parseAntigravityModels(output: string): ProviderModel[] {
   });
 }
 
-interface AntigravityModelReadOptions {
-  signal?: AbortSignal;
-  timeoutMs?: number;
-  terminateProcessTree?: ProcessTreeTerminator;
-  /** Deterministic deadline seam; production starts its deadline at spawn. */
-  scheduleDeadline?: (onDeadline: () => void, timeoutMs: number) => { cancel(): void };
-}
-
-function scheduleDeadline(onDeadline: () => void, timeoutMs: number): { cancel(): void } {
-  const timer = setTimeout(onDeadline, timeoutMs);
-  timer.unref();
-  return { cancel: () => clearTimeout(timer) };
-}
-
 /** Catalog only: no prompt, authentication attempt, or provider settings access. */
 export async function readAntigravityModels(
   executable: string,
   environment: NodeJS.ProcessEnv,
   cwd: string,
-  options: AntigravityModelReadOptions = {},
+  options: AntigravityCommandOptions = {},
 ): Promise<ProviderModel[]> {
-  if (options.signal?.aborted) throw catalogError();
-  const requestedTimeout = options.timeoutMs ?? 6_000;
-  const timeoutMs = Number.isFinite(requestedTimeout)
-    ? Math.max(1, Math.min(requestedTimeout, 20_000)) : 6_000;
-  return await new Promise<ProviderModel[]>((resolve, reject) => {
-    let child: ChildProcessWithoutNullStreams;
-    try {
-      const env = { ...providerChildEnvironment("antigravity", environment), NO_COLOR: "1" };
-      const invocation = providerProcessInvocation(executable, ["models"], env);
-      const owned = runtimeOwnedProcessInvocation(invocation.command, invocation.args);
-      child = spawnRuntimeOwnedProcess(() => spawn(owned.command, owned.args, {
-        cwd, env, shell: false, detached: process.platform !== "win32",
-        windowsHide: true, windowsVerbatimArguments: invocation.windowsVerbatimArguments,
-        stdio: ["pipe", "pipe", "pipe"],
-      }), "provider-capability");
-    } catch {
-      reject(catalogError());
-      return;
-    }
-
-    const terminate = createOwnedProcessTreeTermination(
-      child, PROCESS_SUBJECT, options.terminateProcessTree,
-    );
-    const stdout: Buffer[] = [];
-    let outputBytes = 0;
-    let settled = false;
-    let stopping = false;
-    let closing = false;
-    let failed = false;
-    let deadline: { cancel(): void } | undefined;
-    const finish = (error?: Error, models?: ProviderModel[]): void => {
-      if (settled) return;
-      settled = true;
-      deadline?.cancel();
-      options.signal?.removeEventListener("abort", abort);
-      if (error) reject(error);
-      else resolve(models!);
-    };
-    const stop = (): void => {
-      failed = true;
-      if (settled || stopping || closing) return;
-      stopping = true;
-      deadline?.cancel();
-      void terminate(true).then(
-        () => finish(catalogError()),
-        () => finish(new ProcessTreeTerminationError(PROCESS_SUBJECT)),
-      );
-    };
-    const abort = (): void => stop();
-    const append = (chunk: Buffer, capture: boolean): void => {
-      if (settled || stopping) return;
-      outputBytes += chunk.byteLength;
-      if (outputBytes > MAX_OUTPUT_BYTES) stop();
-      else if (capture) stdout.push(chunk);
-    };
-    child.stdout.on("data", (chunk: Buffer) => append(chunk, true));
-    child.stderr.on("data", (chunk: Buffer) => append(chunk, false));
-    child.stdin.on("error", stop);
-    child.stdout.on("error", stop);
-    child.stderr.on("error", stop);
-    child.once("error", stop);
-    child.once("close", (code) => {
-      if (settled || stopping) return;
-      closing = true;
-      deadline?.cancel();
-      // A successful exit is not enough: join the guardian's retirement before
-      // publishing metadata or releasing the installation lease.
-      void awaitRuntimeOwnedProcessStopped(child).then((confirmed) => {
-        if (!confirmed) return finish(new ProcessTreeTerminationError(PROCESS_SUBJECT));
-        if (failed || options.signal?.aborted || code !== 0) return finish(catalogError());
-        try {
-          finish(undefined, parseAntigravityModels(Buffer.concat(stdout).toString("utf8")));
-        } catch {
-          finish(catalogError());
-        }
-      }, () => finish(new ProcessTreeTerminationError(PROCESS_SUBJECT)));
-    });
-    deadline = (options.scheduleDeadline ?? scheduleDeadline)(stop, timeoutMs);
-    options.signal?.addEventListener("abort", abort, { once: true });
-    child.stdin.end();
-    if (options.signal?.aborted) abort();
-  });
+  return await runAntigravityMetadataCommand(executable, environment, cwd, {
+    args: ["models"],
+    subject: PROCESS_SUBJECT,
+    defaultTimeoutMs: 6_000,
+    failure: catalogError,
+    parse: parseAntigravityModels,
+  }, options);
 }

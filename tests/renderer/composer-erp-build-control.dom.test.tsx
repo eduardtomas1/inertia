@@ -153,6 +153,46 @@ describe("ComposerErpBuildControl", () => {
     expect(screen.queryByRole("button", { name: /Current: Agent runs ERP builds/u })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["finishes", true],
+    ["fails", false],
+  ] as const)("leaves the next chat's open menu alone when a save from the previous chat %s late", async (_label, succeeds) => {
+    const other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    let finishSave: (state: ErpBuildControlState) => void = () => undefined;
+    let failSave: (error: Error) => void = () => undefined;
+    const client: ErpBuildControlClient = {
+      read: vi.fn(async (conversationId: string) => state({ conversationId })),
+      set: vi.fn(() => new Promise<ErpBuildControlState>((resolve, reject) => {
+        finishSave = resolve;
+        failSave = reject;
+      })),
+    };
+    const view = renderControl(client);
+    fireEvent.click(await screen.findByRole("button", { name: /Current: Tell me what to run/u }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /^Agent runs ERP builds/u }));
+    await waitFor(() => expect(client.set).toHaveBeenCalledWith(CONVERSATION, "agent-runs"));
+    view.rerender(
+      <ErpBuildControlContext.Provider value={client}>
+        <Harness chat={conversation({ id: other })} />
+      </ErpBuildControlContext.Provider>,
+    );
+    await waitFor(() => expect(client.read).toHaveBeenCalledWith(other));
+    const trigger = await screen.findByRole("button", { name: /Current: Tell me what to run/u });
+    await waitFor(() => expect(trigger).toBeEnabled());
+    // The composer's menu state outlives the switch; open it here if it closed.
+    if (!screen.queryByRole("menu")) fireEvent.click(trigger);
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    await act(async () => {
+      if (succeeds) finishSave(state({ policy: "agent-runs", source: "conversation" }));
+      else failSave(new Error("offline"));
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: /^Agent runs ERP builds/u })).toBeEnabled();
+    expect(screen.getByRole("menuitemradio", { name: /^Tell me what to run/u })).toHaveAttribute("aria-checked", "true");
+  });
+
   it("tells the user honestly how far Inertia enforces the choice on the current provider", async () => {
     const supervised = fakeClient(state());
     const first = renderControl(supervised);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Check, Hammer } from "lucide-react";
 
@@ -59,22 +59,36 @@ export function ComposerErpBuildMenu({
   const open = menu === "erp";
   const conversationId = conversation.id;
 
+  // Identifies the save the menu is waiting for. Switching chats (or the menu
+  // unmounting while the next chat loads) abandons it: a save that finishes
+  // afterwards still reports its chat's state, which the parent keeps only for
+  // that chat, but must not close, unlock or mark an error on the menu of the
+  // chat now shown.
+  const saveRef = useRef(0);
+
   useEffect(() => { setError(null); }, [conversationId, open]);
+  useEffect(() => {
+    setPending(false);
+    return () => { saveRef.current += 1; };
+  }, [conversationId]);
 
   const choose = (policy: ErpBuildPolicy): void => {
     if (policy === state.policy && state.source === "conversation") {
       dismissMenu("selection");
       return;
     }
+    const save = (saveRef.current += 1);
     setPending(true);
     setError(null);
     client.set(conversationId, policy).then(
       (next) => {
         setState(next);
+        if (saveRef.current !== save) return;
         setPending(false);
         dismissMenu("selection");
       },
       () => {
+        if (saveRef.current !== save) return;
         setPending(false);
         setError(ERP_BUILD_CONTROL_FAILED);
       },

@@ -127,6 +127,32 @@ describe("ComposerErpBuildControl", () => {
     expect(updated).toHaveTextContent("ERP: agent runs");
   });
 
+  it("keeps the next chat's control when a save from the previous chat finishes late", async () => {
+    const other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    let finishSave: (state: ErpBuildControlState) => void = () => undefined;
+    const client: ErpBuildControlClient = {
+      read: vi.fn(async (conversationId: string) => state({ conversationId })),
+      set: vi.fn(() => new Promise<ErpBuildControlState>((resolve) => { finishSave = resolve; })),
+    };
+    const view = renderControl(client);
+    fireEvent.click(await screen.findByRole("button", { name: /Current: Tell me what to run/u }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /^Agent runs ERP builds/u }));
+    await waitFor(() => expect(client.set).toHaveBeenCalledWith(CONVERSATION, "agent-runs"));
+    view.rerender(
+      <ErpBuildControlContext.Provider value={client}>
+        <Harness chat={conversation({ id: other })} />
+      </ErpBuildControlContext.Provider>,
+    );
+    await waitFor(() => expect(client.read).toHaveBeenCalledWith(other));
+    await screen.findByRole("button", { name: /Current: Tell me what to run/u });
+    await act(async () => {
+      finishSave(state({ policy: "agent-runs", source: "conversation" }));
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole("button", { name: /Current: Tell me what to run/u })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Current: Agent runs ERP builds/u })).not.toBeInTheDocument();
+  });
+
   it("tells the user honestly how far Inertia enforces the choice on the current provider", async () => {
     const supervised = fakeClient(state());
     const first = renderControl(supervised);

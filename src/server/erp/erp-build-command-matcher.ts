@@ -180,8 +180,20 @@ const MAX_LAUNCHER_OPERANDS = 64;
  * finished"`, `svn commit -m "ant smartbuild fix"`).
  */
 const QUOTED_COMMAND_LAUNCHERS: ReadonlySet<string> = new Set([
-  "watch", "flock", "script", "tmux", "screen", "parallel", "entr", "iex", "invoke-expression",
+  "watch", "flock", "script", "tmux", "screen", "parallel", "entr", "watchexec", "pueue", "at", "batch",
+  "iex", "invoke-expression",
 ]);
+/**
+ * Options after which other programs take a command string to run
+ * (`nix-shell --run`, `npx -c`, `nodemon --exec`, `sg erp -c`, `xterm -e`).
+ */
+const COMMAND_STRING_OPTIONS: ReadonlySet<string> = new Set(["-c", "--command", "--run", "--exec", "-e"]);
+/**
+ * Interpreters whose `-c`/`-e` operand is program code, not a shell command.
+ * A build started from that code (`python3 -c "os.system(...)"`) is a
+ * subprocess the matcher does not recognize, as the user guide says.
+ */
+const CODE_INTERPRETERS = /^(?:python[\d.]*|py|pypy[\d.]*|node|nodejs|deno|bun|perl[\d.]*|ruby|irb|php[\d.]*|lua(?:jit)?[\d.]*|r|rscript|julia|osascript|groovy|jshell|scala|kotlin|tclsh[\d.]*|wish|guile|racket|sbcl|ghc|runghc|erl|elixir)$/u;
 
 /**
  * `scanLaunchers` is false for text that only counts when it starts a command
@@ -195,7 +207,7 @@ function matchCommandText(
   scanLaunchers = true,
 ): ErpBuildCommandMatch | null {
   const { text, shellScripts } = withoutHereDocuments(command.replace(/\\\r?\n/gu, " "));
-  const { segments, substitutions } = splitSegments(text);
+  const { segments, substitutions, truncated } = splitSegments(text);
   for (let index = 0; index < segments.length; index += 1) {
     if (budget.remaining <= 0) return null;
     const segment = segments[index]!;
@@ -212,10 +224,14 @@ function matchCommandText(
     }
   }
   if (depth >= MAX_NESTED_SHELL_DEPTH) return null;
-  for (const body of [...shellScripts, ...substitutions, ...quotedSubstitutions(text)]) {
+  const quotedBodies = quotedSubstitutions(text);
+  for (const body of [...shellScripts, ...substitutions, ...quotedBodies.bodies]) {
     const match = matchCommandText(body, depth + 1, budget);
     if (match) return match;
   }
+  // Substitutions past the cap were not inspected: fail closed, so the caller
+  // refuses text that names an ERP tool and task instead of allowing it.
+  if (truncated || quotedBodies.truncated) budget.remaining = 0;
   return null;
 }
 
@@ -284,10 +300,10 @@ function pipesIntoShell(rest: string): boolean {
  * Command substitutions inside double quotes (`echo "$(./gradlew smartbuild)"`)
  * still run. Unquoted substitutions are already separate segments.
  */
-function quotedSubstitutions(command: string): string[] {
+function quotedSubstitutions(command: string): { bodies: string[]; truncated: boolean } {
   const bodies: string[] = [];
   let quote: "'" | "\"" | null = null;
-  for (let index = 0; index < command.length && bodies.length < MAX_SEGMENTS; index += 1) {
+  for (let index = 0; index < command.length; index += 1) {
     const character = command[index]!;
     if (quote === "'") {
       if (character === "'") quote = null;
@@ -306,6 +322,9 @@ function quotedSubstitutions(command: string): string[] {
       continue;
     }
     if (quote !== "\"") continue;
+    if ((character === "$" && command[index + 1] === "(") || character === "`") {
+      if (bodies.length >= MAX_SEGMENTS) return { bodies, truncated: true };
+    }
     if (character === "$" && command[index + 1] === "(") {
       let depth = 1;
       let end = index + 2;
@@ -322,7 +341,7 @@ function quotedSubstitutions(command: string): string[] {
       index = end < 0 ? command.length : end;
     }
   }
-  return bodies;
+  return { bodies, truncated: false };
 }
 
 interface Segment {
@@ -360,11 +379,13 @@ function closingParenthesis(command: string, start: number, limit = command.leng
  * Adds the bodies of the `$(…)` and backtick substitutions in
  * `command[start, end)` to `into`. Every search stays inside that span, so a
  * brace expansion is scanned once however its substitutions are nested.
+ * Returns false when `into` is full and a body was left out.
  */
-function collectSubstitutions(command: string, start: number, end: number, into: string[]): void {
-  for (let index = start; index < end && into.length < MAX_SEGMENTS; index += 1) {
+function collectSubstitutions(command: string, start: number, end: number, into: string[]): boolean {
+  for (let index = start; index < end; index += 1) {
     const character = command[index]!;
     if (!((character === "$" && command[index + 1] === "(") || character === "`")) continue;
+    if (into.length >= MAX_SEGMENTS) return false;
     const bodyStart = index + (character === "`" ? 1 : 2);
     let close = -1;
     if (character === "`") {
@@ -381,6 +402,7 @@ function collectSubstitutions(command: string, start: number, end: number, into:
     into.push(command.slice(bodyStart, bodyEnd));
     index = bodyEnd;
   }
+  return true;
 }
 
 /** Index just past the `}` closing a `${` whose body starts at `start`. */
@@ -402,9 +424,10 @@ function closingBrace(command: string, start: number): number {
  * leaves a placeholder word while its body is returned to be checked as a
  * command of its own. Braces group commands only as standalone words.
  */
-function splitSegments(command: string): { segments: Segment[]; substitutions: string[] } {
+function splitSegments(command: string): { segments: Segment[]; substitutions: string[]; truncated: boolean } {
   const segments: Segment[] = [];
   const substitutions: string[] = [];
+  let truncated = false;
   let current = "";
   let quote: "'" | "\"" | null = null;
   const push = (pipesIntoNext: boolean): void => {
@@ -446,7 +469,7 @@ function splitSegments(command: string): { segments: Segment[]; substitutions: s
       const end = closingBrace(command, index + 2);
       // The expansion stays in the word, but a substitution inside it, as in
       // `${X:-$(ant smartbuild)}`, still runs.
-      collectSubstitutions(command, index + 2, end, substitutions);
+      if (!collectSubstitutions(command, index + 2, end, substitutions)) truncated = true;
       current += command.slice(index, end);
       index = end - 1;
       continue;
@@ -456,6 +479,7 @@ function splitSegments(command: string): { segments: Segment[]; substitutions: s
       const close = character === "`" ? command.indexOf("`", bodyStart) : closingParenthesis(command, bodyStart);
       const bodyEnd = close < 0 ? command.length : close;
       if (substitutions.length < MAX_SEGMENTS) substitutions.push(command.slice(bodyStart, bodyEnd));
+      else truncated = true;
       current += SUBSTITUTION_PLACEHOLDER;
       index = bodyEnd;
       continue;
@@ -477,7 +501,7 @@ function splitSegments(command: string): { segments: Segment[]; substitutions: s
     current += character;
   }
   push(false);
-  return { segments, substitutions };
+  return { segments, substitutions, truncated };
 }
 
 interface Words {
@@ -624,10 +648,13 @@ function matchSegment(
   // shell invocation among their operands still runs, and so does a quoted
   // operand of a launcher that runs it as a command string.
   const runsQuotedCommands = QUOTED_COMMAND_LAUNCHERS.has(program);
+  const takesCommandOptions = !CODE_INTERPRETERS.test(program);
   for (let offset = 0; offset < Math.min(args.length, MAX_LAUNCHER_OPERANDS); offset += 1) {
     const arg = args[offset]!;
     if (quoted[index + 1 + offset]) {
-      if (!runsQuotedCommands || !TOOL_MENTION.test(arg)) continue;
+      const commandOption = takesCommandOptions && offset > 0 && !quoted[index + offset]
+        && COMMAND_STRING_OPTIONS.has(args[offset - 1]!);
+      if (!(runsQuotedCommands || commandOption) || !TOOL_MENTION.test(arg)) continue;
       const match = matchCommandText(arg, depth + 1, budget, false);
       if (match) return match;
       continue;

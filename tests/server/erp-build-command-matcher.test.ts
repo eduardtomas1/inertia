@@ -175,6 +175,18 @@ describe("matchErpBuildCommand", () => {
     ["screen -dm bash -c 'ant smartbuild'", "ant", ["smartbuild"]],
     ["parallel ::: 'ant smartbuild'", "ant", ["smartbuild"]],
     ["ls build.xml | entr -r 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["watchexec 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["pueue add 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["at now <<< 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["batch <<< './gradlew update.database'", "gradle", ["update.database"]],
+    // Programs that take a command string after -c, --command, --run, --exec or -e.
+    ["nix-shell --run 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["npx -c 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["npm exec -c 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["nodemon --exec 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["sg erp -c 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["xterm -e 'ant smartbuild'", "ant", ["smartbuild"]],
+    ["erp-runner --command \"./gradlew smartbuild\"", "gradle", ["smartbuild"]],
     // Substitutions inside a parameter expansion still run.
     ["echo ${X:-$(./gradlew smartbuild)}", "gradle", ["smartbuild"]],
     ["X=${Y:-$(ant smartbuild)} true", "ant", ["smartbuild"]],
@@ -223,6 +235,17 @@ describe("matchErpBuildCommand", () => {
     "claude -p \"ant smartbuild\"",
     "echo ${X:-$(echo ant smartbuild)}",
     "echo ${X:-done}",
+    // -c/-e of text programs and code interpreters is not a shell command.
+    "grep -e 'ant smartbuild' build.log",
+    "sed -e 's/ant smartbuild/x/' notes.md",
+    "perl -e 'print \"ant smartbuild\"'",
+    "python3 -c \"print('ant smartbuild')\"",
+    "python3 -c \"import os; os.system('ant smartbuild')\"",
+    "node -e \"console.log('ant smartbuild')\"",
+    "ruby -e 'puts \"ant smartbuild\"'",
+    "npx some-cli -m 'ant smartbuild failed'",
+    "nix-shell --run 'echo ant smartbuild'",
+    "xterm -e 'tail -f ant-smartbuild.log'",
   ])("still does not match %s", (command) => {
     expect(matchErpBuildCommand(command)).toBeNull();
   });
@@ -264,6 +287,15 @@ describe("matchErpBuildCommand", () => {
     expect(matchErpBuildCommand(`echo ${"${$(".repeat(10_000)}`)).toBeNull();
     expect(matchErpBuildCommand(`echo ${"${`}".repeat(10_000)}`)).toBeNull();
     expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
+  it("refuses instead of allowing when substitutions overflow the inspection cap", () => {
+    const uninspected = { tool: "ant", tasks: [], uninspected: true };
+    expect(matchErpBuildCommand(`echo ${"${X:-$(true)} ".repeat(600)}$(ant smartbuild)`)).toEqual(uninspected);
+    expect(matchErpBuildCommand(`echo ${"$(true) ".repeat(600)}$(ant smartbuild)`)).toEqual(uninspected);
+    expect(matchErpBuildCommand(`echo "${"$(true) ".repeat(600)}$(ant smartbuild)"`)).toEqual(uninspected);
+    expect(matchErpBuildCommand(`echo ${"$(true) ".repeat(600)}$(ant clean)`)).toBeNull();
+    expect(matchErpBuildCommand(`echo ${"$(true) ".repeat(100)}$(ant smartbuild)`)).toEqual({ tool: "ant", tasks: ["smartbuild"] });
   });
 
   it("survives malformed shell text", () => {

@@ -63,5 +63,10 @@ export function ComposerErpBuildControl(props: ComposerErpBuildControlProps): Re
   }, [loadWanted, conversationId]);
 
   if (!client || !current || !Menu) return null;
-  return <Menu {...props} client={client} state={current} onState={setState} />;
+  // A save that finishes after a switch to another chat must not replace that
+  // chat's state: keep a result only while the state still belongs to its chat.
+  const onState = (next: ErpBuildControlState): void => {
+    setState((previous) => (previous === null || previous.conversationId === next.conversationId ? next : previous));
+  };
+  return <Menu {...props} client={client} state={current} onState={onState} />;
 }

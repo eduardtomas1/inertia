@@ -37,13 +37,15 @@ describe("native subscription adapters", () => {
     const unkeyed = await read(new NativeSubscriptionReader({ openCodeAccount: goAccount(), fetch: fetcher(go) }));
     expect(unkeyed.status).toBe("ready"); expect(resumeAccountIdentity(unkeyed)).toBeNull();
   });
-  it("keeps unsupported OpenCode routes and Antigravity explicit without fabricating quota", async () => {
+  it("keeps unsupported OpenCode routes explicit and Antigravity off the network without fabricating quota", async () => {
     const request = fetcher(go);
-    const reader = new NativeSubscriptionReader({ openCodeAccount: async () => null, fetch: request });
-    for (const provider of ["opencode", "antigravity"]) {
-      const result = await read(reader, provider, "another/model");
-      expect(result.status).toBe("unsupported"); expect(result.windows).toEqual([]); expect(result.detail).toBeTruthy();
-    }
+    const antigravityUsage = vi.fn(async () => []);
+    const reader = new NativeSubscriptionReader({ openCodeAccount: async () => null, fetch: request, antigravityUsage });
+    const result = await read(reader, "opencode", "another/model");
+    expect(result.status).toBe("unsupported"); expect(result.windows).toEqual([]); expect(result.detail).toBeTruthy();
+    const antigravity = await read(reader, "antigravity", "another/model");
+    expect(antigravity.status).toBe("unavailable"); expect(antigravity.windows).toEqual([]); expect(antigravity.detail).toBeTruthy();
+    expect(antigravityUsage).toHaveBeenCalledOnce();
     expect(request).not.toHaveBeenCalled();
   });
   it.each([["cursor", "composer-2"], ["kimi", "kimi-code/k2"], ["grok", "grok-4.7"], ["pi", "anthropic/claude-test"]])("reports that %s does not expose usage without reading its login", async (provider, model) => {

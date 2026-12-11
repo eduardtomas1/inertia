@@ -76,7 +76,12 @@ failures say the provider did not answer, or refused the check for this login,
 without asking you to sign in again. The Limits tab reads the providers when
 it opens and at most every three minutes while visible, and reads again when it
 becomes visible with a reading older than three minutes. Inertia does not read Cursor or Kimi
-Code credential stores, so their usage shows as not reported. No additional
+Code credential stores, so their usage shows as not reported. Antigravity quota
+comes from `agy usage --json`, run without a shell from the home directory with
+automatic updates disabled, a closed input, an eight-second deadline and a
+64 KiB output limit. Its windows appear in Limits only. The command reports no
+account identity, so a failed read shows a neutral error instead of keeping
+earlier windows. No additional
 background worker, persistent provider process or startup probe is created by
 this feature.
 

@@ -1,5 +1,5 @@
 import type { ProviderId } from "../../shared/contracts";
-import type { UsageAccount } from "../../shared/provider-usage-limits";
+import type { UsageAccount, UsageWindow } from "../../shared/provider-usage-limits";
 import { openCodeSubscriptionWindows } from "./subscription-parsers";
 import { subscriptionAccountIdentity, subscriptionJson, SubscriptionHttpError, type NativeUsageAccount } from "./subscription-io";
 
@@ -7,6 +7,8 @@ interface NativeSubscriptionDependencies {
   fetch?: typeof fetch;
   openCodeAccount?: (cwd: string, model: string | undefined, signal: AbortSignal) => Promise<{ token: string; scope: string } | null>;
   accountKey?: (signal: AbortSignal) => Promise<string | null>;
+  /** Runs `agy usage --json`; rejects with a neutral error on any failure. */
+  antigravityUsage?: (signal: AbortSignal) => Promise<UsageWindow[]>;
 }
 type SubscriptionCredential = { token: string; scope: string };
 const STORAGE_REASON = "Secure storage is unavailable, so Inertia cannot confirm the account at the reset.";
@@ -15,6 +17,8 @@ const UNREPORTED_DETAIL = "Usage is not reported by this agent.";
 const OPENCODE_UNSUPPORTED_DETAIL = "Reset times are available for OpenCode Go models with a Go subscription. "
   + "Other OpenCode backends do not expose a shared quota API.";
 const FAILED_DETAIL = "The provider did not answer the quota check.";
+const ANTIGRAVITY_FAILED_DETAIL = "Antigravity did not report account quota. Check that Antigravity is installed, up to date and signed in, then refresh.";
+const NO_WINDOWS_DETAIL = "The provider did not report quota windows.";
 const REFUSED_DETAIL = "The provider refused the quota check for this login.";
 const DEFAULT_COOLDOWN_MS = 5 * 60_000;
 const MAX_COOLDOWN_MS = 15 * 60_000;
@@ -54,13 +58,28 @@ export class NativeSubscriptionReader {
     if (provider !== "opencode") return null;
     return await this.dependencies.openCodeAccount?.(cwd, model, signal) ?? null;
   }
+  /**
+   * `agy usage` reports no account identity, so the account stays unverified
+   * and an error cannot be matched to earlier windows. The reader owns its
+   * process tree, so it is awaited instead of raced against the signal.
+   */
+  private async readAntigravity(base: UsageAccount, signal: AbortSignal): Promise<NativeUsageAccount> {
+    const read = this.dependencies.antigravityUsage;
+    if (!read) return { ...base, windows: [], status: "unavailable", detail: UNREPORTED_DETAIL };
+    try {
+      const windows = await read(signal);
+      const checkedAt = new Date().toISOString();
+      return { ...base, windows, status: windows.length ? "ready" : "unavailable", updatedAt: checkedAt, checkedAt,
+        detail: windows.length ? null : NO_WINDOWS_DETAIL };
+    } catch {
+      return { ...base, windows: [], status: "error", updatedAt: null, checkedAt: new Date().toISOString(), detail: ANTIGRAVITY_FAILED_DETAIL };
+    }
+  }
   async read(base: UsageAccount, model: string | undefined, lifetime: AbortSignal, cwd: string): Promise<NativeUsageAccount> {
     const provider = base.providerId as ProviderId;
     if (provider === "cursor" || provider === "kimi" || provider === "grok" || provider === "pi") return { ...base, windows: [], status: "unavailable", detail: UNREPORTED_DETAIL };
-    if (provider === "antigravity") {
-      return { ...base, windows: [], status: "unsupported", detail: "Antigravity's current CLI protocol does not report subscription reset times." };
-    }
     const signal = AbortSignal.any([lifetime, AbortSignal.timeout(10_000)]);
+    if (provider === "antigravity") return await this.readAntigravity(base, signal);
     let identity: Partial<NativeUsageAccount> = {};
     const work = async (): Promise<NativeUsageAccount> => {
       const account = await this.credentials(provider, model, cwd, signal);
@@ -87,7 +106,7 @@ export class NativeSubscriptionReader {
         status: windows.length ? "ready" : "unavailable",
         updatedAt: new Date(receivedAt).toISOString(),
         checkedAt: new Date().toISOString(),
-        detail: windows.length ? null : "The provider did not report quota windows.",
+        detail: windows.length ? null : NO_WINDOWS_DETAIL,
       };
     };
     let aborted!: () => void;

@@ -4,7 +4,10 @@ import { providerNativeBackendProfile } from "../../shared/model-routing";
 import { ProviderRuntimeError, type ProviderInstallationUseTransfer } from "./contracts";
 import type { ProviderManagerInstallationAuthority } from "./provider-manager-installation";
 import { readClaudeAgentSdkMetadata } from "./claude-agent-sdk-metadata";
+import { readAntigravityUsage } from "./antigravity-usage";
+import type { UsageWindow } from "../../shared/provider-usage-limits";
 import { isProcessTreeTerminationUnconfirmed, ProcessTreeTerminationError } from "../process-lifecycle";
+import { homedir } from "node:os";
 
 export interface CodexControlContext {
   executable: string; environment: NodeJS.ProcessEnv; cwd: string;
@@ -65,4 +68,28 @@ export async function readManagedOpenCodeAccount(executable: string | undefined,
   }
   release();
   return openCodeSubscriptionCredential(inventory, model);
+}
+
+/** Runs `agy usage --json` from the home directory, outside any user workspace. */
+export async function readManagedAntigravityUsage(executable: string | undefined, installation: ProviderManagerInstallationAuthority,
+  signal: AbortSignal, cwd = homedir()): Promise<UsageWindow[]> {
+  installation.assertRecoveryComplete("antigravity");
+  if (!executable) throw new Error("Antigravity CLI is unavailable.");
+  const { env } = await providerEnvironment();
+  const admission = installation.acquire("antigravity", executable, providerNativeBackendProfile("antigravity"), "metadata-discovery", installation.operationIdentity("metadata-discovery"));
+  const release = (): void => {
+    if (!installation.release(admission)) {
+      installation.quarantine(admission, "antigravity-usage-release-unconfirmed");
+      throw new ProcessTreeTerminationError("Antigravity usage installation authority");
+    }
+  };
+  let windows: UsageWindow[];
+  try { windows = await readAntigravityUsage(executable, providerChildEnvironment("antigravity", env), cwd, { signal }); }
+  catch (error) {
+    if (isProcessTreeTerminationUnconfirmed(error)) installation.quarantine(admission, "antigravity-usage-cleanup-unconfirmed");
+    else release();
+    throw error;
+  }
+  release();
+  return windows;
 }

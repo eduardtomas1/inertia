@@ -497,7 +497,12 @@ setTimeout(() => console.log("opencode server listening on http://127.0.0.1:6553
       access: "supervised",
     }));
 
-    await waitFor("the delayed OpenCode process to start", () => existsSync(markerPath));
+    // writeFileSync creates the marker before writing it, so wait for the
+    // contents: cancelling in that gap leaves an empty marker behind.
+    await waitFor(
+      "the delayed OpenCode process to start",
+      () => existsSync(markerPath) && readFileSync(markerPath, "utf8") === "started",
+    );
     const cancelledAt = Date.now();
     expect(manager.cancel("opencode-cancelled-startup")).toBe(true);
     await expect(result).resolves.toMatchObject({ status: "cancelled" });

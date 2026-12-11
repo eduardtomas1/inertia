@@ -84,7 +84,7 @@ const fs = require("node:fs");
 const args = process.argv.slice(2);
 if (args[0] === "--version") { console.log("1.5.28"); process.exit(0); }
 if (args[0] === "acp" && args[1] === "--help") { console.log("Antigravity Agent Client Protocol (ACP)"); process.exit(0); }
-fs.writeFileSync(${JSON.stringify(capture)}, JSON.stringify({ args, home: process.env.HOME, injected: process.env.NODE_OPTIONS, unrelatedSecret: process.env.OPENAI_API_KEY, noColor: process.env.NO_COLOR }));
+fs.writeFileSync(${JSON.stringify(capture)}, JSON.stringify({ args, home: process.env.HOME, injected: process.env.NODE_OPTIONS, unrelatedSecret: process.env.OPENAI_API_KEY, noColor: process.env.NO_COLOR, autoUpdate: process.env.AGY_CLI_DISABLE_AUTO_UPDATE }));
 process.stdin.resume();
 process.stdin.once("end", () => { process.stderr.write("Fetching available models...\\n"); process.stdout.write(${JSON.stringify(CATALOG)}); });
 `);
@@ -96,7 +96,7 @@ process.stdin.once("end", () => { process.stderr.write("Fetching available model
     const metadata = await cache.metadata("antigravity", executable, {
       ...environment, HOME: root, NODE_OPTIONS: "--invalid-fixture-option", OPENAI_API_KEY: "fixture-secret",
     }, root);
-    expect(JSON.parse(readFileSync(capture, "utf8"))).toEqual({ args: ["models"], home: root, noColor: "1" });
+    expect(JSON.parse(readFileSync(capture, "utf8"))).toEqual({ args: ["models"], home: root, noColor: "1", autoUpdate: "true" });
     expect(metadata.metadataState.models.freshness).toBe("fresh");
     const provider = providerSnapshot(detection, metadata);
     const routes = readyModelChooserRoutes(buildComposerModelRoutes(

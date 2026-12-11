@@ -2,6 +2,21 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.94 — 2026-12-11
+
+Antigravity's account quota in the Limits panel.
+
+### Usage and limits
+
+- The Limits panel now shows how much of your Antigravity quota is left, per
+  model group (for example Gemini models, and Claude and GPT models), for both
+  the weekly and the 5-hour limit, with the reset time when Antigravity reports
+  one. A limit Antigravity says does not currently apply is shown as not in
+  effect instead of as full. Inertia reads this with `agy usage --json` on this
+  computer, never through a shell, and a failed read never blocks a chat.
+  Antigravity limits appear only in the Limits panel for now, not in the
+  composer's usage indicator, and they don't schedule resumes.
+
 ## 0.0.93 — 2026-12-10
 
 Control over who runs Etendo and Openbravo builds, a one-click way to report a

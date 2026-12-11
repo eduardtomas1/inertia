@@ -29,6 +29,7 @@ Subscription quota across your accounts, one section per provider and one card p
 - The **i** under the cards explains how averages work. **Usage sources** below it adds or removes usage hubs.
 - Limits appear at once from the last reading and update account by account as the providers answer; accounts still being read are dimmed. The popup reads the providers when Limits opens and at most every three minutes while visible.
 - Cursor, Kimi Code and Grok don't report usage to Inertia; their rows say *Usage is not reported by this agent.*
+- Antigravity shows one card per model group and window, such as *Gemini Models · Weekly*, read from `agy usage --json` on this computer. A window Antigravity says does not currently apply is labelled *not in effect* and shows no percentage. Antigravity limits appear only here, not in the composer's usage indicator, and don't schedule resumes.
 
 Limits cover accounts. A chat that runs on an API key or a custom backend shows **Usage is not available for API keys**; the provider bills that usage to your API account.
 

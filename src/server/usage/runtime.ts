@@ -28,6 +28,7 @@ export function usageLimitsRuntime(store: RuntimeStore, providers: ProviderManag
     repository: store.usageLimits, credentials,
     native: new NativeUsageReader(providers, cwd, signal, new NativeSubscriptionReader({
       openCodeAccount: (directory, model, lifetime) => providers.openCodeUsageAccount(directory, model, lifetime),
+      antigravityUsage: (lifetime) => providers.antigravityUsage(lifetime),
       accountKey: async (lifetime) => await credentials?.resolve(USAGE_ACCOUNT_IDENTITY_SECRET_REFERENCE, lifetime) ?? null,
     }), (providerId, rateLimits) => {
       providers.learnAccountRateLimits(providerId, rateLimits);

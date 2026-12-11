@@ -152,16 +152,34 @@ export function matchErpBuildCommand(command: unknown): ErpBuildCommandMatch | n
   if (typeof command !== "string" || command.length === 0) return null;
   if (!TOOL_MENTION.test(command)) return null;
   if (command.length > MAX_INSPECTED_COMMAND_CHARS) {
-    return OVERSIZED_TOOL.test(command) && OVERSIZED_TASK.test(command)
-      ? { tool: /gradle/iu.test(command) ? "gradle" : "ant", tasks: [], uninspected: true }
-      : null;
+    return uninspectedMatch(command);
   }
   const budget: InspectionBudget = { remaining: MAX_INSPECTION_STEPS };
   const match = matchCommandText(command, 0, budget);
   if (match || budget.remaining > 0) return match;
-  return OVERSIZED_TOOL.test(command) && OVERSIZED_TASK.test(command)
-    ? { tool: /gradle/iu.test(command) ? "gradle" : "ant", tasks: [], uninspected: true }
-    : null;
+  return uninspectedMatch(command);
+}
+
+/** Words scanned when text could not be inspected; enough for any real command. */
+const MAX_UNINSPECTED_WORDS = 16_384;
+
+/**
+ * Text the matcher could not fully inspect (too long, too many substitutions,
+ * nested too deep) is refused when it names Ant or Gradle and any ERP task,
+ * including a Gradle abbreviation of one, so the limits fail closed.
+ */
+function uninspectedMatch(command: string): ErpBuildCommandMatch | null {
+  if (!OVERSIZED_TOOL.test(command)) return null;
+  const gradle = /gradle/iu.test(command);
+  let words = 0;
+  for (const found of command.matchAll(/[A-Za-z][\w.:-]*/gu)) {
+    if ((words += 1) > MAX_UNINSPECTED_WORDS) break;
+    const word = found[0].toLowerCase();
+    if (isErpBuildTask(word) || (gradle && isGradleTaskAbbreviation(word))) {
+      return { tool: gradle ? "gradle" : "ant", tasks: [], uninspected: true };
+    }
+  }
+  return OVERSIZED_TASK.test(command) ? { tool: gradle ? "gradle" : "ant", tasks: [], uninspected: true } : null;
 }
 
 interface InspectionBudget {
@@ -187,7 +205,16 @@ const QUOTED_COMMAND_LAUNCHERS: ReadonlySet<string> = new Set([
  * Options after which other programs take a command string to run
  * (`nix-shell --run`, `npx -c`, `nodemon --exec`, `sg erp -c`, `xterm -e`).
  */
-const COMMAND_STRING_OPTIONS: ReadonlySet<string> = new Set(["-c", "--command", "--run", "--exec", "-e"]);
+const COMMAND_STRING_OPTIONS: ReadonlySet<string> = new Set(["-c", "--command", "--run", "--exec", "--call", "-e"]);
+/** The same options written with an attached value (`nodemon --exec=CMD`). */
+const ATTACHED_COMMAND_STRING_OPTION = /^--(?:command|run|exec|call)=/u;
+/**
+ * Coding-agent CLIs: their `-c`/`-e` take configuration or a prompt, not a
+ * command to run (`codex -c model=…`, `claude -c` continues a conversation).
+ */
+const AGENT_CLIS: ReadonlySet<string> = new Set([
+  "claude", "codex", "opencode", "gemini", "grok", "pi", "cursor-agent", "agy", "antigravity", "aider", "amp", "goose",
+]);
 /**
  * Interpreters whose `-c`/`-e` operand is program code, not a shell command.
  * A build started from that code (`python3 -c "os.system(...)"`) is a
@@ -215,16 +242,27 @@ function matchCommandText(
     const match = matchSegment(words, depth, budget, quoted, scanLaunchers);
     if (match) return match;
     const next = segments[index + 1];
-    if (!segment.pipesIntoNext || !next || depth >= MAX_NESTED_SHELL_DEPTH) continue;
+    if (!segment.pipesIntoNext || !next) continue;
     if (!isBareShellStage(tokenize(next.text).words)) continue;
     // Text printed into a shell's standard input runs as a script.
-    for (const script of pipedScripts(words, quoted)) {
+    const scripts = pipedScripts(words, quoted);
+    if (depth >= MAX_NESTED_SHELL_DEPTH) {
+      // Nested too deep to inspect: fail closed (see uninspectedMatch).
+      if (scripts.length > 0) budget.remaining = 0;
+      continue;
+    }
+    for (const script of scripts) {
       const piped = matchCommandText(script, depth + 1, budget);
       if (piped) return piped;
     }
   }
-  if (depth >= MAX_NESTED_SHELL_DEPTH) return null;
   const quotedBodies = quotedSubstitutions(text);
+  if (depth >= MAX_NESTED_SHELL_DEPTH) {
+    if (shellScripts.length + substitutions.length + quotedBodies.bodies.length > 0 || truncated || quotedBodies.truncated) {
+      budget.remaining = 0;
+    }
+    return null;
+  }
   for (const body of [...shellScripts, ...substitutions, ...quotedBodies.bodies]) {
     const match = matchCommandText(body, depth + 1, budget);
     if (match) return match;
@@ -581,6 +619,8 @@ const TEXT_PROGRAMS: ReadonlySet<string> = new Set([
   "rmdir", "cp", "mv", "ln", "chmod", "chown", "stat", "file", "test", "[", "[[", "read",
   "export", "set", "alias", "unalias", "history", "tee", "write-host", "write-output",
   "select-string", "get-content", "set-content", "out-file", "add-content", "findstr",
+  "zgrep", "zegrep", "zfgrep", "xzgrep", "bzgrep", "lzgrep", "zstdgrep", "ggrep", "gegrep", "gfgrep",
+  "ugrep", "pcregrep", "pcre2grep", "gsed", "notify-send",
 ]);
 /** Programs whose position inside another command's operands still starts a command. */
 const COMMAND_STARTS: ReadonlySet<string> = new Set([
@@ -639,7 +679,13 @@ function matchSegment(
   }
   if (program === "ant") return matchTool("ant", args);
   if (program === "gradle" || program === "gradlew") return matchTool("gradle", args);
-  if (depth >= MAX_NESTED_SHELL_DEPTH) return null;
+  if (depth >= MAX_NESTED_SHELL_DEPTH) {
+    // A launcher nested too deep to inspect fails closed (see uninspectedMatch).
+    if (program === "su" || program === "eval" || program === "ssh" || (scanLaunchers && !TEXT_PROGRAMS.has(program))) {
+      budget.remaining = 0;
+    }
+    return null;
+  }
   if (program === "su") return matchNestedShell("su", args, depth, budget);
   if (program === "eval" || program === "ssh") return matchCommandText(args.join(" "), depth + 1, budget);
   if (TEXT_PROGRAMS.has(program) || !scanLaunchers) return null;
@@ -648,9 +694,17 @@ function matchSegment(
   // shell invocation among their operands still runs, and so does a quoted
   // operand of a launcher that runs it as a command string.
   const runsQuotedCommands = QUOTED_COMMAND_LAUNCHERS.has(program);
-  const takesCommandOptions = !CODE_INTERPRETERS.test(program);
+  const takesCommandOptions = !CODE_INTERPRETERS.test(program) && !AGENT_CLIS.has(program);
   for (let offset = 0; offset < Math.min(args.length, MAX_LAUNCHER_OPERANDS); offset += 1) {
     const arg = args[offset]!;
+    const attached = takesCommandOptions ? ATTACHED_COMMAND_STRING_OPTION.exec(arg) : null;
+    if (attached) {
+      const script = arg.slice(attached[0].length);
+      if (!TOOL_MENTION.test(script)) continue;
+      const match = matchCommandText(script, depth + 1, budget, false);
+      if (match) return match;
+      continue;
+    }
     if (quoted[index + 1 + offset]) {
       const commandOption = takesCommandOptions && offset > 0 && !quoted[index + offset]
         && COMMAND_STRING_OPTIONS.has(args[offset - 1]!);
@@ -672,7 +726,11 @@ function matchNestedShell(
   depth: number,
   budget: InspectionBudget,
 ): ErpBuildCommandMatch | null {
-  if (depth >= MAX_NESTED_SHELL_DEPTH) return null;
+  if (depth >= MAX_NESTED_SHELL_DEPTH) {
+    // Nested too deep to inspect: fail closed (see uninspectedMatch).
+    budget.remaining = 0;
+    return null;
+  }
   if (program === "cmd") {
     const flag = args.findIndex((arg) => /^\/[ck]$/iu.test(arg));
     return flag >= 0 ? matchCommandText(args.slice(flag + 1).join(" "), depth + 1, budget) : null;

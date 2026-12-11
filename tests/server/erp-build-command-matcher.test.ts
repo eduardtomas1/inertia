@@ -246,8 +246,29 @@ describe("matchErpBuildCommand", () => {
     "npx some-cli -m 'ant smartbuild failed'",
     "nix-shell --run 'echo ant smartbuild'",
     "xterm -e 'tail -f ant-smartbuild.log'",
+    // Compressed-file and other greps, GNU sed, desktop notifications.
+    "zgrep -e 'ant smartbuild' build.log.gz",
+    "xzgrep -e 'ant smartbuild' build.log.xz",
+    "ugrep -e 'ant smartbuild' logs",
+    "pcre2grep -e 'ant smartbuild' build.log",
+    "gsed -e 's/ant smartbuild/x/' notes.md",
+    "notify-send -e 'ant smartbuild finished'",
+    // A coding agent's -c/-e is configuration or a prompt, not a command.
+    "codex -c 'model=\"ant smartbuild\"'",
+    "claude -c 'ant smartbuild'",
+    "codex exec -c 'ant smartbuild'",
+    "python3 --exec='ant smartbuild'",
   ])("still does not match %s", (command) => {
     expect(matchErpBuildCommand(command)).toBeNull();
+  });
+
+  it.each([
+    "npx --call 'ant smartbuild'",
+    "nodemon --exec='ant smartbuild'",
+    "nix-shell --run=\"./gradlew update.database\"",
+    "some-runner --command='ant compile.complete'",
+  ])("matches a command-string option with %s", (command) => {
+    expect(matchErpBuildCommand(command)).not.toBeNull();
   });
 
   it("checks the body of a substitution as its own command", () => {
@@ -269,6 +290,12 @@ describe("matchErpBuildCommand", () => {
     expect(matchErpBuildCommand(`${padding} ./gradlew smartbuild`)).toEqual({ tool: "gradle", tasks: [], uninspected: true });
     expect(matchErpBuildCommand(`${padding} ant update.database`)).toEqual({ tool: "ant", tasks: [], uninspected: true });
     expect(matchErpBuildCommand(`${"y".repeat(MAX_INSPECTED_COMMAND_CHARS)} npm install`)).toBeNull();
+    // Every ERP task counts, and Gradle's abbreviations of them.
+    expect(matchErpBuildCommand(`${padding} ant apply.modules`)).toEqual({ tool: "ant", tasks: [], uninspected: true });
+    expect(matchErpBuildCommand(`${padding} ant export.sample.data`)).toEqual({ tool: "ant", tasks: [], uninspected: true });
+    expect(matchErpBuildCommand(`${padding} ./gradlew smartb`)).toEqual({ tool: "gradle", tasks: [], uninspected: true });
+    expect(matchErpBuildCommand(`${padding} ./gradlew :module:generate.entities`)).toEqual({ tool: "gradle", tasks: [], uninspected: true });
+    expect(matchErpBuildCommand(`${padding} ant clean test`)).toBeNull();
   });
 
   it("bounds nested shell recursion", () => {
@@ -276,6 +303,24 @@ describe("matchErpBuildCommand", () => {
     for (let depth = 0; depth < 10; depth += 1) command = `sh -c ${JSON.stringify(command)}`;
     expect(() => matchErpBuildCommand(command)).not.toThrow();
     expect(matchErpBuildCommand("sh -c \"sh -c 'ant smartbuild'\"")).not.toBeNull();
+  });
+
+  it("refuses an ERP action nested deeper than it inspects instead of allowing it", () => {
+    const uninspected = { tool: "ant", tasks: [], uninspected: true };
+    let shells = "ant smartbuild";
+    for (let depth = 0; depth < 5; depth += 1) shells = `bash -c ${JSON.stringify(shells)}`;
+    expect(matchErpBuildCommand(shells)).toEqual(uninspected);
+    let ten = "ant smartbuild";
+    for (let depth = 0; depth < 10; depth += 1) ten = `sh -c ${JSON.stringify(ten)}`;
+    expect(matchErpBuildCommand(ten)).toEqual(uninspected);
+    expect(matchErpBuildCommand("eval eval eval eval eval ant smartbuild")).toEqual(uninspected);
+    expect(matchErpBuildCommand("eval eval eval eval eval eval ant apply.modules")).toEqual(uninspected);
+    expect(matchErpBuildCommand("echo $(echo $(echo $(echo $(echo $(ant smartbuild)))))")).toEqual(uninspected);
+    // Deep nesting that names no ERP task stays allowed.
+    let clean = "ant clean";
+    for (let depth = 0; depth < 6; depth += 1) clean = `bash -c ${JSON.stringify(clean)}`;
+    expect(matchErpBuildCommand(clean)).toBeNull();
+    expect(matchErpBuildCommand("eval eval eval eval eval eval ls")).toBeNull();
   });
 
   it("stops pathological input early and still refuses a buried ERP action", () => {

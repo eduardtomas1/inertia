@@ -132,7 +132,7 @@
 }
 
 .composer-agent-call-copy small {
-  flex: 0 100 auto;
+  flex: 0 100000 auto;
 }
 
 .composer-agent-call-copy strong mark,

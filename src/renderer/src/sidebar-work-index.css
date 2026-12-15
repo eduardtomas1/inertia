@@ -186,7 +186,8 @@
   display: flex;
   min-width: 0;
   max-width: 144px;
-  flex: 0 100 auto;
+  /* Large enough that the project name loses nothing, not even a subpixel that adds an ellipsis, while the branch can shrink. */
+  flex: 0 100000 auto;
   align-items: center;
   gap: 4px;
   overflow: hidden;

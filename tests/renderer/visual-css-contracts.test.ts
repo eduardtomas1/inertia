@@ -47,8 +47,10 @@ describe("visual CSS contracts", () => {
     expect(maximize).not.toMatch(/\.watcher-dock(?:-resize-handle)?[,)]/u);
   });
 
-  it("lets a long project name shrink before the thread row's status", () => {
+  it("shrinks a thread row's branch first, then its project name, never its status", () => {
     expect(block(css("sidebar-work-index.css"), ".activity-thread-project-meta")).toContain("flex: 0 1 auto;");
+    // A weight of 100 still took up to 1.8px from the name, which is enough to add an ellipsis.
+    expect(block(css("sidebar-work-index.css"), ".activity-thread-branch-meta")).toContain("flex: 0 100000 auto;");
   });
 
   it("wraps the sidebar footer instead of pushing buttons past the sidebar", () => {

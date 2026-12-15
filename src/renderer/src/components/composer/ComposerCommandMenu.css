@@ -121,6 +121,20 @@
   gap: 8px;
 }
 
+/* Long agent names and handles truncate instead of pushing the handle out of the menu.
+   The description gives way first, so the name only shortens once it is gone. */
+.composer-agent-call-copy strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-agent-call-copy small {
+  flex: 0 100 auto;
+}
+
 .composer-agent-call-copy strong mark,
 .composer-agent-call-handle mark {
   color: inherit;
@@ -129,7 +143,11 @@
 }
 
 .composer-agent-call-handle {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-left: auto;
   padding: 1px 5px;
   border: 1px solid var(--line-soft);

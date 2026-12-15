@@ -322,7 +322,8 @@ const budgets = {
   // Citation review fixes add 1,954 bytes. See
   // docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
   // v0.0.93, measured on macOS arm64 against main afb26f54e: #411, #412 and #464 add 12,721 bytes in total, most of it in deferred chunks.
-  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538 + 2_283 + 209 + 937 + 49_745 + 223 + 329 + 159 + 3_468 + 12_721,
+  // v0.0.95, measured on macOS arm64 against main ad7bb27f3: the code block header's truncating label span and the Usage sources chevron add 109 bytes.
+  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538 + 2_283 + 209 + 937 + 49_745 + 223 + 329 + 159 + 3_468 + 12_721 + 109,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,
 };

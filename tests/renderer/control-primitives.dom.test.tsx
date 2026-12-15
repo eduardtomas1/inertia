@@ -122,11 +122,12 @@ describe("field primitives", () => {
 
   it("moves a bordered field from the line to the accent on focus with an inset accent ring", () => {
     const fields = /^:is\(\n(?<fields>[\s\S]*?)\n\):focus,\n:is\(\n(?<wraps>[\s\S]*?)\n\):focus-within \{\n(?<body>[\s\S]*?)\n\}/mu.exec(css)?.groups;
-    expect(fields?.body).toBe("  outline: none;\n  border-color: var(--accent);\n  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);");
+    // The transparent outline is invisible normally and painted by forced colours, which override the border and shadow.
+    expect(fields?.body?.replace(/^\s*\/\*[\s\S]*?\*\/\n/u, "")).toBe("  outline: 2px solid transparent;\n  outline-offset: -2px;\n  border-color: var(--accent);\n  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);");
     for (const field of [".setting-input", ".setting-select", ".multi-spawn-field input", ".multi-spawn-prompt-zone textarea"]) {
       expect(fields?.fields).toContain(field);
     }
-    expect(readSourceText("src/renderer/src/components/DialogShell.css")).toMatch(/\.dialog-field :is\(input, select, textarea\):focus \{\n  outline: none;\n  border-color: var\(--accent\);\n\}/u);
+    expect(readSourceText("src/renderer/src/components/DialogShell.css")).toMatch(/\.dialog-field :is\(input, select, textarea\):focus \{\n  \/\*[^*]*\*\/\n  outline: 2px solid transparent;\n  outline-offset: -2px;\n  border-color: var\(--accent\);\n\}/u);
     expect(fields?.wraps).toContain(".preview-address-form");
     expect(css).not.toMatch(/--shadow-focus|--focus-ring-soft/u);
     expect(css).toMatch(/^::placeholder \{\n  color: var\(--text-muted\);/mu);
@@ -203,7 +204,9 @@ describe("popover primitives", () => {
       .toBe("  background: var(--fill-strong);");
     expect(whereRule(".project-menu button", ":focus-visible:not(:disabled, [aria-disabled=\"true\"])")?.body)
       .toBe("  outline: none;\n  background: var(--fill-strong);");
-    expect(css).toMatch(/@media \(forced-colors: active\) \{\n  :where\(\n[^{]*\.project-menu button[^{]*\):focus-visible \{\n    outline: 2px solid Highlight;\n    outline-offset: -2px;\n  \}\n\}/u);
+    // Forced colours: the focused item (matching the specificity of the rule that removes its outline)
+    // and the highlighted option of a search-driven list both get a Highlight outline.
+    expect(css).toMatch(/@media \(forced-colors: active\) \{\n  :where\(\n[^{]*\.project-menu button[^{]*\):focus-visible:not\(:disabled, \[aria-disabled="true"\]\),\n  :where\(\n[^{]*\.project-menu button[^{]*\):is\(\.is-active, \[data-active="true"\]\),[^{]*\{\n(?:    \/\*[^*]*\*\/\n)?    outline: 2px solid Highlight;\n    outline-offset: -2px;\n  \}\n\}/u);
     expect(whereRule(".project-menu button", " > svg")?.body).toContain("color: var(--text-muted);");
   });
 

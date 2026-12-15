@@ -375,6 +375,12 @@
     border: 1px solid CanvasText;
   }
 
+  /* Forced colours replace the focus-ring border colour, so the search row draws an outline instead. */
+  .cli-import-search:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
   .cli-import-filter button[aria-pressed="true"] {
     text-decoration: underline;
   }

@@ -405,7 +405,9 @@ describe("detached chat window", () => {
 
 describe("diff file heading", () => {
   it("wraps its actions below the path before the path truncates", () => {
-    expect(css).toContain(".diff-file-review-heading > span { display: flex; min-width: min(12em, 100%); flex: 1 1 12em; flex-direction: column; }");
+    // The path column only: the review actions are a span too and keep their own row of buttons.
+    expect(css).toContain(".diff-file-review-heading > span:not(.diff-review-icon-actions) { display: flex; min-width: min(12em, 100%); flex: 1 1 12em; flex-direction: column; }");
+    expect(css).not.toMatch(/\n\.diff-file-review-heading > span \{/u);
     expect(css).toMatch(/\.diff-file-review-heading \{[^}]*flex-wrap: wrap;/u);
   });
 });

@@ -101,7 +101,9 @@
 }
 
 .dialog-field :is(input, select, textarea):focus {
-  outline: none;
+  /* Invisible normally; forced colours paint it, since they replace the accent border. */
+  outline: 2px solid transparent;
+  outline-offset: -2px;
   border-color: var(--accent);
 }
 

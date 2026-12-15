@@ -127,3 +127,50 @@ test("pins a project to the top of the filter and applies a typed custom colour"
   await page.keyboard.press("Escape");
   expect(app.rendererErrors).toEqual([]);
 });
+
+async function monogramGeometry(mark: Locator) {
+  return mark.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const glyphs = range.getBoundingClientRect();
+    return {
+      width: box.width,
+      height: box.height,
+      // Computed style keeps a percentage radius as written, so resolve it against the box.
+      radius: ((value) => Number.parseFloat(value) * (value.endsWith("%") ? box.width / 100 : 1))(getComputedStyle(element).borderTopLeftRadius),
+      offsetX: glyphs.left + glyphs.width / 2 - (box.left + box.width / 2),
+      offsetY: glyphs.top + glyphs.height / 2 - (box.top + box.height / 2),
+    };
+  });
+}
+
+async function expectSquareCentredMonogram(mark: Locator, size: number): Promise<void> {
+  await expect(mark).toBeVisible();
+  const geometry = await monogramGeometry(mark);
+  expect(geometry.width).toBeCloseTo(size, 0);
+  expect(geometry.height).toBeCloseTo(size, 0);
+  expect(geometry.radius).toBeCloseTo(size / 4, 0);
+  expect(Math.abs(geometry.offsetX)).toBeLessThanOrEqual(1);
+  expect(Math.abs(geometry.offsetY)).toBeLessThanOrEqual(1.5);
+}
+
+test("draws every project monogram as a centred square badge in the rows, the filter and its menu", async () => {
+  const page = app.page;
+  const rowMarks = page.locator(".activity-thread-projectline .project-monogram");
+  await expect(rowMarks.first()).toBeVisible();
+  for (const mark of await rowMarks.all()) await expectSquareCentredMonogram(mark, 14);
+
+  const trigger = page.getByRole("button", { name: "Filter work by project" });
+  await trigger.click();
+  const menuMarks = page.getByRole("listbox", { name: "Projects" }).locator(".project-monogram");
+  await expect(menuMarks.first()).toBeVisible();
+  expect(await menuMarks.count()).toBeGreaterThanOrEqual(2);
+  for (const mark of await menuMarks.all()) await expectSquareCentredMonogram(mark, 16);
+
+  await page.getByRole("option", { name: "Munich - Etendo" }).click();
+  await expectSquareCentredMonogram(trigger.locator(".project-monogram"), 16);
+  await trigger.click();
+  await page.getByRole("option", { name: "All projects" }).click();
+  expect(app.rendererErrors).toEqual([]);
+});

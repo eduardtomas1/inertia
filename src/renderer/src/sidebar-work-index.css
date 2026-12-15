@@ -175,7 +175,8 @@
 .activity-thread-project-meta {
   min-width: 0;
   max-width: calc(100% - 24px);
-  flex: 0 0 auto;
+  /* Shrinks after the branch so a long project name never pushes the status cue out of the row. */
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

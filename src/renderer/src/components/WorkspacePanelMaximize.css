@@ -9,7 +9,7 @@
 }
 
 .workspace-frame:has(> .workspace-body > .workspace-panel.is-inline.is-maximized:not([hidden])) > .workspace-header,
-.workspace-body:has(> .workspace-panel.is-inline.is-maximized:not([hidden])) > :is(.workspace-chat-column, .watcher-dock, .watcher-dock-scrim, .watcher-dock-resize-handle) {
+.workspace-body:has(> .workspace-panel.is-inline.is-maximized:not([hidden])) > :is(.workspace-chat-column, .watcher-dock-frame, .watcher-dock-handle, .watcher-dock-scrim) {
   visibility: hidden;
 }
 
@@ -21,8 +21,11 @@
 .conversation-pane-workspace > .workspace-panel.is-maximized:not([hidden]) {
   height: auto;
   flex: 1 1 auto;
+  /* With a watcher docked the pane is a grid; the maximised panel takes the whole of it. */
+  grid-row: 1 / -1;
+  grid-column: 1 / -1;
 }
 
-.conversation-pane-workspace:has(> .workspace-panel.is-maximized:not([hidden])) > :is(.conversation-pane-chat, .watcher-dock, .watcher-dock-scrim, .watcher-dock-resize-handle, .workspace-tools-resize-handle) {
+.conversation-pane-workspace:has(> .workspace-panel.is-maximized:not([hidden])) > :is(.conversation-pane-chat, .watcher-dock-frame, .watcher-dock-handle, .watcher-dock-scrim, .workspace-tools-resize-handle) {
   display: none;
 }

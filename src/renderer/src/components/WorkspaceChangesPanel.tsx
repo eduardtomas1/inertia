@@ -237,6 +237,7 @@ export function WorkspaceChangesPanel({
   const [diffError, setDiffError] = useState<string | null>(null);
   const [validatedFor, setValidatedFor] = useState<RetainedDiffValidation | null>(null);
   const [commitDialogOpen, setCommitDialogOpen] = useState(false);
+  const commitOpenerRef = useRef<HTMLElement | null>(null);
   const [commitDiff, setCommitDiff] = useState<WorkspaceGitDiffSnapshot | null>(null);
   const [commitDiffLoading, setCommitDiffLoading] = useState(false);
   const [commitDiffError, setCommitDiffError] = useState<string | null>(null);
@@ -509,6 +510,10 @@ export function WorkspaceChangesPanel({
       return;
     }
     const request = ++commitDiffRequestRef.current;
+    // The Commit button disables itself while the diff loads, which blurs it before the dialog can note it.
+    commitOpenerRef.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+      ? document.activeElement
+      : null;
     setCommitDiff(null);
     setCommitDiffError(null);
     setCommitDiffLoading(true);
@@ -1041,6 +1046,7 @@ export function WorkspaceChangesPanel({
           diffError={commitDiffError ?? parsedCommitDiff.error}
           busy={busyAction === "git.commit" || busyAction === "git.push"}
           reviewSummary={nestedRepository ? null : summary ?? null}
+          returnFocusRef={commitOpenerRef}
           onClose={() => {
             commitDiffRequestRef.current += 1;
             setCommitDialogOpen(false);

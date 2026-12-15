@@ -271,7 +271,8 @@
   width: auto;
   min-width: 22px;
   max-width: 32px;
-  flex: 1 1 22px;
+  /* Keeps its full size; the destinations beside it give way first. */
+  flex: 0 1 32px;
   margin-left: auto;
 }
 .sidebar .sidebar-footer .sidebar-update-button .update-status-icon.is-downloading {

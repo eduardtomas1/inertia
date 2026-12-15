@@ -924,8 +924,8 @@ interface TimelineSizeChangeAnchor {
 }
 
 /**
- * Mirrors the virtualizer's stable-scroll policy while allowing an explicit
- * disclosure anchor to own one row's compensation. First measurements above
+ * The transcript's stable-scroll policy. It replaces the virtualizer's default
+ * so an explicit disclosure anchor can own one row's compensation. First measurements above
  * the fold correct estimate error. Later growth only shifts the viewport when
  * the entire row is above it; a streaming row spanning the fold and backward
  * user scrolling must remain stationary.

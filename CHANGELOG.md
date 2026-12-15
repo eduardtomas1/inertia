@@ -2,6 +2,82 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.95 — 2026-12-15
+
+A fix for the project badges in the project filter, a sweep of layout,
+truncation and focus problems across the app, and dependency updates.
+
+### Sidebar
+
+- In the sidebar's project filter, each project's initials badge is a small
+  rounded square with its initials centred again, matching the badges beside
+  your chats. Since 0.0.91 a style meant for each entry's name and path also
+  applied to the badge, so it stretched into a wide grey bar with the initials
+  pushed to one side.
+- While an update downloads or waits to install, its progress strip sits on
+  its own row above the sidebar's bottom buttons again, instead of squeezing
+  them and pushing several past the sidebar's edge. In a narrow sidebar the
+  buttons shrink, and wrap onto a second row only when they no longer fit.
+- A chat whose project has a long name keeps its status and time visible; the
+  project name now shortens with an ellipsis.
+
+### Composer
+
+- The project chip in the composer shows the project's colour, as the sidebar
+  and the header do.
+- In the agent menu, long agent names and `/calling` handles end with an
+  ellipsis instead of pushing the handle out of the menu. A long description
+  gives way before the name does.
+- The chip for an agent you are calling keeps its icon centred, and a long
+  agent name ends with an ellipsis instead of running under the stop button.
+- The keyboard focus ring on an attachment's open and remove buttons is no
+  longer cut off.
+
+### Chat answers
+
+- A code block's header shortens a long file path with an ellipsis instead of
+  cutting it off mid-character, and its Wrap and Copy buttons keep their size
+  instead of squeezing into a column of letters.
+- The keyboard focus ring is fully visible on collapsible sections, the
+  changed-files summary, a citation's quote, links in a table's first column
+  and the timeline minimap.
+- The "could not copy" message under a code block no longer adds extra space.
+- The ring around subagent avatars matches the background behind them, in the
+  open subagent list and when you hover a row.
+
+### Tools and panels
+
+- In Changes, the review buttons beside a file's name and a hunk's actions stay
+  in one row instead of stacking.
+- After you close the commit dialog you opened from Changes, keyboard focus
+  returns to its Commit button instead of the top of the window.
+- Maximising a tools panel also hides a docked watcher, and in a split chat the
+  maximised panel fills the whole pane.
+- Usage sources in the Limits panel shows an arrow that says it opens and
+  closes.
+- Daily work draws Antigravity and Pi in their own colours instead of grey,
+  and Grok Build in the same neutral tone the Limits panel uses for it.
+
+### Settings
+
+- On a short window or at a large interface scale, the settings list scrolls
+  instead of cutting off its last sections.
+
+### Accessibility
+
+- With a high-contrast theme (forced colours), the focused item in a menu and
+  the highlighted option in the command palette, project filter, composer
+  menus and model chooser show an outline, and focused text fields in dialogs,
+  settings and searches show one too. Forced colours replace the backgrounds
+  and borders that mark them otherwise.
+
+### Dependencies
+
+- Updated Electron (45.7.0), the Claude Agent SDK (0.3.346), Agent Client
+  Protocol SDK (2.15.0), Cursor SDK (1.5.7), Anthropic SDK (1.20.0), Lucide
+  icons, TanStack Virtual, ws, xa11y, Inter, Playwright, oxlint, Babel parser
+  and user-event.
+
 ## 0.0.94 — 2026-12-11
 
 Antigravity's account quota in the Limits panel.

@@ -23,6 +23,7 @@
 .sidebar-update-strip-slot { display: grid; grid-template-rows: 0fr; flex: 1 0 100%; order: -2; transition: grid-template-rows var(--dur) var(--ease); }
 .sidebar-update-strip-slot.is-open { grid-template-rows: 1fr; }
 .sidebar-update-strip-slot > div { min-height: 0; overflow: hidden; }
+.sidebar-footer .sidebar-update-strip { margin-bottom: 6px; }
 .sidebar-update-strip {
   position: relative; display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 2px 0 8px; overflow: hidden;
   border-radius: var(--radius-xs); color: var(--text-muted); background: var(--fill);

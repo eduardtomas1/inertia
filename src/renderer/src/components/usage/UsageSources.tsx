@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { ServerEvent } from "@shared/contracts";
 import { usageSourceOrigin, usageSourceProfileId, type UsageLimitsSnapshot } from "@shared/provider-usage-limits";
 
@@ -41,7 +42,7 @@ export function UsageSources({ snapshot, request, onChange, online }: {
   };
   return (
     <details className="limits-sources">
-      <summary>Usage sources <span>{plural(sources.length, "hub")}</span></summary>
+      <summary><ChevronDown size={14} aria-hidden="true" className="limits-sources-chevron" />Usage sources <span>{plural(sources.length, "hub")}</span></summary>
       <p>CLIProxyAPI hubs add usage without changing agent routing. Keys stay in secure storage.</p>
       {sources.map((source) => (
         <div className="limits-source-row" key={source.id}>

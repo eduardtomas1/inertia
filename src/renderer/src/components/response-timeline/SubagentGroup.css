@@ -3,6 +3,8 @@
   --subagent-text-2xs: calc(var(--text-xs) - 1px);
   --subagent-text-3xs: calc(var(--text-xs) - 2px);
   --subagent-avatar-size: 24px;
+  /* The cut-out ring around avatars and status dots matches whatever surface sits behind them. */
+  --subagent-ring: var(--bg);
   min-width: 0;
   max-width: var(--final-answer-max-width);
   margin: 4px 0 4px var(--subagent-group-column);
@@ -59,7 +61,7 @@
   border-radius: 50%;
   color: var(--text-muted);
   background: var(--surface-muted);
-  box-shadow: 0 0 0 2px var(--bg);
+  box-shadow: 0 0 0 2px var(--subagent-ring);
   box-sizing: border-box;
 }
 
@@ -173,6 +175,8 @@ button.subagent-group-agent:is(:hover, :focus-visible) .subagent-group-agent-che
   padding: 4px;
   border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   border-radius: var(--radius-sm);
+  --subagent-panel-surface: color-mix(in srgb, var(--surface-raised) 30%, var(--bg));
+  --subagent-ring: var(--subagent-panel-surface);
   background: color-mix(in srgb, var(--surface-raised) 30%, transparent);
 }
 
@@ -210,6 +214,7 @@ button.subagent-group-agent {
 }
 
 button.subagent-group-agent:hover {
+  --subagent-ring: color-mix(in srgb, var(--text) 4%, var(--subagent-panel-surface, var(--bg)));
   background: var(--fill);
 }
 
@@ -229,7 +234,7 @@ button.subagent-group-agent:focus-visible {
   height: 8px;
   border-radius: 50%;
   background: var(--subagent-tone, var(--text-faint));
-  box-shadow: 0 0 0 2px var(--bg);
+  box-shadow: 0 0 0 2px var(--subagent-ring);
 }
 
 .subagent-group-waiting {

@@ -62,9 +62,11 @@ test("keeps the Changes panel readable when the side tool area is narrow", async
   await expect(commit).toBeVisible();
   await commit.click();
   const dialog = page.getByRole("dialog", { name: "Commit changes" });
-  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: "Commit message" })).toBeFocused();
+  // The complete diff can still be loading here, so Commit must be able to take focus while it is unavailable.
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  await expect(commit).toBeFocused();
   await expectNoViewportOverflow();
   await resizeWindow(1040, 800);
   expect(rendererErrors).toEqual([]);

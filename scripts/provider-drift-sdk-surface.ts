@@ -184,6 +184,7 @@ export const claudeProductOptions = {
   cwd: ".",
   env: {},
   pathToClaudeCodeExecutable: "claude",
+  settingsDelivery: "argv",
   includePartialMessages: true,
   permissionMode: "bypassPermissions",
   allowDangerouslySkipPermissions: true,

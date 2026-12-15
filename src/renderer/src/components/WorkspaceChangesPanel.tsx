@@ -762,7 +762,7 @@ export function WorkspaceChangesPanel({
             label={label}
             commit={{
               id: "commit",
-              label: commitDiffLoading ? "Preparing…" : commitAction?.label ?? "Commit",
+              label: commitAction?.label ?? "Commit",
               icon: <GitCommitHorizontal size={14} aria-hidden="true" />,
               disabled: commitDiffLoading
                 || !authorityRef

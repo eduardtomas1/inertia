@@ -1,5 +1,7 @@
 // @inertia-e2e-resource isolated
 import { expect, test, type Page } from "@playwright/test";
+import Database from "better-sqlite3";
+import { join } from "node:path";
 
 import { DEFAULT_PROVIDER_CANCEL_GRACE_MS } from "../../src/server/provider/run-cleanup-settlement";
 import { STOP_REPEAT_LATCH_MS } from "../../src/renderer/src/utils/composerPrimaryAction";
@@ -63,6 +65,16 @@ async function cancelRequestedAt(app: AppFixture, pid: number): Promise<number> 
   return at;
 }
 
+function stopEscalationCauses(app: AppFixture): unknown[] {
+  const database = new Database(join(app.testDirectory, "data", "inertia.sqlite"), { readonly: true });
+  try {
+    return database.prepare(`SELECT json_extract(payload_json, '$.cause') FROM orchestration_v2_events
+      WHERE type = 'run-control.interrupt-escalated' ORDER BY sequence`).pluck().all();
+  } finally {
+    database.close();
+  }
+}
+
 async function expectStoppedAndReady(page: Page): Promise<void> {
   const composer = page.getByRole("region", { name: "Message composer" });
   await expect(page.locator('[data-turn-status="cancelled"]')).toBeVisible({ timeout: 30_000 });
@@ -84,6 +96,7 @@ test("waits the protocol grace before forcing a provider that ignores Stop", {
     test.info().annotations.push({ type: "provider-exit-after-cancel-ms", description: String(exitMs) });
     expect(exitMs).toBeGreaterThanOrEqual(DEFAULT_PROVIDER_CANCEL_GRACE_MS);
     await expectStoppedAndReady(page);
+    expect(stopEscalationCauses(app)).toEqual(["grace-expired"]);
     expect(app.rendererErrors).toEqual([]);
   } catch (error) {
     bodyFailure = { error };
@@ -107,8 +120,9 @@ test("forces the stop at once when Stop is pressed again while stopping", {
     const cancelledAt = await cancelRequestedAt(app, pid);
     const exitMs = (await exitedAt) - cancelledAt;
     test.info().annotations.push({ type: "provider-exit-after-cancel-ms", description: String(exitMs) });
-    expect(exitMs).toBeLessThan(DEFAULT_PROVIDER_CANCEL_GRACE_MS);
     await expectStoppedAndReady(page);
+    // A slow runner can need over a second to end the process, so its exit time cannot tell the two apart.
+    expect(stopEscalationCauses(app)).toEqual(["user"]);
     expect(app.rendererErrors).toEqual([]);
   } catch (error) {
     bodyFailure = { error };

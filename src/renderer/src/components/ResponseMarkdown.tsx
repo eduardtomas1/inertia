@@ -661,7 +661,7 @@ function CodeBlock({
   const fileLabel = (
     <>
       <HeaderIcon size={14} />
-      {meta.file ?? meta.label}
+      <span className="response-code-file-name">{meta.file ?? meta.label}</span>
     </>
   );
   return (
@@ -707,9 +707,11 @@ function CodeBlock({
                 {meta.file ? fileLabel : (
                   <>
                     <HeaderIcon size={14} />
-                    {sourceLanguage.label === "Text"
-                      ? meta.label
-                      : sourceLanguage.label}
+                    <span className="response-code-file-name">
+                      {sourceLanguage.label === "Text"
+                        ? meta.label
+                        : sourceLanguage.label}
+                    </span>
                   </>
                 )}
               </span>

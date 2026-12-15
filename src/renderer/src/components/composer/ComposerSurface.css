@@ -170,6 +170,10 @@
   flex: 0 0 auto;
   color: currentcolor;
 }
+/* A coloured project keeps its tint in the project chip, as it does in the sidebar and the header. */
+.composer-shell .composer-chip:not(:disabled) > :is(.project-name-tinted, svg.project-icon-symbol.has-project-tint) {
+  color: var(--project-tint);
+}
 .composer-shell .composer-chip:not([data-attention="true"]) .composer-setting-icon {
   color: var(--text-muted);
 }

@@ -305,7 +305,7 @@ describe("visual contrast system", () => {
       return new RegExp(`(?:^|\\n)${escaped}\\s*\\{(?<body>[^}]*)\\}`, "u").exec(css)?.groups?.body ?? "";
     };
     expect(css).toMatch(
-      /^:is\([^{]*\.agent-input-text,[^{]*\):focus,[^{]*\{\s*outline: none;\s*border-color: var\(--accent\);/mu,
+      /^:is\([^{]*\.agent-input-text,[^{]*\):focus,[^{]*\{(?:\s*\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/)?\s*outline: 2px solid transparent;\s*outline-offset: -2px;\s*border-color: var\(--accent\);/mu,
     );
     expect(focusRule(".file-editor-dialog textarea:focus-visible"))
       .toMatch(/box-shadow:\s*inset 0 0 0 2px var\(--focus-ring\)/u);
@@ -320,7 +320,7 @@ describe("visual contrast system", () => {
 
   it("moves the new branch input border to the accent on focus", () => {
     expect(css).toMatch(
-      /^:is\([^{]*\.new-branch-form input,[^{]*\):focus,[^{]*\{\s*outline: none;\s*border-color: var\(--accent\);/mu,
+      /^:is\([^{]*\.new-branch-form input,[^{]*\):focus,[^{]*\{(?:\s*\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/)?\s*outline: 2px solid transparent;\s*outline-offset: -2px;\s*border-color: var\(--accent\);/mu,
     );
     expect(css).toMatch(/\.new-branch-form input \{[^}]*border: 1px solid var\(--line\);/u);
   });

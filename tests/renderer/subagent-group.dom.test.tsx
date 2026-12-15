@@ -156,7 +156,10 @@ describe("subagent group row", () => {
     expect(avatar.get("width")).toBe("var(--subagent-avatar-size)");
     expect(declarationsFor(rules, ".subagent-group").get("--subagent-avatar-size")).toBe("24px");
     expect(avatar.get("background")).toBe("var(--surface-muted)");
-    expect(avatar.get("box-shadow")).toBe("0 0 0 2px var(--bg)");
+    // The cut-out ring follows the surface behind the avatar: the transcript, the open panel or a hovered row.
+    expect(avatar.get("box-shadow")).toBe("0 0 0 2px var(--subagent-ring)");
+    expect(declarationsFor(rules, ".subagent-group").get("--subagent-ring")).toBe("var(--bg)");
+    expect(declarationsFor(rules, ".subagent-group-panel").get("--subagent-ring")).toBe("var(--subagent-panel-surface)");
     expect(avatar.get("border-radius")).toBe("50%");
   });
 

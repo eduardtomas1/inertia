@@ -260,7 +260,7 @@ test(`keeps visible motion live while unfocused for ${turns} turns${mature ? " i
       : null;
     // Playwright's own CDP session forces document visibility even after native
     // hide. renderer-background-content.spec.ts proves the actual hidden/idle
-    // boundary with native Electron and public CDP noDefaults instead.
+    // boundary with native Electron and its own CDP session instead.
     await electronApp.evaluate(({ BrowserWindow }, id) => {
       for (const window of BrowserWindow.getAllWindows()) {
         if (window.id !== id) window.destroy();

@@ -52,7 +52,11 @@
 
 .settings-navigation nav {
   display: grid;
+  /* On a short window or at a large interface scale the list scrolls instead of running off the bottom. */
+  min-height: 0;
   gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   scrollbar-width: none;
 }
 

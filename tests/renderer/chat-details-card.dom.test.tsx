@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { useLayoutEffect, type ComponentProps } from "react";
 import type { ArchivedDelegatedChild, GitStatusSnapshot } from "../../src/shared/contracts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WorkspaceHeader } from "../../src/renderer/src/components/WorkspaceHeader";
 import type { OpenDelegatedAgent } from "../../src/renderer/src/components/orchestration/delegated-agents-contract";
@@ -79,6 +79,15 @@ function mockLayout(columnWidth: number, columnHeight = 800, frameWidth = 1600, 
 async function toggleButton(): Promise<HTMLElement> {
   return screen.findByRole("button", { name: "Toggle chat details" });
 }
+
+// These load on demand; a first load inside a test can outlast its one-second wait on a slow runner.
+beforeAll(async () => {
+  await Promise.all([
+    import("../../src/renderer/src/components/workspace-header/WorkspaceHeaderActions"),
+    import("../../src/renderer/src/components/workspace-header/details/ChatDetails"),
+    import("../../src/renderer/src/components/workspace-header/details/ChatDetailsCard"),
+  ]);
+});
 
 beforeEach(() => {
   window.localStorage.clear();

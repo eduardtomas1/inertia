@@ -1,5 +1,5 @@
 import { CloudUpload, GitCommitHorizontal, Pencil, RotateCcw } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type {
   DiffReviewState,
   DiffReviewSummary,
@@ -39,12 +39,6 @@ export type CommitDialogProps = {
    * fingerprint is the fingerprint of the diff this dialog commits.
    */
   reviewSummary?: CommitDraftSummary | null;
-  /**
-   * Where focus returns on close when the opener cannot be read from the
-   * document: a trigger that disables itself while the dialog loads is
-   * already blurred by the time the dialog mounts.
-   */
-  returnFocusRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
   onCommit: (message: string, push: boolean, paths: string[]) => Promise<void>;
 };
@@ -228,7 +222,7 @@ export function RootCommitDialog({
   );
 }
 
-export function CommitDialog({ open, repositoryPath, status, diff, diffParsing, diffError, reviewStates, busy, reviewSummary = null, returnFocusRef, onClose, onCommit }: CommitDialogProps): React.JSX.Element | null {
+export function CommitDialog({ open, repositoryPath, status, diff, diffParsing, diffError, reviewStates, busy, reviewSummary = null, onClose, onCommit }: CommitDialogProps): React.JSX.Element | null {
   const [message, setMessage] = useState("");
   const [replacedMessage, setReplacedMessage] = useState<string | null>(null);
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
@@ -245,14 +239,12 @@ export function CommitDialog({ open, repositoryPath, status, diff, diffParsing, 
   useEffect(() => {
     if (!open) return;
     const restoreFocus = captureModalFocus(false);
-    const opener = returnFocusRef?.current;
     const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 0);
     return () => {
       window.clearTimeout(focusTimer);
-      if (opener?.isConnected && !opener.matches(":disabled")) opener.focus();
-      else restoreFocus();
+      restoreFocus();
     };
-  }, [open, returnFocusRef]);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {

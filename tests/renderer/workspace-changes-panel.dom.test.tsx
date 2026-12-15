@@ -1400,7 +1400,7 @@ describe("WorkspaceChangesPanel repository scope", () => {
 
     const rootActions = screen.getByLabelText("Actions for Inertia");
     expect(within(rootActions).getByRole("button", { name: "Commit" }))
-      .toBeEnabled();
+      .not.toHaveAttribute("aria-disabled");
 
     view.rerender(panel(actionable, {
       repositoryPath: "modules/alpha",

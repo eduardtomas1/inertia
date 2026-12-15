@@ -5377,7 +5377,7 @@ button.header-breadcrumb-project:hover {
   font-weight: 500;
 }
 
-.workspace-repository-scope-actions > button:hover:not(:disabled),
+.workspace-repository-scope-actions > button:hover:not(:disabled, [aria-disabled="true"]),
 .workspace-repository-scope-actions > button:focus-visible {
   color: var(--text);
   background: var(--fill);

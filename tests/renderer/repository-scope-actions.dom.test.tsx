@@ -41,12 +41,12 @@ afterEach(() => {
   resize = null;
 });
 
-function actionsRow(onFetch = vi.fn(), onPush = vi.fn(), onMergeDialog = vi.fn(), onCommit = vi.fn()) {
+function actionsRow(onFetch = vi.fn(), onPush = vi.fn(), onMergeDialog = vi.fn(), onCommit = vi.fn(), commitDisabled = false) {
   return (
     <div className="scope-row">
       <RepositoryScopeActions
         label="inertia"
-        commit={{ id: "commit", label: "Commit", icon: null, disabled: false, onSelect: onCommit }}
+        commit={{ id: "commit", label: "Commit", icon: null, disabled: commitDisabled, onSelect: onCommit }}
         actions={[
           { id: "fetch", label: "Fetch", icon: null, disabled: false, onSelect: onFetch },
           { id: "pull", label: "Pull", icon: null, disabled: true, onSelect: vi.fn() },
@@ -143,6 +143,23 @@ describe("Changes repository actions", () => {
     act(() => resize?.());
     expect(within(group).getByRole("button", { name: "Fetch" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "More actions for inertia" })).toBeNull();
+  });
+
+  it("keeps focus on Commit while it is unavailable, without running it", () => {
+    const onCommit = vi.fn();
+    const row = (disabled: boolean) => actionsRow(vi.fn(), vi.fn(), vi.fn(), onCommit, disabled);
+    const view = render(row(false));
+    const commit = screen.getByRole("button", { name: "Commit" });
+    commit.focus();
+    view.rerender(row(true));
+    expect(commit).toHaveAttribute("aria-disabled", "true");
+    // Chromium drops focus from a natively disabled button, and nothing could hand it back.
+    expect(commit).not.toBeDisabled();
+    fireEvent.click(commit);
+    expect(onCommit).not.toHaveBeenCalled();
+    view.rerender(row(false));
+    fireEvent.click(commit);
+    expect(onCommit).toHaveBeenCalledOnce();
   });
 
   it("reaches an unavailable collapsed action by arrow keys", () => {

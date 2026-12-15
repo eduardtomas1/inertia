@@ -142,10 +142,13 @@ export function RepositoryScopeActions({
       aria-label={`Actions for ${label}`}
     >
       {!commitFolded && (
+        // Stays focusable while its diff loads, so closing the commit dialog can hand focus back.
         <HintButton
-          disabled={commit.disabled}
+          aria-disabled={commit.disabled || undefined}
           hint={commit.title}
-          onClick={commit.onSelect}
+          onClick={() => {
+            if (!commit.disabled) commit.onSelect();
+          }}
         >
           {commit.icon}<span>{commit.label}</span>
         </HintButton>

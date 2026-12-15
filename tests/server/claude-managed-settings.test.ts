@@ -121,8 +121,19 @@ describe("Claude isolated managed settings", { concurrent: false }, () => {
     }))).resolves.toMatchObject({ status: "completed" });
 
     expectIsolatedManagedSettings(captured);
-    await expect(managedSettingsSentToCli(captured!))
-      .resolves.toStrictEqual(EXPECTED_MANAGED_SETTINGS);
+    const warnings: Error[] = [];
+    const onWarning = (warning: Error): void => { warnings.push(warning); };
+    process.on("warning", onWarning);
+    try {
+      await expect(managedSettingsSentToCli(captured!))
+        .resolves.toStrictEqual(EXPECTED_MANAGED_SETTINGS);
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      process.off("warning", onWarning);
+    }
+    // Claude Code before 2.1.327 can't read launch settings over stdin.
+    expect(captured?.settingsDelivery).toBe("argv");
+    expect(warnings.filter(({ name }) => name === "DeprecationWarning")).toEqual([]);
   });
 
   it("passes the hook and skill-shell restrictions unchanged to metadata discovery", async () => {

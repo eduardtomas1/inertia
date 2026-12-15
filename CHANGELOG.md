@@ -2,10 +2,10 @@
 
 The useful changes in each Inertia release, in plain language.
 
-## 0.0.95 — 2026-12-14
+## 0.0.95 — 2026-12-15
 
-A fix for the project badges in the project filter, and a sweep of layout,
-truncation and focus problems across the app.
+A fix for the project badges in the project filter, a sweep of layout,
+truncation and focus problems across the app, and dependency updates.
 
 ### Sidebar
 
@@ -70,6 +70,13 @@ truncation and focus problems across the app.
   menus and model chooser show an outline, and focused text fields in dialogs,
   settings and searches show one too. Forced colours replace the backgrounds
   and borders that mark them otherwise.
+
+### Dependencies
+
+- Updated Electron (45.7.0), the Claude Agent SDK (0.3.346), Agent Client
+  Protocol SDK (2.15.0), Cursor SDK (1.5.7), Anthropic SDK (1.20.0), Lucide
+  icons, TanStack Virtual, ws, xa11y, Inter, Playwright, oxlint, Babel parser
+  and user-event.
 
 ## 0.0.94 — 2026-12-11
 

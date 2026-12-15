@@ -497,6 +497,9 @@ function startClaudeRun(
             ...claudeIdentityOptions(identity, options.input.systemInstruction, options.input.sessionInstruction),
             managedSettings: CLAUDE_ISOLATED_SKILL_SETTINGS,
             settings: launchSettings,
+            // These settings hold no credentials, and Claude Code before 2.1.327
+            // can't read them over stdin, so they stay on the command line.
+            settingsDelivery: "argv",
             permissionMode: claudeSdkPermissionMode(options.input),
             allowDangerouslySkipPermissions: options.input.access === "full",
             canUseTool: permissions.canUseTool,

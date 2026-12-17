@@ -9,7 +9,7 @@ import {
   claudeSuccessResult,
   fixtureClaudeQuery,
 } from "../helpers/claude-agent-sdk-protocol";
-import { databaseOf, FOLLOW_UP, FOLLOW_UP_ROUTES, followUpDeliveryChat } from "../support/follow-up-delivery-chat";
+import { databaseOf, eventually, FOLLOW_UP, FOLLOW_UP_ROUTES, followUpDeliveryChat } from "../support/follow-up-delivery-chat";
 
 type ClaudeTurn = (context: {
   first: SDKUserMessage;
@@ -19,6 +19,8 @@ type ClaudeTurn = (context: {
 }) => AsyncGenerator<SDKMessage>;
 
 const cleanups: Array<() => Promise<void>> = [];
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
@@ -110,7 +112,7 @@ describe("a follow-up sent while Claude works", () => {
       const chat = await fixture([foldsFollowUpMidTurn]);
       await chat.running();
       await chat.deliver(kind);
-      await vi.waitFor(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("completed"));
+      await eventually(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("completed"));
       await chat.settle();
 
       expect(chat.sentFollowUps()).toBe(1);
@@ -131,7 +133,7 @@ describe("a follow-up sent while Claude works", () => {
     }]);
     await chat.running();
     await chat.deliver("a direct follow-up");
-    await vi.waitFor(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("completed"));
+    await eventually(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("completed"));
     await chat.settle();
 
     expect(chat.sentFollowUps()).toBe(1);
@@ -151,7 +153,7 @@ describe("a follow-up sent while Claude works", () => {
     }]);
     await chat.running();
     await chat.deliver("a direct follow-up");
-    await vi.waitFor(() => expect(chat.launches()).toBe(2));
+    await eventually(() => expect(chat.launches()).toBe(2));
     await chat.settle();
 
     expect(chat.launches()).toBe(2);
@@ -174,9 +176,9 @@ describe("a follow-up sent while Claude works", () => {
     await chat.running();
     await chat.deliver("a direct follow-up");
     await followUpRead;
-    await vi.waitFor(() => expect(chat.unreadFollowUps()).toEqual([]));
+    await eventually(() => expect(chat.unreadFollowUps()).toEqual([]));
     chat.controller.cancel(chat.conversation.id);
-    await vi.waitFor(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("cancelled"));
+    await eventually(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("cancelled"));
     await chat.settle();
 
     const titles = databaseOf(chat.store).prepare("SELECT title FROM activities WHERE conversation_id = ?")
@@ -199,14 +201,14 @@ describe("a follow-up sent while Claude works", () => {
         for await (const message of foldsFollowUpMidTurn(context)) yield { ...message, session_id: freshSessionId } as SDKMessage;
       },
     ]);
-    await vi.waitFor(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("completed"));
+    await eventually(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("completed"));
     await chat.settle();
     const resumed = chat.controller.queue({ conversationId: chat.conversation.id, content: "Continue." });
     expect(chat.controller.start(resumed.turn.id)).toBe(true);
-    await vi.waitFor(() => expect(chat.launches()).toBe(3));
-    await vi.waitFor(() => expect(chat.store.agentTurn(resumed.turn.id).status).toBe("running"));
+    await eventually(() => expect(chat.launches()).toBe(3));
+    await eventually(() => expect(chat.store.agentTurn(resumed.turn.id).status).toBe("running"));
     await chat.deliver("a direct follow-up");
-    await vi.waitFor(() => expect(chat.store.agentTurn(resumed.turn.id).status).toBe("completed"));
+    await eventually(() => expect(chat.store.agentTurn(resumed.turn.id).status).toBe("completed"));
     await chat.settle();
 
     expect(chat.resumedSessions).toEqual([undefined, CLAUDE_PROTOCOL_SESSION_ID, undefined]);

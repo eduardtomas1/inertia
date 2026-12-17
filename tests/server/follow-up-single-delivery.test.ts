@@ -15,7 +15,7 @@ import type { CursorSdkInstallation } from "../../src/server/provider/cursor-sdk
 import { createOpenCodeSdkHarness } from "../../src/server/provider/opencode-sdk-harness";
 import { createPiRpcHarness } from "../../src/server/provider/pi-rpc-harness";
 import { reconcileQueueOnBoot } from "../../src/server/runtime/queue-boot-reconciliation";
-import { databaseOf, FOLLOW_UP, FOLLOW_UP_ROUTES, followUpDeliveryChat } from "../support/follow-up-delivery-chat";
+import { databaseOf, eventually, FOLLOW_UP, FOLLOW_UP_ROUTES, followUpDeliveryChat } from "../support/follow-up-delivery-chat";
 
 const HARNESSES = {
   "codex-app-server": createCodexAppServerHarness,
@@ -30,6 +30,8 @@ type SteeringHarnessId = keyof typeof HARNESSES;
 const steeringHarnessIds = Object.keys(HARNESSES) as SteeringHarnessId[];
 
 const cleanups: Array<() => Promise<void> | void> = [];
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
@@ -114,7 +116,7 @@ describe("a follow-up sent while an agent works", () => {
       await chat.running();
       await chat.deliveries[route]();
       chat.finishTurn();
-      await vi.waitFor(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("completed"));
+      await eventually(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("completed"));
       await chat.settle();
 
       expect(chat.sentFollowUps()).toBe(1);

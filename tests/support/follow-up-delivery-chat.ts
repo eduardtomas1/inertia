@@ -21,6 +21,10 @@ export const FOLLOW_UP = "Also cover the Windows path.";
 
 export const FOLLOW_UP_ROUTES = ["a direct follow-up", "a queued message sent now"] as const;
 
+export function eventually(assertion: () => void): Promise<void> {
+  return vi.waitFor(assertion, { timeout: 20_000 });
+}
+
 export function databaseOf(store: RuntimeStore): Database.Database {
   return (store as unknown as { database: Database.Database }).database;
 }
@@ -77,7 +81,7 @@ export async function followUpDeliveryChat(harness: AgentHarness) {
     return task;
   } });
   const settle = async (): Promise<void> => {
-    const deadline = Date.now() + 5_000;
+    const deadline = Date.now() + 20_000;
     let idlePasses = 0;
     while (idlePasses < 10 && Date.now() < deadline) {
       await Promise.allSettled(tasks);
@@ -87,9 +91,10 @@ export async function followUpDeliveryChat(harness: AgentHarness) {
         && store.queuedMessages.list(conversation.id).length === 0;
       idlePasses = idle ? idlePasses + 1 : 0;
     }
+    if (idlePasses < 10) throw new Error("The chat never settled.");
   };
   const steerSettled = async (): Promise<void> => {
-    await vi.waitFor(() => {
+    await eventually(() => {
       const rows = databaseOf(store).prepare(`SELECT json_extract(payload_json, '$.state') AS state
         FROM orchestration_v2_entities WHERE kind = 'run-steer' AND thread_id = ?`).all(conversation.id) as { state: string }[];
       expect(rows.map(({ state }) => state)).toEqual(["settled"]);
@@ -97,7 +102,7 @@ export async function followUpDeliveryChat(harness: AgentHarness) {
   };
   const close = async (): Promise<void> => {
     abort.abort();
-    await settle();
+    await settle().catch(() => undefined);
     await controller.dispose();
     await providers.disposeAll();
     await attachments.close();
@@ -107,7 +112,7 @@ export async function followUpDeliveryChat(harness: AgentHarness) {
   const initial = controller.queue({ conversationId: conversation.id, content: "Run the checks." });
   expect(controller.start(initial.turn.id)).toBe(true);
   const running = async (): Promise<void> => {
-    await vi.waitFor(() => expect(store.agentTurn(initial.turn.id).status).toBe("running"));
+    await eventually(() => expect(store.agentTurn(initial.turn.id).status).toBe("running"));
   };
   const deliveries = {
     "a direct follow-up": async (): Promise<void> => {

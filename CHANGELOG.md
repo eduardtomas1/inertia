@@ -2,6 +2,28 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.96 — 2026-12-17
+
+A fix for messages sent to Claude twice when you send them while it is still
+working.
+
+### Conversations
+
+- A message you send to Claude while it is working, or a queued message you
+  send straight away, now reaches it once. Claude read it during the turn, but
+  Inertia missed the confirmation, so when the turn ended it queued the same
+  message again and sent it a second time. This affected Claude chats since
+  0.0.86.
+- A message Claude really did not read before its turn ended is still sent
+  again, once, so nothing you write is lost.
+- Stopping Claude after it has read your message no longer says that the
+  delivery was not confirmed.
+
+### Dependencies
+
+- The updater uses semver 7.8.6, which fixes a moderate security advisory
+  about slow version-range parsing.
+
 ## 0.0.95 — 2026-12-15
 
 A fix for the project badges in the project filter, a sweep of layout,

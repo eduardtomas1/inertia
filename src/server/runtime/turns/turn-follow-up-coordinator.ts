@@ -127,17 +127,15 @@ export function recordActiveTurnSteerRead(
   active: ActiveTurn,
   steerId: string,
   readAt?: string,
-  fallbackAttemptId?: string | null,
 ): boolean {
   if (!steerId) return false;
-  if (fallbackAttemptId && active.attemptId && fallbackAttemptId !== active.attemptId) return false;
   const runControl = store.orchestration.runControl;
   const mappedEffectId = steerEffectByTurn.get(active)?.get(steerId);
   const effectId = mappedEffectId ?? (runControl.steer(steerId) ? steerId : undefined);
   if (!effectId) return false;
   const target = runControl.target(active.turn.runId);
   const runId = target?.runId ?? active.turn.runId;
-  const attemptId = active.attemptId ?? target?.attemptId ?? fallbackAttemptId ?? null;
+  const attemptId = active.attemptId ?? target?.attemptId ?? null;
   if (!attemptId) return false;
   const effectiveReadAt = readAt ?? new Date().toISOString();
   try {

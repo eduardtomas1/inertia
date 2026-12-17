@@ -11,6 +11,7 @@ import {
   type QueueItemAttribution,
   type QueueItemProjection,
 } from "../../shared/orchestration-queue";
+import { reportsFollowUpReads } from "../../shared/follow-up-steer";
 import type { QueueContentMismatch } from "../orchestration-v2/event-store";
 import { UNKNOWN_FOLLOW_UP_DELIVERY } from "./turns/turn-follow-up-coordinator";
 
@@ -762,12 +763,13 @@ function reconcileConversationQueueOnBoot(
 
   // 5. Requeue accepted unread steers from interrupted runs at their N2 position, held.
   const interruptedTurns = db.prepare(`
-    SELECT id, run_id FROM agent_turns
+    SELECT id, run_id, harness_id FROM agent_turns
     WHERE conversation_id = ? AND status = 'interrupted'
     ORDER BY requested_at DESC, id DESC
     LIMIT 10
-  `).all(conversationId) as Array<{ id: string; run_id: string }>;
+  `).all(conversationId) as Array<{ id: string; run_id: string; harness_id: string }>;
   for (const turn of interruptedTurns) {
+    if (!reportsFollowUpReads(turn.harness_id)) continue;
     if (store.orchestration.events.projection("rolled-back-turn", turn.id) !== null) continue;
     const unreadSteers = runControl.listUnreadAcceptedSteers(turn.run_id);
     for (const steer of unreadSteers) {

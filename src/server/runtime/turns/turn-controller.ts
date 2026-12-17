@@ -856,7 +856,7 @@ export class TurnController {
           }
         },
         onEvent: (event) => { this.handleProviderEvent(event, startedAttemptId); },
-        onSteerRead: (steerId, readAt) => { recordActiveTurnSteerRead(this.store, active, steerId, readAt, startedAttemptId); },
+        onSteerRead: (steerId, readAt) => { recordActiveTurnSteerRead(this.store, active, steerId, readAt); },
         freshSessionFallback: (prior) => applyFreshSessionFallback(this.store, this.hooks, active, this.now(), prior,
           (attemptId) => (event) => { this.handleProviderEvent(event, attemptId); }),
       });

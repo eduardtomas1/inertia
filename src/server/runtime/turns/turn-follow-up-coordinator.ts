@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { snapshotPromptContext } from "../../../shared/snapshots";
 import { expandAssistantCitationsForProvider } from "../../../shared/assistant-citations";
 import { previewAnnotationPromptContext } from "../../../shared/preview-annotation";
-import { supportsActiveParentFollowUp } from "../../../shared/follow-up-steer";
+import { reportsFollowUpReads, supportsActiveParentFollowUp } from "../../../shared/follow-up-steer";
 import { MAX_DOCUMENT_CONTEXT_TOTAL_BYTES } from "../attachments/document-attachment-context";
 import type { ChatAttachment } from "../../../shared/contracts";
 import type { RuntimeStore } from "../../database";
@@ -127,17 +127,15 @@ export function recordActiveTurnSteerRead(
   active: ActiveTurn,
   steerId: string,
   readAt?: string,
-  fallbackAttemptId?: string | null,
 ): boolean {
   if (!steerId) return false;
-  if (fallbackAttemptId && active.attemptId && fallbackAttemptId !== active.attemptId) return false;
   const runControl = store.orchestration.runControl;
   const mappedEffectId = steerEffectByTurn.get(active)?.get(steerId);
   const effectId = mappedEffectId ?? (runControl.steer(steerId) ? steerId : undefined);
   if (!effectId) return false;
   const target = runControl.target(active.turn.runId);
   const runId = target?.runId ?? active.turn.runId;
-  const attemptId = active.attemptId ?? target?.attemptId ?? fallbackAttemptId ?? null;
+  const attemptId = active.attemptId ?? target?.attemptId ?? null;
   if (!attemptId) return false;
   const effectiveReadAt = readAt ?? new Date().toISOString();
   try {
@@ -228,7 +226,7 @@ export function recordUnreadFollowUps(store: RuntimeStore, active: ActiveTurn, r
   flushAllPendingSteerReads(store, active);
   const fromResult = (result.unreadFollowUps ?? [])
     .flatMap((steerId) => active.followUpMessagesBySteerId?.get(steerId) ?? []);
-  const durableUnread = active.turn.providerId === "claude"
+  const durableUnread = reportsFollowUpReads(active.turn.harnessId)
     ? store.orchestration.runControl.listUnreadAcceptedSteers(active.turn.runId)
         .flatMap((steer) => steer.messageId ? [steer.messageId] : [])
     : [];

@@ -645,6 +645,7 @@ export class ProviderRunCoordinator {
             ? { harnessConfiguration: launchOptions.harnessConfiguration }
             : {}),
           callbacks: providerCallbacksFromHarness(compatibilityEmitter, observeCapability),
+          ...(callbacks.onSteerRead ? { onSteerRead: callbacks.onSteerRead } : {}),
           ...(callbacks.hostTools ? { hostTools: callbacks.hostTools } : {}),
           ...(callbacks.historyInjection && historyInjectionAdmitted() ? { historyInjection: callbacks.historyInjection } : {}),
         }, routedFreshSessionFallback(callbacks.freshSessionFallback, (onEvent) => {

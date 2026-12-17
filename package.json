@@ -1,6 +1,6 @@
 {
   "name": "inertia",
-  "version": "0.0.95",
+  "version": "0.0.96",
   "description": "A calm local workspace for coding with agents.",
   "desktopName": "dev.inertia.app.desktop",
   "inertiaReleaseChannel": "stable",
@@ -356,6 +356,9 @@
     "cross-spawn": "7.1.2",
     "app-builder-lib": {
       "global-agent": "4.1.3"
+    },
+    "electron-updater": {
+      "semver": "7.8.6"
     }
   }
 }

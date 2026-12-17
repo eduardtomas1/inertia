@@ -714,21 +714,9 @@ function startClaudeRun(
         }
         const commandLifecycle = !childOwned ? claudeCommandLifecycleMessage(message) : null;
         if (commandLifecycle?.state === "started" && pendingFollowUpIds.has(commandLifecycle.command_uuid)) {
-          const firstStart = !startedFollowUpIds.has(commandLifecycle.command_uuid);
-          startedFollowUpIds.add(commandLifecycle.command_uuid);
+          markFollowUpRead(commandLifecycle.command_uuid);
           // Claude now answers this follow-up, and that answer's result ends the turn.
           heldResult = null;
-          if (firstStart) {
-            const steerId = followUpSteerIds.get(commandLifecycle.command_uuid);
-            const onSteerRead = options.onSteerRead ?? options.callbacks?.onSteerRead ?? harnessOnSteerRead;
-            if (steerId && onSteerRead) {
-              try {
-                onSteerRead(steerId, new Date().toISOString());
-              } catch {
-                // A steer-read observer must not interrupt provider execution.
-              }
-            }
-          }
         }
         if (commandLifecycle && (commandLifecycle.state === "refused"
           || commandLifecycle.state === "cancelled" || commandLifecycle.state === "discarded")) {
@@ -800,7 +788,7 @@ function startClaudeRun(
               );
             }
             for (const userMessageId of userMessageIds) {
-              pendingFollowUpIds.delete(userMessageId);
+              if (pendingFollowUpIds.delete(userMessageId)) markFollowUpRead(userMessageId);
             }
             if (pendingFollowUpIds.size > 0) {
               heldResult = { message, sawOutputText: messageProjector.sawOutputText, turnEnded: lifecycle.turnEnded };
@@ -813,7 +801,7 @@ function startClaudeRun(
             }
           } else if ((message.subtype !== "success" || message.is_error) && pendingFollowUpIds.size > 0) {
             for (const userMessageId of claudeResultUserMessageIds(record, pendingFollowUpIds)) {
-              pendingFollowUpIds.delete(userMessageId);
+              if (pendingFollowUpIds.delete(userMessageId)) markFollowUpRead(userMessageId);
             }
             if (pendingFollowUpIds.size > 0 && (message.queued_turn_count ?? 0) > 0) {
               const technicalDetail = claudeResultDetail(message, launchCredentials, options.input.cwd);
@@ -1106,6 +1094,19 @@ function startClaudeRun(
       ...unconfirmedCleanup,
     };
   });
+
+  function markFollowUpRead(followUpId: string): void {
+    if (startedFollowUpIds.has(followUpId)) return;
+    startedFollowUpIds.add(followUpId);
+    const steerId = followUpSteerIds.get(followUpId);
+    const onSteerRead = options.onSteerRead ?? options.callbacks?.onSteerRead ?? harnessOnSteerRead;
+    if (!steerId || !onSteerRead) return;
+    try {
+      onSteerRead(steerId, new Date().toISOString());
+    } catch {
+      return;
+    }
+  }
 
   function finishResult(
     status: ProviderRunResult["status"],

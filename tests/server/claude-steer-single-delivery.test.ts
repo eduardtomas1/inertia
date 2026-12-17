@@ -1,31 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import type Database from "better-sqlite3";
-import type WebSocket from "ws";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ConversationAttachmentStore } from "../../src/node/conversation-attachment-store";
-import type { ClientCommand, ProviderInfo } from "../../src/shared/contracts";
-import { nativeModelSelection } from "../../src/shared/model-routing";
-import { RuntimeStore } from "../../src/server/database";
 import { createClaudeAgentSdkHarness } from "../../src/server/provider/claude-agent-sdk-harness";
-import { AgentHarnessRegistry, ProviderManager } from "../../src/server/providers";
-import type { TurnInteractionCommandDependencies } from "../../src/server/runtime/commands/turn-interaction-commands";
-import { createQueuedMessageRuntime } from "../../src/server/runtime/queued-message-runtime";
-import { TurnController } from "../../src/server/runtime/turns/turn-controller";
 import {
   CLAUDE_PROTOCOL_SESSION_ID,
   claudeSessionState,
   claudeSuccessResult,
   fixtureClaudeQuery,
 } from "../helpers/claude-agent-sdk-protocol";
-import { turnControllerTestProviderInfo } from "../support/turn-controller-runtime";
-
-const FIRST_PROMPT = "Run the checks.";
-const FOLLOW_UP = "Also cover the Windows path.";
+import { databaseOf, FOLLOW_UP, FOLLOW_UP_ROUTES, followUpDeliveryChat } from "../support/follow-up-delivery-chat";
 
 type ClaudeTurn = (context: {
   first: SDKUserMessage;
@@ -39,10 +23,6 @@ const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
 });
-
-function databaseOf(store: RuntimeStore): Database.Database {
-  return (store as unknown as { database: Database.Database }).database;
-}
 
 function lifecycle(command: SDKUserMessage, state: string): SDKMessage {
   return {
@@ -71,16 +51,6 @@ async function* plainTurn({ first }: Parameters<ClaudeTurn>[0]): AsyncGenerator<
 }
 
 async function fixture(turns: readonly ClaudeTurn[]) {
-  const directory = mkdtempSync(join(tmpdir(), "inertia-steer-delivery-"));
-  const workspace = join(directory, "workspace");
-  mkdirSync(workspace);
-  const store = new RuntimeStore(join(directory, "runtime.sqlite"), workspace, { recoverInterruptedRuns: false });
-  const project = store.createProject("Steer delivery", workspace);
-  const conversation = store.createConversation(project.id, "Claude chat", {
-    modelSelection: nativeModelSelection({ providerId: "claude", modelId: "opus", reasoningEffort: "high" }),
-    accessMode: "supervised",
-    interactionMode: "build",
-  });
   let confirmDelivery!: () => void;
   const delivered = new Promise<void>((resolve) => { confirmDelivery = resolve; });
   const prompts: string[] = [];
@@ -109,97 +79,14 @@ async function fixture(turns: readonly ClaudeTurn[]) {
       })());
     },
   });
-  const providers = ProviderManager.createForTests(
-    { commands: { claude: process.execPath } },
-    new AgentHarnessRegistry([harness]),
-  );
-  const base = turnControllerTestProviderInfo();
-  const claudeInfo: ProviderInfo = { ...base, id: "claude", label: "Claude", command: process.execPath,
-    executable: process.execPath,
-    models: base.models.map((model) => ({ ...model, id: "opus", label: "Opus" })) };
-  let queue: ReturnType<typeof createQueuedMessageRuntime> | undefined;
-  const controller = new TurnController(store, providers, new Map(), new Map(), new Map(), {
-    broadcast: () => undefined,
-    broadcastSnapshot: () => undefined,
-    providerInfo: () => [claudeInfo],
-    onTurnSettled: (turn) => { queue?.onTurnSettled(turn); },
-  });
-  const attachments = await ConversationAttachmentStore.open(directory);
-  const abort = new AbortController();
-  const tasks = new Set<Promise<unknown>>();
-  const dependencies = {
-    store, turns: controller, conversationAttachments: attachments,
-    backendProfileController: { validateSelection: (selection: unknown) => selection,
-      isExternalSelection: () => false, readiness: async () => null },
-    isolatedRuns: { has: () => false }, workspaceRuns: {}, pendingApprovals: new Map(), pendingInputs: new Map(),
-    dataDirectory: directory, enableProviders: true,
-    attachmentResolver: { resolvePayloads: async () => [], releaseAll: async () => undefined, relinquishAll: async () => undefined },
-    generatedAttachments: { release: async () => undefined },
-    workflows: { resolveTurnSkills: async () => ({ inputs: [], routeKey: null }), assertTurnSkillsCurrent: () => undefined },
-    providerTerminalResumes: { isActive: () => false, acquireWhenAvailable: async () => true, release: () => undefined },
-    providerInfo: () => [claudeInfo], broadcast: () => undefined, broadcastSnapshot: () => undefined, send: () => undefined,
-  } as unknown as TurnInteractionCommandDependencies;
-  queue = createQueuedMessageRuntime(dependencies, { signal: abort.signal, compacting: () => false, track: (operation) => {
-    const task = operation();
-    tasks.add(task);
-    void task.finally(() => tasks.delete(task)).catch(() => undefined);
-    return task;
-  } });
-  const settle = async (): Promise<void> => {
-    const deadline = Date.now() + 5_000;
-    let idlePasses = 0;
-    while (idlePasses < 10 && Date.now() < deadline) {
-      await Promise.allSettled(tasks);
-      await controller.drainSettlementTasks();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      const idle = tasks.size === 0 && !providers.isRunning(conversation.id)
-        && store.queuedMessages.list(conversation.id).length === 0;
-      idlePasses = idle ? idlePasses + 1 : 0;
-    }
-  };
-  const steerSettled = async (): Promise<void> => {
-    await vi.waitFor(() => {
-      const rows = databaseOf(store).prepare(`SELECT json_extract(payload_json, '$.state') AS state
-        FROM orchestration_v2_entities WHERE kind = 'run-steer' AND thread_id = ?`).all(conversation.id) as { state: string }[];
-      expect(rows.map(({ state }) => state)).toEqual(["settled"]);
-    });
+  const chat = await followUpDeliveryChat(harness);
+  cleanups.push(chat.close);
+  const deliver = async (route: keyof typeof chat.deliveries): Promise<void> => {
+    await chat.deliveries[route]();
     confirmDelivery();
   };
-  cleanups.push(async () => {
-    abort.abort();
-    await settle();
-    await controller.dispose();
-    await providers.disposeAll();
-    await attachments.close();
-    store.close();
-    rmSync(directory, { recursive: true, force: true });
-  });
-  const initial = controller.queue({ conversationId: conversation.id, content: FIRST_PROMPT });
-  expect(controller.start(initial.turn.id)).toBe(true);
-  const running = async (): Promise<void> => {
-    await vi.waitFor(() => expect(store.agentTurn(initial.turn.id).status).toBe("running"));
-  };
-  const deliveries = {
-    "a direct follow-up": async (): Promise<void> => {
-      await queue!.turnInteractionHandler(null as unknown as WebSocket, { type: "message.send", requestId: randomUUID(),
-        payload: { conversationId: conversation.id, content: FOLLOW_UP, attachments: [] } });
-      await steerSettled();
-    },
-    "a queued message sent now": async (): Promise<void> => {
-      const id = randomUUID();
-      const send = async (type: "message.queue.enqueue" | "message.queue.send"): Promise<void> => {
-        await queue!.handler(null as unknown as WebSocket, { type, requestId: randomUUID(),
-          payload: { conversationId: conversation.id, id,
-            ...(type === "message.queue.enqueue" ? { content: FOLLOW_UP, attachments: [] } : {}) } } as ClientCommand);
-      };
-      await send("message.queue.enqueue");
-      await send("message.queue.send");
-      await steerSettled();
-    },
-  };
-  return { store, controller, conversation, initial, prompts, resumedSessions, running, deliveries, settle, launches: () => launches,
-    sentFollowUps: () => prompts.filter((prompt) => prompt.includes(FOLLOW_UP)).length,
-    steers: () => store.orchestration.runControl.listUnreadAcceptedSteers(initial.turn.runId) };
+  return { ...chat, deliver, resumedSessions, launches: () => launches,
+    sentFollowUps: () => prompts.filter((prompt) => prompt.includes(FOLLOW_UP)).length };
 }
 
 const foldsFollowUpMidTurn: ClaudeTurn = async function* ({ first, nextPrompt, delivered }) {
@@ -217,18 +104,18 @@ const foldsFollowUpMidTurn: ClaudeTurn = async function* ({ first, nextPrompt, d
 };
 
 describe("a follow-up sent while Claude works", () => {
-  it.each(["a direct follow-up", "a queued message sent now"] as const)(
+  it.each(FOLLOW_UP_ROUTES)(
     "delivers %s once when Claude reads it during the turn",
     async (kind) => {
       const chat = await fixture([foldsFollowUpMidTurn]);
       await chat.running();
-      await chat.deliveries[kind]();
+      await chat.deliver(kind);
       await vi.waitFor(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("completed"));
       await chat.settle();
 
       expect(chat.sentFollowUps()).toBe(1);
       expect(chat.launches()).toBe(1);
-      expect(chat.steers()).toEqual([]);
+      expect(chat.unreadFollowUps()).toEqual([]);
       expect(chat.store.queuedMessages.list(chat.conversation.id)).toEqual([]);
       expect(chat.store.orchestration.queue.listActive(chat.conversation.id)).toEqual([]);
     },
@@ -243,13 +130,13 @@ describe("a follow-up sent while Claude works", () => {
       yield claudeSessionState("idle");
     }]);
     await chat.running();
-    await chat.deliveries["a direct follow-up"]();
+    await chat.deliver("a direct follow-up");
     await vi.waitFor(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("completed"));
     await chat.settle();
 
     expect(chat.sentFollowUps()).toBe(1);
     expect(chat.launches()).toBe(1);
-    expect(chat.steers()).toEqual([]);
+    expect(chat.unreadFollowUps()).toEqual([]);
   });
 
   it("sends it as the next turn, once, when Claude discards it unread", async () => {
@@ -263,7 +150,7 @@ describe("a follow-up sent while Claude works", () => {
       yield claudeSessionState("idle");
     }]);
     await chat.running();
-    await chat.deliveries["a direct follow-up"]();
+    await chat.deliver("a direct follow-up");
     await vi.waitFor(() => expect(chat.launches()).toBe(2));
     await chat.settle();
 
@@ -285,9 +172,9 @@ describe("a follow-up sent while Claude works", () => {
       await aborted;
     }]);
     await chat.running();
-    await chat.deliveries["a direct follow-up"]();
+    await chat.deliver("a direct follow-up");
     await followUpRead;
-    await vi.waitFor(() => expect(chat.steers()).toEqual([]));
+    await vi.waitFor(() => expect(chat.unreadFollowUps()).toEqual([]));
     chat.controller.cancel(chat.conversation.id);
     await vi.waitFor(() => expect(chat.store.agentTurn(chat.initial.turn.id).status).toBe("cancelled"));
     await chat.settle();
@@ -318,7 +205,7 @@ describe("a follow-up sent while Claude works", () => {
     expect(chat.controller.start(resumed.turn.id)).toBe(true);
     await vi.waitFor(() => expect(chat.launches()).toBe(3));
     await vi.waitFor(() => expect(chat.store.agentTurn(resumed.turn.id).status).toBe("running"));
-    await chat.deliveries["a direct follow-up"]();
+    await chat.deliver("a direct follow-up");
     await vi.waitFor(() => expect(chat.store.agentTurn(resumed.turn.id).status).toBe("completed"));
     await chat.settle();
 

@@ -809,6 +809,9 @@ follows T3 `rewindUnacceptedRuns` and recovery (`PRRS:220-280`, `:563-603`):
 - **Unread follow-ups.** An accepted steer with no `run-control.steer-read`
   mark, on a run that boot ends, is requeued at its N2 place in the same lane
   section (T3 `O:16572-16590`; test `ProviderRuntimeRecoveryService.test.ts:422`).
+  This applies only to agents that report reads (`reportsFollowUpReads`, Claude
+  today). For the others, a missing mark says nothing, so an accepted steer
+  counts as delivered at boot, as it does at settlement.
 - **Unattended prompts** that never reached the provider (agent-sent, and
   scheduled once it exists) are resent after boot, as T3 does when restart
   continuation is on (`command:restart-resend:<run>`, `PRRS:477-498`):

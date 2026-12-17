@@ -4,7 +4,7 @@ The useful changes in each Inertia release, in plain language.
 
 ## 0.0.96 — 2026-12-17
 
-A fix for messages sent to Claude twice when you send them while it is still
+A fix for messages sent to an agent twice when you send them while it is still
 working.
 
 ### Conversations
@@ -16,6 +16,9 @@ working.
   0.0.86.
 - A message Claude really did not read before its turn ended is still sent
   again, once, so nothing you write is lost.
+- With Codex, OpenCode, Pi and Cursor, a message the agent had already taken
+  during its turn no longer comes back to the queue when Inertia restarts after
+  closing unexpectedly in the middle of that turn.
 - Stopping Claude after it has read your message no longer says that the
   delivery was not confirmed.
 

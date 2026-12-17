@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { snapshotPromptContext } from "../../../shared/snapshots";
 import { expandAssistantCitationsForProvider } from "../../../shared/assistant-citations";
 import { previewAnnotationPromptContext } from "../../../shared/preview-annotation";
-import { supportsActiveParentFollowUp } from "../../../shared/follow-up-steer";
+import { reportsFollowUpReads, supportsActiveParentFollowUp } from "../../../shared/follow-up-steer";
 import { MAX_DOCUMENT_CONTEXT_TOTAL_BYTES } from "../attachments/document-attachment-context";
 import type { ChatAttachment } from "../../../shared/contracts";
 import type { RuntimeStore } from "../../database";
@@ -226,7 +226,7 @@ export function recordUnreadFollowUps(store: RuntimeStore, active: ActiveTurn, r
   flushAllPendingSteerReads(store, active);
   const fromResult = (result.unreadFollowUps ?? [])
     .flatMap((steerId) => active.followUpMessagesBySteerId?.get(steerId) ?? []);
-  const durableUnread = active.turn.providerId === "claude"
+  const durableUnread = reportsFollowUpReads(active.turn.harnessId)
     ? store.orchestration.runControl.listUnreadAcceptedSteers(active.turn.runId)
         .flatMap((steer) => steer.messageId ? [steer.messageId] : [])
     : [];

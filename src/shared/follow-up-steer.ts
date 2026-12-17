@@ -91,6 +91,10 @@ export function supportsActiveParentFollowUp(harnessId: string | null): boolean 
   return harnessSteeringCapabilities(harnessId)?.followUpSteer === "native";
 }
 
+export function reportsFollowUpReads(harnessId: string | null): boolean {
+  return harnessId === "claude-agent-sdk";
+}
+
 export function supportsSteerAttachments(harnessId: string | null): boolean {
   const support = harnessSteeringCapabilities(harnessId)?.steerAcceptsAttachments;
   return support === "native" || support === "negotiated";

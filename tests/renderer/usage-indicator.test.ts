@@ -17,12 +17,14 @@ import {
   usageQuotaSourceForSelection,
 } from "../../src/renderer/src/utils/usageDisplay";
 import {
-  CONTEXT_NEAR_LIMIT_REMAINING_PERCENT,
-  contextRingState,
   contextTriggerSummary,
   displayPercent,
   UsageIndicator,
 } from "../../src/renderer/src/components/UsageIndicator";
+import {
+  CONTEXT_NEAR_LIMIT_REMAINING_PERCENT,
+  contextRingState,
+} from "../../src/renderer/src/components/usage/ContextRing";
 
 const freshState: ProviderMetadataFieldState = {
   freshness: "fresh",

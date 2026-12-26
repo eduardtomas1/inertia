@@ -25,6 +25,7 @@ import { INTERFACE_LOCALE } from "../lib/locale";
 import { promptCacheStatus } from "../utils/compactOnReturn";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
 import { formatUpdatedAge } from "../utils/quotaAge";
+import { CONTEXT_NEAR_LIMIT_REMAINING_PERCENT, ContextRing, contextRingState } from "./usage/ContextRing";
 import { LimitRows } from "./usage/LimitBar";
 import { lazySurface } from "./lazySurface";
 import { failedQuietly } from "./surfaceFailure";
@@ -56,9 +57,6 @@ const processedScopes = new Set<NonNullable<ThreadUsageSnapshot["totalProcessedS
   "session",
   "run",
 ]);
-
-export const CONTEXT_NEAR_LIMIT_REMAINING_PERCENT = 20;
-export type ContextRingState = "current" | "stale" | "near-limit" | "unavailable";
 
 export function displayPercent(value: number): number | null {
   return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : null;
@@ -160,12 +158,6 @@ function contextDetail(usage: ThreadUsageSnapshot | null): string | null {
   return validMax ? `${compactTokenCount(maxTokens)} window · occupancy unavailable` : null;
 }
 
-export function contextRingState(context: ContextUsageDisplayValue): ContextRingState {
-  if (context.quality === "unavailable" || context.remainingPercent === null) return "unavailable";
-  if (context.remainingPercent <= CONTEXT_NEAR_LIMIT_REMAINING_PERCENT) return "near-limit";
-  return context.quality === "stale" ? "stale" : "current";
-}
-
 export function contextTriggerSummary(
   context: ContextUsageDisplayValue,
   quotaRefreshing: boolean,
@@ -178,39 +170,6 @@ export function contextTriggerSummary(
     context.remainingPercent <= CONTEXT_NEAR_LIMIT_REMAINING_PERCENT ? "near limit" : null,
   ].filter((value): value is string => value !== null);
   return `Context window ${context.remainingPercent}% remaining${qualifiers.length > 0 ? `, ${qualifiers.join(" and ")}` : ""}.${quotaRefreshing ? " Provider quota refreshing." : ""}`;
-}
-
-export function ContextRing({
-  context,
-  quotaRefreshing,
-}: {
-  context: ContextUsageDisplayValue;
-  quotaRefreshing: boolean;
-}): React.JSX.Element {
-  const state = contextRingState(context);
-  const value = context.remainingPercent;
-  return (
-    <span
-      className={`usage-context-ring is-${state}${context.quality === "stale" ? " has-stale-value" : ""}`}
-      data-context-ring-state={state}
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 24 24" focusable="false">
-        <circle className="usage-context-ring-track" cx="12" cy="12" r="9.5" pathLength="100" />
-        {value !== null && (
-          <circle
-            className="usage-context-ring-value"
-            cx="12"
-            cy="12"
-            r="9.5"
-            pathLength="100"
-            strokeDasharray={`${value} ${100 - value}`}
-          />
-        )}
-      </svg>
-      {quotaRefreshing && <span className="usage-quota-refresh-indicator" />}
-    </span>
-  );
 }
 
 export function UsageIndicator({

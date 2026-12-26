@@ -1,16 +1,14 @@
 import { useRef, useState } from "react";
-import { CloudCog, CodeXml, Ellipsis, Gauge, GitBranch, Plus, Shield, type LucideIcon } from "lucide-react";
+import { ArrowUp, CloudCog, CodeXml, Ellipsis, Gauge, GitBranch, Plus, Shield, Square, type LucideIcon } from "lucide-react";
 import { ACCESS_MODE_LABELS, INTERACTION_MODE_LABELS } from "@shared/access-labels";
 import type { AgentApprovalRequest } from "@shared/contracts";
 
 import { useComposerLabelRoom } from "../../composer/useComposerLabelRoom";
-import { InertiaMorphIcon } from "../../motion/InertiaMorphIcon";
-import { arrowUpMorphIcon, squareMorphIcon } from "../../motion/lucideMorphData";
 import { ApprovalStatus } from "../../status-surface/ApprovalStatus";
 import { StatusSurface, StatusSurfaceProvider } from "../../status-surface/StatusSurface";
 import { WorkingStatus } from "../../status-surface/WorkingStatus";
 import { IconButton } from "../../ui";
-import { ContextRing } from "../../UsageIndicator";
+import { ContextRing } from "../../usage/ContextRing";
 import { VignetteStage } from "../vignette/VignetteKit";
 import { useVignetteScene, type VignetteTimeline } from "../vignette/timeline";
 import type { VignetteProps } from "./vignetteProps";
@@ -75,7 +73,7 @@ export function ComposerVignette({ playing }: VignetteProps): React.JSX.Element 
   const toolbarRef = useRef<HTMLDivElement>(null);
   useComposerLabelRoom(toolbarRef, BRANCH);
   const running = scene !== "rest";
-  const sendState = running ? "stop" : "send";
+  const SendIcon = running ? Square : ArrowUp;
   return (
     <VignetteStage name="composer" scene={scene}>
       <div className="composer-shell">
@@ -105,15 +103,10 @@ export function ComposerVignette({ playing }: VignetteProps): React.JSX.Element 
                 <button
                   type="button"
                   className={`icon-button send-button${running ? " stop-button" : ""}`}
-                  data-motion-state={sendState}
+                  data-motion-state={running ? "stop" : "send"}
                   aria-disabled={!running || undefined}
                 >
-                  <InertiaMorphIcon
-                    className="composer-send-motion-icon"
-                    icon={running ? squareMorphIcon : arrowUpMorphIcon}
-                    iconState={sendState}
-                    size={16}
-                  />
+                  <SendIcon className="composer-send-motion-icon" size={16} />
                 </button>
               </div>
             </div>

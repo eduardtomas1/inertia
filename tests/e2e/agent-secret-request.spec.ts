@@ -179,7 +179,7 @@ async function expectPendingCard(target: Page): Promise<Locator> {
   await expect(card).toHaveAttribute("data-status-form", "panel");
   await expect(statusPanel(card).getByText("Asking for a secret", { exact: true })).toBeVisible();
   await expect(card.getByRole("heading", { name: SECRET_TITLE, level: 3 })).toBeVisible();
-  await expect(card.locator(".status-secret > .status-panel-text")).toHaveText(SECRET_DESCRIPTION);
+  await expect(statusPanel(card).locator(".status-panel-body > .status-panel-text")).toHaveText(SECRET_DESCRIPTION);
   const input = card.getByRole("textbox", { name: SECRET_TITLE }).or(card.locator('input[name="agent-secret"]'));
   await expect(input).toHaveAttribute("type", "password");
   await expect(input).toHaveAttribute("placeholder", "Paste the secret");

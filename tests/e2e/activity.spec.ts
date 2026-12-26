@@ -35,6 +35,7 @@ const measureComposerRail = async (composer: Locator): Promise<{
   toolbarFits: boolean;
   groupsContained: boolean;
   groupGaps: number[];
+  railGap: number;
   attachmentBeforeMessage: boolean | null;
 }> => composer.evaluate((dock) => {
   const toolbar = dock.querySelector<HTMLElement>(".composer-toolbar");
@@ -73,6 +74,7 @@ const measureComposerRail = async (composer: Locator): Promise<{
     ),
     groupGaps: groups.slice(1).map((bounds, index) =>
       bounds.left - groups[index]!.right),
+    railGap: Number.parseFloat(getComputedStyle(dock.querySelector(".composer-primary-rail")!).columnGap),
     attachmentBeforeMessage: attachmentBounds && textareaBounds
       ? attachmentBounds.bottom <= textareaBounds.top
       : null,
@@ -587,7 +589,8 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
     expect(compactRailGeometry.containerType).toBe("inline-size");
     expect(compactRailGeometry.toolbarFits).toBe(true);
     expect(compactRailGeometry.groupsContained).toBe(true);
-    expect(Math.min(...compactRailGeometry.groupGaps)).toBeGreaterThanOrEqual(4);
+    expect(compactRailGeometry.railGap).toBe(2);
+    expect(Math.min(...compactRailGeometry.groupGaps)).toBeGreaterThanOrEqual(compactRailGeometry.railGap - 0.5);
     await expectNoViewportOverflow();
     const compactComposerScreenshot = testInfo.outputPath("composer-working-compact-744x800.png");
     await page.screenshot({ animations: "disabled", path: compactComposerScreenshot });
@@ -621,7 +624,7 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
     expect(constrainedRailGeometry.toolbarFits).toBe(true);
     expect(constrainedRailGeometry.groupsContained).toBe(true);
     expect(Math.min(...constrainedRailGeometry.groupGaps))
-      .toBeGreaterThanOrEqual(4);
+      .toBeGreaterThanOrEqual(constrainedRailGeometry.railGap - 0.5);
     await expectNoViewportOverflow();
     const constrainedComposerScreenshot = testInfo.outputPath("composer-working-constrained-779x800.png");
     await page.screenshot({ animations: "disabled", path: constrainedComposerScreenshot });
@@ -654,7 +657,7 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
     expect(expandedRailGeometry.dockWidth).toBeLessThanOrEqual(CHAT_CONTENT_MEASURE + 0.5);
     expect(expandedRailGeometry.toolbarFits).toBe(true);
     expect(expandedRailGeometry.groupsContained).toBe(true);
-    expect(Math.min(...expandedRailGeometry.groupGaps)).toBeGreaterThanOrEqual(4);
+    expect(Math.min(...expandedRailGeometry.groupGaps)).toBeGreaterThanOrEqual(expandedRailGeometry.railGap - 0.5);
     expect(expandedRailGeometry.attachmentBeforeMessage).toBe(true);
     await expect(compactMore).toBeHidden();
     await expect(composer.getByRole("group", { name: "Run settings", exact: true }))

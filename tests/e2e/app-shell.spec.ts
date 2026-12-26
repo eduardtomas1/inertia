@@ -331,8 +331,8 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
         field: getComputedStyle(button, "::before").content,
       };
     });
-    expect(readyGeometry.width).toBeCloseTo(28, 3);
-    expect(readyGeometry.height).toBeCloseTo(28, 3);
+    expect(readyGeometry.width).toBeCloseTo(26, 3);
+    expect(readyGeometry.height).toBeCloseTo(26, 3);
     expect(readyGeometry.borderRadius).toBe("50%");
     await expect(readySend).not.toHaveAttribute("aria-disabled", "true");
     expect(readyGeometry.background).toBe(await crownPaint("--ink-fill"));

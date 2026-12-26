@@ -1,5 +1,6 @@
 // @inertia-e2e-resource primary-display
 import { expect, test, type Locator } from "@playwright/test";
+import Database from "better-sqlite3";
 import { join } from "node:path";
 
 import { RuntimeStore } from "../../src/server/database";
@@ -77,6 +78,24 @@ test("drags chats into, within and out of a sidebar group", async () => {
   const groupedTitles = async (): Promise<string[]> => list
     .locator(".work-group-member .activity-thread-title")
     .allTextContents();
+  const storedTitles = (): string[] => {
+    const database = new Database(join(app.testDirectory, "data", "inertia.sqlite"), { readonly: true, fileMustExist: true });
+    try {
+      return database
+        .prepare("SELECT title FROM conversations WHERE group_id = ? ORDER BY group_order")
+        .pluck()
+        .all(group.id) as string[];
+    } finally {
+      database.close();
+    }
+  };
+  const committed = async (titles: string[]): Promise<void> => {
+    await expect(lift).toHaveCount(0);
+    await expect(gap).toHaveCount(0);
+    await expect.poll(storedTitles).toEqual(titles);
+    await expect(list).not.toHaveAttribute("data-group-write", "pending");
+    expect(await groupedTitles()).toEqual(titles);
+  };
 
   await expect(heading(2)).toBeVisible();
   await expect(heading(2)).toHaveAttribute("aria-expanded", "true");
@@ -114,17 +133,14 @@ test("drags chats into, within and out of a sidebar group", async () => {
   expect(Math.abs(lifted.y + lifted.height / 2 - (secondTop + 8))).toBeLessThan(lifted.height);
   await page.mouse.up();
 
-  await expect(lift).toHaveCount(0);
-  await expect(gap).toHaveCount(0);
-  await expect.poll(groupedTitles).toEqual([firstTitle, looseTitle, secondTitle]);
+  await committed([firstTitle, looseTitle, secondTitle]);
 
   await pickUp(row(firstTitle));
   const lastBottom = await box(row(secondTitle));
   await page.mouse.move(from.x, lastBottom.y + lastBottom.height - 6, { steps: 10 });
   await expect.poll(async () => await middle(gap) > await middle(row(secondTitle))).toBe(true);
   await page.mouse.up();
-  await expect(lift).toHaveCount(0);
-  await expect.poll(groupedTitles).toEqual([looseTitle, secondTitle, firstTitle]);
+  await committed([looseTitle, secondTitle, firstTitle]);
 
   await pickUp(row(secondTitle));
   await page.mouse.move(from.x, (await middle(row(firstTitle))) - 4, { steps: 8 });
@@ -133,7 +149,7 @@ test("drags chats into, within and out of a sidebar group", async () => {
   await expect(lift).toHaveCount(0);
   await expect(gap).toHaveCount(0);
   await page.mouse.up();
-  expect(await groupedTitles()).toEqual([looseTitle, secondTitle, firstTitle]);
+  await committed([looseTitle, secondTitle, firstTitle]);
 
   await pickUp(row(looseTitle));
   const outside = await box(row(seededTitle));
@@ -141,8 +157,7 @@ test("drags chats into, within and out of a sidebar group", async () => {
   await expect(heading(2)).toBeVisible();
   await expect(lift.locator(".work-drag-lift-row")).not.toHaveClass(/is-member/u);
   await page.mouse.up();
-  await expect(lift).toHaveCount(0);
-  await expect.poll(groupedTitles).toEqual([secondTitle, firstTitle]);
+  await committed([secondTitle, firstTitle]);
   expect((await box(row(firstTitle))).x - (await box(row(looseTitle))).x).toBeCloseTo(memberIndent, 0);
 
   await heading(2).click();

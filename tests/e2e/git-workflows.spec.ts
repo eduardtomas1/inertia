@@ -140,9 +140,12 @@ async function capture(name: string): Promise<void> {
   await app.page.screenshot({ path, animations: "disabled" });
   await test.info().attach(name, { path, contentType: "image/png" });
 }
+function gitMenuTrigger(): Locator {
+  return app.page.getByRole("group", { name: "Git actions" }).getByRole("button", { name: "More Git actions" });
+}
 async function openGit(): Promise<Locator> {
   const menu = app.page.getByRole("menu", { name: "Git actions" });
-  if (!await menu.isVisible()) await app.page.getByRole("button", { name: "More Git actions" }).click();
+  if (!await menu.isVisible()) await gitMenuTrigger().click();
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: /^Fetch/u })).not.toHaveAttribute("aria-disabled", "true");
   return menu;
@@ -191,7 +194,7 @@ test("fetch preserves local work and recovers after a remote failure", async () 
   await writeFile(refLock, "fixture holds the tracking ref until the busy state is observed\n");
   await git(workspaceDirectory, "config", "core.filesRefLockTimeout", "10000");
   await (await openGit()).getByRole("menuitem", { name: /^Fetch/u }).click();
-  await page.getByRole("button", { name: "More Git actions" }).click();
+  await gitMenuTrigger().click();
   await expect(menu.getByRole("menuitem", { name: /^Fetch/u })).toHaveAttribute("aria-disabled", "true");
   await capture("git-fetch-busy-dark.png");
   await unlink(refLock);
@@ -251,7 +254,7 @@ test(pullScenario, async () => {
   await capture("git-overview-light.png");
   await app.expectNoViewportOverflow();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "More Git actions" })).toBeFocused();
+  await expect(gitMenuTrigger()).toBeFocused();
   expect(app.rendererErrors).toEqual([]);
 });
 

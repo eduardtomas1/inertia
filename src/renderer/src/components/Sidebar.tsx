@@ -57,11 +57,15 @@ import {
   withDelegatedAttention,
   withSubagentWait,
 } from "../utils/sidebarListing";
+import { applyGroupPreview, gatherGroupedThreads } from "../utils/sidebarGroups";
+import { useSidebarGroupDrag } from "../hooks/useSidebarGroupDrag";
 import { navigateMenuItems } from "../utils/menuKeyboard";
 import { startChatDrag } from "../utils/chatDrag";
 import { WatcherWorkRow } from "./sidebar/WatcherWorkRow";
 import { nestWatcherThreads } from "../utils/watcherSidebar";
 import { loadThreadActions } from "./sidebar/threadActionLoader";
+import { useSidebarGroupToggles } from "./sidebar/sidebarGroupToggles";
+import { isWorkGroupMenu, useWorkGroupHeadings } from "./sidebar/useWorkGroupHeadings";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
 import "./sidebar/thread-actions.css";
 import { IconButton, LoadingMark } from "./ui";
@@ -157,6 +161,7 @@ function SidebarView({
   onRestoreConversation,
   onUnarchiveConversation,
   onDeleteConversation,
+  groupActions,
   onAcknowledgeRun,
   onDismissRun,
   onOpenProject,
@@ -179,8 +184,9 @@ function SidebarView({
     setMenuPopover,
   } = useDismissibleMenu<string>();
   const projectMenu = menu?.[0] === ":" ? menu.slice(1) : null;
-  const conversationMenu = projectMenu ? null : menu;
+  const conversationMenu = projectMenu || isWorkGroupMenu(menu) ? null : menu;
   const ConversationActionsMenu = useLoadedSurface(loadThreadActions, conversationMenu !== null);
+  const groupToggles = useSidebarGroupToggles();
   const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | undefined>();
   const [initialSubmenu, setInitialSubmenu] = useState<"snooze" | undefined>();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -257,7 +263,7 @@ function SidebarView({
         ? target.closest("[data-work-focus-id], [data-work-focus-owner]")
         : null;
       if (focusOwner && (sidebarRef.current?.contains(focusOwner)
-        || (focusOwner instanceof HTMLElement && focusOwner.dataset.workFocusOwner?.startsWith("thread-actions:")))) return;
+        || (focusOwner instanceof HTMLElement && /^(?:thread-actions|group):/u.test(focusOwner.dataset.workFocusOwner ?? "")))) return;
       workFocusIdentityRef.current = null;
       workFocusIndexRef.current = null;
       workFocusConversationIdsRef.current = [];
@@ -353,6 +359,7 @@ function SidebarView({
           const repositoryLabel = workRepositoryLabel(project);
           return [
             conversation.title,
+            conversation.group?.name,
             conversation.branch,
             providerLabel,
             projectLabel,
@@ -374,12 +381,30 @@ function SidebarView({
     threadViewsById,
   ]);
   const watcherLinks = snapshot?.watchers;
+  const groupDrag = useSidebarGroupDrag({
+    enabled: Boolean(groupActions) && connectionStatus === "online",
+    motionEnabled: !reducedMotion,
+    sidebarRef,
+    navigationRef,
+    conversation: (conversationId) => threadViewsById.get(conversationId)?.conversation,
+    commit: (conversation, preview) => groupActions?.set(
+      conversation,
+      preview.group,
+      preview.group ? { beforeConversationId: preview.beforeConversationId } : undefined,
+    ) ?? Promise.resolve(),
+  });
+  const arrangedThreads = useMemo(
+    () => applyGroupPreview(activityThreads, groupDrag.preview),
+    [activityThreads, groupDrag.preview],
+  );
   const nestedWork = useMemo(
-    () => nestWatcherThreads(activityThreads, watcherLinks),
-    [activityThreads, watcherLinks],
+    () => nestWatcherThreads(arrangedThreads, watcherLinks),
+    [arrangedThreads, watcherLinks],
   );
   const workSections = useMemo(
-    () => groupWorkThreads(nestedWork.threads, snoozeNow, scratchProjectIds, { workingShelf: workingShelfEnabled }),
+    () => gatherGroupedThreads(
+      groupWorkThreads(nestedWork.threads, snoozeNow, scratchProjectIds, { workingShelf: workingShelfEnabled }),
+    ),
     [nestedWork.threads, snoozeNow, scratchProjectIds, workingShelfEnabled],
   );
   const listSections = useMemo(() => workSections.filter(({ id }) => id !== "working"), [workSections]);
@@ -413,17 +438,54 @@ function SidebarView({
     virtualizedWorkIndex,
     visibleWorkConversationIds,
     retainFocusedWorkItem,
+    workItems,
+    workOffsets,
+    workItemSize,
   ] = useSidebarWorkIndex({
     activeConversationId: highlightedConversationId,
     compact,
     doneVisible,
     enabled: true,
     expandedSections: expandedWorkSections,
+    groupToggles,
+    liftedConversationId: groupDrag.liftedConversationId,
     motionEnabled: !reducedMotion,
     navigationRef,
     searchActive: workSearchActive,
     sections: listSections,
     watchersByParent: nestedWork.watchersByParent,
+  });
+  useLayoutEffect(() => {
+    groupDrag.layoutRef.current = {
+      stream: workStreamRef.current,
+      items: workItems,
+      offsets: workOffsets,
+      sizeOf: workItemSize,
+    };
+  }, [groupDrag.layoutRef, workItemSize, workItems, workOffsets, workStreamRef]);
+  const groupHeadings = useWorkGroupHeadings({
+    actions: groupActions,
+    online: connectionStatus === "online",
+    menu,
+    menuAnchor,
+    openMenu: (key, anchor) => {
+      preview.close();
+      setMenuAnchor(anchor);
+      if (menu !== key) toggleMenu(key);
+    },
+    dismissMenu,
+    setMenuTrigger,
+    setMenuPopover,
+    conversations,
+    projects: regularProjects,
+    runs: snapshot?.runs ?? [],
+    now: snoozeNow,
+    items: workItems,
+    renderedItems: renderedWorkItems,
+    activeConversationId: view === "workspace" ? highlightedConversationId : null,
+    drag: groupDrag,
+    focusWorkIdentity,
+    organize: { onPinConversation, onSettleConversation, onRestoreConversation, onSnoozeConversation },
   });
   useLayoutEffect(() => {
     if (conversationMenu && !visibleWorkConversationIds.has(conversationMenu) && !shelfVisibleIds.has(conversationMenu)) {
@@ -759,9 +821,12 @@ function SidebarView({
     if (!ConversationActionsMenu) return null;
     const thread = ownThreadViewsById.get(conversation.id)
       ?? sidebarThreadView(conversation, snapshot?.activeConversationId ?? null);
+    const nested = nestedWork.watchersByParent.size > 0
+      && [...nestedWork.watchersByParent.values()].some((watcher) => watcher.conversation.id === conversation.id);
     return (
       <ConversationActionsMenu
         anchor={menuAnchor}
+        groupMenu={nested ? undefined : groupHeadings.chatMenu(conversation)}
         initialSubmenu={initialSubmenu}
         projectPath={projectById.get(conversation.projectId)?.path}
         onMarkUnread={onMarkConversationUnread ? () => onMarkConversationUnread(conversation) : undefined}
@@ -860,6 +925,7 @@ function SidebarView({
     activate: activateConversation,
     settle: settleConversation,
     reopen: reopenConversation,
+    listDrag: Boolean(groupActions),
   };
 
   const watcherRow = (watcher: Conversation, parentId: string, position: number, setSize: number): React.JSX.Element => {
@@ -911,6 +977,10 @@ function SidebarView({
     });
   };
 
+  const liftedThread = groupDrag.liftedConversationId
+    ? threadViewsById.get(groupDrag.liftedConversationId)
+    : undefined;
+
   const toggleWorkSection = (sectionId: SidebarWorkSectionId): void => {
     dismissMenu("context-change");
     setExpandedWorkSections((current) => {
@@ -923,19 +993,24 @@ function SidebarView({
 
   const renderWorkIndexItem = (item: WorkIndexItem): React.JSX.Element => {
     if (item.kind === "thread") {
-      return (
-        <ActivityThreadRow
-          conversation={item.conversation}
-          position={item.position}
-          setSize={visibleWorkConversationIds.size}
-          sectionId={item.sectionId}
-          context={rowContext}
-        />
-      );
+      const row = item.lifted
+        ? <div className="work-drag-gap" data-work-drag-gap="" style={{ height: (compact ? WORK_ROW_COMPACT_HEIGHT : WORK_ROW_HEIGHT) - 2 }} />
+        : (
+          <ActivityThreadRow
+            conversation={item.conversation}
+            position={item.position}
+            setSize={visibleWorkConversationIds.size}
+            sectionId={item.sectionId}
+            context={rowContext}
+          />
+        );
+      return item.member ? groupHeadings.member(item.member, false, row) : row;
     }
     if (item.kind === "watcher") {
-      return watcherRow(item.conversation, item.parentId, item.position, visibleWorkConversationIds.size);
+      const row = watcherRow(item.conversation, item.parentId, item.position, visibleWorkConversationIds.size);
+      return item.member ? groupHeadings.member(item.member, true, row) : row;
     }
+    if (item.kind === "group") return groupHeadings.heading(item);
     if (item.kind === "show-more") {
       return (
         <WorkShowMore
@@ -1107,6 +1182,20 @@ function SidebarView({
             </div>
           )}
         </div>
+
+        {liftedThread && (
+          <div ref={groupDrag.liftRef} className="work-drag-lift" aria-hidden="true" inert>
+            <div className={clsx("work-drag-lift-row", groupDrag.liftMember && "is-member")}>
+              <ActivityThreadRow
+                conversation={liftedThread.conversation}
+                position={1}
+                setSize={1}
+                sectionId="recent"
+                context={rowContext}
+              />
+            </div>
+          </div>
+        )}
 
         {shelfSection && (
           <WorkingShelf

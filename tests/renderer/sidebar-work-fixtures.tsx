@@ -3,7 +3,7 @@ import { Profiler } from "react";
 import { vi } from "vitest";
 
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
-import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
+import type { SidebarGroupActions, SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
 import { useProjectScope } from "../../src/renderer/src/hooks/useProjectScope";
 import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import type {
@@ -132,6 +132,7 @@ export function renderSidebar(
     tasksShortcut?: string;
     settingsShortcut?: string;
     workingShelf?: boolean;
+    groupActions?: SidebarGroupActions;
     onRender?: () => void;
   } = {},
 ) {
@@ -170,6 +171,7 @@ export function renderSidebar(
     onRestoreConversation: vi.fn(),
     onUnarchiveConversation: vi.fn(),
     onDeleteConversation: vi.fn(),
+    groupActions: options.groupActions,
     onAcknowledgeRun: vi.fn(),
     onDismissRun: vi.fn(),
     onOpenProject: vi.fn(),

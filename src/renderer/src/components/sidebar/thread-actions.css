@@ -17,6 +17,7 @@
   max-height: calc(100vh - 16px);
   overflow: auto;
 }
+.thread-menu-group-name { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-menu-error { padding: 4px 8px; color: var(--danger); font-size: var(--text-sm); }
 .thread-hover-preview {
   position: fixed;

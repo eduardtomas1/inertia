@@ -5,7 +5,7 @@ import { delimiter } from "node:path";
 
 import type { AppFixture } from "./support/app-fixture";
 import { updateSettingsInPlace } from "./support/appearance";
-import { closeWorkspaceTools, ensureWorkspaceTools, openTerminalDock } from "./support/workspace-tools";
+import { ensureWorkspaceTools, openTerminalDock } from "./support/workspace-tools";
 import { VISUAL_TITLES, type VisualSeed } from "./support/visual-evidence-fixture";
 import {
   prepareFakeEditors,
@@ -21,14 +21,12 @@ import {
   composerInput,
   ensureLiveRequest,
   launchVisualEvidence,
-  leaveSettings,
   openChat,
   openConversation,
   openPanel,
   openSettings,
   resetTerminalPrompt,
   scrollIntoTranscriptView,
-  scrollTranscript,
   setDisclosure,
   settingsSettled,
   settle,
@@ -91,12 +89,6 @@ async function openChatDetails(): Promise<Locator> {
   return card;
 }
 
-async function closeChatDetails(): Promise<void> {
-  const toggle = page.getByRole("button", { name: "Toggle chat details" });
-  if (await toggle.getAttribute("aria-pressed") === "true") await toggle.click();
-  await expect(page.locator(".chat-details-card")).toHaveCount(0);
-}
-
 async function emptyPanel(): Promise<Locator> {
   await openChat("finished");
   const panel = await ensureWorkspaceTools(page);
@@ -141,15 +133,6 @@ function terminalLayout(dock: Locator): Locator {
   return dock.locator(".terminal-tabs-panel");
 }
 
-async function reopenSettled(title: string): Promise<void> {
-  const toggle = settledToggle();
-  await setDisclosure(toggle, true);
-  await sidebarRowTitled(title).hover();
-  await sidebar().getByRole("button", { name: `Reopen ${title}` }).click();
-  await expect(sidebarRowTitled(title)).toBeVisible();
-  if (await toggle.count()) await setDisclosure(toggle, false);
-}
-
 const surfaces: Surface[] = [
   {
     name: "chat-empty-hero",
@@ -167,16 +150,12 @@ const surfaces: Surface[] = [
       const dialog = page.getByRole("dialog", { name: "Choose project", exact: true });
       await expect(dialog).toBeVisible();
       await capture("chat-empty-hero-switcher", theme, size, { keepFocus: true });
-      await page.keyboard.press("Escape");
-      await expect(dialog).toHaveCount(0);
-      await openChat("finished");
     },
   },
   {
     name: "chat-run-context",
     run: async (theme, size) => {
       await openChat("finished");
-      await scrollTranscript("bottom");
       await expect(runContext().getByRole("button", { name: /^Choose work mode\./u })).toBeVisible();
       await capture("chat-run-context", theme, size);
     },
@@ -185,15 +164,12 @@ const surfaces: Surface[] = [
     name: "chat-run-context-mode-menu",
     run: async (theme, size) => {
       await openChat("finished");
-      await scrollTranscript("bottom");
       const trigger = runContext().getByRole("button", { name: /^Choose work mode\./u });
       await trigger.click();
       const menu = page.getByRole("menu", { name: "Work mode" });
       await expect(menu).toContainText("Inspect and propose steps first");
       await waitForDeclaredPlacement(menu, trigger, size);
       await capture("chat-run-context-mode-menu", theme, size, { keepFocus: true });
-      await page.keyboard.press("Escape");
-      await expect(menu).toHaveCount(0);
     },
   },
   {
@@ -216,9 +192,7 @@ const surfaces: Surface[] = [
       await setDisclosure(drawer.locator(".composer-question-toggle"), true);
       await expect(drawer.getByRole("radio")).toHaveCount(2);
       await composerInput().fill("A compact table with the total pinned to the right");
-      await scrollTranscript("bottom");
       await capture("chat-question-drawer", theme, size, { keepFocus: true });
-      await composerInput().fill("");
     },
   },
   {
@@ -260,8 +234,6 @@ const surfaces: Surface[] = [
       const answer = latest.locator('[data-turn-layer="final-answer"]');
       const pointer = await pointerOver(await answer.count() ? answer : latest);
       await capture("chat-edit-from-here", theme, size, { keepFocus: true, pointer });
-      await confirm.getByRole("button", { name: "Cancel" }).click();
-      await expect(confirm).toHaveCount(0);
     },
   },
   {
@@ -269,7 +241,6 @@ const surfaces: Surface[] = [
     run: async (theme, size) => {
       await openChat("finished");
       await setChangedFiles(true);
-      await scrollTranscript("bottom");
       await capture("chat-changed-files-open", theme, size);
     },
   },
@@ -278,9 +249,7 @@ const surfaces: Surface[] = [
     run: async (theme, size) => {
       await openChat("finished");
       await setChangedFiles(false);
-      await scrollTranscript("bottom");
       await capture("chat-changed-files-collapsed", theme, size);
-      await setChangedFiles(true);
     },
   },
   {
@@ -298,7 +267,6 @@ const surfaces: Surface[] = [
     run: async (theme, size) => {
       await openConversation(STRUCTURE_TITLES.stopped);
       await expect(transcript().getByText(/^You stopped after /u).first()).toBeVisible();
-      await scrollTranscript("bottom");
       await capture("chat-stopped", theme, size);
     },
   },
@@ -318,13 +286,7 @@ const surfaces: Surface[] = [
         await expect(composerInput()).toHaveValue("");
       }
       await expect(queue.getByRole("listitem")).toHaveCount(2);
-      await scrollTranscript("bottom");
       await capture("chat-queued-bubbles", theme, size);
-      while (await queue.count()) {
-        const remaining = await queue.getByRole("listitem").count();
-        await queue.getByRole("button", { name: "Remove queued message" }).first().click();
-        await expect(queue.getByRole("listitem")).toHaveCount(Math.max(remaining - 1, 0));
-      }
     },
   },
   {
@@ -333,7 +295,6 @@ const surfaces: Surface[] = [
       await openChat("finished");
       await openChatDetails();
       await capture("shell-details-card", theme, size);
-      await closeChatDetails();
     },
   },
   {
@@ -346,9 +307,6 @@ const surfaces: Surface[] = [
       const menu = page.getByRole("menu", { name: "Git actions" });
       await expect(menu.getByRole("menuitem").first()).toBeVisible();
       await capture("shell-details-git-menu", theme, size, { keepFocus: true });
-      await page.keyboard.press("Escape");
-      await expect(menu).toHaveCount(0);
-      await closeChatDetails();
     },
   },
   {
@@ -360,9 +318,6 @@ const surfaces: Surface[] = [
       const menu = page.getByRole("menu", { name: "Open in editor" });
       await expect(menu.getByRole("menuitemradio").nth(1)).toBeVisible();
       await capture("shell-details-editor-menu", theme, size, { keepFocus: true });
-      await page.keyboard.press("Escape");
-      await expect(menu).toHaveCount(0);
-      await closeChatDetails();
     },
   },
   {
@@ -370,22 +325,15 @@ const surfaces: Surface[] = [
     run: async (theme, size) => {
       await emptyPanel();
       await capture("shell-panel-launcher", theme, size);
-      await closeWorkspaceTools(page);
     },
   },
   {
     name: "shell-panel-empty-add-menu",
     run: async (theme, size) => {
       const panel = await emptyPanel();
-      const add = panel.getByRole("button", { name: "Add panel surface" });
-      await add.click();
-      const menu = page.getByRole("menu", { name: "Add panel surface" });
-      await expect(menu.getByRole("menuitem").first()).toBeVisible();
+      await panel.getByRole("button", { name: "Add panel surface" }).click();
+      await expect(page.getByRole("menu", { name: "Add panel surface" }).getByRole("menuitem").first()).toBeVisible();
       await capture("shell-panel-empty-add-menu", theme, size, { keepFocus: true });
-      await page.keyboard.press("Escape");
-      if (await menu.isVisible().catch(() => false)) await add.click();
-      await expect(menu).toHaveCount(0);
-      await closeWorkspaceTools(page);
     },
   },
   {
@@ -410,9 +358,6 @@ const surfaces: Surface[] = [
       await expect(layout).not.toHaveClass(/is-accordion/u);
       await expect(panel.getByLabel(/Diff for|Unified diff/u).first()).toBeVisible();
       await capture("shell-changes-two-pane", theme, size);
-      await toolsResizeHandle().focus();
-      await toolsResizeHandle().press("Enter");
-      await expect(layout).toHaveClass(/is-accordion/u);
     },
   },
   {
@@ -423,9 +368,6 @@ const surfaces: Surface[] = [
       const menu = page.getByRole("menu", { name: "Review" });
       await expect(menu.getByRole("menuitemradio").first()).toBeVisible();
       await capture("shell-changes-review-menu", theme, size, { keepFocus: true });
-      await page.keyboard.press("Escape");
-      await expect(menu).toHaveCount(0);
-      await closeWorkspaceTools(page);
     },
   },
   {
@@ -435,7 +377,6 @@ const surfaces: Surface[] = [
       const dock = await openTerminalDock(page);
       await expect(terminalLayout(dock)).toHaveAttribute("data-terminal-layout", "single");
       await resetTerminalPrompt(dock);
-      await scrollTranscript("bottom");
       await capture("shell-terminal-single", theme, size);
     },
   },
@@ -449,12 +390,7 @@ const surfaces: Surface[] = [
       await expect(tabs.getByRole("tab")).toHaveCount(2);
       await expect(terminalLayout(dock)).toHaveAttribute("data-terminal-layout", "tabs");
       await resetTerminalPrompt(dock.locator(".terminal-session-slot:not([hidden])"));
-      await scrollTranscript("bottom");
       await capture("shell-terminal-tabs", theme, size);
-      await tabs.getByRole("button", { name: /^Close /u }).last().click();
-      await expect(terminalLayout(dock)).toHaveAttribute("data-terminal-layout", "single");
-      await page.locator("[data-panel-layout-controls]").getByRole("button", { name: /^Toggle terminal/u }).click();
-      await expect(dock).toBeHidden();
     },
   },
   {
@@ -473,9 +409,6 @@ const surfaces: Surface[] = [
       const confirm = page.getByRole("group", { name: "Confirm restore appearance defaults" });
       await expect(confirm).toBeVisible();
       await capture("settings-appearance-reset-confirm", theme, size, { keepFocus: true });
-      await confirm.getByRole("button", { name: "Cancel" }).click();
-      await expect(confirm).toHaveCount(0);
-      await leaveSettings();
     },
   },
   {
@@ -503,8 +436,6 @@ const surfaces: Surface[] = [
       await search.fill("quarterly forecast");
       await expect(library.locator(".library-empty")).toContainText("Nothing matches");
       await capture("empty-library-search", theme, size);
-      await search.fill("");
-      await openChat("finished");
     },
   },
   {
@@ -514,7 +445,6 @@ const surfaces: Surface[] = [
       await ensureWorkspaceTools(page);
       await expect(page.getByRole("button", { name: "More header actions" })).toBeVisible();
       await capture("shell-header-collapsed", theme, size);
-      await closeWorkspaceTools(page);
     },
   },
   {
@@ -526,7 +456,6 @@ const surfaces: Surface[] = [
       await expect(shelf.getByRole("button", { name: new RegExp(`^${STRUCTURE_TITLES.parent}, .*Waiting`, "u") })).toBeVisible();
       await expect(shelf.getByRole("button", { name: new RegExp(`^${STRUCTURE_TITLES.secondRunning}, `, "u") })).toBeVisible();
       await capture("sidebar-working-shelf", theme, size);
-      await setDisclosure(workingShelfToggle(), false);
     },
   },
   {
@@ -549,7 +478,6 @@ const surfaces: Surface[] = [
       await setDisclosure(settledToggle(), true);
       await expect(sidebarRowTitled(STRUCTURE_TITLES.settled)).toBeVisible();
       await capture("sidebar-settled-open", theme, size);
-      await setDisclosure(settledToggle(), false);
     },
   },
   {
@@ -567,11 +495,6 @@ const surfaces: Surface[] = [
       expect(box?.width ?? 0).toBeGreaterThan(120);
       const pointer = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : undefined;
       const shown = await capture("sidebar-undo-notice", theme, size, { quick: true, pointer, ready: () => notice.isVisible() });
-      const undo = sidebar().getByRole("button", { name: `Undo settled ${title}` });
-      if (await undo.isVisible().catch(() => false)) await undo.click();
-      else await reopenSettled(title);
-      await expect(sidebarRow("handoff")).toBeVisible();
-      await expect(page.locator('.sidebar-undo-notice[data-visible="true"]')).toHaveCount(0, { timeout: 10_000 });
       if (!shown) throw new Error("The undo notice cleared before it could be captured.");
     },
   },

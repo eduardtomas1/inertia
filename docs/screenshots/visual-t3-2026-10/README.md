@@ -16,7 +16,9 @@ The harness is five Playwright specs that share `tests/e2e/support/visual-eviden
 | `tests/e2e/visual-evidence-profiles.spec.ts` | Profiles: the strip under the work list, the editor, switching. |
 | `tests/e2e/visual-evidence-recordings.spec.ts` | Short scripted flows, recorded as video. |
 
-Every capture is its own test, named like its file (`<surface>-<theme>-<width>x<height>`). A capture that fails does not stop the others: Playwright starts a fresh app for the tests after it.
+Every capture is its own test, named like its file (`<surface>-<theme>-<width>x<height>`), and every test launches its own app from the seed and closes it afterwards. So no capture sees what another one opened, scrolled, read or changed, a capture that fails does not affect the others, and `--surfaces` captures the same pixels as the full run. A click, a fill or an expectation that finds nothing fails after 15 seconds and names its locator; a whole surface, launch included, has three minutes.
+
+Both builds run the same steps, so a surface without `since` has to find its way on the older build too. Find elements by role and name. Where only a class or attribute will do, check that it exists at the base commit (`git grep <class> <base> -- src/renderer`), or put the step behind `buildHas`.
 
 ### On a pull request
 
@@ -69,7 +71,7 @@ The selectors for the sidebar's rows and sections (`sidebarRow`, `workingShelf`,
 - For screenshots `prefers-reduced-motion: reduce` is emulated, so loaders and the sidebar aurora render their static frame. Recordings keep motion on and let the clock run from the same instant, and each flow is recorded from the 1440×860 window with the pointer and clicks drawn in. Each capture waits until fonts are loaded, no finite animation runs, scroll heights, popover boxes and page text are unchanged across two stable windows, and no loading or checking text is shown (provider checks, Git status, diff and file loading, message search). It is taken with animations disabled and the caret hidden.
 - The pointer rests at the top-right edge of the window, outside any control, except on the hover captures; focus is cleared unless the surface is about focus (model chooser, command palette, composer menu, Commit dialog).
 - The model chooser is opened three times before its capture. For it and the composer access menu, the harness alternately resizes the viewport by one pixel and back and closes and reopens the popover with the mouse until it sits where its own recorded placement says, and fails the run if it never does; on main a composer popover can otherwise keep a stale position from one measuring pass. A model chip that still shows a raw model id (while provider models refresh) also counts as unsettled, because the chip row reflows when the label returns.
-- A surface that scrolls the transcript to its top or bottom is scrolled there again just before the capture if a late composer reflow moved it. The pending approval and question are delivered again if a runtime snapshot dropped them.
+- A transcript that is held at its top or bottom is scrolled there again just before the capture if a late composer reflow moved it. The pending approval and question are delivered again if a runtime snapshot dropped them.
 - The terminal capture sets the shell prompt to `$ ` and clears the screen, so no account, host or temporary path is shown. The command palette is captured with the query `export` because its empty state lists project paths under the temporary folder.
 
 ## Seeded data

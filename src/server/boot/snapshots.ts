@@ -78,7 +78,7 @@ export function createRuntimeSnapshots(
     }
     if (run.kind !== "agent" || !run.conversationId) return false;
     return boot.turns?.isActive(run.conversationId)
-      || boot.isolatedRuns?.ownsWorkspaceRun(run.id);
+      || (boot.isolatedRuns?.ownsWorkspaceRun(run.id) ?? false);
   };
   let cachedSnapshot: AppSnapshot | null = null;
   let deferredSnapshotBroadcast = false;

@@ -21,7 +21,7 @@ let pending: PendingSidebarRequest | null = null;
 export function requestInSidebar(request: SidebarRequest): void {
   reveal?.();
   pending = { request, expiresAt: performance.now() + SIDEBAR_REQUEST_LIFETIME_MS };
-  for (const take of [...takers]) take();
+  for (const take of takers) take();
 }
 
 export function useSidebarReveal(

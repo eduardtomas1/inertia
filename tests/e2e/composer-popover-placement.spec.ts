@@ -15,6 +15,7 @@ import {
 import { expectComposerMenusInsideChat } from "./support/composer-menus";
 import { openComposerTools } from "./support/composer-tools";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { addContextUsage } from "./support/context-usage";
 
 const codexAppServerSource = `
 const readline = require("node:readline");
@@ -93,6 +94,7 @@ test.beforeAll(async () => {
           modelSelection: selection,
           continuationIdentity,
         });
+        addContextUsage(store, conversation.id);
       }
       store.close();
     },

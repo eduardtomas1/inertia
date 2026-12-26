@@ -9,6 +9,7 @@ import {
   expectComposerEndsAtDock,
 } from "./support/layout-assertions";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { seedContextUsage } from "./support/context-usage";
 import { expectBackendSetupFinished } from "./support/backend-accounts-endpoint";
 import { createLinuxSecretService, type LinuxSecretService } from "./support/linux-secret-service";
 import { openTerminalDock } from "./support/workspace-tools";
@@ -34,6 +35,7 @@ test.beforeAll(async () => {
     name: "settings",
     initialState: "conversation",
     seedAssistantCodeBlock: true,
+    beforeLaunch: ({ testDirectory: directory, workspaceDirectory: workspace }) => seedContextUsage(directory, workspace),
     ...(secretService
       ? { additionalEnvironment: secretService.environment, electronMainEntry: secretService.electronMainEntry }
       : {}),

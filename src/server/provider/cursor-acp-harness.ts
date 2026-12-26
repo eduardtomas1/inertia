@@ -16,7 +16,6 @@ import type {
   SessionNotification,
   ToolCallStatus,
   ToolKind,
-  Usage,
 } from "@agentclientprotocol/sdk/unstable";
 
 import { INERTIA_VERSION } from "../../shared/version";
@@ -70,6 +69,7 @@ import {
 } from "./cursor-acp-framing";
 import { selectAcpAgentAuthMethod } from "./acp-auth";
 import { AcpCompactionProjection, unconfirmedAcpCompactionFailure } from "./acp-compaction-projection";
+import { AcpUsageProjection } from "./acp-usage-projection";
 import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
@@ -150,7 +150,6 @@ export const CURSOR_ACP_CAPABILITIES = {
 } as const satisfies CursorAcpHarnessCapabilities;
 
 interface PendingInput { resolve: (answers: Record<string, string[]>) => void; settled: boolean }
-interface CursorContextUsage { usedTokens: number | null; maxTokens: number | null }
 
 interface CursorAcpHarnessOptions {
   /** Test seam for the owned ACP process-tree lifecycle. */
@@ -222,7 +221,7 @@ function startCursorRun(
   const commandAdvertisement = new Promise<void>((resolve) => {
     resolveCommandAdvertisement = resolve;
   });
-  const contextUsage: CursorContextUsage = { usedTokens: null, maxTokens: null };
+  const usageProjection = new AcpUsageProjection("Cursor", emitter);
   const compactions = new AcpCompactionProjection("Cursor", "cursor", emitter);
   const inboundUpdates = new AcpInboundUpdates<acp.PromptResponse>();
   const commandAdvertisements = new AcpCommandAdvertisements("cursor", emitter, options.input.sessionId);
@@ -372,7 +371,7 @@ function startCursorRun(
       }
       handleCursorProviderEvent(() => {
         for (const update of inbandErrors.observe(safeParams)) {
-          handleCursorUpdate(update, resultText, emitter, supportsImages, contextUsage, toolActivities, compactions, secretRedactor);
+          handleCursorUpdate(update, resultText, emitter, supportsImages, usageProjection, toolActivities, compactions, secretRedactor);
         }
       }, "Cursor ACP sent an invalid update.");
     })
@@ -563,7 +562,7 @@ function startCursorRun(
 
   const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
     if (providerEventError) throw providerEventError;
-    if (response.usage) emitCursorPromptUsage(response.usage, contextUsage, emitter);
+    usageProjection.observePromptResponse(promptFrames.responseUsage());
     const turnFailure = inbandErrors.failure(redactHostMcpPayload, options.input.cwd)
       ?? (options.input.operation?.kind === "compact"
         && compactions.completionEvidence() !== "completed"
@@ -877,7 +876,7 @@ function handleCursorUpdate(
   resultText: CappedProviderBuffer,
   emitter: ReturnType<typeof createAgentHarnessEmitter>,
   supportsImages: boolean,
-  contextUsage: CursorContextUsage,
+  usageProjection: AcpUsageProjection,
   toolActivities: Map<
     string,
     {
@@ -1041,33 +1040,9 @@ function handleCursorUpdate(
         );
       }
       return;
-    case "usage_update": {
-      const usedTokens = tokenCount(update.used);
-      const maxTokens = tokenCount(update.size);
-      if (usedTokens === null || maxTokens === null) {
-        throw new Error("Cursor ACP sent a malformed usage update.");
-      }
-      if (usedTokens > maxTokens) return;
-      contextUsage.usedTokens = usedTokens;
-      contextUsage.maxTokens = maxTokens;
-      emitter.capability("usage-tokens", true);
-      emitter.rich({
-        type: "usage",
-        usage: {
-          usedTokens: contextUsage.usedTokens,
-          totalProcessedTokens: null,
-          totalProcessedScope: "session",
-          maxTokens: contextUsage.maxTokens,
-          inputTokens: null,
-          cachedInputTokens: null,
-          cacheWriteInputTokens: null,
-          outputTokens: null,
-          reasoningOutputTokens: null,
-          compactsAutomatically: null,
-        },
-      });
+    case "usage_update":
+      usageProjection.observeContextWindow(update);
       return;
-    }
     case "compaction_update":
       compactions.observeUpdate(update);
       return;
@@ -1079,6 +1054,7 @@ function handleCursorUpdate(
       return;
     case "prompt_suggestions_update":
     case "cursor_update":
+    case "token_usage":
       return;
     case "notice":
       throw new Error("Cursor ACP sent a notice without negotiated support.");
@@ -1154,35 +1130,6 @@ function validateCursorInitialize(initialized: InitializeResponse): void {
   if (cursorInitializeIsGrokAgentHost(initialized)) throw new Error(CURSOR_GROK_AGENT_HOST_MESSAGE);
   const name = initialized.agentInfo?.name?.toLowerCase() ?? "";
   if (name && !name.includes("cursor")) throw new Error(`The selected executable exposed ACP as '${initialized.agentInfo?.name}', not Cursor.`);
-}
-
-function emitCursorPromptUsage(
-  usage: Usage,
-  contextUsage: CursorContextUsage,
-  emitter: ReturnType<typeof createAgentHarnessEmitter>,
-): void {
-  emitter.capability("usage-tokens", true);
-  emitter.rich({
-    type: "usage",
-    usage: {
-      usedTokens: contextUsage.usedTokens,
-      totalProcessedTokens: tokenCount(usage.totalTokens),
-      totalProcessedScope: "session",
-      maxTokens: contextUsage.maxTokens,
-      inputTokens: tokenCount(usage.inputTokens),
-      cachedInputTokens: tokenCount(usage.cachedReadTokens),
-      cacheWriteInputTokens: tokenCount(usage.cachedWriteTokens),
-      outputTokens: tokenCount(usage.outputTokens),
-      reasoningOutputTokens: tokenCount(usage.thoughtTokens),
-      compactsAutomatically: null,
-    },
-  });
-}
-
-function tokenCount(value: unknown): number | null {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-    ? value
-    : null;
 }
 
 function failedCursorRun(

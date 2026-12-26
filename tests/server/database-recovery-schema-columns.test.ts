@@ -19,6 +19,7 @@ import { SCHEDULED_TASKS_SCHEMA_VERSION } from "../../src/server/persistence/mig
 import { CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-subagent-lineage";
 import { CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-erp-build-policies";
 import { CONVERSATION_GROUPS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-groups";
+import { PROJECT_PROFILES_SCHEMA_VERSION } from "../../src/server/persistence/migrations/project-profiles";
 import { removeDelegatedTasksFromFixture } from "../support/legacy-project-settings-schema";
 import { CUSTOM_AGENTS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/custom-agents";
 import { LIBRARY_SCHEMA_VERSION } from "../../src/server/persistence/migrations/library";
@@ -103,6 +104,9 @@ const queueItemColumns = [
 ];
 
 function labelSchema(database: Database.Database, version: number): void {
+  if (version < PROJECT_PROFILES_SCHEMA_VERSION) {
+    database.exec("DROP TABLE project_profile_projects; DROP TABLE project_profiles;");
+  }
   if (version < CONVERSATION_GROUPS_SCHEMA_VERSION) {
     database.exec(`
       DROP INDEX conversations_group_idx;

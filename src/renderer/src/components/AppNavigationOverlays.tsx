@@ -12,6 +12,8 @@ import type { MessageSearchHit } from "@shared/message-search";
 import type { MessageSearchCommand } from "../hooks/useMessageSearch";
 import type { SettingsTarget } from "../lib/settingsTarget";
 import type { PaletteWorkspaceCommand } from "../utils/paletteWorkspaceCommands";
+import { profilePaletteCommands } from "../utils/profilePaletteCommands";
+import { useSidebarProfiles } from "./sidebar/SidebarProfiles";
 
 function PaletteLoadingShell(): React.JSX.Element {
   return (
@@ -75,6 +77,7 @@ export function AppNavigationOverlays({
   const projects = snapshot?.projects ?? [];
   const conversations = snapshot?.conversations ?? [];
   const CommandPalette = useLoadedSurface(loadCommandPalette, paletteOpen);
+  const profiles = useSidebarProfiles();
   return (
     <>
       {paletteOpen && (
@@ -105,7 +108,7 @@ export function AppNavigationOverlays({
             onOpenTasks={openTasks}
             onOpenLibrary={openLibrary}
             onAddTask={addTask}
-            {...(workspaceCommands ? { workspaceCommands } : {})}
+            workspaceCommands={[...(workspaceCommands ?? []), ...profilePaletteCommands(profiles.platform, profiles.workScope)]}
           />
         ) : <PaletteLoadingShell />
       )}

@@ -12,7 +12,7 @@ interface MotionState {
 const POSITION_EPSILON = 0.75;
 export const SIDEBAR_INDEX_MOTION_MS = 150;
 export const SIDEBAR_INDEX_MAX_TRAVEL = 40;
-const SIDEBAR_INDEX_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+export const SIDEBAR_INDEX_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 const stateByContainer = new WeakMap<HTMLElement, MotionState>();
 const ignoreAnimationCancellation = (): void => undefined;
 
@@ -31,6 +31,11 @@ function motionState(container: HTMLElement): MotionState {
   };
   stateByContainer.set(container, created);
   return created;
+}
+
+function containerScale(container: HTMLElement): number {
+  const transform = getComputedStyle(container).transform;
+  return transform && transform !== "none" ? new DOMMatrixReadOnly(transform).a || 1 : 1;
 }
 
 function clampTravel(delta: number, distance: number): number {
@@ -54,14 +59,15 @@ export function updateSidebarIndexMotion(container: HTMLElement, identities?: Re
     "[data-sidebar-motion-id]",
   )];
   const containerBounds = container.getBoundingClientRect();
+  const scale = containerScale(container);
   const nextPositions = new Map<string, RowPosition>();
   for (const row of rows) {
     const identity = row.dataset.sidebarMotionId;
     if (!identity) continue;
     const bounds = row.getBoundingClientRect();
     nextPositions.set(identity, {
-      left: bounds.left - containerBounds.left,
-      top: bounds.top - containerBounds.top,
+      left: (bounds.left - containerBounds.left) / scale,
+      top: (bounds.top - containerBounds.top) / scale,
     });
   }
   const shell = container.closest<HTMLElement>(".app-shell");

@@ -52,6 +52,13 @@ Use the cheapest test layer that proves the behavior:
 - Upstream provider drift is checked separately by the secret-free scheduled
   canary; deterministic portable fixtures remain the release-blocking contract.
 
+Vitest opens each new `RuntimeStore` database from a migrated template and
+then runs the real migration path over it (`docs/CI_EVIDENCE.md`, "Unit Test
+Database Template"). Existing files, older fixtures, in-memory databases and
+raw `migrateRuntimeDatabase` calls are untouched. A test that must replay
+every migration through `RuntimeStore` on a new file unmocks
+`src/server/persistence/runtime-database-file`.
+
 ## Non-negotiable invariants
 
 - Spawn Git and provider executables without a shell. Bound runtime, output,

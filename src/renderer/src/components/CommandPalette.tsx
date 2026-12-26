@@ -10,6 +10,7 @@ import {
   GitCommitHorizontal,
   GitPullRequest,
   Gift,
+  Layers,
   ListTodo,
   MessageSquare,
   PanelBottom,
@@ -88,7 +89,7 @@ type PaletteItem = {
   disabledReason?: string;
 };
 
-const groupOrder = ["Actions", "Surfaces", "Git", "Window", "Settings", "Projects", "Threads", "Messages"] as const;
+const groupOrder = ["Actions", "Surfaces", "Git", "Window", "Profiles", "Settings", "Projects", "Threads", "Messages"] as const;
 const EMPTY_WORKSPACE_COMMANDS: readonly PaletteWorkspaceCommand[] = [];
 
 const gitIcons = {
@@ -107,6 +108,7 @@ const windowIcons = {
 
 function workspaceCommandIcon(icon: PaletteWorkspaceIcon): React.JSX.Element {
   if (icon.kind === "surface") return surfaceIcons[icon.surface];
+  if (icon.kind === "profile") return <Layers size={14} aria-hidden="true" />;
   const Icon = icon.kind === "git" ? gitIcons[icon.action] : windowIcons[icon.action];
   return <Icon size={14} aria-hidden="true" />;
 }

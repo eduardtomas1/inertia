@@ -48,6 +48,12 @@ Turn on Window snapshots in **Settings → Devices & integrations**, and choose 
 |---|---|
 | Move between chats in the Work list | ↑ ↓, Home, End |
 | Open a chat's actions | Shift+F10 or the Menu key |
+| Next or previous profile | ⌘⌥→ and ⌘⌥← on macOS, Ctrl+Alt+→ and Ctrl+Alt+← on Windows and Linux |
+| Switch to a profile | ⌃1 to ⌃9 on macOS, Alt+1 to Alt+9 on Windows and Linux |
+| Move between profiles in the row | ← →, Home, End |
+| Edit the focused profile | F2, Shift+F10 or the Menu key |
+
+The profile keys follow the row at the bottom of the sidebar: 1 shows all projects, and 2 to 9 show your profiles in order. Moving past the last profile wraps to the first. These shortcuts are fixed. On macOS you can also swipe sideways on the sidebar with two fingers. Search everything lists **Next profile**, **Previous profile**, **Show all projects** and one **Switch to** command for each profile. See [Profiles](chats-and-agents.md#profiles).
 
 ## Right-click menus
 

@@ -29,6 +29,7 @@ import { useConversationNavigation } from "./hooks/useConversationNavigation";
 import "./detached-chat-workbench.css";
 import { AppLayout } from "./components/AppLayout";
 import { SidebarGroupActionsProvider } from "./components/sidebar/SidebarGroupActions";
+import { SidebarProfilesProvider } from "./components/sidebar/SidebarProfiles";
 import { connectionToastError } from "./components/RuntimeConnectionBanner";
 import { DialogPresence } from "./components/DialogPresence";
 import { LoadingMark } from "./components/ui";
@@ -1198,6 +1199,7 @@ export default function App(): React.JSX.Element {
       onClose={watchers.attach.close} onAttached={watchers.attach.attached}
       onOpenProviderSetup={openProviderSetup} onOpenBackendSetup={openBackendSetup} />
     <SidebarGroupActionsProvider run={run} createConversation={createConversation}>
+    <SidebarProfilesProvider platform={platform} snapshot={connection.snapshot} run={run}>
     <AppLayout
       platform={platform} documentActive={documentActive} documentVisible={documentVisible}
       settings={settings} connection={connection} appUpdate={appUpdate} updateEverything={updateEverything}
@@ -1229,6 +1231,7 @@ export default function App(): React.JSX.Element {
       providerAuth={layoutProviderAuth}
       actions={layoutActions}
     />
+    </SidebarProfilesProvider>
     </SidebarGroupActionsProvider>
     </WatcherContext.Provider>
     </AssistantCitationAppNavigationContext.Provider>

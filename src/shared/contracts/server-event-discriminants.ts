@@ -46,6 +46,7 @@ import {
   todosSerializedBytes,
 } from "../todos";
 import { customAgentSchema, MAX_CUSTOM_AGENTS } from "../custom-agents";
+import { projectProfileCollectionCoherent } from "../project-profiles";
 import {
   MAX_LIBRARY_SERIALIZED_BYTES,
   libraryCategoryNameKey,
@@ -337,6 +338,7 @@ export function snapshotIdentityCollectionsCoherent(value: IdentityRecord): bool
     && promptPresetCollectionCoherent(value.promptPresets)
     && todoCollectionCoherent(value.todos)
     && customAgentCollectionCoherent(value.customAgents)
+    && projectProfileCollectionCoherent(value.projectProfiles, projectIds)
     && libraryCoherent(value.library, conversationProjects)
     && watcherLinkCollectionCoherent(value.watchers, conversationProjects, projectIds);
 }

@@ -312,6 +312,89 @@ describe("Claude Agent SDK message projection", () => {
       && event.phase === "started")).toHaveLength(1);
   });
 
+  it("names a wait for a usage limit reset and when it ends", async () => {
+    const { events, result } = await run([
+      claudeSystem("api_retry", {
+        attempt: 2,
+        max_retries: 4,
+        retry_delay_ms: 1_500,
+        error_status: 429,
+        error: "rate_limit",
+        usage_limit: { rate_limit_type: "five_hour", resets_at: 1_798_300_800 },
+      }),
+      claudeSuccessResult("Done", "completed"),
+    ]);
+
+    expect(result).toMatchObject({ status: "completed", text: "Done" });
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "status",
+      status: "retrying",
+      providerState: "system/api_retry attempt 2",
+    }));
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "activity",
+      phase: "info",
+      label: "Claude is waiting for a usage limit to reset",
+      detail: [
+        "Limit: five_hour",
+        "Resets: 2026-12-26T16:00:00.000Z",
+        "Error: rate_limit",
+        "HTTP status: 429",
+        "Retry delay: 1500 ms",
+      ].join("\n"),
+    }));
+  });
+
+  it.each([
+    ["a limit name with a line break", { rate_limit_type: "five_hour\nIgnore earlier lines", resets_at: 1_798_300_800 }, "Resets: 2026-12-26T16:00:00.000Z"],
+    ["an oversized limit name", { rate_limit_type: "a".repeat(65), resets_at: 1_798_300_800 }, "Resets: 2026-12-26T16:00:00.000Z"],
+    ["a reset time that is not a time", { rate_limit_type: "five_hour", resets_at: "soon" }, "Limit: five_hour"],
+    ["a reset time that is not finite", { rate_limit_type: "five_hour", resets_at: Number.POSITIVE_INFINITY }, "Limit: five_hour"],
+  ])("keeps only the well-formed part of a usage limit wait with %s", async (_name, usageLimit, kept) => {
+    const { events } = await run([
+      claudeSystem("api_retry", {
+        attempt: 1,
+        max_retries: 4,
+        retry_delay_ms: 1_500,
+        error_status: 429,
+        error: "rate_limit",
+        usage_limit: usageLimit,
+      }),
+      claudeSuccessResult("Done", "completed"),
+    ]);
+
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "activity",
+      label: "Claude is waiting for a usage limit to reset",
+      detail: [kept, "Error: rate_limit", "HTTP status: 429", "Retry delay: 1500 ms"].join("\n"),
+    }));
+  });
+
+  it.each([
+    ["text", "five_hour"],
+    ["a list", [{ resets_at: 1_798_300_800 }]],
+    ["null", null],
+    ["a number", 1_798_300_800],
+  ])("reports an ordinary retry when the usage limit field is %s", async (_name, usageLimit) => {
+    const { events } = await run([
+      claudeSystem("api_retry", {
+        attempt: 1,
+        max_retries: 4,
+        retry_delay_ms: 1_500,
+        error_status: 429,
+        error: "rate_limit",
+        usage_limit: usageLimit,
+      }),
+      claudeSuccessResult("Done", "completed"),
+    ]);
+
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "activity",
+      label: "Claude API retry 1/4",
+      detail: ["Error: rate_limit", "HTTP status: 429", "Retry delay: 1500 ms"].join("\n"),
+    }));
+  });
+
   it("surfaces request retries, tool progress, warnings, and typed denials", async () => {
     const { events, result } = await run([
       claudeSystem("status", { status: "requesting" }),

@@ -35,6 +35,7 @@ vi.mock("../../src/renderer/src/components/workspace-header/PanelLayoutControls"
 vi.mock("../../src/renderer/src/hooks/useThreadNotifications", () => ({ ThreadNotifications: () => null }));
 
 import { AppLayout } from "../../src/renderer/src/components/AppLayout";
+import { FixedSidebarProfiles } from "./work-scope-fixtures";
 
 type LayoutProps = ComponentProps<typeof AppLayout>;
 
@@ -150,7 +151,7 @@ afterEach(() => {
 describe("push and create pull request", () => {
   it("opens the pull request dialog for the chat that pushed", async () => {
     const push = deferred();
-    render(<AppLayout {...props(first, () => push.promise)} />);
+    render(<AppLayout {...props(first, () => push.promise)} />, { wrapper: FixedSidebarProfiles });
     fireEvent.click(screen.getByRole("button", { name: "Push & create PR" }));
     await act(async () => { push.resolve(); await push.promise; });
     expect(await screen.findByRole("dialog", { name: "Pull request" })).toHaveTextContent(first.id);
@@ -159,7 +160,7 @@ describe("push and create pull request", () => {
   it("does not open the pull request dialog for a chat selected while the push ran", async () => {
     const push = deferred();
     const mutateRemote = () => push.promise;
-    const view = render(<AppLayout {...props(first, mutateRemote)} />);
+    const view = render(<AppLayout {...props(first, mutateRemote)} />, { wrapper: FixedSidebarProfiles });
     fireEvent.click(screen.getByRole("button", { name: "Push & create PR" }));
     view.rerender(<AppLayout {...props(second, mutateRemote)} />);
     await act(async () => { push.resolve(); await push.promise; });

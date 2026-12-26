@@ -12,6 +12,7 @@ import { workspaceCommandSchemas } from "./workspace";
 import { terminalLinkCommandSchemas } from "./terminal-links";
 import { promptPresetCommandSchema } from "./prompt-presets";
 import { customAgentCommandSchemas } from "./custom-agents";
+import { projectProfileCommandSchemas } from "./project-profiles";
 import { secretRequestCommandSchemas } from "./secret-requests";
 import { todoCommandSchemas } from "./todos";
 import { libraryCommandSchemas } from "./library";
@@ -32,6 +33,7 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
   ...configurationCommandSchemas,
   ...promptPresetCommandSchema.options,
   ...customAgentCommandSchemas,
+  ...projectProfileCommandSchemas,
   ...secretRequestCommandSchemas,
   ...todoCommandSchemas,
   ...libraryCommandSchemas,

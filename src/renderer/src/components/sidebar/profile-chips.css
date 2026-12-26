@@ -1,0 +1,334 @@
+.sidebar-profile-row {
+  display: flex;
+  width: calc(100% + 4px);
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  margin: -2px -2px 0;
+  padding: 2px 2px 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 2px;
+  scrollbar-width: none;
+  order: -1;
+}
+
+.sidebar-profile-row::-webkit-scrollbar {
+  display: none;
+}
+
+.profile-chip,
+.profile-avatar {
+  --profile-ring: var(--text-muted);
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text-muted);
+  background: var(--fill);
+  font-size: calc(var(--text-xs) - 1px);
+  font-weight: 600;
+  line-height: 1;
+}
+
+:is(.profile-chip, .profile-avatar).has-project-tint {
+  --profile-ring: var(--project-tint);
+  color: var(--project-tint);
+  background: color-mix(in srgb, var(--project-tint) 16%, transparent);
+}
+
+.profile-chip {
+  position: relative;
+  padding: 0;
+  border: 0;
+  box-shadow: inset 0 0 0 2px transparent;
+  transition:
+    box-shadow 100ms var(--ease-fade),
+    color var(--dur-fast) var(--ease-fade),
+    background-color var(--dur-fast) var(--ease-fade);
+}
+
+.profile-chip:hover:not(:disabled, [aria-disabled="true"], .has-project-tint) {
+  color: var(--text);
+  background: var(--sidebar-row-active);
+}
+
+.profile-chip.has-project-tint:hover {
+  background: color-mix(in srgb, var(--project-tint) 24%, transparent);
+}
+
+.profile-chip.is-active {
+  box-shadow: inset 0 0 0 2px var(--profile-ring);
+}
+
+.profile-chip-add {
+  background: transparent;
+}
+
+.profile-chip-add[aria-disabled="true"] {
+  cursor: default;
+  opacity: var(--disabled-opacity);
+}
+
+.profile-chip-dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-working);
+  box-shadow: 0 0 0 2px var(--surface);
+  pointer-events: none;
+}
+
+.profile-chip[data-profile-signal="approval"] > .profile-chip-dot { background: var(--status-approval); }
+.profile-chip[data-profile-signal="input"] > .profile-chip-dot { background: var(--status-input); }
+.profile-chip[data-profile-signal="failed"] > .profile-chip-dot { background: var(--status-failed); }
+.profile-chip[data-profile-signal="unread"] > .profile-chip-dot { background: var(--accent); }
+
+.profile-label-pill {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  max-width: calc(100% - 24px);
+  height: 38px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 19px;
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-chrome);
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: profile-pill-in 200ms var(--ease-out-soft) both;
+}
+
+.profile-label-pill.is-leaving {
+  animation: profile-pill-out 200ms var(--ease-fade) both;
+}
+
+.profile-label-pill-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes profile-pill-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+@keyframes profile-pill-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.sidebar[data-profile-swiping] .project-list {
+  pointer-events: none;
+}
+
+.profile-editor-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  overflow: visible;
+}
+
+.profile-editor-popover::backdrop {
+  background: transparent;
+}
+
+.profile-editor {
+  display: flex;
+  max-height: min(440px, var(--profile-editor-height, 70vh));
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-sm);
+  line-height: var(--leading-chrome);
+  transform-origin: bottom left;
+  animation: popover-in var(--dur) var(--ease) backwards;
+}
+
+.profile-editor-field {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.profile-editor-field > span,
+.profile-editor-heading {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.profile-editor-field > input {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 8px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-control);
+  background: var(--field-surface);
+  box-shadow: var(--field-shadow);
+}
+
+.profile-editor-swatches {
+  flex: 0 0 auto;
+  justify-content: space-between;
+}
+
+.profile-editor-projects {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  margin: 0 -4px;
+  padding: 0 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.profile-editor-heading {
+  padding-bottom: 4px;
+}
+
+.profile-editor-project {
+  display: flex;
+  width: 100%;
+  min-height: var(--menu-item-height);
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-2xs);
+  color: var(--text);
+  background: transparent;
+  text-align: left;
+}
+
+.profile-editor-project:hover {
+  background: var(--fill);
+}
+
+.profile-editor-project:focus-visible {
+  outline-offset: -2px;
+}
+
+.profile-editor-project > :first-child {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.profile-editor-project > span {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1 1 auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-editor-project > svg:last-child {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.profile-editor-empty {
+  margin: 0;
+  padding: 8px 6px;
+  color: var(--text-muted);
+}
+
+.profile-editor-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.profile-editor-actions > .icon-button {
+  width: var(--control-height-small);
+  height: var(--control-height-small);
+}
+
+.profile-editor-actions > :is(.subtle-button, .secondary-button) {
+  min-height: var(--control-height-small);
+  gap: 6px;
+  padding: 0 8px;
+}
+
+.profile-editor-delete {
+  margin-left: auto;
+}
+
+.profile-editor-delete:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-chip {
+    transition: none;
+  }
+
+  .profile-label-pill,
+  .profile-label-pill.is-leaving,
+  .profile-editor {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .profile-chip,
+  .profile-avatar {
+    border: 1px solid ButtonText;
+    color: ButtonText;
+    background: ButtonFace;
+  }
+
+  .profile-chip.is-active {
+    border: 2px solid Highlight;
+  }
+
+  .profile-chip-dot {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .profile-label-pill,
+  .profile-editor {
+    border-color: CanvasText;
+  }
+
+  .profile-editor-project[aria-checked="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

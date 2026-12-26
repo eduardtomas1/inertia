@@ -9,7 +9,7 @@ import {
 import { useHtmlRenderTheme } from "../../hooks/useHtmlRenderTheme";
 import { DialogShell } from "../DialogShell";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
-import { focusModalOnAnimationFrame } from "../../utils/modalFocus";
+import { focusModalInitially, focusModalOnAnimationFrame } from "../../utils/modalFocus";
 import { htmlRenderUrl } from "../../utils/htmlRenderUrl";
 import { useHtmlRenderFrameBridge, useHtmlRenderLinkOpener, useReportedFrameHeight } from "./html-render-bridge";
 import "./HtmlRenderDialog.css";
@@ -44,7 +44,7 @@ export function HtmlRenderDialog({
   const handleLoad = useHtmlRenderFrameBridge(frameRef, theme, receive);
 
   useEffect(() => {
-    const restoreFocus = focusModalOnAnimationFrame(() => closeRef.current?.focus());
+    const restoreFocus = focusModalOnAnimationFrame(() => focusModalInitially(closeRef.current));
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;
       event.preventDefault();

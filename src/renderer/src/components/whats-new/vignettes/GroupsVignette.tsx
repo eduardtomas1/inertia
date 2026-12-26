@@ -74,7 +74,7 @@ export const GROUPS_TIMELINE: VignetteTimeline<GroupsScene> = {
 export function GroupsVignette({ playing }: VignetteProps): React.JSX.Element {
   const scene = useVignetteScene(GROUPS_TIMELINE, playing);
   const { joined, lifted, folded, pointer, pressed } = STATES[scene];
-  const items = vignetteWorkItems(joined ? TOGETHER : APART, folded ? GROUP.id : null);
+  const items = vignetteWorkItems(joined ? TOGETHER : APART, folded ? GROUP.id : null, lifted ? APART : undefined);
   const chatTop = vignetteChatTop(items, PHONE);
   const headingTop = items.find(({ kind }) => kind === "group")?.top ?? 0;
   const point = pointer === "away"

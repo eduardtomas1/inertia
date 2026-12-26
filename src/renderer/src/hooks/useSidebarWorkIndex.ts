@@ -53,6 +53,7 @@ export type WorkIndexItem =
       id: `section:${SidebarWorkSectionId}`;
       kind: "section";
       section: SidebarWorkSection;
+      count: number;
       expanded: boolean;
       disclosure: boolean;
     }
@@ -60,6 +61,7 @@ export type WorkIndexItem =
       id: `group:${string}`;
       kind: "group";
       block: SidebarGroupBlock;
+      count: number;
       expanded: boolean;
     }
   | {
@@ -127,8 +129,8 @@ interface WorkIndexRows {
 interface WorkIndexArrangement {
   sections: readonly SidebarWorkSection[];
   restingSections: readonly SidebarWorkSection[];
+  countedSections: readonly SidebarWorkSection[];
   liftedConversationId: string | null;
-  headings?: ReadonlyMap<string, SidebarGroupBlock>;
 }
 
 function workIndexItems(
@@ -141,9 +143,10 @@ function workIndexItems(
     searchActive,
     watchersByParent,
   }: WorkIndexRows,
-  { sections, restingSections, liftedConversationId, headings }: WorkIndexArrangement,
+  { sections, restingSections, countedSections, liftedConversationId }: WorkIndexArrangement,
 ): WorkIndexItem[] {
   const items: WorkIndexItem[] = [];
+  const groupCounts = groupMemberCounts(countedSections);
   let threadPosition = 0;
   const held = (conversationId: string | undefined): boolean => conversationId !== undefined
     && (conversationId === activeConversationId || conversationId === movingConversationId);
@@ -158,6 +161,7 @@ function workIndexItems(
       id: `section:${section.id}`,
       kind: "section",
       section,
+      count: countedSections[sectionIndex]?.threads.length ?? 0,
       expanded,
       disclosure,
     });
@@ -198,7 +202,7 @@ function workIndexItems(
       }
       const { block } = entry;
       const open = searchActive || groupExpanded(groupToggles, block.key, groupStartsCollapsed(section.id));
-      items.push({ id: `group:${block.key}`, kind: "group", block: headings?.get(block.key) ?? block, expanded: open });
+      items.push({ id: `group:${block.key}`, kind: "group", block, count: groupCounts.get(block.key) ?? 0, expanded: open });
       const members = open
         ? block.members
         : block.members.filter(({ conversation }) => conversation.id === activeConversationId);
@@ -217,9 +221,9 @@ function workIndexItems(
   return items;
 }
 
-function groupBlocks(sections: readonly SidebarWorkSection[]): ReadonlyMap<string, SidebarGroupBlock> {
+function groupMemberCounts(sections: readonly SidebarWorkSection[]): ReadonlyMap<string, number> {
   return new Map(sections.flatMap(({ entries }) => entries.flatMap((entry) => (
-    entry.kind === "group" ? [[entry.block.key, entry.block] as const] : []
+    entry.kind === "group" ? [[entry.block.key, entry.block.members.length] as const] : []
   ))));
 }
 
@@ -252,6 +256,7 @@ function workIndexLayout(items: readonly WorkIndexItem[], compact: boolean): Wor
 interface SidebarWorkIndexOptions extends Omit<WorkIndexRows, "movingConversationId"> {
   compact: boolean;
   drag: {
+    held: boolean;
     liftedConversationId: string | null;
     movingConversationId: string | null;
     overFolded: boolean;
@@ -267,7 +272,7 @@ interface SidebarWorkIndexOptions extends Omit<WorkIndexRows, "movingConversatio
 export function useSidebarWorkIndex({
   activeConversationId,
   compact,
-  drag: { liftedConversationId, movingConversationId, overFolded },
+  drag: { held, liftedConversationId, movingConversationId, overFolded },
   pages,
   enabled,
   expandedSections,
@@ -301,6 +306,7 @@ export function useSidebarWorkIndex({
   const restingLayout = useMemo(() => workIndexLayout(workIndexItems(rows, {
     sections: restingSections,
     restingSections,
+    countedSections: restingSections,
     liftedConversationId: null,
   }), compact), [compact, restingSections, rows]);
   const layout = useMemo(() => {
@@ -308,10 +314,10 @@ export function useSidebarWorkIndex({
     return workIndexLayout(workIndexItems(rows, {
       sections: overFolded ? restingSections : sections,
       restingSections,
+      countedSections: held ? restingSections : sections,
       liftedConversationId,
-      headings: overFolded ? groupBlocks(sections) : undefined,
     }), compact);
-  }, [compact, liftedConversationId, overFolded, restingLayout, restingSections, rows, sections]);
+  }, [compact, held, liftedConversationId, overFolded, restingLayout, restingSections, rows, sections]);
   const { items, offsets, sizeOf: estimateSize, totalSize } = layout;
   const {
     focusOrder,

@@ -20,8 +20,8 @@ import { VIGNETTE_NOW } from "./sidebarFixtures";
 const ROW_GAP = 2;
 
 export type VignetteWorkItem = { id: string; top: number } & (
-  | { kind: "section"; section: SidebarWorkSection }
-  | { kind: "group"; block: SidebarGroupBlock; expanded: boolean }
+  | { kind: "section"; section: SidebarWorkSection; count: number }
+  | { kind: "group"; block: SidebarGroupBlock; count: number; expanded: boolean }
   | {
       kind: "chat";
       chat: SidebarThreadView;
@@ -34,24 +34,37 @@ export type VignetteWorkItem = { id: string; top: number } & (
 
 const nothing = (): void => undefined;
 
+function vignetteCounts(chats: readonly SidebarThreadView[]): ReadonlyMap<string, number> {
+  return new Map(groupWorkThreads(chats, VIGNETTE_NOW).flatMap(({ id, threads, entries }) => [
+    [`section:${id}`, threads.length] as const,
+    ...entries.flatMap((entry) => (
+      entry.kind === "group" ? [[`group:${entry.block.key}`, entry.block.members.length] as const] : []
+    )),
+  ]));
+}
+
 export function vignetteWorkItems(
   chats: readonly SidebarThreadView[],
   foldedGroupId: string | null = null,
+  countedChats: readonly SidebarThreadView[] = chats,
 ): VignetteWorkItem[] {
   const items: VignetteWorkItem[] = [];
+  const counts = vignetteCounts(countedChats);
   let top = 0;
   for (const section of groupWorkThreads(chats, VIGNETTE_NOW)) {
     if (section.entries.length === 0) continue;
     const setSize = section.threads.length;
     let position = 0;
-    items.push({ kind: "section", id: `section:${section.id}`, top, section });
+    const id = `section:${section.id}`;
+    items.push({ kind: "section", id, top, section, count: counts.get(id) ?? 0 });
     top += WORK_SECTION_HEIGHT;
     for (const entry of section.entries) {
       const block = entry.kind === "group" ? entry.block : null;
       const members = entry.kind === "group" ? entry.block.members : [entry.thread];
       const expanded = block?.group.id !== foldedGroupId;
       if (block) {
-        items.push({ kind: "group", id: `group:${block.key}`, top, block, expanded });
+        const id = `group:${block.key}`;
+        items.push({ kind: "group", id, top, block, count: counts.get(id) ?? 0, expanded });
         top += WORK_GROUP_HEIGHT;
       }
       for (const chat of members) {
@@ -98,6 +111,7 @@ export function VignetteWorkList({
             <WorkSectionHeading
               key={item.id}
               section={item.section}
+              count={item.count}
               expanded
               disclosure={false}
               onToggle={nothing}
@@ -109,7 +123,8 @@ export function VignetteWorkList({
             <WorkGroupHeading
               key={item.id}
               block={item.block}
-              total={item.block.members.length}
+              listed={item.count}
+              total={item.count}
               expanded={item.expanded}
               active={false}
               dropTarget={false}

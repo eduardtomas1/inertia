@@ -28,6 +28,7 @@ function groupSizeLabel(listed: number, total: number): string {
 
 export function WorkGroupHeading({
   block,
+  listed,
   total,
   expanded,
   active,
@@ -41,6 +42,7 @@ export function WorkGroupHeading({
   onOpenMenu,
 }: {
   block: SidebarGroupBlock;
+  listed: number;
   total: number;
   expanded: boolean;
   active: boolean;
@@ -54,7 +56,6 @@ export function WorkGroupHeading({
   onOpenMenu: ((anchor: { x: number; y: number }) => void) | undefined;
 }): React.JSX.Element {
   const { name } = block.group;
-  const listed = block.members.length;
   const size = Math.max(total, listed);
   const cue = expanded ? null : urgentStatus;
   const label = [

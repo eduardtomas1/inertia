@@ -65,6 +65,7 @@ interface SidebarGroupDragOptions {
 
 export interface SidebarGroupDrag {
   active: boolean;
+  held: boolean;
   preview: SidebarGroupPreview | null;
   liftedConversationId: string | null;
   movingConversationId: string | null;
@@ -333,6 +334,7 @@ export function useSidebarGroupDrag({
   const lifted = shown ? conversation(shown.conversationId) : undefined;
   return {
     active: dragging || drag !== null,
+    held: drag !== null && !drag.settling,
     preview,
     liftedConversationId: shown?.conversationId ?? null,
     movingConversationId: shown?.conversationId ?? preview?.conversationId ?? null,

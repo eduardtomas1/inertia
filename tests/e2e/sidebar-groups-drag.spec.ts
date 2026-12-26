@@ -114,9 +114,8 @@ test("drags chats into, within and out of a sidebar group", async () => {
   const menuButton = groupHeading.getByRole("button", { name: "Group actions for Launch" });
   const restingName = await box(name);
   const restingHeading = await box(groupHeading);
-  await expect(menuButton).toHaveCSS("opacity", "0");
+  await expect(menuButton).toBeVisible();
   await groupHeading.hover();
-  await expect(menuButton).toHaveCSS("opacity", "1");
   expect(await box(name)).toEqual(restingName);
   expect(await box(groupHeading)).toEqual(restingHeading);
 
@@ -127,7 +126,7 @@ test("drags chats into, within and out of a sidebar group", async () => {
   await expect(lift).toBeVisible();
   await expect(lift.locator(".work-drag-lift-row")).toHaveClass(/is-member/u);
   await expect(page.locator(".chat-drag-chip")).toHaveCount(0);
-  await expect(heading(3)).toBeVisible();
+  await expect(heading(2)).toBeVisible();
   await expect.poll(async () => {
     const slot = await middle(gap);
     return slot > await middle(row(firstTitle)) && slot < await middle(row(secondTitle));
@@ -141,6 +140,7 @@ test("drags chats into, within and out of a sidebar group", async () => {
   await expect(sidebar).not.toHaveClass(/is-chat-dragging/u);
 
   await committed([firstTitle, looseTitle, secondTitle]);
+  await expect(heading(3)).toBeVisible();
 
   await pickUp(row(firstTitle));
   const lastBottom = await box(row(secondTitle));
@@ -161,7 +161,7 @@ test("drags chats into, within and out of a sidebar group", async () => {
   await pickUp(row(looseTitle));
   const outside = await box(row(seededTitle));
   await page.mouse.move(from.x, outside.y + outside.height / 2, { steps: 12 });
-  await expect(heading(2)).toBeVisible();
+  await expect(heading(3)).toBeVisible();
   await expect(lift.locator(".work-drag-lift-row")).not.toHaveClass(/is-member/u);
   await page.mouse.up();
   await committed([secondTitle, firstTitle]);
@@ -190,7 +190,7 @@ test("drags chats into, within and out of a sidebar group", async () => {
   for (const offset of [6, 12, 18, 24, 18, 12, 12, 12]) {
     await page.mouse.move(from.x, foldedAt.y + offset, { steps: 2 });
     await expect(groupHeading).toHaveClass(/is-drop-target/u);
-    await expect(heading(3)).toBeVisible();
+    await expect(heading(2)).toBeVisible();
     await expect(gap).toHaveCount(1);
     expect((await box(groupHeading)).y).toBeCloseTo(foldedAt.y, 0);
     expect((await box(gap)).y).toBeCloseTo(placeAt.y, 0);

@@ -120,6 +120,7 @@ export function SidebarWorkList({
     return (
       <WorkSectionHeading
         section={item.section}
+        count={item.count}
         expanded={item.expanded}
         disclosure={item.disclosure}
         onToggle={() => onToggleSection(item.section.id)}

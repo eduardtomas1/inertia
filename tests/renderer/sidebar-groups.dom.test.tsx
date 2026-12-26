@@ -889,7 +889,7 @@ describe("sidebar group drag", () => {
     expect(lift).toHaveAttribute("aria-hidden", "true");
     expect(lift).toHaveTextContent("Loose chat");
     expect(lift.querySelector(".work-drag-lift-row")).toHaveClass("is-member");
-    expect(heading("Launch", 3)).toBeVisible();
+    expect(heading("Launch", 2)).toBeVisible();
 
     moveTo(FIRST_TOP + 10);
     expect(entries()).toEqual(["group:group-launch", "gap", "thread:first", "thread:second", "thread:other"]);
@@ -897,6 +897,7 @@ describe("sidebar group drag", () => {
     release(FIRST_TOP + 10);
 
     expect(setCalls(actions)).toEqual([["loose", LAUNCH, { beforeConversationId: "first" }]]);
+    expect(heading("Launch", 3)).toBeVisible();
     await settled();
     expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:first", "thread:second", "thread:other"]);
   });
@@ -921,13 +922,14 @@ describe("sidebar group drag", () => {
     press(row("Plan the launch"), FIRST_TOP + 20);
     moveTo(LOOSE_TOP + 80);
 
-    expect(heading("Launch", 1)).toBeVisible();
+    expect(heading("Launch", 2)).toBeVisible();
     expect(document.querySelector("[data-work-drag-gap]")!.closest(".work-group-member")).toBeNull();
     expect(document.querySelector(".work-drag-lift-row")).not.toHaveClass("is-member");
 
     release(LOOSE_TOP + 80);
 
     expect(setCalls(actions)).toEqual([["first", null, undefined]]);
+    expect(heading("Launch", 1)).toBeVisible();
     await settled();
   });
 
@@ -1046,7 +1048,7 @@ describe("sidebar group drag", () => {
     moveTo(FIRST_TOP + WORK_ROW_HEIGHT * 2 + 30);
 
     expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:other", "gap"]);
-    expect(screen.getByRole("button", { name: /^Launch, group of 0 chats/u })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Launch, group of 1 chat$/u })).toBeVisible();
     expect(document.querySelector(".work-drag-lift-row")).not.toHaveClass("is-member");
 
     moveTo(HEADING_TOP + 10);
@@ -1128,8 +1130,10 @@ describe("sidebar group drag", () => {
 
       press(row("Unread chat"), WORK_SECTION_HEIGHT + 20);
       expect(hold(authTop + 16)).toEqual(["gap in the list", ...resting, "drop on group:group-auth", "needs-you", "idle"]);
-      expect(heading("Auth", 3)).toBeVisible();
+      expect(heading("Auth", 2)).toBeVisible();
+      expect(document.querySelector('[data-work-section-heading="needs-you"] .work-thread-section-count')).toHaveTextContent(/^1$/u);
       release(authTop + 16);
+      expect(heading("Auth", 3)).toBeVisible();
 
       expect(setCalls(actions)).toEqual([["unread", AUTH, { beforeConversationId: null }]]);
       await settled();
@@ -1189,9 +1193,11 @@ describe("sidebar group drag", () => {
         "drop on group:group-launch",
         "idle",
       ]);
+      expect(heading("Auth", 2)).toBeVisible();
+      expect(heading("Launch", 2)).toBeVisible();
+      release(launchTop + 24);
       expect(heading("Auth", 1)).toBeVisible();
       expect(heading("Launch", 3)).toBeVisible();
-      release(launchTop + 24);
 
       expect(setCalls(actions)).toEqual([["auth-first", LAUNCH, { beforeConversationId: null }]]);
       await settled();

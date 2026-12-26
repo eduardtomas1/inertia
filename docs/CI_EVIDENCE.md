@@ -263,7 +263,8 @@ closures and enforces which chunks must stay deferred;
   the write command, and appends the failing rows to the GitHub job summary.
 - **Machine-readable sizes.** `npm run check:renderer-bundle -- --json <file>`
   also writes `{ "measured": {...}, "ceilings": {...} }`, keyed by closure
-  name, whether the check passes or fails.
+  name, whether the check passes or fails. The visual evidence workflow
+  compares the `measured` sizes of a pull request's base and head.
 
 The files under `docs/pr-evidence/` and `docs/dependency-reviews/` that record
 earlier budget changes describe the previous convention, in which the script
@@ -443,8 +444,10 @@ for a pull request. It is not part of `merge-ready` and no job waits for it.
   have is recorded as absent. The after side also records the scripted flows.
 - **`compare`:** downloads both sets, compares each pair pixel by pixel and
   writes the job summary: the pairs that differ, the new captures, the
-  recordings, and each renderer chunk's bytes before and after as printed by
-  `scripts/check-renderer-bundle.mjs`.
+  recordings, and each renderer chunk's bytes before and after, read from the
+  `renderer-bundle.json` that `scripts/check-renderer-bundle.mjs --json` wrote
+  into each set. A side without that file (its build failed a structural bundle
+  rule, or its commit predates the JSON output) is named instead of compared.
 - **Artifacts (14 days):** `visual-evidence-before`, `visual-evidence-after`,
   `visual-evidence-recordings`, `visual-evidence-comparison`. On failure also
   `ci-test-results-visual-evidence-<side>` and

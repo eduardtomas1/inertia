@@ -90,9 +90,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p visual-evidence
-          node scripts/check-renderer-bundle.mjs > visual-evidence/renderer-bundle.txt 2>&1 \
+          node scripts/check-renderer-bundle.mjs --json visual-evidence/renderer-bundle.json \
             || echo "::warning::The renderer bundle check did not pass on the $SIDE build."
-          cat visual-evidence/renderer-bundle.txt
 
       - name: Prepare Electron end-to-end binary
         id: electron

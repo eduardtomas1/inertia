@@ -21,14 +21,6 @@ export function captureManifest(report) {
   return captures;
 }
 
-export function parseBundleMeasurements(text) {
-  const measurements = {};
-  for (const [, name, bytes] of text.matchAll(/^\s*(\w+): [\d.]+ KiB \((\d+) bytes\) (?:\/|exceeds) /gmu)) {
-    measurements[name] = Number(bytes);
-  }
-  return measurements;
-}
-
 export function differingPixels(before, after) {
   if (before.length !== after.length) throw new Error("Only images of the same size can be compared pixel by pixel.");
   let differing = 0;
@@ -75,8 +67,11 @@ function listing(title, names) {
 }
 
 export function bundleTable(before, after) {
+  const unrecorded = [["before", before], ["after", after]].filter(([, sizes]) => sizes === null).map(([side]) => side);
+  if (unrecorded.length > 0) {
+    return [`The ${unrecorded.join(" and ")} ${unrecorded.length === 1 ? "build" : "builds"} recorded no chunk sizes, so they are not compared.`];
+  }
   const names = [...new Set([...Object.keys(before), ...Object.keys(after)])];
-  if (names.length === 0) return [];
   const bytes = (value) => (value === undefined ? "–" : value.toLocaleString("en-US"));
   return [
     "| Chunk | Before (bytes) | After (bytes) | Difference |",
@@ -91,7 +86,6 @@ export function bundleTable(before, after) {
 
 export function evidenceSummary({ beforeCommit, afterCommit, comparison, recordings, bundle }) {
   const { changed, unchanged, added, failedBefore, failedAfter } = comparison;
-  const chunks = bundleTable(bundle.before, bundle.after);
   return [
     "## Visual evidence",
     "",
@@ -122,7 +116,10 @@ export function evidenceSummary({ beforeCommit, afterCommit, comparison, recordi
       "",
       ...recordings.map(({ name, status }) => `- \`${name}.webm\`${status === "captured" ? "" : " (failed)"}`),
     ]),
-    ...(chunks.length === 0 ? [] : ["", "### Renderer chunks", "", ...chunks]),
+    "",
+    "### Renderer chunks",
+    "",
+    ...bundleTable(bundle.before, bundle.after),
     "",
   ].join("\n");
 }

@@ -89,7 +89,7 @@ describe("workspace header chat actions", () => {
           return Promise.resolve({
             type: "request.result",
             requestId: "request",
-            result: { kind: "conversation.group.changed", snoozed: null },
+            result: { kind: "conversation.group.changed", snoozed: null, previous: null },
           });
         }}
         createConversation={noop}
@@ -117,8 +117,8 @@ describe("workspace header chat actions", () => {
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Move down in group" }));
 
     expect(sent).toEqual([{
-      type: "conversation.group.set",
-      payload: { conversationId: open.id, group: launch, expectedGroupId: launch.id, beforeConversationId: null },
+      type: "conversation.group.move",
+      payload: { conversationId: open.id, offset: 1, amongConversationIds: [open.id, next.id] },
     }]);
   });
 });

@@ -62,7 +62,6 @@ export function useConversationRowActions({
   renameForm: (conversation: Conversation) => ReactNode;
   actionsMenu: (
     conversation: Conversation,
-    grouping: boolean,
     groupSiblings: readonly Pick<Conversation, "id">[] | undefined,
   ) => ReactNode;
 } {
@@ -134,14 +133,13 @@ export function useConversationRowActions({
         />
       </form>
     ),
-    actionsMenu: (conversation, grouping, groupSiblings) => {
+    actionsMenu: (conversation, groupSiblings) => {
       if (!ConversationActionsMenu) return null;
       const project = projectById.get(conversation.projectId);
       const { onMarkConversationUnread, onOpenProjectSettings, onRegenerateConversationTitle } = handlers;
       return (
         <ConversationActionsMenu
           anchor={menuAnchor}
-          grouping={grouping}
           groupSiblings={groupSiblings}
           initialSubmenu={initialSubmenu}
           projectPath={project?.path}

@@ -5,13 +5,16 @@ import {
   conversationGroupSchema,
   sameConversationGroupName,
   type ConversationGroup,
+  type ConversationGroupRoster,
   type ConversationGroupSnooze,
 } from "../../shared/conversation-groups";
 import { requireRow } from "./required-row";
 import type { ConversationRow } from "./rows";
 import { cachedStatement } from "./statement-cache";
 
-export class ConversationGroupConflictError extends Error {}
+export class ConversationGroupRefusal extends Error {}
+
+const WATCHER_GROUP_REFUSAL = "A watcher stays with the chat it watches. Choose Stop watching first, then add it to a group.";
 
 export interface SetConversationGroupInput {
   conversationId: string;
@@ -24,13 +27,15 @@ export interface SetConversationGroupInput {
 export interface ConversationGroupWrite {
   changed: string[];
   snoozed: ConversationGroupSnooze | null;
+  previous: ConversationGroupRoster | null;
 }
 
-const UNCHANGED: ConversationGroupWrite = { changed: [], snoozed: null };
+const UNCHANGED: ConversationGroupWrite = { changed: [], snoozed: null, previous: null };
 
 interface MemberRow {
   id: string;
   group_order: number;
+  archived_at: string | null;
 }
 
 export function conversationGroupOrderAt(orders: readonly number[], index: number): number | null {
@@ -43,6 +48,12 @@ export function conversationGroupOrderAt(orders: readonly number[], index: numbe
   return middle > previous && middle < next ? middle : null;
 }
 
+function ownPlace(row: ConversationRow): ConversationGroupRoster | null {
+  return row.group_id && row.group_name && row.group_order !== null && row.group_order !== undefined
+    ? { group: { id: row.group_id, name: row.group_name }, members: [{ conversationId: row.id, order: row.group_order }] }
+    : null;
+}
+
 export class ConversationGroupRepository {
   constructor(private readonly database: Database.Database) {}
 
@@ -52,7 +63,7 @@ export class ConversationGroupRepository {
       const current = this.shareable(input.conversationId);
       const currentGroupId = current.group_id ?? null;
       if (input.expectedGroupId !== undefined && input.expectedGroupId !== currentGroupId) {
-        throw new ConversationGroupConflictError(
+        throw new ConversationGroupRefusal(
           currentGroupId === null
             ? "That chat is no longer in a group."
             : "That chat is in a different group now.",
@@ -61,9 +72,10 @@ export class ConversationGroupRepository {
       if (group === null) {
         if (currentGroupId === null) return UNCHANGED;
         this.clear([current.id]);
-        return { changed: [current.id], snoozed: null };
+        return { changed: [current.id], snoozed: null, previous: ownPlace(current) };
       }
       if (currentGroupId === group.id && input.beforeConversationId === undefined) return UNCHANGED;
+      this.refuseWatcher(current.id);
       return this.move(current, this.stored(group), input.beforeConversationId ?? null, input.now);
     })();
   }
@@ -81,27 +93,73 @@ export class ConversationGroupRepository {
 
   attachCreated(conversationId: string, group: ConversationGroup): string[] {
     const requested = conversationGroupSchema.parse(group);
-    return this.database.transaction(() => (
-      this.place(this.shareable(conversationId).id, this.stored(requested), null)
-    ))();
+    return this.database.transaction((): string[] => {
+      const { id } = this.shareable(conversationId);
+      this.refuseWatcher(id);
+      return this.place(id, this.stored(requested), null);
+    })();
   }
 
   rename(groupId: string, name: string, now?: string): ConversationGroupWrite {
     const group = conversationGroupSchema.parse({ id: groupId, name });
     return this.database.transaction((): ConversationGroupWrite => {
+      const previous = this.roster(group.id);
       const members = this.members(group.id);
-      const namesake = members.length === 1 ? this.openNamesake(group) : null;
-      return namesake
-        ? this.move(this.require(members[0]!.id), namesake, null, now)
-        : { changed: this.renameMembers(group.id, group.name), snoozed: null };
+      const [listed, ...others] = members.filter(({ archived_at }) => archived_at === null);
+      const namesake = listed && others.length === 0 ? this.openNamesake(group) : null;
+      if (!listed || !namesake) {
+        return { changed: this.renameMembers(group.id, group.name), snoozed: null, previous };
+      }
+      const { changed, snoozed } = this.move(this.require(listed.id), namesake, null, now);
+      const followed = members
+        .filter(({ archived_at }) => archived_at !== null)
+        .flatMap(({ id }) => this.place(id, namesake, null));
+      return { changed: [...new Set([...changed, ...followed])], snoozed, previous };
     })();
   }
 
-  dissolve(groupId: string): string[] {
-    return this.database.transaction((): string[] => {
-      const ids = this.members(groupId).map(({ id }) => id);
-      this.clear(ids);
-      return ids;
+  dissolve(groupId: string): ConversationGroupWrite {
+    return this.database.transaction((): ConversationGroupWrite => {
+      const previous = this.roster(groupId);
+      if (!previous) return UNCHANGED;
+      const changed = previous.members.map(({ conversationId }) => conversationId);
+      this.clear(changed);
+      return { changed, snoozed: null, previous };
+    })();
+  }
+
+  restore({ group, members }: ConversationGroupRoster, leavingGroupId: string | null): ConversationGroupWrite {
+    const { id, name } = conversationGroupSchema.parse(group);
+    return this.database.transaction((): ConversationGroupWrite => {
+      const stored = this.stored({ id, name });
+      const restore = cachedStatement(this.database, `
+        UPDATE conversations SET group_id = ?, group_name = ?, group_order = ? WHERE id = ? AND group_id IS ?
+      `);
+      const changed = members
+        .filter(({ conversationId, order }) => (
+          restore.run(stored.id, stored.name, order, conversationId, leavingGroupId).changes > 0
+        ))
+        .map(({ conversationId }) => conversationId);
+      return { changed, snoozed: null, previous: null };
+    })();
+  }
+
+  step(conversationId: string, offset: -1 | 1, amongConversationIds: readonly string[]): ConversationGroupWrite {
+    return this.database.transaction((): ConversationGroupWrite => {
+      const current = this.require(conversationId);
+      if (!current.group_id || !current.group_name) return UNCHANGED;
+      const among = new Set([...amongConversationIds, conversationId]);
+      const members = this.members(current.group_id).map(({ id }) => id);
+      const listed = members.filter((id) => among.has(id));
+      const neighbour = listed[listed.indexOf(conversationId) + offset];
+      if (neighbour === undefined) return UNCHANGED;
+      const others = members.filter((id) => id !== conversationId);
+      const before = offset < 0 ? neighbour : others[others.indexOf(neighbour) + 1] ?? null;
+      return {
+        changed: this.place(conversationId, { id: current.group_id, name: current.group_name }, before),
+        snoozed: null,
+        previous: ownPlace(current),
+      };
     })();
   }
 
@@ -139,7 +197,11 @@ export class ConversationGroupRepository {
   ): ConversationGroupWrite {
     const changed = this.place(current.id, group, beforeConversationId);
     const until = current.group_id === group.id ? null : this.snoozeWithGroup(current, group.id, now);
-    return { changed, snoozed: until === null ? null : { conversationId: current.id, groupId: group.id, until } };
+    return {
+      changed,
+      snoozed: until === null ? null : { conversationId: current.id, groupId: group.id, until },
+      previous: ownPlace(current),
+    };
   }
 
   private require(conversationId: string): ConversationRow {
@@ -154,12 +216,27 @@ export class ConversationGroupRepository {
     return row;
   }
 
+  private refuseWatcher(conversationId: string): void {
+    const watching = cachedStatement(this.database, `
+      SELECT 1 FROM watcher_links WHERE watcher_conversation_id = ? AND status <> 'detached'
+    `).get(conversationId);
+    if (watching) throw new ConversationGroupRefusal(WATCHER_GROUP_REFUSAL);
+  }
+
   private members(groupId: string, exceptId: string | null = null): MemberRow[] {
     return cachedStatement(this.database, `
-      SELECT id, group_order FROM conversations
+      SELECT id, group_order, archived_at FROM conversations
       WHERE group_id = ? AND id IS NOT ?
       ORDER BY group_order ASC, created_at ASC, id ASC
     `).all(groupId, exceptId) as MemberRow[];
+  }
+
+  private roster(groupId: string): ConversationGroupRoster | null {
+    const group = this.find(groupId);
+    return group && {
+      group,
+      members: this.members(groupId).map(({ id, group_order }) => ({ conversationId: id, order: group_order })),
+    };
   }
 
   private renameMembers(groupId: string, name: string): string[] {

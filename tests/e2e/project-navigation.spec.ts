@@ -36,8 +36,10 @@ test("reopens project filters and changes the new-chat project without leaving t
     await filter.click();
     await expect(filterDialog).toBeHidden();
     await filter.click();
-    await sidebar.getByRole("searchbox").click();
+    await sidebar.getByRole("button", { name: "Search", exact: true }).click();
     await expect(filterDialog).toBeHidden();
+    await expect(sidebar.getByRole("searchbox")).toBeFocused();
+    await sidebar.getByRole("button", { name: "Close search", exact: true }).click();
     await filter.click();
     await expect(filterDialog).toBeVisible();
     const filterScreenshot = testInfo.outputPath("project-filter.png");

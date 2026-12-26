@@ -144,6 +144,8 @@ A group is only a way of arranging chats. It holds nothing of its own, a chat is
 - Drag a chat onto a group. The other chats move apart to show where it will land; release it there. Drop it on a folded group's heading to add it at the end. Drag a chat out of its group, among the chats outside it, to remove it. Press Escape to cancel a drag.
 - The chat's actions menu in the chat header and **Search everything** (⌘K, Ctrl+K elsewhere) offer the same choices for the chat you have open.
 
+A watcher stays with the chat it watches and cannot be put in a group. After **Stop watching** it is an ordinary chat and can join one.
+
 A group marked **Snoozed** in the list is asleep: a chat you add to it is snoozed with it, until the group's latest wake time. The sidebar says **Snoozed with its group** and offers **Undo**, which puts the chat back where it was.
 
 **Reorder chats.** Drag a chat up or down inside its group. With the keyboard, focus the chat and press Alt+↑ or Alt+↓ (⌥↑ or ⌥↓ on macOS), or choose **Move up in group** or **Move down in group** from its menu.
@@ -152,12 +154,12 @@ A group marked **Snoozed** in the list is asleep: a chat you add to it is snooze
 
 - **New chat in group** starts a chat that joins the group. When the group's chats come from several projects, choose which one; chats that belong to no project are listed as **Chat folder**.
 - **Pin group** or **Unpin group**, **Settle group**, **Reopen group** and **Snooze group** act on every chat in the group, including chats listed in another section or hidden by the current profile or project. Archived chats are left as they are, and a chat that is working or waiting for you is not settled or snoozed.
-- **Rename group** changes the name for every chat in it. Giving a group that holds a single chat the name of another open group moves that chat into the other group; otherwise two groups can share a name.
-- **Ungroup chats** takes every chat out and ends the group. The chats themselves are not changed.
+- **Rename group** changes the name for every chat in it. Giving a group that lists a single chat the name of another open group moves that chat into the other group, and the group's archived chats go with it; otherwise two groups can share a name.
+- **Ungroup chats** takes every chat out, archived ones included, and ends the group. The chats themselves are not changed.
 
-After **Settle group**, **Reopen group**, **Snooze group**, **Pin group**, **Unpin group** or **Ungroup chats**, the sidebar offers **Undo** for a few seconds (⌘Z, or Ctrl+Z on Windows and Linux). One undo reverses the action for the whole group.
+After **Settle group**, **Reopen group**, **Snooze group**, **Pin group**, **Unpin group** or **Ungroup chats**, the sidebar offers **Undo** for a few seconds (⌘Z, or Ctrl+Z on Windows and Linux). One undo reverses the action for the whole group: unread marks come back after **Settle group**, and **Ungroup chats** is undone with the same order and the archived chats. A chat that has since been deleted or put in another group is left as it is.
 
-**When a group is only partly listed.** A profile, a project filter or a search lists only the matching chats of a group, and its snoozed and settled chats are listed in their own sections. The heading then counts both, such as **2 of 5**, and the group's menu says how many chats its actions apply to. Moving a chat up or down steps over the chats listed with it.
+**When a group is only partly listed.** A profile, a project filter or a search lists only the matching chats of a group, and its snoozed and settled chats are listed in their own sections. The heading then counts both, such as **2 of 5**, without archived chats, and the group's menu says how many chats its actions apply to. Moving a chat up or down steps over the chats listed with it.
 
 **What agents do.** Inertia never groups chats on its own. An agent with Inertia's tools can start a group, put a chat into one, or take a chat out, when its work calls for it. A chat an agent starts from a chat that is in a group joins that group, and so does a fork of a grouped chat; started from a chat without a group, the new chat has none either. A chat you take out of a group stays out.
 

@@ -3,6 +3,7 @@ import { z } from "zod";
 export const CONVERSATION_GROUP_ID_MAX_LENGTH = 64;
 export const CONVERSATION_GROUP_NAME_MAX_LENGTH = 80;
 export const CONVERSATION_GROUP_ID_PATTERN = "^[A-Za-z0-9_-]{1,64}$";
+export const CONVERSATION_GROUP_MEMBERS_MAX = 5_000;
 export const DEFAULT_CONVERSATION_GROUP_NAME = "Chat group";
 
 const GROUP_ID = new RegExp(CONVERSATION_GROUP_ID_PATTERN, "u");
@@ -19,6 +20,11 @@ export interface ConversationGroupMembership extends ConversationGroup {
   order: number;
 }
 
+export interface ConversationGroupRoster {
+  group: ConversationGroup;
+  members: { conversationId: string; order: number }[];
+}
+
 export interface ConversationGroupSnooze {
   conversationId: string;
   groupId: string;
@@ -28,6 +34,7 @@ export interface ConversationGroupSnooze {
 export interface ConversationGroupChangeResult {
   kind: "conversation.group.changed";
   snoozed: ConversationGroupSnooze | null;
+  previous: ConversationGroupRoster | null;
 }
 
 export function isConversationGroupId(value: string): boolean {
@@ -69,6 +76,13 @@ export const conversationGroupNameSchema = z.string()
 export const conversationGroupSchema = z.strictObject({
   id: conversationGroupIdSchema,
   name: conversationGroupNameSchema,
+});
+
+export const conversationGroupRosterSchema = z.strictObject({
+  group: conversationGroupSchema,
+  members: z.array(z.strictObject({ conversationId: z.string().min(1), order: z.number().finite() }))
+    .min(1)
+    .max(CONVERSATION_GROUP_MEMBERS_MAX),
 });
 
 export function isConversationGroupMembership(value: unknown): value is ConversationGroupMembership {

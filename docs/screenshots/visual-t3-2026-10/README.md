@@ -165,7 +165,7 @@ The status spec adds three chats to billing-service: Summarize the support backl
 | Surface | What it shows |
 | --- | --- |
 | `status-approval-collapsed` (0.0.97) | The pending approval closed to its pill. |
-| `status-approval-details` (all sizes) | The approval with its details open: what the command reads, and Cancel turn. Before 0.0.97, the approval card with its details open. |
+| `status-approval-details` (all sizes) | The approval with its other decisions open: Decline and Approve once, and Cancel turn behind the … button. Before 0.0.97, the approval card with its details open. |
 | `status-pending-stepper` | Two approvals waiting in one chat: the pill shows one with 1/2 and arrows to step. Before 0.0.97, two cards in the turn. |
 | `status-question-collapsed` (0.0.97) | The pending question closed to its pill. |
 | `status-question-choice` (0.0.97) | The question panel after pressing 2: the second option chosen, with focus on the options. |
@@ -179,7 +179,7 @@ The status spec adds three chats to billing-service: Summarize the support backl
 
 | Surface | What it shows |
 | --- | --- |
-| `status-connection` | The local service stopped, with Restart. Before 0.0.97, the banner at the top of the chat. The surface stops the service by crashing it until it is not restarted, captures with the composer's provider check still shown because nothing answers it, and restarts it so its app closes from a running service. It declares `breaksTheApp`, because the stop logs renderer errors. |
+| `status-connection` | The local service stopped, with Restart. Before 0.0.97, the banner at the top of the chat. The surface stops the service by crashing it until it is not restarted, captures it with nothing else waiting, because the model check stays quiet while the service is stopped, and restarts it so its app closes from a running service. It declares `breaksTheApp`, because the stop logs renderer errors. |
 
 The offer of Resume at reset and Snooze until reset needs a subscription account with a reported reset time, which this fixture does not have; `tests/e2e/limit-reset-appearance.spec.ts` attaches those states to its own report.
 

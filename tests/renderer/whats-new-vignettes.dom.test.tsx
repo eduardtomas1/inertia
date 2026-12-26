@@ -252,7 +252,7 @@ describe("composer vignette", () => {
 
     expect(item()).toBeNull();
     expect(container.querySelector(".send-button")).not.toHaveClass("stop-button");
-    expect(texts(container, ".composer-setting-value")).toEqual(["High", "Supervised", "Build"]);
+    expect(texts(container, ".composer-setting-value")).toEqual(["Build", "High", "Supervised"]);
 
     advanceTo(COMPOSER_TIMELINE, "working");
     expect(item()).toHaveAttribute("data-status-kind", "working");

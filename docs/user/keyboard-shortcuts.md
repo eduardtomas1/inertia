@@ -105,7 +105,7 @@ The pill above the composer shows what needs you. These keys work while the keyb
 | Action | Keys |
 |---|---|
 | Open or close the pill | Enter or Space on the pill |
-| Close the open approval details, then the panel | Esc |
+| Close the panel, or an open menu in it first | Esc |
 | Go back to the composer | Esc on the closed pill |
 | Approve once | ⌘Enter / Ctrl+Enter in an open approval |
 | Choose an answer | 1 to 9 in an open question, outside its text field |

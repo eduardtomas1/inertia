@@ -28,7 +28,7 @@ const APPROVAL = {
   title: "Publish the staging build",
   detail: null,
   command: "./scripts/publish.sh staging",
-  cwd: null,
+  cwd: "~/work/storefront",
   reason: "Uploads the build to the staging site.",
   networkScope: null,
   permissionRoots: [],
@@ -100,12 +100,17 @@ export function ComposerVignette({ playing }: VignetteProps): React.JSX.Element 
               />
             </div>
             <div className="composer-toolbar">
-              <div className="composer-checkout-context" data-checkout-context="branch">
-                <div className="composer-branch-control">
-                  <span className="composer-checkout-branch composer-chip">
-                    <GitBranch className="composer-setting-icon" size={14} />
-                    <code translate="no">main</code>
-                  </span>
+              <div className="composer-context-rail">
+                <div className="composer-checkout-context" data-checkout-context="branch">
+                  <div className="composer-branch-control">
+                    <span className="composer-checkout-branch composer-chip">
+                      <GitBranch className="composer-setting-icon" size={14} />
+                      <code translate="no">main</code>
+                    </span>
+                  </div>
+                </div>
+                <div className="composer-setting-family">
+                  <Setting name="mode" control="composer-setting-control composer-mode-control" icon={CodeXml} value={INTERACTION_MODE_LABELS.build} />
                 </div>
               </div>
               <div className="composer-primary-rail">
@@ -122,7 +127,6 @@ export function ComposerVignette({ playing }: VignetteProps): React.JSX.Element 
                   </div>
                   <div className="composer-setting-family composer-run-settings">
                     <Setting name="access" control="composer-setting-control composer-access-control" icon={Shield} value={ACCESS_MODE_LABELS.supervised} />
-                    <Setting name="mode" control="composer-setting-control composer-mode-control" icon={CodeXml} value={INTERACTION_MODE_LABELS.build} />
                   </div>
                 </div>
               </div>

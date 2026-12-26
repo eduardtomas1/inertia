@@ -64,6 +64,18 @@ describe("help search words", () => {
   });
 });
 
+describe("help search apostrophes", () => {
+  it("keeps a word with an apostrophe whole, however the apostrophe is typed", () => {
+    expect(helpSearchWords("What’s new in the chat's panel")).toEqual(["whats", "new", "in", "the", "chats", "panel"]);
+    expect(helpSearchWords("what's")).toEqual(helpSearchWords("whats"));
+    expect(highlightHelpText("See what’s new", ["whats"])).toEqual([
+      { text: "See ", match: false },
+      { text: "what’s", match: true },
+      { text: " new", match: false },
+    ]);
+  });
+});
+
 describe("help search", () => {
   it("returns nothing for an empty or punctuation-only query", () => {
     expect(searchHelp("", macLabel, INDEX)).toEqual({ words: [], hits: [], total: 0 });

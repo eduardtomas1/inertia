@@ -1,7 +1,7 @@
 import type { AgentTurn, Conversation } from "../../shared/contracts";
 import { providerNativeBackendProfile } from "../../shared/model-routing";
 import type { UsageAccount } from "../../shared/provider-usage-limits";
-import { claudeModelWeeklyRelation } from "../provider/claude-rate-limit-windows";
+import { claudeModelWeeklyRelation } from "../../shared/claude-model-weekly-windows";
 import type { NativeUsageAccount } from "./subscription-io";
 
 export function sameReportedReset(left: string, right: string): boolean {

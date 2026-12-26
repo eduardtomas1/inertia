@@ -179,6 +179,53 @@ describe("detached chat header", () => {
   });
 });
 
+describe("detached chat details card", () => {
+  const repository = (command: { type: string; requestId?: string }): ServerEvent | null | undefined => {
+    if (command.type === "git.refresh") {
+      return {
+        type: "request.result",
+        requestId: command.requestId,
+        result: {
+          kind: "git.status",
+          status: {
+            isRepository: true, authorityRef: "66666666-6666-4666-8666-666666666666", root: "/workspace/inertia",
+            branch: "main", upstream: null, ahead: 0, behind: 0, hasRemote: false, files: [], insertions: 0, deletions: 0,
+          },
+        },
+      } as unknown as ServerEvent;
+    }
+    return acknowledged(command);
+  };
+
+  async function openCard(): Promise<HTMLElement> {
+    const toggle = await screen.findByRole("button", { name: "Toggle chat details" });
+    if (toggle.getAttribute("aria-pressed") !== "true") fireEvent.click(toggle);
+    await act(async () => { await vi.dynamicImportSettled(); });
+    return await screen.findByRole("region", { name: "Workspace" });
+  }
+
+  it("opens the project's settings in the main window from Add action", async () => {
+    await renderWindow();
+    const workspace = await openCard();
+    fireEvent.click(within(workspace.closest(".chat-details-scroll") as HTMLElement).getByRole("button", { name: "Add action" }));
+    expect(bridge.openedInMain).toEqual([{ kind: "project-settings" }]);
+  });
+
+  it("opens the repository's history in this window from the Git menu", async () => {
+    const live = await renderWindow(recordingConnection(detachedSnapshot(), repository));
+    const workspace = await openCard();
+    const card = workspace.closest(".chat-details-scroll") as HTMLElement;
+    fireEvent.click(await within(card).findByRole("button", { name: "More Git actions" }));
+    await act(async () => { await vi.dynamicImportSettled(); });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^History/u }));
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(await screen.findByRole("dialog", { name: "History" })).toBeInTheDocument();
+    await waitFor(() => expect(live.commands.find(({ type }) => type === "git.log"))
+      .toMatchObject({ payload: { projectId, conversationId } }));
+    expect(bridge.openedInMain).toEqual([]);
+  });
+});
+
 describe("detached chat hand-offs", () => {
   it("opens the Duo judge in the main window instead of selecting it here", async () => {
     const launchId = "63636363-6363-4363-8363-636363636363";

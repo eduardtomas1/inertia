@@ -4,11 +4,7 @@ import {
   opendir,
   realpath,
 } from "node:fs/promises";
-import {
-  isAbsolute,
-  relative,
-  sep,
-} from "node:path";
+import { isContained } from "../node/path-containment";
 
 export type WorkspaceEntryKind =
   | "file"
@@ -52,12 +48,6 @@ const workspaceEntryPathCollator = new Intl.Collator("en", {
   numeric: true,
   sensitivity: "variant",
 });
-
-function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child === ""
-    || (child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child));
-}
 
 function sameIdentity(
   left: WorkspaceEntryIdentity,

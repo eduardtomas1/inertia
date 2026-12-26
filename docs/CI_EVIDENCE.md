@@ -377,6 +377,7 @@ and passes no provider credential. It covers:
 | --- | --- | --- |
 | Claude Agent SDK, ACP, Anthropic, MCP and OpenCode SDKs | npm `@latest`, no install scripts | The product's SDK type surface compiles, and its runtime surface constructs |
 | Codex, Claude Code, Kimi Code, OpenCode | npm `@latest` | Version and help shapes; Codex notification and request discriminants against the reviewed tables; Kimi ACP initialize; OpenCode plugin-free runtime handshake |
+| OpenCode 2 | npm `@opencode/cli@latest`, installed into a folder of its own because it and `opencode-ai` both install an `opencode` command | `--version` is the published version and is 2.x. `serve --help` lists every option Inertia starts the server with (`--hostname`, `--port`). The product's isolation proof (`probeOpenCodePureIsolation`, bundled from `src/` as it is) then starts the server twice with no credential: once with plugins allowed, where a project plugin and a global plugin must both run, and once with the configuration Inertia sends, where neither may. Both starts read `/api/info`, which must report the same version, and the model list, and both must end with the server's process tree confirmed gone |
 | Cursor | `cursor.com/install` download URL, checked against the expected host and path | Version, `acp --help`, ACP initialize |
 | Antigravity | Google's per-target release manifest, parsed by the product's `parseAntigravityCliRelease`; the archive comes from Google's GCS prefix and must match its SHA-512 | The archive holds exactly one regular `antigravity`, as the managed install requires. `--version` is the published version and at or above `PROVIDER_VERSION_FLOORS.antigravity`. `acp --help` lists ACP and every flag Inertia passes (`--stdio`, `--process-per-session`, `--dangerously-skip-permissions`, `--login`) |
 | Grok Build | x.ai's public unified feed (`x.ai/cli/unified`, falling back to its GCS mirror, as `install.sh` does): `latest`, the object's `.sha256`, then the gzip copy, whose decoded bytes must match. It runs through a `grok` link, as installed | `--version` is the published version and still identifies the unified agent host that Cursor discovery refuses. `--help` passes discovery's usage and `agent` command check and lists `--permission-mode`. `agent --help` lists `stdio` and `--always-approve` |
@@ -424,6 +425,21 @@ OpenCode 1.x isolation proof
 (`src/server/provider/opencode-pure-isolation.ts`) uses the same layout. Its
 OpenCode 2.x proof writes a global plugin into a separate config folder, so it
 keeps that folder.
+
+The canary runs that OpenCode 2.x proof itself against the newest
+`@opencode/cli`. `stageOpenCode2IsolationProof` bundles
+`probeOpenCodePureIsolation` and the product's process-tree cleanup with
+esbuild, so the canary proves the policy the app sends (chosen per version by
+`openCode2PluginDenyConfig`) and not a copy of it. OpenCode 2 installs no
+plugin package, so the whole proof took 11 s on macOS arm64 with 2.6.7; its
+bound is 120 s, which covers two server starts, their requests and both
+five-second observation windows at their own limits.
+`tests/scripts/provider-drift-opencode2-runtime.test.ts` runs the staged
+proof against two fixture servers and fails if a server that loads plugins
+despite the policy were to pass. The proof covers the server start, the
+version and model routes and plugin isolation. It sends no prompt, so turns,
+permissions and events of a new OpenCode 2 release are still not exercised
+anywhere without a signed-in run.
 
 ## Visual evidence
 

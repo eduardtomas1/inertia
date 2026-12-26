@@ -9,13 +9,13 @@ import {
   BackendProbeError,
   boundedDetail,
   FIXED_FAILURE_MESSAGES,
-  plainObject,
   throwIfAborted,
   validContextProvenance,
   type BackendCompatibilityProbeDependencies,
   type ProbeObservation,
 } from "./core";
 import type { BackendCompatibilityProbeRequest } from "../../../../shared/backend-probe";
+import { plainObject } from "../../../../node/plain-object";
 
 const MAX_NATIVE_CAPABILITIES = MODEL_CAPABILITY_IDS.length;
 

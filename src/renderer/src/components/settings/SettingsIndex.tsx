@@ -1,10 +1,13 @@
-import { useState, type KeyboardEvent, type RefObject } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 import { ChevronRight } from "lucide-react";
 
+import { usePrivateConnectState } from "../../hooks/usePrivateConnectState";
 import type { SettingsSection } from "../../lib/settingsTarget";
 import type { SettingsRowMetadata, SettingsSectionRows } from "../settingsRows";
 import { prefetchSettingsSection, SETTINGS_SECTION_GROUPS } from "../settingsSections";
-import { SettingsSearch } from "./SettingsSearch";
+import { useSectionMemory } from "./sectionMemory";
+import { EMPTY_SETTINGS_SEARCH, SettingsSearch, type SettingsSearchState } from "./SettingsSearch";
+import type { SettingsSummaryContext } from "./settingsSummaries";
 import type { SettingsSectionContext } from "./settingsTypes";
 
 const ROW = "button[data-settings-section]";
@@ -39,24 +42,26 @@ export function SettingsIndex({
   onOpenSection: (section: SettingsSection) => void;
   onOpenRow: (row: SettingsRowMetadata) => void;
 }): React.JSX.Element {
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useSectionMemory<SettingsSearchState>(context.memory, "search", () => EMPTY_SETTINGS_SEARCH);
+  const privateConnect = usePrivateConnectState();
+  const summaryContext: SettingsSummaryContext = { ...context, privateConnect };
   return (
     <div className="settings-index">
       <SettingsSearch
-        query={query}
+        search={search}
         sections={searchSections}
         inputRef={searchRef}
-        onQueryChange={setQuery}
+        onSearchChange={setSearch}
         onChoose={onOpenRow}
         onLeaveDown={() => listRef.current?.querySelector<HTMLElement>(ROW)?.focus()}
       />
-      {query.trim() === "" && (
+      {search.query.trim() === "" && (
         <nav ref={listRef} aria-label="Settings sections" onKeyDown={(event) => moveRowFocus(event, searchRef.current)}>
           {SETTINGS_SECTION_GROUPS.map((group) => (
             <ul className="settings-index-group" key={group[0]!.group}>
               {group.map((definition) => {
                 const Icon = definition.icon;
-                const summary = definition.summary?.(context) ?? null;
+                const summary = definition.summary(summaryContext);
                 const prefetch = (): void => prefetchSettingsSection(definition);
                 return (
                   <li key={definition.id}>
@@ -64,14 +69,14 @@ export function SettingsIndex({
                       type="button"
                       className="settings-index-row"
                       data-settings-section={definition.id}
-                      aria-label={summary ? `${definition.label}, ${summary}` : undefined}
+                      aria-label={`${definition.label}, ${summary}`}
                       onFocus={prefetch}
                       onPointerEnter={prefetch}
                       onClick={() => onOpenSection(definition.id)}
                     >
                       <Icon size={16} aria-hidden="true" />
                       <span className="settings-index-label">{definition.label}</span>
-                      {summary && <span className="settings-index-summary">{summary}</span>}
+                      <span className="settings-index-summary">{summary}</span>
                       <ChevronRight size={14} aria-hidden="true" className="settings-index-chevron" />
                     </button>
                   </li>

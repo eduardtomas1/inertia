@@ -18,16 +18,7 @@ import {
 } from "./runner";
 import { GitError, isGitProcessTreeTerminationFailure } from "./types";
 import { isBroadWorkspaceDirectory } from "../workspace-git-discovery-policy";
-
-export function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child === ""
-    || (
-      child !== ".."
-      && !child.startsWith(`..${sep}`)
-      && !isAbsolute(child)
-    );
-}
+import { isContained } from "../../node/path-containment";
 
 export interface GitPathInspectionOptions {
   deadlineAt?: number;

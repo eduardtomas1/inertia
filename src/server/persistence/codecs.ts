@@ -801,6 +801,14 @@ export function parseAttachments(value: string): ChatAttachment[] {
   }
 }
 
+export function parseJson(value: string): unknown {
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 export function parseJsonArray(value: string): unknown[] {
   try {
     const parsed: unknown = JSON.parse(value);

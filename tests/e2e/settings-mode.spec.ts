@@ -1,6 +1,7 @@
 // @inertia-e2e-resource isolated
 import { expect, test } from "@playwright/test";
 
+import { SETTINGS_SECTION_IDS } from "../../src/shared/settings-sections";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { openSettingsCategory, settingsCategory, settingsCategoryTitle } from "./support/settings-navigation";
 
@@ -81,12 +82,17 @@ test("finds a setting with Settings search, lands on its row and keeps the searc
   await expect(page.getByRole("switch", { name: "Ignore whitespace" })).toBeFocused();
   await expect(settingsCategoryTitle(page, "Chats")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(settingsCategory(page, "Chats")).toBeFocused();
-  await expect(field).toHaveValue("");
-
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("ignore white");
+  await expect(results.getByRole("option", { name: "Ignore whitespace" })).toHaveAttribute("aria-selected", "true");
+  await expect(sections).toHaveCount(0);
+  await field.press("Enter");
+  await expect(page.getByRole("switch", { name: "Ignore whitespace" })).toBeFocused();
   await page.keyboard.press("/");
   await expect(field).toBeFocused();
+  await expect(field).toHaveValue("ignore white");
   await field.pressSequentially("zzzz");
+  await expect(field).toHaveValue("zzzz");
   await expect(page.getByText("No settings match", { exact: true })).toBeVisible();
   await field.press("Escape");
   await expect(field).toHaveValue("");
@@ -177,12 +183,15 @@ test("keeps a switch row's size and control position at 760 × 600 after Saved a
 test("shows each category's current value in the list, keeps it current and returns to the row with Back", async () => {
   await page.keyboard.press(process.platform === "darwin" ? "Meta+Comma" : "Control+Comma");
   const list = page.getByRole("navigation", { name: "Settings sections" });
-  await expect(list.getByRole("button")).toHaveCount(10);
+  await expect(list.getByRole("button")).toHaveCount(SETTINGS_SECTION_IDS.length);
   await expect(list.getByRole("heading")).toHaveCount(0);
   const appearance = settingsCategory(page, "Appearance");
   await expect(appearance).toHaveAccessibleName(/^Appearance, System · \S/u);
   await expect(settingsCategory(page, "Keyboard")).toHaveAccessibleName("Keyboard, Default shortcuts");
-  await expect(settingsCategory(page, "Devices & integrations")).toHaveAccessibleName("Devices & integrations");
+  await expect(settingsCategory(page, "Devices & integrations")).toHaveAccessibleName(/^Devices & integrations, Private Connect \S/u);
+  for (const row of await list.getByRole("button").all()) {
+    await expect(row.locator(".settings-index-summary")).toHaveText(/\S/u);
+  }
 
   await page.getByRole("combobox", { name: "Search settings" }).press("ArrowDown");
   await expect(appearance).toBeFocused();

@@ -72,6 +72,17 @@ describe("settings search matcher", () => {
     expect(ids("thème")).toEqual(["theme", "scale", "glow"]);
   });
 
+  it("matches a word with an apostrophe however the apostrophe is typed, and marks the whole typed prefix", () => {
+    const apostrophes: SettingsSectionRows[] = [{
+      id: "help",
+      label: "Help",
+      rows: [{ id: "tour", sectionId: "help", title: "What’s new", keywords: ["what’s changed"], group: "About" }],
+    }];
+    for (const query of ["what's new", "what’s new", "whats new", "whats"]) expect(ids(query, apostrophes), query).toEqual(["tour"]);
+    expect(searchSettings("whats n", apostrophes)[0]!.results[0]!.ranges).toEqual([[0, 6], [7, 8]]);
+    expect(ids("whats new", SETTINGS_SECTION_ROWS)).toContain("app-updates");
+  });
+
   it("matches section labels and group labels", () => {
     expect(ids("chats")).toEqual(["mode", "cafe"]);
     expect(ids("transcript")).toEqual(["cafe"]);

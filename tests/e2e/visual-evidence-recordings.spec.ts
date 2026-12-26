@@ -91,12 +91,17 @@ const flows: Flow[] = [
       await openSettings();
       await showSettingsList(page);
       await beat();
-      await page.getByRole("combobox", { name: "Search settings" }).pressSequentially("theme", { delay: 110 });
+      const field = page.getByRole("combobox", { name: "Search settings" });
+      await field.pressSequentially("theme", { delay: 110 });
       const matches = page.getByRole("listbox", { name: "Matching settings" }).getByRole("option");
       await expect(matches.first()).toBeVisible();
       await beat();
       await matches.first().click();
       await settingsSettled();
+      await beat();
+      await page.getByRole("button", { name: "Back to Settings", exact: true }).click();
+      await expect(field).toHaveValue("theme");
+      await expect(matches.first()).toBeVisible();
       await beat();
       await openSettingsCategory(page, "Chats");
       await settingsSettled();

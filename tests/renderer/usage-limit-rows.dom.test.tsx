@@ -16,6 +16,7 @@ function summary(limits: LimitRowValue[], providerId: EnvironmentUsageSummary["p
     providerId,
     providerLabel: "Codex",
     context: { quality: "current", remainingPercent: 72, valueLabel: "72%", accessibleLabel: "Context 72% remaining", updatedAt: null },
+    modelNames: [],
     quota: { freshness: "current", source: "selected-route", updatedAt: NOW.toISOString(), limits: limits as EnvironmentUsageSummary["quota"]["limits"] },
   };
 }

@@ -32,6 +32,7 @@ import {
   readDiscoveryEntries,
   WORKSPACE_GIT_DISCOVERY_BOUNDS,
 } from "./workspace-git-discovery-policy";
+import { isContained } from "../node/path-containment";
 
 const WORKSPACE_GIT_DEFAULT_LIMITS = Object.freeze({
   maxDepth: 4,
@@ -96,11 +97,6 @@ const IGNORED_DIRECTORY_NAMES = new Set([
   "target",
   "vendor",
 ]);
-
-function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child === "" || (child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child));
-}
 
 function canonicalIdentity(path: string): string {
   return process.platform === "win32" ? path.toLocaleLowerCase("en-US") : path;

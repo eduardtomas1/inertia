@@ -150,6 +150,15 @@ export default function ChatDetails({ headerRef, toggleSlot, details, ...card }:
     node.focus({ preventScroll: true });
   };
 
+  const git = card.git && mode === "popover"
+    ? {
+        ...card.git,
+        onOpenBranches: () => {
+          setChatDetailsOpen(conversationId, "popover", false);
+          card.git?.onOpenBranches();
+        },
+      }
+    : card.git;
   const layer = headerRef.current?.parentElement ?? null;
   const style = {
     position: "absolute",
@@ -199,7 +208,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details, ...card }:
           }}
         >
           <Suspense fallback={null}>
-            <ChatDetailsCard {...card} details={details} />
+            <ChatDetailsCard {...card} git={git} details={details} />
           </Suspense>
         </div>,
         layer,

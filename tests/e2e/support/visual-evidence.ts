@@ -263,6 +263,7 @@ export async function launchVisualEvidence(options: {
   await app.page.reload();
   await expect(composerInput()).toBeVisible();
   await expect(heading(VISUAL_TITLES.finished)).toBeVisible();
+  await expect(app.page.getByRole("group", { name: "Git actions" }).getByRole("button", { name: "Commit", exact: true })).toBeVisible();
   await publishLiveRequests();
   await closeWorkspaceTools(app.page);
   if (colors.startsWith("#")) {
@@ -272,6 +273,7 @@ export async function launchVisualEvidence(options: {
     const family = colors as ColorThemeId;
     await updateSettingsInPlace(app, { lightColorTheme: family, darkColorTheme: family });
   }
+  if (!options.motion) await settledSample();
   return active;
 }
 

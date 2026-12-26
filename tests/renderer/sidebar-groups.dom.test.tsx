@@ -247,7 +247,8 @@ describe("sidebar chat groups", () => {
       member("second", "Write the announcement", 2, LAUNCH, { projectId: other.id }),
     ], [project, other]);
 
-    expect(row("Plan the launch").closest(".work-group-member")).not.toHaveClass("hides-project");
+    expect(row("Plan the launch").querySelector(".activity-thread-context-text")).toHaveTextContent(project.name);
+    expect(row("Write the announcement").querySelector(".activity-thread-context-text")).toHaveTextContent("Docs");
 
     fireEvent.click(screen.getByRole("button", { name: "Filter work by project" }));
     fireEvent.click(screen.getByRole("option", { name: /Docs/u }));

@@ -1197,7 +1197,7 @@ export default function App(): React.JSX.Element {
     <WatcherAttachHost target={watchers.attach.target} snapshot={connection.snapshot} settings={settings} request={request}
       onClose={watchers.attach.close} onAttached={watchers.attach.attached}
       onOpenProviderSetup={openProviderSetup} onOpenBackendSetup={openBackendSetup} />
-    <SidebarGroupActionsProvider run={runUserCommand} createConversation={createConversation}>
+    <SidebarGroupActionsProvider run={run} createConversation={createConversation}>
     <AppLayout
       platform={platform} documentActive={documentActive} documentVisible={documentVisible}
       settings={settings} connection={connection} appUpdate={appUpdate} updateEverything={updateEverything}

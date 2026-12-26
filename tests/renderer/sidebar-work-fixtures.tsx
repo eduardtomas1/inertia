@@ -185,14 +185,21 @@ export function renderSidebar(
   };
   const initialSnapshot = snapshot(conversations, runs, options.projects);
   const onRender = options.onRender ?? (() => undefined);
-  const frame = (nextSnapshot: AppSnapshot, collapsed = false) => (
-    <SidebarGroupActionsContext.Provider value={options.groupActions ?? null}>
-      <Profiler id="sidebar" onRender={onRender}>
-        <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} />
-      </Profiler>
-    </SidebarGroupActionsContext.Provider>
+  const view = render(
+    <Profiler id="sidebar" onRender={onRender}>
+      <ScopedSidebar
+        snapshot={initialSnapshot}
+        {...sidebarProps}
+      />
+    </Profiler>,
+    {
+      wrapper: ({ children }) => (
+        <SidebarGroupActionsContext.Provider value={options.groupActions ?? null}>
+          {children}
+        </SidebarGroupActionsContext.Provider>
+      ),
+    },
   );
-  const view = render(frame(initialSnapshot));
   return {
     props: sidebarProps,
     onCreateConversation: sidebarProps.onCreateConversation,
@@ -205,7 +212,11 @@ export function renderSidebar(
     onClose,
     onViewChange,
     rerenderSnapshot(nextSnapshot: AppSnapshot, collapsed = false) {
-      view.rerender(frame(nextSnapshot, collapsed));
+      view.rerender(
+        <Profiler id="sidebar" onRender={onRender}>
+          <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} />
+        </Profiler>,
+      );
     },
     ...view,
   };

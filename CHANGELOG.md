@@ -16,7 +16,13 @@ and Settings, a one-time tour of what changed, and current provider support.
 - Each chat takes two short lines. A dot marks a chat that waits on you, has
   finished or is working, and a waiting chat shows the command or question
   under its title. About three more chats fit in the same space.
-- Search opens from an icon in the sidebar header.
+- New chat and Search sit in two rows at the top, and every chat shows its
+  project.
+- Select several chats with Command-click (Ctrl-click on Windows and Linux),
+  Shift-click or Shift+Space, then pin, settle, reopen, snooze or group them
+  together, or drag them all at once. One Undo puts them all back.
+- Settling a chat ends its snooze, and Undo brings the snooze back.
+- The open chat stays readable when the system uses forced colours.
 
 ### Chat groups
 
@@ -27,10 +33,14 @@ and Settings, a one-time tour of what changed, and current provider support.
   The chat's menu, the chat header and Search everything offer the same, and
   Alt+Up and Alt+Down move a chat within its group.
 - Settle, snooze, reopen, pin or ungroup a whole group, with one Undo for all of
-  it. The heading reads "2 of 5" when a profile, project or search hides some
+  it. Undo also covers adding, moving and removing a chat and renaming a group.
+  The heading reads "2 of 5" when a profile, project or search hides some
   of its chats.
 - A fork, or a chat an agent starts, joins the group of the chat it came from
   when that chat has one. Agents can also organize groups when you ask.
+- Rename, snooze or wake a chat's group from Search everything.
+- Recovery files include your groups and profiles. Files from earlier versions
+  still import; earlier versions cannot read the new files.
 
 ### Profiles
 
@@ -38,6 +48,8 @@ and Settings, a one-time tour of what changed, and current provider support.
   the bottom of the sidebar. The list, its counts, Tasks and Schedules follow
   the profile you are in, and a project you add while a profile is showing
   joins it.
+- A new chat starts in a project of the profile you are in. A search there says
+  when there are matches outside it and can search all projects.
 - A dot on a profile tells you its chats need you, failed, are working or have
   something unread.
 - Switch with a click, from Search everything, with a two-finger swipe on

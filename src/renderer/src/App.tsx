@@ -28,7 +28,7 @@ import type { ProviderAuthMethod } from "@shared/provider";
 import { useConversationNavigation } from "./hooks/useConversationNavigation";
 import "./detached-chat-workbench.css";
 import { AppLayout } from "./components/AppLayout";
-import { connectionToastError } from "./components/RuntimeConnectionStatus";
+import { connectionToastError, RuntimeConnectionProvider } from "./components/RuntimeConnectionStatus";
 import { DialogPresence } from "./components/DialogPresence";
 import { LoadingMark } from "./components/ui";
 import { useInertiaConnection } from "./hooks/useInertiaConnection";
@@ -914,9 +914,8 @@ export default function App(): React.JSX.Element {
   });
   const workspaceScene = useMemo(() => createWorkspaceSceneModel({
     view: view === "settings" ? "settings" : "workspace",
-    settingsTarget: settingsMode.settingsTarget,
-    settingsSection: settingsMode.lastSection,
-    onSettingsSectionChange: settingsMode.rememberSection,
+    settingsTarget: settingsMode.settingsRoute.target,
+    onSettingsNavigate: openSettings,
     settings,
     busyAction,
     project: composerProject,
@@ -962,9 +961,8 @@ export default function App(): React.JSX.Element {
     selectedMaintenanceOperation,
     selectedMaintenanceStatus,
     settings,
-    settingsMode.settingsTarget,
-    settingsMode.lastSection,
-    settingsMode.rememberSection,
+    settingsMode.settingsRoute.target,
+    openSettings,
     view,
     primarySceneLayout,
     workspaceSceneActions,
@@ -1197,6 +1195,7 @@ export default function App(): React.JSX.Element {
     <WatcherAttachHost target={watchers.attach.target} snapshot={connection.snapshot} settings={settings} request={request}
       onClose={watchers.attach.close} onAttached={watchers.attach.attached}
       onOpenProviderSetup={openProviderSetup} onOpenBackendSetup={openBackendSetup} />
+    <RuntimeConnectionProvider connection={connection}>
     <AppLayout
       platform={platform} documentActive={documentActive} documentVisible={documentVisible}
       settings={settings} connection={connection} appUpdate={appUpdate} updateEverything={updateEverything}
@@ -1228,6 +1227,7 @@ export default function App(): React.JSX.Element {
       providerAuth={layoutProviderAuth}
       actions={layoutActions}
     />
+    </RuntimeConnectionProvider>
     </WatcherContext.Provider>
     </AssistantCitationAppNavigationContext.Provider>
     </LibraryAnswerContext.Provider>

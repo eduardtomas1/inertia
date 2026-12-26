@@ -14,6 +14,7 @@ import {
   createAppFixture,
   type AppFixture,
 } from "./support/app-fixture";
+import { settingsCategory } from "./support/settings-navigation";
 
 const execFileAsync = promisify(execFile);
 
@@ -289,8 +290,7 @@ test("keeps the macOS brand in the native titlebar row and starts a new chat", a
   }
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Appearance", exact: true }))
-    .toHaveAttribute("aria-current", "page");
+  await expect(settingsCategory(page, "Appearance")).toBeVisible();
   await brand.click();
   await expect(page.getByRole("heading", {
     name: /^What should we build in .+\?$/u,

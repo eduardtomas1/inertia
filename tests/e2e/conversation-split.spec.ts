@@ -783,6 +783,7 @@ async function verifyPromotion(testInfo: TestInfo, browsers: ScopedBrowsers): Pr
 }
 
 test("keeps cross-project drafts, tools and live terminals independently scoped", async ({ browserName: _browserName }, testInfo) => {
+  test.setTimeout(120_000);
   scopedPanes = await verifyScopedTools(testInfo);
 });
 

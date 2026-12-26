@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { settingsCategory, settingsCategoryTitle } from "./support/settings-navigation";
 import { openTerminalDock } from "./support/workspace-tools";
 
 let app!: AppFixture;
@@ -66,8 +67,7 @@ test("opens the command palette and manages a thread", async () => {
   await expect(settingsOption).toHaveAttribute("aria-selected", "true");
   if (process.platform === "win32") await settingsOption.click();
   else await search.press("Enter");
-  await expect(page.getByRole("button", { name: "Appearance", exact: true }))
-    .toHaveAttribute("aria-current", "page");
+  await expect(settingsCategory(page, "Appearance")).toBeVisible();
   await page.getByRole("button", { name: "Workspace", exact: true }).click();
   expect(rendererErrors).toEqual([]);
 });
@@ -84,8 +84,7 @@ test("opens a setting from the palette on its row", async () => {
   if (process.platform === "win32") await theme.click();
   else await search.press("Enter");
   await expect(page.getByRole("dialog", { name: "Search Inertia" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }))
-    .toHaveAttribute("aria-current", "page");
+  await expect(settingsCategoryTitle(page, "Appearance")).toBeVisible();
   await expect.poll(() => page.evaluate(() => Boolean(
     document.querySelector('[data-setting-id="appearance-mode"]')?.contains(document.activeElement),
   ))).toBe(true);

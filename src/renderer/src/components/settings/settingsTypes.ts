@@ -23,7 +23,7 @@ import type { CustomAgent } from "@shared/custom-agents";
 import type { BackendProfileUpdateInput } from "../../lib/backendProfileCommands";
 import type { BackendProbeOutcome } from "../../hooks/useBackendProfiles";
 import type { ProviderAuthMethod } from "@shared/provider";
-import type { SettingsSection, SettingsTarget } from "../../lib/settingsTarget";
+import type { SettingsTarget } from "../../lib/settingsTarget";
 import type { IssueReportSettingsProps } from "../IssueReportSettings";
 import type { SettingsSectionMemory } from "./sectionMemory";
 
@@ -31,8 +31,7 @@ export interface SettingsViewProps {
   onReportCommand?: IssueReportSettingsProps["request"];
   onSaveCommand?: IssueReportSettingsProps["request"];
   target?: SettingsTarget | null;
-  initialSection?: SettingsSection;
-  onSectionChange?: (section: SettingsSection) => void;
+  onNavigate?: (target: SettingsTarget | null) => void;
   settings: AppSettings;
   disabled: boolean;
   providers: ProviderInfo[];
@@ -81,9 +80,8 @@ export interface SettingsViewProps {
   onClearBackendDefault: (projectId: string | null) => Promise<void>;
 }
 
-export interface SettingsSectionContext extends Omit<SettingsViewProps, "target" | "initialSection" | "onSectionChange"> {
+export interface SettingsSectionContext extends Omit<SettingsViewProps, "target" | "onNavigate"> {
   target: SettingsTarget | null;
   regularProjects: Project[];
-  onNavigate: (section: SettingsSection) => void;
   memory: SettingsSectionMemory;
 }

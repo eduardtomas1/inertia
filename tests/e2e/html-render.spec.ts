@@ -14,6 +14,7 @@ import {
   seedHostileHtmlRenderConversation,
   seedHtmlRenderConversation,
 } from "./support/html-render-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const INLINE_FRAME = `[data-testid="html-render-frame"][title="${HTML_RENDER_TITLE}"]`;
 
@@ -112,7 +113,7 @@ async function capture(page: Page, info: TestInfo, name: string, label: string):
 
 async function chooseTheme(page: Page, label: "Light" | "Dark" | "System"): Promise<void> {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await openSettingsCategory(page, "Appearance");
   await page.getByRole("radio", { name: label, exact: true }).click();
   await page.getByRole("button", { name: "Workspace", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();

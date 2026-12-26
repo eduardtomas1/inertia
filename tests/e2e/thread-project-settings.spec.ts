@@ -6,6 +6,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { defaultProjectPreferences } from "../../src/shared/project-preferences";
 import { openComposerTools } from "./support/composer-tools";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 let app: AppFixture;
 let projectId: string;
@@ -110,7 +111,7 @@ test("right-click, inline actions, delayed preview, and nested keyboard menus", 
 test("edits project defaults without running actions, shows all settings, and persists both theme choices", async ({ browserName: _browserName }, info) => {
   const page = app.page;
   await page.getByRole("complementary", { name: "Project navigation" }).getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Projects", exact: true }).click();
+  await openSettingsCategory(page, "Projects");
   if (!await page.getByRole("textbox", { name: "Name", exact: true }).isVisible()) {
     await page.getByRole("button", { name: "Choose project", exact: true }).click();
     await page.getByRole("option", { name: "Workspace studio", exact: true }).click();
@@ -141,14 +142,14 @@ test("edits project defaults without running actions, shows all settings, and pe
   await page.getByRole("button", { name: "Choose project", exact: true }).click();
   await capture(info, "project-chooser-light");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await openSettingsCategory(page, "Appearance");
   await page.getByRole("button", { name: "Use Ocean for light", exact: true }).click();
   await page.getByRole("button", { name: "Use Iris for dark", exact: true }).click();
   await page.getByRole("group", { name: "Colour theme", exact: true }).scrollIntoViewIfNeeded();
   await capture(info, "independent-themes-light");
   await page.getByRole("radio", { name: "Dark", exact: true }).click();
   await capture(info, "independent-themes-dark");
-  await page.getByRole("button", { name: "Projects", exact: true }).click();
+  await openSettingsCategory(page, "Projects");
   await page.getByRole("button", { name: "Choose project", exact: true }).click();
   await page.getByRole("option", { name: "Workspace studio", exact: true }).click();
   await capture(info, "project-defaults-dark");

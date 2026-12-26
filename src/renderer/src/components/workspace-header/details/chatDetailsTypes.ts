@@ -7,6 +7,7 @@ import type { DelegatedAgentShell } from "../../orchestration/delegated-agents-m
 import type { NativeAgentSource } from "../../native-agents/nativeAgentsModel";
 import type { OpenNativeAgent } from "../../native-agents/native-agents-contract";
 import type { DelegatedAgentCommandType, DelegationCommandRunner } from "../../orchestration/delegation-model";
+import type { EnvironmentUsageSummary } from "../../../utils/environmentSummary";
 
 export interface ChatDetailsSource {
   conversations: readonly DelegatedAgentShell[];
@@ -20,6 +21,23 @@ export interface ChatDetailsSource {
   openNativeAgent?: OpenNativeAgent | undefined;
 }
 
+export interface ChatDetailsGitActions {
+  notice: string | null;
+  onOpenBranches: () => void;
+  onCommit: () => void;
+  onPush: () => void;
+  onPull: () => void;
+  onFetch?: (() => void) | undefined;
+  onOpenPullRequest: () => void;
+  onPushAndCreatePullRequest: () => void;
+  onOpenHistory?: (() => void) | undefined;
+}
+
+export interface ChatDetailsUsage {
+  summary: EnvironmentUsageSummary;
+  onOpen: () => void;
+}
+
 export interface ChatDetailsCardProps {
   conversationId: string;
   checkoutPath: string | undefined;
@@ -31,9 +49,9 @@ export interface ChatDetailsCardProps {
   onAddAction: (() => void) | undefined;
   gitStatus: GitStatusSnapshot | null;
   gitBusy: boolean;
-  onOpenBranches: (() => void) | undefined;
-  onOpenPullRequest: (() => void) | undefined;
+  git: ChatDetailsGitActions | undefined;
   onOpenChanges?: (() => void) | undefined;
+  usage?: ChatDetailsUsage | null | undefined;
 }
 
 export interface ChatDetailsProps extends ChatDetailsCardProps {

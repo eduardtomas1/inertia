@@ -9,6 +9,7 @@ import {
   GitBranch,
   GitCommitHorizontal,
   GitPullRequest,
+  Gift,
   ListTodo,
   MessageSquare,
   PanelBottom,
@@ -31,6 +32,7 @@ import type { SettingsTarget } from "../lib/settingsTarget";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { captureModalFocus, trapModalFocus } from "../utils/modalFocus";
 import { openHelpGuide } from "../utils/helpGuide";
+import { openWhatsNew } from "../utils/whatsNew";
 import type { PaletteWorkspaceCommand, PaletteWorkspaceIcon } from "../utils/paletteWorkspaceCommands";
 import { surfaceIcons } from "./workspacePanelIcons";
 import { IconButton } from "./ui";
@@ -206,6 +208,7 @@ export function CommandPalette({ open, initialView = "search", currentProjectId,
       ...(onAddTask ? [{ id: "action:add-task", group: "Actions" as const, label: "Add a task", keywords: "to-do todo", icon: <Plus size={14} />, run: onAddTask }] : []),
       { id: "action:settings", group: "Actions", label: "Open settings", icon: <Settings size={14} />, run: onOpenSettings },
       { id: "action:help", group: "Actions", label: "Open help", icon: <CircleHelp size={14} />, run: openHelpGuide },
+      { id: "action:whats-new", group: "Actions", label: "What’s new", keywords: "release highlights changes update tour", icon: <Gift size={14} />, run: openWhatsNew },
       ...watcherPaletteItems(watcherSurface, conversations),
     ];
     const projectItems: PaletteItem[] = projects.filter((project) => project.workspaceKind !== "scratch").map((project) => ({ id: `project:${project.id}`, group: "Projects", label: project.name, detail: project.path, icon: <ProjectIcon project={project} size={14} />, run: () => onSelectProject(project) }));

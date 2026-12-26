@@ -9,6 +9,7 @@ import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
 import { focusAppWindow } from "./support/window-focus";
 import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const TITLE = "Release coordination";
 const TASKS = {
@@ -437,7 +438,7 @@ test("a restart keeps a held delivery and sending it continues the parent once",
 test("shows the automatic wake setting in Settings", async ({ browserName: _browserName }, info) => {
   const { page } = app;
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Chats", exact: true }).click();
+  await openSettingsCategory(page, "Chats");
   const group = page.getByRole("region", { name: "Delegated tasks" });
   const toggle = group.getByRole("switch", { name: "Continue chats automatically when delegated tasks finish" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");

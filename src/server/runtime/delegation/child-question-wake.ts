@@ -415,28 +415,6 @@ export class ChildQuestionWakeCoordinator {
     }
   }
 
-  private findPendingChildRequest(wake: ChildQuestionWakeAttribution): AgentInputRequest | undefined {
-    const direct = this.dependencies.pendingInputs.get(wake.requestId);
-    if (
-      direct
-      && direct.id === wake.requestId
-      && direct.conversationId === wake.childConversationId
-      && direct.runId === wake.childRunId
-    ) {
-      return direct;
-    }
-    for (const candidate of this.dependencies.pendingInputs.values()) {
-      if (
-        candidate.id === wake.requestId
-        && candidate.conversationId === wake.childConversationId
-        && candidate.runId === wake.childRunId
-      ) {
-        return candidate;
-      }
-    }
-    return undefined;
-  }
-
   private automaticWakesEnabled(): boolean {
     return this.dependencies.automaticWakes?.()
       ?? this.dependencies.store.appSettings().delegationAutomaticWakes;

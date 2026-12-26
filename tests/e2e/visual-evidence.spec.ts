@@ -31,6 +31,7 @@ import {
   type Size,
   type Theme,
 } from "./support/visual-evidence";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 test.skip(!evidenceDirectory, "Set INERTIA_VISUAL_EVIDENCE_DIR to capture the visual evidence set.");
 
@@ -307,7 +308,7 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
     sizes: "wide",
     run: async (theme, size) => {
       await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
+      await openSettingsCategory(page, "Appearance");
       await settingsSettled();
       await capture("settings-appearance", theme, size);
     },
@@ -316,7 +317,7 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
     name: "settings-chats",
     sizes: "wide",
     run: async (theme, size) => {
-      await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Chats", exact: true }).click();
+      await openSettingsCategory(page, "Chats");
       await settingsSettled();
       await capture("settings-chats", theme, size);
       await page.getByRole("button", { name: "Workspace", exact: true }).click();

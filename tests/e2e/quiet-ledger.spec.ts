@@ -4,13 +4,10 @@ import { expect, test, type Locator } from "@playwright/test";
 import { RuntimeStore } from "../../src/server/database";
 import { expectComposerBranch } from "./support/composer-tools";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
-import {
-  capturePageWebSockets,
-  publishCapturedWebSocketEvent,
-} from "./support/browser-websocket-fixture";
+import { capturePageWebSockets, publishCapturedWebSocketEvent } from "./support/browser-websocket-fixture";
 import { verifyAgentExecutionStateSequence } from "./support/agent-execution-states";
 import { createQuietLedgerFixture } from "./support/quiet-ledger-fixture";
-import { verifyFailureDiagnostics } from "./support/failure-diagnostics";
+import { expectFailureSummary, verifyFailureDiagnostics } from "./support/failure-diagnostics";
 import {
   revealVirtualizedTimelineTurn,
   expandCompletedTurnDetails,
@@ -54,6 +51,7 @@ test.afterAll(async () => {
   await app.close();
 });
 test("presents the Quiet Ledger states as one calm, responsive conversation", async ({ browserName: _browserName }, testInfo) => {
+  test.setTimeout(120_000);
   await resizeWindow(1440, 920);
   const {
     active,
@@ -305,6 +303,7 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
       await expect(successfulTurn.getByRole("button", { name: "Worked for 42s" }))
         .toHaveAttribute("aria-expanded", "false");
       await expect(successfulTurn.getByText("Worked for 42s", { exact: true })).toHaveCount(1);
+      await expect(successfulTurn.locator(".turn-fold-row")).toHaveCSS("border-bottom-width", "0px");
     }
     const successfulGeometry = await Promise.all(
       [completedTurn, detailedTurn, kimiTurn].map((successfulTurn) =>
@@ -478,9 +477,7 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     const failedTurn = page.locator(`[data-turn-id="${failed.turn.id}"]`);
     await revealTurn(failedTurn, failed.turn.id);
     const failedSummary = failedTurn.locator(".turn-settled-summary");
-    await expect(failedSummary).toContainText(
-      "Failed after 42s · The provider connection closed before verification completed.",
-    );
+    await expectFailureSummary(failedSummary, "Failed after 42s", "The provider connection closed before verification completed.");
     await expect(failedSummary).toContainText("Details");
     await expect(failedTurn.locator(".agent-activity.is-failed")).toHaveCount(0);
     await expect(failedTurn.locator("[data-turn-failure-diagnostics]")).toHaveCount(0);

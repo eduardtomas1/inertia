@@ -12,7 +12,7 @@ export interface GroupDropRow {
 }
 
 export type GroupDropTarget =
-  | { kind: "join"; group: ConversationGroup; beforeConversationId: string | null }
+  | { kind: "join"; group: ConversationGroup; beforeConversationId: string | null; folded: boolean }
   | { kind: "outside" };
 
 interface DropSourceItem {
@@ -61,16 +61,13 @@ export function planGroupDrop(
   let end = 0;
   const hit = (): GroupDropTarget | null => {
     if (!heading?.group || y < heading.start || y >= end) return null;
+    const { expanded, group } = heading;
+    if (!expanded) return { kind: "join", group, beforeConversationId: null, folded: true };
     const others = members.filter(({ conversationId }) => conversationId !== draggedConversationId);
-    if (y < heading.start + heading.size) {
-      return {
-        kind: "join",
-        group: heading.group,
-        beforeConversationId: heading.expanded ? others[0]?.conversationId ?? null : null,
-      };
-    }
-    const index = others.filter(({ start, size }) => start + size / 2 < y).length;
-    return { kind: "join", group: heading.group, beforeConversationId: others[index]?.conversationId ?? null };
+    const index = y < heading.start + heading.size
+      ? 0
+      : others.filter(({ start, size }) => start + size / 2 < y).length;
+    return { kind: "join", group, beforeConversationId: others[index]?.conversationId ?? null, folded: false };
   };
   for (const row of rows) {
     if (row.kind === "member" && heading?.group && row.group?.id === heading.group.id) {

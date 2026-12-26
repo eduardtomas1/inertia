@@ -82,7 +82,7 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await showGroup(true);
       const pointer = await middleOf(groupHeadingRow(OPEN_GROUP));
       await page.mouse.move(pointer.x, pointer.y);
-      await expect(sidebar().getByRole("button", { name: `Group actions for ${OPEN_GROUP.name}`, exact: true })).toHaveCSS("opacity", "1");
+      await expect(sidebar().getByRole("button", { name: `Group actions for ${OPEN_GROUP.name}`, exact: true })).toBeVisible();
       await capture("groups-heading-hover", theme, size, { pointer });
     },
   },
@@ -149,7 +149,7 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       const pointer = await dragRowOver("finished", sidebarRow("multi"));
       await expect(dragGap()).toHaveCount(1);
       await expect(dragLift().locator(".work-drag-lift-row")).toHaveClass(/is-member/u);
-      await expect(groupHeading(OPEN_GROUP, OPEN_GROUP.members.length + 1)).toBeVisible();
+      await expect(groupHeading(OPEN_GROUP)).toBeVisible();
       await capture("groups-drag-into", theme, size, { keepFocus: true, pointer });
     },
   },

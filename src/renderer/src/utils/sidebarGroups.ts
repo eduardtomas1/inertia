@@ -7,7 +7,6 @@ import type { SidebarThreadView, SidebarWorkSectionId } from "./sidebarModel";
 const OPEN_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new Set(["needs-you", "idle", "working"]);
 
 export interface SidebarGroupDifferences {
-  project: boolean;
   branch: boolean;
   provider: boolean;
 }
@@ -69,7 +68,6 @@ function differs<T>(members: readonly SidebarThreadView[], value: (conversation:
 
 export function groupDifferences(members: readonly SidebarThreadView[]): SidebarGroupDifferences {
   return {
-    project: differs(members, ({ projectId }) => projectId),
     branch: differs(members, branchIdentity),
     provider: differs(members, ({ providerId }) => providerId),
   };
@@ -81,7 +79,7 @@ export function groupExpanded(toggles: ReadonlySet<string>, key: string, startsC
 
 export function lookalikeDifferences(
   threads: readonly SidebarThreadView[],
-): ReadonlyMap<string, Pick<SidebarGroupDifferences, "branch" | "provider">> {
+): ReadonlyMap<string, SidebarGroupDifferences> {
   const alike = new Map<string, SidebarThreadView[]>();
   for (const thread of threads) {
     const { group, projectId, title } = thread.conversation;
@@ -91,13 +89,10 @@ export function lookalikeDifferences(
     if (bucket) bucket.push(thread);
     else alike.set(key, [thread]);
   }
-  const differences = new Map<string, Pick<SidebarGroupDifferences, "branch" | "provider">>();
+  const differences = new Map<string, SidebarGroupDifferences>();
   for (const bucket of alike.values()) {
     if (bucket.length < 2) continue;
-    const difference = {
-      branch: differs(bucket, branchIdentity),
-      provider: differs(bucket, ({ providerId }) => providerId),
-    };
+    const difference = groupDifferences(bucket);
     if (!difference.branch && !difference.provider) continue;
     for (const { conversation } of bucket) differences.set(conversation.id, difference);
   }

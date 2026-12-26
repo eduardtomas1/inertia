@@ -131,7 +131,7 @@ export function listWork(
       group: seat.group,
       sectionId: seat.sectionId,
       members: [],
-      differs: { project: false, branch: false, provider: false },
+      differs: { branch: false, provider: false },
     };
     blocks.set(key, block);
     seated.get(seat.sectionId)!.push({ seat, entry: { kind: "group", block } });

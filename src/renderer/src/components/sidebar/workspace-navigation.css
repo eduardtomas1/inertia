@@ -23,16 +23,18 @@
   color: var(--text-muted);
 }
 .sidebar-primary-action > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 0 0 auto;
   white-space: nowrap;
 }
 .sidebar-primary-action > kbd {
+  overflow: hidden;
+  min-width: 0;
   margin-left: auto;
   color: var(--text-faint);
   font: inherit;
   font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
   opacity: 0;
   transition: opacity var(--dur-fast) var(--ease-fade);
 }
@@ -64,6 +66,11 @@
   border: 1px solid transparent;
   border-radius: var(--radius-xs);
   color: var(--text-muted);
+  background: transparent;
+  transition: background-color var(--dur-fast) var(--ease-fade);
+}
+.sidebar-search-wrap:hover,
+.sidebar-search-wrap:focus-within {
   background: var(--fill);
 }
 .sidebar-search-wrap > svg {
@@ -80,7 +87,7 @@
   font-size: var(--text-sm);
 }
 .sidebar-search-wrap input::placeholder {
-  color: var(--text-faint);
+  color: var(--text);
 }
 .sidebar-search-wrap input::-webkit-search-cancel-button {
   display: none;
@@ -88,6 +95,12 @@
 .sidebar-project-navigation {
   position: relative;
   margin: 2px 0 10px;
+}
+.sidebar-search-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
 }
 .sidebar-project-scope {
   position: relative;

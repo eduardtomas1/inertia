@@ -21,7 +21,7 @@ import type { ProjectProfile } from "../../src/shared/project-profiles";
 import type { ConversationGroup, ConversationGroupRoster, ConversationGroupSnooze } from "../../src/shared/conversation-groups";
 import {
   conversation,
-  openSearch,
+  searchField,
   project,
   renderSidebar,
   runningRun,
@@ -604,7 +604,7 @@ describe("starting, renaming and reordering", () => {
       member("third", "Plan the page", 3),
       member("fourth", "Plan the talk", 4),
     ]);
-    fireEvent.change(openSearch(), { target: { value: "plan" } });
+    fireEvent.change(searchField(), { target: { value: "plan" } });
 
     fireEvent.keyDown(row("Plan the talk"), { key: "ArrowUp", altKey: true });
     fireEvent.keyDown(row("Plan the talk"), { key: "ArrowUp", altKey: true });

@@ -1,10 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
-import type { AppSnapshot, ConversationShell } from "@shared/contracts";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useProfileSwitchMotion } from "../../hooks/useProfileSwitchMotion";
 import { projectStatusRollups } from "../../utils/profileStatus";
 import { profileShortcutLabel } from "../../utils/profileShortcuts";
-import { listedThreadViews } from "../../utils/sidebarListing";
 import type { SidebarThreadView } from "../../utils/sidebarModel";
 import { nestWatcherThreads } from "../../utils/watcherSidebar";
 import { parseStoredWorkScope, workScopeDirection } from "../../utils/workScope";
@@ -16,9 +14,7 @@ export function useSidebarProfileRow({
   scrollerRef,
   streamRef,
   shown,
-  conversations,
-  threadViews,
-  watchers,
+  threads,
   now,
   motionEnabled,
   disabled,
@@ -28,20 +24,16 @@ export function useSidebarProfileRow({
   scrollerRef: RefObject<HTMLElement | null>;
   streamRef: RefObject<HTMLElement | null>;
   shown: boolean;
-  conversations: readonly Pick<ConversationShell, "id">[];
-  threadViews: ReadonlyMap<string, SidebarThreadView>;
-  watchers: AppSnapshot["watchers"];
+  threads: readonly SidebarThreadView[];
   now: number;
   motionEnabled: boolean;
   disabled: boolean;
   onSwitch: () => void;
-}): { pill: ReactNode; row: ReactNode } {
+}): { pill: ReactNode; row: ReactNode; chooseProjects: (() => void) | undefined } {
+  const [editingId, setEditingId] = useState<string | null>(null);
   const { platform, workScope, actions, confirmDelete } = useSidebarProfiles();
   const { resolved, scope, projects, profiles, order, select, step } = workScope;
-  const rollups = useMemo(
-    () => projectStatusRollups(nestWatcherThreads(listedThreadViews(conversations, threadViews), watchers).threads, now),
-    [conversations, now, threadViews, watchers],
-  );
+  const rollups = useMemo(() => projectStatusRollups(threads, now), [now, threads]);
   useProfileSwitchMotion({
     sidebarRef,
     scrollerRef,
@@ -57,8 +49,10 @@ export function useSidebarProfileRow({
   useLayoutEffect(() => {
     latestSwitch.current();
   }, [scope.key]);
-  if (!shown) return { pill: null, row: null };
+  if (!shown) return { pill: null, row: null, chooseProjects: undefined };
+  const { profile } = scope;
   return {
+    chooseProjects: profile && !disabled && editingId !== profile.id ? () => setEditingId(profile.id) : undefined,
     pill: <ProfileLabelPill scope={scope} resolved={resolved} />,
     row: (
       <ProfileChipRow
@@ -68,9 +62,11 @@ export function useSidebarProfileRow({
         rollups={rollups}
         disabled={disabled}
         confirmDelete={confirmDelete}
+        editingId={editingId}
         shortcutLabel={(index) => profileShortcutLabel(platform, { kind: "index", index })}
         actions={actions}
         onSelect={select}
+        onEditingChange={setEditingId}
       />
     ),
   };

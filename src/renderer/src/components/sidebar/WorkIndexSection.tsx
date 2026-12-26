@@ -1,13 +1,15 @@
 import { ChevronRight } from "lucide-react";
-import { workSectionCount, type SidebarWorkSection } from "../../utils/sidebarSections";
+import type { SidebarWorkSection } from "../../utils/sidebarSections";
 
 export function WorkSectionHeading({
   section,
+  count,
   expanded,
   disclosure,
   onToggle,
 }: {
-  section: SidebarWorkSection;
+  section: Pick<SidebarWorkSection, "id" | "label">;
+  count: number;
   expanded: boolean;
   disclosure: boolean;
   onToggle: () => void;
@@ -15,7 +17,7 @@ export function WorkSectionHeading({
   const label = (
     <>
       <span>{section.label}</span>
-      <span className="work-thread-section-count">{workSectionCount(section)}</span>
+      <span className="work-thread-section-count">{count}</span>
     </>
   );
   return (

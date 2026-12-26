@@ -56,7 +56,7 @@ export function SidebarVignette({ playing }: VignetteProps): React.JSX.Element {
   const { items, context } = LISTS[scene];
   return (
     <VignetteStage name="sidebar" scene={scene}>
-      <div className="vg-sidebar">
+      <div className="vg-work-pane">
         <VignetteWorkList items={items} context={context} playing={playing} />
       </div>
     </VignetteStage>

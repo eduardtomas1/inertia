@@ -370,6 +370,13 @@ describe("sidebar", () => {
     expect(inset).toContain(".activity-show-more");
   });
 
+  it("shortens the New chat shortcut before the label and hides no header button when narrow", () => {
+    const label = block(".sidebar-primary-action > span", navigation);
+    for (const declaration of ["flex: 0 0 auto;", "white-space: nowrap;"]) expect(label).toContain(declaration);
+    expect(block(".sidebar-primary-action > kbd", navigation)).toContain("text-overflow: ellipsis;");
+    expect(navigation).not.toMatch(/\.sidebar\.is-narrow[^{}]*\{[^}]*display: none;/u);
+  });
+
   it("renames a project inline without a framed card", () => {
     expect(block(".sidebar-project-rename", navigation)).not.toMatch(/border|background/u);
     const sidebar = readSourceText("src/renderer/src/components/Sidebar.tsx");

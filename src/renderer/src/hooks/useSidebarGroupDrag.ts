@@ -19,25 +19,24 @@ import {
   type GroupDropRow,
 } from "../utils/sidebarGroupDrop";
 import { isOpenWorkSection, type SidebarGroupPreview } from "../utils/sidebarGroups";
-import type { WorkIndexItem } from "./useSidebarWorkIndex";
+import type { WorkIndexItem, WorkIndexLayout } from "./useSidebarWorkIndex";
 
 const PENDING_WRITE_GRACE_MS = 1_500;
 const SETTLE_MS = 150;
 const SETTLE_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
-export interface SidebarGroupDragLayout {
-  stream: HTMLElement | null;
-  items: readonly WorkIndexItem[];
-  offsets: readonly number[];
-  sizeOf: (index: number) => number;
+interface DropPlan {
+  preview: SidebarGroupPreview | null;
+  folded: boolean;
 }
 
-interface DragState {
+interface DragState extends DropPlan {
   conversationId: string;
   inList: boolean;
-  preview: SidebarGroupPreview | null;
   settling: boolean;
 }
+
+const NO_DROP: DropPlan = { preview: null, folded: false };
 
 interface PendingWrite {
   conversationId: string;
@@ -51,7 +50,6 @@ interface DragGeometry {
   width: number;
   x: number;
   y: number;
-  originBefore: string | null;
 }
 
 interface SidebarGroupDragOptions {
@@ -60,17 +58,21 @@ interface SidebarGroupDragOptions {
   motionEnabled: boolean;
   sidebarRef: RefObject<HTMLElement | null>;
   navigationRef: RefObject<HTMLElement | null>;
+  streamRef: RefObject<HTMLElement | null>;
   conversation: (conversationId: string) => Conversation | undefined;
   commit: (conversation: Conversation, preview: SidebarGroupPreview) => Promise<void>;
 }
 
 export interface SidebarGroupDrag {
   active: boolean;
+  held: boolean;
   preview: SidebarGroupPreview | null;
   liftedConversationId: string | null;
+  movingConversationId: string | null;
+  overFolded: boolean;
   liftMember: boolean;
   liftRef: (node: HTMLDivElement | null) => void;
-  layoutRef: RefObject<SidebarGroupDragLayout | null>;
+  setRestingLayout: (layout: WorkIndexLayout) => void;
   cancel: () => void;
 }
 
@@ -106,18 +108,19 @@ export function useSidebarGroupDrag({
   motionEnabled,
   sidebarRef,
   navigationRef,
+  streamRef,
   conversation,
   commit,
 }: SidebarGroupDragOptions): SidebarGroupDrag {
   const [drag, setDrag] = useState<DragState | null>(null);
   const [pending, setPending] = useState<PendingWrite | null>(null);
   const dragging = useSyncExternalStore(subscribeChatDrag, chatDragging);
-  const layoutRef = useRef<SidebarGroupDragLayout | null>(null);
+  const layoutRef = useRef<WorkIndexLayout | null>(null);
   const liftNodeRef = useRef<HTMLDivElement | null>(null);
   const geometryRef = useRef<DragGeometry | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const pendingRef = useRef<PendingWrite | null>(null);
-  const rowsRef = useRef<{ items: readonly WorkIndexItem[]; rows: GroupDropRow[] } | null>(null);
+  const rowsRef = useRef<GroupDropRow[] | null>(null);
   const scrollFrameRef = useRef<number | null>(null);
   const live = useRef({ enabled, canStart, conversation, commit });
   live.current = { enabled, canStart, conversation, commit };
@@ -152,23 +155,31 @@ export function useSidebarGroupDrag({
         && current.conversationId === next.conversationId
         && current.inList === next.inList
         && current.settling === next.settling
+        && current.folded === next.folded
         && sameGroupPreview(current.preview, next.preview))
     ) return;
     dragRef.current = next;
     setDrag(next);
   }, []);
 
-  const plan = useCallback((conversationId: string): SidebarGroupPreview | null => {
+  const plan = useCallback((conversationId: string): DropPlan => {
     const layout = layoutRef.current;
+    const stream = streamRef.current;
     const geometry = geometryRef.current;
     const dragged = live.current.conversation(conversationId);
-    if (!layout?.stream || !geometry || !dragged) return null;
-    if (rowsRef.current?.items !== layout.items) {
-      rowsRef.current = { items: layout.items, rows: groupDropRows(layout.items, layout.offsets, layout.sizeOf) };
-    }
-    const y = geometry.y - layout.stream.getBoundingClientRect().top;
-    return groupDropPreview(planGroupDrop(rowsRef.current.rows, y, conversationId), dragged);
-  }, []);
+    if (!layout || !stream || !geometry || !dragged) return NO_DROP;
+    rowsRef.current ??= groupDropRows(layout.items, layout.offsets, layout.sizeOf);
+    const y = geometry.y - stream.getBoundingClientRect().top;
+    const target = planGroupDrop(rowsRef.current, y, conversationId);
+    return { preview: groupDropPreview(target, dragged), folded: target.kind === "join" && target.folded };
+  }, [streamRef]);
+
+  const setRestingLayout = useCallback((layout: WorkIndexLayout): void => {
+    layoutRef.current = layout;
+    rowsRef.current = null;
+    const active = dragRef.current;
+    if (active?.inList && !active.settling) update({ ...active, ...plan(active.conversationId) });
+  }, [plan, update]);
 
   const track = useCallback((conversationId: string, x: number, y: number): boolean => {
     const geometry = geometryRef.current;
@@ -182,10 +193,10 @@ export function useSidebarGroupDrag({
     const inList = x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
     if (!inList) {
       stopAutoscroll();
-      update({ conversationId, inList: false, preview: null, settling: false });
+      update({ conversationId, inList: false, settling: false, ...NO_DROP });
       return false;
     }
-    update({ conversationId, inList: true, preview: plan(conversationId), settling: false });
+    update({ conversationId, inList: true, settling: false, ...plan(conversationId) });
     const speed = autoscrollSpeed(y, bounds.top, bounds.bottom);
     if (speed === 0) {
       stopAutoscroll();
@@ -202,7 +213,7 @@ export function useSidebarGroupDrag({
         const before = scroller.scrollTop;
         scroller.scrollTop = before + delta;
         if (scroller.scrollTop !== before) {
-          update({ ...active, preview: plan(active.conversationId) });
+          update({ ...active, ...plan(active.conversationId) });
         }
         scrollFrameRef.current = window.requestAnimationFrame(step);
       };
@@ -226,16 +237,15 @@ export function useSidebarGroupDrag({
         .find((candidate) => candidate.dataset.workFocusId === `thread:${conversationId}`)
         ?.closest<HTMLElement>(".work-index-static-item, .work-index-virtual-item");
       const bounds = row?.getBoundingClientRect();
-      const stream = layoutRef.current?.stream?.getBoundingClientRect();
+      const stream = streamRef.current?.getBoundingClientRect();
       geometryRef.current = {
         grabX: bounds ? x - bounds.left : 0,
         grabY: bounds ? y - bounds.top : 0,
         width: bounds?.width ?? stream?.width ?? 0,
         x,
         y,
-        originBefore: nextMemberId(layoutRef.current?.items ?? [], conversationId),
       };
-      update({ conversationId, inList: false, preview: null, settling: false });
+      update({ conversationId, inList: false, settling: false, ...NO_DROP });
     },
     track,
     end: (drop) => {
@@ -248,7 +258,7 @@ export function useSidebarGroupDrag({
       const unchanged = !preview || !dragged || (
         preview.group !== null
         && preview.group.id === dragged.group?.id
-        && preview.beforeConversationId === geometry.originBefore
+        && preview.beforeConversationId === nextMemberId(layoutRef.current?.items ?? [], dragged.id)
       );
       if (preview && dragged && !unchanged) {
         const write: PendingWrite = {
@@ -274,7 +284,7 @@ export function useSidebarGroupDrag({
       }
       update({ ...current, preview: unchanged ? null : preview, settling: true });
     },
-  }), [navigationRef, stopAutoscroll, track, update]);
+  }), [navigationRef, stopAutoscroll, streamRef, track, update]);
 
   const settling = drag?.settling === true;
   useLayoutEffect(() => {
@@ -285,7 +295,7 @@ export function useSidebarGroupDrag({
     };
     const node = liftNodeRef.current;
     const sidebar = sidebarRef.current;
-    const gap = layoutRef.current?.stream?.querySelector<HTMLElement>("[data-work-drag-gap]");
+    const gap = streamRef.current?.querySelector<HTMLElement>("[data-work-drag-gap]");
     if (!motionEnabled || !node || !sidebar || !gap || typeof node.animate !== "function") {
       finish();
       return;
@@ -303,7 +313,7 @@ export function useSidebarGroupDrag({
       void animation.finished.catch(() => undefined);
       animation.cancel();
     };
-  }, [motionEnabled, settling, sidebarRef, update]);
+  }, [motionEnabled, settling, sidebarRef, streamRef, update]);
 
   const pendingConversation = pending ? conversation(pending.conversationId) : undefined;
   useEffect(() => {
@@ -324,11 +334,14 @@ export function useSidebarGroupDrag({
   const lifted = shown ? conversation(shown.conversationId) : undefined;
   return {
     active: dragging || drag !== null,
+    held: drag !== null && !drag.settling,
     preview,
     liftedConversationId: shown?.conversationId ?? null,
+    movingConversationId: shown?.conversationId ?? preview?.conversationId ?? null,
+    overFolded: shown !== null && !shown.settling && shown.folded,
     liftMember: shown ? (shown.preview ? shown.preview.group !== null : Boolean(lifted?.group)) : false,
     liftRef,
-    layoutRef,
+    setRestingLayout,
     cancel,
   };
 }

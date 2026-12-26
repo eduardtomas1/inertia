@@ -206,7 +206,6 @@ describe("delegated children in the sidebar", () => {
       shell("parent", "Coordinate the release"),
       shell("child", "Investigate the cache needle", { ...under("parent"), branch: "needle-branch" }),
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "needle" } });
     expect(rowTitles()).toEqual([]);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Coordinate" } });

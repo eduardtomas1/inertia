@@ -6,7 +6,7 @@ import { loadThreadActions } from "../../src/renderer/src/components/sidebar/thr
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
 import {
   conversation,
-  openSearch,
+  searchField,
   renderSidebar,
   ScopedSidebar,
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
@@ -39,7 +39,7 @@ describe("sidebar undo", () => {
     expect(notice).toBeEmptyDOMElement();
 
     fireEvent.click(screen.getByRole("button", { name: "Settle Undo me" }));
-    const search = openSearch();
+    const search = searchField();
     fireEvent.keyDown(search, { key: "z", ctrlKey: true });
     expect(view.props.onRestoreSettledState).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });

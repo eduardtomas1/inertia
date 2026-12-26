@@ -248,6 +248,16 @@ describe("visual contrast system", () => {
       .toBeGreaterThanOrEqual(3);
   });
 
+  it.each(themeCases)("keeps the %s %s tint readable on the name of the group that holds the open chat", (colorTheme, theme) => {
+    const tokens = themeTokens(theme, colorTheme);
+    const surface = tokens.get("surface")!;
+    const weight = /--sidebar-row-hover: color-mix\(in srgb, var\(--text\) (?<weight>\d+)%/u
+      .exec(cssBlock(theme === "dark" ? ':root[data-theme="dark"]' : ":root"))!.groups!.weight!;
+    for (const background of [surface, blend(tokens.get("text")!, surface, Number(weight) / 100)]) {
+      expect(contrast(blend(tokens.get("accent")!, tokens.get("text")!, 0.8), background)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it.each(["light", "dark"] as const)(
     "keeps %s primary, secondary, metadata, and semantic text readable",
     (theme) => {

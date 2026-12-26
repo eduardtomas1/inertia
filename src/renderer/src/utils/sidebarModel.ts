@@ -21,14 +21,12 @@ export interface SidebarThreadView {
   settled: boolean;
 }
 
-export type SidebarWorkSectionId = "recent" | "yesterday" | "earlier" | "done" | "snoozed"
-  | "no-project" | "no-project-done" | "no-project-snoozed" | "working";
+export type SidebarWorkSectionId = "needs-you" | "idle" | "working" | "snoozed" | "done";
 
 export interface SidebarWorkSection {
   id: SidebarWorkSectionId;
   label: string;
   threads: SidebarThreadView[];
-  totalCount?: number;
 }
 
 export function hasUnreadCompletion(conversation: Conversation, activeConversationId: string | null): boolean {
@@ -142,15 +140,15 @@ const statusPriority: Record<SidebarThreadStatus, number> = {
   failed: 3,
   limited: 3,
   completed: 4,
-  idle: 5,
+  idle: 4,
 };
 
 export function isWorkingLikeStatus(status: SidebarThreadStatus): boolean {
   return statusPriority[status] === statusPriority.working;
 }
 
-export function belongsInWorkingShelf({ conversation, hidden, needsAttention, status }: SidebarThreadView): boolean {
-  return !hidden && !needsAttention && !conversation.group && isWorkingLikeStatus(status);
+export function needsYou({ needsAttention, status, unread }: SidebarThreadView): boolean {
+  return needsAttention || (unread && !isWorkingLikeStatus(status));
 }
 
 export function sortActivityThreads(
@@ -192,104 +190,49 @@ export function sortSidebarThreadViews(
     ));
 }
 
-function localCalendarDayStart(value: number | string): number {
-  const date = new Date(value);
-  return new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-  ).getTime();
+function isOrdinarilySnoozed({ conversation, needsAttention, status }: SidebarThreadView, now: number): boolean {
+  return Boolean(
+    conversation.snoozedUntil
+    && Date.parse(conversation.snoozedUntil) > now
+    && !needsAttention
+    && !isWorkingLikeStatus(status),
+  );
 }
 
 export function groupWorkThreads(
   threads: readonly SidebarThreadView[],
   now = Date.now(),
-  scratchProjectIds: ReadonlySet<string> = new Set(),
-  options: { workingShelf?: boolean } = {},
 ): SidebarWorkSection[] {
-  if (options.workingShelf) {
-    return [
-      ...groupWorkThreads(threads.filter((thread) => !belongsInWorkingShelf(thread)), now, scratchProjectIds),
-      { id: "working", label: "Working", threads: threads.filter(belongsInWorkingShelf) },
-    ];
-  }
-  if (scratchProjectIds.size > 0) {
-    const scratch = groupWorkThreads(threads.filter(({ conversation }) => (
-      scratchProjectIds.has(conversation.projectId)
-    )), now);
-    const projects = groupWorkThreads(threads.filter(({ conversation }) => (
-      !scratchProjectIds.has(conversation.projectId)
-    )), now);
-    const totalCount = scratch.reduce((total, section) => total + section.threads.length, 0);
-    if (totalCount === 0) return projects;
-    return [...projects, {
-      id: "no-project",
-      label: "No project",
-      totalCount,
-      threads: scratch.filter(({ id }) => id !== "done" && id !== "snoozed")
-        .flatMap(({ threads }) => threads),
-    }, ...scratch.filter(({ id }) => id === "done" || id === "snoozed")
-      .map((section): SidebarWorkSection => ({
-        ...section,
-        id: section.id === "done" ? "no-project-done" : "no-project-snoozed",
-      }))];
-  }
-  const isOrdinarilySnoozed = ({
-    conversation,
-    needsAttention,
-    status,
-  }: SidebarThreadView) => Boolean(
-    conversation.snoozedUntil
-    && Date.parse(conversation.snoozedUntil) > now
-    && !needsAttention
-    && !isWorkingLikeStatus(status)
-  );
-  const currentDay = localCalendarDayStart(now);
-  const recent: SidebarThreadView[] = [];
-  const yesterday: SidebarThreadView[] = [];
-  const earlier: SidebarThreadView[] = [];
+  const open: SidebarThreadView[] = [];
   const done: SidebarThreadView[] = [];
   const snoozed: SidebarThreadView[] = [];
+  const groupsNeedingYou = new Set<string>();
   for (const thread of threads) {
-    if (isOrdinarilySnoozed(thread)) snoozed.push(thread);
+    if (isOrdinarilySnoozed(thread, now)) snoozed.push(thread);
     else if (thread.hidden) continue;
     else if (thread.settled) done.push(thread);
-    else if (thread.needsAttention || isWorkingLikeStatus(thread.status)) recent.push(thread);
     else {
-      const offset = Math.round(
-        (currentDay - localCalendarDayStart(thread.conversation.updatedAt)) / 86_400_000,
-      );
-      if (offset <= 0) recent.push(thread);
-      else if (offset === 1) yesterday.push(thread);
-      else earlier.push(thread);
+      open.push(thread);
+      const groupId = thread.conversation.group?.id;
+      if (groupId && needsYou(thread)) groupsNeedingYou.add(groupId);
     }
   }
+  const needs: SidebarThreadView[] = [];
+  const idle: SidebarThreadView[] = [];
+  const working: SidebarThreadView[] = [];
+  for (const thread of open) {
+    const groupId = thread.conversation.group?.id;
+    if (groupId) (groupsNeedingYou.has(groupId) ? needs : idle).push(thread);
+    else if (needsYou(thread)) needs.push(thread);
+    else if (isWorkingLikeStatus(thread.status)) working.push(thread);
+    else idle.push(thread);
+  }
   return [
-    {
-      id: "recent",
-      label: "Recent",
-      threads: recent,
-    },
-    {
-      id: "yesterday",
-      label: "Yesterday",
-      threads: yesterday,
-    },
-    {
-      id: "earlier",
-      label: "Earlier",
-      threads: earlier,
-    },
-    {
-      id: "done",
-      label: "Settled",
-      threads: done,
-    },
-    {
-      id: "snoozed",
-      label: "Snoozed",
-      threads: snoozed,
-    },
+    { id: "needs-you", label: "Needs you", threads: needs },
+    { id: "idle", label: "Idle", threads: idle },
+    { id: "working", label: "Working", threads: working },
+    { id: "snoozed", label: "Snoozed", threads: snoozed },
+    { id: "done", label: "Settled", threads: done },
   ];
 }
 

@@ -1,7 +1,7 @@
 import type { WatcherLinkView } from "@shared/watcher";
 import type { SidebarThreadView } from "./sidebarModel";
 
-interface NestedWatcherThreads {
+export interface NestedWatcherThreads {
   threads: SidebarThreadView[];
   watchersByParent: ReadonlyMap<string, SidebarThreadView>;
   topLevelWatchers: ReadonlyMap<string, WatcherLinkView>;

@@ -1,4 +1,9 @@
-import { groupWorkThreads, isWorkingLikeStatus, type SidebarThreadView } from "./sidebarModel";
+import {
+  groupWorkThreads,
+  isWorkingLikeStatus,
+  type SidebarThreadView,
+  type SidebarWorkSectionId,
+} from "./sidebarModel";
 
 export type ProfileSignal = "approval" | "input" | "failed" | "working" | "unread";
 
@@ -11,7 +16,7 @@ export interface ProfileStatusRollup {
 }
 
 const SIGNAL_ORDER: readonly ProfileSignal[] = ["approval", "input", "failed", "working", "unread"];
-const LIVE_SECTIONS: ReadonlySet<string> = new Set(["recent", "yesterday", "earlier"]);
+const LIVE_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new Set(["needs-you", "idle", "working"]);
 const EMPTY_ROLLUP: ProfileStatusRollup = Object.freeze({ approval: 0, input: 0, failed: 0, working: 0, unread: 0 });
 
 function threadSignal({ needsAttention, status, unread }: SidebarThreadView): ProfileSignal | null {

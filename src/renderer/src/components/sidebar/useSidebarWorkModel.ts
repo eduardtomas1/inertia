@@ -1,0 +1,149 @@
+import { useMemo, useState } from "react";
+import type { AppSnapshot, Conversation, ConversationShell, Project } from "@shared/contracts";
+
+import { agentRequestProviderName } from "../../utils/agentInput";
+import {
+  applyGroupPreview,
+  lookalikeDifferences,
+  type SidebarGroupPreview,
+} from "../../utils/sidebarGroups";
+import {
+  createSidebarListingSelectors,
+  delegatedRequestsByConversation,
+  sidebarHighlightedConversationId,
+  withDelegatedAttention,
+  withSubagentWait,
+  type ArchivedLineageShell,
+} from "../../utils/sidebarListing";
+import {
+  groupWorkThreads,
+  sidebarThreadViewMap,
+  sortSidebarThreadViews,
+  type SidebarThreadView,
+} from "../../utils/sidebarModel";
+import { nestWatcherThreads } from "../../utils/watcherSidebar";
+import { workScopeIncludes, type WorkScope } from "../../utils/workScope";
+import { workProjectLabel, workRepositoryLabel } from "./ActivityThreadRow";
+
+const EMPTY_CONVERSATIONS: readonly ConversationShell[] = [];
+const EMPTY_ARCHIVED_LINEAGE: readonly ArchivedLineageShell[] = [];
+const EMPTY_PROJECTS: readonly Project[] = [];
+
+export function matchesWorkSearch(
+  conversation: Conversation,
+  project: Project | undefined,
+  providerLabel: string,
+  needle: string,
+): boolean {
+  if (!needle) return true;
+  return [
+    conversation.title,
+    conversation.group?.name,
+    conversation.branch,
+    providerLabel,
+    workProjectLabel(project),
+    workRepositoryLabel(project),
+    project?.path,
+    project?.repositoryRoot,
+    project?.repositoryRelativePath,
+  ].some((value) => value?.toLocaleLowerCase().includes(needle));
+}
+
+export function useSidebarThreads(snapshot: AppSnapshot | null) {
+  const allConversations = snapshot?.conversations ?? EMPTY_CONVERSATIONS;
+  const archivedLineage = snapshot?.archivedDelegatedChildren ?? EMPTY_ARCHIVED_LINEAGE;
+  const projects = snapshot?.projects ?? EMPTY_PROJECTS;
+  const runs = snapshot?.runs;
+  const providerLabels = snapshot?.settings.providerIdentityLabels;
+  const activeConversationId = snapshot?.activeConversationId ?? null;
+  const [listing] = useState(createSidebarListingSelectors<ConversationShell>);
+  const conversations = useMemo(() => listing.listed(allConversations), [allConversations, listing]);
+  const highlightedConversationId = useMemo(
+    () => sidebarHighlightedConversationId(allConversations, activeConversationId, archivedLineage),
+    [activeConversationId, allConversations, archivedLineage],
+  );
+  const projectById = useMemo(() => new Map(projects.map((project) => [project.id, project])), [projects]);
+  const regularProjects = useMemo(
+    () => projects.filter(({ workspaceKind }) => workspaceKind !== "scratch"),
+    [projects],
+  );
+  const delegatedAttention = useMemo(
+    () => listing.attention(allConversations, archivedLineage),
+    [allConversations, archivedLineage, listing],
+  );
+  const delegatedRequests = useMemo(
+    () => delegatedRequestsByConversation(allConversations, archivedLineage),
+    [allConversations, archivedLineage],
+  );
+  const { pending: runningSubagents, working: workingSubagents } = useMemo(
+    () => listing.subagents(allConversations, archivedLineage),
+    [allConversations, archivedLineage, listing],
+  );
+  const ownThreadViewsById = useMemo(
+    () => sidebarThreadViewMap(conversations, activeConversationId, runs ?? []),
+    [activeConversationId, conversations, runs],
+  );
+  const taskThreadViewsById = useMemo(
+    () => sidebarThreadViewMap(allConversations, activeConversationId, runs ?? []),
+    [activeConversationId, allConversations, runs],
+  );
+  const threadViewsById = useMemo(
+    () => withSubagentWait(withDelegatedAttention(ownThreadViewsById, delegatedAttention), workingSubagents),
+    [delegatedAttention, ownThreadViewsById, workingSubagents],
+  );
+  const providerLabel = useMemo(() => (conversation: Pick<Conversation, "providerId">): string => (
+    providerLabels?.[conversation.providerId] ?? agentRequestProviderName(conversation.providerId)
+  ), [providerLabels]);
+  return {
+    allConversations,
+    conversations,
+    activeConversationId,
+    highlightedConversationId,
+    projects,
+    projectById,
+    regularProjects,
+    delegatedRequests,
+    runningSubagents,
+    ownThreadViewsById,
+    taskThreadViewsById,
+    threadViewsById,
+    providerLabel,
+  };
+}
+
+export function useSidebarSections({
+  conversations,
+  threadViewsById,
+  projectById,
+  providerLabel,
+  scope,
+  query,
+  groupPreview,
+  watchers,
+  now,
+}: {
+  conversations: readonly ConversationShell[];
+  threadViewsById: ReadonlyMap<string, SidebarThreadView>;
+  projectById: ReadonlyMap<string, Project>;
+  providerLabel: (conversation: Pick<Conversation, "providerId">) => string;
+  scope: WorkScope;
+  query: string;
+  groupPreview: SidebarGroupPreview | null;
+  watchers: AppSnapshot["watchers"];
+  now: number;
+}) {
+  const threads = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    return sortSidebarThreadViews(
+      conversations
+        .filter((conversation) => workScopeIncludes(scope, conversation.projectId)
+          && matchesWorkSearch(conversation, projectById.get(conversation.projectId), providerLabel(conversation), needle))
+        .map((conversation) => threadViewsById.get(conversation.id)!),
+    );
+  }, [conversations, projectById, providerLabel, query, scope, threadViewsById]);
+  const arranged = useMemo(() => applyGroupPreview(threads, groupPreview), [groupPreview, threads]);
+  const nested = useMemo(() => nestWatcherThreads(arranged, watchers), [arranged, watchers]);
+  const sections = useMemo(() => groupWorkThreads(nested.threads, now), [nested.threads, now]);
+  const lookalikes = useMemo(() => lookalikeDifferences(nested.threads), [nested.threads]);
+  return { nested, sections, lookalikes };
+}

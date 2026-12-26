@@ -23,17 +23,17 @@
 }
 
 .work-thread-section {
-  height: 36px;
+  height: 34px;
   padding-top: 8px;
 }
 
-.work-thread-section > h2 {
+.work-thread-section > h2,
+.work-thread-section-toggle {
   display: flex;
   min-width: 0;
-  height: 28px;
+  height: 26px;
   align-items: center;
-  gap: 4px;
-  margin: 0;
+  gap: 6px;
   padding: 0 10px;
   color: var(--text-muted);
   font-size: var(--text-xs);
@@ -41,36 +41,39 @@
   line-height: var(--leading-chrome);
 }
 
-.work-thread-section > h2 > span:last-child,
-.work-thread-section-toggle > span:last-child {
-  margin-left: auto;
+.work-thread-section > h2 {
+  margin: 0;
+}
+
+.work-thread-section > h2:has(.work-thread-section-toggle) {
+  padding: 0;
+}
+
+.work-thread-section-count {
   color: var(--text-faint);
-  font-size: var(--text-xs);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
 .work-thread-section-toggle {
-  display: flex;
-  width: calc(100% + 20px);
-  height: 28px;
-  align-items: center;
-  gap: 4px;
-  margin: 0 -10px;
-  padding: 0 10px;
+  width: 100%;
   border-radius: var(--radius-xs);
-  color: inherit;
   background: transparent;
-  font: inherit;
+  font-family: inherit;
   text-align: left;
-  transition: background-color var(--dur-fast) var(--ease-fade);
+  transition:
+    background-color var(--dur-fast) var(--ease-fade),
+    color var(--dur-fast) var(--ease-fade);
 }
 
 .work-thread-section-toggle:hover {
+  color: var(--text);
   background: var(--sidebar-row-hover);
 }
 
 .work-thread-section-toggle > svg {
   flex: 0 0 auto;
+  color: var(--text-faint);
   transition: transform var(--dur) var(--ease);
 }
 
@@ -80,10 +83,13 @@
 
 .activity-thread {
   --thread-actions-width: 96px;
+  --thread-row-height: 44px;
+  --thread-title-line: 20px;
+  --thread-mark-slot: 14px;
   position: relative;
   display: flex;
   min-width: 0;
-  height: 56px;
+  height: var(--thread-row-height);
   margin-bottom: 2px;
   border-radius: var(--radius-xs);
   background: transparent;
@@ -105,7 +111,7 @@
   min-width: 0;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
+  gap: 2px;
   padding: 0 10px;
   border-radius: inherit;
   color: var(--text);
@@ -115,7 +121,7 @@
 }
 
 .activity-thread-topline,
-.activity-thread-projectline {
+.activity-thread-context {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -123,15 +129,24 @@
 }
 
 .activity-thread-topline {
-  height: 20px;
-  line-height: 20px;
+  height: var(--thread-title-line);
+  line-height: var(--thread-title-line);
 }
 
-.activity-thread-projectline {
-  height: 18px;
+.activity-thread-context {
+  height: 16px;
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: 18px;
+  line-height: 16px;
+}
+
+.activity-thread-dot,
+.activity-thread-mark {
+  display: inline-grid;
+  width: var(--thread-mark-slot);
+  height: var(--thread-mark-slot);
+  flex: 0 0 var(--thread-mark-slot);
+  place-items: center;
 }
 
 .activity-thread-title {
@@ -163,30 +178,34 @@
   color: var(--text-muted);
 }
 
-.activity-thread-projectline > .activity-thread-provider {
+.activity-thread-context > .activity-thread-provider {
   color: var(--text-faint);
 }
 
-.activity-thread-projectline > svg,
-.activity-thread-projectline > img {
+.activity-thread-time {
   flex: 0 0 auto;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  transition: opacity var(--dur-fast) var(--ease-fade);
 }
 
-.activity-thread-project-meta {
+.activity-thread-context-text {
   min-width: 0;
-  max-width: calc(100% - 24px);
-  /* Shrinks after the branch so a long project name never pushes the status cue out of the row. */
   flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.activity-thread-branch-meta {
+.activity-thread-context-text[data-waiting-on] {
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+}
+
+.activity-thread-branch {
   display: flex;
   min-width: 0;
   max-width: 144px;
-  /* Large enough that the project name loses nothing, not even a subpixel that adds an ellipsis, while the branch can shrink. */
   flex: 0 100000 auto;
   align-items: center;
   gap: 4px;
@@ -194,94 +213,56 @@
   color: var(--text-faint);
 }
 
-.activity-thread-branch-meta > svg {
+.activity-thread-branch > svg {
   flex: 0 0 auto;
 }
 
-.activity-thread-branch-meta > span {
+.activity-thread-branch > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.activity-thread-trailing {
-  display: flex;
-  min-width: 0;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-left: auto;
-  padding-left: 4px;
-  pointer-events: none;
-  color: var(--text-faint);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.activity-thread-trailing time {
-  color: var(--text-faint);
-}
-
-.activity-thread.is-active .activity-thread-trailing,
-.activity-thread.is-active .activity-thread-trailing time,
-.activity-thread.is-active .activity-thread-branch-meta {
+.activity-thread.is-active :is(.activity-thread-time, .activity-thread-branch) {
   color: var(--text-muted);
 }
 
-.activity-thread-status-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  overflow: hidden;
-  color: var(--status-idle);
-  font-weight: 500;
-  white-space: nowrap;
+.work-status-mark {
+  display: inline-grid;
+  place-items: center;
+  color: var(--text-muted);
 }
 
-.activity-thread-status-label > [data-work-status] {
-  display: inline-flex;
-}
-
-.activity-thread.status-working .activity-thread-status-label { color: var(--status-working); }
-.activity-thread.status-waiting .activity-thread-status-label { color: var(--text-muted); }
-.activity-thread.status-approval .activity-thread-status-label { color: var(--status-approval); }
-.activity-thread.status-input .activity-thread-status-label { color: var(--status-input); }
-.activity-thread.status-failed .activity-thread-status-label { color: var(--status-failed); }
-.activity-thread.status-limited .activity-thread-status-label { color: var(--warning); }
-.activity-thread.status-completed .activity-thread-status-label,
-.activity-thread-status-label[data-work-unread] {
-  color: var(--status-completed);
-}
-
-.activity-thread.is-receded.status-failed .activity-thread-status-label {
-  color: color-mix(in srgb, var(--status-failed) 72%, var(--text-muted));
-}
+.work-status-mark[data-work-status="approval"] { color: var(--status-approval); }
+.work-status-mark[data-work-status="input"] { color: var(--status-input); }
+.work-status-mark[data-work-status="failed"] { color: var(--status-failed); }
+.work-status-mark[data-work-status="limited"] { color: var(--warning); }
+.work-status-mark[data-work-status="unread"] { color: var(--text); }
+.work-status-mark[data-work-status="working"] { color: var(--status-working); }
 
 .work-status-dot {
   display: block;
-  width: 6px;
-  height: 6px;
-  margin: 4px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: currentcolor;
 }
 
-.work-status-separator {
-  opacity: 0.6;
-  font-weight: 400;
+.work-status-mark[data-work-status="waiting"] > .work-status-dot {
+  border: 1.5px solid currentcolor;
+  background: transparent;
 }
 
-.work-status-elapsed {
-  font-weight: 500;
+.activity-thread.is-receded .work-status-mark[data-work-status="failed"] {
+  color: color-mix(in srgb, var(--status-failed) 72%, var(--text-muted));
 }
 
 .thread-inline-actions {
   position: absolute;
   z-index: 2;
-  top: 28px;
   right: 6px;
+  bottom: 1px;
   display: flex;
   height: 24px;
   align-items: center;
@@ -291,6 +272,10 @@
   transition:
     opacity var(--dur-fast) var(--ease-fade),
     visibility 0s linear var(--dur-fast);
+}
+
+.activity-thread.is-single-line .thread-inline-actions {
+  bottom: calc((var(--thread-row-height) - 24px) / 2);
 }
 
 .thread-inline-actions .icon-button {
@@ -331,15 +316,8 @@
     visibility 0s linear 0s;
 }
 
-.activity-thread-trailing {
-  transition: opacity var(--dur-fast) var(--ease-fade);
-}
-
-.activity-thread.has-thread-inline-actions:is(:hover, :focus-within, .has-open-menu) .activity-thread-trailing {
-  opacity: 0;
-}
-
-.activity-thread.has-thread-inline-actions:is(:hover, :focus-within, .has-open-menu) .activity-thread-projectline {
+.activity-thread.has-thread-inline-actions:is(:hover, :focus-within, .has-open-menu) .activity-thread-context,
+.activity-thread.has-thread-inline-actions.is-single-line:is(:hover, :focus-within, .has-open-menu) .activity-thread-topline {
   -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
   mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
 }
@@ -351,11 +329,11 @@
   align-items: center;
   gap: 4px;
   margin-bottom: 2px;
-  padding: 0 10px;
+  padding: 0 10px 0 calc(16px + var(--thread-mark-slot, 14px));
   border-radius: var(--radius-xs);
   color: var(--text-muted);
   background: transparent;
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   text-align: left;
 }
 
@@ -365,7 +343,7 @@
 
 .activity-show-more:hover {
   color: var(--text);
-  background: var(--fill);
+  background: var(--sidebar-row-hover);
 }
 
 .conversation-rename {
@@ -390,15 +368,16 @@
 }
 
 .sidebar.is-compact .activity-thread {
-  height: 48px;
+  --thread-row-height: 38px;
+  --thread-title-line: 18px;
 }
 
 .sidebar.is-compact .activity-thread-select {
-  gap: 2px;
+  gap: 0;
 }
 
 .sidebar.is-compact .thread-inline-actions {
-  top: 24px;
+  bottom: 0;
 }
 
 @media (hover: none) {
@@ -407,24 +386,14 @@
     opacity: 1;
   }
 
-  .activity-thread.has-thread-inline-actions .activity-thread-trailing {
-    opacity: 0;
-  }
-
-  .activity-thread.has-thread-inline-actions .activity-thread-projectline {
+  .activity-thread.has-thread-inline-actions .activity-thread-context,
+  .activity-thread.has-thread-inline-actions.is-single-line .activity-thread-topline {
     -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
     mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
   }
 }
 
-/* Working shows the chat timeline's own 3x3 pixel glyph, so a running thread
-   reads the same in the Work tab and in the conversation. The orbit rhythm
-   (950ms with a dark centre) keeps a list of several running threads calm.
-   BeautifulUiMotion.css only loads with the timeline while this sidebar is
-   always mounted, so the orbit offsets repeat its values here. Only the
-   duration and delay are set, so the hidden-document pause in styles.css
-   still applies. */
-.activity-thread-status-label .agent-pixel-loader {
+.work-status-mark .agent-pixel-loader {
   color: currentcolor;
 }
 
@@ -447,21 +416,19 @@
   opacity: 0.07;
 }
 
-/* A status the user has not seen yet arrives with one short pop, then rests.
-   Only Working loops. */
-.activity-thread-status-label [data-work-arrival] > svg {
+.work-status-mark[data-work-arrival] > .work-status-dot {
   animation: work-status-arrival var(--dur-slow) var(--ease) both;
 }
 
 @keyframes work-status-arrival {
   0% {
     opacity: 0.4;
-    transform: scale(0.72);
+    transform: scale(0.6);
   }
 
   60% {
     opacity: 1;
-    transform: scale(1.14);
+    transform: scale(1.25);
   }
 
   100% {
@@ -470,34 +437,26 @@
   }
 }
 
-/* The narrow slot keeps the elapsed time and drops the word; the pixel glyph
-   and its colour still say Working. */
-.sidebar.is-narrow .activity-thread-status-label[data-work-elapsed]
-  :is(.work-status-word, .work-status-separator) {
-  display: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .activity-thread,
   .activity-thread-title,
-  .activity-thread-trailing,
+  .activity-thread-time,
   .thread-inline-actions,
-  .work-thread-section-toggle {
+  .work-thread-section-toggle,
+  .work-thread-section-toggle > svg {
     transition: none;
   }
 
-  /* A still ring keeps reading as the working glyph without moving. */
-  .activity-thread-status-label .agent-pixel-loader[data-animated="true"] > span {
+  .work-status-mark .agent-pixel-loader[data-animated="true"] > span {
     animation: none;
     opacity: 0.62;
   }
 
-  .activity-thread-status-label
-    .agent-pixel-loader[data-animated="true"][data-rhythm="orbit"] > span:nth-child(5) {
+  .work-status-mark .agent-pixel-loader[data-animated="true"][data-rhythm="orbit"] > span:nth-child(5) {
     opacity: 0.07;
   }
 
-  .activity-thread-status-label [data-work-arrival] > svg {
+  .work-status-mark[data-work-arrival] > .work-status-dot {
     animation: none;
   }
 }
@@ -515,17 +474,19 @@
     box-shadow: none;
   }
 
-  .activity-thread.is-active .activity-thread-select,
-  .activity-thread.is-active .activity-thread-trailing,
-  .activity-thread.is-active .activity-thread-trailing time,
-  .activity-thread.is-active .activity-thread-status-label,
-  .activity-thread.is-active .conversation-pin,
-  .activity-thread.is-active .conversation-detached-mark,
-  .activity-thread.is-active .conversation-split-mark,
-  .activity-thread.is-active .activity-thread-provider,
-  .activity-thread.is-active .activity-thread-projectline,
-  .activity-thread.is-active .activity-thread-branch-meta,
-  .activity-thread.is-active .activity-thread-title {
+  .activity-thread.is-active :is(
+    .activity-thread-select,
+    .activity-thread-time,
+    .activity-thread-context,
+    .activity-thread-context-text,
+    .activity-thread-branch,
+    .activity-thread-provider,
+    .activity-thread-title,
+    .conversation-pin,
+    .conversation-detached-mark,
+    .conversation-split-mark,
+    .work-status-mark
+  ) {
     color: HighlightText;
   }
 
@@ -542,20 +503,26 @@
     outline-color: Highlight;
   }
 
-  /* The pixel cells are drawn with background colour, which forced colours
-     would otherwise flatten into the row. */
-  .activity-thread-status-label .agent-pixel-loader > span {
-    background: CanvasText;
+  .work-status-mark {
+    color: CanvasText;
+  }
+
+  .work-status-dot,
+  .work-status-mark .agent-pixel-loader > span {
     forced-color-adjust: none;
   }
 
-  .activity-thread.is-active .activity-thread-status-label .agent-pixel-loader > span {
+  .work-status-mark .agent-pixel-loader > span {
+    background: CanvasText;
+  }
+
+  .activity-thread.is-active .work-status-mark .agent-pixel-loader > span {
     background: HighlightText;
   }
 }
 
 .activity-thread.is-watcher {
-  height: 34px;
+  --thread-row-height: 28px;
 }
 
 .watcher-work-row {

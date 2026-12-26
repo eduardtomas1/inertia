@@ -5,12 +5,10 @@ import { EN_COLLATOR } from "./fastCompare";
 import type {
   SidebarThreadStatus,
   SidebarThreadView,
-  SidebarWorkSection,
   SidebarWorkSectionId,
 } from "./sidebarModel";
 
-const OPEN_PROJECT_SECTIONS: readonly SidebarWorkSectionId[] = ["recent", "yesterday", "earlier"];
-const OPEN_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new Set([...OPEN_PROJECT_SECTIONS, "no-project"]);
+const OPEN_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new Set(["needs-you", "idle", "working"]);
 const URGENT_STATUSES: readonly SidebarThreadStatus[] = ["approval", "input", "failed", "limited", "working", "waiting"];
 
 export interface SidebarGroupDifferences {
@@ -24,7 +22,6 @@ export interface SidebarGroupBlock {
   group: ConversationGroup;
   sectionId: SidebarWorkSectionId;
   members: SidebarThreadView[];
-  more: boolean;
   differs: SidebarGroupDifferences;
 }
 
@@ -48,45 +45,19 @@ export function isOpenWorkSection(sectionId: SidebarWorkSectionId): boolean {
 }
 
 export function groupBlockKey(sectionId: SidebarWorkSectionId, groupId: string): string {
-  return OPEN_PROJECT_SECTIONS.includes(sectionId) ? groupId : `${sectionId}:${groupId}`;
+  return OPEN_SECTIONS.has(sectionId) ? groupId : `${sectionId}:${groupId}`;
 }
 
 export function groupStartsCollapsed(sectionId: SidebarWorkSectionId): boolean {
   return !isOpenWorkSection(sectionId);
 }
 
-export function gatherGroupedThreads(sections: readonly SidebarWorkSection[]): readonly SidebarWorkSection[] {
-  const home = new Map<string, SidebarWorkSectionId>();
-  const moved = new Map<SidebarWorkSectionId, SidebarThreadView[]>();
-  const departed = new Set<SidebarWorkSectionId>();
-  for (const sectionId of OPEN_PROJECT_SECTIONS) {
-    for (const thread of sections.find(({ id }) => id === sectionId)?.threads ?? []) {
-      const groupId = thread.conversation.group?.id;
-      if (!groupId) continue;
-      const homeId = home.get(groupId);
-      if (homeId === undefined) {
-        home.set(groupId, sectionId);
-      } else if (homeId !== sectionId) {
-        moved.set(homeId, [...(moved.get(homeId) ?? []), thread]);
-        departed.add(sectionId);
-      }
-    }
-  }
-  if (departed.size === 0) return sections;
-  return sections.map((section) => {
-    const arrivals = moved.get(section.id);
-    if (!arrivals && !departed.has(section.id)) return section;
-    const staying = departed.has(section.id)
-      ? section.threads.filter(({ conversation }) => (
-          !conversation.group || home.get(conversation.group.id) === section.id
-        ))
-      : section.threads;
-    return { ...section, threads: arrivals ? [...staying, ...arrivals] : staying };
-  });
-}
-
 function entryTier({ conversation, needsAttention }: SidebarThreadView): number {
   return needsAttention ? 0 : conversation.pinnedAt ? 1 : 2;
+}
+
+export function entryThreads(entry: SidebarSectionEntry): readonly SidebarThreadView[] {
+  return entry.kind === "group" ? entry.block.members : [entry.thread];
 }
 
 function compareMembers(left: SidebarThreadView, right: SidebarThreadView): number {
@@ -105,19 +76,41 @@ function differs<T>(members: readonly SidebarThreadView[], value: (conversation:
     && members.some(({ conversation }) => value(conversation) !== value(first.conversation));
 }
 
+export function lookalikeDifferences(
+  threads: readonly SidebarThreadView[],
+): ReadonlyMap<string, Pick<SidebarGroupDifferences, "branch" | "provider">> {
+  const alike = new Map<string, SidebarThreadView[]>();
+  for (const thread of threads) {
+    const { group, projectId, title } = thread.conversation;
+    if (group) continue;
+    const key = `${projectId}\0${title}`;
+    const bucket = alike.get(key);
+    if (bucket) bucket.push(thread);
+    else alike.set(key, [thread]);
+  }
+  const differences = new Map<string, Pick<SidebarGroupDifferences, "branch" | "provider">>();
+  for (const bucket of alike.values()) {
+    if (bucket.length < 2) continue;
+    const difference = {
+      branch: differs(bucket, branchIdentity),
+      provider: differs(bucket, ({ providerId }) => providerId),
+    };
+    if (!difference.branch && !difference.provider) continue;
+    for (const { conversation } of bucket) differences.set(conversation.id, difference);
+  }
+  return differences;
+}
+
 export function sectionEntries(
   sectionId: SidebarWorkSectionId,
-  visible: readonly SidebarThreadView[],
-  all: readonly SidebarThreadView[] = visible,
+  threads: readonly SidebarThreadView[],
 ): SidebarSectionEntry[] {
-  const totals = new Map<string, number>();
-  for (const { conversation } of all) {
-    if (conversation.group) totals.set(conversation.group.id, (totals.get(conversation.group.id) ?? 0) + 1);
+  if (!threads.some(({ conversation }) => conversation.group)) {
+    return threads.map((thread) => ({ kind: "thread", thread }));
   }
-  if (totals.size === 0) return visible.map((thread) => ({ kind: "thread", thread }));
   const blocks = new Map<string, { block: SidebarGroupBlock; tier: number; rank: number }>();
   const singles: SidebarThreadView[] = [];
-  visible.forEach((thread, rank) => {
+  threads.forEach((thread, rank) => {
     const group = thread.conversation.group;
     if (!group) {
       singles.push(thread);
@@ -136,7 +129,6 @@ export function sectionEntries(
         group: { id: group.id, name: group.name },
         sectionId,
         members: [thread],
-        more: false,
         differs: { project: false, branch: false, provider: false },
       },
       tier,
@@ -146,7 +138,6 @@ export function sectionEntries(
   const queue = [...blocks.values()].sort((left, right) => left.tier - right.tier || left.rank - right.rank);
   for (const { block } of queue) {
     block.members.sort(compareMembers);
-    block.more = (totals.get(block.group.id) ?? 0) > block.members.length;
     block.differs = {
       project: differs(block.members, ({ projectId }) => projectId),
       branch: differs(block.members, branchIdentity),

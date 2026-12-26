@@ -242,9 +242,6 @@ export function useWorkGroupHeadings({
           member.last && "is-last",
           tail && "is-tail",
           holdsActive(member.block) && "is-active-group",
-          !member.block.differs.project && "hides-project",
-          !member.block.differs.branch && "hides-branch",
-          !member.block.differs.provider && "hides-provider",
         )}
         role="presentation"
       >

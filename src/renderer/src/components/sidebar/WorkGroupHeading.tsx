@@ -17,10 +17,6 @@ const URGENT_LABELS: Partial<Record<SidebarThreadStatus, string>> = {
   completed: "a chat has a new completion",
 };
 
-export function groupCountLabel(block: SidebarGroupBlock): string {
-  return `${block.members.length}${block.more ? "+" : ""}`;
-}
-
 export function WorkGroupHeading({
   block,
   expanded,
@@ -51,7 +47,7 @@ export function WorkGroupHeading({
   const cue = expanded ? null : urgentStatus;
   const label = [
     name,
-    `group of ${count}${block.more ? " or more" : ""} ${count === 1 && !block.more ? "chat" : "chats"}`,
+    `group of ${count} ${count === 1 ? "chat" : "chats"}`,
     cue ? URGENT_LABELS[cue] : null,
   ].filter(Boolean).join(", ");
   return (
@@ -96,7 +92,7 @@ export function WorkGroupHeading({
               <span className="work-status-dot" />
             </span>
           )}
-          <span className="work-group-count" aria-hidden="true">{groupCountLabel(block)}</span>
+          <span className="work-group-count" aria-hidden="true">{count}</span>
         </button>
       )}
       {onOpenMenu && <IconButton

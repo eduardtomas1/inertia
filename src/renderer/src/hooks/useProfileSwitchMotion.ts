@@ -29,7 +29,6 @@ interface ProfileSwitchMotionOptions {
   sidebarRef: RefObject<HTMLElement | null>;
   scrollerRef: RefObject<HTMLElement | null>;
   streamRef: RefObject<HTMLElement | null>;
-  shelfRef: RefObject<HTMLElement | null>;
   swipeEnabled: boolean;
   motionEnabled: boolean;
   scopeKey: string;
@@ -41,7 +40,6 @@ export function useProfileSwitchMotion({
   sidebarRef,
   scrollerRef,
   streamRef,
-  shelfRef,
   swipeEnabled,
   motionEnabled,
   scopeKey,
@@ -53,7 +51,7 @@ export function useProfileSwitchMotion({
   const swipeDirection = useRef<WorkScopeDirection | null>(null);
   const targets = (): ProfileMotionTargets | null => {
     const scroller = scrollerRef.current;
-    return scroller ? { scroller, stream: streamRef.current, shelf: shelfRef.current } : null;
+    return scroller ? { scroller, stream: streamRef.current } : null;
   };
   const targetsRef = useRef(targets);
   useLayoutEffect(() => { targetsRef.current = targets; });

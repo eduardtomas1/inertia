@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useTimelineEstimateLayout } from "../../src/renderer/src/components/response-timeline/viewport";
+import { useTimelineEstimateLayout } from "../../src/renderer/src/components/response-timeline/useTimelineEstimateLayout";
 
 afterEach(() => vi.unstubAllGlobals());
 

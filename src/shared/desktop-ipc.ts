@@ -19,6 +19,8 @@ export const DESKTOP_IPC = {
   prepareCanaryRollback: "inertia:prepare-canary-rollback",
   openCanaryRollback: "inertia:open-canary-rollback",
   sendDiscordReleaseInfo: "inertia:send-discord-release-info",
+  getReleaseHighlights: "inertia:get-release-highlights",
+  acknowledgeReleaseHighlights: "inertia:acknowledge-release-highlights",
   snapshot: "inertia:snapshot",
   snapshotReady: "inertia:snapshot-ready",
   selectAttachments: "inertia:select-attachments",

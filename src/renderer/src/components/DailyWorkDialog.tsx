@@ -22,7 +22,7 @@ import type { CommandWithoutId } from "../lib/runtimeCommands";
 import { resultEvent } from "../lib/runtimeCommands";
 import { formatCompact, formatCount, formatDuration } from "../lib/usageFormat";
 import { INTERFACE_LOCALE } from "../lib/locale";
-import { focusModalOnAnimationFrame } from "../utils/modalFocus";
+import { focusModalInitially, focusModalOnAnimationFrame } from "../utils/modalFocus";
 import { DialogShell } from "./DialogShell";
 import { ProviderMark } from "./ProviderMark";
 import { IconButton, LoadingMark } from "./ui";
@@ -177,7 +177,7 @@ export function DailyWorkDialog({
   useEffect(() => {
     if (!open) return;
     const restoreFocus = focusModalOnAnimationFrame(
-      () => closeRef.current?.focus(),
+      () => focusModalInitially(closeRef.current),
     );
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;

@@ -5,7 +5,6 @@ export async function expectCardSettingsSections(settings: Locator): Promise<voi
   await expect(settings.getByText("Keep the workspace calm, capable, and predictable.", { exact: true }))
     .toHaveCount(0);
   await expect(settings.getByText("Personalize your workspace", { exact: true })).toHaveCount(0);
-  await expect(settings.locator(".settings-navigation-heading")).toHaveCount(0);
   const cards = settings.locator(".settings-card");
   expect(await cards.count()).toBeGreaterThan(0);
   for (const card of await cards.all()) {
@@ -26,31 +25,33 @@ export async function expectCardSettingsSections(settings: Locator): Promise<voi
     expect(style.radius).toBe("12px");
     expect(style.overflow).toBe("visible");
   }
-  await expectSettingsBreadcrumb(settings);
+  await expectSettingsPageHeader(settings);
 }
 
-export async function expectSettingsBreadcrumb(settings: Locator): Promise<void> {
+export async function expectSettingsPageHeader(settings: Locator): Promise<void> {
   await expect(settings.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
-  const breadcrumb = settings.locator(".settings-breadcrumb-bar .settings-breadcrumb");
-  await expect(breadcrumb).toBeVisible();
-  await expect(breadcrumb.locator(".settings-breadcrumb-root")).toHaveText("Settings");
-  await expect(breadcrumb.locator(".settings-breadcrumb-separator")).toHaveAttribute("aria-hidden", "true");
-  const current = await settings.getByRole("navigation", { name: "Settings sections" })
-    .locator("button[aria-current='page']").textContent();
-  await expect(breadcrumb.getByRole("heading", { level: 2 })).toHaveText(current ?? "");
+  await expect(settings.getByRole("navigation", { name: "Settings sections" })).toHaveCount(0);
+  const header = settings.locator(".settings-page-header");
+  await expect(header).toBeVisible();
+  await expect(header.getByRole("button", { name: "Back to Settings", exact: true })).toHaveText("Settings");
+  await expect(header.getByRole("heading", { level: 2 })).toHaveCount(1);
   await expect(settings.locator(".settings-content .settings-page-title")).toHaveCount(0);
-  const bar = await settings.locator(".settings-breadcrumb-bar").evaluate((element) => {
+  const geometry = await header.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
-    const content = element.parentElement!.querySelector(".settings-content")!.getBoundingClientRect();
-    return { height: bounds.height, border: Number.parseFloat(getComputedStyle(element).borderBottomWidth), above: bounds.bottom <= content.top + 0.5 };
+    const content = element.parentElement!.querySelector(".settings-content")!;
+    const style = getComputedStyle(element);
+    return {
+      height: bounds.height,
+      border: Number.parseFloat(style.borderBottomWidth),
+      above: bounds.bottom <= content.getBoundingClientRect().top + 0.5,
+      columnStart: bounds.left + Number.parseFloat(style.paddingLeft),
+      cardStart: content.querySelector(".settings-card")!.getBoundingClientRect().left,
+    };
   });
-  expect(bar.height).toBeGreaterThanOrEqual(40);
-  expect(bar.border).toBe(1);
-  expect(bar.above).toBe(true);
-  const navigation = settings.getByRole("navigation", { name: "Settings sections" });
-  for (const label of ["Agents", "Code", "Connections"]) {
-    await expect(navigation.getByRole("group", { name: label, exact: true })).toHaveCount(1);
-  }
+  expect(geometry.height).toBeGreaterThanOrEqual(40);
+  expect(geometry.border).toBe(0);
+  expect(geometry.above).toBe(true);
+  expect(Math.abs(geometry.columnStart - geometry.cardStart)).toBeLessThan(1);
 }
 
 export async function expectBorderlessSettingsRows(settings: Locator): Promise<void> {

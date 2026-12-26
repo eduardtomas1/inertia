@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -25,6 +26,22 @@ export interface SurfaceAction {
   badge: number;
 }
 
+export interface UnavailableSurfaceNote {
+  reason: string;
+  labels: string[];
+}
+
+export function unavailableSurfaceNotes(actions: readonly SurfaceAction[]): UnavailableSurfaceNote[] {
+  const notes = new Map<string, string[]>();
+  for (const action of actions) {
+    if (action.available || !action.reason) continue;
+    const labels = notes.get(action.reason);
+    if (labels) labels.push(action.label);
+    else notes.set(action.reason, [action.label]);
+  }
+  return [...notes].map(([reason, labels]) => ({ reason, labels }));
+}
+
 const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
   '[role="dialog"][aria-modal="true"]',
   '[role="menu"]:not([hidden])',
@@ -42,7 +59,9 @@ export function RightPanelLauncher({
   active?: boolean;
 }): React.JSX.Element {
   const [highlight, setHighlight] = useState(-1);
+  const notesId = useId();
   const availableActions = actions.filter((action) => action.available);
+  const notes = unavailableSurfaceNotes(actions);
   const highlightIndex = availableActions.length === 0
     ? -1
     : Math.min(highlight, availableActions.length - 1);
@@ -112,13 +131,13 @@ export function RightPanelLauncher({
       tabIndex={0}
       role="group"
       aria-label="Open a surface"
+      aria-describedby={notes.length > 0 ? notesId : undefined}
       aria-keyshortcuts={availableActions.map((action) => action.shortcut).join(" ")}
       data-surface-launcher-keys={availableActions.map((action) => action.shortcut).join("")}
       onKeyDown={handleKeyDown}
     >
       <div className="workspace-panel-launcher-list">
-        <h3>Open a surface</h3>
-        {actions.map((action) => action.available ? (
+        {availableActions.map((action) => (
           <button
             type="button"
             key={action.surface}
@@ -135,17 +154,18 @@ export function RightPanelLauncher({
             )}
             <kbd>{action.shortcut}</kbd>
           </button>
-        ) : (
-          <div
-            key={action.surface}
-            className="is-unavailable"
-            aria-disabled="true"
-          >
-            {surfaceIcons[action.surface]}
-            <span>{action.label}<small>{action.reason}</small></span>
-            <kbd>{action.shortcut}</kbd>
-          </div>
         ))}
+        {notes.length > 0 && (
+          <div className="workspace-panel-launcher-notes" id={notesId}>
+            {notes.map(({ reason, labels }) => (
+              <p key={reason}>
+                <span>{labels.join(", ")}</span>
+                {" "}
+                {reason}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

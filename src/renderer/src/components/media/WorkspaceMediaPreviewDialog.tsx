@@ -9,7 +9,7 @@ import {
 import { useCopiedState } from "../../hooks/useCopiedState";
 import { useDocumentVisibility } from "../../hooks/useDocumentPresence";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
-import { focusModalOnAnimationFrame } from "../../utils/modalFocus";
+import { focusModalInitially, focusModalOnAnimationFrame } from "../../utils/modalFocus";
 import { DialogShell } from "../DialogShell";
 import { WorkspaceMediaViewer } from "./WorkspaceMediaViewer";
 import "./WorkspaceMediaPreview.css";
@@ -66,7 +66,7 @@ function WorkspaceMediaPreviewDialogContent({
 
   useEffect(() => {
     const restoreFocus = focusModalOnAnimationFrame(
-      () => closeRef.current?.focus(),
+      () => focusModalInitially(closeRef.current),
     );
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;

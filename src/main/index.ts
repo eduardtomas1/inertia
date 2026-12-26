@@ -77,6 +77,7 @@ import { AppUpdateInstallCoordinator, appUpdateInstallRuntimeContext } from
   "./app-update-install.js";
 import { CanaryRollbackManager } from "./canary-rollback.js";
 import { registerAppUpdateIpc } from "./app-update-ipc.js";
+import { registerReleaseHighlightsIpc } from "./release-highlights-ipc.js";
 import { initializeReleaseUpdates } from "./release-updates.js";
 import { resolveRuntimeIconPath } from "./runtime-assets.js";
 import {
@@ -572,6 +573,7 @@ function registerIpcHandlers(): void {
     rollbackManager: () => canaryRollbackManager,
     assertTrustedIpc,
   });
+  registerReleaseHighlightsIpc({ ipcMain, assertTrusted: assertTrustedIpc, channel: releaseChannel.channel, currentVersion: app.getVersion(), directory: app.getPath("userData"), earlierSessionMarker: windowStatePath() });
 
   snapshotService = registerSnapshotIpc({
     owner: (event, count) => {

@@ -4,6 +4,7 @@ import WebSocket from "ws";
 
 import type { ServerEvent } from "../../src/shared/contracts";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const codexAppServerSource = `
 if (process.argv[2] === "--help") {
@@ -175,9 +176,9 @@ async function selectedLabel(control: Locator): Promise<string> {
 test("keeps provider settings coherent across details, themes, and widths", async ({ browserName: _browserName }, testInfo) => {
   await app.resizeWindow(1440, 920);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await openSettingsCategory(page, "Appearance");
   await page.getByRole("radio", { name: "Light" }).click();
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await openSettingsCategory(page, "Agents");
 
   const shell = page.locator(".provider-settings-shell");
   const rail = page.locator(".provider-settings-rail");
@@ -220,7 +221,7 @@ test("keeps provider settings coherent across details, themes, and widths", asyn
   await expectBackendRowsMatchProviderRows();
   await page.getByRole("tab", { name: "Configuration" }).click();
 
-  await page.getByRole("button", { name: "Chats", exact: true }).click();
+  await openSettingsCategory(page, "Chats");
   await app.resizeWindow(1440, 1180);
   for (const name of NEW_CHAT_SELECTS) {
     const control = page.getByRole("combobox", { name, exact: true });
@@ -244,9 +245,9 @@ test("keeps provider settings coherent across details, themes, and widths", asyn
   }
   await capture(testInfo, "new-chat-defaults-light-wide");
 
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await openSettingsCategory(page, "Appearance");
   await page.getByRole("radio", { name: "Dark" }).click();
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await openSettingsCategory(page, "Agents");
   await expectHoverQuieterThanSelection(rail);
   await page.getByRole("button", { name: "Add provider", exact: true }).last().click();
   const addProviderDark = page.getByRole("dialog", { name: "Add provider" });
@@ -266,7 +267,7 @@ test("keeps provider settings coherent across details, themes, and widths", asyn
   await expectNoHairlineOnFrameBottom(shell, rail.locator(".provider-settings-list-row"));
   await expectBackendRowsMatchProviderRows();
   await capture(testInfo, "provider-settings-configuration-dark-narrow");
-  await page.getByRole("button", { name: "Chats", exact: true }).click();
+  await openSettingsCategory(page, "Chats");
   const access = page.getByRole("combobox", { name: "Access", exact: true });
   await access.click();
   const fullAccess = access.getByRole("option", { name: "Full access", exact: true });
@@ -289,7 +290,7 @@ test("selects new-chat defaults with pointer and keyboard and preserves them aft
   if (!await page.getByRole("main", { name: "Settings", exact: true }).isVisible()) {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
   }
-  await page.getByRole("button", { name: "Chats", exact: true }).click();
+  await openSettingsCategory(page, "Chats");
   const select = (name: string) => page.getByRole("combobox", { name, exact: true });
   const choose = async (name: string, option: string | RegExp): Promise<void> => {
     const control = select(name);
@@ -321,7 +322,7 @@ test("selects new-chat defaults with pointer and keyboard and preserves them aft
 
   ({ page } = await app.restart());
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Chats", exact: true }).click();
+  await openSettingsCategory(page, "Chats");
   await expect.poll(() => selectedLabel(select("Model"))).toBe("GPT-5.3 Codex");
   await expect(select("Reasoning")).toHaveValue("high");
   await expect(select("Work mode")).toHaveValue("plan");
@@ -333,7 +334,7 @@ test("selects new-chat defaults with pointer and keyboard and preserves them aft
 test("shows the explicit Cursor SDK account entry", async ({ browserName: _browserName }, testInfo) => {
   await app.resizeWindow(1440, 920);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await openSettingsCategory(page, "Agents");
   await page.getByRole("button", { name: "Configure Cursor", exact: true }).click();
   const entry = page.getByRole("region", { name: "Cursor SDK account" });
   await entry.getByRole("button", { name: "Cursor SDK", exact: true }).click();

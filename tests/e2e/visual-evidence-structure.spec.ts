@@ -44,6 +44,7 @@ import {
   type Size,
   type Theme,
 } from "./support/visual-evidence";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 test.skip(!evidenceDirectory, "Set INERTIA_VISUAL_EVIDENCE_DIR to capture the visual evidence set.");
 
@@ -126,12 +127,12 @@ async function openAppearanceSettings(): Promise<void> {
   if (!await page.getByRole("main", { name: "Settings" }).isVisible().catch(() => false)) {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
   }
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
+  await openSettingsCategory(page, "Appearance");
   await settingsSettled();
 }
 
 function appearanceResetTrigger(): Locator {
-  return page.locator(".settings-breadcrumb-bar").getByRole("button", { name: "Restore appearance defaults" });
+  return page.locator(".settings-page-header").getByRole("button", { name: "Restore appearance defaults" });
 }
 
 async function leaveSettings(): Promise<void> {

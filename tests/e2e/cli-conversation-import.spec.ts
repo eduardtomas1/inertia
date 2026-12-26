@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const codexId = "01962fd7-1000-7000-8000-123456789abc";
 const claudeId = "01962fd7-2000-7000-8000-123456789abc";
@@ -57,7 +58,7 @@ test.afterEach(async ({ browserName: _browserName }, info) => {
 });
 async function openImporter(page: Page): Promise<void> {
   await page.getByRole("complementary", { name: "Project navigation" }).getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Projects", exact: true }).click();
+  await openSettingsCategory(page, "Projects");
   await page.getByRole("button", { name: "Choose project", exact: true }).click();
   await page.getByRole("option", { name: "Workspace studio", exact: true }).click();
   await page.getByRole("button", { name: "Import conversations…", exact: true }).click();
@@ -215,7 +216,7 @@ test("captures the importer in light, dark, narrow, empty and error states", asy
   const launcher = page.getByRole("button", { name: "Import conversations…", exact: true });
   await app.resizeWindow(1440, 920);
   await page.getByRole("complementary", { name: "Project navigation" }).getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Projects", exact: true }).click();
+  await openSettingsCategory(page, "Projects");
   await page.getByRole("button", { name: "Choose project", exact: true }).click();
   await page.getByRole("option", { name: "Workspace studio", exact: true }).click();
   await launcher.scrollIntoViewIfNeeded();

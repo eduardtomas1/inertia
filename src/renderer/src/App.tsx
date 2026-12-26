@@ -917,9 +917,8 @@ export default function App(): React.JSX.Element {
   });
   const workspaceScene = useMemo(() => createWorkspaceSceneModel({
     view: view === "settings" ? "settings" : "workspace",
-    settingsTarget: settingsMode.settingsTarget,
-    settingsSection: settingsMode.lastSection,
-    onSettingsSectionChange: settingsMode.rememberSection,
+    settingsTarget: settingsMode.settingsRoute.target,
+    onSettingsNavigate: openSettings,
     settings,
     busyAction,
     project: composerProject,
@@ -965,9 +964,8 @@ export default function App(): React.JSX.Element {
     selectedMaintenanceOperation,
     selectedMaintenanceStatus,
     settings,
-    settingsMode.settingsTarget,
-    settingsMode.lastSection,
-    settingsMode.rememberSection,
+    settingsMode.settingsRoute.target,
+    openSettings,
     view,
     primarySceneLayout,
     workspaceSceneActions,

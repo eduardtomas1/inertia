@@ -6,6 +6,7 @@ import { loginCursorSdk } from "../../node/cursor-sdk-login";
 import { openCursorSdkWorker } from "./cursor-sdk-process";
 import { isProcessTreeTerminationUnconfirmed } from "../process-lifecycle";
 import type { SdkLoginResult } from "@cursor/sdk";
+import { CURSOR_SDK_VERSION } from "../../shared/cursor-sdk-auth";
 
 export interface CursorSdkConfiguration {
   stateRoot: string;
@@ -19,7 +20,7 @@ export interface CursorSdkConfiguration {
 export interface CursorSdkStatus {
   available: boolean;
   hasCredential: boolean;
-  sdkVersion: "1.5.7";
+  sdkVersion: typeof CURSOR_SDK_VERSION;
   message?: string;
 }
 
@@ -32,7 +33,7 @@ export async function cursorSdkStateRoot(configuration: CursorSdkConfiguration):
 }
 
 export async function cursorSdkStatus(configuration: CursorSdkConfiguration | undefined, environment: NodeJS.ProcessEnv, signal: AbortSignal): Promise<CursorSdkStatus> {
-  if (!configuration?.credentials) return { available: false, hasCredential: false, sdkVersion: "1.5.7", message: "Cursor SDK vault is unavailable." };
+  if (!configuration?.credentials) return { available: false, hasCredential: false, sdkVersion: CURSOR_SDK_VERSION, message: "Cursor SDK vault is unavailable." };
   const status = await configuration.credentials.status(CURSOR_SDK_SECRET_REFERENCE, signal);
   try {
     const cwd = await cursorSdkStateRoot(configuration);
@@ -41,14 +42,14 @@ export async function cursorSdkStatus(configuration: CursorSdkConfiguration | un
       const inspected = await worker.channel.request("inspect", null, 30_000) as {
         sdkVersion?: unknown; nativeStore?: unknown; storeKind?: unknown;
       } | null;
-      if (inspected?.sdkVersion !== "1.5.7" || inspected.nativeStore !== true || inspected.storeKind !== "inertia-journal-v1") {
+      if (inspected?.sdkVersion !== CURSOR_SDK_VERSION || inspected.nativeStore !== true || inspected.storeKind !== "inertia-journal-v1") {
         throw new Error("Cursor SDK package verification failed.");
       }
     } finally { await worker.close(); }
-    return { available: true, hasCredential: status.hasSecret, sdkVersion: "1.5.7" };
+    return { available: true, hasCredential: status.hasSecret, sdkVersion: CURSOR_SDK_VERSION };
   } catch (error) {
     if (isProcessTreeTerminationUnconfirmed(error)) throw error;
-    return { available: false, hasCredential: status.hasSecret, sdkVersion: "1.5.7", message: "Cursor SDK requires Linux, the owned worker and external Node 22.13+." };
+    return { available: false, hasCredential: status.hasSecret, sdkVersion: CURSOR_SDK_VERSION, message: "Cursor SDK requires Linux, the owned worker and external Node 22.13+." };
   }
 }
 

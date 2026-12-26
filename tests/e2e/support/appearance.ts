@@ -4,6 +4,7 @@ import WebSocket from "ws";
 
 import type { AppSettingsUpdate, ServerEvent } from "../../../src/shared/contracts";
 import type { AppFixture } from "./app-fixture";
+import { openSettingsCategory } from "./settings-navigation";
 
 /**
  * Chooses Light or Dark in Settings. There is no quick theme toggle, so this
@@ -18,7 +19,7 @@ export async function setAppearance(
   const html = page.locator("html");
   if (await html.getAttribute("data-theme") === theme) return;
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await openSettingsCategory(page, "Appearance");
   await page.getByRole("radiogroup", { name: "Mode" })
     .getByRole("radio", { name: theme === "dark" ? "Dark" : "Light", exact: true })
     .click();

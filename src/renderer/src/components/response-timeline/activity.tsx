@@ -104,6 +104,7 @@ import {
   type ReasoningSpan,
   type ThinkingLineView,
 } from "./thinking";
+import { FailureSummary } from "./FailureSummary";
 import { TurnBlockTime, TurnFoldRow, type TurnFoldControl } from "./TurnFold";
 
 const FailureDiagnostics = lazy(() => import("./failurePanel"));
@@ -1100,10 +1101,7 @@ export function WorkLog({
               aria-controls={`${detailsId}-failure`}
               {...anchorToggleHandlers}
             >
-              <TriangleAlert size={14} aria-hidden="true" />
-              <span className="turn-failure-heading"><strong>{failureTitle}</strong>{failureReason && <span className="turn-failure-reason">{failureReason}</span>}</span>
-              <small>Details</small>
-              <ChevronRight size={14} className="turn-work-chevron" aria-hidden="true" />
+              <FailureSummary title={failureTitle} reason={failureReason} />
             </summary>
             <div id={`${detailsId}-failure`} hidden={!failureExpanded}>
               {failureExpanded && failureDiagnostics.map((activity) => (
@@ -1137,20 +1135,26 @@ export function WorkLog({
     || supplementalCount > 0
     || failureDiagnostics.length > 0
     || (failureRow && attentionGroup !== null);
-  const summaryContent = (
-    <>
-      {status === "failed"
-        ? <TriangleAlert size={14} aria-hidden="true" />
-        : status === "limited"
-          ? <Clock size={14} aria-hidden="true" />
-          : null}
-      <span>
-        {latestFailure
-          ? `${workStatusLabel(turn)} · ${latestFailure.title}`
-          : workSummaryLabel(turn)}
-      </span>
-    </>
-  );
+  const summaryContent = status === "failed"
+    ? (
+        <FailureSummary
+          title={latestFailure ? workStatusLabel(turn) : workSummaryLabel(turn)}
+          reason={latestFailure?.title ?? null}
+          expandable={hasFoldableDetails}
+        />
+      )
+    : (
+        <>
+          {status === "limited" && <Clock size={14} aria-hidden="true" />}
+          <span>
+            {latestFailure
+              ? `${workStatusLabel(turn)} · ${latestFailure.title}`
+              : workSummaryLabel(turn)}
+          </span>
+          {failureRow && hasFoldableDetails && <small>Details</small>}
+          {hasFoldableDetails && <ChevronRight size={14} className="turn-work-chevron" aria-hidden="true" />}
+        </>
+      );
 
   return (
     <div
@@ -1172,8 +1176,6 @@ export function WorkLog({
             {...anchorToggleHandlers}
           >
             {summaryContent}
-            {failureRow && <small>Details</small>}
-            <ChevronRight size={14} className="turn-work-chevron" aria-hidden="true" />
           </summary>
           <div id={detailsId} hidden={!expanded}>
             {expanded && (

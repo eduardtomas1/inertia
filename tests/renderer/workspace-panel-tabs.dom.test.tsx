@@ -518,9 +518,11 @@ describe("workspace panel tab row", () => {
   it("explains unavailable surfaces without native titles", async () => {
     const reason = "Available after the first message creates this chat's workspace.";
     const { unmount } = render(<Host initial={{ isOpen: true, surfaces: [], activeSurfaceId: null }} unavailable={{ files: reason }} />);
-    const row = screen.getByRole("group", { name: "Open a surface" }).querySelector<HTMLElement>(".is-unavailable")!;
-    expect(row).toHaveTextContent(reason);
-    expect(row).not.toHaveAttribute("title");
+    const launcher = screen.getByRole("group", { name: "Open a surface" });
+    expect(within(launcher).queryByRole("button", { name: /^Files/u })).toBeNull();
+    expect(launcher.querySelector("[aria-disabled]")).toBeNull();
+    expect(launcher).toHaveAccessibleDescription(`Files ${reason}`);
+    expect(launcher.querySelector("[title]")).toBeNull();
     unmount();
 
     render(<Host initial={state("changes", "changes")} unavailable={{ files: reason }} />);
@@ -557,6 +559,39 @@ describe("workspace panel tab row", () => {
 });
 
 describe("workspace panel launcher shell", () => {
+  it("lists only the surfaces that can open, without a heading, and says once why the others are missing", async () => {
+    const workspace = "Available after the first message creates this chat's workspace.";
+    const browser = "Open a chat to use the Browser.";
+    render(<Host
+      initial={{ isOpen: true, surfaces: [], activeSurfaceId: null }}
+      unavailable={{ changes: workspace, files: workspace, terminal: workspace, preview: browser }}
+    />);
+    const launcher = await screen.findByRole("group", { name: "Open a surface" });
+    expect(within(launcher).queryByRole("heading")).toBeNull();
+    expect(within(launcher).getAllByRole("button").map((button) => button.querySelector("kbd")!.textContent))
+      .toEqual(["H", "A", "U", "G", "P"]);
+    expect(launcher).toHaveAttribute("aria-keyshortcuts", "H A U G P");
+    expect([...launcher.querySelectorAll(".workspace-panel-launcher-notes > p")].map((note) => note.textContent))
+      .toEqual([`Changes, Files, Terminal ${workspace}`, `Browser ${browser}`]);
+    launcher.focus();
+    fireEvent.keyDown(launcher, { key: "d" });
+    expect(screen.queryByRole("tab")).toBeNull();
+    fireEvent.keyDown(launcher, { key: "ArrowUp" });
+    expect(within(launcher).getByRole("button", { name: /^Plan/u })).toHaveClass("is-highlighted");
+    fireEvent.keyDown(launcher, { key: "ArrowDown" });
+    expect(within(launcher).getByRole("button", { name: /^Attachments/u })).toHaveClass("is-highlighted");
+    fireEvent.keyDown(launcher, { key: "Enter" });
+    expect(tabNames()).toEqual(["attachments"]);
+  });
+
+  it("shows no note while every surface can open", async () => {
+    render(<Host initial={{ isOpen: true, surfaces: [], activeSurfaceId: null }} />);
+    const launcher = await screen.findByRole("group", { name: "Open a surface" });
+    expect(launcher.querySelector(".workspace-panel-launcher-notes")).toBeNull();
+    expect(launcher).not.toHaveAttribute("aria-describedby");
+    expect(within(launcher).getAllByRole("button")).toHaveLength(9);
+  });
+
   it("keeps the add button with no tab open, next to the launcher, and opens a surface from its menu", async () => {
     render(<Host initial={{ isOpen: true, surfaces: [], activeSurfaceId: null }} />);
     expect(screen.queryByRole("tablist", { name: "Panel surfaces" })).toBeNull();

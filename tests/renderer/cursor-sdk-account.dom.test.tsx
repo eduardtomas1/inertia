@@ -4,6 +4,7 @@ import type { ClientCommand, ServerEvent } from "../../src/shared/contracts";
 import { CursorSdkContext, type CursorSdkTransport } from "../../src/renderer/src/components/cursor-sdk/CursorSdkContext";
 import { CursorSdkEntry } from "../../src/renderer/src/components/cursor-sdk/CursorSdkEntry";
 import { ModelBackendsSettings } from "../../src/renderer/src/components/ModelBackendsSettings";
+import { CURSOR_SDK_VERSION } from "../../src/shared/cursor-sdk-auth";
 
 function fixture() {
   const listeners = new Set<(event: ServerEvent) => void>();
@@ -11,7 +12,7 @@ function fixture() {
   const sendCommand = vi.fn(async (command: ClientCommand): Promise<ServerEvent> => {
     if (command.type === "provider.cursor-sdk.status") return {
       type: "request.result", requestId: command.requestId,
-      result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: "1.5.7" },
+      result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: CURSOR_SDK_VERSION },
     };
     if (command.type === "provider.cursor-sdk.models") return {
       type: "request.result", requestId: command.requestId,

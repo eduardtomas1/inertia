@@ -17,7 +17,7 @@ import { createRuntimeSupervisorCoordinators } from "./runtime-supervisor-coordi
 import { RuntimeCleanupReceiptJournal } from "./runtime-cleanup-receipts.js";
 import { persistRuntimeGenerationCleanup } from "./runtime-generation-cleanup.js";
 import { readSystemBootId } from "./system-boot-id.js";
-import { boundedDuration, publicProcessError, runtimeRestartDelayMs, postRuntimeWorkerCommand, clearSupervisorTimer,
+import { boundedDuration, publicProcessError, runtimeRestartDelayMs, postRuntimeWorkerCommand, SupervisorTimer,
   runtimeSupervisorDefaults, unconfirmedRuntimeCleanupMessage, isRuntimeMascotStatusMessage } from "./runtime-supervisor-values.js";
 import { connectDetachedRuntime, runtimeConnection,
   runtimeConnectionUnavailableError } from "./runtime-supervisor-connection.js";
@@ -48,7 +48,6 @@ import { createRuntimeProcessContainmentAdmission,
 import type {
   RuntimeProcessRecord,
   RuntimeSupervisorOptions, RuntimeSupervisorPhase, RuntimeSupervisorSnapshot,
-  RuntimeSupervisorTimer,
 } from "./runtime-supervisor-types.js";
 export type { RuntimeSupervisorSnapshot } from "./runtime-supervisor-types.js";
 type PrivateConnectPromptRequest = Extract<PrivateConnectRuntimeRequest,
@@ -95,11 +94,11 @@ export class RuntimeSupervisor {
   private readonly cleanupReceipts: RuntimeCleanupReceiptJournal;
   private readonly runtimeGenerationLeases: RuntimeGenerationLeaseJournal;
   private readonly runtimeOwnedProcesses: RuntimeOwnedProcessJournal;
-  private restartTimer: RuntimeSupervisorTimer | null = null;
-  private startupTimer: RuntimeSupervisorTimer | null = null;
-  private stableTimer: RuntimeSupervisorTimer | null = null;
-  private shutdownTimer: RuntimeSupervisorTimer | null = null;
-  private shutdownDeadlineTimer: RuntimeSupervisorTimer | null = null;
+  private readonly restartTimer: SupervisorTimer;
+  private readonly startupTimer: SupervisorTimer;
+  private readonly stableTimer: SupervisorTimer;
+  private readonly shutdownTimer: SupervisorTimer;
+  private readonly shutdownDeadlineTimer: SupervisorTimer;
   private readonly startupRecovery: RuntimeSupervisorStartupRecovery;
   private readonly queries: RuntimeSupervisorQueries;
   private readonly htmlRenders: RuntimeHtmlRenderCoordinator;
@@ -150,6 +149,12 @@ export class RuntimeSupervisor {
     );
     this.setTimer = options.setTimer ?? setTimeout;
     this.clearTimer = options.clearTimer ?? clearTimeout;
+    const timer = (): SupervisorTimer => new SupervisorTimer(this.setTimer, this.clearTimer);
+    this.restartTimer = timer();
+    this.startupTimer = timer();
+    this.stableTimer = timer();
+    this.shutdownTimer = timer();
+    this.shutdownDeadlineTimer = timer();
     const processSafety = createRuntimeSupervisorProcessSafety({
       configuration: options, systemBootId: this.systemBootId,
       forceKillWaitMs: this.forceKillWaitMs, leases: this.runtimeGenerationLeases,
@@ -400,7 +405,7 @@ export class RuntimeSupervisor {
   snapshot(): RuntimeSupervisorSnapshot {
     return createRuntimeSupervisorSnapshot({ phase: this.phase, generation: this.generation,
       pid: this.current?.child.pid ?? null, websocketUrl: this.websocketUrl, restartAttempt: this.restartAttempt,
-      restartScheduled: this.restartTimer !== null, lastError: this.lastError, startupBlockerCode: this.startupBlockerCode, databaseRecovery: this.databaseRecoveryReport,
+      restartScheduled: this.restartTimer.scheduled, lastError: this.lastError, startupBlockerCode: this.startupBlockerCode, databaseRecovery: this.databaseRecoveryReport,
     }, this.current?.runtimeGenerationId ?? null);
   }
   updateHandoffIdentity(): RuntimeUpdateHandoffIdentity | null {
@@ -450,9 +455,9 @@ export class RuntimeSupervisor {
     this.lifecycle = "closed"; this.testRecycle.cancelForStop();
     if (this.stopAttempt.promise) return this.stopAttempt.promise;
     this.desiredRunning = false;
-    this.clearTimerValue("restartTimer");
-    this.clearTimerValue("startupTimer");
-    this.clearTimerValue("stableTimer");
+    this.restartTimer.clear();
+    this.startupTimer.clear();
+    this.stableTimer.clear();
     this.websocketUrl = null;
     this.databaseRecoveryReport = null;
     this.updatePreparation.clear(this.current, "The local service is stopping.", true);
@@ -508,12 +513,8 @@ export class RuntimeSupervisor {
     const shutdownDeadlineMs =
       this.shutdownGraceMs + this.forceKillWaitMs * 2 + this.recoveryWaitMs;
     record.shutdownDeadlineAt = Date.now() + shutdownDeadlineMs;
-    this.shutdownTimer = this.setTimer(() => {
-      this.shutdownTimer = null;
-      this.forceTerminate(child);
-    }, this.shutdownGraceMs);
-    this.shutdownDeadlineTimer = this.setTimer(() => {
-      this.shutdownDeadlineTimer = null;
+    this.shutdownTimer.schedule(() => this.forceTerminate(child), this.shutdownGraceMs);
+    this.shutdownDeadlineTimer.schedule(() => {
       if (this.current !== record) return;
       this.lastError = record.processTreeTerminationConfirmed
         ? "The runtime process did not report exit before the shutdown deadline; forced termination was requested."
@@ -535,13 +536,13 @@ export class RuntimeSupervisor {
     }
     this.desiredRunning = false;
     this.restartBlocked = true;
-    this.clearTimerValue("restartTimer");
+    this.restartTimer.clear();
     this.lastError = message;
     this.emitState();
   }
   private spawnNext(): void {
     if (!this.desiredRunning || this.current) return;
-    this.clearTimerValue("restartTimer");
+    this.restartTimer.clear();
     const generation = this.generation + 1;
     this.generation = generation;
     const runtimeGenerationId = `${this.ownerNonce}:${generation}`;
@@ -597,9 +598,7 @@ export class RuntimeSupervisor {
   private startReadinessDeadline(record: RuntimeProcessRecord): void {
     if (this.current !== record || !this.desiredRunning ||
       !record.acceptingReady || record.ready) return;
-    this.clearTimerValue("startupTimer");
-    this.startupTimer = this.setTimer(() => {
-      this.startupTimer = null;
+    this.startupTimer.schedule(() => {
       if (this.current !== record || record.ready) return;
       record.acceptingReady = false;
       this.lastError = "The runtime process did not become ready in time.";
@@ -618,7 +617,7 @@ export class RuntimeSupervisor {
       this.lastError = "The runtime process sent an invalid lifecycle message.";
       this.rejectTestRecycle(record, this.lastError, true);
       record.acceptingReady = false;
-      this.clearTimerValue("startupTimer");
+      this.startupTimer.clear();
       this.forceTerminate(record.child);
       this.emitState();
       return;
@@ -668,7 +667,7 @@ export class RuntimeSupervisor {
       record.acceptingReady = false;
       record.ready = false;
       this.websocketUrl = null;
-      this.clearTimerValue("stableTimer");
+      this.stableTimer.clear();
       this.phase = this.desiredRunning ? "restarting" : "stopping";
       this.lastError = record.reportedFailure;
       this.emitState();
@@ -688,16 +687,11 @@ export class RuntimeSupervisor {
         // the ordinary restart path and repeatedly probe the same quarantine.
         this.desiredRunning = false;
         this.restartBlocked = true;
-        this.clearTimerValue("restartTimer");
+        this.restartTimer.clear();
         this.phase = "stopping";
       }
       this.rejectTestRecycle(record, event.message, true);
-      this.clearTimerValue("startupTimer");
-      // The worker normally exits after reporting startup failure, but its
-      // partial cleanup can itself stall. Preserve a bounded grace window so
-      // one wedged generation cannot leave the supervisor starting forever.
-      this.startupTimer = this.setTimer(() => {
-        this.startupTimer = null;
+      this.startupTimer.schedule(() => {
         if (this.current !== record || record.ready) return;
         this.forceTerminate(record.child);
       }, this.shutdownGraceMs);
@@ -713,7 +707,7 @@ export class RuntimeSupervisor {
       this.phase = this.desiredRunning ? "restarting" : "stopping";
       this.lastError = recordRuntimeShutdownFailure(record, event.reason);
       this.rejectTestRecycle(record, this.lastError, true);
-      this.clearTimerValue("startupTimer");
+      this.startupTimer.clear();
       this.credentials.clear(record);
       this.secureFiles.clear(record);
       this.forceTerminate(record.child);
@@ -786,10 +780,8 @@ export class RuntimeSupervisor {
     this.lastError = null;
     this.startupBlockerCode = null;
     this.phase = "ready";
-    this.clearTimerValue("startupTimer");
-    this.clearTimerValue("stableTimer");
-    this.stableTimer = this.setTimer(() => {
-      this.stableTimer = null;
+    this.startupTimer.clear();
+    this.stableTimer.schedule(() => {
       if (this.current !== record || !record.ready || !this.desiredRunning) return;
       this.restartAttempt = 0;
       this.emitState();
@@ -819,8 +811,8 @@ export class RuntimeSupervisor {
     if (exitedBeforeCleanRecycleReadiness) {
       this.rejectTestRecycle(record, "The recycled runtime exited before clean readiness was confirmed.", !record.cleanupConfirmed);
     }
-    this.clearTimerValue("startupTimer");
-    this.clearTimerValue("stableTimer");
+    this.startupTimer.clear();
+    this.stableTimer.clear();
     this.rejectProjectPaths(record, "The local service stopped before the project path was resolved.");
     this.databaseRecoveryRequests.reject(
       record,
@@ -1043,7 +1035,7 @@ export class RuntimeSupervisor {
     continueAfterTermination(record.cleanupConfirmed);
   }
   private scheduleRestart(): void {
-    if (!this.desiredRunning || this.current || this.restartTimer) return;
+    if (!this.desiredRunning || this.current || this.restartTimer.scheduled) return;
     if (this.restartAttempt >= runtimeSupervisorDefaults.maxConsecutiveRestarts) {
       this.restartBlocked = true;
       this.desiredRunning = false;
@@ -1054,10 +1046,7 @@ export class RuntimeSupervisor {
     const delay = runtimeRestartDelayMs(this.restartAttempt);
     this.restartAttempt += 1;
     this.phase = "restarting";
-    this.restartTimer = this.setTimer(() => {
-      this.restartTimer = null;
-      this.spawnAfterReconciliation();
-    }, delay);
+    this.restartTimer.schedule(() => this.spawnAfterReconciliation(), delay);
     this.emitState();
   }
   private spawnAfterReconciliation(userStarted = false): void {
@@ -1162,8 +1151,8 @@ export class RuntimeSupervisor {
     return false;
   }
   private clearShutdownTimers(): void {
-    this.clearTimerValue("shutdownTimer");
-    this.clearTimerValue("shutdownDeadlineTimer");
+    this.shutdownTimer.clear();
+    this.shutdownDeadlineTimer.clear();
   }
   private rejectProjectPaths(record: RuntimeProcessRecord | null, message: string): void {
     this.queries.reject(record, message);
@@ -1219,9 +1208,6 @@ export class RuntimeSupervisor {
         && record.processTreeTerminationConfirmed,
     );
     this.resolveStop = null;
-  }
-  private clearTimerValue(key: "restartTimer" | "startupTimer" | "stableTimer" | "shutdownTimer" | "shutdownDeadlineTimer"): void {
-    this[key] = clearSupervisorTimer(this[key], this.clearTimer);
   }
   private emitState(): void {
     this.incidents.state(this.phase, this.current?.runtimeGenerationId ?? null);

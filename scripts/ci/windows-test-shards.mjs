@@ -238,6 +238,18 @@ function parseArguments(args) {
   return parsed;
 }
 
+export function shardVitestArguments(files, resultsPath, environment = process.env) {
+  return [
+    "run",
+    "--maxWorkers=1",
+    "--reporter=default",
+    ...(environment.GITHUB_ACTIONS === "true" ? ["--reporter=github-actions"] : []),
+    "--reporter=json",
+    `--outputFile=${resultsPath}`,
+    ...files,
+  ];
+}
+
 async function main() {
   const repositoryRoot = process.cwd();
   const args = parseArguments(process.argv.slice(2));
@@ -270,15 +282,11 @@ async function main() {
   await writeFile(planPath, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
   const resultsPath = `test-results/windows-unit-${args.shardIndex}.json`;
   const vitestPath = resolve(repositoryRoot, "node_modules/vitest/vitest.mjs");
-  const result = spawnSync(process.execPath, [
-    vitestPath,
-    "run",
-    "--maxWorkers=1",
-    "--reporter=default",
-    "--reporter=json",
-    `--outputFile=${resultsPath}`,
-    ...selected.files,
-  ], { cwd: repositoryRoot, stdio: "inherit" });
+  const result = spawnSync(
+    process.execPath,
+    [vitestPath, ...shardVitestArguments(selected.files, resultsPath)],
+    { cwd: repositoryRoot, stdio: "inherit" },
+  );
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;
 }

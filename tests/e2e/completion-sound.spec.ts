@@ -6,6 +6,7 @@ import Database from "better-sqlite3";
 
 import { createAppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 function sineWav(seconds: number, frequency = 880, rate = 22_050): Buffer {
   const samples = Math.round(seconds * rate);
@@ -54,7 +55,7 @@ test("configures, imports and plays the sound for finished tasks", async ({ brow
     const starts = (): Promise<number> => page.evaluate(() => Number(Reflect.get(window, "__completionSoundStarts")));
 
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("button", { name: "Notifications", exact: true }).click();
+    await openSettingsCategory(page, "Notifications");
     const card = page.locator('section[aria-labelledby="completion-sound-heading"]');
     const toggle = card.getByRole("switch", { name: "Sound when a task ends" });
     await toggle.scrollIntoViewIfNeeded();

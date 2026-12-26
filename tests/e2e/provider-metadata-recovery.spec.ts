@@ -6,6 +6,7 @@ import WebSocket from "ws";
 
 import type { ProviderInfo, ServerEvent } from "../../src/shared/contracts";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const source = `
 if (process.argv[2] === "--help") {
@@ -71,7 +72,7 @@ test("recovers an initially unavailable catalog through Settings Refresh without
 
   const page = app.page;
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await openSettingsCategory(page, "Agents");
   await page.getByRole("tab", { name: "Models", exact: true }).click();
   await expect(page.getByText("No models reported yet.", { exact: true }))
     .toBeVisible();

@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import clsx from "clsx";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronLeft } from "lucide-react";
 
 import type { SettingNotice } from "./useSettingAction";
 import "./settings.css";
@@ -10,23 +10,25 @@ export function SettingsPage({
   headingRef,
   className,
   action,
+  onBack,
   children,
 }: {
   title: string;
   headingRef?: Ref<HTMLHeadingElement>;
   className?: string;
   action?: ReactNode;
+  onBack: () => void;
   children: ReactNode;
 }): React.JSX.Element {
   return (
     <div className="settings-page">
-      <header className="settings-breadcrumb-bar">
-        <div className="settings-breadcrumb">
-          <span className="settings-breadcrumb-root">Settings</span>
-          <span className="settings-breadcrumb-separator" aria-hidden="true">/</span>
-          <h2 ref={headingRef} className="settings-page-title" tabIndex={-1}>{title}</h2>
-        </div>
-        {action && <div className="settings-breadcrumb-actions">{action}</div>}
+      <header className="settings-page-header">
+        <button type="button" className="settings-back" aria-label="Back to Settings" onClick={onBack}>
+          <ChevronLeft size={14} aria-hidden="true" />
+          <span>Settings</span>
+        </button>
+        <h2 ref={headingRef} className="settings-page-title" tabIndex={-1}>{title}</h2>
+        {action && <div className="settings-page-actions">{action}</div>}
       </header>
       <div className={clsx("settings-content", className)}>
         {children}

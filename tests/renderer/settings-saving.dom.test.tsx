@@ -1,7 +1,6 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SettingsView } from "../../src/renderer/src/components/SettingsView";
 import { loadDevicesSections } from "../../src/renderer/src/components/settings/sections/DevicesSettings";
 import { settingsSaveActions } from "../../src/renderer/src/components/workspace-scene/settingsSaveActions";
 import { useAppRuntimeActions } from "../../src/renderer/src/hooks/useAppRuntimeActions";
@@ -9,7 +8,7 @@ import { useBackendProfiles } from "../../src/renderer/src/hooks/useBackendProfi
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { defaultSettings, type Project } from "../../src/shared/contracts";
 import { defaultProjectPreferences } from "../../src/shared/project-preferences";
-import { settingsViewProps } from "./settings-view-fixtures";
+import { openSettingsCategory, RoutedSettingsView, settingsViewProps } from "./settings-view-fixtures";
 
 function deferredSave(): { promise: Promise<void>; resolve: () => void; reject: (error: Error) => void } {
   let resolve!: () => void;
@@ -64,8 +63,8 @@ describe("Settings saving", () => {
   it("keeps every typed character of the Discord repository URL and saves only a valid URL on blur", async () => {
     const save = deferredSave();
     const onUpdate = vi.fn(() => save.promise);
-    render(<SettingsView {...settingsViewProps({ onUpdate })} />);
-    fireEvent.click(screen.getByRole("button", { name: "Devices & integrations" }));
+    render(<RoutedSettingsView {...settingsViewProps({ onUpdate })} />);
+    openSettingsCategory("Devices & integrations");
     const repository = await screen.findByLabelText("Repository URL");
 
     let typed = "";
@@ -95,7 +94,7 @@ describe("Settings saving", () => {
   it("drags the terminal font size locally and saves once when the slider is released", async () => {
     const save = deferredSave();
     const onUpdate = vi.fn(() => save.promise);
-    render(<SettingsView {...settingsViewProps({ target: { section: "chats" }, onUpdate })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "chats" }, onUpdate })} />);
     const slider = screen.getByRole("slider", { name: "Terminal font size" });
 
     for (const value of ["14", "15", "16"]) fireEvent.input(slider, { target: { value } });
@@ -112,7 +111,7 @@ describe("Settings saving", () => {
 
   it("returns the terminal font size to the saved value when the save fails", async () => {
     const save = deferredSave();
-    render(<SettingsView {...settingsViewProps({ target: { section: "chats" }, onUpdate: () => save.promise })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "chats" }, onUpdate: () => save.promise })} />);
     const slider = screen.getByRole("slider", { name: "Terminal font size" });
     fireEvent.change(slider, { target: { value: "18" } });
     await act(async () => save.reject(new Error("offline")));
@@ -123,7 +122,7 @@ describe("Settings saving", () => {
 
   it("shows a failed switch save in its own row instead of swallowing it", async () => {
     const save = deferredSave();
-    render(<SettingsView {...settingsViewProps({ target: { section: "chats" }, onUpdate: () => save.promise })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "chats" }, onUpdate: () => save.promise })} />);
     const timestamps = screen.getByRole("switch", { name: "Message timestamps" });
 
     fireEvent.click(timestamps);
@@ -141,7 +140,7 @@ describe("Settings saving", () => {
       sendCommand: vi.fn().mockRejectedValue(new Error("The local service disconnected.")),
       refreshDetail: vi.fn(), setActionError, setBusyAction: vi.fn(),
     }));
-    render(<SettingsView {...settingsViewProps({ target: { section: "chats" }, ...settingsSaveActions(result.current.run) })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "chats" }, ...settingsSaveActions(result.current.run) })} />);
     fireEvent.click(screen.getByRole("switch", { name: "Message timestamps" }));
     await waitFor(() => expect(within(settingRow("message-timestamps")).getByRole("alert"))
       .toHaveTextContent("Couldn't save. Try again."));
@@ -155,7 +154,7 @@ describe("Settings saving", () => {
       refreshDetail: vi.fn(), setActionError, setBusyAction: vi.fn(),
     }));
     const run = result.current.run;
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "projects", projectId: studio.id },
       projects: [studio],
       onReportCommand: (command) => run(command.type, command),
@@ -187,7 +186,7 @@ describe("Settings saving", () => {
   });
 
   it("confirms a successful radio save in its row", async () => {
-    render(<SettingsView {...settingsViewProps()} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "appearance" } })} />);
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Interface scale" }))
       .getByRole("radio", { name: "Large" }));
     await waitFor(() => expect(within(settingRow("interface-scale")).getByRole("status"))

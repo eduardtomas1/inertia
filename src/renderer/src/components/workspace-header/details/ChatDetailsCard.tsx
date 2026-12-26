@@ -1,13 +1,18 @@
 import { useCallback, useId, useRef, useState } from "react";
-import { ChevronDown, Code2, FileDiff, Folder, GitBranch, GitPullRequest, Laptop, Plus } from "lucide-react";
+import { ChevronDown, Code2, Ellipsis, FileDiff, Folder, GitBranch, Laptop, Plus } from "lucide-react";
 import type { GitStatusSnapshot } from "@shared/contracts";
 import { editorLabel, isEditorId, type EditorId } from "@shared/editor-ids";
-import { gitSyncSummary, headerGitActions } from "../../../utils/headerGitActions";
+import { resolveQuickAction } from "../../../utils/gitActionsControl";
+import { gitSyncSummary } from "../../../utils/headerGitActions";
 import { HintButton } from "../../HintButton";
+import { loadCommitDialog } from "../../lazySurfaceLoaders";
 import { DelegatedAgentsLineage } from "../../orchestration/DelegatedAgentsLineage";
 import { IconButton } from "../../ui";
-import type { ChatDetailsCardProps } from "./chatDetailsTypes";
+import { GitQuickActionIcon } from "../GitActionsControl";
+import type { ChatDetailsCardProps, ChatDetailsGitActions } from "./chatDetailsTypes";
 import { ChatDetailsEditorMenu, type ChatDetailsEditorOption } from "./ChatDetailsEditorMenu";
+import { ChatDetailsGitMenu } from "./ChatDetailsGitMenu";
+import { ChatDetailsMeters } from "./ChatDetailsMeters";
 import "./ChatDetailsCard.css";
 
 function openInEditor({ preferredEditor, detectedEditors }: Pick<ChatDetailsCardProps, "preferredEditor" | "detectedEditors">): EditorId | null {
@@ -47,12 +52,28 @@ export function chatDetailsChangesSummary(gitStatus: GitStatusSnapshot): ChatDet
   };
 }
 
+function useAnchoredMenu(): {
+  anchor: HTMLButtonElement | null;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
+  toggle: (trigger: HTMLButtonElement) => void;
+  close: (restoreFocus: boolean) => void;
+} {
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const toggle = useCallback((trigger: HTMLButtonElement) => setAnchor((open) => open ? null : trigger), []);
+  const close = useCallback((restoreFocus: boolean) => {
+    setAnchor(null);
+    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true });
+  }, []);
+  return { anchor, triggerRef, toggle, close };
+}
+
 function ChangesRow({ gitStatus, onOpenChanges }: { gitStatus: GitStatusSnapshot; onOpenChanges: (() => void) | undefined }): React.JSX.Element {
   const summary = chatDetailsChangesSummary(gitStatus);
   const content = <>
     <FileDiff size={16} className="chat-details-row-icon" aria-hidden="true" />
     <span className="chat-details-row-label">
-      Changes<span className="chat-details-row-state">{summary.state}</span>
+      Changes{summary.state === "Partial" && <span className="chat-details-row-state">Partial</span>}
     </span>
     <span className="chat-details-row-stat" aria-hidden="true">
       <span className="stat-additions">+{summary.insertions}</span>
@@ -65,64 +86,46 @@ function ChangesRow({ gitStatus, onOpenChanges }: { gitStatus: GitStatusSnapshot
     : <div className="chat-details-row is-static" role="group" aria-label={summary.label} data-chat-details-changes={summary.state}>{content}</div>;
 }
 
-function OpenInRow({ editor, options, onOpenInEditor }: {
+function OpenInEditorControl({ editor, options, onOpenInEditor }: {
   editor: EditorId;
   options: readonly ChatDetailsEditorOption[];
   onOpenInEditor: (editor: EditorId) => void;
 }): React.JSX.Element {
   const menuId = useId();
-  const chevronRef = useRef<HTMLButtonElement | null>(null);
-  const [menuAnchor, setMenuAnchor] = useState<HTMLButtonElement | null>(null);
-  const menuOpen = menuAnchor !== null;
-  const closeMenu = useCallback((restoreFocus: boolean) => {
-    setMenuAnchor(null);
-    if (restoreFocus) chevronRef.current?.focus({ preventScroll: true });
-  }, []);
-  const label = `Open in ${editorLabel(editor)}`;
-  if (options.length < 2) {
-    return (
-      <button type="button" className="chat-details-row" onClick={() => onOpenInEditor(editor)}>
-        <Code2 size={16} className="chat-details-row-icon" aria-hidden="true" />
-        <span className="chat-details-row-label">{label}</span>
-      </button>
-    );
-  }
+  const menu = useAnchoredMenu();
+  const menuOpen = menu.anchor !== null;
   return (
-    <div className="chat-details-split" data-open={menuOpen || undefined}>
-      <button type="button" className="chat-details-row chat-details-split-primary" onClick={() => onOpenInEditor(editor)}>
-        <Code2 size={16} className="chat-details-row-icon" aria-hidden="true" />
-        <span className="chat-details-row-label">{label}</span>
-      </button>
-      <span className="chat-details-split-separator" aria-hidden="true" />
-      <button
-        ref={chevronRef}
-        type="button"
-        className="chat-details-split-chevron"
-        aria-label="Choose editor"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-controls={menuOpen ? menuId : undefined}
-        onClick={(event) => {
-          const trigger = event.currentTarget;
-          setMenuAnchor((open) => open ? null : trigger);
-        }}
-      >
-        <ChevronDown size={16} aria-hidden="true" />
-      </button>
-      {menuAnchor && (
+    <>
+      <IconButton label={`Open in ${editorLabel(editor)}`} className="chat-details-row-action" onClick={() => onOpenInEditor(editor)}>
+        <Code2 size={16} aria-hidden="true" />
+      </IconButton>
+      {options.length > 1 && (
+        <IconButton
+          ref={menu.triggerRef}
+          label="Choose editor"
+          className="chat-details-row-action is-chevron"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? menuId : undefined}
+          onClick={(event) => menu.toggle(event.currentTarget)}
+        >
+          <ChevronDown size={14} aria-hidden="true" />
+        </IconButton>
+      )}
+      {menu.anchor && (
         <ChatDetailsEditorMenu
           id={menuId}
-          anchor={menuAnchor}
+          anchor={menu.anchor}
           options={options}
           current={editor}
-          onClose={closeMenu}
+          onClose={menu.close}
           onSelect={(next) => {
-            closeMenu(false);
+            menu.close(false);
             onOpenInEditor(next);
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -130,67 +133,104 @@ function aheadBehind(ahead: number, behind: number): string {
   return [ahead > 0 && `↑${ahead}`, behind > 0 && `↓${behind}`].filter(Boolean).join(" ");
 }
 
-function VersionControlSection({ gitStatus, gitBusy, onOpenBranches, onOpenPullRequest, onOpenChanges }: Pick<ChatDetailsCardProps,
-  "gitStatus" | "gitBusy" | "onOpenBranches" | "onOpenPullRequest" | "onOpenChanges">): React.JSX.Element | null {
-  if (!gitStatus?.isRepository) return null;
-  const pullRequest = headerGitActions(gitStatus, gitBusy).find(({ id }) => id === "pull-request");
+function BranchRow({ gitStatus, gitBusy, git }: {
+  gitStatus: GitStatusSnapshot;
+  gitBusy: boolean;
+  git: ChatDetailsGitActions;
+}): React.JSX.Element {
+  const menuId = useId();
+  const menu = useAnchoredMenu();
+  const menuOpen = menu.anchor !== null;
   const branch = gitStatus.branch ?? "Detached HEAD";
   const sync = aheadBehind(gitStatus.ahead, gitStatus.behind);
   const summary = gitSyncSummary(gitStatus);
   const hint = gitStatus.branch && summary ? `${summary} · Switch or create a branch` : "Switch or create a branch";
-  const branchContent = <>
-    <GitBranch size={16} className="chat-details-row-icon" aria-hidden="true" />
-    <span className="chat-details-row-label">{branch}</span>
-    {sync && <span className="chat-details-row-trailing">{sync}</span>}
-  </>;
+  const quickAction = resolveQuickAction(gitStatus, gitBusy);
+  const runQuickAction = (): void => {
+    if (quickAction.disabled) return;
+    if (quickAction.kind === "commit") git.onCommit();
+    else if (quickAction.kind === "push") git.onPush();
+    else if (quickAction.kind === "pull") git.onPull();
+    else if (quickAction.kind === "push_pull_request") git.onPushAndCreatePullRequest();
+    else if (quickAction.kind === "create_branch") git.onOpenBranches();
+  };
+  const preloadCommit = (): void => {
+    if (quickAction.kind === "commit") void loadCommitDialog();
+  };
   return (
-    <section className="chat-details-section" aria-label="Version control">
-      {onOpenBranches
-        ? <HintButton type="button" className="chat-details-row" hint={hint} aria-label={`Branch ${branch}`}
-          onClick={onOpenBranches}>{branchContent}</HintButton>
-        : <div className="chat-details-row is-static">{branchContent}</div>}
-      {pullRequest && onOpenPullRequest && gitStatus.pullRequest?.available === true && (
-        <HintButton
-          type="button"
-          className="chat-details-row"
-          hint={pullRequest.detail}
-          aria-disabled={pullRequest.disabled || undefined}
-          onClick={() => { if (!pullRequest.disabled) onOpenPullRequest(); }}
-        >
-          <GitPullRequest size={16} className="chat-details-row-icon" aria-hidden="true" />
-          <span className="chat-details-row-label">Pull request</span>
-        </HintButton>
+    <div className="chat-details-row-group" data-open={menuOpen || undefined}>
+      <HintButton type="button" className="chat-details-row" hint={hint} aria-label={`Branch ${branch}`} onClick={git.onOpenBranches}>
+        <GitBranch size={16} className="chat-details-row-icon" aria-hidden="true" />
+        <span className="chat-details-row-label">{branch}</span>
+        {sync && <span className="chat-details-row-trailing">{sync}</span>}
+      </HintButton>
+      <HintButton
+        type="button"
+        className="icon-button chat-details-row-action"
+        aria-label={quickAction.label}
+        aria-disabled={quickAction.disabled || undefined}
+        hint={quickAction.hint ?? quickAction.label}
+        data-chat-details-git-quick-action={quickAction.kind}
+        onFocus={preloadCommit}
+        onPointerEnter={preloadCommit}
+        onClick={runQuickAction}
+      >
+        <GitQuickActionIcon quickAction={quickAction} size={16} />
+      </HintButton>
+      <IconButton
+        ref={menu.triggerRef}
+        label="More Git actions"
+        className="chat-details-row-action"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        aria-controls={menuOpen ? menuId : undefined}
+        onClick={(event) => menu.toggle(event.currentTarget)}
+      >
+        <Ellipsis size={16} aria-hidden="true" />
+      </IconButton>
+      {menu.anchor && (
+        <ChatDetailsGitMenu id={menuId} anchor={menu.anchor} status={gitStatus} busy={gitBusy} git={git} onClose={menu.close} />
       )}
-      <ChangesRow gitStatus={gitStatus} onOpenChanges={onOpenChanges} />
-    </section>
+    </div>
   );
 }
 
 export default function ChatDetailsCard(props: ChatDetailsCardProps): React.JSX.Element {
-  const { conversationId, checkoutPath, details, onOpenFolder, onOpenInEditor, onAddAction } = props;
+  const { conversationId, checkoutPath, details, gitStatus, gitBusy, git, usage, onOpenFolder, onOpenInEditor, onOpenChanges, onAddAction } = props;
   const checkoutName = checkoutPath?.split(/[\\/]/u).filter(Boolean).at(-1) ?? checkoutPath ?? "";
   const editor = onOpenInEditor ? openInEditor(props) : null;
+  const repository = gitStatus?.isRepository && git ? gitStatus : null;
   return (
     <div className="chat-details-scroll">
-      <section className="chat-details-section" aria-label="Workspace">
+      <section className="chat-details-section chat-details-header" aria-label="Workspace">
         <div className="chat-details-row is-static">
           <Laptop size={16} className="chat-details-row-icon" aria-hidden="true" />
           <span className="chat-details-row-label">{checkoutName}</span>
           <IconButton label="Open folder" className="chat-details-row-action" onClick={onOpenFolder}>
             <Folder size={16} aria-hidden="true" />
           </IconButton>
+          {editor && onOpenInEditor && (
+            <OpenInEditorControl editor={editor} options={chatDetailsEditorOptions(props)} onOpenInEditor={onOpenInEditor} />
+          )}
         </div>
-        {editor && onOpenInEditor && (
-          <OpenInRow editor={editor} options={chatDetailsEditorOptions(props)} onOpenInEditor={onOpenInEditor} />
-        )}
-        {onAddAction && (
-          <button type="button" className="chat-details-row is-muted" onClick={onAddAction}>
-            <Plus size={16} className="chat-details-row-icon" aria-hidden="true" />
-            <span className="chat-details-row-label">Add project action</span>
-          </button>
-        )}
       </section>
-      <VersionControlSection {...props} />
+      {(repository || onAddAction) && (
+        <div className="chat-details-section">
+          {repository && git && (
+            <section className="chat-details-rows" aria-label="Version control">
+              <BranchRow gitStatus={repository} gitBusy={gitBusy} git={git} />
+              <ChangesRow gitStatus={repository} onOpenChanges={onOpenChanges} />
+            </section>
+          )}
+          {onAddAction && (
+            <button type="button" className="chat-details-row is-muted" onClick={onAddAction}>
+              <Plus size={16} className="chat-details-row-icon" aria-hidden="true" />
+              <span className="chat-details-row-label">Add action</span>
+            </button>
+          )}
+        </div>
+      )}
+      <ChatDetailsMeters usage={usage} />
       {details && (
         <DelegatedAgentsLineage
           conversationId={conversationId}

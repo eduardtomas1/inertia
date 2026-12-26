@@ -1,114 +1,79 @@
-@property --settings-nav-fade-start {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --settings-nav-fade-end {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes settings-nav-fade {
-  0% {
-    --settings-nav-fade-start: 0px;
-    --settings-nav-fade-end: 32px;
-  }
-
-  12% {
-    --settings-nav-fade-start: 32px;
-  }
-
-  88% {
-    --settings-nav-fade-end: 32px;
-  }
-
-  100% {
-    --settings-nav-fade-start: 32px;
-    --settings-nav-fade-end: 0px;
-  }
-}
-
 .settings-view {
+  --settings-column: calc(var(--ui-control-height) * 20);
+  --settings-gutter: max(24px, calc((100% - var(--settings-column)) / 2));
   display: flex;
   min-width: 0;
   min-height: 0;
   flex: 1;
+  flex-direction: column;
   overflow: hidden;
   background: var(--bg);
 }
 
-.settings-navigation {
-  display: flex;
-  width: 240px;
-  min-width: 240px;
+.settings-index {
+  box-sizing: border-box;
   min-height: 0;
-  flex-direction: column;
-  padding: 16px 8px;
-  border-right: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
-  background: var(--surface);
-}
-
-.settings-navigation nav {
-  display: grid;
-  /* On a short window or at a large interface scale the list scrolls instead of running off the bottom. */
-  min-height: 0;
-  gap: 2px;
+  flex: 1;
+  padding: 16px var(--settings-gutter) 48px;
   overflow-y: auto;
-  overscroll-behavior-y: contain;
-  scrollbar-width: none;
+  scroll-padding-block: 16px;
 }
 
-.settings-navigation-group {
+.settings-index nav {
   display: grid;
-  gap: 2px;
+  gap: 12px;
+  margin-top: 12px;
 }
 
-.settings-navigation-group + .settings-navigation-group {
-  padding-top: 12px;
+.settings-index-group {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.settings-navigation-group-label {
-  padding: 0 10px 4px;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  line-height: var(--leading-chrome);
-  user-select: none;
-}
-
-.settings-navigation nav::-webkit-scrollbar {
-  display: none;
-}
-
-.settings-navigation nav button {
+.settings-index-row {
   display: flex;
+  width: 100%;
+  min-width: 0;
   min-height: var(--ui-control-height);
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   padding: 0 10px;
   border-radius: var(--radius-control);
-  color: var(--text-muted);
+  color: var(--text);
   background: transparent;
   font-size: var(--text-sm);
-  font-weight: 500;
+  line-height: var(--leading-chrome);
   text-align: left;
 }
 
-.settings-navigation nav button:hover {
-  color: var(--text);
-  background: var(--sidebar-row-hover);
+.settings-index-row:hover {
+  background: var(--fill);
 }
 
-.settings-navigation nav button.is-active {
-  color: var(--text);
-  background: var(--sidebar-row-selected);
-  box-shadow: var(--sidebar-row-ring);
+.settings-index-row:active {
+  background: var(--fill-strong);
 }
 
-.settings-navigation nav button > svg {
+.settings-index-row > svg {
   flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.settings-index-label {
+  flex: 0 0 auto;
+  margin-right: auto;
+  font-weight: 500;
+}
+
+.settings-index-summary {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .settings-page {
@@ -119,43 +84,44 @@
   flex-direction: column;
 }
 
-.settings-breadcrumb-bar {
+.settings-page-header {
   position: relative;
   z-index: 2;
   display: flex;
   min-height: 48px;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 0 12px 0 20px;
-  border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  gap: 4px 12px;
+  padding: 8px var(--settings-gutter) 0;
 }
 
-.settings-breadcrumb {
+.settings-back {
+  display: flex;
+  min-height: var(--control-height-small);
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  margin-left: -8px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  background: transparent;
+  font-size: var(--text-sm);
+}
+
+.settings-back:hover {
+  color: var(--text);
+  background: var(--fill);
+}
+
+.settings-page-actions {
   display: flex;
   min-width: 0;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-sm);
-  line-height: var(--leading-chrome);
-}
-
-.settings-breadcrumb-root {
-  flex: 0 0 auto;
-  color: var(--text-muted);
-}
-
-.settings-breadcrumb-separator {
-  flex: 0 0 auto;
-  color: color-mix(in srgb, var(--text-muted) 70%, transparent);
-}
-
-.settings-breadcrumb-actions {
-  display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
 }
 
 .settings-section-reset {
@@ -208,25 +174,23 @@
 
 .settings-content {
   box-sizing: border-box;
-  width: 100%;
-  max-width: 896px;
   min-width: 0;
   min-height: 0;
-  height: 100%;
   flex: 1;
-  margin: 0 auto;
-  padding: 24px 24px 48px;
+  padding: 16px var(--settings-gutter) 48px;
   overflow-y: auto;
   scroll-padding-block: 24px;
 }
 
 .settings-page-title {
+  min-width: 0;
+  flex: 0 1 auto;
   overflow: hidden;
   margin: 0;
   padding: 0;
   color: var(--text);
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font-size: var(--text-base);
+  font-weight: 600;
   line-height: var(--leading-chrome);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -379,8 +343,20 @@
   opacity: var(--disabled-opacity);
 }
 
+@keyframes settings-step-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .settings-navigation nav button,
+  .settings-index,
+  .settings-page {
+    animation: settings-step-in var(--dur-fast) var(--ease-fade) backwards;
+  }
+
+  .settings-back,
+  .settings-index-row,
   .response-density-setting > [role="radiogroup"] > button {
     transition:
       background var(--dur-fast) var(--ease),
@@ -394,14 +370,15 @@
     outline-offset: -1px;
   }
 
-  .response-density-setting > [role="radiogroup"] > button.is-active,
-  .settings-navigation nav button.is-active {
+  .response-density-setting > [role="radiogroup"] > button.is-active {
     outline: 1px solid CanvasText;
     outline-offset: -2px;
   }
 
-  .settings-breadcrumb-bar {
-    border-bottom-color: CanvasText;
+  .settings-index-row:hover,
+  .settings-back:hover {
+    outline: 1px solid Highlight;
+    outline-offset: -2px;
   }
 
   .settings-content .switch-thumb {
@@ -427,59 +404,12 @@
 
 @media (max-width: 900px) {
   .settings-view {
-    flex-direction: column;
+    --settings-gutter: max(16px, calc((100% - var(--settings-column)) / 2));
   }
 
-  .settings-navigation {
-    width: 100%;
-    min-width: 0;
-    flex: 0 0 auto;
-    padding: 6px 8px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line-soft);
-  }
-
-  .settings-navigation nav {
-    display: flex;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-padding-inline: 32px;
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      currentColor var(--settings-nav-fade-start),
-      currentColor calc(100% - var(--settings-nav-fade-end)),
-      transparent
-    );
-    animation: settings-nav-fade linear both;
-    animation-timeline: scroll(self inline);
-  }
-
-  .settings-navigation nav button {
-    flex: 0 0 auto;
-  }
-
-  .settings-navigation-group {
-    display: contents;
-  }
-
-  .settings-navigation-group-label {
-    position: absolute;
-    overflow: hidden;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .settings-breadcrumb-bar {
-    min-height: 40px;
-    padding-left: 16px;
-  }
-
+  .settings-index,
   .settings-content {
-    max-width: 792px;
-    padding: 24px 16px 32px;
+    padding-bottom: 32px;
   }
 }
 

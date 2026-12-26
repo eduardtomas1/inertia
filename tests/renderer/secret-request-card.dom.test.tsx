@@ -135,12 +135,12 @@ describe("pending secret request", () => {
     const item = statusItem();
     const panel = statusPanel();
     expect(item).toHaveAttribute("data-status-kind", "secret");
-    expect(item).toHaveAttribute("data-status-tone", "attention");
+    expect(item).toHaveAttribute("data-status-tone", "input");
     expect(item).toHaveAttribute("data-status-form", "panel");
     expect(item).toHaveAttribute("data-secret-request-status", reference().requestId);
-    expect(item).toHaveAccessibleName("Secret needed");
-    expect(item.querySelector(".status-detail")).toHaveTextContent("Tailscale auth key");
-    expect(panel.querySelector(".status-panel-note")).toHaveTextContent("Asking for a secret");
+    expect(item).toHaveAccessibleName("Secret waiting");
+    expect(item.querySelector(".status-detail")).toBeNull();
+    expect(panel.querySelector(".status-panel-note")).toHaveTextContent("Agent access for 24h");
     expect(screen.getByRole("heading", { level: 3, name: "Tailscale auth key" })).toBeVisible();
     expect(panel.querySelector(".status-panel-text")!.textContent).toBe(reference().description);
     expect(panel.querySelector("a")).toBeNull();
@@ -410,9 +410,9 @@ describe("read-only secret request", () => {
     expect(card.querySelector("input, button")).toBeNull();
     expect(statusItem()).toHaveAttribute("data-secret-request-mode", "read-only");
     expect(statusItem()).toHaveAttribute("data-status-form", "pill");
-    expect(statusItem().querySelector(".status-row")).toHaveTextContent("Secret neededWaiting for your answer in the main windowView request");
+    expect(statusItem().querySelector(".status-row")).toHaveTextContent("Secret waitingWaiting for your answer in the main windowView request");
     expect(statusItem().querySelector("input")).toBeNull();
-    expect(statusAnnouncements()).toEqual(["Secret needed. Waiting for your answer in the main window"]);
+    expect(statusAnnouncements()).toEqual(["Secret waiting. Waiting for your answer in the main window"]);
   });
 
   it("offers View request, which brings the transcript's row into view and focuses it", () => {

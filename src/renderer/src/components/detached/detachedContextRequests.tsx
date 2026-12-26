@@ -55,7 +55,7 @@ export function DetachedContextHandoffStatus({
     <StatusItem
       id="detached-context-handoff"
       kind="question"
-      tone="attention"
+      tone="input"
       icon={<MessagesSquare size={16} />}
       title="Agent requested chat context"
       detail="Review this request in the main window."

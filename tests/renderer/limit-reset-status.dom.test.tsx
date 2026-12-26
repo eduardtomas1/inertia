@@ -110,6 +110,8 @@ describe("usage limit status", () => {
     expect(rule('.status-item[data-status-tone="danger"] .status-icon')?.get("color")).toBe("var(--danger)");
     const toned = rules.filter(({ selectors }) => selectors.some((selector) => selector.includes("data-status-tone")));
     expect(toned.map(({ selectors }) => selectors.join(", "))).toEqual([
+      '.status-item[data-status-tone="approval"] .status-icon',
+      '.status-item[data-status-tone="input"] .status-icon',
       '.status-item[data-status-tone="attention"] .status-icon',
       '.status-item[data-status-tone="danger"] .status-icon',
     ]);
@@ -299,14 +301,14 @@ describe("quota reset account reads", () => {
     const reason = "The reported limit changed. Check the new reset time and try again.";
     const run = vi.fn<LimitResetCommandRunner>().mockResolvedValue(result()).mockResolvedValueOnce(result()).mockRejectedValueOnce(new Error(reason));
     render(status(run, conversationId, "ready", { onContinueElsewhere: () => undefined }));
-    const resume = await screen.findByRole("button", { name: "Resume at reset" });
+    await screen.findByRole("button", { name: "Resume at reset" });
     const toggle = statusItem().querySelector<HTMLElement>(".status-toggle")!;
     fireEvent.click(toggle);
     expect(within(statusPanelFooter()).getByRole("button", { name: "Continue with another model" })).toBeVisible();
     fireEvent.click(toggle);
     expect(statusItem()).toHaveAttribute("data-status-form", "pill");
 
-    fireEvent.click(resume);
+    fireEvent.click(screen.getByRole("button", { name: "Resume at reset" }));
     await waitFor(() => expect(statusItem()).toHaveAttribute("data-status-form", "panel"));
     expect(within(statusPanelBody()).getByRole("alert")).toHaveTextContent(reason);
     expect(statusAnnouncement()).toMatch(new RegExp(`^Usage limit reached\\. Resets .+\\. ${reason.replaceAll(".", "\\.")}$`, "u"));

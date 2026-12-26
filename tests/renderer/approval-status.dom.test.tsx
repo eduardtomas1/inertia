@@ -5,12 +5,13 @@ import { childAgentApprovals } from "../../src/renderer/src/components/orchestra
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import { ApprovalRow } from "../../src/renderer/src/components/response-timeline/ApprovalRow";
 import { APPROVAL_DECISION_GUARD_MS, ApprovalStatus } from "../../src/renderer/src/components/status-surface/ApprovalStatus";
-import { approvalDetail, approvalGrantRows } from "../../src/renderer/src/components/status-surface/approvalPresentation";
+import { approvalFacts, approvalReason } from "../../src/renderer/src/components/status-surface/approvalPresentation";
 import { RequestStatuses } from "../../src/renderer/src/components/status-surface/RequestStatuses";
 import { StatusItem } from "../../src/renderer/src/components/status-surface/StatusSurface";
 import { useConversationProjection } from "../../src/renderer/src/hooks/useConversationProjection";
 import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 import { defaultSettings, type AgentApprovalDecision, type AgentApprovalRequest, type AppSnapshot, type ConversationShell, type ServerEvent } from "../../src/shared/contracts";
+import { RUNNING_COMMAND_INPUT_TITLE } from "../../src/shared/approval-titles";
 import type { DelegatedTaskSummary } from "../../src/shared/orchestration-delegation";
 import { PARENT_ID, childId, finished, parentDelegation, summary } from "./delegation-fixtures";
 import {
@@ -67,22 +68,24 @@ afterEach(() => {
 });
 
 describe("approval status", () => {
-  it("opens as a panel that names the request, shows the command and reason, and leaves focus where it was", () => {
+  it("opens as a panel with the command and one reason under it, says nothing twice, and leaves focus where it was", () => {
     const { item, panel } = renderApproval();
     expect(item).toHaveAttribute("data-status-kind", "approval");
-    expect(item).toHaveAttribute("data-status-tone", "attention");
+    expect(item).toHaveAttribute("data-status-tone", "approval");
     expect(item).toHaveAttribute("data-status-form", "panel");
     expect(item).toHaveAttribute("data-agent-request-state", "approval");
     expect(item).toHaveAttribute("data-agent-request-kind", "command");
     expect(item).toHaveAttribute("data-agent-request-id", "approval-1");
     expect(item).toHaveAccessibleName("Approval needed");
     expect(within(item).getByRole("button", { name: /Approval needed/u })).toHaveAttribute("aria-expanded", "true");
-    expect(within(panel).getByRole("heading", { name: "Command approval" })).toBeVisible();
+    expect(within(panel).queryByRole("heading")).toBeNull();
+    expect(item).not.toHaveTextContent(/Command approval|Command ·|Approve command/u);
+    expect(within(item).getAllByText("npm test -- approval-status")).toHaveLength(1);
     expect(within(panel).getByLabelText("Command awaiting approval")).toHaveTextContent("npm test -- approval-status");
     expect(panel.querySelector(".status-approval")).toHaveAccessibleDescription("Verify the approval panel.");
     expect(within(panel).getByRole("button", { name: "Approve once" })).toBeVisible();
     expect(within(panel).getByRole("button", { name: "Decline" })).toBeVisible();
-    expect(within(panel).getByRole("button", { name: "Cancel turn", hidden: true })).not.toBeVisible();
+    expect(within(panel).queryByText("Cancel turn")).toBeNull();
     expect(item).not.toContainElement(document.activeElement as HTMLElement);
     expect(statusAnnouncement()).toBe("Approval needed: npm test -- approval-status");
     expect(statusAnnouncement("assertive")).toBe("");
@@ -121,23 +124,25 @@ describe("approval status", () => {
       expect(within(panel).getAllByText(detail, { exact: true })).toHaveLength(1);
       cleanup();
     }
-    expect(approvalDetail({ ...approval, detail: approval.command })).toBeNull();
-    expect(approvalDetail({ ...approval, detail: approval.reason })).toBeNull();
-    expect(approvalDetail({ ...approval, detail: "  " })).toBeNull();
-    expect(approvalDetail(approval)).toBe("Runs the focused renderer suite.");
+    expect(approvalReason(approval)).toBe("Verify the approval panel.");
+    expect(approvalReason({ ...approval, reason: null })).toBe("Runs the focused renderer suite.");
+    expect(approvalReason({ ...approval, reason: null, detail: "  " })).toBeNull();
+    expect(approvalReason({ ...approval, reason: null, detail: approval.command })).toBeNull();
   });
 
-  it("shows the requested access and network before anything can be approved, with no extra click", () => {
+  it("shows the folder, access and network before anything can be approved, with no extra click", () => {
     const { panel } = renderApproval();
-    const more = within(panel).getByRole("button", { name: "Show approval details" });
-    expect(more).toHaveAttribute("aria-expanded", "false");
     const facts = statusPanelBody().querySelector(".status-approval > .status-panel-facts")!;
     expect(facts).toBeVisible();
     expect([...facts.children].map((cell) => cell.textContent)).toEqual([
-      "Requested access",
-      "read: /workspace/inertia/src",
+      "Folder",
+      "/workspace/inertia",
+      "Access",
+      "Read /workspace/inertia/src",
       "Network",
       "HTTPS · registry.npmjs.org",
+      "Details",
+      "Runs the focused renderer suite.",
     ]);
     expect(within(panel).getByRole("button", { name: "Approve once" })).toHaveAttribute("aria-disabled", "true");
   });
@@ -145,41 +150,40 @@ describe("approval status", () => {
   it("keeps the decisions in the panel's footer, outside the part that scrolls with a long command", () => {
     renderApproval({ ...approval, command: Array.from({ length: 80 }, (_, line) => `step-${line}`).join(" && \\\n") });
     expect(within(statusPanelBody()).getByLabelText("Command awaiting approval")).toBeInTheDocument();
-    expect(within(statusPanelBody()).queryByRole("button", { name: /Approve once|Decline|approval details/u })).toBeNull();
+    expect(within(statusPanelBody()).queryByRole("button", { name: /Approve once|Decline|More decisions/u })).toBeNull();
     expect(within(statusPanelFooter()).getAllByRole("button").map((button) => button.textContent || button.getAttribute("aria-label")))
-      .toEqual(["Show approval details", "Decline", "Approve once"]);
+      .toEqual(["Decline", "Approve once", "More decisions"]);
   });
 
-  it("keeps the rest of the details and Cancel turn one click away behind the details toggle", async () => {
+  it("keeps Cancel turn in the menu after the two decisions, held by the same guard", async () => {
     const { panel, onRespond } = renderApproval();
-    arm();
-    const more = within(panel).getByRole("button", { name: "Show approval details" });
-    const details = document.getElementById(more.getAttribute("aria-controls")!)!;
+    const more = within(panel).getByRole("button", { name: "More decisions" });
     expect(more).toHaveAttribute("aria-expanded", "false");
-    expect(details).not.toBeVisible();
-
     fireEvent.click(more);
     expect(more).toHaveAttribute("aria-expanded", "true");
-    expect(more).toHaveAccessibleName("Hide approval details");
-    expect(details).toBeVisible();
-    expect(within(details).getByText("Command · Approve command")).toBeVisible();
-    expect(within(details).getByText("Runs the focused renderer suite.")).toBeVisible();
-    expect(within(details).getByText("/workspace/inertia")).toBeVisible();
+    const menu = within(panel).getByRole("menu", { name: "More decisions" });
+    const cancel = within(menu).getByRole("menuitem", { name: "Cancel turn" });
+    expect(within(menu).getAllByRole("menuitem")).toEqual([cancel]);
+    expect(cancel).toHaveFocus();
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(cancel);
+    expect(onRespond).not.toHaveBeenCalled();
 
-    await act(async () => { fireEvent.click(within(details).getByRole("button", { name: "Cancel turn" })); });
-    expect(onRespond).toHaveBeenLastCalledWith(approval, "cancel");
+    arm();
+    await act(async () => { fireEvent.click(cancel); });
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(approval, "cancel");
+    expect(within(panel).queryByRole("menu")).toBeNull();
   });
 
-  it("closes one level per Escape: the details, then the panel, then back to the composer", () => {
+  it("closes one level per Escape: the menu, then the panel, then back to the composer", async () => {
     const onReturnFocus = vi.fn();
     const { item, panel } = renderApproval(approval, vi.fn<Respond>(async () => undefined), onReturnFocus);
-    const more = within(panel).getByRole("button", { name: "Show approval details" });
+    const more = within(panel).getByRole("button", { name: "More decisions" });
     fireEvent.click(more);
-    const cancel = within(panel).getByRole("button", { name: "Cancel turn" });
-    cancel.focus();
 
-    fireEvent.keyDown(cancel, { key: "Escape" });
-    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.keyDown(within(panel).getByRole("menuitem", { name: "Cancel turn" }), { key: "Escape" });
+    expect(within(panel).queryByRole("menu")).toBeNull();
+    await act(async () => { await new Promise((resolve) => window.requestAnimationFrame(resolve)); });
     expect(more).toHaveFocus();
     expect(item).toHaveAttribute("data-status-form", "panel");
 
@@ -204,7 +208,7 @@ describe("approval status", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveFocus();
     expect(panel).not.toBeVisible();
-    expect(within(item).getByText("npm test -- approval-status", { selector: ".status-detail" })).toBeVisible();
+    expect(item.querySelector(".status-detail")).toBeNull();
     expect(onReturnFocus).not.toHaveBeenCalled();
 
     fireEvent.keyDown(toggle, { key: "Escape" });
@@ -269,26 +273,32 @@ describe("approval status", () => {
       availableDecisions: ["approve"],
     };
     const { item, panel } = renderApproval(fileChange);
-    expect(within(panel).getByRole("heading", { name: "File change approval" })).toBeVisible();
-    expect(within(panel).getByText("Edit src/index.ts")).toBeVisible();
-    expect(within(item).getByText("Edit src/index.ts", { selector: ".status-detail" })).toBeInTheDocument();
+    expect(within(item).getAllByText("Edit src/index.ts")).toEqual([within(panel).getByText("Edit src/index.ts")]);
     expect(within(panel).getByRole("button", { name: "Approve once" })).toBeVisible();
     expect(within(panel).queryByRole("button", { name: "Decline" })).toBeNull();
-    expect(within(panel).queryByRole("button", { name: "Show approval details" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "More decisions" })).toBeNull();
     expect(panel.querySelector(".status-approval")).not.toHaveAttribute("aria-describedby");
   });
 
   it("lists what approving would grant as labelled facts", () => {
-    expect(approvalGrantRows(approval)).toEqual([
-      ["Requested access", "read: /workspace/inertia/src"],
+    expect(approvalFacts(approval, null)).toEqual([
+      ["Folder", "/workspace/inertia"],
+      ["Access", "Read /workspace/inertia/src"],
       ["Network", "HTTPS · registry.npmjs.org"],
+      ["Details", "Runs the focused renderer suite."],
     ]);
-    expect(approvalGrantRows({
+    expect(approvalFacts({
       ...approval,
-      permissionRoots: [{ access: "read", path: "/a" }, { access: "write", path: "/b" }],
+      detail: null,
+      permissionRoots: [{ access: "read", path: "/a" }, { access: "write", path: "/workspace/inertia" }],
       networkScope: null,
-    })).toEqual([["Requested access", "read: /a · write: /b"]]);
-    expect(approvalGrantRows({ ...approval, networkScope: null, permissionRoots: [] })).toEqual([]);
+    }, "Child chat 1")).toEqual([["Subagent", "Child chat 1"], ["Access", "Read /a\nWrite /workspace/inertia"]]);
+    expect(approvalFacts({ ...approval, cwd: null, detail: approval.command, networkScope: null, permissionRoots: [] }, null)).toEqual([]);
+  });
+
+  it("says when approving would type into a command that already runs", () => {
+    const facts = approvalFacts({ ...approval, title: RUNNING_COMMAND_INPUT_TITLE }, null);
+    expect(facts[0]).toEqual(["Action", RUNNING_COMMAND_INPUT_TITLE]);
   });
 });
 
@@ -331,16 +341,14 @@ describe("an approval that is not the item being shown", () => {
     expect(approve).toHaveAttribute("aria-disabled", "false");
   });
 
-  it("holds the decisions again each time the approval comes back into view, and keeps its details open", () => {
+  it("holds the decisions again each time the approval comes back into view", () => {
     const onRespond = vi.fn<Respond>(async () => undefined);
     render(<Pending onRespond={onRespond} />);
     arm();
-    fireEvent.click(within(statusPanel()).getByRole("button", { name: "Show approval details" }));
 
     step();
     step();
     const approve = within(statusPanel()).getByRole("button", { name: "Approve once" });
-    expect(within(statusPanel()).getByRole("button", { name: "Hide approval details" })).toHaveAttribute("aria-expanded", "true");
     expect(approve).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(approve);
     expect(onRespond).not.toHaveBeenCalled();
@@ -499,7 +507,7 @@ describe("subagent approvals", () => {
     fireEvent.click(within(statusItem()).getByRole("button", { name: "Next pending item" }));
     expect(statusItem()).toHaveAccessibleName("Subagent approval needed");
     expect(statusItem()).toHaveAttribute("data-child-conversation-id", childId(1));
-    expect(statusPanel().querySelector(".status-panel-note")).toHaveTextContent("from Child chat 1");
+    expect(statusPanelBody().querySelector(".status-panel-facts")).toHaveTextContent("SubagentChild chat 1");
     expect(within(statusPanel()).getByLabelText("Command awaiting approval")).toHaveTextContent("npm test -- --run");
     expect(statusAnnouncements()).toEqual([
       "Approval needed: git status",
@@ -508,13 +516,13 @@ describe("subagent approvals", () => {
       "Item 2 of 3. Subagent approval needed from Child chat 1: npm test -- --run",
     ]);
     expect(within(statusPanel()).getAllByRole("button", { hidden: true }).map((button) => button.textContent || button.getAttribute("aria-label")))
-      .toEqual(["Cancel turn", "Show approval details", "Decline", "Approve once"]);
+      .toEqual(["Decline", "Approve once", "More decisions"]);
 
     fireEvent.click(within(statusItem()).getByRole("button", { name: "Next pending item" }));
     expect(statusItem()).toHaveAttribute("data-child-conversation-id", childId(2));
     expect(within(statusPanel()).queryByLabelText("Command awaiting approval")).toBeNull();
     expect(within(statusPanel()).getByText("Write the build output")).toBeVisible();
-    expect(within(statusPanel()).queryByRole("button", { name: "Cancel turn", hidden: true })).toBeNull();
+    expect(within(statusPanel()).queryByRole("button", { name: "More decisions" })).toBeNull();
   });
 
   it("shows what a subagent's approval would grant before it can be approved", () => {
@@ -523,10 +531,9 @@ describe("subagent approvals", () => {
       networkScope: { protocol: "https", host: "example.com" },
     });
     renderStatuses([summary(1)], [request]);
-    expect(within(statusPanel()).getByRole("button", { name: "Show approval details" })).toHaveAttribute("aria-expanded", "false");
     const facts = statusPanelBody().querySelector(".status-approval > .status-panel-facts")!;
     expect(facts).toBeVisible();
-    expect(facts).toHaveTextContent("Requested accesswrite: /workspace/inertia/outNetworkHTTPS · example.com");
+    expect(facts).toHaveTextContent("AccessWrite /workspace/inertia/outNetworkHTTPS · example.com");
   });
 
   it("answers the subagent's own request and can be retried when the answer fails", async () => {

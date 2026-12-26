@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef } from "react";
-import { Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import type { SecretRequestReference } from "@shared/agent-secrets";
 import {
   SECRET_REQUEST_PLACEHOLDER,
@@ -85,42 +85,42 @@ export function PendingSecretForm({
         onSubmit();
       }}
     >
-      <div className="status-panel-field" data-invalid={error ? "true" : undefined}>
-        <input
-          ref={inputRef}
-          type={revealed ? "text" : "password"}
-          name="agent-secret"
-          placeholder={SECRET_REQUEST_PLACEHOLDER}
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          readOnly={unavailable}
-          aria-labelledby={titleId}
-          aria-describedby={[`${titleId}-description`, error ? errorId : null, footnoteId].filter(Boolean).join(" ")}
-          aria-invalid={error ? true : undefined}
-          data-1p-ignore=""
-          data-lpignore="true"
-          data-bwignore=""
-          {...{ [STATUS_AUTOFOCUS_ATTRIBUTE]: "" }}
-          onChange={(event) => onDraftChange(event.currentTarget.value)}
-        />
-        <button
-          type="button"
-          className="status-icon-action"
-          aria-pressed={revealed}
-          aria-label={revealed ? "Hide secret" : "Show secret"}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={toggleReveal}
-        >
-          {revealed ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-        </button>
-      </div>
-      {error && <p id={errorId} className="status-panel-error" role="alert">{error}</p>}
       <div className="status-panel-actions">
+        <div className="status-panel-field" data-invalid={error ? "true" : undefined}>
+          <input
+            ref={inputRef}
+            type={revealed ? "text" : "password"}
+            name="agent-secret"
+            placeholder={SECRET_REQUEST_PLACEHOLDER}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            readOnly={unavailable}
+            aria-labelledby={titleId}
+            aria-describedby={[`${titleId}-description`, error ? errorId : null, footnoteId].filter(Boolean).join(" ")}
+            aria-invalid={error ? true : undefined}
+            data-1p-ignore=""
+            data-lpignore="true"
+            data-bwignore=""
+            {...{ [STATUS_AUTOFOCUS_ATTRIBUTE]: "" }}
+            onChange={(event) => onDraftChange(event.currentTarget.value)}
+          />
+          <button
+            type="button"
+            className="status-icon-action"
+            aria-pressed={revealed}
+            aria-label={revealed ? "Hide secret" : "Show secret"}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={toggleReveal}
+          >
+            {revealed ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+          </button>
+        </div>
         <button
           type="button"
           className="status-panel-button"
+          data-emphasis="quiet"
           aria-disabled={unavailable}
           onClick={() => { if (!unavailable) onDecline(); }}
         >
@@ -130,10 +130,8 @@ export function PendingSecretForm({
           {busy === "saving" ? "Saving…" : "Save securely"}
         </button>
       </div>
-      <p id={footnoteId} className="status-panel-footnote">
-        <ShieldCheck size={14} aria-hidden="true" />
-        <span>{secretRequestFootnote(reference.ttlHours)}</span>
-      </p>
+      {error && <p id={errorId} className="status-panel-error" role="alert">{error}</p>}
+      <span id={footnoteId} className="visually-hidden">{secretRequestFootnote(reference.ttlHours)}</span>
     </form>
   );
 }

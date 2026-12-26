@@ -143,7 +143,8 @@ describe("pending requests while their controls load", () => {
     expect(item()).toHaveAttribute("data-agent-request-id", "approval-1");
     expect(item()).toHaveAttribute("data-status-form", "pill");
     expect(item()).toHaveAttribute("aria-busy", "true");
-    expect(item().querySelector(".status-detail")).toHaveTextContent("npm test");
+    expect(item().querySelector(".status-detail")).toBeNull();
+    expect(item().querySelector(".status-panel-text")).toHaveTextContent("npm test");
     expect(within(item()).getByText("Item 1 of 3")).toBeInTheDocument();
     expect(within(item()).queryByRole("button", { name: /Approve once|Decline/u })).toBeNull();
     const lines = spoken();
@@ -171,7 +172,7 @@ describe("pending requests while their controls load", () => {
     loader.requests = () => new Promise(() => undefined);
     const earlier = { ...question, id: "question-earlier" };
     await mount({ approvals: [], secret: null, questions: [earlier, question] });
-    expect(item()).toHaveAccessibleName("Agent needs your answer");
+    expect(item()).toHaveAccessibleName("Question waiting");
     fireEvent.click(within(item()).getByRole("button", { name: "Next pending item" }));
     expect(item()).toHaveAttribute("data-agent-request-id", question.id);
   });

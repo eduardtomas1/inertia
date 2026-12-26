@@ -179,9 +179,9 @@ async function nthToolResult(index: number): Promise<SecretProviderEvent> {
 async function expectPendingCard(target: Page): Promise<Locator> {
   const card = pendingCard(target);
   await expect(card).toBeVisible({ timeout: 30_000 });
-  await expect(statusTitle(card)).toHaveText("Secret needed");
+  await expect(statusTitle(card)).toHaveText("Secret waiting");
   await expect(card).toHaveAttribute("data-status-form", "panel");
-  await expect(statusPanel(card).getByText("Asking for a secret", { exact: true })).toBeVisible();
+  await expect(statusPanel(card).getByText("Agent access for 24h", { exact: true })).toBeVisible();
   await expect(card.getByRole("heading", { name: SECRET_TITLE, level: 3 })).toBeVisible();
   await expect(statusPanel(card).locator(".status-panel-body > .status-panel-text")).toHaveText(SECRET_DESCRIPTION);
   const input = card.getByRole("textbox", { name: SECRET_TITLE }).or(card.locator('input[name="agent-secret"]'));
@@ -190,7 +190,7 @@ async function expectPendingCard(target: Page): Promise<Locator> {
   await expect(card.getByRole("button", { name: "Show secret" })).toHaveAttribute("aria-pressed", "false");
   await expect(card.getByRole("button", { name: "Save securely" })).toBeDisabled();
   await expect(card.getByRole("button", { name: "Decline" })).toBeEnabled();
-  await expect(card.locator(".status-panel-footnote")).toHaveText(FOOTNOTE);
+  await expect(input).toHaveAccessibleDescription(`${SECRET_DESCRIPTION.replace(/\s+/gu, " ")} ${FOOTNOTE}`);
   return card;
 }
 

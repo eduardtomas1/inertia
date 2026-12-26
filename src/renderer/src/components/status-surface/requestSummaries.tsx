@@ -15,6 +15,9 @@ import { useDelegationSurface } from "../orchestration/delegation-surface";
 import { approvalStatusId } from "./approvalPresentation";
 import type { StatusItemProps } from "./StatusSurface";
 
+export const QUESTION_WAITING = "Question waiting";
+const SECRET_WAITING = "Secret waiting";
+
 export type RequestSummary = Pick<StatusItemProps, "id" | "kind" | "tone" | "icon" | "title" | "detail" | "announcement" | "attributes">;
 
 export interface ApprovalEntry {
@@ -44,10 +47,9 @@ export function approvalSummary(request: AgentApprovalRequest, source: string | 
   return {
     id: approvalStatusId(request.id),
     kind: "approval",
-    tone: "attention",
+    tone: "approval",
     icon: <ShieldAlert size={16} />,
     title,
-    detail: subject,
     announcement: source ? `${title} from ${source}: ${subject}` : `${title}: ${subject}`,
     attributes: {
       "data-agent-request-kind": request.kind,
@@ -62,10 +64,9 @@ export function questionSummary(request: AgentInputRequest, question: AgentInput
   return {
     id: questionStatusId(request.id),
     kind: "question",
-    tone: "attention",
+    tone: "input",
     icon: <MessageCircleQuestion size={16} />,
-    title: question.header.trim() || "Question",
-    detail: question.question,
+    title: QUESTION_WAITING,
     announcement: `${inputRequestTitle(request.providerId)}: ${question.question}`,
     attributes: {
       "data-agent-request-kind": "input",
@@ -80,11 +81,11 @@ export function secretSummary(message: SecretRequestMessage, answerable: boolean
   return {
     id: secretStatusId(requestId),
     kind: "secret",
-    tone: "attention",
+    tone: "input",
     icon: <Lock size={16} />,
-    title: "Secret needed",
-    detail: answerable ? title : SECRET_REQUEST_READ_ONLY,
-    announcement: answerable ? `${SECRET_REQUEST_LABEL}: ${title}` : `Secret needed. ${SECRET_REQUEST_READ_ONLY}`,
+    title: SECRET_WAITING,
+    detail: answerable ? undefined : SECRET_REQUEST_READ_ONLY,
+    announcement: answerable ? `${SECRET_REQUEST_LABEL}: ${title}` : `${SECRET_WAITING}. ${SECRET_REQUEST_READ_ONLY}`,
     attributes: {
       "data-secret-request-status": requestId,
       "data-secret-request-mode": answerable ? undefined : "read-only",

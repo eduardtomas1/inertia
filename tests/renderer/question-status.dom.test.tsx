@@ -70,11 +70,11 @@ describe("question status", () => {
     const { radios, submit } = renderQuestion(inputRequest([scopeQuestion()]));
     const item = statusItem();
     expect(item).toHaveAttribute("data-status-kind", "question");
-    expect(item).toHaveAttribute("data-status-tone", "attention");
+    expect(item).toHaveAttribute("data-status-tone", "input");
     expect(item).toHaveAttribute("data-status-form", "panel");
     expect(item).toHaveAttribute("data-agent-request-state", "question");
     expect(item).toHaveAttribute("data-agent-request-id", "question-request");
-    expect(item).toHaveAccessibleName("Scope");
+    expect(item).toHaveAccessibleName("Question waiting");
     expect(statusAnnouncement()).toBe("Codex needs your input: Which scope should the change cover?");
     const group = within(statusPanel()).getByRole("radiogroup", { name: "Which scope should the change cover?" });
     const [wide, narrow] = within(group).getAllByRole("radio");
@@ -162,7 +162,7 @@ describe("question status", () => {
     expect(within(pager()).getByRole("button", { name: "Next question" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(within(statusPanel()).getByRole("radio", { name: /^Whole renderer/u }));
     expect(pager()).toHaveTextContent("Question 2 of 2");
-    expect(statusItem()).toHaveAccessibleName("Notes");
+    expect(statusItem()).toHaveAccessibleName("Question waiting");
     expect(within(statusPanel()).getByText("Anything else?")).toBeVisible();
     expect(answer()).toHaveFocus();
 
@@ -233,7 +233,7 @@ describe("question status", () => {
     await userEvent.click(toggle());
     expect(toggle()).toHaveAttribute("aria-expanded", "false");
     expect(statusPanel()).not.toBeVisible();
-    expect(toggle()).toHaveTextContent("Which scope should the change cover?");
+    expect(toggle()).toHaveTextContent("Question waiting");
     expect(fireEvent.keyDown(toggle(), { key: "1" })).toBe(true);
 
     await userEvent.click(toggle());
@@ -319,7 +319,7 @@ describe("question status", () => {
     await userEvent.click(boxes()[0]!);
     await userEvent.click(boxes()[2]!);
     expect(boxes().map((box) => box.getAttribute("aria-checked"))).toEqual(["true", "false", "true"]);
-    expect(statusItem()).toHaveAccessibleName("Scope");
+    expect(statusItem()).toHaveAccessibleName("Question waiting");
     await userEvent.click(boxes()[0]!);
     expect(boxes().map((box) => box.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
     boxes()[2]!.focus();

@@ -56,11 +56,18 @@ export function approvalDecision(item: Locator, decision: ApprovalDecision): Loc
   return item.locator(`[data-agent-request-decision="${decision}"][aria-disabled="false"]`);
 }
 
+export function routeNotices(scope: StatusScope): Locator {
+  return scope.locator(".composer .provider-readiness, [data-route-check]");
+}
+
+export async function setMoreDecisionsOpen(item: Locator, open: boolean): Promise<void> {
+  const toggle = item.getByRole("button", { name: "More decisions" });
+  if ((await toggle.getAttribute("aria-expanded")) !== String(open)) await toggle.click();
+  await expect(item.getByRole("menu", { name: "More decisions" })).toHaveCount(open ? 1 : 0);
+}
+
 export async function decideApproval(item: Locator, decision: ApprovalDecision): Promise<void> {
   await setStatusExpanded(item, true);
-  if (decision === "cancel") {
-    const details = item.getByRole("button", { name: "Show approval details" });
-    if (await details.count()) await details.click();
-  }
+  if (decision === "cancel") await setMoreDecisionsOpen(item, true);
   await approvalDecision(item, decision).click();
 }

@@ -13,7 +13,7 @@ export const STATUS_KIND_PRIORITY = [
 
 export type StatusKind = (typeof STATUS_KIND_PRIORITY)[number];
 
-export type StatusTone = "neutral" | "attention" | "danger";
+export type StatusTone = "neutral" | "approval" | "input" | "attention" | "danger";
 
 export interface StatusEntry {
   id: string;

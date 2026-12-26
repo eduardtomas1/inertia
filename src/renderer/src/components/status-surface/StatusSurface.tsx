@@ -395,7 +395,7 @@ export function StatusItem({
     <>
       <span className="status-icon" aria-hidden="true">{icon}</span>
       <span id={titleId} className="status-title">{title}</span>
-      {present(detail) && <span className="status-detail">{detail}</span>}
+      {present(detail) && !expanded && <span className="status-detail">{detail}</span>}
     </>
   );
   return createPortal(
@@ -425,7 +425,11 @@ export function StatusItem({
       {hasPanel && (
         <div id={panelId} className="status-panel" hidden={!expanded}>
           {body !== null && <div className="status-panel-body">{body}</div>}
-          {present(footer) && <div className="status-panel-footer">{footer}</div>}
+          {(present(footer) || (expanded && actions)) && (
+            <div className="status-panel-footer">
+              {expanded && actions ? <div className="status-actions">{actions}{footer}</div> : footer}
+            </div>
+          )}
         </div>
       )}
       <div className="status-row">
@@ -443,12 +447,16 @@ export function StatusItem({
               : <ChevronUp className="status-chevron" size={14} aria-hidden="true" />}
           </button>
         ) : <span className="status-summary">{summary}</span>}
-        {actions && <span className="status-actions">{actions}</span>}
-        {controller.total > 1 && <StatusStepper controller={controller} />}
-        {dismiss && (
-          <button type="button" className="status-icon-action" aria-label={dismiss.label} onClick={dismiss.onDismiss}>
-            <X size={14} aria-hidden="true" />
-          </button>
+        {actions && !expanded && <span className="status-actions">{actions}</span>}
+        {(controller.total > 1 || dismiss) && (
+          <span className="status-trail">
+            {controller.total > 1 && <StatusStepper controller={controller} />}
+            {dismiss && (
+              <button type="button" className="status-icon-action" aria-label={dismiss.label} onClick={dismiss.onDismiss}>
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
+          </span>
         )}
       </div>
     </div>,

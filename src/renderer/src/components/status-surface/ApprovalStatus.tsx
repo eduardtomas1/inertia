@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Ellipsis } from "lucide-react";
 import type { AgentApprovalDecision, AgentApprovalRequest } from "@shared/contracts";
-import {
-  approvalDetail,
-  approvalGrantRows,
-  approvalPresentation,
-} from "./approvalPresentation";
+import { useDismissibleMenu } from "../../hooks/useDismissibleMenu";
+import { navigateMenuItems } from "../../utils/menuKeyboard";
+import { approvalFacts, approvalReason } from "./approvalPresentation";
 import { approvalSummary } from "./requestSummaries";
 import { focusStatusElement, STATUS_AUTOFOCUS_ATTRIBUTE, StatusItem } from "./StatusSurface";
 
@@ -19,52 +17,97 @@ const DECISION_LABEL: Record<AgentApprovalDecision, string> = {
   cancel: "Cancel turn",
 };
 
-function Facts({ rows }: { rows: ReadonlyArray<readonly [string, string]> }): React.JSX.Element | null {
-  return rows.length === 0 ? null : (
-    <dl className="status-panel-facts">
-      {rows.flatMap(([label, value]) => [<dt key={label}>{label}</dt>, <dd key={`${label}-value`}>{value}</dd>])}
-    </dl>
-  );
-}
-
 function ApprovalRequestBody({
   request,
   source,
-  reasonId,
-  detailsId,
-  detailsOpen,
-  cancel,
   onShown,
 }: {
   request: AgentApprovalRequest;
   source: string | null;
-  reasonId: string;
-  detailsId: string;
-  detailsOpen: boolean;
-  cancel: React.ReactNode;
   onShown: () => () => void;
 }): React.JSX.Element {
   useEffect(() => onShown(), [onShown]);
-  const presentation = approvalPresentation(request);
-  const detail = approvalDetail(request);
+  const reasonId = useId();
+  const reason = approvalReason(request);
+  const facts = approvalFacts(request, source);
   return (
-    <div className="status-approval" aria-describedby={request.reason ? reasonId : undefined}>
-      <div className="status-panel-heading">
-        <h3 className="status-panel-title">{presentation.label}</h3>
-        {source && <span className="status-panel-note">from <strong>{source}</strong></span>}
-      </div>
+    <div className="status-approval" aria-describedby={reason ? reasonId : undefined}>
       {request.command
         ? <code className="status-panel-code" aria-label="Command awaiting approval">{request.command}</code>
-        : <p className="status-panel-text" data-strong="">{request.title}</p>}
-      <Facts rows={approvalGrantRows(request)} />
-      {request.reason && <p id={reasonId} className="status-panel-text">{request.reason}</p>}
-      <div id={detailsId} className="status-approval-details" hidden={!detailsOpen}>
-        {request.command && request.title && <p className="status-panel-text">{presentation.noun} · {request.title}</p>}
-        {detail && <p className="status-panel-text">{detail}</p>}
-        <Facts rows={request.cwd ? [["Location", request.cwd]] : []} />
-        {cancel}
-      </div>
+        : <p className="status-panel-title">{request.title}</p>}
+      {reason && <p id={reasonId} className="status-panel-text">{reason}</p>}
+      {facts.length > 0 && (
+        <dl className="status-panel-facts">
+          {facts.flatMap(([label, value]) => [<dt key={label}>{label}</dt>, <dd key={`${label}-value`}>{value}</dd>])}
+        </dl>
+      )}
     </div>
+  );
+}
+
+function MoreDecisions({
+  decisions,
+  blocked,
+  onDecide,
+}: {
+  decisions: readonly AgentApprovalDecision[];
+  blocked: boolean;
+  onDecide: (decision: AgentApprovalDecision) => void;
+}): React.JSX.Element {
+  const menuId = useId();
+  const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } = useDismissibleMenu<"decisions">();
+  const open = menu !== null;
+  const firstItem = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open) focusStatusElement(firstItem.current);
+  }, [open]);
+  return (
+    <span className="status-panel-more">
+      <button
+        ref={(node) => setMenuTrigger("decisions", node)}
+        type="button"
+        className="status-panel-button"
+        data-shape="icon"
+        aria-label="More decisions"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => toggleMenu("decisions")}
+      >
+        <Ellipsis size={14} aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          ref={(node) => setMenuPopover("decisions", node)}
+          id={menuId}
+          className="conversation-menu status-panel-menu"
+          role="menu"
+          aria-label="More decisions"
+          onKeyDown={(event) => {
+            if (event.key === "Tab") dismissMenu("context-change");
+            navigateMenuItems(event);
+          }}
+        >
+          {decisions.map((decision, index) => (
+            <button
+              ref={index === 0 ? firstItem : undefined}
+              key={decision}
+              type="button"
+              role="menuitem"
+              data-agent-request-decision={decision}
+              aria-disabled={blocked}
+              onClick={() => {
+                if (blocked) return;
+                dismissMenu("selection");
+                onDecide(decision);
+              }}
+            >
+              {DECISION_LABEL[decision]}
+            </button>
+          ))}
+        </div>
+      )}
+    </span>
   );
 }
 
@@ -79,14 +122,9 @@ export function ApprovalStatus({
 }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const answering = useRef(false);
-  const detailsToggle = useRef<HTMLButtonElement>(null);
-  const baseId = useId();
-  const reasonId = `${baseId}-reason`;
-  const detailsId = `${baseId}-details`;
   const can = (decision: AgentApprovalDecision): boolean => request.availableDecisions.includes(decision);
-  const hasDetails = Boolean(request.command && request.title) || Boolean(approvalDetail(request)) || Boolean(request.cwd) || can("cancel");
+  const more = request.availableDecisions.filter((decision) => decision !== "approve" && decision !== "deny");
   const blocked = busy || !armed;
   const arm = useCallback((): (() => void) => {
     const timer = window.setTimeout(() => setArmed(true), APPROVAL_DECISION_GUARD_MS);
@@ -104,14 +142,13 @@ export function ApprovalStatus({
       setBusy(false);
     });
   };
-  const decisionButton = (decision: AgentApprovalDecision, autofocus = false): React.JSX.Element | null => can(decision) ? (
+  const decisionButton = (decision: "approve" | "deny"): React.JSX.Element | null => can(decision) ? (
     <button
       type="button"
       className="status-panel-button"
       data-agent-request-decision={decision}
-      data-emphasis={decision === "cancel" ? "quiet" : undefined}
       aria-disabled={blocked}
-      {...(autofocus ? { [STATUS_AUTOFOCUS_ATTRIBUTE]: "" } : {})}
+      {...(decision === "deny" ? { [STATUS_AUTOFOCUS_ATTRIBUTE]: "" } : {})}
       onClick={() => decide(decision)}
     >
       {DECISION_LABEL[decision]}
@@ -124,46 +161,19 @@ export function ApprovalStatus({
       busy={busy}
       onKeyDown={(event, expanded) => {
         if (!expanded || event.defaultPrevented) return;
-        if (event.key === "Escape" && detailsOpen) {
-          event.preventDefault();
-          setDetailsOpen(false);
-          focusStatusElement(detailsToggle.current);
-          return;
-        }
         if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
         event.preventDefault();
         decide("approve");
       }}
       footer={(
         <div className="status-panel-actions">
-          {hasDetails && (
-            <button
-              ref={detailsToggle}
-              type="button"
-              className="status-panel-button"
-              data-shape="icon"
-              aria-expanded={detailsOpen}
-              aria-controls={detailsId}
-              aria-label={detailsOpen ? "Hide approval details" : "Show approval details"}
-              onClick={() => setDetailsOpen((open) => !open)}
-            >
-              <Ellipsis size={14} aria-hidden="true" />
-            </button>
-          )}
-          {decisionButton("deny", true)}
+          {decisionButton("deny")}
           {decisionButton("approve")}
+          {more.length > 0 && <MoreDecisions decisions={more} blocked={blocked} onDecide={decide} />}
         </div>
       )}
     >
-      <ApprovalRequestBody
-        request={request}
-        source={source}
-        reasonId={reasonId}
-        detailsId={detailsId}
-        detailsOpen={detailsOpen}
-        cancel={decisionButton("cancel")}
-        onShown={arm}
-      />
+      <ApprovalRequestBody request={request} source={source} onShown={arm} />
     </StatusItem>
   );
 }

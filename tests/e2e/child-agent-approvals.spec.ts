@@ -13,6 +13,7 @@ import {
   approvalDecision,
   approvalStatus,
   decideApproval,
+  setMoreDecisionsOpen,
   statusPanel,
   statusSurface,
   statusTitle,
@@ -233,9 +234,9 @@ test("answers each subagent's approval from the parent chat, one at a time in th
   await expectApprovalFrom(page, "a");
   await expect(approvalDecision(approval(page), "deny")).toHaveText("Decline");
   await expect(approvalDecision(approval(page), "approve")).toHaveText("Approve once");
-  await approval(page).getByRole("button", { name: "Show approval details" }).click();
+  await setMoreDecisionsOpen(approval(page), true);
   await expect(approvalDecision(approval(page), "cancel")).toHaveText("Cancel turn");
-  await approval(page).getByRole("button", { name: "Hide approval details" }).click();
+  await setMoreDecisionsOpen(approval(page), false);
   await pendingItems(page).getByRole("button", { name: "Next pending item" }).click();
   await expect(pendingItems(page)).toContainText("2/2");
   await expectApprovalFrom(page, "b");

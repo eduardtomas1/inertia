@@ -1,17 +1,20 @@
 import { useId, useRef, useState } from "react";
+import { ShieldCheck } from "lucide-react";
 import { revealSecretRequest } from "../../utils/agentInputNavigation";
 import {
   secretDeclineFailureMessage,
+  secretRequestAccess,
+  secretRequestFootnote,
   secretSaveFailureMessage,
   secretValueIssue,
 } from "../../utils/response-timeline/secretRequestForm";
 import {
   agentSecretSaver,
-  SECRET_REQUEST_LABEL,
   secretRequestElementId,
   type SecretRequestCommandRunner,
   type SecretRequestMessage,
 } from "../../utils/response-timeline/secretRequests";
+import { TooltipText } from "../TooltipText";
 import { PendingSecretForm, type SecretFormBusy } from "./PendingSecretForm";
 import { secretSummary } from "./requestSummaries";
 import { StatusAction, StatusItem } from "./StatusSurface";
@@ -115,7 +118,10 @@ export function SecretStatus({
     >
       <div className="status-panel-heading">
         <h3 id={titleId} className="status-panel-title">{reference.title}</h3>
-        <span className="status-panel-note">{SECRET_REQUEST_LABEL}</span>
+        <TooltipText className="status-panel-note" tooltip={secretRequestFootnote(reference.ttlHours)}>
+          <ShieldCheck size={14} aria-hidden="true" />
+          {secretRequestAccess(reference.ttlHours)}
+        </TooltipText>
       </div>
       <p id={`${titleId}-description`} className="status-panel-text">{reference.description}</p>
     </StatusItem>

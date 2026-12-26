@@ -465,7 +465,7 @@ describe("secret requests in the chat workspace", () => {
     const item = document.querySelector("[data-secret-request-status]")!;
     expect(item).toHaveAttribute("data-secret-request-mode", "read-only");
     expect(item).toHaveAttribute("data-status-form", "pill");
-    expect(item.querySelector(".status-row")).toHaveTextContent("Secret neededWaiting for your answer in the main windowView request");
+    expect(item.querySelector(".status-row")).toHaveTextContent("Secret waitingWaiting for your answer in the main windowView request");
     expect(item.querySelector("input")).toBeNull();
 
     const reveal = vi.spyOn(Element.prototype, "scrollIntoView");

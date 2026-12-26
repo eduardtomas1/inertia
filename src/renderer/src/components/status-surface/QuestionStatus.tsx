@@ -1,6 +1,8 @@
 import { useId, useLayoutEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 import type { AgentInputRequest } from "@shared/contracts";
+import { LoadingMark } from "../ui";
+import "../composer/SendButton.css";
 import { questionSummary } from "./requestSummaries";
 import { focusStatusElement, STATUS_AUTOFOCUS_ATTRIBUTE, StatusItem } from "./StatusSurface";
 import { useQuestionStatus, type QuestionStatusController, type RespondToQuestion } from "./useQuestionStatus";
@@ -97,15 +99,16 @@ function QuestionBody({
                 {...(optionIndex === focusIndex ? { [STATUS_AUTOFOCUS_ATTRIBUTE]: "" } : {})}
                 onClick={() => controller.choose(option.id)}
               >
-                <kbd className="kbd-chip status-question-key" aria-hidden="true">
-                  {optionIndex < 9 ? optionIndex + 1 : ""}
-                </kbd>
+                <span className="status-question-mark" aria-hidden="true" />
                 <span className="status-question-option-copy">
                   <span className="status-question-option-label">{option.label}</span>
                   {option.description && option.description !== option.label && (
                     <span id={descriptionId} className="status-question-option-description">{option.description}</span>
                   )}
                 </span>
+                {optionIndex < 9 && (
+                  <kbd className="kbd-chip status-question-key" aria-hidden="true">{optionIndex + 1}</kbd>
+                )}
               </button>
             );
           })}
@@ -151,12 +154,17 @@ function QuestionAnswer({
         ) : <span className="status-panel-spacer" />}
         <button
           type="submit"
-          className="status-panel-button"
-          data-emphasis="primary"
+          className="icon-button send-button"
+          data-motion-state={busy ? "sending" : "send"}
+          aria-label={controller.actionLabel}
           aria-busy={busy || undefined}
           aria-disabled={busy || !controller.canAdvance}
         >
-          {controller.actionLabel}
+          {busy
+            ? <LoadingMark className="composer-send-motion-icon" size={16} aria-hidden="true" />
+            : controller.actionLabel === "Next"
+              ? <ArrowRight className="composer-send-motion-icon" size={16} aria-hidden="true" />
+              : <ArrowUp className="composer-send-motion-icon" size={16} aria-hidden="true" />}
         </button>
       </form>
       {request.autoResolutionMs !== null && (

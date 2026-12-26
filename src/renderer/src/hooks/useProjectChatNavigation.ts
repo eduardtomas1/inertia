@@ -65,6 +65,14 @@ export function useProjectChatNavigation({
   const [globalChatActive, setGlobalChatActive] = useState(false);
   const globalChatGenerationRef = useRef(0);
   const resumeSearchDraftRef = useRef(false);
+  const {
+    changeProject: changeDraftProject,
+    clear: clearDraft,
+    discard: discardDraft,
+    importProject: importDraftProject,
+    sendFromComposer,
+    start: startDraft,
+  } = draftConversation;
   const [pendingScratch, setPendingScratch] = useState<{ projectId: string; generation: number; change: boolean } | null>(null);
 
   const requestScratch = useCallback((change: boolean): void => {
@@ -85,15 +93,15 @@ export function useProjectChatNavigation({
     if (!pendingScratch) return;
     if (pendingScratch.generation !== globalChatGenerationRef.current) { setPendingScratch(null); return; }
     if (!projects.some(({ id }) => id === pendingScratch.projectId)) return;
-    if (pendingScratch.change) draftConversation.changeProject(pendingScratch.projectId);
-    else draftConversation.start(pendingScratch.projectId, true);
+    if (pendingScratch.change) changeDraftProject(pendingScratch.projectId);
+    else startDraft(pendingScratch.projectId, true);
     setPendingScratch(null);
     clearSplitPanes();
     setView("home");
     setSidebarOpen(false);
     setGlobalChatActive(true);
     if (!pendingScratch.change) focusNewChatComposer();
-  }, [pendingScratch, projects, draftConversation, setView, setSidebarOpen, clearSplitPanes]);
+  }, [pendingScratch, projects, changeDraftProject, startDraft, setView, setSidebarOpen, clearSplitPanes]);
 
   const openNoProjectChat = useCallback(() => requestScratch(false), [requestScratch]);
 
@@ -102,7 +110,6 @@ export function useProjectChatNavigation({
     conversationSelectionGenerationRef.current += 1;
     setGlobalChatActive(false);
   }, [conversationSelectionGenerationRef]);
-  const { clear: clearDraft, discard: discardDraft } = draftConversation;
   const exitGlobalChat = useCallback((preserveDraft = false) => {
     deactivateGlobalChat();
     if (preserveDraft) {
@@ -137,14 +144,14 @@ export function useProjectChatNavigation({
     ...args: Parameters<DraftConversationNavigation["sendFromComposer"]>
   ): ReturnType<DraftConversationNavigation["sendFromComposer"]> => {
     const generation = globalChatGenerationRef.current;
-    const acceptance = await draftConversation.sendFromComposer(...args);
+    const acceptance = await sendFromComposer(...args);
     if (acceptance && globalChatActive
       && generation === globalChatGenerationRef.current) {
       setGlobalChatActive(false);
       setView("workspace");
     }
     return acceptance;
-  }, [draftConversation, globalChatActive, setView]);
+  }, [globalChatActive, sendFromComposer, setView]);
 
   const openGlobalChat = useCallback((): void => {
     globalChatGenerationRef.current += 1;
@@ -157,17 +164,17 @@ export function useProjectChatNavigation({
       requestScratch(false);
       return;
     }
-    if (resumeSearchDraftRef.current || readPersistedDraftConversation()?.resumeAfterSearch) draftConversation.start(targetProject.id, true, true);
-    else draftConversation.start(targetProject.id, true);
+    if (resumeSearchDraftRef.current || readPersistedDraftConversation()?.resumeAfterSearch) startDraft(targetProject.id, true, true);
+    else startDraft(targetProject.id, true);
     resumeSearchDraftRef.current = false;
     setGlobalChatActive(true);
     focusNewChatComposer();
   }, [
     conversationSelectionGenerationRef,
-    draftConversation,
     project,
     projects,
     requestScratch,
+    startDraft,
     setSidebarOpen,
     setView,
     clearSplitPanes,
@@ -176,8 +183,8 @@ export function useProjectChatNavigation({
   const selectGlobalChatProject = useCallback((nextProject: Project | null): void => {
     if (!nextProject) { requestScratch(true); return; }
     globalChatGenerationRef.current += 1;
-    draftConversation.changeProject(nextProject.id);
-  }, [draftConversation, requestScratch]);
+    changeDraftProject(nextProject.id);
+  }, [changeDraftProject, requestScratch]);
 
   const importProject = useCallback(async (input?: ProjectImportInput) => {
     if (busyAction) {
@@ -186,14 +193,14 @@ export function useProjectChatNavigation({
     }
     deactivateGlobalChat();
     try {
-      if (!await draftConversation.importProject(input)) return;
+      if (!await importDraftProject(input)) return;
       setView("workspace");
       setSidebarOpen(false);
     } catch (error) { if (input) throw error; /* Native callers receive the existing error toast. */ }
   }, [
     busyAction,
     deactivateGlobalChat,
-    draftConversation,
+    importDraftProject,
     setSidebarOpen,
     setView,
   ]);

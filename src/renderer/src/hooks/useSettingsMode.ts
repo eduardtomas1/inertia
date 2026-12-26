@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { AppView } from "../appView";
-import type { SettingsTarget } from "../lib/settingsTarget";
+import type { SettingsProfilePanel, SettingsSection, SettingsTarget } from "../lib/settingsTarget";
 import { modalIsOpen } from "../utils/modalIsOpen";
 
 const ESCAPE_OWNERS = 'select:open, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .xterm';
@@ -15,11 +15,15 @@ export interface SettingsRoute {
 
 const SETTINGS_INDEX: SettingsRoute = { target: null, returnsToIndex: false };
 
-interface SettingsMode {
+export interface SettingsMode {
   settingsRoute: SettingsRoute;
   openSettings: (target?: SettingsTarget | null) => void;
   closeSettings: () => void;
   toggleSettings: () => void;
+  openProviderSetup: () => void;
+  openBackendSetup: (profileId: string, profilePanel?: SettingsProfilePanel) => void;
+  openProjectSettings: (projectId: string) => void;
+  openSettingsSection: (section: SettingsSection) => void;
 }
 
 function focusAfterSettings(opener: HTMLElement | null, view: AppView): void {
@@ -112,6 +116,24 @@ export function useSettingsMode({
     else openSettings();
   }, [closeSettings, openSettings]);
 
+  const openProviderSetup = useCallback(() => {
+    openSettings({ section: "agents" });
+  }, [openSettings]);
+  const openBackendSetup = useCallback((profileId: string, profilePanel?: SettingsProfilePanel) => {
+    openSettings({
+      section: "agents",
+      anchor: "model-backends",
+      profileId,
+      ...(profilePanel ? { profilePanel } : {}),
+    });
+  }, [openSettings]);
+  const openProjectSettings = useCallback((projectId: string) => {
+    openSettings({ section: "projects", projectId });
+  }, [openSettings]);
+  const openSettingsSection = useCallback((section: SettingsSection) => {
+    openSettings({ section });
+  }, [openSettings]);
+
   const returnsToIndex = settingsRoute.target !== null && settingsRoute.returnsToIndex;
   useEffect(() => {
     if (view !== "settings") return;
@@ -132,5 +154,9 @@ export function useSettingsMode({
     openSettings,
     closeSettings,
     toggleSettings,
+    openProviderSetup,
+    openBackendSetup,
+    openProjectSettings,
+    openSettingsSection,
   };
 }

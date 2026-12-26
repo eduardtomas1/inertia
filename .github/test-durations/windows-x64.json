@@ -656,7 +656,6 @@
     "tests/renderer/open-agents-in-settings.dom.test.tsx": 188,
     "tests/renderer/open-in-editor.dom.test.tsx": 432,
     "tests/renderer/orchestration-ui-fixes.dom.test.tsx": 1002,
-    "tests/renderer/palette-current-project.test.ts": 3,
     "tests/renderer/palette-match.test.ts": 13,
     "tests/renderer/palette-workspace-commands.test.ts": 18,
     "tests/renderer/panel-close-shortcut.dom.test.tsx": 36,

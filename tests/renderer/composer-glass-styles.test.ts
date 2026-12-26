@@ -197,7 +197,7 @@ describe("composer control chips", () => {
     for (const group of [".composer-shell .composer-options", ".composer-shell .composer-setting-family", ".composer-shell .composer-checkout-context"]) {
       expect(declarationsFor(surfaceRules, group).get("gap"), group).toBe("var(--composer-chip-gap)");
     }
-    for (const group of [".composer-shell .composer-toolbar", ".composer-shell .composer-context-rail", ".composer-shell .composer-primary-rail"]) {
+    for (const group of [".composer-shell .composer-toolbar", ".composer-shell .composer-context-rail", ".composer-shell .composer-primary-rail", ".composer-shell .composer-tools-rail"]) {
       expect(declarationsFor(footerRules, group).get("gap"), group).toBe("var(--composer-chip-gap)");
     }
     expect(declarationsFor(surfaceRules, `.composer-shell .composer-chip[data-attention="true"]`).get("color"))
@@ -328,6 +328,15 @@ describe("composer control chips", () => {
       declarations.has("clip-path") && selectors.some((selector) => selector.includes('[data-compact~="model-icon"]')))!;
     expect([labels.declarations.get("position"), labels.declarations.get("width"), labels.declarations.get("clip-path")])
       .toEqual(["absolute", "1px", "inset(50%)"]);
+  });
+
+  it("right-aligns the open tools with the overflow button when they need a second row", () => {
+    const rows = ".composer-shell .composer-toolbar[data-rows]:not([data-measuring])";
+    const grid = declarationsFor(footerRules, rows);
+    expect([grid.get("display"), grid.get("grid-template-columns")]).toEqual(["grid", "auto minmax(0, 1fr)"]);
+    const second = declarationsFor(footerRules, `${rows} > .composer-tools-rail`);
+    expect([second.get("grid-column"), second.get("justify-self")]).toEqual(["1 / -1", "end"]);
+    expect(declarationsFor(footerRules, `${rows} > .composer-primary-rail`).get("margin-left")).toBe("0");
   });
 
   it("draws the usage chip as a 14px ring beside its figure", () => {

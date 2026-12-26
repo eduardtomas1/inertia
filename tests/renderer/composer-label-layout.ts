@@ -5,7 +5,8 @@ import type { ComposerLabelStep } from "../../src/renderer/src/components/compos
 
 export const SIMULATED_FOOTER_WIDTH = 540;
 export const SIMULATED_TOOLS_WIDTH = 60;
-export const SIMULATED_LABEL_WIDTHS: Readonly<Record<Exclude<ComposerLabelStep, "rows">, number>> = {
+export const SIMULATED_TOGGLE_WIDTH = 30;
+export const SIMULATED_LABEL_WIDTHS: Readonly<Record<ComposerLabelStep, number>> = {
   mode: 40,
   access: 70,
   effort: 60,
@@ -20,11 +21,10 @@ function rect(right: number): DOMRect {
 
 function footerWidth(toolbar: HTMLElement): number {
   const steps = (toolbar.dataset.compact ?? "").split(" ").filter(Boolean) as ComposerLabelStep[];
-  if (steps.includes("rows")) return 0;
-  const tools = toolbar.querySelector(".composer-more-tools:not([hidden])") ? SIMULATED_TOOLS_WIDTH : 0;
+  const open = toolbar.querySelector(".composer-more-tools:not([hidden])") ? SIMULATED_TOOLS_WIDTH : 0;
   return steps.reduce(
-    (width, step) => width - (step === "rows" ? 0 : SIMULATED_LABEL_WIDTHS[step]),
-    SIMULATED_FOOTER_WIDTH + tools,
+    (width, step) => width - SIMULATED_LABEL_WIDTHS[step],
+    SIMULATED_FOOTER_WIDTH + (toolbar.dataset.rows === undefined ? open : -SIMULATED_TOGGLE_WIDTH),
   );
 }
 
@@ -56,7 +56,7 @@ export function simulateComposerLayout(initialWidth: number): SimulatedComposerL
   vi.stubGlobal("ResizeObserver", SimulatedResizeObserver);
   const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     if (this.classList.contains("composer-toolbar")) return rect(available);
-    const toolbar = this.classList.contains("composer-primary-rail") ? this.closest<HTMLElement>(".composer-toolbar") : null;
+    const toolbar = this.matches(".composer-primary-rail, .composer-tools-rail") ? this.closest<HTMLElement>(".composer-toolbar") : null;
     return rect(toolbar ? footerWidth(toolbar) : 0);
   });
   return {

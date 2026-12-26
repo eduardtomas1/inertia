@@ -116,7 +116,7 @@ describe("composer layout", () => {
     const checkout = within(footer).getByRole("group", { name: "Chat checkout context" });
     expect(checkout).toHaveAttribute("data-checkout-context", "branch");
     expect(options.contains(checkout)).toBe(false);
-    expect([...footer.children].map((child) => child.className)).toEqual(["composer-context-rail", "composer-primary-rail"]);
+    expect([...footer.children].map((child) => child.className)).toEqual(["composer-context-rail", "composer-primary-rail", "composer-tools-rail"]);
     expect(checkout.parentElement).toBe(footer.firstElementChild);
     expect(footer.closest(".composer-entry")).toBeNull();
     expect([...options.children].filter((child) => child.matches('[role="group"]')).map((group) => group.getAttribute("aria-label")))
@@ -242,7 +242,7 @@ describe("composer layout", () => {
       expect(chip.querySelector(".composer-setting-chevron"), chip.getAttribute("aria-label")!).toBeNull();
       expect(chip, chip.getAttribute("aria-label")!).toHaveAttribute("aria-haspopup");
     }
-    expect(footer.querySelectorAll(":scope > *")).toHaveLength(2);
+    expect([...footer.children].map((child) => child.className)).toEqual(["composer-context-rail", "composer-primary-rail", "composer-tools-rail"]);
   });
 
   it("keeps the footer at full strength while a turn runs and draws it inside the box with tokens only", () => {
@@ -314,7 +314,7 @@ describe("composer layout", () => {
     layout = simulateComposerLayout(1_000);
     renderWithBranch("label-order");
     await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
-    expect(COMPOSER_LABEL_STEPS).toEqual(["mode", "access", "effort", "model", "branch", "model-icon", "rows"]);
+    expect(COMPOSER_LABEL_STEPS).toEqual(["mode", "access", "effort", "model", "branch", "model-icon"]);
     expect(compactSteps()).toEqual([]);
     const footer = screen.getByRole("group", { name: "Composer controls" });
     const controls = (): Element[] => within(footer).getAllByRole("button");
@@ -332,7 +332,7 @@ describe("composer layout", () => {
     const narrowing: Array<[number, string[]]> = [[width, []]];
     COMPOSER_LABEL_STEPS.forEach((step, index) => {
       narrowing.push([width - 1, COMPOSER_LABEL_STEPS.slice(0, index + 1)]);
-      if (step !== "rows") width -= SIMULATED_LABEL_WIDTHS[step];
+      width -= SIMULATED_LABEL_WIDTHS[step];
     });
     for (const [available, expected] of [...narrowing, ...narrowing.toReversed()]) {
       layout.setAvailableWidth(available);
@@ -360,10 +360,44 @@ describe("composer layout", () => {
     expect(compactSteps()).toEqual(["mode", "access"]);
     expect(within(footer).getAllByRole("button")).toEqual(expect.arrayContaining(before));
     expect(before.at(-1)).toBe(screen.getByRole("button", { name: "More tools" }));
-    expect(footer.querySelector(".composer-primary-rail")!.lastElementChild).toBe(before.at(-1));
+    expect(footer.lastElementChild!.lastElementChild).toBe(before.at(-1));
+    expect(footer).not.toHaveAttribute("data-rows");
 
     fireEvent.click(screen.getByRole("button", { name: "More tools" }));
     expect(compactSteps()).toEqual([]);
+  });
+
+  it("moves the open tools and the overflow button to a second row together, only when icons cannot share one", async () => {
+    const icons = SIMULATED_FOOTER_WIDTH - Object.values(SIMULATED_LABEL_WIDTHS).reduce((sum, label) => sum + label, 0);
+    layout = simulateComposerLayout(icons + SIMULATED_TOOLS_WIDTH);
+    render(
+      <CheckoutBranchControlProvider value={checkoutModel("main")}>
+        <Composer {...composerProps(settingsConversation("tools-row"), { providers: [settingsProvider] })} />
+      </CheckoutBranchControlProvider>,
+    );
+    await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
+    const footer = screen.getByRole("group", { name: "Composer controls" });
+    fireEvent.click(screen.getByRole("button", { name: "More tools" }));
+    expect(compactSteps()).toEqual([...COMPOSER_LABEL_STEPS]);
+    expect(footer).not.toHaveAttribute("data-rows");
+
+    layout.setAvailableWidth(icons + SIMULATED_TOOLS_WIDTH - 1);
+    expect(footer).toHaveAttribute("data-rows");
+    expect(compactSteps().length).toBeLessThan(COMPOSER_LABEL_STEPS.length);
+    const second = footer.lastElementChild!;
+    expect(within(second as HTMLElement).getByRole("group", { name: "Add context" })).toBeInTheDocument();
+    expect(second.lastElementChild).toBe(screen.getByRole("button", { name: "More tools" }));
+    expect(within(footer).getAllByRole("button").filter((control) => !second.contains(control)).map((control) => control.getAttribute("aria-label"))).toEqual([
+      "Branch main",
+      expect.stringMatching(/^Choose work mode/u),
+      expect.stringMatching(/^Choose model/u),
+      expect.stringMatching(/^Choose reasoning level/u),
+      expect.stringMatching(/^Choose response speed/u),
+      expect.stringMatching(/^Choose project access/u),
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "More tools" }));
+    expect(footer).not.toHaveAttribute("data-rows");
   });
 
   it("names a control in its tooltip only while its label is hidden", async () => {

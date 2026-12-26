@@ -50,14 +50,25 @@
   min-height: var(--composer-footer-height);
 }
 
-.composer-shell .composer-primary-rail > .composer-tools-toggle {
+.composer-shell .composer-tools-rail {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--composer-chip-gap);
+}
+
+.composer-shell .composer-tools-toggle {
   min-width: var(--composer-footer-height);
   margin-right: -2px;
 }
 
 .composer-shell .composer-toolbar,
-.composer-shell .composer-toolbar :is(.composer-context-rail, .composer-primary-rail, .composer-options, .model-chooser-anchor, .composer-chip > :is(span, code), .selected-model-chip-label) {
+.composer-shell .composer-toolbar :is(.composer-context-rail, .composer-primary-rail, .composer-tools-rail, .composer-options, .model-chooser-anchor, .composer-chip > :is(span, code), .selected-model-chip-label) {
   transition-property: none;
+}
+
+.composer-shell .composer-toolbar[data-compact~="model-icon"] {
+  --composer-chip-gap: 2px;
 }
 
 .composer-shell .composer-toolbar[data-measuring] > * {
@@ -102,16 +113,30 @@
   clip-path: inset(50%);
 }
 
-.composer-shell .composer-toolbar[data-compact~="rows"]:not([data-measuring]) {
+.composer-shell .composer-toolbar[data-rows]:not([data-measuring]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.composer-shell .composer-toolbar[data-rows]:not([data-measuring]) > .composer-tools-rail {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.composer-shell .composer-toolbar[data-rows]:not([data-measuring]) > .composer-primary-rail {
+  margin-left: 0;
+}
+
+.composer-shell .composer-toolbar[data-rows][data-compact~="model-icon"]:not([data-measuring]) > .composer-primary-rail {
   flex-wrap: wrap;
 }
 
-.composer-shell .composer-toolbar[data-compact~="rows"]:not([data-measuring]) :is(.composer-context-rail, .composer-primary-rail, .composer-options, .composer-more-tools:not([hidden]), .composer-tools) {
+.composer-shell .composer-toolbar[data-rows][data-compact~="model-icon"]:not([data-measuring]) .composer-options {
   display: contents;
 }
 
-.composer-shell .composer-toolbar[data-compact~="rows"]:not([data-measuring]) .composer-tools-toggle {
-  margin-left: auto;
+.composer-shell .composer-toolbar[data-rows][data-measuring] > .composer-tools-rail {
+  position: absolute;
 }
 
 @media (forced-colors: active) {

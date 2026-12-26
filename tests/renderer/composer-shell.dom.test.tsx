@@ -171,16 +171,17 @@ describe("composer shell", () => {
     const usage = screen.getByRole("group", { name: "Usage" });
     expect(usage.parentElement).toHaveClass("composer-primary-rail");
     expect(getComputedStyle(usage.parentElement!).justifyContent).toBe("flex-end");
-    expect(usage.nextElementSibling).toHaveClass("composer-more-tools");
-    expect(usage.parentElement?.lastElementChild).toBe(screen.getByRole("button", { name: "More tools" }));
+    expect(usage.parentElement?.lastElementChild).toBe(usage);
+    const tools = usage.parentElement!.nextElementSibling!;
+    expect(tools.firstElementChild).toHaveClass("composer-more-tools");
+    expect(tools.lastElementChild).toBe(screen.getByRole("button", { name: "More tools" }));
     view.unmount();
 
     render(<Composer {...composerProps(conversation("ring-without-tools"), { promptPresetsEnabled: false, promptStashEnabled: false })} />);
     expect(screen.queryByRole("button", { name: "More tools" })).toBeNull();
-    const tray = screen.getByRole("group", { name: "Usage" }).nextElementSibling;
-    expect(tray).toHaveClass("composer-more-tools");
-    expect(tray).not.toBeVisible();
-    expect(tray?.nextElementSibling ?? null).toBeNull();
+    const rail = screen.getByRole("group", { name: "Usage" }).parentElement!;
+    expect(rail.lastElementChild).toBe(screen.getByRole("group", { name: "Usage" }));
+    expect(rail.nextElementSibling).toBeNull();
     style.remove();
   });
 

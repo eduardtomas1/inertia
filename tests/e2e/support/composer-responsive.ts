@@ -479,7 +479,7 @@ export async function expectEveryComposerControl(dock: Locator): Promise<void> {
   await expect(footer.getByRole("button", { name: "More tools", exact: true })).toBeVisible();
   const row = await inspectComposerFooter(dock);
   expect(row.steps).toEqual(COMPOSER_LABEL_STEPS.slice(0, row.steps.length));
-  expect(row, `footer with ${row.steps.join(", ") || "every label"}`).toMatchObject({ outside: [], overlapping: [], wrapped: [] });
+  expect(row, `footer with ${row.steps.join(", ") || "every label"}`).toMatchObject({ outside: [], overlapping: [], wrapped: [], lowerRowIsTools: true });
 }
 
 interface ComposerFooterRow {
@@ -489,6 +489,7 @@ interface ComposerFooterRow {
   outside: string[];
   overlapping: string[];
   wrapped: string[];
+  lowerRowIsTools: boolean;
 }
 
 async function inspectComposerFooter(dock: Locator): Promise<ComposerFooterRow> {
@@ -500,9 +501,16 @@ async function inspectComposerFooter(dock: Locator): Promise<ComposerFooterRow> 
     const controls = [...footer.querySelectorAll<HTMLElement>("button")]
       .filter((node) => shown(node) && !node.closest(".composer-popover, .usage-popover, [role='menu'], [role='dialog']"));
     const boxes = controls.map((control) => ({ name: describe(control), box: control.getBoundingClientRect() }));
+    const rows = new Set(boxes.map(({ box }) => Math.round((box.top + box.bottom) / 2)));
+    const lowest = Math.max(...rows);
+    const inTools = (control: HTMLElement): boolean => control.closest(".composer-tools-rail") !== null;
     return {
       steps: (footer.dataset.compact ?? "").split(" ").filter(Boolean),
-      rows: new Set(boxes.map(({ box }) => Math.round((box.top + box.bottom) / 2))).size,
+      rows: rows.size,
+      lowerRowIsTools: rows.size === 1 || controls.every((control, index) => {
+        const { box } = boxes[index]!;
+        return inTools(control) === (Math.round((box.top + box.bottom) / 2) === lowest);
+      }),
       labels: [...footer.querySelectorAll<HTMLElement>(".composer-setting-value, .selected-model-chip-label")]
         .filter((label) => shown(label) && label.getBoundingClientRect().width > 1)
         .map((label) => label.textContent ?? ""),
@@ -559,7 +567,7 @@ async function inspectComposerAnatomy(dock: Locator): Promise<{
     const attach = entry.querySelector<HTMLElement>(".composer-attach-actions .icon-button")!;
     const send = entry.querySelector<HTMLButtonElement>(".composer-input-actions .send-button")!;
     const textarea = entry.querySelector<HTMLTextAreaElement>("textarea")!;
-    const tools = rail.querySelector<HTMLElement>(".composer-tools-toggle")!;
+    const tools = toolbar.querySelector<HTMLElement>(".composer-tools-rail > .composer-tools-toggle")!;
     const surface = element.querySelector(":scope > .composer-surface")!.getBoundingClientRect();
     const textStart = textarea.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(textarea).paddingLeft);
     const branch = toolbar.querySelector<HTMLElement>(".composer-branch-control button")!;
@@ -582,10 +590,10 @@ async function inspectComposerAnatomy(dock: Locator): Promise<{
       footerHeight: toolbar.getBoundingClientRect().height,
       footer: [...toolbar.children].filter(shown).map((child) => child.matches(".composer-context-rail")
         ? "context"
-        : child.matches(".composer-primary-rail") ? "controls" : child.className),
+        : child.matches(".composer-primary-rail") ? "controls" : child === tools.parentElement ? "tools" : child.className),
       controls: [...rail.children].filter(shown).map((child) => child.matches(".composer-options")
         ? "options"
-        : child.matches(".composer-actions") ? "usage" : child === tools ? "overflow" : child.className),
+        : child.matches(".composer-actions") ? "usage" : child.className),
       overflowSize: Math.round(tools.getBoundingClientRect().width),
       footerCentersAligned: aligned([...toolbar.querySelectorAll<HTMLElement>("button")].filter(shown)),
       attachSize: attach.offsetWidth,
@@ -644,8 +652,8 @@ export async function expectRestingComposerAnatomy(dock: Locator, branch: string
     entryPadding: "8px 14px",
     entryCentersAligned: true,
     footerHeight: 35,
-    footer: ["context", "controls"],
-    controls: ["options", "usage", "overflow"],
+    footer: ["context", "controls", "tools"],
+    controls: ["options", "usage"],
     overflowSize: 26,
     footerCentersAligned: true,
     attachSize: 28,

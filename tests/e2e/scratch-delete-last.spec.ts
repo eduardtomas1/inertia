@@ -28,12 +28,14 @@ test("deleting the only chat without a project returns to a real project and kee
     await expect(page.getByRole("heading", { name: "Only scratch chat", level: 1 })).toBeVisible();
     let message = "";
     page.once("dialog", (dialog) => { message = dialog.message(); void dialog.accept(); });
-    const row = page.locator("[data-work-section='no-project'] .activity-thread-select").first();
+    const chatFolderRows = page.locator(".sidebar .activity-thread").filter({ hasText: "Chat folder" });
+    await expect(chatFolderRows).toHaveCount(1);
+    const row = chatFolderRows.locator(".activity-thread-select");
     await row.click({ button: "right" });
     await page.getByRole("menu", { name: "Thread actions for Only scratch chat" }).getByRole("menuitem", { name: "Delete" }).click();
     await expect.poll(() => message).toBe(`Delete “Only scratch chat”? This cannot be undone. Its chat folder is kept at ${folder}.`);
     await expect(page.getByRole("heading", { name: "Only scratch chat", level: 1 })).toHaveCount(0);
-    await expect(page.locator("[data-work-section='no-project']")).toHaveCount(0);
+    await expect(chatFolderRows).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Open No project in Folder" })).toHaveCount(0);
     await expect(page.locator(".project-welcome")).toHaveCount(0);
     await expect(page.locator(".project-path-display", { hasText: scratchRoot })).toHaveCount(0);

@@ -4,11 +4,12 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type RefObject,
 } from "react";
 import type { Conversation } from "@shared/contracts";
 
-import { registerChatListDropZone } from "../utils/chatDrag";
+import { cancelChatDrag, currentChatDrag, registerChatListDropZone, subscribeChatDrag } from "../utils/chatDrag";
 import {
   autoscrollSpeed,
   groupDropPreview,
@@ -55,6 +56,7 @@ interface DragGeometry {
 
 interface SidebarGroupDragOptions {
   enabled: boolean;
+  canStart?: () => boolean;
   motionEnabled: boolean;
   sidebarRef: RefObject<HTMLElement | null>;
   navigationRef: RefObject<HTMLElement | null>;
@@ -63,11 +65,17 @@ interface SidebarGroupDragOptions {
 }
 
 export interface SidebarGroupDrag {
+  active: boolean;
   preview: SidebarGroupPreview | null;
   liftedConversationId: string | null;
   liftMember: boolean;
   liftRef: (node: HTMLDivElement | null) => void;
   layoutRef: RefObject<SidebarGroupDragLayout | null>;
+  cancel: () => void;
+}
+
+function chatDragging(): boolean {
+  return currentChatDrag() !== null;
 }
 
 function nextMemberId(items: readonly WorkIndexItem[], conversationId: string): string | null {
@@ -94,6 +102,7 @@ export function writeLanded(pending: PendingWrite, conversation: Conversation | 
 
 export function useSidebarGroupDrag({
   enabled,
+  canStart,
   motionEnabled,
   sidebarRef,
   navigationRef,
@@ -102,6 +111,7 @@ export function useSidebarGroupDrag({
 }: SidebarGroupDragOptions): SidebarGroupDrag {
   const [drag, setDrag] = useState<DragState | null>(null);
   const [pending, setPending] = useState<PendingWrite | null>(null);
+  const dragging = useSyncExternalStore(subscribeChatDrag, chatDragging);
   const layoutRef = useRef<SidebarGroupDragLayout | null>(null);
   const liftNodeRef = useRef<HTMLDivElement | null>(null);
   const geometryRef = useRef<DragGeometry | null>(null);
@@ -109,8 +119,8 @@ export function useSidebarGroupDrag({
   const pendingRef = useRef<PendingWrite | null>(null);
   const rowsRef = useRef<{ items: readonly WorkIndexItem[]; rows: GroupDropRow[] } | null>(null);
   const scrollFrameRef = useRef<number | null>(null);
-  const live = useRef({ enabled, conversation, commit });
-  live.current = { enabled, conversation, commit };
+  const live = useRef({ enabled, canStart, conversation, commit });
+  live.current = { enabled, canStart, conversation, commit };
   dragRef.current = drag;
   pendingRef.current = pending;
 
@@ -205,6 +215,7 @@ export function useSidebarGroupDrag({
     accepts: (conversationId) => {
       const items = layoutRef.current?.items;
       if (!live.current.enabled || !items || dragRef.current || pendingRef.current) return false;
+      if (live.current.canStart?.() === false) return false;
       const item = items.find((candidate) => candidate.kind === "thread" && candidate.conversation.id === conversationId);
       if (item?.kind !== "thread" || !isOpenWorkSection(item.sectionId)) return false;
       return Boolean(item.member)
@@ -301,14 +312,23 @@ export function useSidebarGroupDrag({
 
   useEffect(() => stopAutoscroll, [stopAutoscroll]);
 
+  const cancel = useCallback((): void => {
+    cancelChatDrag();
+    stopAutoscroll();
+    geometryRef.current = null;
+    update(null);
+  }, [stopAutoscroll, update]);
+
   const shown = drag && (drag.inList || drag.settling) ? drag : null;
   const preview = shown ? shown.preview : drag ? null : pending?.preview ?? null;
   const lifted = shown ? conversation(shown.conversationId) : undefined;
   return {
+    active: dragging || drag !== null,
     preview,
     liftedConversationId: shown?.conversationId ?? null,
     liftMember: shown ? (shown.preview ? shown.preview.group !== null : Boolean(lifted?.group)) : false,
     liftRef,
     layoutRef,
+    cancel,
   };
 }

@@ -21,10 +21,13 @@ export const STRUCTURE_TITLES = {
   child: "Sort the integration tests by runtime",
   stopped: "Backfill the invoice currency codes",
   settled: "Retire the legacy sitemap",
+  snoozed: "Review the CDN cache rules",
   secondRunning: "Draft the v2 changelog",
 } as const;
 
 export type StructureChat = keyof typeof STRUCTURE_TITLES;
+
+const SNOOZED_UNTIL = "2031-01-01T09:00:00.000Z";
 
 export interface StructureHistory {
   conversations: Partial<Record<StructureChat, string>>;
@@ -136,6 +139,16 @@ export function seedStructureHistory(input: StructureSeedInput): StructureHistor
     settleTurn(store, settled, settledTurn, "The legacy sitemap is gone and `/sitemap-old.xml` now redirects to `/sitemap.xml`.", 40 * SECOND);
     store.settleConversation(settled, true);
 
+    const snoozed = create("snoozed", "docs");
+    const snoozedTurn = beginTurn(store, {
+      id: "structure-snoozed",
+      conversationId: snoozed,
+      prompt: "Check which cache rules still apply once the docs move to the new host.",
+      requestedAt: 7 * HOUR,
+    });
+    settleTurn(store, snoozed, snoozedTurn, "Three of the five rules still apply. The two for `/legacy/*` can go once the redirects ship.", 35 * SECOND);
+    store.updateConversation(snoozed, { snoozedUntil: SNOOZED_UNTIL });
+
     if (savedMessageId) {
       store.library.saveAnswer({
         conversationId: input.conversations.finished,
@@ -153,6 +166,7 @@ export function seedStructureHistory(input: StructureSeedInput): StructureHistor
     [conversations.parent!, 15 * MINUTE - 72 * SECOND],
     [conversations.stopped!, 18 * MINUTE - 66 * SECOND],
     [conversations.settled!, 5 * HOUR - 42 * SECOND],
+    [conversations.snoozed!, 7 * HOUR - 37 * SECOND],
   ]);
   return { conversations, projects };
 }

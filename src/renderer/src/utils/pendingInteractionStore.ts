@@ -10,34 +10,52 @@ export interface PendingInteractionSource {
 export class PendingInteractionStore implements PendingInteractionSource {
   private readonly pendingApprovals = new Map<string, AgentApprovalRequest>();
   private readonly pendingInputs = new Map<string, AgentInputRequest>();
+  private readonly listeners = new Set<() => void>();
   private unconfirmed: Set<string> | null = null;
 
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
   apply(event: ServerEvent): void {
+    const pending = this.pendingApprovals.size + this.pendingInputs.size;
+    const replaced = this.record(event);
+    if (replaced || pending !== this.pendingApprovals.size + this.pendingInputs.size) {
+      for (const listener of this.listeners) listener();
+    }
+  }
+
+  private record(event: ServerEvent): boolean {
     switch (event.type) {
       case "server.welcome":
         this.unconfirmed = new Set([
           ...[...this.pendingApprovals.keys()].map((key) => `approval:${key}`),
           ...[...this.pendingInputs.keys()].map((key) => `input:${key}`),
         ]);
-        return;
+        return false;
       case "agent.approval.requested": {
         const key = interactionKey(event.request);
+        const replaced = this.pendingApprovals.has(key);
         this.pendingApprovals.set(key, event.request);
         this.unconfirmed?.delete(`approval:${key}`);
-        return;
+        return replaced;
       }
       case "agent.input.requested": {
         const key = interactionKey(event.request);
+        const replaced = this.pendingInputs.has(key);
         this.pendingInputs.set(key, event.request);
         this.unconfirmed?.delete(`input:${key}`);
-        return;
+        return replaced;
       }
       case "agent.approval.resolved":
         this.pendingApprovals.delete(interactionKey({ conversationId: event.conversationId, id: event.requestId }));
-        return;
+        return false;
       case "agent.input.resolved":
         this.pendingInputs.delete(interactionKey({ conversationId: event.conversationId, id: event.requestId }));
-        return;
+        return false;
       case "runtime.sync.completed":
         for (const entry of this.unconfirmed ?? []) {
           const [kind, ...rest] = entry.split(":");
@@ -46,8 +64,9 @@ export class PendingInteractionStore implements PendingInteractionSource {
           else this.pendingInputs.delete(key);
         }
         this.unconfirmed = null;
-        return;
+        return false;
       default:
+        return false;
     }
   }
 

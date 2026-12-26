@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  groupExpanded,
-  toggledGroupKeys,
-} from "../../src/renderer/src/components/sidebar/sidebarGroupToggles";
+import { toggledGroupKeys } from "../../src/renderer/src/components/sidebar/sidebarGroupToggles";
 import { writeLanded } from "../../src/renderer/src/hooks/useSidebarGroupDrag";
 import {
   autoscrollSpeed,
@@ -15,23 +12,28 @@ import {
 } from "../../src/renderer/src/utils/sidebarGroupDrop";
 import {
   applyGroupPreview,
-  gatherGroupedThreads,
   groupBlockKey,
+  groupExpanded,
   groupStartsCollapsed,
-  groupUrgentStatus,
   listedGroups,
-  sectionEntries,
+  lookalikeDifferences,
   type SidebarGroupBlock,
+  type SidebarGroupPreview,
   type SidebarSectionEntry,
 } from "../../src/renderer/src/utils/sidebarGroups";
 import {
-  belongsInWorkingShelf,
-  groupWorkThreads,
+  mostUrgentSignal,
   sidebarThreadView,
   sortSidebarThreadViews,
   type SidebarThreadView,
-  type SidebarWorkSection,
+  type SidebarWorkSectionId,
 } from "../../src/renderer/src/utils/sidebarModel";
+import {
+  groupWorkThreads,
+  listWork,
+  seatWork,
+  type SidebarWorkSection,
+} from "../../src/renderer/src/utils/sidebarSections";
 import type { Conversation } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 
@@ -86,6 +88,22 @@ function outline(entries: readonly SidebarSectionEntry[]): string[] {
   ));
 }
 
+function entriesOf(sections: readonly SidebarWorkSection[], sectionId: SidebarWorkSectionId): SidebarSectionEntry[] {
+  return sections.find(({ id }) => id === sectionId)!.entries;
+}
+
+function listed(threads: readonly SidebarThreadView[], sectionId: SidebarWorkSectionId = "idle"): SidebarSectionEntry[] {
+  return entriesOf(groupWorkThreads(threads, NOW), sectionId);
+}
+
+function outlines(sections: readonly SidebarWorkSection[]): Record<string, string[]> {
+  return Object.fromEntries(sections.filter(({ entries }) => entries.length > 0).map(({ id, entries }) => [id, outline(entries)]));
+}
+
+function previewed(threads: readonly SidebarThreadView[], preview: SidebarGroupPreview | null): SidebarWorkSection[] {
+  return listWork(seatWork(threads, NOW), applyGroupPreview(threads, preview), NOW);
+}
+
 function sectionIds(sections: readonly SidebarWorkSection[]): Record<string, string[]> {
   return Object.fromEntries(sections.map(({ id, threads }) => [id, threads.map(({ conversation }) => conversation.id)]));
 }
@@ -93,7 +111,7 @@ function sectionIds(sections: readonly SidebarWorkSection[]): Record<string, str
 describe("sidebar group placement", () => {
   it("leaves a section without groups in its ordinary order", () => {
     const threads = views([chat("a"), chat("b", { updatedAt: YESTERDAY })]);
-    expect(outline(sectionEntries("recent", threads))).toEqual(["a", "b"]);
+    expect(outline(listed(threads))).toEqual(["a", "b"]);
   });
 
   it("lists groups before ungrouped chats and orders members by their stored order", () => {
@@ -104,7 +122,7 @@ describe("sidebar group placement", () => {
       member("web-a", WEB, 1, { updatedAt: new Date(2026, 6, 22, 10, 30).toISOString() }),
       chat("single-old", { updatedAt: new Date(2026, 6, 22, 7).toISOString() }),
     ]);
-    expect(outline(sectionEntries("recent", threads))).toEqual([
+    expect(outline(listed(threads))).toEqual([
       "Web[web-a]",
       "iOS release[ios-a,ios-b]",
       "single-new",
@@ -118,10 +136,10 @@ describe("sidebar group placement", () => {
       member("b", IOS, 1),
       member("a", IOS, 1),
     ]);
-    expect(outline(sectionEntries("recent", threads))).toEqual(["iOS release[a,b,later]"]);
+    expect(outline(listed(threads))).toEqual(["iOS release[a,b,later]"]);
   });
 
-  it("keeps Inertia's needs-you and pinned tiers, with groups first inside each tier", () => {
+  it("keeps pinned chats first, with groups first inside each tier", () => {
     const threads = views([
       chat("needs-approval", { status: "needs-input", attentionKind: "approval" }),
       chat("pinned-single", { pinnedAt: TODAY }),
@@ -130,39 +148,37 @@ describe("sidebar group placement", () => {
       member("web-b", WEB, 2),
       chat("ordinary"),
     ]);
-    expect(outline(sectionEntries("recent", threads))).toEqual([
-      "needs-approval",
-      "Web[web-a,web-b]",
-      "pinned-single",
-      "iOS release[ios-a]",
-      "ordinary",
-    ]);
+    expect(outlines(groupWorkThreads(threads, NOW))).toEqual({
+      "needs-you": ["needs-approval"],
+      idle: ["Web[web-a,web-b]", "pinned-single", "iOS release[ios-a]", "ordinary"],
+    });
   });
 
-  it("raises a group whose member needs the user above pinned chats", () => {
+  it("lists a group whose member needs the user under Needs you with every member", () => {
     const threads = views([
       chat("pinned-single", { pinnedAt: TODAY }),
       member("ios-a", IOS, 1),
       member("ios-b", IOS, 2, { status: "failed" }),
     ]);
-    expect(outline(sectionEntries("recent", threads))).toEqual(["iOS release[ios-a,ios-b]", "pinned-single"]);
+    expect(outlines(groupWorkThreads(threads, NOW))).toEqual({
+      "needs-you": ["iOS release[ios-a,ios-b]"],
+      idle: ["pinned-single"],
+    });
   });
 
-  it("counts only listed members and marks a group whose members continue past the page", () => {
+  it("keys a settled group apart from its open block and keeps every member", () => {
     const settled = views(["s1", "s2", "s3"].map((id, index) => member(id, IOS, index + 1, {
       settledAt: TODAY,
       updatedAt: new Date(2026, 6, 22, 11 - index).toISOString(),
     })));
-    const [entry] = sectionEntries("done", settled.slice(0, 2), settled);
-    expect(entry).toMatchObject({ kind: "group", block: { key: "done:ios", more: true } });
-    expect((entry as { block: SidebarGroupBlock }).block.members).toHaveLength(2);
-    const [whole] = sectionEntries("done", settled, settled);
-    expect(whole).toMatchObject({ block: { more: false } });
+    const [entry] = listed(settled, "done");
+    expect(entry).toMatchObject({ kind: "group", block: { key: "done:ios" } });
+    expect((entry as { block: SidebarGroupBlock }).block.members).toHaveLength(3);
   });
 
   it("reports only what differs between the listed members", () => {
     const block = (conversations: Conversation[]): SidebarGroupBlock["differs"] => (
-      (sectionEntries("recent", views(conversations))[0] as { block: SidebarGroupBlock }).block.differs
+      (listed(views(conversations))[0] as { block: SidebarGroupBlock }).block.differs
     );
     expect(block([member("a", IOS, 1), member("b", IOS, 2)])).toEqual({ project: false, branch: false, provider: false });
     expect(block([member("a", IOS, 1, { branch: "main" }), member("b", IOS, 2, { branch: "fix" })]))
@@ -174,16 +190,16 @@ describe("sidebar group placement", () => {
     expect(block([member("solo", IOS, 1, { branch: "main" })])).toEqual({ project: false, branch: false, provider: false });
   });
 
-  it("keys a heading by area so its collapse state survives a move between time sections", () => {
-    expect(groupBlockKey("recent", "ios")).toBe("ios");
-    expect(groupBlockKey("earlier", "ios")).toBe("ios");
-    expect(groupBlockKey("no-project", "ios")).toBe("no-project:ios");
+  it("keys a heading by area so its collapse state survives a move between status sections", () => {
+    expect(groupBlockKey("needs-you", "ios")).toBe("ios");
+    expect(groupBlockKey("idle", "ios")).toBe("ios");
+    expect(groupBlockKey("working", "ios")).toBe("ios");
     expect(groupBlockKey("done", "ios")).toBe("done:ios");
     expect(groupBlockKey("snoozed", "ios")).toBe("snoozed:ios");
-    expect(groupStartsCollapsed("recent")).toBe(false);
-    expect(groupStartsCollapsed("no-project")).toBe(false);
+    expect(groupStartsCollapsed("needs-you")).toBe(false);
+    expect(groupStartsCollapsed("idle")).toBe(false);
     expect(groupStartsCollapsed("done")).toBe(true);
-    expect(groupStartsCollapsed("no-project-snoozed")).toBe(true);
+    expect(groupStartsCollapsed("snoozed")).toBe(true);
   });
 });
 
@@ -198,51 +214,37 @@ describe("sidebar group sections", () => {
     chat("plain-old", { updatedAt: LAST_WEEK }),
   ];
 
-  it("gathers a group's open members in the section of its highest member", () => {
-    const sections = gatherGroupedThreads(groupWorkThreads(views(conversations), NOW));
+  it("lists a group's open members together under Idle whatever their age", () => {
+    const sections = groupWorkThreads(views(conversations), NOW);
     expect(sectionIds(sections)).toEqual({
-      recent: ["today", "yesterday", "old"],
-      yesterday: [],
-      earlier: ["old-web", "plain-old"],
-      done: ["settled"],
+      "needs-you": [],
+      idle: ["yesterday", "today", "old", "old-web", "plain-old"],
+      working: [],
       snoozed: ["snoozed"],
+      done: ["settled"],
     });
-    const recent = sections.find(({ id }) => id === "recent")!;
-    expect(outline(sectionEntries("recent", recent.threads))).toEqual(["iOS release[yesterday,today,old]"]);
+    expect(outline(entriesOf(sections, "idle"))).toEqual([
+      "iOS release[yesterday,today,old]",
+      "Web[old-web]",
+      "plain-old",
+    ]);
   });
 
-  it("returns the same sections when no member has to move", () => {
-    const sections = groupWorkThreads(views([member("a", IOS, 1), member("b", IOS, 2), chat("c", { updatedAt: LAST_WEEK })]), NOW);
-    expect(gatherGroupedThreads(sections)).toBe(sections);
-  });
-
-  it("keeps chats without a project in their own area", () => {
-    const sections = gatherGroupedThreads(groupWorkThreads(
-      views([member("in-project", IOS, 1, { updatedAt: LAST_WEEK }), member("scratch", IOS, 2, { projectId: "scratch" })]),
-      NOW,
-      new Set(["scratch"]),
-    ));
-    expect(sectionIds(sections)).toMatchObject({ earlier: ["in-project"], "no-project": ["scratch"] });
-  });
-
-  it("keeps a working member of a group in the list instead of the Working shelf", () => {
+  it("keeps a working member of a group in its group instead of the Working section", () => {
     const working = sidebarThreadView(member("busy", IOS, 1, { status: "running" }), null);
     const loose = sidebarThreadView(chat("loose", { status: "running" }), null);
-    expect(belongsInWorkingShelf(working)).toBe(false);
-    expect(belongsInWorkingShelf(loose)).toBe(true);
-    const sections = groupWorkThreads([working, loose], NOW, new Set(), { workingShelf: true });
-    expect(sectionIds(sections)).toMatchObject({ recent: ["busy"], working: ["loose"] });
+    expect(sectionIds(groupWorkThreads([working, loose], NOW))).toMatchObject({ idle: ["busy"], working: ["loose"] });
   });
 
   it("names the most urgent state of a group's members", () => {
-    const status = (conversations: Conversation[]) => groupUrgentStatus(views(conversations));
+    const status = (conversations: Conversation[]) => mostUrgentSignal(views(conversations));
     expect(status([member("a", IOS, 1)])).toBeNull();
     expect(status([member("a", IOS, 1, { status: "running" }), member("b", IOS, 2, { status: "failed" })])).toBe("failed");
     expect(status([
       member("a", IOS, 1, { status: "failed" }),
       member("b", IOS, 2, { status: "needs-input", attentionKind: "approval" }),
     ])).toBe("approval");
-    expect(status([member("a", IOS, 1, { completedAt: TODAY, lastViewedAt: YESTERDAY })])).toBe("completed");
+    expect(status([member("a", IOS, 1, { completedAt: TODAY, lastViewedAt: YESTERDAY })])).toBe("unread");
   });
 
   it("lists each group once with its member count and whether any member is open", () => {
@@ -259,9 +261,31 @@ describe("sidebar group sections", () => {
   });
 });
 
+describe("lookalike chats", () => {
+  it("names what tells apart loose chats that share a project and a title", () => {
+    const differences = lookalikeDifferences(views([
+      chat("codex", { title: "Fix login" }),
+      chat("claude", { title: "Fix login", providerId: "claude" }),
+      chat("main", { title: "Tidy docs", branch: "main" }),
+      chat("fix", { title: "Tidy docs", branch: "fix" }),
+      chat("same-a", { title: "Same" }),
+      chat("same-b", { title: "Same" }),
+      chat("elsewhere", { title: "Fix login", projectId: "other", providerId: "claude" }),
+      member("grouped", IOS, 1, { title: "Fix login", providerId: "claude" }),
+      chat("alone", { title: "Alone" }),
+    ]));
+    expect(Object.fromEntries(differences)).toEqual({
+      codex: { branch: false, provider: true },
+      claude: { branch: false, provider: true },
+      main: { branch: true, provider: false },
+      fix: { branch: true, provider: false },
+    });
+  });
+});
+
 describe("sidebar group preview", () => {
   const threads = views([member("a", IOS, 1), member("b", IOS, 2), member("c", IOS, 3), chat("loose")]);
-  const order = (preview: Parameters<typeof applyGroupPreview>[1]) => outline(sectionEntries("recent", applyGroupPreview(threads, preview)));
+  const order = (preview: SidebarGroupPreview) => outline(entriesOf(previewed(threads, preview), "idle"));
 
   it("places a joining chat before the named member or at the end", () => {
     expect(order({ conversationId: "loose", group: IOS, beforeConversationId: "b" })).toEqual(["iOS release[a,loose,b,c]"]);
@@ -274,21 +298,170 @@ describe("sidebar group preview", () => {
     expect(order({ conversationId: "a", group: IOS, beforeConversationId: null })).toEqual(["iOS release[b,c,a]", "loose"]);
   });
 
-  it("takes a member out, and ends the group when its last member leaves", () => {
+  it("takes a member out to its own place among the loose chats", () => {
     expect(order({ conversationId: "b", group: null, beforeConversationId: null })).toEqual(["iOS release[a,c]", "b", "loose"]);
-    const solo = views([member("only", WEB, 1), chat("loose")]);
-    expect(outline(sectionEntries("recent", applyGroupPreview(solo, { conversationId: "only", group: null, beforeConversationId: null }))))
-      .toEqual(["loose", "only"]);
   });
 
-  it("starts a group for a chat that joins an id no chat carries yet", () => {
-    expect(order({ conversationId: "loose", group: WEB, beforeConversationId: null })).toEqual(["iOS release[a,b,c]", "Web[loose]"]);
+  it("keeps the heading of a group whose only member is dragged out, so the chat can go back in", () => {
+    const solo = views([member("only", WEB, 1), chat("loose")]);
+    expect(outline(entriesOf(previewed(solo, { conversationId: "only", group: null, beforeConversationId: null }), "idle")))
+      .toEqual(["Web[]", "loose", "only"]);
+    expect(outline(entriesOf(previewed(solo, { conversationId: "only", group: WEB, beforeConversationId: null }), "idle")))
+      .toEqual(["Web[only]", "loose"]);
+  });
+
+  it("leaves a chat loose when the previewed group has no place in the list", () => {
+    expect(order({ conversationId: "loose", group: WEB, beforeConversationId: null })).toEqual(["iOS release[a,b,c]", "loose"]);
   });
 
   it("returns the same threads without a preview or for an unknown chat", () => {
     expect(applyGroupPreview(threads, null)).toBe(threads);
     expect(applyGroupPreview(threads, { conversationId: "missing", group: IOS, beforeConversationId: null })).toBe(threads);
     expect(applyGroupPreview(threads, { conversationId: "loose", group: null, beforeConversationId: null })).toBe(threads);
+  });
+});
+
+describe("group placement during a drag", () => {
+  const at = (hour: number, minute = 0): string => new Date(2026, 6, 22, hour, minute).toISOString();
+  const headings = (sections: readonly SidebarWorkSection[]): string[] => sections.flatMap(({ id, entries }) => entries
+    .filter((entry) => entry.kind === "group")
+    .map((entry) => `${id}:${(entry as { block: SidebarGroupBlock }).block.group.name}`));
+  const out = (conversationId: string): SidebarGroupPreview => ({ conversationId, group: null, beforeConversationId: null });
+  const into = (conversationId: string, group: { id: string; name: string }, beforeConversationId: string | null = null): SidebarGroupPreview => (
+    { conversationId, group, beforeConversationId }
+  );
+
+  it("keeps two groups in their resting order whichever group a chat is dragged over", () => {
+    const threads = views([
+      chat("newest", { updatedAt: at(11, 30) }),
+      member("ios-new", IOS, 1, { updatedAt: at(11) }),
+      member("ios-old", IOS, 2, { updatedAt: at(8) }),
+      member("web-new", WEB, 1, { updatedAt: at(10) }),
+      member("web-old", WEB, 2, { updatedAt: at(7) }),
+    ]);
+    const resting = headings(previewed(threads, null));
+    expect(resting).toEqual(["idle:iOS release", "idle:Web"]);
+    for (const preview of [
+      into("newest", WEB),
+      into("newest", WEB, "web-new"),
+      into("newest", IOS, "ios-old"),
+      into("web-new", IOS),
+      into("ios-new", WEB, "web-old"),
+      out("ios-new"),
+      out("web-new"),
+    ]) expect(headings(previewed(threads, preview))).toEqual(resting);
+    expect(outlines(previewed(threads, into("newest", WEB, "web-old")))).toEqual({
+      idle: ["iOS release[ios-new,ios-old]", "Web[web-new,newest,web-old]"],
+    });
+  });
+
+  it("keeps a group in place when the member that ranks it is taken out", () => {
+    const threads = views([
+      member("ios-new", IOS, 1, { updatedAt: at(11) }),
+      member("web", WEB, 1, { updatedAt: at(10) }),
+      member("ios-old", IOS, 2, { updatedAt: at(7) }),
+      chat("loose", { updatedAt: at(9) }),
+    ]);
+    expect(outlines(previewed(threads, out("ios-new")))).toEqual({
+      idle: ["iOS release[ios-old]", "Web[web]", "ios-new", "loose"],
+    });
+    expect(outlines(previewed(threads, into("ios-new", WEB)))).toEqual({
+      idle: ["iOS release[ios-old]", "Web[web,ios-new]", "loose"],
+    });
+  });
+
+  it("keeps each group in its section while chats cross between sections", () => {
+    const threads = views([
+      member("ios-failed", IOS, 1, { status: "failed" }),
+      member("ios-quiet", IOS, 2),
+      member("web", WEB, 1),
+      chat("failed", { status: "failed" }),
+      chat("busy", { status: "running" }),
+      chat("quiet"),
+    ]);
+    const resting = previewed(threads, null);
+    expect(outlines(resting)).toEqual({
+      "needs-you": ["iOS release[ios-failed,ios-quiet]", "failed"],
+      idle: ["Web[web]", "quiet"],
+      working: ["busy"],
+    });
+    expect(outlines(previewed(threads, into("quiet", IOS)))).toEqual({
+      "needs-you": ["iOS release[ios-failed,ios-quiet,quiet]", "failed"],
+      idle: ["Web[web]"],
+      working: ["busy"],
+    });
+    expect(outlines(previewed(threads, into("failed", WEB, "web")))).toEqual({
+      "needs-you": ["iOS release[ios-failed,ios-quiet]"],
+      idle: ["Web[failed,web]", "quiet"],
+      working: ["busy"],
+    });
+    expect(outlines(previewed(threads, into("busy", WEB)))).toEqual({
+      "needs-you": ["iOS release[ios-failed,ios-quiet]", "failed"],
+      idle: ["Web[web,busy]", "quiet"],
+    });
+    expect(outlines(previewed(threads, out("ios-failed")))).toEqual({
+      "needs-you": ["iOS release[ios-quiet]", "failed", "ios-failed"],
+      idle: ["Web[web]", "quiet"],
+      working: ["busy"],
+    });
+    for (const preview of [into("quiet", IOS), into("failed", WEB), into("busy", WEB), out("ios-failed"), out("ios-quiet")]) {
+      expect(headings(previewed(threads, preview))).toEqual(headings(resting));
+    }
+  });
+
+  it("keeps pinned and unpinned tiers as they rest while a pinned chat moves", () => {
+    const threads = views([
+      chat("pinned", { pinnedAt: TODAY, updatedAt: at(8) }),
+      member("web-pinned", WEB, 1, { pinnedAt: TODAY, updatedAt: at(7) }),
+      member("web-plain", WEB, 2, { updatedAt: at(6) }),
+      member("ios", IOS, 1, { updatedAt: at(11) }),
+      chat("plain", { updatedAt: at(10) }),
+    ]);
+    expect(outlines(previewed(threads, null))).toEqual({
+      idle: ["Web[web-pinned,web-plain]", "pinned", "iOS release[ios]", "plain"],
+    });
+    expect(outlines(previewed(threads, into("pinned", IOS)))).toEqual({
+      idle: ["Web[web-pinned,web-plain]", "iOS release[ios,pinned]", "plain"],
+    });
+    expect(outlines(previewed(threads, out("web-pinned")))).toEqual({
+      idle: ["Web[web-plain]", "pinned", "web-pinned", "iOS release[ios]", "plain"],
+    });
+    expect(outlines(previewed(threads, into("web-pinned", IOS, "ios")))).toEqual({
+      idle: ["Web[web-plain]", "pinned", "iOS release[web-pinned,ios]", "plain"],
+    });
+  });
+
+  it("lists one group once when its chats come from the chat folder and from projects", () => {
+    const threads = views([
+      member("scratch", IOS, 1, { projectId: "chat-folder" }),
+      member("project", IOS, 2),
+      chat("loose-scratch", { projectId: "chat-folder" }),
+    ]);
+    expect(outlines(previewed(threads, null))).toEqual({ idle: ["iOS release[scratch,project]", "loose-scratch"] });
+    expect(outlines(previewed(threads, into("loose-scratch", IOS, "project")))).toEqual({
+      idle: ["iOS release[scratch,loose-scratch,project]"],
+    });
+    expect(outlines(previewed(threads, out("scratch")))).toEqual({
+      idle: ["iOS release[project]", "loose-scratch", "scratch"],
+    });
+  });
+
+  it("re-ranks groups from the stored list once the write lands", () => {
+    const before = views([
+      member("ios", IOS, 1, { updatedAt: at(11) }),
+      member("web", WEB, 1, { updatedAt: at(9) }),
+      chat("failed", { status: "failed", updatedAt: at(8) }),
+    ]);
+    const preview = into("failed", WEB);
+    expect(headings(previewed(before, preview))).toEqual(["idle:iOS release", "idle:Web"]);
+    const after = views([
+      member("ios", IOS, 1, { updatedAt: at(11) }),
+      member("web", WEB, 1, { updatedAt: at(9) }),
+      member("failed", WEB, 2, { status: "failed", updatedAt: at(8) }),
+    ]);
+    expect(headings(listWork(seatWork(before, NOW), applyGroupPreview(after, preview), NOW)))
+      .toEqual(["idle:iOS release", "idle:Web"]);
+    expect(headings(previewed(after, null))).toEqual(["needs-you:Web", "idle:iOS release"]);
   });
 });
 
@@ -354,10 +527,9 @@ describe("sidebar group drop planning", () => {
       group,
       sectionId,
       members: [],
-      more: false,
       differs: { project: false, branch: false, provider: false },
     });
-    const open = block("recent", IOS);
+    const open = block("idle", IOS);
     const parked = block("done", WEB);
     const items = [
       { kind: "group", block: open, expanded: true },

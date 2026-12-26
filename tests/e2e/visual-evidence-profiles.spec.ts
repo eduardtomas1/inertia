@@ -2,6 +2,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import {
+  arrangeSidebar,
   capture,
   captureSurfaces,
   launchVisualEvidence,
@@ -35,6 +36,7 @@ let page!: Page;
 async function showAllProjects(): Promise<void> {
   await showProfile(ALL_PROJECTS);
   await openChat("finished");
+  await arrangeSidebar();
 }
 
 const profileSurfaces: Array<Omit<Surface, "since">> = [

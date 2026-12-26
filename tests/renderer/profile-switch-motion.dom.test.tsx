@@ -25,12 +25,10 @@ function Harness({ scopeKey, swipeEnabled = true, motionEnabled = true, directio
   const sidebarRef = useRef<HTMLElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const streamRef = useRef<HTMLDivElement>(null);
-  const shelfRef = useRef<HTMLElement>(null);
   useProfileSwitchMotion({
     sidebarRef,
     scrollerRef,
     streamRef,
-    shelfRef,
     swipeEnabled,
     motionEnabled,
     scopeKey,
@@ -42,7 +40,6 @@ function Harness({ scopeKey, swipeEnabled = true, motionEnabled = true, directio
       <div ref={scrollerRef} data-testid="scroller">
         <div ref={streamRef} data-testid="stream">rows</div>
       </div>
-      <section ref={shelfRef} data-testid="shelf">working</section>
       <div data-testid="chips" data-profile-swipe-exempt="">chips</div>
     </aside>
   );
@@ -88,7 +85,7 @@ afterEach(() => {
 });
 
 describe("profile swipe on the sidebar", () => {
-  it("moves, shrinks and fades the list with the fingers and dims the working shelf", async () => {
+  it("moves, shrinks and fades the list with the fingers", async () => {
     installAnimate();
     const view = await mount();
     view.wheel(30);
@@ -96,8 +93,6 @@ describe("profile swipe on the sidebar", () => {
     expect(stream.style.transform).toBe("translate3d(-9px, 0, 0) scale(0.9925)");
     expect(stream.style.opacity).toBe("0.9");
     expect(stream.style.willChange).toBe("transform, opacity");
-    expect(view.element("shelf").style.opacity).toBe("0.9");
-    expect(view.element("shelf").style.transform).toBe("");
     expect(view.element("sidebar")).toHaveAttribute("data-profile-swiping");
     view.wheel(-45);
     expect(stream.style.transform).toBe("translate3d(4.5px, 0, 0) scale(0.99625)");
@@ -133,7 +128,7 @@ describe("profile swipe on the sidebar", () => {
     expect(stream.style.opacity).toBe("");
     expect(stream.style.willChange).toBe("");
     expect(view.element("sidebar")).not.toHaveAttribute("data-profile-swiping");
-    expect(animate.mock.contexts).toEqual([stream, view.element("shelf")]);
+    expect(animate.mock.contexts).toEqual([stream]);
     expect(animate.mock.calls[0]).toEqual([
       [{ opacity: "0.9", transform: "translate3d(-9px, 0, 0) scale(0.9925)" }, { opacity: 1, transform: "none" }],
       { duration: PROFILE_SWIPE_RELEASE_MS, easing: SIDEBAR_INDEX_EASING },
@@ -205,13 +200,9 @@ describe("profile deal-in", () => {
     scroller.scrollTop = 480;
     view.show("profile:work");
     expect(scroller.scrollTop).toBe(0);
-    expect(animate.mock.contexts).toEqual([view.element("stream"), view.element("shelf")]);
+    expect(animate.mock.contexts).toEqual([view.element("stream")]);
     expect(animate.mock.calls[0]).toEqual([
       [{ opacity: 0.35, transform: "translate3d(28px, 0, 0) scale(0.96)" }, { opacity: 1, transform: "none" }],
-      { duration: PROFILE_DEAL_IN_MS, easing: SIDEBAR_INDEX_EASING },
-    ]);
-    expect(animate.mock.calls[1]).toEqual([
-      [{ opacity: 0.35 }, { opacity: 1 }],
       { duration: PROFILE_DEAL_IN_MS, easing: SIDEBAR_INDEX_EASING },
     ]);
     animate.mockClear();
@@ -231,7 +222,6 @@ describe("profile deal-in", () => {
     view.show("profile:personal");
     expect(view.element("stream").style.transform).toBe("");
     expect(view.element("stream").style.opacity).toBe("");
-    expect(view.element("shelf").style.opacity).toBe("");
     expect(animate.mock.calls[0]![0]).toEqual([
       { opacity: 0.35, transform: "translate3d(-28px, 0, 0) scale(0.96)" },
       { opacity: 1, transform: "none" },

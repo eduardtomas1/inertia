@@ -8,7 +8,8 @@ import type { WorkGroupMember, WorkIndexItem } from "../../hooks/useSidebarWorkI
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
 import { conversationGroupMembers, conversationGroupPlan } from "../../utils/conversationGroupChanges";
-import { groupUrgentStatus, isOpenWorkSection, type SidebarGroupBlock } from "../../utils/sidebarGroups";
+import { isOpenWorkSection, type SidebarGroupBlock } from "../../utils/sidebarGroups";
+import { mostUrgentSignal } from "../../utils/sidebarModel";
 import { useWhatsNewAction } from "../../utils/whatsNew";
 import type { SidebarGroupActions } from "./SidebarGroupActions";
 import { toggleSidebarGroup } from "./sidebarGroupToggles";
@@ -216,7 +217,7 @@ export function useWorkGroupHeadings({
           expanded={expanded}
           active={holdsActive(block)}
           dropTarget={!expanded && drag.liftedConversationId !== null && drag.preview?.group?.id === block.group.id}
-          urgentStatus={groupUrgentStatus(block.members)}
+          urgentStatus={mostUrgentSignal(block.members)}
           menuOpen={openKey === block.key}
           menu={openKey === block.key ? actionsMenu(block) : null}
           rename={renaming === block.key ? renameForm(block) : null}
@@ -236,9 +237,6 @@ export function useWorkGroupHeadings({
           member.last && "is-last",
           tail && "is-tail",
           holdsActive(member.block) && "is-active-group",
-          !member.block.differs.project && "hides-project",
-          !member.block.differs.branch && "hides-branch",
-          !member.block.differs.provider && "hides-provider",
         )}
         role="presentation"
         onKeyDown={(event) => moveMember(event, member.block)}

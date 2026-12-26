@@ -68,7 +68,12 @@
 .work-group-cue[data-status="input"] { color: var(--status-input); }
 .work-group-cue[data-status="failed"] { color: var(--status-failed); }
 .work-group-cue[data-status="limited"] { color: var(--warning); }
-.work-group-cue[data-status="completed"] { color: var(--status-completed); }
+.work-group-cue[data-status="unread"] { color: var(--text); }
+
+.work-group-cue[data-status="waiting"] > .work-status-dot {
+  border: 1.5px solid currentcolor;
+  background: transparent;
+}
 
 .work-group-count {
   flex: 0 0 auto;
@@ -115,7 +120,7 @@
 
 .work-group-member {
   --work-group-rail: 16px;
-  --work-group-elbow: 18px;
+  --work-group-elbow: 14px;
   --work-group-rail-color: var(--line-strong);
   position: relative;
   min-width: 0;
@@ -126,8 +131,16 @@
   --work-group-rail-color: color-mix(in srgb, var(--text) 30%, transparent);
 }
 
+.work-group-member:has(> .is-single-line) {
+  --work-group-elbow: 22px;
+}
+
 .sidebar.is-compact .work-group-member {
-  --work-group-elbow: 15px;
+  --work-group-elbow: 12px;
+}
+
+.sidebar.is-compact .work-group-member:has(> .is-single-line) {
+  --work-group-elbow: 19px;
 }
 
 .work-group-member::before,
@@ -156,12 +169,6 @@
 
 .work-group-member.is-last::before,
 .work-group-member.is-tail::after {
-  display: none;
-}
-
-.work-group-member.hides-project .activity-thread-projectline > :not(.activity-thread-trailing, .activity-thread-branch-meta, .activity-thread-provider),
-.work-group-member.hides-branch .activity-thread-branch-meta,
-.work-group-member.hides-provider .activity-thread-provider {
   display: none;
 }
 
@@ -195,10 +202,6 @@
 
 .work-drag-lift .thread-inline-actions {
   display: none;
-}
-
-.work-drag-lift .activity-thread-trailing {
-  opacity: 1;
 }
 
 @media (hover: none) {

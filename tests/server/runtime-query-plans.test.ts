@@ -60,6 +60,7 @@ function seed(store: RuntimeStore, workspace: string): { busyConversationId: str
   const at = (index: number) => new Date(Date.UTC(2030, 0, 1, 0, 0, 0, 0) + index * 61_000).toISOString();
   let clock = 0;
   const projects = [0, 1, 2].map((index) => store.createProject(`Plans ${index}`, workspace));
+  seedProfiles(store, projects.map(({ id }) => id));
   let busyConversationId = "";
   for (let index = 0; index < 36; index += 1) {
     const project = projects[index % projects.length]!;
@@ -94,6 +95,21 @@ function seed(store: RuntimeStore, workspace: string): { busyConversationId: str
   }
   seedDelegations(store);
   return { busyConversationId };
+}
+
+function seedProfiles(store: RuntimeStore, projectIds: readonly string[]): void {
+  const database = (store as unknown as { database: Database.Database }).database;
+  const profile = database.prepare(`INSERT INTO project_profiles (id, name, color, position, created_at, updated_at)
+    VALUES (?, ?, ?, ?, '2030-01-01T00:00:00.000Z', '2030-01-01T00:00:00.000Z')`);
+  const member = database.prepare("INSERT INTO project_profile_projects (profile_id, project_id, position) VALUES (?, ?, ?)");
+  const profiles = [
+    { id: "0f1c2d3e-4a5b-4c6d-8e7f-0123456789ab", name: "Plans", color: "teal", projectIds: projectIds.slice(0, 2) },
+    { id: "1a2b3c4d-5e6f-4a7b-8c9d-ba9876543210", name: "Other plans", color: "violet", projectIds: projectIds.slice(2) },
+  ];
+  profiles.forEach(({ id, name, color, projectIds: members }, position) => {
+    profile.run(id, name, color, position);
+    members.forEach((projectId, order) => member.run(id, projectId, order));
+  });
 }
 
 function seedDelegations(store: RuntimeStore): void {
@@ -215,5 +231,7 @@ describe("hot query plans on a seeded runtime database", () => {
     expect(search).not.toMatch(/\bSCAN (messages|m)$/mu);
     const snapshot = plans(recorded.get("app snapshot")!, "analyzed").join("\n");
     expect(snapshot).toMatch(/SEARCH latest USING COVERING INDEX agent_turns_conversation_requested_idx/u);
+    expect(snapshot).toMatch(/SCAN project_profiles USING INDEX project_profiles_position_idx/u);
+    expect(snapshot).toMatch(/^SCAN project_profile_projects\nUSE TEMP B-TREE FOR LAST 2 TERMS OF ORDER BY$/mu);
   });
 });

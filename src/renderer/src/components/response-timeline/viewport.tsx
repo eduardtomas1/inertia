@@ -7,6 +7,7 @@ import {
 import {
   memo,
   useCallback,
+  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -40,8 +41,8 @@ import {
   type BuildResponseTimelineInput,
   type ResponseTimelineItem,
 } from "../../utils/responseTimeline";
-import { LiveElapsed } from "../LiveElapsed";
-import { ContextCompactionRow, PendingContextCompaction } from "./ContextCompactionRow";
+import { QuestionStatusContext } from "../agent-request/questionStatusRequests";
+import { ContextCompactionRow } from "./ContextCompactionRow";
 import { ProviderHandoffRow } from "./ProviderHandoffRow";
 import { WatcherNoteRow } from "./WatcherNoteRow";
 import { responseTimelineArticleLabel } from "./row-label";
@@ -360,6 +361,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     [],
   );
   const subagentsByTurn = usePublishedTurnSubagents(props.subagents);
+  const questionsInStatus = useContext(QuestionStatusContext);
   const tasksByTurn = useTurnDelegatedTaskMap();
   const subagentFoldKey = useMemo(() => foldableSubagentTurnKey(subagentsByTurn, tasksByTurn), [subagentsByTurn, tasksByTurn]);
   const subagentFoldTurns = useMemo(() => new Set(subagentFoldKey.split("\n")), [subagentFoldKey]);
@@ -369,7 +371,9 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     const subagents = item.kind === "turn" ? subagentsByTurn.get(item.turn.id) : undefined;
     const foldExpanded = item.kind === "turn" && turnFoldOpen(item.turn.id, !props.autoCollapseWorkLog);
     const subagentsFold = item.kind === "turn" && subagentFoldTurns.has(item.turn.id);
+    const questionInStatus = item.kind === "turn" && item.turn.inputRequests.some(({ id }) => questionsInStatus.has(id));
     const itemKey = `${estimateKey}:${foldExpanded ? "fold-open" : "fold-closed"}:${subagentsFold ? "agents-fold" : "agents-apart"}`
+      + `:${questionInStatus ? "question-below" : "question-inline"}`
       + `:${subagents ? subagentEstimateSignature(subagents) : "no-agents"}`
       + `:${delegatedTaskEstimateSignature(item.kind === "turn" ? tasksByTurn.get(item.turn.id) : undefined)}`;
     const cachedByLayout = rowEstimateCache.current.get(item);
@@ -381,6 +385,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
       workDetailsExpanded: !props.autoCollapseWorkLog,
       turnFoldExpanded: foldExpanded,
       settledSubagentsFoldable: subagentsFold,
+      statusQuestionIds: questionsInStatus,
       showThinking: props.showThinking,
       showChangedFiles: props.showChangedFileSummaries
         && artifact !== null
@@ -401,6 +406,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     props.showThinking,
     estimateLayout,
     estimateKey,
+    questionsInStatus,
     subagentsByTurn,
     subagentFoldTurns,
     tasksByTurn,
@@ -1172,7 +1178,6 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
           </div>
         )
         : timeline.map((item) => <div className="response-static-item" key={item.id}>{renderItem(item)}</div>)}
-      {props.compactingSince && <PendingContextCompaction since={props.compactingSince} trigger={props.compactingTrigger ?? "manual"} items={timeline} elapsed={<LiveElapsed startedAt={props.compactingSince} />} />}
     </>
   );
 }

@@ -6,7 +6,7 @@ import { queuedRouteIdentity } from "../../../src/server/persistence/queued-mess
 import type { AgentApprovalRequest } from "../../../src/shared/contracts";
 import { MAX_CHAT_MESSAGE_CHARS } from "../../../src/shared/diff-review";
 import { publishCapturedWebSocketEvent } from "./browser-websocket-fixture";
-import { statusItem, type StatusKind } from "./status-surface";
+import { setMoreDecisionsOpen, statusItem, type StatusKind } from "./status-surface";
 import { buildHas } from "./visual-evidence";
 import {
   activity,
@@ -139,12 +139,12 @@ export function pendingQuestion(page: Page): Locator {
   return page.locator('[data-agent-request-state="question"]');
 }
 
-export function approvalDetails(approval: Locator): Locator {
-  return approval.locator(buildHas(STATUS_SINCE) ? ".status-approval-details" : ".approval-row-details");
-}
-
 export async function setApprovalDetails(approval: Locator, open: boolean): Promise<void> {
-  const details = approvalDetails(approval);
+  if (buildHas(STATUS_SINCE)) {
+    await setMoreDecisionsOpen(approval, open);
+    return;
+  }
+  const details = approval.locator(".approval-row-details");
   if (await details.isVisible() !== open) {
     await approval.getByRole("button", { name: open ? "Show approval details" : "Hide approval details" }).click();
   }

@@ -15,6 +15,7 @@ import {
 } from "../../src/shared/model-routing";
 import { useConversationProjection } from "../../src/renderer/src/hooks/useConversationProjection";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const conversationId = "11111111-1111-4111-8111-111111111111";
 const turnId = "33333333-3333-4333-8333-333333333333";
@@ -131,10 +132,12 @@ function harness(history: AgentActivity[], full: () => string) {
     }
     return { type: "request.ok", requestId: crypto.randomUUID() };
   });
+  const pendingInteractions = new PendingInteractionStore();
   const hook = renderHook(() => useConversationProjection({
     snapshot: snapshot(latestTurn),
     status: "online",
     request,
+    pendingInteractions,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

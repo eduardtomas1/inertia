@@ -7,6 +7,7 @@ const source = readRendererCss(
   "components/composer/ComposerSurface.css",
   "components/composer/ComposerSkillsMenu.css",
   "components/composer/ComposerCommandMenu.css",
+  "components/composer/SendButton.css",
   "components/composer/ComposerSendActions.css",
 );
 const rules = parseCssRules(source);
@@ -32,11 +33,12 @@ describe("composer context rows", () => {
     expect(source).not.toContain(".provider-status");
   });
 
-  it("paints no sweep behind the sending glyph and drops icon tiles", () => {
+  it("keeps the sending glyph still under the turning field and drops icon tiles", () => {
     expect(source).not.toContain("composer-status-dots");
     expect(source).not.toContain("composer-compact-notice");
-    expect(source).not.toContain("send-momentum");
-    expect(source).not.toMatch(/\.send-button[^{}]*::(?:before|after)/u);
+    const sending = ':is(.composer-shell .composer-input-actions, .status-panel-actions) .send-button[data-motion-state="sending"]';
+    expect(declarationsFor(rules, `${sending} .composer-send-motion-icon`).get("animation")).toBe("none");
+    expect(declarationsFor(rules, `${sending}::before`).get("animation")).toBe("send-momentum 1600ms linear infinite");
     expect(source).not.toContain("send-button-loading");
   });
 
@@ -51,9 +53,6 @@ describe("composer context rows", () => {
       .toBe("var(--fill-strong)");
     expect(source).not.toContain(".option-check");
     expect(source).toMatch(/\)\[data-active="true"\]:not\(:disabled, \[aria-disabled="true"\]\) \{\n  background: var\(--fill-strong\);/u);
-    const layer = declarationsFor(rules, ".composer-more-layer");
-    expect(layer.get("bottom")).toBe("calc(100% + var(--popover-offset))");
-    expect(declarationsFor(rules, ".composer-more-drilldown-header").get("border-bottom")).toBe("1px solid var(--line-soft)");
   });
 
   it("opens the slash menu on the popover base: 4px offset and padding, label-free groups", () => {

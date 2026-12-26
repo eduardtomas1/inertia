@@ -173,6 +173,4 @@ export type ComposerMenu =
   | "action"
   | "skills"
   | "presets"
-  | "stash"
-  | "more";
-export type MoreSection = "actions" | "reasoning" | "speed";
+  | "stash";

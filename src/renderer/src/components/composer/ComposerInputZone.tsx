@@ -1,7 +1,7 @@
 import { PASTED_TEXT_ATTACHMENT_BYTES } from "@shared/attachments";
 import { ComposerErrorStatus } from "./ComposerStatusItems";
 import { INTERFACE_LOCALE } from "../../lib/locale";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   ArrowLeftRight,
   Check,
@@ -34,7 +34,6 @@ import {
 } from "../../utils/sidebarModel";
 import { ComposerAttachmentList } from "../ComposerAttachmentList";
 import { TooltipButton } from "../TooltipButton";
-import { LoadingMark } from "../ui";
 import { useWatcherRunLock } from "../watcher/watcherContext";
 import {
   RouteRepairIcon,
@@ -44,18 +43,20 @@ import type { ComposerCommandMenuItem } from "./ComposerCommandMenu";
 import type { ComposerAgentCall } from "./useComposerAgentCall";
 import { useProviderSlashCommands, type ProviderCommandsConversation } from "./useProviderSlashCommands";
 import type { ProviderCommandsLoader } from "../../hooks/useAgentWorkflows";
+import { lazySurface } from "../lazySurface";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 
 type RouteReadiness = ReturnType<typeof composerRouteReadiness>;
 
-const ComposerCommandMenu = lazy(async () => ({
+const ComposerCommandMenu = lazySurface(async () => ({
   default: (await import("./ComposerCommandMenu")).ComposerCommandMenu,
-}));
-const ComposerAgentCallMenu = lazy(async () => ({
+}), failedComposerSurface("The command menu"));
+const ComposerAgentCallMenu = lazySurface(async () => ({
   default: (await import("./ComposerAgentCallMenu")).ComposerAgentCallMenu,
-}));
-const ComposerCalledAgentChip = lazy(async () => ({
+}), failedComposerSurface("The agent list"));
+const ComposerCalledAgentChip = lazySurface(async () => ({
   default: (await import("./ComposerCalledAgentChip")).ComposerCalledAgentChip,
-}));
+}), failedComposerSurface("The called agent"));
 
 interface ComposerSlashCommand extends ComposerCommandMenuItem {
   action?: () => void;
@@ -65,6 +66,7 @@ interface ComposerSlashCommand extends ComposerCommandMenuItem {
 
 interface ComposerInputZoneProps {
   contextCards?: ReactNode;
+  attachAction?: ReactNode;
   routeReadiness: RouteReadiness;
   routeRepairing: boolean;
   disabled: boolean;
@@ -137,6 +139,7 @@ interface ComposerInputZoneProps {
 
 export function ComposerInputZone({
   contextCards,
+  attachAction,
   routeReadiness,
   routeRepairing,
   disabled,
@@ -418,30 +421,22 @@ export function ComposerInputZone({
     </button>
   );
 
+  const focusFromZone = (event: React.MouseEvent<HTMLElement>): void => {
+    if (event.target === event.currentTarget) textareaRef.current?.focus();
+  };
+
   return (
     <>
-      <div className="composer-input-zone" data-composer-zone="input"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) textareaRef.current?.focus();
-        }}>
+      <div className="composer-context-zone" data-composer-zone="context" onClick={focusFromZone}>
         {contextCards}
-        {!routeReadiness.ready && (
+        {!routeReadiness.ready && !routeReadiness.transient && (
           <div
             className="provider-readiness"
             role="status"
             aria-live="polite"
-            data-transient={routeReadiness.transient}
             data-route-repair={routeReadiness.action ?? "none"}
           >
-            <span className={clsx(
-              "route-readiness-badge",
-              routeReadiness.transient ? "is-checking" : "is-attention",
-            )}>
-              {routeReadiness.transient && (
-                <LoadingMark size={14} aria-hidden="true" />
-              )}
-              {routeReadiness.badge}
-            </span>
+            <span className="route-readiness-badge">{routeReadiness.badge}</span>
             <span className="provider-readiness-copy">
               <strong>{routeReadiness.title}</strong>
               <small title={routeReadiness.detail}>{routeReadiness.detail}</small>
@@ -542,6 +537,9 @@ export function ComposerInputZone({
           </div>
         )}
         {citationChips}
+      </div>
+      {attachAction}
+      <div className="composer-input-zone" data-composer-zone="input" onClick={focusFromZone}>
         <textarea
           ref={textareaRef}
           value={message}

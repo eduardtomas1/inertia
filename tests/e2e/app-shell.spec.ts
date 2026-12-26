@@ -297,16 +297,18 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
       return {
         background: style.backgroundColor,
         glyph: style.color,
+        boxShadow: style.boxShadow,
         filter: style.filter,
         opacity: style.opacity,
-        field: getComputedStyle(button, "::before").content,
+        fieldOpacity: getComputedStyle(button, "::before").opacity,
       };
     });
-    expect(disabledStyle.background).toBe("rgba(0, 0, 0, 0)");
-    expect(disabledStyle.glyph).toBe(await crownPaint("--text-muted"));
+    expect(disabledStyle.background).toBe(await crownPaint("--send-empty"));
+    expect(disabledStyle.glyph).toBe(await crownPaint("--send-empty-glyph"));
+    expect(disabledStyle.boxShadow).toContain("inset");
     expect(disabledStyle.filter).toBe("none");
     expect(disabledStyle.opacity).toBe("1");
-    expect(disabledStyle.field).toBe("none");
+    expect(disabledStyle.fieldOpacity).toBe("0");
 
     await textbox.fill("First line");
     await textbox.press("Shift+Enter");
@@ -328,16 +330,16 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
         background: style.backgroundColor,
         glyph: style.color,
         filter: style.filter,
-        field: getComputedStyle(button, "::before").content,
+        field: getComputedStyle(button, "::before").backgroundImage,
       };
     });
-    expect(readyGeometry.width).toBeCloseTo(28, 3);
-    expect(readyGeometry.height).toBeCloseTo(28, 3);
+    expect(readyGeometry.width).toBeCloseTo(32, 3);
+    expect(readyGeometry.height).toBeCloseTo(32, 3);
     expect(readyGeometry.borderRadius).toBe("50%");
     await expect(readySend).not.toHaveAttribute("aria-disabled", "true");
-    expect(readyGeometry.background).toBe(await crownPaint("--ink-fill"));
-    expect(readyGeometry.glyph).toBe(await crownPaint("--ink-fill-text"));
-    expect(readyGeometry.field).toBe("none");
+    expect(readyGeometry.background).toBe(await crownPaint("--send-core"));
+    expect(readyGeometry.glyph).toBe(await crownPaint("--send-glyph"));
+    expect(readyGeometry.field).toContain("conic-gradient");
     expect(readyGeometry.filter).toBe("none");
     await expect(textbox).toBeFocused();
     await capture("composer-send-ready-light-compact-1440x920");
@@ -441,13 +443,14 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
         borderRadius: style.borderRadius,
         color: style.color,
         background: style.backgroundColor,
-        field: getComputedStyle(button, "::before").content,
+        boxShadow: style.boxShadow,
+        field: getComputedStyle(button, "::before").display,
       };
     });
     const stopPaint = await runningComposer.evaluate((element) => {
       const probe = document.createElement("span");
-      probe.style.backgroundColor = "var(--ink-fill)";
-      probe.style.color = "var(--ink-fill-text)";
+      probe.style.backgroundColor = "var(--send-stop)";
+      probe.style.color = "var(--send-stop-glyph)";
       element.append(probe);
       const style = getComputedStyle(probe);
       const paint = { background: style.backgroundColor, color: style.color };
@@ -461,6 +464,7 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
     expect(stopGeometry.width).toBeCloseTo(32, 3);
     expect(stopGeometry.borderRadius).toBe("50%");
     expect([stopGeometry.background, stopGeometry.color]).toEqual([stopPaint.background, stopPaint.color]);
+    expect(stopGeometry.boxShadow).toContain("inset");
     expect(stopGeometry.field).toBe("none");
     await expectNoViewportOverflow();
     await capture("composer-stop-dark-large-split-1180x720");
@@ -634,7 +638,6 @@ test("keeps every ordinary New chat entry point isolated from the viewed chat", 
     .getByRole("button", { name: /^Checkout context differs/u });
   await expect(narrowContextTrigger).toBeVisible();
   await expect(narrowContextTrigger).toHaveAttribute("data-attention", "true");
-  await expect(page.getByRole("button", { name: /^More composer options, /u })).toHaveCount(0);
   await closeWorkspaceTools(page);
   const contextTrigger = page.getByRole("button", { name: /^Checkout context differs/u });
   await expect(contextTrigger).toBeVisible();

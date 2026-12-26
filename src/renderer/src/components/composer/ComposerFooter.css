@@ -1,46 +1,34 @@
-.composer-shell {
-  --composer-footer-gap: 6px;
-}
-
-.composer-shell .composer {
-  --composer-strip-offset: calc(var(--composer-footer-height) + var(--composer-footer-gap));
-}
-
-.composer-shell:has(.composer-toolbar) {
-  padding-bottom: max(6px, calc(var(--composer-bottom-breathing-room) - var(--composer-footer-height) + 6px));
-}
-
 .composer-shell .composer-toolbar {
   --composer-chip-inset: 6px;
   position: relative;
   z-index: 1;
   display: flex;
   min-width: 0;
-  height: var(--composer-footer-height);
   align-items: center;
-  gap: 8px;
-  margin-top: var(--composer-footer-gap);
-  padding: 0 2px;
+  gap: var(--composer-chip-gap);
+  margin: 0 1px 1px;
+  padding: 4px calc(var(--composer-inline-edge) - var(--composer-chip-inset) - 1px) 4px calc(var(--composer-inline-edge) - var(--composer-chip-inset) - 2px);
+  border-top: 1px solid var(--composer-edge);
+  border-radius: 0 0 calc(var(--composer-radius) - 1px) calc(var(--composer-radius) - 1px);
+  background: var(--composer-shelf);
   font-size: var(--text-sm);
-  transition: opacity 200ms var(--ease-fade);
 }
 
-.composer-shell .composer-toolbar[data-running="true"] {
-  opacity: 0.6;
+.composer-shell .composer-context-rail {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--composer-chip-gap);
 }
 
-.composer-shell .composer-toolbar[data-running="true"]:is(:hover, :focus-within),
-.composer-shell .composer-toolbar:has([aria-expanded="true"]) {
-  opacity: 1;
+.composer-shell .composer-context-rail > .composer-setting-family {
+  flex: 0 0 auto;
 }
 
-.composer-shell .composer-toolbar > .composer-checkout-context {
-  flex: 1 1 0;
-  min-width: min(96px, 30%);
-}
-
-.composer-shell .composer-toolbar .composer-checkout-context > *,
-.composer-shell .composer-toolbar .composer-branch-control {
+.composer-shell .composer-context-rail > .composer-checkout-context,
+.composer-shell .composer-checkout-context > *,
+.composer-shell .composer-branch-control {
   min-width: 0;
   flex: 0 1 auto;
 }
@@ -49,42 +37,111 @@
   z-index: 1;
   display: flex;
   min-width: 0;
-  height: 100%;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
+  gap: var(--composer-chip-gap);
   margin-left: auto;
 }
 
-.composer-shell .composer-toolbar :is(.icon-button, .usage-popover-trigger) {
+.composer-shell .composer-toolbar .icon-button {
   width: var(--composer-footer-height);
   height: var(--composer-footer-height);
   min-height: var(--composer-footer-height);
 }
 
-@container (max-width: 560px) {
-  .composer-shell .composer-toolbar {
-    gap: 4px;
-  }
-
-  .composer-shell .composer-toolbar > .composer-checkout-context {
-    min-width: 28px;
-  }
-
-  .composer-shell .composer-toolbar .composer-mode-control .composer-setting-value {
-    display: none;
-  }
+.composer-shell .composer-tools-rail {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--composer-chip-gap);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .composer-shell .composer-toolbar {
-    transition: none;
-  }
+.composer-shell .composer-tools-toggle {
+  min-width: var(--composer-footer-height);
+  margin-right: -2px;
+}
+
+.composer-shell .composer-toolbar,
+.composer-shell .composer-toolbar :is(.composer-context-rail, .composer-primary-rail, .composer-tools-rail, .composer-options, .model-chooser-anchor, .composer-chip > :is(span, code), .selected-model-chip-label) {
+  transition-property: none;
+}
+
+.composer-shell .composer-toolbar[data-compact~="model-icon"] {
+  --composer-chip-gap: 2px;
+}
+
+.composer-shell .composer-toolbar[data-measuring] > * {
+  flex-shrink: 0;
+  margin-left: 0;
+}
+
+.composer-shell .composer-toolbar:is([data-measuring], [data-compact~="model"]) .composer-checkout-context .composer-chip > :is(span, code) {
+  max-width: 4.5em;
+}
+
+.composer-shell .composer-toolbar[data-compact~="model"] > .composer-context-rail {
+  flex-shrink: 0;
+}
+
+.composer-shell .composer-toolbar[data-compact~="model"]:not([data-measuring]) > .composer-primary-rail,
+.composer-shell .composer-toolbar[data-compact~="model"] .composer-options,
+.composer-shell .composer-toolbar[data-compact~="model"] .model-chooser-anchor {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.composer-shell .composer-toolbar[data-measuring][data-compact~="model"] .selected-model-chip-label {
+  max-width: 5em;
+}
+
+.composer-shell .composer-toolbar[data-measuring][data-compact~="branch"] .selected-model-chip-label {
+  max-width: 3em;
+}
+
+.composer-shell .composer-toolbar[data-compact~="mode"] :is(.composer-mode-control .composer-setting-value, .composer-run-lock .composer-setting-value, .composer-action-control .composer-setting-value),
+.composer-shell .composer-toolbar[data-compact~="access"] :is(.composer-access-control, .composer-erp-build-control) .composer-setting-value,
+.composer-shell .composer-toolbar[data-compact~="effort"] :is(.composer-reasoning-control, .composer-speed-control) .composer-setting-value,
+.composer-shell .composer-toolbar[data-compact~="model-icon"] .selected-model-chip-label,
+.composer-shell .composer-toolbar[data-compact~="branch"] .composer-checkout-context .composer-chip > :is(span, code) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.composer-shell .composer-toolbar[data-rows]:not([data-measuring]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.composer-shell .composer-toolbar[data-rows]:not([data-measuring]) > .composer-tools-rail {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.composer-shell .composer-toolbar[data-rows]:not([data-measuring]) > .composer-primary-rail {
+  margin-left: 0;
+}
+
+.composer-shell .composer-toolbar[data-rows][data-compact~="model-icon"]:not([data-measuring]) > .composer-primary-rail {
+  flex-wrap: wrap;
+}
+
+.composer-shell .composer-toolbar[data-rows][data-compact~="model-icon"]:not([data-measuring]) .composer-options {
+  display: contents;
+}
+
+.composer-shell .composer-toolbar[data-rows][data-measuring] > .composer-tools-rail {
+  position: absolute;
 }
 
 @media (forced-colors: active) {
-  .composer-shell .composer-toolbar[data-running="true"] {
-    opacity: 1;
+  .composer-shell .composer-toolbar {
+    border-top-color: CanvasText;
+    background: Canvas;
   }
 }

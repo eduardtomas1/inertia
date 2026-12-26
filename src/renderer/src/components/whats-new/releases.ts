@@ -83,7 +83,7 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
         id: "composer",
         icon: MessageSquareText,
         title: "A calmer composer",
-        body: "The message box sits over a quiet footer with one chip each for branch, model, reasoning, access and mode. One status pill above it shows what the chat is doing and what it needs.",
+        body: "The message box keeps branch, mode, model, reasoning, access and context in one quiet row along its lower edge. A status pill above it shows what the chat does and needs.",
         points: [
           "While an agent works, the pill shows a timer and the send button becomes Stop.",
           "Approvals open in the pill. Their buttons wait a moment before they respond, and focus starts on Decline.",

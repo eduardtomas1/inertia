@@ -1,5 +1,5 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { Composer } from "../../src/renderer/src/components/Composer";
 import {
@@ -67,6 +67,40 @@ function composerFor(current: Conversation, gitStatus: GitStatusSnapshot | null)
 
 beforeAll(async () => {
   await import("../../src/renderer/src/components/CheckoutBranchMenuButton");
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("composer branch menu", () => {
+  it("opens from its trigger, stays inside its own chat and returns focus on Escape", async () => {
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(1_280);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(560);
+    const box = (left: number, top: number, width: number, height: number): DOMRect =>
+      ({ x: left, y: top, left, top, width, height, right: left + width, bottom: top + height, toJSON: () => ({}) });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this.matches(".chat-workspace")) return box(960, 0, 320, 560);
+      if (this.matches(".checkout-branch-button")) return box(980, 480, 26, 26);
+      if (this.matches(".checkout-branch-portal")) {
+        const style = (this as HTMLElement).style;
+        return box(Number.parseFloat(style.translate) || 0, 0, Math.min(360, Number.parseFloat(style.maxWidth) || 360), 180);
+      }
+      return box(0, 0, 0, 0);
+    });
+    render(<main className="chat-workspace">{composerFor(conversation("branch-menu"), knownStatus("main"))}</main>);
+    const trigger = await screen.findByRole("button", { name: "Branch main" });
+    fireEvent.click(trigger);
+    const portal = (await screen.findByRole("menu", { name: "Branches" })).parentElement!;
+    await waitFor(() => expect(portal).toHaveAttribute("data-composer-popover-positioned", "true"));
+    expect(portal.getBoundingClientRect().left).toBe(980);
+    expect(portal.getBoundingClientRect().right).toBeLessThanOrEqual(1_272);
+    expect(portal.dataset.popoverHorizontal).toBe("start");
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu", { name: "Branches" })).toBeNull());
+    expect(trigger).toHaveFocus();
+  });
 });
 
 describe("composer checkout branch while Git status loads", () => {

@@ -8,18 +8,14 @@ import {
   type SetStateAction,
 } from "react";
 
-import {
-  ANTIGRAVITY_EXPLICIT_COMPACTION_UNAVAILABLE_REASON,
-  GROK_EXPLICIT_COMPACTION_UNAVAILABLE_REASON,
-  KIMI_EXPLICIT_COMPACTION_UNAVAILABLE_REASON,
-  type ProviderId,
-} from "../../../../shared/provider";
+import { explicitCompactionUnavailableReason, type ProviderId } from "../../../../shared/provider";
 import type { CompactComposerCommand } from "../../utils/composerCommands";
 import { clearPersistedComposerDraft } from "../../utils/composerDraftPersistence";
 
 export interface ComposerCompactNotice {
   kind: "working" | "success" | "error";
   message: string;
+  since?: string | null;
 }
 
 export function useComposerCompaction(options: {
@@ -68,13 +64,7 @@ export function useComposerCompaction(options: {
   >>({});
   const operationSequence = useRef(0);
   const activeOperations = useRef(new Map<string, number>());
-  const compactUnavailableReason = providerId === "antigravity"
-    ? ANTIGRAVITY_EXPLICIT_COMPACTION_UNAVAILABLE_REASON
-    : providerId === "kimi"
-      ? KIMI_EXPLICIT_COMPACTION_UNAVAILABLE_REASON
-      : providerId === "grok"
-        ? GROK_EXPLICIT_COMPACTION_UNAVAILABLE_REASON
-        : null;
+  const compactUnavailableReason = explicitCompactionUnavailableReason(providerId);
   const compactNotice = compactNotices[conversationId] ?? null;
   const clearCompactNotice = useCallback(() => {
     setCompactNotices((current) => {
@@ -137,6 +127,7 @@ export function useComposerCompaction(options: {
     setCompactNotice(ownerId, {
       kind: "working",
       message: "Compacting context…",
+      since: new Date().toISOString(),
     });
     const consumeCommand = (): boolean => {
       const ownsVisibleComposer = conversationIdRef.current === ownerId;

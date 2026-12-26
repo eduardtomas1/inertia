@@ -15,6 +15,7 @@ import {
 } from "@shared/erp-build-policy";
 import { BACKEND_SETTINGS_PROVIDER_NAMES } from "../../utils/backendSettingsModel";
 import { menuId } from "./config";
+import { TooltipButton } from "../TooltipButton";
 import type { ComposerErpBuildControlProps } from "./erpBuildControlTypes";
 import { ERP_BUILD_CONTROL_FAILED, type ErpBuildControlClient } from "./erpBuildControlClient";
 
@@ -39,6 +40,7 @@ interface ComposerErpBuildMenuProps extends ComposerErpBuildControlProps {
 export function ComposerErpBuildMenu({
   conversation,
   disabled,
+  compact,
   menuController,
   client,
   state,
@@ -105,7 +107,7 @@ export function ComposerErpBuildMenu({
 
   return (
     <div className="popover-anchor composer-setting-control composer-erp-build-control">
-      <button
+      <TooltipButton
         ref={(node) => setMenuTrigger("erp", node)}
         type="button"
         className={clsx("composer-pill composer-setting-trigger composer-chip", open && "is-active")}
@@ -114,13 +116,15 @@ export function ComposerErpBuildMenu({
         aria-controls={menuId("erp")}
         aria-expanded={open}
         disabled={disabled || pending}
+        tooltip={compact ? CHIP_LABELS[state.policy] : ""}
+        describeTooltip={false}
         data-composer-setting="erp-builds"
         onClick={() => toggleMenu("erp")}
         onKeyDown={(event) => handleComposerMenuTriggerKeyDown("erp", event)}
       >
         <Hammer className="composer-setting-icon" size={14} aria-hidden="true" />
         <span className="composer-setting-value">{CHIP_LABELS[state.policy]}</span>
-      </button>
+      </TooltipButton>
       {open && (
         <div
           ref={(node) => setMenuPopover("erp", node)}

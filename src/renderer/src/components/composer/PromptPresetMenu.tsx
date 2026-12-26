@@ -85,7 +85,7 @@ export function PromptPresetMenu({
     setMenuTrigger,
     setMenuPopover,
     handleComposerMenuTriggerKeyDown,
-    handleMoreMenuNavigation,
+    handleNestedMenuNavigation,
   } = menuController;
   const [query, setQuery] = useState("");
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -269,7 +269,7 @@ export function PromptPresetMenu({
               event.target instanceof HTMLInputElement
               || event.target instanceof HTMLTextAreaElement
             ) return;
-            handleMoreMenuNavigation(event);
+            handleNestedMenuNavigation(event);
           }}
         >
           {editor ? (

@@ -1,4 +1,5 @@
 import type { ComposerPrimaryActionState } from "../../utils/composerPrimaryAction";
+import "./SendButton.css";
 
 export function ComposerSendActionsFallback({
   primaryAction,

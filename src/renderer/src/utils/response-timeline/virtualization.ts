@@ -14,7 +14,6 @@ import {
   type TurnExecutionStreamEntry,
 } from "./execution";
 import { SECRET_REQUEST_ROW_HEIGHT } from "./secretRequests";
-import { questionStatusEligible } from "../../components/agent-request/questionStatusRequests";
 import { latestFailureIndex, resolveActivityGroupWindow } from "./activity-summary";
 import {
   isQuietSettledTurn,
@@ -203,6 +202,7 @@ interface TimelineRowEstimateOptions {
   subagents?: readonly SubagentTrace[];
   turnFoldExpanded?: boolean;
   settledSubagentsFoldable?: boolean;
+  statusQuestionIds?: ReadonlySet<string>;
 }
 
 const SUBAGENT_LINE_HEIGHT = 18;
@@ -675,9 +675,8 @@ function estimateTurnRowSize(
   const foldedSubagentsHeight = workExpanded && options.settledSubagentsFoldable === true
     ? SUBAGENT_GROUP_ROW_HEIGHT
     : 0;
-  const statusQuestion = turn.inputRequests.find(questionStatusEligible);
   const exceptionalHeight = turn.approvals.length * REQUEST_POINTER_ROW_HEIGHT
-    + turn.inputRequests.reduce((total, request) => total + (request === statusQuestion
+    + turn.inputRequests.reduce((total, request) => total + (options.statusQuestionIds?.has(request.id)
       ? REQUEST_POINTER_ROW_HEIGHT
       : estimateInputRequestHeight(request, answerColumns)), 0)
     + turn.secretRequests.length * SECRET_REQUEST_ROW_HEIGHT;

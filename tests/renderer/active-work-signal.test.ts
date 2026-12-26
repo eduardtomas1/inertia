@@ -13,6 +13,7 @@ const exactMotionCssSource = readFileSync(
 const supportingMotionCss = [
   "DailyWorkDialog.css",
   "composer/ComposerCommandMenu.css",
+  "composer/SendButton.css",
   "composer/ComposerSendActions.css",
 ].map((fileName) => readFileSync(
   new URL(`../../src/renderer/src/components/${fileName}`, import.meta.url),

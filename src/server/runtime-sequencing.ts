@@ -139,7 +139,8 @@ export function projectRuntimeFrame(
   const interaction = frame.event.type === "agent.input.requested"
     || frame.event.type === "agent.input.resolved"
     || frame.event.type === "agent.approval.requested"
-    || frame.event.type === "agent.approval.resolved";
+    || frame.event.type === "agent.approval.resolved"
+    || (frame.event.type === "conversation.message.persisted" && frame.event.message.secretRequest !== undefined);
   if (
     frame.scope.kind === "conversation-detail"
     && !interaction

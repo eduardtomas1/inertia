@@ -224,7 +224,7 @@ export function ComposerQueuedActions({
   useLayoutEffect(() => {
     const dock = queueHost?.classList.contains("composer-queue-slot") ? queueHost.parentElement : null;
     if (!dock || !queueHost) return;
-    const sync = (): void => { dock.style.marginTop = queueHost.offsetHeight ? `${queueHost.offsetHeight + 4}px` : ""; };
+    const sync = (): void => { dock.style.marginTop = queueHost.offsetHeight ? `${queueHost.offsetHeight + 8}px` : ""; };
     sync();
     const ro = typeof ResizeObserver < "u" ? new ResizeObserver(sync) : null;
     ro?.observe(queueHost);

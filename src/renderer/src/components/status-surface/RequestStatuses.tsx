@@ -1,38 +1,51 @@
 import type { AgentApprovalRequest, AgentInputRequest } from "@shared/contracts";
 import type { SecretRequestCommandRunner, SecretRequestMessage } from "../../utils/response-timeline/secretRequests";
-import { ApprovalStatuses, type RespondToApproval } from "./ApprovalStatus";
+import { ApprovalStatus, type RespondToApproval } from "./ApprovalStatus";
 import { PendingInputStatus } from "./PendingInputStatus";
 import { QuestionStatus } from "./QuestionStatus";
+import { useApprovalEntries } from "./requestSummaries";
 import { SecretStatus } from "./SecretStatus";
 import type { RespondToQuestion } from "./useQuestionStatus";
 
-export function RequestStatuses({
-  approvals,
-  delegatedApprovals,
-  questions,
-  waitingInput,
-  secret,
-  onRespondToApproval,
-  onRespondToInput,
-  onRevealInput,
-  onSecretRequestCommand,
-}: {
+export interface RequestStatusesProps {
+  conversationId: string;
   approvals: readonly AgentApprovalRequest[];
-  delegatedApprovals: readonly AgentApprovalRequest[] | undefined;
   questions: readonly AgentInputRequest[];
-  waitingInput: AgentInputRequest | null;
+  surfaceQuestionIds: ReadonlySet<string>;
   secret: SecretRequestMessage | null;
   onRespondToApproval: RespondToApproval;
   onRespondToInput: RespondToQuestion;
-  onRevealInput: (reveal: () => boolean) => void;
+  onReveal: (reveal: () => boolean) => void;
   onSecretRequestCommand?: SecretRequestCommandRunner;
-}): React.JSX.Element {
+}
+
+export function RequestStatuses({
+  conversationId,
+  approvals,
+  questions,
+  surfaceQuestionIds,
+  secret,
+  onRespondToApproval,
+  onRespondToInput,
+  onReveal,
+  onSecretRequestCommand,
+}: RequestStatusesProps): React.JSX.Element {
   return (
     <>
-      <ApprovalStatuses owned={approvals} all={delegatedApprovals} onRespond={onRespondToApproval} />
-      {questions.map((request) => <QuestionStatus key={request.id} request={request} onRespond={onRespondToInput} />)}
-      {waitingInput && <PendingInputStatus request={waitingInput} onReveal={onRevealInput} />}
-      {secret && <SecretStatus message={secret} onCommand={onSecretRequestCommand} />}
+      {useApprovalEntries(approvals, conversationId).map(({ key, request, source }) => (
+        <ApprovalStatus key={key} request={request} source={source} onRespond={onRespondToApproval} />
+      ))}
+      {questions.map((request) => surfaceQuestionIds.has(request.id)
+        ? <QuestionStatus key={request.id} request={request} onRespond={onRespondToInput} />
+        : <PendingInputStatus key={request.id} request={request} onReveal={onReveal} />)}
+      {secret && (
+        <SecretStatus
+          key={secret.secretRequest.requestId}
+          message={secret}
+          onCommand={onSecretRequestCommand}
+          onReveal={onReveal}
+        />
+      )}
     </>
   );
 }

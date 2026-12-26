@@ -9,12 +9,14 @@ import {
 export function StatusHarness({
   children,
   onReturnFocus,
+  scope = "chat",
 }: {
   children: ReactNode;
   onReturnFocus?: () => void;
+  scope?: string;
 }): React.JSX.Element {
   return (
-    <StatusSurfaceProvider>
+    <StatusSurfaceProvider scope={scope}>
       {children}
       <StatusSurface onReturnFocus={onReturnFocus} />
     </StatusSurfaceProvider>
@@ -24,13 +26,15 @@ export function StatusHarness({
 export function ChatHarness({
   children,
   outside,
+  scope = "chat",
 }: {
   children: ReactNode;
   outside?: ReactNode;
+  scope?: string;
 }): React.JSX.Element {
   return (
     <main className="chat-workspace">
-      <StatusSurfaceProvider>
+      <StatusSurfaceProvider scope={scope}>
         {children}
         <StatusSurface onReturnFocus={() => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')?.focus()} />
         <section aria-label="Message composer"><textarea aria-label="Message" /></section>
@@ -76,6 +80,22 @@ export function statusPanel(): HTMLElement {
   return element;
 }
 
+export function statusAnnouncements(politeness: "polite" | "assertive" = "polite"): string[] {
+  return [...statusSurface().querySelectorAll(`[aria-live="${politeness}"] > p`)].map((line) => line.textContent ?? "");
+}
+
 export function statusAnnouncement(politeness: "polite" | "assertive" = "polite"): string {
-  return statusSurface().querySelector(`[aria-live="${politeness}"]`)?.textContent ?? "";
+  return statusAnnouncements(politeness).join("\n");
+}
+
+export function statusPanelBody(): HTMLElement {
+  const element = statusPanel().querySelector<HTMLElement>(":scope > .status-panel-body");
+  if (!element) throw new Error("status panel has no body");
+  return element;
+}
+
+export function statusPanelFooter(): HTMLElement {
+  const element = statusPanel().querySelector<HTMLElement>(":scope > .status-panel-footer");
+  if (!element) throw new Error("status panel has no footer");
+  return element;
 }

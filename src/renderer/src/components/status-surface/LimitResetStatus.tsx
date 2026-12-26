@@ -123,7 +123,7 @@ export function LimitResetStatus({ conversationId, latestTurnId, snoozedUntil, d
   const unavailable = disabled || busy;
   const id = `limit:${conversationId}`;
   const continueElsewhere = onContinueElsewhere && (
-    <StatusAction aria-disabled={unavailable || undefined} onClick={() => { if (!unavailable) onContinueElsewhere(); }}>
+    <StatusAction emphasis={result.plan || result.offer ? "secondary" : "primary"} aria-disabled={unavailable || undefined} onClick={() => { if (!unavailable) onContinueElsewhere(); }}>
       Continue with another model
     </StatusAction>
   );
@@ -152,7 +152,12 @@ export function LimitResetStatus({ conversationId, latestTurnId, snoozedUntil, d
   const reason = !plan && offer && !offer.canResume ? offer.unavailableReason : null;
   const resetsAt = plan?.resetsAt ?? offer!.resetsAt;
   const snoozed = snoozedUntil !== null && Date.parse(snoozedUntil) >= Date.parse(resetsAt);
-  const when = new Date(resetsAt).toLocaleString(INTERFACE_LOCALE, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const resetDate = new Date(resetsAt);
+  const when = resetDate.toLocaleString(INTERFACE_LOCALE, {
+    ...(resetDate.toDateString() === new Date().toDateString() ? {} : { month: "short", day: "numeric" }),
+    hour: "numeric",
+    minute: "2-digit",
+  });
   const Icon = blocked || missed ? CircleAlert : Clock;
   const state = pending ? "scheduled" : blocked ? "blocked" : missed ? "missed" : "offer";
   const title = pending ? "Resume scheduled" : blocked ? "Resume needs attention" : missed ? "Resume missed" : "Usage limit reached";
@@ -166,7 +171,13 @@ export function LimitResetStatus({ conversationId, latestTurnId, snoozedUntil, d
     void mutate({ type: "conversation.limit-reset.snooze", payload: { conversationId, failedTurnId: offer.failedTurnId, resetsAt: offer.resetsAt } });
   };
   const timing = `${pending ? "Resumes" : missed ? "Reset" : "Resets"} ${when}`;
+  const resetTime = (
+    <TooltipText tooltip={resetDate.toLocaleString(INTERFACE_LOCALE)}>
+      <time dateTime={resetsAt}>{timing}</time>
+    </TooltipText>
+  );
   const note = reason && !error ? reason : null;
+  const footer = pending ? null : continueElsewhere || null;
   return (
     <StatusItem
       id={id}
@@ -174,14 +185,11 @@ export function LimitResetStatus({ conversationId, latestTurnId, snoozedUntil, d
       tone={blocked || missed ? "danger" : "attention"}
       icon={<Icon size={16} />}
       title={title}
-      detail={(
-        <TooltipText tooltip={new Date(resetsAt).toLocaleString(INTERFACE_LOCALE)}>
-          <time dateTime={resetsAt}>{timing}</time>
-        </TooltipText>
-      )}
-      announcement={`${title}. ${timing}`}
+      detail={resetTime}
+      announcement={[title, timing, message, note].filter(Boolean).join(". ")}
       busy={busy}
       defaultExpanded={Boolean(message || note)}
+      expandOn={error}
       attributes={{ "data-limit-reset-state": state }}
       actions={(
         <>
@@ -218,12 +226,13 @@ export function LimitResetStatus({ conversationId, latestTurnId, snoozedUntil, d
           )}
         </>
       )}
+      footer={footer}
     >
-      {message || note || (!pending && continueElsewhere) ? (
+      {message || note || footer ? (
         <>
+          <p className="status-panel-text">{resetTime}</p>
           {message && <p className="status-panel-text" role={error ? "alert" : "status"}>{message}</p>}
           {note && <p className="status-panel-text" id={reasonId}>{note}</p>}
-          {!pending && continueElsewhere && <div className="status-panel-actions">{continueElsewhere}</div>}
         </>
       ) : null}
     </StatusItem>

@@ -6,6 +6,7 @@ import type {
   AgentInputRequest,
   AgentPlan,
   AppSnapshot,
+  ChatMessage,
   ProviderMaintenanceOperation,
   ServerEvent,
 } from "../../src/shared/contracts";
@@ -90,6 +91,28 @@ function conversationContextInputRequest(): AgentInputRequest {
   };
 }
 
+function secretRequest(conversationId: string, status: "pending" | "declined" = "pending"): ChatMessage {
+  return {
+    id: `secret-${conversationId}`,
+    conversationId,
+    turnId: "turn",
+    role: "system",
+    content: "Asked for a secret: Deploy token",
+    attachments: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    secretRequest: {
+      requestId: "00000000-0000-4000-8000-000000000002",
+      title: "Deploy token",
+      description: "Paste the deploy token.",
+      ttlHours: 24,
+      status,
+      answeredAt: null,
+      expiresAt: null,
+      storage: null,
+    },
+  };
+}
+
 function plan(): AgentPlan {
   return {
     conversationId: CONVERSATION_A,
@@ -141,7 +164,7 @@ describe("runtime sync hub", () => {
     const ids = [CONVERSATION_A, CONVERSATION_B, CONVERSATION_C,
       "dddddddd-dddd-4ddd-8ddd-dddddddddddd"];
     runtime.hub.connect("split", { kind: "none" }, {
-      snapshot, approvals: [], inputs: [], plans: [],
+      snapshot, approvals: [], inputs: [], secretRequests: [], plans: [],
     });
     for (const [index, owner] of ["primary", "secondary", "tertiary", "quaternary"].entries()) {
       const command = clientCommandSchema.parse({
@@ -181,7 +204,7 @@ describe("runtime sync hub", () => {
     publish();
     const resume = parseRuntimeResumeRequest(`${resumeUrl.pathname}${resumeUrl.search}`, "/runtime/token");
     expect(resume).toMatchObject({ kind: "resume", conversationIds: ids });
-    runtime.hub.connect("split", resume, { snapshot, approvals: [], inputs: [], plans: [] });
+    runtime.hub.connect("split", resume, { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] });
     expect(runtime.events.get("split")!.filter((event) => event.type === "runtime.event"))
       .toHaveLength(4);
     runtime.events.get("split")!.length = 0;
@@ -203,7 +226,7 @@ describe("runtime sync hub", () => {
     expect(resume).toMatchObject({
       kind: "resume", conversationOwners: ["primary", "tertiary"],
     });
-    runtime.hub.connect("split", resume, { snapshot, approvals: [], inputs: [], plans: [] });
+    runtime.hub.connect("split", resume, { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] });
     runtime.events.get("split")!.length = 0;
     // Closing the still-vacant secondary pane must not evict tertiary before
     // React has had a chance to re-register the mounted panes online.
@@ -229,7 +252,7 @@ describe("runtime sync hub", () => {
     ]));
     const resume = parseRuntimeResumeRequest(`${url.pathname}${url.search}`, url.pathname);
     expect(resume.kind).toBe("resume");
-    runtime.hub.connect("split", resume, { snapshot, approvals: [], inputs: [], plans: [] });
+    runtime.hub.connect("split", resume, { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] });
     const publish = () => runtime.hub.broadcast({
       type: "agent.text", conversationId: CONVERSATION_C,
       runId: "run", turnId: "turn", text: "shared conversation",
@@ -249,7 +272,7 @@ describe("runtime sync hub", () => {
       kind: "resume", runtimeGeneration: GENERATION, afterSequence: 0,
       conversationIds: [CONVERSATION_B, CONVERSATION_C],
       conversationOwners: ["tertiary", "quaternary"],
-    }, { snapshot, approvals: [], inputs: [], plans: [] }, {
+    }, { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] }, {
       kind: "detached-chat", conversationId: CONVERSATION_A, clientId: "detached",
     });
     runtime.events.get("detached")!.length = 0;
@@ -270,6 +293,7 @@ describe("runtime sync hub", () => {
       snapshot,
       approvals: [],
       inputs: [],
+      secretRequests: [],
       plans: [],
     })).toThrow("flush failed");
     expect(runtime.hub.connectionCount).toBe(0);
@@ -280,7 +304,7 @@ describe("runtime sync hub", () => {
     const runtime = fixture();
     const counts: number[] = [];
     const unsubscribe = runtime.hub.onClientConnected(() => counts.push(runtime.hub.connectionCount));
-    const hydration = { snapshot, approvals: [], inputs: [], plans: [] };
+    const hydration = { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] };
     runtime.hub.connect("first", { kind: "none" }, hydration);
     expect(() => runtime.hub.connect("broken", { kind: "none" }, {
       ...hydration,
@@ -299,6 +323,7 @@ describe("runtime sync hub", () => {
       snapshot,
       approvals: [approval()],
       inputs: [inputRequest()],
+      secretRequests: [secretRequest(CONVERSATION_A)],
       plans: [plan()],
     });
 
@@ -307,6 +332,7 @@ describe("runtime sync hub", () => {
       "server.welcome",
       "agent.approval.requested",
       "agent.input.requested",
+      "conversation.message.persisted",
       "agent.plan.updated",
       "runtime.sync.completed",
     ]);
@@ -347,6 +373,7 @@ describe("runtime sync hub", () => {
       snapshot: () => fullSnapshot,
       approvals: [approval(), otherApproval],
       inputs: [inputRequest(), otherInput],
+      secretRequests: [],
       plans: [plan(), otherPlan],
     }, {
       kind: "detached-chat",
@@ -413,6 +440,7 @@ describe("runtime sync hub", () => {
       snapshot: () => fullSnapshot,
       approvals: [],
       inputs: [request],
+      secretRequests: [],
       plans: [],
     };
 
@@ -511,6 +539,7 @@ describe("runtime sync hub", () => {
       snapshot: () => snapshot(undefined),
       approvals: [],
       inputs: [request, mismatched],
+      secretRequests: [],
       plans: [],
     }, {
       kind: "detached-chat",
@@ -566,6 +595,7 @@ describe("runtime sync hub", () => {
       snapshot,
       approvals: [],
       inputs: [],
+      secretRequests: [],
       plans: [],
     });
 
@@ -575,7 +605,7 @@ describe("runtime sync hub", () => {
 
   it("delivers background questions, approvals and resolutions live and on replay while isolating detached chats", () => {
     const runtime = fixture();
-    const hydration = { snapshot, approvals: [], inputs: [], plans: [] };
+    const hydration = { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] };
     runtime.hub.connect("main", { kind: "none" }, hydration);
     runtime.hub.setConversationSubscription("main", "primary", CONVERSATION_B);
     runtime.hub.connect("detached", { kind: "none" }, hydration, {
@@ -603,6 +633,31 @@ describe("runtime sync hub", () => {
     }
   });
 
+  it("tells the main window about a secret request in any chat, and a detached window only about its own", () => {
+    const runtime = fixture();
+    const pending = secretRequest(CONVERSATION_A);
+    const hydration = { snapshot, approvals: [], inputs: [], secretRequests: [pending], plans: [] };
+    const detached = (clientId: string, conversationId: string) => ({ kind: "detached-chat" as const, conversationId, clientId });
+    runtime.hub.connect("main", { kind: "none" }, hydration);
+    runtime.hub.connect("own", { kind: "none" }, hydration, detached("own", CONVERSATION_A));
+    runtime.hub.connect("foreign", { kind: "none" }, hydration, detached("foreign", CONVERSATION_B));
+    const secrets = (socket: string) => runtime.events.get(socket)!.flatMap((event) => {
+      const delivered = event.type === "runtime.event" ? event.event : event;
+      return delivered.type === "conversation.message.persisted" ? [delivered.message.secretRequest?.status ?? "none"] : [];
+    });
+    expect([secrets("main"), secrets("own"), secrets("foreign")]).toEqual([["pending"], ["pending"], []]);
+
+    runtime.hub.setConversationSubscription("main", "primary", CONVERSATION_B);
+    const { secretRequest: _reference, ...plain } = pending;
+    runtime.hub.broadcast({ type: "conversation.message.persisted", message: plain });
+    runtime.hub.broadcast({ type: "conversation.message.persisted", message: secretRequest(CONVERSATION_A, "declined") });
+    expect([secrets("main"), secrets("own"), secrets("foreign")])
+      .toEqual([["pending", "declined"], ["pending", "none", "declined"], []]);
+
+    runtime.hub.connect("resumed", { kind: "resume", runtimeGeneration: GENERATION, afterSequence: 0, conversationIds: [CONVERSATION_B] }, hydration);
+    expect(secrets("resumed")).toEqual(["declined"]);
+  });
+
   it("projects detail events to subscriptions while advancing every client cursor", () => {
     const runtime = fixture();
     for (const [socket, conversationId] of [
@@ -618,6 +673,7 @@ describe("runtime sync hub", () => {
         snapshot,
         approvals: [],
         inputs: [],
+        secretRequests: [],
         plans: [],
       });
     }
@@ -709,6 +765,7 @@ describe("runtime sync hub", () => {
       snapshot,
       approvals: [],
       inputs: [],
+      secretRequests: [],
       plans: [],
     });
     runtime.hub.disconnect("original");
@@ -728,6 +785,7 @@ describe("runtime sync hub", () => {
       snapshot,
       approvals: [],
       inputs: [],
+      secretRequests: [],
       plans: [],
     });
 
@@ -763,6 +821,7 @@ describe("runtime sync hub", () => {
       snapshot,
       approvals: [],
       inputs: [],
+      secretRequests: [],
       plans: [],
     });
     runtime.events.get("split")!.length = 0;
@@ -817,6 +876,7 @@ describe("runtime sync hub", () => {
       snapshot,
       approvals: [],
       inputs: [],
+      secretRequests: [],
       plans: [],
     });
     runtime.events.get("legacy")!.length = 0;
@@ -869,6 +929,7 @@ describe("runtime sync hub", () => {
       snapshot,
       approvals: [],
       inputs: [],
+      secretRequests: [],
       plans: [],
     });
     expect(runtime.events.get("resumed")?.map(({ type }) => type)).toEqual([
@@ -887,6 +948,7 @@ describe("runtime sync hub", () => {
       snapshot,
       approvals: [],
       inputs: [],
+      secretRequests: [],
       plans: [],
     });
     expect(runtime.events.get("reset")?.map(({ type }) => type)).toEqual([
@@ -910,6 +972,7 @@ describe("runtime sync hub", () => {
       }),
       approvals: [],
       inputs: [],
+      secretRequests: [],
       plans: [],
     });
 
@@ -931,7 +994,7 @@ describe("runtime sync hub", () => {
 describe("search focus routing", () => {
   it.each(["failed", "superseded"] as const)("preserves the current focus intent after a %s asynchronous write", (outcome) => {
     const hub = new RuntimeSyncHub(sendRuntimeEvent);
-    const context = { snapshot, approvals: [], inputs: [], plans: [] };
+    const context = { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] };
     const authority = { kind: "detached-chat" as const, conversationId: CONVERSATION_A, clientId: "owner" };
     const first = { projectId: GENERATION, conversationId: CONVERSATION_A, turnId: "turn", messageId: "first" };
     const latest = { ...first, messageId: "latest" };
@@ -971,7 +1034,7 @@ describe("search focus routing", () => {
 
   it.each(["live", "hydration"] as const)("retains focus rejected by a closing socket during %s delivery", (phase) => {
     const hub = new RuntimeSyncHub(sendRuntimeEvent);
-    const context = { snapshot, approvals: [], inputs: [], plans: [] };
+    const context = { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] };
     const authority = { kind: "detached-chat" as const, conversationId: CONVERSATION_A, clientId: "owner" };
     const target = { projectId: GENERATION, conversationId: CONVERSATION_A, turnId: "turn", messageId: "message" };
     let closing = false;
@@ -1016,7 +1079,7 @@ describe("search focus routing", () => {
 
   it("delivers the latest pending target only after its detached client is hydrated", () => {
     const runtime = fixture();
-    const context = { snapshot, approvals: [], inputs: [], plans: [] };
+    const context = { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] };
     const target = { projectId: GENERATION, conversationId: CONVERSATION_A, turnId: "turn", messageId: "first" };
     runtime.hub.focusDetachedMessage(target);
     runtime.hub.focusDetachedMessage({ ...target, messageId: "latest" });
@@ -1035,7 +1098,7 @@ describe("search focus routing", () => {
 
   it("carries a cited quote to the detached window that owns its chat", () => {
     const runtime = fixture();
-    const context = { snapshot, approvals: [], inputs: [], plans: [] };
+    const context = { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] };
     const target = { projectId: GENERATION, conversationId: CONVERSATION_A, turnId: "turn", messageId: "answer" };
     const citation = { version: 1 as const, conversationId: CONVERSATION_A, messageId: "answer", text: "Quoted", start: 0, end: 6, prefix: "", suffix: "" };
     runtime.hub.focusDetachedMessage(target, citation);
@@ -1047,7 +1110,7 @@ describe("search focus routing", () => {
     const clock = vi.spyOn(Date, "now").mockReturnValue(0);
     try {
       const runtime = fixture();
-      const context = { snapshot, approvals: [], inputs: [], plans: [] };
+      const context = { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] };
       for (let index = 0; index < 21; index += 1) runtime.hub.focusDetachedMessage({
         projectId: GENERATION, conversationId: String(index), turnId: "turn", messageId: "message",
       });
@@ -1061,7 +1124,7 @@ describe("search focus routing", () => {
 
   it("sends focus only to the detached window that owns the conversation", () => {
     const runtime = fixture();
-    const context = { snapshot, approvals: [], inputs: [], plans: [] };
+    const context = { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] };
     runtime.hub.connect("main", { kind: "none" }, context, { kind: "main" });
     runtime.hub.connect("owner", { kind: "none" }, context, { kind: "detached-chat", conversationId: CONVERSATION_A, clientId: "owner" });
     runtime.hub.connect("other", { kind: "none" }, context, { kind: "detached-chat", conversationId: CONVERSATION_B, clientId: "other" });

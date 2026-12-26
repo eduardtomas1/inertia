@@ -22,8 +22,6 @@ import type { ComposerCompactOnReturnAction } from "./ComposerSendActions";
 import type { ComposerCompactNotice } from "./useComposerCompaction";
 
 const CLOCK_SETTLE_MS = 25;
-const COMPACTING_BEFORE_SENDING_NOTICE: ComposerCompactNotice = { kind: "working", message: "Compacting before sending…" };
-const COMPACTING_CONTEXT_NOTICE: ComposerCompactNotice = { kind: "working", message: "Compacting context…" };
 
 type CompactOnReturnMode = "compact" | "full";
 
@@ -76,7 +74,9 @@ export function useCompactOnReturn(options: {
   const { conversationId, selection, profile, provider, setting, running, sendable } = options;
   const usage = options.usage?.conversationId === conversationId ? options.usage : null;
   const [fullHistoryFor, setFullHistoryFor] = useState<string | null>(null);
-  const [sendingFor, setSendingFor] = useState<string | null>(null);
+  const [sending, setSending] = useState<{ conversationId: string; since: string } | null>(null);
+  const sendingFor = sending?.conversationId ?? null;
+  const sendingSince = sending?.since ?? null;
   const [failure, setFailure] = useState<{ conversationId: string; message: string } | null>(null);
   const duoJudgeChat = useDuoJudgeNotices()?.comparisonForConversation(conversationId)?.role === "judge";
   const available = options.available
@@ -115,10 +115,10 @@ export function useCompactOnReturn(options: {
   const reset = useCallback(() => setFullHistoryFor(null), []);
   const begin = useCallback((owner: string, compactAndSend: boolean) => {
     setFailure(null);
-    if (compactAndSend) setSendingFor(owner);
+    if (compactAndSend) setSending({ conversationId: owner, since: new Date().toISOString() });
   }, []);
   const end = useCallback((owner: string) => {
-    setSendingFor((current) => current === owner ? null : current);
+    setSending((current) => current?.conversationId === owner ? null : current);
   }, []);
   const fail = useCallback((owner: string, message: string) => {
     setFailure({ conversationId: owner, message });
@@ -147,8 +147,10 @@ export function useCompactOnReturn(options: {
     action,
     promptCache,
     notice: (manual) => compactingOnReturn
-      ? COMPACTING_BEFORE_SENDING_NOTICE
-      : compacting && !manual ? COMPACTING_CONTEXT_NOTICE : manual,
+      ? { kind: "working", message: "Compacting before sending…", since: compacting?.startedAt ?? sendingSince }
+      : compacting && !manual
+        ? { kind: "working", message: "Compacting context…", since: compacting.startedAt }
+        : manual,
     toggle,
     reset,
     begin,

@@ -4,6 +4,7 @@ import {
   type AgentInputRequest,
   type AgentPlan,
   type AppSnapshot,
+  type ChatMessage,
   type RuntimeMutationEvent,
   type RuntimeSequencedFrame,
   type RuntimeSyncCursor,
@@ -38,6 +39,7 @@ interface RuntimeSyncHydration {
   snapshot: (sync: RuntimeSyncCursor) => AppSnapshot;
   approvals: Iterable<AgentApprovalRequest>;
   inputs: Iterable<AgentInputRequest>;
+  secretRequests: Iterable<ChatMessage>;
   plans: Iterable<AgentPlan>;
 }
 
@@ -236,6 +238,13 @@ export class RuntimeSyncHub<Socket> {
               )
             : request,
         });
+      }
+      for (const message of hydration.secretRequests) {
+        if (
+          authority.kind === "detached-chat"
+          && message.conversationId !== authority.conversationId
+        ) continue;
+        this.send(socket, { type: "conversation.message.persisted", message });
       }
       for (const plan of hydration.plans) {
         if (

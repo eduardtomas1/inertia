@@ -18,7 +18,11 @@ import type {
   ServerEvent,
 } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import type { SecretRequestCommandRunner } from "../../src/renderer/src/utils/response-timeline/secretRequests";
+import {
+  isSecretRequestMessage,
+  type SecretRequestCommandRunner,
+  type SecretRequestMessage,
+} from "../../src/renderer/src/utils/response-timeline/secretRequests";
 
 const nativePreviewSuspension = vi.fn();
 
@@ -253,6 +257,10 @@ function secretMessage(agentTurn: AgentTurn, update: Partial<SecretRequestRefere
   };
 }
 
+function waitingSecret(messages: readonly ChatMessage[]): SecretRequestMessage | null {
+  return messages.filter(isSecretRequestMessage).find(({ secretRequest }) => secretRequest.status === "pending") ?? null;
+}
+
 function requestMessage(agentTurn: AgentTurn): ChatMessage {
   return {
     id: agentTurn.userMessageId,
@@ -278,6 +286,7 @@ function renderWorkspace(messages: (agentTurn: AgentTurn) => ChatMessage[]) {
       latestTurnSummary={latestTurnSummary(runningTurn, "running")}
       turns={[runningTurn]}
       messages={[requestMessage(runningTurn), ...messages(runningTurn)]}
+      secretRequest={waitingSecret(messages(runningTurn))}
       onSecretRequestCommand={onSecretRequestCommand}
     />,
   );
@@ -385,6 +394,7 @@ describe("secret requests in the chat workspace", () => {
         latestTurnSummary={latestTurnSummary(runningTurn, "running")}
         turns={[runningTurn]}
         messages={[requestMessage(runningTurn), ...messages]}
+        secretRequest={waitingSecret(messages)}
         streaming={streaming}
         onSecretRequestCommand={onSecretRequestCommand}
       />
@@ -455,8 +465,13 @@ describe("secret requests in the chat workspace", () => {
     const item = document.querySelector("[data-secret-request-status]")!;
     expect(item).toHaveAttribute("data-secret-request-mode", "read-only");
     expect(item).toHaveAttribute("data-status-form", "pill");
-    expect(item).toHaveTextContent("Secret neededWaiting for your answer in the main window");
-    expect(item.querySelector("input, button")).toBeNull();
+    expect(item.querySelector(".status-row")).toHaveTextContent("Secret waitingWaiting for your answer in the main windowView request");
+    expect(item.querySelector("input")).toBeNull();
+
+    const reveal = vi.spyOn(Element.prototype, "scrollIntoView");
+    fireEvent.click(within(item as HTMLElement).getByRole("button", { name: "View request" }));
+    expect(reveal).toHaveBeenCalled();
+    expect(card).toHaveFocus();
   });
 
   it("retries virtualized reveals up to 12 frames in one loop and cancels on re-click or cleanup", () => {

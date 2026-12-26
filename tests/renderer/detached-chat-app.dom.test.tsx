@@ -17,6 +17,7 @@ import {
 } from "../../src/renderer/src/lib/newConversation";
 import type { InertiaConnection } from "../../src/renderer/src/hooks/useInertiaConnection";
 import { taskTurn } from "./background-task-fixtures";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const counting = vi.hoisted(() => ({ composerRenders: 0 }));
 const harness = vi.hoisted(() => ({ connection: null as unknown }));
@@ -113,6 +114,7 @@ const sendCommand: InertiaConnection["sendCommand"] = async (command) => {
   return await new Promise<ServerEvent>(() => undefined);
 };
 const subscribe: InertiaConnection["subscribe"] = () => () => undefined;
+let pendingInteractions = new PendingInteractionStore();
 const clearError = (): void => undefined;
 
 function connectionFor(nextSnapshot: AppSnapshot | null): InertiaConnection {
@@ -128,12 +130,14 @@ function connectionFor(nextSnapshot: AppSnapshot | null): InertiaConnection {
     clearError,
     sendCommand,
     subscribe,
+    pendingInteractions,
   };
 }
 
 beforeEach(() => {
   counting.composerRenders = 0;
   harnessDetail.current = null;
+  pendingInteractions = new PendingInteractionStore();
   harness.connection = connectionFor(snapshot);
   Object.defineProperty(window, "inertia", {
     configurable: true,
@@ -222,6 +226,7 @@ function liveConnection(): {
     commands,
     emit: (event) => {
       act(() => {
+        pendingInteractions.apply(event);
         for (const listener of listeners) listener(event as Parameters<ConnectionListener>[0]);
       });
     },
@@ -596,6 +601,55 @@ describe("detached chat window", () => {
     message.dispatchEvent(shortcut);
     expect(shortcut.defaultPrevented).toBe(true);
     expect(closes).toEqual(["keep this"]);
+  });
+
+  it("reports a stopped local service once, in the chat's status surface, without repeating it in the error bar", async () => {
+    const { default: DetachedChatApp } = await import("../../src/renderer/src/DetachedChatApp");
+    const stopped = "The local service stopped. Restart it from the main window.";
+    harness.connection = {
+      ...connectionFor(snapshot),
+      status: "offline",
+      error: stopped,
+      runtimeStopped: { restartable: false, message: stopped },
+    };
+    render(<DetachedChatApp initialWindowContext={context} />);
+    await screen.findByRole("textbox", { name: "Message" });
+    const items = [...document.querySelectorAll<HTMLElement>('.status-item[data-status-kind="connection"]')];
+    expect(items).toHaveLength(1);
+    expect(items[0]!.closest(".chat-workspace")).not.toBeNull();
+    expect(items[0]).toHaveAccessibleName("Local service unavailable");
+    expect(items[0]!.querySelector(".status-panel-text")).toHaveTextContent(stopped);
+    expect(document.querySelector(".status-surface-floating")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("floats the stopped-service notice over the window while no chat is loaded to show it", async () => {
+    const { default: DetachedChatApp } = await import("../../src/renderer/src/DetachedChatApp");
+    const stopped = "The local service stopped. Restart it from the main window.";
+    harness.connection = {
+      ...connectionFor(null),
+      status: "offline",
+      error: stopped,
+      runtimeStopped: { restartable: false, message: stopped },
+    };
+    render(<DetachedChatApp initialWindowContext={context} />);
+    const item = document.querySelector<HTMLElement>(".detached-chat-shell > .status-surface-floating .status-item")!;
+    expect(item).toHaveAttribute("data-status-kind", "connection");
+    expect(item.querySelector(".status-panel-text")).toHaveTextContent(stopped);
+    expect(document.querySelectorAll('.status-item[data-status-kind="connection"]')).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("still shows a different connection error in the error bar while the service is stopped", async () => {
+    const { default: DetachedChatApp } = await import("../../src/renderer/src/DetachedChatApp");
+    harness.connection = {
+      ...connectionFor(null),
+      status: "offline",
+      error: "The local service could not be restarted.",
+      runtimeStopped: { restartable: false, message: "The local service stopped. Restart it from the main window." },
+    };
+    render(<DetachedChatApp initialWindowContext={context} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("The local service could not be restarted.");
   });
 
   it("connects with cached settings when browser storage is unavailable", async () => {

@@ -104,7 +104,7 @@ function runtime(clients: Client[]) {
     hub.connect(
       current.socket,
       { kind: "none" },
-      { snapshot, approvals: [], inputs: [], plans: [] },
+      { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] },
       current.authority,
     );
     if (current.authority.kind === "main" && current.conversationIds[0]) {

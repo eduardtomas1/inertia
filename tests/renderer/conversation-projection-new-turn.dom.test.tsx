@@ -17,6 +17,7 @@ import { useConversationProjection } from "../../src/renderer/src/hooks/useConve
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import { buildResponseTimeline } from "../../src/renderer/src/utils/response-timeline/model";
 import { setRuntimeQueuedFollowUps } from "../../src/renderer/src/components/composer/runtimeQueueEvents";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const conversationId = "11111111-1111-4111-8111-111111111111";
 const turnId = "33333333-3333-4333-8333-333333333333";
@@ -132,8 +133,10 @@ describe("useConversationProjection new turn", () => {
       command.type === "conversation.detail.load"
         ? emptyDetail()
         : { type: "request.ok", requestId: crypto.randomUUID() });
+    const pendingInteractions = new PendingInteractionStore();
     const hook = renderHook(() => useConversationProjection({
       snapshot: snapshot(latestTurn), status: "online", request,
+      pendingInteractions,
       subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
       enabled: true, autoOpenPlan: false, onOpenPlan: vi.fn(), onTerminal: vi.fn(),
     }));
@@ -153,11 +156,13 @@ describe("useConversationProjection new turn", () => {
       command.type === "conversation.detail.load"
         ? emptyDetail()
         : { type: "request.ok", requestId: crypto.randomUUID() });
+    const pendingInteractions = new PendingInteractionStore();
     const hook = renderHook(
       ({ current }: { current: AppSnapshot }) => useConversationProjection({
         snapshot: current,
         status: "online",
         request,
+        pendingInteractions,
         subscribe: (listener) => {
           listeners.add(listener);
           return () => listeners.delete(listener);

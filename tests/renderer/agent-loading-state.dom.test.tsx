@@ -622,7 +622,7 @@ describe("agent loading and trace DOM", () => {
     expect(screen.getAllByRole("separator", { name: "Compacted context" })).toHaveLength(1);
   });
 
-  it("shows a manual compaction in the conversation until its receipt takes its place", () => {
+  it("leaves a compaction in progress to the status surface and adds only its receipt to the conversation", () => {
     const receipt = (id: string, createdAt: string): ChatMessage => ({
       id,
       conversationId,
@@ -644,26 +644,16 @@ describe("agent loading and trace DOM", () => {
     const { container, rerender } = render(<ResponseTimeline
       {...settled}
       messages={[...settled.messages, older]}
-      compactingSince="2026-08-12T12:01:00.000Z"
     />);
-    const pending = container.querySelector("[data-compaction-pending]");
-    expect(pending).not.toBeNull();
-    expect(pending?.querySelector("[role=separator]"))
-      .toHaveAttribute("data-compaction-state", "live");
-    expect(within(pending as HTMLElement).getByRole("separator", { name: "Compacting context" }))
-      .toBeInTheDocument();
-    expect(
-      container.querySelector('[data-turn-id="turn-agent-loading"]')!
-        .compareDocumentPosition(pending!) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(container.querySelector('[data-compaction-state="live"]')).toBeNull();
+    expect(screen.queryByRole("separator", { name: "Compacting context" })).toBeNull();
+    expect(screen.getAllByRole("separator", { name: "Compacted context 173K → 5.69K tokens" })).toHaveLength(1);
 
     rerender(<ResponseTimeline
       {...settled}
       messages={[...settled.messages, older, receipt("new-receipt", "2026-08-12T12:01:04.000Z")]}
-      compactingSince="2026-08-12T12:01:00.000Z"
     />);
-    expect(container.querySelector("[data-compaction-pending]")).toBeNull();
-    expect(screen.queryByRole("separator", { name: "Compacting context" })).toBeNull();
+    expect(container.querySelector('[data-compaction-state="live"]')).toBeNull();
     expect(screen.getAllByRole("separator", {
       name: "Compacted context 173K → 5.69K tokens",
     })).toHaveLength(2);

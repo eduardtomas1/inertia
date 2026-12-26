@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatAttachment } from "../../src/shared/contracts";
 import { Composer } from "../../src/renderer/src/components/Composer";
 import { composerProps, conversation } from "./composer-fixtures";
+import { queryStatusError, statusAnnouncements, statusError } from "./support/status-surface";
 function attachment(id: string): ChatAttachment {
   return { id, path: id, name: `${id}.txt`, mimeType: "text/plain", size: 1 };
 }
@@ -50,15 +51,18 @@ describe("large pasted text", () => {
     expect(pasted).toBe(false);
     expect(onImportAttachments).not.toHaveBeenCalled();
     expect(input).toHaveValue("Keep this");
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "This paste would exceed the 20,000 character limit, so it was not added. Paste it once the agent finishes to attach it as a file.",
-    );
+    const refusal = "This paste would exceed the 20,000 character limit, so it was not added. Paste it once the agent finishes to attach it as a file.";
+    expect(statusError()).toBeVisible();
+    expect(statusError().querySelector(".status-title")).toHaveTextContent("Could not paste");
+    expect(statusError().querySelector(".status-detail")).toHaveTextContent(refusal);
+    expect(statusAnnouncements("assertive")).toEqual([`Could not paste. ${refusal}`]);
     fireEvent.change(input, { target: { value: "Keep this, shorter" } });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(queryStatusError()).toBeNull();
+    expect(statusAnnouncements("assertive")).toEqual([]);
     fireEvent.paste(input, { clipboardData: { files: [], getData: () => "x".repeat(20_000) } });
-    expect(screen.getByRole("alert")).toBeVisible();
+    expect(statusError()).toBeVisible();
     view.rerender(<Composer {...composerProps(conversation("another-chat"), { onImportAttachments, running: true })} />);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(queryStatusError()).toBeNull();
   });
 
   it("refuses a shift-paste over the message limit and names the attachment route", () => {
@@ -66,9 +70,9 @@ describe("large pasted text", () => {
     const input = screen.getByRole("textbox", { name: "Message" });
     fireEvent.keyDown(input, { key: "V", shiftKey: true, ctrlKey: true });
     expect(fireEvent.paste(input, { clipboardData: { files: [], getData: () => "x".repeat(20_001) } })).toBe(false);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "This paste would exceed the 20,000 character limit, so it was not added. Paste without Shift to attach it as a file.",
-    );
+    const refusal = "This paste would exceed the 20,000 character limit, so it was not added. Paste without Shift to attach it as a file.";
+    expect(statusError().querySelector(".status-detail")).toHaveTextContent(refusal);
+    expect(statusAnnouncements("assertive")).toEqual([`Could not paste. ${refusal}`]);
     fireEvent.keyUp(input, { key: "V" });
     expect(fireEvent.paste(input, { clipboardData: { files: [], getData: () => "x".repeat(20_000) } })).toBe(true);
   });

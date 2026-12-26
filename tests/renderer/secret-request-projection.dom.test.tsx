@@ -17,6 +17,7 @@ import {
   type WorkspaceSceneActions,
 } from "../../src/renderer/src/components/workspace-scene/createWorkspaceSceneModel";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const CONVERSATION_ID = "11111111-1111-4111-8111-111111111111";
 const REQUEST_ID = "aaaaaaaa-aaaa-4aaa-8aaa-000000000001";
@@ -125,13 +126,16 @@ function detailResponse(messages: ChatMessage[]): ServerEvent {
 
 function createEventSource() {
   const listeners = new Set<(event: ServerEvent) => void>();
+  const pendingInteractions = new PendingInteractionStore();
   return {
+    pendingInteractions,
     subscribe: vi.fn((listener: (event: ServerEvent) => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     }),
     emit(event: ServerEvent) {
       act(() => {
+        pendingInteractions.apply(event);
         for (const listener of listeners) listener(event);
       });
     },
@@ -215,6 +219,7 @@ describe("useConversationProjection secret request monotonic updates", () => {
         status: "online",
         request,
         subscribe: source.subscribe,
+        pendingInteractions: source.pendingInteractions,
         enabled: true,
         autoOpenPlan: false,
         onOpenPlan: vi.fn(),

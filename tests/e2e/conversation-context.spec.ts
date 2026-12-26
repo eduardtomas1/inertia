@@ -229,7 +229,7 @@ test("references a whole chat from the composer and preserves its provenance", a
   const expectContextInsideComposer = async (): Promise<void> => {
     const geometry = await chip.evaluate((element) => {
       const card = element.closest("article")!.getBoundingClientRect();
-      const input = element.closest(".composer")!.querySelector(".composer-input-zone")!;
+      const input = element.closest(".composer")!.querySelector(".composer-entry")!;
       const rect = input.getBoundingClientRect();
       const style = getComputedStyle(input);
       return {
@@ -323,7 +323,7 @@ test("references a whole chat from the composer and preserves its provenance", a
   await ensureWorkspaceTools(page);
   await expectContextInsideComposer();
   const previewBounds = await preview.boundingBox();
-  const inputBounds = await page.locator(".composer-input-zone").boundingBox();
+  const inputBounds = await page.locator(".composer-entry").boundingBox();
   const titleBounds = await preview.locator("header strong").boundingBox();
   expect(previewBounds!.x).toBeGreaterThanOrEqual(inputBounds!.x);
   expect(previewBounds!.x + previewBounds!.width).toBeLessThanOrEqual(inputBounds!.x + inputBounds!.width);

@@ -194,6 +194,7 @@ export function createCommandBoundary(
     currentSnapshot,
     approvals: () => pendingApprovals.values(),
     inputs: () => pendingInputs.values(),
+    secretRequests: () => agentThreads.secrets.pendingMessages(),
     plans: () => agentPlans.values(),
     onConnect: () => postReady.clientConnected(),
     onDisconnect: (socket) => secureFileAuthorities.clearOwner(socket),

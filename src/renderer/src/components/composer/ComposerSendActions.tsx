@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useLayoutEffect,
   useRef,
@@ -17,15 +16,18 @@ import {
 import type { ComposerPrimaryActionState } from "../../utils/composerPrimaryAction";
 import type { AgentTurnStatus } from "../../../../shared/turn-lifecycle";
 import "./ComposerSendActions.css";
+import "./SendButton.css";
+import { lazySurface } from "../lazySurface";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 import type { QueueCommandRunner, QueuedMessageEdit } from "./runtimeQueueClient";
 
 const playMorphIcon = [
   ["path", { d: "M6 3 20 12 6 21 6 3Z" }],
 ] as const satisfies IconNode;
 
-const ComposerQueuedActions = lazy(async () => ({
+const ComposerQueuedActions = lazySurface(async () => ({
   default: (await import("./ComposerQueuedActions")).ComposerQueuedActions,
-}));
+}), failedComposerSurface("The message queue"));
 
 export interface ComposerCompactOnReturnAction {
   mode: "compact" | "full";
@@ -181,13 +183,13 @@ export function ComposerSendActions({
   }, [conversationId, explicitQueueHost]);
   const queueHost = explicitQueueHost !== undefined ? explicitQueueHost : fallbackQueueHost;
   const focusedElement = document.activeElement;
-  const focusedGroup = focusedElement?.closest(".composer-actions");
+  const focusedGroup = focusedElement?.closest(".composer-input-actions") ?? null;
   const focusedAction = focusedElement?.classList.contains("send-button")
     ? "primary"
     : null;
   useLayoutEffect(() => {
-    const group = primaryRef.current?.closest<HTMLElement>(".composer-actions");
-    if (group !== focusedGroup || document.activeElement !== document.body) return;
+    const group = primaryRef.current?.closest<HTMLElement>(".composer-input-actions");
+    if (!group || group !== focusedGroup || document.activeElement !== document.body) return;
     if (focusedAction === "primary") primaryRef.current?.focus();
   }, [focusedAction, focusedGroup]);
   const presentation = primaryPresentation(primaryAction, compactOnReturn, compacting, awaitingInput);

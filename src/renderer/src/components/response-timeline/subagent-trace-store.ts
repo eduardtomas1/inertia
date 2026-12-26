@@ -12,7 +12,8 @@ import {
 } from "react";
 import type { SubagentTrace } from "@shared/contracts";
 import type { ConversationDelegation, DelegatedTaskSummary } from "@shared/orchestration-delegation";
-import { delegationTaskRows, turnDelegatedTasks } from "../orchestration/delegation-model";
+import { turnDelegatedTasks } from "../orchestration/delegation-model";
+import { delegationTaskRows } from "../orchestration/delegation-task-rows";
 import { useDelegationSurface } from "../orchestration/delegation-surface";
 import { groupSubagentsByTurn } from "../../utils/response-timeline/virtualization";
 import { sameDelegatedTasks, subagentGroupFoldable, turnAgentStatus } from "../../utils/turnAgentStatus";

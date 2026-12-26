@@ -8,8 +8,9 @@ import type { AppView } from "../../appView";
 import { INTERFACE_LOCALE } from "../../lib/locale";
 import { startChatDrag } from "../../utils/chatDrag";
 import type { SidebarGroupDifferences } from "../../utils/sidebarGroups";
+import type { PendingInteractionSource } from "../../utils/pendingInteractionStore";
 import { chatCount, type SelectionModifiers } from "../../utils/sidebarSelection";
-import { useWaitingText, type WaitingRequests } from "../../utils/waitingRequests";
+import { useWaitingText } from "../../utils/waitingRequests";
 import {
   asksYou,
   needsYou,
@@ -92,7 +93,7 @@ export interface ActivityRowContext {
   providerLabel: (conversation: Conversation) => string;
   lookalikes: ReadonlyMap<string, SidebarGroupDifferences>;
   delegatedRequests: ReadonlyMap<string, readonly string[]>;
-  waiting: WaitingRequests;
+  waiting: PendingInteractionSource;
   detachedConversationIds: ReadonlySet<string>;
   splitConversationIds: ReadonlySet<string>;
   runs: readonly WorkspaceRun[];
@@ -130,7 +131,7 @@ interface ThreadRowProps {
   showsProvider: boolean;
   watcherLabel: string | null;
   subagentCount: number;
-  waiting: WaitingRequests;
+  waiting: PendingInteractionSource;
   delegated: readonly string[];
   menuOpen: boolean;
   selectable: boolean;

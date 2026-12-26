@@ -104,7 +104,8 @@ describe("composer shell", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(tray).toBeVisible();
-    expect(toggle.nextElementSibling).toBe(tray);
+    expect(tray.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toggle.parentElement?.lastElementChild).toBe(toggle);
     await waitFor(() => expect(within(tray).getByRole("button", { name: /^Prompt presets/u })).toBeVisible());
     view.unmount();
 
@@ -156,39 +157,31 @@ describe("composer shell", () => {
     expect(window.localStorage.getItem("inertia:composer-tools:v1")).toBe("closed");
   });
 
-  it("keeps the open tray at its full width and lets it take the options' place only when both cannot fit", () => {
-    const css = readSourceText("src/renderer/src/components/composer/ComposerSurface.css");
-    const tray = css.slice(css.indexOf(".composer-shell .composer-more-tools {"), css.indexOf("}", css.indexOf(".composer-shell .composer-more-tools {")));
-    expect(tray).toContain("flex: 0 0 auto;");
-    expect(tray).not.toContain("min-width: 0");
-    expect(css).toContain(".composer-shell .composer-options {\n  flex: 0 1 auto;\n  min-width: 0;\n  gap: 2px;\n}");
-    expect(css).toContain('@container (max-width: 320px) {\n  .composer-shell .composer-primary-rail:has(> .composer-tools-toggle[aria-expanded="true"]) > .composer-options {\n    display: none;\n  }');
-    expect(css).toContain(".composer-shell .composer-primary-rail:not(:has(.prompt-presets-control, .prompt-stash-control)) > :is(.composer-tools-toggle, .composer-more-tools) {\n    display: none;\n  }");
-  });
-
   it("offers no More tools toggle when the composer has no extra tools", () => {
     render(<Composer {...composerProps(conversation("no-tools-chat"), { promptPresetsEnabled: false, promptStashEnabled: false })} />);
     expect(screen.queryByRole("button", { name: "More tools" })).toBeNull();
     expect(screen.getByRole("button", { name: "Send message" })).toBeVisible();
   });
 
-  it("pushes the footer controls right as one cluster that ends at the usage ring and More tools", () => {
+  it("ends the footer with the usage chip, then the tools it opened, then the overflow button", () => {
     const style = document.createElement("style");
     style.textContent = readSourceText("src/renderer/src/components/composer/ComposerFooter.css");
     document.head.append(style);
     const view = render(<Composer {...composerProps(conversation("ring-with-tools"))} />);
     const usage = screen.getByRole("group", { name: "Usage" });
     expect(usage.parentElement).toHaveClass("composer-primary-rail");
-    expect(getComputedStyle(usage.parentElement!).marginLeft).toBe("auto");
-    expect(usage.nextElementSibling).toBe(screen.getByRole("button", { name: "More tools" }));
+    expect(getComputedStyle(usage.parentElement!).justifyContent).toBe("flex-end");
+    expect(usage.parentElement?.lastElementChild).toBe(usage);
+    const tools = usage.parentElement!.nextElementSibling!;
+    expect(tools.firstElementChild).toHaveClass("composer-more-tools");
+    expect(tools.lastElementChild).toBe(screen.getByRole("button", { name: "More tools" }));
     view.unmount();
 
     render(<Composer {...composerProps(conversation("ring-without-tools"), { promptPresetsEnabled: false, promptStashEnabled: false })} />);
     expect(screen.queryByRole("button", { name: "More tools" })).toBeNull();
-    const tray = screen.getByRole("group", { name: "Usage" }).nextElementSibling;
-    expect(tray).toHaveClass("composer-more-tools");
-    expect(tray).not.toBeVisible();
-    expect(tray?.nextElementSibling).toBeNull();
+    const rail = screen.getByRole("group", { name: "Usage" }).parentElement!;
+    expect(rail.lastElementChild).toBe(screen.getByRole("group", { name: "Usage" }));
+    expect(rail.nextElementSibling).toBeNull();
     style.remove();
   });
 

@@ -4,6 +4,7 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { routeNotices } from "./support/status-surface";
 import { ensureWorkspaceTools, selectWorkspaceTool } from "./support/workspace-tools";
 
 const textProvider = `
@@ -94,7 +95,7 @@ test("text and log files survive picker, drop, paste, provider delivery and rest
     await app.page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
   }
-  const routeReadiness = app.page.locator(".composer .provider-readiness");
+  const routeReadiness = routeNotices(app.page);
   await expect.poll(async () => await routeReadiness.allTextContents()).toEqual([]);
   await app.page.getByRole("textbox", { name: "Message" }).fill("Inspect all four text attachments.");
   await app.page.getByRole("button", { name: "Send message", exact: true }).click();

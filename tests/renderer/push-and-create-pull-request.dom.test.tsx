@@ -36,6 +36,7 @@ vi.mock("../../src/renderer/src/hooks/useThreadNotifications", () => ({ ThreadNo
 
 import { AppLayout } from "../../src/renderer/src/components/AppLayout";
 import { FixedSidebarProfiles } from "./work-scope-fixtures";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 type LayoutProps = ComponentProps<typeof AppLayout>;
 
@@ -81,6 +82,7 @@ function props(conversation: Conversation, mutateRemote: LayoutProps["actions"][
       clearError: () => undefined,
       sendCommand: () => new Promise(() => undefined),
       subscribe: () => () => undefined,
+      pendingInteractions: new PendingInteractionStore(),
     },
     appUpdate: {} as LayoutProps["appUpdate"],
     providerQuotaNotices: { notices: [] } as unknown as LayoutProps["providerQuotaNotices"],

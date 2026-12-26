@@ -129,8 +129,6 @@ vi.mock("../../src/renderer/src/components/ResponseTimeline", async () => {
       turnAnchorId: string | null;
       inputRequests: AgentInputRequest[];
       detailLoading?: boolean;
-      compactingSince?: string | null;
-      compactingTrigger?: string | null;
       onFinalAnswerAutoScroll?: (event: FinalAnswerAutoScrollEvent) => void;
       onReaderNavigationIntent?: () => void;
       onTurnAnchorSettled?: (turnId: string) => void;
@@ -142,8 +140,6 @@ vi.mock("../../src/renderer/src/components/ResponseTimeline", async () => {
         turnAnchorId,
         inputRequests,
         detailLoading,
-        compactingSince,
-        compactingTrigger,
         onFinalAnswerAutoScroll,
         onReaderNavigationIntent,
         onTurnAnchorSettled,
@@ -177,8 +173,6 @@ vi.mock("../../src/renderer/src/components/ResponseTimeline", async () => {
           <div data-testid="timeline-detail-loading">
             {detailLoading ? "loading" : "ready"}
           </div>
-          <div data-testid="timeline-compacting">{compactingSince ?? "none"}</div>
-          <div data-testid="timeline-compacting-trigger">{compactingTrigger ?? "none"}</div>
           <div data-testid="timeline-turn-projection">
             {turns.map((turn) => (
               `${turn.conversationId}:${turn.id}:${turn.status}`
@@ -756,59 +750,24 @@ describe("draft turn anchoring", () => {
     expect(timelineLifecycle).toEqual({ mounts: 1, unmounts: 0 });
   });
 
-  it("shows its own in-flight compaction in the timeline until the request settles", async () => {
-    const pending: Array<{
-      resolve: (value: { message: string; instructionForwarded: boolean }) => void;
-      reject: (error: Error) => void;
-    }> = [];
-    const onCompactConversation = vi.fn(() => new Promise<{
-      message: string;
-      instructionForwarded: boolean;
-    }>((resolve, reject) => pending.push({ resolve, reject })));
-    const first = conversation("conversation-compacting");
-    const view = render(
+  it("hands a compaction asked from the composer straight to the app and leaves its progress to the status surface", async () => {
+    const onCompactConversation = vi.fn(() => new Promise<{ message: string; instructionForwarded: boolean }>(() => undefined));
+    render(
       <ChatWorkspace
-        {...workspaceProps(first, async () => null)}
+        {...workspaceProps(conversation("conversation-compacting"), async () => null)}
         onCompactConversation={onCompactConversation}
+        compaction={{ state: "compacting", trigger: "manual", startedAt: "2026-10-25T10:20:00.000Z" }}
       />,
     );
-    const compacting = await screen.findByTestId("timeline-compacting");
-    expect(compacting).toHaveTextContent("none");
-
-    fireEvent.click(screen.getByRole("button", { name: "Compact from composer mock" }));
-    expect(onCompactConversation).toHaveBeenCalledWith("keep the API decisions");
-    const since = compacting.textContent ?? "";
-    expect(Number.isFinite(Date.parse(since))).toBe(true);
-
-    view.rerender(
-      <ChatWorkspace
-        {...workspaceProps(conversation("conversation-elsewhere"), async () => null)}
-        onCompactConversation={onCompactConversation}
-      />,
-    );
-    expect(screen.getByTestId("timeline-compacting")).toHaveTextContent("none");
-    view.rerender(
-      <ChatWorkspace
-        {...workspaceProps(first, async () => null)}
-        onCompactConversation={onCompactConversation}
-      />,
-    );
-    expect(screen.getByTestId("timeline-compacting")).toHaveTextContent(since);
-
-    await act(async () => {
-      pending[0]!.resolve({ message: "Compacted.", instructionForwarded: true });
-    });
-    expect(screen.getByTestId("timeline-compacting")).toHaveTextContent("none");
-
-    fireEvent.click(screen.getByRole("button", { name: "Compact from composer mock" }));
-    expect(screen.getByTestId("timeline-compacting")).not.toHaveTextContent("none");
-    await act(async () => {
-      pending[1]!.reject(new Error("Provider not ready for compaction."));
-    });
-    expect(screen.getByTestId("timeline-compacting")).toHaveTextContent("none");
+    fireEvent.click(await screen.findByRole("button", { name: "Compact from composer mock" }));
+    expect(onCompactConversation).toHaveBeenCalledExactlyOnceWith("keep the API decisions");
+    for (const props of timelineRenderedProps.values) {
+      expect(props).not.toHaveProperty("compactingSince");
+      expect(props).not.toHaveProperty("compactingTrigger");
+    }
   });
 
-  it("shows compact and send in the timeline and follows the turn it starts", async () => {
+  it("follows the turn that compact and send starts", async () => {
     const pending = deferred<ConversationCompactAndSendResult>();
     const onCompactAndSendMessage = vi.fn(() => pending.promise);
     const current = conversation("conversation-returning");
@@ -820,8 +779,6 @@ describe("draft turn anchoring", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Compact and send from composer mock" }));
     expect(onCompactAndSendMessage).toHaveBeenCalledWith("Pick up the migration", [], undefined);
-    expect(Number.isFinite(Date.parse(screen.getByTestId("timeline-compacting").textContent ?? ""))).toBe(true);
-    expect(screen.getByTestId("timeline-compacting-trigger")).toHaveTextContent("on-return");
 
     await act(async () => {
       pending.resolve({
@@ -835,55 +792,7 @@ describe("draft turn anchoring", () => {
       });
       await pending.promise;
     });
-    expect(screen.getByTestId("timeline-compacting")).toHaveTextContent("none");
     await waitFor(() => expect(screen.getByTestId("turn-anchor-projection")).toHaveTextContent("turn-after-compaction"));
-  });
-
-  it("shows a compaction the chat reports from another window", async () => {
-    const startedAt = "2026-10-25T10:20:00.000Z";
-    render(
-      <ChatWorkspace
-        {...workspaceProps(conversation("conversation-elsewhere-compacting"), async () => null)}
-        compaction={{ state: "compacting", trigger: "on-return", startedAt }}
-      />,
-    );
-    expect(await screen.findByTestId("timeline-compacting")).toHaveTextContent(startedAt);
-    expect(screen.getByTestId("timeline-compacting-trigger")).toHaveTextContent("on-return");
-  });
-
-  it("keeps each conversation's in-flight compaction when another chat compacts meanwhile", async () => {
-    const pending: Array<(value: { message: string; instructionForwarded: boolean }) => void> = [];
-    const onCompactConversation = vi.fn(() => new Promise<{
-      message: string;
-      instructionForwarded: boolean;
-    }>((resolve) => pending.push(resolve)));
-    const first = conversation("conversation-compacting-a");
-    const second = conversation("conversation-compacting-b");
-    const view = render(
-      <ChatWorkspace {...workspaceProps(first, async () => null)} onCompactConversation={onCompactConversation} />,
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Compact from composer mock" }));
-    const firstSince = screen.getByTestId("timeline-compacting").textContent ?? "";
-    expect(Number.isFinite(Date.parse(firstSince))).toBe(true);
-
-    view.rerender(
-      <ChatWorkspace {...workspaceProps(second, async () => null)} onCompactConversation={onCompactConversation} />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Compact from composer mock" }));
-    expect(screen.getByTestId("timeline-compacting")).not.toHaveTextContent("none");
-    await act(async () => {
-      pending[1]!({ message: "Compacted.", instructionForwarded: true });
-    });
-    expect(screen.getByTestId("timeline-compacting")).toHaveTextContent("none");
-
-    view.rerender(
-      <ChatWorkspace {...workspaceProps(first, async () => null)} onCompactConversation={onCompactConversation} />,
-    );
-    expect(screen.getByTestId("timeline-compacting")).toHaveTextContent(firstSince);
-    await act(async () => {
-      pending[0]!({ message: "Compacted.", instructionForwarded: true });
-    });
-    expect(screen.getByTestId("timeline-compacting")).toHaveTextContent("none");
   });
 
   it("removes the composer running state with a projected terminal shell", () => {
@@ -1447,15 +1356,15 @@ describe("draft turn anchoring", () => {
     const item = await waitFor(() => {
       const shown = document.querySelector<HTMLElement>("[data-status-surface] .status-item");
       expect(shown).toHaveAttribute("data-agent-request-id", "question-1");
+      expect(shown).toHaveAttribute("data-status-form", "panel");
       return shown!;
     });
     expect(item).toHaveAttribute("data-status-kind", "question");
-    expect(item).toHaveAttribute("data-status-form", "panel");
     expect(within(item).getByRole("textbox", { name: "Your answer" })).toBeVisible();
     expect(screen.queryByText("Agent needs your answer")).toBeNull();
   });
 
-  it("keeps secret questions and questions queued behind the active one out of the drawer, with the notice beside the composer", async () => {
+  it("keeps secret questions and queued questions out of the drawer and shows the waiting ones in arrival order", async () => {
     const question = (id: string, isSecret: boolean): AgentInputRequest => ({
       id,
       providerId: "codex",
@@ -1481,17 +1390,17 @@ describe("draft turn anchoring", () => {
       />,
     );
 
-    const item = await waitFor(() => {
+    const waiting = await waitFor(() => {
       const shown = document.querySelector<HTMLElement>("[data-status-surface] .status-item");
-      expect(shown).toHaveAttribute("data-agent-request-id", "active");
+      expect(shown).toHaveAttribute("data-agent-request-state", "pending-input");
       return shown!;
     });
-    expect(within(item).getByRole("group", { name: "Pending items" })).toHaveTextContent("Item 1 of 2");
-    fireEvent.click(within(item).getByRole("button", { name: "Next pending item" }));
-    const waiting = document.querySelector<HTMLElement>("[data-status-surface] .status-item")!;
-    expect(waiting).toHaveAttribute("data-agent-request-state", "pending-input");
-    expect(waiting).toHaveAccessibleName("Agent needs your answer");
+    expect(waiting).toHaveAccessibleName("Question waiting");
     expect(within(waiting).getByRole("button", { name: "Answer" })).toBeVisible();
+    expect(within(waiting).getByRole("group", { name: "Pending items" })).toHaveTextContent("Item 1 of 2");
+    fireEvent.click(within(waiting).getByRole("button", { name: "Next pending item" }));
+    await waitFor(() => expect(document.querySelector("[data-status-surface] .status-item"))
+      .toHaveAttribute("data-agent-request-id", "active"));
   });
 
   it("projects the accepted turn after the draft becomes server-owned", async () => {

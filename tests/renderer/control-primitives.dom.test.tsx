@@ -137,7 +137,7 @@ describe("field primitives", () => {
     expect(composerCss).toMatch(/\.composer-shell \.composer:focus-within > \.composer-surface \{\n  border-color: var\(--line-strong\);\n\}/u);
     expect(composerCss).toMatch(/\.composer-shell \.composer > \.composer-surface \{[^}]*border: 1px solid var\(--composer-edge\);[^}]*border-radius: var\(--composer-radius\);[^}]*background: var\(--surface-raised\);[^}]*box-shadow: var\(--composer-shadow\);/u);
     expect(`${css}\n${composerCss}`).not.toMatch(/^\.composer(?:-shell \.composer)?:focus-within[^{,]*\{[^}]*(?:--focus-ring|--accent|gradient|box-shadow:(?! none))/mu);
-    expect(composerCss).toMatch(/\.composer-shell \.composer textarea \{[^}]*max-height: 200px;/u);
+    expect(css).toMatch(/^\.composer textarea \{[^}]*max-height: 200px;/mu);
   });
 });
 

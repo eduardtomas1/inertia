@@ -133,6 +133,7 @@ export default function App(): React.JSX.Element {
       status: connection.status,
       request,
       subscribe: connection.subscribe,
+      pendingInteractions: connection.pendingInteractions,
       autoOpenPlan: settings.autoOpenPlan,
       onOpenPlan: (conversationId) => {
         if (conversationId === snapshot?.activeConversationId) {

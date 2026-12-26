@@ -3,12 +3,21 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { InputRequestRow } from "../../src/renderer/src/components/agent-request/InputRequestRow";
-import { questionStatusEligible, questionStatusRequests } from "../../src/renderer/src/components/agent-request/questionStatusRequests";
+import { questionStatusEligible, questionStatusRequests } from "../../src/renderer/src/utils/response-timeline/questionStatus";
 import { QuestionStatus } from "../../src/renderer/src/components/status-surface/QuestionStatus";
+import { StatusItem } from "../../src/renderer/src/components/status-surface/StatusSurface";
 import { questionDigitTarget } from "../../src/renderer/src/components/status-surface/useQuestionStatus";
 import type { AgentInputQuestion, AgentInputRequest } from "../../src/shared/contracts";
 import { deferred } from "./composer-fixtures";
-import { ChatHarness, statusAnnouncement, statusItem, statusPanel } from "./support/status-surface";
+import {
+  ChatHarness,
+  queryStatusItem,
+  statusAnnouncement,
+  statusItem,
+  statusPanel,
+  statusPanelBody,
+  statusPanelFooter,
+} from "./support/status-surface";
 
 type Respond = (request: AgentInputRequest, answers: Record<string, string[]>) => Promise<void>;
 
@@ -61,11 +70,11 @@ describe("question status", () => {
     const { radios, submit } = renderQuestion(inputRequest([scopeQuestion()]));
     const item = statusItem();
     expect(item).toHaveAttribute("data-status-kind", "question");
-    expect(item).toHaveAttribute("data-status-tone", "attention");
+    expect(item).toHaveAttribute("data-status-tone", "input");
     expect(item).toHaveAttribute("data-status-form", "panel");
     expect(item).toHaveAttribute("data-agent-request-state", "question");
     expect(item).toHaveAttribute("data-agent-request-id", "question-request");
-    expect(item).toHaveAccessibleName("Scope");
+    expect(item).toHaveAccessibleName("Question waiting");
     expect(statusAnnouncement()).toBe("Codex needs your input: Which scope should the change cover?");
     const group = within(statusPanel()).getByRole("radiogroup", { name: "Which scope should the change cover?" });
     const [wide, narrow] = within(group).getAllByRole("radio");
@@ -78,7 +87,7 @@ describe("question status", () => {
     expect([...group.querySelectorAll("kbd.kbd-chip")].map((key) => [key.textContent, key.getAttribute("aria-hidden")]))
       .toEqual([["1", "true"], ["2", "true"]]);
     expect(radios().map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "false"]);
-    expect(submit()).toBeDisabled();
+    expect(submit()).toHaveAttribute("aria-disabled", "true");
     expect(within(statusPanel()).queryByRole("textbox")).toBeNull();
     expect(item).not.toContainElement(document.activeElement as HTMLElement);
   });
@@ -102,7 +111,7 @@ describe("question status", () => {
     expect(fireEvent.keyDown(radios()[1]!, { key: "1", repeat: true })).toBe(false);
     expect(radios()[1]).toHaveAttribute("aria-checked", "true");
 
-    expect(submit()).toBeEnabled();
+    expect(submit()).toHaveAttribute("aria-disabled", "false");
     await userEvent.click(submit());
     expect(onRespond).toHaveBeenCalledExactlyOnceWith(request, { scope: ["narrow"] });
   });
@@ -129,12 +138,12 @@ describe("question status", () => {
 
     expect(within(statusPanel()).queryByRole("radiogroup")).toBeNull();
     expect(answer()).toHaveAttribute("placeholder", "Type your answer");
-    expect(submit()).toBeDisabled();
+    expect(submit()).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(toggle());
     await userEvent.click(toggle());
     expect(answer()).toHaveFocus();
     await userEvent.type(answer(), "The composer");
-    expect(submit()).toBeEnabled();
+    expect(submit()).toHaveAttribute("aria-disabled", "false");
     await userEvent.type(answer(), "{Enter}");
     expect(onRespond).toHaveBeenCalledExactlyOnceWith(request, { scope: ["The composer"] });
   });
@@ -149,11 +158,11 @@ describe("question status", () => {
 
     expect(pager()).toHaveTextContent("Question 1 of 2");
     expect(within(pager()).getByText("1/2")).toHaveAttribute("aria-hidden", "true");
-    expect(submit("Next")).toBeDisabled();
-    expect(within(pager()).getByRole("button", { name: "Next question" })).toBeDisabled();
+    expect(submit("Next")).toHaveAttribute("aria-disabled", "true");
+    expect(within(pager()).getByRole("button", { name: "Next question" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(within(statusPanel()).getByRole("radio", { name: /^Whole renderer/u }));
     expect(pager()).toHaveTextContent("Question 2 of 2");
-    expect(statusItem()).toHaveAccessibleName("Notes");
+    expect(statusItem()).toHaveAccessibleName("Question waiting");
     expect(within(statusPanel()).getByText("Anything else?")).toBeVisible();
     expect(answer()).toHaveFocus();
 
@@ -161,7 +170,7 @@ describe("question status", () => {
     await userEvent.click(within(pager()).getByRole("button", { name: "Previous question" }));
     expect(pager()).toHaveTextContent("Question 1 of 2");
     expect(within(statusPanel()).getByRole("radio", { name: /^Whole renderer/u })).toHaveAttribute("aria-checked", "true");
-    expect(submit("Next")).toBeEnabled();
+    expect(submit("Next")).toHaveAttribute("aria-disabled", "false");
     await userEvent.click(submit("Next"));
     expect(answer()).toHaveValue("Keep it calm");
 
@@ -224,7 +233,7 @@ describe("question status", () => {
     await userEvent.click(toggle());
     expect(toggle()).toHaveAttribute("aria-expanded", "false");
     expect(statusPanel()).not.toBeVisible();
-    expect(toggle()).toHaveTextContent("Which scope should the change cover?");
+    expect(toggle()).toHaveTextContent("Question waiting");
     expect(fireEvent.keyDown(toggle(), { key: "1" })).toBe(true);
 
     await userEvent.click(toggle());
@@ -255,7 +264,7 @@ describe("question status", () => {
     await userEvent.type(answer(), "Retry me");
     await userEvent.click(submit());
     expect(statusItem()).toHaveAttribute("aria-busy", "true");
-    expect(submit()).toBeDisabled();
+    expect(submit()).toHaveAttribute("aria-disabled", "true");
     expect(answer()).toHaveAttribute("readonly");
     await act(async () => {
       response.reject(new Error("rejected"));
@@ -263,7 +272,117 @@ describe("question status", () => {
     });
     expect(statusItem()).not.toHaveAttribute("aria-busy");
     expect(answer()).toHaveValue("Retry me");
-    expect(submit()).toBeEnabled();
+    expect(submit()).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("keeps focus on Submit while the answer is in flight and returns it to the composer once the question is answered", async () => {
+    const response = deferred<void>();
+    const onRespond = vi.fn<Respond>(() => response.promise);
+    const request = inputRequest([scopeQuestion()]);
+    function Chat({ pending }: { pending: boolean }): React.JSX.Element {
+      return <ChatHarness>{pending && <QuestionStatus request={request} onRespond={onRespond} />}</ChatHarness>;
+    }
+    const view = render(<Chat pending />);
+    const submit = within(statusPanel()).getByRole("button", { name: "Submit" });
+    await userEvent.click(within(statusPanel()).getByRole("radio", { name: /^Whole renderer/u }));
+    submit.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onRespond).toHaveBeenCalledOnce();
+    expect(submit).toHaveAttribute("aria-disabled", "true");
+    expect(submit).not.toBeDisabled();
+    expect(submit).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(onRespond).toHaveBeenCalledOnce();
+
+    await act(async () => { response.resolve(); });
+    view.rerender(<Chat pending={false} />);
+    expect(queryStatusItem()).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
+  });
+
+  it("lets several options be chosen and cleared, and sends them together with a typed answer", async () => {
+    const request = inputRequest([scopeQuestion({
+      allowMultiple: true,
+      isOther: true,
+      options: [
+        { id: "wide", label: "Whole renderer", description: "" },
+        { id: "narrow", label: "Composer only", description: "" },
+        { id: "docs", label: "Docs", description: "" },
+      ],
+    })]);
+    const { submit, answer, onRespond } = renderQuestion(request);
+    const group = within(statusPanel()).getByRole("group", { name: "Which scope should the change cover?" });
+    const boxes = () => within(group).getAllByRole("checkbox");
+    expect(within(statusPanel()).queryByRole("radio")).toBeNull();
+    expect(submit()).toHaveAttribute("aria-disabled", "true");
+
+    await userEvent.click(boxes()[0]!);
+    await userEvent.click(boxes()[2]!);
+    expect(boxes().map((box) => box.getAttribute("aria-checked"))).toEqual(["true", "false", "true"]);
+    expect(statusItem()).toHaveAccessibleName("Question waiting");
+    await userEvent.click(boxes()[0]!);
+    expect(boxes().map((box) => box.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
+    boxes()[2]!.focus();
+    await userEvent.keyboard("2");
+    expect(boxes().map((box) => box.getAttribute("aria-checked"))).toEqual(["false", "true", "true"]);
+
+    await userEvent.type(answer(), "and the changelog");
+    expect(boxes().map((box) => box.getAttribute("aria-checked"))).toEqual(["false", "true", "true"]);
+    await userEvent.click(submit());
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(request, { scope: ["docs", "narrow", "and the changelog"] });
+  });
+
+  it("starts the next question on its first option, with nothing chosen, even when both questions use the same option ids", async () => {
+    const options = [{ id: "yes", label: "Yes", description: "" }, { id: "no", label: "No", description: "" }];
+    const request = inputRequest([
+      scopeQuestion({ id: "tests", header: "Tests", question: "Run the tests?", options }),
+      scopeQuestion({ id: "push", header: "Push", question: "Push afterwards?", options }),
+    ]);
+    const { radios, onRespond } = renderQuestion(request);
+    const chosen = radios()[1]!;
+    chosen.focus();
+    await userEvent.keyboard("2");
+
+    expect(within(statusPanel()).getByText("Push afterwards?")).toBeVisible();
+    expect(chosen).not.toBeInTheDocument();
+    expect(radios().map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+    expect(radios()[0]).toHaveFocus();
+    expect(onRespond).not.toHaveBeenCalled();
+  });
+
+  it("does not page forward past a question that has no answer yet", async () => {
+    const request = inputRequest([scopeQuestion(), scopeQuestion({ id: "notes", header: "Notes", question: "Anything else?", options: [] })]);
+    renderQuestion(request);
+    const next = within(statusPanel()).getByRole("button", { name: "Next question" });
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(next);
+    expect(within(statusPanel()).getByRole("group", { name: "Question navigation" })).toHaveTextContent("Question 1 of 2");
+  });
+
+  it("keeps the options in the part that scrolls and the answer field with its button in the footer", () => {
+    renderQuestion(inputRequest([scopeQuestion({ isOther: true })], { autoResolutionMs: 60_000 }));
+    expect(within(statusPanelBody()).getAllByRole("radio")).toHaveLength(2);
+    expect(within(statusPanelBody()).queryByRole("textbox")).toBeNull();
+    expect(within(statusPanelFooter()).getByRole("textbox", { name: "Your answer" })).toBeInTheDocument();
+    expect(within(statusPanelFooter()).getByRole("button", { name: "Submit" })).toBeInTheDocument();
+    expect(within(statusPanelFooter()).getByText("May resolve automatically if left unanswered")).toBeInTheDocument();
+  });
+
+  it("keeps what was chosen and typed while the person looks at another pending item", async () => {
+    const request = inputRequest([scopeQuestion({ isOther: true, allowMultiple: true })]);
+    render(
+      <ChatHarness>
+        <QuestionStatus request={request} onRespond={vi.fn<Respond>(async () => undefined)} />
+        <StatusItem id="limit" kind="limit" icon={<i />} title="Usage limit reached" />
+      </ChatHarness>,
+    );
+    await userEvent.click(within(statusPanel()).getAllByRole("checkbox")[1]!);
+    await userEvent.type(within(statusPanel()).getByRole("textbox", { name: "Your answer" }), "and the docs");
+    await userEvent.click(within(statusItem()).getByRole("button", { name: "Next pending item" }));
+    expect(statusItem()).toHaveAccessibleName("Usage limit reached");
+    await userEvent.click(within(statusItem()).getByRole("button", { name: "Next pending item" }));
+    expect(within(statusPanel()).getAllByRole("checkbox").map((box) => box.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    expect(within(statusPanel()).getByRole("textbox", { name: "Your answer" })).toHaveValue("and the docs");
   });
 
   it("says when the provider may answer for the person", () => {

@@ -24,6 +24,7 @@ export interface ComposerPopoverPlacement {
 
 const DEFAULT_GAP = 4;
 const DEFAULT_PADDING = 8;
+const MINIMUM_WIDTH_EM = 18;
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(Math.max(value, minimum), Math.max(minimum, maximum));
@@ -61,6 +62,7 @@ export function calculateComposerPopoverPlacement({
   preferredVertical = "above",
   gap = DEFAULT_GAP,
   padding = DEFAULT_PADDING,
+  minimumWidth = 0,
 }: {
   trigger: PopoverRect;
   boundary: PopoverRect;
@@ -68,35 +70,24 @@ export function calculateComposerPopoverPlacement({
   preferredVertical?: PopoverVerticalPlacement;
   gap?: number;
   padding?: number;
+  minimumWidth?: number;
 }): ComposerPopoverPlacement {
   const safe = insetPopoverRect(boundary, padding);
   const maxWidth = Math.max(1, safe.right - safe.left);
-  const width = Math.min(Math.max(1, popover.width), maxWidth);
-  const startLeft = trigger.left;
-  const endLeft = trigger.right - width;
-  const startFits = startLeft >= safe.left && startLeft + width <= safe.right;
-  const endFits = endLeft >= safe.left && endLeft + width <= safe.right;
-  const preferEnd = (trigger.left + trigger.right) / 2
-    > (safe.left + safe.right) / 2;
-
-  let horizontal: PopoverHorizontalPlacement;
-  let left: number;
-  if (preferEnd && endFits) {
-    horizontal = "end";
-    left = endLeft;
-  } else if (!preferEnd && startFits) {
-    horizontal = "start";
-    left = startLeft;
-  } else if (startFits) {
-    horizontal = "start";
-    left = startLeft;
-  } else if (endFits) {
-    horizontal = "end";
-    left = endLeft;
-  } else {
-    horizontal = "clamped";
-    left = clamp(preferEnd ? endLeft : startLeft, safe.left, safe.right - width);
-  }
+  const startRoom = safe.right - trigger.left;
+  const endRoom = trigger.right - safe.left;
+  const alignEnd = endRoom > startRoom;
+  const alignedWidth = clamp(
+    alignEnd ? endRoom : startRoom,
+    Math.min(minimumWidth, maxWidth),
+    maxWidth,
+  );
+  const width = Math.min(Math.max(1, popover.width), alignedWidth);
+  const aligned = alignEnd ? trigger.right - width : trigger.left;
+  const left = clamp(aligned, safe.left, safe.right - width);
+  const horizontal: PopoverHorizontalPlacement = left !== aligned
+    ? "clamped"
+    : alignEnd ? "end" : "start";
 
   // A popover below starts on the whole pixel nearest the gap. Measure the
   // space below from that edge: measured from a fractional trigger edge, a
@@ -127,7 +118,7 @@ export function calculateComposerPopoverPlacement({
   return {
     top: clamp(Math.round(top), safe.top, Math.floor(safe.bottom - height)),
     left: clamp(Math.round(left), safe.left, Math.floor(safe.right - width)),
-    maxWidth,
+    maxWidth: alignedWidth,
     maxHeight,
     vertical,
     horizontal,
@@ -199,57 +190,60 @@ function layoutRect(element: HTMLElement): PopoverRect & PopoverSize {
   return { ...rect, width: rect.right - rect.left, height: rect.bottom - rect.top };
 }
 
-function popoverSurface(popover: HTMLElement): HTMLElement {
-  if (!popover.classList.contains("composer-more-layer")) return popover;
-  return popover.querySelector<HTMLElement>(":scope > .composer-popover")
-    ?? popover;
-}
-
 export function positionComposerPopover(
   trigger: HTMLElement,
   popover: HTMLElement,
   preferredVertical: PopoverVerticalPlacement = "above",
 ): ComposerPopoverPlacement {
-  const surface = popoverSurface(popover);
+  popover.style.transitionProperty = "none";
   popover.style.translate = "none";
   for (const property of ["max-width", "min-width", "max-height", "overflow-y"]) {
-    surface.style.removeProperty(property);
+    popover.style.removeProperty(property);
   }
 
   const boundary = composerPopoverBoundary(trigger);
-  const initialBounds = layoutRect(surface);
+  const minimumWidth = Math.max(
+    MINIMUM_WIDTH_EM * (Number.parseFloat(getComputedStyle(trigger).fontSize) || 0),
+    Number.parseFloat(getComputedStyle(popover).minWidth) || 0,
+  );
+  const initialBounds = layoutRect(popover);
   const horizontal = calculateComposerPopoverPlacement({
     trigger: trigger.getBoundingClientRect(),
     boundary,
     popover: initialBounds,
+    minimumWidth,
   });
   const constrainedWidth = Math.min(initialBounds.width, horizontal.maxWidth);
-  surface.style.maxWidth = `${horizontal.maxWidth}px`;
-  surface.style.minWidth = `${constrainedWidth}px`;
+  popover.style.maxWidth = `${horizontal.maxWidth}px`;
+  popover.style.minWidth = `${constrainedWidth}px`;
 
-  const widthConstrainedBounds = layoutRect(surface);
-  const borderHeight = widthConstrainedBounds.height - surface.clientHeight;
+  const widthConstrainedBounds = layoutRect(popover);
+  const borderHeight = widthConstrainedBounds.height - popover.clientHeight;
   const naturalHeight = Math.max(
     widthConstrainedBounds.height,
-    surface.scrollHeight + Math.max(0, borderHeight),
+    popover.scrollHeight + Math.max(0, borderHeight),
   );
   const placement = calculateComposerPopoverPlacement({
     trigger: trigger.getBoundingClientRect(),
     boundary,
     preferredVertical,
+    minimumWidth,
     popover: {
       width: widthConstrainedBounds.width,
       height: naturalHeight,
     },
   });
-  surface.style.maxHeight = `${placement.maxHeight}px`;
-  surface.style.overflowY = "auto";
-  popover.style.setProperty(
-    "--composer-popover-available-height",
-    `${placement.maxHeight}px`,
+  popover.style.maxHeight = `${placement.maxHeight}px`;
+  popover.style.overflowY = "auto";
+  const triggerBounds = trigger.getBoundingClientRect();
+  const originX = clamp(
+    (triggerBounds.left + triggerBounds.right) / 2 - placement.left,
+    0,
+    widthConstrainedBounds.width,
   );
+  popover.style.transformOrigin = `${originX}px ${placement.vertical === "above" ? "100%" : "0%"}`;
 
-  const positionedBounds = layoutRect(surface);
+  const positionedBounds = layoutRect(popover);
   popover.style.translate = `${placement.left - positionedBounds.left}px ${
     placement.top - positionedBounds.top
   }px`;
@@ -259,56 +253,21 @@ export function positionComposerPopover(
   return placement;
 }
 
-export function chooseComposerSubmenuSide(
-  popover: HTMLElement,
-  requiredSpace: number,
-): "left" | "right" | null {
-  return calculateComposerSubmenuSide({
-    popover: popover.getBoundingClientRect(),
-    boundary: composerPopoverBoundary(popover),
-    requiredSpace,
-  });
-}
-
-export function calculateComposerSubmenuSide({
-  popover,
-  boundary,
-  requiredSpace,
-  padding = DEFAULT_PADDING,
-}: {
-  popover: Pick<PopoverRect, "left" | "right">;
-  boundary: Pick<PopoverRect, "left" | "right">;
-  requiredSpace: number;
-  padding?: number;
-}): "left" | "right" | null {
-  if (boundary.right - padding - popover.right >= requiredSpace) return "right";
-  if (popover.left - boundary.left - padding >= requiredSpace) return "left";
-  return null;
-}
-
 export function observeComposerPopover(
   trigger: HTMLElement,
   popover: HTMLElement,
-  onPlacement: (submenuSide: "left" | "right" | null) => void,
   preferredVertical: PopoverVerticalPlacement = "above",
 ): () => void {
   let frame: number | null = null;
   const update = (): void => {
     frame = null;
     positionComposerPopover(trigger, popover, preferredVertical);
-    const submenuSide = chooseComposerSubmenuSide(
-      popoverSurface(popover),
-      288,
-    );
-    popover.dataset.composerSubmenuSide = submenuSide ?? "";
-    onPlacement(submenuSide);
   };
   const schedule = (): void => {
     if (frame === null) frame = window.requestAnimationFrame(update);
   };
-  const surface = popoverSurface(popover);
   const settle = (event: AnimationEvent): void => {
-    if (event.target === surface) schedule();
+    if (event.target === popover) schedule();
   };
   update();
   const observer = typeof ResizeObserver === "undefined"
@@ -323,14 +282,14 @@ export function observeComposerPopover(
   }
   for (const element of [
     trigger,
-    surface,
+    popover,
     trigger.closest<HTMLElement>(".composer"),
     workspace,
     trigger.closest<HTMLElement>(".conversation-split-pane"),
   ]) {
     if (element) observer?.observe(element);
   }
-  surface.addEventListener("animationend", settle);
+  popover.addEventListener("animationend", settle);
   window.addEventListener("resize", schedule);
   window.visualViewport?.addEventListener("resize", schedule);
   window.visualViewport?.addEventListener("scroll", schedule);
@@ -338,7 +297,7 @@ export function observeComposerPopover(
     if (frame !== null) window.cancelAnimationFrame(frame);
     observer?.disconnect();
     layoutObserver?.disconnect();
-    surface.removeEventListener("animationend", settle);
+    popover.removeEventListener("animationend", settle);
     window.removeEventListener("resize", schedule);
     window.visualViewport?.removeEventListener("resize", schedule);
     window.visualViewport?.removeEventListener("scroll", schedule);
@@ -365,8 +324,7 @@ export function focusComposerPopoverEdge(
     }
     // Placement can finish after keyboard navigation or submenu focus has
     // already advanced. Initial edge focus must not overwrite that choice.
-    const surface = menu.closest(".composer-more-layer") ?? menu;
-    if (surface.contains(document.activeElement)) return;
+    if (menu.contains(document.activeElement)) return;
     const items = [...menu.querySelectorAll<HTMLButtonElement>(
       "button:not(:disabled)",
     )];

@@ -18,6 +18,7 @@ import { useDraftConversation } from "../../src/renderer/src/hooks/useDraftConve
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import { RuntimeCommandError } from "../../src/renderer/src/utils/connectionMessages";
 import { composerProps, conversation, provider } from "./composer-fixtures";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const projectId = "11111111-1111-4111-8111-111111111111";
 const savedConversationId = "22222222-2222-4222-8222-222222222222";
@@ -169,11 +170,13 @@ describe("composer provider history", () => {
           } }
         : { type: "request.ok", requestId: "ok" }
     ));
+    const pendingInteractions = new PendingInteractionStore();
     const projection = renderHook(() => useConversationProjection({
       snapshot,
       status: "online",
       request,
       subscribe: () => () => undefined,
+      pendingInteractions,
       ...(surface === "main window" ? {} : { targetConversationId: savedConversationId }),
       enabled: true,
       autoOpenPlan: false,

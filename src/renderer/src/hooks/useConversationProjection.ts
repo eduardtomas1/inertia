@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type {
   AgentActivity,
-  AgentApprovalRequest,
-  AgentInputRequest,
   AgentPlan,
   AgentReasoning,
   AgentTurn,
@@ -42,13 +40,11 @@ import {
   compareCreatedRecords,
   compareSubagentTraces,
   EMPTY_STREAMING_AGENT_STATE,
-  interactionKey,
   mergeProjectionPlans,
   mergeProjectionRecords,
   projectConversationTerminal,
   projectionUsage,
   reconcileTerminalTurnProjections,
-  recordsForConversation,
   sameAgentPlan,
   sameAgentPlanSteps,
   storedMessageSupersedesLive,
@@ -61,6 +57,7 @@ import {
 } from "../utils/terminalTurnProjection";
 import { createStreamingAgentStore } from "./useStreamingAgentState";
 import { useConversationHistory } from "./useConversationHistory";
+import { usePendingRequests } from "./usePendingRequests";
 import { materializeActivityEvent, withFullActivityDetail } from "../utils/activityDetailStream";
 import type { RuntimeDetailSubscriptionOwner } from "@shared/runtime-detail-subscriptions";
 import type { PendingInteractionSource } from "../utils/pendingInteractionStore";
@@ -104,10 +101,6 @@ interface FreshHydrationBaseline {
   liveSubagents: SubagentTrace[];
   nativePlan: AgentPlan | null;
   effectivePlan: AgentPlan | null;
-  approvals: Map<string, AgentApprovalRequest>;
-  inputs: Map<string, AgentInputRequest>;
-  hydratedApprovals: Set<string>;
-  hydratedInputs: Set<string>;
 }
 
 interface ConversationProjectionOptions {
@@ -121,7 +114,7 @@ interface ConversationProjectionOptions {
    */
   targetConversationId?: string | null;
   subscriptionOwner?: RuntimeDetailSubscriptionOwner;
-  pendingInteractions?: PendingInteractionSource;
+  pendingInteractions: PendingInteractionSource;
   /** Keeps a split pane dormant until a conversation exists. */
   enabled?: boolean;
   /**
@@ -166,10 +159,6 @@ export function useConversationProjection({
     useState<Record<string, AgentActivity[]>>({});
   const [liveSubagents, setLiveSubagents] =
     useState<Record<string, SubagentTrace[]>>({});
-  const [pendingApprovals, setPendingApprovals] =
-    useState<AgentApprovalRequest[]>(() => pendingInteractions?.approvals() ?? []);
-  const [pendingInputs, setPendingInputs] =
-    useState<AgentInputRequest[]>(() => pendingInteractions?.inputs() ?? []);
   const [nativePlans, setNativePlans] =
     useState<Record<string, AgentPlan>>({});
   const [terminalProjections, setTerminalProjections] =
@@ -189,8 +178,6 @@ export function useConversationProjection({
   const requestRef = useRef(request);
   requestRef.current = request;
   const liveSubagentsRef = useRef(liveSubagents);
-  const pendingApprovalsRef = useRef(pendingApprovals);
-  const pendingInputsRef = useRef(pendingInputs);
   const nativePlansRef = useRef(nativePlans);
   const enabledRef = useRef(enabled);
   const autoOpenPlanRef = useRef(autoOpenPlan);
@@ -202,8 +189,6 @@ export function useConversationProjection({
   liveUsageRef.current = liveUsage;
   liveActivitiesRef.current = liveActivities;
   liveSubagentsRef.current = liveSubagents;
-  pendingApprovalsRef.current = pendingApprovals;
-  pendingInputsRef.current = pendingInputs;
   nativePlansRef.current = nativePlans;
   enabledRef.current = enabled;
   autoOpenPlanRef.current = autoOpenPlan;
@@ -637,44 +622,16 @@ export function useConversationProjection({
             ?? (currentDetail?.state === "ready"
               ? currentDetail.detail.plans.at(-1) ?? null
               : null),
-          approvals: new Map(
-            pendingApprovalsRef.current.map((request) => [
-              interactionKey(request),
-              request,
-            ]),
-          ),
-          inputs: new Map(
-            pendingInputsRef.current.map((request) => [
-              interactionKey(request),
-              request,
-            ]),
-          ),
-          hydratedApprovals: new Set(),
-          hydratedInputs: new Set(),
         };
       } else {
         resetLiveProjection();
         setDetailState(null);
-        setPendingApprovals([]);
-        setPendingInputs([]);
       }
       return;
     }
     if (event.type === "runtime.sync.completed") {
       const hydration = freshHydrationRef.current;
-      if (hydration) {
-        hydration.syncCompleted = true;
-        setPendingApprovals((current) => current.filter((request) => {
-          const key = interactionKey(request);
-          return !hydration.approvals.has(key)
-            || hydration.hydratedApprovals.has(key);
-        }));
-        setPendingInputs((current) => current.filter((request) => {
-          const key = interactionKey(request);
-          return !hydration.inputs.has(key)
-            || hydration.hydratedInputs.has(key);
-        }));
-      }
+      if (hydration) hydration.syncCompleted = true;
       if (projectionEnabled && activeConversation?.id) {
         announceRuntimeQueueReconnected(activeConversation.id);
       }
@@ -699,16 +656,7 @@ export function useConversationProjection({
       }
       return;
     }
-    if (event.type === "agent.approval.requested") {
-      freshHydrationRef.current?.hydratedApprovals.add(
-        interactionKey(event.request),
-      );
-      setPendingApprovals((current) => [
-        ...current.filter(({ id, conversationId }) =>
-          id !== event.request.id
-          || conversationId !== event.request.conversationId),
-        event.request,
-      ]);
+    if (event.type === "agent.approval.requested" || event.type === "agent.input.requested") {
       if (
         projectionEnabled
         && event.request.conversationId === activeConversation?.id
@@ -716,39 +664,6 @@ export function useConversationProjection({
         liveTurnOwnerRef.current = turnEventOwner(event.request);
         closeTextStream();
       }
-      return;
-    }
-    if (event.type === "agent.approval.resolved") {
-      setPendingApprovals((current) =>
-        current.filter(({ id, conversationId }) =>
-          id !== event.requestId
-          || conversationId !== event.conversationId));
-      return;
-    }
-    if (event.type === "agent.input.requested") {
-      freshHydrationRef.current?.hydratedInputs.add(
-        interactionKey(event.request),
-      );
-      setPendingInputs((current) => [
-        ...current.filter(({ id, conversationId }) =>
-          id !== event.request.id
-          || conversationId !== event.request.conversationId),
-        event.request,
-      ]);
-      if (
-        projectionEnabled
-        && event.request.conversationId === activeConversation?.id
-      ) {
-        liveTurnOwnerRef.current = turnEventOwner(event.request);
-        closeTextStream();
-      }
-      return;
-    }
-    if (event.type === "agent.input.resolved") {
-      setPendingInputs((current) =>
-        current.filter(({ id, conversationId }) =>
-          id !== event.requestId
-          || conversationId !== event.conversationId));
       return;
     }
     if (!projectionEnabled) return;
@@ -1035,14 +950,6 @@ export function useConversationProjection({
         freshHydrationRef.current.channel = null;
       }
       setStreaming(closeStreamingChannelState);
-      const retainOtherTurn = (request: {
-        conversationId: string;
-        runId: string;
-        turnId: string;
-      }): boolean => request.conversationId !== event.conversationId
-        || turnEventOwner(request) !== eventOwner;
-      setPendingApprovals((current) => current.filter(retainOtherTurn));
-      setPendingInputs((current) => current.filter(retainOtherTurn));
       setTerminalProjections((current) => withTerminalTurnProjection(
         current,
         {
@@ -1112,14 +1019,20 @@ export function useConversationProjection({
         nativePlans[activeConversationId],
       )
     : [], [activeConversationId, detail?.plans, nativePlans]);
-  const approvals = useMemo(
-    () => recordsForConversation(pendingApprovals, conversation?.id),
-    [conversation?.id, pendingApprovals],
+  const delegatedTasks = detail?.delegation?.asParent?.tasks;
+  const ownConversationIds = useMemo(
+    () => activeConversationId ? [activeConversationId] : [],
+    [activeConversationId],
   );
-  const inputRequests = useMemo(
-    () => recordsForConversation(pendingInputs, conversation?.id),
-    [conversation?.id, pendingInputs],
+  const approvingConversationIds = useMemo(
+    () => delegatedTasks
+      ? [...ownConversationIds, ...delegatedTasks.map(({ childConversationId }) => childConversationId)]
+      : ownConversationIds,
+    [delegatedTasks, ownConversationIds],
   );
+  const pendingApprovals = usePendingRequests(pendingInteractions, "approvals", approvingConversationIds);
+  const pendingInputs = usePendingRequests(pendingInteractions, "inputs", ownConversationIds);
+  const pendingSecrets = usePendingRequests(pendingInteractions, "secrets", ownConversationIds);
   const refreshDetail = useCallback(
     () => setDetailRefresh((version) => version + 1),
     [],
@@ -1144,8 +1057,8 @@ export function useConversationProjection({
     usage,
     streaming: streamingStore,
     terminalProjections,
-    pendingApprovals: approvals,
-    allPendingApprovals: pendingApprovals,
-    pendingInputs: inputRequests,
+    pendingApprovals,
+    pendingInputs,
+    pendingSecret: pendingSecrets[0] ?? null,
   };
 }

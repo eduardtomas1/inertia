@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Check, CircleAlert } from "lucide-react";
+import { LiveElapsed } from "../LiveElapsed";
 import { StatusItem } from "../status-surface/StatusSurface";
 import { LoadingMark } from "../ui";
 import type { ComposerCompactNotice } from "./useComposerCompaction";
@@ -25,9 +27,7 @@ export function ComposerErrorStatus({
       announcement={`${title}. ${message}`}
       dismiss={onDismiss && { label: "Dismiss", onDismiss }}
       attributes={{ "data-composer-error": id }}
-    >
-      <p className="status-panel-text">{message}</p>
-    </StatusItem>
+    />
   );
 }
 
@@ -43,6 +43,35 @@ export function AttachmentImportStatus(): React.JSX.Element {
   );
 }
 
+export function RouteCheckStatus({ title }: { title: string }): React.JSX.Element {
+  return (
+    <StatusItem
+      id="route-check"
+      kind="route"
+      icon={<LoadingMark size={14} aria-hidden="true" />}
+      title={title}
+      busy
+      attributes={{ "data-route-check": "" }}
+    />
+  );
+}
+
+function CompactionProgress({ message, since }: { message: string; since: string | null }): React.JSX.Element {
+  const [shown] = useState(() => new Date().toISOString());
+  return (
+    <StatusItem
+      id="composer-compaction"
+      kind="activity"
+      icon={<LoadingMark size={14} aria-hidden="true" />}
+      title={message}
+      detail={<LiveElapsed startedAt={since ?? shown} />}
+      announcement={message}
+      busy
+      attributes={{ "data-compaction": "working" }}
+    />
+  );
+}
+
 export function CompactionStatus({
   notice,
   onDismiss,
@@ -53,18 +82,7 @@ export function CompactionStatus({
   if (notice.kind === "error") {
     return <ComposerErrorStatus id="composer-compaction" title="Could not compact" message={notice.message} onDismiss={onDismiss} />;
   }
-  if (notice.kind === "working") {
-    return (
-      <StatusItem
-        id="composer-compaction"
-        kind="activity"
-        icon={<LoadingMark size={14} aria-hidden="true" />}
-        title={notice.message}
-        busy
-        attributes={{ "data-compaction": "working" }}
-      />
-    );
-  }
+  if (notice.kind === "working") return <CompactionProgress message={notice.message} since={notice.since ?? null} />;
   return (
     <StatusItem
       id="composer-compaction"
@@ -74,8 +92,6 @@ export function CompactionStatus({
       detail={notice.message}
       dismiss={{ label: "Dismiss", onDismiss }}
       attributes={{ "data-compaction": "success" }}
-    >
-      <p className="status-panel-text">{notice.message}</p>
-    </StatusItem>
+    />
   );
 }

@@ -15,10 +15,13 @@ import { createPortal, flushSync } from "react-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, X } from "lucide-react";
 import {
   resolveStatusSurface,
-  statusAnnouncementPoliteness,
+  statusAnnouncements,
+  statusPinHolds,
   stepStatusSurface,
+  type StatusAnnouncement,
   type StatusEntry,
   type StatusKind,
+  type StatusPin,
   type StatusTone,
 } from "./statusSurfaceModel";
 import "./StatusSurface.css";
@@ -30,106 +33,171 @@ interface StatusSurfaceController {
   setHost: (host: HTMLElement | null) => void;
   activeId: string | null;
   activeKind: StatusKind | null;
-  announcement: string;
+  announcements: Record<"polite" | "assertive", StatusAnnouncement[]>;
   position: number;
   total: number;
   step: (direction: 1 | -1) => void;
   reveal: (id: string) => boolean;
-  keepFocus: (item: HTMLElement | null) => void;
+  settleFocus: () => void;
   isExpanded: (id: string, fallback: boolean) => boolean;
   setExpanded: (id: string, expanded: boolean) => void;
   returnFocus: () => void;
   setReturnFocus: (returnFocus: (() => void) | null) => void;
 }
 
+interface SurfaceView {
+  scope: string;
+  pin: StatusPin | null;
+  steppedId: string | null;
+  expansion: ReadonlyMap<string, boolean>;
+}
+
 const StatusSurfaceContext = createContext<StatusSurfaceController | null>(null);
 
 export const STATUS_AUTOFOCUS_ATTRIBUTE = "data-status-autofocus";
 
-function focusStatusTarget(host: HTMLElement | null): boolean {
-  const target = host?.querySelector<HTMLElement>(`[${STATUS_AUTOFOCUS_ATTRIBUTE}]:not(:disabled)`)
-    ?? host?.querySelector<HTMLElement>(".status-toggle, .status-row button:not(:disabled)")
-    ?? null;
-  target?.focus({ preventScroll: true });
-  return target !== null && document.activeElement === target;
+const AVAILABLE = ":not([aria-disabled=\"true\"])";
+
+export function focusStatusElement(target: HTMLElement | null | undefined): boolean {
+  if (!target) return false;
+  target.focus({ preventScroll: true });
+  const body = target.closest<HTMLElement>(".status-panel-body");
+  if (body) {
+    const frame = body.getBoundingClientRect();
+    const box = target.getBoundingClientRect();
+    if (box.top < frame.top) body.scrollTop -= frame.top - box.top;
+    else if (box.bottom > frame.bottom) body.scrollTop += box.bottom - frame.bottom;
+  }
+  return document.activeElement === target;
 }
 
-export function StatusSurfaceProvider({ children }: { children: ReactNode }): React.JSX.Element {
+function focusSafeTarget(host: HTMLElement | null): boolean {
+  return focusStatusElement(
+    host?.querySelector<HTMLElement>(`.status-panel:not([hidden]) [${STATUS_AUTOFOCUS_ATTRIBUTE}]`)
+    ?? host?.querySelector<HTMLElement>(".status-toggle, .status-row button"),
+  );
+}
+
+function focusRowTarget(host: HTMLElement | null): boolean {
+  return focusStatusElement(
+    host?.querySelector<HTMLElement>(`.status-actions button${AVAILABLE}`)
+    ?? host?.querySelector<HTMLElement>(".status-toggle, .status-row button"),
+  );
+}
+
+function emptyView(scope: string): SurfaceView {
+  return { scope, pin: null, steppedId: null, expansion: new Map() };
+}
+
+export function StatusSurfaceProvider({ scope, children }: { scope: string; children: ReactNode }): React.JSX.Element {
   const registry = useRef(new Map<string, StatusEntry>());
-  const sequence = useRef(0);
-  const previousActiveId = useRef<string | null>(null);
-  const locked = useRef(false);
+  const replaced = useRef(new Map<string, StatusEntry>());
+  const arrivals = useRef(0);
+  const shown = useRef<{ scope: string; id: string | null }>({ scope, id: null });
+  const held = useRef<{ element: HTMLElement; itemId: string | null } | null>(null);
+  const returnFocusRef = useRef<(() => void) | null>(null);
   const [version, bump] = useReducer((current: number) => current + 1, 0);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const [pinnedId, setPinnedId] = useState<string | null>(null);
-  const [expansion, setExpansion] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const [stored, setStored] = useState<SurfaceView>(() => emptyView(scope));
+  const fresh = useMemo(() => emptyView(scope), [scope]);
+  const view = stored.scope === scope ? stored : fresh;
 
   const upsert = useCallback((entry: Omit<StatusEntry, "sequence">): void => {
-    const current = registry.current.get(entry.id);
-    if (current && current.kind === entry.kind && current.announcement === entry.announcement) return;
-    registry.current.set(entry.id, { ...entry, sequence: current?.sequence ?? ++sequence.current });
+    const present = registry.current.get(entry.id);
+    if (present && present.kind === entry.kind && present.announcement === entry.announcement) return;
+    const previous = present ?? replaced.current.get(entry.id);
+    const sequence = previous?.kind === entry.kind ? previous.sequence : ++arrivals.current;
+    registry.current.set(entry.id, { ...entry, sequence });
     bump();
   }, []);
   const remove = useCallback((id: string): void => {
-    if (registry.current.delete(id)) bump();
+    const entry = registry.current.get(id);
+    if (!entry) return;
+    registry.current.delete(id);
+    replaced.current.set(id, entry);
+    bump();
   }, []);
 
   const state = resolveStatusSurface({
     entries: registry.current.values(),
-    previousActiveId: previousActiveId.current,
-    pinnedId,
-    locked: locked.current,
+    previousActiveId: shown.current.scope === scope ? shown.current.id : null,
+    pin: view.pin,
+    focused: Boolean(host?.contains(document.activeElement)),
   });
-  previousActiveId.current = state.activeId;
   const active = state.ordered.find(({ id }) => id === state.activeId) ?? null;
+  const spoken = JSON.stringify(statusAnnouncements({ entries: registry.current.values(), state, steppedId: view.steppedId }));
+  const announcements = useMemo(() => JSON.parse(spoken) as Record<"polite" | "assertive", StatusAnnouncement[]>, [spoken]);
+  shown.current = { scope, id: state.activeId };
   const stateRef = useRef(state);
   stateRef.current = state;
   const hostRef = useRef(host);
   hostRef.current = host;
-  const returnFocusRef = useRef<(() => void) | null>(null);
+
+  const update = useCallback((change: (current: SurfaceView) => SurfaceView): void => {
+    setStored((current) => {
+      const base = current.scope === scope ? current : fresh;
+      const next = change(base);
+      return next === base ? current : next;
+    });
+  }, [fresh, scope]);
+
+  const settleFocus = useCallback((): void => {
+    const lost = held.current;
+    if (!lost) return;
+    const focused = document.activeElement;
+    if (hostRef.current?.contains(focused)) return;
+    held.current = null;
+    const nowhere = !focused || focused === document.body || !focused.isConnected;
+    if (!nowhere || lost.element.isConnected) return;
+    if (lost.itemId !== stateRef.current.activeId || !focusRowTarget(hostRef.current)) returnFocusRef.current?.();
+  }, []);
 
   useLayoutEffect(() => {
-    if (pinnedId !== null && !registry.current.has(pinnedId)) setPinnedId(null);
-    if (!locked.current || hostRef.current?.contains(document.activeElement)) return;
-    locked.current = false;
-    if (document.activeElement === null || document.activeElement === document.body) returnFocusRef.current?.();
-    bump();
-  }, [version, pinnedId, expansion]);
+    replaced.current.clear();
+    const { ordered, activeId } = stateRef.current;
+    const focused = Boolean(hostRef.current?.contains(document.activeElement));
+    update((current) => {
+      const pin = statusPinHolds(ordered, current.pin) || (focused && ordered.some(({ id }) => id === current.pin?.id))
+        ? current.pin
+        : null;
+      const steppedId = current.steppedId === activeId ? current.steppedId : null;
+      const departed = [...current.expansion.keys()].filter((id) => !registry.current.has(id));
+      if (pin === current.pin && steppedId === current.steppedId && departed.length === 0) return current;
+      const expansion = new Map(current.expansion);
+      for (const id of departed) expansion.delete(id);
+      return { ...current, pin, steppedId, expansion };
+    });
+    settleFocus();
+  }, [version, view, host, settleFocus, update]);
 
   const step = useCallback((direction: 1 | -1): void => {
     const next = stepStatusSurface(stateRef.current, direction);
     if (next === null) return;
     const hadFocus = Boolean(hostRef.current?.contains(document.activeElement));
-    flushSync(() => setPinnedId(next));
-    if (hadFocus) {
-      const control = hostRef.current?.querySelector<HTMLElement>(
-        direction === 1 ? "[data-status-step=\"next\"]" : "[data-status-step=\"previous\"]",
-      );
-      control?.focus({ preventScroll: true });
-    }
-  }, []);
+    held.current = null;
+    flushSync(() => update((current) => ({ ...current, pin: { id: next, after: arrivals.current }, steppedId: next })));
+    if (!hadFocus) return;
+    focusStatusElement(hostRef.current?.querySelector<HTMLElement>(
+      direction === 1 ? "[data-status-step=\"next\"]" : "[data-status-step=\"previous\"]",
+    ));
+  }, [update]);
   const setExpanded = useCallback((id: string, expanded: boolean): void => {
-    setExpansion((current) => current.get(id) === expanded ? current : new Map(current).set(id, expanded));
-  }, []);
+    update((current) => current.expansion.get(id) === expanded
+      ? current
+      : { ...current, expansion: new Map(current.expansion).set(id, expanded) });
+  }, [update]);
   const reveal = useCallback((id: string): boolean => {
     if (!registry.current.has(id)) return false;
-    flushSync(() => {
-      setPinnedId(id);
-      setExpanded(id, true);
-    });
-    return focusStatusTarget(hostRef.current);
-  }, [setExpanded]);
-  const keepFocus = useCallback((item: HTMLElement | null): void => {
-    if (!locked.current || !item) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
-    const target = item.querySelector<HTMLElement>(".status-actions button")
-      ?? item.querySelector<HTMLElement>(".status-toggle, .status-row button");
-    target?.focus({ preventScroll: true });
-  }, []);
+    flushSync(() => update((current) => ({
+      ...current,
+      pin: { id, after: arrivals.current },
+      expansion: new Map(current.expansion).set(id, true),
+    })));
+    return focusSafeTarget(hostRef.current);
+  }, [update]);
   const isExpanded = useCallback(
-    (id: string, fallback: boolean): boolean => expansion.get(id) ?? fallback,
-    [expansion],
+    (id: string, fallback: boolean): boolean => view.expansion.get(id) ?? fallback,
+    [view.expansion],
   );
   const returnFocus = useCallback((): void => returnFocusRef.current?.(), []);
   const setReturnFocus = useCallback((next: (() => void) | null): void => {
@@ -137,18 +205,20 @@ export function StatusSurfaceProvider({ children }: { children: ReactNode }): Re
   }, []);
   useEffect(() => {
     if (!host) return;
-    const lock = (): void => { locked.current = true; };
-    const unlock = (event: FocusEvent): void => {
+    const hold = (event: FocusEvent): void => {
+      if (event.target instanceof HTMLElement) held.current = { element: event.target, itemId: stateRef.current.activeId };
+    };
+    const leave = (event: FocusEvent): void => {
       if (event.relatedTarget instanceof Node && host.contains(event.relatedTarget)) return;
-      locked.current = false;
+      if (host.contains(document.activeElement)) return;
       bump();
     };
-    host.addEventListener("focusin", lock);
-    host.addEventListener("focusout", unlock);
+    host.addEventListener("focusin", hold);
+    host.addEventListener("focusout", leave);
     return () => {
-      locked.current = false;
-      host.removeEventListener("focusin", lock);
-      host.removeEventListener("focusout", unlock);
+      held.current = null;
+      host.removeEventListener("focusin", hold);
+      host.removeEventListener("focusout", leave);
     };
   }, [host]);
 
@@ -159,25 +229,31 @@ export function StatusSurfaceProvider({ children }: { children: ReactNode }): Re
     setHost,
     activeId: state.activeId,
     activeKind: active?.kind ?? null,
-    announcement: active?.announcement ?? "",
+    announcements,
     position: state.position,
     total: state.total,
     step,
     reveal,
-    keepFocus,
+    settleFocus,
     isExpanded,
     setExpanded,
     returnFocus,
     setReturnFocus,
-  }), [active?.announcement, active?.kind, host, isExpanded, keepFocus, remove, returnFocus, reveal, setExpanded, setReturnFocus, state.activeId, state.position, state.total, step, upsert]);
+  }), [active?.kind, announcements, host, isExpanded, remove, returnFocus, reveal, setExpanded, setReturnFocus, settleFocus, state.activeId, state.position, state.total, step, upsert]);
 
   return <StatusSurfaceContext.Provider value={controller}>{children}</StatusSurfaceContext.Provider>;
 }
 
-export function StatusSurfaceBoundary({ children }: { children: ReactNode }): React.JSX.Element {
+function useStatusSurface(): StatusSurfaceController {
+  const controller = useContext(StatusSurfaceContext);
+  if (!controller) throw new Error("A status item needs a status surface around it.");
+  return controller;
+}
+
+export function StatusSurfaceBoundary({ scope, children }: { scope: string; children: ReactNode }): React.JSX.Element {
   return useContext(StatusSurfaceContext)
     ? <>{children}</>
-    : <StatusSurfaceProvider>{children}</StatusSurfaceProvider>;
+    : <StatusSurfaceProvider scope={scope}>{children}</StatusSurfaceProvider>;
 }
 
 export function useStatusReveal(): (id: string) => boolean {
@@ -185,32 +261,30 @@ export function useStatusReveal(): (id: string) => boolean {
   return useCallback((id: string) => controller?.reveal(id) ?? false, [controller]);
 }
 
-export function useStatusSurfaceActiveKind(): StatusKind | null {
-  return useContext(StatusSurfaceContext)?.activeKind ?? null;
+export function useStatusSurfaceFrame(): HTMLElement | null {
+  return useContext(StatusSurfaceContext)?.host?.parentElement ?? null;
 }
 
-export function StatusSurface({ onReturnFocus }: { onReturnFocus?: () => void }): React.JSX.Element | null {
-  const controller = useContext(StatusSurfaceContext);
-  const setReturnFocus = controller?.setReturnFocus;
+export function StatusSurface({ onReturnFocus }: { onReturnFocus?: () => void }): React.JSX.Element {
+  const controller = useStatusSurface();
+  const { setReturnFocus } = controller;
   useEffect(() => {
-    setReturnFocus?.(onReturnFocus ?? null);
-    return () => setReturnFocus?.(null);
+    setReturnFocus(onReturnFocus ?? null);
+    return () => setReturnFocus(null);
   }, [onReturnFocus, setReturnFocus]);
-  if (!controller) return null;
-  const assertive = controller.activeKind !== null
-    && statusAnnouncementPoliteness(controller.activeKind) === "assertive";
   return (
     <div
       className="status-surface"
+      role={controller.activeKind ? "region" : undefined}
+      aria-label={controller.activeKind ? "Status" : undefined}
       data-status-surface=""
       data-status-active={controller.activeKind ?? undefined}
     >
-      <span className="visually-hidden" aria-live="polite" aria-atomic="true">
-        {assertive ? "" : controller.announcement}
-      </span>
-      <span className="visually-hidden" aria-live="assertive" aria-atomic="true">
-        {assertive ? controller.announcement : ""}
-      </span>
+      {(["polite", "assertive"] as const).map((politeness) => (
+        <div key={politeness} className="visually-hidden" aria-live={politeness} aria-relevant="additions text">
+          {controller.announcements[politeness].map(({ key, text }) => <p key={key} aria-atomic="true">{text}</p>)}
+        </div>
+      ))}
       <div className="status-surface-body" ref={controller.setHost} />
     </div>
   );
@@ -256,10 +330,16 @@ export interface StatusItemProps {
   actions?: ReactNode;
   dismiss?: { label: string; onDismiss: () => void };
   children?: ReactNode;
+  footer?: ReactNode;
   defaultExpanded?: boolean;
+  expandOn?: string | null;
   busy?: boolean;
   onKeyDown?: (event: React.KeyboardEvent<HTMLElement>, expanded: boolean) => void;
   attributes?: Readonly<Record<`data-${string}`, string | undefined>>;
+}
+
+function present(content: ReactNode): boolean {
+  return content !== undefined && content !== null && content !== false;
 }
 
 export function StatusItem({
@@ -273,45 +353,49 @@ export function StatusItem({
   actions,
   dismiss,
   children,
+  footer,
   defaultExpanded = false,
+  expandOn = null,
   busy = false,
   onKeyDown,
   attributes,
 }: StatusItemProps): React.JSX.Element | null {
-  const controller = useContext(StatusSurfaceContext);
+  const controller = useStatusSurface();
   const baseId = useId();
   const itemRef = useRef<HTMLDivElement>(null);
   const spoken = announcement ?? (typeof detail === "string" ? `${title}. ${detail}` : title);
-  const upsert = controller?.upsert;
-  const remove = controller?.remove;
+  const { upsert, remove, settleFocus, setExpanded } = controller;
   useLayoutEffect(() => {
-    upsert?.({ id, kind, announcement: spoken });
+    upsert({ id, kind, announcement: spoken });
   }, [id, kind, spoken, upsert]);
-  useLayoutEffect(() => () => remove?.(id), [id, remove]);
-  const keepFocus = controller?.keepFocus;
+  useLayoutEffect(() => () => remove(id), [id, remove]);
   useLayoutEffect(() => {
-    keepFocus?.(itemRef.current);
+    if (expandOn !== null) setExpanded(id, true);
+  }, [expandOn, id, setExpanded]);
+  useLayoutEffect(() => {
+    settleFocus();
   });
 
-  if (!controller || controller.activeId !== id || !controller.host) return null;
-  const hasPanel = children !== undefined && children !== null && children !== false;
+  if (controller.activeId !== id || !controller.host) return null;
+  const body = present(children)
+    ? children
+    : typeof detail === "string" && detail.trim() !== ""
+      ? <p className="status-panel-text">{detail}</p>
+      : null;
+  const hasPanel = body !== null || present(footer);
   const expanded = hasPanel && controller.isExpanded(id, defaultExpanded);
   const panelId = `${baseId}-panel`;
   const titleId = `${baseId}-title`;
-  const setExpanded = (next: boolean): void => controller.setExpanded(id, next);
   const toggle = (): void => {
     const next = !expanded;
-    flushSync(() => setExpanded(next));
-    if (!next) return;
-    itemRef.current
-      ?.querySelector<HTMLElement>(`.status-panel [${STATUS_AUTOFOCUS_ATTRIBUTE}]:not(:disabled)`)
-      ?.focus({ preventScroll: true });
+    flushSync(() => setExpanded(id, next));
+    if (next) focusStatusElement(itemRef.current?.querySelector<HTMLElement>(`.status-panel [${STATUS_AUTOFOCUS_ATTRIBUTE}]`));
   };
   const summary = (
     <>
       <span className="status-icon" aria-hidden="true">{icon}</span>
       <span id={titleId} className="status-title">{title}</span>
-      {detail !== undefined && detail !== null && detail !== false && <span className="status-detail">{detail}</span>}
+      {present(detail) && !expanded && <span className="status-detail">{detail}</span>}
     </>
   );
   return createPortal(
@@ -326,6 +410,7 @@ export function StatusItem({
       data-status-form={expanded ? "panel" : "pill"}
       {...attributes}
       onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
         onKeyDown?.(event, expanded);
         if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
@@ -333,11 +418,20 @@ export function StatusItem({
           controller.returnFocus();
           return;
         }
-        flushSync(() => setExpanded(false));
-        itemRef.current?.querySelector<HTMLElement>(".status-toggle")?.focus({ preventScroll: true });
+        flushSync(() => setExpanded(id, false));
+        focusStatusElement(itemRef.current?.querySelector<HTMLElement>(".status-toggle"));
       }}
     >
-      {hasPanel && <div id={panelId} className="status-panel" hidden={!expanded}>{children}</div>}
+      {hasPanel && (
+        <div id={panelId} className="status-panel" hidden={!expanded}>
+          {body !== null && <div className="status-panel-body">{body}</div>}
+          {(present(footer) || (expanded && actions)) && (
+            <div className="status-panel-footer">
+              {expanded && actions ? <div className="status-actions">{actions}{footer}</div> : footer}
+            </div>
+          )}
+        </div>
+      )}
       <div className="status-row">
         {hasPanel ? (
           <button
@@ -353,12 +447,16 @@ export function StatusItem({
               : <ChevronUp className="status-chevron" size={14} aria-hidden="true" />}
           </button>
         ) : <span className="status-summary">{summary}</span>}
-        {actions && <span className="status-actions">{actions}</span>}
-        {controller.total > 1 && <StatusStepper controller={controller} />}
-        {dismiss && (
-          <button type="button" className="status-icon-action" aria-label={dismiss.label} onClick={dismiss.onDismiss}>
-            <X size={14} aria-hidden="true" />
-          </button>
+        {actions && !expanded && <span className="status-actions">{actions}</span>}
+        {(controller.total > 1 || dismiss) && (
+          <span className="status-trail">
+            {controller.total > 1 && <StatusStepper controller={controller} />}
+            {dismiss && (
+              <button type="button" className="status-icon-action" aria-label={dismiss.label} onClick={dismiss.onDismiss}>
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
+          </span>
         )}
       </div>
     </div>,
@@ -370,7 +468,7 @@ export function StatusAction({
   emphasis = "secondary",
   className,
   ...props
-}: React.ComponentPropsWithRef<"button"> & { emphasis?: "primary" | "secondary" | "quiet" }): React.JSX.Element {
+}: Omit<React.ComponentPropsWithRef<"button">, "disabled"> & { emphasis?: "primary" | "secondary" | "quiet" }): React.JSX.Element {
   return (
     <button
       type="button"

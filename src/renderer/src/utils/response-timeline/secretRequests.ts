@@ -30,14 +30,6 @@ export function isSecretRequestMessage(message: ChatMessage): message is SecretR
   return message.role === "system" && typeof message.turnId === "string" && message.secretRequest !== undefined;
 }
 
-export function pendingSecretRequest(messages: readonly ChatMessage[]): SecretRequestMessage | null {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]!;
-    if (isSecretRequestMessage(message) && message.secretRequest.status === "pending") return message;
-  }
-  return null;
-}
-
 export function agentSecretSaver(): typeof window.inertia.saveAgentSecret | null {
   const save = (window as Partial<Window>).inertia?.saveAgentSecret;
   return typeof save === "function" ? save : null;

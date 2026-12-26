@@ -4,17 +4,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { childAgentApprovals } from "../../src/renderer/src/components/orchestration/child-agent-approvals";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import { ApprovalRow } from "../../src/renderer/src/components/response-timeline/ApprovalRow";
-import {
-  APPROVAL_DECISION_GUARD_MS,
-  ApprovalStatus,
-  ApprovalStatuses,
-} from "../../src/renderer/src/components/status-surface/ApprovalStatus";
-import { approvalDetail, approvalDetailRows } from "../../src/renderer/src/components/status-surface/approvalPresentation";
+import { APPROVAL_DECISION_GUARD_MS, ApprovalStatus } from "../../src/renderer/src/components/status-surface/ApprovalStatus";
+import { approvalFacts, approvalReason } from "../../src/renderer/src/components/status-surface/approvalPresentation";
+import { RequestStatuses } from "../../src/renderer/src/components/status-surface/RequestStatuses";
+import { StatusItem } from "../../src/renderer/src/components/status-surface/StatusSurface";
 import { useConversationProjection } from "../../src/renderer/src/hooks/useConversationProjection";
-import { defaultSettings, type AgentApprovalDecision, type AgentApprovalRequest, type AppSnapshot, type ServerEvent } from "../../src/shared/contracts";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
+import { defaultSettings, type AgentApprovalDecision, type AgentApprovalRequest, type AppSnapshot, type ConversationShell, type ServerEvent } from "../../src/shared/contracts";
+import { RUNNING_COMMAND_INPUT_TITLE } from "../../src/shared/approval-titles";
 import type { DelegatedTaskSummary } from "../../src/shared/orchestration-delegation";
 import { PARENT_ID, childId, finished, parentDelegation, summary } from "./delegation-fixtures";
-import { ChatHarness, StatusHarness, queryStatusItem, statusAnnouncement, statusItem, statusPanel } from "./support/status-surface";
+import {
+  ChatHarness,
+  StatusHarness,
+  queryStatusItem,
+  statusAnnouncement,
+  statusAnnouncements,
+  statusItem,
+  statusPanel,
+  statusPanelBody,
+  statusPanelFooter,
+} from "./support/status-surface";
 
 type Respond = (request: AgentApprovalRequest, decision: AgentApprovalDecision) => Promise<void>;
 
@@ -58,22 +68,24 @@ afterEach(() => {
 });
 
 describe("approval status", () => {
-  it("opens as a panel that names the request, shows the command and reason, and leaves focus where it was", () => {
+  it("opens as a panel with the command and one reason under it, says nothing twice, and leaves focus where it was", () => {
     const { item, panel } = renderApproval();
     expect(item).toHaveAttribute("data-status-kind", "approval");
-    expect(item).toHaveAttribute("data-status-tone", "attention");
+    expect(item).toHaveAttribute("data-status-tone", "approval");
     expect(item).toHaveAttribute("data-status-form", "panel");
     expect(item).toHaveAttribute("data-agent-request-state", "approval");
     expect(item).toHaveAttribute("data-agent-request-kind", "command");
     expect(item).toHaveAttribute("data-agent-request-id", "approval-1");
     expect(item).toHaveAccessibleName("Approval needed");
     expect(within(item).getByRole("button", { name: /Approval needed/u })).toHaveAttribute("aria-expanded", "true");
-    expect(within(panel).getByRole("heading", { name: "Command approval" })).toBeVisible();
+    expect(within(panel).queryByRole("heading")).toBeNull();
+    expect(item).not.toHaveTextContent(/Command approval|Command ·|Approve command/u);
+    expect(within(item).getAllByText("npm test -- approval-status")).toHaveLength(1);
     expect(within(panel).getByLabelText("Command awaiting approval")).toHaveTextContent("npm test -- approval-status");
     expect(panel.querySelector(".status-approval")).toHaveAccessibleDescription("Verify the approval panel.");
     expect(within(panel).getByRole("button", { name: "Approve once" })).toBeVisible();
     expect(within(panel).getByRole("button", { name: "Decline" })).toBeVisible();
-    expect(within(panel).getByRole("button", { name: "Cancel turn", hidden: true })).not.toBeVisible();
+    expect(within(panel).queryByText("Cancel turn")).toBeNull();
     expect(item).not.toContainElement(document.activeElement as HTMLElement);
     expect(statusAnnouncement()).toBe("Approval needed: npm test -- approval-status");
     expect(statusAnnouncement("assertive")).toBe("");
@@ -112,32 +124,77 @@ describe("approval status", () => {
       expect(within(panel).getAllByText(detail, { exact: true })).toHaveLength(1);
       cleanup();
     }
-    expect(approvalDetail({ ...approval, detail: approval.command })).toBeNull();
-    expect(approvalDetail({ ...approval, detail: approval.reason })).toBeNull();
-    expect(approvalDetail({ ...approval, detail: "  " })).toBeNull();
-    expect(approvalDetail(approval)).toBe("Runs the focused renderer suite.");
+    expect(approvalReason(approval)).toBe("Verify the approval panel.");
+    expect(approvalReason({ ...approval, reason: null })).toBe("Runs the focused renderer suite.");
+    expect(approvalReason({ ...approval, reason: null, detail: "  " })).toBeNull();
+    expect(approvalReason({ ...approval, reason: null, detail: approval.command })).toBeNull();
   });
 
-  it("keeps every detail and Cancel turn one click away behind the details toggle", async () => {
-    const { panel, onRespond } = renderApproval();
-    arm();
-    const more = within(panel).getByRole("button", { name: "Show approval details" });
-    const details = document.getElementById(more.getAttribute("aria-controls")!)!;
-    expect(more).toHaveAttribute("aria-expanded", "false");
-    expect(details).not.toBeVisible();
+  it("shows the folder, access and network before anything can be approved, with no extra click", () => {
+    const { panel } = renderApproval();
+    const facts = statusPanelBody().querySelector(".status-approval > .status-panel-facts")!;
+    expect(facts).toBeVisible();
+    expect([...facts.children].map((cell) => cell.textContent)).toEqual([
+      "Folder",
+      "/workspace/inertia",
+      "Access",
+      "Read /workspace/inertia/src",
+      "Network",
+      "HTTPS · registry.npmjs.org",
+      "Details",
+      "Runs the focused renderer suite.",
+    ]);
+    expect(within(panel).getByRole("button", { name: "Approve once" })).toHaveAttribute("aria-disabled", "true");
+  });
 
+  it("keeps the decisions in the panel's footer, outside the part that scrolls with a long command", () => {
+    renderApproval({ ...approval, command: Array.from({ length: 80 }, (_, line) => `step-${line}`).join(" && \\\n") });
+    expect(within(statusPanelBody()).getByLabelText("Command awaiting approval")).toBeInTheDocument();
+    expect(within(statusPanelBody()).queryByRole("button", { name: /Approve once|Decline|More decisions/u })).toBeNull();
+    expect(within(statusPanelFooter()).getAllByRole("button").map((button) => button.textContent || button.getAttribute("aria-label")))
+      .toEqual(["Decline", "Approve once", "More decisions"]);
+  });
+
+  it("keeps Cancel turn in the menu after the two decisions, held by the same guard", async () => {
+    const { panel, onRespond } = renderApproval();
+    const more = within(panel).getByRole("button", { name: "More decisions" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(more);
     expect(more).toHaveAttribute("aria-expanded", "true");
-    expect(more).toHaveAccessibleName("Hide approval details");
-    expect(details).toBeVisible();
-    expect(within(details).getByText("Command · Approve command")).toBeVisible();
-    expect(within(details).getByText("Runs the focused renderer suite.")).toBeVisible();
-    expect(within(details).getByText("/workspace/inertia")).toBeVisible();
-    expect(within(details).getByText("HTTPS · registry.npmjs.org")).toBeVisible();
-    expect(within(details).getByText("read: /workspace/inertia/src")).toBeVisible();
+    const menu = within(panel).getByRole("menu", { name: "More decisions" });
+    const cancel = within(menu).getByRole("menuitem", { name: "Cancel turn" });
+    expect(within(menu).getAllByRole("menuitem")).toEqual([cancel]);
+    expect(cancel).toHaveFocus();
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(cancel);
+    expect(onRespond).not.toHaveBeenCalled();
 
-    await act(async () => { fireEvent.click(within(details).getByRole("button", { name: "Cancel turn" })); });
-    expect(onRespond).toHaveBeenLastCalledWith(approval, "cancel");
+    arm();
+    await act(async () => { fireEvent.click(cancel); });
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(approval, "cancel");
+    expect(within(panel).queryByRole("menu")).toBeNull();
+  });
+
+  it("closes one level per Escape: the menu, then the panel, then back to the composer", async () => {
+    const onReturnFocus = vi.fn();
+    const { item, panel } = renderApproval(approval, vi.fn<Respond>(async () => undefined), onReturnFocus);
+    const more = within(panel).getByRole("button", { name: "More decisions" });
+    fireEvent.click(more);
+
+    fireEvent.keyDown(within(panel).getByRole("menuitem", { name: "Cancel turn" }), { key: "Escape" });
+    expect(within(panel).queryByRole("menu")).toBeNull();
+    await act(async () => { await new Promise((resolve) => window.requestAnimationFrame(resolve)); });
+    expect(more).toHaveFocus();
+    expect(item).toHaveAttribute("data-status-form", "panel");
+
+    fireEvent.keyDown(more, { key: "Escape" });
+    const toggle = within(item).getByRole("button", { name: /Approval needed/u });
+    expect(item).toHaveAttribute("data-status-form", "pill");
+    expect(toggle).toHaveFocus();
+    expect(onReturnFocus).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(toggle, { key: "Escape" });
+    expect(onReturnFocus).toHaveBeenCalledOnce();
   });
 
   it("collapses to the pill with Escape, keeps focus on its toggle, and hands focus back to the composer on a second Escape", () => {
@@ -151,7 +208,7 @@ describe("approval status", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveFocus();
     expect(panel).not.toBeVisible();
-    expect(within(item).getByText("npm test -- approval-status", { selector: ".status-detail" })).toBeVisible();
+    expect(item.querySelector(".status-detail")).toBeNull();
     expect(onReturnFocus).not.toHaveBeenCalled();
 
     fireEvent.keyDown(toggle, { key: "Escape" });
@@ -216,22 +273,88 @@ describe("approval status", () => {
       availableDecisions: ["approve"],
     };
     const { item, panel } = renderApproval(fileChange);
-    expect(within(panel).getByRole("heading", { name: "File change approval" })).toBeVisible();
-    expect(within(panel).getByText("Edit src/index.ts")).toBeVisible();
-    expect(within(item).getByText("Edit src/index.ts", { selector: ".status-detail" })).toBeInTheDocument();
+    expect(within(item).getAllByText("Edit src/index.ts")).toEqual([within(panel).getByText("Edit src/index.ts")]);
     expect(within(panel).getByRole("button", { name: "Approve once" })).toBeVisible();
     expect(within(panel).queryByRole("button", { name: "Decline" })).toBeNull();
-    expect(within(panel).queryByRole("button", { name: "Show approval details" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "More decisions" })).toBeNull();
     expect(panel.querySelector(".status-approval")).not.toHaveAttribute("aria-describedby");
   });
 
-  it("lists location, network and requested access as labelled facts", () => {
-    expect(approvalDetailRows(approval)).toEqual([
-      ["Location", "/workspace/inertia"],
+  it("lists what approving would grant as labelled facts", () => {
+    expect(approvalFacts(approval, null)).toEqual([
+      ["Folder", "/workspace/inertia"],
+      ["Access", "Read /workspace/inertia/src"],
       ["Network", "HTTPS · registry.npmjs.org"],
-      ["Requested access", "read: /workspace/inertia/src"],
+      ["Details", "Runs the focused renderer suite."],
     ]);
-    expect(approvalDetailRows({ ...approval, cwd: null, networkScope: null, permissionRoots: [] })).toEqual([]);
+    expect(approvalFacts({
+      ...approval,
+      detail: null,
+      permissionRoots: [{ access: "read", path: "/a" }, { access: "write", path: "/workspace/inertia" }],
+      networkScope: null,
+    }, "Child chat 1")).toEqual([["Subagent", "Child chat 1"], ["Access", "Read /a\nWrite /workspace/inertia"]]);
+    expect(approvalFacts({ ...approval, cwd: null, detail: approval.command, networkScope: null, permissionRoots: [] }, null)).toEqual([]);
+  });
+
+  it("says when approving would type into a command that already runs", () => {
+    const facts = approvalFacts({ ...approval, title: RUNNING_COMMAND_INPUT_TITLE }, null);
+    expect(facts[0]).toEqual(["Action", RUNNING_COMMAND_INPUT_TITLE]);
+  });
+});
+
+describe("an approval that is not the item being shown", () => {
+  function Pending({ onRespond }: { onRespond: Respond }): React.JSX.Element {
+    return (
+      <StatusHarness>
+        <ApprovalStatus request={approval} onRespond={onRespond} />
+        <StatusItem id="limit" kind="limit" icon={<i />} title="Usage limit reached" />
+      </StatusHarness>
+    );
+  }
+
+  function step(): void {
+    fireEvent.click(within(statusItem()).getByRole("button", { name: "Next pending item" }));
+  }
+
+  it("keeps an answer in flight while the person looks at another item, and never sends a second one", async () => {
+    let settle: () => void = () => undefined;
+    const onRespond = vi.fn<Respond>(() => new Promise<void>((resolve) => { settle = resolve; }));
+    render(<Pending onRespond={onRespond} />);
+    arm();
+    fireEvent.click(within(statusPanel()).getByRole("button", { name: "Approve once" }));
+    expect(onRespond).toHaveBeenCalledOnce();
+
+    step();
+    expect(statusItem()).toHaveAccessibleName("Usage limit reached");
+    step();
+    arm();
+    expect(statusItem()).toHaveAttribute("aria-busy", "true");
+    const approve = within(statusPanel()).getByRole("button", { name: "Approve once" });
+    expect(approve).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(approve);
+    fireEvent.click(within(statusPanel()).getByRole("button", { name: "Decline" }));
+    fireEvent.keyDown(approve, { key: "Enter", metaKey: true });
+    expect(onRespond).toHaveBeenCalledOnce();
+
+    await act(async () => settle());
+    expect(statusItem()).not.toHaveAttribute("aria-busy");
+    expect(approve).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("holds the decisions again each time the approval comes back into view", () => {
+    const onRespond = vi.fn<Respond>(async () => undefined);
+    render(<Pending onRespond={onRespond} />);
+    arm();
+
+    step();
+    step();
+    const approve = within(statusPanel()).getByRole("button", { name: "Approve once" });
+    expect(approve).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(approve);
+    expect(onRespond).not.toHaveBeenCalled();
+    arm();
+    fireEvent.click(approve);
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(approval, "approve");
   });
 });
 
@@ -326,14 +449,24 @@ function childApproval(conversationId: string, overrides: Partial<AgentApprovalR
 
 function renderStatuses(
   tasks: DelegatedTaskSummary[],
-  owned: AgentApprovalRequest[],
-  all: AgentApprovalRequest[],
+  approvals: AgentApprovalRequest[],
   onRespond: Respond = vi.fn<Respond>().mockResolvedValue(undefined),
 ) {
   return render(
     <DelegationSurfaceProvider conversationId={PARENT_ID} delegation={parentDelegation(tasks)} conversations={undefined}
       run={undefined} openConversation={undefined}>
-      <StatusHarness><ApprovalStatuses owned={owned} all={all} onRespond={onRespond} /></StatusHarness>
+      <StatusHarness>
+        <RequestStatuses
+          conversationId={PARENT_ID}
+          approvals={approvals}
+          questions={[]}
+          surfaceQuestionIds={new Set()}
+          secret={null}
+          onRespondToApproval={onRespond}
+          onRespondToInput={async () => undefined}
+          onReveal={() => undefined}
+        />
+      </StatusHarness>
     </DelegationSurfaceProvider>,
   );
 }
@@ -356,15 +489,15 @@ describe("subagent approvals", () => {
   });
 
   it("shows nothing when neither the chat nor a subagent is waiting for approval", () => {
-    renderStatuses([summary(1)], [], [childApproval("99999999-9999-4999-8999-999999999999")]);
+    renderStatuses([summary(1)], [childApproval("99999999-9999-4999-8999-999999999999")]);
     expect(queryStatusItem()).toBeNull();
   });
 
-  it("presents each waiting subagent in the same surface, named by its chat, after the chat's own approval", () => {
+  it("presents each waiting subagent in the same surface, named by its chat, in the order the requests arrived", () => {
     const own = childApproval(PARENT_ID, { id: "request-own", command: "git status" });
     const first = childApproval(childId(1));
     const second = childApproval(childId(2), { id: "request-two", title: "Write the build output", command: null, availableDecisions: ["deny", "approve"] });
-    renderStatuses([summary(1), summary(2)], [own], [own, first, second]);
+    renderStatuses([summary(1), summary(2)], [own, first, second]);
 
     expect(statusItem()).toHaveAccessibleName("Approval needed");
     expect(statusItem()).toHaveAttribute("data-agent-request-id", "request-own");
@@ -374,23 +507,39 @@ describe("subagent approvals", () => {
     fireEvent.click(within(statusItem()).getByRole("button", { name: "Next pending item" }));
     expect(statusItem()).toHaveAccessibleName("Subagent approval needed");
     expect(statusItem()).toHaveAttribute("data-child-conversation-id", childId(1));
-    expect(statusPanel().querySelector(".status-panel-note")).toHaveTextContent("from Child chat 1");
+    expect(statusPanelBody().querySelector(".status-panel-facts")).toHaveTextContent("SubagentChild chat 1");
     expect(within(statusPanel()).getByLabelText("Command awaiting approval")).toHaveTextContent("npm test -- --run");
-    expect(statusAnnouncement()).toBe("Subagent approval needed from Child chat 1: npm test -- --run");
+    expect(statusAnnouncements()).toEqual([
+      "Approval needed: git status",
+      "Subagent approval needed from Child chat 1: npm test -- --run",
+      "Subagent approval needed from Child chat 2: Write the build output",
+      "Item 2 of 3. Subagent approval needed from Child chat 1: npm test -- --run",
+    ]);
     expect(within(statusPanel()).getAllByRole("button", { hidden: true }).map((button) => button.textContent || button.getAttribute("aria-label")))
-      .toEqual(["Cancel turn", "Show approval details", "Decline", "Approve once"]);
+      .toEqual(["Decline", "Approve once", "More decisions"]);
 
     fireEvent.click(within(statusItem()).getByRole("button", { name: "Next pending item" }));
     expect(statusItem()).toHaveAttribute("data-child-conversation-id", childId(2));
     expect(within(statusPanel()).queryByLabelText("Command awaiting approval")).toBeNull();
     expect(within(statusPanel()).getByText("Write the build output")).toBeVisible();
-    expect(within(statusPanel()).queryByRole("button", { name: "Cancel turn", hidden: true })).toBeNull();
+    expect(within(statusPanel()).queryByRole("button", { name: "More decisions" })).toBeNull();
+  });
+
+  it("shows what a subagent's approval would grant before it can be approved", () => {
+    const request = childApproval(childId(1), {
+      permissionRoots: [{ access: "write", path: "/workspace/inertia/out" }],
+      networkScope: { protocol: "https", host: "example.com" },
+    });
+    renderStatuses([summary(1)], [request]);
+    const facts = statusPanelBody().querySelector(".status-approval > .status-panel-facts")!;
+    expect(facts).toBeVisible();
+    expect(facts).toHaveTextContent("AccessWrite /workspace/inertia/outNetworkHTTPS · example.com");
   });
 
   it("answers the subagent's own request and can be retried when the answer fails", async () => {
     const onRespond = vi.fn<Respond>().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined);
     const request = childApproval(childId(1));
-    renderStatuses([summary(1)], [], [request], onRespond);
+    renderStatuses([summary(1)], [request], onRespond);
     arm();
     const decline = within(statusPanel()).getByRole("button", { name: "Decline" });
     await act(async () => { fireEvent.click(decline); });
@@ -402,25 +551,39 @@ describe("subagent approvals", () => {
 });
 
 describe("the parent chat's projection", () => {
-  it("keeps the open chat's approvals to itself while handing every pending approval to the surface", () => {
-    const listeners = new Set<(event: ServerEvent) => void>();
-    const emit = (event: ServerEvent) => act(() => { for (const listener of listeners) listener(event); });
-    const snapshot: AppSnapshot = { projects: [], conversations: [], providers: [], backendProfiles: [], backendDefaults: [],
+  it("hands the surface the chat's own approvals and its subagents' in arrival order, and nobody else's", async () => {
+    const pendingInteractions = new PendingInteractionStore();
+    const emit = (event: ServerEvent) => act(() => { pendingInteractions.apply(event); });
+    const parent = { id: PARENT_ID, projectId: "project-1", status: "running", latestTurn: null, archivedAt: null } as unknown as ConversationShell;
+    const snapshot: AppSnapshot = { projects: [], conversations: [parent], providers: [], backendProfiles: [], backendDefaults: [],
       runs: [], activeProjectId: null, activeConversationId: null, settings: { ...defaultSettings } };
+    const detail = { conversation: parent, agentTurns: [], turnGitArtifacts: [], messages: [], activities: [], subagents: [],
+      reasonings: [], usage: [], plans: [], goals: [], checkpoints: [], reviewSummaries: [], reviewStates: [], reviewNotes: [],
+      delegation: parentDelegation([summary(1)]) };
     const options = {
-      snapshot, status: "offline" as const, request: vi.fn().mockResolvedValue({ type: "request.ok", requestId: "ok" }),
+      snapshot, status: "online" as const, pendingInteractions, subscribe: () => () => undefined,
+      request: vi.fn(async (command: { type: string }) => (command.type === "conversation.detail.load"
+        ? { type: "request.result", requestId: "detail", result: { kind: "conversation.detail", conversationId: PARENT_ID, state: "ready", detail } }
+        : { type: "request.ok", requestId: "ok" }) as unknown as ServerEvent),
       targetConversationId: PARENT_ID, enabled: true, autoOpenPlan: false, onOpenPlan: vi.fn(), onTerminal: vi.fn(),
-      subscribe: (listener: (event: ServerEvent) => void) => { listeners.add(listener); return () => listeners.delete(listener); },
     };
-    const hook = renderHook(() => useConversationProjection(options));
+    let renders = 0;
+    const hook = renderHook(() => { renders += 1; return useConversationProjection(options); });
+    await act(async () => undefined);
+    expect(hook.result.current.detail?.delegation).toBeDefined();
     const child = childApproval(childId(1));
-    const other = childApproval(childId(2), { id: "request-other" });
+    const own = childApproval(PARENT_ID, { id: "request-own" });
     emit({ type: "agent.approval.requested", request: child });
-    emit({ type: "agent.approval.requested", request: other });
-    expect(hook.result.current.pendingApprovals).toEqual([]);
-    expect(hook.result.current.allPendingApprovals).toEqual([child, other]);
+    emit({ type: "agent.approval.requested", request: own });
+    expect(hook.result.current.pendingApprovals).toEqual([child, own]);
+
+    const settled = renders;
+    emit({ type: "agent.approval.requested", request: childApproval(childId(2), { id: "request-other" }) });
+    expect(renders).toBe(settled);
+    expect(hook.result.current.pendingApprovals).toEqual([child, own]);
+
     emit({ type: "agent.approval.resolved", conversationId: child.conversationId, runId: child.runId, turnId: child.turnId,
       requestId: child.id, decision: "approve" });
-    expect(hook.result.current.allPendingApprovals).toEqual([other]);
+    expect(hook.result.current.pendingApprovals).toEqual([own]);
   });
 });

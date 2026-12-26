@@ -107,6 +107,7 @@ export function useDetachedWorkspaceScene({
     status: connection.status,
     request,
     subscribe: connection.subscribe,
+    pendingInteractions: connection.pendingInteractions,
     targetConversationId: conversationId,
     enabled: true,
     autoOpenPlan: settings.autoOpenPlan,

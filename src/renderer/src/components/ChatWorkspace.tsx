@@ -20,7 +20,6 @@ import type {
   PromptPreset,
   TurnRequestContext,
 } from "@shared/contracts";
-import type { ContextCompactionTrigger } from "@shared/context-compaction";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import { agentRunStateForTurn } from "@shared/run-state";
 import { StatusSurface, StatusSurfaceProvider } from "./status-surface/StatusSurface";
@@ -34,9 +33,10 @@ import { EMPTY_STREAMING_AGENT_SOURCE } from "../hooks/useStreamingAgentState";
 import { turnEventOwner } from "../utils/terminalTurnProjection";
 import { DuoJudgeNoticeSlot } from "./DuoJudgeNoticeContext";
 import { RuntimeConnectionStatus } from "./RuntimeConnectionStatus";
-import { QuestionStatusContext, questionStatusRequests } from "./agent-request/questionStatusRequests";
+import { PendingRequestStatuses } from "./status-surface/PendingRequestStatuses";
+import { QuestionStatusContext } from "./agent-request/questionStatusRequests";
+import { questionStatusRequests } from "../utils/response-timeline/questionStatus";
 import { createPendingRequestRevealer } from "../utils/agentInputNavigation";
-import { pendingSecretRequest } from "../utils/response-timeline/secretRequests";
 import {
   initialTranscriptNavigation,
   isTranscriptReaderNavigationKey,
@@ -73,7 +73,6 @@ import { lazySurface } from "./lazySurface";
 import { failedNotice, failedQuietly } from "./surfaceFailure";
 
 const SubagentNowLines = lazySurface(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }), failedQuietly);
-const RequestStatuses = lazySurface(async () => ({ default: (await import("./status-surface/RequestStatuses")).RequestStatuses }), failedNotice("A waiting request"));
 const ProviderMaintenanceNotice = lazySurface(async () => ({ default: (await import("./ProviderMaintenanceNotice")).ProviderMaintenanceNotice }), failedNotice("The provider update notice"));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
@@ -120,7 +119,7 @@ export function ChatWorkspace({
   agentContextRequestEnabled = conversationContextHandoffEnabled,
   goal,
   approvals,
-  allApprovals,
+  secretRequest = null,
   inputRequests,
   providers,
   backendProfiles,
@@ -263,30 +262,6 @@ export function ChatWorkspace({
   ]);
   const conversationId = conversation?.id ?? null;
   const [timelineQueueHost, setTimelineQueueHost] = useState<HTMLDivElement | null>(null);
-  const [compacting, setCompacting] = useState<ReadonlyMap<string | null, { since: string; trigger: ContextCompactionTrigger }>>(() => new Map());
-  const trackCompaction = useCallback(async <Result,>(
-    trigger: ContextCompactionTrigger,
-    operation: () => Promise<Result>,
-  ): Promise<Result> => {
-    const entry = { since: new Date().toISOString(), trigger };
-    setCompacting((current) => new Map(current).set(conversationId, entry));
-    try {
-      return await operation();
-    } finally {
-      setCompacting((current) => {
-        if (current.get(conversationId) !== entry) return current;
-        const next = new Map(current);
-        next.delete(conversationId);
-        return next;
-      });
-    }
-  }, [conversationId]);
-  const compactConversation = useCallback((instruction?: string) =>
-    trackCompaction("manual", () => onCompactConversation!(instruction)), [onCompactConversation, trackCompaction]);
-  const localCompacting = compacting.get(conversationId) ?? null;
-  const shellCompacting = compaction?.state === "compacting" && compaction.startedAt ? compaction : null;
-  const compactingSince = localCompacting?.since ?? shellCompacting?.startedAt ?? null;
-  const compactingTrigger = localCompacting?.trigger ?? shellCompacting?.trigger ?? null;
   const [navigation, dispatchNavigation] = useReducer(
     transcriptNavigationReducer,
     conversationId,
@@ -395,7 +370,6 @@ export function ChatWorkspace({
   const ownedCheckpoints = useMemo(() => recordsOwnedByConversation(checkpoints, conversationId), [checkpoints, conversationId]);
   const ownedTurnGitArtifacts = useMemo(() => recordsOwnedByConversation(turnGitArtifacts, conversationId), [conversationId, turnGitArtifacts]);
   const ownedApprovals = useMemo(() => recordsOwnedByConversation(approvals, conversationId), [approvals, conversationId]);
-  const delegatedApprovals = delegation?.asParent ? allApprovals : undefined;
   const ownedInputRequests = useMemo(() => recordsOwnedByConversation(inputRequests, conversationId), [conversationId, inputRequests]);
   const agentContextRequest = [...ownedInputRequests].reverse().find(
     (request) => request.conversationContextRequest !== undefined,
@@ -408,9 +382,10 @@ export function ChatWorkspace({
     : null, [conversationId, latestTurnSummary]);
   const statusQuestions = useMemo(() => readOnlyBar ? [] : questionStatusRequests(visibleInputRequests), [readOnlyBar, visibleInputRequests]);
   const statusQuestionIds = useMemo<ReadonlySet<string>>(() => new Set(statusQuestions.map(({ id }) => id)), [statusQuestions]);
-  const pendingInputRequest = visibleInputRequests.filter(({ id }) => !statusQuestionIds.has(id)).at(-1) ?? null;
-  const pendingSecret = useMemo(() => pendingSecretRequest(ownedMessages), [ownedMessages]);
-  useNativePreviewSuspension(approvals.length > 0 || inputRequests.length > 0 || pendingSecret !== null);
+  const transcriptQuestionId = visibleInputRequests.find(({ id }) => !statusQuestionIds.has(id))?.id;
+  const surfaceQuestions = visibleInputRequests.filter(({ id }) => statusQuestionIds.has(id) || id === transcriptQuestionId);
+  const pendingSecret = secretRequest?.conversationId === conversationId ? secretRequest : null;
+  useNativePreviewSuspension(ownedApprovals.length > 0 || inputRequests.length > 0 || pendingSecret !== null);
   const contentSignal = `${ownedTurns.length}:${ownedTurns.at(-1)?.updatedAt ?? ""}:${ownedMessages.length}:${ownedMessages.at(-1)?.content.length ?? 0}:${ownedActivities.length}:${ownedSubagents.length}:${ownedSubagents.at(-1)?.updatedAt ?? ""}:${ownedPlans.length}:${ownedCheckpoints.length}:${ownedTurnGitArtifacts.length}:${ownedTurnGitArtifacts.at(-1)?.status ?? ""}:${ownedTurnGitArtifacts.at(-1)?.capturedAt ?? ""}:${ownedApprovals.length}:${ownedInputRequests.length}:${pendingSecret?.secretRequest.requestId ?? ""}`;
 
   const clearReaderIntent = useCallback((): void => {
@@ -763,7 +738,7 @@ export function ChatWorkspace({
     noteRequestSent(sourceConversationId, content);
     captureComposerDock();
     markComposerSent(composerRegionRef.current);
-    const result = await trackCompaction("on-return", () => onCompactAndSendMessage!(content, attachments, context));
+    const result = await onCompactAndSendMessage!(content, attachments, context);
     if (result.outcome === "sent") {
       followAcceptedMessage({
         kind: "message.accepted",
@@ -774,7 +749,7 @@ export function ChatWorkspace({
       }, sourceConversationId);
     }
     return result;
-  }, [captureComposerDock, conversationId, followAcceptedMessage, onCompactAndSendMessage, trackCompaction]);
+  }, [captureComposerDock, conversationId, followAcceptedMessage, onCompactAndSendMessage]);
 
   const turnAnchorId = activeNavigation.mode === "await-turn"
     ? activeNavigation.turnId
@@ -852,7 +827,7 @@ export function ChatWorkspace({
     <DelegationSurfaceProvider conversationId={conversation.id} delegation={delegation}
       conversations={conversations} run={onDelegationCommand} openConversation={onOpenConversation}>
     <AssistantCitationNavigationContext.Provider value={openAssistantCitation}>
-    <StatusSurfaceProvider>
+    <StatusSurfaceProvider scope={conversation.id}>
     <Root
       className={clsx(
         "chat-workspace",
@@ -949,8 +924,6 @@ export function ChatWorkspace({
               autoScrollToFinalAnswer={autoScrollToFinalAnswer
                 && transcriptNavigationFollowsContent(activeNavigation)}
               detailLoading={detailLoading}
-              compactingSince={compactingSince}
-              compactingTrigger={compactingTrigger}
               turnAnchorId={turnAnchorId}
               followsLatest={transcriptNavigationFollowsContent(activeNavigation)}
               onTurnAnchorSettled={onTurnAnchorSettled}
@@ -991,20 +964,18 @@ export function ChatWorkspace({
         )}
         <RuntimeConnectionStatus />
         {statusItems}
-        {(ownedApprovals.length > 0 || (delegatedApprovals?.length ?? 0) > 0 || visibleInputRequests.length > 0 || pendingSecret !== null) && (
-          <Suspense fallback={null}>
-            <RequestStatuses
-              approvals={ownedApprovals}
-              delegatedApprovals={delegatedApprovals}
-              questions={statusQuestions}
-              waitingInput={pendingInputRequest}
-              secret={pendingSecret}
-              onRespondToApproval={onRespondToApproval}
-              onRespondToInput={onRespondToInput}
-              onRevealInput={revealPendingRequest}
-              onSecretRequestCommand={onSecretRequestCommand}
-            />
-          </Suspense>
+        {(approvals.length > 0 || surfaceQuestions.length > 0 || pendingSecret !== null) && (
+          <PendingRequestStatuses
+            conversationId={conversation.id}
+            approvals={approvals}
+            questions={surfaceQuestions}
+            surfaceQuestionIds={statusQuestionIds}
+            secret={pendingSecret}
+            onRespondToApproval={onRespondToApproval}
+            onRespondToInput={onRespondToInput}
+            onReveal={revealPendingRequest}
+            onSecretRequestCommand={onSecretRequestCommand}
+          />
         )}
         {maintenance && <Suspense fallback={null}><ProviderMaintenanceNotice {...maintenance} /></Suspense>}
         <DuoJudgeNoticeSlot conversationId={conversation.id} conversationStatus={conversation.status} />
@@ -1036,6 +1007,7 @@ export function ChatWorkspace({
           onConversationContextCommand={onConversationContextCommand}
           onQueueCommand={onQueueCommand}
           hasPendingQuestionOrApproval={ownedApprovals.length > 0 || ownedInputRequests.length > 0 || pendingSecret !== null}
+          questionWaiting={statusQuestions.length > 0}
           onLimitResetCommand={onLimitResetCommand}
           previewContextUrl={previewContextUrl}
           providerIdentityLabels={providerIdentityLabels}
@@ -1048,7 +1020,7 @@ export function ChatWorkspace({
           latestTurnSummary={latestTurnSummary}
           queuedTurnAuthoritative={queuedTurnAuthoritative}
           onSend={sendMessage}
-          {...(onCompactConversation ? { onCompact: compactConversation } : {})}
+          {...(onCompactConversation ? { onCompact: onCompactConversation } : {})}
           {...(onCompactAndSendMessage ? { onCompactAndSend: compactAndSendMessage } : {})}
           compaction={compaction}
           compactOnReturnSetting={compactOnReturnSetting}

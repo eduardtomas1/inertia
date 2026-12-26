@@ -70,8 +70,8 @@ for (const { projectName, truncated } of [
         });
         expect(geometry, `heading picker at ${width}px`).toEqual({ contained: true, headingFits: true });
         await expect.poll(() => composer.evaluate((element) => {
-          const rail = element.querySelector<HTMLElement>(".composer-primary-rail")!;
-          return rail.scrollWidth <= rail.clientWidth + 1;
+          const toolbar = element.querySelector<HTMLElement>(".composer-toolbar")!;
+          return toolbar.scrollWidth <= toolbar.clientWidth + 1;
         })).toBe(true);
       }
       await app.expectNoViewportOverflow();

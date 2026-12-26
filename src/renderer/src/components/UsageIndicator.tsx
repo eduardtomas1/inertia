@@ -20,6 +20,7 @@ import {
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { TooltipButton } from "./TooltipButton";
 import { outsidePointerShouldRestoreFocus } from "../utils/dismissibleMenu";
+import { followComposerPopover } from "../utils/followComposerPopover";
 import { INTERFACE_LOCALE } from "../lib/locale";
 import { promptCacheStatus } from "../utils/compactOnReturn";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
@@ -207,7 +208,6 @@ function ContextRing({
           />
         )}
       </svg>
-      {value !== null && <span className="usage-context-ring-label">{value}</span>}
       {quotaRefreshing && <span className="usage-quota-refresh-indicator" />}
     </span>
   );
@@ -284,11 +284,7 @@ export function UsageIndicator({
   useLayoutEffect(() => {
     if (!open) return;
     const popover = document.getElementById(detailsId)!;
-    let active = true;
-    let stop: (() => void) | undefined;
-    void import("../utils/composerPopoverPlacement").then(({ observeComposerPopover }) => {
-      if (active) stop = observeComposerPopover(triggerRef.current!, popover, () => undefined);
-    });
+    const stopFollowing = followComposerPopover(triggerRef.current!, popover);
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target;
       if (target instanceof Node && !anchorRef.current?.contains(target)) {
@@ -304,15 +300,18 @@ export function UsageIndicator({
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
-      active = false;
-      stop?.();
+      stopFollowing();
       popover.removeAttribute("data-composer-popover-positioned");
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [closePopover, detailsId, open]);
 
-  if (behavior.surface === "hidden") return null;
+  const knownTokens = [usage?.usedTokens, processed?.value].find(validTokenCount);
+  const chipLabel = context.remainingPercent !== null
+    ? `${context.remainingPercent}%`
+    : knownTokens !== undefined ? `${compactTokenCount(knownTokens)} tokens` : null;
+  if (behavior.surface === "hidden" || (chipLabel === null && !open)) return null;
 
   const hasQuota = scopedRateLimits.length > 0;
   const quotaRefreshing = scopedRateLimitState.refreshing;
@@ -335,7 +334,7 @@ export function UsageIndicator({
       <div ref={anchorRef} className="usage-popover-anchor">
         <TooltipButton
           ref={triggerRef}
-          className={`usage-popover-trigger${open ? " is-open" : ""}`}
+          className={`composer-pill composer-chip usage-popover-trigger${open ? " is-open" : ""}`}
           aria-label={triggerLabel}
           aria-haspopup="dialog"
           aria-controls={detailsId}
@@ -347,7 +346,8 @@ export function UsageIndicator({
             setOpen((current) => !current);
           }}
         >
-          <ContextRing context={context} quotaRefreshing={quotaRefreshing} />
+          {context.remainingPercent !== null && <ContextRing context={context} quotaRefreshing={quotaRefreshing} />}
+          <span className="usage-popover-trigger-value" aria-hidden="true">{chipLabel ?? "Usage"}</span>
         </TooltipButton>
 
         <div

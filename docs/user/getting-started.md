@@ -60,7 +60,7 @@ What each provider supports:
 3. Choose **Use the default models**, or **Discover models from the endpoint** to pick from the models your key can use once it is saved. A route can list up to 128 models.
 4. Choose **Add API key**. Inertia saves the route, stores the key in your operating system's credential vault, checks that the key works and turns the route on. The key check lists the provider's models, which costs nothing. The new row shows **Setting up…** right away, and the dialog closes on its own once the route is ready. You can close it sooner; the setup carries on. If a step fails, the dialog stays open with the reason; fix the key or the models and choose **Try again**. If you already closed it, the row shows the reason and **Try again**.
 
-Models are tested the first time a chat uses them: Inertia checks the model just before the chat starts, and the composer shows **Checking the backend…** for that moment.
+Models are tested the first time a chat uses them: Inertia checks the model just before the chat starts, and the pill above the message box shows **Checking the backend…** for that moment.
 
 The provider's command-line tool must be installed for its API keys to appear in the model chooser. You don't need to be signed in to its account.
 

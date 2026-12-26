@@ -7,6 +7,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
 import { openSettingsCategory } from "./support/settings-navigation";
+import { routeNotices } from "./support/status-surface";
 
 const codexId = "01962fd7-1000-7000-8000-123456789abc";
 const claudeId = "01962fd7-2000-7000-8000-123456789abc";
@@ -136,7 +137,7 @@ test("imports both native histories, persists duplicates across restart, and res
   let conversationId: string;
   try { conversationId = store.cliSessionOwnership("codex", codexId).importedConversationId!; expect(store.cliSessionOwnership("claude", claudeId).importedConversationId).toBeTruthy(); } finally { store.close(); }
   await app.page.locator(`[data-work-focus-id="thread:${conversationId}"]`).click();
-  await expect(app.page.locator(".composer .provider-readiness")).toHaveCount(0);
+  await expect(routeNotices(app.page)).toHaveCount(0);
   await app.page.getByRole("textbox", { name: "Message", exact: true }).fill("Continue with the sidebar checks.");
   await app.page.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(app.page.getByText("Continued the original CLI conversation.", { exact: true })).toBeVisible();

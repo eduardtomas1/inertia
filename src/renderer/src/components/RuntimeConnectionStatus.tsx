@@ -1,29 +1,22 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Unplug } from "lucide-react";
 
 import type { InertiaConnection } from "../hooks/useInertiaConnection";
-import { StatusAction, StatusItem, StatusSurface, StatusSurfaceProvider } from "./status-surface/StatusSurface";
+import { StatusAction, StatusItem, StatusSurface, StatusSurfaceProvider, useStatusSurfaceFrame } from "./status-surface/StatusSurface";
 import { LoadingMark } from "./ui";
 
 export const RUNTIME_RECONNECTING_NOTICE_DELAY_MS = 1_500;
 
 type NoticeConnection = Pick<InertiaConnection, "status" | "snapshot" | "runtimeStopped" | "restartRuntime">;
 
-interface ConnectionPresenters {
-  displayed: Set<() => boolean>;
-  listeners: Set<() => void>;
-}
-
 interface RuntimeConnectionNotice {
   visible: boolean;
   status: InertiaConnection["status"];
   runtimeStopped: InertiaConnection["runtimeStopped"];
-  restartRuntime: InertiaConnection["restartRuntime"];
-  presenters: ConnectionPresenters;
-}
-
-function presentersChanged(presenters: ConnectionPresenters): void {
-  for (const listener of presenters.listeners) listener();
+  restarting: boolean;
+  restart: () => void;
+  presented: boolean;
+  present: (presenter: object, displayed: boolean | null) => void;
 }
 
 const RuntimeConnectionContext = createContext<RuntimeConnectionNotice | null>(null);
@@ -46,7 +39,10 @@ export function RuntimeConnectionProvider({
   const { status, snapshot, runtimeStopped, restartRuntime } = connection;
   const reconnecting = runtimeStopped === null && status !== "online" && snapshot !== null;
   const [reconnectingNoticed, setReconnectingNoticed] = useState(false);
-  const [presenters] = useState<ConnectionPresenters>(() => ({ displayed: new Set(), listeners: new Set() }));
+  const [restarting, setRestarting] = useState(false);
+  const [presented, setPresented] = useState(false);
+  const presenters = useRef(new Map<object, boolean>());
+  const restartPending = useRef(false);
   useEffect(() => {
     if (!reconnecting) {
       setReconnectingNoticed(false);
@@ -55,17 +51,30 @@ export function RuntimeConnectionProvider({
     const timer = window.setTimeout(() => setReconnectingNoticed(true), RUNTIME_RECONNECTING_NOTICE_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [reconnecting]);
+  const restart = useCallback((): void => {
+    if (restartPending.current) return;
+    restartPending.current = true;
+    setRestarting(true);
+    void restartRuntime().finally(() => {
+      restartPending.current = false;
+      setRestarting(false);
+    });
+  }, [restartRuntime]);
+  const present = useCallback((presenter: object, displayed: boolean | null): void => {
+    if (displayed === null) presenters.current.delete(presenter);
+    else presenters.current.set(presenter, displayed);
+    setPresented([...presenters.current.values()].some(Boolean));
+  }, []);
   const visible = status !== "online" && (runtimeStopped !== null || (reconnecting && reconnectingNoticed));
   const notice = useMemo<RuntimeConnectionNotice>(
-    () => ({ visible, status, runtimeStopped, restartRuntime, presenters }),
-    [presenters, restartRuntime, runtimeStopped, status, visible],
+    () => ({ visible, status, runtimeStopped, restarting, restart, presented, present }),
+    [present, presented, restart, restarting, runtimeStopped, status, visible],
   );
   return <RuntimeConnectionContext.Provider value={notice}>{children}</RuntimeConnectionContext.Provider>;
 }
 
 function RuntimeConnectionItem({ notice }: { notice: RuntimeConnectionNotice }): React.JSX.Element {
-  const { runtimeStopped, restartRuntime, status } = notice;
-  const [restarting, setRestarting] = useState(false);
+  const { runtimeStopped, restarting, restart, status } = notice;
   const attributes = { "data-connection-status": status } as const;
   if (!runtimeStopped) {
     return (
@@ -79,11 +88,6 @@ function RuntimeConnectionItem({ notice }: { notice: RuntimeConnectionNotice }):
       />
     );
   }
-  const restart = (): void => {
-    if (restarting) return;
-    setRestarting(true);
-    void restartRuntime().finally(() => setRestarting(false));
-  };
   if (!runtimeStopped.restartable) {
     return (
       <StatusItem
@@ -92,12 +96,10 @@ function RuntimeConnectionItem({ notice }: { notice: RuntimeConnectionNotice }):
         tone="danger"
         icon={<Unplug size={16} />}
         title="Local service unavailable"
-        announcement={`Local service unavailable. ${runtimeStopped.message}`}
+        detail={runtimeStopped.message}
         defaultExpanded
         attributes={attributes}
-      >
-        <p className="status-panel-text">{runtimeStopped.message}</p>
-      </StatusItem>
+      />
     );
   }
   return (
@@ -120,51 +122,35 @@ function RuntimeConnectionItem({ notice }: { notice: RuntimeConnectionNotice }):
 
 export function RuntimeConnectionStatus(): React.JSX.Element | null {
   const notice = useContext(RuntimeConnectionContext);
-  const marker = useRef<HTMLSpanElement>(null);
-  const presenters = notice?.presenters;
-  useLayoutEffect(() => {
-    if (!presenters) return;
-    const displayed = (): boolean => {
-      const element = marker.current;
-      return Boolean(element?.isConnected)
-        && element!.closest("[inert], [hidden]") === null
-        && (element!.checkVisibility?.() ?? true);
-    };
-    presenters.displayed.add(displayed);
-    presentersChanged(presenters);
+  const frame = useStatusSurfaceFrame();
+  const present = notice?.present;
+  useEffect(() => {
+    if (!present || !frame) return;
+    const presenter = {};
+    let rendered = true;
+    const report = (): void => present(presenter, rendered && frame.closest("[inert]") === null);
+    const rendering = new IntersectionObserver((entries) => {
+      rendered = entries.at(-1)?.isIntersecting ?? rendered;
+      report();
+    });
+    const interaction = new MutationObserver(report);
+    rendering.observe(frame);
+    interaction.observe(document.body, { attributes: true, attributeFilter: ["inert"], subtree: true });
+    report();
     return () => {
-      presenters.displayed.delete(displayed);
-      presentersChanged(presenters);
+      rendering.disconnect();
+      interaction.disconnect();
+      present(presenter, null);
     };
-  }, [presenters]);
-  if (!notice) return null;
-  return (
-    <>
-      <span ref={marker} aria-hidden="true" data-connection-presenter="" />
-      {notice.visible && <RuntimeConnectionItem notice={notice} />}
-    </>
-  );
+  }, [frame, present]);
+  return notice?.visible ? <RuntimeConnectionItem notice={notice} /> : null;
 }
 
 export function RuntimeConnectionFallback(): React.JSX.Element | null {
   const notice = useContext(RuntimeConnectionContext);
-  const [presented, setPresented] = useState(true);
-  useLayoutEffect(() => {
-    if (!notice?.visible) return;
-    const { displayed, listeners } = notice.presenters;
-    const sync = (): void => setPresented([...displayed].some((isDisplayed) => isDisplayed()));
-    sync();
-    listeners.add(sync);
-    const observer = new MutationObserver(sync);
-    observer.observe(document.body, { attributes: true, attributeFilter: ["hidden", "inert"], subtree: true });
-    return () => {
-      listeners.delete(sync);
-      observer.disconnect();
-    };
-  }, [notice]);
-  if (!notice?.visible || presented) return null;
+  if (!notice?.visible || notice.presented) return null;
   return (
-    <StatusSurfaceProvider>
+    <StatusSurfaceProvider scope="app">
       <RuntimeConnectionItem notice={notice} />
       <div className="status-surface-floating">
         <StatusSurface />

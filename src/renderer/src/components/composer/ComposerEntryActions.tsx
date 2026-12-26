@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense } from "react";
+import { memo, Suspense } from "react";
 import { Plus } from "lucide-react";
 import type { ChatAttachment, ProviderInfo } from "@shared/contracts";
 import { MAX_ATTACHMENT_COUNT } from "@shared/attachments";
@@ -8,15 +8,23 @@ import {
   type ComposerPrimaryActionState,
 } from "../../utils/composerPrimaryAction";
 import { IconButton } from "../ui";
+import { lazySurface } from "../lazySurface";
+import { failedControl } from "../surfaceFailure";
+import { ComposerSurfaceFailure } from "./composerSurfaceFailure";
 import { ComposerSendActionsFallback } from "./ComposerSendActionsFallback";
 import type { ComposerCompactOnReturnAction } from "./ComposerSendActions";
 import type { QueueCommandRunner, QueuedMessageEdit } from "./runtimeQueueClient";
 
-const ComposerSendActions = lazy(async () => ({
+const ComposerSendActions = lazySurface(async () => ({
   default: (await import("./ComposerSendActions")).ConversationComposerSendActions,
-}));
+}), ({ compactOnReturn, ...actions }, retry) => (
+  <>
+    <ComposerSurfaceFailure name="The message queue" onRetry={retry} />
+    <ComposerSendActionsFallback {...actions} compactOnReturnMode={compactOnReturn?.mode ?? null} />
+  </>
+));
 
-const SnapshotControl = lazy(async () => ({ default: (await import("./SnapshotControl")).SnapshotControl }));
+const SnapshotControl = lazySurface(async () => ({ default: (await import("./SnapshotControl")).SnapshotControl }), failedControl("Snapshots"));
 
 function attachLabel({
   running,
@@ -132,7 +140,7 @@ export const ComposerMessageActions = memo(function ComposerMessageActions({
   ...sendActions
 }: ComposerMessageActionsProps): React.JSX.Element {
   return (
-    <div className="composer-input-actions capsule-group" role="group" aria-label="Message actions">
+    <div className="composer-input-actions" role="group" aria-label="Message actions">
       <Suspense fallback={null}>
         <SnapshotControl
           conversationId={conversationId}

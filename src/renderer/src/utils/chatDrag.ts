@@ -40,6 +40,7 @@ const listeners = new Set<() => void>();
 let current: ChatDrag | null = null;
 let dropTarget: ChatDropTarget | null = null;
 let listZone: ChatListDropZone | null = null;
+let cancelActive: (() => void) | null = null;
 
 function publish(next: ChatDrag | null): void {
   current = next;
@@ -69,6 +70,10 @@ export function registerChatListDropZone(zone: ChatListDropZone): () => void {
   return () => {
     if (listZone === zone) listZone = null;
   };
+}
+
+export function cancelChatDrag(): void {
+  cancelActive?.();
 }
 
 export function startChatDrag(
@@ -148,6 +153,7 @@ export function startChatDrag(
     document.removeEventListener("pointercancel", cancel, true);
     window.removeEventListener("keydown", cancelOnEscape, true);
     window.removeEventListener("blur", cancel);
+    if (cancelActive === cancel) cancelActive = null;
     if (!dragged) return;
     const drag = dragging ? stopDragging(drop) : null;
     window.addEventListener("click", swallowClick, { capture: true, once: true });
@@ -162,4 +168,5 @@ export function startChatDrag(
   document.addEventListener("pointercancel", cancel, true);
   window.addEventListener("keydown", cancelOnEscape, true);
   window.addEventListener("blur", cancel);
+  cancelActive = cancel;
 }

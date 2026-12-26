@@ -24,6 +24,12 @@ function animate(element: HTMLElement, keyframes: Keyframe[], duration: number):
   if (typeof element.animate !== "function") return;
   const animation = element.animate(keyframes, { duration, easing: SIDEBAR_INDEX_EASING });
   animations.set(element, animation);
+  element.dataset.profileMotion = "";
+  const settle = (): void => {
+    if (animations.get(element) === animation) delete element.dataset.profileMotion;
+  };
+  animation.addEventListener("finish", settle, { once: true });
+  animation.addEventListener("cancel", settle, { once: true });
   void animation.finished.catch(ignoreCancellation);
 }
 
@@ -31,6 +37,7 @@ function stop(element: HTMLElement): void {
   const animation = animations.get(element);
   if (!animation) return;
   animations.delete(element);
+  delete element.dataset.profileMotion;
   void animation.finished.catch(ignoreCancellation);
   animation.cancel();
 }

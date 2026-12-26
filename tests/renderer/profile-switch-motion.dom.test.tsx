@@ -14,7 +14,7 @@ import type { WorkScopeDirection } from "../../src/renderer/src/utils/workScope"
 const happyDomAnimateDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
 
 interface HarnessProps {
-  scopeKey: string;
+  scopeKey: string | null;
   swipeEnabled?: boolean;
   motionEnabled?: boolean;
   direction?: WorkScopeDirection;
@@ -49,8 +49,10 @@ function Harness({ scopeKey, swipeEnabled = true, motionEnabled = true, directio
 }
 
 function animationStub(): Animation {
+  const events = new EventTarget();
   return {
-    addEventListener: vi.fn(),
+    addEventListener: events.addEventListener.bind(events),
+    dispatchEvent: events.dispatchEvent.bind(events),
     cancel: vi.fn(),
     finished: new Promise<Animation>(() => undefined),
   } as unknown as Animation;
@@ -74,8 +76,8 @@ async function mount(props: Partial<HarnessProps> = {}) {
     Object.defineProperty(event, "timeStamp", { value: time });
     act(() => { target.dispatchEvent(event); });
   };
-  const show = (scopeKey: string, next: Partial<HarnessProps> = {}): void => {
-    view.rerender(<Harness scopeKey={scopeKey} {...props} {...next} onStep={onStep} />);
+  const show = (scopeKey: string | null, next: Partial<HarnessProps> = {}): void => {
+    view.rerender(<Harness {...props} {...next} scopeKey={scopeKey} onStep={onStep} />);
   };
   return { ...view, element, onStep, show, wheel };
 }
@@ -177,6 +179,23 @@ describe("profile swipe on the sidebar", () => {
     expect(view.onStep).toHaveBeenCalledExactlyOnceWith(1);
   });
 
+  it("leaves the list alone while a dialog has the window", async () => {
+    const view = await mount();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    view.wheel(30);
+    view.wheel(40);
+    view.wheel(50);
+    expect(view.onStep).not.toHaveBeenCalled();
+    expect(view.element("stream").style.transform).toBe("");
+    dialog.remove();
+    view.wheel(30);
+    view.wheel(40);
+    expect(view.onStep).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
   it("does nothing where swiping is turned off", async () => {
     installAnimate();
     const view = await mount({ swipeEnabled: false });
@@ -232,6 +251,42 @@ describe("profile deal-in", () => {
     expect(view.element("stream").style.transform).toBe("");
     expect(view.element("stream").style.opacity).toBe("");
     expect(view.element("shelf").style.opacity).toBe("");
+    expect(animate.mock.calls[0]![0]).toEqual([
+      { opacity: 0.35, transform: "translate3d(-28px, 0, 0) scale(0.96)" },
+      { opacity: 1, transform: "none" },
+    ]);
+  });
+
+  it("marks the list as moving until the deal-in ends, however it ends", async () => {
+    const animate = installAnimate();
+    const view = await mount();
+    const stream = view.element("stream");
+    expect(stream).not.toHaveAttribute("data-profile-motion");
+    view.show("profile:work");
+    expect(stream).toHaveAttribute("data-profile-motion");
+    expect(view.element("shelf")).toHaveAttribute("data-profile-motion");
+    const played = (index: number): Animation => animate.mock.results[index]!.value as Animation;
+    played(0).dispatchEvent(new Event("finish"));
+    expect(stream).not.toHaveAttribute("data-profile-motion");
+
+    view.show("profile:personal");
+    expect(stream).toHaveAttribute("data-profile-motion");
+    view.show("all");
+    played(2).dispatchEvent(new Event("cancel"));
+    expect(stream).toHaveAttribute("data-profile-motion");
+    played(4).dispatchEvent(new Event("cancel"));
+    expect(stream).not.toHaveAttribute("data-profile-motion");
+  });
+
+  it("does not deal the list in when the app opens on a remembered profile", async () => {
+    const animate = installAnimate();
+    const view = await mount({ scopeKey: null });
+    view.element("scroller").scrollTop = 120;
+    view.show("profile:work");
+    expect(animate).not.toHaveBeenCalled();
+    expect(view.element("stream")).not.toHaveAttribute("data-profile-motion");
+    expect(view.element("scroller").scrollTop).toBe(120);
+    view.show("all", { direction: "backward" });
     expect(animate.mock.calls[0]![0]).toEqual([
       { opacity: 0.35, transform: "translate3d(-28px, 0, 0) scale(0.96)" },
       { opacity: 1, transform: "none" },

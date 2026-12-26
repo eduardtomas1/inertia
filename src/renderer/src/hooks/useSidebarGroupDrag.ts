@@ -205,6 +205,7 @@ export function useSidebarGroupDrag({
     accepts: (conversationId) => {
       const items = layoutRef.current?.items;
       if (!live.current.enabled || !items || dragRef.current || pendingRef.current) return false;
+      if (layoutRef.current?.stream?.hasAttribute("data-profile-motion")) return false;
       const item = items.find((candidate) => candidate.kind === "thread" && candidate.conversation.id === conversationId);
       if (item?.kind !== "thread" || !isOpenWorkSection(item.sectionId)) return false;
       return Boolean(item.member)

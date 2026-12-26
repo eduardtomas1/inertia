@@ -84,12 +84,13 @@ export function bundleTable(before, after) {
   ];
 }
 
-export function evidenceSummary({ beforeCommit, afterCommit, comparison, recordings, bundle }) {
+export function evidenceSummary({ beforeCommit, afterCommit, pullRequestCommit, comparison, recordings, bundle }) {
   const { changed, unchanged, added, failedBefore, failedAfter } = comparison;
+  const merged = pullRequestCommit ? `, which is pull request commit \`${pullRequestCommit}\` merged onto the before commit` : "";
   return [
     "## Visual evidence",
     "",
-    `Before \`${beforeCommit}\`, after \`${afterCommit}\`. Each pair is one file name in the \`visual-evidence-before\` and \`visual-evidence-after\` artifacts.`,
+    `Built before \`${beforeCommit}\` and after \`${afterCommit}\`${merged}. Each pair is one file name in the \`visual-evidence-before\` and \`visual-evidence-after\` artifacts.`,
     "",
     `${changed.length + unchanged.length} pairs compared: ${changed.length} differ, ${unchanged.length} match pixel for pixel. ${added.length} captures are new in the after set.`,
     ...(failedAfter.length > 0 ? ["", `**${failedAfter.length} captures failed on the after build.**`] : []),

@@ -44,10 +44,12 @@ export const WIDE: Size = { width: 1440, height: 920 };
 export const EXTRA_SIZES: readonly Size[] = [{ width: 760, height: 600 }, { width: 1920, height: 1200 }];
 
 const ABSENT_ANNOTATION = "visual-evidence-absent";
-const LAUNCH_TIMEOUT_MS = 300_000;
 const SURFACE_TIMEOUT_MS = 180_000;
-const FLOW_TIMEOUT_MS = 240_000;
+const ACTION_TIMEOUT_MS = 15_000;
+const FLOW_TIMEOUT_MS = 120_000;
 const FLOW_BEAT_MS = 900;
+const FLOW_ACTION_MS = 700;
+const FLOW_GLIDE_MS = 16;
 
 export interface VisualEvidence {
   app: AppFixture;
@@ -59,12 +61,15 @@ export interface Surface {
   name: string;
   sizes?: "wide" | "all";
   since?: string;
+  breaksTheApp?: boolean;
   run: (theme: Theme, size: Size) => Promise<void>;
 }
 
 export interface Flow {
   name: string;
   since?: string;
+  themes: readonly Theme[];
+  prepare?: () => Promise<void>;
   run: () => Promise<void>;
 }
 
@@ -96,16 +101,13 @@ function declare(name: string, since: string | undefined, body: () => Promise<vo
   else test(name, body);
 }
 
-function holdEvidenceApp(app: EvidenceApp): void {
-  test.beforeAll(async () => {
-    test.setTimeout(LAUNCH_TIMEOUT_MS);
+function freshAppPerTest(app: EvidenceApp): void {
+  test.beforeEach(async () => {
     await app.launch();
   });
   test.afterEach(async () => {
     const info = test.info();
     if (info.status !== info.expectedStatus) await attachVisualFailure(info);
-  });
-  test.afterAll(async () => {
     await closeVisualEvidence();
     await app.close?.();
   });
@@ -125,7 +127,7 @@ export function captureSurfaces(options: EvidenceApp & { title: string; surfaces
   }
   const directory = evidenceDirectory;
   test.describe.configure({ timeout: SURFACE_TIMEOUT_MS });
-  holdEvidenceApp(options);
+  freshAppPerTest(options);
   for (const theme of THEMES) {
     for (const surface of options.surfaces.filter(({ name }) => selectedSurfaces.size === 0 || selectedSurfaces.has(name))) {
       for (const size of surface.sizes === "all" ? [WIDE, ...EXTRA_SIZES] : [WIDE]) {
@@ -133,12 +135,11 @@ export function captureSurfaces(options: EvidenceApp & { title: string; surfaces
         declare(name, surface.since, async () => {
           const { app } = running();
           await mkdir(directory, { recursive: true });
-          releaseTranscriptEdge();
           await setAppearanceInPlace(app, theme);
           await setViewport(size);
           await surface.run(theme, size);
           expect(captured.has(name), `${surface.name} wrote no capture named ${name}.`).toBe(true);
-          expect(app.rendererErrors).toEqual([]);
+          if (!surface.breaksTheApp) expect(app.rendererErrors).toEqual([]);
         });
       }
     }
@@ -154,29 +155,47 @@ export function recordFlows(options: EvidenceApp & { title: string; flows: reado
   }
   const directory = recordingsDirectory;
   test.describe.configure({ timeout: FLOW_TIMEOUT_MS });
-  holdEvidenceApp(options);
+  freshAppPerTest(options);
   for (const flow of options.flows) {
-    declare(flow.name, flow.since, async () => {
-      const { app, page: flowPage } = running();
-      await mkdir(directory, { recursive: true });
-      await setViewport(WINDOW);
-      await flowPage.mouse.move(WINDOW.width / 2, WINDOW.height / 2);
-      await flowPage.screencast.showActions({ duration: 700, style: { title: "display: none" } });
-      await flowPage.screencast.start({ path: join(directory, `${flow.name}.webm`), size: WINDOW });
-      try {
-        await beat();
-        await flow.run();
-        await beat();
-      } finally {
-        await flowPage.screencast.stop();
-      }
-      expect(app.rendererErrors).toEqual([]);
-    });
+    for (const theme of flow.themes.filter((candidate) => THEMES.includes(candidate))) {
+      const name = `${flow.name}-${theme}`;
+      declare(name, flow.since, async () => {
+        const { app, page: flowPage } = running();
+        await mkdir(directory, { recursive: true });
+        await setAppearanceInPlace(app, theme);
+        await setViewport(WINDOW);
+        await flow.prepare?.();
+        await flowPage.mouse.move(WINDOW.width / 2, WINDOW.height / 2);
+        await showPointerActions(FLOW_ACTION_MS);
+        await flowPage.screencast.start({ path: join(directory, `${name}.webm`), size: WINDOW });
+        try {
+          await beat();
+          await flow.run();
+          await beat();
+        } finally {
+          await flowPage.screencast.stop();
+        }
+        expect(app.rendererErrors).toEqual([]);
+      });
+    }
   }
 }
 
-export async function beat(count = 1): Promise<void> {
-  await page().waitForTimeout(FLOW_BEAT_MS * count);
+async function showPointerActions(duration: number): Promise<void> {
+  await page().screencast.showActions({ duration, style: { title: "display: none" } });
+}
+
+export async function beat(): Promise<void> {
+  await page().waitForTimeout(FLOW_BEAT_MS);
+}
+
+export async function glide<Result>(steps: () => Promise<Result>): Promise<Result> {
+  await showPointerActions(FLOW_GLIDE_MS);
+  try {
+    return await steps();
+  } finally {
+    await showPointerActions(FLOW_ACTION_MS);
+  }
 }
 
 interface SeedInput {
@@ -215,6 +234,7 @@ export async function launchVisualEvidence(options: {
     },
   });
   launchedApp = app;
+  app.page.setDefaultTimeout(ACTION_TIMEOUT_MS);
   const seedInput = {
     testDirectory: app.testDirectory,
     workspaceDirectory: app.workspaceDirectory,
@@ -255,14 +275,15 @@ export async function launchVisualEvidence(options: {
   return active;
 }
 
-export async function closeVisualEvidence(): Promise<void> {
+async function closeVisualEvidence(): Promise<void> {
   const app = launchedApp;
   launchedApp = null;
   active = null;
+  pinnedEdge = null;
   await app?.close();
 }
 
-export async function attachVisualFailure(testInfo: TestInfo, name = "visual-evidence-failure"): Promise<void> {
+async function attachVisualFailure(testInfo: TestInfo, name = "visual-evidence-failure"): Promise<void> {
   if (!active || active.page.isClosed()) return;
   const path = testInfo.outputPath(`${name}.png`);
   await active.page.screenshot({ path }).catch(() => undefined);
@@ -425,14 +446,11 @@ export async function openConversation(title: string): Promise<void> {
     if (narrow) await setViewport(viewport);
   }
   await expect(composerInput()).toBeVisible();
+  await scrollTranscript("bottom");
 }
 
 export async function openChat(chat: VisualChat): Promise<void> {
   await openConversation(VISUAL_TITLES[chat]);
-}
-
-export function releaseTranscriptEdge(): void {
-  pinnedEdge = null;
 }
 
 export async function scrollTranscript(edge: "top" | "bottom"): Promise<void> {
@@ -462,7 +480,7 @@ export async function scrollIntoTranscriptView(target: Locator, block: "start" |
   await target.evaluate((element, position) => element.scrollIntoView({ block: position }), block);
 }
 
-export async function publishLiveRequests(): Promise<void> {
+async function publishLiveRequests(): Promise<void> {
   if (!active) throw new Error("The visual evidence app is not running.");
   await publishCapturedWebSocketEvent(page(), { type: "agent.approval.requested", request: active.seed.approvalRequest });
   await publishCapturedWebSocketEvent(page(), { type: "agent.input.requested", request: active.seed.inputRequest });
@@ -545,12 +563,8 @@ export async function openSettings(): Promise<void> {
   await expect(settingsView()).toBeVisible();
 }
 
-export async function leaveSettings(): Promise<void> {
-  await page().getByRole("button", { name: "Workspace", exact: true }).click();
-  await expect(settingsView()).toHaveCount(0);
-}
-
 export async function openCommandPalette(): Promise<Locator> {
+  await expect(page().locator('[role="dialog"][aria-modal="true"]')).toHaveCount(0);
   await page().keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
   const search = page().getByRole("combobox", { name: "Search commands, projects, chats, and messages" });
   await expect(search).toBeFocused();

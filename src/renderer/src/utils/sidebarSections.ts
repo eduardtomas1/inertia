@@ -23,6 +23,10 @@ export interface SidebarWorkSection {
   entries: SidebarSectionEntry[];
 }
 
+export function workSectionCount({ id, threads }: Pick<SidebarWorkSection, "id" | "threads">): number {
+  return id === "needs-you" ? threads.filter(needsYou).length : threads.length;
+}
+
 type WorkArea = "open" | "snoozed" | "done";
 
 interface WorkSeat {

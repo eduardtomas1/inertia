@@ -27,6 +27,7 @@ import {
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
   snapshot,
 } from "./sidebar-work-fixtures";
+import { link } from "./watcher-fixtures";
 import { profile, profileActionSpies } from "./work-scope-fixtures";
 
 const LAUNCH = { id: "group-launch", name: "Launch" };
@@ -254,6 +255,39 @@ describe("sidebar chat groups", () => {
     expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
     expect(row("Write the announcement")).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Loose chat,/u })).toBeNull();
+  });
+
+  it("counts under Needs you only the chats that need you, as the profile's summary does", () => {
+    renderSidebar([
+      chat("loose", "Loose chat"),
+      member("failed", "Plan the launch", 1, LAUNCH, { status: "failed" }),
+      member("idle", "Write the announcement", 2),
+      member("busy", "Draft the page", 3, LAUNCH, { status: "running" }),
+      chat("unread", "Check the links", { markedUnreadAt: NOW.toISOString() }),
+    ], undefined, [], { projectProfiles: [profile("profile-home", "Home", [project.id])] });
+
+    expect(screen.getByRole("heading", { name: "Needs you 2" })).toBeVisible();
+    expect(document.querySelectorAll(".work-group-member")).toHaveLength(3);
+    expect(within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name: "Home" }))
+      .toHaveAccessibleDescription(/^Home · 2 need you · 1 working/u);
+  });
+
+  it("leaves a watcher listed under its chat out of what needs you, in the list and in the profile's summary", () => {
+    const chats = [
+      chat("loose", "Loose chat"),
+      chat("failed", "Plan the launch", { status: "failed" }),
+      chat("watcher", "Watcher", { status: "failed" }),
+    ];
+    const view = renderSidebar(chats, undefined, [], { projectProfiles: [profile("profile-home", "Home", [project.id])] });
+    view.rerenderSnapshot({
+      ...snapshot(chats),
+      projectProfiles: [profile("profile-home", "Home", [project.id])],
+      watchers: [link({ watcherConversationId: "watcher", watchedConversationId: "loose" })],
+    });
+
+    expect(screen.getByRole("heading", { name: "Needs you 1" })).toBeVisible();
+    expect(within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name: "Home" }))
+      .toHaveAccessibleDescription(/^Home · 1 needs you/u);
   });
 
   it("lists only the chosen project's chats and says how many of the group that is", () => {

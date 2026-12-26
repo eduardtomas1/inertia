@@ -250,6 +250,7 @@ function SidebarView({
     shown: regularProjects.length > 0,
     conversations,
     threadViews: threadViewsById,
+    watchers: snapshot?.watchers,
     now: snoozeNow,
     motionEnabled: !reducedMotion,
     disabled: busy || !online,

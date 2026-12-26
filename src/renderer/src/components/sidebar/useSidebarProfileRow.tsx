@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
-import type { ConversationShell } from "@shared/contracts";
+import type { AppSnapshot, ConversationShell } from "@shared/contracts";
 
 import { useProfileSwitchMotion } from "../../hooks/useProfileSwitchMotion";
 import { projectStatusRollups } from "../../utils/profileStatus";
 import { profileShortcutLabel } from "../../utils/profileShortcuts";
 import { listedThreadViews } from "../../utils/sidebarListing";
 import type { SidebarThreadView } from "../../utils/sidebarModel";
+import { nestWatcherThreads } from "../../utils/watcherSidebar";
 import { parseStoredWorkScope, workScopeDirection } from "../../utils/workScope";
 import { ProfileChipRow, ProfileLabelPill } from "./ProfileChipRow";
 import { useSidebarProfiles } from "./SidebarProfiles";
@@ -17,6 +18,7 @@ export function useSidebarProfileRow({
   shown,
   conversations,
   threadViews,
+  watchers,
   now,
   motionEnabled,
   disabled,
@@ -28,6 +30,7 @@ export function useSidebarProfileRow({
   shown: boolean;
   conversations: readonly Pick<ConversationShell, "id">[];
   threadViews: ReadonlyMap<string, SidebarThreadView>;
+  watchers: AppSnapshot["watchers"];
   now: number;
   motionEnabled: boolean;
   disabled: boolean;
@@ -36,8 +39,8 @@ export function useSidebarProfileRow({
   const { platform, workScope, actions, confirmDelete } = useSidebarProfiles();
   const { resolved, scope, projects, profiles, order, select, step } = workScope;
   const rollups = useMemo(
-    () => projectStatusRollups(listedThreadViews(conversations, threadViews), now),
-    [conversations, now, threadViews],
+    () => projectStatusRollups(nestWatcherThreads(listedThreadViews(conversations, threadViews), watchers).threads, now),
+    [conversations, now, threadViews, watchers],
   );
   useProfileSwitchMotion({
     sidebarRef,

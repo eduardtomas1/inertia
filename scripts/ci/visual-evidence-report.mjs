@@ -1,0 +1,128 @@
+export const ABSENT_ANNOTATION = "visual-evidence-absent";
+
+const byName = (left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
+
+export function captureManifest(report) {
+  const captures = [];
+  const visit = (suite) => {
+    for (const spec of suite.specs ?? []) {
+      for (const test of spec.tests ?? []) {
+        const absent = test.annotations.find(({ type }) => type === ABSENT_ANNOTATION);
+        if (absent) captures.push({ name: spec.title, status: "absent", since: absent.description });
+        else captures.push({ name: spec.title, status: test.status === "expected" || test.status === "flaky" ? "captured" : "failed" });
+      }
+    }
+    for (const child of suite.suites ?? []) visit(child);
+  };
+  for (const suite of report.suites ?? []) visit(suite);
+  captures.sort(byName);
+  const repeated = captures.find(({ name }, index) => index > 0 && captures[index - 1].name === name);
+  if (repeated) throw new Error(`Two evidence tests are named ${repeated.name}.`);
+  return captures;
+}
+
+export function parseBundleMeasurements(text) {
+  const measurements = {};
+  for (const [, name, bytes] of text.matchAll(/^\s*(\w+): [\d.]+ KiB \((\d+) bytes\) (?:\/|exceeds) /gmu)) {
+    measurements[name] = Number(bytes);
+  }
+  return measurements;
+}
+
+export function differingPixels(before, after) {
+  if (before.length !== after.length) throw new Error("Only images of the same size can be compared pixel by pixel.");
+  let differing = 0;
+  for (let offset = 0; offset < before.length; offset += 4) {
+    if (
+      before[offset] !== after[offset]
+      || before[offset + 1] !== after[offset + 1]
+      || before[offset + 2] !== after[offset + 2]
+      || before[offset + 3] !== after[offset + 3]
+    ) differing += 1;
+  }
+  return differing;
+}
+
+export async function compareCaptures({ before, after, difference }) {
+  const earlier = new Map(before.map((capture) => [capture.name, capture]));
+  const comparison = { changed: [], unchanged: [], added: [], failedBefore: [], failedAfter: [] };
+  for (const capture of after) {
+    const previous = earlier.get(capture.name);
+    if (capture.status !== "captured") comparison.failedAfter.push(capture.name);
+    else if (!previous || previous.status === "absent") comparison.added.push(capture.name);
+    else if (previous.status !== "captured") comparison.failedBefore.push(capture.name);
+    else {
+      const result = await difference(capture.name);
+      if (result.differing === 0) comparison.unchanged.push(capture.name);
+      else comparison.changed.push({ name: capture.name, ...result });
+    }
+  }
+  comparison.changed.sort((left, right) => right.differing / right.total - left.differing / left.total || byName(left, right));
+  return comparison;
+}
+
+function signed(bytes) {
+  return `${bytes > 0 ? "+" : bytes < 0 ? "−" : ""}${Math.abs(bytes).toLocaleString("en-US")}`;
+}
+
+function share(differing, total) {
+  const percent = (differing / total) * 100;
+  return percent < 0.01 ? "under 0.01%" : `${percent.toFixed(2)}%`;
+}
+
+function listing(title, names) {
+  return names.length === 0 ? [] : ["", `<details><summary>${title} (${names.length})</summary>`, "", ...names.map((name) => `- \`${name}\``), "", "</details>"];
+}
+
+export function bundleTable(before, after) {
+  const names = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  if (names.length === 0) return [];
+  const bytes = (value) => (value === undefined ? "–" : value.toLocaleString("en-US"));
+  return [
+    "| Chunk | Before (bytes) | After (bytes) | Difference |",
+    "| --- | ---: | ---: | ---: |",
+    ...names.map((name) => {
+      const [earlier, later] = [before[name], after[name]];
+      const change = earlier === undefined ? "new" : later === undefined ? "removed" : signed(later - earlier);
+      return `| \`${name}\` | ${bytes(earlier)} | ${bytes(later)} | ${change} |`;
+    }),
+  ];
+}
+
+export function evidenceSummary({ beforeCommit, afterCommit, comparison, recordings, bundle }) {
+  const { changed, unchanged, added, failedBefore, failedAfter } = comparison;
+  const chunks = bundleTable(bundle.before, bundle.after);
+  return [
+    "## Visual evidence",
+    "",
+    `Before \`${beforeCommit}\`, after \`${afterCommit}\`. Each pair is one file name in the \`visual-evidence-before\` and \`visual-evidence-after\` artifacts.`,
+    "",
+    `${changed.length + unchanged.length} pairs compared: ${changed.length} differ, ${unchanged.length} match pixel for pixel. ${added.length} captures are new in the after set.`,
+    ...(failedAfter.length > 0 ? ["", `**${failedAfter.length} captures failed on the after build.**`] : []),
+    ...(failedBefore.length > 0 ? ["", `${failedBefore.length} captures failed on the before build, so they have no pair.`] : []),
+    ...(changed.length === 0 ? [] : [
+      "",
+      "### Pairs that differ",
+      "",
+      "| Capture | Pixels that differ | Share of the frame |",
+      "| --- | ---: | ---: |",
+      ...changed.map(({ name, differing, total, resized }) => (resized
+        ? `| \`${name}\` | size changed | – |`
+        : `| \`${name}\` | ${differing.toLocaleString("en-US")} | ${share(differing, total)} |`)),
+    ]),
+    ...listing("New in the after set", added),
+    ...listing("Failed on the after build", failedAfter),
+    ...listing("Failed on the before build", failedBefore),
+    ...listing("Pairs that match", unchanged),
+    ...(recordings.length === 0 ? [] : [
+      "",
+      "### Recordings",
+      "",
+      "In the `visual-evidence-recordings` artifact:",
+      "",
+      ...recordings.map(({ name, status }) => `- \`${name}.webm\`${status === "captured" ? "" : " (failed)"}`),
+    ]),
+    ...(chunks.length === 0 ? [] : ["", "### Renderer chunks", "", ...chunks]),
+    "",
+  ].join("\n");
+}

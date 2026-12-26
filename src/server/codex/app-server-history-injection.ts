@@ -32,7 +32,7 @@ export async function injectCodexHistory(input: {
   history: ProviderHistoryInjection | undefined;
   prompt: string;
   threadId: string;
-  thread: JsonObject | undefined;
+  thread: JsonObject | null;
   turnActive: boolean;
   cancelRequested: () => boolean;
   request: (method: string, params: JsonObject, onResponseFrame?: (result: JsonObject | null) => void,

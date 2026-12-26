@@ -15,7 +15,6 @@ vi.mock("../../src/renderer/src/utils/sidebarModel", async (importOriginal) => {
 
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
-import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
 import type { AppSnapshot, ArchivedDelegatedChild, ConversationShell, Project, WorkspaceRun } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
@@ -26,7 +25,6 @@ beforeAll(async () => { await loadThreadActions(); });
 afterEach(() => {
   vi.useRealTimers();
   window.localStorage.removeItem("inertia:sidebar:work-sections:v1");
-  setWorkingShelfEnabled(true);
 });
 
 const NOW = new Date(2026, 10, 29, 12);
@@ -34,7 +32,6 @@ const NOW = new Date(2026, 10, 29, 12);
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  setWorkingShelfEnabled(false);
 });
 
 const project: Project = {
@@ -342,7 +339,6 @@ describe("delegated children in the sidebar", () => {
   });
 
   it("files a waiting parent in the Working shelf when the shelf is on", () => {
-    setWorkingShelfEnabled(true);
     const parent = shell("parent", "Coordinate the release", { status: "completed" });
     const plain = shell("plain", "Plain chat");
     renderSidebar([parent, plain, shell("child", "Delegated child", { ...under("parent"), status: "running" })]);

@@ -10,7 +10,9 @@ import { startChatDrag } from "../../utils/chatDrag";
 import type { SidebarGroupDifferences } from "../../utils/sidebarGroups";
 import { useWaitingText } from "../../utils/waitingRequests";
 import {
+  needsYou,
   sidebarThreadView,
+  workSignal,
   type SidebarThreadStatus,
   type SidebarThreadView,
   type SidebarWorkSectionId,
@@ -23,7 +25,7 @@ import { ProjectMark } from "./ProjectMark";
 import { SidebarConversationMarks } from "./SidebarConversationMarks";
 import { SidebarSubagentBadge, subagentsRunningLabel } from "./SidebarSubagentBadge";
 import type { useThreadPreview } from "./useThreadPreview";
-import { WorkRowTime as LiveWorkRowTime, WorkStatusDot as LiveWorkStatusDot, workDotKind } from "./WorkStatusDot";
+import { WorkRowTime as LiveWorkRowTime, WorkStatusDot as LiveWorkStatusDot } from "./WorkStatusDot";
 
 const WorkStatusDot = memo(LiveWorkStatusDot);
 const WorkRowTime = memo(LiveWorkRowTime);
@@ -63,14 +65,6 @@ export function workRepositoryLabel(project: Project | undefined): string | null
   return repositoryName.toLocaleLowerCase() !== project.name.toLocaleLowerCase()
     ? repositoryName
     : null;
-}
-
-export function rowUnread(model: Pick<SidebarThreadView, "unread">, conversation: Conversation, watcher: boolean): boolean {
-  return model.unread && (!watcher || Boolean(conversation.markedUnreadAt));
-}
-
-export function rowRecedes(model: Pick<SidebarThreadView, "needsAttention">, active: boolean, unread: boolean): boolean {
-  return !active && !unread && !model.needsAttention;
 }
 
 const ROW_SHOWS_PROJECT: SidebarGroupDifferences = { project: true, branch: false, provider: false };
@@ -149,9 +143,8 @@ export function ActivityThreadRow({
   const canOrganize = canOrganizeThread(conversation, context.runs);
   const workingSince = model.run?.status === "running" ? model.run.startedAt : null;
   const watcherLink = context.topLevelWatchers.get(conversation.id);
-  const unread = rowUnread(model, conversation, Boolean(watcherLink));
-  const receded = rowRecedes(model, isActive, unread);
-  const dot = workDotKind(model.status, unread);
+  const { unread } = model;
+  const receded = !isActive && !needsYou(model);
   const asksYou = model.status === "approval" || model.status === "input";
   const delegated = context.delegatedRequests.get(conversation.id) ?? OWN_REQUESTS;
   const waitingOn = useWaitingText(delegated.length > 0 ? [conversation.id, ...delegated] : [conversation.id], asksYou);
@@ -257,7 +250,7 @@ export function ActivityThreadRow({
             <span className="activity-thread-dot" aria-hidden="true">
               <WorkStatusDot
                 conversationId={conversation.id}
-                kind={dot}
+                kind={workSignal(model)}
                 latestTurn={(conversation as Partial<ConversationShell>).latestTurn}
               />
             </span>

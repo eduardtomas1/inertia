@@ -124,10 +124,10 @@ function SidebarView({
     regularProjects,
     threadViewsById,
   } = threads;
-  const preview = useThreadPreview(conversations, threads.projects, Boolean(menu));
   const snoozeNow = useSnoozeClock(conversations);
   const sidebarRef = useRef<HTMLElement>(null);
   const navigationRef = useRef<HTMLDivElement>(null);
+  const streamRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const mobile = useMediaQuery("(max-width: 760px)");
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -181,6 +181,7 @@ function SidebarView({
   }), [allConversations, scope.projectIds, snapshot?.todos, threads.taskThreadViewsById]);
   const groupDrag = useSidebarGroupDrag({
     enabled: Boolean(groupActions) && online,
+    canStart: () => !streamRef.current?.getAnimations?.().length,
     motionEnabled: !reducedMotion,
     sidebarRef,
     navigationRef,
@@ -191,6 +192,7 @@ function SidebarView({
       target.group ? { beforeConversationId: target.beforeConversationId } : undefined,
     ) ?? Promise.resolve(),
   });
+  const preview = useThreadPreview(conversations, threads.projects, Boolean(menu) || groupDrag.active);
   const { nested, sections, lookalikes } = useSidebarSections({
     conversations,
     threadViewsById,
@@ -199,27 +201,27 @@ function SidebarView({
     scope,
     query,
     groupPreview: groupDrag.preview,
+    dragging: groupDrag.active,
     watchers: snapshot?.watchers,
     now: snoozeNow,
   });
   const searchActive = Boolean(query.trim());
-  const [
-    focusIdentity,
-    focusOrder,
-    indexByIdentity,
-    navigationOrder,
-    renderedConversationIds,
-    renderedItems,
-    streamRef,
-    totalSize,
-    updateViewport,
-    virtualized,
-    listedConversationIds,
-    retainFocusedItem,
+  const {
     items,
     offsets,
     itemSize,
-  ] = useSidebarWorkIndex({
+    totalSize,
+    virtualized,
+    renderedItems,
+    renderedConversationIds,
+    listedConversationIds,
+    focusOrder,
+    navigationOrder,
+    indexByIdentity,
+    focusIdentity,
+    retainFocusedItem,
+    updateViewport,
+  } = useSidebarWorkIndex({
     activeConversationId: highlightedConversationId,
     compact,
     pages,
@@ -231,6 +233,7 @@ function SidebarView({
     navigationRef,
     searchActive,
     sections,
+    streamRef,
     watchersByParent: nested.watchersByParent,
   });
   const profileRow = useSidebarProfileRow({
@@ -243,11 +246,14 @@ function SidebarView({
     now: snoozeNow,
     motionEnabled: !reducedMotion,
     disabled: busy || !online,
-    onSwitch: () => dismissMenu("context-change"),
+    onSwitch: () => {
+      dismissMenu("context-change");
+      groupDrag.cancel();
+    },
   });
   useLayoutEffect(() => {
     groupDrag.layoutRef.current = { stream: streamRef.current, items, offsets, sizeOf: itemSize };
-  }, [groupDrag.layoutRef, itemSize, items, offsets, streamRef]);
+  }, [groupDrag.layoutRef, itemSize, items, offsets]);
   const organize = useSidebarOrganize({
     handlers: {
       onSettleConversation,
@@ -371,7 +377,6 @@ function SidebarView({
     listDrag: Boolean(groupActions),
   };
   const menuProject = projectMenu ? projectById.get(projectMenu) : undefined;
-  const listedCount = sections.reduce((count, section) => count + section.threads.length, 0);
 
   return (
     <>
@@ -390,6 +395,7 @@ function SidebarView({
           "sidebar",
           open && "is-open",
           compact && "is-compact",
+          groupDrag.active && "is-chat-dragging",
           layoutWidth <= 255 && "is-narrow",
           layoutWidth >= 335 && "is-wide",
           "sidebar-mode-activity",
@@ -466,7 +472,7 @@ function SidebarView({
           totalSize={totalSize}
           renderedItems={renderedItems}
           setSize={listedConversationIds.size}
-          empty={listedCount === 0 && (
+          empty={items.length === 0 && (
             <SidebarWorkEmpty searching={Boolean(query)} hasProjects={regularProjects.length > 0} scope={scope} />
           )}
           rowContext={rowContext}

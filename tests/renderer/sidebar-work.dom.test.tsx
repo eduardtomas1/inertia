@@ -3,7 +3,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 
 import { sidebarTasksLabel, tasksNeedingYou } from "../../src/renderer/src/components/sidebar/sidebarTaskCount";
-import { setWorkingShelfEnabled, WORKING_SHELF_STORAGE_KEY } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import { currentChatDrag } from "../../src/renderer/src/utils/chatDrag";
 import type {
   ConversationShell,
@@ -20,6 +19,7 @@ import { applyConversationShellEvent } from "../../src/renderer/src/utils/runtim
 import {
   conversation,
   dismissedRun,
+  openSearch,
   project,
   renderSidebar,
   runningRun,
@@ -27,14 +27,14 @@ import {
   snapshot,
 } from "./sidebar-work-fixtures";
 
-const workRenders = vi.hoisted(() => ({ statusCue: 0 }));
-vi.mock("../../src/renderer/src/components/sidebar/WorkStatusCue", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/renderer/src/components/sidebar/WorkStatusCue")>();
+const workRenders = vi.hoisted(() => ({ statusDot: 0 }));
+vi.mock("../../src/renderer/src/components/sidebar/WorkStatusDot", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/renderer/src/components/sidebar/WorkStatusDot")>();
   return {
     ...actual,
-    WorkStatusCue: (props: Parameters<typeof actual.WorkStatusCue>[0]) => {
-      workRenders.statusCue += 1;
-      return actual.WorkStatusCue(props);
+    WorkStatusDot: (props: Parameters<typeof actual.WorkStatusDot>[0]) => {
+      workRenders.statusDot += 1;
+      return actual.WorkStatusDot(props);
     },
   };
 });
@@ -45,40 +45,32 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.localStorage.removeItem(SIDEBAR_WORK_SECTIONS_STORAGE_KEY);
-  setWorkingShelfEnabled(true);
 });
 
 describe("compact Work sidebar", () => {
-  it("shows project-free chats separately only while matching chats exist", () => {
+  it("lists chats without a project by status like every other chat and names the chat folder", () => {
     const scratch: Project = { ...project, id: "scratch", name: "No project", workspaceKind: "scratch" };
     const ordinary = conversation("ordinary", "Build the app", new Date());
     const free = conversation("free", "Weekend plans", new Date(), { projectId: scratch.id });
-    const view = renderSidebar([ordinary], undefined, [], { projects: [project, scratch] });
+    renderSidebar([ordinary, free], undefined, [], { projects: [project, scratch] });
     expect(screen.queryByRole("heading", { name: /No project/ })).not.toBeInTheDocument();
-    view.rerenderSnapshot(snapshot([ordinary, free], [], [project, scratch]));
-    expect(screen.getByRole("heading", { name: "No project 1" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Idle 2" })).toBeVisible();
     const freeRow = screen.getByRole("button", { name: /^Weekend plans,/ });
-    expect(freeRow.closest("[data-work-section]")).toHaveAttribute("data-work-section", "no-project");
-    expect(freeRow.querySelector(".activity-thread-project-meta")).toHaveTextContent(/^Chat folder$/u);
-    expect(freeRow.querySelector(".activity-thread-branch-meta")).toBeNull();
-    expect(freeRow.querySelector(".activity-thread-projectline > .activity-thread-trailing")).not.toBeNull();
+    expect(freeRow.closest("[data-work-section]")).toHaveAttribute("data-work-section", "idle");
+    expect(freeRow.querySelector(".activity-thread-context-text")).toHaveTextContent(/^Chat folder$/u);
+    expect(freeRow.querySelector(".activity-thread-branch")).toBeNull();
     expect(freeRow).toHaveAccessibleName(/, No project,/u);
-    expect(screen.getByRole("button", { name: /^Build the app,/ }).querySelector(".activity-thread-projectline"))
-      .toHaveTextContent("acme-monorepo/apps/studio");
-    expect(screen.getByRole("button", { name: /^Build the app,/ }).closest("[data-work-section]"))
-      .toHaveAttribute("data-work-section", "recent");
+    const ordinaryRow = screen.getByRole("button", { name: /^Build the app,/ });
+    expect(ordinaryRow.querySelector(".activity-thread-context-text")).toHaveTextContent(/^Studio$/u);
+    expect(ordinaryRow).toHaveAccessibleName(/, Repository acme-monorepo\/apps\/studio,/u);
     fireEvent.click(screen.getByRole("button", { name: "Filter work by project" }));
     expect(screen.queryByRole("option", { name: /No project/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("option", { name: /Studio/ }));
-    expect(screen.getByRole("heading", { name: "No project 1" })).toBeVisible();
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Build the app" } });
-    expect(screen.queryByRole("heading", { name: /No project/ })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
-    view.rerenderSnapshot(snapshot([ordinary, { ...free, archivedAt: new Date().toISOString() }], [], [project, scratch]));
-    expect(screen.queryByRole("heading", { name: /No project/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Weekend plans,/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Idle 1" })).toBeVisible();
   });
 
-  it("gives the title the whole first line and moves status, unread and workspace to the meta line", () => {
+  it("puts the dot, title and time on the first line and one line of context on the second", () => {
     const plain: Project = { ...project, id: "project-plain", name: "Plain", path: "/workspace/plain", normalizedPath: "/workspace/plain", repositoryIdentity: null, repositoryRoot: null, repositoryRelativePath: "." };
     const now = new Date();
     const approval = conversation("approval", "Run the migration on staging", now, { projectId: plain.id, status: "needs-input", attentionKind: "approval", pendingApproval: true });
@@ -87,56 +79,59 @@ describe("compact Work sidebar", () => {
     renderSidebar([approval, isolated, branched], undefined, [], { projects: [plain] });
     const approvalRow = screen.getByRole("button", { name: /^Run the migration on staging,/u });
     expect(approvalRow).toHaveAccessibleName(/, Approval(?:,|$)/u);
+    expect(approvalRow).not.toHaveTextContent("Approval");
     const topline = approvalRow.querySelector(".activity-thread-topline")!;
-    expect(topline.querySelector(".activity-thread-trailing, .thread-unread-mark")).toBeNull();
-    expect(topline).not.toHaveTextContent("Approval");
-    expect(approvalRow.querySelector(".activity-thread-projectline > .activity-thread-trailing")).toHaveTextContent("Approval");
-    expect(approvalRow.querySelector(".activity-thread-project-meta")).toHaveTextContent("Plain");
-    expect(approvalRow.querySelector(".activity-thread-branch-meta")).toBeNull();
-    expect(approvalRow).not.toHaveTextContent("Local workspace");
+    expect([...topline.children].map((child) => child.className)).toEqual([
+      "activity-thread-dot",
+      "activity-thread-title",
+      "activity-thread-time",
+    ]);
+    expect(topline.querySelector('.activity-thread-dot [data-work-status="approval"]')).not.toBeNull();
+    expect(topline.querySelector("time")).toHaveAttribute("datetime", now.toISOString());
+    expect(approvalRow.querySelector(".activity-thread-context")).toHaveTextContent(/^Plain$/u);
+    expect(approvalRow.closest("[data-work-section]")).toHaveAttribute("data-work-section", "needs-you");
     const isolatedRow = screen.getByRole("button", { name: /^Try the parser idea,/u });
     expect(isolatedRow).toHaveAccessibleName(/, Worktree,/u);
-    expect(isolatedRow.querySelector(".activity-thread-branch-meta")).toHaveTextContent(/^Worktree$/u);
+    expect(isolatedRow.querySelector(".activity-thread-dot")).toBeEmptyDOMElement();
+    expect(isolatedRow.querySelector(".activity-thread-branch")).toBeNull();
     const branchedRow = screen.getByRole("button", { name: /^Fix the login redirect,/u });
     expect(branchedRow).toHaveAccessibleName(/, Branch fix\/login,/u);
-    expect(branchedRow.querySelector(".activity-thread-branch-meta")).toHaveTextContent(/^fix\/login$/u);
+    expect(branchedRow.querySelector(".activity-thread-context")).toHaveTextContent(/^Plain$/u);
   });
 
-  it("navigates into a separate project-free section beyond the virtualized viewport", () => {
+  it("navigates to a chat without a project beyond the virtualized viewport", () => {
     vi.useFakeTimers();
     const now = new Date(2026, 7, 11, 12);
     vi.setSystemTime(now);
     const scratch: Project = { ...project, id: "scratch", name: "No project", workspaceKind: "scratch" };
     const entries = Array.from({ length: 80 }, (_, index) => conversation(
-      `project-${index}`, `Project task ${index}`, now,
+      `project-${index}`, `Project task ${index}`, now, { status: "running" },
     ));
-    const free = conversation("free", "Weekend plans", now, { projectId: scratch.id });
-    renderSidebar([...entries, free], undefined, [], { projects: [project, scratch] });
-    fireEvent.keyDown(screen.getByRole("button", { name: /^Project task 0,/ }), { key: "End" });
+    const free = conversation("free", "Weekend plans", new Date(now.getTime() - 60_000), { projectId: scratch.id, status: "running" });
+    renderSidebar([...entries, free], undefined, entries.map(runningRun), { projects: [project, scratch] });
+    fireEvent.keyDown(screen.getAllByRole("button", { name: /^Project task \d+,/ })[0]!, { key: "End" });
     act(() => { vi.advanceTimersByTime(100); });
     const target = screen.getByRole("button", { name: /^Weekend plans,/ });
     expect(target).toHaveFocus();
-    expect(target.closest("[data-work-section]"))
-      .toHaveAttribute("data-work-section", "no-project");
-    expect(target.closest("[role=listitem]"))
-      .toHaveAttribute("aria-posinset", "81");
+    expect(target.closest("[data-work-section]")).toHaveAttribute("data-work-section", "working");
+    expect(target.closest("[role=listitem]")).toHaveAttribute("aria-posinset", "81");
   });
 
-  it("keeps settled project-free chats out of project Settled and paginates them independently", () => {
+  it("pages Settled across projects and chats without a project together", () => {
     const now = new Date();
     const scratch: Project = { ...project, id: "scratch", name: "No project", workspaceKind: "scratch" };
-    const ordinary = conversation("ordinary", "Project task", now, { settledAt: now.toISOString() });
+    const ordinary = conversation("ordinary", "Project task", new Date(now.getTime() - 86_400_000), { settledAt: now.toISOString() });
     const free = Array.from({ length: 11 }, (_, index) => conversation(`free-${index}`, `Plan ${index}`, now, {
       projectId: scratch.id, settledAt: now.toISOString(),
     }));
     renderSidebar([ordinary, ...free], undefined, [], { projects: [project, scratch] });
-    expect(screen.getByRole("heading", { name: "No project 11" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Settled 1" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Settled 11, No project" }));
-    expect(document.querySelectorAll('[data-work-section="no-project-done"]')).toHaveLength(10);
+    expect(screen.queryByRole("heading", { name: /No project/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Settled 12" }));
+    expect(document.querySelectorAll('.activity-thread[data-work-section="done"]')).toHaveLength(10);
     expect(screen.queryByRole("button", { name: /^Project task,/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show more 1 older" }));
-    expect(document.querySelectorAll('[data-work-section="no-project-done"]')).toHaveLength(11);
+    fireEvent.click(screen.getByRole("button", { name: "Show more 2 older" }));
+    expect(document.querySelectorAll('.activity-thread[data-work-section="done"]')).toHaveLength(12);
+    expect(screen.getByRole("button", { name: /^Project task,/ })).toBeVisible();
   });
 
   it("says there are no projects when only the folder for chats without a project exists", () => {
@@ -145,27 +140,24 @@ describe("compact Work sidebar", () => {
     expect(screen.getByText("No projects yet")).toBeInTheDocument();
   });
 
-  it("pages project Settled and project-free Settled separately", () => {
+  it("pages Idle and Settled separately", () => {
     const now = new Date();
-    const scratch: Project = { ...project, id: "scratch", name: "No project", workspaceKind: "scratch" };
-    const ordinary = Array.from({ length: 11 }, (_, index) => conversation(`ordinary-${index}`, `Task ${index}`, now, {
+    const idle = Array.from({ length: 12 }, (_, index) => conversation(`idle-${index}`, `Task ${index}`, now));
+    const settled = Array.from({ length: 11 }, (_, index) => conversation(`settled-${index}`, `Plan ${index}`, now, {
       settledAt: now.toISOString(),
     }));
-    const free = Array.from({ length: 12 }, (_, index) => conversation(`free-${index}`, `Plan ${index}`, now, {
-      projectId: scratch.id, settledAt: now.toISOString(),
-    }));
-    renderSidebar([...ordinary, ...free], undefined, [], { projects: [project, scratch] });
+    renderSidebar([...idle, ...settled]);
+    expect(screen.getByRole("heading", { name: "Idle 12" })).toBeVisible();
+    expect(document.querySelectorAll('.activity-thread[data-work-section="idle"]')).toHaveLength(10);
     fireEvent.click(screen.getByRole("button", { name: "Settled 11" }));
-    fireEvent.click(screen.getByRole("button", { name: "Settled 12, No project" }));
-    expect(document.querySelectorAll('[data-work-section="done"]')).toHaveLength(10);
-    expect(document.querySelectorAll('[data-work-section="no-project-done"]')).toHaveLength(10);
-    fireEvent.click(screen.getByRole("button", { name: "Show more 1 older" }));
-    expect(document.querySelectorAll('[data-work-section="done"]')).toHaveLength(11);
-    expect(document.querySelectorAll('[data-work-section="no-project-done"]')).toHaveLength(10);
-    expect(screen.getByRole("button", { name: "Show more 2 older" })).toBeVisible();
+    expect(document.querySelectorAll('.activity-thread[data-work-section="done"]')).toHaveLength(10);
+    fireEvent.click(screen.getByRole("button", { name: "Show more 2 older" }));
+    expect(document.querySelectorAll('.activity-thread[data-work-section="idle"]')).toHaveLength(12);
+    expect(document.querySelectorAll('.activity-thread[data-work-section="done"]')).toHaveLength(10);
+    expect(screen.getByRole("button", { name: "Show more 1 older" })).toBeVisible();
   });
 
-  it("keeps snoozed project-free chats separate and restores keyboard focus when they wake", () => {
+  it("keeps a snoozed chat without a project under Snoozed and restores keyboard focus when it wakes", () => {
     vi.useFakeTimers();
     const now = new Date(2026, 7, 11, 12);
     vi.setSystemTime(now);
@@ -174,15 +166,14 @@ describe("compact Work sidebar", () => {
       projectId: scratch.id, snoozedUntil: new Date(now.getTime() + 60_000).toISOString(),
     });
     const view = renderSidebar([free], undefined, [], { projects: [project, scratch] });
-    expect(screen.getByRole("heading", { name: "No project 1" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Weekend plans,/ })).not.toBeInTheDocument();
-    const toggle = screen.getByRole("button", { name: "Snoozed 1, No project" });
+    const toggle = screen.getByRole("button", { name: "Snoozed 1" });
     fireEvent.click(toggle);
     expect(screen.getByRole("button", { name: /^Weekend plans,/ }).closest("[data-work-section]"))
-      .toHaveAttribute("data-work-section", "no-project-snoozed");
+      .toHaveAttribute("data-work-section", "snoozed");
     toggle.focus();
     view.rerenderSnapshot(snapshot([{ ...free, snoozedUntil: null }], [], [project, scratch]));
-    expect(screen.queryByRole("button", { name: "Snoozed 1, No project" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Snoozed 1" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Weekend plans,/ })).toHaveFocus();
   });
 
@@ -224,21 +215,26 @@ describe("compact Work sidebar", () => {
     fireEvent.pointerLeave(trigger, { pointerType: "mouse" });
   });
 
-  it("keeps New chat on its own row and puts Search with the project filter on the next", () => {
+  it("keeps New chat, Search, New duo and the project filter on one row and opens the search field in its place", () => {
     const view = renderSidebar([]);
-    const primaryRow = view.container.querySelector<HTMLElement>(".sidebar-primary-row")!;
-    expect(within(primaryRow).getByRole("button", { name: /^New chat/u })).toHaveClass("sidebar-primary-action");
-    expect(within(primaryRow).queryByRole("button", { name: "Tasks" })).toBeNull();
-    const searchRow = primaryRow.nextElementSibling as HTMLElement;
-    expect(searchRow).toHaveClass("sidebar-search-row");
-    expect(within(searchRow).getByRole("searchbox", { name: "Search projects and conversations" })).toBeVisible();
-    expect(within(searchRow).getByRole("button", { name: "Filter work by project" })).toBeVisible();
-    expect(within(searchRow).getByRole("button", { name: "Add project" })).toBeVisible();
-    expect(view.container.querySelector(".sidebar-primary-action.sidebar-tasks-action")).toBeNull();
-    const order = [...view.container.querySelectorAll<HTMLElement>("button, input")]
+    const row = view.container.querySelector<HTMLElement>(".sidebar-primary-row")!;
+    expect(view.container.querySelectorAll(".sidebar-project-navigation")).toHaveLength(1);
+    expect(within(row).getByRole("button", { name: /^New chat/u })).toHaveClass("sidebar-primary-action");
+    expect(within(row).queryByRole("searchbox")).toBeNull();
+    const controls = (): Array<string | null | undefined> => [...row.querySelectorAll<HTMLElement>("button, input")]
       .map((element) => element.getAttribute("aria-label") ?? element.textContent?.trim());
-    const start = order.indexOf("New chat");
-    expect(order.slice(start, start + 5)).toEqual(["New chat", "New duo", "Search projects and conversations", "Filter work by project", "Add project"]);
+    expect(controls()).toEqual(["New chat", "Search", "New duo", "Filter work by project", "Add project"]);
+    fireEvent.click(within(row).getByRole("button", { name: "Search" }));
+    const search = within(row).getByRole("searchbox", { name: "Search projects and conversations" });
+    expect(search).toHaveFocus();
+    expect(controls()).toEqual(["Search projects and conversations", "Close search"]);
+    fireEvent.change(search, { target: { value: "anything" } });
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(within(row).queryByRole("searchbox")).toBeNull();
+    expect(within(row).getByRole("button", { name: "Search" })).toHaveFocus();
+    fireEvent.click(within(row).getByRole("button", { name: "Search" }));
+    fireEvent.blur(within(row).getByRole("searchbox"));
+    expect(within(row).queryByRole("searchbox")).toBeNull();
   });
 
   it("opens Tasks, Schedules and Settings from labelled footer icons with tooltips and shortcuts", async () => {
@@ -369,11 +365,11 @@ describe("compact Work sidebar", () => {
     };
     const row = conversation("web", "Ship the web app", new Date(), { projectId: windowsProject.id });
     renderSidebar([row], undefined, [], { projects: [windowsProject] });
-    expect(screen.getByRole("button", { name: /^Ship the web app,/ }).querySelector(".activity-thread-projectline"))
-      .toHaveTextContent("MyMonorepo/packages/Web");
+    expect(screen.getByRole("button", { name: /^Ship the web app,/ }))
+      .toHaveAccessibleName(/, Repository MyMonorepo\/packages\/Web,/u);
   });
 
-  it("shows chronological rows with provider, project, repository, and branch metadata", () => {
+  it("lists rows under status headings, each naming its project, and keeps the rest of the metadata in the label", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 11, 12));
     const recent = conversation(
@@ -413,41 +409,35 @@ describe("compact Work sidebar", () => {
 
     expect(screen.queryByRole("group", { name: "Filter conversations" }))
       .not.toBeInTheDocument();
-    expect(screen.getAllByRole("searchbox")).toHaveLength(1);
-    expect(screen.queryByRole("heading", { name: "Recent 1" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Yesterday 1" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+      "Needs you1",
+      "Idle2",
+      "Settled1",
+    ]);
+    expect(screen.queryByRole("button", { name: /^(?:Needs you|Idle) \d/u })).not.toBeInTheDocument();
 
     const recentRow = screen.getByRole("button", {
       name: "Polish compact Work rows, OpenAI, Studio, Repository acme-monorepo/apps/studio, Branch codex/compact-work-tab, Idle, Pinned",
     });
     expect(recentRow).toHaveAttribute("aria-current", "page");
-    expect(recentRow).toHaveAccessibleName(expect.stringContaining("OpenAI"));
-    expect(recentRow).toHaveTextContent("Studio");
-    expect(recentRow).toHaveAccessibleName(expect.stringContaining("acme-monorepo/apps/studio"));
-    expect(recentRow).toHaveTextContent("codex/compact-work-tab");
-    expect(recentRow.querySelector(
-      '[data-provider-id="codex"][data-provider-brand="openai"][data-provider-icon-kind="official"]',
-    )).not.toBeNull();
+    expect(recentRow.querySelector(".activity-thread-context")).toHaveTextContent(/^Studio$/u);
+    expect(recentRow.querySelector(".activity-thread-dot")).toBeEmptyDOMElement();
+    expect(recentRow.querySelector("[data-provider-id]")).toBeNull();
 
     const yesterdayRow = screen.getByRole("button", {
       name: "Review provider metadata, Anthropic, Studio, Repository acme-monorepo/apps/studio, Branch main, Done, New completion",
     });
-    expect(yesterdayRow.querySelector(".activity-thread-trailing")).toHaveTextContent(/^Done$/u);
-    expect(yesterdayRow).not.toHaveTextContent("New");
-    expect(yesterdayRow.querySelector(
-      '.activity-thread-projectline > .activity-thread-provider [data-provider-id="claude"][data-provider-brand="anthropic"][data-provider-icon-kind="official"]',
-    )).not.toBeNull();
-    expect(yesterdayRow.querySelector(".activity-thread-topline .activity-thread-provider")).toBeNull();
+    expect(yesterdayRow.querySelector('.activity-thread-dot [data-work-status="unread"]')).not.toBeNull();
+    expect(yesterdayRow).not.toHaveTextContent("Done");
+    expect(yesterdayRow.closest("[data-work-section]")).toHaveAttribute("data-work-section", "needs-you");
 
-    const earlierToggle = screen.getByRole("button", { name: "Earlier 1" });
-    expect(earlierToggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Earlier investigation")).not.toBeInTheDocument();
-    fireEvent.click(earlierToggle);
     expect(screen.getByText("Earlier investigation")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Settled 1" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Settled cleanup")).not.toBeInTheDocument();
 
-    recentRow.focus();
-    fireEvent.keyDown(recentRow, { key: "ArrowDown" });
-    expect(yesterdayRow).toHaveFocus();
+    yesterdayRow.focus();
+    fireEvent.keyDown(yesterdayRow, { key: "ArrowDown" });
+    expect(recentRow).toHaveFocus();
 
     fireEvent.click(recentRow);
     expect(view.onSelectConversation).toHaveBeenCalledWith(recent);
@@ -469,7 +459,7 @@ describe("compact Work sidebar", () => {
     expect([...stream.querySelectorAll(".activity-thread-title")].map((element) => element.textContent))
       .toEqual(["Studio newest", "Docs middle", "Studio older", "Docs yesterday"]);
     expect(stream.querySelectorAll("h3, .work-project-group")).toHaveLength(0);
-    expect([...stream.querySelectorAll(".activity-thread-project-meta")].map((element) => element.textContent))
+    expect([...stream.querySelectorAll(".activity-thread-context-text")].map((element) => element.textContent))
       .toEqual(["Studio", "Docs", "Studio", "Docs"]);
     const first = screen.getByRole("button", { name: /^Studio newest,/u });
     first.focus();
@@ -533,9 +523,7 @@ describe("compact Work sidebar", () => {
     expect(within(screen.getByRole("menu", {
       name: "Thread actions for Keyboard menu work",
     })).getByRole("menuitem", { name: "Pin thread" })).toHaveFocus();
-    fireEvent.pointerDown(screen.getByRole("searchbox", {
-      name: "Search projects and conversations",
-    }));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Search" }));
     expect(screen.queryByRole("menu", {
       name: "Thread actions for Keyboard menu work",
     })).not.toBeInTheDocument();
@@ -561,9 +549,7 @@ describe("compact Work sidebar", () => {
       }),
     ]);
 
-    const search = screen.getByRole("searchbox", {
-      name: "Search projects and conversations",
-    });
+    const search = openSearch();
     const work = screen.getByRole("list", { name: "Work" });
     for (const query of ["main", "Anthropic", "Review metadata"]) {
       fireEvent.change(search, { target: { value: query } });
@@ -584,9 +570,7 @@ describe("compact Work sidebar", () => {
 
     fireEvent.change(search, { target: { value: "legacy focus" } });
     expect(within(work).getByText("Audit legacy focus")).toBeInTheDocument();
-    expect(within(work).queryByRole("button", { name: "Earlier 1" }))
-      .not.toBeInTheDocument();
-    expect(within(work).getByRole("heading", { name: "Earlier 1" }))
+    expect(within(work).getByRole("heading", { name: "Idle 1" }))
       .toBeInTheDocument();
 
     fireEvent.change(search, { target: { value: "completed cleanup" } });
@@ -629,46 +613,48 @@ describe("compact Work sidebar", () => {
   it("persists expanded secondary sections across sidebar remounts", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 11, 12));
-    const earlier = conversation(
-      "persisted-earlier",
-      "Keep earlier work open",
+    const settled = conversation(
+      "persisted-settled",
+      "Keep settled work open",
       new Date(2026, 7, 6, 9),
+      { settledAt: new Date(2026, 7, 6, 10).toISOString() },
     );
-    const firstView = renderSidebar([earlier]);
+    const firstView = renderSidebar([settled]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Earlier 1" }));
-    expect(screen.getByText("Keep earlier work open")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Settled 1" }));
+    expect(screen.getByText("Keep settled work open")).toBeInTheDocument();
     firstView.unmount();
 
-    renderSidebar([earlier]);
-    expect(screen.getByRole("button", { name: "Earlier 1" }))
+    renderSidebar([settled]);
+    expect(screen.getByRole("button", { name: "Settled 1" }))
       .toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Keep earlier work open")).toBeInTheDocument();
+    expect(screen.getByText("Keep settled work open")).toBeInTheDocument();
   });
 
   it("ignores corrupt and unknown persisted section identifiers", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 11, 12));
-    const earlier = conversation(
+    const settled = conversation(
       "safe-persistence",
       "Recover safe section state",
       new Date(2026, 7, 6, 9),
+      { settledAt: new Date(2026, 7, 6, 10).toISOString() },
     );
     window.localStorage.setItem(SIDEBAR_WORK_SECTIONS_STORAGE_KEY, "not-json");
-    const corruptView = renderSidebar([earlier]);
-    expect(screen.getByRole("button", { name: "Earlier 1" }))
+    const corruptView = renderSidebar([settled]);
+    expect(screen.getByRole("button", { name: "Settled 1" }))
       .toHaveAttribute("aria-expanded", "false");
     corruptView.unmount();
 
     window.localStorage.setItem(
       SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
-      "recent,unknown,earlier",
+      "working,unknown,done",
     );
-    renderSidebar([earlier]);
-    expect(screen.getByRole("button", { name: "Earlier 1" }))
+    renderSidebar([settled]);
+    expect(screen.getByRole("button", { name: "Settled 1" }))
       .toHaveAttribute("aria-expanded", "true");
     expect(window.localStorage.getItem(SIDEBAR_WORK_SECTIONS_STORAGE_KEY))
-      .toBe("earlier");
+      .toBe("done");
   });
 
   it("virtualizes large Work indexes while retaining list position metadata", () => {
@@ -678,6 +664,7 @@ describe("compact Work sidebar", () => {
       `virtual-${index}`,
       `Virtual work ${index}`,
       new Date(2026, 7, 11, 11, 59 - index),
+      { status: "running" },
     ));
     const view = renderSidebar(entries);
 
@@ -701,6 +688,7 @@ describe("compact Work sidebar", () => {
       `scroll-${index}`,
       `Scrolled work ${index}`,
       new Date(2026, 7, 11, 11, 59 - index),
+      { status: "running" },
     ));
     let commits = 0;
     const view = renderSidebar(entries, vi.fn(), [], { onRender: () => { commits += 1; } });
@@ -708,7 +696,7 @@ describe("compact Work sidebar", () => {
     const mounted = () => [...view.container.querySelectorAll(".activity-thread")]
       .map((row) => row.getAttribute("data-sidebar-motion-id"));
     const before = mounted();
-    workRenders.statusCue = 0;
+    workRenders.statusDot = 0;
     commits = 0;
 
     for (let scrollTop = 1; scrollTop <= 20; scrollTop += 1) {
@@ -716,7 +704,7 @@ describe("compact Work sidebar", () => {
       fireEvent.scroll(navigation);
     }
 
-    expect({ commits, statusCue: workRenders.statusCue }).toEqual({ commits: 0, statusCue: 0 });
+    expect({ commits, statusDot: workRenders.statusDot }).toEqual({ commits: 0, statusDot: 0 });
     expect(mounted()).toEqual(before);
 
     navigation.scrollTop = 1_500;
@@ -745,7 +733,6 @@ describe("compact Work sidebar", () => {
     };
     const initial = snapshot(entries, [agentRun]);
     const view = renderSidebar(entries, vi.fn(), [agentRun]);
-    fireEvent.click(screen.getByRole("button", { name: "Working 1" }));
     const commandRun: WorkspaceRun = {
       ...agentRun,
       id: "command-run",
@@ -758,7 +745,7 @@ describe("compact Work sidebar", () => {
       conversation: structuredClone(entries[1]!),
       runs: structuredClone(runs),
     });
-    workRenders.statusCue = 0;
+    workRenders.statusDot = 0;
 
     const started = applyConversationShellEvent(initial, shellEvent([commandRun, agentRun]));
     view.rerenderSnapshot(started);
@@ -769,7 +756,7 @@ describe("compact Work sidebar", () => {
     view.rerenderSnapshot(finished);
 
     expect(finished).not.toBe(initial);
-    expect(workRenders.statusCue).toBe(0);
+    expect(workRenders.statusDot).toBe(0);
     expect(screen.getByRole("button", { name: /^Command work 1,.*Working/u })).toBeInTheDocument();
   });
 
@@ -789,6 +776,7 @@ describe("compact Work sidebar", () => {
       `resize-${index}`,
       `Resizable work ${index}`,
       new Date(2026, 7, 11, 11, 59 - index),
+      { status: "running" },
     ));
     const view = renderSidebar(entries);
     const navigation = view.container.querySelector<HTMLElement>(".project-list");
@@ -822,6 +810,7 @@ describe("compact Work sidebar", () => {
       `mode-viewport-${index}`,
       `Mode viewport work ${index}`,
       new Date(2026, 7, 11, 11, 59 - index),
+      { status: "running" },
     ));
     const view = renderSidebar(entries, vi.fn());
     const navigation = view.container.querySelector<HTMLElement>(".project-list");
@@ -851,6 +840,7 @@ describe("compact Work sidebar", () => {
       `classic-actions-${index}`,
       `Classic actions ${index}`,
       new Date(2026, 7, 11, 11, 59 - index),
+      { status: "running" },
     ));
     renderSidebar(entries, vi.fn());
 
@@ -874,6 +864,7 @@ describe("compact Work sidebar", () => {
       `retained-${index}`,
       `Retained work ${index}`,
       new Date(2026, 7, 11, 11, 50 - index),
+      { status: "running" },
     ));
     const view = renderSidebar(entries);
     const navigation = view.container.querySelector<HTMLElement>(".project-list")!;
@@ -948,7 +939,7 @@ describe("compact Work sidebar", () => {
     expect(trigger).toHaveFocus();
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole("button", { name: "Project actions for Studio" }));
-    fireEvent.pointerDown(screen.getByRole("searchbox"));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Search" }));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
@@ -975,9 +966,7 @@ describe("compact Work sidebar", () => {
 
     expect(screen.queryByRole("textbox", { name: "Rename project" }))
       .not.toBeInTheDocument();
-    expect(screen.getByRole("searchbox", {
-      name: "Search projects and conversations",
-    })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
     expect(view.onClose).not.toHaveBeenCalled();
   });
 
@@ -1007,6 +996,7 @@ describe("compact Work sidebar", () => {
       `keyboard-${index}`,
       `Keyboard work ${index}`,
       new Date(2026, 7, 11, 11, 59 - index),
+      { status: "running" },
     ));
     renderSidebar(entries);
 

@@ -68,7 +68,7 @@
 .work-group-cue[data-status="input"] { color: var(--status-input); }
 .work-group-cue[data-status="failed"] { color: var(--status-failed); }
 .work-group-cue[data-status="limited"] { color: var(--warning); }
-.work-group-cue[data-status="completed"] { color: var(--text); }
+.work-group-cue[data-status="unread"] { color: var(--text); }
 
 .work-group-cue[data-status="waiting"] > .work-status-dot {
   border: 1.5px solid currentcolor;

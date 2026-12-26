@@ -11,9 +11,9 @@ import { COLLAPSIBLE_WORK_SECTIONS } from "../../hooks/useSidebarWorkIndex";
 import {
   isSidebarNavigationKey,
   nextSidebarNavigationIndex,
-  type SidebarWorkSection,
   type SidebarWorkSectionId,
 } from "../../utils/sidebarModel";
+import type { SidebarWorkSection } from "../../utils/sidebarSections";
 
 const FOCUS_OWNER = "[data-work-focus-id], [data-work-focus-owner]";
 const CONVERSATION_IDENTITY_PREFIXES = ["thread-actions:", "thread:", "watcher:"] as const;

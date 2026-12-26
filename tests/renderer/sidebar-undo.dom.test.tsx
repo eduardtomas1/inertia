@@ -4,7 +4,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
-import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import {
   conversation,
   renderSidebar,
@@ -20,7 +19,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.localStorage.removeItem(SIDEBAR_WORK_SECTIONS_STORAGE_KEY);
-  setWorkingShelfEnabled(true);
 });
 
 describe("sidebar undo", () => {

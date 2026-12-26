@@ -23,11 +23,7 @@ export interface SidebarThreadView {
 
 export type SidebarWorkSectionId = "needs-you" | "idle" | "working" | "snoozed" | "done";
 
-export interface SidebarWorkSection {
-  id: SidebarWorkSectionId;
-  label: string;
-  threads: SidebarThreadView[];
-}
+export type WorkSignal = "approval" | "input" | "failed" | "limited" | "working" | "waiting" | "unread";
 
 export function hasUnreadCompletion(conversation: Conversation, activeConversationId: string | null): boolean {
   if (!conversation.completedAt || conversation.id === activeConversationId) return false;
@@ -143,12 +139,42 @@ const statusPriority: Record<SidebarThreadStatus, number> = {
   idle: 4,
 };
 
-export function isWorkingLikeStatus(status: SidebarThreadStatus): boolean {
-  return statusPriority[status] === statusPriority.working;
+const SIGNAL_URGENCY: Record<WorkSignal, number> = {
+  approval: 0,
+  input: 1,
+  failed: 2,
+  limited: 3,
+  working: 4,
+  waiting: 5,
+  unread: 6,
+};
+
+export function workSignal(
+  { needsAttention, status, unread }: Pick<SidebarThreadView, "needsAttention" | "status" | "unread">,
+): WorkSignal | null {
+  if (status === "approval" || status === "input" || status === "working" || status === "waiting") return status;
+  if (needsAttention && (status === "failed" || status === "limited")) return status;
+  return unread ? "unread" : null;
 }
 
-export function needsYou({ needsAttention, status, unread }: SidebarThreadView): boolean {
-  return needsAttention || (unread && !isWorkingLikeStatus(status));
+export function isWorkingSignal(signal: WorkSignal | null): boolean {
+  return signal === "working" || signal === "waiting";
+}
+
+export function needsYou(view: Pick<SidebarThreadView, "needsAttention" | "status" | "unread">): boolean {
+  const signal = workSignal(view);
+  return signal !== null && !isWorkingSignal(signal);
+}
+
+export function mostUrgentSignal(
+  views: Iterable<Pick<SidebarThreadView, "needsAttention" | "status" | "unread">>,
+): WorkSignal | null {
+  let urgent: WorkSignal | null = null;
+  for (const view of views) {
+    const signal = workSignal(view);
+    if (signal !== null && (urgent === null || SIGNAL_URGENCY[signal] < SIGNAL_URGENCY[urgent])) urgent = signal;
+  }
+  return urgent;
 }
 
 export function sortActivityThreads(
@@ -188,52 +214,6 @@ export function sortSidebarThreadViews(
       )
       || EN_COLLATOR.compare(a.conversation.id, b.conversation.id)
     ));
-}
-
-function isOrdinarilySnoozed({ conversation, needsAttention, status }: SidebarThreadView, now: number): boolean {
-  return Boolean(
-    conversation.snoozedUntil
-    && Date.parse(conversation.snoozedUntil) > now
-    && !needsAttention
-    && !isWorkingLikeStatus(status),
-  );
-}
-
-export function groupWorkThreads(
-  threads: readonly SidebarThreadView[],
-  now = Date.now(),
-): SidebarWorkSection[] {
-  const open: SidebarThreadView[] = [];
-  const done: SidebarThreadView[] = [];
-  const snoozed: SidebarThreadView[] = [];
-  const groupsNeedingYou = new Set<string>();
-  for (const thread of threads) {
-    if (isOrdinarilySnoozed(thread, now)) snoozed.push(thread);
-    else if (thread.hidden) continue;
-    else if (thread.settled) done.push(thread);
-    else {
-      open.push(thread);
-      const groupId = thread.conversation.group?.id;
-      if (groupId && needsYou(thread)) groupsNeedingYou.add(groupId);
-    }
-  }
-  const needs: SidebarThreadView[] = [];
-  const idle: SidebarThreadView[] = [];
-  const working: SidebarThreadView[] = [];
-  for (const thread of open) {
-    const groupId = thread.conversation.group?.id;
-    if (groupId) (groupsNeedingYou.has(groupId) ? needs : idle).push(thread);
-    else if (needsYou(thread)) needs.push(thread);
-    else if (isWorkingLikeStatus(thread.status)) working.push(thread);
-    else idle.push(thread);
-  }
-  return [
-    { id: "needs-you", label: "Needs you", threads: needs },
-    { id: "idle", label: "Idle", threads: idle },
-    { id: "working", label: "Working", threads: working },
-    { id: "snoozed", label: "Snoozed", threads: snoozed },
-    { id: "done", label: "Settled", threads: done },
-  ];
 }
 
 export type SidebarNavigationKey = "ArrowDown" | "ArrowUp" | "Home" | "End";

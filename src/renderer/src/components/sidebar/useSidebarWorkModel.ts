@@ -16,12 +16,12 @@ import {
   type ArchivedLineageShell,
 } from "../../utils/sidebarListing";
 import {
-  groupWorkThreads,
   sidebarThreadViewMap,
   sortSidebarThreadViews,
   type SidebarThreadView,
 } from "../../utils/sidebarModel";
-import { nestWatcherThreads } from "../../utils/watcherSidebar";
+import { listWork, seatWork, type WorkSeats } from "../../utils/sidebarSections";
+import { nestWatcherThreads, withQuietWatchers } from "../../utils/watcherSidebar";
 import { workScopeIncludes, type WorkScope } from "../../utils/workScope";
 import { workProjectLabel, workRepositoryLabel } from "./ActivityThreadRow";
 
@@ -55,6 +55,7 @@ export function useSidebarThreads(snapshot: AppSnapshot | null) {
   const projects = snapshot?.projects ?? EMPTY_PROJECTS;
   const runs = snapshot?.runs;
   const providerLabels = snapshot?.settings.providerIdentityLabels;
+  const watchers = snapshot?.watchers;
   const activeConversationId = snapshot?.activeConversationId ?? null;
   const [listing] = useState(createSidebarListingSelectors<ConversationShell>);
   const conversations = useMemo(() => listing.listed(allConversations), [allConversations, listing]);
@@ -88,8 +89,11 @@ export function useSidebarThreads(snapshot: AppSnapshot | null) {
     [activeConversationId, allConversations, runs],
   );
   const threadViewsById = useMemo(
-    () => withSubagentWait(withDelegatedAttention(ownThreadViewsById, delegatedAttention), workingSubagents),
-    [delegatedAttention, ownThreadViewsById, workingSubagents],
+    () => withQuietWatchers(
+      withSubagentWait(withDelegatedAttention(ownThreadViewsById, delegatedAttention), workingSubagents),
+      watchers,
+    ),
+    [delegatedAttention, ownThreadViewsById, watchers, workingSubagents],
   );
   const providerLabel = useMemo(() => (conversation: Pick<Conversation, "providerId">): string => (
     providerLabels?.[conversation.providerId] ?? agentRequestProviderName(conversation.providerId)
@@ -119,6 +123,7 @@ export function useSidebarSections({
   scope,
   query,
   groupPreview,
+  dragging,
   watchers,
   now,
 }: {
@@ -129,6 +134,7 @@ export function useSidebarSections({
   scope: WorkScope;
   query: string;
   groupPreview: SidebarGroupPreview | null;
+  dragging: boolean;
   watchers: AppSnapshot["watchers"];
   now: number;
 }) {
@@ -141,9 +147,14 @@ export function useSidebarSections({
         .map((conversation) => threadViewsById.get(conversation.id)!),
     );
   }, [conversations, projectById, providerLabel, query, scope, threadViewsById]);
-  const arranged = useMemo(() => applyGroupPreview(threads, groupPreview), [groupPreview, threads]);
-  const nested = useMemo(() => nestWatcherThreads(arranged, watchers), [arranged, watchers]);
-  const sections = useMemo(() => groupWorkThreads(nested.threads, now), [nested.threads, now]);
-  const lookalikes = useMemo(() => lookalikeDifferences(nested.threads), [nested.threads]);
+  const nested = useMemo(() => nestWatcherThreads(threads, watchers), [threads, watchers]);
+  const resting = useMemo(() => seatWork(nested.threads, now), [nested.threads, now]);
+  const [held, setHeld] = useState<WorkSeats | null>(null);
+  const holding = dragging || groupPreview !== null;
+  if (holding !== (held !== null)) setHeld(holding ? resting : null);
+  const seats = held ?? resting;
+  const arranged = useMemo(() => applyGroupPreview(nested.threads, groupPreview), [groupPreview, nested.threads]);
+  const sections = useMemo(() => listWork(seats, arranged, now), [arranged, now, seats]);
+  const lookalikes = useMemo(() => lookalikeDifferences(arranged), [arranged]);
   return { nested, sections, lookalikes };
 }

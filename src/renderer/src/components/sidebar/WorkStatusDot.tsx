@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useReducer, useState, useSyncExternalStore 
 import type { ConversationLatestTurnSummary } from "@shared/contracts/app";
 import { useDocumentVisibility } from "../../hooks/useDocumentPresence";
 import { formatRelativeTime, formatWorkAge } from "../../lib/format";
-import type { SidebarThreadStatus } from "../../utils/sidebarModel";
+import type { WorkSignal } from "../../utils/sidebarModel";
 import { activeAgentPhase } from "../../utils/response-timeline/active-state";
 import { AgentPixelGrid } from "../AgentPixelGrid";
 import { useLiveAgentPhase } from "../working-indicator/liveAgentPhases";
@@ -19,13 +19,6 @@ const NO_ACTIVITIES: readonly never[] = [];
 const ELAPSED_REFRESH_MS = 15_000;
 const AGE_REFRESH_MS = 60_000;
 const MAX_REMEMBERED_DOTS = 1_024;
-
-export type WorkDotKind = "approval" | "input" | "failed" | "limited" | "unread" | "working" | "waiting";
-
-export function workDotKind(status: SidebarThreadStatus, unread: boolean): WorkDotKind | null {
-  if (status === "completed" || status === "idle") return unread ? "unread" : null;
-  return status;
-}
 
 const ageClockListeners = new Set<() => void>();
 let ageClockTimer = 0;
@@ -67,10 +60,10 @@ function useElapsedClock(active: boolean): void {
   }, [active, documentVisible]);
 }
 
-const lastShownDot = new Map<string, WorkDotKind | null>();
+const lastShownDot = new Map<string, WorkSignal | null>();
 
-function useDotArrival(conversationId: string, kind: WorkDotKind | null): boolean {
-  const [arrived, setArrived] = useState<WorkDotKind | null>(null);
+function useDotArrival(conversationId: string, kind: WorkSignal | null): boolean {
+  const [arrived, setArrived] = useState<WorkSignal | null>(null);
   useLayoutEffect(() => {
     const known = lastShownDot.has(conversationId);
     const previous = lastShownDot.get(conversationId);
@@ -105,7 +98,7 @@ export function WorkStatusDot({
   latestTurn = null,
 }: {
   conversationId: string;
-  kind: WorkDotKind | null;
+  kind: WorkSignal | null;
   latestTurn?: Pick<ConversationLatestTurnSummary, "id" | "status" | "runState"> | null;
 }): React.JSX.Element | null {
   const indicator = useWorkingIndicator();

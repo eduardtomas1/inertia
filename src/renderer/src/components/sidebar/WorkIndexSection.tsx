@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import type { SidebarWorkSection } from "../../utils/sidebarModel";
+import type { SidebarWorkSection } from "../../utils/sidebarSections";
 
 export function WorkSectionHeading({
   section,

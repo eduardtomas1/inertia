@@ -3,18 +3,18 @@ import clsx from "clsx";
 import { ChevronRight, Ellipsis } from "lucide-react";
 
 import type { SidebarGroupBlock } from "../../utils/sidebarGroups";
-import type { SidebarThreadStatus } from "../../utils/sidebarModel";
+import type { WorkSignal } from "../../utils/sidebarModel";
 import { IconButton } from "../ui";
 import "./work-groups.css";
 
-const URGENT_LABELS: Partial<Record<SidebarThreadStatus, string>> = {
+const URGENT_LABELS: Record<WorkSignal, string> = {
   approval: "a chat needs approval",
   input: "a chat needs input",
   failed: "a chat failed",
   limited: "a chat reached a usage limit",
   working: "a chat is working",
   waiting: "a chat is waiting",
-  completed: "a chat has a new completion",
+  unread: "a chat has a new completion",
 };
 
 export function WorkGroupHeading({
@@ -34,7 +34,7 @@ export function WorkGroupHeading({
   expanded: boolean;
   active: boolean;
   dropTarget: boolean;
-  urgentStatus: SidebarThreadStatus | null;
+  urgentStatus: WorkSignal | null;
   menuOpen: boolean;
   menu: ReactNode;
   rename: ReactNode;

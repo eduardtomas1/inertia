@@ -8,19 +8,15 @@ import {
 } from "react";
 import type { Conversation } from "@shared/contracts";
 
-import type {
-  SidebarThreadView,
-  SidebarWorkSection,
-  SidebarWorkSectionId,
-} from "../utils/sidebarModel";
-import { groupExpanded } from "../components/sidebar/sidebarGroupToggles";
 import {
   entryThreads,
+  groupExpanded,
   groupStartsCollapsed,
-  sectionEntries,
   type SidebarGroupBlock,
   type SidebarSectionEntry,
 } from "../utils/sidebarGroups";
+import type { SidebarThreadView, SidebarWorkSectionId } from "../utils/sidebarModel";
+import type { SidebarWorkSection } from "../utils/sidebarSections";
 import { useSidebarIndexMotion } from "./useSidebarIndexMotion";
 import "../sidebar-work-index.css";
 
@@ -129,6 +125,7 @@ interface SidebarWorkIndexOptions {
   navigationRef: RefObject<HTMLDivElement | null>;
   searchActive: boolean;
   sections: SidebarWorkSection[];
+  streamRef: RefObject<HTMLDivElement | null>;
   watchersByParent?: ReadonlyMap<string, SidebarThreadView>;
 }
 
@@ -144,10 +141,10 @@ export function useSidebarWorkIndex({
   navigationRef,
   searchActive,
   sections,
+  streamRef,
   watchersByParent,
 }: SidebarWorkIndexOptions) {
   const [retainedIdentity, setRetainedIdentity] = useState<string | null>(null);
-  const streamRef = useRef<HTMLDivElement>(null);
   const items = useMemo<WorkIndexItem[]>(() => {
     const next: WorkIndexItem[] = [];
     let threadPosition = 0;
@@ -157,7 +154,7 @@ export function useSidebarWorkIndex({
         || watchersByParent?.get(conversation.id)?.conversation.id === activeConversationId
       ));
     for (const section of sections) {
-      if (section.threads.length === 0) continue;
+      if (section.entries.length === 0) continue;
       const collapsible = COLLAPSIBLE_WORK_SECTIONS.has(section.id);
       const disclosure = collapsible && !searchActive;
       const expanded = !disclosure || expandedSections.has(section.id);
@@ -169,7 +166,7 @@ export function useSidebarWorkIndex({
         disclosure,
       });
       const pageId = paginatedSection(section.id);
-      const entries = sectionEntries(section.id, section.threads);
+      const { entries } = section;
       const limit = !expanded ? 0 : pageId ? pages[pageId] : entries.length;
       const shown = entries.filter((entry, index) => index < limit || holdsActive(entry));
       const pushThread = ({ conversation }: SidebarThreadView, member?: WorkGroupMember): void => {
@@ -298,7 +295,7 @@ export function useSidebarWorkIndex({
     );
     setFirstVisible(first);
     setLastVisible(last);
-  }, [navigationRef]);
+  }, [navigationRef, streamRef]);
   useLayoutEffect(() => {
     geometryRef.current = { estimateSize, offsets };
     if (enabled && virtualized) updateViewport();
@@ -405,26 +402,25 @@ export function useSidebarWorkIndex({
     };
     focus();
     return true;
-  }, [estimateSize, indexByIdentity, navigationRef, offsets, updateViewport, virtualized]);
+  }, [estimateSize, indexByIdentity, navigationRef, offsets, streamRef, updateViewport, virtualized]);
   const retainFocusedItem = useCallback((identity: string): void => {
     setRetainedIdentity(identity);
   }, []);
 
-  return [
-    focusIdentity,
-    focusOrder,
-    indexByIdentity,
-    navigationOrder,
-    renderedConversationIds,
-    renderedItems,
-    streamRef,
-    totalSize,
-    updateViewport,
-    virtualized,
-    visibleConversationIds,
-    retainFocusedItem,
+  return {
     items,
     offsets,
-    estimateSize,
-  ] as const;
+    itemSize: estimateSize,
+    totalSize,
+    virtualized,
+    renderedItems,
+    renderedConversationIds,
+    listedConversationIds: visibleConversationIds,
+    focusOrder,
+    navigationOrder,
+    indexByIdentity,
+    focusIdentity,
+    retainFocusedItem,
+    updateViewport,
+  };
 }

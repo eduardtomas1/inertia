@@ -1,9 +1,5 @@
-import {
-  groupWorkThreads,
-  isWorkingLikeStatus,
-  type SidebarThreadView,
-  type SidebarWorkSectionId,
-} from "./sidebarModel";
+import { workSignal, type SidebarThreadView, type SidebarWorkSectionId, type WorkSignal } from "./sidebarModel";
+import { groupWorkThreads } from "./sidebarSections";
 
 export type ProfileSignal = "approval" | "input" | "failed" | "working" | "unread";
 
@@ -19,12 +15,15 @@ const SIGNAL_ORDER: readonly ProfileSignal[] = ["approval", "input", "failed", "
 const LIVE_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new Set(["needs-you", "idle", "working"]);
 const EMPTY_ROLLUP: ProfileStatusRollup = Object.freeze({ approval: 0, input: 0, failed: 0, working: 0, unread: 0 });
 
-function threadSignal({ needsAttention, status, unread }: SidebarThreadView): ProfileSignal | null {
-  if (status === "approval" || status === "input") return status;
-  if (needsAttention && (status === "failed" || status === "limited")) return "failed";
-  if (isWorkingLikeStatus(status)) return "working";
-  return unread ? "unread" : null;
-}
+const PROFILE_SIGNALS: Record<WorkSignal, ProfileSignal> = {
+  approval: "approval",
+  input: "input",
+  failed: "failed",
+  limited: "failed",
+  working: "working",
+  waiting: "working",
+  unread: "unread",
+};
 
 export function projectStatusRollups(
   threads: readonly SidebarThreadView[],
@@ -34,11 +33,11 @@ export function projectStatusRollups(
   for (const section of groupWorkThreads(threads, now)) {
     if (!LIVE_SECTIONS.has(section.id)) continue;
     for (const thread of section.threads) {
-      const signal = threadSignal(thread);
+      const signal = workSignal(thread);
       if (!signal) continue;
       const projectId = thread.conversation.projectId;
       const rollup = byProject.get(projectId) ?? { ...EMPTY_ROLLUP };
-      rollup[signal] += 1;
+      rollup[PROFILE_SIGNALS[signal]] += 1;
       byProject.set(projectId, rollup);
     }
   }

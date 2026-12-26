@@ -18,6 +18,12 @@ export interface WhatsNewWorkspace {
 
 const OFFLINE = "Available once Inertia reconnects.";
 
+function watchesAnotherChat({ watchers }: AppSnapshot, conversation: Conversation): boolean {
+  return watchers?.some(({ status, watcherConversationId }) => (
+    watcherConversationId === conversation.id && status !== "detached"
+  )) ?? false;
+}
+
 function canStartGroup(conversation: Conversation, now: number): boolean {
   return isListedConversation(conversation)
     && !conversation.group
@@ -28,7 +34,7 @@ function canStartGroup(conversation: Conversation, now: number): boolean {
 
 function createGroupOffer(snapshot: AppSnapshot, now: number): WhatsNewOffer {
   const active = snapshot.conversations.find(({ id }) => id === snapshot.activeConversationId);
-  if (!active || !canStartGroup(active, now)) {
+  if (!active || !canStartGroup(active, now) || watchesAnotherChat(snapshot, active)) {
     return { unavailable: "To start a group, right-click a chat in the sidebar and choose Add to group, then New group." };
   }
   return {

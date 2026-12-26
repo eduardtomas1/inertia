@@ -576,7 +576,7 @@ captureSurfaces({
       seedHistory: (input) => {
         structure = seedStructureHistory(input);
       },
-      seedLive: (input) => seedStructureLive(input, structure),
+      seedLive: (live) => seedStructureLive(live, structure),
     });
     ({ app, page, seed } = evidence);
     await updateSettingsInPlace(app, { confirmDestructiveActions: true });

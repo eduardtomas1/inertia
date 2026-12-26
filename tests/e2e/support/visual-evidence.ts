@@ -17,6 +17,7 @@ import {
   VISUAL_TITLES,
   visualClaudeAuthSource,
   visualCodexAppServerSource,
+  type LiveSeed,
   type VisualChat,
   type VisualSeed,
 } from "./visual-evidence-fixture";
@@ -219,7 +220,7 @@ export async function launchVisualEvidence(options: {
   motion?: boolean;
   additionalEnvironment?: Record<string, string>;
   seedHistory?: (input: SeedInput) => void;
-  seedLive?: (input: SeedInput) => void;
+  seedLive?: (live: LiveSeed) => void;
 }): Promise<VisualEvidence> {
   let history!: ReturnType<typeof seedVisualHistory>;
   const app = await createAppFixture({
@@ -236,13 +237,11 @@ export async function launchVisualEvidence(options: {
   });
   launchedApp = app;
   app.page.setDefaultTimeout(ACTION_TIMEOUT_MS);
-  const seedInput = {
+  const live = seedVisualLiveTurns({
     testDirectory: app.testDirectory,
     workspaceDirectory: app.workspaceDirectory,
     conversations: history.conversations,
-  };
-  const live = seedVisualLiveTurns(seedInput);
-  options.seedLive?.(seedInput);
+  }, options.seedLive);
   active = {
     app,
     page: app.page,

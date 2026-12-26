@@ -514,9 +514,11 @@ describe("status sections", () => {
 
   it("names one signal for a chat and the most urgent signal of several", () => {
     const idle = sidebarThreadView(conversation({ id: "idle", projectId: "p" }), null);
-    const signals = (["approval", "input", "failed", "limited", "working", "waiting"] as const)
-      .map((status) => ({ ...idle, status, needsAttention: true }));
-    expect(signals.map(workSignal)).toEqual(["approval", "input", "failed", "limited", "working", "waiting"]);
+    const finished = { ...idle, status: "completed" as const, unread: true };
+    const signals = (["approval", "input", "failed", "limited", "completed", "working", "waiting"] as const)
+      .map((status) => status === "completed" ? finished : { ...idle, status, needsAttention: true });
+    const urgency = ["approval", "input", "failed", "limited", "unread", "working", "waiting"];
+    expect(signals.map(workSignal)).toEqual(urgency);
     expect(workSignal({ ...idle, status: "failed" })).toBeNull();
     expect(workSignal({ ...idle, status: "failed", unread: true })).toBe("unread");
     expect(workSignal({ ...idle, status: "completed", unread: true })).toBe("unread");
@@ -528,7 +530,7 @@ describe("status sections", () => {
     expect(mostUrgentSignal([])).toBeNull();
     expect(mostUrgentSignal([idle])).toBeNull();
     for (let index = 0; index < signals.length; index += 1) {
-      expect(mostUrgentSignal([{ ...idle, unread: true }, ...signals.slice(index).reverse()])).toBe(signals[index]!.status);
+      expect(mostUrgentSignal([idle, ...signals.slice(index).reverse()])).toBe(urgency[index]);
     }
     expect(mostUrgentSignal([idle, { ...idle, unread: true }])).toBe("unread");
   });

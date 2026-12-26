@@ -255,7 +255,7 @@ describe("profile chips", () => {
     expect(chip("Work").querySelector(".profile-chip-dot")).not.toBeNull();
     expect(chip("Work")).toHaveAccessibleDescription("Work · 1 needs you · 2 working ⌃2");
     expect(chip("All projects")).toHaveAttribute("data-profile-signal", "approval");
-    expect(chip("All projects")).toHaveAccessibleDescription("All projects · 2 need you · 2 working ⌃1");
+    expect(chip("All projects")).toHaveAccessibleDescription("All projects · 1 needs you · 1 failed · 2 working ⌃1");
     expect(chip("personal")).not.toHaveAttribute("data-profile-signal");
     expect(chip("personal").querySelector(".profile-chip-dot")).toBeNull();
     expect(chip("personal")).toHaveAccessibleDescription("personal · Double-click or right-click to edit ⌃3");

@@ -140,15 +140,9 @@ const statusPriority: Record<SidebarThreadStatus, number> = {
   idle: 4,
 };
 
-const SIGNAL_URGENCY: Record<WorkSignal, number> = {
-  approval: 0,
-  input: 1,
-  failed: 2,
-  limited: 3,
-  working: 4,
-  waiting: 5,
-  unread: 6,
-};
+export const SIGNAL_URGENCY: readonly WorkSignal[] = [
+  "approval", "input", "failed", "limited", "unread", "working", "waiting",
+];
 
 export function workSignal(
   { needsAttention, status, unread }: Pick<SidebarThreadView, "needsAttention" | "status" | "unread">,
@@ -179,12 +173,9 @@ export function needsYou(view: Pick<SidebarThreadView, "needsAttention" | "statu
 export function mostUrgentSignal(
   views: Iterable<Pick<SidebarThreadView, "needsAttention" | "status" | "unread">>,
 ): WorkSignal | null {
-  let urgent: WorkSignal | null = null;
-  for (const view of views) {
-    const signal = workSignal(view);
-    if (signal !== null && (urgent === null || SIGNAL_URGENCY[signal] < SIGNAL_URGENCY[urgent])) urgent = signal;
-  }
-  return urgent;
+  const shown = new Set<WorkSignal | null>();
+  for (const view of views) shown.add(workSignal(view));
+  return SIGNAL_URGENCY.find((signal) => shown.has(signal)) ?? null;
 }
 
 export function sortActivityThreads(

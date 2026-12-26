@@ -1,4 +1,4 @@
-import { workSignal, type SidebarThreadView, type SidebarWorkSectionId, type WorkSignal } from "./sidebarModel";
+import { SIGNAL_URGENCY, workSignal, type SidebarThreadView, type SidebarWorkSectionId, type WorkSignal } from "./sidebarModel";
 import { groupWorkThreads } from "./sidebarSections";
 
 export type ProfileSignal = "approval" | "input" | "failed" | "working" | "unread";
@@ -11,7 +11,6 @@ export interface ProfileStatusRollup {
   unread: number;
 }
 
-const SIGNAL_ORDER: readonly ProfileSignal[] = ["approval", "input", "failed", "working", "unread"];
 const LIVE_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new Set(["needs-you", "idle", "working"]);
 const EMPTY_ROLLUP: ProfileStatusRollup = Object.freeze({ approval: 0, input: 0, failed: 0, working: 0, unread: 0 });
 
@@ -24,6 +23,7 @@ const PROFILE_SIGNALS: Record<WorkSignal, ProfileSignal> = {
   waiting: "working",
   unread: "unread",
 };
+const PROFILE_URGENCY: readonly ProfileSignal[] = [...new Set(SIGNAL_URGENCY.map((signal) => PROFILE_SIGNALS[signal]))];
 
 export function projectStatusRollups(
   threads: readonly SidebarThreadView[],
@@ -52,19 +52,21 @@ export function combineStatusRollups(
   for (const projectId of projectIds ?? byProject.keys()) {
     const rollup = byProject.get(projectId);
     if (!rollup) continue;
-    for (const signal of SIGNAL_ORDER) combined[signal] += rollup[signal];
+    for (const signal of PROFILE_URGENCY) combined[signal] += rollup[signal];
   }
   return combined;
 }
 
 export function profileSignal(rollup: ProfileStatusRollup): ProfileSignal | null {
-  return SIGNAL_ORDER.find((signal) => rollup[signal] > 0) ?? null;
+  return PROFILE_URGENCY.find((signal) => rollup[signal] > 0) ?? null;
 }
 
 export function profileStatusSummary(rollup: ProfileStatusRollup): string {
-  const needYou = rollup.approval + rollup.input + rollup.failed + rollup.unread;
+  const needYou = rollup.approval + rollup.input;
   return [
     needYou > 0 ? `${needYou} ${needYou === 1 ? "needs" : "need"} you` : null,
+    rollup.failed > 0 ? `${rollup.failed} failed` : null,
+    rollup.unread > 0 ? `${rollup.unread} finished` : null,
     rollup.working > 0 ? `${rollup.working} working` : null,
   ].filter((part): part is string => part !== null).join(" · ");
 }

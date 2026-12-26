@@ -130,7 +130,7 @@ Right-click a chat in the sidebar, or focus it and press Shift+F10 or the Menu k
 
 ## Chat groups
 
-A group keeps related chats together in the sidebar under one heading. The heading shows the group's name and how many chats it holds; choose it to fold the group away or open it again. A folded group still shows a dot when one of its chats needs you, failed, is working or has something unread. Searching the sidebar finds chats by their group's name too.
+A group keeps related chats together in the sidebar under one heading. The heading shows the group's name and how many chats it holds; choose it to fold the group away or open it again. A folded group still shows a dot when one of its chats needs you, failed, has something unread or is working, in that order. Searching the sidebar finds chats by their group's name too.
 
 A group is only a way of arranging chats. It holds nothing of its own, a chat is in one group at a time, and the group ends when its last chat leaves.
 
@@ -175,7 +175,7 @@ Profiles live in a row of round buttons at the bottom of the sidebar, once you h
 - **Delete** removes the profile without touching its projects or chats. It asks first while **Confirm destructive actions** is on in Settings, Chats.
 - A project can be in several profiles, or in none. A project you add while a profile is showing joins that profile. Removing a project takes it out of every profile.
 
-A small dot on a profile you are not looking at tells you that some of its chats need you or are working. Hover the profile for how many of each.
+A small dot on a profile you are not looking at tells you what matters most among its chats: one needs you, one failed, one has finished unread, or one is working, in that order. Hover the profile for how many of each.
 
 A new chat starts in the profile you are looking at, from **New chat**, its shortcut or search: in the open chat's project when the profile has it, otherwise in the profile's first project. A profile with no projects asks which one to use.
 

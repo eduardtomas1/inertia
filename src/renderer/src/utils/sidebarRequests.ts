@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect } from "react";
 
 export type SidebarRequest =
-  | { kind: "create-group"; conversationId: string }
+  | { kind: "create-group"; conversationId: string; currentGroupId: string | null }
+  | { kind: "rename-group"; conversationId: string; currentGroupId: string }
   | { kind: "new-profile" };
 
 type SidebarRequestKind = SidebarRequest["kind"];

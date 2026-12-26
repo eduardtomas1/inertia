@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -45,12 +44,19 @@ import { useFocusOutDismiss } from "./workspace-header/useFocusOutDismiss";
 import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
 import type { ContextCompactionControl } from "../utils/contextCompactionControl";
 import type { EnvironmentUsageSummary } from "../utils/environmentSummary";
+import { lazySurface } from "./lazySurface";
+import { SurfaceFailureControl, SurfaceFailureMenuItem, failedFloatingMenu, failedPopover } from "./surfaceFailure";
 
-const ChatDetails = lazy(() => import("./workspace-header/details/ChatDetails"));
-const WorkspaceBranchMenu = lazy(() => import("./WorkspaceBranchMenu"));
-const WorkspaceHeaderActions = lazy(async () => ({
+const ChatDetails = lazySurface(() => import("./workspace-header/details/ChatDetails"), ({ toggleSlot }, retry) => (
+  createPortal(<SurfaceFailureControl name="Chat details" onRetry={retry} />, toggleSlot)
+));
+const WorkspaceBranchMenu = lazySurface(() => import("./WorkspaceBranchMenu"), failedPopover("The branch menu"));
+const WorkspaceHeaderActions = lazySurface(async () => ({
   default: (await import("./workspace-header/WorkspaceHeaderActions")).WorkspaceHeaderActions,
-}));
+}), ({ presentation }, retry) => {
+  const Failure = presentation === "menu" ? SurfaceFailureMenuItem : SurfaceFailureControl;
+  return <Failure name="The project actions" onRetry={retry} />;
+});
 
 export const HEADER_ACTIONS_COLLAPSE_WIDTH = 520;
 const HEADER_OVERFLOW_MENU_ID = "workspace-header-overflow-menu";
@@ -183,7 +189,7 @@ export function WorkspaceHeader({
   onOpenFiles,
   onOpenChanges,
   onOpenInEditor,
-  onAddAction,
+  onAddAction: onAddProjectAction,
   onRefreshBranches,
   onSwitchBranch,
   onCreateBranch,
@@ -239,7 +245,7 @@ export function WorkspaceHeader({
     container.className = "header-actions-portal";
     return container;
   });
-  const ConversationActionsMenu = useLoadedSurface(loadThreadActions, menu === "title");
+  const ConversationActionsMenu = useLoadedSurface(loadThreadActions, menu === "title", failedFloatingMenu("The chat menu"));
   useNativePreviewSuspension(menu !== null);
 
   useLayoutEffect(() => {
@@ -329,7 +335,9 @@ export function WorkspaceHeader({
   });
   useEffect(() => onHeaderBranchMenuRequest(() => branchRequestRef.current()), []);
   const showProjectCrumb = view === "workspace" && project !== null && conversation !== null;
-  const newChatInProjectLabel = project?.workspaceKind === "scratch" ? "New chat without a project" : `New chat in ${project?.name}`;
+  const withoutProject = project?.workspaceKind === "scratch";
+  const onAddAction = withoutProject ? undefined : onAddProjectAction;
+  const newChatInProjectLabel = withoutProject ? "New chat without a project" : `New chat in ${project?.name}`;
   const titleMenuAvailable = view === "workspace"
     && conversation !== null
     && isServerConversation
@@ -602,6 +610,7 @@ export function WorkspaceHeader({
               onOpenPullRequest,
               onPushAndCreatePullRequest: onPushAndCreatePullRequest ?? onPush,
               onOpenHistory: onOpenGitHistory,
+              onRefreshStatus: onRefreshGitStatus,
             } : undefined}
             onOpenChanges={showGit && filesAvailable ? onOpenChanges : undefined}
             usage={usage && onOpenUsage ? { summary: usage, onOpen: onOpenUsage, compaction: contextCompaction } : null}
@@ -611,6 +620,7 @@ export function WorkspaceHeader({
       {menu === "title" && ConversationActionsMenu && conversation && conversationMenu && (
         <ConversationActionsMenu
           {...conversationMenu}
+          onProjectSettings={withoutProject ? undefined : conversationMenu.onProjectSettings}
           {...(titleAnchor ? { anchor: titleAnchor } : {})}
           activity={false}
           conversation={conversation}

@@ -3,6 +3,7 @@ import type { MessageSearchTarget } from "@shared/message-search";
 
 import type { AppView } from "../../appView";
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
+import { failedNotice } from "../surfaceFailure";
 import { useStableActions } from "../../hooks/useStableController";
 import type { TaskNavigation } from "../../hooks/useTaskNavigation";
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
@@ -50,9 +51,9 @@ export function WorkspaceView({
   actions: AppLayoutActions;
 }): React.JSX.Element {
   const { snapshot, status } = connection;
-  const TasksView = useLoadedSurface(loadTasksView, view === "tasks");
-  const ScheduledTasksView = useLoadedSurface(loadScheduledTasksView, view === "schedules");
-  const LibraryView = useLoadedSurface(loadLibraryView, view === "library");
+  const TasksView = useLoadedSurface(loadTasksView, view === "tasks", failedNotice("Tasks"));
+  const ScheduledTasksView = useLoadedSurface(loadScheduledTasksView, view === "schedules", failedNotice("Schedules"));
+  const LibraryView = useLoadedSurface(loadLibraryView, view === "library", failedNotice("The Library"));
   const { scope } = useSidebarProfiles().workScope;
   const taskActions = useStableActions({
     request: (command: CommandWithoutId, options?: { passive?: boolean }) => actions.run(command.type, command, options),

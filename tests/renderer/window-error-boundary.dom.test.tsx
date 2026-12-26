@@ -1,11 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { WindowErrorBoundary } from "../../src/renderer/src/components/WindowErrorBoundary";
+import { failedToBoundary } from "../../src/renderer/src/components/surfaceFailure";
 import { createSurfaceLoader } from "../../src/renderer/src/utils/surfaceLoader";
 import { useLoadedSurface } from "../../src/renderer/src/hooks/useLoadedSurface";
 
 function Surface({ load }: { load: ReturnType<typeof createSurfaceLoader<{ default: () => React.JSX.Element }>> }): React.JSX.Element {
-  const Loaded = useLoadedSurface(load, true);
+  const Loaded = useLoadedSurface(load, true, failedToBoundary);
   return Loaded ? <Loaded /> : <p>Loading</p>;
 }
 

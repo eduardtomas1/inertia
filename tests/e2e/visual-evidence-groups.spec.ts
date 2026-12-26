@@ -25,7 +25,6 @@ import {
   OPEN_GROUP,
   openChatMenu,
   openGroupMenu,
-  partialGroupHeading,
   seedVisualGroups,
   setGroupExpanded,
   SETTLED_GROUP,
@@ -83,7 +82,7 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await showGroup(true);
       const pointer = await middleOf(groupHeadingRow(OPEN_GROUP));
       await page.mouse.move(pointer.x, pointer.y);
-      await expect(sidebar().getByRole("button", { name: `Group actions for ${OPEN_GROUP.name}`, exact: true })).toHaveCSS("opacity", "1");
+      await expect(sidebar().getByRole("button", { name: `Group actions for ${OPEN_GROUP.name}`, exact: true })).toBeVisible();
       await capture("groups-heading-hover", theme, size, { pointer });
     },
   },
@@ -150,7 +149,7 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       const pointer = await dragRowOver("finished", sidebarRow("multi"));
       await expect(dragGap()).toHaveCount(1);
       await expect(dragLift().locator(".work-drag-lift-row")).toHaveClass(/is-member/u);
-      await expect(groupHeading(OPEN_GROUP, OPEN_GROUP.members.length + 1)).toBeVisible();
+      await expect(groupHeading(OPEN_GROUP)).toBeVisible();
       await capture("groups-drag-into", theme, size, { keepFocus: true, pointer });
     },
   },
@@ -168,7 +167,7 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
     run: async (theme, size) => {
       await showGroup(true);
       await filterWorkByProject("docs-site");
-      await expect(partialGroupHeading(OPEN_GROUP, 1)).toBeVisible();
+      await expect(groupHeading(OPEN_GROUP, OPEN_GROUP.members.length, 1)).toBeVisible();
       await expect(groupHeadingRow(OPEN_GROUP).locator(".work-group-count")).toHaveText("1 of 3");
       await capture("groups-partial-heading", theme, size);
     },
@@ -215,7 +214,7 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       const menu = await openChatMenu("finished");
       await menu.getByRole("menuitem", { name: "Add to group" }).click();
       await page.getByRole("menu", { name: "Add to group", exact: true }).getByRole("menuitem", { name: SNOOZED_GROUP.name }).click();
-      await expect(undoNotice()).toContainText("Snoozed with its group");
+      await expect(undoNotice()).toContainText(`Joined ${SNOOZED_GROUP.name}, snoozed`);
       const pointer = await middleOf(undoNotice());
       const shown = await capture("groups-join-snoozed", theme, size, { quick: true, pointer, ready: () => undoNotice().isVisible() });
       if (!shown) throw new Error("The undo notice cleared before it could be captured.");

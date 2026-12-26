@@ -1,4 +1,4 @@
-.vg-sidebar {
+.vg-work-pane {
   position: relative;
   display: flex;
   min-width: 0;
@@ -8,7 +8,7 @@
   background: var(--surface);
 }
 
-.vg-sidebar > * {
+.vg-work-pane > * {
   flex: none;
 }
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   PreviewBounds,
   PreviewPickerSelection,
@@ -31,8 +31,10 @@ import { IconButton, LoadingMark } from "./ui";
 import { TooltipButton } from "./TooltipButton";
 import { usePanelTabRow } from "../hooks/usePanelTabRow";
 import "./PreviewPanel.css";
+import { lazySurface } from "./lazySurface";
+import { failedNotice } from "./surfaceFailure";
 
-const BrowserEvidenceTimeline = lazy(() => import("./BrowserEvidenceTimeline"));
+const BrowserEvidenceTimeline = lazySurface(() => import("./BrowserEvidenceTimeline"), failedNotice("Browser evidence"));
 
 export type PreviewPanelProps = {
   owner: WorkspacePreviewOwner;

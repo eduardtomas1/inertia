@@ -5,6 +5,8 @@ import { isAbsolute, resolve } from "node:path";
 import type Database from "better-sqlite3";
 
 import type { ChatAttachment } from "../../shared/contracts";
+import type { ConversationGroupRoster } from "../../shared/conversation-groups";
+import type { ProjectProfileDraft } from "../../shared/project-profiles";
 import {
   conversationFromRow,
   messageFromRow,
@@ -27,6 +29,7 @@ import {
   prepareRecoveryImport,
   type PrepareRecoveryImportOptions,
 } from "./database-recovery-import";
+import { ProjectProfileRepository } from "./project-profile-repository";
 import type { ConversationRow, MessageRow, ProjectRow } from "./rows";
 import { MESSAGE_PROJECTION_COLUMNS } from "./stream-text-storage";
 import type { NewConversationOptions } from "./types";
@@ -71,6 +74,9 @@ export interface DatabaseRecoveryImportWriters {
     message: RecoveryMessage,
     attachments?: ChatAttachment[],
   ): void;
+  placeInGroup(roster: ConversationGroupRoster): void;
+  createProfiles(profiles: readonly ProjectProfileDraft[]): string[];
+  deleteProfiles(profileIds: readonly string[]): void;
 }
 
 interface RecoveryImportConversationEntry {
@@ -133,6 +139,22 @@ function orderedRecoveryConversations(
     .map(({ entry, parentExportId }) => ({ ...entry, parentExportId }));
 }
 
+class RecoveredGroups {
+  private readonly rosters = new Map<string, ConversationGroupRoster>();
+
+  add(conversationId: string, group: RecoveryConversation["group"]): void {
+    if (!group) return;
+    const roster = this.rosters.get(group.id)
+      ?? { group: { id: randomUUID(), name: group.name }, members: [] };
+    roster.members.push({ conversationId, order: group.order });
+    this.rosters.set(group.id, roster);
+  }
+
+  list(): readonly ConversationGroupRoster[] {
+    return [...this.rosters.values()];
+  }
+}
+
 const RECOVERY_MESSAGE_ORDINAL_HEX_DIGITS = 5;
 
 function recoveryMessageId(prefix: string, ordinal: number): string {
@@ -185,11 +207,15 @@ export function snapshotRecoveryExportData(
     SELECT
       (SELECT COUNT(*) FROM projects) AS projects,
       (SELECT COUNT(*) FROM conversations) AS conversations,
-      (SELECT COUNT(*) FROM messages) AS messages
+      (SELECT COUNT(*) FROM messages) AS messages,
+      (SELECT COUNT(*) FROM project_profiles) AS profiles,
+      (SELECT COUNT(*) FROM project_profile_projects) AS profileProjects
   `).get() as {
     projects: number;
     conversations: number;
     messages: number;
+    profiles: number;
+    profileProjects: number;
   };
   if (
     counts.projects > DATABASE_RECOVERY_EXPORT_MAX_PROJECTS
@@ -201,7 +227,9 @@ export function snapshotRecoveryExportData(
   let sourceBytes = 1_024
     + counts.projects * 256
     + counts.conversations * 384
-    + counts.messages * 160;
+    + counts.messages * 160
+    + counts.profiles * 256
+    + counts.profileProjects * 32;
   const sourceByteTotal = database.prepare(`
     SELECT COALESCE(SUM(bytes), 0) AS bytes FROM (
       SELECT
@@ -217,6 +245,7 @@ export function snapshotRecoveryExportData(
           + length(CAST(reasoning_effort AS BLOB))
           + length(CAST(interaction_mode AS BLOB))
           + length(CAST(access_mode AS BLOB))
+          + COALESCE(length(CAST(group_id AS BLOB)) + length(CAST(group_name AS BLOB)) + 64, 0)
           + 64 AS bytes
       FROM conversations
       UNION ALL
@@ -229,6 +258,9 @@ export function snapshotRecoveryExportData(
       UNION ALL
       SELECT length(CAST(content AS BLOB)) AS bytes
       FROM message_content_chunks
+      UNION ALL
+      SELECT length(CAST(name AS BLOB)) + length(CAST(color AS BLOB)) AS bytes
+      FROM project_profiles
     )
   `).get() as { bytes: unknown };
   if (
@@ -257,6 +289,7 @@ export function snapshotRecoveryExportData(
       FROM messages
       ORDER BY messages.created_at ASC, messages.id ASC
     `).all() as MessageRow[],
+    profiles: new ProjectProfileRepository(database).list(),
   }))();
   const projects = rows.projects.map(projectFromRow);
   const conversations = rows.conversations.map(conversationFromRow);
@@ -319,6 +352,7 @@ export function snapshotRecoveryExportData(
             ...(conversation.relationshipToParent !== null
               ? { relationshipToParent: conversation.relationshipToParent }
               : {}),
+            ...(conversation.group ? { group: conversation.group } : {}),
           };
           account(exportedConversationHeader);
           return {
@@ -348,12 +382,19 @@ export function snapshotRecoveryExportData(
         }),
     };
   });
+  const projectIndexes = new Map(projects.map(({ id }, index) => [id, index]));
+  const exportedProfiles = rows.profiles.map(({ name, color, projectIds }) => {
+    const profile = { name, color, projects: projectIds.map((id) => projectIndexes.get(id)!) };
+    account(profile);
+    return profile;
+  });
   return {
     exportData: {
       format: DATABASE_RECOVERY_EXPORT_FORMAT,
       version,
       exportedAt: new Date().toISOString(),
       projects: exportedProjects,
+      profiles: exportedProfiles,
     },
     attachmentReferences,
   };
@@ -375,6 +416,7 @@ export interface CommittedDatabaseRecoveryImport {
   readonly summary: DatabaseRecoveryImportResult;
   readonly createdProjectIds: readonly string[];
   readonly createdConversationIds: readonly string[];
+  readonly createdProfileIds: readonly string[];
   readonly operationId: string;
   readonly placeholderProjectCount: number;
 }
@@ -411,6 +453,7 @@ export async function importPreparedDatabaseRecovery(options: {
       summary: { ...existingReceipt, alreadyImported: true },
       createdProjectIds: [],
       createdConversationIds: [],
+      createdProfileIds: [],
       operationId,
       placeholderProjectCount: 0,
     };
@@ -448,6 +491,7 @@ export async function importPreparedDatabaseRecovery(options: {
         active_project_id: string | null;
         active_conversation_id: string | null;
       };
+      const projectIds: string[] = [];
       const createdProjectIds: string[] = [];
       const createdConversationIds: string[] = [];
       let conversationCount = 0;
@@ -462,6 +506,7 @@ export async function importPreparedDatabaseRecovery(options: {
             prepared.projectPath(placeholderIndex++),
             resolvedRoot,
           ));
+        projectIds.push(projectId);
         if (!scratch) createdProjectIds.push(projectId);
         for (const [conversationIndex, importedConversation] of importedProject.conversations.entries()) {
           conversationEntries.push({
@@ -473,6 +518,7 @@ export async function importPreparedDatabaseRecovery(options: {
         }
       }
       const importedIdByExportId = new Map<string, string>();
+      const groups = new RecoveredGroups();
       for (const entry of orderedRecoveryConversations(conversationEntries)) {
         const mappedParentId = entry.parentExportId
           ? importedIdByExportId.get(entry.parentExportId)
@@ -490,6 +536,7 @@ export async function importPreparedDatabaseRecovery(options: {
         const exportId = "id" in entry.conversation ? entry.conversation.id : undefined;
         if (exportId) importedIdByExportId.set(exportId, conversationId);
         createdConversationIds.push(conversationId);
+        groups.add(conversationId, entry.conversation.group);
         conversationCount += 1;
         const messageIdPrefix = randomUUID().slice(
           0,
@@ -509,6 +556,13 @@ export async function importPreparedDatabaseRecovery(options: {
           importOptions.operations?.afterMessageCreate?.();
         }
       }
+      for (const roster of groups.list()) writers.placeInGroup(roster);
+      const createdProfileIds = writers.createProfiles(recovery.profiles.map(({ name, color, projects }) => ({
+        name,
+        color,
+        projectIds: [...new Set(projects.map((index) => projectIds[index]!))],
+      })));
+      const skippedProfiles = recovery.profiles.length - createdProfileIds.length;
       database.prepare(`
         UPDATE app_state
         SET active_project_id = ?, active_conversation_id = ?
@@ -519,6 +573,7 @@ export async function importPreparedDatabaseRecovery(options: {
         conversations: conversationCount,
         messages: messageCount,
         alreadyImported: false,
+        ...(skippedProfiles > 0 ? { skippedProfiles } : {}),
       };
       if (database.prepare("PRAGMA foreign_key_check").get()) {
         throw new Error("The database has invalid relationships and cannot import recovery data safely.");
@@ -539,6 +594,7 @@ export async function importPreparedDatabaseRecovery(options: {
         summary,
         createdProjectIds,
         createdConversationIds,
+        createdProfileIds,
         operationId,
         placeholderProjectCount,
       };

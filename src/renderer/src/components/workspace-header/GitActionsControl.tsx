@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import {
   ArrowDownUp,
   ChevronDown,
@@ -18,9 +18,14 @@ import type { GitQuickAction } from "../../utils/gitActionsControl";
 import { HeaderMenuGroup } from "./HeaderMenuGroup";
 import type { HeaderControlPresentation } from "./ProjectActionsControl";
 import { useGitActionDispatch } from "./useGitActionDispatch";
+import { lazySurface } from "../lazySurface";
+import { loadWorkspaceGitActionMenu } from "./gitActionMenuLoader";
+import { SurfaceFailureMenuItem, SurfaceFailurePopover } from "../surfaceFailure";
 
-const loadWorkspaceGitActionMenu = () => import("../WorkspaceGitActionMenu");
-const WorkspaceGitActionMenu = lazy(loadWorkspaceGitActionMenu);
+const WorkspaceGitActionMenu = lazySurface(loadWorkspaceGitActionMenu, ({ embedded }, retry) => {
+  const Failure = embedded ? SurfaceFailureMenuItem : SurfaceFailurePopover;
+  return <Failure name="The Git menu" onRetry={retry} />;
+});
 
 const GIT_STATUS_WINDOW_REFRESH_DEBOUNCE_MS = 250;
 
@@ -81,10 +86,10 @@ export function GitActionsControl({
   const anchorRef = useRef<HTMLDivElement>(null);
   const dismissOnFocusOut = useCallback(() => dismissMenu("context-change"), [dismissMenu]);
   useFocusOutDismiss(anchorRef, menu !== null && presentation === "toolbar", dismissOnFocusOut);
-  const { quickAction, runAction, runQuickAction, preloadQuickAction } = useGitActionDispatch(
+  const { quickAction, runAction, runQuickAction, preloadQuickAction, preloadMenu, onMenuOpen } = useGitActionDispatch(
     status,
     busy,
-    { onCommit, onPush, onPull, onFetch, onOpenPullRequest, onPushAndCreatePullRequest, onOpenBranches },
+    { onCommit, onPush, onPull, onFetch, onOpenPullRequest, onPushAndCreatePullRequest, onOpenBranches, onRefreshStatus },
     (origin) => {
       if (origin === "menu" && menu) dismissMenu("selection");
       onRequestMenuClose?.();
@@ -198,10 +203,10 @@ export function GitActionsControl({
           aria-expanded={menu === "git"}
           aria-haspopup="menu"
           aria-controls="workspace-header-git-menu"
-          onFocus={() => void loadWorkspaceGitActionMenu()}
-          onPointerEnter={() => void loadWorkspaceGitActionMenu()}
+          onFocus={preloadMenu}
+          onPointerEnter={preloadMenu}
           onClick={() => {
-            if (menu !== "git") onRefreshStatus?.();
+            if (menu !== "git") onMenuOpen();
             toggleMenu("git");
           }}
         >

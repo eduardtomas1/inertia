@@ -815,6 +815,7 @@ async function importDatabaseRecoveryBundle(options: {
       for (const conversationId of committed.createdConversationIds) {
         deleteConversation.run(conversationId);
       }
+      writers.deleteProfiles(committed.createdProfileIds);
       for (const projectId of committed.createdProjectIds) {
         deleteProject.run(projectId);
       }

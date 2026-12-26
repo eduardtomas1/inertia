@@ -23,6 +23,10 @@ export interface SidebarWorkSection {
   entries: SidebarSectionEntry[];
 }
 
+export function workSectionCount({ id, threads }: Pick<SidebarWorkSection, "id" | "threads">): number {
+  return id === "needs-you" ? threads.filter(needsYou).length : threads.length;
+}
+
 type WorkArea = "open" | "snoozed" | "done";
 
 interface WorkSeat {
@@ -127,7 +131,7 @@ export function listWork(
       group: seat.group,
       sectionId: seat.sectionId,
       members: [],
-      differs: { project: false, branch: false, provider: false },
+      differs: { branch: false, provider: false },
     };
     blocks.set(key, block);
     seated.get(seat.sectionId)!.push({ seat, entry: { kind: "group", block } });

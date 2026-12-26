@@ -1,12 +1,15 @@
-import { lazy, Suspense, useRef } from "react";
+import { Suspense, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { GitStatusSnapshot } from "@shared/contracts";
 
 import { useGitActionDispatch } from "../useGitActionDispatch";
 import { useChatDetailsLayer } from "./chatDetailsLayer";
 import type { ChatDetailsGitActions } from "./chatDetailsTypes";
+import { lazySurface } from "../../lazySurface";
+import { loadWorkspaceGitActionMenu } from "../gitActionMenuLoader";
+import { failedPopover } from "../../surfaceFailure";
 
-const WorkspaceGitActionMenu = lazy(() => import("../../WorkspaceGitActionMenu"));
+const WorkspaceGitActionMenu = lazySurface(loadWorkspaceGitActionMenu, failedPopover("The Git menu"));
 
 export function ChatDetailsGitMenu({ id, anchor, status, busy, git, onClose }: {
   id: string;

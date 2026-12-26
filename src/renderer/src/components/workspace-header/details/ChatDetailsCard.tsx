@@ -144,7 +144,7 @@ function BranchRow({ gitStatus, gitBusy, git }: {
   const sync = aheadBehind(gitStatus.ahead, gitStatus.behind);
   const summary = gitSyncSummary(gitStatus);
   const hint = gitStatus.branch && summary ? `${summary} · Switch or create a branch` : "Switch or create a branch";
-  const { quickAction, runQuickAction, preloadQuickAction } = useGitActionDispatch(gitStatus, gitBusy, git);
+  const { quickAction, runQuickAction, preloadQuickAction, preloadMenu, onMenuOpen } = useGitActionDispatch(gitStatus, gitBusy, git);
   return (
     <div className="chat-details-row-group" data-open={menuOpen || undefined}>
       <HintButton type="button" className="chat-details-row" hint={hint} aria-label={`Branch ${branch}`} onClick={git.onOpenBranches}>
@@ -172,7 +172,12 @@ function BranchRow({ gitStatus, gitBusy, git }: {
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         aria-controls={menuOpen ? menuId : undefined}
-        onClick={(event) => menu.toggle(event.currentTarget)}
+        onFocus={preloadMenu}
+        onPointerEnter={preloadMenu}
+        onClick={(event) => {
+          if (!menuOpen) onMenuOpen();
+          menu.toggle(event.currentTarget);
+        }}
       >
         <Ellipsis size={16} aria-hidden="true" />
       </IconButton>

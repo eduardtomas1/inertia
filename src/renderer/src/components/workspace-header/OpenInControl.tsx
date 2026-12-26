@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   Code2,
@@ -26,10 +26,12 @@ import {
 } from "./ProjectActionsControl";
 import { useFocusOutDismiss } from "./useFocusOutDismiss";
 import { TooltipButton } from "../TooltipButton";
+import { lazySurface } from "../lazySurface";
+import { failedMenuItem } from "../surfaceFailure";
 
-const OpenInMenuItems = lazy(async () => ({
+const OpenInMenuItems = lazySurface(async () => ({
   default: (await loadHeaderActionMenus()).OpenInMenuItems,
-}));
+}), failedMenuItem("The Open in menu"));
 
 const OPEN_IN_PREFERENCE_KEY = "inertia:header:open-in:v1";
 

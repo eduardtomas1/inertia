@@ -1,14 +1,12 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import clsx from "clsx";
 import type { OrbDesign } from "@shared/working-indicator";
 import { useWorkingIndicator } from "./WorkingIndicatorContext";
 import "./WorkingOrb.css";
+import { lazySurface } from "../lazySurface";
+import { failedQuietly } from "../surfaceFailure";
 
-function UnavailableOrb(): React.JSX.Element {
-  return <></>;
-}
-
-const OrbCanvas = lazy(() => import("./OrbCanvas").catch(() => ({ default: UnavailableOrb })));
+const OrbCanvas = lazySurface(() => import("./OrbCanvas"), failedQuietly);
 
 export function WorkingOrb({
   size,

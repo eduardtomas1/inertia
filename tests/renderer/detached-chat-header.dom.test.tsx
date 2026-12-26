@@ -211,6 +211,16 @@ describe("detached chat details card", () => {
     expect(bridge.openedInMain).toEqual([{ kind: "project-settings" }]);
   });
 
+  it("does not offer Add action in a chat without a project", async () => {
+    const snapshot = detachedSnapshot();
+    await renderWindow(recordingConnection({
+      ...snapshot,
+      projects: snapshot.projects.map((project) => ({ ...project, workspaceKind: "scratch" as const })),
+    }));
+    await openCard();
+    expect(screen.queryByRole("button", { name: "Add action" })).toBeNull();
+  });
+
   it("opens the repository's history in this window from the Git menu", async () => {
     const live = await renderWindow(recordingConnection(detachedSnapshot(), repository));
     const workspace = await openCard();

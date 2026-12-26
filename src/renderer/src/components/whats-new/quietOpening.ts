@@ -1,5 +1,6 @@
+import { modalIsOpen } from "../../utils/modalIsOpen";
+
 const QUIET_MS = 1_500;
-const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], [role="alertdialog"], dialog[open]';
 
 function holdsDraft(element: Element | null): boolean {
   if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) return element.value !== "";
@@ -13,7 +14,8 @@ export function openWhenQuiet(open: () => void): () => void {
   const interrupts = (): boolean => pointerHeld
     || dragging
     || holdsDraft(document.activeElement)
-    || document.querySelector(MODAL_SELECTOR) !== null;
+    || modalIsOpen()
+    || document.querySelector('[role="alertdialog"]') !== null;
   const wait = (): void => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {

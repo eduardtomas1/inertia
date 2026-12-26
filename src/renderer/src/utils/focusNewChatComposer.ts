@@ -1,3 +1,5 @@
+import { modalIsOpen } from "./modalIsOpen";
+
 const EDITOR = "textarea[aria-label=Message]";
 
 function mainChatEditor(): HTMLTextAreaElement | null {
@@ -14,7 +16,7 @@ export function focusNewChatComposer(): void {
   const attempt = (): void => {
     if (document.activeElement?.matches(`input,select,[contenteditable=true],textarea:not(${EDITOR})`)) return;
     const editor = mainChatEditor();
-    if (editor && !document.querySelector("[aria-modal=true]")) editor.focus({ preventScroll: true });
+    if (editor && !modalIsOpen()) editor.focus({ preventScroll: true });
     else if (performance.now() < deadline) requestAnimationFrame(attempt);
   };
   requestAnimationFrame(attempt);

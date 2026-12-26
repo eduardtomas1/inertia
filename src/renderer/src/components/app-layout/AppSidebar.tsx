@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import type { Project } from "@shared/contracts";
 
 import type { AppView } from "../../appView";
@@ -12,10 +12,12 @@ import type { AppShortcutLabels } from "../../utils/appShortcutLabel";
 import { useSidebarReveal } from "../../utils/sidebarRequests";
 import { PaneResizeHandle } from "../PaneResizeHandle";
 import type { AppLayoutActions, AppUpdate, Connection, PanePlacement, WorkspaceLayout } from "./types";
+import { lazySurface } from "../lazySurface";
+import { failedSidebar } from "../sidebar/failedSidebar";
 
-const Sidebar = lazy(async () => ({
+const Sidebar = lazySurface(async () => ({
   default: (await import("../Sidebar")).Sidebar,
-}));
+}), failedSidebar);
 
 export function AppSidebar({
   shortcutLabel,

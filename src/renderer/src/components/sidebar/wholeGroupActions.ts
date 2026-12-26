@@ -1,5 +1,6 @@
 import type { Conversation } from "@shared/contracts";
 import type { ConversationGroup } from "@shared/conversation-groups";
+import { threadSnoozePresets } from "@shared/thread-organization";
 
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
 import {
@@ -7,6 +8,7 @@ import {
   conversationGroupPlan,
   type ConversationGroupPlan,
 } from "../../utils/conversationGroupPlan";
+import { settledRestoreCommand } from "../../utils/settledRestore";
 import { sameInstant, stillAhead } from "../../utils/snoozeTimes";
 import { groupChangeResult, type GroupChatState, type SidebarGroupActions } from "./SidebarGroupActions";
 
@@ -14,7 +16,8 @@ export interface WholeGroupActions {
   pin: (pinned: boolean) => void;
   settle: () => void;
   reopen: () => void;
-  snooze: (until: string | null) => void;
+  snooze: (presetId: string) => void;
+  wake: () => void;
   ungroup: () => void;
 }
 
@@ -37,17 +40,7 @@ export function wholeGroupActions(actions: SidebarGroupActions, group: Conversat
       quietly({ type: settled ? "conversation.settle" : "conversation.unsettle", payload: { conversationId } });
     }
   };
-  const restoreSettled = (conversations: readonly Conversation[]): void => quietly({
-    type: "conversation.settled.restore",
-    payload: {
-      conversations: conversations.map(({ id, settledAt, markedUnreadAt, lastViewedAt }) => ({
-        conversationId: id,
-        settledAt,
-        markedUnreadAt: markedUnreadAt ?? null,
-        lastViewedAt,
-      })),
-    },
-  });
+  const restoreSettled = (conversations: readonly Conversation[]): void => quietly(settledRestoreCommand(conversations));
   const stillPresent = (conversations: readonly Conversation[]): Conversation[] => {
     const present = new Set(actions.chats().conversations.map(({ id }) => id));
     return conversations.filter(({ id }) => present.has(id));
@@ -96,12 +89,10 @@ export function wholeGroupActions(actions: SidebarGroupActions, group: Conversat
       settleEach(changed, false);
       offer("Reopened group", changed, ({ settledAt }) => settledAt === null, () => restoreSettled(changed));
     },
-    snooze: (until) => {
-      const { snooze, unsnooze } = plan();
-      if (until === null) {
-        update(unsnooze, () => ({ snoozedUntil: null }));
-        return;
-      }
+    snooze: (presetId) => {
+      const until = threadSnoozePresets(new Date()).find(({ id }) => id === presetId)?.until;
+      if (!until) return;
+      const { snooze } = plan();
       update(snooze, () => ({ snoozedUntil: until }));
       offer(
         "Snoozed group",
@@ -110,6 +101,7 @@ export function wholeGroupActions(actions: SidebarGroupActions, group: Conversat
         () => update(stillPresent(snooze), ({ snoozedUntil }) => ({ snoozedUntil: stillAhead(snoozedUntil) })),
       );
     },
+    wake: () => update(plan().unsnooze, () => ({ snoozedUntil: null })),
     ungroup: () => {
       const [conversation] = members();
       void actions.send({ type: "conversation.group.dissolve", payload: { groupId: group.id } }).then((response) => {

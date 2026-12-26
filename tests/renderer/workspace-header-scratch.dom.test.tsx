@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SidebarGroupActionsProvider } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
+import { resetChatDetailsStateForTests } from "../../src/renderer/src/components/workspace-header/details/chatDetailsState";
 import { WorkspaceHeader } from "../../src/renderer/src/components/WorkspaceHeader";
 import type { AppSnapshot } from "../../src/shared/contracts";
 import { conversation } from "./composer-fixtures";
@@ -41,6 +42,36 @@ describe("workspace header project crumb", () => {
     expect(screen.queryByRole("button", { name: "New chat in No project" })).not.toBeInTheDocument();
     fireEvent.click(crumb);
     expect(callbacks.onCreateConversationInProject).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["offers", {}, true],
+    ["leaves out", { workspaceKind: "scratch" as const }, false],
+  ])("%s the project's settings and actions", async (_name, project, offered) => {
+    resetChatDetailsStateForTests();
+    await loadThreadActions();
+    const callbacks = props(project);
+    const noop = vi.fn();
+    render(
+      <WorkspaceHeader
+        {...callbacks}
+        onAddAction={noop}
+        conversationMenu={{
+          activeConversationId: callbacks.conversation!.id, detachedChatLimitReached: false, isDetached: false,
+          runs: [], splitConversationIds: new Set(), onAcknowledgeRun: noop, onArchiveConversation: noop,
+          onCloseConversationSplit: noop, onDeleteConversation: noop, onDismissRun: noop,
+          onOpenConversationInSplit: noop, onOpenConversationInWindow: noop, onPinConversation: noop,
+          onRestoreConversation: noop, onSettleConversation: noop, onSnoozeConversation: noop,
+          onProjectSettings: noop,
+        }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Toggle chat details" }));
+    await screen.findByRole("region", { name: "Workspace" });
+    expect(screen.queryAllByRole("button", { name: "Add action" }).length > 0).toBe(offered);
+    fireEvent.click(screen.getByRole("button", { name: callbacks.conversation!.title }));
+    const menu = await screen.findByRole("menu", { name: /^Thread actions/u });
+    expect(within(menu).queryAllByRole("menuitem", { name: "Project settings" })).toHaveLength(offered ? 1 : 0);
   });
 
   it("keeps naming the project for project chats", () => {
@@ -89,7 +120,7 @@ describe("workspace header chat actions", () => {
           return Promise.resolve({
             type: "request.result",
             requestId: "request",
-            result: { kind: "conversation.group.changed", snoozed: null, previous: null },
+            result: { kind: "conversation.group.changed", snoozed: null, previous: null, current: null },
           });
         }}
         createConversation={noop}

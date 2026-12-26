@@ -1,8 +1,10 @@
-import { createContext, lazy, Suspense, useContext, useMemo } from "react";
+import { createContext, Suspense, useContext, useMemo } from "react";
 import type { ReactNode } from "react";
 import type { DelegationActions, DelegationSurface } from "./delegation-model";
+import { lazySurface } from "../lazySurface";
+import { failedControl } from "../surfaceFailure";
 
-const Breadcrumb = lazy(async () => ({ default: (await import("./delegation-panel")).DelegatedByBreadcrumbView }));
+const Breadcrumb = lazySurface(async () => ({ default: (await import("./delegation-panel")).DelegatedByBreadcrumbView }), failedControl("The link to the parent chat"));
 const Actions = createContext<DelegationActions | null>(null);
 const Data = createContext<DelegationSurface | null>(null);
 

@@ -1,14 +1,16 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import type { AppSettings } from "@shared/contracts";
 
 import type { MultiSpawnController } from "../../hooks/useMultiSpawn";
 import { DialogPresence } from "../DialogPresence";
 import { loadMultiSpawnDialog } from "../lazySurfaceLoaders";
 import type { AppLayoutActions, Connection } from "./types";
+import { lazySurface } from "../lazySurface";
+import { failedDialog } from "../surfaceFailure";
 
-const MultiSpawnDialog = lazy(async () => ({
+const MultiSpawnDialog = lazySurface(async () => ({
   default: (await loadMultiSpawnDialog()).MultiSpawnDialog,
-}));
+}), failedDialog("Compare models"));
 
 export function MultiSpawnHost({ multiSpawn, connection, settings, actions }: {
   multiSpawn: MultiSpawnController;

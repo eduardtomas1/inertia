@@ -35,7 +35,7 @@ function createGroupOffer(snapshot: AppSnapshot, now: number): WhatsNewOffer {
   }
   return {
     label: `Start a group with “${active.title}”`,
-    run: () => requestInSidebar({ kind: "create-group", conversationId: active.id }),
+    run: () => requestInSidebar({ kind: "create-group", conversationId: active.id, currentGroupId: null }),
   };
 }
 

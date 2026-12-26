@@ -282,15 +282,18 @@ jobs:
           packages: binutils linux-libc-dev musl-tools=1.2.4-2
 
       - name: Install locked dependencies
+        id: dependencies
         uses: ./.github/actions/install-dependencies
 
       - name: Run core suite with all-source coverage baselines
         run: npm run test:coverage
 
       - name: Audit production dependencies
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: npm audit --omit=dev --audit-level=moderate
 
       - name: Audit all dependencies, including the shipped Electron runtime
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: npm run check:dependency-audit
 
       - name: Keep core failure diagnostics

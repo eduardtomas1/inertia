@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { SettingsSection } from "../lib/settingsTarget";
 import { loadAvailableEditors } from "../hooks/useAvailableEditors";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
+import { failedNotice } from "./surfaceFailure";
 import { structurallyEqual } from "../utils/structuralEquality";
 import { SettingsIndex } from "./settings/SettingsIndex";
 import { SettingsPage } from "./settings/SettingsLayout";
@@ -16,6 +17,7 @@ import {
   SETTINGS_SECTIONS,
   type SettingsSectionDefinition,
 } from "./settingsSections";
+import { modalIsOpen } from "../utils/modalIsOpen";
 import { isProjectSettingsRow, type SettingsRowMetadata } from "./settingsRows";
 import "./SettingsView.css";
 
@@ -91,7 +93,7 @@ function SettingsSectionHost({
   context: SettingsSectionContext;
   onReady: () => void;
 }): React.JSX.Element {
-  const Section = useLoadedSurface(definition.load, true);
+  const Section = useLoadedSurface(definition.load, true, failedNotice("This settings page"));
   useEffect(() => {
     if (Section) onReady();
   });
@@ -153,7 +155,7 @@ const SettingsShell = memo(function SettingsShell({
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== "/" || event.defaultPrevented || event.isComposing) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (modalIsOpen()) return;
       const origin = event.target instanceof Element ? event.target : null;
       if (!origin || origin.closest(TYPING)) return;
       if (origin !== document.body && !rootRef.current?.contains(origin)) return;

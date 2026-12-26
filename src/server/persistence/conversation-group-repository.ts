@@ -28,9 +28,10 @@ export interface ConversationGroupWrite {
   changed: string[];
   snoozed: ConversationGroupSnooze | null;
   previous: ConversationGroupRoster | null;
+  current: ConversationGroup | null;
 }
 
-const UNCHANGED: ConversationGroupWrite = { changed: [], snoozed: null, previous: null };
+const UNCHANGED: ConversationGroupWrite = { changed: [], snoozed: null, previous: null, current: null };
 
 interface MemberRow {
   id: string;
@@ -72,7 +73,7 @@ export class ConversationGroupRepository {
       if (group === null) {
         if (currentGroupId === null) return UNCHANGED;
         this.clear([current.id]);
-        return { changed: [current.id], snoozed: null, previous: ownPlace(current) };
+        return { changed: [current.id], snoozed: null, previous: ownPlace(current), current: null };
       }
       if (currentGroupId === group.id && input.beforeConversationId === undefined) return UNCHANGED;
       this.refuseWatcher(current.id);
@@ -108,13 +109,14 @@ export class ConversationGroupRepository {
       const [listed, ...others] = members.filter(({ archived_at }) => archived_at === null);
       const namesake = listed && others.length === 0 ? this.openNamesake(group) : null;
       if (!listed || !namesake) {
-        return { changed: this.renameMembers(group.id, group.name), snoozed: null, previous };
+        const changed = this.renameMembers(group.id, group.name);
+        return changed.length === 0 ? UNCHANGED : { changed, snoozed: null, previous, current: group };
       }
       const { changed, snoozed } = this.move(this.require(listed.id), namesake, null, now);
       const followed = members
         .filter(({ archived_at }) => archived_at !== null)
         .flatMap(({ id }) => this.place(id, namesake, null));
-      return { changed: [...new Set([...changed, ...followed])], snoozed, previous };
+      return { changed: [...new Set([...changed, ...followed])], snoozed, previous, current: namesake };
     })();
   }
 
@@ -124,23 +126,26 @@ export class ConversationGroupRepository {
       if (!previous) return UNCHANGED;
       const changed = previous.members.map(({ conversationId }) => conversationId);
       this.clear(changed);
-      return { changed, snoozed: null, previous };
+      return { changed, snoozed: null, previous, current: null };
     })();
   }
 
   restore({ group, members }: ConversationGroupRoster, leavingGroupId: string | null): ConversationGroupWrite {
     const { id, name } = conversationGroupSchema.parse(group);
     return this.database.transaction((): ConversationGroupWrite => {
-      const stored = this.stored({ id, name });
+      const inPlace = id === leavingGroupId;
+      const current = inPlace ? { id, name } : this.stored({ id, name });
+      const renamed = inPlace ? this.renameMembers(id, name) : [];
       const restore = cachedStatement(this.database, `
         UPDATE conversations SET group_id = ?, group_name = ?, group_order = ? WHERE id = ? AND group_id IS ?
       `);
-      const changed = members
+      const placed = members
         .filter(({ conversationId, order }) => (
-          restore.run(stored.id, stored.name, order, conversationId, leavingGroupId).changes > 0
+          restore.run(current.id, current.name, order, conversationId, leavingGroupId).changes > 0
         ))
         .map(({ conversationId }) => conversationId);
-      return { changed, snoozed: null, previous: null };
+      const changed = [...new Set([...renamed, ...placed])];
+      return changed.length === 0 ? UNCHANGED : { changed, snoozed: null, previous: null, current };
     })();
   }
 
@@ -155,10 +160,12 @@ export class ConversationGroupRepository {
       if (neighbour === undefined) return UNCHANGED;
       const others = members.filter((id) => id !== conversationId);
       const before = offset < 0 ? neighbour : others[others.indexOf(neighbour) + 1] ?? null;
+      const group = { id: current.group_id, name: current.group_name };
       return {
-        changed: this.place(conversationId, { id: current.group_id, name: current.group_name }, before),
+        changed: this.place(conversationId, group, before),
         snoozed: null,
         previous: ownPlace(current),
+        current: group,
       };
     })();
   }
@@ -201,6 +208,7 @@ export class ConversationGroupRepository {
       changed,
       snoozed: until === null ? null : { conversationId: current.id, groupId: group.id, until },
       previous: ownPlace(current),
+      current: group,
     };
   }
 

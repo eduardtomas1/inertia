@@ -1,8 +1,10 @@
-import { lazy, Suspense, type JSX } from "react";
+import { Suspense, type JSX } from "react";
 
 import type { ChatDetailsSource } from "../workspace-header/details/chatDetailsTypes";
+import { lazySurface } from "../lazySurface";
+import { failedNotice } from "../surfaceFailure";
 
-const DelegatedLineageSection = lazy(() => import("./DelegatedLineageSection"));
+const DelegatedLineageSection = lazySurface(() => import("./DelegatedLineageSection"), failedNotice("Delegated agents"));
 
 export function DelegatedLineageSlot({ conversationId, source }: {
   conversationId: string;

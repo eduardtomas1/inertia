@@ -79,8 +79,8 @@ reject symlinks, oversized files, malformed JSON, unknown keys, and changed
 files.
 
 The versioned strict format contains project names/paths, conversation routing
-preferences, and user/assistant/system message text and timestamps. It
-deliberately excludes:
+preferences, chat groups, project profiles, and user/assistant/system message
+text and timestamps. It deliberately excludes:
 
 - credentials, tokens, secret references, and credential-vault data;
 - provider sessions and continuation identities;
@@ -104,8 +104,21 @@ the runtime sets up the managed folder through its normal checks and gives each
 imported chat a new empty folder of its own. That step is idempotent and also
 runs at startup, so an interrupted import finishes later; until then such a
 chat can be read but not continued. A recovery folder at or inside the managed
-folder is refused. Version 1 and 2 files import exactly as before; older
-Inertia builds cannot read version 3 files.
+folder is refused.
+
+Format version 5, and version 6 inside a bundle with attachments, add chat
+groups and project profiles. A chat records its group's id, name, and place; a
+profile records its name, color, and projects by their position in the file.
+Both follow the same rules as the commands that create them, so a blank name,
+an unknown color, a grouped sub-agent chat, or a project that is not in the
+file rejects the whole import. Every imported group gets a new identity, so a
+group you already have is never renamed, reordered, or merged into. Imported
+profiles are added after your own, in their exported order. If that would pass
+the limit of 24 profiles, the chats and groups still import, the remaining
+profiles are left out, and the result says how many.
+
+Version 1, 2, and 3 files and version 4 bundles import exactly as before. Older
+Inertia builds cannot read files of a newer version.
 
 ## Fault coverage
 

@@ -69,7 +69,7 @@ The selectors for the sidebar's rows and sections (`sidebarRow`, `sidebarSection
 
 ## How the captures are made
 
-- One Electron instance per capture and per recording, with a fresh profile and temporary data folder. Settled history is written to the runtime store before launch. The running, approval and question turns cannot be: the runtime interrupts every unfinished turn it finds when it starts. They are written once it is up, each spec's own live work included, in one immediate transaction on one connection, so the harness holds the write lock before it reads anything and never writes from a snapshot the runtime has moved past. Their run ids are UUIDs, the length the schema requires of a run that a secret request points to. The window then reloads, and the launch is over when the header's Commit action is there, which needs the first Git status, and the app passes one settled sample; a surface that starts earlier can lose a menu to the status arriving.
+- One Electron instance per capture and per recording, with a fresh profile and temporary data folder. Settled history is written to the runtime store before launch. The running, approval and question turns cannot be: the runtime interrupts every unfinished turn it finds when it starts. They are written once it is up, each spec's own live work included, in one immediate transaction on one connection, so the harness holds the write lock before it reads anything and never writes from a snapshot the runtime has moved past. Turn and run ids are UUIDs derived from the seed, because the window drops its connection over a reply that names a turn any other way. The window then reloads, and the launch is over when the header's Commit action is there, which needs the first Git status, and the app passes one settled sample; a surface that starts earlier can lose a menu to the status arriving.
 - Codex is a fake app-server that lists two models and reports a five-hour limit at 38% used that resets two hours after the fixed clock and a weekly limit at 11% used that resets four days after it; Claude is a fake CLI that reports signed out. No real credentials and no network. The pending approval and question are delivered to the renderer as provider events on the runtime socket, the same events a provider sends.
 - The window is 1440×860 and every size is a Playwright-emulated viewport at device scale factor 1: 1440×920 for every surface, plus 760×600 and 1920×1200 for `composer`, `transcript-finished` and `transcript-running`. Every capture is taken in light and in dark.
 - The renderer clock is fixed at 2026-10-03 10:30 UTC, so relative ages and running timers do not move between runs. Clock times, and on a build before 0.0.97 the sidebar's day groups, follow the capturing machine's time zone.
@@ -172,7 +172,7 @@ The status spec adds three chats to billing-service: Summarize the support backl
 | `status-secret` | The secret request: the private field, Save securely and Decline. Before 0.0.97, the card in the turn and the notice above the composer. |
 | `status-limit` | Usage limit reached with Continue with another model. Before 0.0.97, the row inside the composer. |
 | `status-limit-missed` | Resume missed, with its reason, Resume now and Cancel resume. |
-| `status-error` | A file of a type Inertia does not attach was dropped on the composer: the problem as a pill. Before 0.0.97, a line inside the composer. |
+| `status-error` | A paste as plain text (with Shift held) went past the message limit and was not added: the problem as a pill. Before 0.0.97, a line inside the composer. |
 | `status-error-open` (0.0.97) | The same problem opened to its full text. |
 
 ### Connection set
@@ -205,7 +205,7 @@ The group spec adds three groups to the seeded chats: Invoice export holds the a
 | `groups-partial-menu` | The group menu under that filter, saying its actions apply to all three chats. |
 | `groups-undo-notice` | The undo notice after Pin group. |
 | `groups-ungroup-undo` | The undo notice after Ungroup chats, with the chats listed outside a group. |
-| `groups-join-snoozed` | The notice after a chat joins the snoozed group: Snoozed with its group. |
+| `groups-join-snoozed` | The notice after a chat joins the snoozed group: Joined Next sprint, snoozed. |
 | `groups-palette` | Search everything with the Chat group commands for the open chat. |
 | `groups-header-menu` | The chat header's menu for a member, with the same group items. |
 | `groups-settled` | The Settled list open with the Docs cleanup group in it. |

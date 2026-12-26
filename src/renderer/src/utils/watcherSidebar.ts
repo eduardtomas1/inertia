@@ -1,5 +1,5 @@
 import type { WatcherLinkView } from "@shared/watcher";
-import type { SidebarThreadView } from "./sidebarModel";
+import { mostUrgentSignal, needsYou, workSignal, type SidebarThreadView } from "./sidebarModel";
 
 export interface NestedWatcherThreads {
   threads: SidebarThreadView[];
@@ -9,12 +9,25 @@ export interface NestedWatcherThreads {
 
 const NO_WATCHERS: ReadonlyMap<string, WatcherLinkView> = new Map();
 
+const raisedViews = new WeakMap<SidebarThreadView, { watcher: SidebarThreadView; view: SidebarThreadView }>();
+
+function raisedByWatcher(parent: SidebarThreadView, watcher: SidebarThreadView): SidebarThreadView {
+  if (!needsYou(watcher) || mostUrgentSignal([parent, watcher]) === workSignal(parent)) return parent;
+  const cached = raisedViews.get(parent);
+  if (cached?.watcher === watcher) return cached.view;
+  const { status, needsAttention, unread } = watcher;
+  const view = { ...parent, status, needsAttention, unread, hidden: false };
+  raisedViews.set(parent, { watcher, view });
+  return view;
+}
+
 export function nestWatcherThreads(
-  views: readonly SidebarThreadView[],
+  listed: readonly SidebarThreadView[],
   links: readonly WatcherLinkView[] | undefined,
 ): NestedWatcherThreads {
+  const views = listed.filter(({ conversation }) => conversation.archivedAt === null);
   if (!links?.some(({ status }) => status !== "detached")) {
-    return { threads: [...views], watchersByParent: new Map(), topLevelWatchers: NO_WATCHERS };
+    return { threads: views, watchersByParent: new Map(), topLevelWatchers: NO_WATCHERS };
   }
   const byId = new Map(views.map((view) => [view.conversation.id, view]));
   const parentByWatcher = new Map<string, string>();
@@ -23,8 +36,8 @@ export function nestWatcherThreads(
     const watcher = byId.get(link.watcherConversationId);
     if (link.status === "detached" || !watcher) continue;
     const parent = link.watchedConversationId ? byId.get(link.watchedConversationId) : undefined;
-    const workingUnderDone = parent?.settled === true && watcher.status === "working";
-    if (!parent || workingUnderDone) {
+    const busyUnderSettled = parent?.settled === true && (watcher.status === "working" || watcher.needsAttention);
+    if (!parent || busyUnderSettled) {
       topLevelWatchers.set(link.watcherConversationId, link);
       continue;
     }
@@ -37,7 +50,14 @@ export function nestWatcherThreads(
     if (parent && !parentByWatcher.has(parent)) watchersByParent.set(parent, view);
     else threads.push(view);
   }
-  return { threads, watchersByParent, topLevelWatchers };
+  return {
+    threads: threads.map((thread) => {
+      const watcher = watchersByParent.get(thread.conversation.id);
+      return watcher ? raisedByWatcher(thread, watcher) : thread;
+    }),
+    watchersByParent,
+    topLevelWatchers,
+  };
 }
 
 const quietViews = new WeakMap<SidebarThreadView, SidebarThreadView>();

@@ -1,19 +1,21 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import type { AppSettings, AppSnapshot, Conversation } from "@shared/contracts";
 
 import type { MainWindowTargetAppActions } from "../../hooks/useMainWindowTargets";
 import { useStableActions } from "../../hooks/useStableController";
 import type { PanePlacement } from "./types";
+import { lazySurface } from "../lazySurface";
+import { failedQuietly } from "../surfaceFailure";
 
-const ThreadNotifications = lazy(async () => ({
+const ThreadNotifications = lazySurface(async () => ({
   default: (await import("../../hooks/useThreadNotifications")).ThreadNotifications,
-}));
-const MainWindowTargets = lazy(async () => ({
+}), failedQuietly);
+const MainWindowTargets = lazySurface(async () => ({
   default: (await import("../../hooks/useMainWindowTargets")).MainWindowTargets,
-}));
-const CompletionSounds = lazy(async () => ({
+}), failedQuietly);
+const CompletionSounds = lazySurface(async () => ({
   default: (await import("../../hooks/useCompletionSounds")).CompletionSounds,
-}));
+}), failedQuietly);
 
 export function BackgroundHosts({
   snapshot,

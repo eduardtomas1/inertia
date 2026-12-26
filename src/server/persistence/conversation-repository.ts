@@ -30,6 +30,7 @@ export interface SettledConversationState {
   settledAt: string | null;
   markedUnreadAt: string | null;
   lastViewedAt: string | null;
+  snoozedUntil: string | null;
 }
 
 type ConversationPersistenceContext = Pick<
@@ -350,11 +351,27 @@ export class ConversationRepository {
       throw new Error("Active threads cannot be settled while the agent is working or waiting for you.");
     }
     const now = new Date().toISOString();
-    const settledAt = settled ? now : null;
-    cachedStatement(this.context.database, "UPDATE conversations SET settled_at = ?, marked_unread_at = CASE WHEN ? THEN NULL ELSE marked_unread_at END, last_viewed_at = CASE WHEN ? THEN ? ELSE last_viewed_at END, updated_at = ? WHERE id = ?")
-      .run(settledAt, Number(settled), Number(settled), now, now, conversationId);
+    const next: Conversation = {
+      ...current,
+      ...(settled
+        ? { settledAt: now, markedUnreadAt: null, lastViewedAt: now, snoozedUntil: null }
+        : { settledAt: null }),
+      updatedAt: now,
+    };
+    cachedStatement(this.context.database, `
+      UPDATE conversations SET
+        settled_at = ?, marked_unread_at = ?, last_viewed_at = ?, snoozed_until = ?, updated_at = ?
+      WHERE id = ?
+    `).run(
+      next.settledAt,
+      next.markedUnreadAt ?? null,
+      next.lastViewedAt,
+      next.snoozedUntil ?? null,
+      next.updatedAt,
+      conversationId,
+    );
     this.context.touchProject(current.projectId, now);
-    return { ...current, settledAt, markedUnreadAt: settled ? null : current.markedUnreadAt, lastViewedAt: settled ? now : current.lastViewedAt, updatedAt: now };
+    return next;
   }
 
   restoreSettled(states: readonly SettledConversationState[]): void {
@@ -366,17 +383,18 @@ export class ConversationRepository {
         UPDATE conversations SET
           marked_unread_at = CASE WHEN last_viewed_at IS settled_at THEN COALESCE(marked_unread_at, ?) ELSE marked_unread_at END,
           last_viewed_at = CASE WHEN last_viewed_at IS settled_at THEN ? ELSE last_viewed_at END,
+          snoozed_until = COALESCE(snoozed_until, ?),
           settled_at = NULL,
           updated_at = ?
         WHERE id = ?
       `);
       const settle = cachedStatement(database, "UPDATE conversations SET settled_at = ?, updated_at = ? WHERE id = ?");
-      for (const { conversationId, settledAt, markedUnreadAt, lastViewedAt } of states) {
+      for (const { conversationId, settledAt, markedUnreadAt, lastViewedAt, snoozedUntil } of states) {
         const current = find.get(conversationId) as
           | Pick<ConversationRow, "project_id" | "settled_at" | "status" | "archived_at">
           | undefined;
         if (!current || current.archived_at !== null || (current.settled_at === null) === (settledAt === null)) continue;
-        if (settledAt === null) reopen.run(markedUnreadAt, lastViewedAt, now, conversationId);
+        if (settledAt === null) reopen.run(markedUnreadAt, lastViewedAt, snoozedUntil, now, conversationId);
         else if (current.status === "running" || current.status === "needs-input") continue;
         else settle.run(settledAt, now, conversationId);
         this.context.touchProject(current.project_id, now);

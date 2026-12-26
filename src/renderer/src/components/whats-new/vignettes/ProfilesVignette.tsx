@@ -80,7 +80,7 @@ export function ProfilesVignette({ playing }: VignetteProps): React.JSX.Element 
   const shown = CHATS.filter(({ conversation }) => workScopeIncludes(scope, conversation.projectId));
   return (
     <VignetteStage name="profiles" scene={scene}>
-      <div className="vg-sidebar">
+      <div className="vg-work-pane">
         <VignetteWorkList key={scope.key} items={vignetteWorkItems(shown)} context={CONTEXT} playing={playing} />
         <ProfileLabelPill scope={scope} resolved />
         <div className="vg-sidebar-footer">

@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -20,8 +19,10 @@ import { onCheckoutBranchMenuRequest } from "../utils/checkoutBranchMenu";
 import { checkoutBranchChip, ISOLATED_WORKTREE, type CheckoutBranchMenuOpener } from "./checkoutBranchChip";
 import type { CheckoutBranchControlModel } from "./checkoutBranchControlModel";
 import "./CheckoutBranchControl.css";
+import { lazySurface } from "./lazySurface";
+import { failedPopover } from "./surfaceFailure";
 
-const WorkspaceBranchMenu = lazy(() => import("./WorkspaceBranchMenu"));
+const WorkspaceBranchMenu = lazySurface(() => import("./WorkspaceBranchMenu"), failedPopover("The branch menu"));
 
 export default function CheckoutBranchMenuButton({
   branch,

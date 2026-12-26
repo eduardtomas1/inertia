@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+const groups = readFileSync(new URL("../../src/renderer/src/components/sidebar/work-groups.css", import.meta.url), "utf8")
+  .replace(/\r\n?/gu, "\n");
 const css = ["styles.css", "sidebar-work-index.css", "components/sidebar/thread-actions.css"]
   .map((fileName) => readFileSync(
     new URL(`../../src/renderer/src/${fileName}`, import.meta.url),
@@ -22,12 +24,20 @@ describe("sidebar index presentation contracts", () => {
     expect(css).toContain(".workspace-panel-tab:is(.is-active, .is-dragging) .workspace-panel-badge {\n  color: var(--text-muted);\n}");
   });
 
+  it("starts the project badge under the title and tints only the group that holds the open chat", () => {
+    expect(css).toContain("  padding-left: calc(var(--thread-mark-slot) + 6px);\n");
+    expect(groups).toMatch(/\.work-group-toggle \{[^}]*color: var\(--text\);/u);
+    expect(groups).toContain(".work-group-heading.is-active :is(.work-group-tree, .work-group-name) {\n  color: color-mix(in srgb, var(--accent) 80%, var(--text));\n}");
+    expect(groups).toContain("--work-group-rail-color: color-mix(in srgb, var(--text) 16%, var(--surface));");
+    expect(groups).toContain(".work-group-member.is-active-group {\n  --work-group-rail-color: color-mix(in srgb, var(--accent) 45%, var(--surface));\n}");
+  });
+
   it("keeps the inline action hit target stable during press feedback and out of the way of a drag", () => {
     expect(css).not.toContain(".activity-thread-menu-button");
     expect(css).not.toContain(".activity-thread-trailing");
     expect(css).not.toContain(".activity-thread-projectline");
     expect(css).toMatch(/\.thread-inline-actions\s*\{[^}]*position:\s*absolute;[^}]*right:\s*6px;[^}]*bottom:\s*1px;/su);
-    expect(css).toMatch(/\.activity-thread\.has-thread-inline-actions:is\(:hover, :focus-within, \.has-open-menu\) \.activity-thread-context,\n\.activity-thread\.has-thread-inline-actions\.is-single-line:is\(:hover, :focus-within, \.has-open-menu\) \.activity-thread-topline \{[^}]*mask-image: linear-gradient\(to right, black calc\(100% - var\(--thread-actions-width\) - 12px\), transparent calc\(100% - var\(--thread-actions-width\)\)\);/u);
+    expect(css).toMatch(/\.activity-thread\.has-thread-inline-actions:is\(:hover, :has\(:focus-visible\), \.has-open-menu\) \.activity-thread-context \{[^}]*mask-image: linear-gradient\(to right, black calc\(100% - var\(--thread-actions-width\) - 12px\), transparent calc\(100% - var\(--thread-actions-width\)\)\);/u);
     expect(css).not.toMatch(/\.activity-thread-context \{[^}]*padding-right:/u);
     expect(css).toMatch(/\.thread-inline-actions \.icon-button\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;/su);
     expect(css).toMatch(/\.thread-inline-settle\s*\{[^}]*height:\s*24px;[^}]*font-weight:\s*500;/su);
@@ -83,7 +93,7 @@ describe("sidebar index presentation contracts", () => {
     expect(css).toMatch(/\.work-status-mark\[data-work-status="waiting"\] > \.work-status-dot \{[^}]*border: 1\.5px solid currentcolor;[^}]*background: transparent;/u);
     expect(css).toMatch(/\.activity-thread-title \{[^}]*color: var\(--text\);[^}]*font-weight: 500;/u);
     expect(css).toContain(".activity-thread.is-receded .activity-thread-title {\n  color: color-mix(in srgb, var(--text) 75%, transparent);\n  font-weight: 400;\n}");
-    expect(css).toContain(".activity-thread.is-receded:is(:hover, :focus-within, .has-open-menu) .activity-thread-title {\n  color: var(--text);\n}");
+    expect(css).toContain(".activity-thread.is-receded:is(:hover, :has(:focus-visible), .has-open-menu) .activity-thread-title {\n  color: var(--text);\n}");
     expect(css).not.toContain(".thread-unread-mark");
     expect(css).not.toMatch(/\.activity-thread\.status-[a-z]+ /u);
   });

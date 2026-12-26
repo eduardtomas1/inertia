@@ -1,3 +1,5 @@
+import { modalIsOpen } from "./modalIsOpen";
+
 export interface GlobalShortcutActions {
   keybindings: AppKeybindings;
   createConversation: () => void;
@@ -31,12 +33,6 @@ type CurrentActions = { current: GlobalShortcutActions };
 
 const PANE_SELECTOR = ".conversation-pane-workspace, .workspace-body";
 const PRIMARY_PANE_SELECTOR = '.conversation-pane-workspace[data-pane-owner="primary"]';
-const APP_MODAL_SELECTOR = '[role="dialog"][aria-modal="true"]';
-const MODAL_SELECTOR = `${APP_MODAL_SELECTOR}, dialog[open]`;
-
-function modalOpen(ownerDocument: Document, selector: string): boolean {
-  return Array.from(ownerDocument.querySelectorAll(selector)).some((modal) => !modal.closest("[inert]"));
-}
 
 function paneOwnPanel(pane: Element): HTMLElement | null {
   return Array.from(pane.querySelectorAll<HTMLElement>(".workspace-panel"))
@@ -125,7 +121,7 @@ export function installWindowCloseShortcut(
     if (!isCloseTabChord(event, platform) || event.defaultPrevented) return;
     if (event.target instanceof Element && event.target.closest(".xterm")) return;
     const ownerDocument = target.document;
-    if (modalOpen(ownerDocument, MODAL_SELECTOR)) return;
+    if (modalIsOpen(ownerDocument)) return;
     event.preventDefault();
     event.stopPropagation();
     if (!closeActivePanelSurface(ownerDocument, event.target)) closeWindow();
@@ -154,7 +150,7 @@ export function installGlobalShortcuts(
         ? event.target.ownerDocument
         : typeof document !== "undefined" ? document : null;
       if (!event.metaKey && typeof Element !== "undefined" && event.target instanceof Element && event.target.closest(".xterm")) return;
-      if (actions.current.suspended || (profileDocument && modalOpen(profileDocument, MODAL_SELECTOR))) return;
+      if (actions.current.suspended || (profileDocument && modalIsOpen(profileDocument))) return;
       if (!event.repeat && !selectProfile(profileShortcut)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -174,7 +170,7 @@ export function installGlobalShortcuts(
         ? event.target.ownerDocument
         : typeof document !== "undefined" ? document : null;
       if (event.repeat || actions.current.suspended || !panelDocument) return;
-      if (modalOpen(panelDocument, MODAL_SELECTOR)) return;
+      if (modalIsOpen(panelDocument)) return;
       if (!toggleFocusedPanelMaximized(panelDocument, event.target)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -191,7 +187,7 @@ export function installGlobalShortcuts(
         ? event.target.ownerDocument
         : typeof document !== "undefined" ? document : null;
       if (terminalTarget || actions.current.suspended || !closeDocument) return;
-      if (modalOpen(closeDocument, MODAL_SELECTOR)) return;
+      if (modalIsOpen(closeDocument)) return;
       if (!closeActivePanelSurface(closeDocument, event.target)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -206,7 +202,7 @@ export function installGlobalShortcuts(
     const ownerDocument = typeof Node !== "undefined" && event.target instanceof Node
       ? event.target.ownerDocument
       : typeof document !== "undefined" ? document : null;
-    const blocked = Boolean(ownerDocument && modalOpen(ownerDocument, APP_MODAL_SELECTOR));
+    const blocked = Boolean(ownerDocument && modalIsOpen(ownerDocument));
     if (shortcut && (event.repeat || actions.current.suspended || blocked)) {
       event.preventDefault();
       event.stopPropagation();

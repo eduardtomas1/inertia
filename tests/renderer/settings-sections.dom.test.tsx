@@ -66,6 +66,22 @@ describe("Keyboard settings", () => {
     expect(onUpdate).toHaveBeenCalledOnce();
   });
 
+  it("lists the fixed profile shortcuts for the platform", () => {
+    const view = render(<SettingsView {...settingsViewProps({ target: { section: "keyboard" } })} />);
+    expect(row("switch-profile")).toHaveTextContent("Next or previous profile");
+    expect([...row("switch-profile").querySelectorAll("kbd")].map((key) => key.textContent)).toEqual(["⌘⌥←", "⌘⌥→"]);
+    expect(row("show-profile")).toHaveTextContent("1 shows all projects; 2 to 9 show your profiles in order. This shortcut is fixed.");
+    expect([...row("show-profile").querySelectorAll("kbd")].map((key) => key.textContent)).toEqual(["⌃1", "⌃9"]);
+    view.unmount();
+    Object.defineProperty(window, "inertia", {
+      configurable: true,
+      value: { getPlatform: () => "win32", getAppHealth: vi.fn(async () => null) },
+    });
+    render(<SettingsView {...settingsViewProps({ target: { section: "keyboard" } })} />);
+    expect([...row("switch-profile").querySelectorAll("kbd")].map((key) => key.textContent)).toEqual(["Ctrl+Alt+←", "Ctrl+Alt+→"]);
+    expect([...row("show-profile").querySelectorAll("kbd")].map((key) => key.textContent)).toEqual(["Alt+1", "Alt+9"]);
+  });
+
   it("lists the surface chooser shortcut and keeps every key unique", () => {
     const onUpdate = vi.fn(async () => undefined);
     render(<SettingsView {...settingsViewProps({ target: { section: "keyboard" }, onUpdate })} />);

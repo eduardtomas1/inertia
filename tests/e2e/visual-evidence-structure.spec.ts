@@ -130,7 +130,7 @@ async function openAppearanceSettings(): Promise<void> {
 }
 
 function appearanceResetTrigger(): Locator {
-  return page.locator(".settings-page-header").getByRole("button", { name: "Restore appearance defaults" });
+  return page.getByRole("main", { name: "Settings", exact: true }).getByRole("button", { name: "Restore appearance defaults", exact: true });
 }
 
 async function openDestination(name: string | RegExp): Promise<void> {

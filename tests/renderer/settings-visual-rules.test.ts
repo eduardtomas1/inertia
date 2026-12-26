@@ -87,6 +87,14 @@ describe("agents settings", () => {
     expect(rule(providers, ".provider-settings-tabs button:hover")).toContain("background: var(--fill);");
   });
 
+  it("lists provider accounts above their editor in the page's single column at every width", () => {
+    const shell = rule(providers, ".provider-settings-shell");
+    expect(shell).toContain("grid-template-columns: minmax(0, 1fr);");
+    expect(rule(providers, ".provider-settings-rail")).toContain("border-bottom: 1px solid var(--line-soft);");
+    expect(rule(providers, ".provider-settings-rail")).not.toContain("border-right");
+    expect(source(providers)).not.toContain("max-width: 760px");
+  });
+
   it("uses quiet dividers and chrome sizes inside the provider and backend panes", () => {
     for (const path of [providers, backends]) expect(source(path)).not.toMatch(/solid var\(--line\);/u);
     expect(source(providers)).not.toContain("--text-base");

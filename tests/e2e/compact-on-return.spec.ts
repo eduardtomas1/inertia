@@ -341,7 +341,8 @@ test("offers Compact and send on a stale API-key chat, then shows the compaction
     reason: "on-return",
   });
   await expect(statusTitle(statusItem(page, "activity"))).toHaveText("Compacting before sending…");
-  await expect(page.getByRole("separator", { name: "Compacting before sending" })).toBeVisible();
+  await expect(statusItem(page, "activity").locator(".status-detail")).toHaveText(/^\d+s$/u);
+  await expect(page.getByRole("separator", { name: /^Compacting/u })).toHaveCount(0);
   await expect(message).toHaveValue(DRAFT);
   await capture(testInfo, "compacting-before-sending-light");
 

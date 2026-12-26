@@ -21,7 +21,6 @@ import type {
   PromptPreset,
   TurnRequestContext,
 } from "@shared/contracts";
-import type { ContextCompactionTrigger } from "@shared/context-compaction";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import { agentRunStateForTurn } from "@shared/run-state";
 import { StatusSurface, StatusSurfaceProvider } from "./status-surface/StatusSurface";
@@ -263,30 +262,6 @@ export function ChatWorkspace({
   ]);
   const conversationId = conversation?.id ?? null;
   const [timelineQueueHost, setTimelineQueueHost] = useState<HTMLDivElement | null>(null);
-  const [compacting, setCompacting] = useState<ReadonlyMap<string | null, { since: string; trigger: ContextCompactionTrigger }>>(() => new Map());
-  const trackCompaction = useCallback(async <Result,>(
-    trigger: ContextCompactionTrigger,
-    operation: () => Promise<Result>,
-  ): Promise<Result> => {
-    const entry = { since: new Date().toISOString(), trigger };
-    setCompacting((current) => new Map(current).set(conversationId, entry));
-    try {
-      return await operation();
-    } finally {
-      setCompacting((current) => {
-        if (current.get(conversationId) !== entry) return current;
-        const next = new Map(current);
-        next.delete(conversationId);
-        return next;
-      });
-    }
-  }, [conversationId]);
-  const compactConversation = useCallback((instruction?: string) =>
-    trackCompaction("manual", () => onCompactConversation!(instruction)), [onCompactConversation, trackCompaction]);
-  const localCompacting = compacting.get(conversationId) ?? null;
-  const shellCompacting = compaction?.state === "compacting" && compaction.startedAt ? compaction : null;
-  const compactingSince = localCompacting?.since ?? shellCompacting?.startedAt ?? null;
-  const compactingTrigger = localCompacting?.trigger ?? shellCompacting?.trigger ?? null;
   const [navigation, dispatchNavigation] = useReducer(
     transcriptNavigationReducer,
     conversationId,
@@ -763,7 +738,7 @@ export function ChatWorkspace({
     noteRequestSent(sourceConversationId, content);
     captureComposerDock();
     markComposerSent(composerRegionRef.current);
-    const result = await trackCompaction("on-return", () => onCompactAndSendMessage!(content, attachments, context));
+    const result = await onCompactAndSendMessage!(content, attachments, context);
     if (result.outcome === "sent") {
       followAcceptedMessage({
         kind: "message.accepted",
@@ -774,7 +749,7 @@ export function ChatWorkspace({
       }, sourceConversationId);
     }
     return result;
-  }, [captureComposerDock, conversationId, followAcceptedMessage, onCompactAndSendMessage, trackCompaction]);
+  }, [captureComposerDock, conversationId, followAcceptedMessage, onCompactAndSendMessage]);
 
   const turnAnchorId = activeNavigation.mode === "await-turn"
     ? activeNavigation.turnId
@@ -949,8 +924,6 @@ export function ChatWorkspace({
               autoScrollToFinalAnswer={autoScrollToFinalAnswer
                 && transcriptNavigationFollowsContent(activeNavigation)}
               detailLoading={detailLoading}
-              compactingSince={compactingSince}
-              compactingTrigger={compactingTrigger}
               turnAnchorId={turnAnchorId}
               followsLatest={transcriptNavigationFollowsContent(activeNavigation)}
               onTurnAnchorSettled={onTurnAnchorSettled}
@@ -1046,7 +1019,7 @@ export function ChatWorkspace({
           latestTurnSummary={latestTurnSummary}
           queuedTurnAuthoritative={queuedTurnAuthoritative}
           onSend={sendMessage}
-          {...(onCompactConversation ? { onCompact: compactConversation } : {})}
+          {...(onCompactConversation ? { onCompact: onCompactConversation } : {})}
           {...(onCompactAndSendMessage ? { onCompactAndSend: compactAndSendMessage } : {})}
           compaction={compaction}
           compactOnReturnSetting={compactOnReturnSetting}

@@ -15,6 +15,7 @@ import { clearPersistedComposerDraft } from "../../utils/composerDraftPersistenc
 export interface ComposerCompactNotice {
   kind: "working" | "success" | "error";
   message: string;
+  since?: string | null;
 }
 
 export function useComposerCompaction(options: {
@@ -126,6 +127,7 @@ export function useComposerCompaction(options: {
     setCompactNotice(ownerId, {
       kind: "working",
       message: "Compacting context…",
+      since: new Date().toISOString(),
     });
     const consumeCommand = (): boolean => {
       const ownsVisibleComposer = conversationIdRef.current === ownerId;

@@ -40,9 +40,8 @@ import {
   type BuildResponseTimelineInput,
   type ResponseTimelineItem,
 } from "../../utils/responseTimeline";
-import { LiveElapsed } from "../LiveElapsed";
 import { QuestionStatusContext } from "../agent-request/questionStatusRequests";
-import { ContextCompactionRow, PendingContextCompaction } from "./ContextCompactionRow";
+import { ContextCompactionRow } from "./ContextCompactionRow";
 import { ProviderHandoffRow } from "./ProviderHandoffRow";
 import { WatcherNoteRow } from "./WatcherNoteRow";
 import { responseTimelineArticleLabel } from "./row-label";
@@ -1246,7 +1245,6 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
           </div>
         )
         : timeline.map((item) => <div className="response-static-item" key={item.id}>{renderItem(item)}</div>)}
-      {props.compactingSince && <PendingContextCompaction since={props.compactingSince} trigger={props.compactingTrigger ?? "manual"} items={timeline} elapsed={<LiveElapsed startedAt={props.compactingSince} />} />}
     </>
   );
 }

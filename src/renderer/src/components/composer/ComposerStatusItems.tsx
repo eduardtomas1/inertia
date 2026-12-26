@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Check, CircleAlert } from "lucide-react";
+import { LiveElapsed } from "../LiveElapsed";
 import { StatusItem } from "../status-surface/StatusSurface";
 import { LoadingMark } from "../ui";
 import type { ComposerCompactNotice } from "./useComposerCompaction";
@@ -41,6 +43,22 @@ export function AttachmentImportStatus(): React.JSX.Element {
   );
 }
 
+function CompactionProgress({ message, since }: { message: string; since: string | null }): React.JSX.Element {
+  const [shown] = useState(() => new Date().toISOString());
+  return (
+    <StatusItem
+      id="composer-compaction"
+      kind="activity"
+      icon={<LoadingMark size={14} aria-hidden="true" />}
+      title={message}
+      detail={<LiveElapsed startedAt={since ?? shown} />}
+      announcement={message}
+      busy
+      attributes={{ "data-compaction": "working" }}
+    />
+  );
+}
+
 export function CompactionStatus({
   notice,
   onDismiss,
@@ -51,18 +69,7 @@ export function CompactionStatus({
   if (notice.kind === "error") {
     return <ComposerErrorStatus id="composer-compaction" title="Could not compact" message={notice.message} onDismiss={onDismiss} />;
   }
-  if (notice.kind === "working") {
-    return (
-      <StatusItem
-        id="composer-compaction"
-        kind="activity"
-        icon={<LoadingMark size={14} aria-hidden="true" />}
-        title={notice.message}
-        busy
-        attributes={{ "data-compaction": "working" }}
-      />
-    );
-  }
+  if (notice.kind === "working") return <CompactionProgress message={notice.message} since={notice.since ?? null} />;
   return (
     <StatusItem
       id="composer-compaction"

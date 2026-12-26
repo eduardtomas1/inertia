@@ -1,6 +1,5 @@
 import type { WatcherWakeSummary } from "@shared/watcher";
 import type { CustomAgent } from "@shared/custom-agents";
-import type { ContextCompactionTrigger } from "@shared/context-compaction";
 import type { RefObject } from "react";
 import type {
   AgentActivity,
@@ -62,8 +61,6 @@ export interface ResponseTimelineProps {
   showChangedFileSummaries: boolean;
   autoScrollToFinalAnswer?: boolean;
   detailLoading?: boolean;
-  compactingSince?: string | null;
-  compactingTrigger?: ContextCompactionTrigger | null;
   checkpointRestoreDisabled: boolean;
   omittedTurnIds?: readonly string[];
   turnAnchorId?: string | null;

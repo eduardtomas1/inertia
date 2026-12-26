@@ -4,7 +4,7 @@ import {
   type AgentBrowserResult,
   type AgentBrowserRunIdentity,
 } from "../shared/agent-browser.js";
-import { plainObject } from "./plain-object.js";
+import { plainObject } from "../shared/plain-object.js";
 
 export interface RuntimeAgentBrowserResult {
   type: "runtime.agent-browser-result";

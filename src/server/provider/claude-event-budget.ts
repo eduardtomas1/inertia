@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { clipCodeUnits } from "../../shared/code-units";
 import { ProviderRunEventBudget } from "./io";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export const MAX_CLAUDE_EVENT_MEDIA_BYTES = 20 * 1024 * 1024;
 export const MAX_CLAUDE_MEDIA_BURST_BYTES = 48 * 1024 * 1024;
@@ -30,12 +31,6 @@ interface ClaudeMediaProjection {
   value: unknown;
   mediaBytes: number;
   mediaEncodedBytes: number;
-}
-
-function objectValue(value: unknown): JsonObject | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as JsonObject
-    : null;
 }
 
 function hasExactKeys(
@@ -98,7 +93,7 @@ function mediaCandidate(
 ): ClaudeMediaCandidate | null {
   if (block.type !== "image" && block.type !== "document") return null;
   if (!hasExactKeys(block, ["type", "source"])) return null;
-  const source = objectValue(block.source);
+  const source = plainObjectOrNull(block.source);
   if (!source || source.type !== "base64") return null;
   if (!hasExactKeys(source, ["type", "media_type", "data"])) {
     throw new Error("Claude sent malformed tool-result media.");
@@ -139,12 +134,12 @@ function mediaCandidate(
 function toolResultMedia(content: unknown[]): ClaudeMediaCandidate[] {
   const candidates: ClaudeMediaCandidate[] = [];
   for (let outerIndex = 0; outerIndex < content.length; outerIndex += 1) {
-    const result = objectValue(content[outerIndex]);
+    const result = plainObjectOrNull(content[outerIndex]);
     if (result?.type !== "tool_result" || !Array.isArray(result.content)) {
       continue;
     }
     for (let innerIndex = 0; innerIndex < result.content.length; innerIndex += 1) {
-      const block = objectValue(result.content[innerIndex]);
+      const block = plainObjectOrNull(result.content[innerIndex]);
       if (!block) continue;
       const candidate = mediaCandidate(block, outerIndex, innerIndex);
       if (candidate) candidates.push(candidate);
@@ -155,7 +150,7 @@ function toolResultMedia(content: unknown[]): ClaudeMediaCandidate[] {
 
 function validImageDimensions(value: unknown): boolean {
   if (value === undefined) return true;
-  const dimensions = objectValue(value);
+  const dimensions = plainObjectOrNull(value);
   if (!dimensions || !hasExactKeys(dimensions, [], [
     "originalWidth",
     "originalHeight",
@@ -173,8 +168,8 @@ function validImageDimensions(value: unknown): boolean {
 function structuredReadMedia(
   value: unknown,
 ): { data: string; decodedBytes: number; mediaType: string } | null {
-  const result = objectValue(value);
-  const file = objectValue(result?.file);
+  const result = plainObjectOrNull(value);
+  const file = plainObjectOrNull(result?.file);
   if (!result || !file) return null;
   if (result.type === "image") {
     if (
@@ -240,23 +235,23 @@ function projectedMediaEvent(
   const marker = `[base64 media omitted; sha256=${candidate.digest}; bytes=${candidate.decodedBytes}]`;
   const projectedContent = content.map((outer, outerIndex) => {
     if (outerIndex !== candidate.outerIndex) return outer;
-    const result = objectValue(outer)!;
+    const result = plainObjectOrNull(outer)!;
     const resultContent = result.content as unknown[];
     return {
       ...result,
       content: resultContent.map((inner, innerIndex) => {
         if (innerIndex !== candidate.innerIndex) return inner;
-        const block = objectValue(inner)!;
-        const source = objectValue(block.source)!;
+        const block = plainObjectOrNull(inner)!;
+        const source = plainObjectOrNull(block.source)!;
         return { ...block, source: { ...source, data: marker } };
       }),
     };
   });
-  const file = objectValue(structured.file)!;
+  const file = plainObjectOrNull(structured.file)!;
   return {
     ...message,
     message: {
-      ...objectValue(message.message),
+      ...plainObjectOrNull(message.message),
       content: projectedContent,
     },
     tool_use_result: {
@@ -272,8 +267,8 @@ function projectedMediaEvent(
  * event serialization budget and therefore cannot use this exception.
  */
 export function projectClaudeSdkEventMedia(value: unknown): ClaudeMediaProjection {
-  const message = objectValue(value);
-  const sdkMessage = objectValue(message?.message);
+  const message = plainObjectOrNull(value);
+  const sdkMessage = plainObjectOrNull(message?.message);
   if (
     !message
     || message.type !== "user"
@@ -288,7 +283,7 @@ export function projectClaudeSdkEventMedia(value: unknown): ClaudeMediaProjectio
   // separate on-disk transcript serializer writes the same field as
   // `toolUseResult`; accepting that persistence shape here would widen the
   // live protocol boundary without evidence that Query can emit it.
-  const structured = objectValue(message.tool_use_result);
+  const structured = plainObjectOrNull(message.tool_use_result);
   const readMedia = structuredReadMedia(structured);
   if (!structured || !readMedia) {
     return { value, mediaBytes: 0, mediaEncodedBytes: 0 };
@@ -337,7 +332,7 @@ function shortenEventStrings(
   if (Array.isArray(value)) {
     return value.map((entry) => shortenEventStrings(entry, maxChars, depth + 1));
   }
-  const record = objectValue(value);
+  const record = plainObjectOrNull(value);
   if (!record) return value;
   return Object.fromEntries(Object.entries(record).map(([key, entry]) => [
     key,

@@ -1,5 +1,5 @@
 import { promises } from "node:fs";
-import { basename, isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, isAbsolute, resolve } from "node:path";
 
 import { readOnlyCommandPathProblem } from "../runtime/watcher/read-only-command-paths";
 import {
@@ -9,6 +9,7 @@ import {
   ripgrepWithoutConfig,
   type ReadOnlyCommandContext,
 } from "../runtime/watcher/read-only-commands";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 type ClaudeWatcherDecision =
   | { kind: "allow"; updatedInput: Record<string, unknown> }
@@ -105,8 +106,7 @@ async function readDecision(request: ClaudeWatcherRequest, fields: readonly stri
 async function insideWorkspace(cwd: string, target: string): Promise<boolean> {
   try {
     const [root, real] = await Promise.all([promises.realpath(cwd), promises.realpath(target)]);
-    const child = relative(root, real);
-    return child === "" || (child.split(sep)[0] !== ".." && !isAbsolute(child));
+    return isInsideOrEqual(root, real);
   } catch {
     return false;
   }

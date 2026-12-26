@@ -2,8 +2,9 @@ import { clipCodeUnits } from "../../shared/code-units";
 import { MAX_PROVIDER_STOP_REASON_CHARS } from "../../shared/orchestration-v2";
 import { launchCredentialValues, sanitizeProviderUserText, stripInvisibleCharacters } from "../provider/activity-detail";
 import { redactCodexErrorHeaders } from "./managed-errors";
-import { objectValue, type JsonObject } from "./protocol";
+import { type JsonObject } from "./protocol";
 import type { CodexAppServerOptions } from "./types";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 /** Codex `HookSource` values (T3 decodes `run.source` as exactly one of these). */
 const CODEX_HOOK_SOURCES = new Set([
@@ -42,7 +43,7 @@ function trimmed(value: unknown): string | undefined {
  * stop text. Raw input is never cut; see the raw bounds above.
  */
 export function codexHookStop(params: JsonObject): CodexHookStop | undefined {
-  const run = objectValue(params.run);
+  const run = plainObjectOrNull(params.run);
   if (run?.status !== "stopped" || !Array.isArray(run.entries) || run.entries.length > MAX_CODEX_HOOK_ENTRIES) {
     return undefined;
   }
@@ -54,7 +55,7 @@ export function codexHookStop(params: JsonObject): CodexHookStop | undefined {
   let length = 0;
   let full = false;
   for (const value of run.entries) {
-    const entry = objectValue(value);
+    const entry = plainObjectOrNull(value);
     if (typeof entry?.kind !== "string" || !CODEX_HOOK_ENTRY_KINDS.has(entry.kind) || typeof entry.text !== "string") {
       return undefined;
     }

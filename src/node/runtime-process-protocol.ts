@@ -65,7 +65,7 @@ import {
   type RuntimeDatabaseStartupRecoveryReport,
 } from "./runtime-database-recovery-protocol";
 import { parseRuntimeShutdownUnconfirmedEvent, type RuntimeShutdownUnconfirmedEvent } from "./runtime-shutdown-protocol.js";
-import { plainObject } from "./plain-object.js";
+import { plainObject } from "../shared/plain-object.js";
 export { validRuntimeGenerationId, validSystemBootId } from "./runtime-identity-protocol";
 export type { RuntimeDatabaseStartupRecoveryReport } from "./runtime-database-recovery-protocol";
 export type { RuntimeShutdownUnconfirmedReason } from "./runtime-shutdown-protocol.js";

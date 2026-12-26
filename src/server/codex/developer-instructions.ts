@@ -1,10 +1,11 @@
 import { INTERNAL_PROVIDER_INSTRUCTIONS_HEADER } from "../internal-provider-instructions";
-import { objectValue, type JsonObject } from "./protocol";
+import { type JsonObject } from "./protocol";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export const CODEX_CONFIG_READ_TIMEOUT_MS = 3_000;
 
 export function configuredDeveloperInstructions(config: JsonObject | null): string {
-  const value = objectValue(config?.config)?.developer_instructions;
+  const value = plainObjectOrNull(config?.config)?.developer_instructions;
   return typeof value === "string" ? value.trim() : "";
 }
 

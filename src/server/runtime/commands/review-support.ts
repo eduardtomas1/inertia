@@ -20,7 +20,7 @@ import { canonicalDirectoryPath } from "../../git/paths";
 import { RuntimeRequestError } from "../../runtime-errors";
 import type { RuntimeSecureFileBroker } from "../../secure-files";
 import { resolveWorkspaceGitRepository } from "../../workspace-git";
-import { isContained } from "../../../node/path-containment";
+import { isInsideOrEqual } from "../../../node/path-containment";
 
 export { assembleReadOnlyReviewRequest } from "../reviews/isolated-run-controller";
 
@@ -164,7 +164,7 @@ export async function selectedReviewContext(
   }
   const canonicalWorkspace = await canonicalDirectoryPath(workspaceRoot, { signal });
   const selectedPath = resolve(repository.root, file.path);
-  if (purpose === "revision" && !isContained(canonicalWorkspace, selectedPath)) {
+  if (purpose === "revision" && !isInsideOrEqual(canonicalWorkspace, selectedPath)) {
     throw new RuntimeRequestError("Agent revisions are available only for files inside the project folder.");
   }
   let context;

@@ -21,7 +21,7 @@ import {
   scrubHeaders,
   validateBackendEndpointNetworkPolicy,
 } from "./http";
-import { plainObject } from "../../../../node/plain-object";
+import { plainObject } from "../../../../shared/plain-object";
 
 const DEFAULT_DISCOVERY_TIMEOUT_MS = 15_000;
 const MAX_DISCOVERY_RESPONSE_BYTES = 4 * 1024 * 1024;

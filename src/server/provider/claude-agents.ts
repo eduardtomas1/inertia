@@ -8,7 +8,6 @@ import {
   claudeProjectDirectories,
   claudeUserConfigHome,
   hasUnpairedSurrogate,
-  isContainedPath,
   readBoundedDirectory,
   readBoundedRegularFile,
   resolveClaudeLinkTarget,
@@ -25,6 +24,7 @@ import {
   checkClaudeSkillOperation,
   type ClaudeSkillOperationControl,
 } from "./claude-skill-operation";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 const MAX_AGENT_FILES = 64;
 const MAX_AGENT_DIRECTORY_ENTRIES = 256;
@@ -184,7 +184,7 @@ async function agentFile(
   if (!target || !target.toLowerCase().endsWith(".md")) return null;
   const directory = dirname(target);
   return dirname(directory) !== directory
-    && (root.links.home === null || !isContainedPath(directory, root.links.home))
+    && (root.links.home === null || !isInsideOrEqual(directory, root.links.home))
     && claudeLinkTargetAllowed(target, root.links, "agents")
     ? { path: target, containmentRoot: directory }
     : null;

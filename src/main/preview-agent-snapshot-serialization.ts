@@ -4,7 +4,7 @@ import {
   nearestAgentBrowserElements,
   type AgentBrowserSnapshotOmission,
 } from "../shared/agent-browser-snapshot.js";
-import { plainObject } from "../node/plain-object.js";
+import { plainObject } from "../shared/plain-object.js";
 
 export const MAX_PAGE_TEXT_CHARS = 12_000;
 const NOT_INSPECTED_REGIONS = ["frames", "shadow-roots"] as const;

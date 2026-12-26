@@ -1,7 +1,8 @@
 import { realpathSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 
 import type { RequestPermissionRequest } from "@agentclientprotocol/sdk/unstable";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 export const MAX_ATTACHMENT_READ_ROOTS = 4_096;
 
@@ -39,10 +40,7 @@ export function isOwnAttachmentPath(
   if (!target) return false;
   return roots.some((root) => {
     const canonicalRoot = canonical(root);
-    if (!canonicalRoot) return false;
-    const child = relative(canonicalRoot, target);
-    return child === ""
-      || (child.split(sep)[0] !== ".." && !isAbsolute(child));
+    return canonicalRoot ? isInsideOrEqual(canonicalRoot, target) : false;
   });
 }
 

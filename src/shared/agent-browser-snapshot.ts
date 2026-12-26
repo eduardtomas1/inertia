@@ -1,3 +1,5 @@
+import { plainObjectOrNull } from "./plain-object";
+
 export interface AgentBrowserSnapshotOmission {
   textChars: number;
   elements: number;
@@ -15,16 +17,10 @@ function finite(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function viewportDistance(element: unknown, width: number, height: number): number {
-  const candidate = record(element);
+  const candidate = plainObjectOrNull(element);
   if (candidate?.offscreen !== true) return 0;
-  const rect = record(candidate.rect);
+  const rect = plainObjectOrNull(candidate.rect);
   const x = finite(rect?.x);
   const y = finite(rect?.y);
   return 1 + Math.max(0, y - height, -(y + finite(rect?.height)), x - width, -(x + finite(rect?.width)));
@@ -36,7 +32,7 @@ export function nearestAgentBrowserElements<Element>(
   viewport: unknown,
 ): Element[] {
   if (count >= elements.length) return [...elements];
-  const bounds = record(viewport);
+  const bounds = plainObjectOrNull(viewport);
   const width = finite(bounds?.width);
   const height = finite(bounds?.height);
   const kept = new Set(elements

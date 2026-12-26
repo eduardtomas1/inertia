@@ -1,4 +1,5 @@
 import { MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES, MAX_PROVIDER_HOST_TOOL_RESULT_BYTES } from "./provider-host-tools";
+import { plainObject } from "./plain-object";
 
 export const MAX_AGENT_BROWSER_TEXT_BYTES = MAX_PROVIDER_HOST_TOOL_RESULT_BYTES;
 export const MAX_AGENT_BROWSER_IMAGE_BYTES = MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES;
@@ -261,10 +262,6 @@ export const AGENT_BROWSER_TAB_ID_PATTERN =
 const UUID_PATTERN = new RegExp(AGENT_BROWSER_TAB_ID_PATTERN, "u");
 const SAFE_REF_PATTERN = /^[A-Za-z0-9_-]{1,64}$/u;
 const SAFE_KEYS = new Set<AgentBrowserKey>(AGENT_BROWSER_KEYS);
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function exactKeys(
   value: Record<string, unknown>,

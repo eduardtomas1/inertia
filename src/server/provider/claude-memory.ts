@@ -5,7 +5,6 @@ import {
   claudeProjectDirectories,
   claudeUserConfigHome,
   isClaudePersonalDirectory,
-  isContainedPath,
   readBoundedDirectory,
   readBoundedRegularFile,
 } from "./claude-config-files";
@@ -14,6 +13,7 @@ import {
   checkClaudeSkillOperation,
   type ClaudeSkillOperationControl,
 } from "./claude-skill-operation";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 const MAX_MEMORY_FILES = 32;
 const MAX_MEMORY_FILE_BYTES = 128 * 1024;
@@ -75,7 +75,7 @@ async function readMemoryFile(
   if (
     reader.budget.files >= MAX_MEMORY_FILES
     || reader.budget.seen.has(key)
-    || !isContainedPath(reader.root, key)
+    || !isInsideOrEqual(reader.root, key)
   ) return;
   reader.budget.seen.add(key);
   const content = await readBoundedRegularFile(
@@ -96,7 +96,7 @@ async function readMemoryFile(
   if (depth >= MAX_MEMORY_IMPORT_DEPTH) return;
   for (const reference of importPaths(text)) {
     const target = importTarget(reference, key, reader.home);
-    if (target && isContainedPath(reader.root, target)) {
+    if (target && isInsideOrEqual(reader.root, target)) {
       await readMemoryFile(target, reader, depth + 1);
     }
   }

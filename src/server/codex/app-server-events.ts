@@ -30,7 +30,6 @@ import {
 import { parseCodexPlan } from "./plans";
 import {
   boundedText,
-  objectValue,
   rpcId,
   stringValue,
   type JsonObject,
@@ -56,6 +55,7 @@ import { projectCodexErrorNotification } from "./app-server-error-events";
 import { classifyCodexManagedError } from "./managed-errors";
 import { codexFailureKind, codexTurnInterruptionFailure, codexUsageLimited } from "./app-server-status";
 import type { CodexAppServerEventHost } from "./app-server-event-host";
+import { plainObjectOrNull } from "../../shared/plain-object";
 export type { CodexAppServerEventHost } from "./app-server-event-host";
 import { CodexApprovalAuthority } from "./app-server-approval-authority";
 import { CodexHookStopTracker } from "./app-server-hook-stop";
@@ -616,7 +616,7 @@ export class CodexAppServerEvents {
     )) return;
     const notificationThreadId = boundedText(params.threadId, 512);
     const notificationTurnId = boundedText(params.turnId, 512)
-      ?? boundedText(objectValue(params.turn)?.id, 512);
+      ?? boundedText(plainObjectOrNull(params.turn)?.id, 512);
     if (this.subagents.handleNotification(method, params)) {
       this.approvalAuthority.replayChildApprovals();
       return;
@@ -886,9 +886,9 @@ export class CodexAppServerEvents {
       this.completedTurnIds.add(notificationTurnId);
       this.hostTools.retireTurn(notificationTurnId);
       this.latestDiffs.delete(notificationTurnId);
-      const turn = objectValue(params.turn);
+      const turn = plainObjectOrNull(params.turn);
       const status = stringValue(turn?.status);
-      const turnError = objectValue(turn?.error);
+      const turnError = plainObjectOrNull(turn?.error);
       const interruptionFailure = codexTurnInterruptionFailure(
         status, turnError, this.host.cancelRequested(),
       );

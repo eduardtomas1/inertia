@@ -49,12 +49,12 @@ export class RuntimeBootState {
   currentSnapshot!: (sync?: RuntimeSyncCursor) => AppSnapshot;
   broadcast!: (event: RuntimeMutationEvent) => void;
   broadcastSnapshot!: () => void;
-  workspaceRuns!: WorkspaceRunController<WebSocket>;
-  isolatedRuns!: IsolatedRunController<WebSocket>;
+  workspaceRuns: WorkspaceRunController<WebSocket> | undefined;
+  isolatedRuns: IsolatedRunController<WebSocket> | undefined;
   refreshProviderInfo!: ReturnType<typeof createProviderInfoRefresh>;
-  providerMaintenance!: ProviderMaintenanceController;
+  providerMaintenance: ProviderMaintenanceController | undefined;
   providerUsage!: ProviderUsageRefreshDependencies<ProviderMetadata>;
-  turns!: TurnController;
+  turns: TurnController | undefined;
   delegation: DelegationRuntime | undefined;
   agentThreads: AgentThreadRuntime | undefined;
   duoLaunchCoordinator!: DuoLaunchCoordinator;

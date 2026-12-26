@@ -1,4 +1,5 @@
-import { objectValue, type JsonObject } from "./protocol";
+import { type JsonObject } from "./protocol";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export const CODEX_WATCHER_DISABLED_CONFIG_KEYS = [
   "cloud.skills.enabled",
@@ -19,7 +20,7 @@ export const CODEX_WATCHER_DISABLED_CONFIG_KEYS = [
 ] as const;
 
 export function disabledCodexMcpServers(config: JsonObject): JsonObject {
-  const servers = objectValue(objectValue(config.config)?.mcp_servers) ?? {};
+  const servers = plainObjectOrNull(plainObjectOrNull(config.config)?.mcp_servers) ?? {};
   return Object.fromEntries(Object.keys(servers).map((name) => [name, { enabled: false }]));
 }
 

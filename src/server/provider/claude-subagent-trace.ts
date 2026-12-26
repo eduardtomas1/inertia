@@ -26,6 +26,7 @@ import {
   MAX_SUBAGENT_TOOL_USE_COUNT,
 } from "./subagent-trace";
 import { validateSubagentTaskUsage } from "./usage-values";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 type SubagentUpdate = Parameters<AgentHarnessEmitter["subagent"]>[0];
 type ClaudeTaskTelemetry = Pick<
@@ -112,14 +113,8 @@ const CLAUDE_STOP_REQUESTED_PROGRESS = "Stop requested.";
 const CLAUDE_STOPPED_BY_USER_PROGRESS = "Stopped by the user.";
 const CLAUDE_STOP_FAILED_PROGRESS = "Claude could not stop this task.";
 
-function objectValue(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function contentBlocks(message: unknown): unknown[] {
-  const content = objectValue(message)?.content;
+  const content = plainObjectOrNull(message)?.content;
   return Array.isArray(content) ? content : [];
 }
 
@@ -201,7 +196,7 @@ export class ClaudeSubagentTraceTracker {
       if (
         subtype === "task_notification"
         || (subtype === "task_updated"
-          && terminalTaskStatus(objectValue(record.patch)?.status))
+          && terminalTaskStatus(plainObjectOrNull(record.patch)?.status))
       ) this.ignoredTaskIds.delete(taskId);
       return;
     }
@@ -315,11 +310,11 @@ export class ClaudeSubagentTraceTracker {
     );
     if (parentToolUseId) this.observeChildAssistant(parentToolUseId, record);
     for (const block of contentBlocks(record.message)) {
-      const item = objectValue(block);
+      const item = plainObjectOrNull(block);
       if (item?.type !== "tool_use") continue;
       const toolUseId = boundedSubagentIdentifier(item.id);
       if (!toolUseId) continue;
-      const input = objectValue(item.input) ?? {};
+      const input = plainObjectOrNull(item.input) ?? {};
       if (typeof item.name === "string" && SHELL_TOOL_NAMES.has(item.name)) {
         rememberBounded(this.shellCalls, toolUseId, {
           command: boundedSubagentText(input.command, MAX_SUBAGENT_COMMAND_CHARS),
@@ -361,7 +356,7 @@ export class ClaudeSubagentTraceTracker {
   ): void {
     const owner = this.ownerOf(parentToolUseId);
     if (!owner) return;
-    const message = objectValue(record.message);
+    const message = plainObjectOrNull(record.message);
     let changed = false;
     const model = modelLabel(message?.model);
     if (model && !owner.observedModel) {
@@ -371,7 +366,7 @@ export class ClaudeSubagentTraceTracker {
     if (!("taskId" in owner) || owner.terminal) return;
     let activity: string | null = null;
     for (const block of contentBlocks(message)) {
-      const item = objectValue(block);
+      const item = plainObjectOrNull(block);
       const stepId = item?.type === "tool_use" ? boundedSubagentIdentifier(item.id) : null;
       const label = stepId ? subagentStepLabel(item?.name, subagentStepKeyInput(item?.input)) : null;
       if (!stepId || !label) continue;
@@ -391,7 +386,7 @@ export class ClaudeSubagentTraceTracker {
   private observeChildResults(record: Record<string, unknown>): void {
     const touched = new Set<ClaudeTaskState>();
     for (const block of contentBlocks(record.message)) {
-      const item = objectValue(block);
+      const item = plainObjectOrNull(block);
       const stepId = item?.type === "tool_result"
         ? boundedSubagentIdentifier(item.tool_use_id)
         : null;
@@ -591,7 +586,7 @@ export class ClaudeSubagentTraceTracker {
     if (!taskId || this.ignoredTaskIds.has(taskId)) return;
     const state = this.tasks.get(taskId);
     if (!state || state.terminal) return;
-    const retry = objectValue(record.subagent_retry);
+    const retry = plainObjectOrNull(record.subagent_retry);
     const toolName = boundedSubagentIdentifier(record.tool_name, 200);
     const elapsedSeconds = nonNegativeNumber(record.elapsed_time_seconds);
     const attempt = positiveInteger(retry?.attempt);
@@ -628,7 +623,7 @@ export class ClaudeSubagentTraceTracker {
     const taskId = boundedSubagentIdentifier(record.task_id);
     if (!taskId || this.ignoredTaskIds.has(taskId)) return;
     const state = this.tasks.get(taskId);
-    const patch = objectValue(record.patch);
+    const patch = plainObjectOrNull(record.patch);
     if (!state || !patch || state.terminal) return;
     state.description = boundedSubagentText(
       patch.description,
@@ -726,9 +721,9 @@ export class ClaudeSubagentTraceTracker {
     if (boundedSubagentIdentifier(record.parent_tool_use_id)) {
       this.observeChildResults(record);
     }
-    const output = objectValue(record.tool_use_result);
+    const output = plainObjectOrNull(record.tool_use_result);
     const toolResult = contentBlocks(record.message)
-      .map(objectValue)
+      .map(plainObjectOrNull)
       .find((block) => block?.type === "tool_result");
     const toolUseId = boundedSubagentIdentifier(toolResult?.tool_use_id);
     if (toolUseId) this.observeShellResult(toolUseId, output);
@@ -807,7 +802,7 @@ export class ClaudeSubagentTraceTracker {
     }
     const result = Array.isArray(output.content)
       ? output.content.flatMap((value) => {
-          const block = objectValue(value);
+          const block = plainObjectOrNull(value);
           return block?.type === "text" && typeof block.text === "string"
             ? [block.text]
             : [];
@@ -1120,7 +1115,7 @@ function taskTelemetry(
 }
 
 function taskUsageTelemetry(value: unknown): ClaudeTaskTelemetry {
-  const usage = objectValue(value);
+  const usage = plainObjectOrNull(value);
   if (!usage) return {};
   return taskTelemetry(usage.total_tokens, usage.tool_uses, usage.duration_ms);
 }

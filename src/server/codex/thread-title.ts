@@ -6,8 +6,9 @@ import {
   type CodexControlClient,
   type CodexControlClientOptions,
 } from "./control-client";
-import { boundedText, objectValue, type JsonObject } from "./protocol";
+import { boundedText, type JsonObject } from "./protocol";
 import { disabledCodexMcpServers } from "./read-only-thread-config";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const TITLE_TIMEOUT_MS = 30_000;
 const TITLE_INTERRUPT_GRACE_MS = 1_000;
@@ -108,7 +109,7 @@ class TitleTurnWatcher {
     } else if (method === "item/completed") {
       this.collect(params);
     } else if (method === "turn/completed") {
-      const turn = objectValue(params.turn);
+      const turn = plainObjectOrNull(params.turn);
       if (typeof turn?.id === "string") this.completions.set(turn.id, turn.status);
     }
     this.evaluate();
@@ -119,7 +120,7 @@ class TitleTurnWatcher {
   }
 
   private collect(params: JsonObject): void {
-    const item = objectValue(params.item);
+    const item = plainObjectOrNull(params.item);
     if (item?.type !== "agentMessage" || typeof item.text !== "string") return;
     if (typeof params.turnId !== "string") return;
     this.collectedBytes += Buffer.byteLength(item.text, "utf8");
@@ -178,14 +179,14 @@ function threadStartParams(options: CodexThreadTitleOptions, config: JsonObject)
 }
 
 function isIsolatedThread(opened: JsonObject): boolean {
-  return objectValue(opened.thread)?.ephemeral === true
-    && objectValue(opened.sandbox)?.type === "readOnly";
+  return plainObjectOrNull(opened.thread)?.ephemeral === true
+    && plainObjectOrNull(opened.sandbox)?.type === "readOnly";
 }
 
 function parseTitle(text: string | undefined): string | undefined {
   if (!text?.trimStart().startsWith("{")) return undefined;
   try {
-    const title = objectValue(JSON.parse(text))?.title;
+    const title = plainObjectOrNull(JSON.parse(text))?.title;
     return typeof title === "string" ? title : undefined;
   } catch {
     return undefined;
@@ -236,7 +237,7 @@ export async function generateCodexThreadTitle(
     }, async (client) => {
       const config = await client.request("config/read", { includeLayers: false, cwd: options.cwd });
       const opened = await client.request("thread/start", threadStartParams(options, config));
-      const threadId = boundedText(objectValue(opened.thread)?.id, 512);
+      const threadId = boundedText(plainObjectOrNull(opened.thread)?.id, 512);
       if (!threadId || !isIsolatedThread(opened)) return undefined;
       watcher.threadId = threadId;
       turnStarted = true;
@@ -247,7 +248,7 @@ export async function generateCodexThreadTitle(
         effort: "low",
         outputSchema: TITLE_OUTPUT_SCHEMA,
       });
-      const turnId = boundedText(objectValue(started.turn)?.id, 512);
+      const turnId = boundedText(plainObjectOrNull(started.turn)?.id, 512);
       if (!turnId) return undefined;
       watcher.start(turnId);
       const answer = await watcher.outcome;

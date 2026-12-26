@@ -1,9 +1,10 @@
-import { objectValue, type JsonObject } from "../codex/protocol";
+import { type JsonObject } from "../codex/protocol";
 import type { AgentHarnessEmitter } from "./agent-harness";
 import type { AgentApprovalDecision, AgentInputQuestion } from "./interactions";
 import type { AcpSecretRedactor } from "./acp-redaction";
 import { openCode2SessionPath, type OpenCode2Api } from "./opencode2-history";
 import { clipCodeUnits } from "../../shared/code-units";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 interface Pending { nativeId: string; sessionId: string; kind: "permission" | "form"; fields?: JsonObject[]; timer: NodeJS.Timeout; responding: boolean }
 export class OpenCode2Interactions {
@@ -26,7 +27,7 @@ export class OpenCode2Interactions {
       }
       return true;
     }
-    const form = type === "form.created" ? objectValue(raw.form) : undefined;
+    const form = type === "form.created" ? plainObjectOrNull(raw.form) : undefined;
     if (type !== "permission.asked" && !form) return false;
     const record = form ?? raw;
     if (record.sessionID !== sessionId) return false;
@@ -54,7 +55,7 @@ export class OpenCode2Interactions {
       return true;
     }
     if (!Array.isArray(record.fields) || record.fields.length < 1 || record.fields.length > 3) { this.cancel(id); return true; }
-    const fields = record.fields.map(objectValue);
+    const fields = record.fields.map(plainObjectOrNull);
     if (fields.some((field) => !field || typeof field.key !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/u.test(field.key)
       || !["string", "boolean", "multiselect", "number", "integer"].includes(String(field.type)) || field.when !== undefined || field.hidden === true)
       || new Set(fields.map((field) => field!.key)).size !== fields.length) { this.cancel(id); return true; }
@@ -66,7 +67,7 @@ export class OpenCode2Interactions {
         question: this.redact.payload(clipCodeUnits(String(field.description ?? field.title ?? record.title ?? "OpenCode question"), 32_768)),
         isSecret: false, isOther: field.type !== "boolean" && (options.length === 0 || field.custom === true), allowMultiple: field.type === "multiselect",
         options: options.map((rawOption, index) => {
-          const option = objectValue(rawOption);
+          const option = plainObjectOrNull(rawOption);
           if (!option || typeof option.value !== "string" || option.value.length > 8192 || typeof option.label !== "string" || option.label.length > 512) throw new Error("Invalid OpenCode 2 form option.");
           return { id: String(index), label: this.redact.payload(option.label), description: this.redact.payload(clipCodeUnits(String(option.description ?? ""), 4096)) };
         }) };
@@ -95,8 +96,8 @@ export class OpenCode2Interactions {
       }
       if (Array.isArray(field.options)) {
         const options = field.options;
-        values = selected.map((value) => /^(0|[1-9]\d*)$/u.test(value) && options[Number(value)] !== undefined ? String(objectValue(options[Number(value)])?.value) : value);
-        if (field.custom !== true && values.some((value) => !options.some((option) => objectValue(option)?.value === value))) return false;
+        values = selected.map((value) => /^(0|[1-9]\d*)$/u.test(value) && options[Number(value)] !== undefined ? String(plainObjectOrNull(options[Number(value)])?.value) : value);
+        if (field.custom !== true && values.some((value) => !options.some((option) => plainObjectOrNull(option)?.value === value))) return false;
       }
       if (field.type === "number" || field.type === "integer") {
         const value = Number(values[0]);

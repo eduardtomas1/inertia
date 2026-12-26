@@ -4,6 +4,7 @@ import {
   interactionDisplayIdentity,
   isSafeInteractionDisplayText,
 } from "./approval-display";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_QUESTION_CHARS = 16_384;
 const MAX_HEADER_CHARS = 256;
@@ -32,7 +33,7 @@ export function claudeQuestions(
     requestId,
     autoResolutionMs: null,
     questions: questions.map((value, index) => {
-      const question = objectValue(value);
+      const question = plainObjectOrNull(value);
       if (!question) {
         throw new Error(`Claude sent an invalid question at position ${index + 1}.`);
       }
@@ -83,7 +84,7 @@ export function claudeQuestions(
         allowMultiple:
           question.multiSelect === true || question.allowMultiple === true,
         options: options.map((option, optionIndex) => {
-          const item = objectValue(option);
+          const item = plainObjectOrNull(option);
           if (!item) {
             throw new Error(
               `Claude sent an invalid option ${optionIndex + 1} for question ${index + 1}.`,
@@ -135,10 +136,4 @@ function strictClaudeText(
     throw new Error(`Claude sent an invalid ${label}.`);
   }
   return value;
-}
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }

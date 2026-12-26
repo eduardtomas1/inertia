@@ -3,13 +3,13 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { objectValue } from "../codex/protocol";
 import { isProcessTreeTerminationUnconfirmed, terminateProcessTreeAndWait, type ProcessTreeTerminator } from "../process-lifecycle";
 import type { ProviderInstallationUseTransfer } from "./contracts";
 import { CappedProviderBuffer } from "./io";
 import { startOwnedOpenCodeServer } from "./opencode-owned-server";
 import { OpenCode2Client } from "./opencode2-client";
 import { providerVersionAtLeast } from "./provider-version-floors";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 interface OpenCode2ServerOptions {
   executable: string;
@@ -89,7 +89,7 @@ export async function openOwnedOpenCode2Server(options: OpenCode2ServerOptions) 
   started.child.once("error", fail); started.child.once("exit", fail);
   const client = new OpenCode2Client(started.url, password, { signal: options.signal, timeoutMs: options.timeoutMs });
   try {
-    const info = objectValue(await Promise.race([client.request("GET", "/api/info"), failure.then((error) => { throw error; })]));
+    const info = plainObjectOrNull(await Promise.race([client.request("GET", "/api/info"), failure.then((error) => { throw error; })]));
     if (!info || typeof info.version !== "string" || !/^2\.\d+\.\d+(?:[-+][a-z0-9.-]+)?$/iu.test(info.version)
       || options.installationVersion != null && info.version !== options.installationVersion
       || typeof info.pid !== "number" || !Number.isSafeInteger(info.pid) || info.pid < 1) throw new Error("The selected executable is not a verified OpenCode 2 server.");

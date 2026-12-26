@@ -15,7 +15,7 @@ import {
   type ProbeObservation,
 } from "./core";
 import type { BackendCompatibilityProbeRequest } from "../../../../shared/backend-probe";
-import { plainObject } from "../../../../node/plain-object";
+import { plainObject } from "../../../../shared/plain-object";
 
 const MAX_NATIVE_CAPABILITIES = MODEL_CAPABILITY_IDS.length;
 

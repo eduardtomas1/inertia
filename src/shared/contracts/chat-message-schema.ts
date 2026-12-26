@@ -9,6 +9,7 @@ import { isDuoComparisonBrief } from "../duo-comparison-brief";
 import { customAgentCallAttributionSchema } from "../custom-agents";
 import { isSecretRequestReference } from "../agent-secrets";
 import type { ChatMessage } from "./agent";
+import { plainObject } from "../plain-object";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -17,16 +18,12 @@ export function isMessageOriginDeviceId(value: unknown): value is string {
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value);
 }
 
-function record(value: unknown): value is UnknownRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function stringField(value: UnknownRecord, key: string): boolean {
   return typeof value[key] === "string";
 }
 
 function recordWithStrings(value: unknown, ...keys: string[]): value is UnknownRecord {
-  return record(value) && keys.every((key) => stringField(value, key));
+  return plainObject(value) && keys.every((key) => stringField(value, key));
 }
 
 function attachment(value: unknown): boolean {
@@ -79,7 +76,7 @@ export function chatMessageSchema(value: unknown): value is ChatMessage {
 }
 
 export function optionalTerminalAssistantMessageSchema(value: unknown): boolean {
-  if (!record(value)) return false;
+  if (!plainObject(value)) return false;
   const message = value.terminalAssistantMessage;
   if (message === undefined || message === null) return true;
 

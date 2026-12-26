@@ -5,6 +5,7 @@ import type { AgentHarnessEmitter } from "./agent-harness";
 import { parseClaudeRateLimitEvents } from "./claude-usage";
 import { markdownPlanSteps } from "./markdown-plan-steps";
 import { providerTimestamp } from "./usage-values";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export const MAX_CLAUDE_PROJECTOR_EVENT_TEXT_CHARS = 1024 * 1024;
 export const MAX_CLAUDE_TRACKED_MESSAGE_IDS = 4_096;
@@ -71,7 +72,7 @@ function commandLifecycleState(
 export function claudeCommandLifecycleMessage(
   value: unknown,
 ): ClaudeCommandLifecycleMessage | null {
-  const record = claudeObjectValue(value);
+  const record = plainObjectOrNull(value);
   if (
     record?.type !== "command_lifecycle"
     || typeof record.command_uuid !== "string"
@@ -295,14 +296,6 @@ export function boundedClaudeLabel(value: unknown, fallback: string): string {
   return typeof value === "string" && value.trim()
     ? clipCodeUnits(value.trim(), 240)
     : fallback;
-}
-
-export function claudeObjectValue(
-  value: unknown,
-): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }
 
 export function safeClaudeStreamIndex(value: unknown): number | null {

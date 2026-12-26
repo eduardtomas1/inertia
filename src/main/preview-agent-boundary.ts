@@ -1,6 +1,7 @@
 import type { WebContents } from "electron";
 
 import { resetAgentPageEmulation, restoreAgentPageEmulation } from "./preview-agent-viewport.js";
+import { plainObjectOrNull } from "../shared/plain-object.js";
 
 const MAX_AGENT_PAGE_FOCUS_DEPTH = 4_000;
 const AGENT_PAGE_BOUNDARY_OBJECT_GROUP = "inertia-agent-page-boundary";
@@ -29,12 +30,6 @@ const agentPageContextCollectors = new WeakMap<WebContents, AgentPageDebuggerLis
 const frozenAgentPages = new WeakMap<WebContents, FrozenAgentPage>();
 const agentPageFreezeGenerations = new WeakMap<WebContents, number>();
 
-function objectRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 export async function installAgentFileChooserBlock(contents: WebContents): Promise<void> {
   if (contents.debugger.isAttached()) {
     throw new Error("The Browser page is already attached to another debugger.");
@@ -54,9 +49,9 @@ export async function installAgentFileChooserBlock(contents: WebContents): Promi
   };
   agentPageBoundaryStates.set(contents, state);
   const listener: AgentPageDebuggerListener = (_event, method, params) => {
-    const payload = objectRecord(params);
+    const payload = plainObjectOrNull(params);
     if (method === "Page.frameNavigated") {
-      const frame = objectRecord(payload?.frame);
+      const frame = plainObjectOrNull(payload?.frame);
       const id = frame?.id;
       if (typeof id === "string" && typeof frame?.parentId !== "string") {
         state.mainFrameId = id;
@@ -72,7 +67,7 @@ export async function installAgentFileChooserBlock(contents: WebContents): Promi
       return;
     }
     if (method === "DOM.shadowRootPushed") {
-      const root = objectRecord(payload?.root);
+      const root = plainObjectOrNull(payload?.root);
       if (root?.shadowRootType !== "user-agent") state.shadowRootsObserved = true;
       if (root?.shadowRootType === "closed") state.closedShadowRootsObserved = true;
     }
@@ -144,7 +139,7 @@ export async function agentPageFocusIsHidden(contents: WebContents): Promise<boo
   }
   const frameId = state.mainFrameId;
   if (typeof frameId !== "string") return true;
-  const world = objectRecord(await contents.debugger.sendCommand("Page.createIsolatedWorld", {
+  const world = plainObjectOrNull(await contents.debugger.sendCommand("Page.createIsolatedWorld", {
     frameId,
     worldName: AGENT_PAGE_BOUNDARY_OBJECT_GROUP,
     grantUniveralAccess: false,
@@ -152,7 +147,7 @@ export async function agentPageFocusIsHidden(contents: WebContents): Promise<boo
   const executionContextId = world?.executionContextId;
   if (typeof executionContextId !== "number" || !Number.isInteger(executionContextId)) return true;
   try {
-    const evaluated = objectRecord(await contents.debugger.sendCommand("Runtime.evaluate", {
+    const evaluated = plainObjectOrNull(await contents.debugger.sendCommand("Runtime.evaluate", {
       expression: `(() => {
         let active = document.activeElement;
         let depth = 0;
@@ -171,22 +166,22 @@ export async function agentPageFocusIsHidden(contents: WebContents): Promise<boo
       userGesture: false,
       timeout: 3_000,
     }));
-    const result = objectRecord(evaluated?.result);
+    const result = plainObjectOrNull(evaluated?.result);
     const objectId = result?.objectId;
     if (evaluated?.exceptionDetails || result?.subtype !== "node" || typeof objectId !== "string") {
       return true;
     }
-    const description = objectRecord(await contents.debugger.sendCommand(
+    const description = plainObjectOrNull(await contents.debugger.sendCommand(
       "DOM.describeNode",
       { objectId, depth: 0, pierce: true },
     ));
-    const node = objectRecord(description?.node);
+    const node = plainObjectOrNull(description?.node);
     if (node?.nodeType !== 1) return true;
     if (node.frameId !== undefined || node.contentDocument !== undefined) return true;
     if (node.shadowRoots === undefined) return false;
     if (!Array.isArray(node.shadowRoots)) return true;
     return node.shadowRoots.some((root) => {
-      const type = objectRecord(root)?.shadowRootType;
+      const type = plainObjectOrNull(root)?.shadowRootType;
       return type !== "user-agent" && type !== "open";
     });
   } finally {
@@ -201,7 +196,7 @@ async function evaluateInAgentPageWorld(
   contextId: number,
   expression: string,
 ): Promise<unknown> {
-  const evaluated = objectRecord(await contents.debugger.sendCommand("Runtime.evaluate", {
+  const evaluated = plainObjectOrNull(await contents.debugger.sendCommand("Runtime.evaluate", {
     expression,
     contextId,
     returnByValue: true,
@@ -212,7 +207,7 @@ async function evaluateInAgentPageWorld(
   if (!evaluated || evaluated.exceptionDetails !== undefined) {
     throw new Error("The Browser privacy check failed while the page was frozen.");
   }
-  return objectRecord(evaluated.result)?.value;
+  return plainObjectOrNull(evaluated.result)?.value;
 }
 
 async function agentPageWorldContext(
@@ -225,8 +220,8 @@ async function agentPageWorldContext(
   const contexts: number[] = [];
   const collect: AgentPageDebuggerListener = (_event, method, params) => {
     if (method !== "Runtime.executionContextCreated") return;
-    const context = objectRecord(objectRecord(params)?.context);
-    const auxData = objectRecord(context?.auxData);
+    const context = plainObjectOrNull(plainObjectOrNull(params)?.context);
+    const auxData = plainObjectOrNull(context?.auxData);
     if (context?.name === AGENT_PAGE_WORLD_NAME
       && auxData?.frameId === frameId
       && auxData.isDefault === false

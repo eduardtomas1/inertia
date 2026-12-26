@@ -1,5 +1,5 @@
 import { SECRET_REQUEST_STORAGES, type SecretRequestStorage } from "../shared/agent-secrets.js";
-import { plainObject } from "./plain-object.js";
+import { plainObject } from "../shared/plain-object.js";
 
 export interface RuntimeAgentSecretDeliverCommand {
   type: "runtime.agent-secret-deliver";

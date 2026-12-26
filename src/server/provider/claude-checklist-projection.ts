@@ -3,10 +3,10 @@ import { clipCodeUnits } from "../../shared/code-units";
 import type { AgentHarnessEmitter } from "./agent-harness";
 import {
   boundedClaudeIdentifier as boundedIdentifier,
-  claudeObjectValue as objectValue,
   MAX_CLAUDE_TRACKED_MESSAGE_IDS as MAX_TRACKED_MESSAGE_IDS,
 } from "./claude-message-projector-support";
 import type { AgentPlanStep } from "./interactions";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_CLAUDE_CHECKLIST_STEP_CHARS = 1_000;
 const MAX_CLAUDE_CHECKLIST_SESSIONS = 64;
@@ -35,7 +35,7 @@ function checklistText(value: unknown): string | null {
 }
 
 function checklistTask(value: unknown): { id: string; step: AgentPlanStep } | null {
-  const task = objectValue(value);
+  const task = plainObjectOrNull(value);
   const id = boundedIdentifier(task?.id);
   const step = checklistText(task?.subject);
   const status = checklistStatus(task?.status);
@@ -43,7 +43,7 @@ function checklistTask(value: unknown): { id: string; step: AgentPlanStep } | nu
 }
 
 function checklistTodo(value: unknown): AgentPlanStep | null {
-  const todo = objectValue(value);
+  const todo = plainObjectOrNull(value);
   const step = checklistText(todo?.content);
   const status = checklistStatus(todo?.status);
   return step && status ? { step, status } : null;
@@ -76,7 +76,7 @@ export class ClaudeChecklistProjection {
   start(
     name: string,
     activityId: string | undefined,
-    input: Record<string, unknown> | undefined,
+    input: Record<string, unknown> | null,
   ): void {
     if (!activityId || !input || !CLAUDE_CHECKLIST_TOOLS.has(name)) return;
     this.calls.delete(activityId);
@@ -90,7 +90,7 @@ export class ClaudeChecklistProjection {
     const call = this.calls.get(activityId);
     if (!call) return;
     this.calls.delete(activityId);
-    const record = objectValue(output);
+    const record = plainObjectOrNull(output);
     if (failed || !record) return;
     if (call.name === "TodoWrite") {
       this.todoWrite(record.newTodos);
@@ -100,7 +100,7 @@ export class ClaudeChecklistProjection {
     if (call.name !== "TaskList" && !tasks.listed) return;
     const steps = tasks.steps;
     if (call.name === "TaskCreate") {
-      const task = objectValue(record.task);
+      const task = plainObjectOrNull(record.task);
       const id = boundedIdentifier(task?.id);
       const step = checklistText(task?.subject) ?? checklistText(call.input.subject);
       if (!id || !step) return;

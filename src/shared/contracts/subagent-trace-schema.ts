@@ -11,8 +11,7 @@ import {
 } from "../subagent-task-limits";
 import type { SubagentTaskUsage } from "./agent";
 import { SERVER_EVENT_OPTIONS } from "./server-event-discriminants";
-
-type UnknownRecord = Record<string, unknown>;
+import { plainObject } from "../plain-object";
 
 const PROVIDER_IDS: readonly string[] = Object.keys({
   codex: true,
@@ -66,10 +65,6 @@ const MAX_TOKEN_COUNT = 1_000_000_000_000;
 const MAX_TOOL_USE_COUNT = 1_000_000;
 const MAX_DURATION_MS = 31 * 24 * 60 * 60 * 1_000;
 
-function record(value: unknown): value is UnknownRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function boundedInteger(value: unknown, minimum: number, maximum: number): boolean {
   return typeof value === "number"
     && Number.isSafeInteger(value)
@@ -96,7 +91,7 @@ function subagentTaskSteps(value: unknown): boolean {
   return Array.isArray(value)
     && value.length > 0
     && value.length <= MAX_SUBAGENT_STEPS
-    && value.every((step) => record(step)
+    && value.every((step) => plainObject(step)
       && Object.keys(step).length === 2
       && typeof step.label === "string"
       && step.label.length > 0
@@ -106,7 +101,7 @@ function subagentTaskSteps(value: unknown): boolean {
 
 function subagentTaskUsage(value: unknown): boolean {
   if (value === null) return true;
-  if (!record(value)) return false;
+  if (!plainObject(value)) return false;
   const { contextTokens, maxContextTokens } = value;
   return USAGE_KEYS.every((key) =>
     nullableInteger(value[key], key === "maxContextTokens" ? 1 : 0, MAX_TOKEN_COUNT))
@@ -116,7 +111,7 @@ function subagentTaskUsage(value: unknown): boolean {
 }
 
 export function subagentTrace(value: unknown): boolean {
-  if (!record(value)) return false;
+  if (!plainObject(value)) return false;
   return REQUIRED_STRINGS.every((key) => typeof value[key] === "string")
     && NULLABLE_STRINGS.every((key) => value[key] === null || typeof value[key] === "string")
     && BOUNDED_TEXTS.every(([key, maxChars]) => nullableText(value[key], maxChars))

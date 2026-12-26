@@ -57,7 +57,7 @@ import {
   waitForReleaseRetry,
   type AttachmentStorageReservation,
 } from "./attachment-storage-session.js";
-import { isContained } from "../node/path-containment.js";
+import { isInsideOrEqual } from "../node/path-containment.js";
 
 export {
   createAttachmentStorageSession,
@@ -603,7 +603,7 @@ export class AttachmentRegistry {
     const canonicalPath = await realpath(record.path);
     const expectedPath = join(canonicalRoot, `${record.id}.${record.extension}`);
     if (
-      !isContained(canonicalRoot, canonicalPath)
+      !isInsideOrEqual(canonicalRoot, canonicalPath)
       || canonicalPath !== expectedPath
       || basename(canonicalPath) !== `${record.id}.${record.extension}`
     ) {

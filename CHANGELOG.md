@@ -43,7 +43,7 @@ and Settings, a one-time tour of what changed, and current provider support.
 - Switch with a click, from Search everything, with a two-finger swipe on
   macOS, or from the keyboard: Command+Option+Left and Right on macOS,
   Ctrl+Alt+Left and Right on Windows, Alt+Left and Right on Linux.
-- Choosing a single project from the project list is now remembered per window.
+- The project or profile you were showing comes back after a restart.
 
 ### Chats
 

@@ -689,6 +689,7 @@ describe("TurnController coalesced streaming", () => {
       }),
       approvals: [],
       inputs: [],
+      secretRequests: [],
       plans: [],
     });
 

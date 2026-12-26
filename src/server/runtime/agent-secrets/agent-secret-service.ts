@@ -416,6 +416,10 @@ export class AgentSecretService {
     return new Set([...this.pending.values()].map(({ conversationId }) => conversationId));
   }
 
+  pendingMessages(): ChatMessage[] {
+    return this.repository.pendingAll().map(({ messageId }) => this.dependencies.store.transcriptRepository.message(messageId));
+  }
+
   hasPending(conversationId: string): boolean {
     for (const entry of this.pending.values()) {
       if (entry.conversationId === conversationId) return true;

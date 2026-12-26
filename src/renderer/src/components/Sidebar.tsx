@@ -109,8 +109,7 @@ function SidebarView({
   const { workScope } = useSidebarProfiles();
   const { scope } = workScope;
   const online = connectionStatus === "online";
-  const [search, setSearch] = useState<string | null>(null);
-  const query = search ?? "";
+  const [query, setQuery] = useState("");
   const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } = useDismissibleMenu<string>();
   const projectMenu = menu?.[0] === ":" ? menu.slice(1) : null;
   const conversationMenu = projectMenu || isWorkGroupMenu(menu) ? null : menu;
@@ -132,7 +131,7 @@ function SidebarView({
     const chat = conversations.find(({ id }) => id === conversationId);
     if (!chat) return;
     if (!workScopeIncludes(scope, chat.projectId)) workScope.select(ALL_PROJECTS);
-    setSearch(null);
+    setQuery("");
   });
   const snoozeNow = useSnoozeClock(conversations);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -421,7 +420,7 @@ function SidebarView({
           projects={regularProjects}
           newChatProjectId={workScope.currentProjectId}
           scopeProjectId={scope.project?.id ?? null}
-          search={search}
+          query={query}
           newChatShortcut={newChatShortcut}
           preview={preview.preview}
           renamingProject={renamingProject ? projectById.get(renamingProject) : undefined}
@@ -450,7 +449,7 @@ function SidebarView({
               onRemoveProject={onRemoveProject}
             />
           )}
-          onSearchChange={setSearch}
+          onQueryChange={setQuery}
           onOpenHome={onOpenHome}
           onClose={onClose}
           onCreateConversation={onCreateConversation}

@@ -570,21 +570,19 @@ describe("streamed agent text", () => {
     vi.useRealTimers();
   });
 
-  it("shows the configured shortcuts in the new chat and navigation tooltips", async () => {
+  it("shows the configured shortcuts on the new chat row and in the navigation tooltip", async () => {
     const { default: App } = await import("../../src/renderer/src/App");
     await renderReadyTranscript(<App />);
     const newChat = screen.getAllByRole("button", { name: "New chat" })
       .find((candidate) => candidate.classList.contains("sidebar-primary-action"))!;
-    expect(newChat.querySelector("kbd")).toBeNull();
+    expect(newChat.querySelector("kbd")).toHaveTextContent("⌘N");
     expect(newChat).toHaveAccessibleDescription("⌘N");
     const navigation = screen.getAllByRole("button", { name: "Toggle project navigation" })
       .find((candidate) => candidate.classList.contains("icon-button"))!;
-    for (const [button, shortcut] of [[newChat, "⌘N"], [navigation, "⌘B"]] as const) {
-      fireEvent.pointerEnter(button, { pointerType: "mouse" });
-      await waitFor(() => expect(document.querySelector('[role="tooltip"] kbd')).toHaveTextContent(shortcut), { timeout: 2_000 });
-      fireEvent.pointerLeave(button, { pointerType: "mouse" });
-      await waitFor(() => expect(document.querySelector('[role="tooltip"]')).toBeNull());
-    }
+    fireEvent.pointerEnter(navigation, { pointerType: "mouse" });
+    await waitFor(() => expect(document.querySelector('[role="tooltip"] kbd')).toHaveTextContent("⌘B"), { timeout: 2_000 });
+    fireEvent.pointerLeave(navigation, { pointerType: "mouse" });
+    await waitFor(() => expect(document.querySelector('[role="tooltip"]')).toBeNull());
   });
 
   it("opens the prefetched command palette without re-rendering the background transcript", async () => {

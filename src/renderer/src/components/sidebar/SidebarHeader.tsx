@@ -1,43 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Columns2, Search, SquarePen, X } from "lucide-react";
 import type { Project } from "@shared/contracts";
 import { loadMultiSpawnDialog } from "../lazySurfaceLoaders";
 import type { ProjectAppearanceUpdate } from "../ProjectCustomizePanel";
-import { TooltipButton } from "../TooltipButton";
 import { IconButton } from "../ui";
 import { ProjectScopePicker } from "./ProjectScopePicker";
-
-function SidebarSearchField({ query, onQueryChange, onClose }: {
-  query: string;
-  onQueryChange: (query: string) => void;
-  onClose: (refocus: boolean) => void;
-}): React.JSX.Element {
-  return (
-    <div className="sidebar-search-wrap">
-      <Search size={16} aria-hidden="true" />
-      <input
-        value={query}
-        autoFocus
-        data-sidebar-focus-fallback
-        aria-label="Search projects and conversations"
-        placeholder="Search"
-        type="search"
-        onChange={(event) => onQueryChange(event.target.value)}
-        onBlur={(event) => {
-          if (query || !document.hasFocus() || document.activeElement === event.currentTarget) return;
-          onClose(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          onClose(true);
-        }}
-      />
-      <IconButton label="Close search" className="search-clear" onClick={() => onClose(true)}><X size={14} /></IconButton>
-    </div>
-  );
-}
 
 function ProjectRenameForm({ project, onRename, onEnd }: {
   project: Project;
@@ -81,12 +48,12 @@ export function SidebarHeader({
   projects,
   newChatProjectId,
   scopeProjectId,
-  search,
+  query,
   newChatShortcut,
   projectMenu,
   renamingProject,
   preview,
-  onSearchChange,
+  onQueryChange,
   onOpenHome,
   onClose,
   onCreateConversation,
@@ -105,12 +72,12 @@ export function SidebarHeader({
   projects: readonly Project[];
   newChatProjectId: string | null;
   scopeProjectId: string | null;
-  search: string | null;
+  query: string;
   newChatShortcut?: string;
   projectMenu: ReactNode;
   renamingProject: Project | undefined;
   preview: ReactNode;
-  onSearchChange: (search: string | null) => void;
+  onQueryChange: (query: string) => void;
   onOpenHome: () => void;
   onClose: () => void;
   onCreateConversation: (project: Project) => void;
@@ -124,19 +91,8 @@ export function SidebarHeader({
   onUpdateProjectAppearance?: ProjectAppearanceUpdate;
   onOpenProjectSettings?: (project: Project) => void;
 }): React.JSX.Element {
-  const searching = search !== null;
-  const searchToggleRef = useRef<HTMLButtonElement>(null);
-  const refocusToggleRef = useRef(false);
-  const rowRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (searching || !refocusToggleRef.current) return;
-    refocusToggleRef.current = false;
-    searchToggleRef.current?.focus({ preventScroll: true });
-  }, [searching]);
-  const closeSearch = (refocus: boolean): void => {
-    refocusToggleRef.current = refocus;
-    onSearchChange(null);
-  };
+  const newChatShortcutId = useId();
+  const searchRowRef = useRef<HTMLDivElement>(null);
   return (
     <>
       <div className="sidebar-brand drag-region">
@@ -147,53 +103,52 @@ export function SidebarHeader({
         </button>
         <IconButton label="Close navigation" className="mobile-close no-drag" onClick={onClose}><X size={16} /></IconButton>
       </div>
-      <div ref={rowRef} className="sidebar-project-navigation sidebar-primary-row">
-        {searching ? (
-          <SidebarSearchField query={search} onQueryChange={onSearchChange} onClose={closeSearch} />
-        ) : (
-          <>
-            <TooltipButton
-              className="sidebar-primary-action"
-              aria-label="New chat"
-              tooltip="New chat"
-              shortcut={newChatShortcut}
-              aria-haspopup={projects.length !== 1 ? "dialog" : undefined}
-              disabled={!online}
-              onClick={(event) => {
-                if (projects.length > 1 && !event.shiftKey) {
-                  onChooseNewChatProject();
-                  return;
-                }
-                const target = projects.find((project) => project.id === newChatProjectId) ?? projects[0];
-                if (target) onCreateConversation(target);
-                else onChooseNewChatProject();
-              }}
-            >
-              <SquarePen size={16} aria-hidden="true" />
-              <span>New chat</span>
-            </TooltipButton>
-            <IconButton
-              ref={searchToggleRef}
-              label="Search"
-              className="sidebar-search-toggle"
-              data-sidebar-focus-fallback
-              onClick={() => onSearchChange("")}
-            >
-              <Search size={16} />
-            </IconButton>
-            <IconButton
-              label="New duo"
-              className="multi-spawn-button"
-              disabled={!online || !projects.length}
-              onFocus={() => void loadMultiSpawnDialog()}
-              onPointerDown={() => void loadMultiSpawnDialog()}
-              onPointerEnter={() => void loadMultiSpawnDialog()}
-              onClick={onOpenMultiSpawn}
-            >
-              <Columns2 size={16} />
-            </IconButton>
-          </>
-        )}
+      <div className="sidebar-primary-row">
+        <button
+          type="button"
+          className="sidebar-primary-action"
+          aria-describedby={newChatShortcut ? newChatShortcutId : undefined}
+          aria-haspopup={projects.length !== 1 ? "dialog" : undefined}
+          disabled={!online}
+          onClick={(event) => {
+            if (projects.length > 1 && !event.shiftKey) {
+              onChooseNewChatProject();
+              return;
+            }
+            const target = projects.find((project) => project.id === newChatProjectId) ?? projects[0];
+            if (target) onCreateConversation(target);
+            else onChooseNewChatProject();
+          }}
+        >
+          <SquarePen size={16} aria-hidden="true" />
+          <span>New chat</span>
+          {newChatShortcut && <kbd id={newChatShortcutId} aria-hidden="true">{newChatShortcut}</kbd>}
+        </button>
+        <IconButton
+          label="New duo"
+          className="multi-spawn-button"
+          disabled={!online || !projects.length}
+          onFocus={() => void loadMultiSpawnDialog()}
+          onPointerDown={() => void loadMultiSpawnDialog()}
+          onPointerEnter={() => void loadMultiSpawnDialog()}
+          onClick={onOpenMultiSpawn}
+        >
+          <Columns2 size={16} />
+        </IconButton>
+      </div>
+      <div ref={searchRowRef} className="sidebar-project-navigation sidebar-search-row">
+        <div className="sidebar-search-wrap">
+          <Search size={16} aria-hidden="true" />
+          <input
+            value={query}
+            data-sidebar-focus-fallback
+            aria-label="Search projects and conversations"
+            placeholder="Search"
+            type="search"
+            onChange={(event) => onQueryChange(event.target.value)}
+          />
+          {query && <IconButton label="Clear search" className="search-clear" onClick={() => onQueryChange("")}><X size={14} /></IconButton>}
+        </div>
         <ProjectScopePicker
           projects={projects}
           selectedId={scopeProjectId}
@@ -213,7 +168,7 @@ export function SidebarHeader({
           onRename={onRenameProject}
           onEnd={() => {
             onEndProjectRename();
-            rowRef.current?.querySelector<HTMLElement>(".project-scope-trigger")?.focus({ preventScroll: true });
+            searchRowRef.current?.querySelector<HTMLElement>(".project-scope-trigger")?.focus({ preventScroll: true });
           }}
         />
       )}

@@ -170,11 +170,7 @@ test("keeps two-line Work sidebar geometry", async ({
       element.closest(".sidebar")?.getBoundingClientRect().width
     ))).toBe(220);
     await expectWholeNewChatLabel();
-    await expect(addProject).toBeHidden();
-    await sidebar.getByRole("button", { name: "Filter work by project" }).click();
-    await expect(app.page.getByRole("dialog", { name: "Choose project filter" }).getByRole("button", { name: "Add project…" })).toBeVisible();
-    await app.page.keyboard.press("Escape");
-    await sidebarHandle.focus();
+    await expect(addProject).toBeVisible();
     expect(await rowHeight()).toBeCloseTo(44, 0);
     expect(await lineHeights()).toEqual([20, 16]);
     expect(await row.locator(".activity-thread-context-text").evaluate((element) => (

@@ -21,7 +21,7 @@ import { requestInSidebar, SIDEBAR_REQUEST_LIFETIME_MS } from "../../src/rendere
 import type { ConversationShell, Project } from "../../src/shared/contracts";
 import {
   conversation,
-  openSearch,
+  searchField,
   project,
   renderSidebar,
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
@@ -250,7 +250,7 @@ describe("sidebar chat groups", () => {
     ]);
     fireEvent.click(heading("Launch", 2));
 
-    fireEvent.change(openSearch(), { target: { value: "launch" } });
+    fireEvent.change(searchField(), { target: { value: "launch" } });
 
     expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
     expect(row("Write the announcement")).toBeVisible();
@@ -562,7 +562,7 @@ describe("chat menu group actions", () => {
     const created = { id: "group-new", name: "Fix the login redirect" };
     const grouped = snapshot([{ ...loose, group: { ...created, order: 1 } }, other]);
     const { actions, rerenderSnapshot } = renderGroups([loose, other]);
-    const search = openSearch();
+    const search = searchField();
     fireEvent.change(search, { target: { value: "other" } });
 
     actions.emit({ kind: "started", groupId: created.id, conversationId: "loose" });
@@ -678,7 +678,7 @@ describe("chat menu group actions", () => {
       member("second", "Write the announcement", 2),
       member("third", "Plan the page", 3),
     ]);
-    fireEvent.change(openSearch(), { target: { value: "plan" } });
+    fireEvent.change(searchField(), { target: { value: "plan" } });
     expect(partHeading("Launch", 2, 3)).toBeVisible();
 
     fireEvent.keyDown(row("Plan the page"), { key: "ArrowUp", altKey: true });
@@ -740,14 +740,14 @@ describe("a request to start a group from outside the sidebar", () => {
     it("shows all projects and clears the search before the group starts, and names it in view", () => {
       const { actions, rerenderSnapshot } = renderFiltered();
       fireEvent.click(chip("Away"));
-      fireEvent.change(openSearch(), { target: { value: "other" } });
+      fireEvent.change(searchField(), { target: { value: "other" } });
       expect(screen.queryByRole("button", { name: /^Fix the login redirect,/u })).toBeNull();
 
       act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
 
       expect(started(actions)).toEqual(["open"]);
       expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");
-      expect(screen.queryByRole("searchbox")).toBeNull();
+      expect(searchField()).toHaveValue("");
       expect(row("Fix the login redirect")).toBeVisible();
 
       actions.emit({ kind: "started", groupId: LAUNCH.id, conversationId: "open" });
@@ -761,7 +761,7 @@ describe("a request to start a group from outside the sidebar", () => {
     it("keeps a profile that already holds the chat", () => {
       const { actions } = renderFiltered();
       fireEvent.click(chip("Home"));
-      fireEvent.change(openSearch(), { target: { value: "nothing like it" } });
+      fireEvent.change(searchField(), { target: { value: "nothing like it" } });
 
       act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
 
@@ -787,7 +787,7 @@ describe("a request to start a group from outside the sidebar", () => {
     it("leaves the profile and the search alone when the chat is gone", () => {
       const { actions } = renderFiltered();
       fireEvent.click(chip("Away"));
-      fireEvent.change(openSearch(), { target: { value: "other" } });
+      fireEvent.change(searchField(), { target: { value: "other" } });
 
       act(() => requestInSidebar({ kind: "create-group", conversationId: "missing" }));
 
@@ -1363,7 +1363,7 @@ describe("sidebar group drag", () => {
     fireEvent.click(profiles.getByRole("button", { name: "All projects" }));
     expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:first", "thread:second", "thread:site-chat"]);
 
-    fireEvent.change(openSearch(), { target: { value: "Site chat" } });
+    fireEvent.change(searchField(), { target: { value: "Site chat" } });
     expect(entries()).toEqual(["thread:site-chat"]);
   });
 

@@ -370,13 +370,11 @@ describe("sidebar", () => {
     expect(inset).toContain(".activity-show-more");
   });
 
-  it("shows the whole New chat label or none of it and gives up Add project first when narrow", () => {
-    const action = block(".sidebar-primary-action", navigation);
-    for (const declaration of ["overflow: clip;", "flex-wrap: wrap;", "white-space: nowrap;"]) expect(action).toContain(declaration);
-    expect(block(".sidebar-primary-action > svg", navigation)).toContain("height: 100%;");
-    expect(navigation).not.toMatch(/\.sidebar-primary-action[^{}]*\{[^}]*text-overflow/u);
-    expect(navigation).not.toMatch(/\.sidebar-primary-action > (?:span|kbd)/u);
-    expect(block(".sidebar.is-narrow .sidebar-project-scope > .icon-button", navigation)).toContain("display: none;");
+  it("shortens the New chat shortcut before the label and hides no header button when narrow", () => {
+    const label = block(".sidebar-primary-action > span", navigation);
+    for (const declaration of ["flex: 0 0 auto;", "white-space: nowrap;"]) expect(label).toContain(declaration);
+    expect(block(".sidebar-primary-action > kbd", navigation)).toContain("text-overflow: ellipsis;");
+    expect(navigation).not.toMatch(/\.sidebar\.is-narrow[^{}]*\{[^}]*display: none;/u);
   });
 
   it("renames a project inline without a framed card", () => {

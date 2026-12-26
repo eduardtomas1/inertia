@@ -267,8 +267,7 @@ export function renderSidebar(
   };
 }
 
-export function openSearch(): HTMLElement {
-  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+export function searchField(): HTMLElement {
   return screen.getByRole("searchbox", { name: "Search projects and conversations" });
 }
 

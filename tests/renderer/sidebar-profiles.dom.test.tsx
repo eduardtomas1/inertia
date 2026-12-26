@@ -7,7 +7,7 @@ import type { ConversationShell, Project } from "../../src/shared/contracts";
 import type { ProjectProfile } from "../../src/shared/project-profiles";
 import {
   conversation,
-  openSearch,
+  searchField,
   project as studio,
   renderSidebar,
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
@@ -140,8 +140,8 @@ describe("profiles in the sidebar", () => {
     expect(emptyState.children).toHaveLength(1);
     fireEvent.click(chip("Writing"));
     expect(emptyState.isConnected ? emptyState : document.querySelector(".sidebar-empty")).toHaveTextContent(/^No work in Writing$/u);
-    expect(screen.queryByText(/^Double-click/u)).toBeNull();
-    fireEvent.change(openSearch(), { target: { value: "zzz" } });
+    expect(screen.queryByRole("button", { name: "Choose projects" })).toBeNull();
+    fireEvent.change(searchField(), { target: { value: "zzz" } });
     expect(screen.getByText("No matching work")).toBeInTheDocument();
   });
 
@@ -210,7 +210,7 @@ describe("profiles in the sidebar", () => {
     const profileActions = profileActionSpies();
     const view = mount({ profileActions });
     fireEvent.click(chip("Writing"));
-    fireEvent.change(openSearch(), { target: { value: "nothing like it" } });
+    fireEvent.change(searchField(), { target: { value: "nothing like it" } });
 
     act(() => requestInSidebar({ kind: "new-profile" }));
     const [id, draft] = vi.mocked(profileActions.create).mock.calls[0]!;

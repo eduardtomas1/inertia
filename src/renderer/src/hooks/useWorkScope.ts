@@ -10,6 +10,7 @@ import {
   workScopeIncludes,
   workScopeKey,
   workScopeOrder,
+  workScopeProjectId,
   type WorkScope,
   type WorkScopeSelection,
 } from "../utils/workScope";
@@ -39,6 +40,7 @@ export interface WorkScopeController {
   scope: WorkScope;
   profiles: readonly ProjectProfile[];
   order: readonly WorkScopeSelection[];
+  currentProjectId: string | null;
   select: (selection: WorkScopeSelection) => void;
   step: (step: 1 | -1) => boolean;
   selectAt: (index: number) => boolean;
@@ -78,10 +80,12 @@ export function useWorkScope(snapshot: AppSnapshot | null): WorkScopeController 
   }, [scope, select, snapshot]);
 
   const order = useMemo(() => workScopeOrder(profiles, scope), [profiles, scope]);
+  const currentProjectId = workScopeProjectId(scope, projects, snapshot?.activeProjectId ?? null);
   return useMemo(() => ({
     scope,
     profiles,
     order,
+    currentProjectId,
     select,
     step: (step) => {
       const next = adjacentWorkScope(order, scope.selection, step);
@@ -95,5 +99,5 @@ export function useWorkScope(snapshot: AppSnapshot | null): WorkScopeController 
       select(next);
       return true;
     },
-  }), [order, profiles, scope, select]);
+  }), [currentProjectId, order, profiles, scope, select]);
 }

@@ -37,6 +37,7 @@ describe("the window's work scope", () => {
     const first = mount();
     expect(first.result.current.scope.key).toBe("all");
     expect(first.result.current.profiles).toEqual([work, personal]);
+    expect(first.result.current.currentProjectId).toBe("studio");
     act(() => first.result.current.select({ kind: "profile", profileId: "work" }));
     expect(first.result.current.scope).toMatchObject({ key: "profile:work", name: "Work" });
     expect(window.localStorage.getItem(WORK_SCOPE_STORAGE_KEY)).toBe("profile:work");

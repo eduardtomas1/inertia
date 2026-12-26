@@ -29,6 +29,7 @@ export function fixedWorkScope(
     scope,
     profiles,
     order: workScopeOrder(profiles, scope),
+    currentProjectId: scope.project?.id ?? null,
     select: vi.fn(),
     step: vi.fn(() => false),
     selectAt: vi.fn(() => false),

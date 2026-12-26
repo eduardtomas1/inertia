@@ -43,7 +43,6 @@ import type { SplitDropZone } from "../utils/splitConversation";
 import type { SplitDropPlan, SplitPaneOwner } from "../utils/splitLayout";
 import { rootGitMutationScope } from "../utils/workspaceGit";
 import { paletteWorkspaceCommands } from "../utils/paletteWorkspaceCommands";
-import { workScopeProjectId } from "../utils/workScope";
 import { requestHeaderBranchMenu } from "../utils/checkoutBranchMenu";
 import { AppNavigationOverlays } from "./AppNavigationOverlays";
 import type { CommandPaletteView } from "./CommandPalette";
@@ -730,10 +729,6 @@ export const AppLayout = memo(function AppLayout({
         } : null,
       })
     : undefined;
-  const paletteCommands = workspaceCommands || profileControls.paletteCommands.length
-    ? [...(workspaceCommands ?? []), ...profileControls.paletteCommands]
-    : undefined;
-  const paletteProjectId = workScopeProjectId(workScope.scope, connection.snapshot?.projects ?? [], connection.snapshot?.activeProjectId ?? null);
 
   const [appBooted, setAppBooted] = useState(false);
   useEffect(() => {
@@ -1186,7 +1181,7 @@ export const AppLayout = memo(function AppLayout({
         snapshot={connection.snapshot}
         paletteOpen={paletteOpen}
         paletteView={paletteView}
-        currentProjectId={paletteProjectId}
+        currentProjectId={workScope.currentProjectId}
         newThreadShortcut={formatAppShortcutLabel(
           platform,
           settings.keybindings["new-chat"],
@@ -1205,7 +1200,8 @@ export const AppLayout = memo(function AppLayout({
         openTasks={tasksActions.open}
         openLibrary={libraryActions.open}
         addTask={tasksActions.addTask}
-        {...(paletteCommands ? { workspaceCommands: paletteCommands } : {})}
+        {...(workspaceCommands ? { workspaceCommands } : {})}
+        profileCommands={profileControls.paletteCommands}
       />
       <AppStatusOverlays
         providerAuth={providerAuth}
@@ -1238,7 +1234,7 @@ export const AppLayout = memo(function AppLayout({
           library: libraryActions.open,
         }}
         projects={connection.snapshot?.projects ?? []}
-        currentProjectId={paletteProjectId}
+        currentProjectId={workScope.currentProjectId}
         onOpenSettings={actions.openSettings}
         onLeave={() => setSidebarOpen(false)}
         onLoadError={setActionError}

@@ -44,6 +44,7 @@ interface AppNavigationOverlaysProps {
   openLibrary?: () => void;
   addTask: () => void;
   workspaceCommands?: readonly PaletteWorkspaceCommand[];
+  profileCommands: readonly PaletteWorkspaceCommand[];
 }
 
 export function AppNavigationOverlays({
@@ -67,6 +68,7 @@ export function AppNavigationOverlays({
   openLibrary,
   addTask,
   workspaceCommands,
+  profileCommands,
 }: AppNavigationOverlaysProps): React.JSX.Element {
   // Suspend the native preview from the always-loaded shell. Waiting for the
   // palette's lazy chunk to mount would briefly place untrusted native content
@@ -105,7 +107,7 @@ export function AppNavigationOverlays({
             onOpenTasks={openTasks}
             onOpenLibrary={openLibrary}
             onAddTask={addTask}
-            {...(workspaceCommands ? { workspaceCommands } : {})}
+            workspaceCommands={[...(workspaceCommands ?? []), ...profileCommands]}
           />
         ) : <PaletteLoadingShell />
       )}

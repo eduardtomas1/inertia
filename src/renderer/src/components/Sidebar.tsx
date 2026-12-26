@@ -94,7 +94,6 @@ import {
   parseStoredWorkScope,
   workScopeDirection,
   workScopeIncludes,
-  workScopeProjectId,
 } from "../utils/workScope";
 const WORK_DONE_PAGE_SIZE = 10;
 const INITIAL_DONE_VISIBLE: Readonly<Record<PaginatedWorkSectionId, number>> = {
@@ -1052,8 +1051,7 @@ function SidebarView({
         <div className="sidebar-primary-row">
           <button type="button" className="sidebar-primary-action" aria-describedby={newChatShortcut ? newChatShortcutId : undefined} aria-haspopup={regularProjects.length !== 1 ? "dialog" : undefined} disabled={connectionStatus !== "online"} onClick={(event) => {
             if (regularProjects.length > 1 && !event.shiftKey) { onChooseNewChatProject(); return; }
-            const scopedProjectId = workScopeProjectId(scope, snapshot?.projects ?? [], snapshot?.activeProjectId ?? null);
-            const target = regularProjects.find((project) => project.id === scopedProjectId) ?? regularProjects[0];
+            const target = regularProjects.find((project) => project.id === workScope.currentProjectId) ?? regularProjects[0];
             if (target) onCreateConversation(target); else onChooseNewChatProject();
           }}>
             <SquarePen size={16} aria-hidden="true" />

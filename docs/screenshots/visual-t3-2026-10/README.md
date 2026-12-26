@@ -6,13 +6,14 @@ A pair is the same file name in both folders: `before/<surface>-<theme>-<width>x
 
 ## Producing a set
 
-The harness is four Playwright specs that share `tests/e2e/support/visual-evidence.ts`:
+The harness is five Playwright specs that share `tests/e2e/support/visual-evidence.ts`:
 
 | Spec | What it captures |
 | --- | --- |
 | `tests/e2e/visual-evidence.spec.ts` | The main set: transcript, composer, panels, Settings, What's new. |
 | `tests/e2e/visual-evidence-structure.spec.ts` | Chat and shell structure: chat details, panel launcher, Changes layouts, terminal tabs, empty states, sidebar shelf. |
 | `tests/e2e/visual-evidence-groups.spec.ts` | Chat groups in the sidebar. |
+| `tests/e2e/visual-evidence-profiles.spec.ts` | Profiles: the strip under the work list, the editor, switching. |
 | `tests/e2e/visual-evidence-recordings.spec.ts` | Short scripted flows, recorded as video. |
 
 Every capture is its own test, named like its file (`<surface>-<theme>-<width>x<height>`). A capture that fails does not stop the others: Playwright starts a fresh app for the tests after it.
@@ -55,7 +56,9 @@ A surface or flow that a release adds carries `since: "<version>"`. With `--base
 
 ### Adding a surface or a flow
 
-Add an entry to the `surfaces` list of the spec whose seed it needs, or to `flows` in the recordings spec. A surface opens what it shows, calls `capture(name, theme, size)` once and puts the app back. A family that needs its own seeded data gets its own spec and a `visual-evidence-<family>.ts` support file, and both go in the file list at the top of `scripts/visual-evidence.mjs`.
+Add an entry to the `surfaces` list of the spec whose seed it needs, or to `flows` in the recordings spec. A surface opens what it shows, calls `capture(name, theme, size)` once and puts the app back. A family that needs its own seeded data gets its own spec and a `visual-evidence-<family>.ts` support file, and both go in the file list at the top of `scripts/visual-evidence.mjs`. The flows run in list order in one app, so a flow that leaves something behind (the profile flow leaves its profile) goes last.
+
+The selectors for the sidebar's rows and sections (`sidebarRow`, `workingShelf`, `workingShelfToggle`, `settledToggle`) are in `tests/e2e/support/visual-evidence.ts`, so a change to the row markup or to a section's name is made there once.
 
 ## How the captures are made
 
@@ -89,7 +92,7 @@ Three projects: Inertia (the fixture Git workspace on `main`, with uncommitted e
 
 ## Surfaces
 
-Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1440x920.png`; the three marked with sizes also have `-760x600` and `-1920x1200` files in both themes. The main set is 84 files, the structure set 68 and the group set 26. The sets below this section were captured before the surfaces marked 0.0.97 existed.
+Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1440x920.png`; the three marked with sizes also have `-760x600` and `-1920x1200` files in both themes. The main set is 84 files, the structure set 68, the group set 26 and the profile set 16. The sets below this section were captured before the surfaces marked 0.0.97 existed.
 
 | Surface | What it shows |
 | --- | --- |
@@ -154,6 +157,23 @@ The group spec adds two groups to the seeded chats: Invoice export holds the app
 | `groups-drag-onto-collapsed` | A chat held over the closed group's heading. |
 | `groups-settled` | The Settled list open with the Docs cleanup group in it. |
 
+### Profile set (0.0.97)
+
+The profile spec seeds the same two groups and two profiles: Billing (teal) holds billing-service and Writing (violet) holds docs-site. A surface that creates profiles deletes them again.
+
+| Surface | What it shows |
+| --- | --- |
+| `profiles-strip` | The strip at rest with All projects pressed. Billing carries a status dot because its chats are waiting for you. |
+| `profiles-active` | Billing pressed: its ring, the list limited to billing-service, and the Invoice export group counting only the two members listed. |
+| `profiles-editor` | The editor of Billing, opened by double-click: name, colour, projects with billing-service ticked. |
+| `profiles-new` | New profile just pressed: the editor of Profile 1 with its name selected, over a list with no projects. |
+| `profiles-empty` | That empty profile with the editor closed and the hint to double-click it. |
+| `profiles-many-narrow` | The sidebar at its narrowest (220 pixels) with eight profiles, so the strip scrolls. |
+| `profiles-palette` | The command palette searching `profile`: the Profiles group. |
+| `profiles-keyboard-settings` | Settings, Keyboard, scrolled to the two profile shortcut rows. |
+
+The strip at rest without any profile is in every capture that shows the sidebar (`sidebar` is the plainest), and the What's new page with its New profile button is `whats-new-profiles`. The label that names the profile after a switch stays for under a second, so it is in the `profiles-switch` recording and not in a screenshot.
+
 ### Recorded flows
 
 | Flow | What it records |
@@ -161,6 +181,7 @@ The group spec adds two groups to the seeded chats: Invoice export holds the app
 | `whats-new` (0.0.97) | Opening What's new from the command palette and stepping through every page. |
 | `settings-search` (0.0.97) | Typing a query into Settings search, opening a match, then opening a category from the list. |
 | `groups-drag` (0.0.97) | Dragging a chat into a group and out again, then closing and opening the group. |
+| `profiles-switch` (0.0.97) | Creating a profile, naming it and ticking a project, switching between All projects and the profile with a click, then with the keyboard. The two-finger swipe exists only on macOS and is not recorded. |
 
 ## Identical before captures
 

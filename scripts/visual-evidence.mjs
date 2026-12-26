@@ -38,7 +38,7 @@ function usage(message) {
   if (message) process.stderr.write(`${message}\n\n`);
   process.stderr.write([
     "Usage:",
-    "  node scripts/visual-evidence.mjs --out <dir> [--baseline] [--replace] [--surfaces <a,b>] [--appearances <light,dark>] [--colors <family|#hex|#hex:muted>]",
+    "  node scripts/visual-evidence.mjs --out <dir> [--baseline] [--replace] [--shard <n/total>] [--surfaces <a,b>] [--appearances <light,dark>] [--colors <family|#hex|#hex:muted>]",
     "  node scripts/visual-evidence.mjs --recordings <dir> [--baseline] [--replace]",
     "  node scripts/visual-evidence.mjs --install <checkout>",
     "",
@@ -48,6 +48,7 @@ function usage(message) {
     "  --install <dir>     Copy the harness into another checkout, so an older build is captured by the same harness.",
     "  --baseline          The build is older than the harness: surfaces it does not have yet are recorded as absent.",
     "  --replace           Delete the files this run would write before capturing.",
+    "  --shard <n/total>   Capture only this share of the set, into a folder of its own (join them with scripts/ci/join-visual-evidence.mjs).",
     "  --surfaces <a,b>    Capture only these surfaces (names as in the README).",
     "  --appearances <a>   Capture only these appearances (light, dark).",
     "  --colors <c>        Color family (inertia, grove, ...) or custom colour (#0d9488, #0d9488:muted) for both appearances.",
@@ -56,8 +57,14 @@ function usage(message) {
   process.exit(2);
 }
 
+function shardOf(value) {
+  const [index, total] = /^(\d+)\/(\d+)$/u.exec(value ?? "")?.slice(1).map(Number) ?? [];
+  if (!index || index > total) usage("--shard needs a share such as 2/4.");
+  return { index, total };
+}
+
 function parseArguments(argv) {
-  const options = { out: null, recordings: null, install: null, baseline: false, replace: false, surfaces: null, appearances: null, colors: null };
+  const options = { out: null, recordings: null, install: null, baseline: false, replace: false, shard: null, surfaces: null, appearances: null, colors: null };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === "--out") options.out = argv[++index] ?? usage("--out needs a folder.");
@@ -65,6 +72,7 @@ function parseArguments(argv) {
     else if (argument === "--install") options.install = argv[++index] ?? usage("--install needs a checkout.");
     else if (argument === "--baseline") options.baseline = true;
     else if (argument === "--replace") options.replace = true;
+    else if (argument === "--shard") options.shard = shardOf(argv[++index]);
     else if (argument === "--surfaces") options.surfaces = argv[++index] ?? usage("--surfaces needs a list.");
     else if (argument === "--appearances") options.appearances = argv[++index] ?? usage("--appearances needs a list.");
     else if (argument === "--colors") options.colors = argv[++index] ?? usage("--colors needs a family or colour.");
@@ -72,6 +80,7 @@ function parseArguments(argv) {
     else usage(`Unknown argument: ${argument}`);
   }
   if ([options.out, options.recordings, options.install].filter(Boolean).length !== 1) usage("Pass one of --out, --recordings and --install.");
+  if (options.shard && (!options.out || options.surfaces || options.appearances)) usage("--shard goes with --out and the whole set.");
   if (!options.out && (options.surfaces || options.appearances || options.colors)) usage("--surfaces, --appearances and --colors go with --out.");
   return options;
 }
@@ -130,6 +139,7 @@ const reporters = process.env.GITHUB_ACTIONS === "true" ? "line,github,json" : "
 const playwrightExit = await new Promise((resolveExit, rejectExit) => {
   const child = spawn(process.execPath, [
     playwrightCli, "test", ...(recording ? recordingSpecs : stillSpecs),
+    ...(options.shard ? ["--shard", `${options.shard.index}/${options.shard.total}`] : []),
     "--reporter", reporters,
     "--output", join("test-results", recording ? "visual-evidence-recordings" : "visual-evidence"),
   ], {
@@ -165,7 +175,7 @@ for (const { name, status } of captures) {
 }
 const { version } = JSON.parse(await readFile(join(repositoryRoot, "package.json"), "utf8"));
 const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repositoryRoot, encoding: "utf8" }).trim();
-await writeFile(join(outDirectory, "manifest.json"), `${JSON.stringify({ version, commit, baseline: options.baseline, captures }, null, 2)}\n`, "utf8");
+await writeFile(join(outDirectory, "manifest.json"), `${JSON.stringify({ version, commit, baseline: options.baseline, ...(options.shard ? { shard: options.shard } : {}), captures }, null, 2)}\n`, "utf8");
 
 let totalBytes = 0;
 const large = [];

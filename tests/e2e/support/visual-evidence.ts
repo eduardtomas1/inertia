@@ -127,7 +127,7 @@ export function captureSurfaces(options: EvidenceApp & { title: string; surfaces
     return;
   }
   const directory = evidenceDirectory;
-  test.describe.configure({ timeout: SURFACE_TIMEOUT_MS });
+  test.describe.configure({ mode: "parallel", timeout: SURFACE_TIMEOUT_MS });
   freshAppPerTest(options);
   for (const theme of THEMES) {
     for (const surface of options.surfaces.filter(({ name }) => selectedSurfaces.size === 0 || selectedSurfaces.has(name))) {

@@ -6,6 +6,13 @@ export interface EvidenceCapture {
   since?: string;
 }
 
+export interface EvidenceManifest {
+  version: string;
+  commit: string;
+  baseline: boolean;
+  captures: EvidenceCapture[];
+}
+
 export interface EvidenceReportSuite {
   specs?: Array<{
     title: string;
@@ -31,6 +38,9 @@ export interface EvidenceComparison {
 export type BundleMeasurements = Record<string, number>;
 
 export function captureManifest(report: { suites?: EvidenceReportSuite[] }): EvidenceCapture[];
+export function joinManifests(
+  manifests: ReadonlyArray<EvidenceManifest & { shard: { index: number; total: number } }>,
+): EvidenceManifest;
 export function differingPixels(before: ArrayLike<number>, after: ArrayLike<number>): number;
 export function compareCaptures(input: {
   before: readonly EvidenceCapture[];

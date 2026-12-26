@@ -395,7 +395,7 @@ describe("Visual evidence workflow contract", () => {
     const filters = paths.map((path) => new RegExp(`^${path.replace(/[.+^${}()|[\]\\]/gu, "\\$&").replace(/\*\*/gu, ".+").replace(/\*/gu, "[^/]*")}$`, "u"));
     const harness = [...source("scripts/visual-evidence.mjs").matchAll(/"((?:tests|scripts)\/[\w./-]+)"/gu)].map((match) => match[1]!);
     expect(harness.length).toBeGreaterThan(0);
-    for (const file of [...harness, "scripts/ci/compare-visual-evidence.mjs"]) {
+    for (const file of [...harness, "scripts/ci/join-visual-evidence.mjs", "scripts/ci/compare-visual-evidence.mjs"]) {
       expect(existsSync(file), file).toBe(true);
       expect(filters.some((filter) => filter.test(file)), file).toBe(true);
     }
@@ -407,12 +407,6 @@ describe("Visual evidence workflow contract", () => {
   });
 
   it("captures the base with the pull request's harness and treats only that side as a baseline", () => {
-    expect(evidenceWorkflow.jobs.capture?.strategy?.matrix).toEqual({
-      include: [
-        { side: "before", baseline: "--baseline" },
-        { side: "after", baseline: "" },
-      ],
-    });
     const [merge, base] = captureSteps;
     expect(merge?.with).toMatchObject({ ref: "${{ github.sha }}", "fetch-depth": 2 });
     expect(merge?.if).toBeUndefined();
@@ -424,9 +418,24 @@ describe("Visual evidence workflow contract", () => {
     const install = run("Capture the base with the pull request's harness");
     expect(install?.if).toBe("matrix.side == 'before'");
     expect(install?.run).toContain("node head-harness/scripts/visual-evidence.mjs --install .");
-    expect(run("Capture the screenshots under Xvfb")?.run).toContain("node scripts/visual-evidence.mjs --out visual-evidence ${{ matrix.baseline }}");
+    expect(run("Capture the screenshots under Xvfb")?.run).toContain("${{ matrix.side == 'before' && '--baseline' || '' }}");
+  });
+
+  it("splits each set over the numbered parts and records the flows in a part of their own", () => {
+    const parts = [1, 2, 3, 4];
+    expect(evidenceWorkflow.jobs.capture?.strategy).toEqual({
+      "fail-fast": false,
+      matrix: {
+        side: ["before", "after"],
+        part: [...parts, "recordings"],
+        exclude: [{ side: "before", part: "recordings" }],
+      },
+    });
+    const capture = run("Capture the screenshots under Xvfb");
+    expect(capture?.if).toBe("matrix.part != 'recordings'");
+    expect(capture?.run).toContain(`node scripts/visual-evidence.mjs --out visual-evidence --shard \${{ matrix.part }}/${parts.length} `);
     const record = run("Record the flows under Xvfb");
-    expect(record?.if).toContain("matrix.side == 'after'");
+    expect(record?.if).toBe("matrix.part == 'recordings'");
     expect(record?.run).toContain("node scripts/visual-evidence.mjs --recordings visual-evidence-recordings");
   });
 
@@ -460,18 +469,24 @@ describe("Visual evidence workflow contract", () => {
     const sizes = run("Record the renderer chunk sizes");
     expect(sizes?.run).toContain("node scripts/check-renderer-bundle.mjs --json visual-evidence/renderer-bundle.json");
     expect(sizes?.run).toContain("|| echo");
+    expect(sizes?.if).toBe("matrix.part == 1");
     expect(captureSteps.indexOf(build!)).toBeLessThan(captureSteps.indexOf(sizes!));
   });
 
   it("uploads the sets under the names the comparison and its summary read", () => {
-    const uploads = captureSteps.filter((step) => step.uses?.startsWith("actions/upload-artifact@")).map((step) => step.with?.name);
-    expect(uploads).toEqual([
-      "visual-evidence-${{ matrix.side }}",
-      "visual-evidence-recordings",
-      "ci-test-results-visual-evidence-${{ matrix.side }}",
-      "ci-xvfb-log-visual-evidence-${{ matrix.side }}",
-    ]);
     const compareSteps = evidenceWorkflow.jobs.compare?.steps ?? [];
+    const uploads = (steps: typeof captureSteps) => steps.filter((step) => step.uses?.startsWith("actions/upload-artifact@")).map((step) => step.with?.name);
+    expect(uploads(captureSteps)).toEqual([
+      "visual-evidence-part-${{ matrix.side }}-${{ matrix.part }}",
+      "visual-evidence-recordings",
+      "ci-test-results-visual-evidence-${{ matrix.side }}-${{ matrix.part }}",
+      "ci-xvfb-log-visual-evidence-${{ matrix.side }}-${{ matrix.part }}",
+    ]);
+    expect(uploads(compareSteps)).toEqual(["visual-evidence-before", "visual-evidence-after", "visual-evidence-comparison"]);
+    for (const side of ["before", "after"]) {
+      expect(compareSteps.find((step) => step.name === `Join the ${side} set`)?.run)
+        .toBe(`node scripts/ci/join-visual-evidence.mjs --out visual-evidence-${side} evidence/visual-evidence-part-${side}-*`);
+    }
     expect(evidenceWorkflow.jobs.compare?.needs).toBe("capture");
     expect(evidenceWorkflow.jobs.compare?.if).toBe("${{ !cancelled() }}");
     expect(compareSteps.find((step) => step.uses?.startsWith("actions/download-artifact@"))?.with).toEqual({
@@ -480,8 +495,8 @@ describe("Visual evidence workflow contract", () => {
     });
     const summarize = compareSteps.find((step) => step.run?.includes("compare-visual-evidence.mjs"))?.run ?? "";
     for (const argument of [
-      "--before evidence/visual-evidence-before",
-      "--after evidence/visual-evidence-after",
+      "--before visual-evidence-before",
+      "--after visual-evidence-after",
       "--recordings evidence/visual-evidence-recordings",
       '--pull-request-commit "$PULL_REQUEST_COMMIT"',
     ]) expect(summarize).toContain(argument);

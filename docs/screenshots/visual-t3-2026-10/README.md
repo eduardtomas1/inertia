@@ -24,7 +24,7 @@ Both builds run the same steps, so a surface without `since` has to find its way
 
 ### On a pull request
 
-`.github/workflows/visual-evidence.yml` runs on Linux under Xvfb for a pull request that touches the renderer or the harness. It builds `github.sha`, which is the pull request merged onto its base, and that merge's first parent, so the two builds differ by the pull request alone even when the base branch has moved. It captures both with the pull request's harness and uploads:
+`.github/workflows/visual-evidence.yml` runs on Linux under Xvfb for a pull request that touches the renderer or the harness. It builds `github.sha`, which is the pull request merged onto its base, and that merge's first parent, so the two builds differ by the pull request alone even when the base branch has moved. It captures both with the pull request's harness, each side split over four runners and the recordings on one more, joins the shares and uploads:
 
 - `visual-evidence-before` and `visual-evidence-after`: the PNG files, a `manifest.json` that names the commit that was built and lists each capture as captured, absent or failed, and the renderer chunk sizes.
 - `visual-evidence-recordings`: one WebM file per flow and theme, recorded on the pull request's build only.
@@ -45,6 +45,7 @@ node scripts/visual-evidence.mjs --recordings recordings --replace
 - `--recordings` records the flows instead, one `<flow>-<theme>.webm` for each theme the flow lists. It needs Playwright's recorder once: `npx playwright install ffmpeg`.
 - `--replace` deletes the files this run would write; without it the runner refuses to overwrite.
 - `--surfaces a,b` captures only the named surfaces (for example `--surfaces model-chooser,toast`) and leaves the other files alone. A name no spec has is an error.
+- `--shard 2/4` captures the second quarter of the set into a folder of its own; `node scripts/ci/join-visual-evidence.mjs --out <folder> <shard folders>` joins them and refuses a set with a shard missing.
 - `--appearances light` or `--appearances dark` captures one appearance.
 - The runner sets `INERTIA_VISUAL_EVIDENCE_DIR` or `INERTIA_VISUAL_EVIDENCE_RECORDINGS_DIR` and runs the specs with one worker (`INERTIA_E2E_WORKERS=1`, which also gives expectations the single-instance 15 seconds), each in the Playwright project its first line names (the two that drag with a held pointer button are `primary-display`). Without those variables each spec is one skipped test, so ordinary E2E runs never launch it.
 

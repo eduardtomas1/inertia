@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { clientCommandSchema } from "../../src/shared/contracts/client-command";
 import { serverEventSchema } from "../../src/shared/contracts/server-event-schema";
+import { CURSOR_SDK_VERSION } from "../../src/shared/cursor-sdk-auth";
 
 describe("Cursor SDK private login contracts", () => {
   it("exposes runtime availability and vault presence without claiming remote authentication", () => {
     const requestId = randomUUID();
     expect(clientCommandSchema.safeParse({ type: "provider.cursor-sdk.status", requestId }).success).toBe(true);
-    const result = { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: "1.5.7" };
+    const result = { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: CURSOR_SDK_VERSION };
     expect(serverEventSchema.safeParse({ type: "request.result", requestId, result }).success).toBe(true);
     expect(serverEventSchema.safeParse({ type: "request.result", requestId, result: { ...result, apiKey: "fixture-value" } }).success).toBe(false);
     expect(serverEventSchema.safeParse({ type: "request.result", requestId, result: { ...result, authenticated: true } }).success).toBe(false);

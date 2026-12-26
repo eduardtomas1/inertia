@@ -1,19 +1,20 @@
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { CURSOR_SDK_VERSION } from "../../shared/cursor-sdk-auth";
 
 export function loadCursorSdk() {
   const require = createRequire(import.meta.url);
   const entry = require.resolve("@cursor/sdk");
   const manifest = JSON.parse(readFileSync(resolve(dirname(entry), "../../package.json"), "utf8")) as { version?: unknown };
-  if (manifest.version !== "1.5.7") throw new Error("The bundled Cursor SDK version is unsupported.");
+  if (manifest.version !== CURSOR_SDK_VERSION) throw new Error("The bundled Cursor SDK version is unsupported.");
   return require("@cursor/sdk") as typeof import("@cursor/sdk");
 }
 
 export function verifyCursorSdkPlatform(): void {
   const require = createRequire(import.meta.url);
   const verifyVersion = (manifest: { version?: unknown }) => {
-    if (manifest.version !== "1.5.7") throw new Error("Cursor SDK platform version mismatch.");
+    if (manifest.version !== CURSOR_SDK_VERSION) throw new Error("Cursor SDK platform version mismatch.");
   };
   switch (`${process.platform}-${process.arch}`) {
     case "darwin-arm64":

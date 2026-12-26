@@ -908,8 +908,13 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     const baseEstimate = estimateTimelineRowSize(base);
     expect(estimateTimelineRowSize(base, { runDetailsExpanded: true })).toBe(baseEstimate);
     expect(estimateTimelineRowSize(approvalItem)).toBe(baseEstimate + 36);
-    expect(estimateTimelineRowSize(questionItem)).toBe(baseEstimate + 36);
-    expect(estimateTimelineRowSize(inlineQuestionItem)).toBeGreaterThan(estimateTimelineRowSize(questionItem) + 180);
+    const besideComposer = { statusQuestionIds: new Set(["question-input"]) };
+    expect(estimateTimelineRowSize(questionItem, besideComposer)).toBe(baseEstimate + 36);
+    expect(estimateTimelineRowSize(questionItem)).toBeGreaterThan(baseEstimate + 36 + 90);
+    expect(estimateTimelineRowSize(questionItem, { statusQuestionIds: new Set(["a-question-in-an-earlier-turn"]) }))
+      .toBe(estimateTimelineRowSize(questionItem));
+    expect(estimateTimelineRowSize(inlineQuestionItem, { statusQuestionIds: new Set(["inline-question-input"]) }))
+      .toBeGreaterThan(estimateTimelineRowSize(questionItem, besideComposer) + 90);
     expect(estimateTimelineRowSize(failedItem)).toBe(estimateTimelineRowSize(failedBase));
     const opened = { workDetailsExpanded: true };
     expect(estimateTimelineRowSize(failedItem, opened))

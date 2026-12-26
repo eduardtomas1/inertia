@@ -36,7 +36,8 @@ import { turnEventOwner } from "../utils/terminalTurnProjection";
 import { DuoJudgeNoticeSlot } from "./DuoJudgeNoticeContext";
 import { RuntimeConnectionStatus } from "./RuntimeConnectionStatus";
 import { PendingRequestStatuses } from "./status-surface/PendingRequestStatuses";
-import { QuestionStatusContext, questionStatusRequests } from "./agent-request/questionStatusRequests";
+import { QuestionStatusContext } from "./agent-request/questionStatusRequests";
+import { questionStatusRequests } from "../utils/response-timeline/questionStatus";
 import { createPendingRequestRevealer } from "../utils/agentInputNavigation";
 import { pendingSecretRequest } from "../utils/response-timeline/secretRequests";
 import {

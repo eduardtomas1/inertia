@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { InputRequestRow } from "../../src/renderer/src/components/agent-request/InputRequestRow";
-import { questionStatusEligible, questionStatusRequests } from "../../src/renderer/src/components/agent-request/questionStatusRequests";
+import { questionStatusEligible, questionStatusRequests } from "../../src/renderer/src/utils/response-timeline/questionStatus";
 import { QuestionStatus } from "../../src/renderer/src/components/status-surface/QuestionStatus";
 import { StatusItem } from "../../src/renderer/src/components/status-surface/StatusSurface";
 import { questionDigitTarget } from "../../src/renderer/src/components/status-surface/useQuestionStatus";

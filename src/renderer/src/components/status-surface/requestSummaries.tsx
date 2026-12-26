@@ -8,7 +8,7 @@ import {
   secretStatusId,
   type SecretRequestMessage,
 } from "../../utils/response-timeline/secretRequests";
-import { questionStatusId } from "../agent-request/questionStatusRequests";
+import { questionStatusId } from "../../utils/response-timeline/questionStatus";
 import { childAgentApprovals } from "../orchestration/child-agent-approvals";
 import { useDelegationSurface } from "../orchestration/delegation-surface";
 import { approvalStatusId, approvalSubject } from "./approvalPresentation";

@@ -1,6 +1,6 @@
 import { MessageCircleQuestion } from "lucide-react";
 import type { AgentInputRequest } from "@shared/contracts";
-import { questionStatusId } from "./questionStatusRequests";
+import { questionStatusId } from "../../utils/response-timeline/questionStatus";
 import { RequestPointerRow } from "./RequestPointerRow";
 
 export function inputRequestSummary(request: AgentInputRequest): string {

@@ -17,13 +17,14 @@ import {
 import { groupHeading, OPEN_GROUP, seedVisualGroups } from "./support/visual-evidence-groups";
 import {
   ALL_PROJECTS,
+  askToDeleteProfile,
   BILLING_PROFILE,
   closeProfileEditor,
   createProfile,
   deleteProfile,
   editProfile,
   profileChip,
-  profileRow,
+  profileChips,
   PROFILES_SINCE,
   seedVisualProfiles,
   showProfile,
@@ -68,7 +69,21 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       const editor = await editProfile(BILLING_PROFILE.name);
       await expect(editor.getByRole("checkbox", { name: "billing-service", exact: true })).toHaveAttribute("aria-checked", "true");
       await expect(editor.getByRole("radio", { name: "Teal", exact: true })).toHaveAttribute("aria-checked", "true");
+      await expect(editor.getByRole("radio", { checked: true })).toHaveCount(1);
       await capture("profiles-editor", theme, size, { keepFocus: true });
+      await closeProfileEditor(editor);
+      await showProfile(ALL_PROJECTS);
+    },
+  },
+  {
+    name: "profiles-delete-confirmation",
+    run: async (theme, size) => {
+      await showAllProjects();
+      const editor = await editProfile(BILLING_PROFILE.name);
+      const confirm = await askToDeleteProfile(editor, BILLING_PROFILE.name);
+      await expect(confirm.getByText("Delete this profile?", { exact: true })).toBeVisible();
+      await capture("profiles-delete-confirmation", theme, size, { keepFocus: true });
+      await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
       await closeProfileEditor(editor);
       await showProfile(ALL_PROJECTS);
     },
@@ -78,7 +93,7 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
     run: async (theme, size) => {
       await showAllProjects();
       await createProfile(CROWD[0]);
-      await expect(sidebar().getByText(`No projects in ${CROWD[0]} yet`, { exact: true })).toBeVisible();
+      await expect(sidebar().getByText(`Double-click ${CROWD[0]} below to choose its projects`, { exact: true })).toBeVisible();
       await capture("profiles-new", theme, size, { keepFocus: true });
       await deleteProfile(CROWD[0]);
     },
@@ -90,7 +105,7 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       const editor = await createProfile(CROWD[0]);
       await page.keyboard.press("Escape");
       await expect(editor).toBeHidden();
-      await expect(sidebar().getByText("Double-click the profile below to choose its projects.", { exact: true })).toBeVisible();
+      await expect(sidebar().getByText(`Double-click ${CROWD[0]} below to choose its projects`, { exact: true })).toBeVisible();
       await capture("profiles-empty", theme, size);
       await deleteProfile(CROWD[0]);
     },
@@ -109,7 +124,8 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
         await page.keyboard.press("Escape");
         await expect(editor).toBeHidden();
       }
-      await expect.poll(() => profileRow().evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true);
+      await expect.poll(() => profileChips().evaluate((chips) => chips.scrollWidth > chips.clientWidth)).toBe(true);
+      await expect(profileChip("New profile")).toBeInViewport({ ratio: 1 });
       await capture("profiles-many-narrow", theme, size);
       for (const name of CROWD) await deleteProfile(name);
       await handle.focus();

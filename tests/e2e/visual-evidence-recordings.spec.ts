@@ -29,6 +29,7 @@ import {
   NEXT_PROFILE_KEYS,
   profileChip,
   profileEditor,
+  profileNameField,
   PROFILES_SINCE,
   SHOW_ALL_PROJECTS_KEYS,
   showProfile,
@@ -110,7 +111,7 @@ const flows: Flow[] = [
       await openChat("finished");
       const created = await createProfile("Profile 1");
       await beat();
-      const field = created.getByRole("textbox", { name: "Name", exact: true });
+      const field = profileNameField(created);
       await field.pressSequentially(name, { delay: 110 });
       await field.press("Enter");
       const editor = profileEditor(name);

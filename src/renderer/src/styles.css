@@ -166,6 +166,9 @@
   --control-height-small: calc(var(--ui-control-height) - 4px);
   --composer-control-height: calc(var(--ui-control-height) - 2px);
   --model-row-height: calc(var(--ui-control-height) + 4px);
+  --ink-fill: var(--text);
+  --ink-fill-hover: color-mix(in srgb, var(--text) 86%, var(--surface-raised));
+  --ink-fill-text: var(--surface-raised);
   --send-core: oklch(from var(--accent) 0.405 clamp(0.10, calc(c * 1.4), 0.18) h);
   --send-a: oklch(from var(--send-core) calc(l + 0.035) c calc(h - 34));
   --send-b: oklch(from var(--send-core) calc(l + 0.015) c calc(h + 34));

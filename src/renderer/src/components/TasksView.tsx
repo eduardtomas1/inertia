@@ -57,6 +57,7 @@ import {
   todoInScope,
 } from "./tasks/taskModel";
 import { deriveTaskStatus, tasksSummary, type TaskStatus } from "./tasks/taskStatus";
+import { workScopeProjectId, type WorkScope } from "../utils/workScope";
 import { useDialogPresence } from "./DialogPresence";
 import { LoadingMark } from "./ui";
 import { archivedConversationRefsById } from "../utils/conversationReferences";
@@ -81,7 +82,7 @@ export interface TasksViewProps {
   snapshot: AppSnapshot | null;
   settings: AppSettings;
   status: ConnectionStatus;
-  projectScopeId: string | null;
+  scope: WorkScope;
   openTaskRequest?: { id: string; nonce: number } | null;
   focusAddRequest?: number;
   request(command: CommandWithoutId, options?: { passive?: boolean }): Promise<ServerEvent>;
@@ -131,7 +132,7 @@ export function TasksView({
   snapshot,
   settings,
   status,
-  projectScopeId,
+  scope,
   openTaskRequest = null,
   focusAddRequest = 0,
   request,
@@ -190,14 +191,13 @@ export function TasksView({
     .filter(({ id }) => !hiddenIds.has(id) && !deletedIds.has(id))
     .map((todo) => [todo.id, todo])), [deletedIds, effectiveTodos, hiddenIds]);
   const visibleTodos = useMemo(
-    () => [...knownTodos.values()].filter((todo) => todoInScope(todo, projectScopeId)),
-    [knownTodos, projectScopeId],
+    () => [...knownTodos.values()].filter((todo) => todoInScope(todo, scope.projectIds)),
+    [knownTodos, scope.projectIds],
   );
   liveIds.current = useMemo(() => new Set(knownTodos.keys()), [knownTodos]);
   const visibleIds = useMemo(() => new Set(visibleTodos.map(({ id }) => id)), [visibleTodos]);
-  const scopeName = projectScopeId
-    ? (snapshot?.projects ?? []).find(({ id }) => id === projectScopeId)?.name ?? null
-    : null;
+  const scopeName = scope.name;
+  const scopedProjectId = scope.project?.id ?? null;
 
   const conversationsById = useMemo(
     () => new Map((snapshot?.conversations ?? []).map((conversation) => [conversation.id, conversation])),
@@ -375,13 +375,10 @@ export function TasksView({
       setDetailId(id);
       setFocusRequest({ id, target: "agent" });
     }
-    const projectId = projectScopeId && (snapshot?.projects ?? []).some(({ id: known }) => known === projectScopeId)
-      ? projectScopeId
-      : null;
     try {
       await request({
         type: "todo.create",
-        payload: { id, title, note: "", priority: null, dueDate: null, dueTime: null, projectId },
+        payload: { id, title, note: "", priority: null, dueDate: null, dueTime: null, projectId: scopedProjectId },
       }, { passive: true });
       return true;
     } catch {
@@ -391,7 +388,7 @@ export function TasksView({
       }
       return false;
     }
-  }, [projectScopeId, request, snapshot?.projects]);
+  }, [request, scopedProjectId]);
 
   const clearCompletion = useCallback((id: string): void => {
     completionTimers.current.get(id)?.forEach((timer) => window.clearTimeout(timer));
@@ -682,7 +679,7 @@ export function TasksView({
       settings={settings}
       defaultProjectId={retry && shell
         ? defaultTaskProjectId(regularProjects, shell.projectId, null)
-        : defaultTaskProjectId(regularProjects, projectScopeId, snapshot.activeProjectId, todo.projectId)}
+        : defaultTaskProjectId(regularProjects, workScopeProjectId(scope, snapshot.projects, snapshot.activeProjectId), snapshot.activeProjectId, todo.projectId)}
       initialSelection={retry ? shell?.modelSelection ?? null : null}
       autoFocusStart={retry}
       disabled={offline}

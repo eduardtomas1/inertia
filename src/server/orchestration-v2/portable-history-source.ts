@@ -13,6 +13,7 @@ import { sentReferenceBlocks, type ContinuationHistoryBlock } from "../persisten
 import { RESTORED_CHAT_HISTORY_LABEL } from "../persistence/conversation-context-transport";
 import { providerHandoffBlockBytes } from "../persistence/provider-handoff-files";
 import type { AgentPlanRow } from "../persistence/rows";
+import { cachedStatement } from "../persistence/statement-cache";
 import {
   portableCommandText, portableErrorText, portableFileChangeText, portableInterruptText, portablePlanText,
   providerHandoffReason,
@@ -220,7 +221,7 @@ type SourceContent = Pick<PortableHistoryItem, "kind" | "status" | "text">;
 
 function activityContent(database: Database.Database, row: SourceRow, turn: TurnFacts | undefined): SourceContent | null {
   if (row.source === "activity") {
-    const activity = database.prepare("SELECT kind, title, detail, status FROM activities WHERE id = ?").get(row.key) as
+    const activity = cachedStatement(database, "SELECT kind, title, detail, status FROM activities WHERE id = ?").get(row.key) as
       { kind: string; title: string; detail: string | null; status: string } | undefined;
     if (!activity || !turn) return null;
     if (activity.kind === "command") {
@@ -231,14 +232,14 @@ function activityContent(database: Database.Database, row: SourceRow, turn: Turn
     return text === null ? null : { kind: "error", status: "failed", text };
   }
   if (row.source === "plan") {
-    const plan = database.prepare(`SELECT conversation_id, run_id, turn_id, explanation, steps_json,
+    const plan = cachedStatement(database, `SELECT conversation_id, run_id, turn_id, explanation, steps_json,
       length(CAST(COALESCE(explanation, '') AS BLOB)) + length(CAST(steps_json AS BLOB)) AS bytes
       FROM agent_plans WHERE run_id = ? AND turn_id = ?`).get(row.key, row.turn_id) as AgentPlanRow & { bytes: number } | undefined;
     const text = plan && plan.bytes <= MAX_PORTABLE_HISTORY_BUDGET ? portablePlanText(plan) : null;
     return text === null ? null : { kind: "plan", status: turnItemStatus(turn?.status ?? null), text };
   }
   if (row.source === "files") {
-    const artifact = database.prepare("SELECT files_json, status FROM turn_git_artifacts WHERE id = ?").get(row.key) as
+    const artifact = cachedStatement(database, "SELECT files_json, status FROM turn_git_artifacts WHERE id = ?").get(row.key) as
       { files_json: string; status: string } | undefined;
     const text = artifact ? portableFileChangeText(artifact.files_json) : null;
     return text === null ? null : { kind: "file-change", status: artifact?.status === "partial" ? "partial" : "completed", text };

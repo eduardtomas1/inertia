@@ -10,7 +10,7 @@ import { PROVIDER_STOP_NOTICE_TITLE } from "../shared/activity-display";
 import { cliConversationImport, cliSessionOwnership, importCliConversation, type CliConversationImportInput, type CliConversationImportRecord, type CliSessionOwnership } from "./persistence/cli-conversation-import";
 import type { ConversationHistoryRequest } from "../shared/conversation-history";
 import { closeDatabaseAfterBackupCancellation } from "./persistence/database-backup-close";
-import Database from "better-sqlite3";
+import type Database from "better-sqlite3";
 import { dirname, resolve } from "node:path";
 import {
   type AgentActivity,
@@ -68,6 +68,7 @@ import { GitArtifactRepository } from "./persistence/git-artifact-repository";
 import { migrateRuntimeDatabase } from "./persistence/migrations/runtime-catalog";
 import { assertNotPreMergeOrchestratorV2Database } from "./persistence/orchestrator-v2-development-database";
 import { openRuntimeConnection } from "./persistence/runtime-connection-pragmas";
+import { openRuntimeDatabaseFile } from "./persistence/runtime-database-file";
 import { requireRow } from "./persistence/required-row";
 import { ProviderMetadataRepository } from "./persistence/provider-metadata-repository"; import { ProviderRunOwnershipRepository } from "./persistence/provider-run-ownership-repository";
 import { ProjectRepository } from "./persistence/project-repository";
@@ -177,7 +178,7 @@ export class RuntimeStore {
     );
     assertNotPreMergeOrchestratorV2Database(databasePath);
     this.recoveryReport = recoverDatabaseOnStartup(databasePath);
-    this.database = new Database(databasePath);
+    this.database = openRuntimeDatabaseFile(databasePath);
     this.backupManager = new DatabaseBackupManager(
       this.database,
       databasePath,
@@ -257,11 +258,10 @@ export class RuntimeStore {
     this.executionLedgerRepository = new ExecutionLedgerRepository({
       assertAgentTurnIdentity: (conversationId, runId, turnId) =>
         this.assertAgentTurnIdentity(conversationId, runId, turnId),
-      conversationPath: (conversationId) =>
-        this.conversationRepository.path(conversationId),
       database: this.database,
       requireAgentTurn: (turnId) => this.requireAgentTurn(turnId),
       requireConversation: (conversationId) => this.requireConversation(conversationId),
+      requireProject: (projectId) => this.requireProject(projectId),
     });
     this.gitArtifactRepository = new GitArtifactRepository({
       agentTurn: (turnId) => this.agentTurn(turnId),
@@ -379,6 +379,7 @@ export class RuntimeStore {
   get promptPresets() { return this.snapshotRepository.promptPresets; }
   get todos() { return this.snapshotRepository.todos; }
   customAgents() { return this.snapshotRepository.customAgents; }
+  get projectProfiles() { return this.snapshotRepository.projectProfiles; }
   get library() { return this.snapshotRepository.library; }
   get restartContinuations() { return RestartContinuationRepository.for(this.database); }
   get workspaceToolReads() { return new WorkspaceToolReads(this.database); }

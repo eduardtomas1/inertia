@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   CLAUDE_RETRY_BUDGET_EXCEEDED_MESSAGE,
   CLAUDE_RETRY_BUDGET_MS,
+  CLAUDE_USAGE_LIMIT_WAIT_MESSAGE,
   createClaudeAgentSdkHarness,
 } from "../../src/server/provider/claude-agent-sdk-harness";
 import {
@@ -152,6 +153,122 @@ describe("Claude Agent SDK onSteerRead & 10-minute retry budget", () => {
         terminalEvent: "system/retry-budget-exceeded",
       },
     });
+  });
+
+  it.each([
+    ["further retries arrive", false],
+    ["no further frame arrives", true],
+  ])("ends a wait for a usage limit reset as usage limited when %s", async (_name, stalls) => {
+    const root = portableFixtureRoot("claude-usage-limit-wait");
+    roots.push(root);
+    let clock = 1_000;
+    let release!: () => void;
+    const stalled = new Promise<void>((resolve) => { release = resolve; });
+    const usageLimitRetry = (attempt: number): SDKMessage => ({
+      type: "system",
+      subtype: "api_retry",
+      attempt,
+      max_retries: 10,
+      retry_delay_ms: 500,
+      error_status: 429,
+      error: "rate_limit",
+      usage_limit: { rate_limit_type: "five_hour", resets_at: 1_798_300_800 },
+      uuid: `usage-limit-retry-${attempt}`,
+      session_id: CLAUDE_PROTOCOL_SESSION_ID,
+    }) as unknown as SDKMessage;
+
+    const harness = createClaudeAgentSdkHarness({
+      retryBudgetMs: 40,
+      ...(stalls ? {} : { now: () => clock }),
+      createQuery: () => fixtureClaudeQuery((async function* (): AsyncGenerator<SDKMessage> {
+        yield usageLimitRetry(1);
+        if (stalls) {
+          await stalled;
+          return;
+        }
+        clock += 60;
+        yield usageLimitRetry(2);
+      })()),
+    });
+
+    const run = harness.start({
+      input: nativeProviderRunInput({
+        providerId: "claude",
+        conversationId: "claude-usage-limit-wait",
+        cwd: root,
+        prompt: "Hello",
+        interactionMode: "build",
+        access: "supervised",
+      }),
+      executable: process.execPath,
+      environment: {},
+      providerNativeToolsAvailable: true,
+    });
+
+    try {
+      expect(await run.result).toMatchObject({
+        status: "failed",
+        error: CLAUDE_USAGE_LIMIT_WAIT_MESSAGE,
+        cleanupConfirmed: true,
+        failure: {
+          reason: "provider-error",
+          message: CLAUDE_USAGE_LIMIT_WAIT_MESSAGE,
+          terminalEvent: "system/retry-budget-exceeded",
+          usageLimited: true,
+        },
+      });
+    } finally {
+      release();
+    }
+  });
+
+  it("keeps the ordinary retry failure when the last retry no longer waits on a usage limit", async () => {
+    const root = portableFixtureRoot("claude-usage-limit-cleared");
+    roots.push(root);
+    let clock = 1_000;
+    const retry = (attempt: number, usageLimit: object | undefined): SDKMessage => ({
+      type: "system",
+      subtype: "api_retry",
+      attempt,
+      max_retries: 10,
+      retry_delay_ms: 500,
+      error_status: 529,
+      error: "overloaded",
+      ...(usageLimit ? { usage_limit: usageLimit } : {}),
+      uuid: `usage-limit-cleared-${attempt}`,
+      session_id: CLAUDE_PROTOCOL_SESSION_ID,
+    }) as unknown as SDKMessage;
+
+    const harness = createClaudeAgentSdkHarness({
+      retryBudgetMs: 50,
+      now: () => clock,
+      createQuery: () => fixtureClaudeQuery((async function* (): AsyncGenerator<SDKMessage> {
+        yield retry(1, { rate_limit_type: "five_hour", resets_at: 1_798_300_800 });
+        clock += 60;
+        yield retry(2, undefined);
+      })()),
+    });
+
+    const result = await harness.start({
+      input: nativeProviderRunInput({
+        providerId: "claude",
+        conversationId: "claude-usage-limit-cleared",
+        cwd: root,
+        prompt: "Hello",
+        interactionMode: "build",
+        access: "supervised",
+      }),
+      executable: process.execPath,
+      environment: {},
+      providerNativeToolsAvailable: true,
+    }).result;
+
+    expect(result).toMatchObject({
+      status: "failed",
+      error: CLAUDE_RETRY_BUDGET_EXCEEDED_MESSAGE,
+      failure: { terminalEvent: "system/retry-budget-exceeded" },
+    });
+    expect(result.failure).not.toHaveProperty("usageLimited");
   });
 
   it("fails cleanly when Claude stalls unanswered after an api_retry without sending more frames", async () => {

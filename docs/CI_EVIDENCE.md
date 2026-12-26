@@ -108,9 +108,10 @@ and file, under "Failing test files". The reporter reads the annotations of
 each failed job (at most 20 jobs, 10 files per job) and copies only a
 repository test path matching `tests/**.test.ts(x)` or `tests/**.spec.ts`,
 taken from the annotation title or path. No message, test title or runner path
-is copied. The lookup uses the public annotation endpoint with the job's
-existing token and no added permission, is bounded to 15 seconds per job, and
-on any error the report is posted without that section. The tracked issue
+is copied. Reading annotations needs `checks: read`, the only permission the
+job holds besides `actions: read`, `contents: read` and `issues: write`, so the
+lookup does not depend on the repository being public. It is bounded to 15
+seconds per job, and on any error the report is posted without that section. The tracked issue
 therefore records which test failed on which night, so a recurring flake is
 visible in one thread without opening logs.
 
@@ -182,6 +183,54 @@ failed, 4 passed, 2 cancelled), by distinct cause:
 | Runner network failure (checkout, Electron download, artifact upload) | 12-17, 12-20 | GitHub infrastructure; not retried |
 | Tests already fixed in #797, #801 and #825 | 12-01, 12-03, 12-12, 12-13 | Fixed before this review |
 | Single occurrences not reproduced (Windows font-scan stall, `delegation-wake`, desktop benchmark, fixture close) | 11-27, 11-28, 12-17 | Diagnostics had expired; see the retention change above |
+
+## Unit Test Database Template
+
+Vitest does not replay the migration catalog for every new database. The
+first `RuntimeStore` a test file opens on a new path builds a template: a
+temporary database migrated by `openRuntimeConnection` and
+`runDatabaseMigrations` with the catalog that file loaded, checkpointed, closed
+and read into memory. Every new database in that file is then written from
+those bytes, and the store runs its normal migration path over it and finds
+nothing pending.
+
+- **One boundary, nothing switchable in production.** `RuntimeStore` opens its
+  file through `openRuntimeDatabaseFile`
+  (`src/server/persistence/runtime-database-file.ts`), which only constructs
+  the connection. `tests/support/migrated-database-setup.ts`, a Vitest setup
+  file, replaces that module for unit tests; the shipped application has no
+  option, environment variable or registry that selects a template.
+- **Never stale.** The template lives in the memory of the test-file process
+  that built it, keyed by a digest of every migration's version, name,
+  foreign-key mode and source. It is rebuilt whenever the catalog differs and
+  cannot outlive the code it was built from, in watch mode included.
+- **Nothing shared between workers.** No template file is shared across
+  processes, so there is no lock, no cleanup race and no copy for an antivirus
+  scanner to delay; each database is one exclusive write of about 1.3 MB.
+- **Real paths stay real.** A path that already exists, has a `-wal`, `-shm`
+  or `-journal` sibling, is `:memory:` or cannot be provisioned is left alone,
+  so upgrades from older fixtures, recovery, raw `migrateRuntimeDatabase`
+  calls, in-memory databases, child processes and worker threads migrate for
+  real. Startup recovery still reports `first-launch`, because it runs before
+  the file is opened. A test that must replay every migration through
+  `RuntimeStore` on a new file calls
+  `vi.unmock("../../src/server/persistence/runtime-database-file")`.
+- **Proved equal.** `tests/server/migrated-database-template.test.ts` compares
+  a provisioned database with a freshly migrated one: every `sqlite_schema`
+  row with its root page, the pragmas (page count, schema cookie, WAL,
+  auto-vacuum), and every row of every table with timestamps masked.
+
+Measured on 2026-12-26 with `npm test -- --maxWorkers=4` on the same machine:
+
+| | Before | After |
+| --- | --- | --- |
+| Full replays of 137 migrations through the store | 3,408 in 314 files | 316 (one per file, two more in the template's own test) |
+| Time in those replays, summed over workers | 911 s | 83 s, plus 1.5 s writing 3,408 databases |
+| Sum of test-file durations | 2,526 s | 1,511 s |
+| Wall time | 837 s | 548 s |
+
+Electron scenarios seed their databases outside Vitest and are unchanged, as
+are the benchmarks, which use their own configuration.
 
 ## Main-Reused Verification (`main-reused`)
 
@@ -294,6 +343,11 @@ and passes no provider credential. It covers:
 | Antigravity | Google's per-target release manifest, parsed by the product's `parseAntigravityCliRelease`; the archive comes from Google's GCS prefix and must match its SHA-512 | The archive holds exactly one regular `antigravity`, as the managed install requires. `--version` is the published version and at or above `PROVIDER_VERSION_FLOORS.antigravity`. `acp --help` lists ACP and every flag Inertia passes (`--stdio`, `--process-per-session`, `--dangerously-skip-permissions`, `--login`) |
 | Grok Build | x.ai's public unified feed (`x.ai/cli/unified`, falling back to its GCS mirror, as `install.sh` does): `latest`, the object's `.sha256`, then the gzip copy, whose decoded bytes must match. It runs through a `grok` link, as installed | `--version` is the published version and still identifies the unified agent host that Cursor discovery refuses. `--help` passes discovery's usage and `agent` command check and lists `--permission-mode`. `agent --help` lists `stdio` and `--always-approve` |
 | Pi | npm `@earendil-works/pi-coding-agent@latest`, `--ignore-scripts` (Pi has no install script, and Inertia allows it none) | Version is 1.x. Discovery's exact offline RPC probe passes (`get_state`, thinking levels, model and command lists). A fresh RPC session under the product's launch arguments attests an owned session file (`piSessionState`'s rules), an entry tree and token usage |
+
+The SDK type surface is `scripts/provider-drift-sdk-surface.ts`. `npm run
+typecheck` compiles it against the locked packages too, so a fence that falls
+behind the installed SDK fails in every pull request and not only in the
+weekly run against the newest release.
 
 Neither Grok nor Antigravity gets an ACP initialize. Signed out, `grok agent`
 refuses to start, and initializing either agent outside a throwaway HOME

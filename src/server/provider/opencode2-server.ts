@@ -9,6 +9,7 @@ import type { ProviderInstallationUseTransfer } from "./contracts";
 import { CappedProviderBuffer } from "./io";
 import { startOwnedOpenCodeServer } from "./opencode-owned-server";
 import { OpenCode2Client } from "./opencode2-client";
+import { providerVersionBelowFloor } from "./provider-version-floors";
 
 interface OpenCode2ServerOptions {
   executable: string;
@@ -21,8 +22,23 @@ interface OpenCode2ServerOptions {
   terminateProcessTree?: ProcessTreeTerminator;
 }
 
+const PLUGIN_POLICY_ACTION_VERSION = "2.2.3";
+
+export function openCode2PluginDenyConfig(installationVersion: string | null | undefined): Record<string, unknown> {
+  const hasPluginAction = /^v?\d+\.\d+\.\d+/u.test(installationVersion ?? "")
+    && !providerVersionBelowFloor(installationVersion ?? undefined, PLUGIN_POLICY_ACTION_VERSION);
+  return hasPluginAction
+    ? { policies: [{ action: "plugin.use", resource: "*", effect: "deny" }] }
+    : { experimental: { policies: [{ action: "integration.use", resource: "plugin:*", effect: "deny" }] } };
+}
+
 /** A private config view leaves provider credentials and native history provider-owned. */
-export function openCode2Environment(environment: NodeJS.ProcessEnv, directory: string, password: string): NodeJS.ProcessEnv {
+export function openCode2Environment(
+  environment: NodeJS.ProcessEnv,
+  directory: string,
+  password: string,
+  installationVersion: string | null | undefined,
+): NodeJS.ProcessEnv {
   const inherited = Object.fromEntries(Object.entries(environment).filter(([key]) => ![
     "OPENCODE_CONFIG", "OPENCODE_CONFIG_CONTENT", "OPENCODE_CONFIG_DIR", "OPENCODE_PASSWORD", "OPENCODE_SERVER_PASSWORD",
     "OPENCODE_SERVER_USERNAME", "OPENCODE_PTY_HANDOFF", "OPENCODE_SIMULATE", "OPENCODE_MODELS_URL", "OPENCODE_MODELS_PATH",
@@ -34,10 +50,7 @@ export function openCode2Environment(environment: NodeJS.ProcessEnv, directory: 
     OPENCODE_CONFIG_PROJECT_DISABLE: "1",
     OPENCODE_DISABLE_PROJECT_CONFIG: "1",
     OPENCODE_DISABLE_AUTOUPDATE: "1",
-    OPENCODE_CONFIG_CONTENT: JSON.stringify({
-      // OpenCode 2.0's policy gate runs before package resolution and module import.
-      experimental: { policies: [{ action: "integration.use", resource: "plugin:*", effect: "deny" }] },
-    }),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify(openCode2PluginDenyConfig(installationVersion)),
   };
 }
 
@@ -50,7 +63,7 @@ export async function openOwnedOpenCode2Server(options: OpenCode2ServerOptions) 
   let started: Awaited<ReturnType<typeof startOwnedOpenCodeServer>>;
   try {
     started = await startOwnedOpenCodeServer(options.executable, options.cwd,
-      openCode2Environment(options.environment, directory, password), new CappedProviderBuffer(32 * 1024),
+      openCode2Environment(options.environment, directory, password, options.installationVersion), new CappedProviderBuffer(32 * 1024),
       options.terminateProcessTree ?? terminateProcessTreeAndWait, "OpenCode 2 owned server", options.signal, false);
   } catch (error) {
     if (isProcessTreeTerminationUnconfirmed(error)) lease?.quarantine("opencode2-start-cleanup-unconfirmed");

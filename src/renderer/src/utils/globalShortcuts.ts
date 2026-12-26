@@ -142,6 +142,20 @@ export function installGlobalShortcuts(
     /^Key[A-Z]$/u.test(event.code ?? "") ? event.code.slice(3).toLowerCase() : event.key.toLowerCase();
   const handleKeyDown = (event: KeyboardEvent): void => {
     const key = physicalKey(event);
+    const selectProfile = profileShortcutHandler();
+    const profileShortcut = selectProfile ? matchProfileShortcut(event, platform) : null;
+    if (selectProfile && profileShortcut) {
+      const profileDocument = typeof Node !== "undefined" && event.target instanceof Node
+        ? event.target.ownerDocument
+        : typeof document !== "undefined" ? document : null;
+      if (!event.metaKey && typeof Element !== "undefined" && event.target instanceof Element && event.target.closest(".xterm")) return;
+      if (actions.current.suspended || profileDocument?.querySelector(MODAL_SELECTOR)) return;
+      if (!event.repeat && !selectProfile(profileShortcut)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      ownedKeyUps.add(key);
+      return;
+    }
     const primaryModifier = platform === "darwin"
       ? event.metaKey && !event.ctrlKey
       : event.ctrlKey && !event.metaKey;
@@ -261,3 +275,4 @@ import {
   OPEN_PANEL_SURFACE_CHOOSER_EVENT,
   TOGGLE_PANEL_MAXIMIZED_EVENT,
 } from "./rightPanelSurfaces";
+import { matchProfileShortcut, profileShortcutHandler } from "./profileShortcuts";

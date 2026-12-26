@@ -1126,6 +1126,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
+      checks: read
       contents: read
       issues: write
     steps:

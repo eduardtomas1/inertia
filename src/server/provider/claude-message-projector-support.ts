@@ -1,9 +1,10 @@
-import type { SDKAssistantMessageError } from "@anthropic-ai/claude-agent-sdk";
+import type { SDKAssistantMessageError, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import { clipCodeUnits } from "../../shared/code-units";
 import type { AgentHarnessEmitter } from "./agent-harness";
 import { parseClaudeRateLimitEvents } from "./claude-usage";
 import { markdownPlanSteps } from "./markdown-plan-steps";
+import { providerTimestamp } from "./usage-values";
 
 export const MAX_CLAUDE_PROJECTOR_EVENT_TEXT_CHARS = 1024 * 1024;
 export const MAX_CLAUDE_TRACKED_MESSAGE_IDS = 4_096;
@@ -346,6 +347,22 @@ export function isClaudeToolUseBlock(type: unknown): boolean {
 
 export function isChildOwnedClaudeMessage(parentToolUseId: unknown): boolean {
   return parentToolUseId !== null && parentToolUseId !== undefined;
+}
+
+export interface ClaudeUsageLimitWait {
+  limit: string | null;
+  resetsAt: string | null;
+}
+
+export function claudeUsageLimitWait(message: SDKMessage): ClaudeUsageLimitWait | null {
+  if (message.type !== "system" || message.subtype !== "api_retry") return null;
+  const reported: unknown = message.usage_limit;
+  if (typeof reported !== "object" || reported === null || Array.isArray(reported)) return null;
+  const { rate_limit_type: limit, resets_at: resetsAt } = reported as Record<string, unknown>;
+  return {
+    limit: typeof limit === "string" && /^[a-z0-9_]{1,64}$/u.test(limit) ? limit : null,
+    resetsAt: providerTimestamp(resetsAt),
+  };
 }
 
 export function safeClaudePositiveInteger(value: unknown): number {

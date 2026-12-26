@@ -127,6 +127,25 @@ Right-click a chat in the sidebar, or focus it and press Shift+F10 or the Menu k
 - **Archive** it with **Archive thread**.
 - **Open it in a new window** or **add it to split view**. See [Working side by side](working-side-by-side.md).
 
+## Profiles
+
+A profile is a named set of projects with its own colour. Use one to see only the work that belongs together: the sidebar lists the chats in the profile's projects, its sections count only that work, and Tasks and Schedules follow the same scope.
+
+Profiles live in a row of round buttons at the bottom of the sidebar, once you have a project. The first button shows **All projects**; each profile follows with its initial; **New profile** is last.
+
+- **Switch** by choosing a profile. On macOS you can also swipe sideways on the sidebar with two fingers. For the keys, see [Keyboard shortcuts](keyboard-shortcuts.md#sidebar).
+- **Create** one with **New profile**. It opens ready to edit.
+- **Edit** a profile by double-clicking or right-clicking it, or by focusing it and pressing F2, Shift+F10 or the Menu key. Give it a name and a colour, tick the projects it shows, and tick **Chats without a project** to include those too. **Move left** and **Move right** change its place in the row, and **Delete** removes the profile without touching its projects or chats.
+- A project can be in several profiles, or in none. Removing a project takes it out of every profile.
+
+A small dot on a profile you are not looking at tells you its chats need you, failed, are working or have something unread. Hover the profile for the counts.
+
+A chat group lists only its chats from the profile's projects, and its count matches what is listed.
+
+The chat you have open stays open when you switch. Opening a chat from outside the current profile, for example from search, shows all projects again. Choosing one project from the project list at the top of the sidebar shows only that project, and adds a temporary button for it to the row; **New profile** then starts a profile with that project.
+
+Profiles are saved with your projects, so every window shows the same ones. Each window remembers which profile it is showing.
+
 ## Right-click menus
 
 Right-click inside Inertia, or focus an item and press Shift+F10 or the Menu key, for the actions that fit where you are:

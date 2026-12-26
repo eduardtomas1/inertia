@@ -2,7 +2,6 @@ import type {
   InitializeResponse,
   SessionConfigOption,
   ToolCallStatus,
-  Usage,
 } from "@agentclientprotocol/sdk/unstable";
 
 import type { ProviderModel } from "../../shared/contracts";
@@ -11,11 +10,6 @@ import type { AgentPlanStep } from "./interactions";
 import { clipCodeUnits } from "../../shared/code-units";
 
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
-
-export interface GrokContextUsage {
-  usedTokens: number | null;
-  maxTokens: number | null;
-}
 
 export function toolActivityPhase(
   status: ToolCallStatus | null | undefined,
@@ -102,37 +96,6 @@ export function validateGrokInitialize(
       `The selected executable exposed ACP as '${bounded(initialized.agentInfo?.name ?? "unknown")}', not Grok.`,
     );
   }
-}
-
-export function emitGrokPromptUsage(
-  usage: Usage,
-  contextUsage: GrokContextUsage,
-  emitter: ReturnType<typeof createAgentHarnessEmitter>,
-): void {
-  emitter.capability("usage-tokens", true);
-  emitter.rich({
-    type: "usage",
-    usage: {
-      usedTokens: contextUsage.usedTokens,
-      totalProcessedTokens: tokenCount(usage.totalTokens),
-      totalProcessedScope: "session",
-      maxTokens: contextUsage.maxTokens,
-      inputTokens: tokenCount(usage.inputTokens),
-      cachedInputTokens: tokenCount(usage.cachedReadTokens),
-      cacheWriteInputTokens: tokenCount(usage.cachedWriteTokens),
-      outputTokens: tokenCount(usage.outputTokens),
-      reasoningOutputTokens: tokenCount(usage.thoughtTokens),
-      compactsAutomatically: null,
-    },
-  });
-}
-
-export function tokenCount(value: unknown): number | null {
-  return typeof value === "number"
-    && Number.isSafeInteger(value)
-    && value >= 0
-    ? value
-    : null;
 }
 
 function selectChoices(

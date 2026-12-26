@@ -102,18 +102,19 @@ export function useProjectChatNavigation({
     conversationSelectionGenerationRef.current += 1;
     setGlobalChatActive(false);
   }, [conversationSelectionGenerationRef]);
+  const { clear: clearDraft, discard: discardDraft } = draftConversation;
   const exitGlobalChat = useCallback((preserveDraft = false) => {
     deactivateGlobalChat();
     if (preserveDraft) {
       resumeSearchDraftRef.current = true;
       const stored = readPersistedDraftConversation();
       if (stored) writePersistedDraftConversation({ ...stored, resumeAfterSearch: true });
-      draftConversation.clear();
+      clearDraft();
     } else if (globalChatActive || !(resumeSearchDraftRef.current || readPersistedDraftConversation()?.resumeAfterSearch)) {
       resumeSearchDraftRef.current = false;
-      draftConversation.discard();
+      discardDraft();
     }
-  }, [deactivateGlobalChat, draftConversation, globalChatActive]);
+  }, [clearDraft, deactivateGlobalChat, discardDraft, globalChatActive]);
 
   const navigateToView = useCallback((nextView: AppView) => {
     if (nextView !== "workspace") {

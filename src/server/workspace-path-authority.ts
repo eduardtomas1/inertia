@@ -8,6 +8,7 @@ import { dirname, isAbsolute, resolve } from "node:path";
 
 import type Database from "better-sqlite3";
 
+import { cachedStatement } from "./persistence/statement-cache";
 import { normalizeIdentityPath } from "./project-identity";
 import {
   isWorktreeFilesystemIdentity,
@@ -317,7 +318,7 @@ export function hasIncompleteWorktreeSetup(
   database: Database.Database,
   conversationId: string,
 ): boolean {
-  const row = database.prepare(`
+  const row = cachedStatement(database, `
     SELECT ownership.owns_worktree AS owns_worktree,
       ownership.creation_state AS creation_state,
       conversations.worktree_path AS worktree_path
@@ -584,7 +585,7 @@ export class WorkspacePathAuthority {
     path: string;
     receipt: WorkspacePathReceipt;
   } {
-    const row = this.database.prepare(`
+    const row = cachedStatement(this.database, `
       SELECT path, receipt_json FROM project_path_authorities
       WHERE project_id = ?
     `).get(projectId) as WorkspacePathAuthorityRow | undefined;
@@ -597,7 +598,7 @@ export class WorkspacePathAuthority {
     path: string;
     receipt: WorkspacePathReceipt;
   } {
-    const row = this.database.prepare(`
+    const row = cachedStatement(this.database, `
       SELECT path, receipt_json FROM conversation_path_authorities
       WHERE conversation_id = ?
     `).get(conversationId) as WorkspacePathAuthorityRow | undefined;

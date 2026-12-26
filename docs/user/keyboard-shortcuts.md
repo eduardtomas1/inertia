@@ -48,6 +48,9 @@ Turn on Window snapshots in **Settings → Devices & integrations**, and choose 
 |---|---|
 | Move between chats in the Work list | ↑ ↓, Home, End |
 | Open a chat's actions | Shift+F10 or the Menu key |
+| Open a chat group's actions | Shift+F10 or the Menu key on its heading |
+| Move a chat up or down inside its group | ⌥↑ and ⌥↓ on macOS, Alt+↑ and Alt+↓ on Windows and Linux |
+| Undo the last settle, snooze, reopen, archive or group action | ⌘Z on macOS, Ctrl+Z on Windows and Linux, while its notice shows |
 | Next or previous profile | ⌘⌥→ and ⌘⌥← on macOS, Ctrl+Alt+→ and Ctrl+Alt+← on Windows and Linux |
 | Switch to a profile | ⌃1 to ⌃9 on macOS, Alt+1 to Alt+9 on Windows and Linux |
 | Move between profiles in the row | ← →, Home, End |

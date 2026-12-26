@@ -14,7 +14,7 @@ import {
   stat,
   unlink,
 } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 
 import { FILE_OPEN_NO_FOLLOW } from "../../node/platform-file-open-flags";
 import { credentialFreeProviderEnvironment } from "../environment";
@@ -33,6 +33,7 @@ import {
   PROVIDER_VERSION_FLOORS,
   providerVersionBelowFloor,
 } from "./provider-version-floors";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 const MAX_DOWNLOAD_BYTES = 512 * 1024 * 1024;
 const MAX_EXECUTABLE_BYTES = 512 * 1024 * 1024;
@@ -138,7 +139,7 @@ async function isContainedPath(targetPath: string, rootDirectory: string): Promi
       realpath(rootDirectory),
       realpath(targetPath),
     ]);
-    return realTarget === realRoot || realTarget.startsWith(`${realRoot}${sep}`);
+    return isInsideOrEqual(realRoot, realTarget);
   } catch {
     return false;
   }

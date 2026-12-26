@@ -4,7 +4,8 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 import { FILE_OPEN_NO_FOLLOW } from "../../node/platform-file-open-flags";
 import { objectValue, type JsonObject } from "../codex/protocol";
-import { isContainedPath, plainPathComponents } from "./claude-config-files";
+import { plainPathComponents } from "./claude-config-files";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 function isPiSessionId(value: unknown): value is string {
   return typeof value === "string" && /^[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$/iu.test(value);
@@ -42,7 +43,7 @@ const MAX_SESSION_ENTRIES = 20_000;
 /** Opens an owned session file: directly inside `root`, a plain single-link regular file, bounded, not replaced. */
 async function openOwnedPiSessionFile(path: string, root: string, signal?: AbortSignal) {
   signal?.throwIfAborted();
-  if (!isContainedPath(root, path) || dirname(path) !== root
+  if (!isInsideOrEqual(root, path) || dirname(path) !== root
     || !await plainPathComponents(root, path, { signal }) || await realpath(path) !== path) {
     throw new Error("Pi session reference escaped its owned directory.");
   }

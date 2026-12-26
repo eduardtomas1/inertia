@@ -11,7 +11,7 @@ import {
   rename,
   rm,
 } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 
 import {
   metadataFromUnknown,
@@ -28,6 +28,7 @@ import {
   TAR_BLOCK_BYTES,
   TAR_STREAM_CHUNK_BYTES,
 } from "./recovery-tar";
+import { isStrictlyInside } from "../../node/path-containment";
 
 const RECOVERY_ATTACHMENT_STORE_DIRECTORY = "conversation-attachments";
 export const RECOVERY_ATTACHMENT_METADATA_FILE = "metadata.json";
@@ -56,14 +57,6 @@ export function errorCode(error: unknown): string | null {
 export function throwIfAborted(signal: AbortSignal | undefined, message: string): void {
   if (!signal?.aborted) return;
   throw signal.reason instanceof Error ? signal.reason : new Error(message);
-}
-
-export function isContained(root: string, target: string): boolean {
-  const relation = relative(root, target);
-  return relation !== ""
-    && relation !== ".."
-    && !relation.startsWith(`..${sep}`)
-    && !isAbsolute(relation);
 }
 
 export function isPrivateEntry(
@@ -142,7 +135,7 @@ export async function ensureSecureAttachmentRoot(
   if (
     canonical !== requested
     || dirname(canonical) !== parent
-    || !isContained(parent, canonical)
+    || !isStrictlyInside(parent, canonical)
     || !sameDeviceAndInode(named, verified)
     || !verified.isDirectory()
     || verified.isSymbolicLink()
@@ -184,7 +177,7 @@ export async function resolveExistingAttachmentRoot(
   if (
     canonical !== requested
     || dirname(canonical) !== parent
-    || !isContained(parent, canonical)
+    || !isStrictlyInside(parent, canonical)
     || !sameDeviceAndInode(named, verified)
     || !verified.isDirectory()
     || verified.isSymbolicLink()
@@ -225,7 +218,7 @@ export async function assertAttachmentRootAuthority(
 
 export async function assertContainedPath(root: string, target: string): Promise<string> {
   const canonical = await realpath(target);
-  if (!isContained(root, canonical)) {
+  if (!isStrictlyInside(root, canonical)) {
     throw new Error("Attachment recovery path escaped the attachment store.");
   }
   return canonical;

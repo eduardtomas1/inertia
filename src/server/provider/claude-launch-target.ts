@@ -2,6 +2,7 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import { win32 } from "node:path";
 
 import { nodeRuntimeOnPath } from "./node-runtime";
+import { isStrictlyInside } from "../../node/path-containment";
 
 const CLAUDE_CODE_PACKAGE = "@anthropic-ai/claude-code";
 const MAX_PACKAGE_MANIFEST_BYTES = 256 * 1024;
@@ -118,13 +119,7 @@ function packageEntry(
   ) return null;
   const realPackage = fileSystem.realpath(packageDirectory);
   const realEntry = fileSystem.realpath(win32.resolve(packageDirectory, relativeEntry));
-  if (!contains(realPackage, realEntry)) return null;
+  if (!isStrictlyInside(realPackage, realEntry, win32)) return null;
   if (fileSystem.fileSize(realEntry) === null) return null;
   return realEntry;
-}
-
-function contains(root: string, candidate: string): boolean {
-  const normalizedRoot = win32.normalize(root).replace(/\\+$/u, "").toLowerCase();
-  const normalizedCandidate = win32.normalize(candidate).toLowerCase();
-  return normalizedCandidate.startsWith(`${normalizedRoot}\\`);
 }

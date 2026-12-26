@@ -2,7 +2,7 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { readFile, realpath, stat } from "node:fs/promises";
-import { basename, extname, join, relative, sep } from "node:path";
+import { basename, extname, join } from "node:path";
 import WebSocket, { WebSocketServer } from "ws";
 
 import {
@@ -18,6 +18,7 @@ import type { PrivateConnectInvitation } from "../../shared/private-connect/prot
 import { sanitizePrivateConnectLabel } from "../../shared/private-connect/sanitizer";
 import { isPrivateConnectPairingNonce } from "../../shared/private-connect/pairing-link";
 import { plainObject } from "../../node/plain-object";
+import { isInsideOrEqual } from "../../node/path-containment.js";
 
 const SESSION_COOKIE = "__Host-inertia-private-connect";
 const CSRF_HEADER = "x-inertia-private-connect-csrf";
@@ -547,8 +548,7 @@ export class PrivateConnectGatewayServer {
       return;
     }
     const file = join(root, requested);
-    const relativePath = relative(root, file);
-    if (relativePath === ".." || relativePath.startsWith(`..${sep}`)) {
+    if (!isInsideOrEqual(root, file)) {
       writeJson(response, 404, { error: "not-found", message: "The asset was not found." });
       return;
     }
@@ -557,8 +557,7 @@ export class PrivateConnectGatewayServer {
       writeJson(response, 404, { error: "not-found", message: "The asset was not found." });
       return;
     }
-    const resolvedRelativePath = relative(root, resolvedFile);
-    if (resolvedRelativePath === ".." || resolvedRelativePath.startsWith(`..${sep}`)) {
+    if (!isInsideOrEqual(root, resolvedFile)) {
       writeJson(response, 404, { error: "not-found", message: "The asset was not found." });
       return;
     }

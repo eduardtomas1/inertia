@@ -31,6 +31,7 @@ import {
   defineRuntimeCommandHandler,
   type RuntimeCommandHandler,
 } from "./command-router";
+import { isInsideOrEqual, isStrictlyInside } from "../../../node/path-containment";
 
 export interface WorktreeCommandDependencies {
   store: RuntimeStore;
@@ -71,16 +72,6 @@ const NOT_REPOSITORY = "This project is not a Git repository, so it has no workt
 
 function pathsEqual(left: string, right: string): boolean {
   return relative(left, right) === "";
-}
-
-function strictlyInside(root: string, path: string): boolean {
-  const child = relative(root, path);
-  return child !== "" && !isAbsolute(child) && child !== ".."
-    && !child.startsWith("../") && !child.startsWith("..\\");
-}
-
-function insideOrEqual(root: string, path: string): boolean {
-  return pathsEqual(root, path) || strictlyInside(root, path);
 }
 
 function shortTitle(title: string): string {
@@ -124,10 +115,10 @@ function displayPath(
   context: WorktreeContext,
   path: string,
 ): Pick<WorktreeEntry, "path" | "location"> {
-  if (insideOrEqual(context.root, path)) {
+  if (isInsideOrEqual(context.root, path)) {
     return { path: relative(context.root, path) || ".", location: "repository" };
   }
-  if (strictlyInside(context.managedRoot, path)) {
+  if (isStrictlyInside(context.managedRoot, path)) {
     return { path, location: "inertia" };
   }
   // Never reveal where a foreign checkout lives; its folder name is enough.
@@ -251,7 +242,7 @@ export function createWorktreeCommandHandler(
         return "Worktree creation was interrupted. Remove the worktree and its branch manually with Git, then delete the chat.";
       }
       if (record.duo) return "This worktree belongs to a Duo comparison. Delete its chat to clean it up.";
-      if (!strictlyInside(context.managedRoot, path)) {
+      if (!isStrictlyInside(context.managedRoot, path)) {
         return "This worktree is outside Inertia's worktree folder, so it was kept.";
       }
       if (chatIsBusy(record, reservationHeld)) {
@@ -328,7 +319,7 @@ export function createWorktreeCommandHandler(
     }
     const context = await loadContext(projectId);
     const target = await context.canonical(requestedPath);
-    if (!strictlyInside(context.managedRoot, target)) {
+    if (!isStrictlyInside(context.managedRoot, target)) {
       throw new RuntimeRequestError("Only worktrees inside Inertia's worktree folder can be removed.");
     }
     // Look past the display bound: a removable worktree must never be hidden by it.
@@ -458,7 +449,7 @@ export function createWorktreeCommandHandler(
     for (const worktree of inventory.worktrees) {
       if (worktree.isMain || !worktree.prunable || worktree.locked) continue;
       const path = await context.canonical(worktree.path);
-      if (!strictlyInside(context.managedRoot, path)) {
+      if (!isStrictlyInside(context.managedRoot, path)) {
         keptOutside += 1;
         continue;
       }

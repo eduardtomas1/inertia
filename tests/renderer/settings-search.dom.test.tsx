@@ -64,6 +64,7 @@ describe("Settings search", () => {
     render(<RoutedSettingsView {...settingsViewProps()} />);
     const field = searchField();
     expect(field.parentElement!.querySelector("kbd")).toHaveTextContent("/");
+    expect(field).toHaveAttribute("aria-keyshortcuts", "/");
     fireEvent.keyDown(field, { key: "ArrowDown" });
     expect(settingsCategoryRow("Appearance")).toHaveFocus();
     fireEvent.keyDown(settingsCategoryRow("Appearance"), { key: "ArrowDown" });

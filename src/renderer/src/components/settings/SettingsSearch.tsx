@@ -71,6 +71,7 @@ export function SettingsSearch({
           value={query}
           placeholder="Search settings"
           aria-label="Search settings"
+          aria-keyshortcuts="/"
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={listed}

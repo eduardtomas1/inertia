@@ -8,9 +8,17 @@
   background: var(--surface);
 }
 
+.vg-sidebar > * {
+  flex: none;
+}
+
 .vg-sidebar-list {
   min-height: 0;
-  flex: 1;
+  flex: 1 1 0;
+}
+
+.vg-profiles .vg-sidebar-list {
+  overflow: hidden;
   animation: vg-list-in var(--dur) var(--ease-out-soft);
 }
 

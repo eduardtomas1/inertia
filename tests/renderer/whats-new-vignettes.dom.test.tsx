@@ -11,6 +11,7 @@ import {
   SETTINGS_TIMELINE,
   SettingsVignette,
 } from "../../src/renderer/src/components/whats-new/vignettes/SettingsVignette";
+import { SIDEBAR_TIMELINE, SidebarVignette } from "../../src/renderer/src/components/whats-new/vignettes/SidebarVignette";
 import type { SettingsSummaryContext } from "../../src/renderer/src/components/settings/settingsSummaries";
 import { SETTINGS_SECTION_GROUPS } from "../../src/renderer/src/components/settingsSections";
 import { COLOR_THEME_OPTIONS } from "../../src/renderer/src/utils/colorThemes";
@@ -18,6 +19,7 @@ import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
 import type { Vignette } from "../../src/renderer/src/components/whats-new/vignettes/vignetteProps";
 
 const VIGNETTES: ReadonlyArray<readonly [name: string, Vignette, VignetteTimeline<string>]> = [
+  ["sidebar", SidebarVignette, SIDEBAR_TIMELINE],
   ["groups", GroupsVignette, GROUPS_TIMELINE],
   ["profiles", ProfilesVignette, PROFILES_TIMELINE],
   ["composer", ComposerVignette, COMPOSER_TIMELINE],
@@ -135,29 +137,56 @@ describe.each(VIGNETTES)("%s vignette", (name, Vignette, timeline) => {
   });
 });
 
+describe("sidebar vignette", () => {
+  it("moves a chat between the real sections as its state changes", () => {
+    const { container } = render(<SidebarVignette playing />);
+    const sections = (): string[] => texts(container, ".work-thread-section > h2");
+    const titles = (section: string): string[] => texts(container, `[data-work-section="${section}"] .activity-thread-title`);
+
+    expect(sections()).toEqual(["Idle2", "Working2"]);
+    expect(titles("working")).toEqual(["Fix the sign-in redirect", "Test on a phone"]);
+
+    advanceTo(SIDEBAR_TIMELINE, "asks");
+    expect(sections()).toEqual(["Needs you1", "Idle2", "Working1"]);
+    expect(titles("needs-you")).toEqual(["Fix the sign-in redirect"]);
+    expect(container.querySelector('[data-work-section="needs-you"]')).toHaveClass("status-approval");
+
+    advanceTo(SIDEBAR_TIMELINE, "finished", "asks");
+    expect(titles("needs-you")).toEqual(["Test on a phone"]);
+    expect(container.querySelector('[data-work-section="needs-you"]')).toHaveClass("is-unread");
+    expect(titles("working")).toEqual(["Fix the sign-in redirect"]);
+    expect(container.querySelectorAll('[data-work-section="idle"] .activity-thread-dot > *')).toHaveLength(0);
+  });
+});
+
 describe("groups vignette", () => {
   it("drags a chat into the group and the real heading counts it", () => {
     const { container } = render(<GroupsVignette playing />);
     const count = (): string => container.querySelector(".work-group-count")!.textContent!;
     const members = (): string[] => texts(container, ".work-group-member .activity-thread-title");
+    const sections = (): string[] => texts(container, ".work-thread-section > h2 > span:first-child");
 
     expect(container.querySelector(".work-group-name")).toHaveTextContent("Launch week");
     expect(count()).toBe("2");
     expect(members()).toEqual(["Fix the sign-in redirect", "Write the release notes"]);
+    expect(sections()).toEqual(["Needs you", "Idle", "Working"]);
+    expect(container.querySelector(".work-group-heading")).toHaveAttribute("data-work-section", "needs-you");
+    expect(texts(container, '[data-work-section="working"] .activity-thread-title')).toEqual(["Test on a phone"]);
 
     advanceTo(GROUPS_TIMELINE, "lift");
     expect(texts(container, ".work-drag-lift .activity-thread-title")).toEqual(["Test on a phone"]);
     expect(container.querySelectorAll(".work-drag-gap")).toHaveLength(1);
 
     act(() => { vi.advanceTimersByTime(GROUPS_TIMELINE.scenes[2]![1]); });
-    expect(container.querySelector(".work-group-heading")).toHaveClass("is-drop-target");
     expect(container.querySelector(".work-group-member .work-drag-gap")).not.toBeNull();
-    expect(count()).toBe("2");
+    expect(container.querySelector(".work-drag-lift-row")).toHaveClass("is-member");
+    expect(count()).toBe("3");
 
     act(() => { vi.advanceTimersByTime(GROUPS_TIMELINE.scenes[3]![1]); });
     expect(container.querySelector(".work-drag-lift")).toBeNull();
     expect(count()).toBe("3");
     expect(members()).toEqual(["Fix the sign-in redirect", "Test on a phone", "Write the release notes"]);
+    expect(sections()).toEqual(["Needs you", "Idle"]);
   });
 
   it("folds the group and keeps the count", () => {
@@ -178,13 +207,17 @@ describe("profiles vignette", () => {
       .map((chip) => chip.getAttribute("aria-label")!);
     const titles = (): string[] => texts(container, ".activity-thread-title");
 
+    const sections = (): string[] => texts(container, ".work-thread-section > h2 > span:first-child");
+
     expect(pressed()).toEqual(["All projects"]);
     expect(titles()).toHaveLength(4);
+    expect(sections()).toEqual(["Needs you", "Idle", "Working"]);
     expect(container.querySelector('[data-profile-chip="profile:whats-new:Work"]')).toHaveAttribute("data-profile-signal", "approval");
 
     advanceTo(PROFILES_TIMELINE, "writing");
     expect(pressed()).toEqual(["Writing"]);
     expect(titles()).toEqual(["Draft the pricing page", "Write the release notes"]);
+    expect(sections()).toEqual(["Idle"]);
     expect(container.querySelector(".profile-label-pill")).toHaveTextContent("Writing");
 
     advanceTo(PROFILES_TIMELINE, "work", "writing");

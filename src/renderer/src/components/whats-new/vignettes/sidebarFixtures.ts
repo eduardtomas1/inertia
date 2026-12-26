@@ -6,8 +6,6 @@ import type { ActivityRowContext } from "../../sidebar/ActivityThreadRow";
 
 export const VIGNETTE_NOW = Date.now();
 export const SIDEBAR_INSET = 8;
-export const GROUP_HEADING_PITCH = 32;
-export const SIDEBAR_ROW_PITCH = 58;
 
 const nothing = (): void => undefined;
 
@@ -37,6 +35,7 @@ export function vignetteChat(
     worktreePath: null,
     archivedAt: null,
     settledAt: null,
+    createdAt: updatedAt,
     updatedAt,
   } as Conversation;
   return {
@@ -62,7 +61,8 @@ export function vignetteRowContext(
     threadViewsById: new Map(chats.map((chat) => [chat.conversation.id, chat])),
     projectById: new Map(projects.map((project) => [project.id, project])),
     providerLabel: () => "",
-    showProvider: false,
+    lookalikes: new Map(),
+    delegatedRequests: new Map(),
     detachedConversationIds: new Set(),
     splitConversationIds: new Set(),
     runs: [],

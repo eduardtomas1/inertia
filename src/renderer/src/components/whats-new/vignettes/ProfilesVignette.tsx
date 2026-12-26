@@ -2,11 +2,11 @@ import type { ProjectProfile } from "@shared/project-profiles";
 
 import { projectStatusRollups } from "../../../utils/profileStatus";
 import { ALL_PROJECTS, resolveWorkScope, workScopeIncludes, type WorkScopeSelection } from "../../../utils/workScope";
-import { ActivityThreadRow } from "../../sidebar/ActivityThreadRow";
 import { ProfileChips, ProfileLabelPill } from "../../sidebar/ProfileChipRow";
 import { VignettePointer, VignetteStage, type VignettePoint } from "../vignette/VignetteKit";
 import { useVignetteScene, type VignetteTimeline } from "../vignette/timeline";
 import { VIGNETTE_NOW, vignetteChat, vignetteProject, vignetteRowContext } from "./sidebarFixtures";
+import { VignetteWorkList, vignetteWorkItems } from "./VignetteWorkList";
 import type { VignetteProps } from "./vignetteProps";
 
 type ProfilesScene = "all" | "reach-writing" | "press-writing" | "writing" | "reach-work" | "press-work" | "work" | "reset";
@@ -80,18 +80,7 @@ export function ProfilesVignette({ playing }: VignetteProps): React.JSX.Element 
   return (
     <VignetteStage name="profiles" scene={scene}>
       <div className="vg-sidebar">
-        <div className="vg-sidebar-list" key={scope.key}>
-          {shown.map(({ conversation }, index) => (
-            <ActivityThreadRow
-              key={conversation.id}
-              conversation={conversation}
-              position={index + 1}
-              setSize={shown.length}
-              sectionId="recent"
-              context={CONTEXT}
-            />
-          ))}
-        </div>
+        <VignetteWorkList key={scope.key} items={vignetteWorkItems(shown)} context={CONTEXT} playing={playing} />
         <ProfileLabelPill scope={scope} />
         <div className="vg-sidebar-footer">
           <ProfileChips scope={scope} profiles={PROFILES} rollups={ROLLUPS} disabled={false} onSelect={nothing} />

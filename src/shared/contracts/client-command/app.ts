@@ -8,6 +8,10 @@ import {
   conversationGroupRosterSchema,
   conversationGroupSchema,
 } from "../../conversation-groups";
+import {
+  conversationSelectionChangePayloadSchema,
+  conversationSelectionRestorePayloadSchema,
+} from "../../conversation-selection";
 import { backgroundTaskCursorSchema } from "../../background-tasks";
 import { archivedConversationsRequestSchema } from "../../archived-conversations";
 import { ATTACHMENT_STORAGE_GIB_OPTIONS } from "../../attachment-storage";
@@ -439,6 +443,16 @@ export const appCommandSchemas = [
       offset: z.union([z.literal(-1), z.literal(1)]),
       amongConversationIds: z.array(z.string().uuid()).max(CONVERSATION_GROUP_MEMBERS_MAX),
     }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.selection.change"),
+    payload: conversationSelectionChangePayloadSchema,
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.selection.restore"),
+    payload: conversationSelectionRestorePayloadSchema,
   }),
   z.strictObject({
     ...requestBase,

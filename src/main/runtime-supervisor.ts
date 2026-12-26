@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { UtilityProcess } from "electron";
-import { RuntimeIncidentObserver, isRuntimeIncidentMessage } from "./runtime-incident-observer.js";
+import { RuntimeIncidentObserver } from "./runtime-incident-observer.js";
 import type { PrivateConnectRuntimeAuthorization, PrivateConnectRuntimeRequest,
   PrivateConnectRuntimeResponse } from "../shared/private-connect/runtime-contract";
 import type { OpenProjectPathRequest, RuntimeConnection } from "../shared/desktop.js";
 import {
-  parseRuntimeWorkerEvent, validSystemBootId,
+  validSystemBootId,
   type RuntimeDatabaseRecoveryOperation, type RuntimeDatabaseRecoverySummary,
   type RuntimePrivateConnectForgetScope,
   type RuntimePrivateConnectPromptPreparation, type RuntimeSystemSuspendInterval,
@@ -19,14 +19,14 @@ import { RuntimeCleanupReceiptJournal } from "./runtime-cleanup-receipts.js";
 import { persistRuntimeGenerationCleanup } from "./runtime-generation-cleanup.js";
 import { readSystemBootId } from "./system-boot-id.js";
 import { boundedDuration, publicProcessError, runtimeRestartDelayMs, postRuntimeWorkerCommand, SupervisorTimer,
-  runtimeSupervisorDefaults, unconfirmedRuntimeCleanupMessage, isRuntimeMascotStatusMessage } from "./runtime-supervisor-values.js";
+  runtimeSupervisorDefaults, unconfirmedRuntimeCleanupMessage } from "./runtime-supervisor-values.js";
 import { connectDetachedRuntime, runtimeConnection,
   runtimeConnectionUnavailableError } from "./runtime-supervisor-connection.js";
 import { createRuntimeSupervisorSnapshot } from "./runtime-supervisor-snapshot.js";
 import { RuntimeSupervisorRecycle } from "./runtime-supervisor-recycle.js";
 import { RuntimeQuarantineReconciliation, runtimePriorCleanupEvidence, runtimeStopAttemptState,
   trackRuntimeStopAttempt } from "./runtime-supervisor-stop-recovery.js";
-import { isRuntimeSecureFileBrokerEvent, type RuntimeSecureFileCoordinator } from "./runtime-secure-file-coordinator.js";
+import type { RuntimeSecureFileCoordinator } from "./runtime-secure-file-coordinator.js";
 import type { RuntimeCredentialCoordinator } from "./runtime-credential-coordinator.js";
 import { RuntimeGenerationLeaseJournal } from "../node/runtime-generation-leases.js";
 import type { RuntimeUpdatePreparationCoordinator, RuntimeUpdateHandoffIdentity } from "./runtime-update-preparation-coordinator.js";
@@ -37,11 +37,12 @@ import type { RuntimeAgentSecretCoordinator, RuntimeAgentSecretDelivery, Runtime
 import type { RuntimeHtmlRenderDocument } from "../node/runtime-html-render-protocol.js";
 import { RuntimeSupervisorStartupRecovery } from "./runtime-supervisor-startup-recovery.js";
 import { createRuntimeSupervisorState } from "./runtime-supervisor-state.js";
+import { handleRuntimeWorkerMessage, type RuntimeWorkerMessageHost } from "./runtime-supervisor-worker-messages.js";
 import { RuntimeOwnedProcessJournal } from "../node/runtime-owned-processes.js";
 import type { ModernDarwinRecoveryAuthorityDescriptor } from "../node/runtime-modern-recovery-authorities.js";
 import {
-  claimStartupRecoveryDeadlineExtension, createRuntimeProcessRecord,
-  recordRuntimeRestartRequested, recordRuntimeShutdownFailure, recoverUnconfirmedRuntimeCleanup, runtimeRecordAcceptsBrokerRequests, shouldRecoverUnconfirmedWindowsTree,
+  createRuntimeProcessRecord,
+  recoverUnconfirmedRuntimeCleanup, runtimeRecordAcceptsBrokerRequests, shouldRecoverUnconfirmedWindowsTree,
 } from "./runtime-supervisor-process-record.js";
 import { runtimeSupervisorRecoveryWaitMs } from "../node/runtime-shutdown-deadline.js";
 import type { RuntimeProcessContainmentAdmission } from "./runtime-process-containment-admission.js";
@@ -61,7 +62,6 @@ export class RuntimeSupervisor {
   private readonly workerOptions: RuntimeSupervisorOptions["workerOptions"];
   private readonly systemBootId: string;
   private readonly startupTimeoutMs: number;
-  private readonly stableUptimeMs: number;
   private readonly shutdownGraceMs: number;
   private readonly forceKillWaitMs: number;
   private readonly recoveryWaitMs: number;
@@ -74,10 +74,9 @@ export class RuntimeSupervisor {
   private readonly recoveryAdmission: RuntimeSupervisorRecoveryAdmission;
   private readonly attachmentRequests:
     RuntimeAttachmentBrokerCoordinator<RuntimeProcessRecord>;
-  private readonly onRestartRequested?: RuntimeSupervisorOptions["onRestartRequested"];
   private readonly requestExplicitRecovery?: RuntimeSupervisorOptions["requestExplicitRecovery"];
   private readonly incidents: RuntimeIncidentObserver;
-  private readonly onMascotStatus?: RuntimeSupervisorOptions["onMascotStatus"]; private readonly onSystemSuspendResult?: RuntimeSupervisorOptions["onSystemSuspendResult"]; private readonly onStateChange?: RuntimeSupervisorOptions["onStateChange"];
+  private readonly onStateChange?: RuntimeSupervisorOptions["onStateChange"];
   private readonly state = createRuntimeSupervisorState();
   private readonly ownerNonce = randomUUID();
   private readonly cleanupReceipts: RuntimeCleanupReceiptJournal;
@@ -102,6 +101,7 @@ export class RuntimeSupervisor {
   private readonly stopAttempt;
   private readonly quarantineReconciliation: RuntimeQuarantineReconciliation;
   private readonly testRecycle = new RuntimeSupervisorRecycle();
+  private readonly workerMessages: RuntimeWorkerMessageHost;
   constructor(options: RuntimeSupervisorOptions) {
     this.platform = options.platform ?? process.platform;
     this.stopAttempt = runtimeStopAttemptState();
@@ -128,7 +128,7 @@ export class RuntimeSupervisor {
       options.workerOptions.dataDirectory);
     this.runtimeOwnedProcesses = new RuntimeOwnedProcessJournal(options.workerOptions.dataDirectory);
     this.startupTimeoutMs = boundedDuration(options.startupTimeoutMs, runtimeSupervisorDefaults.startupTimeoutMs);
-    this.stableUptimeMs = boundedDuration(options.stableUptimeMs, runtimeSupervisorDefaults.stableUptimeMs);
+    const stableUptimeMs = boundedDuration(options.stableUptimeMs, runtimeSupervisorDefaults.stableUptimeMs);
     this.shutdownGraceMs = boundedDuration(options.shutdownGraceMs, runtimeSupervisorDefaults.shutdownGraceMs);
     this.forceKillWaitMs = boundedDuration(options.forceKillWaitMs, runtimeSupervisorDefaults.forceKillWaitMs);
     this.recoveryWaitMs = runtimeSupervisorRecoveryWaitMs(
@@ -203,10 +203,31 @@ export class RuntimeSupervisor {
     this.queries = coordinators.queries;
     this.agentSecrets = coordinators.agentSecrets;
     this.updatePreparation = coordinators.updatePreparation;
-    this.onRestartRequested = options.onRestartRequested;
     this.requestExplicitRecovery = options.requestExplicitRecovery;
-    this.onMascotStatus = options.onMascotStatus; this.onSystemSuspendResult = options.onSystemSuspendResult; this.onStateChange = options.onStateChange;
+    this.onStateChange = options.onStateChange;
     this.incidents = new RuntimeIncidentObserver(options.onIncident);
+    this.workerMessages = {
+      state: this.state,
+      coordinators,
+      incidents: this.incidents,
+      testRecycle: this.testRecycle,
+      cleanupReceipts: this.cleanupReceipts,
+      recoveryAdmission: this.recoveryAdmission,
+      restartTimer: this.restartTimer,
+      startupTimer: this.startupTimer,
+      stableTimer: this.stableTimer,
+      shutdownGraceMs: this.shutdownGraceMs,
+      stableUptimeMs,
+      onRestartRequested: options.onRestartRequested,
+      onMascotStatus: options.onMascotStatus,
+      onSystemSuspendResult: options.onSystemSuspendResult,
+      emitState: () => this.emitState(),
+      forceTerminate: (child) => this.forceTerminate(child),
+      rejectTestRecycle: (record, message, cleanupRejected) =>
+        this.rejectTestRecycle(record, message, cleanupRejected),
+      startReadinessDeadline: (record) => this.startReadinessDeadline(record),
+      post: (child, command) => this.post(child, command),
+    };
   }
   start(): void { if (this.state.lifecycle !== "unused" || this.state.restartBlocked) return;
     this.state.lifecycle = "started"; this.state.desiredRunning = true; this.clearShutdownTimers();
@@ -574,7 +595,7 @@ export class RuntimeSupervisor {
     });
     this.state.current = record;
     this.processContainmentAdmission.bind(record);
-    child.on("message", (message) => this.handleMessage(record, message));
+    child.on("message", (message) => handleRuntimeWorkerMessage(this.workerMessages, record, message));
     child.on("error", (type, location) => {
       if (this.state.current !== record) return;
       this.state.lastError = `The runtime process encountered ${type}${location ? ` at ${location}` : ""}.`;
@@ -594,192 +615,6 @@ export class RuntimeSupervisor {
       this.emitState();
       this.forceTerminate(record.child);
     }, this.startupTimeoutMs);
-  }
-  private handleMessage(record: RuntimeProcessRecord, message: unknown): void {
-    if (this.state.current !== record) return;
-    const event = parseRuntimeWorkerEvent(message);
-    if (event?.type === "runtime.incident") return this.incidents.accept(event.incident, record.runtimeGenerationId);
-    if (isRuntimeIncidentMessage(message)) return; // Invalid diagnostics cannot break lifecycle.
-    if (!event && isRuntimeMascotStatusMessage(message)) return this.onMascotStatus?.(null);
-    if (!event) {
-      this.state.lastError = "The runtime process sent an invalid lifecycle message.";
-      this.rejectTestRecycle(record, this.state.lastError, true);
-      record.acceptingReady = false;
-      this.startupTimer.clear();
-      this.forceTerminate(record.child);
-      this.emitState();
-      return;
-    }
-    if (event.type === "runtime.mascot-status") { const { type: _type, ...feed } = event; this.onMascotStatus?.(feed); return; }
-    if (event.type === "runtime.credential-request") {
-      this.credentials.handle(record, event); return;
-    }
-    if (isRuntimeSecureFileBrokerEvent(event)) {
-      this.secureFiles.handle(record, event);
-      return;
-    }
-    if (
-      event.type === "runtime.attachment-request"
-      || event.type === "runtime.attachment-release-request"
-      || event.type === "runtime.attachment-cleanup-request"
-      || event.type === "runtime.attachment-relinquish-request"
-    ) {
-      this.attachmentRequests.handle(record, event);
-      return;
-    }
-    if (
-      event.type === "runtime.prepare-update-result"
-      || event.type === "runtime.release-update-preparation-result"
-    ) {
-      this.updatePreparation.handle(record, event);
-      return;
-    }
-    if (this.queries.handle(record, event)) return;
-    if (this.htmlRenders.handle(record, event)) return;
-    if (this.agentSecrets.handle(record, event)) return;
-    if (event.type === "runtime.private-connect-response") {
-      this.privateConnectRequests.handle(record, event);
-      return;
-    }
-    if (event.type === "runtime.database-recovery-result") {
-      this.databaseRecoveryRequests.handle(record, event);
-      return;
-    }
-    if (event.type === "runtime.system-suspend-result") { this.onSystemSuspendResult?.(event.id, record.generation, event.recorded); return; }
-    if (event.type === "runtime.private-connect-prompt-result") {
-      this.privateConnectPrompts.handle(record, event);
-      return;
-    }
-    if (event.type === "runtime.restart-requested") {
-      recordRuntimeRestartRequested(record, event, this.onRestartRequested);
-      record.acceptingReady = false;
-      record.ready = false;
-      this.state.websocketUrl = null;
-      this.stableTimer.clear();
-      this.state.phase = this.state.desiredRunning ? "restarting" : "stopping";
-      this.state.lastError = record.reportedFailure;
-      this.emitState();
-      return;
-    }
-    if (event.type === "runtime.startup-failed") {
-      record.initiatingFailure ??= event.message;
-      record.reportedFailure ??= record.initiatingFailure;
-      record.acceptingReady = false;
-      this.state.lastError = record.reportedFailure;
-      this.state.startupBlockerCode = event.blockerCode ?? null;
-      if (event.blockerCode) {
-        this.incidents.startupBlocked(record.runtimeGenerationId, event.blockerCode);
-        // A reason-coded startup blocker is an authoritative safety decision,
-        // not a transient crash. Let this generation finish its own bounded
-        // cleanup, but close replacement admission before its exit can enter
-        // the ordinary restart path and repeatedly probe the same quarantine.
-        this.state.desiredRunning = false;
-        this.state.restartBlocked = true;
-        this.restartTimer.clear();
-        this.state.phase = "stopping";
-      }
-      this.rejectTestRecycle(record, event.message, true);
-      // The worker normally exits after reporting startup failure, but its
-      // partial cleanup can itself stall. Preserve a bounded grace window so
-      // one wedged generation cannot leave the supervisor starting forever.
-      this.startupTimer.schedule(() => {
-        if (this.state.current !== record || record.ready) return;
-        this.forceTerminate(record.child);
-      }, this.shutdownGraceMs);
-      this.credentials.clear(record);
-      this.secureFiles.clear(record);
-      this.emitState();
-      return;
-    }
-    if (event.type === "runtime.shutdown-unconfirmed") {
-      record.acceptingReady = false;
-      record.cleanupRecoveryRequired = true;
-      this.state.websocketUrl = null;
-      this.state.phase = this.state.desiredRunning ? "restarting" : "stopping";
-      this.state.lastError = recordRuntimeShutdownFailure(record, event.reason);
-      this.rejectTestRecycle(record, this.state.lastError, true);
-      this.startupTimer.clear();
-      this.credentials.clear(record);
-      this.secureFiles.clear(record);
-      this.forceTerminate(record.child);
-      this.emitState();
-      return;
-    }
-    if (event.type === "runtime.stopped") {
-      if (!this.testRecycle.cleanupAllowed(record)) return;
-      record.acceptingReady = false;
-      record.cleanupConfirmed = true;
-      if (!record.processTreeTermination) {
-        record.processTreeTerminationConfirmed = true;
-        record.processTreeTerminationSettled = true;
-      }
-      this.credentials.clear(record); this.secureFiles.clear(record);
-      this.post(record.child, { type: "runtime.stopped-acknowledged" });
-      return;
-    }
-    if (event.type === "runtime.cleanup-receipt-consumed") {
-      if (
-        event.currentRuntimeGenerationId !== record.runtimeGenerationId
-        || !record.cleanupReceiptIds.has(event.receiptRuntimeGenerationId)
-        || !this.cleanupReceipts.has(event.receiptRuntimeGenerationId)
-      ) return;
-      if (!this.cleanupReceipts.consume(event.receiptRuntimeGenerationId)) {
-        record.acceptingReady = false;
-        this.state.lastError = "The runtime cleanup receipt could not be consumed safely.";
-        this.forceTerminate(record.child);
-        this.emitState();
-        return;
-      }
-      record.cleanupReceiptIds.delete(event.receiptRuntimeGenerationId);
-      if (claimStartupRecoveryDeadlineExtension(record)) this.startReadinessDeadline(record);
-      return;
-    }
-    if (
-      event.type === "runtime.legacy-recovery-authority-consumed"
-      || event.type
-        === "runtime.modern-darwin-recovery-authority-acknowledged"
-    ) {
-      const recovery = this.recoveryAdmission.consume(record, event);
-      if (recovery.error) {
-        record.acceptingReady = false;
-        this.state.lastError = recovery.error;
-        this.forceTerminate(record.child);
-        this.emitState();
-      }
-      if (recovery.consumed && claimStartupRecoveryDeadlineExtension(record)) this.startReadinessDeadline(record);
-      return;
-    }
-    if (!this.state.desiredRunning || !record.acceptingReady || record.ready) return;
-    if (
-      record.cleanupReceiptIds.size > 0
-      || record.legacyRecoveryAuthorityIds.size > 0
-      || record.modernDarwinRecoveryAuthority !== null
-    ) {
-      record.acceptingReady = false;
-      this.state.lastError =
-        "The runtime did not consume every startup recovery authority before startup.";
-      this.forceTerminate(record.child);
-      this.emitState();
-      return;
-    }
-    record.ready = true;
-    this.state.websocketUrl = event.websocketUrl;
-    this.state.databaseRecoveryReport = event.databaseRecovery ?? null;
-    this.state.databaseRecoveryNoticePending =
-      event.databaseRecovery?.outcome === "restored"
-      || event.databaseRecovery?.outcome === "created-empty";
-    this.state.lastError = null;
-    this.state.startupBlockerCode = null;
-    this.state.phase = "ready";
-    this.startupTimer.clear();
-    this.stableTimer.schedule(() => {
-      if (this.state.current !== record || !record.ready || !this.state.desiredRunning) return;
-      this.state.restartAttempt = 0;
-      this.emitState();
-    }, this.stableUptimeMs);
-    this.testRecycle.succeed(record);
-    this.agentSecrets.ready(record);
-    this.emitState();
   }
   private handleExit(record: RuntimeProcessRecord, code: number): void {
     record.exited = true;

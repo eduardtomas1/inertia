@@ -69,6 +69,10 @@ export const kimiCriticalMethods = {
 } as const;
 export type KimiSessionUpdateSurface = acp.SessionNotification["update"];
 export type KimiPromptTerminalSurface = Pick<acp.PromptResponse, "stopReason">;
+export type KimiNoticeSurface = Pick<acp.Notice, "severity" | "title" | "description">;
+export const kimiNoticeCapability = {
+  notices: {},
+} as const satisfies Pick<acp.ClientSessionCapabilities, "notices">;
 
 export const grokClient: acp.ClientApp = acp.client({
   name: "Inertia Grok provider drift",
@@ -129,13 +133,13 @@ export const acpSessionUpdateDispositions = {
   prompt_suggestions_update: "ignored",
   cursor_update: "ignored",
   token_usage: "ignored",
-  notice: "refused",
+  notice: "negotiated",
   subagent_update: "refused",
   session_message: "refused",
   session_message_chunk: "refused",
 } as const satisfies Record<
   acp.SessionNotification["update"]["sessionUpdate"],
-  "projected" | "ignored" | "refused"
+  "projected" | "ignored" | "refused" | "negotiated"
 >;
 export type AcpUsageUpdateSurface = Pick<
   acp.UsageUpdate,

@@ -1,7 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { acpStopReasonMessage } from "./acp-stop-reasons";
 import { parseAcpSessionNotificationOrIgnoredCommands } from "./acp-command-advertisement";
-import { validAcpJsonRpcEnvelope } from "./acp-json-rpc";
+import { validAcpJsonRpcEnvelope, type AcpNegotiatedSessionUpdates } from "./acp-json-rpc";
 import { Transform, type TransformCallback } from "node:stream";
 
 import {
@@ -12,6 +12,8 @@ import type { ProviderRunFailure } from "./contracts";
 import type { ProviderRunEventBudget } from "./io";
 import { acpResumeStep, acpSessionUnavailable } from "./session-unavailable";
 import { clipCodeUnits } from "../../shared/code-units";
+
+export const KIMI_ACP_NEGOTIATED_UPDATES: AcpNegotiatedSessionUpdates = { notices: true };
 
 const MAX_ERROR_DETAIL_CHARS = 1024 * 1024;
 const MAX_TECHNICAL_DETAIL_CHARS = 16 * 1024;
@@ -25,6 +27,7 @@ export class BoundedKimiJsonLineTransform extends Transform {
   constructor(
     private readonly maxLineBytes: number,
     private readonly eventBudget: ProviderRunEventBudget,
+    private readonly negotiated: AcpNegotiatedSessionUpdates = {},
   ) {
     super();
   }
@@ -84,7 +87,7 @@ export class BoundedKimiJsonLineTransform extends Transform {
       throw new Error("Kimi ACP sent a malformed JSON-RPC frame.");
     }
     if ((parsed as { method?: unknown }).method === "session/update") {
-      parseAcpSessionNotificationOrIgnoredCommands((parsed as { params?: unknown }).params);
+      parseAcpSessionNotificationOrIgnoredCommands((parsed as { params?: unknown }).params, this.negotiated);
     }
     this.push(`${line}\n`);
   }

@@ -310,7 +310,58 @@ describe.each(["cursor", "kimi", "grok", "antigravity"] as const)("%s ACP drift 
     expect(result.failure?.reason).toBe("malformed-protocol");
   });
 
-  it("rejects an unnegotiated ACP 1.5 notice and confirms cleanup", async () => {
+  it.runIf(providerId === "kimi")("shows negotiated notices as activity and keeps them out of the answer", async () => {
+    const { start, marker } = fixture(providerId, undefined, [
+      {
+        sessionUpdate: "notice",
+        severity: "warning",
+        title: "Model request failed; retrying (attempt 2)",
+        description: "in 4s · APIConnectionError · 503 · upstream unavailable",
+      },
+      { sessionUpdate: "notice", severity: "warning", title: "Tool approval review unavailable", description: null },
+      { sessionUpdate: "notice", severity: "error", title: "Fixture error\nSecond line" },
+      { sessionUpdate: "notice", severity: "future_severity", title: "Fixture advisory", _meta: { source: "fixture" } },
+    ]);
+    const activities: Array<{ kind: string; phase: string; label: string; detail?: string }> = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "activity" && event.label.startsWith("Kimi Code ")) {
+        activities.push({ kind: event.kind, phase: event.phase, label: event.label, ...(event.detail ? { detail: event.detail } : {}) });
+      }
+    } }).result;
+
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(activities).toEqual([
+      {
+        kind: "system",
+        phase: "info",
+        label: "Kimi Code warning: Model request failed; retrying (attempt 2)",
+        detail: "in 4s · APIConnectionError · 503 · upstream unavailable",
+      },
+      { kind: "system", phase: "info", label: "Kimi Code warning: Tool approval review unavailable" },
+      { kind: "system", phase: "info", label: "Kimi Code error: Fixture error Second line" },
+      { kind: "system", phase: "info", label: "Kimi Code notice: Fixture advisory" },
+    ]);
+    const requests = readFileSync(marker, "utf8").trim().split("\n").map((line) => (
+      JSON.parse(line) as { method: string; params?: { clientCapabilities?: object } }
+    ));
+    expect(requests.find((request) => request.method === "initialize")?.params?.clientCapabilities)
+      .toHaveProperty("session.notices", {});
+  });
+
+  it.runIf(providerId === "kimi").each([
+    ["no title", { severity: "warning" }],
+    ["an empty title", { severity: "warning", title: "" }],
+    ["no severity", { title: "Fixture advisory" }],
+    ["a severity with a control character", { severity: "warn\u0000ing", title: "Fixture advisory" }],
+    ["a description that is not text", { severity: "warning", title: "Fixture advisory", description: 7 }],
+  ])("rejects a negotiated notice with %s and confirms cleanup", async (_name, notice) => {
+    const { start } = fixture(providerId, undefined, { sessionUpdate: "notice", ...notice });
+    const result = await start().result;
+    expect(result).toMatchObject({ status: "failed", cleanupConfirmed: true });
+    expect(result.failure?.reason).toBe("malformed-protocol");
+  });
+
+  it.runIf(providerId !== "kimi")("rejects an unnegotiated ACP 1.5 notice and confirms cleanup", async () => {
     const { start, marker } = fixture(providerId, undefined, {
       sessionUpdate: "notice", severity: "warning", title: "Fixture advisory",
     });

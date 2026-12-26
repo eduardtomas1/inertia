@@ -460,15 +460,20 @@ test("persists composer usage modes without losing the followed transcript", asy
       '.composer-input-actions button[aria-label="Send message"]',
     );
     if (!ring.isConnected || send?.length !== 1) throw new Error("Expected one live composer Send button.");
+    const trigger = ring.closest(".usage-popover-trigger")!.getBoundingClientRect();
     return {
       width: bounds.width,
       height: bounds.height,
+      overflow: Math.max(trigger.left - bounds.left, bounds.right - trigger.right, trigger.top - bounds.top, bounds.bottom - trigger.bottom),
+      footerHeight: Number.parseFloat(getComputedStyle(ring).getPropertyValue("--composer-footer-height")),
       sendWidth: send[0]!.getBoundingClientRect().width,
       animations: ring.getAnimations({ subtree: true }).length,
       strokeWidth: value ? getComputedStyle(value).strokeWidth : null,
     };
   });
-  expect([ringGeometry.width, ringGeometry.height]).toEqual([28, 28]);
+  expect([ringGeometry.width, ringGeometry.height]).toEqual([ringGeometry.footerHeight, ringGeometry.footerHeight]);
+  expect(ringGeometry.footerHeight).toBe(26);
+  expect(ringGeometry.overflow).toBeLessThanOrEqual(0);
   expect(ringGeometry.animations).toBe(0);
   expect(ringGeometry.strokeWidth).toBe("2px");
   expect(ringGeometry.width).toBeLessThan(ringGeometry.sendWidth);

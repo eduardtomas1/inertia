@@ -313,6 +313,32 @@ describe("composer control chips", () => {
       .toEqual(["var(--composer-footer-height)", "var(--composer-footer-height)"]);
   });
 
+  it("sizes the usage ring from the footer control at every interface scale, smaller than the send, with room for three digits", () => {
+    expect(declarationsFor(rules, ":root").get("--usage-ring-size")).toBe("var(--composer-footer-height)");
+    expect(styles.match(/--usage-ring-size:/gu)).toHaveLength(1);
+    const ring = declarationsFor(rules, ".usage-context-ring");
+    expect([ring.get("width"), ring.get("height")]).toEqual(["var(--usage-ring-size)", "var(--usage-ring-size)"]);
+    expect(declarationsFor(rules, ".usage-popover-trigger .usage-context-ring:not(.is-unavailable) > svg > circle").get("r")).toBe("11px");
+    expect(declarationsFor(rules, ".usage-context-ring-track").get("stroke-width")).toBe("2");
+    expect(declarationsFor(rules, ".usage-popover-trigger .usage-context-ring-label").get("font-size")).toBe("calc(var(--usage-ring-size) * 0.42)");
+    const pixels = (scale: string | null, token: string): number => {
+      const scoped = scale ? declarationsFor(rules, `:root[data-interface-scale="${scale}"]`).get(token) : undefined;
+      return Number.parseFloat(scoped ?? declarationsFor(rules, ":root").get(token)!);
+    };
+    const WIDEST_TABULAR_DIGIT_EM = 0.66;
+    const measured = [null, "compact", "comfortable", "large"].map((scale) => {
+      const size = pixels(scale, "--composer-footer-height");
+      return {
+        size,
+        send: pixels(scale, "--composer-icon-button-size"),
+        innerDiameter: size * 22 / 24 - 2,
+        threeDigits: 3 * WIDEST_TABULAR_DIGIT_EM * size * 0.42,
+      };
+    });
+    expect(measured.map(({ size, send }) => [size, send])).toEqual([[26, 28], [24, 26], [28, 30], [30, 32]]);
+    for (const { innerDiameter, threeDigits } of measured) expect(threeDigits).toBeLessThan(innerDiameter);
+  });
+
   it("quiets the footer while the agent runs and brings it back on hover, focus or an open menu", () => {
     expect(declarationsFor(footerRules, '.composer-shell .composer-toolbar[data-running="true"]').get("opacity")).toBe("0.6");
     expect(declarationsFor(footerRules, '.composer-shell .composer-toolbar[data-running="true"]:is(:hover, :focus-within)').get("opacity")).toBe("1");

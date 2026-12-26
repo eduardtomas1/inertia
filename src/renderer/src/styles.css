@@ -138,7 +138,7 @@
   --composer-entry-padding: 10px;
   --composer-footer-height: 26px;
   --composer-icon-button-size: 28px;
-  --usage-ring-size: 28px;
+  --usage-ring-size: var(--composer-footer-height);
   --active-work-text-highlight: #2a294e;
   --answer-font-size: var(--text-base);
   --turn-step-tight: 6px;
@@ -196,7 +196,6 @@
   --text-lg: 20px;
   --text-xl: 26px;
   --ui-control-height: 35px;
-  --usage-ring-size: 32px;
   --text-diff: 13px;
   --transcript-max-width: 740px;
   --final-answer-max-width: 740px;
@@ -221,7 +220,6 @@
   --text-lg: 21px;
   --text-xl: 28px;
   --ui-control-height: 38px;
-  --usage-ring-size: 32px;
   --text-diff: 14px;
   --transcript-max-width: 740px;
   --final-answer-max-width: 740px;
@@ -3677,6 +3675,10 @@ button.header-breadcrumb-project:hover {
   font-size: var(--text-xs);
   font-weight: 500;
   line-height: 1;
+}
+
+.usage-popover-trigger .usage-context-ring-label {
+  font-size: calc(var(--usage-ring-size) * 0.42);
 }
 
 .usage-context-ring.is-near-limit .usage-context-ring-value {

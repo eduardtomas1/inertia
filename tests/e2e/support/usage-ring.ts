@@ -29,8 +29,9 @@ export async function expectContextRingFitsItsNumber(ring: Locator): Promise<voi
     return {
       outerGap: bounds.width / 2 - (track.width / 2 + stroke / 2),
       innerRadius: track.width / 2 - stroke / 2,
+      ringWidth: bounds.width,
       label: {
-        fontSize: labelStyle.fontSize,
+        fontSize: Number.parseFloat(labelStyle.fontSize),
         fontWeight: labelStyle.fontWeight,
         numeric: labelStyle.fontVariantNumeric,
         letterSpacing: labelStyle.letterSpacing,
@@ -41,7 +42,7 @@ export async function expectContextRingFitsItsNumber(ring: Locator): Promise<voi
   expect(geometry.outerGap).toBeGreaterThanOrEqual(0);
   expect(geometry.outerGap).toBeLessThanOrEqual(0.5);
   expect(geometry.label).toEqual({
-    fontSize: "12px",
+    fontSize: expect.closeTo(geometry.ringWidth * 0.42, 2),
     fontWeight: "500",
     numeric: "tabular-nums",
     letterSpacing: "normal",

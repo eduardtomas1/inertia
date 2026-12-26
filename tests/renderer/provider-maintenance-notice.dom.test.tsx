@@ -143,7 +143,7 @@ describe("Chat provider maintenance status", () => {
     const { handlers } = show(available);
 
     expect(title()).toBe("Codex update available");
-    expect(statusItem()).toHaveAttribute("data-status-kind", "notice");
+    expect(statusItem()).toHaveAttribute("data-status-kind", "routine");
     expect(statusItem()).toHaveAttribute("data-status-tone", "neutral");
     expect(statusItem()).toHaveTextContent("Installed 1.2.3 · Latest 1.3.0");
     expect(within(statusItem()).queryByRole("button", { name: "Instructions" })).toBeNull();

@@ -52,7 +52,7 @@ export function WorkingStatus({
   return (
     <StatusItem
       id={`working:${turnId}`}
-      kind="working"
+      kind={silentMinutes === null ? "working" : "silent"}
       icon={<AgentPixelLoader animated={workingStatusAnimated(phase)} phase={phase} conversationId={conversationId} />}
       title={title}
       announcement={silentMinutes === null ? title : `${title}. No recent output.`}

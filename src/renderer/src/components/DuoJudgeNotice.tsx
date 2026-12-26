@@ -134,7 +134,7 @@ export function DuoJudgeNotice({
   return (
     <StatusItem
       id={`duo-judge:${entry.launchId}`}
-      kind="notice"
+      kind={copy.tone === "muted" ? "routine" : "notice"}
       tone={copy.tone === "failed" ? "danger" : copy.tone === "warning" ? "attention" : "neutral"}
       icon={<Columns2 size={16} />}
       title={copy.title}

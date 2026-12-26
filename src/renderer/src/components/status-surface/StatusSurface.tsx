@@ -85,6 +85,10 @@ function focusRowTarget(host: HTMLElement | null): boolean {
   );
 }
 
+function focusToggle(host: HTMLElement | null): boolean {
+  return focusStatusElement(host?.querySelector<HTMLElement>(".status-toggle"));
+}
+
 function emptyView(scope: string): SurfaceView {
   return { scope, pin: null, steppedId: null, expansion: new Map() };
 }
@@ -149,7 +153,10 @@ export function StatusSurfaceProvider({ scope, children }: { scope: string; chil
     held.current = null;
     const nowhere = !focused || focused === document.body || !focused.isConnected;
     if (!nowhere || lost.element.isConnected) return;
-    if (lost.itemId !== stateRef.current.activeId || !focusRowTarget(hostRef.current)) returnFocusRef.current?.();
+    const landed = lost.itemId === stateRef.current.activeId
+      ? focusRowTarget(hostRef.current)
+      : lost.itemId !== null && registry.current.has(lost.itemId) && focusToggle(hostRef.current);
+    if (!landed) returnFocusRef.current?.();
   }, []);
 
   useLayoutEffect(() => {

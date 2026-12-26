@@ -245,7 +245,7 @@ export function ProviderMaintenanceNotice({
     return (
       <StatusItem
         id={`provider-maintenance:${status.providerId}`}
-        kind="notice"
+        kind={failed || requestError !== null ? "notice" : "routine"}
         tone={failed ? "danger" : "neutral"}
         icon={<Icon size={16} aria-hidden="true" />}
         title={title}

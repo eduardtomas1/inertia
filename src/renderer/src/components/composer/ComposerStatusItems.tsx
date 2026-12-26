@@ -86,7 +86,7 @@ export function CompactionStatus({
   return (
     <StatusItem
       id="composer-compaction"
-      kind="notice"
+      kind="routine"
       icon={<Check size={16} />}
       title="Compacted"
       detail={notice.message}

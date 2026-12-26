@@ -49,6 +49,8 @@ export function ProfileEditor({ profile, profiles, projects, trigger, actions, c
   const typedName = useRef(name);
   typedName.current = name;
   const savedName = useRef(profile.name);
+  savedName.current = profile.name;
+  const requestedName = useRef<string | null>(null);
   const membership = useProfileMembership(profile, actions.setProject);
   const regular = pinnedFirst(projects.filter(({ workspaceKind }) => workspaceKind !== "scratch"));
   const scratch = projects.find(({ workspaceKind }) => workspaceKind === "scratch");
@@ -77,13 +79,18 @@ export function ProfileEditor({ profile, profiles, projects, trigger, actions, c
     };
   }, [trigger]);
 
+  useEffect(() => {
+    if (requestedName.current === profile.name) requestedName.current = null;
+  }, [profile]);
+
   const saveName = useCallback((typed: string): string => {
     const next = typed.trim();
-    if (!next) return savedName.current;
-    if (next !== savedName.current) {
-      savedName.current = next;
-      actions.update(profile.id, { name: next });
-    }
+    const known = requestedName.current ?? savedName.current;
+    if (!next || next === known) return known;
+    requestedName.current = next;
+    actions.update(profile.id, { name: next }).catch(() => {
+      if (requestedName.current === next) requestedName.current = null;
+    });
     return next;
   }, [actions, profile.id]);
 
@@ -174,7 +181,7 @@ export function ProfileEditor({ profile, profiles, projects, trigger, actions, c
           className="profile-editor-swatches"
           swatches={COLOR_SWATCHES}
           value={profile.color}
-          onChange={(color) => actions.update(profile.id, { color })}
+          onChange={(color) => void actions.update(profile.id, { color }).catch(() => undefined)}
         />
         <div className="profile-editor-projects" role="group" aria-label="Projects in this profile">
           {regular.map((project) => projectRow(project, project.name, <ProjectMark project={project} size={16} />))}

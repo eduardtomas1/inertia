@@ -209,7 +209,7 @@ export function createTerminalPathResolver(
   options: TerminalPathResolverOptions = {},
 ): TerminalPathResolver {
   const limits = { ...TERMINAL_PATH_RESOLVER_LIMITS, ...options };
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => performance.now());
   const cache = new Map<string, { value: Promise<TerminalPathResolution | null>; expires: number }>();
   const queue: Array<{ start: () => void; drop: () => void }> = [];
   let active = 0;

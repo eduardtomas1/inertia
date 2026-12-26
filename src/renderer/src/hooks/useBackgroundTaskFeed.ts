@@ -133,7 +133,7 @@ export function useBackgroundTaskFeed(
       return;
     }
     const owner = generation.current;
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     state.inFlight = true;
     state.at = startedAt;
     const settle = (): void => {
@@ -159,7 +159,7 @@ export function useBackgroundTaskFeed(
   const scheduleHead = useCallback((): void => {
     const state = head.current;
     if (state.timer) return;
-    const wait = Math.min(REFRESH_INTERVAL_MS, Math.max(0, state.at + REFRESH_INTERVAL_MS - Date.now()));
+    const wait = Math.min(REFRESH_INTERVAL_MS, Math.max(0, state.at + REFRESH_INTERVAL_MS - performance.now()));
     state.timer = window.setTimeout(() => {
       state.timer = 0;
       if (head.current === state) fetchHead();
@@ -224,7 +224,7 @@ export function useBackgroundTaskFeed(
   }, [loadMore, restoring]);
   const dismissed = useCallback((runIds: readonly string[]): void => {
     if (runIds.length === 0) return;
-    const at = Date.now();
+    const at = performance.now();
     setDropped((current) => new Map([...current, ...runIds.map((id) => [id, at] as const)]));
     scheduleHead();
   }, [scheduleHead]);

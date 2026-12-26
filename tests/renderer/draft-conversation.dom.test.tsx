@@ -9,6 +9,7 @@ import {
 } from "../../src/shared/contracts";
 import { transferDraftWorkspacePanel, useWorkspaceLayout } from "../../src/renderer/src/hooks/useWorkspaceLayout";
 import { useDraftConversation } from "../../src/renderer/src/hooks/useDraftConversation";
+import { useWorkScope } from "../../src/renderer/src/hooks/useWorkScope";
 import { useProjectChatNavigation } from "../../src/renderer/src/hooks/useProjectChatNavigation";
 import { conversationHasHistory } from "../../src/shared/continuation-policy";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
@@ -409,6 +410,40 @@ describe("useDraftConversation", () => {
     currentSnapshot = { ...currentSnapshot };
     hook.rerender();
     expect(hook.result.current.conversation?.id).toBe(draft?.id);
+  });
+
+  it.each([
+    { order: "after sending", sendFirst: true, shown: "profile:work" },
+    { order: "before sending", sendFirst: false, shown: "all" },
+  ])("shows $shown when a profile without the draft's project is chosen $order", ({ sendFirst, shown }) => {
+    const work = { id: "work", name: "Work", color: "blue" as const, projectIds: [], position: 0, createdAt: now, updatedAt: now };
+    const openChat = { ...materializedSnapshot("completed").conversations[0]!, id: "44444444-4444-4444-8444-444444444444" };
+    let currentSnapshot: AppSnapshot = {
+      ...snapshot, projectProfiles: [work], conversations: [openChat], activeConversationId: openChat.id,
+    };
+    const hook = renderHook(() => ({
+      draft: useDraftConversation({
+        snapshot: currentSnapshot,
+        settings: defaultSettings,
+        run: vi.fn(() => new Promise<ServerEvent>(() => undefined)),
+        sendMessage: vi.fn(),
+        persistedConversationId: null,
+        updatePersistedConversation: vi.fn(),
+      }),
+      scope: useWorkScope(currentSnapshot, vi.fn(() => Promise.resolve())),
+    }));
+    act(() => hook.result.current.draft.start(projectId));
+    const choose = (): void => act(() => hook.result.current.scope.select({ kind: "profile", profileId: "work" }));
+    if (!sendFirst) choose();
+    act(() => { void hook.result.current.draft.sendFromComposer("Ship it", []); });
+    if (sendFirst) choose();
+    currentSnapshot = {
+      ...currentSnapshot,
+      conversations: [openChat, materializedSnapshot("running").conversations[0]!],
+      activeConversationId: conversationId,
+    };
+    hook.rerender();
+    expect(hook.result.current.scope.scope.key).toBe(shown);
   });
 
   it("clears the draft when a different persisted chat is selected", () => {

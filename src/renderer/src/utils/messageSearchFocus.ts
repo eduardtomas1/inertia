@@ -5,12 +5,12 @@ let pending: { target: MessageSearchTarget; expires: number; isCurrent: () => bo
 
 /** Retain navigation while the owning conversation detail/virtual row mounts. */
 export function requestMessageSearchFocus(target: MessageSearchTarget, isCurrent = (): boolean => true): void {
-  pending = { target, expires: Date.now() + 10_000, isCurrent };
+  pending = { target, expires: performance.now() + 10_000, isCurrent };
   window.dispatchEvent(new Event(MESSAGE_SEARCH_FOCUS_EVENT));
 }
 
 export function pendingMessageSearchFocus(conversationId: string): MessageSearchTarget | null {
-  if (pending && (pending.expires < Date.now() || !pending.isCurrent())) pending = null;
+  if (pending && (pending.expires < performance.now() || !pending.isCurrent())) pending = null;
   return pending?.target.conversationId === conversationId ? pending.target : null;
 }
 

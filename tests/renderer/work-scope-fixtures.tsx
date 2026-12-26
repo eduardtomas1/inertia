@@ -47,7 +47,7 @@ export function fixedWorkScope(
 export function profileActionSpies(): ProfileActions {
   return {
     create: vi.fn(() => Promise.resolve()),
-    update: vi.fn(),
+    update: vi.fn(() => Promise.resolve()),
     setProject: vi.fn(() => Promise.resolve()),
     move: vi.fn(),
     remove: vi.fn(),

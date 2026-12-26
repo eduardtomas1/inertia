@@ -1801,7 +1801,7 @@ describe("compact Work sidebar", () => {
     expect(screen.queryByText("Polish studio")).not.toBeInTheDocument();
     expect(screen.getByText("No work in Launchpad")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^New chat$/u }), { shiftKey: true });
-    expect(view.onCreateConversation).toHaveBeenCalledExactlyOnceWith(launchpad);
+    expect(view.onCreateConversation).toHaveBeenCalledExactlyOnceWith();
   });
 
   it("keeps the chosen scope when no newly created project becomes active", () => {
@@ -1854,7 +1854,7 @@ describe("compact Work sidebar", () => {
     expect(screen.getByRole("button", { name: "Filter work by project" })).toHaveAccessibleDescription("Showing Launchpad");
     expect(screen.queryByText("Polish studio")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^New chat$/u }), { shiftKey: true });
-    expect(view.onCreateConversation).toHaveBeenCalledExactlyOnceWith(launchpad);
+    expect(view.onCreateConversation).toHaveBeenCalledExactlyOnceWith();
   });
 
   it("starts a new chat directly when there is only one project", () => {
@@ -1862,8 +1862,19 @@ describe("compact Work sidebar", () => {
     const newChat = screen.getByRole("button", { name: /^New chat$/u });
     expect(newChat).not.toHaveAttribute("aria-haspopup");
     fireEvent.click(newChat);
-    expect(view.onCreateConversation).toHaveBeenCalledExactlyOnceWith(project);
+    expect(view.onCreateConversation).toHaveBeenCalledExactlyOnceWith();
     expect(view.onChooseNewChatProject).not.toHaveBeenCalled();
+  });
+
+  it("asks where to start when a chat without a project is open beside the only project", () => {
+    const view = renderSidebar([]);
+    const scratch = { ...otherProject("project-scratch", "No project"), workspaceKind: "scratch" as const };
+    view.rerenderSnapshot({ ...snapshot([], [], [project, scratch]), activeProjectId: scratch.id });
+    const newChat = screen.getByRole("button", { name: /^New chat$/u });
+    expect(newChat).toHaveAttribute("aria-haspopup", "dialog");
+    fireEvent.click(newChat);
+    expect(view.onChooseNewChatProject).toHaveBeenCalledOnce();
+    expect(view.onCreateConversation).not.toHaveBeenCalled();
   });
 
   it("asks for the project when several exist unless Shift is held", () => {
@@ -1875,7 +1886,7 @@ describe("compact Work sidebar", () => {
     expect(view.onChooseNewChatProject).toHaveBeenCalledTimes(1);
     expect(view.onCreateConversation).not.toHaveBeenCalled();
     fireEvent.click(newChat, { shiftKey: true });
-    expect(view.onCreateConversation).toHaveBeenCalledExactlyOnceWith(project);
+    expect(view.onCreateConversation).toHaveBeenCalledExactlyOnceWith();
     expect(view.onChooseNewChatProject).toHaveBeenCalledTimes(1);
   });
 

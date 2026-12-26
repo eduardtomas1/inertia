@@ -32,7 +32,7 @@ function snapshot(overrides: Partial<AppSnapshot> = {}): AppSnapshot {
 const setProject = vi.fn<(profileId: string, projectId: string, included: boolean) => Promise<void>>();
 
 function mount(initial: AppSnapshot | null = snapshot()) {
-  return renderHook(({ state }) => useWorkScope(state, setProject), { initialProps: { state: initial } });
+  return renderHook(({ state }) => useWorkScope(state, state?.activeProjectId ?? null, setProject), { initialProps: { state: initial } });
 }
 
 beforeEach(() => {
@@ -136,7 +136,7 @@ describe("the window's work scope", () => {
         const enqueue = useAsyncOperationQueue();
         const send = useWorkspaceAuthorityCommandQueue(run, state, enqueue);
         const create = useAuthoritativeConversationCreateQueue(run, state, enqueue);
-        return { scope: useWorkScope(state, setProject), send, create };
+        return { scope: useWorkScope(state, state?.activeProjectId ?? null, setProject), send, create };
       }, { initialProps: { state: initial } });
       const choose = (profileId: string | null): void => act(() => {
         view.result.current.scope.select(profileId ? { kind: "profile", profileId } : { kind: "all" });

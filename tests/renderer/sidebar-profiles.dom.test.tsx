@@ -250,4 +250,65 @@ describe("profiles in the sidebar", () => {
     swipe([30, 40, 50]);
     expect(active()).toBe("All projects");
   });
+
+  it("leaves the list still on a sideways swipe when there is no profile to switch to", async () => {
+    const list = (): HTMLElement => document.querySelector<HTMLElement>(".activity-thread-stream")!;
+    const sidebar = (): HTMLElement => document.querySelector<HTMLElement>("aside.sidebar")!;
+    const view = mount({ swipe: true });
+    await act(async () => { await vi.dynamicImportSettled(); });
+    swipe([20]);
+    expect(sidebar()).toHaveAttribute("data-profile-swiping");
+    view.unmount();
+    mount({ swipe: true, profiles: [] });
+    swipe([20]);
+    expect(sidebar()).not.toHaveAttribute("data-profile-swiping");
+    expect(list().style.transform).toBe("");
+    swipe([30, 40, 50]);
+    expect(active()).toBe("All projects");
+  });
+
+  it("leaves archived chats outside the profile out of the search and counts settled ones", () => {
+    mount({ chats: [
+      conversation("docs-open", "Docs outline", now, { projectId: docs.id }),
+      conversation("site-archived", "Site launch", now, { projectId: site.id, archivedAt: settledAt }),
+      conversation("site-done", "Site audit", now, { projectId: site.id, settledAt }),
+    ] });
+    fireEvent.click(chip("Writing"));
+    const searchAll = (): HTMLElement | null => screen.queryByRole("button", { name: "Search all projects" });
+    fireEvent.change(searchField(), { target: { value: "launch" } });
+    expect(searchAll()).toBeNull();
+    fireEvent.change(searchField(), { target: { value: "audit" } });
+    expect(searchAll()).toBeVisible();
+  });
+
+  it("says when a search in a profile has matches outside it and searches all projects from there", () => {
+    mount();
+    fireEvent.click(chip("Writing"));
+    const search = searchField();
+    const searchAll = (): HTMLElement | null => screen.queryByRole("button", { name: "Search all projects" });
+    expect(searchAll()).toBeNull();
+
+    fireEvent.change(search, { target: { value: "outline" } });
+    expect(titles()).toEqual(["Docs outline"]);
+    expect(searchAll()).toBeNull();
+
+    fireEvent.change(search, { target: { value: "l" } });
+    expect(titles()).toEqual(["Docs outline", "Loose idea"]);
+    const more = screen.getByText("More matches outside Writing");
+    expect(more).toBeVisible();
+    expect(screen.getByRole("list", { name: "Work" })).toContainElement(more);
+    expect(screen.getAllByRole("listitem").at(-1)!.compareDocumentPosition(more)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    fireEvent.change(search, { target: { value: "launch" } });
+    expect(titles()).toEqual([]);
+    expect(screen.getByText("Matches only outside Writing")).toBeVisible();
+    expect(screen.queryByText("No matching work")).toBeNull();
+    searchAll()!.focus();
+    fireEvent.click(searchAll()!);
+    expect(active()).toBe("All projects");
+    expect(titles()).toEqual(["Site launch"]);
+    expect(search).toHaveValue("launch");
+    expect(search).toHaveFocus();
+    expect(searchAll()).toBeNull();
+  });
 });

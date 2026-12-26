@@ -25,6 +25,7 @@ import { EMPTY_DETACHED_CONVERSATION_IDS } from "./sidebar/SidebarConversationMa
 import { SidebarFooter } from "./sidebar/SidebarFooter";
 import { useSidebarGroupActions } from "./sidebar/SidebarGroupActions";
 import { SidebarHeader } from "./sidebar/SidebarHeader";
+import { SidebarMatchesElsewhere } from "./sidebar/SidebarMatchesElsewhere";
 import { useSidebarProfiles } from "./sidebar/SidebarProfiles";
 import type { SidebarProps } from "./sidebar/SidebarProps";
 import { tasksNeedingYou } from "./sidebar/sidebarTaskCount";
@@ -101,7 +102,7 @@ function SidebarView({
   const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } = useDismissibleMenu<string>();
   const projectMenu = menu?.[0] === ":" ? menu.slice(1) : null;
   const conversationMenu = projectMenu || isWorkGroupMenu(menu) ? null : menu;
-  const folds = useSidebarFolds(query);
+  const folds = useSidebarFolds(query, scope.key);
   const groupActions = useSidebarGroupActions();
   const [renamingProject, setRenamingProject] = useState<string | null>(null);
   const threads = useSidebarThreads(snapshot);
@@ -185,7 +186,7 @@ function SidebarView({
     },
   });
   const preview = useThreadPreview(conversations, threads.projects, Boolean(menu) || groupDrag.active);
-  const { nested, restingSections, sections, lookalikes } = useSidebarSections({
+  const { nested, restingSections, sections, lookalikes, matchesElsewhere } = useSidebarSections({
     listedViews: threads.listedViews,
     projectById,
     providerLabel: threads.providerLabel,
@@ -476,7 +477,7 @@ function SidebarView({
           onQueryChange={setQuery}
           onOpenHome={onOpenHome}
           onClose={onClose}
-          onCreateConversation={onCreateConversation}
+          onCreateConversation={() => onCreateConversation()}
           onChooseNewChatProject={onChooseNewChatProject}
           onOpenMultiSpawn={onOpenMultiSpawn}
           onImportProject={onImportProject}
@@ -499,12 +500,22 @@ function SidebarView({
           totalSize={totalSize}
           renderedItems={renderedItems}
           setSize={listedConversationIds.size}
-          empty={items.length === 0 && (
+          empty={items.length === 0 && !matchesElsewhere && (
             <SidebarWorkEmpty
               searching={Boolean(query)}
               hasProjects={regularProjects.length > 0}
               scope={scope}
               onChooseProjects={profileRow.chooseProjects}
+            />
+          )}
+          trailing={matchesElsewhere && (
+            <SidebarMatchesElsewhere
+              scope={scope}
+              matchesHere={items.length > 0}
+              onSearchAll={() => {
+                workScope.select(ALL_PROJECTS);
+                sidebarRef.current?.querySelector<HTMLElement>("[data-sidebar-focus-fallback]")?.focus({ preventScroll: true });
+              }}
             />
           )}
           rowContext={rowContext}

@@ -34,7 +34,6 @@ import { WorkspaceView } from "./app-layout/WorkspaceView";
 import { AppSidebar } from "./app-layout/AppSidebar";
 import { AppNavigationOverlays } from "./AppNavigationOverlays";
 import { AppStatusOverlays, StatusToastStack } from "./AppStatusOverlays";
-import type { CommandPaletteView } from "./CommandPalette";
 import { scheduleFrequentSurfacePrefetch } from "./lazySurfaceLoaders";
 import { RuntimeConnectionFallback } from "./RuntimeConnectionStatus";
 import { useSidebarProfiles } from "./sidebar/SidebarProfiles";
@@ -109,7 +108,7 @@ export const AppLayout = memo(function AppLayout({
   const { snapshot } = connection;
   const { setView } = actions;
   const { gitStatus } = repository;
-  const { commitDialogOpen, setCommitDialogOpen, dailyWorkOpen, setDailyWorkOpen, paletteOpen, setPaletteOpen, helpOpen } = overlays;
+  const { commitDialogOpen, setCommitDialogOpen, dailyWorkOpen, setDailyWorkOpen, paletteOpen, setPaletteOpen, paletteView, chooseNewChatProject, helpOpen } = overlays;
   const shortcutLabel = appShortcutLabels(platform, settings.keybindings);
   const taskNavigation = useTaskNavigation({ view, setView, setFocusAddRequest: overlays.setTasksFocusAddRequest });
   const taskCreation = useTaskCreationController({
@@ -125,8 +124,6 @@ export const AppLayout = memo(function AppLayout({
   const gitDialogs = useGitDialogs({ project, conversation, gitStatus, reportError: setActionError });
   const { workScope } = useSidebarProfiles();
   const [cornerControlsWidth, setCornerControlsWidth] = useState(0);
-  const [paletteView, setPaletteView] = useState<CommandPaletteView>("search");
-  useEffect(() => { if (!paletteOpen) setPaletteView("search"); }, [paletteOpen]);
   const {
     sidebarOpen,
     setSidebarOpen,
@@ -292,10 +289,7 @@ export const AppLayout = memo(function AppLayout({
         dailyWorkOpen={dailyWorkOpen}
         conversationCommands={conversationCommands}
         onOpenDailyWork={() => setDailyWorkOpen(true)}
-        onChooseNewChatProject={() => {
-          setPaletteView("new-chat");
-          setPaletteOpen(true);
-        }}
+        onChooseNewChatProject={chooseNewChatProject}
         onOpenMultiSpawn={multiSpawn.openDialog}
         actions={actions}
       />

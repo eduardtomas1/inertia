@@ -34,6 +34,7 @@ export function SidebarWorkList({
   renderedItems,
   setSize,
   empty,
+  trailing,
   rowContext,
   watcherLinks,
   groups,
@@ -54,6 +55,7 @@ export function SidebarWorkList({
   renderedItems: readonly { item: WorkIndexItem; index: number; start: number | undefined }[];
   setSize: number;
   empty: ReactNode;
+  trailing: ReactNode;
   rowContext: ActivityRowContext;
   watcherLinks: readonly WatcherLinkView[] | undefined;
   groups: WorkListGroups;
@@ -169,6 +171,7 @@ export function SidebarWorkList({
             )))}
           </div>
         )}
+        {loaded && trailing}
       </div>
       <p className="visually-hidden" role="status" data-sidebar-selection-status="">{drag.refusal ?? announcement}</p>
       {lifted && (

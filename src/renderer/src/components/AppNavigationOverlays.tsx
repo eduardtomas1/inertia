@@ -134,6 +134,7 @@ export function AppNavigationOverlays({
       {paletteOpen && (
         CommandPalette ? (
           <CommandPalette
+            key={paletteView}
             open
             initialView={paletteView}
             currentProjectId={currentProjectId}

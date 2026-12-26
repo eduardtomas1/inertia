@@ -1,9 +1,9 @@
 import { useState, type KeyboardEvent, type RefObject } from "react";
-import { ChevronRight } from "lucide-react";
 
 import type { SettingsSection } from "../../lib/settingsTarget";
 import type { SettingsRowMetadata, SettingsSectionRows } from "../settingsRows";
 import { prefetchSettingsSection, SETTINGS_SECTION_GROUPS } from "../settingsSections";
+import { SettingsIndexRow } from "./SettingsIndexRow";
 import { SettingsSearch } from "./SettingsSearch";
 import type { SettingsSectionContext } from "./settingsTypes";
 
@@ -55,25 +55,18 @@ export function SettingsIndex({
           {SETTINGS_SECTION_GROUPS.map((group) => (
             <ul className="settings-index-group" key={group[0]!.group}>
               {group.map((definition) => {
-                const Icon = definition.icon;
-                const summary = definition.summary?.(context) ?? null;
                 const prefetch = (): void => prefetchSettingsSection(definition);
                 return (
                   <li key={definition.id}>
-                    <button
-                      type="button"
-                      className="settings-index-row"
+                    <SettingsIndexRow
+                      icon={definition.icon}
+                      label={definition.label}
+                      summary={definition.summary?.(context) ?? null}
                       data-settings-section={definition.id}
-                      aria-label={summary ? `${definition.label}, ${summary}` : undefined}
                       onFocus={prefetch}
                       onPointerEnter={prefetch}
                       onClick={() => onOpenSection(definition.id)}
-                    >
-                      <Icon size={16} aria-hidden="true" />
-                      <span className="settings-index-label">{definition.label}</span>
-                      {summary && <span className="settings-index-summary">{summary}</span>}
-                      <ChevronRight size={14} aria-hidden="true" className="settings-index-chevron" />
-                    </button>
+                    />
                   </li>
                 );
               })}

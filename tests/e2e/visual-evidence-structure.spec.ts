@@ -15,6 +15,7 @@ import {
   type StructureHistory,
 } from "./support/visual-evidence-structure-fixture";
 import {
+  arrangeSidebar,
   buildHas,
   capture,
   captureSurfaces,
@@ -30,14 +31,14 @@ import {
   setDisclosure,
   settingsSettled,
   settle,
-  settledToggle,
   sidebar,
+  SIDEBAR_SINCE,
   sidebarRow,
   sidebarRowTitled,
+  sidebarSectionRows,
   transcript,
   waitForDeclaredPlacement,
-  workingShelf,
-  workingShelfToggle,
+  workingRows,
   type Surface,
 } from "./support/visual-evidence";
 import { openSettingsCategory } from "./support/settings-navigation";
@@ -463,10 +464,11 @@ const surfaces: Surface[] = [
     name: "sidebar-working-shelf",
     run: async (theme, size) => {
       await openChat("finished");
-      await setDisclosure(workingShelfToggle(), true);
-      const shelf = workingShelf();
-      await expect(shelf.getByRole("button", { name: new RegExp(`^${STRUCTURE_TITLES.parent}, .*Waiting`, "u") })).toBeVisible();
-      await expect(shelf.getByRole("button", { name: new RegExp(`^${STRUCTURE_TITLES.secondRunning}, `, "u") })).toBeVisible();
+      await arrangeSidebar({ working: true });
+      const working = workingRows();
+      await expect(working.getByRole("button", { name: new RegExp(`^${STRUCTURE_TITLES.parent}, .*Waiting`, "u") })).toBeVisible();
+      await expect(working.getByRole("button", { name: new RegExp(`^${STRUCTURE_TITLES.secondRunning}, `, "u") })).toBeVisible();
+      await working.last().scrollIntoViewIfNeeded();
       await capture("sidebar-working-shelf", theme, size);
     },
   },
@@ -474,10 +476,11 @@ const surfaces: Surface[] = [
     name: "sidebar-row-hover",
     run: async (theme, size) => {
       await openChat("finished");
+      await arrangeSidebar();
       const row = sidebarRow("multi").locator("xpath=..");
       const box = await row.boundingBox();
       if (!box) throw new Error("The sidebar row has no box.");
-      const pointer = { x: box.x + box.width - 30, y: box.y + 40 };
+      const pointer = { x: box.x + box.width - 30, y: box.y + box.height - 12 };
       await page.mouse.move(pointer.x, pointer.y);
       await expect(row.locator(".thread-inline-actions")).toBeVisible();
       await capture("sidebar-row-hover", theme, size, { pointer });
@@ -487,15 +490,65 @@ const surfaces: Surface[] = [
     name: "sidebar-settled-open",
     run: async (theme, size) => {
       await openChat("finished");
-      await setDisclosure(settledToggle(), true);
+      await arrangeSidebar({ settled: true });
+      await sidebarRowTitled(STRUCTURE_TITLES.settled).scrollIntoViewIfNeeded();
       await expect(sidebarRowTitled(STRUCTURE_TITLES.settled)).toBeVisible();
       await capture("sidebar-settled-open", theme, size);
+    },
+  },
+  {
+    name: "sidebar-snoozed-open",
+    run: async (theme, size) => {
+      await openChat("finished");
+      await arrangeSidebar({ snoozed: true });
+      await sidebarRowTitled(STRUCTURE_TITLES.snoozed).scrollIntoViewIfNeeded();
+      await expect(sidebarRowTitled(STRUCTURE_TITLES.snoozed)).toBeVisible();
+      await capture("sidebar-snoozed-open", theme, size);
+    },
+  },
+  {
+    name: "sidebar-needs-you",
+    since: SIDEBAR_SINCE,
+    run: async (theme, size) => {
+      await openChat("finished");
+      await arrangeSidebar();
+      const needsYou = sidebarSectionRows("needs-you");
+      await sidebarRow("yesterday").click({ button: "right" });
+      await page.getByRole("menu", { name: /^Thread actions for /u }).getByRole("menuitem", { name: "Mark unread", exact: true }).click();
+      await expect(needsYou.filter({ hasText: VISUAL_TITLES.yesterday }).locator('[data-work-status="unread"]')).toBeVisible();
+      await expect(needsYou.filter({ hasText: VISUAL_TITLES.approval }).locator("[data-waiting-on]")).toHaveText(seed.approvalRequest.command ?? "");
+      await expect(needsYou.filter({ hasText: VISUAL_TITLES.question }).locator("[data-waiting-on]")).toHaveText(seed.inputRequest.questions[0]!.question);
+      await capture("sidebar-needs-you", theme, size);
+    },
+  },
+  {
+    name: "sidebar-compact",
+    run: async (theme, size) => {
+      await openChat("finished");
+      await arrangeSidebar();
+      await updateSettingsInPlace(app, { compactSidebar: true });
+      await expect(sidebar()).toHaveClass(/is-compact/u);
+      await capture("sidebar-compact", theme, size);
+    },
+  },
+  {
+    name: "sidebar-search",
+    run: async (theme, size) => {
+      await openChat("finished");
+      await arrangeSidebar();
+      if (buildHas(SIDEBAR_SINCE)) await sidebar().getByRole("button", { name: "Search", exact: true }).click();
+      const field = sidebar().getByRole("searchbox", { name: "Search projects and conversations" });
+      await field.fill("invoice");
+      await expect(sidebarRow("question")).toBeVisible();
+      await expect(sidebarRow("welcome")).toHaveCount(0);
+      await capture("sidebar-search", theme, size, { keepFocus: true });
     },
   },
   {
     name: "sidebar-undo-notice",
     run: async (theme, size) => {
       await openChat("finished");
+      await arrangeSidebar();
       const title = VISUAL_TITLES.handoff;
       await expect(sidebarRow("handoff")).toBeVisible();
       await settle();

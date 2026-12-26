@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createSidebarListingSelectors,
   delegatedAttentionByConversation,
+  delegatedRequestsByConversation,
   runningSubagentsByConversation,
   sidebarHighlightedConversationId,
   withDelegatedAttention,
@@ -78,6 +79,20 @@ describe("sidebar listing", () => {
       shell(CHILD, { ...under(PARENT), pendingInput: true, pendingUserInput: true }),
       shell(GRANDCHILD, { ...under(PARENT), pendingApproval: true }),
     ])]).toEqual([[PARENT, "approval"]]);
+  });
+
+  it("names the delegated children whose requests a listed chat is waiting on", () => {
+    expect([...delegatedRequestsByConversation([
+      shell(PARENT),
+      shell(CHILD, { ...under(PARENT), pendingInput: true, pendingUserInput: true }),
+      shell(GRANDCHILD, { ...under(CHILD), pendingApproval: true }),
+      shell(OTHER, { pendingApproval: true }),
+    ])]).toEqual([[PARENT, [CHILD, GRANDCHILD]]]);
+    expect(delegatedRequestsByConversation([
+      shell(PARENT),
+      shell(CHILD, { ...under(PARENT), pendingInput: true }),
+      shell(GRANDCHILD, { ...under(PARENT), pendingApproval: true, archivedAt: ARCHIVED_AT }),
+    ]).size).toBe(0);
   });
 
   it("does not roll up questions the parent agent can answer, shells without the field, archived children or archived ancestors", () => {

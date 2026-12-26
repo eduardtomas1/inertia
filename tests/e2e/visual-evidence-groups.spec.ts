@@ -2,12 +2,11 @@
 import { expect, type Page } from "@playwright/test";
 
 import {
+  arrangeSidebar,
   capture,
   captureSurfaces,
   launchVisualEvidence,
   openChat,
-  setDisclosure,
-  settledToggle,
   sidebar,
   sidebarRow,
   type Surface,
@@ -32,6 +31,7 @@ let page!: Page;
 
 async function showGroup(expanded: boolean): Promise<void> {
   await openChat("handoff");
+  await arrangeSidebar();
   await setGroupExpanded(OPEN_GROUP, expanded);
 }
 
@@ -158,7 +158,8 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
     name: "groups-settled",
     run: async (theme, size) => {
       await showGroup(true);
-      await setDisclosure(settledToggle(), true);
+      await arrangeSidebar({ settled: true });
+      await groupHeading(SETTLED_GROUP).scrollIntoViewIfNeeded();
       await expect(groupHeading(SETTLED_GROUP)).toHaveAttribute("aria-expanded", "false");
       await capture("groups-settled", theme, size);
     },

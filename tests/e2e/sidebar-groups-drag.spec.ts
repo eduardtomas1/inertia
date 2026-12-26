@@ -112,7 +112,11 @@ test("drags chats into, within and out of a sidebar group", async () => {
   }).toBe(true);
   const lifted = await box(lift);
   expect(Math.abs(lifted.y + lifted.height / 2 - (secondTop + 8))).toBeLessThan(lifted.height);
+  await expect(sidebar).toHaveClass(/is-chat-dragging/u);
+  await expect(page.locator(".thread-hover-preview")).toHaveCount(0);
+  await expect(list.locator(".thread-inline-actions:visible")).toHaveCount(0);
   await page.mouse.up();
+  await expect(sidebar).not.toHaveClass(/is-chat-dragging/u);
 
   await expect(lift).toHaveCount(0);
   await expect(gap).toHaveCount(0);

@@ -2,7 +2,6 @@ import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from
 import type { ConversationShell } from "@shared/contracts";
 
 import { useProfileSwitchMotion } from "../../hooks/useProfileSwitchMotion";
-import { cancelChatDrag } from "../../utils/chatDrag";
 import { projectStatusRollups } from "../../utils/profileStatus";
 import { profileShortcutLabel } from "../../utils/profileShortcuts";
 import { listedThreadViews } from "../../utils/sidebarListing";
@@ -15,7 +14,6 @@ export function useSidebarProfileRow({
   sidebarRef,
   scrollerRef,
   streamRef,
-  shelfRef,
   shown,
   conversations,
   threadViews,
@@ -27,7 +25,6 @@ export function useSidebarProfileRow({
   sidebarRef: RefObject<HTMLElement | null>;
   scrollerRef: RefObject<HTMLElement | null>;
   streamRef: RefObject<HTMLElement | null>;
-  shelfRef: RefObject<HTMLElement | null>;
   shown: boolean;
   conversations: readonly Pick<ConversationShell, "id">[];
   threadViews: ReadonlyMap<string, SidebarThreadView>;
@@ -46,7 +43,6 @@ export function useSidebarProfileRow({
     sidebarRef,
     scrollerRef,
     streamRef,
-    shelfRef,
     swipeEnabled: shown && platform === "darwin",
     motionEnabled,
     scopeKey: resolved ? scope.key : null,
@@ -56,7 +52,6 @@ export function useSidebarProfileRow({
   const latestSwitch = useRef(onSwitch);
   useLayoutEffect(() => { latestSwitch.current = onSwitch; });
   useLayoutEffect(() => {
-    cancelChatDrag();
     latestSwitch.current();
   }, [scope.key]);
   if (!shown) return { pill: null, row: null };

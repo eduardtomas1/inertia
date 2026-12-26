@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { Profiler, useMemo } from "react";
 import { vi } from "vitest";
 
@@ -11,7 +11,6 @@ import { SidebarProfilesContext } from "../../src/renderer/src/components/sideba
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
 import type { ProfileActions } from "../../src/renderer/src/components/sidebar/profilePresentation";
 import { WORK_SCOPE_STORAGE_KEY, useWorkScope } from "../../src/renderer/src/hooks/useWorkScope";
-import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import type {
   AppSnapshot,
   ConversationShell,
@@ -157,7 +156,6 @@ export function renderSidebar(
     view?: "workspace" | "settings" | "tasks" | "schedules" | "library" | "home";
     tasksShortcut?: string;
     settingsShortcut?: string;
-    workingShelf?: boolean;
     groupActions?: SidebarGroupActions;
     onRender?: () => void;
     projectProfiles?: ProjectProfile[];
@@ -165,7 +163,6 @@ export function renderSidebar(
     platform?: string;
   } = {},
 ) {
-  if (options.workingShelf !== undefined) setWorkingShelfEnabled(options.workingShelf);
   window.localStorage.removeItem(WORK_SCOPE_STORAGE_KEY);
   const onSnoozeConversation = vi.fn();
   const onOpenDailyWork = vi.fn();
@@ -254,6 +251,11 @@ export function renderSidebar(
     },
     ...view,
   };
+}
+
+export function openSearch(): HTMLElement {
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  return screen.getByRole("searchbox", { name: "Search projects and conversations" });
 }
 
 export function runningRun(conversation: ConversationShell): WorkspaceRun {

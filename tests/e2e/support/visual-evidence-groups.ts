@@ -42,14 +42,9 @@ export function seedVisualGroups(input: {
   }
 }
 
-export function groupHeading(group: VisualGroup, count: number = group.members.length): Locator {
-  return sidebar().getByRole("button", { name: new RegExp(`^${group.name}, group of ${count} chats`, "u") });
-}
-
-export function partialGroupHeading(group: VisualGroup, listed: number): Locator {
-  return sidebar().getByRole("button", {
-    name: new RegExp(`^${group.name}, group of ${group.members.length} chats, ${listed} listed here`, "u"),
-  });
+export function groupHeading(group: VisualGroup, size: number = group.members.length, listed: number = size): Locator {
+  const listing = listed < size ? `, ${listed} listed here` : "(?!, \\d+ listed here)";
+  return sidebar().getByRole("button", { name: new RegExp(`^${group.name}, group of ${size} chats${listing}`, "u") });
 }
 
 export async function filterWorkByProject(project: string): Promise<void> {

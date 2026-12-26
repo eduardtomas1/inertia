@@ -30,6 +30,7 @@ and Settings, a one-time tour of what changed, and current provider support.
   belong to different projects. A collapsed group still shows the most urgent
   state inside it, and the group moves to Needs you when one of its chats does.
 - Drag a chat into a group, reorder it inside the group, or drag it back out.
+  Chats you hold over a group stay in it while you point at any of its rows.
   The chat's menu, the chat header and Search everything offer the same, and
   Alt+Up and Alt+Down move a chat within its group.
 - Settle, snooze, reopen, pin or ungroup a whole group, with one Undo for all of
@@ -82,6 +83,7 @@ and Settings, a one-time tour of what changed, and current provider support.
 - After updating, Inertia shows the new features once, each with a short
   demonstration and a button to try it. You can reopen it from Help, Search
   everything or Settings.
+- Help explains chat groups, profiles and selecting several chats.
 
 ### Agents and providers
 

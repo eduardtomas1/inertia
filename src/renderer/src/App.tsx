@@ -17,7 +17,7 @@ import { useLibraryAnswers } from "./components/library/useLibraryAnswers";
 import { TimelineRuntimeProviders } from "./components/response-timeline/TimelineRuntimeProviders";
 import { connectionToastError, RuntimeConnectionProvider } from "./components/RuntimeConnectionStatus";
 import { SidebarGroupActionsProvider } from "./components/sidebar/SidebarGroupActions";
-import { SidebarProfilesProvider } from "./components/sidebar/SidebarProfiles";
+import { SidebarProfilesContext, useSidebarProfilesController } from "./components/sidebar/SidebarProfiles";
 import { LoadingMark } from "./components/ui";
 import { UsageLimitsProvider } from "./components/usage-limits-context";
 import { WatcherAttachHost } from "./components/watcher/WatcherAttachHost";
@@ -186,8 +186,15 @@ export default function App(): React.JSX.Element {
   const primaryPaneLayout = useConversationPaneLayout(snapshot?.activeConversationId ?? null);
   const sceneLayout = split.visibleOwners.length > 0 ? primaryPaneLayout : workspaceLayout;
   const { activeTool } = sceneLayout;
+  const composerProject = projects.find(({ id }) => id === draftConversation?.projectId) ?? project;
+  const platform = window.inertia?.getPlatform() ?? "unknown";
+  const profiles = useSidebarProfilesController({ platform, snapshot, openProjectId: composerProject?.id ?? null, run });
+  const { currentProjectId, scope } = profiles.workScope;
+  const newChatProject = projects.find(({ id }) => id === currentProjectId) ?? null;
+  const profileHasNoProject = scope.profile !== null && newChatProject === null;
   const chatNavigation = useProjectChatNavigation({
     project,
+    newChatProject,
     projects,
     busyAction,
     draftConversation: draft,
@@ -201,7 +208,6 @@ export default function App(): React.JSX.Element {
   const { globalChatActive, exitGlobalChat, navigateToView, openNoProjectChat, selectProject } = chatNavigation;
   const settingsMode = useSettingsMode({ view, navigateToView });
   const { openSettings, openProviderSetup, openBackendSetup } = settingsMode;
-  const composerProject = projects.find(({ id }) => id === draftConversation?.projectId) ?? project;
   const importProject = async (): Promise<void> => { if (!busyAction) overlays.setAddProjectOpen(true); };
   const workflowConversation = agentWorkflowTargetConversation(conversation, draftConversation);
   const draftSkills = useDraftSkills({ draft: draftConversation, status, request });
@@ -329,10 +335,10 @@ export default function App(): React.JSX.Element {
   const createConversation = useNewChatCreation({
     snapshot,
     settings,
-    project: composerProject,
+    project: newChatProject,
     authority,
     deactivateGlobalChat: chatNavigation.deactivateGlobalChat,
-    openNoProjectChat,
+    startWithoutTarget: profileHasNoProject ? overlays.chooseNewChatProject : openNoProjectChat,
     discardDraft: draft.discard,
     showWorkspace,
     setActionError,
@@ -502,7 +508,7 @@ export default function App(): React.JSX.Element {
     setView: navigateToView,
     run: authority.runUserCommand,
     importProject,
-    openGlobalChat: chatNavigation.openGlobalChat,
+    openGlobalChat: profileHasNoProject ? overlays.chooseNewChatProject : chatNavigation.openGlobalChat,
     openNoProjectChat,
     selectProject,
     selectConversation,
@@ -542,7 +548,6 @@ export default function App(): React.JSX.Element {
     detachedConversationIds: detachedChats.conversationIds,
     detachedChatLimitReached: detachedChats.atLimit,
   });
-  const platform = window.inertia?.getPlatform() ?? "unknown";
 
   if (!detachedChats.ready) {
     return (
@@ -566,7 +571,7 @@ export default function App(): React.JSX.Element {
       onClose={watchers.attach.close} onAttached={watchers.attach.attached}
       onOpenProviderSetup={openProviderSetup} onOpenBackendSetup={openBackendSetup} />
     <SidebarGroupActionsProvider snapshot={snapshot} run={run} createConversation={createConversation}>
-    <SidebarProfilesProvider platform={platform} snapshot={snapshot} run={run}>
+    <SidebarProfilesContext.Provider value={profiles}>
     <RuntimeConnectionProvider connection={connection}>
     <AppLayout
       platform={platform} documentActive={documentPresence > 1} documentVisible={documentPresence > 0}
@@ -590,7 +595,7 @@ export default function App(): React.JSX.Element {
       actions={layoutActions}
     />
     </RuntimeConnectionProvider>
-    </SidebarProfilesProvider>
+    </SidebarProfilesContext.Provider>
     </SidebarGroupActionsProvider>
     </WatcherContext.Provider>
     </AssistantCitationAppNavigationContext.Provider>

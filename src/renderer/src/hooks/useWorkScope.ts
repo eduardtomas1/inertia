@@ -61,6 +61,7 @@ function leftBehind(shown: ShownWork, snapshot: AppSnapshot): boolean {
 
 export function useWorkScope(
   snapshot: AppSnapshot | null,
+  openProjectId: string | null,
   setProfileProject: (profileId: string, projectId: string, included: boolean) => Promise<void>,
 ): WorkScopeController {
   const [selection, setSelection] = useState(readStoredSelection);
@@ -114,7 +115,7 @@ export function useWorkScope(
   }, [scope, setProfileProject, show, snapshot]);
 
   const order = useMemo(() => workScopeOrder(profiles, scope), [profiles, scope]);
-  const currentProjectId = workScopeProjectId(scope, projects, snapshot?.activeProjectId ?? null);
+  const currentProjectId = workScopeProjectId(scope, projects, openProjectId);
   const resolved = snapshot !== null;
   return useMemo(() => ({
     resolved,

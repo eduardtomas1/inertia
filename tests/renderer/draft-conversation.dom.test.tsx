@@ -281,7 +281,8 @@ describe("useDraftConversation", () => {
         persistedConversationId, updatePersistedConversation: vi.fn(),
       });
       const navigation = useProjectChatNavigation({
-        project: current.projects.find(({ id }) => id === current.activeProjectId)!, projects: current.projects,
+        project: current.projects.find(({ id }) => id === current.activeProjectId)!,
+        newChatProject: current.projects.find(({ id }) => id === current.activeProjectId)!, projects: current.projects,
         busyAction: null, draftConversation: draft, conversationSelectionGenerationRef: { current: 0 },
         selectionCommandQueue: vi.fn(),
         clearSplitPanes: vi.fn(), setSidebarOpen: vi.fn(), setView: vi.fn(),
@@ -430,7 +431,7 @@ describe("useDraftConversation", () => {
         persistedConversationId: null,
         updatePersistedConversation: vi.fn(),
       }),
-      scope: useWorkScope(currentSnapshot, vi.fn(() => Promise.resolve())),
+      scope: useWorkScope(currentSnapshot, currentSnapshot.activeProjectId, vi.fn(() => Promise.resolve())),
     }));
     act(() => hook.result.current.draft.start(projectId));
     const choose = (): void => act(() => hook.result.current.scope.select({ kind: "profile", profileId: "work" }));

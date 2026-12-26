@@ -20,7 +20,7 @@ export function useNewChatCreation({
   project,
   authority: { selectionGenerationRef, conversationCreateQueue },
   deactivateGlobalChat,
-  openNoProjectChat,
+  startWithoutTarget,
   discardDraft,
   showWorkspace,
   setActionError,
@@ -30,7 +30,7 @@ export function useNewChatCreation({
   project: Project | null;
   authority: Pick<WorkspaceAuthority, "selectionGenerationRef" | "conversationCreateQueue">;
   deactivateGlobalChat: () => void;
-  openNoProjectChat: () => void;
+  startWithoutTarget: () => void;
   discardDraft: () => void;
   showWorkspace: () => void;
   setActionError: (message: string) => void;
@@ -45,7 +45,7 @@ export function useNewChatCreation({
     deliverNewChatDraft(target, pending.text);
   }, [snapshot]);
   return (targetProject = project, location = { kind: "defaults" }, options = {}) => {
-    if (!targetProject) { openNoProjectChat(); return; }
+    if (!targetProject) { startWithoutTarget(); return; }
     if (!snapshot) return;
     deactivateGlobalChat();
     const pendingDraft = options.draft?.trim()

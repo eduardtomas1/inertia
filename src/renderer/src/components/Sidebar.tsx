@@ -446,7 +446,7 @@ function SidebarView({
           onSearchChange={setSearch}
           onOpenHome={onOpenHome}
           onClose={onClose}
-          onCreateConversation={onCreateConversation}
+          onCreateConversation={() => onCreateConversation()}
           onChooseNewChatProject={onChooseNewChatProject}
           onOpenMultiSpawn={onOpenMultiSpawn}
           onImportProject={onImportProject}

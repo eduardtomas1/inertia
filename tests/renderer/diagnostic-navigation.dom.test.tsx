@@ -28,7 +28,7 @@ function setup({ palette = false, detached = false, online = true, available = t
     const generation = useRef(0);
     const transitions = useRef(0);
     const projectNavigation = useProjectChatNavigation({
-      project: null, projects: [], busyAction: null,
+      project: null, newChatProject: null, projects: [], busyAction: null,
       draftConversation: {
         changeProject: vi.fn(), discard: vi.fn(), clear: vi.fn(), start: vi.fn(),
         importProject: async () => false, sendFromComposer: async () => null,

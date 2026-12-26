@@ -34,7 +34,7 @@ export interface SidebarProps {
   onOpenConversationInSplit: (conversation: Conversation) => void;
   onOpenConversationInWindow?: (conversation: Conversation) => void;
   onCloseConversationSplit: (conversation: Conversation) => void;
-  onCreateConversation: (project: Project) => void;
+  onCreateConversation: (project?: Project) => void;
   onChooseNewChatProject: () => void;
   onOpenMultiSpawn: () => void;
   onOpenDailyWork: () => void;

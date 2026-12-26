@@ -112,7 +112,7 @@ export function SidebarHeader({
   onSearchChange: (search: string | null) => void;
   onOpenHome: () => void;
   onClose: () => void;
-  onCreateConversation: (project: Project) => void;
+  onCreateConversation: () => void;
   onChooseNewChatProject: () => void;
   onOpenMultiSpawn: () => void;
   onImportProject: () => void;
@@ -124,6 +124,7 @@ export function SidebarHeader({
   onOpenProjectSettings?: (project: Project) => void;
 }): React.JSX.Element {
   const newChatShortcutId = useId();
+  const onlyProjectIsNext = projects.length === 1 && projects[0]!.id === newChatProjectId;
   const searching = search !== null;
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const refocusToggleRef = useRef(false);
@@ -156,15 +157,10 @@ export function SidebarHeader({
               type="button"
               className="sidebar-primary-action"
               aria-describedby={newChatShortcut ? newChatShortcutId : undefined}
-              aria-haspopup={projects.length !== 1 ? "dialog" : undefined}
+              aria-haspopup={onlyProjectIsNext ? undefined : "dialog"}
               disabled={!online}
               onClick={(event) => {
-                if (projects.length > 1 && !event.shiftKey) {
-                  onChooseNewChatProject();
-                  return;
-                }
-                const target = projects.find((project) => project.id === newChatProjectId) ?? projects[0];
-                if (target) onCreateConversation(target);
+                if (onlyProjectIsNext || (event.shiftKey && projects.length > 0)) onCreateConversation();
                 else onChooseNewChatProject();
               }}
             >

@@ -47,6 +47,7 @@ function setup() {
   const generation = { current: 0 };
   const hook = renderHook(() => useProjectChatNavigation({
     project: first,
+    newChatProject: first,
     projects: [first, second],
     busyAction: null,
     draftConversation: {
@@ -218,7 +219,7 @@ describe("project chat navigation", () => {
     const hook = renderHook(() => {
       const split = useSplitPanes({ snapshot, detachedConversationIds: new Set(), detachedReady: true });
       const navigation = useProjectChatNavigation({
-        project: first, projects: [first, second], busyAction: null, draftConversation,
+        project: first, newChatProject: first, projects: [first, second], busyAction: null, draftConversation,
         selectionCommandQueue: async () => created, conversationSelectionGenerationRef: { current: 0 },
         clearSplitPanes: split.clearPinnedPanes, setSidebarOpen: vi.fn(), setView: vi.fn(),
       });

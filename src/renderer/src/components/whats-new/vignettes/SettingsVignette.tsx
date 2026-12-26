@@ -1,126 +1,74 @@
-import clsx from "clsx";
-import {
-  ChevronLeft,
-  ChevronRight,
-  CircleHelp,
-  Keyboard,
-  Palette,
-  Search,
-  SlidersHorizontal,
-  UserRound,
-  X,
-} from "lucide-react";
+import { Bell, FolderOpen, Keyboard, MessagesSquare, Palette, Plug, Users, type LucideIcon } from "lucide-react";
 
-import { VignetteKey, VignettePointer, VignetteStage, VignetteSurface } from "../vignette/VignetteKit";
+import { SETTINGS_SECTION_ROWS } from "../../settingsRows";
+import { SettingsIndexRow } from "../../settings/SettingsIndexRow";
+import { SettingsSearch } from "../../settings/SettingsSearch";
+import { VignetteStage } from "../vignette/VignetteKit";
 import { useVignetteScene, type VignetteTimeline } from "../vignette/timeline";
 import type { VignetteProps } from "./vignetteProps";
+import "../../settings/settings.css";
 
-type SettingsScene =
-  | "list"
-  | "reach"
-  | "press"
-  | "category"
-  | "choose"
-  | "chosen"
-  | "leave"
-  | "returned"
-  | "reset";
+const QUERY = "sound";
 
-type ThemeChoice = "System" | "Light" | "Dark";
+type SettingsScene = "list" | `type-${number}` | "results" | "clear";
 
-interface SettingsState {
-  page: "list" | "appearance";
-  theme: ThemeChoice;
-  hover?: "appearance";
-  changed?: boolean;
-  pointer: { x: number; y: number; pressed?: boolean };
-}
-
-const AWAY = { x: 258, y: 60 };
-const OVER_APPEARANCE = { x: 150, y: 112 };
-const OVER_DARK = { x: 232, y: 98 };
-const OVER_BACK = { x: 16, y: 20 };
-
-const STATES: Record<SettingsScene, SettingsState> = {
-  list: { page: "list", theme: "System", pointer: AWAY },
-  reach: { page: "list", theme: "System", hover: "appearance", pointer: OVER_APPEARANCE },
-  press: { page: "list", theme: "System", hover: "appearance", pointer: { ...OVER_APPEARANCE, pressed: true } },
-  category: { page: "appearance", theme: "System", pointer: OVER_APPEARANCE },
-  choose: { page: "appearance", theme: "System", pointer: { ...OVER_DARK, pressed: true } },
-  chosen: { page: "appearance", theme: "Dark", pointer: OVER_DARK },
-  leave: { page: "appearance", theme: "Dark", pointer: { ...OVER_BACK, pressed: true } },
-  returned: { page: "list", theme: "Dark", changed: true, pointer: AWAY },
-  reset: { page: "list", theme: "System", pointer: AWAY },
-};
+export const SETTINGS_INDEX_GROUPS: readonly (readonly (readonly [icon: LucideIcon, label: string, summary: string])[])[] = [
+  [
+    [Palette, "Appearance", "System · Inertia"],
+    [MessagesSquare, "Chats", "Local model"],
+    [Bell, "Notifications", "Alerts on · Sound on"],
+    [Keyboard, "Keyboard", "Default shortcuts"],
+  ],
+  [
+    [Plug, "Agents", "2 providers ready"],
+    [Users, "Custom agents", "No custom agents"],
+  ],
+  [
+    [FolderOpen, "Projects", "3 projects"],
+  ],
+];
 
 export const SETTINGS_TIMELINE: VignetteTimeline<SettingsScene> = {
   scenes: [
-    ["list", 1_500],
-    ["reach", 620],
-    ["press", 180],
-    ["category", 1_000],
-    ["choose", 380],
-    ["chosen", 900],
-    ["leave", 380],
-    ["returned", 2_200],
-    ["reset", 480],
+    ["list", 2_200],
+    ...Array.from(QUERY, (_letter, index): [SettingsScene, number] => [`type-${index + 1}`, 150]),
+    ["results", 2_400],
+    ["clear", 500],
   ],
-  still: "returned",
+  still: "list",
 };
 
-const THEMES: readonly ThemeChoice[] = ["System", "Light", "Dark"];
+const nothing = (): void => undefined;
+
+function typed(scene: SettingsScene): string {
+  if (scene === "results") return QUERY;
+  return scene.startsWith("type-") ? QUERY.slice(0, Number(scene.slice(5))) : "";
+}
 
 export function SettingsVignette({ playing }: VignetteProps): React.JSX.Element {
   const scene = useVignetteScene(SETTINGS_TIMELINE, playing);
-  const state = STATES[scene];
-  const categories = [
-    { id: "general", icon: <SlidersHorizontal size={14} />, label: "General", summary: "Notifications off" },
-    { id: "appearance", icon: <Palette size={14} />, label: "Appearance", summary: state.theme },
-    { id: "keyboard", icon: <Keyboard size={14} />, label: "Keyboard", summary: "102 shortcuts" },
-    { id: "agents", icon: <UserRound size={14} />, label: "Agents", summary: "2 of 6 on" },
-    { id: "help", icon: <CircleHelp size={14} />, label: "Help", summary: "Guides, updates" },
-  ];
+  const query = typed(scene);
   return (
     <VignetteStage name="settings" scene={scene}>
-      <div className="vg-reel">
-        <VignetteSurface className="vg-settings" height={216}>
-          <div className={clsx("vg-settings-page is-list", state.page === "list" && "is-current")}>
-            <span className="vg-settings-title"><b>Settings</b><X size={14} /></span>
-            <span className="vg-settings-search"><Search size={14} />Search<VignetteKey>/</VignetteKey></span>
-            {categories.map((category) => (
-              <span
-                key={category.id}
-                className={clsx("vg-settings-row", state.hover === category.id && "is-hover")}
-              >
-                {category.icon}
-                <span>{category.label}</span>
-                <small
-                  key={category.summary}
-                  className={clsx(state.changed && category.id === "appearance" && "is-changed")}
-                >
-                  {category.summary}
-                </small>
-                <ChevronRight size={14} />
-              </span>
-            ))}
-          </div>
-          <div className={clsx("vg-settings-page is-category", state.page === "appearance" && "is-current")}>
-            <span className="vg-settings-title"><ChevronLeft size={14} /><b>Appearance</b></span>
-            <span className="vg-settings-control">
-              <span>Theme</span>
-              <span className="vg-settings-segments">
-                {THEMES.map((theme) => (
-                  <i key={theme} className={clsx(state.theme === theme && "is-selected")}>{theme}</i>
+      <div className="settings-index">
+        <SettingsSearch
+          search={{ query, activeId: null }}
+          sections={SETTINGS_SECTION_ROWS}
+          onSearchChange={nothing}
+          onChoose={nothing}
+          onLeaveDown={nothing}
+        />
+        {query === "" && (
+          <nav>
+            {SETTINGS_INDEX_GROUPS.map((group) => (
+              <ul className="settings-index-group" key={group[0]![1]}>
+                {group.map(([icon, label, summary]) => (
+                  <li key={label}><SettingsIndexRow icon={icon} label={label} summary={summary} /></li>
                 ))}
-              </span>
-            </span>
-            <span className="vg-settings-control">
-              <span>Reduce transparency</span>
-              <i className="vg-settings-switch" />
-            </span>
-          </div>
-          <VignettePointer {...state.pointer} />
-        </VignetteSurface>
+              </ul>
+            ))}
+          </nav>
+        )}
       </div>
     </VignetteStage>
   );

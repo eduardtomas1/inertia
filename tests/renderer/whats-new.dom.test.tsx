@@ -6,7 +6,8 @@ import {
   RELEASE_SHOWCASES,
   type ReleaseShowcase,
 } from "../../src/renderer/src/components/whats-new/releases";
-import { provideWhatsNewAction, WHATS_NEW_ACTIONS } from "../../src/renderer/src/utils/whatsNew";
+import { whatsNewOffers, type WhatsNewWorkspace } from "../../src/renderer/src/components/whats-new/actions";
+import type { AppSnapshot } from "../../src/shared/contracts";
 import { compareReleaseVersions, RELEASE_HIGHLIGHT_VERSIONS } from "../../src/shared/release-highlights";
 
 const release = RELEASE_SHOWCASES[0]!;
@@ -15,10 +16,19 @@ const total = panelTitles.length;
 const releasePages = RELEASE_SHOWCASES.map(({ version }) => ({ version, url: `https://example.test/${version}` }));
 let reducedMotion = false;
 
+function workspace(snapshot: Partial<AppSnapshot> | null = null): WhatsNewWorkspace {
+  return {
+    snapshot: snapshot && { conversations: [], projects: [], activeConversationId: null, ...snapshot } as AppSnapshot,
+    online: snapshot !== null,
+    onOpenSettings: vi.fn(),
+  };
+}
+
 function renderDialog(overrides: Partial<WhatsNewProps> = {}) {
   const props = {
     productName: "Inertia",
     releasePages,
+    workspace: workspace(),
     onClose: vi.fn(),
     onAction: vi.fn(),
     onOpenPage: vi.fn(),
@@ -108,7 +118,7 @@ describe("What’s new", () => {
     expect(props.onClose).not.toHaveBeenCalled();
   });
 
-  it("shows each highlight with its copy and a decorative miniature", () => {
+  it("shows each highlight with its copy and an inert miniature", () => {
     const { dialog } = renderDialog();
 
     release.highlights.forEach((highlight, index) => {
@@ -120,7 +130,6 @@ describe("What’s new", () => {
       const stage = panel.querySelector(".vg-stage")!;
       expect(stage).toHaveAttribute("aria-hidden", "true");
       expect(stage).toHaveAttribute("inert");
-      expect(stage.querySelectorAll("button, a, input, [tabindex]")).toHaveLength(0);
     });
   });
 
@@ -202,23 +211,26 @@ describe("What’s new", () => {
     expect(screen.getByRole("button", { name: "Opener" })).not.toHaveFocus();
   });
 
-  it("offers an action only while the app provides it, and hands it over on click", () => {
-    const createGroup = vi.fn();
-    const { props } = renderDialog();
-    fireEvent.click(button(release.highlights[0]!.title));
-    const label = release.highlights[0]!.action!.label;
-    expect(screen.queryByRole("button", { name: label })).toBeNull();
+  it("names the open chat in the group action and hands the action over on click", () => {
+    const open = { id: "open", title: "Fix the login redirect", archivedAt: null, settledAt: null };
+    const { props } = renderDialog({
+      workspace: workspace({ conversations: [open], activeConversationId: "open" } as Partial<AppSnapshot>),
+    });
+    fireEvent.click(button(release.highlights.find(({ action }) => action === "create-group")!.title));
+    fireEvent.click(button("Start a group with “Fix the login redirect”"));
 
-    let withdraw = (): void => undefined;
-    act(() => { withdraw = provideWhatsNewAction("create-group", createGroup); });
-    fireEvent.click(button(label));
-
-    expect(props.onAction).toHaveBeenCalledExactlyOnceWith(createGroup);
-    expect(createGroup).not.toHaveBeenCalled();
+    expect(props.onAction).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
     expect(props.onClose).not.toHaveBeenCalled();
+  });
 
-    act(withdraw);
-    expect(screen.queryByRole("button", { name: label })).toBeNull();
+  it("says how to start a group when the open chat cannot start one", () => {
+    renderDialog({ workspace: workspace({}) });
+    fireEvent.click(button(release.highlights.find(({ action }) => action === "create-group")!.title));
+
+    expect(screen.queryByRole("button", { name: /^Start a group/u })).toBeNull();
+    expect(screen.getByText(
+      "To start a group, right-click a chat in the sidebar and choose Add to group, then New group.",
+    )).toBeInTheDocument();
   });
 
   it("links the closing panel to the full release notes", () => {
@@ -226,7 +238,6 @@ describe("What’s new", () => {
     fireEvent.click(within(screen.getByRole("navigation", { name: "Panels" })).getAllByRole("button").at(-1)!);
 
     for (const line of release.also) expect(screen.getByText(line)).toBeInTheDocument();
-    expect(screen.getByText("You can open this again from Help, under What’s new.")).toBeInTheDocument();
     fireEvent.click(button("Read the full release notes"));
     expect(props.onOpenPage).toHaveBeenCalledExactlyOnceWith(`https://example.test/${release.version}`);
   });
@@ -281,7 +292,7 @@ describe("What’s new content", () => {
       for (const highlight of showcased.highlights) {
         expect(highlight.title.trim()).not.toBe("");
         expect(highlight.body.trim()).not.toBe("");
-        if (highlight.action) expect(WHATS_NEW_ACTIONS).toContain(highlight.action.id);
+        if (highlight.action) expect(Object.keys(whatsNewOffers(workspace(), 0))).toContain(highlight.action);
       }
     }
   });
@@ -292,7 +303,7 @@ describe("What’s new content", () => {
         showcased.headline,
         showcased.summary,
         ...showcased.also,
-        ...showcased.highlights.flatMap(({ title, body, points, action }) => [title, body, ...points, action?.label ?? ""]),
+        ...showcased.highlights.flatMap(({ title, body, points }) => [title, body, ...points]),
       ];
       for (const text of copy) {
         expect(text).not.toMatch(/[!'"]/u);

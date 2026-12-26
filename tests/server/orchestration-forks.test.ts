@@ -32,6 +32,27 @@ function history(store: RuntimeStore, threadId: string) {
 }
 
 describe("durable lazy thread forks", () => {
+  it("puts a fork in its source's group, returns it with that group, and forms no group for an ungrouped source", async () => {
+    const runtime = await createTurnControllerTestRuntime();
+    try {
+      const parent = runtime.store.conversation(runtime.conversationId);
+      const turn = runtime.controller.queue({ conversationId: parent.id, content: "Request" });
+      runtime.controller.start(turn.turn.id);
+      runtime.provider.resolve({ text: "Answer" });
+      await flushTurnControllerTestPromises();
+      const loose = forkCommand(parent.projectId, parent.id, turn.turn.id, "fork-loose");
+      expect(runtime.store.orchestration.forks.create(loose.input, loose.source).group).toBeUndefined();
+      expect(runtime.store.conversation(parent.id).group).toBeUndefined();
+
+      runtime.store.conversationGroups.set({ conversationId: parent.id, group: { id: "release", name: "Release" } });
+      const grouped = forkCommand(parent.projectId, parent.id, turn.turn.id, "fork-grouped");
+      const fork = runtime.store.orchestration.forks.create(grouped.input, grouped.source);
+
+      expect(fork.group).toEqual({ id: "release", name: "Release", order: 2 });
+      expect(runtime.store.conversation(fork.id).group).toEqual(fork.group);
+      expect(runtime.store.orchestration.forks.create(grouped.input, grouped.source).group).toEqual(fork.group);
+    } finally { runtime.store.close(); }
+  });
   it("retrieves omitted inherited history in bounded, attributed, project-scoped agent pages", async () => {
     const runtime = await createTurnControllerTestRuntime();
     try {

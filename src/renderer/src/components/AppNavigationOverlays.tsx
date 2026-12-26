@@ -4,6 +4,7 @@ import type {
   AppSnapshot,
   Conversation,
   Project,
+  WorkspaceRun,
 } from "@shared/contracts";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
@@ -19,6 +20,7 @@ import { structurallyEqual } from "../utils/structuralEquality";
 
 const NO_PROJECTS: Project[] = [];
 const NO_CONVERSATIONS: Conversation[] = [];
+const NO_RUNS: WorkspaceRun[] = [];
 const NO_COMMANDS: readonly PaletteWorkspaceCommand[] = [];
 
 function commandShapes(commands: readonly PaletteWorkspaceCommand[]): Omit<PaletteWorkspaceCommand, "run">[] {
@@ -71,6 +73,7 @@ interface AppNavigationOverlaysProps {
   openLibrary?: () => void;
   addTask: () => void;
   workspaceCommands?: readonly PaletteWorkspaceCommand[];
+  groupChat?: Conversation | null;
 }
 
 export function AppNavigationOverlays({
@@ -94,6 +97,7 @@ export function AppNavigationOverlays({
   openLibrary,
   addTask,
   workspaceCommands,
+  groupChat = null,
 }: AppNavigationOverlaysProps): React.JSX.Element {
   // Suspend the native preview from the always-loaded shell. Waiting for the
   // palette's lazy chunk to mount would briefly place untrusted native content
@@ -149,6 +153,8 @@ export function AppNavigationOverlays({
             onOpenLibrary={openLibrary && actions.openLibrary}
             onAddTask={actions.addTask}
             workspaceCommands={commands}
+            groupChat={groupChat}
+            runs={snapshot?.runs ?? NO_RUNS}
           />
         ) : <PaletteLoadingShell />
       )}

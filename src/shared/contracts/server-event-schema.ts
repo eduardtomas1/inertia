@@ -1083,6 +1083,8 @@ const REQUEST_RESULT_VALIDATORS = {
   "conversation.archived": archivedConversationsPage,
   "activity.detail": activityDetailReadResult,
   "conversation.created": (value) => stringField(value, "conversationId"),
+  "conversation.group.changed": (value) => value.snoozed === null
+    || recordWithStrings(value.snoozed, "conversationId", "groupId", "until"),
   "conversation.fork.history": (value) => forkHistoryResultSchema.safeParse(value).success,
   "conversation.rollback": (value) => conversationRollbackResultSchema.safeParse(value).success,
   "conversation.merge-back": (value) => mergeBackResultSchema.safeParse(value).success,

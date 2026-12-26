@@ -57,7 +57,7 @@ export function SidebarWorkList({
   rowContext: ActivityRowContext;
   watcherLinks: readonly WatcherLinkView[] | undefined;
   groups: WorkListGroups;
-  drag: Pick<SidebarGroupDrag, "liftedConversationId" | "liftRef" | "liftMember">;
+  drag: Pick<SidebarGroupDrag, "liftedConversationId" | "liftRef" | "liftMember" | "preview">;
   onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
   onScroll: () => void;
   onRetainFocus: (identity: string) => void;
@@ -144,6 +144,7 @@ export function SidebarWorkList({
         onScroll={onScroll}
         role="list"
         aria-label="Work"
+        data-group-write={drag.preview && !drag.liftedConversationId ? "pending" : undefined}
       >
         {!loaded && <div className="sidebar-loading"><LoadingMark label="Loading projects" /></div>}
         {loaded && (

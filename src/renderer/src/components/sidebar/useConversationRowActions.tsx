@@ -3,7 +3,6 @@ import type { AppSnapshot, Conversation, Project } from "@shared/contracts";
 
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
 import { sidebarThreadView, type SidebarThreadView } from "../../utils/sidebarModel";
-import type { ConversationGroupMenu } from "../ConversationActionsMenu";
 import type { SidebarProps } from "./SidebarProps";
 import { loadThreadActions } from "./threadActionLoader";
 import type { SidebarOrganize } from "./useSidebarOrganize";
@@ -61,7 +60,11 @@ export function useConversationRowActions({
   setMenuAnchor: (anchor: MenuAnchor) => void;
   openMenu: (conversation: Conversation, anchor: MenuAnchor, submenu?: "snooze") => void;
   renameForm: (conversation: Conversation) => ReactNode;
-  actionsMenu: (conversation: Conversation, groupMenu: ConversationGroupMenu | undefined) => ReactNode;
+  actionsMenu: (
+    conversation: Conversation,
+    grouping: boolean,
+    groupSiblings: readonly Pick<Conversation, "id">[] | undefined,
+  ) => ReactNode;
 } {
   const ConversationActionsMenu = useLoadedSurface(loadThreadActions, conversationMenu !== null);
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | undefined>();
@@ -131,14 +134,15 @@ export function useConversationRowActions({
         />
       </form>
     ),
-    actionsMenu: (conversation, groupMenu) => {
+    actionsMenu: (conversation, grouping, groupSiblings) => {
       if (!ConversationActionsMenu) return null;
       const project = projectById.get(conversation.projectId);
       const { onMarkConversationUnread, onOpenProjectSettings, onRegenerateConversationTitle } = handlers;
       return (
         <ConversationActionsMenu
           anchor={menuAnchor}
-          groupMenu={groupMenu}
+          grouping={grouping}
+          groupSiblings={groupSiblings}
           initialSubmenu={initialSubmenu}
           projectPath={project?.path}
           onMarkUnread={onMarkConversationUnread ? () => onMarkConversationUnread(conversation) : undefined}

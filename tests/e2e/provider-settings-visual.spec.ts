@@ -169,6 +169,13 @@ async function expectBackendRowsMatchProviderRows(): Promise<void> {
   expect(Math.min(...backendRows)).toBeGreaterThanOrEqual(Math.min(...providerRows));
 }
 
+async function expectProviderListAboveEditor(rail: Locator, editor: Locator): Promise<void> {
+  const [railBox, editorBox] = await Promise.all([rail.boundingBox(), editor.boundingBox()]);
+  expect(Math.abs(railBox!.x - editorBox!.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(railBox!.width - editorBox!.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(railBox!.y + railBox!.height - editorBox!.y)).toBeLessThanOrEqual(1);
+}
+
 async function selectedLabel(control: Locator): Promise<string> {
   return control.evaluate((element) => (element as HTMLSelectElement).selectedOptions[0]?.textContent ?? "");
 }
@@ -188,9 +195,7 @@ test("keeps provider settings coherent across details, themes, and widths", asyn
     .toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("tab", { name: /Models 2/u })).toBeVisible();
   await expect(page.getByRole("button", { name: "Advanced", exact: true })).toHaveCount(0);
-  const wideGeometry = await Promise.all([rail.boundingBox(), editor.boundingBox()]);
-  expect(wideGeometry[0]?.y).toBe(wideGeometry[1]?.y);
-  expect(wideGeometry[0]?.x ?? 0).toBeLessThan(wideGeometry[1]?.x ?? 0);
+  await expectProviderListAboveEditor(rail, editor);
   await app.expectNoViewportOverflow();
   await expectHoverQuieterThanSelection(rail);
   await capture(testInfo, "provider-settings-configuration-light-wide");
@@ -260,9 +265,11 @@ test("keeps provider settings coherent across details, themes, and widths", asyn
   await captureAddProviderMenu(testInfo, "add-provider-config-dark");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Add provider" })).toHaveCount(0);
+  await app.resizeWindow(1100, 1100);
+  await expectProviderListAboveEditor(rail, editor);
+  await app.expectNoViewportOverflow();
   await app.resizeWindow(760, 1100);
-  const narrowGeometry = await Promise.all([rail.boundingBox(), editor.boundingBox()]);
-  expect(narrowGeometry[0]?.y ?? 0).toBeLessThan(narrowGeometry[1]?.y ?? 0);
+  await expectProviderListAboveEditor(rail, editor);
   await app.expectNoViewportOverflow();
   await expectNoHairlineOnFrameBottom(shell, rail.locator(".provider-settings-list-row"));
   await expectBackendRowsMatchProviderRows();

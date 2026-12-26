@@ -231,6 +231,7 @@ test("rolls back chat context from a retained turn and merges a fork's findings 
   });
 
   const sidebar = page.getByRole("complementary", { name: "Project navigation", exact: true });
+  await expect(sidebar.locator(".work-group-heading")).toHaveCount(0);
   await sidebar.getByText(TITLE, { exact: true }).click();
   await expect(page.getByRole("heading", { name: TITLE, level: 1 })).toBeVisible();
   const composer = page.getByRole("region", { name: "Message composer" });

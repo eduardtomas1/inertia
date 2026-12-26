@@ -8,6 +8,7 @@ export const DEFAULT_CONVERSATION_GROUP_NAME = "Chat group";
 const GROUP_ID = new RegExp(CONVERSATION_GROUP_ID_PATTERN, "u");
 const CONTROL_CHARACTERS = /\p{Cc}/u;
 const CONTROL_OR_SPACE_RUN = /[\p{Cc}\s]+/gu;
+const GROUP_NAME_ORDER = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
 export interface ConversationGroup {
   id: string;
@@ -16,6 +17,17 @@ export interface ConversationGroup {
 
 export interface ConversationGroupMembership extends ConversationGroup {
   order: number;
+}
+
+export interface ConversationGroupSnooze {
+  conversationId: string;
+  groupId: string;
+  until: string;
+}
+
+export interface ConversationGroupChangeResult {
+  kind: "conversation.group.changed";
+  snoozed: ConversationGroupSnooze | null;
 }
 
 export function isConversationGroupId(value: string): boolean {
@@ -34,8 +46,16 @@ export function conversationGroupNameFromTitle(title: string): string {
   return conversationGroupName(title) ?? DEFAULT_CONVERSATION_GROUP_NAME;
 }
 
+function conversationGroupNameKey(name: string): string {
+  return name.normalize("NFKC").toUpperCase().toLowerCase().normalize("NFKC");
+}
+
 export function sameConversationGroupName(left: string, right: string): boolean {
-  return left.localeCompare(right, undefined, { sensitivity: "accent" }) === 0;
+  return conversationGroupNameKey(left) === conversationGroupNameKey(right);
+}
+
+export function compareConversationGroupNames(left: string, right: string): number {
+  return GROUP_NAME_ORDER.compare(left, right);
 }
 
 export const conversationGroupIdSchema = z.string().regex(GROUP_ID);

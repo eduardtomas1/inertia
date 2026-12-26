@@ -309,7 +309,7 @@ function SidebarView({
     setMenuTrigger,
     setMenuPopover,
     conversations,
-    projects: regularProjects,
+    projects: threads.projects,
     runs: snapshot?.runs ?? [],
     now: snoozeNow,
     items,
@@ -317,7 +317,6 @@ function SidebarView({
     activeConversationId: view === "workspace" ? highlightedConversationId : null,
     drag: groupDrag,
     focusWorkIdentity: focusIdentity,
-    organize: { onPinConversation, onSettleConversation, onRestoreConversation, onSnoozeConversation },
   });
   const focus = useWorkFocusRetention({
     sidebarRef,
@@ -360,7 +359,8 @@ function SidebarView({
     renameForm: rowActions.renameForm,
     conversationActions: (conversation) => rowActions.actionsMenu(
       conversation,
-      nestedWatcherIds.has(conversation.id) ? undefined : groupHeadings.chatMenu(conversation),
+      !nestedWatcherIds.has(conversation.id),
+      groupHeadings.siblings(conversation),
     ),
     setMenuTrigger,
     openMenu: rowActions.openMenu,

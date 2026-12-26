@@ -4,12 +4,13 @@ import type { WorkspacePanelTab } from "../components/workspacePanelTypes";
 import { headerGitActions, type HeaderGitActionId } from "./headerGitActions";
 import { RIGHT_PANEL_SURFACE_META, RIGHT_PANEL_SURFACES } from "./rightPanelSurfaces";
 
-type PaletteWorkspaceGroup = "Surfaces" | "Git" | "Window" | "Profiles";
+type PaletteWorkspaceGroup = "Surfaces" | "Git" | "Window" | "Chat group" | "Profiles";
 
 export type PaletteWorkspaceIcon =
   | { kind: "surface"; surface: WorkspacePanelTab }
   | { kind: "git"; action: HeaderGitActionId | "branch" }
   | { kind: "window"; action: "terminal-dock" | "new-window" }
+  | { kind: "group" }
   | { kind: "profile" };
 
 /** A command for the chat shown in the main window. */

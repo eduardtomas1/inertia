@@ -1,4 +1,9 @@
-import { readTranscriptPosition, rememberTranscriptPosition } from "../../utils/transcriptPosition";
+import {
+  readTranscriptPosition,
+  rememberTranscriptLayout,
+  rememberTranscriptPosition,
+  type TranscriptLayout,
+} from "../../utils/transcriptPosition";
 import {
   memo,
   useCallback,
@@ -12,15 +17,11 @@ import {
   type RefObject,
 } from "react";
 import { foldedCommentaryIds, resolveMessageSearchDestination, useMessageSearchFocus } from "./useMessageSearchFocus";
+import { useTimelineEstimateLayout } from "./useTimelineEstimateLayout";
 import { useViewportSyncedVirtualizer } from "./useViewportSyncedVirtualizer";
 import { subagentEstimateSignature } from "../../utils/response-timeline/virtualization";
-import type {
-  InterfaceScale,
-  ResponseDensity,
-  SubagentTrace,
-} from "@shared/contracts";
+import type { SubagentTrace } from "@shared/contracts";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
-import { INTERFACE_SCALE_WILL_CHANGE_EVENT } from "../../utils/interfaceScale";
 import { isTranscriptReaderNavigationKey } from "../../utils/transcriptNavigation";
 import { applyTerminalTurnProjections } from "../../utils/terminalTurnProjection";
 import {
@@ -115,115 +116,13 @@ function currentPlainTimelineIndex(
   return index >= 0 ? index : Math.max(0, timeline.length - 1);
 }
 
-function currentInterfaceScale(): InterfaceScale {
-  if (typeof document === "undefined") return "default";
-  const value = document.documentElement.dataset.interfaceScale;
-  return value === "compact"
-    || value === "comfortable"
-    || value === "large"
-    ? value
-    : "default";
-}
-
-function currentResponseDensity(root: HTMLElement | null | undefined): ResponseDensity {
-  const workspace = root?.closest<HTMLElement>(".chat-workspace");
-  if (workspace?.classList.contains("response-density-compact")) return "compact";
-  if (workspace?.classList.contains("response-density-comfortable")) return "comfortable";
-  return "default";
-}
-
-interface TimelineEstimateLayout {
-  availableWidth: number;
-  interfaceScale: InterfaceScale;
-  responseDensity: ResponseDensity;
-}
-
 interface TimelineLayoutAnchor {
   rowId: string | null;
   viewportOffset: number;
   wasFollowing: boolean;
 }
 
-const DEFAULT_TIMELINE_ESTIMATE_LAYOUT: TimelineEstimateLayout = {
-  availableWidth: 880,
-  interfaceScale: "default",
-  responseDensity: "default",
-};
-const TIMELINE_WIDTH_ESTIMATE_BUCKET = 16;
-
-export function useTimelineEstimateLayout(
-  timelineElementRef: RefObject<HTMLDivElement | null> | undefined,
-  conversationId: string,
-  onBeforeLayoutChange: () => void,
-): TimelineEstimateLayout {
-  const [layout, setLayout] = useState(DEFAULT_TIMELINE_ESTIMATE_LAYOUT);
-  const measuredLayoutRef = useRef(DEFAULT_TIMELINE_ESTIMATE_LAYOUT);
-  useEffect(() => {
-    // The timeline element is owned by the parent ChatWorkspace. React runs
-    // child layout effects before attaching an ancestor host ref on mount, so
-    // registering from a layout effect can permanently miss this element.
-    // Passive effects run after every host ref has been attached.
-    const timelineElement = timelineElementRef?.current;
-    if (!timelineElement) return;
-    const workspace = timelineElement.closest<HTMLElement>(".chat-workspace");
-    let initialMeasurement = true;
-    const measure = (): void => {
-      const lastLayout = measuredLayoutRef.current;
-      const next = {
-        availableWidth: Math.max(
-          320,
-          Math.round(
-            timelineElement.clientWidth / TIMELINE_WIDTH_ESTIMATE_BUCKET,
-          ) * TIMELINE_WIDTH_ESTIMATE_BUCKET,
-        ),
-        interfaceScale: currentInterfaceScale(),
-        responseDensity: currentResponseDensity(timelineElement),
-      };
-      if (
-        lastLayout.availableWidth === next.availableWidth
-        && lastLayout.interfaceScale === next.interfaceScale
-        && lastLayout.responseDensity === next.responseDensity
-      ) return;
-      // A new conversation owns its initial scroll position; never restore
-      // an anchor from the pane's preceding conversation while measuring it.
-      if (!initialMeasurement) onBeforeLayoutChange();
-      measuredLayoutRef.current = next;
-      setLayout(next);
-    };
-    measure();
-    initialMeasurement = false;
-    const resizeObserver = typeof ResizeObserver === "undefined"
-      ? null
-      : new ResizeObserver(measure);
-    resizeObserver?.observe(timelineElement);
-    const mutationObserver = typeof MutationObserver === "undefined"
-      ? null
-      : new MutationObserver(measure);
-    window.addEventListener(
-      INTERFACE_SCALE_WILL_CHANGE_EVENT,
-      onBeforeLayoutChange,
-    );
-    mutationObserver?.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-interface-scale"],
-    });
-    if (workspace) {
-      mutationObserver?.observe(workspace, {
-        attributes: true,
-        attributeFilter: ["class"],
-      });
-    }
-    return () => {
-      resizeObserver?.disconnect();
-      mutationObserver?.disconnect();
-      window.removeEventListener(
-        INTERFACE_SCALE_WILL_CHANGE_EVENT,
-        onBeforeLayoutChange,
-      );
-    };
-  }, [conversationId, onBeforeLayoutChange, timelineElementRef]);
-  return layout;
-}
+const NO_REMEMBERED_MEASUREMENTS: TranscriptLayout["measurements"] = [];
 
 interface TimelineGutter {
   available: number;
@@ -312,7 +211,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
   );
   const pendingLayoutAnchor = useRef<TimelineLayoutAnchor | null>(null);
   const captureLayoutAnchorRef = useRef<() => void>(() => undefined);
-  const restoreLayoutAnchorRef = useRef<() => void>(() => undefined);
+  const restoreLayoutAnchorRef = useRef<(keepMeasurements?: boolean) => void>(() => undefined);
   const captureLayoutAnchorBeforeChange = useCallback(() => {
     captureLayoutAnchorRef.current();
     // Keep scale restoration independent from the observer/state race. The
@@ -439,10 +338,15 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     return total + weight;
   }, 0), [timeline]);
   const virtualized = shouldVirtualizeTimeline(timeline.length, renderWeight);
+  const [rememberedLayout] = useState(() => ({
+    conversationId: props.conversationId,
+    layout: readTranscriptPosition(props.conversationId)?.layout ?? null,
+  }));
   const estimateLayout = useTimelineEstimateLayout(
     props.timelineElementRef,
     props.conversationId,
     captureLayoutAnchorBeforeChange,
+    rememberedLayout.layout?.estimateLayout,
   );
   const estimateKey = [
     estimateLayout.availableWidth,
@@ -508,6 +412,15 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     tasksByTurn,
     timeline,
   ]);
+  const rememberedLayoutApplied = useRef(false);
+  const exactLayout = virtualized
+    && !rememberedLayoutApplied.current
+    && rememberedLayout.conversationId === props.conversationId
+    && rememberedLayout.layout?.estimateKey === estimateKey
+    ? rememberedLayout.layout
+    : null;
+  const exactLayoutRef = useRef(exactLayout);
+  exactLayoutRef.current = exactLayout;
   const [virtualizer, measureVirtualRow] = useViewportSyncedVirtualizer({
     count: timeline.length,
     enabled: virtualized,
@@ -518,11 +431,27 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     anchorTo: "end",
     followOnAppend: false,
     useAnimationFrameWithResizeObserver: true,
+    initialMeasurementsCache: exactLayout?.measurements ?? NO_REMEMBERED_MEASUREMENTS,
     initialOffset: () => {
       const saved = readTranscriptPosition(props.conversationId);
-      return saved && !saved.wasFollowing ? saved.scrollTop : Number.MAX_SAFE_INTEGER;
+      if (!saved || saved.wasFollowing) return Number.MAX_SAFE_INTEGER;
+      return exactLayout?.scrollOffset ?? saved.scrollTop;
     },
   });
+  const layoutToRemember = useRef({ conversationId: props.conversationId, estimateKey, estimateLayout, virtualized });
+  layoutToRemember.current = { conversationId: props.conversationId, estimateKey, estimateLayout, virtualized };
+  const mountedScrollElement = useRef<HTMLElement | null>(null);
+  useEffect(() => { mountedScrollElement.current = props.scrollElementRef?.current ?? null; });
+  useLayoutEffect(() => () => {
+    const { conversationId, virtualized: measured, ...layout } = layoutToRemember.current;
+    const scroll = mountedScrollElement.current;
+    if (!measured || !scroll) return;
+    rememberTranscriptLayout(conversationId, {
+      ...layout,
+      scrollOffset: scroll.scrollTop,
+      measurements: virtualizer.takeSnapshot(),
+    });
+  }, [virtualizer]);
   const initiallyFollowedConversation = useRef<string | null>(null);
   useEffect(() => { initiallyFollowedConversation.current = null; }, [props.conversationId]);
   useEffect(() => {
@@ -531,10 +460,12 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     initiallyFollowedConversation.current = props.conversationId;
     const saved = readTranscriptPosition(props.conversationId);
     const scroll = props.scrollElementRef?.current;
+    const exact = exactLayoutRef.current;
+    rememberedLayoutApplied.current = true;
     if (saved && !saved.wasFollowing && scroll) {
-      scroll.scrollTop = saved.scrollTop;
+      scroll.scrollTop = exact?.scrollOffset ?? saved.scrollTop;
       pendingLayoutAnchor.current = saved;
-      restoreLayoutAnchorRef.current();
+      restoreLayoutAnchorRef.current(exact !== null);
     } else if (virtualized) {
       virtualizer.scrollToIndex(timeline.length - 1, { align: "end", behavior: "auto" });
     }
@@ -835,7 +766,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     if (!scrollElement || !root) return;
     pendingLayoutAnchor.current = captureTranscriptPosition(root, scrollElement, props.followsLatest);
   };
-  restoreLayoutAnchorRef.current = () => {
+  restoreLayoutAnchorRef.current = (keepMeasurements = false) => {
     const layoutAnchor = pendingLayoutAnchor.current;
     if (!layoutAnchor || cancelLayoutAnchorRestoration.current) return;
     const scrollElement = props.scrollElementRef?.current;
@@ -849,7 +780,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
       ? -1
       : timeline.findIndex((item) => item.id === rowId);
     layoutAnchorActive.current = true;
-    if (virtualized) virtualizer.measure();
+    if (virtualized && !keepMeasurements) virtualizer.measure();
 
     let cancelled = false;
     let attempts = 0;

@@ -51,8 +51,8 @@ let seed!: VisualSeed;
 let structure!: StructureHistory;
 let editorsDirectory: string | null = null;
 
-function turn(name: string): Locator {
-  return page.locator(`[data-turn-id="${seededTurnId(name)}"]`);
+function turn(id: string): Locator {
+  return page.locator(`[data-turn-id="${id}"]`);
 }
 
 function runContext(): Locator {
@@ -223,7 +223,7 @@ const surfaces: Surface[] = [
     name: "chat-answer-footer-hover",
     run: async (theme, size) => {
       await openChat("multi");
-      const middle = turn("multi-2");
+      const middle = turn(seededTurnId("multi-2"));
       await scrollIntoTranscriptView(middle);
       const answer = middle.locator('[data-turn-layer="final-answer"]');
       const pointer = await pointerOver(await answer.count() ? answer : middle);
@@ -237,7 +237,7 @@ const surfaces: Surface[] = [
     name: "chat-edit-from-here",
     run: async (theme, size) => {
       await openChat("multi");
-      const latest = turn("multi-3");
+      const latest = turn(seededTurnId("multi-3"));
       await scrollIntoTranscriptView(latest);
       const edit = latest.getByRole("button", { name: /^Edit from here \(Turn \d+\)$/u });
       await expect(edit).not.toHaveAttribute("aria-disabled", "true");

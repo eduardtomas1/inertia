@@ -38,6 +38,7 @@ export function SidebarWorkList({
   watcherLinks,
   groups,
   drag,
+  announcement,
   onKeyDown,
   onScroll,
   onRetainFocus,
@@ -56,7 +57,8 @@ export function SidebarWorkList({
   rowContext: ActivityRowContext;
   watcherLinks: readonly WatcherLinkView[] | undefined;
   groups: WorkListGroups;
-  drag: Pick<SidebarGroupDrag, "liftedConversationId" | "liftRef" | "liftMember" | "preview">;
+  drag: Pick<SidebarGroupDrag, "liftedConversationId" | "liftRef" | "liftMember" | "movingConversationIds" | "preview" | "refusal">;
+  announcement: string;
   onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
   onScroll: () => void;
   onRetainFocus: (identity: string) => void;
@@ -68,6 +70,9 @@ export function SidebarWorkList({
   const lifted = drag.liftedConversationId
     ? threadViewsById.get(drag.liftedConversationId)?.conversation
     : undefined;
+
+  const carriedBeside = lifted ? drag.movingConversationIds.size - 1 : 0;
+  const dragNote = drag.refusal ?? (carriedBeside > 0 ? `And ${carriedBeside} more` : undefined);
 
   const watcherRow = (watcher: Conversation, parentId: string, position: number): React.JSX.Element => {
     const menuOpen = conversationMenu === watcher.id;
@@ -165,6 +170,7 @@ export function SidebarWorkList({
           </div>
         )}
       </div>
+      <p className="visually-hidden" role="status" data-sidebar-selection-status="">{drag.refusal ?? announcement}</p>
       {lifted && (
         <div ref={drag.liftRef} className="work-drag-lift" aria-hidden="true" inert>
           <div className={clsx("work-drag-lift-row", drag.liftMember && "is-member")}>
@@ -173,6 +179,7 @@ export function SidebarWorkList({
               position={1}
               setSize={1}
               sectionId="idle"
+              dragNote={dragNote}
               context={rowContext}
             />
           </div>

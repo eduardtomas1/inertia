@@ -59,6 +59,7 @@ function groupActions(): GroupActionMocks & { emit: (event: SidebarGroupEvent) =
   return {
     set: vi.fn<SidebarGroupActions["set"]>(() => Promise.resolve()),
     start: vi.fn<SidebarGroupActions["start"]>(),
+    starting: vi.fn<SidebarGroupActions["starting"]>(),
     rename: vi.fn<SidebarGroupActions["rename"]>(),
     createChat: vi.fn<SidebarGroupActions["createChat"]>(),
     move: vi.fn<SidebarGroupActions["move"]>(),
@@ -723,7 +724,7 @@ describe("chat menu group actions", () => {
       chat("loose", "Loose chat"),
     ]);
     const second = row("Write the announcement");
-    expect(second).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
+    expect(second).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown Shift+Space");
     expect(second.getAttribute("aria-description")).toContain("Alt+Up or Alt+Down moves it within its group.");
 
     fireEvent.keyDown(second, { key: "ArrowUp", altKey: true });
@@ -732,7 +733,7 @@ describe("chat menu group actions", () => {
     fireEvent.keyDown(row("Loose chat"), { key: "ArrowUp", altKey: true });
 
     expect(actions.move.mock.calls.map(([target, step]) => [target.id, step])).toEqual([["second", -1], ["second", 1]]);
-    expect(row("Loose chat")).not.toHaveAttribute("aria-keyshortcuts");
+    expect(row("Loose chat")).toHaveAttribute("aria-keyshortcuts", "Shift+Space");
   });
 
   it("moves a chat among the chats the list shows when a search hides part of its group", () => {

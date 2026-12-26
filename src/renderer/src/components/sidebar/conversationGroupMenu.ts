@@ -27,11 +27,11 @@ export interface ConversationGroupMenu {
 
 export function conversationGroupChoices(
   conversations: readonly Conversation[],
-  conversation: Conversation,
+  currentGroupId: string | undefined,
   now: number,
 ): ConversationGroupChoice[] {
   return listedGroups(conversations)
-    .filter(({ id, open }) => open && id !== conversation.group?.id)
+    .filter(({ id, open }) => open && id !== currentGroupId)
     .map(({ id, name }) => ({
       id,
       name,
@@ -69,7 +69,7 @@ export function conversationGroupMenu({
       : undefined
   );
   return {
-    groups: conversationGroupChoices(conversations, conversation, now),
+    groups: conversationGroupChoices(conversations, conversation.group?.id, now),
     onJoin: ({ id, name }) => join({ id, name }),
     onNew: () => requestInSidebar({
       kind: "create-group",

@@ -105,6 +105,10 @@
   box-shadow: var(--sidebar-row-ring);
 }
 
+.activity-thread.is-selected {
+  background: var(--sidebar-row-selected);
+}
+
 .activity-thread-select {
   display: flex;
   overflow: hidden;

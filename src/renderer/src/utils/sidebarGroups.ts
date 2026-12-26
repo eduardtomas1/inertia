@@ -29,7 +29,7 @@ export interface SidebarListedGroup extends ConversationGroup {
 }
 
 export interface SidebarGroupPreview {
-  conversationId: string;
+  conversationIds: readonly string[];
   group: ConversationGroup | null;
   beforeConversationId: string | null;
 }
@@ -120,22 +120,25 @@ export function applyGroupPreview(
   preview: SidebarGroupPreview | null,
 ): readonly SidebarThreadView[] {
   if (!preview) return threads;
-  const dragged = threads.find(({ conversation }) => conversation.id === preview.conversationId);
-  if (!dragged) return threads;
+  const byId = new Map(threads.map((thread) => [thread.conversation.id, thread]));
+  const dragged = preview.conversationIds.flatMap((id) => byId.get(id) ?? []);
+  if (dragged.length === 0) return threads;
+  const moving = new Set(dragged);
   const target = preview.group;
   if (!target) {
-    if (!dragged.conversation.group) return threads;
-    const conversation = { ...dragged.conversation, group: null };
-    return threads.map((thread) => (thread === dragged ? { ...thread, conversation } : thread));
+    if (!dragged.some(({ conversation }) => conversation.group)) return threads;
+    return threads.map((thread) => (moving.has(thread) && thread.conversation.group
+      ? { ...thread, conversation: { ...thread.conversation, group: null } }
+      : thread));
   }
   const others = threads
-    .filter(({ conversation }) => conversation.group?.id === target.id && conversation.id !== preview.conversationId)
+    .filter((thread) => thread.conversation.group?.id === target.id && !moving.has(thread))
     .sort(compareGroupMembers);
   const anchor = preview.beforeConversationId === null
     ? -1
     : others.findIndex(({ conversation }) => conversation.id === preview.beforeConversationId);
   const index = anchor < 0 ? others.length : anchor;
-  const ordered = [...others.slice(0, index), dragged, ...others.slice(index)];
+  const ordered = [...others.slice(0, index), ...dragged, ...others.slice(index)];
   const orders = new Map(ordered.map(({ conversation }, position) => [conversation.id, position + 1]));
   return threads.map((thread) => {
     const order = orders.get(thread.conversation.id);

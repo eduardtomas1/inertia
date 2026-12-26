@@ -39,7 +39,6 @@ interface ComposerErpBuildMenuProps extends ComposerErpBuildControlProps {
 export function ComposerErpBuildMenu({
   conversation,
   disabled,
-  chevron,
   menuController,
   client,
   state,
@@ -119,9 +118,8 @@ export function ComposerErpBuildMenu({
         onClick={() => toggleMenu("erp")}
         onKeyDown={(event) => handleComposerMenuTriggerKeyDown("erp", event)}
       >
-        <Hammer className="composer-setting-icon" size={16} aria-hidden="true" />
+        <Hammer className="composer-setting-icon" size={14} aria-hidden="true" />
         <span className="composer-setting-value">{CHIP_LABELS[state.policy]}</span>
-        {chevron}
       </button>
       {open && (
         <div

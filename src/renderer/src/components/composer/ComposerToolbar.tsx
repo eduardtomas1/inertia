@@ -1,8 +1,8 @@
-import { lazy, memo, Suspense, useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { lazy, memo, Suspense, useCallback, useContext, useEffect, useId, useMemo, useRef, type ReactNode } from "react";
 import {
   ChevronDown,
   Ellipsis,
-  Paperclip,
+  Plus,
   Play,
   Wrench,
 } from "lucide-react";
@@ -47,7 +47,8 @@ import {
   type ComposerSettingsModel,
 } from "./ComposerSettings";
 import { ComposerSendActionsFallback } from "./ComposerSendActionsFallback";
-import { ComposerContextStrip } from "./ComposerContextStrip";
+import { ComposerCheckoutContext } from "./ComposerCheckoutContext";
+import "./ComposerFooter.css";
 import type { ComposerMenuController } from "./useComposerMenus";
 import { useComposerChipFolding } from "./useComposerChipFolding";
 import type { NewChatProjectPicker, PromptPresetCommandRunner } from "./types";
@@ -123,6 +124,7 @@ export interface ComposerToolbarProps {
   actions: ProjectAction[];
   disabled: boolean;
   running: boolean;
+  input: ReactNode;
   attachmentCount: number;
   attachmentDisabled: boolean;
   onChooseAttachments: () => Promise<void>;
@@ -207,6 +209,7 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   actions,
   disabled,
   running,
+  input,
   attachmentCount,
   attachmentDisabled,
   onChooseAttachments,
@@ -366,202 +369,8 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   const toolsVisible = toolsOpen || (menu !== null && COMPOSER_TOOL_MENUS.has(menu));
   const hasTools = promptPresetsEnabled || promptStashEnabled || actions.length > 0;
   return (
-    <div
-      className="composer-toolbar"
-      role="group"
-      aria-label="Composer controls"
-    >
-      <div ref={railRef} className="composer-primary-rail">
-        <div
-          className="composer-options"
-          role="group"
-          aria-label="Model and run settings"
-          data-fold-exhausted={exhausted ? "true" : undefined}
-        >
-          <ModelChooser
-            routes={modelRoutes}
-            selectedRoute={selectedModelRoute}
-            configuration={modelChooserConfiguration}
-            disabled={disabled || conversationUpdatePending}
-            closeSignal={menu}
-            onOpenChange={handleModelChooserOpenChange}
-            onSelect={onChooseModelRoute}
-          />
-          <ComposerSettings {...settingsProps} part="model" folded={folded} />
-          <Suspense fallback={null}>
-            <ComposerMoreMenu
-              actions={actions}
-              selectedModel={selectedModel}
-              selectedReasoning={selectedReasoning}
-              reasoningLabel={reasoningLabel}
-              selectedFastMode={selectedFastMode}
-              disabled={disabled}
-              running={running}
-              menuController={menuController}
-              onRunAction={onRunAction}
-              onUpdateReasoningEffort={onUpdateReasoningEffort}
-              onUpdateFastMode={onUpdateFastMode}
-              conversationUpdatePending={conversationUpdatePending}
-              folded={folded}
-            />
-          </Suspense>
-        </div>
-        <Suspense fallback={null}>
-          <ComposerSkillsMenu
-            skills={skills}
-            capability={skillsCapability}
-            loading={skillsLoading}
-            error={skillsError}
-            completion={skillQuery}
-            listboxId={skillListboxId}
-            activeSkillId={activeSkillId}
-            disabled={disabled}
-            running={running}
-            menuController={menuController}
-            onList={onListSkills}
-            onInsert={onInsertSkill}
-          />
-        </Suspense>
-        <div
-          className="composer-actions"
-          role="group"
-          aria-label="Usage"
-        >
-        {selectedProvider ? (
-          <UsageIndicator
-            providerId={selectedProvider.id}
-            usage={usage}
-            rateLimits={selectedProvider.rateLimits}
-            rateLimitState={selectedProvider.metadataState.rateLimits}
-            quotaSource={usageQuotaSourceForSelection(
-              conversation.modelSelection,
-              selectedBackendProfile,
-            )}
-            mode={usageDisplayMode}
-            providerLabel={selectedIdentityLabel}
-            contextQuality={contextUsageQualityForTurn(
-              usage,
-              latestTurn?.id ?? null,
-            )}
-            promptCache={promptCache}
-            onModeChange={onUsageDisplayModeChange}
-          />
-        ) : null}
-        </div>
-        {hasTools && <IconButton
-          label="More tools"
-          className="composer-tools-toggle"
-          aria-expanded={toolsVisible}
-          aria-controls={toolsId}
-          onClick={() => {
-            const next = !toolsVisible;
-            if (!next && menu !== null && COMPOSER_TOOL_MENUS.has(menu)) dismissMenu("context-change");
-            setComposerToolsOpen(next);
-          }}
-        >
-          <Ellipsis size={16} />
-        </IconButton>}
-        <div id={toolsId} className="composer-more-tools" hidden={!hasTools || !toolsVisible}>
-        <div
-          className="composer-tools"
-          role="group"
-          aria-label="Add context"
-        >
-        {promptPresetsEnabled && (
-          <Suspense fallback={null}>
-            <PromptPresetMenu
-              presets={promptPresets}
-              currentMessage={currentPrompt}
-              currentRoute={{
-                harnessId: conversation.modelSelection.harnessId,
-                backendProfileId: conversation.modelSelection.backendProfileId,
-                modelId: conversation.modelSelection.modelId,
-                reasoningEffort: conversation.modelSelection.reasoningEffort,
-                ...((selectedModel?.fastMode || selectedFastMode)
-                  && routeSupportsNativeFastModeIdentity(
-                    conversation.modelSelection,
-                  )
-                  ? {
-                      fastMode: modelSelectionUsesFastMode(
-                        conversation.modelSelection,
-                      ),
-                    }
-                  : {}),
-              }}
-              menuController={menuController}
-              onApply={onApplyPromptPreset}
-              onCommand={onPromptPresetCommand}
-            />
-          </Suspense>
-        )}
-        {promptStashEnabled && (
-          <Suspense fallback={null}>
-            <PromptStashMenu
-              entries={promptStash}
-              canStash={canStashPrompt}
-              blockedReason={promptStashBlockedReason}
-              restoreBlockedReason={promptRestoreBlockedReason}
-              menuController={menuController}
-              onStash={onStashPrompt}
-              onRestore={onRestorePrompt}
-              onRemove={onRemoveStashedPrompt}
-              onSetRecurrence={onSetPromptRecurrence}
-            />
-          </Suspense>
-        )}
-        {actions.length > 0 ? (
-          <div className="popover-anchor composer-action-control">
-            <button
-              ref={(node) => setMenuTrigger("action", node)}
-              type="button"
-              className={clsx(
-                "composer-pill",
-                menu === "action" && "is-active",
-              )}
-              aria-label="Open project actions"
-              aria-haspopup="menu"
-              aria-controls={menuId("action")}
-              aria-expanded={menu === "action"}
-              onClick={() => toggleMenu("action")}
-              onKeyDown={(event) =>
-                handleComposerMenuTriggerKeyDown("action", event)}
-            >
-              <Wrench size={14} />
-              <span>Actions</span>
-              <ChevronDown size={14} />
-            </button>
-            {menu === "action" && (
-              <div
-                ref={(node) => setMenuPopover("action", node)}
-                id={menuId("action")}
-                className="composer-popover action-popover"
-                role="menu"
-                aria-label="Project actions"
-                onKeyDown={handleComposerMenuNavigation}
-              >
-                {actions.map((action) => (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    key={action.id}
-                    onClick={() => {
-                      dismissMenu("selection");
-                      onRunAction(action);
-                    }}
-                  >
-                    <Play size={16} />
-                    <span>
-                      <strong>{action.label}</strong>
-                      <small>{action.command}</small>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : null}
-        </div>
-        </div>
+    <>
+      <div className="composer-entry">
         <div className="composer-attach-actions" role="group" aria-label="Attach">
           <IconButton
             label={running && onQueueCommand
@@ -586,64 +395,265 @@ export const ComposerToolbar = memo(function ComposerToolbar({
               || (running && !onQueueCommand && imageInputUnavailableReason !== null)
             }
           >
-            <Paperclip size={16} />
+            <Plus size={16} />
           </IconButton>
-          <Suspense fallback={null}><SnapshotControl conversationId={conversation.id} disabled={attachmentDisabled || attachmentCount >= MAX_ATTACHMENT_COUNT || imageInputUnavailableReason !== null} /></Suspense>
         </div>
-      </div>
-      <div className="composer-input-actions" role="group" aria-label="Message actions">
-        <Suspense
-          fallback={(
-            <ComposerSendActionsFallback
+        {input}
+        <div className="composer-input-actions capsule-group" role="group" aria-label="Message actions">
+          <Suspense fallback={null}><SnapshotControl conversationId={conversation.id} disabled={attachmentDisabled || attachmentCount >= MAX_ATTACHMENT_COUNT || imageInputUnavailableReason !== null} /></Suspense>
+          <Suspense
+            fallback={(
+              <ComposerSendActionsFallback
+                primaryAction={primaryAction}
+                compactOnReturnMode={compactOnReturn?.mode ?? null}
+                compacting={compacting}
+                onSubmit={onSubmit}
+                onStop={onStop}
+                onFocusInput={onFocusInput}
+                awaitingInput={awaitingInput}
+              />
+            )}
+          >
+            <ComposerSendActions
+              conversationId={conversation.id}
               primaryAction={primaryAction}
-              compactOnReturnMode={compactOnReturn?.mode ?? null}
+              canSendQueuedNow={canSendQueuedNow}
+              running={running}
+              canSteer={canSteer}
+              canInterrupt={canInterrupt}
+              providerSwitchWaitsForTurn={providerSwitchWaitsForTurn}
+              hasPendingQuestionOrApproval={hasPendingQuestionOrApproval}
+              resuming={resuming}
+              onResume={onResume}
+              providers={providers}
+              queueHost={queueHost}
+              editBannerHost={editBannerHost}
+              latestTurnId={queuedTurnId}
+              latestTurnStatus={queuedTurnStatus}
+              latestTurnAuthoritative={queuedTurnAuthoritative}
+              compactOnReturn={compactOnReturn}
               compacting={compacting}
+              onSendQueued={onSendQueued}
+              onQueueCommand={onQueueCommand}
+              queueEdit={queueEdit}
+              onReleaseAttachment={onReleaseAttachment}
               onSubmit={onSubmit}
               onStop={onStop}
               onFocusInput={onFocusInput}
               awaitingInput={awaitingInput}
             />
-          )}
-        >
-          <ComposerSendActions
-            conversationId={conversation.id}
-            primaryAction={primaryAction}
-            canSendQueuedNow={canSendQueuedNow}
-            running={running}
-            canSteer={canSteer}
-            canInterrupt={canInterrupt}
-            providerSwitchWaitsForTurn={providerSwitchWaitsForTurn}
-            hasPendingQuestionOrApproval={hasPendingQuestionOrApproval}
-            resuming={resuming}
-            onResume={onResume}
-            providers={providers}
-            queueHost={queueHost}
-            editBannerHost={editBannerHost}
-            latestTurnId={queuedTurnId}
-            latestTurnStatus={queuedTurnStatus}
-            latestTurnAuthoritative={queuedTurnAuthoritative}
-            compactOnReturn={compactOnReturn}
-            compacting={compacting}
-            onSendQueued={onSendQueued}
-            onQueueCommand={onQueueCommand}
-            queueEdit={queueEdit}
-            onReleaseAttachment={onReleaseAttachment}
-            onSubmit={onSubmit}
-            onStop={onStop}
-            onFocusInput={onFocusInput}
-            awaitingInput={awaitingInput}
-          />
-        </Suspense>
+          </Suspense>
+        </div>
       </div>
-      <ComposerContextStrip
-        settings={settingsProps}
-        checkoutStrip={checkoutStrip}
-        newChatProjectPicker={newChatProjectPicker}
-        branch={showBranch ? visibleCheckoutBranch : null}
-        worktree={worktree}
-        branchMenuRef={branchMenuRef}
-        fallbackAnchor={moreTrigger}
-      />
-    </div>
+      <div
+        className="composer-toolbar"
+        role="group"
+        aria-label="Composer controls"
+        data-running={running ? "true" : undefined}
+      >
+        <ComposerCheckoutContext
+          checkoutStrip={checkoutStrip}
+          newChatProjectPicker={newChatProjectPicker}
+          branch={showBranch ? visibleCheckoutBranch : null}
+          worktree={worktree}
+          branchMenuRef={branchMenuRef}
+          fallbackAnchor={moreTrigger}
+        />
+        <div ref={railRef} className="composer-primary-rail">
+          <div
+            className="composer-options"
+            role="group"
+            aria-label="Model and run settings"
+            data-fold-exhausted={exhausted ? "true" : undefined}
+          >
+            <ModelChooser
+              routes={modelRoutes}
+              selectedRoute={selectedModelRoute}
+              configuration={modelChooserConfiguration}
+              disabled={disabled || conversationUpdatePending}
+              closeSignal={menu}
+              onOpenChange={handleModelChooserOpenChange}
+              onSelect={onChooseModelRoute}
+            />
+            <ComposerSettings {...settingsProps} part="model" folded={folded} />
+            <ComposerSettings {...settingsProps} part="run" />
+            <Suspense fallback={null}>
+              <ComposerMoreMenu
+                actions={actions}
+                selectedModel={selectedModel}
+                selectedReasoning={selectedReasoning}
+                reasoningLabel={reasoningLabel}
+                selectedFastMode={selectedFastMode}
+                disabled={disabled}
+                running={running}
+                menuController={menuController}
+                onRunAction={onRunAction}
+                onUpdateReasoningEffort={onUpdateReasoningEffort}
+                onUpdateFastMode={onUpdateFastMode}
+                conversationUpdatePending={conversationUpdatePending}
+                folded={folded}
+              />
+            </Suspense>
+          </div>
+          <Suspense fallback={null}>
+            <ComposerSkillsMenu
+              skills={skills}
+              capability={skillsCapability}
+              loading={skillsLoading}
+              error={skillsError}
+              completion={skillQuery}
+              listboxId={skillListboxId}
+              activeSkillId={activeSkillId}
+              disabled={disabled}
+              running={running}
+              menuController={menuController}
+              onList={onListSkills}
+              onInsert={onInsertSkill}
+            />
+          </Suspense>
+          <div
+            className="composer-actions"
+            role="group"
+            aria-label="Usage"
+          >
+          {selectedProvider ? (
+            <UsageIndicator
+              providerId={selectedProvider.id}
+              usage={usage}
+              rateLimits={selectedProvider.rateLimits}
+              rateLimitState={selectedProvider.metadataState.rateLimits}
+              quotaSource={usageQuotaSourceForSelection(
+                conversation.modelSelection,
+                selectedBackendProfile,
+              )}
+              mode={usageDisplayMode}
+              providerLabel={selectedIdentityLabel}
+              contextQuality={contextUsageQualityForTurn(
+                usage,
+                latestTurn?.id ?? null,
+              )}
+              promptCache={promptCache}
+              onModeChange={onUsageDisplayModeChange}
+            />
+          ) : null}
+          </div>
+          {hasTools && <IconButton
+            label="More tools"
+            className="composer-tools-toggle"
+            aria-expanded={toolsVisible}
+            aria-controls={toolsId}
+            onClick={() => {
+              const next = !toolsVisible;
+              if (!next && menu !== null && COMPOSER_TOOL_MENUS.has(menu)) dismissMenu("context-change");
+              setComposerToolsOpen(next);
+            }}
+          >
+            <Ellipsis size={16} />
+          </IconButton>}
+          <div id={toolsId} className="composer-more-tools" hidden={!hasTools || !toolsVisible}>
+          <div
+            className="composer-tools"
+            role="group"
+            aria-label="Add context"
+          >
+          {promptPresetsEnabled && (
+            <Suspense fallback={null}>
+              <PromptPresetMenu
+                presets={promptPresets}
+                currentMessage={currentPrompt}
+                currentRoute={{
+                  harnessId: conversation.modelSelection.harnessId,
+                  backendProfileId: conversation.modelSelection.backendProfileId,
+                  modelId: conversation.modelSelection.modelId,
+                  reasoningEffort: conversation.modelSelection.reasoningEffort,
+                  ...((selectedModel?.fastMode || selectedFastMode)
+                    && routeSupportsNativeFastModeIdentity(
+                      conversation.modelSelection,
+                    )
+                    ? {
+                        fastMode: modelSelectionUsesFastMode(
+                          conversation.modelSelection,
+                        ),
+                      }
+                    : {}),
+                }}
+                menuController={menuController}
+                onApply={onApplyPromptPreset}
+                onCommand={onPromptPresetCommand}
+              />
+            </Suspense>
+          )}
+          {promptStashEnabled && (
+            <Suspense fallback={null}>
+              <PromptStashMenu
+                entries={promptStash}
+                canStash={canStashPrompt}
+                blockedReason={promptStashBlockedReason}
+                restoreBlockedReason={promptRestoreBlockedReason}
+                menuController={menuController}
+                onStash={onStashPrompt}
+                onRestore={onRestorePrompt}
+                onRemove={onRemoveStashedPrompt}
+                onSetRecurrence={onSetPromptRecurrence}
+              />
+            </Suspense>
+          )}
+          {actions.length > 0 ? (
+            <div className="popover-anchor composer-action-control">
+              <button
+                ref={(node) => setMenuTrigger("action", node)}
+                type="button"
+                className={clsx(
+                  "composer-pill",
+                  menu === "action" && "is-active",
+                )}
+                aria-label="Open project actions"
+                aria-haspopup="menu"
+                aria-controls={menuId("action")}
+                aria-expanded={menu === "action"}
+                onClick={() => toggleMenu("action")}
+                onKeyDown={(event) =>
+                  handleComposerMenuTriggerKeyDown("action", event)}
+              >
+                <Wrench size={14} />
+                <span>Actions</span>
+                <ChevronDown size={14} />
+              </button>
+              {menu === "action" && (
+                <div
+                  ref={(node) => setMenuPopover("action", node)}
+                  id={menuId("action")}
+                  className="composer-popover action-popover"
+                  role="menu"
+                  aria-label="Project actions"
+                  onKeyDown={handleComposerMenuNavigation}
+                >
+                  {actions.map((action) => (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      key={action.id}
+                      onClick={() => {
+                        dismissMenu("selection");
+                        onRunAction(action);
+                      }}
+                    >
+                      <Play size={16} />
+                      <span>
+                        <strong>{action.label}</strong>
+                        <small>{action.command}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : null}
+          </div>
+          </div>
+        </div>
+      </div>
+    </>
   );
 });
+

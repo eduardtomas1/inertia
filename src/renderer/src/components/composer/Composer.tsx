@@ -1090,67 +1090,69 @@ export const Composer = memo(function Composer({
             />
           </Suspense>
         )}
-        <ComposerInputZone
-          contextCards={<>{agentContextRequestEnabled && (
-            <ComposerConversationContextRequestCard request={agentContextRequest} sources={contextSources} onCommand={onConversationContextCommand} onClosed={() => textareaRef.current?.focus()} />
-          )}{conversationContextHandoffEnabled && (
-            <>
-              <ComposerConversationContextStrip controller={conversationContext} disabled={submissionPending || running} onConfirmationClosed={() => requestAnimationFrame(() => textareaRef.current?.focus())} />
-              <ComposerConversationContextPreview controller={conversationContext} targetConversationId={conversation.id} onCommand={onConversationContextCommand} />
-            </>
-          )}</>}
-          routeReadiness={routeReadiness} routeRepairing={routeRepairing}
-          disabled={disabled || conversationUpdatePending || queuedEdit.saving}
-          onRunRouteRepair={runRouteRepair} promptContext={promptContext} onClearPromptContext={clearPromptContext}
-          previewContextUrl={visiblePreviewContextUrl} previewContextSelected={previewContextSelected}
-          onTogglePreviewContext={togglePreviewContext} onDismissPreviewContext={dismissPreviewContext}
-          attachments={attachments} attachmentsDisabled={attachmentImporting || submitting || queuedEdit.saving}
-          pendingAttachmentIds={pendingAttachmentIds} onRemoveAttachment={handleRemoveAttachment}
-          textareaRef={textareaRef} message={messageText}
-          reservedCharacters={message.length - messageText.length}
-          citationChips={citations.renderChips(queuedEdit.isEditing)}
-          onMessageChange={(text) => promptHistoryController.onMessageChange(citations.textChanged(text))} onNavigatePromptHistory={promptHistoryController.navigate}
-          onImportAttachments={importAttachments} onSubmit={submit} canQueue={canQueue}
-          onQueue={() => void queueCurrentMessage()}
-          editingQueued={queuedEdit.isEditing} onSaveEdit={queuedEdit.save} onCancelEdit={queuedEdit.cancel}
-          canResume={primaryAction === "resume-ready"} onResume={resumeAndKeepFocus}
-          running={running}
-          placeholder={composerPlaceholder({ disabled, running, queueBlocked, hasHistory: hasVisibleHistory || latestKnownTurn !== null, skillsAvailable: Boolean(skillsCapability?.available),
-            stopsBeforeSending: running && Boolean(onQueueCommand) && !steerCapabilities.canSteer && steerCapabilities.canInterrupt })}
-          submissionPending={submissionPending}
-          followUpPending={followUpPending}
-          typedMessageLimit={typedMessageLimit}
-          messageFits={messageFits}
-          onMentionQuery={onMentionQuery}
-          conversationId={conversation.id}
-          mentionResults={mentionResults}
-          chatSuggestions={conversationContext.chatSuggestions} thisChatTitle={conversationContext.thisChatTitle}
-          onAddFileReference={addFileReference}
-          onReferenceChat={conversationContext.referenceChat} onReferenceThisChat={conversationContext.referenceThisChat}
-          {...skillCompletion}
-          acceptSkill={insertSkill}
-          dismissSkills={() => dismissMenu("context-change")}
-          slashMatch={slashMatch} agentCall={agentCall} providerCommandSource={{ load: onListProviderCommands, conversation }}
-          onCompactCommand={() => void compact({ kind: "compact" })}
-          compactUnavailableReason={compactUnavailableReason}
-          compactNotice={compactOnReturn.notice(compactNotice)}
-          handoffNotice={handoffNotice}
-          goalAvailable={Boolean(goal)}
-          onOpenGoal={() => {
-            updateMessage("");
-            setCommandSurface("goal");
-          }}
-          onOpenResume={() => {
-            updateMessage("");
-            // Only the in-chat picker can offer a choice. With nothing
-            // resumable to choose between, fall back to opening the terminal so
-            // its own banner explains why.
-            if (resumeOptions && resumeOptions.length > 0) setCommandSurface("resume");
-            else onOpenResume();
-          }}
-          onUpdateConversation={updateConversation}
-        />
         <ComposerToolbar
+          input={(
+            <ComposerInputZone
+              contextCards={<>{agentContextRequestEnabled && (
+                <ComposerConversationContextRequestCard request={agentContextRequest} sources={contextSources} onCommand={onConversationContextCommand} onClosed={() => textareaRef.current?.focus()} />
+              )}{conversationContextHandoffEnabled && (
+                <>
+                  <ComposerConversationContextStrip controller={conversationContext} disabled={submissionPending || running} onConfirmationClosed={() => requestAnimationFrame(() => textareaRef.current?.focus())} />
+                  <ComposerConversationContextPreview controller={conversationContext} targetConversationId={conversation.id} onCommand={onConversationContextCommand} />
+                </>
+              )}</>}
+              routeReadiness={routeReadiness} routeRepairing={routeRepairing}
+              disabled={disabled || conversationUpdatePending || queuedEdit.saving}
+              onRunRouteRepair={runRouteRepair} promptContext={promptContext} onClearPromptContext={clearPromptContext}
+              previewContextUrl={visiblePreviewContextUrl} previewContextSelected={previewContextSelected}
+              onTogglePreviewContext={togglePreviewContext} onDismissPreviewContext={dismissPreviewContext}
+              attachments={attachments} attachmentsDisabled={attachmentImporting || submitting || queuedEdit.saving}
+              pendingAttachmentIds={pendingAttachmentIds} onRemoveAttachment={handleRemoveAttachment}
+              textareaRef={textareaRef} message={messageText}
+              reservedCharacters={message.length - messageText.length}
+              citationChips={citations.renderChips(queuedEdit.isEditing)}
+              onMessageChange={(text) => promptHistoryController.onMessageChange(citations.textChanged(text))} onNavigatePromptHistory={promptHistoryController.navigate}
+              onImportAttachments={importAttachments} onSubmit={submit} canQueue={canQueue}
+              onQueue={() => void queueCurrentMessage()}
+              editingQueued={queuedEdit.isEditing} onSaveEdit={queuedEdit.save} onCancelEdit={queuedEdit.cancel}
+              canResume={primaryAction === "resume-ready"} onResume={resumeAndKeepFocus}
+              running={running}
+              placeholder={composerPlaceholder({ disabled, running, queueBlocked, hasHistory: hasVisibleHistory || latestKnownTurn !== null, skillsAvailable: Boolean(skillsCapability?.available),
+                stopsBeforeSending: running && Boolean(onQueueCommand) && !steerCapabilities.canSteer && steerCapabilities.canInterrupt })}
+              submissionPending={submissionPending}
+              followUpPending={followUpPending}
+              typedMessageLimit={typedMessageLimit}
+              messageFits={messageFits}
+              onMentionQuery={onMentionQuery}
+              conversationId={conversation.id}
+              mentionResults={mentionResults}
+              chatSuggestions={conversationContext.chatSuggestions} thisChatTitle={conversationContext.thisChatTitle}
+              onAddFileReference={addFileReference}
+              onReferenceChat={conversationContext.referenceChat} onReferenceThisChat={conversationContext.referenceThisChat}
+              {...skillCompletion}
+              acceptSkill={insertSkill}
+              dismissSkills={() => dismissMenu("context-change")}
+              slashMatch={slashMatch} agentCall={agentCall} providerCommandSource={{ load: onListProviderCommands, conversation }}
+              onCompactCommand={() => void compact({ kind: "compact" })}
+              compactUnavailableReason={compactUnavailableReason}
+              compactNotice={compactOnReturn.notice(compactNotice)}
+              handoffNotice={handoffNotice}
+              goalAvailable={Boolean(goal)}
+              onOpenGoal={() => {
+                updateMessage("");
+                setCommandSurface("goal");
+              }}
+              onOpenResume={() => {
+                updateMessage("");
+                // Only the in-chat picker can offer a choice. With nothing
+                // resumable to choose between, fall back to opening the terminal so
+                // its own banner explains why.
+                if (resumeOptions && resumeOptions.length > 0) setCommandSurface("resume");
+                else onOpenResume();
+              }}
+              onUpdateConversation={updateConversation}
+            />
+          )}
           actions={actions} disabled={disabled} running={running}
           attachmentCount={attachments.length} attachmentDisabled={disabled || sending || submitting || attachmentImporting}
           onChooseAttachments={toolbarActions.chooseAttachments}

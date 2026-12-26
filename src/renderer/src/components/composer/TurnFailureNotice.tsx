@@ -17,7 +17,7 @@ export function TurnFailureNotice({
     <StatusItem
       id="route-problem"
       kind="route"
-      tone="danger"
+      tone="attention"
       icon={<CircleAlert size={16} />}
       title={guidance.title}
       detail={guidance.detail}

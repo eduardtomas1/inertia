@@ -1,5 +1,5 @@
 import type { Conversation } from "@shared/contracts";
-import type { ConversationGroup } from "@shared/conversation-groups";
+import { compareConversationGroupNames, type ConversationGroup } from "@shared/conversation-groups";
 
 import { EN_COLLATOR } from "./fastCompare";
 import type {
@@ -185,7 +185,7 @@ export function listedGroups(conversations: readonly Conversation[]): SidebarLis
     groups.set(group.id, listed);
   }
   return [...groups.values()].sort((left, right) => (
-    left.name.localeCompare(right.name, undefined, { sensitivity: "base", numeric: true })
+    compareConversationGroupNames(left.name, right.name)
     || EN_COLLATOR.compare(left.id, right.id)
   ));
 }

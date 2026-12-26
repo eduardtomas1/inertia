@@ -314,6 +314,19 @@ const REQUIRED_COLUMNS_BY_SCHEMA_VERSION: DatabaseSchemaRequirements["columns"] 
     "group_name",
     "group_order",
   ]],
+  [PROJECT_PROFILES_SCHEMA_VERSION, "project_profiles", [
+    "id",
+    "name",
+    "color",
+    "position",
+    "created_at",
+    "updated_at",
+  ]],
+  [PROJECT_PROFILES_SCHEMA_VERSION, "project_profile_projects", [
+    "profile_id",
+    "project_id",
+    "position",
+  ]],
 ];
 
 export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [

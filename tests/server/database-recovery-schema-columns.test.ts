@@ -338,6 +338,8 @@ describe("database health check for settings and subagent columns", () => {
     { version: CONVERSATION_GROUPS_SCHEMA_VERSION, sql: "DROP INDEX conversations_group_idx" },
     { version: CONVERSATION_GROUPS_SCHEMA_VERSION, sql: "ALTER TABLE conversations DROP COLUMN group_name" },
     { version: SUBAGENT_TASK_SHAPE_SCHEMA_VERSION, sql: "DROP INDEX subagent_traces_turn_order_idx" },
+    { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "ALTER TABLE project_profiles DROP COLUMN updated_at" },
+    { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "ALTER TABLE project_profile_projects DROP COLUMN position" },
     { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "DROP INDEX project_profiles_position_idx" },
     { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "DROP INDEX project_profile_projects_project_idx" },
     { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "DROP TRIGGER project_profiles_count_limit" },

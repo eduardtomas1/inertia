@@ -305,14 +305,14 @@ export async function setViewport(size: Size): Promise<void> {
 
 const TRANSIENT_TEXT = /Checking installation and connection|Saved model availability is not current|Checking Git changes…|Loading diff…|Loading…|Starting a local terminal|Detached HEAD|Searching messages…|Preparing review…|Preparing the complete diff/u;
 
-export async function settle(): Promise<void> {
+export async function settle(lasting?: RegExp): Promise<void> {
   await page().evaluate(() => document.fonts.ready.then(() => undefined));
-  await settledSample();
+  await settledSample(lasting);
   await page().waitForTimeout(300);
-  await settledSample();
+  await settledSample(lasting);
 }
 
-async function settledSample(): Promise<void> {
+async function settledSample(lasting?: RegExp): Promise<void> {
   await waitForStableSample(() => page().evaluate(() => new Promise<{
     text: string;
     layout: string;
@@ -341,13 +341,15 @@ async function settledSample(): Promise<void> {
       resolveFrame({ text: document.body.innerText, layout, moving, rawModelChip });
     }));
   })), {
-    accept: ({ text, moving, rawModelChip }) => moving === "" && !rawModelChip && !TRANSIENT_TEXT.test(text),
+    accept: ({ text, moving, rawModelChip }) => moving === "" && !rawModelChip
+      && !TRANSIENT_TEXT.test(lasting ? text.replace(lasting, "") : text),
     timeout: 30_000,
   });
 }
 
 export interface CaptureOptions {
   keepFocus?: boolean;
+  lasting?: RegExp;
   pointer?: { x: number; y: number };
   quick?: boolean;
   ready?: () => Promise<boolean>;
@@ -361,18 +363,18 @@ export async function capture(surface: string, theme: Theme, size: Size, options
   await page().mouse.move(pointer.x, pointer.y);
   if (options.quick) {
     if (!options.keepFocus) await page().evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await settledSample();
+    await settledSample(options.lasting);
   } else {
-    await settle();
-    for (let attempt = 0; attempt < 5 && await keepPinnedEdge(); attempt += 1) await settle();
+    await settle(options.lasting);
+    for (let attempt = 0; attempt < 5 && await keepPinnedEdge(); attempt += 1) await settle(options.lasting);
     if (!options.keepFocus) {
       await expect.poll(() => page().evaluate(() => {
         (document.activeElement as HTMLElement | null)?.blur();
         return document.activeElement === document.body;
       })).toBe(true);
-      await settle();
+      await settle(options.lasting);
       await page().evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-      await settledSample();
+      await settledSample(options.lasting);
     }
   }
   if (options.ready && !await options.ready()) return false;

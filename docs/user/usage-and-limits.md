@@ -45,4 +45,6 @@ The composer's usage indicator shows the context window. Its popover adds the se
 
 The **Usage** surface in the right panel shows the selected account's quota with the same bars and this chat's context window, with **All accounts** to open the Usage popup on Limits and **Usage history** to open it on Tokens. Open it from the usage meter beside the panel controls, or press U in the surface chooser (⌘G, Ctrl+G elsewhere). Each chat remembers whether it is open.
 
+The chat details card ends with the same readings as quiet rows: **Session** and **Weekly** with the percent left, and **Context** with the percent used. A row appears only when the chat's provider reports that reading, and choosing one opens the Usage surface.
+
 For accounts, averages, optional CLIProxyAPI hubs and reset credits, see [Provider usage limits](../USAGE_LIMITS.md).

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { SquareMenu } from "lucide-react";
 import { useNativePreviewSuspension } from "../../../hooks/useNativePreviewSuspension";
@@ -7,8 +7,10 @@ import { IconButton } from "../../ui";
 import { useChatDetailsPlacement, type ChatDetailsPlacementChange } from "./chatDetailsPlacement";
 import { chatDetailsOpen, setChatDetailsOpen, useChatDetailsOpen } from "./chatDetailsState";
 import type { ChatDetailsProps } from "./chatDetailsTypes";
+import { lazySurface } from "../../lazySurface";
+import { failedNotice } from "../../surfaceFailure";
 
-const ChatDetailsCard = lazy(() => import("./ChatDetailsCard"));
+const ChatDetailsCard = lazySurface(() => import("./ChatDetailsCard"), failedNotice("Chat details"));
 
 const USER_INPUT_EVENTS = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
 

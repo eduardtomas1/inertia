@@ -1,5 +1,6 @@
 import type { AppSettings, AppSettingsUpdate } from "@shared/contracts";
 import { useLoadedSurface } from "../../../hooks/useLoadedSurface";
+import { failedNotice } from "../../surfaceFailure";
 import { CompletionSoundSettings } from "../../notifications/CompletionSoundSettings";
 import { loadMascotSettings } from "../../settingsSectionLoaders";
 import { BackgroundNotificationSetting, QuotaWarningSettings } from "../NotificationPreferenceRows";
@@ -16,7 +17,7 @@ export function NotificationsSettings({
   disabled: boolean;
   onUpdate: (settings: AppSettingsUpdate) => Promise<void>;
 }): React.JSX.Element {
-  const MascotSettings = useLoadedSurface(loadMascotSettings, true);
+  const MascotSettings = useLoadedSurface(loadMascotSettings, true, failedNotice("Mascot"));
   const showMascotAction = useSettingAction();
   const mascotMotionAction = useSettingAction();
   return (

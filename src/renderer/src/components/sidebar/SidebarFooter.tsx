@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import clsx from "clsx";
 import { ArrowLeft, Bookmark, Clock, ListTodo, RefreshCw, Settings } from "lucide-react";
 import type { AppSnapshot } from "@shared/contracts";
@@ -17,10 +17,12 @@ import { IconButton } from "../ui";
 import { SidebarHelpButton } from "./SidebarHelpButton";
 import { sidebarTasksLabel } from "./sidebarTaskCount";
 import { SidebarUsageButton } from "./SidebarUsageButton";
+import { lazySurface } from "../lazySurface";
+import { failedControl } from "../surfaceFailure";
 
-const SidebarUpdateControl = lazy(async () => ({
+const SidebarUpdateControl = lazySurface(async () => ({
   default: (await import("./SidebarUpdateControl")).SidebarUpdateControl,
-}));
+}), failedControl("Application updates"));
 
 type FooterDestination = Extract<AppView, "settings" | "tasks" | "schedules" | "library">;
 

@@ -7,6 +7,7 @@ import type {
   WorkspaceRun,
 } from "@shared/contracts";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
+import { failedDialog } from "./surfaceFailure";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { useStableActions } from "../hooks/useStableController";
 import { loadCommandPalette } from "./lazySurfaceLoaders";
@@ -105,7 +106,7 @@ export function AppNavigationOverlays({
   useNativePreviewSuspension(paletteOpen);
   const projects = snapshot?.projects ?? NO_PROJECTS;
   const conversations = snapshot?.conversations ?? NO_CONVERSATIONS;
-  const CommandPalette = useLoadedSurface(loadCommandPalette, paletteOpen);
+  const CommandPalette = useLoadedSurface(loadCommandPalette, paletteOpen, failedDialog("Search"));
   const commands = useStableWorkspaceCommands(workspaceCommands ?? NO_COMMANDS);
   const actions = useStableActions({
     close: () => setPaletteOpen(false),

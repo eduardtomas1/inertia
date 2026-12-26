@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useSyncExternalStore } from "react";
 import type { AppSnapshot, ProviderId } from "@shared/contracts";
 
 import {
@@ -15,10 +15,12 @@ import { useHelpGuideOpen } from "../hooks/useHelpGuideOpen";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { DialogPresence, useDialogPresence } from "./DialogPresence";
 import { loadWelcomeGuide } from "./lazySurfaceLoaders";
+import { lazySurface } from "./lazySurface";
+import { failedDialog } from "./surfaceFailure";
 
-const WelcomeGuide = lazy(async () => ({
+const WelcomeGuide = lazySurface(async () => ({
   default: (await loadWelcomeGuide()).WelcomeGuide,
-}));
+}), failedDialog("The welcome guide"));
 
 export function WelcomeGuideHost({
   snapshot,

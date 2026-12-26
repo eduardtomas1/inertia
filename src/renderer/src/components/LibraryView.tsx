@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, ExternalLink, LayoutTemplate, Pencil, Search, Trash2, X } from "lucide-react";
 import clsx from "clsx";
 import type { AppSnapshot, ServerEvent } from "@shared/contracts";
@@ -31,10 +31,12 @@ import {
 import { IconButton, LoadingMark } from "./ui";
 import { UtilityEmptyState } from "./UtilityEmptyState";
 import "./LibraryView.css";
+import { lazySurface } from "./lazySurface";
+import { failedDialog } from "./surfaceFailure";
 
-const HtmlRenderDialog = lazy(async () => ({
+const HtmlRenderDialog = lazySurface(async () => ({
   default: (await import("./response-timeline/html-render-dialog")).HtmlRenderDialog,
-}));
+}), failedDialog("The page"));
 
 export type LibraryTab = "answers" | "pages";
 

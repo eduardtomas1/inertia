@@ -11,6 +11,7 @@ import type {
   ProviderMaintenanceProviderId,
 } from "@shared/contracts";
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
+import { failedNotice } from "../surfaceFailure";
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
 import { ProviderMaintenanceNotice } from "../ProviderMaintenanceNotice";
 import {
@@ -84,7 +85,7 @@ export function ProvidersSettings({
   onAddApiKey,
   memory,
 }: ProvidersSettingsProps): React.JSX.Element {
-  const LifecycleIntegritySettings = useLoadedSurface(loadLifecycleIntegritySettings, true);
+  const LifecycleIntegritySettings = useLoadedSurface(loadLifecycleIntegritySettings, true, failedNotice("The provider details"));
   const labelAction = useSettingAction();
   const binaryAction = useSettingAction();
   const [addProviderOpen, setAddProviderOpen] = useState(false);

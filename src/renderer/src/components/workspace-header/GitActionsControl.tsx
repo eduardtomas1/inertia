@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import {
   ArrowDownUp,
   ChevronDown,
@@ -18,9 +18,14 @@ import type { GitQuickAction } from "../../utils/gitActionsControl";
 import { HeaderMenuGroup } from "./HeaderMenuGroup";
 import type { HeaderControlPresentation } from "./ProjectActionsControl";
 import { useGitActionDispatch } from "./useGitActionDispatch";
+import { lazySurface } from "../lazySurface";
+import { loadWorkspaceGitActionMenu } from "../lazySurfaceLoaders";
+import { SurfaceFailureMenuItem, SurfaceFailurePopover } from "../surfaceFailure";
 
-const loadWorkspaceGitActionMenu = () => import("../WorkspaceGitActionMenu");
-const WorkspaceGitActionMenu = lazy(loadWorkspaceGitActionMenu);
+const WorkspaceGitActionMenu = lazySurface(loadWorkspaceGitActionMenu, ({ embedded }, retry) => {
+  const Failure = embedded ? SurfaceFailureMenuItem : SurfaceFailurePopover;
+  return <Failure name="The Git menu" onRetry={retry} />;
+});
 
 const GIT_STATUS_WINDOW_REFRESH_DEBOUNCE_MS = 250;
 

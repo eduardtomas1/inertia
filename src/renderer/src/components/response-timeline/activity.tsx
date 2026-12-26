@@ -1,7 +1,6 @@
 import {
   Fragment,
   memo,
-  lazy,
   Suspense,
   useEffect,
   useId,
@@ -107,8 +106,10 @@ import {
 } from "./thinking";
 import { FailureSummary } from "./FailureSummary";
 import { TurnBlockTime, TurnFoldRow, type TurnFoldControl } from "./TurnFold";
+import { lazySurface } from "../lazySurface";
+import { failedNotice } from "../surfaceFailure";
 
-const FailureDiagnostics = lazy(() => import("./failurePanel"));
+const FailureDiagnostics = lazySurface(() => import("./failurePanel"), failedNotice("The error details"));
 
 type MarkdownRoutingProps = {
   projectRoot: string;

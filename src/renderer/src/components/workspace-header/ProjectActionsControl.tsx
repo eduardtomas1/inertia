@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Play, Plus } from "lucide-react";
 import type { ProjectAction } from "@shared/contracts";
 
@@ -13,13 +13,15 @@ import { FocusFirstMenuItem } from "./FocusFirstMenuItem";
 import { HeaderMenuGroup } from "./HeaderMenuGroup";
 import { useFocusOutDismiss } from "./useFocusOutDismiss";
 import { TooltipButton } from "../TooltipButton";
+import { lazySurface } from "../lazySurface";
+import { failedMenuItem } from "../surfaceFailure";
 
 export type HeaderControlPresentation = "toolbar" | "menu";
 
 export const loadHeaderActionMenus = () => import("./HeaderActionMenus");
-const ProjectActionMenuItems = lazy(async () => ({
+const ProjectActionMenuItems = lazySurface(async () => ({
   default: (await loadHeaderActionMenus()).ProjectActionMenuItems,
-}));
+}), failedMenuItem("The project actions"));
 
 function preferredActionStorageKey(projectId: string): string {
   return `inertia:header:preferred-action:${encodeURIComponent(projectId)}:v1`;

@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { SettingsSection } from "../lib/settingsTarget";
 import { loadAvailableEditors } from "../hooks/useAvailableEditors";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
+import { failedNotice } from "./surfaceFailure";
 import { structurallyEqual } from "../utils/structuralEquality";
 import { SettingsIndex } from "./settings/SettingsIndex";
 import { SettingsPage } from "./settings/SettingsLayout";
@@ -92,7 +93,7 @@ function SettingsSectionHost({
   context: SettingsSectionContext;
   onReady: () => void;
 }): React.JSX.Element {
-  const Section = useLoadedSurface(definition.load, true);
+  const Section = useLoadedSurface(definition.load, true, failedNotice("This settings page"));
   useEffect(() => {
     if (Section) onReady();
   });

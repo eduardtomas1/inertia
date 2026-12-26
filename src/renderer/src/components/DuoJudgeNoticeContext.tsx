@@ -1,10 +1,12 @@
-import { createContext, lazy, Suspense, useContext } from "react";
+import { createContext, Suspense, useContext } from "react";
 import type { ThreadStatus } from "@shared/contracts";
 import type { DuoJudgeNotices } from "../hooks/useDuoLaunchWatch";
+import { lazySurface } from "./lazySurface";
+import { failedNotice } from "./surfaceFailure";
 
-const DuoJudgeNotice = lazy(async () => ({
+const DuoJudgeNotice = lazySurface(async () => ({
   default: (await import("./DuoJudgeNotice")).DuoJudgeNotice,
-}));
+}), failedNotice("The comparison"));
 
 export const DuoJudgeNoticeContext = createContext<DuoJudgeNotices | null>(null);
 

@@ -4,7 +4,7 @@ import { openLineageAware } from "./utils/openLineageAware";
 import { UsageLimitsProvider } from "./components/usage-limits-context";
 import { WorkingIndicatorProvider } from "./components/working-indicator/WorkingIndicatorContext";
 import { TimelineRuntimeProviders } from "./components/response-timeline/TimelineRuntimeProviders";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SettingsProfilePanel, SettingsSection, SettingsTarget } from "./lib/settingsTarget";
 import { useSettingsMode } from "./hooks/useSettingsMode";
 import { useDiagnosticNavigation } from "./hooks/useDiagnosticNavigation";
@@ -103,6 +103,8 @@ import { focusNewChatComposer } from "./utils/focusNewChatComposer";
 import { useWatcherSurfaceController } from "./hooks/useWatcherSurface";
 import { WatcherContext } from "./components/watcher/watcherContext";
 import { WatcherAttachHost } from "./components/watcher/WatcherAttachHost";
+import { lazySurface } from "./components/lazySurface";
+import { failedDialog } from "./components/surfaceFailure";
 const focusPrimaryPreview = (): void => focusWorkspacePreviewAddress("primary");
 const DETACHED_CHAT_TOOLS_REASON = "Unavailable while this chat is detached.";
 
@@ -123,7 +125,7 @@ export function commandMayChangeWorkspaceAuthority(
       return false;
   }
 }
-const AddProjectDialog = lazy(async () => ({ default: (await import("./components/AddProjectDialog")).AddProjectDialog }));
+const AddProjectDialog = lazySurface(async () => ({ default: (await import("./components/AddProjectDialog")).AddProjectDialog }), failedDialog("Add project"));
 export default function App(): React.JSX.Element {
   const connection = useStableController(useInertiaConnection());
   const detachedChats = useDetachedChatWindows(connection.snapshot, connection.sendCommand);

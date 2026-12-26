@@ -6,6 +6,7 @@ import { conversationGroupName } from "@shared/conversation-groups";
 import type { SidebarGroupDrag } from "../../hooks/useSidebarGroupDrag";
 import type { WorkGroupMember, WorkIndexItem } from "../../hooks/useSidebarWorkIndex";
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
+import { failedFloatingMenu } from "../surfaceFailure";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
 import { conversationGroupMembers, conversationGroupPlan } from "../../utils/conversationGroupChanges";
 import type { SidebarGroupBlock } from "../../utils/sidebarGroups";
@@ -70,7 +71,7 @@ export function useWorkGroupHeadings({
   focusWorkIdentity,
 }: WorkGroupHeadingsInput): WorkGroupHeadings {
   const openKey = menu !== null && isWorkGroupMenu(menu) ? menu.slice(GROUP_MENU_PREFIX.length) : null;
-  const GroupActionsMenu = useLoadedSurface(loadGroupActions, openKey !== null);
+  const GroupActionsMenu = useLoadedSurface(loadGroupActions, openKey !== null, failedFloatingMenu("The group menu"));
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [newGroupId, setNewGroupId] = useState<string | null>(null);

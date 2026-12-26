@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentProps, type ReactNode } from "react";
+import { Suspense, type ComponentProps, type ReactNode } from "react";
 import { CircleAlert, Columns2, ShieldAlert, X } from "lucide-react";
 import type { DatabaseRecoveryStartupNotice } from "@shared/desktop";
 
@@ -10,13 +10,15 @@ import { useDuoJudgeNotices } from "./DuoJudgeNoticeContext";
 import { IconButton } from "./ui";
 import { loadProviderAuthDialog } from "./lazySurfaceLoaders";
 import { diagnosticErrorReference, navigateDiagnosticContext } from "../utils/diagnosticNavigation";
+import { lazySurface } from "./lazySurface";
+import { failedDialog, failedNotice } from "./surfaceFailure";
 
-const ProviderAuthDialog = lazy(async () => ({
+const ProviderAuthDialog = lazySurface(async () => ({
   default: (await loadProviderAuthDialog()).ProviderAuthDialog,
-}));
-const DatabaseRecoveryNotice = lazy(async () => ({
+}), failedDialog("Sign-in"));
+const DatabaseRecoveryNotice = lazySurface(async () => ({
   default: (await import("./DatabaseRecoveryNotice")).DatabaseRecoveryNotice,
-}));
+}), failedNotice("The database recovery notice"));
 
 interface AppStatusOverlaysProps {
   providerAuth: ComponentProps<typeof ProviderAuthDialog>;

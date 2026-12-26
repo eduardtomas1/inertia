@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
+import { Suspense, useCallback, useRef, useState } from "react";
 import { Bookmark } from "lucide-react";
 import clsx from "clsx";
 import type { ChatMessage } from "@shared/contracts";
@@ -10,9 +10,11 @@ import { useLibraryAnswers, type LibraryAnswerController } from "./LibraryAnswer
 import type { LibraryMenuAnchor } from "./LibraryMenu";
 import { libraryError, readLastLibraryCategory, rememberLibraryCategory } from "./librarySavePreference";
 import "./LibrarySave.css";
+import { lazySurface } from "../lazySurface";
+import { failedFloatingMenu } from "../surfaceFailure";
 
 const loadSaveMenu = () => import("./LibrarySaveMenu");
-const LibrarySaveMenu = lazy(async () => ({ default: (await loadSaveMenu()).LibrarySaveMenu }));
+const LibrarySaveMenu = lazySurface(async () => ({ default: (await loadSaveMenu()).LibrarySaveMenu }), failedFloatingMenu("The Library menu"));
 
 interface LibrarySaveButtonProps {
   answer: Pick<ChatMessage, "id" | "conversationId">;

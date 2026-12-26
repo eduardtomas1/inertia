@@ -3,7 +3,7 @@ import type {
   Dispatch,
   SetStateAction,
 } from "react";
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EditorId } from "@shared/editor-ids";
 import type {
   AppSettings,
@@ -85,27 +85,30 @@ import {
   loadScheduledTasksView,
   loadTasksView,
 } from "./lazySurfaceLoaders";
+import { lazySurface } from "./lazySurface";
+import { failedSidebar } from "./sidebar/failedSidebar";
+import { failedDialog, failedNotice, failedQuietly } from "./surfaceFailure";
 
-const RootCommitDialog = lazy(async () => ({
+const RootCommitDialog = lazySurface(async () => ({
   default: (await loadCommitDialog()).RootCommitDialog,
-}));
-const MultiSpawnDialog = lazy(async () => ({
+}), failedDialog("The commit review"));
+const MultiSpawnDialog = lazySurface(async () => ({
   default: (await loadMultiSpawnDialog()).MultiSpawnDialog,
-}));
-const PullRequestDialog = lazy(() => import("./PullRequestDialog"));
-const GitHistoryPanel = lazy(() => import("./GitHistoryPanel"));
-const ThreadNotifications = lazy(async () => ({
+}), failedDialog("Compare models"));
+const PullRequestDialog = lazySurface(() => import("./PullRequestDialog"), failedDialog("The pull request form"));
+const GitHistoryPanel = lazySurface(() => import("./GitHistoryPanel"), failedDialog("Git history"));
+const ThreadNotifications = lazySurface(async () => ({
   default: (await import("../hooks/useThreadNotifications")).ThreadNotifications,
-}));
-const MainWindowTargets = lazy(async () => ({
+}), failedQuietly);
+const MainWindowTargets = lazySurface(async () => ({
   default: (await import("../hooks/useMainWindowTargets")).MainWindowTargets,
-}));
-const CompletionSounds = lazy(async () => ({
+}), failedQuietly);
+const CompletionSounds = lazySurface(async () => ({
   default: (await import("../hooks/useCompletionSounds")).CompletionSounds,
-}));
-const Sidebar = lazy(async () => ({
+}), failedQuietly);
+const Sidebar = lazySurface(async () => ({
   default: (await import("./Sidebar")).Sidebar,
-}));
+}), failedSidebar);
 
 type Connection = ReturnType<typeof useInertiaConnection>;
 type AppUpdate = ReturnType<typeof useAppUpdate>;
@@ -354,10 +357,10 @@ export const AppLayout = memo(function AppLayout({
     onError: setActionError,
   });
   const openUsage = useUsagePopupOpener();
-  const TasksView = useLoadedSurface(loadTasksView, view === "tasks");
-  const ScheduledTasksView = useLoadedSurface(loadScheduledTasksView, view === "schedules");
-  const LibraryView = useLoadedSurface(loadLibraryView, view === "library");
-  const DailyWorkDialog = useLoadedSurface(loadDailyWorkDialog, dailyWorkOpen);
+  const TasksView = useLoadedSurface(loadTasksView, view === "tasks", failedNotice("Tasks"));
+  const ScheduledTasksView = useLoadedSurface(loadScheduledTasksView, view === "schedules", failedNotice("Schedules"));
+  const LibraryView = useLoadedSurface(loadLibraryView, view === "library", failedNotice("The Library"));
+  const DailyWorkDialog = useLoadedSurface(loadDailyWorkDialog, dailyWorkOpen, failedDialog("Daily work"));
   const [cornerControlsWidth, setCornerControlsWidth] = useState(0);
   const [paletteView, setPaletteView] = useState<CommandPaletteView>("search");
   useEffect(() => { if (!paletteOpen) setPaletteView("search"); }, [paletteOpen]);

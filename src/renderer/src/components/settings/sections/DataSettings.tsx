@@ -15,6 +15,7 @@ import type {
   DatabaseRecoveryImportResult,
 } from "@shared/desktop";
 import { useLoadedSurface } from "../../../hooks/useLoadedSurface";
+import { failedNotice } from "../../surfaceFailure";
 import { INTERFACE_LOCALE } from "../../../lib/locale";
 import { formatBytes } from "../../../utils/formatBytes";
 import type { IssueReportSettingsProps } from "../../IssueReportSettings";
@@ -132,7 +133,7 @@ export function DataSettings({
   onOpenConversation,
   onRestoreDefaults,
 }: DataSettingsProps): React.JSX.Element {
-  const AttachmentStorageSettings = useLoadedSurface(loadAttachmentStorageSettings, Boolean(onReportCommand));
+  const AttachmentStorageSettings = useLoadedSurface(loadAttachmentStorageSettings, Boolean(onReportCommand), failedNotice("Attachment storage"));
   const [appHealth, setAppHealth] = useState<AppHealthSnapshot | null>(null);
   const [healthUnavailable, setHealthUnavailable] = useState(false);
   const [databaseStorage, setDatabaseStorage] = useState<DatabaseStorageStatus | null>(null);

@@ -1,12 +1,14 @@
-import { lazy, type JSX } from "react";
+import type { JSX } from "react";
 
 import type { NativeAgentPaneProps } from "./nativeAgentHost";
+import { lazySurface } from "../lazySurface";
+import { failedNotice } from "../surfaceFailure";
 
 const loadNativeAgentPane = () => import("./NativeAgentPane");
 
-const LazyNativeAgentPane = lazy(async () => ({
+const LazyNativeAgentPane = lazySurface(async () => ({
   default: (await loadNativeAgentPane()).NativeAgentPane,
-}));
+}), failedNotice("The agent"));
 
 export function prefetchNativeAgentPane(): void {
   void loadNativeAgentPane();

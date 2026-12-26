@@ -1,12 +1,14 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 
 import type { AttachmentPreviewSource } from "../utils/composerAttachments";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
+import { lazySurface } from "./lazySurface";
+import { failedDialog } from "./surfaceFailure";
 
-const DeferredAttachmentPreviewDialog = lazy(async () => ({
+const DeferredAttachmentPreviewDialog = lazySurface(async () => ({
   default: (await import("./DocumentAttachmentPreview"))
     .AttachmentPreviewDialog,
-}));
+}), failedDialog("The attachment preview"));
 
 type AttachmentPreviewDialogProps = {
   attachment: AttachmentPreviewSource;

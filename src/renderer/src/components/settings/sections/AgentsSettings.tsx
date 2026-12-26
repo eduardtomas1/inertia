@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import type { ModelBackendProfileView } from "@shared/contracts";
 import type { ApiKeyBackendPresetId } from "@shared/backend-presets";
 import { useLoadedSurface } from "../../../hooks/useLoadedSurface";
+import { failedNotice } from "../../surfaceFailure";
 import { API_KEY_PRESET_FOR_PROVIDER } from "../../../utils/backendSettingsModel";
 import { loadModelBackendsSettings } from "../../settingsSectionLoaders";
 import { ProvidersSettings, type ProvidersSettingsProps } from "../ProvidersSettings";
@@ -39,7 +40,7 @@ export function AgentsSettings({
   onDeleteBackendProfile,
   ...providers
 }: AgentsSettingsProps): React.JSX.Element {
-  const Backends = useLoadedSurface(loadModelBackendsSettings, true);
+  const Backends = useLoadedSurface(loadModelBackendsSettings, true, failedNotice("Model backends"));
   const [requestedKeyPreset, setRequestedKeyPreset] = useState<ApiKeyBackendPresetId | null>(null);
   const consumeKeyRequest = useCallback(() => setRequestedKeyPreset(null), []);
   return (

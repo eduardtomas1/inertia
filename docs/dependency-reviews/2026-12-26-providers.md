@@ -6,7 +6,7 @@ carries `release/v0.0.97` at `88b9b37c1` (the package and CI work of the
 integration: what release each was last read against, what the provider has
 shipped since, and what Inertia had to change. A second pass on the same day,
 after an independent review of the first, is folded in: findings 4, 8, 9 and
-10 changed, and findings 12 to 14 are new.
+10 changed, and findings 12 to 15 are new.
 
 Sources: published npm packages (old and new contents compared), generated
 Codex App Server schemas, provider changelogs and documentation, the drift
@@ -128,10 +128,11 @@ or *none*.
    the form each version reads (`openCode2PluginDenyConfig`,
    `opencode2-native-conversation.test.ts`). Both forms were proved against
    the real 2.0.28 and 2.6.7 servers with the credential-free isolation
-   proof. The routes Inertia calls and the event names it reads are present
-   and unchanged in the 2.6.7 package; no turn was run against it. The drift
-   canary now runs the same proof every week against the newest
-   `@opencode/cli` (see [CI evidence](../CI_EVIDENCE.md)).
+   proof. No turn was run against 2.6.7. What was compared is text: the nine
+   route prefixes Inertia calls and 20 of the 21 event names it reads appear
+   in both the 2.0.28 and the 2.6.7 binary (finding 15 is the one that does
+   not). The drift canary now runs the same proof every week against the
+   newest `@opencode/cli` (see [CI evidence](../CI_EVIDENCE.md)).
 9. **Kimi Code 2.11 notices (cosmetic, adopted).** Kimi sends its retry
    notice (*Model request failed; retrying (attempt 2)*) and the new *Tool
    approval review unavailable* notice as structured `notice` updates only to
@@ -207,6 +208,18 @@ or *none*.
     anything that parser refuses gets the older form
     (`provider-version-floors.test.ts`,
     `opencode2-native-conversation.test.ts`).
+
+15. **OpenCode 2 revert events (open, not changed).** A run stops with
+    *OpenCode 2 session changed while active.* when its session is moved,
+    deleted, forked or reverted. The revert check looks for an event named
+    `session.reverted`, which neither the 2.0.28 nor the 2.6.7 binary
+    contains: both name their revert events `session.revert.staged`,
+    `session.revert.committed` and `session.revert.cleared`. So that part of
+    the guard has never matched; it is not a change between the two releases.
+    A session with a staged revert is still refused when a run starts. The
+    guard is left as it is: which of the three events an ordinary turn emits
+    can only be seen in a signed-in run, and stopping on the wrong one would
+    fail every OpenCode 2 turn.
 
 ## Models and prices
 

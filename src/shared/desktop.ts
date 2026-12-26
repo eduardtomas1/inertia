@@ -118,6 +118,7 @@ interface DatabaseRecoveryImportSummary {
   alreadyImported: boolean;
   attachments?: number;
   missingAttachments?: number;
+  skippedProfiles?: number;
 }
 
 export type DatabaseRecoveryExportResult =

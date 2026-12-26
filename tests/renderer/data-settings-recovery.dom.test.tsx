@@ -151,4 +151,30 @@ describe("DataSettings portable recovery export options", () => {
       ),
     ).toBeVisible();
   });
+
+  it.each([
+    [1, "1 profile was"],
+    [3, "3 profiles were"],
+  ])("says when %i imported profiles did not fit", async (skippedProfiles, text) => {
+    const { importRecoveryData } = installDesktopMock();
+    importRecoveryData.mockResolvedValue({
+      status: "imported",
+      summary: { projects: 2, conversations: 3, messages: 4, alreadyImported: false, skippedProfiles },
+    } as never);
+    render(
+      <DataSettings
+        settings={defaultSettings}
+        disabled={false}
+        providers={[]}
+        archivedCount={0}
+        onUpdate={vi.fn(async () => undefined)}
+        onUnarchive={vi.fn()}
+        onRestoreDefaults={vi.fn(async () => undefined)}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Import recovery file" }));
+    expect(await screen.findByText(
+      `Imported 2 projects, 3 conversations, and 4 messages under new identities with supervised access. ${text} left out because Inertia keeps at most 24 profiles.`,
+    )).toBeVisible();
+  });
 });

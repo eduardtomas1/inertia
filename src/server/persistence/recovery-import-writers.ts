@@ -1,12 +1,16 @@
+import { randomUUID } from "node:crypto";
 import { lstatSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import type Database from "better-sqlite3";
 
 import type { ChatAttachment, Conversation, Project } from "../../shared/contracts";
+import { MAX_PROJECT_PROFILES } from "../../shared/project-profiles";
 import { normalizeIdentityPath } from "../project-identity";
+import { ConversationGroupRepository } from "./conversation-group-repository";
 import { recoveredConversationModel } from "./database-export";
 import type { DatabaseRecoveryImportWriters } from "./database-recovery-store";
+import { ProjectProfileRepository } from "./project-profile-repository";
 import type { NewProjectOptions } from "./project-repository";
 import type { NewConversationOptions } from "./types";
 
@@ -37,6 +41,8 @@ function isManagedRoot(root: string, dataDirectory: string): boolean {
 
 export function recoveryImportWriters(context: RecoveryImportWriterContext): DatabaseRecoveryImportWriters {
   const dataDirectory = dirname(resolve(context.database.name));
+  const groups = new ConversationGroupRepository(context.database);
+  const profiles = new ProjectProfileRepository(context.database);
   return {
     createProject: (project, path) =>
       context.createProject(project.name, path).id,
@@ -69,6 +75,13 @@ export function recoveryImportWriters(context: RecoveryImportWriterContext): Dat
         message.createdAt,
         attachments,
       );
+    },
+    placeInGroup: (roster) => { groups.restore(roster, null); },
+    createProfiles: (drafts) => drafts
+      .slice(0, MAX_PROJECT_PROFILES - profiles.list().length)
+      .map((draft) => profiles.create(randomUUID(), draft).id),
+    deleteProfiles: (profileIds) => {
+      for (const { id } of profiles.list()) if (profileIds.includes(id)) profiles.delete(id);
     },
   };
 }

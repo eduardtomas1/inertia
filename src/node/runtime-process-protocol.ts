@@ -93,6 +93,7 @@ export interface RuntimeDatabaseRecoverySummary {
   alreadyImported: boolean;
   attachments?: number;
   missingAttachments?: number;
+  skippedProfiles?: number;
 }
 
 export interface RuntimeDatabaseRecoveryExportSummary {
@@ -885,7 +886,9 @@ export function parseRuntimeWorkerEvent(value: unknown): RuntimeWorkerEvent | nu
     const summary = value.summary;
     const hasAttachments = Object.hasOwn(summary, "attachments");
     const hasMissingAttachments = Object.hasOwn(summary, "missingAttachments");
-    if (Object.keys(summary).length !== 4 + Number(hasAttachments) + Number(hasMissingAttachments)) {
+    const hasSkippedProfiles = Object.hasOwn(summary, "skippedProfiles");
+    if (Object.keys(summary).length
+      !== 4 + Number(hasAttachments) + Number(hasMissingAttachments) + Number(hasSkippedProfiles)) {
       return null;
     }
     if (![
@@ -894,6 +897,7 @@ export function parseRuntimeWorkerEvent(value: unknown): RuntimeWorkerEvent | nu
       summary.messages,
       ...(hasAttachments ? [summary.attachments] : []),
       ...(hasMissingAttachments ? [summary.missingAttachments] : []),
+      ...(hasSkippedProfiles ? [summary.skippedProfiles] : []),
     ].every((count) =>
       typeof count === "number"
       && Number.isSafeInteger(count)
@@ -912,6 +916,7 @@ export function parseRuntimeWorkerEvent(value: unknown): RuntimeWorkerEvent | nu
         alreadyImported: summary.alreadyImported,
         ...(hasAttachments ? { attachments: summary.attachments as number } : {}),
         ...(hasMissingAttachments ? { missingAttachments: summary.missingAttachments as number } : {}),
+        ...(hasSkippedProfiles ? { skippedProfiles: summary.skippedProfiles as number } : {}),
       },
     };
   }

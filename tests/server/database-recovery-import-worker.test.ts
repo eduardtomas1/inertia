@@ -223,6 +223,9 @@ describe("recovery import worker transport", () => {
     await expect(runRecoveryImportWorker({ ...input, operationId: "foreign" })).rejects.toThrow("request is invalid");
     expect(transport.workers).toHaveLength(0);
     expect(parseRecoveryImportWorkerEvent({ ...event, ok: false, code: "private error" })).toBeNull();
+    const skipped = { ...event, result: { ...receipt, skippedProfiles: 3 } };
+    expect(parseRecoveryImportWorkerEvent(skipped)).toEqual(skipped);
+    expect(parseRecoveryImportWorkerEvent({ ...event, result: { ...receipt, skippedProfiles: 25 } })).toBeNull();
   });
 
   it("rejects malformed workerData at the real worker boundary without opening a database", async () => {

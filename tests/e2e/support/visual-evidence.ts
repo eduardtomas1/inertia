@@ -17,6 +17,7 @@ import {
   VISUAL_TITLES,
   visualClaudeAuthSource,
   visualCodexAppServerSource,
+  type LiveSeed,
   type VisualChat,
   type VisualSeed,
 } from "./visual-evidence-fixture";
@@ -126,7 +127,7 @@ export function captureSurfaces(options: EvidenceApp & { title: string; surfaces
     return;
   }
   const directory = evidenceDirectory;
-  test.describe.configure({ timeout: SURFACE_TIMEOUT_MS });
+  test.describe.configure({ mode: "parallel", timeout: SURFACE_TIMEOUT_MS });
   freshAppPerTest(options);
   for (const theme of THEMES) {
     for (const surface of options.surfaces.filter(({ name }) => selectedSurfaces.size === 0 || selectedSurfaces.has(name))) {
@@ -219,7 +220,7 @@ export async function launchVisualEvidence(options: {
   motion?: boolean;
   additionalEnvironment?: Record<string, string>;
   seedHistory?: (input: SeedInput) => void;
-  seedLive?: (input: SeedInput) => void;
+  seedLive?: (live: LiveSeed) => void;
 }): Promise<VisualEvidence> {
   let history!: ReturnType<typeof seedVisualHistory>;
   const app = await createAppFixture({
@@ -236,13 +237,11 @@ export async function launchVisualEvidence(options: {
   });
   launchedApp = app;
   app.page.setDefaultTimeout(ACTION_TIMEOUT_MS);
-  const seedInput = {
+  const live = seedVisualLiveTurns({
     testDirectory: app.testDirectory,
     workspaceDirectory: app.workspaceDirectory,
     conversations: history.conversations,
-  };
-  const live = seedVisualLiveTurns(seedInput);
-  options.seedLive?.(seedInput);
+  }, options.seedLive);
   active = {
     app,
     page: app.page,
@@ -264,6 +263,7 @@ export async function launchVisualEvidence(options: {
   await app.page.reload();
   await expect(composerInput()).toBeVisible();
   await expect(heading(VISUAL_TITLES.finished)).toBeVisible();
+  await expect(app.page.getByRole("group", { name: "Git actions" }).getByRole("button", { name: "Commit", exact: true })).toBeVisible();
   await publishLiveRequests();
   await closeWorkspaceTools(app.page);
   if (colors.startsWith("#")) {
@@ -273,6 +273,7 @@ export async function launchVisualEvidence(options: {
     const family = colors as ColorThemeId;
     await updateSettingsInPlace(app, { lightColorTheme: family, darkColorTheme: family });
   }
+  if (!options.motion) await settledSample();
   return active;
 }
 
@@ -304,14 +305,14 @@ export async function setViewport(size: Size): Promise<void> {
 
 const TRANSIENT_TEXT = /Checking installation and connection|Saved model availability is not current|Checking Git changes…|Loading diff…|Loading…|Starting a local terminal|Detached HEAD|Searching messages…|Preparing review…|Preparing the complete diff/u;
 
-export async function settle(): Promise<void> {
+export async function settle(lasting?: RegExp): Promise<void> {
   await page().evaluate(() => document.fonts.ready.then(() => undefined));
-  await settledSample();
+  await settledSample(lasting);
   await page().waitForTimeout(300);
-  await settledSample();
+  await settledSample(lasting);
 }
 
-async function settledSample(): Promise<void> {
+async function settledSample(lasting?: RegExp): Promise<void> {
   await waitForStableSample(() => page().evaluate(() => new Promise<{
     text: string;
     layout: string;
@@ -340,13 +341,15 @@ async function settledSample(): Promise<void> {
       resolveFrame({ text: document.body.innerText, layout, moving, rawModelChip });
     }));
   })), {
-    accept: ({ text, moving, rawModelChip }) => moving === "" && !rawModelChip && !TRANSIENT_TEXT.test(text),
+    accept: ({ text, moving, rawModelChip }) => moving === "" && !rawModelChip
+      && !TRANSIENT_TEXT.test(lasting ? text.replace(lasting, "") : text),
     timeout: 30_000,
   });
 }
 
 export interface CaptureOptions {
   keepFocus?: boolean;
+  lasting?: RegExp;
   pointer?: { x: number; y: number };
   quick?: boolean;
   ready?: () => Promise<boolean>;
@@ -360,18 +363,18 @@ export async function capture(surface: string, theme: Theme, size: Size, options
   await page().mouse.move(pointer.x, pointer.y);
   if (options.quick) {
     if (!options.keepFocus) await page().evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await settledSample();
+    await settledSample(options.lasting);
   } else {
-    await settle();
-    for (let attempt = 0; attempt < 5 && await keepPinnedEdge(); attempt += 1) await settle();
+    await settle(options.lasting);
+    for (let attempt = 0; attempt < 5 && await keepPinnedEdge(); attempt += 1) await settle(options.lasting);
     if (!options.keepFocus) {
       await expect.poll(() => page().evaluate(() => {
         (document.activeElement as HTMLElement | null)?.blur();
         return document.activeElement === document.body;
       })).toBe(true);
-      await settle();
+      await settle(options.lasting);
       await page().evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-      await settledSample();
+      await settledSample(options.lasting);
     }
   }
   if (options.ready && !await options.ready()) return false;

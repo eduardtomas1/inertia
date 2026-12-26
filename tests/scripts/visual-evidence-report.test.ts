@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
@@ -12,6 +12,7 @@ import {
   compareCaptures,
   differingPixels,
   evidenceSummary,
+  joinManifests,
   type EvidenceCapture,
 } from "../../scripts/ci/visual-evidence-report.mjs";
 import { budgetSnapshot, compareBudgets } from "../../scripts/renderer-bundle-budgets.mjs";
@@ -44,6 +45,22 @@ describe("visual evidence manifest", () => {
     expect(() => captureManifest({
       suites: [{ specs: [test("welcome-light-1440x920", "expected"), test("welcome-light-1440x920", "expected")] }],
     })).toThrow("Two evidence tests are named welcome-light-1440x920.");
+  });
+
+  it("joins the shards of one run and refuses a set with a shard missing, repeated or from another run", () => {
+    const shard = (index: number, name: string, commit = "bbbbbbb") => ({
+      version: "0.0.97", commit, baseline: false, shard: { index, total: 2 }, captures: [{ name, status: "captured" as const }],
+    });
+    expect(joinManifests([shard(2, "composer-dark"), shard(1, "welcome-dark")])).toEqual({
+      version: "0.0.97",
+      commit: "bbbbbbb",
+      baseline: false,
+      captures: [{ name: "composer-dark", status: "captured" }, { name: "welcome-dark", status: "captured" }],
+    });
+    expect(() => joinManifests([])).toThrow("No shard finished");
+    expect(() => joinManifests([shard(1, "welcome-dark")])).toThrow("Shard 2 of 2 did not finish");
+    expect(() => joinManifests([shard(1, "welcome-dark"), shard(2, "welcome-dark")])).toThrow("Two evidence tests are named welcome-dark.");
+    expect(() => joinManifests([shard(1, "welcome-dark"), shard(2, "composer-dark", "ccccccc")])).toThrow("not from one capture run");
   });
 
   it("uses the annotation the harness puts on a surface the build does not have", () => {
@@ -136,12 +153,37 @@ describe("visual evidence comparison", () => {
   });
 });
 
-describe("visual evidence comparison command", () => {
+describe("visual evidence commands", () => {
   let directory: string | null = null;
 
   afterEach(() => {
     if (directory) rmSync(directory, { recursive: true, force: true });
     directory = null;
+  });
+
+  it("joins shard folders into one set and writes nothing when a shard has no manifest", () => {
+    directory = mkdtempSync(join(tmpdir(), "inertia-visual-evidence-test-"));
+    const folders = [1, 2].map((index) => join(directory!, `part-${index}`));
+    for (const [position, folder] of folders.entries()) {
+      const name = `surface-${position + 1}`;
+      mkdirSync(folder);
+      writeFileSync(join(folder, `${name}.png`), name);
+      writeFileSync(join(folder, "manifest.json"), JSON.stringify({
+        version: "0.0.97", commit: "bbbbbbb", baseline: true, shard: { index: position + 1, total: 2 }, captures: [{ name, status: "captured" }],
+      }));
+    }
+    writeFileSync(join(folders[0]!, "renderer-bundle.json"), "{}");
+    const joinInto = (out: string) => execFileSync(process.execPath, ["scripts/ci/join-visual-evidence.mjs", "--out", out, ...folders], { stdio: "pipe" });
+
+    const out = join(directory, "set");
+    joinInto(out);
+    expect(readdirSync(out).sort()).toEqual(["manifest.json", "renderer-bundle.json", "surface-1.png", "surface-2.png"]);
+    expect((JSON.parse(readFileSync(join(out, "manifest.json"), "utf8")) as { captures: EvidenceCapture[] }).captures).toHaveLength(2);
+
+    rmSync(join(folders[1]!, "manifest.json"));
+    const incomplete = join(directory, "incomplete");
+    expect(() => joinInto(incomplete)).toThrow("Shard 2 of 2 did not finish");
+    expect(existsSync(incomplete)).toBe(false);
   });
 
   it("compares the screenshots of two capture folders pixel by pixel", () => {

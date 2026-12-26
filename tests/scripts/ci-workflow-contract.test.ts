@@ -407,12 +407,17 @@ describe("Visual evidence workflow contract", () => {
   it("captures the base with the pull request's harness and treats only that side as a baseline", () => {
     expect(evidenceWorkflow.jobs.capture?.strategy?.matrix).toEqual({
       include: [
-        { side: "before", ref: "${{ github.event.pull_request.base.sha }}", baseline: "--baseline" },
-        { side: "after", ref: "${{ github.sha }}", baseline: "" },
+        { side: "before", baseline: "--baseline" },
+        { side: "after", baseline: "" },
       ],
     });
     const harness = run("Check out the pull request's harness");
     expect(harness?.if).toBe("matrix.side == 'before'");
+    const [merge, base] = captureSteps;
+    expect(merge?.with).toMatchObject({ ref: "${{ github.sha }}", "fetch-depth": 2 });
+    expect(merge?.if).toBeUndefined();
+    expect(base?.if).toBe("matrix.side == 'before'");
+    expect(base?.run).toBe("git checkout --detach HEAD^1");
     expect(harness?.with).toMatchObject({ ref: "${{ github.sha }}", path: "head-harness" });
     const install = run("Capture the base with the pull request's harness");
     expect(install?.if).toBe("matrix.side == 'before'");
@@ -468,3 +473,7 @@ describe("Visual evidence workflow contract", () => {
     }
   });
 });
+      '--pull-request-commit "$PULL_REQUEST_COMMIT"',
+    expect(compareSteps.find((step) => step.run === summarize)?.env).toEqual({
+      PULL_REQUEST_COMMIT: "${{ github.event.pull_request.head.sha }}",
+    });

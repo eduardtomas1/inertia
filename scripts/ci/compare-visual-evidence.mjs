@@ -12,12 +12,11 @@ const { values } = parseArgs({
     before: { type: "string" },
     after: { type: "string" },
     recordings: { type: "string" },
-    "before-commit": { type: "string" },
-    "after-commit": { type: "string" },
+    "pull-request-commit": { type: "string" },
     out: { type: "string" },
   },
 });
-for (const name of ["before", "after", "before-commit", "after-commit", "out"]) {
+for (const name of ["before", "after", "out"]) {
   if (!values[name]) throw new Error(`--${name} is required.`);
 }
 const beforeDirectory = resolve(values.before);
@@ -26,7 +25,7 @@ const afterDirectory = resolve(values.after);
 async function manifest(directory) {
   const path = join(directory, "manifest.json");
   if (!existsSync(path)) throw new Error(`${path} is missing, so that capture run did not finish.`);
-  return JSON.parse(await readFile(path, "utf8")).captures;
+  return JSON.parse(await readFile(path, "utf8"));
 }
 
 async function measurements(directory) {
@@ -49,15 +48,13 @@ async function difference(name) {
   return { differing: differingPixels(before.data, after.data), total: after.width * after.height };
 }
 
-const comparison = await compareCaptures({
-  before: await manifest(beforeDirectory),
-  after: await manifest(afterDirectory),
-  difference,
-});
+const [before, after] = [await manifest(beforeDirectory), await manifest(afterDirectory)];
+const comparison = await compareCaptures({ before: before.captures, after: after.captures, difference });
 const recordingsManifest = values.recordings ? join(resolve(values.recordings), "manifest.json") : null;
 const summary = evidenceSummary({
-  beforeCommit: values["before-commit"],
-  afterCommit: values["after-commit"],
+  beforeCommit: before.commit,
+  afterCommit: after.commit,
+  pullRequestCommit: values["pull-request-commit"],
   comparison,
   recordings: recordingsManifest && existsSync(recordingsManifest) ? JSON.parse(await readFile(recordingsManifest, "utf8")).captures : [],
   bundle: { before: await measurements(beforeDirectory), after: await measurements(afterDirectory) },

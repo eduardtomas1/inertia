@@ -20,10 +20,10 @@ Every capture is its own test, named like its file (`<surface>-<theme>-<width>x<
 
 ### On a pull request
 
-`.github/workflows/visual-evidence.yml` runs on Linux under Xvfb for a pull request that touches the renderer or the harness. It builds the base commit and the pull request, captures both with the pull request's harness, and uploads:
+`.github/workflows/visual-evidence.yml` runs on Linux under Xvfb for a pull request that touches the renderer or the harness. It builds `github.sha`, which is the pull request merged onto its base, and that merge's first parent, so the two builds differ by the pull request alone even when the base branch has moved. It captures both with the pull request's harness and uploads:
 
-- `visual-evidence-before` and `visual-evidence-after`: the PNG files, a `manifest.json` that lists each capture as captured, absent or failed, and the renderer chunk sizes.
-- `visual-evidence-recordings`: one WebM file per flow, recorded on the pull request's build only.
+- `visual-evidence-before` and `visual-evidence-after`: the PNG files, a `manifest.json` that names the commit that was built and lists each capture as captured, absent or failed, and the renderer chunk sizes.
+- `visual-evidence-recordings`: one WebM file per flow and theme, recorded on the pull request's build only.
 - `visual-evidence-comparison`: the job summary as Markdown. It lists the pairs that differ with the number of pixels that changed, the captures that are new, and the renderer chunk sizes before and after.
 
 A capture that fails on either build fails that job; the artifacts and the comparison are still produced. The workflow is not a required check.

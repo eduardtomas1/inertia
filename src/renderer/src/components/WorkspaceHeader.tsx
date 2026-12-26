@@ -43,6 +43,7 @@ import { TooltipButton } from "./TooltipButton";
 import { IconButton } from "./ui";
 import { useFocusOutDismiss } from "./workspace-header/useFocusOutDismiss";
 import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
+import type { EnvironmentUsageSummary } from "../utils/environmentSummary";
 
 const ChatDetails = lazy(() => import("./workspace-header/details/ChatDetails"));
 const WorkspaceBranchMenu = lazy(() => import("./WorkspaceBranchMenu"));
@@ -143,6 +144,8 @@ type WorkspaceHeaderProps = {
   onOpenGitHistory?: () => void;
   onRunAction: (action: ProjectAction) => void;
   details?: ChatDetailsSource | null;
+  usage?: EnvironmentUsageSummary | null;
+  onOpenUsage?: () => void;
 };
 
 export function WorkspaceHeader({
@@ -195,6 +198,8 @@ export function WorkspaceHeader({
   onOpenGitHistory,
   onRunAction,
   details,
+  usage = null,
+  onOpenUsage,
 }: WorkspaceHeaderProps): React.JSX.Element {
   const headerRef = useRef<HTMLElement>(null);
   const titleButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -584,9 +589,19 @@ export function WorkspaceHeader({
             onAddAction={onAddAction}
             gitStatus={showGit ? gitStatus : null}
             gitBusy={busy}
-            onOpenBranches={showGit ? openBranches : undefined}
-            onOpenPullRequest={onOpenPullRequest}
+            git={showGit ? {
+              notice: gitNotice,
+              onOpenBranches: openBranches,
+              onCommit,
+              onPush,
+              onPull,
+              onFetch,
+              onOpenPullRequest,
+              onPushAndCreatePullRequest: onPushAndCreatePullRequest ?? onPush,
+              onOpenHistory: onOpenGitHistory,
+            } : undefined}
             onOpenChanges={showGit && filesAvailable ? onOpenChanges : undefined}
+            usage={usage && onOpenUsage ? { summary: usage, onOpen: onOpenUsage } : null}
           />
         </Suspense>
       )}

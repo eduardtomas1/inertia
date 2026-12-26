@@ -75,11 +75,17 @@ test("keeps the right panel available while an isolated draft worktree materiali
     });
     await expect(terminalToggle).toBeDisabled();
     await expect(terminalToggle).not.toHaveAttribute("title");
-    for (const surface of ["Changes", "Files", "Browser"]) {
-      await expect(launcher.locator('[aria-disabled="true"]').filter({
-        hasText: surface,
-      })).toContainText(unavailableReason);
+    await expect(launcher.locator("[aria-disabled]")).toHaveCount(0);
+    await expect(launcher.getByRole("heading")).toHaveCount(0);
+    for (const surface of ["Changes", "Files", "Browser", "Terminal"]) {
+      await expect(launcher.getByRole("button", {
+        name: new RegExp(`^${surface}`, "u"),
+      })).toHaveCount(0);
     }
+    await expect(launcher.locator(".workspace-panel-launcher-notes > p")).toHaveText(
+      `Changes, Files, Browser, Terminal ${unavailableReason}`,
+    );
+    await expect(launcher).toHaveAttribute("data-surface-launcher-keys", "HAUGP");
     for (const surface of ["Background tasks", "Usage", "Goal", "Plan"]) {
       await expect(launcher.getByRole("button", {
         name: new RegExp(`^${surface}`, "u"),

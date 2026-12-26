@@ -19,7 +19,7 @@ Change them in **Settings → Keyboard → App shortcuts**. Each action uses ⌘
 
 While a Browser page has focus, it hands back only the keys your app shortcuts are bound to, plus ⌘W / Ctrl+W to close the surface, and only with ⌘ on macOS or Ctrl on Windows and Linux. Every other chord stays with the page: an unbound key such as Ctrl+Y or Ctrl+U, and on macOS the Control text-editing keys such as Ctrl+H.
 
-**Open a surface** shows the surface chooser for the current chat: the right panel's launcher when no surface is open, otherwise its **Add panel surface** menu. Then press a surface's letter on its own, without ⌘ or Ctrl.
+**Open a surface** shows the surface chooser for the current chat: the right panel's launcher when no surface is open, otherwise its **Add panel surface** menu. Then press a surface's letter on its own, without ⌘ or Ctrl. The launcher lists only the surfaces this chat can open now; a note under the list names the others and says what they are waiting for.
 
 Search everything (⌘K / Ctrl+K) also lists commands for the current chat once you type: **Open Changes** and the other surfaces, the Git actions the header currently allows (**Commit…**, **Fetch**, **Pull**, **Push**, **Create pull request…**, **Switch branch…**), **Toggle terminal dock** and **Open chat in a new window**. A command that is not available yet stays listed with the reason.
 

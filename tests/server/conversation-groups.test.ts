@@ -9,7 +9,7 @@ import type { ClientCommand } from "../../src/shared/contracts";
 import { clientCommandSchema } from "../../src/shared/contracts";
 import { conversationFromRow } from "../../src/server/persistence/codecs";
 import {
-  ConversationGroupConflictError,
+  ConversationGroupRefusal,
   ConversationGroupRepository,
   conversationGroupOrderAt,
 } from "../../src/server/persistence/conversation-group-repository";
@@ -76,6 +76,21 @@ async function groupsFixture(count: number): Promise<{
   const { database, template } = await fixtureAt(CURRENT_DATABASE_SCHEMA_VERSION);
   const ids = Array.from({ length: count }, () => clone(database, template));
   return { database, groups: new ConversationGroupRepository(database), ids, template };
+}
+
+function idle(database: Database.Database): void {
+  database.prepare("UPDATE conversations SET status = 'idle', archived_at = NULL, settled_at = NULL, snoozed_until = NULL").run();
+}
+
+function linkWatcher(database: Database.Database, watchedId: string, watcherId: string): void {
+  const at = "2026-12-20T10:00:00.000Z";
+  database.pragma("foreign_keys = OFF");
+  database.prepare(`
+    INSERT INTO watcher_links (
+      id, watcher_conversation_id, watched_conversation_id, project_id, preset, sharing_json, budgets_json,
+      status, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, 'reviewer', '{}', '{}', 'watching', ?, ?)
+  `).run(randomUUID(), watcherId, watchedId, randomUUID(), at, at);
 }
 
 const IOS = { id: "ios-checks", name: "iOS checks" };
@@ -223,7 +238,7 @@ describe("ConversationGroupRepository", () => {
     const { database, groups, ids: [first] } = await groupsFixture(1);
 
     expect(() => groups.set({ conversationId: first!, group: null, expectedGroupId: IOS.id }))
-      .toThrow(ConversationGroupConflictError);
+      .toThrow(ConversationGroupRefusal);
     groups.set({ conversationId: first!, group: IOS, expectedGroupId: null });
     expect(() => groups.set({ conversationId: first!, group: SERVER, expectedGroupId: null }))
       .toThrow("That chat is in a different group now.");
@@ -293,19 +308,47 @@ describe("ConversationGroupRepository", () => {
     expect(groups.find("new-group")).toBeNull();
   });
 
-  it("renames instead of moving when the group has members the sidebar may not be listing", async () => {
-    const { database, groups, ids: [listed, archived, other] } = await groupsFixture(3);
-    database.prepare("UPDATE conversations SET status = 'idle', archived_at = NULL, settled_at = NULL, snoozed_until = NULL").run();
-    groups.set({ conversationId: listed!, group: SERVER });
+  it("moves a group whose other chats are archived, and takes the archived ones along without snoozing them", async () => {
+    const { database, groups, ids: [archived, listed, member] } = await groupsFixture(3);
+    idle(database);
     groups.set({ conversationId: archived!, group: SERVER });
-    groups.set({ conversationId: other!, group: IOS });
+    groups.set({ conversationId: listed!, group: SERVER });
+    groups.set({ conversationId: member!, group: IOS });
     database.prepare("UPDATE conversations SET archived_at = ? WHERE id = ?").run("2026-12-20T10:00:00.000Z", archived);
+    database.prepare("UPDATE conversations SET snoozed_until = ? WHERE id = ?").run("2026-12-30T09:00:00.000Z", member);
 
-    expect(groups.rename(SERVER.id, IOS.name).changed.toSorted()).toEqual([listed, archived].toSorted());
+    const renamed = groups.rename(SERVER.id, IOS.name, "2026-12-26T09:00:00.000Z");
 
-    expect(memberIds(database, SERVER.id)).toEqual([listed, archived]);
+    expect(renamed).toEqual({
+      changed: [listed, archived],
+      snoozed: { conversationId: listed, groupId: IOS.id, until: "2026-12-30T09:00:00.000Z" },
+      previous: {
+        group: SERVER,
+        members: [{ conversationId: archived, order: 1 }, { conversationId: listed, order: 2 }],
+      },
+    });
+    expect(memberIds(database, IOS.id)).toEqual([member, listed, archived]);
+    expect(row(database, archived!)).toMatchObject({ group_name: IOS.name, snoozed_until: null });
+    expect(groups.find(SERVER.id)).toBeNull();
+
+    groups.restore(renamed.previous!, IOS.id);
+
+    expect(memberIds(database, SERVER.id)).toEqual([archived, listed]);
+    expect(memberIds(database, IOS.id)).toEqual([member]);
+  });
+
+  it("renames instead of moving while the group has another chat that is not archived", async () => {
+    const { database, groups, ids: [listed, settled, other] } = await groupsFixture(3);
+    idle(database);
+    groups.set({ conversationId: listed!, group: SERVER });
+    groups.set({ conversationId: settled!, group: SERVER });
+    groups.set({ conversationId: other!, group: IOS });
+    database.prepare("UPDATE conversations SET settled_at = ? WHERE id = ?").run("2026-12-20T10:00:00.000Z", settled);
+
+    expect(groups.rename(SERVER.id, IOS.name).changed.toSorted()).toEqual([listed, settled].toSorted());
+
+    expect(memberIds(database, SERVER.id)).toEqual([listed, settled]);
     expect(memberIds(database, IOS.id)).toEqual([other]);
-    expect(row(database, archived!).group_name).toBe(IOS.name);
   });
 
   it("renames instead of moving when the only group of that name is settled or archived", async () => {
@@ -348,10 +391,110 @@ describe("ConversationGroupRepository", () => {
     groups.set({ conversationId: second!, group: IOS });
     groups.set({ conversationId: third!, group: SERVER });
 
-    expect(groups.dissolve(IOS.id)).toEqual([first, second]);
+    expect(groups.dissolve(IOS.id).changed).toEqual([first, second]);
 
     expect(memberIds(database, IOS.id)).toEqual([]);
     expect(memberIds(database, SERVER.id)).toEqual([third]);
+  });
+
+  it("puts an ungrouped group back with its order and archived chats, without snoozing anything", async () => {
+    const { database, groups, ids: [first, archived, last] } = await groupsFixture(3);
+    idle(database);
+    for (const id of [first!, archived!, last!]) groups.set({ conversationId: id, group: IOS });
+    groups.set({ conversationId: last!, group: IOS, beforeConversationId: archived! });
+    database.prepare("UPDATE conversations SET archived_at = ? WHERE id = ?").run("2026-12-20T10:00:00.000Z", archived);
+    database.prepare("UPDATE conversations SET snoozed_until = ? WHERE id = ?").run("2999-01-01T09:00:00.000Z", first);
+    const before = [first!, last!, archived!].map((id) => row(database, id));
+
+    const { previous } = groups.dissolve(IOS.id);
+    expect(groups.restore(previous!, null)).toEqual({ changed: [first, last, archived], snoozed: null, previous: null });
+
+    expect([first!, last!, archived!].map((id) => row(database, id))).toEqual(before);
+  });
+
+  it("restores only the chats that are still where the undone change left them", async () => {
+    const { database, groups, ids: [kept, moved, deleted] } = await groupsFixture(3);
+    for (const id of [kept!, moved!, deleted!]) groups.set({ conversationId: id, group: IOS });
+    const { previous } = groups.dissolve(IOS.id);
+    groups.set({ conversationId: moved!, group: SERVER });
+    database.prepare("DELETE FROM conversations WHERE id = ?").run(deleted);
+
+    expect(groups.restore(previous!, null).changed).toEqual([kept]);
+
+    expect(memberIds(database, IOS.id)).toEqual([kept]);
+    expect(memberIds(database, SERVER.id)).toEqual([moved]);
+  });
+
+  it("restores under the name the group has now when it exists again", async () => {
+    const { database, groups, ids: [first, second] } = await groupsFixture(2);
+    for (const id of [first!, second!]) groups.set({ conversationId: id, group: IOS });
+    const { previous } = groups.dissolve(IOS.id);
+    groups.set({ conversationId: second!, group: { id: IOS.id, name: "Phone checks" } });
+
+    expect(groups.restore(previous!, null).changed).toEqual([first]);
+
+    expect(database.prepare("SELECT DISTINCT group_name FROM conversations WHERE group_id = ?").pluck().all(IOS.id))
+      .toEqual(["Phone checks"]);
+  });
+
+  it("reports nothing to restore when an unknown group is dissolved", async () => {
+    const { groups } = await groupsFixture(1);
+
+    expect(groups.dissolve("gone")).toEqual({ changed: [], snoozed: null, previous: null });
+  });
+
+  it("moves a chat one listed place at a time from where it is now", async () => {
+    const { database, groups, ids } = await groupsFixture(4);
+    for (const id of ids) groups.set({ conversationId: id, group: IOS });
+    const [first, second, third, fourth] = ids as [string, string, string, string];
+
+    expect(groups.step(fourth, -1, ids).changed).toEqual([fourth]);
+    expect(groups.step(fourth, -1, ids).changed).toEqual([fourth]);
+    expect(memberIds(database, IOS.id)).toEqual([first, fourth, second, third]);
+
+    groups.step(fourth, 1, ids);
+    expect(memberIds(database, IOS.id)).toEqual([first, second, fourth, third]);
+  });
+
+  it("steps over chats that are not listed", async () => {
+    const { database, groups, ids } = await groupsFixture(5);
+    for (const id of ids) groups.set({ conversationId: id, group: IOS });
+    const [first, hidden, third, alsoHidden, fifth] = ids as [string, string, string, string, string];
+    const listed = [first, third, fifth];
+
+    groups.step(fifth, -1, listed);
+    expect(memberIds(database, IOS.id)).toEqual([first, hidden, fifth, third, alsoHidden]);
+    groups.step(fifth, -1, listed);
+    expect(memberIds(database, IOS.id)).toEqual([fifth, first, hidden, third, alsoHidden]);
+
+    groups.step(fifth, 1, listed);
+    groups.step(fifth, 1, listed);
+    expect(memberIds(database, IOS.id)).toEqual([first, hidden, third, fifth, alsoHidden]);
+  });
+
+  it("changes nothing past the ends, without a group, or when no other listed chat is in the group any more", async () => {
+    const { database, groups, ids: [first, second, loose] } = await groupsFixture(3);
+    for (const id of [first!, second!]) groups.set({ conversationId: id, group: IOS });
+
+    expect(groups.step(first!, -1, [first!, second!]).changed).toEqual([]);
+    expect(groups.step(second!, 1, [first!, second!]).changed).toEqual([]);
+    expect(groups.step(loose!, 1, [first!, second!]).changed).toEqual([]);
+    expect(groups.step(first!, 1, [loose!]).changed).toEqual([]);
+    expect(memberIds(database, IOS.id)).toEqual([first, second]);
+  });
+
+  it("keeps a watcher out of groups until it stops watching", async () => {
+    const { database, groups, ids: [watched, watcher] } = await groupsFixture(2);
+    groups.set({ conversationId: watched!, group: IOS });
+    linkWatcher(database, watched!, watcher!);
+
+    expect(() => groups.set({ conversationId: watcher!, group: IOS })).toThrow(ConversationGroupRefusal);
+    expect(() => groups.attachCreated(watcher!, IOS)).toThrow("A watcher stays with the chat it watches.");
+    expect(groups.set({ conversationId: watcher!, group: null }).changed).toEqual([]);
+
+    database.prepare("UPDATE watcher_links SET status = 'detached', detached_reason = 'user'").run();
+    groups.set({ conversationId: watcher!, group: IOS });
+    expect(memberIds(database, IOS.id)).toEqual([watched, watcher]);
   });
 
   it("validates the label before writing", async () => {
@@ -440,6 +583,7 @@ describe("ConversationGroupRepository", () => {
 
     expect(groups.rename(SERVER.id, IOS.name, "2026-12-26T09:00:00.000Z")).toEqual({
       changed: [alone],
+      previous: { group: SERVER, members: [{ conversationId: alone, order: 1 }] },
       snoozed: { conversationId: alone, groupId: IOS.id, until: "2026-12-30T09:00:00.000Z" },
     });
   });
@@ -463,7 +607,7 @@ describe("ConversationGroupRepository", () => {
 
 describe("conversation group commands", () => {
   const conversationId = "11111111-1111-4111-8111-111111111111";
-  const unchanged = { changed: [], snoozed: null };
+  const unchanged = { changed: [], snoozed: null, previous: null };
 
   function handlerFor(conversationGroups: Partial<ConversationGroupRepository>) {
     const send = vi.fn();
@@ -481,7 +625,8 @@ describe("conversation group commands", () => {
   }
 
   it("accepts a set command with an expected group and an insertion point", async () => {
-    const set = vi.fn(() => ({ changed: [conversationId], snoozed: null }));
+    const previous = { group: SERVER, members: [{ conversationId, order: 2 }] };
+    const set = vi.fn(() => ({ changed: [conversationId], snoozed: null, previous }));
     const payload = {
       conversationId,
       group: IOS,
@@ -498,27 +643,27 @@ describe("conversation group commands", () => {
     expect(send).toHaveBeenCalledWith({}, {
       type: "request.result",
       requestId: request.requestId,
-      result: { kind: "conversation.group.changed", snoozed: null },
+      result: { kind: "conversation.group.changed", snoozed: null, previous },
     });
   });
 
   it("tells the client when the chat was snoozed with the group it joined", async () => {
     const snoozed = { conversationId, groupId: IOS.id, until: "2026-12-30T09:00:00.000Z" };
-    const set = vi.fn(() => ({ changed: [conversationId], snoozed }));
-    const rename = vi.fn(() => ({ changed: [conversationId], snoozed }));
+    const set = vi.fn(() => ({ changed: [conversationId], snoozed, previous: null }));
+    const rename = vi.fn(() => ({ changed: [conversationId], snoozed, previous: null }));
     const { handler, send } = handlerFor({ set, rename });
 
     await handler({} as never, command("conversation.group.set", { conversationId, group: IOS }));
     await handler({} as never, command("conversation.group.rename", { groupId: SERVER.id, name: IOS.name }));
 
     expect(send.mock.calls.map(([, event]) => event.result)).toEqual([
-      { kind: "conversation.group.changed", snoozed },
-      { kind: "conversation.group.changed", snoozed },
+      { kind: "conversation.group.changed", snoozed, previous: null },
+      { kind: "conversation.group.changed", snoozed, previous: null },
     ]);
   });
 
   it("reports an expected-group conflict as a correctable request error", async () => {
-    const set = vi.fn((): never => { throw new ConversationGroupConflictError("That chat is in a different group now."); });
+    const set = vi.fn((): never => { throw new ConversationGroupRefusal("That chat is in a different group now."); });
     const { handler, send, broadcastSnapshot } = handlerFor({ set });
 
     await expect(handler(
@@ -531,16 +676,32 @@ describe("conversation group commands", () => {
 
   it("routes rename and ungroup to every member of the group", async () => {
     const rename = vi.fn(() => unchanged);
-    const dissolve = vi.fn(() => []);
-    const { handler } = handlerFor({ rename, dissolve });
+    const dissolve = vi.fn(() => unchanged);
+    const { handler, broadcastSnapshot } = handlerFor({ rename, dissolve });
 
     await expect(handler({} as never, command("conversation.group.rename", { groupId: IOS.id, name: "  Phone checks " })))
       .resolves.toBe("handled");
     await expect(handler({} as never, command("conversation.group.dissolve", { groupId: IOS.id })))
-      .resolves.toBe("mutation");
+      .resolves.toBe("handled");
 
+    expect(broadcastSnapshot).not.toHaveBeenCalled();
     expect(rename).toHaveBeenCalledWith(IOS.id, "Phone checks");
     expect(dissolve).toHaveBeenCalledWith(IOS.id);
+  });
+
+  it("routes undo and one-place moves", async () => {
+    const restore = vi.fn(() => unchanged);
+    const step = vi.fn(() => unchanged);
+    const { handler } = handlerFor({ restore, step });
+    const previous = { group: IOS, members: [{ conversationId, order: -1.5 }] };
+
+    await handler({} as never, command("conversation.group.restore", { previous, leavingGroupId: null }));
+    await handler({} as never, command("conversation.group.move", {
+      conversationId, offset: -1, amongConversationIds: [conversationId],
+    }));
+
+    expect(restore).toHaveBeenCalledWith(previous, null);
+    expect(step).toHaveBeenCalledWith(conversationId, -1, [conversationId]);
   });
 
   it("rejects malformed group ids, names and unknown fields at the boundary", () => {
@@ -552,6 +713,8 @@ describe("conversation group commands", () => {
     expect(parse("conversation.group.set", { conversationId, group: IOS, order: 3 })).toBe(false);
     expect(parse("conversation.group.set", { conversationId })).toBe(false);
     expect(parse("conversation.group.dissolve", { groupId: "" })).toBe(false);
+    expect(parse("conversation.group.restore", { previous: { group: IOS, members: [] }, leavingGroupId: null })).toBe(false);
+    expect(parse("conversation.group.move", { conversationId, offset: 2, amongConversationIds: [] })).toBe(false);
     expect(parse("conversation.group.set", { conversationId, group: null })).toBe(true);
   });
 });

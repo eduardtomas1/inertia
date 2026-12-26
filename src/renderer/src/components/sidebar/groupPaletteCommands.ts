@@ -1,10 +1,11 @@
 import type { Conversation, WorkspaceRun } from "@shared/contracts";
 import { isListedConversation } from "@shared/conversation-listing";
 
-import { conversationGroupMembers, conversationGroupPlan } from "../../utils/conversationGroupChanges";
+import { conversationGroupMembers, conversationGroupPlan } from "../../utils/conversationGroupPlan";
 import type { PaletteWorkspaceCommand } from "../../utils/paletteWorkspaceCommands";
 import { conversationGroupMenu } from "./conversationGroupMenu";
 import type { SidebarGroupActions } from "./SidebarGroupActions";
+import { wholeGroupActions } from "./wholeGroupActions";
 
 const BASE = {
   group: "Chat group" as const,
@@ -19,7 +20,11 @@ export function groupPaletteCommands(
   conversation: Conversation,
   now: number,
 ): PaletteWorkspaceCommand[] {
-  if (conversation.archivedAt !== null || !isListedConversation(conversation)) return [];
+  if (
+    conversation.archivedAt !== null
+    || !isListedConversation(conversation)
+    || !conversations.some(({ id }) => id === conversation.id)
+  ) return [];
   const menu = conversationGroupMenu({ actions, conversations, runs, conversation, now });
   const group = conversation.group;
   const commands: PaletteWorkspaceCommand[] = [
@@ -33,6 +38,7 @@ export function groupPaletteCommands(
     { ...BASE, id: "group:new", label: "New group from this chat", run: menu.onNew },
   ];
   if (!group) return commands;
+  const whole = wholeGroupActions(actions, group);
   const plan = conversationGroupPlan(conversationGroupMembers(conversations, group.id), runs, now);
   const detail = `${group.name}, ${plan.members.length} ${plan.members.length === 1 ? "chat" : "chats"}`;
   const reorder = (id: string, label: string, run: (() => void) | undefined, edge: string): PaletteWorkspaceCommand => ({
@@ -51,7 +57,7 @@ export function groupPaletteCommands(
       id: "group:pin",
       label: plan.pin.pinned ? "Pin group" : "Unpin group",
       detail,
-      run: () => actions.pin(group, plan.pin.pinned),
+      run: () => whole.pin(plan.pin.pinned),
     },
   );
   if (plan.open) {
@@ -61,12 +67,12 @@ export function groupPaletteCommands(
       label: "Settle group",
       detail,
       ...(plan.settle.length === 0 ? { disabledReason: "Every open chat in the group is working or waiting for you." } : {}),
-      run: () => actions.settle(group),
+      run: whole.settle,
     });
   }
   if (plan.reopen.length > 0) {
-    commands.push({ ...BASE, id: "group:reopen", label: "Reopen group", detail, run: () => actions.reopen(group) });
+    commands.push({ ...BASE, id: "group:reopen", label: "Reopen group", detail, run: whole.reopen });
   }
-  commands.push({ ...BASE, id: "group:ungroup", label: "Ungroup chats", detail, run: () => actions.ungroup(group) });
+  commands.push({ ...BASE, id: "group:ungroup", label: "Ungroup chats", detail, run: whole.ungroup });
   return commands;
 }

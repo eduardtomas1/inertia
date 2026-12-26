@@ -12,6 +12,7 @@ import { startTestRuntime } from "../support/test-runtime";
 type CommandWithoutId = ClientCommand extends infer Command
   ? Command extends ClientCommand ? Omit<Command, "requestId"> : never : never;
 type Snapshot = Extract<ServerEvent, { type: "snapshot.updated" }>;
+type Welcome = Extract<ServerEvent, { type: "server.welcome" }>;
 
 const closers: (() => Promise<void>)[] = [];
 
@@ -63,7 +64,13 @@ async function start() {
     if (created.type !== "request.result" || created.result.kind !== "conversation.created") throw new Error("Missing chat");
     return created.result.conversationId;
   };
-  return { request, listed, create };
+  const current = async (): Promise<readonly Conversation[]> => {
+    const reader = await connectRuntime(runtime.websocketUrl);
+    const { snapshot } = await reader.events.next((event): event is Welcome => event.type === "server.welcome");
+    reader.socket.close();
+    return snapshot.conversations;
+  };
+  return { request, listed, create, current };
 }
 
 it("creates a chat in a group under the group's stored name and leaves it awake beside snoozed members", async () => {
@@ -89,4 +96,60 @@ it("creates a chat in a group under the group's stored name and leaves it awake 
     group: { id: "release", name: "Ship v1", order: 1 },
     snoozedUntil: "2999-01-01T09:00:00.000Z",
   });
+});
+
+it("undoes ungrouping and settling a whole group exactly, unread mark and archived chat included", async () => {
+  const { request, create, current } = await start();
+  const group = { id: "release", name: "Release" };
+  const unread = await create("Unread", group);
+  const archived = await create("Archived", group);
+  const last = await create("Last", group);
+  await request({ type: "conversation.archive", payload: { conversationId: archived } });
+  for (const conversationId of [unread, last]) {
+    await request({ type: "conversation.update", payload: { conversationId, snoozedUntil: "2999-01-01T09:00:00.000Z" } });
+  }
+  await request({ type: "conversation.update", payload: { conversationId: last, snoozedUntil: null } });
+  await request({ type: "conversation.mark-unread", payload: { conversationId: unread } });
+  const before = await current();
+  expect(before.find(({ id }) => id === unread)?.markedUnreadAt).toEqual(expect.any(String));
+
+  const dissolved = await request({ type: "conversation.group.dissolve", payload: { groupId: group.id } });
+  if (dissolved.type !== "request.result" || dissolved.result.kind !== "conversation.group.changed") throw new Error("Missing result");
+  expect(dissolved.result.previous).toEqual({
+    group,
+    members: [
+      { conversationId: unread, order: 1 },
+      { conversationId: archived, order: 2 },
+      { conversationId: last, order: 3 },
+    ],
+  });
+  expect((await current()).filter((conversation) => conversation.group)).toEqual([]);
+  const restored = await request({
+    type: "conversation.group.restore",
+    payload: { previous: dissolved.result.previous!, leavingGroupId: null },
+  });
+  expect(restored).toMatchObject({ result: { snoozed: null } });
+  expect(await current()).toEqual(before);
+
+  for (const conversationId of [unread, last]) {
+    await request({ type: "conversation.settle", payload: { conversationId } });
+  }
+  expect((await current()).every(({ settledAt }) => settledAt !== null)).toBe(true);
+  await request({
+    type: "conversation.settled.restore",
+    payload: {
+      conversations: before
+        .filter(({ group: member }) => member?.id === group.id)
+        .map(({ id, settledAt, markedUnreadAt, lastViewedAt }) => ({
+          conversationId: id,
+          settledAt,
+          markedUnreadAt: markedUnreadAt ?? null,
+          lastViewedAt,
+        })),
+    },
+  });
+  const state = (conversations: readonly Conversation[]) => Object.fromEntries(
+    conversations.map(({ id, settledAt, markedUnreadAt, lastViewedAt }) => [id, { settledAt, markedUnreadAt, lastViewedAt }]),
+  );
+  expect(state(await current())).toEqual(state(before));
 });

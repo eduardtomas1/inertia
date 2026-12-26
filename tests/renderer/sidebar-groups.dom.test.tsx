@@ -57,12 +57,9 @@ function groupActions(): GroupActionMocks & { emit: (event: SidebarGroupEvent) =
     rename: vi.fn<SidebarGroupActions["rename"]>(),
     createChat: vi.fn<SidebarGroupActions["createChat"]>(),
     move: vi.fn<SidebarGroupActions["move"]>(),
-    pin: vi.fn<SidebarGroupActions["pin"]>(),
-    settle: vi.fn<SidebarGroupActions["settle"]>(),
-    reopen: vi.fn<SidebarGroupActions["reopen"]>(),
-    snooze: vi.fn<SidebarGroupActions["snooze"]>(),
-    ungroup: vi.fn<SidebarGroupActions["ungroup"]>(),
-    revert: vi.fn<SidebarGroupActions["revert"]>(),
+    chats: vi.fn<SidebarGroupActions["chats"]>(() => ({ conversations: [], runs: [] })),
+    send: vi.fn<SidebarGroupActions["send"]>(() => Promise.resolve({ type: "request.ok", requestId: "request" })),
+    offerUndo: vi.fn<SidebarGroupActions["offerUndo"]>(),
     subscribe: vi.fn<SidebarGroupActions["subscribe"]>((listener) => {
       listeners.add(listener);
       return () => {
@@ -77,6 +74,7 @@ function groupActions(): GroupActionMocks & { emit: (event: SidebarGroupEvent) =
 
 function renderGroups(conversations: ConversationShell[], projects?: Project[]) {
   const actions = groupActions();
+  actions.chats.mockReturnValue({ conversations, runs: [] });
   const view = renderSidebar(conversations, undefined, [], { groupActions: actions, projects });
   return { actions, ...view };
 }
@@ -362,29 +360,6 @@ describe("sidebar group actions", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("sends pin, settle, reopen and snooze to the whole group", () => {
-    const stamp = NOW.toISOString();
-    const { actions } = renderGroups([
-      member("first", "Plan the launch", 1, LAUNCH, { pinnedAt: stamp }),
-      member("second", "Write the announcement", 2),
-      member("done", "Draft the page", 3, LAUNCH, { settledAt: stamp }),
-    ]);
-    const choose = (name: string): void => {
-      fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
-      fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name }));
-    };
-
-    choose("Pin group");
-    expect(actions.pin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH), true);
-    choose("Settle group");
-    expect(actions.settle).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH));
-    choose("Reopen group");
-    expect(actions.reopen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH));
-    choose("Snooze group");
-    fireEvent.click(within(screen.getByRole("menu", { name: "Snooze group" })).getAllByRole("menuitem")[0]!);
-    expect(actions.snooze).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH), expect.any(String));
-  });
-
   it("offers to unpin a fully pinned group and only to reopen a settled one", () => {
     const stamp = NOW.toISOString();
     const { actions } = renderGroups([
@@ -394,16 +369,19 @@ describe("sidebar group actions", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
     fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "Unpin group" }));
-    expect(actions.pin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH), false);
 
     fireEvent.click(screen.getByRole("button", { name: "Settled 1" }));
     fireEvent.click(screen.getByRole("button", { name: "Group actions for Auth" }));
     expect(within(groupMenu("Auth")).queryByRole("menuitem", { name: "Settle group" })).toBeNull();
     fireEvent.click(within(groupMenu("Auth")).getByRole("menuitem", { name: "Reopen group" }));
-    expect(actions.reopen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(AUTH));
+
+    expect(actions.send.mock.calls.map(([command]) => command)).toEqual([
+      { type: "conversation.update", payload: { conversationId: "first", pinned: false } },
+      { type: "conversation.unsettle", payload: { conversationId: "done" } },
+    ]);
   });
 
-  it("counts every chat in the group and says when some are not listed", () => {
+  it("counts every chat in the group that is not archived and says when some are not listed", () => {
     const stamp = NOW.toISOString();
     renderGroups([
       member("first", "Plan the launch", 1),
@@ -412,15 +390,15 @@ describe("sidebar group actions", () => {
       member("stored", "Old notes", 4, LAUNCH, { archivedAt: stamp }),
     ]);
 
-    expect(within(partHeading("Launch", 2, 4)).getByText("2 of 4")).toBeVisible();
+    expect(within(partHeading("Launch", 2, 3)).getByText("2 of 3")).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
     const menu = groupMenu("Launch");
-    expect(menu).toHaveAccessibleDescription("These apply to all 4 chats in the group. 2 are not listed here.");
+    expect(menu).toHaveAccessibleDescription("These apply to all 3 chats in the group. 1 is not listed here.");
     expect(within(menu).getByRole("menuitem", { name: "Reopen group" })).toBeEnabled();
   });
 
-  it("starts a chat in the group and ungroups its chats", () => {
+  it("starts a chat in the group from its heading", () => {
     const { actions } = renderGroups([
       member("first", "Plan the launch", 1),
       member("second", "Write the announcement", 2),
@@ -429,10 +407,6 @@ describe("sidebar group actions", () => {
     fireEvent.contextMenu(heading("Launch", 2), { clientX: 40, clientY: 60 });
     fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "New chat in group" }));
     expect(actions.createChat).toHaveBeenCalledExactlyOnceWith(project, expect.objectContaining(LAUNCH));
-
-    fireEvent.contextMenu(heading("Launch", 2), { clientX: 40, clientY: 60 });
-    fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "Ungroup chats" }));
-    expect(actions.ungroup).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH));
   });
 
   it("starts a chat in a group whose chats have no project", () => {
@@ -570,7 +544,7 @@ describe("chat menu group actions", () => {
 
     expect(actions.start.mock.calls.map(([target]) => target.id)).toEqual(["loose"]);
     const created = { id: "group-new", name: "Fix the login redirect" };
-    actions.emit({ kind: "started", groupId: created.id });
+    actions.emit({ kind: "started", groupId: created.id, conversationId: "loose" });
     rerenderSnapshot(snapshot([{ ...loose, group: { ...created, order: 1 } }, chat("other", "Other chat")]));
 
     const input = await screen.findByRole("textbox", { name: "Rename group Fix the login redirect" });
@@ -581,12 +555,46 @@ describe("chat menu group actions", () => {
     expect(actions.rename).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(created), "Sign-in");
   });
 
+  it("does not open the name much later when the list was not showing the new group as it was created", () => {
+    const loose = chat("loose", "Fix the login redirect");
+    const other = chat("other", "Other chat");
+    const created = { id: "group-new", name: "Fix the login redirect" };
+    const grouped = snapshot([{ ...loose, group: { ...created, order: 1 } }, other]);
+    const { actions, rerenderSnapshot } = renderGroups([loose, other]);
+    const search = openSearch();
+    fireEvent.change(search, { target: { value: "other" } });
+
+    actions.emit({ kind: "started", groupId: created.id, conversationId: "loose" });
+    rerenderSnapshot(snapshot([loose, other]));
+    rerenderSnapshot(grouped);
+    expect(screen.queryByRole("button", { name: /^Fix the login redirect, group/u })).toBeNull();
+    fireEvent.change(search, { target: { value: "" } });
+
+    expect(heading("Fix the login redirect", 1)).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: /^Rename group/u })).toBeNull();
+  });
+
+  it("does not open the name when the sidebar was hidden as the group was created", () => {
+    const loose = chat("loose", "Fix the login redirect");
+    const created = { id: "group-new", name: "Fix the login redirect" };
+    const grouped = snapshot([{ ...loose, group: { ...created, order: 1 } }]);
+    const { actions, rerenderSnapshot } = renderGroups([loose]);
+    rerenderSnapshot(snapshot([loose]), true);
+
+    actions.emit({ kind: "started", groupId: created.id, conversationId: "loose" });
+    rerenderSnapshot(grouped, true);
+    rerenderSnapshot(grouped);
+
+    expect(heading("Fix the login redirect", 1)).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: /^Rename group/u })).toBeNull();
+  });
+
   it("does not open a name for editing after the new group could not be created", () => {
     const loose = chat("loose", "Fix the login redirect");
     const { actions, rerenderSnapshot } = renderGroups([loose, chat("other", "Other chat")]);
     const created = { id: "group-new", name: "Fix the login redirect" };
 
-    actions.emit({ kind: "started", groupId: created.id });
+    actions.emit({ kind: "started", groupId: created.id, conversationId: "loose" });
     actions.emit({ kind: "start-failed", groupId: created.id });
     rerenderSnapshot(snapshot([{ ...loose, group: { ...created, order: 1 } }, chat("other", "Other chat")]));
 
@@ -677,7 +685,7 @@ describe("chat menu group actions", () => {
     expect(screen.getByRole("menuitem", { name: "Move up in group" })).toBeDisabled();
     fireEvent.click(screen.getByRole("menuitem", { name: "Move down in group" }));
 
-    expect(actions.move.mock.calls.map(([target, step, among]) => [target.id, step, among?.map(({ id }) => id)])).toEqual([
+    expect(actions.move.mock.calls.map(([target, step, among]) => [target.id, step, among.map(({ id }) => id)])).toEqual([
       ["third", -1, ["first", "third"]],
       ["first", 1, ["first", "third"]],
     ]);
@@ -741,7 +749,7 @@ describe("a request to start a group from outside the sidebar", () => {
       expect(screen.queryByRole("searchbox")).toBeNull();
       expect(row("Fix the login redirect")).toBeVisible();
 
-      actions.emit({ kind: "started", groupId: LAUNCH.id });
+      actions.emit({ kind: "started", groupId: LAUNCH.id, conversationId: "open" });
       rerenderSnapshot({
         ...snapshot([member("open", "Fix the login redirect", 1), other], [], [project, elsewhere]),
         projectProfiles: [home, away],

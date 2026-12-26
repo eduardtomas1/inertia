@@ -202,6 +202,16 @@ describe("accepted turn viewport anchoring", () => {
       rememberTranscriptPosition(conversationId, { rowId: null, viewportOffset: 0, scrollTop: 420, wasFollowing: false });
       renderTimeline(vi.fn(), vi.fn(), 16, "turn-none");
       expect(writes[0]).toMatchObject({ top: 420 });
+      cleanup();
+
+      writes.length = 0;
+      rememberTranscriptPosition(conversationId, { rowId: null, viewportOffset: 0, scrollTop: 420, wasFollowing: true });
+      renderTimeline(vi.fn(), vi.fn(), 16, "turn-none");
+      cleanup();
+      expect(readTranscriptPosition(conversationId)).toMatchObject({ wasFollowing: true, layout: expect.any(Object) });
+      writes.length = 0;
+      renderTimeline(vi.fn(), vi.fn(), 16, "turn-none");
+      expect(writes[0]).toMatchObject({ top: Number.MAX_SAFE_INTEGER });
     } finally {
       forgetTranscriptPosition(conversationId);
       Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
@@ -536,6 +546,62 @@ describe("accepted turn viewport anchoring", () => {
       timelineElementRef.current!,
       "turn-14",
     )).toBe(-40);
+    await drainVirtualizerTimers();
+  });
+
+  it("returns to the exact layout and row after the transcript is unmounted and mounted again", async () => {
+    vi.useFakeTimers();
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const runFrames = async (): Promise<void> => {
+      await act(async () => {
+        let remaining = 60;
+        while (frames.length > 0 && remaining > 0) {
+          now += 1_000;
+          frames.shift()!(now);
+          remaining -= 1;
+          await Promise.resolve();
+        }
+      });
+    };
+    const windowHeight = (timeline: HTMLElement): string =>
+      timeline.querySelector<HTMLElement>(".response-virtual-window")!.style.height;
+    mockRememberedRowLayout(90);
+    rememberTranscriptPosition(conversationId, {
+      rowId: "turn-14",
+      viewportOffset: -40,
+      scrollTop: 0,
+      wasFollowing: false,
+    });
+    const first = renderTimeline(vi.fn(), vi.fn(), 16, "turn-none");
+    await runFrames();
+    const scrollTop = first.scrollElementRef.current!.scrollTop;
+    const height = windowHeight(first.timelineElementRef.current!);
+    expect(rememberedRowOffset(first.scrollElementRef.current!, first.timelineElementRef.current!, "turn-14")).toBe(-40);
+    expect(readTranscriptPosition(conversationId)?.layout).toBeUndefined();
+
+    cleanup();
+    const layout = readTranscriptPosition(conversationId)?.layout;
+    expect(layout?.scrollOffset).toBe(scrollTop);
+    expect(layout?.measurements.length).toBeGreaterThan(0);
+
+    frames.length = 0;
+    const virtualizerWrites = vi.mocked(HTMLElement.prototype.scrollTo);
+    virtualizerWrites.mockClear();
+    const second = renderTimeline(vi.fn(), vi.fn(), 16, "turn-none");
+    expect(virtualizerWrites.mock.calls).toEqual([[expect.objectContaining({ top: scrollTop })]]);
+    expect(second.scrollElementRef.current!.scrollTop).toBe(scrollTop);
+    expect(windowHeight(second.timelineElementRef.current!)).toBe(height);
+    expect(rememberedRowOffset(second.scrollElementRef.current!, second.timelineElementRef.current!, "turn-14")).toBe(-40);
+    await runFrames();
+    expect(second.scrollElementRef.current!.scrollTop).toBe(scrollTop);
+    expect(rememberedRowOffset(second.scrollElementRef.current!, second.timelineElementRef.current!, "turn-14")).toBe(-40);
     await drainVirtualizerTimers();
   });
 

@@ -564,6 +564,25 @@ describe("naming failing test files on a failed nightly", () => {
     expect(body).not.toContain("refuses corrupted hash");
   });
 
+  it("reads the annotations a job wrote before it timed out, and none from a cancelled job", async () => {
+    const timedOutJob = { ...unitJob, conclusion: "timed_out",
+      steps: [{ name: "Run macOS x64 unit-test shard", conclusion: "cancelled" }] };
+    const cancelledJob = { ...electronJob, conclusion: "cancelled" };
+    const listAnnotations = vi.fn(async () => ({ data: [exitCodeAnnotation, vitestAnnotation] }));
+    const { github, rest } = fakeGitHub({
+      issueState: "open",
+      jobs: [timedOutJob, cancelledJob, mergeReadyWithId],
+      listAnnotations,
+    });
+    expect(await reportNightly({
+      github, context, mergeReadyResult: "failure",
+      mergeReadyFailures: JSON.stringify(["Required job macos-x64-unit: failure."]), workflowId: "ci.yml",
+    })).toBe("commented");
+    expect(listAnnotations.mock.calls.map(([parameters]) => parameters.check_run_id)).toEqual([unitJob.id]);
+    expect(commentBody(rest))
+      .toContain("- macOS x64 unit tests (1/2): tests/server/database-recovery-bundle.test.ts");
+  });
+
   it("reports the failed steps alone when a job's annotations cannot be read in time", async () => {
     const signals: AbortSignal[] = [];
     const { github, rest } = fakeGitHub({

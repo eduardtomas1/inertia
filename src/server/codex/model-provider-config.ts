@@ -1,5 +1,6 @@
 import type { CodexResponsesHarnessConfiguration } from "../provider/contracts";
-import { objectValue, type JsonObject } from "./protocol";
+import { type JsonObject } from "./protocol";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 type CodexModelProvider = Pick<
   CodexResponsesHarnessConfiguration,
@@ -10,7 +11,7 @@ function credentialShellPolicy(
   credentialEnvironmentKey: string,
   effectiveConfig: JsonObject | null,
 ): JsonObject {
-  const policy = objectValue(objectValue(effectiveConfig?.config)?.shell_environment_policy);
+  const policy = plainObjectOrNull(plainObjectOrNull(effectiveConfig?.config)?.shell_environment_policy);
   if (policy && Object.hasOwn(policy, "filters")) {
     return { "shell_environment_policy.ignore_default_excludes": false };
   }

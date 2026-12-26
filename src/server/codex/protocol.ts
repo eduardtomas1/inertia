@@ -3,12 +3,6 @@ import { clipCodeUnits } from "../../shared/code-units";
 export type JsonObject = Record<string, unknown>;
 export type RpcId = string | number;
 
-export function objectValue(value: unknown): JsonObject | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as JsonObject
-    : undefined;
-}
-
 export function stringValue(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }

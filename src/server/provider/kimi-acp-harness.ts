@@ -104,6 +104,7 @@ import {
 } from "./kimi-input-options";
 import { clipCodeUnits } from "../../shared/code-units";
 import { acpPermissionPreflight } from "./acp-erp-build-permission";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
@@ -994,7 +995,7 @@ function handleKimiUpdate(
       const kind = update.kind === "execute" ? "command" : "tool";
       const label = boundedToolStateText(update.title || "Kimi Code tool");
       const phase = toolActivityPhase(update.status);
-      const rawInput = objectValue(update.rawInput);
+      const rawInput = plainObjectOrNull(update.rawInput);
       const command = typeof rawInput?.command === "string"
         ? boundedToolStateText(rawInput.command)
         : undefined;
@@ -1038,7 +1039,7 @@ function handleKimiUpdate(
       const status = update.status ?? existing?.status;
       const toolKind = update.kind ?? existing?.toolKind;
       const phase = toolActivityPhase(status);
-      const rawInput = objectValue(update.rawInput);
+      const rawInput = plainObjectOrNull(update.rawInput);
       const command = typeof rawInput?.command === "string"
         ? boundedToolStateText(rawInput.command)
         : existing?.command;
@@ -1187,10 +1188,4 @@ function boundedId(value: string, label: string): string {
     throw new Error(`Kimi ACP sent an invalid ${label} identity.`);
   }
   return value;
-}
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }

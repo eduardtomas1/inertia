@@ -1,4 +1,4 @@
-import { plainObject } from "../node/plain-object";
+import { plainObject } from "../shared/plain-object";
 
 export type AgentPageNestedEvidence = "clear" | "sensitive" | "unreadable";
 

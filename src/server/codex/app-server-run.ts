@@ -42,7 +42,6 @@ import {
   boundedText,
   CappedTextBuffer,
   JsonLineDecoder,
-  objectValue,
   rpcId,
   stringValue,
   type JsonLineDecoderFailure,
@@ -57,6 +56,7 @@ import type {
   CodexAppServerResult,
   CodexAppServerRun,
 } from "./types";
+import { plainObjectOrNull } from "../../shared/plain-object";
 export { isCodexArchivedThreadError, isCodexClosingThreadError, openCodexTurn };
 import {
   launchCredentialValues,
@@ -123,7 +123,7 @@ interface PendingClientRequest {
   reject: (error: Error) => void;
   timeout: NodeJS.Timeout;
   recordFailure: CodexRequestFailureRecording;
-  onResponseFrame?: (result?: JsonObject) => void;
+  onResponseFrame?: (result: JsonObject | null) => void;
 }
 
 export function startCodexAppServerRun(
@@ -458,7 +458,7 @@ export function startCodexAppServerRun(
   const request = (
     method: string,
     params: JsonObject,
-    onResponseFrame?: (result?: JsonObject) => void,
+    onResponseFrame?: (result: JsonObject | null) => void,
     recordFailure: CodexRequestFailureRecording = true,
     timeoutMs = options.rpcTimeoutMs ?? CODEX_RPC_TIMEOUT_MS,
     useCancellationReserve = false,
@@ -642,7 +642,7 @@ export function startCodexAppServerRun(
       finish("failed", null, null);
       return;
     }
-    const message = objectValue(parsed);
+    const message = plainObjectOrNull(parsed);
     if (!message) {
       rememberFailure(
         "malformed-protocol",
@@ -654,7 +654,7 @@ export function startCodexAppServerRun(
     }
     const id = rpcId(message.id);
     const method = stringValue(message.method);
-    const params = objectValue(message.params) ?? {};
+    const params = plainObjectOrNull(message.params) ?? {};
     lastProtocolMethod = method ?? lastProtocolMethod;
 
     if (id !== undefined && method) {
@@ -680,7 +680,7 @@ export function startCodexAppServerRun(
       clearTimeout(pending.timeout);
       pendingRequests.delete(id);
       try {
-        pending.onResponseFrame?.(objectValue(message.result));
+        pending.onResponseFrame?.(plainObjectOrNull(message.result));
       } catch (error) {
         const detail = error instanceof Error
           ? error.message
@@ -695,7 +695,7 @@ export function startCodexAppServerRun(
         finish("failed", null, null);
         return;
       }
-      const error = objectValue(message.error);
+      const error = plainObjectOrNull(message.error);
       if (error) {
         const errorMessage =
           boundedText(error.message, 4_000) ?? `${pending.method} failed.`;
@@ -709,7 +709,7 @@ export function startCodexAppServerRun(
         }
         pending.reject(new CodexErrorResponse(errorMessage, code));
       } else {
-        pending.resolve(objectValue(message.result) ?? {});
+        pending.resolve(plainObjectOrNull(message.result) ?? {});
       }
       return;
     }
@@ -721,7 +721,7 @@ export function startCodexAppServerRun(
       ) {
         const notificationThreadId = boundedText(params.threadId, 512);
         const completedId = boundedText(params.turnId, 512)
-          ?? boundedText(objectValue(params.turn)?.id, 512);
+          ?? boundedText(plainObjectOrNull(params.turn)?.id, 512);
         if (
           completedId
           && (!providerThreadId || !notificationThreadId || notificationThreadId === providerThreadId)

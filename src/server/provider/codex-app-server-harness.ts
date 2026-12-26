@@ -24,7 +24,6 @@ import {
 } from "../codex/app-server-config";
 import {
   boundedText,
-  objectValue,
   type JsonObject,
 } from "../codex/protocol";
 import { isProcessTreeTerminationUnconfirmed } from "../process-lifecycle";
@@ -47,6 +46,7 @@ import {
 import { markdownPlanSteps } from "./markdown-plan-steps";
 import { createCodexNativeConversationOperations } from "./codex-native-conversation";
 import { trackNativeConversationRun } from "./native-conversation-run-tracking";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export const CODEX_APP_SERVER_HARNESS_CAPABILITIES = {
   lifecycle: {
@@ -538,7 +538,7 @@ function startCodexCompaction(
           if (!compactionRequested) return;
           if (method === "turn/started") {
             if (params.threadId !== sessionId) return;
-            const turnId = exactCodexLifecycleId(objectValue(params.turn)?.id);
+            const turnId = exactCodexLifecycleId(plainObjectOrNull(params.turn)?.id);
             if (!turnId || observedCompactionTurnIds.has(turnId)) return;
             if (
               observedCompactionTurnIds.size
@@ -559,7 +559,7 @@ function startCodexCompaction(
           }
           if (method === "turn/completed") {
             if (params.threadId !== sessionId) return;
-            const turn = objectValue(params.turn);
+            const turn = plainObjectOrNull(params.turn);
             const turnId = exactCodexLifecycleId(turn?.id);
             const status = turn?.status;
             if (!turnId) return;
@@ -582,7 +582,7 @@ function startCodexCompaction(
           }
           if (method !== "item/started" && method !== "item/completed") return;
           if (params.threadId !== sessionId) return;
-          const item = objectValue(params.item);
+          const item = plainObjectOrNull(params.item);
           if (item?.type !== "contextCompaction") return;
           const itemId = exactCodexLifecycleId(item.id);
           const turnId = exactCodexLifecycleId(params.turnId);
@@ -652,7 +652,7 @@ function startCodexCompaction(
           ...threadConfig,
         });
         const resumedThreadId = boundedText(
-          objectValue(resumed.thread)?.id,
+          plainObjectOrNull(resumed.thread)?.id,
           512,
         );
         if (resumedThreadId !== sessionId) {
@@ -789,12 +789,12 @@ function codexTurnIds(
   source: string,
   limit: number,
 ): string[] {
-  const data = objectValue(value)?.data;
+  const data = plainObjectOrNull(value)?.data;
   if (!Array.isArray(data) || data.length > limit) {
     throw new Error(`Codex returned an invalid ${source} turn page.`);
   }
   const turnIds = data.map((turn) =>
-    exactCodexLifecycleId(objectValue(turn)?.id)
+    exactCodexLifecycleId(plainObjectOrNull(turn)?.id)
   );
   if (
     turnIds.some((turnId) => !turnId)

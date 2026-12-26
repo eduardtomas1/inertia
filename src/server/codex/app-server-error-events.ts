@@ -1,11 +1,12 @@
 import type { ProviderRunFailure } from "../provider/contracts";
 import { providerActivityDetailSections } from "../provider/activity-detail";
-import { boundedText, objectValue, type JsonObject } from "./protocol";
+import { boundedText, type JsonObject } from "./protocol";
 import { codexFailureKind, codexUsageLimited } from "./app-server-status";
 import { classifyCodexManagedError, redactCodexErrorHeaders } from "./managed-errors";
 import type { TurnFailureKind } from "../../shared/turn-lifecycle";
 import type { OrchestrationRunFailureCode } from "../../shared/orchestration-v2";
 import type { CodexAppServerOptions, CodexAppServerResult } from "./types";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export const CODEX_RETRY_BUDGET_MS = 10 * 60 * 1_000;
 export const CODEX_RETRY_BUDGET_EXCEEDED_MESSAGE =
@@ -67,7 +68,7 @@ export function projectCodexErrorNotification(
   params: JsonObject,
   budget?: CodexErrorRetryBudgetOptions,
 ): void {
-  const error = objectValue(params.error);
+  const error = plainObjectOrNull(params.error);
   const message = boundedText(error?.message, 4_000) ?? "Codex reported an error.";
   const itemId = boundedText(params.itemId, 1_000);
   // T3 classifies the notification's whole error object: its code, message and additional details. A classified

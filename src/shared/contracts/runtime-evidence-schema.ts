@@ -3,6 +3,7 @@ import {
   safeLifecycleProviderVersion,
 } from "../lifecycle-diagnostics";
 import { currentKnownHarnessIdSchema } from "../model-routing";
+import { plainObject } from "../plain-object";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -28,10 +29,6 @@ const CAPABILITY_CONTRACT_KEYS = [
   "hostToolBridgeAvailable",
 ] as const;
 
-function record(value: unknown): value is UnknownRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function boundedCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && Number(value) >= 0
     && Number(value) <= 1_000_000;
@@ -43,7 +40,7 @@ export function optionalProviderCapabilityContract(
 ): boolean {
   if (value === undefined) return true;
   if (
-    !record(value)
+    !plainObject(value)
     || typeof expectedProviderId !== "string"
     || !Object.hasOwn(PROVIDER_HARNESS_IDS, expectedProviderId)
   ) return false;
@@ -79,7 +76,7 @@ export function optionalProviderCapabilityContract(
     const ids = new Set<string>();
     let available = 0;
     for (const capability of value.capabilities) {
-      if (!record(capability) || Object.keys(capability).length !== 2
+      if (!plainObject(capability) || Object.keys(capability).length !== 2
         || typeof capability.id !== "string" || !/^[a-z][a-z-]{0,63}$/u.test(capability.id)
         || ids.has(capability.id)
         || !["available", "installation-unverified", "configuration-required", "negotiation-required", "unsupported"].includes(String(capability.state))) return false;

@@ -1,4 +1,5 @@
-import { objectValue, type JsonObject } from "../codex/protocol";
+import { type JsonObject } from "../codex/protocol";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MAX_REQUEST_BYTES = 32 * 1024 * 1024;
@@ -98,7 +99,7 @@ export class OpenCode2Client {
     const lineEnded = (): void => {
       if (!line) {
         if (data.length) {
-          const event = objectValue(JSON.parse(data.join("\n")));
+          const event = plainObjectOrNull(JSON.parse(data.join("\n")));
           if (!event || typeof event.type !== "string" || event.type.length > 128 || ++count > 16_384) {
             throw new Error("Invalid OpenCode 2 event.");
           }

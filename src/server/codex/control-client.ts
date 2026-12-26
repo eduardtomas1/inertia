@@ -19,7 +19,6 @@ import type { ProviderInstallationUseTransfer } from
   "../provider/contracts";
 import {
   JsonLineDecoder,
-  objectValue,
   rpcId,
   type JsonLineDecoderFailure,
   type JsonObject,
@@ -30,6 +29,7 @@ import {
   parseCodexCurrentTimeRead,
   parseCodexProviderThreadId,
 } from "./app-server-requests";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export const CODEX_CONTROL_MAX_FRAME_BYTES = 4 * 1024 * 1024;
 export const CODEX_CONTROL_MAX_PROTOCOL_BYTES = 16 * 1024 * 1024;
@@ -61,7 +61,7 @@ export interface CodexControlClientOptions {
 }
 
 function boundedErrorMessage(value: unknown): string | undefined {
-  const message = objectValue(value)?.message;
+  const message = plainObjectOrNull(value)?.message;
   if (typeof message !== "string") return undefined;
   const clean = message.replaceAll("\0", "").trim();
   return clean ? clean.slice(0, 500) : undefined;
@@ -227,14 +227,14 @@ export async function withCodexControlClient<T>(
       failConnection(new Error("Codex control returned malformed JSON."));
       return;
     }
-    const message = objectValue(parsed);
+    const message = plainObjectOrNull(parsed);
     const messageId = rpcId(message?.id);
     const id = typeof messageId === "number" ? messageId : undefined;
     const method = typeof message?.method === "string"
       ? message.method
       : undefined;
     if (messageId !== undefined && method !== undefined) {
-      const params = objectValue(message?.params) ?? {};
+      const params = plainObjectOrNull(message?.params) ?? {};
       const currentTimeRead = parseCodexCurrentTimeRead(method, params);
       if (
         currentTimeRead
@@ -270,7 +270,7 @@ export async function withCodexControlClient<T>(
         try {
           options.onNotification?.(
             method,
-            objectValue(message?.params) ?? {},
+            plainObjectOrNull(message?.params) ?? {},
           );
         } catch {
           // Control observers cannot interrupt the owned protocol lifecycle.
@@ -287,7 +287,7 @@ export async function withCodexControlClient<T>(
         boundedErrorMessage(message.error) ?? `${active.method} failed.`,
       ));
     } else {
-      active.resolve(objectValue(message?.result) ?? {});
+      active.resolve(plainObjectOrNull(message?.result) ?? {});
     }
   };
   const failProtocol = (failure: JsonLineDecoderFailure): void => {

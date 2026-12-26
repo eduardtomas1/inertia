@@ -17,7 +17,7 @@ import {
 import type { PrivateConnectInvitation } from "../../shared/private-connect/protocol";
 import { sanitizePrivateConnectLabel } from "../../shared/private-connect/sanitizer";
 import { isPrivateConnectPairingNonce } from "../../shared/private-connect/pairing-link";
-import { plainObject } from "../../node/plain-object";
+import { plainObject } from "../../shared/plain-object";
 import { isInsideOrEqual } from "../../node/path-containment.js";
 
 const SESSION_COOKIE = "__Host-inertia-private-connect";

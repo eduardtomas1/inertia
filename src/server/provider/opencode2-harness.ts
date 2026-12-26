@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 
-import { objectValue, type JsonObject } from "../codex/protocol";
+import { type JsonObject } from "../codex/protocol";
 import { credentialFreeProviderEnvironment } from "../environment";
 import { AcpSecretRedactor } from "./acp-redaction";
 import { createAgentHarnessEmitter, type AgentHarnessRun, type AgentHarnessStartOptions } from "./agent-harness";
@@ -17,6 +17,7 @@ import { openOwnedOpenCode2Server } from "./opencode2-server";
 import { openCode2Images, openCode2Models, openCode2Permissions, openCode2Selection } from "./opencode2-support";
 import { providerUnconfirmedCleanup } from "./provider-unconfirmed-cleanup";
 import { matchErpBuildCommand } from "../erp/erp-build-command-matcher";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export interface OpenCode2HarnessOptions {
   openServer?: typeof openOwnedOpenCode2Server;
@@ -86,9 +87,9 @@ export function startOpenCode2Run(options: AgentHarnessStartOptions, dependencie
       redact.addSecrets(server.redactionSecrets);
       const hostName = options.hostTools ? `inertia_${randomUUID().replaceAll("-", "")}` : undefined;
       const permissions = openCode2Permissions(options, hostName);
-      let info: JsonObject | undefined;
+      let info: JsonObject | null = null;
       if (sessionId) {
-        info = objectValue(openCode2Data(await client.request("GET", openCode2SessionPath(sessionId))));
+        info = plainObjectOrNull(openCode2Data(await client.request("GET", openCode2SessionPath(sessionId))));
         assertSession(info, sessionId, input.cwd); await requireIdle();
       }
       const nativeModels = await client.request("GET", `/api/model${location}`);
@@ -104,7 +105,7 @@ export function startOpenCode2Run(options: AgentHarnessStartOptions, dependencie
       imageInputAvailable = selectedModel.inputModalities.includes("image");
       if (images.length && !selectedModel.inputModalities.includes("image")) throw new Error("The selected OpenCode 2 model does not support images.");
       if (!sessionId) {
-        info = objectValue(openCode2Data(await client.request("POST", "/api/session", { location: { directory: input.cwd }, model, agent: input.interactionMode, permissions })));
+        info = plainObjectOrNull(openCode2Data(await client.request("POST", "/api/session", { location: { directory: input.cwd }, model, agent: input.interactionMode, permissions })));
         if (!openCode2Id(info?.id, "ses_")) throw new Error("OpenCode 2 did not return a session identity.");
         sessionId = info.id; assertSession(info, sessionId, input.cwd);
       } else {
@@ -127,10 +128,10 @@ export function startOpenCode2Run(options: AgentHarnessStartOptions, dependencie
         await client.request("PUT", `/api/experimental/mcp/${hostName}${location}`, { config: { type: "remote", url: connection.url,
           headers: { Authorization: `Bearer ${connection.bearerToken}` }, oauth: false, codemode: false, protocol: "legacy" } });
         const catalog = openCode2Data(await client.request("GET", `/api/mcp${location}`));
-        if (!Array.isArray(catalog) || !catalog.some((raw) => objectValue(raw)?.name === hostName && objectValue(objectValue(raw)?.status)?.status === "connected")) throw new Error("OpenCode 2 host tools did not connect.");
+        if (!Array.isArray(catalog) || !catalog.some((raw) => plainObjectOrNull(raw)?.name === hostName && plainObjectOrNull(plainObjectOrNull(raw)?.status)?.status === "connected")) throw new Error("OpenCode 2 host tools did not connect.");
       }
-      const nativeModel = (openCode2Data(nativeModels) as unknown[]).map(objectValue).find((raw) => raw?.providerID === model.providerID && raw.id === model.id);
-      const context = objectValue(nativeModel?.limit)?.context;
+      const nativeModel = (openCode2Data(nativeModels) as unknown[]).map(plainObjectOrNull).find((raw) => raw?.providerID === model.providerID && raw.id === model.id);
+      const context = plainObjectOrNull(nativeModel?.limit)?.context;
       events = new OpenCode2Events(emit, options.environment, redact, typeof context === "number" ? context : undefined, server.redactionSecrets);
       interactions = new OpenCode2Interactions(client, emit, redact, fail, options.input.erpBuildGuard
         ? (command) => matchErpBuildCommand(command) !== null
@@ -142,9 +143,9 @@ export function startOpenCode2Run(options: AgentHarnessStartOptions, dependencie
       emit.capability("subagent-create", false);
       emit.capability("images", selectedModel.inputModalities.includes("image"));
       stream = await client.events((event) => {
-        const data = objectValue(event.data); const form = objectValue(data?.form);
+        const data = plainObjectOrNull(event.data); const form = plainObjectOrNull(data?.form);
         if (!data || (data.sessionID ?? form?.sessionID) !== sessionId) return;
-        const directory = objectValue(event.location)?.directory;
+        const directory = plainObjectOrNull(event.location)?.directory;
         if (directory !== undefined && directory !== input.cwd) throw new Error("OpenCode 2 event changed workspace.");
         if (["session.moved", "session.deleted", "session.reverted", "session.forked"].includes(String(event.type))) throw new Error("OpenCode 2 session changed while active.");
         if (event.type === "session.inbox.enqueued" || event.type === "session.inbox.delivered") {
@@ -174,7 +175,7 @@ export function startOpenCode2Run(options: AgentHarnessStartOptions, dependencie
       await requireIdle(); controller.signal.throwIfAborted();
       const history = await readOpenCode2History(client, sessionId);
       const head = history.at(-1);
-      assertSession(objectValue(openCode2Data(await client.request("GET", openCode2SessionPath(sessionId)))), sessionId, input.cwd);
+      assertSession(plainObjectOrNull(openCode2Data(await client.request("GET", openCode2SessionPath(sessionId)))), sessionId, input.cwd);
       const priorHead = before.at(-1)?.id;
       const priorIndex = priorHead === undefined ? -1 : history.findIndex((message) => message.id === priorHead);
       if (!head || head.type !== "idle" || head.outcome !== executionOutcome || redact.payload(head.id) !== head.id
@@ -186,7 +187,7 @@ export function startOpenCode2Run(options: AgentHarnessStartOptions, dependencie
 
       async function requireIdle(): Promise<void> {
         if (!sessionId) throw new Error("OpenCode 2 has no session.");
-        const active = objectValue(openCode2Data(await client.request("GET", "/api/session/active")));
+        const active = plainObjectOrNull(openCode2Data(await client.request("GET", "/api/session/active")));
         const inbox = openCode2Data(await client.request("GET", `${openCode2SessionPath(sessionId)}/inbox`));
         if (!active || Object.hasOwn(active, sessionId) || !Array.isArray(inbox) || inbox.length) throw new Error("OpenCode 2 session has unfinished work.");
       }
@@ -233,10 +234,10 @@ export function startOpenCode2Run(options: AgentHarnessStartOptions, dependencie
   };
 }
 
-function assertSession(info: JsonObject | undefined, id: string, cwd: string): void {
-  if (!info || info.id !== id || objectValue(info.location)?.directory !== cwd || info.revert !== undefined && info.revert !== null) throw new Error("OpenCode 2 session identity or history changed.");
+function assertSession(info: JsonObject | null, id: string, cwd: string): void {
+  if (!info || info.id !== id || plainObjectOrNull(info.location)?.directory !== cwd || info.revert !== undefined && info.revert !== null) throw new Error("OpenCode 2 session identity or history changed.");
 }
 function assertReceipt(value: unknown, id: string, sessionId: string, type: string): void {
-  const receipt = objectValue(value);
+  const receipt = plainObjectOrNull(value);
   if (!receipt || receipt.id !== id || receipt.sessionID !== sessionId || receipt.type !== type || receipt.delivery !== "steer") throw new Error("OpenCode 2 did not acknowledge the exact input.");
 }

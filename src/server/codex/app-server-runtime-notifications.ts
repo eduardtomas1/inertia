@@ -1,11 +1,11 @@
 import {
   boundedText,
-  objectValue,
   stringValue,
   type JsonObject,
 } from "./protocol";
 import { stableProviderActivityId } from "../provider/activity-lifecycle";
 import type { CodexAppServerOptions } from "./types";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 type EmitActivity = NonNullable<CodexAppServerOptions["onActivity"]>;
 
@@ -157,7 +157,7 @@ function projectMcpStartup(
 }
 
 function autoReviewActionDetail(value: unknown): string | null {
-  const action = objectValue(value);
+  const action = plainObjectOrNull(value);
   const type = boundedText(action?.type, 100);
   if (!action || !type) return null;
   const detail = type === "command"
@@ -205,14 +205,14 @@ function projectAutoApprovalReview(
   }
 
   const reviewId = boundedText(params.reviewId, 1_000);
-  const review = objectValue(params.review);
+  const review = plainObjectOrNull(params.review);
   const status = boundedText(review?.status, 100);
   const riskLevel = boundedText(review?.riskLevel, 100);
   const authorization = boundedText(review?.userAuthorization, 100);
   const rationale = boundedText(review?.rationale, 4_000);
   const action = autoReviewActionDetail(params.action);
   const targetItemId = boundedText(params.targetItemId, 1_000);
-  const actionType = boundedText(objectValue(params.action)?.type, 100);
+  const actionType = boundedText(plainObjectOrNull(params.action)?.type, 100);
   const activityId = stableProviderActivityId(
     "codex-auto-approval",
     notificationThreadId(params),
@@ -347,12 +347,12 @@ function projectModelProviderAuthRecovery(
 }
 
 function settingsDetail(params: JsonObject): string | null {
-  const settings = objectValue(params.threadSettings);
+  const settings = plainObjectOrNull(params.threadSettings);
   if (!settings) return null;
-  const sandbox = objectValue(settings.sandboxPolicy);
-  const collaboration = objectValue(settings.collaborationMode);
+  const sandbox = plainObjectOrNull(settings.sandboxPolicy);
+  const collaboration = plainObjectOrNull(settings.collaborationMode);
   const approvalPolicy = boundedText(settings.approvalPolicy, 100)
-    ?? (objectValue(settings.approvalPolicy) ? "granular" : undefined);
+    ?? (plainObjectOrNull(settings.approvalPolicy) ? "granular" : undefined);
   const entries = [
     boundedText(settings.model, 160)
       ? `Model: ${boundedText(settings.model, 160)}` : null,
@@ -393,7 +393,7 @@ function projectThreadRuntime(
   if (method === "thread/deleted") return "active-thread-deleted";
   if (method === "thread/closed") return "active-thread-closed";
   if (method === "thread/status/changed") {
-    const status = stringValue(objectValue(params.status)?.type);
+    const status = stringValue(plainObjectOrNull(params.status)?.type);
     if (status === "systemError" || status === "notLoaded") {
       host.emitActivity(
         "system",

@@ -12,6 +12,7 @@ import {
   isSafeInteractionDisplayText,
 } from "./approval-display";
 import type { AgentInputRequest } from "./interactions";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_INTERACTION_ID_CHARS = 256;
 const MAX_QUESTION_CHARS = 16_384;
@@ -96,7 +97,7 @@ export function openCodeQuestionPayload(value: unknown): QuestionInfo[] {
   }
   const promptIdentities = new Set<string>();
   return value.map((rawQuestion, questionIndex) => {
-    const question = objectValue(rawQuestion);
+    const question = plainObjectOrNull(rawQuestion);
     if (
       !question
       || typeof question.question !== "string"
@@ -128,7 +129,7 @@ export function openCodeQuestionPayload(value: unknown): QuestionInfo[] {
     );
     const optionLabelIdentities = new Set<string>();
     const options = question.options.map((rawOption, optionIndex) => {
-      const option = objectValue(rawOption);
+      const option = plainObjectOrNull(rawOption);
       if (
         !option
         || typeof option.label !== "string"
@@ -216,10 +217,4 @@ function strictOpenCodeInteractionText(
     throw new Error(`OpenCode sent invalid ${label}.`);
   }
   return value;
-}
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }

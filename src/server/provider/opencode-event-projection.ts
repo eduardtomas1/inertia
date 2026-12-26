@@ -1,8 +1,9 @@
 import { providerActivityDetailSections } from "./activity-detail";
 import type { AgentHarnessEmitter } from "./agent-harness";
 import { CappedProviderBuffer } from "./io";
-import { bounded, finite, objectValue, stringValue } from "./opencode-sdk-support";
+import { bounded, finite, stringValue } from "./opencode-sdk-support";
 import { clipCodeUnits } from "../../shared/code-units";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_TRACKED_MESSAGES = 2_048;
 const MAX_TRACKED_PARTS = 4_096;
@@ -169,7 +170,7 @@ export function handleOpenCodePart(
       replayOpenCodePart(id, emittedParts, resultText, emitter, eventState);
     }
   } else if (part.type === "tool") {
-    const state = objectValue(part.state);
+    const state = plainObjectOrNull(part.state);
     const status = stringValue(state?.status) ?? "pending";
     const phase = status === "completed"
       ? "completed"
@@ -177,8 +178,8 @@ export function handleOpenCodePart(
         ? "failed"
         : "started";
     const tool = stringValue(part.tool) ?? "OpenCode tool";
-    const input = objectValue(state?.input);
-    const error = objectValue(state?.error);
+    const input = plainObjectOrNull(state?.input);
+    const error = plainObjectOrNull(state?.error);
     const detail = providerActivityDetailSections({
       command: input?.command,
       ...(phase === "failed"
@@ -200,7 +201,7 @@ export function handleOpenCodePart(
 }
 
 export function openCodeToolPartLabel(part: Record<string, unknown>): string {
-  return stringValue(objectValue(part.state)?.title)
+  return stringValue(plainObjectOrNull(part.state)?.title)
     ?? stringValue(part.tool)
     ?? "OpenCode tool";
 }
@@ -355,7 +356,7 @@ export function emitOpenCodeNextActivity(
   const detail = providerActivityDetailSections({
     ...(shell ? { command: properties.command } : {}),
     ...(phase === "failed"
-      ? { error: objectValue(properties.error) ?? properties.error }
+      ? { error: plainObjectOrNull(properties.error) ?? properties.error }
       : {
           output: properties.output
             ?? properties.result
@@ -506,7 +507,7 @@ export function openCodeMessageUsage(
   const input = finite(tokens.input);
   const output = finite(tokens.output);
   const reasoning = finite(tokens.reasoning);
-  const cache = objectValue(tokens.cache);
+  const cache = plainObjectOrNull(tokens.cache);
   const cachedRead = finite(cache?.read);
   const cacheWrite = finite(cache?.write);
   return {

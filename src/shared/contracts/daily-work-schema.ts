@@ -2,13 +2,13 @@ import {
   arrayOf,
   integerField,
   measuredValue,
-  record,
   recordWithStrings,
   stringField,
   sumRecordField,
   uniqueRecordField,
   type UnknownRecord,
 } from "./usage-dashboard-schema";
+import { plainObject } from "../plain-object";
 
 const PROVIDERS = ["codex", "claude", "cursor", "kimi", "opencode", "antigravity", "grok", "pi"];
 
@@ -59,13 +59,13 @@ function conversationSummary(value: unknown): boolean {
 
 export function dailyWorkDashboardSchema(value: unknown): boolean {
   if (
-    !record(value)
+    !plainObject(value)
     || !stringField(value, "generatedAt")
     || !stringField(value, "date")
-    || !record(value.range)
+    || !plainObject(value.range)
     || !["fromInclusive", "toExclusive", "timeZone"]
       .every((key) => stringField(value.range as UnknownRecord, key))
-    || !record(value.totals)
+    || !plainObject(value.totals)
     || !nonNegativeIntegerField(value.totals, "conversationCount")
     || !summaryMetrics(value.totals)
     || !arrayOf(value.providers, providerSummary)

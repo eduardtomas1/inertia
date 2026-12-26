@@ -107,6 +107,7 @@ import {
 } from "./provider-natural-close";
 import { providerUnconfirmedCleanup } from "./provider-unconfirmed-cleanup";
 import { acpPermissionPreflight } from "./acp-erp-build-permission";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
@@ -1027,7 +1028,7 @@ function handleAntigravityUpdate(
       const kind = update.kind === "execute" ? "command" : "tool";
       const label = boundedToolStateText(update.title || "Antigravity tool");
       const phase = toolActivityPhase(update.status);
-      const rawInput = objectValue(update.rawInput);
+      const rawInput = plainObjectOrNull(update.rawInput);
       const rawCommand = antigravityRawCommand(rawInput);
       const command = rawCommand ? boundedToolStateText(rawCommand) : undefined;
       const detail = providerActivityDetailSections({
@@ -1074,7 +1075,7 @@ function handleAntigravityUpdate(
       const status = update.status ?? existing?.status;
       const toolKind = update.kind ?? existing?.toolKind;
       const phase = toolActivityPhase(status);
-      const rawInput = objectValue(update.rawInput);
+      const rawInput = plainObjectOrNull(update.rawInput);
       const rawCommand = antigravityRawCommand(rawInput);
       const command = rawCommand
         ? boundedToolStateText(rawCommand)
@@ -1209,10 +1210,4 @@ function boundedId(value: string, label: string): string {
     throw new Error(`Antigravity ACP sent an invalid ${label} identity.`);
   }
   return value;
-}
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }

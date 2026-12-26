@@ -4,6 +4,7 @@ import { clipCodeUnits, clipTrailingCodeUnits } from "../../shared/code-units";
 import { scrubCommandSecrets } from "./command-secrets";
 import { scrubSubagentSecrets } from "./subagent-trace";
 import { credentialForms, redactCredentialForms } from "./credential-forms";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 /** Maximum persisted technical detail for one provider activity. */
 export const MAX_PROVIDER_ACTIVITY_DETAIL_CHARS = 32 * 1024;
@@ -26,12 +27,6 @@ const ANSI_ESCAPE = [
 
 function escaped(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-}
-
-function objectValue(value: unknown): JsonObject | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as JsonObject
-    : null;
 }
 
 const DEFAULT_HOME_DIRECTORY = homedir();
@@ -398,7 +393,7 @@ export function officialToolResultText(value: unknown): string | null {
       .join("\n");
     return text || null;
   }
-  const record = objectValue(value);
+  const record = plainObjectOrNull(value);
   if (!record) return null;
   const type = typeof record.type === "string" ? record.type : "";
   if (type === "text" || type === "output_text") {

@@ -16,7 +16,6 @@ import {
 } from "./subagent-steps";
 import {
   errorMessage,
-  objectValue,
   openCodeEventSessionId,
   stringValue,
 } from "./opencode-sdk-support";
@@ -27,6 +26,7 @@ import {
   MAX_SUBAGENT_RESULT_CHARS,
   MAX_SUBAGENT_TRACES_PER_TURN,
 } from "./subagent-trace";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_SUBAGENT_LABEL_CHARS = 200;
 const MAX_CHILD_MESSAGES = 2_048;
@@ -111,7 +111,7 @@ export class OpenCodeSubagentProjection {
     if (!child || isTerminalSubagentStatus(child.status)) return;
     const properties = event.properties as Record<string, unknown>;
     const sessionStatus = event.type === "session.status"
-      ? objectValue(properties.status)?.type
+      ? plainObjectOrNull(properties.status)?.type
       : undefined;
     if (event.type === "session.idle" || sessionStatus === "idle") {
       child.status = "waiting";
@@ -121,7 +121,7 @@ export class OpenCodeSubagentProjection {
       return;
     }
     if (event.type === "session.error") {
-      const error = objectValue(this.options.redact(properties).error);
+      const error = plainObjectOrNull(this.options.redact(properties).error);
       this.settle(
         sessionId,
         child,
@@ -138,9 +138,9 @@ export class OpenCodeSubagentProjection {
     child.status = "running";
     child.providerStatus = "busy";
     if (active && event.type === "message.updated") {
-      this.message(child, objectValue(this.options.redact(properties).info));
+      this.message(child, plainObjectOrNull(this.options.redact(properties).info));
     } else if (active && event.type === "message.part.updated") {
-      this.part(sessionId, child, objectValue(this.options.redact(properties).part));
+      this.part(sessionId, child, plainObjectOrNull(this.options.redact(properties).part));
     }
     this.publish(sessionId, child);
   }
@@ -172,12 +172,12 @@ export class OpenCodeSubagentProjection {
       this.children.has(sessionId)
       || this.children.size >= MAX_SUBAGENT_TRACES_PER_TURN
     ) return;
-    const info = objectValue(
+    const info = plainObjectOrNull(
       (event.properties as Record<string, unknown>).info,
     );
     const parentSessionId = stringValue(info?.parentID);
     if (!parentSessionId) return;
-    const sessionModel = objectValue(info?.model);
+    const sessionModel = plainObjectOrNull(info?.model);
     const sessionProviderId = stringValue(sessionModel?.providerID);
     const sessionModelId = stringValue(sessionModel?.id);
     const model = boundedSubagentText(
@@ -220,11 +220,11 @@ export class OpenCodeSubagentProjection {
 
   private message(
     child: OpenCodeChildTrace,
-    info: Record<string, unknown> | undefined,
+    info: Record<string, unknown> | null,
   ): void {
     const messageId = stringValue(info?.id);
     if (!info || !messageId || info.role !== "assistant") return;
-    const rawCreatedAt = objectValue(info.time)?.created;
+    const rawCreatedAt = plainObjectOrNull(info.time)?.created;
     const createdAt = typeof rawCreatedAt === "number" && Number.isFinite(rawCreatedAt) && rawCreatedAt >= 0
       ? rawCreatedAt
       : null;
@@ -266,7 +266,7 @@ export class OpenCodeSubagentProjection {
       );
       if (providerId) child.maxContextTokens = this.options.contextLimit(providerId, modelId);
     }
-    const tokens = objectValue(info.tokens);
+    const tokens = plainObjectOrNull(info.tokens);
     if (!tokens) return;
     const usage = openCodeMessageUsage(tokens);
     if (counted) {
@@ -294,7 +294,7 @@ export class OpenCodeSubagentProjection {
   private part(
     sessionId: string,
     child: OpenCodeChildTrace,
-    part: Record<string, unknown> | undefined,
+    part: Record<string, unknown> | null,
   ): void {
     const partId = stringValue(part?.id);
     if (!part || !partId) return;
@@ -303,7 +303,7 @@ export class OpenCodeSubagentProjection {
         if (child.toolParts.size < MAX_CHILD_TOOL_PARTS) child.toolParts.add(partId);
         else child.uncountedToolParts = true;
       }
-      const state = objectValue(part.state);
+      const state = plainObjectOrNull(part.state);
       const status = state?.status;
       if (status === "pending" || status === "running") {
         child.activity = subagentActivityLabel(openCodeToolPartLabel(part)) ?? child.activity;
@@ -342,11 +342,11 @@ export class OpenCodeSubagentProjection {
 
   private attributeTask(
     sessionId: string,
-    part: Record<string, unknown> | undefined,
+    part: Record<string, unknown> | null,
   ): void {
     if (part?.tool !== "task") return;
-    const state = objectValue(part.state);
-    const childId = stringValue(objectValue(state?.metadata)?.sessionId);
+    const state = plainObjectOrNull(part.state);
+    const childId = stringValue(plainObjectOrNull(state?.metadata)?.sessionId);
     const child = childId ? this.children.get(childId) : undefined;
     if (
       !childId
@@ -354,7 +354,7 @@ export class OpenCodeSubagentProjection {
       || child.parentSessionId !== sessionId
       || isTerminalSubagentStatus(child.status)
     ) return;
-    const input = objectValue(state?.input);
+    const input = plainObjectOrNull(state?.input);
     child.toolUseId ??= stringValue(part.callID) ?? stringValue(part.id) ?? null;
     child.role ??= boundedSubagentText(input?.subagent_type, MAX_SUBAGENT_LABEL_CHARS);
     child.description = boundedSubagentText(
@@ -367,7 +367,7 @@ export class OpenCodeSubagentProjection {
     if (state?.status === "completed") {
       this.settle(childId, child, "completed", child.text);
     } else if (state?.status === "error") {
-      const error = objectValue(state.error);
+      const error = plainObjectOrNull(state.error);
       this.settle(
         childId,
         child,
@@ -430,8 +430,8 @@ export class OpenCodeSubagentProjection {
   }
 }
 
-function taskToolPart(event: Event): Record<string, unknown> | undefined {
-  if (event.type !== "message.part.updated") return undefined;
-  const part = objectValue((event.properties as Record<string, unknown>).part);
-  return part?.type === "tool" && part.tool === "task" ? part : undefined;
+function taskToolPart(event: Event): Record<string, unknown> | null {
+  if (event.type !== "message.part.updated") return null;
+  const part = plainObjectOrNull((event.properties as Record<string, unknown>).part);
+  return part?.type === "tool" && part.tool === "task" ? part : null;
 }

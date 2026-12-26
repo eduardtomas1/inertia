@@ -18,7 +18,7 @@ import { inspectGitRemoteRouting } from "./remote-routing";
 import { runGitInspection, settleGitInspections } from "./runner";
 import { getRepositoryStatus } from "./status";
 import { GitError, isGitProcessTreeTerminationFailure, type GitRepositoryStatus } from "./types";
-import { plainObject } from "../../node/plain-object";
+import { plainObject } from "../../shared/plain-object";
 
 const MAX_GITHUB_OUTPUT_BYTES = 1024 * 1024;
 const MAX_LOCAL_FILES = 100;

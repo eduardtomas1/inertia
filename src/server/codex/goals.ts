@@ -1,6 +1,7 @@
 import type { AgentGoalStatus } from "../../shared/contracts";
 import type { ProviderGoalSnapshot } from "../provider/contracts";
-import { objectValue, type JsonObject } from "./protocol";
+import { type JsonObject } from "./protocol";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 interface CodexGoalUpdatedNotification {
   threadId: string;
@@ -53,7 +54,7 @@ function timestamp(value: unknown): string | null {
 }
 
 export function parseCodexGoalSnapshot(
-  goal: JsonObject | undefined,
+  goal: JsonObject | null,
 ): ProviderGoalSnapshot | null {
   const objective = exactBoundedText(goal?.objective, 4_000)?.trim();
   const status = goalStatus(goal?.status);
@@ -99,7 +100,7 @@ export function parseCodexGoalUpdatedNotification(
   params: JsonObject,
 ): CodexGoalUpdatedNotification | null {
   const threadId = exactBoundedText(params.threadId, 512);
-  const goal = objectValue(params.goal);
+  const goal = plainObjectOrNull(params.goal);
   const snapshot = parseCodexGoalSnapshot(goal);
   if (!threadId || exactBoundedText(goal?.threadId, 512) !== threadId || !snapshot) return null;
   return { threadId, goal: snapshot };

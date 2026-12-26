@@ -284,6 +284,28 @@ describe("sidebar chat groups", () => {
     expect(row("Write the announcement")).toBeVisible();
   });
 
+  it("pages a group in Idle as one entry, so Show more never lists part of it", () => {
+    const pinned = Array.from({ length: 10 }, (_, index) => chat(`pinned-${index}`, `Pinned ${index}`, {
+      pinnedAt: NOW.toISOString(),
+    }));
+    renderGroups([
+      ...pinned,
+      member("first", "Plan the launch", 1),
+      member("second", "Write the announcement", 2),
+      member("third", "Draft the page", 3),
+    ]);
+
+    expect(screen.getByRole("heading", { name: "Idle 13" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Launch, group of/u })).toBeNull();
+    expect(document.querySelectorAll(".work-group-member")).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show more 3 older" }));
+
+    expect(within(heading("Launch", 3)).getByText("3")).toBeVisible();
+    expect(document.querySelectorAll(".work-group-member")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Show more/u })).toBeNull();
+  });
+
   it("walks the heading and its members with the arrow keys", () => {
     renderGroups([
       member("first", "Plan the launch", 1),

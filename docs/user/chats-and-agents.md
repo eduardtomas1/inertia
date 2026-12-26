@@ -134,6 +134,8 @@ A group keeps related chats together in the sidebar under one heading. The headi
 
 A group is only a way of arranging chats. It holds nothing of its own, a chat is in one group at a time, and the group ends when its last chat leaves.
 
+**Where a group is listed.** A group's open chats stay together: the group sits in **Needs you** while one of them needs you and in **Idle** otherwise, also while one of them is working. Its snoozed and settled chats are listed under the same heading in **Snoozed** and **Settled**. In **Idle** and **Settled** a group counts as one entry, so **Show more** brings in a whole group and never part of one.
+
 **Create a group.** Right-click a chat, choose **Add to group** and then **New group**. The group is named after the chat and its name opens for editing: type a name and press Enter, or press Escape to keep it.
 
 **Add, move and remove chats.**
@@ -155,7 +157,7 @@ A group marked **Snoozed** in the list is asleep: a chat you add to it is snooze
 
 After **Settle group**, **Reopen group**, **Snooze group**, **Pin group**, **Unpin group** or **Ungroup chats**, the sidebar offers **Undo** for a few seconds (⌘Z, or Ctrl+Z on Windows and Linux). One undo reverses the action for the whole group.
 
-**Under a profile or a project filter.** A group lists only its chats from the projects you are looking at. When some of its chats are elsewhere, the heading counts both, such as **2 of 5**, and the group's menu says how many chats its actions apply to.
+**When a group is only partly listed.** A profile, a project filter or a search lists only the matching chats of a group, and its snoozed and settled chats are listed in their own sections. The heading then counts both, such as **2 of 5**, and the group's menu says how many chats its actions apply to. Moving a chat up or down steps over the chats listed with it.
 
 **What agents do.** Inertia never groups chats on its own. An agent with Inertia's tools can start a group, put a chat into one, or take a chat out, when its work calls for it. A chat an agent starts from a chat that is in a group joins that group, and so does a fork of a grouped chat; started from a chat without a group, the new chat has none either. A chat you take out of a group stays out.
 

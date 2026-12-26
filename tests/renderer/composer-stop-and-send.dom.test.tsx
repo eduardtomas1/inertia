@@ -169,7 +169,7 @@ describe("Stop and send for routes without live follow-ups", () => {
 
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
 
-    expect(await screen.findByText("Send or remove the queued message first.")).toBeVisible();
+    expect(await screen.findByText("Send or remove the queued message first.", { selector: ".status-detail" })).toBeVisible();
     expect(input).toHaveValue("Keep me.");
   });
 
@@ -185,7 +185,7 @@ describe("Stop and send for routes without live follow-ups", () => {
 
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
 
-    expect(await screen.findByText("No custom agent answers to /calling nobody.")).toBeVisible();
+    expect(await screen.findByText("No custom agent answers to /calling nobody.", { selector: ".status-detail" })).toBeVisible();
     expect(input).toHaveValue("/calling nobody investigate this");
     expect(run.mock.calls.map(([command]) => command.type)).not.toContain("message.queue.stop-and-send");
     expect(onStop).not.toHaveBeenCalled();

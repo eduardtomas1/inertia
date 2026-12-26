@@ -266,7 +266,7 @@ describe("Quiet Ledger settled work summary", () => {
 
     const queuedHtml = renderTurn(queued.agentTurn, []);
     expect(queuedHtml).toContain('data-active-work-state="queued"');
-    expect(queuedHtml).toContain("Codex · Codex App Server is queued");
+    expect(queuedHtml).not.toContain("is queued");
     expect(queuedHtml).not.toContain("turn-settled-summary");
   });
 

@@ -34,7 +34,7 @@ describe("composer context rows", () => {
 
   it("paints no sweep behind the sending glyph and drops icon tiles", () => {
     expect(source).not.toContain("composer-status-dots");
-    expect(declarationsFor(rules, ".composer-compact-notice-icon").has("background")).toBe(false);
+    expect(source).not.toContain("composer-compact-notice");
     expect(source).not.toContain("send-momentum");
     expect(source).not.toMatch(/\.send-button[^{}]*::(?:before|after)/u);
     expect(source).not.toContain("send-button-loading");

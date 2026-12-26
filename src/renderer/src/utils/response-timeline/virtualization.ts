@@ -14,6 +14,7 @@ import {
   type TurnExecutionStreamEntry,
 } from "./execution";
 import { SECRET_REQUEST_ROW_HEIGHT } from "./secretRequests";
+import { questionStatusEligible } from "../../components/agent-request/questionStatusRequests";
 import { latestFailureIndex, resolveActivityGroupWindow } from "./activity-summary";
 import {
   isQuietSettledTurn,
@@ -440,7 +441,7 @@ function estimateMarkdownHeight(content: string, columns: number): number {
   return Math.min(12_000, contentHeight + Math.max(0, blocks.length - 1) * 12);
 }
 
-const APPROVAL_ROW_HEIGHT = 36;
+const REQUEST_POINTER_ROW_HEIGHT = 36;
 
 function estimateInputRequestHeight(
   request: AgentInputRequest,
@@ -674,9 +675,11 @@ function estimateTurnRowSize(
   const foldedSubagentsHeight = workExpanded && options.settledSubagentsFoldable === true
     ? SUBAGENT_GROUP_ROW_HEIGHT
     : 0;
-  const exceptionalHeight = turn.approvals.length * APPROVAL_ROW_HEIGHT
-    + turn.inputRequests.reduce((total, request) =>
-      total + estimateInputRequestHeight(request, answerColumns), 0)
+  const statusQuestion = turn.inputRequests.find(questionStatusEligible);
+  const exceptionalHeight = turn.approvals.length * REQUEST_POINTER_ROW_HEIGHT
+    + turn.inputRequests.reduce((total, request) => total + (request === statusQuestion
+      ? REQUEST_POINTER_ROW_HEIGHT
+      : estimateInputRequestHeight(request, answerColumns)), 0)
     + turn.secretRequests.length * SECRET_REQUEST_ROW_HEIGHT;
 
   const systemHeight = turn.systemMessages.reduce((total, message) =>

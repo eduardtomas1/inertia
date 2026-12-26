@@ -8541,7 +8541,6 @@ button.sent-attachment-open:hover {
 }
 
 .background-task-live,
-.composer-compact-notice.is-working,
 .context-compaction-separator[data-compaction-state="live"] .context-compaction-marker,
 .turn-thinking[data-thinking-state="live"] .turn-thinking-pulse {
   color: var(--text);
@@ -8615,7 +8614,6 @@ button.sent-attachment-open:hover {
   }
 
   .background-task-live,
-  .composer-compact-notice.is-working,
   .context-compaction-separator[data-compaction-state="live"] .context-compaction-marker,
   .turn-thinking[data-thinking-state="live"] .turn-thinking-pulse {
     -webkit-mask-image: none;
@@ -8626,7 +8624,6 @@ button.sent-attachment-open:hover {
 
 @media (forced-colors: active) {
   .background-task-live,
-  .composer-compact-notice.is-working,
   .context-compaction-separator[data-compaction-state="live"] .context-compaction-marker,
   .turn-thinking[data-thinking-state="live"] .turn-thinking-pulse {
     -webkit-mask-image: none;
@@ -8636,7 +8633,6 @@ button.sent-attachment-open:hover {
 }
 
 .app-shell[data-document-visible="false"] .background-task-live,
-.app-shell[data-document-visible="false"] .composer-compact-notice,
 .app-shell[data-document-visible="false"] .context-compaction-marker,
 .app-shell[data-document-visible="false"] .turn-thinking-pulse {
   animation-play-state: paused;

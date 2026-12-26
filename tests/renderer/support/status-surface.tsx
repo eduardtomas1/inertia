@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { waitFor } from "@testing-library/react";
 
 import {
   StatusSurface,
@@ -53,6 +54,20 @@ export function statusItem(): HTMLElement {
 
 export function queryStatusItem(): HTMLElement | null {
   return document.querySelector<HTMLElement>("[data-status-surface] .status-item");
+}
+
+export function queryStatusError(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-status-surface] .status-item[data-status-kind="error"]');
+}
+
+export function statusError(): HTMLElement {
+  const element = queryStatusError();
+  if (!element) throw new Error("status surface shows no error");
+  return element;
+}
+
+export function findStatusError(): Promise<HTMLElement> {
+  return waitFor(() => statusError());
 }
 
 export function statusPanel(): HTMLElement {

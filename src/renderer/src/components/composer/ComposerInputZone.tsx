@@ -5,14 +5,12 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefOb
 import {
   ArrowLeftRight,
   Check,
-  CircleAlert,
   MessageSquarePlus,
   MessagesSquare,
   Plus,
   X,
 } from "lucide-react";
 import clsx from "clsx";
-import { usePhaseLockedAnimations } from "../../hooks/usePhaseLockedAnimations";
 import type {
   AgentSkillSummary,
   ChatAttachment,
@@ -35,7 +33,6 @@ import {
   type SidebarNavigationKey,
 } from "../../utils/sidebarModel";
 import { ComposerAttachmentList } from "../ComposerAttachmentList";
-import { ContextCompactionIcon } from "../ContextCompactionIcon";
 import { TooltipButton } from "../TooltipButton";
 import { LoadingMark } from "../ui";
 import { useWatcherRunLock } from "../watcher/watcherContext";
@@ -130,10 +127,6 @@ interface ComposerInputZoneProps {
   compactUnavailableReason: string | null;
   /** Announces that the next turn hands this chat's history to another provider. */
   handoffNotice?: string | null;
-  compactNotice: {
-    kind: "working" | "success" | "error";
-    message: string;
-  } | null;
   goalAvailable: boolean;
   onOpenGoal: () => void;
   onOpenResume: () => void;
@@ -199,7 +192,6 @@ export function ComposerInputZone({
   agentCall,
   onCompactCommand,
   compactUnavailableReason,
-  compactNotice,
   handoffNotice = null,
   goalAvailable,
   onOpenGoal,
@@ -311,9 +303,6 @@ export function ComposerInputZone({
   const previewDismissLabel = previewContextSelected
     ? "Remove attached preview" : "Dismiss preview suggestion";
   const suggestionMenuVisible = skillOpen || mentionMenuVisible || slashMenuVisible || agentMenuVisible;
-  const compactWorking = compactNotice?.kind === "working";
-  const compactError = compactNotice?.kind === "error";
-  const compactNoticeRef = usePhaseLockedAnimations<HTMLDivElement>(compactWorking);
 
   const moveMentionHighlight = (
     key: SidebarNavigationKey,
@@ -550,29 +539,6 @@ export function ComposerInputZone({
           <div className="composer-handoff-notice" role="status">
             <ArrowLeftRight size={14} aria-hidden="true" />
             <span>{handoffNotice}</span>
-          </div>
-        )}
-        {compactNotice && (
-          <div
-            ref={compactNoticeRef}
-            className={clsx(
-              "composer-compact-notice",
-              `is-${compactNotice.kind}`,
-            )}
-            role={compactError ? "alert" : "status"}
-            aria-live={compactError ? "assertive" : "polite"}
-          >
-            <span className="composer-compact-notice-icon" aria-hidden="true">
-              <ContextCompactionIcon />
-            </span>
-            <span>{compactNotice.message}</span>
-            <span className="composer-compact-notice-state" aria-hidden="true">
-              {compactWorking ? null : compactNotice.kind === "success" ? (
-                <Check size={14} />
-              ) : (
-                <CircleAlert size={14} />
-              )}
-            </span>
           </div>
         )}
         {citationChips}

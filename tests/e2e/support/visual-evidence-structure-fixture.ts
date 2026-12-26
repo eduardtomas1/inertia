@@ -10,8 +10,11 @@ import {
   beginTurn,
   HOUR,
   MINUTE,
+  pinTimes,
   SECOND,
   settleTurn,
+  storeDatabase,
+  type LiveSeed,
   type VisualChat,
 } from "./visual-evidence-fixture";
 
@@ -44,18 +47,6 @@ function openStore(input: StructureSeedInput): RuntimeStore {
   return new RuntimeStore(join(input.testDirectory, "data", "inertia.sqlite"), input.workspaceDirectory, {
     recoverInterruptedRuns: false,
   });
-}
-
-function pinTimes(testDirectory: string, entries: ReadonlyArray<readonly [string, number]>): void {
-  const database = new Database(join(testDirectory, "data", "inertia.sqlite"));
-  try {
-    const update = database.prepare("UPDATE conversations SET created_at = ?, updated_at = ?, last_viewed_at = ? WHERE id = ?");
-    database.transaction(() => {
-      for (const [id, offset] of entries) update.run(at(offset + 10 * MINUTE), at(offset), at(offset), id);
-    })();
-  } finally {
-    database.close();
-  }
 }
 
 function finishedAnswerMessageId(testDirectory: string): string | null {
@@ -158,56 +149,51 @@ export function seedStructureHistory(input: StructureSeedInput): StructureHistor
         title: "Invoice export record layout",
       });
     }
+    pinTimes(storeDatabase(store), [
+      [conversations.longTitle!, 40 * MINUTE - 52 * SECOND],
+      [conversations.parent!, 15 * MINUTE - 72 * SECOND],
+      [conversations.stopped!, 18 * MINUTE - 66 * SECOND],
+      [conversations.settled!, 5 * HOUR - 42 * SECOND],
+      [conversations.snoozed!, 7 * HOUR - 37 * SECOND],
+    ]);
   } finally {
     store.close();
   }
-  pinTimes(input.testDirectory, [
-    [conversations.longTitle!, 40 * MINUTE - 52 * SECOND],
-    [conversations.parent!, 15 * MINUTE - 72 * SECOND],
-    [conversations.stopped!, 18 * MINUTE - 66 * SECOND],
-    [conversations.settled!, 5 * HOUR - 42 * SECOND],
-    [conversations.snoozed!, 7 * HOUR - 37 * SECOND],
-  ]);
   return { conversations, projects };
 }
 
-export function seedStructureLive(input: StructureSeedInput, history: StructureHistory): void {
-  const store = openStore(input);
-  try {
-    const second = store.createConversation(history.projects.docs, STRUCTURE_TITLES.secondRunning, {
-      providerId: "codex",
-      activate: false,
-    }).id;
-    history.conversations.secondRunning = second;
-    const secondTurn = beginTurn(store, {
-      id: "structure-second-running",
-      conversationId: second,
-      prompt: "Draft the v2 changelog from the merged pull requests since the last tag.",
-      requestedAt: MINUTE + 40 * SECOND,
-    });
-    activity(store, second, secondTurn.turn, MINUTE + 34 * SECOND, "command", "git log --merges v1.9.0..HEAD --oneline");
-    activity(store, second, secondTurn.turn, MINUTE + 20 * SECOND, "file", "Editing CHANGELOG.md", "running");
-    store.updateConversation(second, { status: "running" });
+export function seedStructureLive({ store, database, conversations }: LiveSeed, history: StructureHistory): void {
+  const second = store.createConversation(history.projects.docs, STRUCTURE_TITLES.secondRunning, {
+    providerId: "codex",
+    activate: false,
+  }).id;
+  history.conversations.secondRunning = second;
+  const secondTurn = beginTurn(store, {
+    id: "structure-second-running",
+    conversationId: second,
+    prompt: "Draft the v2 changelog from the merged pull requests since the last tag.",
+    requestedAt: MINUTE + 40 * SECOND,
+  });
+  activity(store, second, secondTurn.turn, MINUTE + 34 * SECOND, "command", "git log --merges v1.9.0..HEAD --oneline");
+  activity(store, second, secondTurn.turn, MINUTE + 20 * SECOND, "file", "Editing CHANGELOG.md", "running");
+  store.updateConversation(second, { status: "running" });
 
-    const child = store.createConversation(history.projects.billing, STRUCTURE_TITLES.child, {
-      providerId: "codex",
-      activate: false,
-      lineage: { parentConversationId: history.conversations.parent!, relationshipToParent: "subagent" },
-    }).id;
-    history.conversations.child = child;
-    const childTurn = beginTurn(store, {
-      id: "structure-child",
-      conversationId: child,
-      prompt: "Time every integration test and list them slowest first.",
-      requestedAt: 13 * MINUTE,
-    });
-    activity(store, child, childTurn.turn, 13 * MINUTE - 8 * SECOND, "command", "npx vitest run tests/integration --reporter=json", "running");
-    store.updateConversation(child, { status: "running" });
-    store.selectConversation(input.conversations.finished);
-  } finally {
-    store.close();
-  }
-  pinTimes(input.testDirectory, [
+  const child = store.createConversation(history.projects.billing, STRUCTURE_TITLES.child, {
+    providerId: "codex",
+    activate: false,
+    lineage: { parentConversationId: history.conversations.parent!, relationshipToParent: "subagent" },
+  }).id;
+  history.conversations.child = child;
+  const childTurn = beginTurn(store, {
+    id: "structure-child",
+    conversationId: child,
+    prompt: "Time every integration test and list them slowest first.",
+    requestedAt: 13 * MINUTE,
+  });
+  activity(store, child, childTurn.turn, 13 * MINUTE - 8 * SECOND, "command", "npx vitest run tests/integration --reporter=json", "running");
+  store.updateConversation(child, { status: "running" });
+  store.selectConversation(conversations.finished);
+  pinTimes(database, [
     [history.conversations.secondRunning!, MINUTE + 40 * SECOND],
     [history.conversations.child!, 13 * MINUTE],
   ]);

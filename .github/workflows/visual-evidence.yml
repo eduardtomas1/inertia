@@ -12,6 +12,7 @@ on:
       - tests/e2e/support/status-surface.ts
       - scripts/visual-evidence.mjs
       - scripts/ci/visual-evidence-report.mjs
+      - scripts/ci/join-visual-evidence.mjs
       - scripts/ci/compare-visual-evidence.mjs
       - .github/workflows/visual-evidence.yml
 
@@ -24,17 +25,17 @@ concurrency:
 
 jobs:
   capture:
-    name: Capture ${{ matrix.side }}
+    name: Capture ${{ matrix.side }} (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
+        side: [before, after]
+        part: [1, 2, 3, 4, recordings]
+        exclude:
           - side: before
-            baseline: --baseline
-          - side: after
-            baseline: ""
+            part: recordings
     env:
       CI: "true"
 
@@ -87,6 +88,7 @@ jobs:
           npm run build:private-connect
 
       - name: Record the renderer chunk sizes
+        if: matrix.part == 1
         shell: bash
         env:
           SIDE: ${{ matrix.side }}
@@ -97,39 +99,39 @@ jobs:
             || echo "::warning::The renderer bundle check did not pass on the $SIDE build."
 
       - name: Prepare Electron end-to-end binary
-        id: electron
         run: node scripts/ci/prepare-electron-binary.mjs
 
       - name: Capture the screenshots under Xvfb
-        run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" node scripts/visual-evidence.mjs --out visual-evidence ${{ matrix.baseline }}
+        if: matrix.part != 'recordings'
+        run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" node scripts/visual-evidence.mjs --out visual-evidence --shard ${{ matrix.part }}/4 ${{ matrix.side == 'before' && '--baseline' || '' }}
 
       - name: Restore the recorder Playwright records video with
         id: recorder
-        if: ${{ !cancelled() && matrix.side == 'after' && steps.electron.outcome == 'success' }}
+        if: matrix.part == 'recordings'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-recorder-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
 
       - name: Install the recorder Playwright records video with
-        if: ${{ !cancelled() && matrix.side == 'after' && steps.electron.outcome == 'success' && steps.recorder.outputs.cache-hit != 'true' }}
+        if: matrix.part == 'recordings' && steps.recorder.outputs.cache-hit != 'true'
         run: npm exec -- playwright install ffmpeg
 
       - name: Record the flows under Xvfb
-        if: ${{ !cancelled() && matrix.side == 'after' && steps.electron.outcome == 'success' }}
+        if: matrix.part == 'recordings'
         run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" node scripts/visual-evidence.mjs --recordings visual-evidence-recordings
 
-      - name: Keep the screenshots
-        if: ${{ !cancelled() }}
+      - name: Keep this share of the screenshots
+        if: ${{ !cancelled() && matrix.part != 'recordings' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: visual-evidence-${{ matrix.side }}
+          name: visual-evidence-part-${{ matrix.side }}-${{ matrix.part }}
           path: visual-evidence
           if-no-files-found: warn
           retention-days: 14
 
       - name: Keep the recordings
-        if: ${{ !cancelled() && matrix.side == 'after' }}
+        if: ${{ !cancelled() && matrix.part == 'recordings' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: visual-evidence-recordings
@@ -141,7 +143,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ci-test-results-visual-evidence-${{ matrix.side }}
+          name: ci-test-results-visual-evidence-${{ matrix.side }}-${{ matrix.part }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 7
@@ -150,7 +152,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ci-xvfb-log-visual-evidence-${{ matrix.side }}
+          name: ci-xvfb-log-visual-evidence-${{ matrix.side }}-${{ matrix.part }}
           path: ${{ runner.temp }}/xvfb.log
           if-no-files-found: ignore
           retention-days: 7
@@ -174,19 +176,44 @@ jobs:
       - name: Install locked dependencies
         uses: ./.github/actions/install-dependencies
 
-      - name: Fetch both sets and the recordings
+      - name: Fetch the shares of both sets and the recordings
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: visual-evidence-*
           path: evidence
+
+      - name: Join the before set
+        run: node scripts/ci/join-visual-evidence.mjs --out visual-evidence-before evidence/visual-evidence-part-before-*
+
+      - name: Join the after set
+        if: ${{ !cancelled() }}
+        run: node scripts/ci/join-visual-evidence.mjs --out visual-evidence-after evidence/visual-evidence-part-after-*
+
+      - name: Keep the before set
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-evidence-before
+          path: visual-evidence-before
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Keep the after set
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-evidence-after
+          path: visual-evidence-after
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Summarize what changed
         env:
           PULL_REQUEST_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: >-
           node scripts/ci/compare-visual-evidence.mjs
-          --before evidence/visual-evidence-before
-          --after evidence/visual-evidence-after
+          --before visual-evidence-before
+          --after visual-evidence-after
           --recordings evidence/visual-evidence-recordings
           --pull-request-commit "$PULL_REQUEST_COMMIT"
           --out visual-evidence-comparison.md

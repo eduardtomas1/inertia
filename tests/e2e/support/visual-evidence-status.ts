@@ -1,7 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import Database from "better-sqlite3";
 
 import { RuntimeStore } from "../../../src/server/database";
 import { queuedRouteIdentity } from "../../../src/server/persistence/queued-message-repository";
@@ -9,7 +8,19 @@ import type { AgentApprovalRequest } from "../../../src/shared/contracts";
 import { publishCapturedWebSocketEvent } from "./browser-websocket-fixture";
 import { statusItem, type StatusKind } from "./status-surface";
 import { buildHas } from "./visual-evidence";
-import { activity, at, beginTurn, HOUR, MINUTE, SECOND, settleTurn, type VisualChat } from "./visual-evidence-fixture";
+import {
+  activity,
+  at,
+  beginTurn,
+  HOUR,
+  MINUTE,
+  pinTimes,
+  SECOND,
+  settleTurn,
+  storeDatabase,
+  type LiveSeed,
+  type VisualChat,
+} from "./visual-evidence-fixture";
 
 export const STATUS_SINCE = "0.0.97";
 
@@ -42,18 +53,6 @@ function openStore(input: StatusSeedInput): RuntimeStore {
   return new RuntimeStore(join(input.testDirectory, "data", "inertia.sqlite"), input.workspaceDirectory, {
     recoverInterruptedRuns: false,
   });
-}
-
-function pinTimes(testDirectory: string, entries: ReadonlyArray<readonly [string, number]>): void {
-  const database = new Database(join(testDirectory, "data", "inertia.sqlite"));
-  try {
-    const update = database.prepare("UPDATE conversations SET created_at = ?, updated_at = ?, last_viewed_at = ? WHERE id = ?");
-    database.transaction(() => {
-      for (const [id, offset] of entries) update.run(at(offset + 10 * MINUTE), at(offset), at(offset), id);
-    })();
-  } finally {
-    database.close();
-  }
 }
 
 function stopAtUsageLimit(store: RuntimeStore, conversationId: string, id: string, prompt: string, requestedAt: number): string {
@@ -91,46 +90,40 @@ export function seedStatusHistory(input: StatusSeedInput): void {
     });
     pinned.push([missed, 5 * HOUR - 22 * SECOND]);
     store.selectConversation(input.conversations.finished);
+    pinTimes(storeDatabase(store), pinned);
   } finally {
     store.close();
   }
-  pinTimes(input.testDirectory, pinned);
 }
 
-export function seedStatusLive(input: StatusSeedInput): void {
-  const store = openStore(input);
-  let secret = "";
-  try {
-    const { projectId } = store.conversation(input.conversations.failed);
-    secret = store.createConversation(projectId, STATUS_TITLES.secret, { providerId: "codex", activate: false }).id;
-    const begun = beginTurn(store, {
-      id: "status-secret",
-      conversationId: secret,
-      prompt: "Bring the staging VMs onto the tailnet and check they can reach the database.",
-      requestedAt: 8 * MINUTE,
-    });
-    activity(store, secret, begun.turn, 8 * MINUTE - 6 * SECOND, "command", "tailscale status --json");
-    store.createMessage(secret,
-      "The VMs are not on the tailnet yet. Joining them needs an auth key, so I am asking for one privately.",
-      "assistant", [], begun.turn.id, at(8 * MINUTE - 12 * SECOND));
-    store.transcriptRepository.secretRequests.create({
-      conversationId: secret,
-      runId: begun.turn.runId,
-      turnId: begun.turn.id,
-      providerId: "codex",
-      title: "Tailscale auth key",
-      description: "Create a reusable, ephemeral key.\nAdmin console > Settings > Keys.",
-      fileName: "tailscale-authkey",
-      ttlHours: 24,
-      createdAt: at(8 * MINUTE - 14 * SECOND),
-    });
-    store.updateAgentTurnLifecycle(begun.turn.id, { status: "waiting-for-input", updatedAt: at(8 * MINUTE - 14 * SECOND) });
-    store.updateConversation(secret, { status: "needs-input", attentionKind: "input" });
-    store.selectConversation(input.conversations.finished);
-  } finally {
-    store.close();
-  }
-  pinTimes(input.testDirectory, [[secret, 8 * MINUTE - 14 * SECOND]]);
+export function seedStatusLive({ store, database, conversations }: LiveSeed): void {
+  const { projectId } = store.conversation(conversations.failed);
+  const secret = store.createConversation(projectId, STATUS_TITLES.secret, { providerId: "codex", activate: false }).id;
+  const begun = beginTurn(store, {
+    id: "status-secret",
+    conversationId: secret,
+    prompt: "Bring the staging VMs onto the tailnet and check they can reach the database.",
+    requestedAt: 8 * MINUTE,
+  });
+  activity(store, secret, begun.turn, 8 * MINUTE - 6 * SECOND, "command", "tailscale status --json");
+  store.createMessage(secret,
+    "The VMs are not on the tailnet yet. Joining them needs an auth key, so I am asking for one privately.",
+    "assistant", [], begun.turn.id, at(8 * MINUTE - 12 * SECOND));
+  store.transcriptRepository.secretRequests.create({
+    conversationId: secret,
+    runId: begun.turn.runId,
+    turnId: begun.turn.id,
+    providerId: "codex",
+    title: "Tailscale auth key",
+    description: "Create a reusable, ephemeral key.\nAdmin console > Settings > Keys.",
+    fileName: "tailscale-authkey",
+    ttlHours: 24,
+    createdAt: at(8 * MINUTE - 14 * SECOND),
+  });
+  store.updateAgentTurnLifecycle(begun.turn.id, { status: "waiting-for-input", updatedAt: at(8 * MINUTE - 14 * SECOND) });
+  store.updateConversation(secret, { status: "needs-input", attentionKind: "input" });
+  store.selectConversation(conversations.finished);
+  pinTimes(database, [[secret, 8 * MINUTE - 14 * SECOND]]);
 }
 
 export function statusState(page: Page, state: DualState): Locator {

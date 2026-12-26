@@ -63,11 +63,6 @@ export function undoNotice(): Locator {
   return sidebar().page().locator('.sidebar-undo-notice[data-visible="true"]');
 }
 
-export async function undoFromNotice(label: string): Promise<void> {
-  await sidebar().getByRole("button", { name: label, exact: true }).click();
-  await expect(undoNotice()).toHaveCount(0, { timeout: 10_000 });
-}
-
 export function groupHeadingRow(group: VisualGroup): Locator {
   return sidebar().locator(".work-group-heading").filter({ hasText: group.name });
 }

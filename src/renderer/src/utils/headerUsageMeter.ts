@@ -1,6 +1,7 @@
 import { usageLimitName } from "@shared/usage-window-title";
 
 import type { EnvironmentUsageSummary } from "./environmentSummary";
+import { selectUsageWindows, sortedUsageWindows } from "./usageWindowSelection";
 
 export const HEADER_METER_LOW_REMAINING_PERCENT = 20;
 
@@ -17,14 +18,6 @@ interface HeaderUsageMeterModel {
   freshness: EnvironmentUsageSummary["quota"]["freshness"];
 }
 
-export function isQuotaResetDue(
-  limit: Pick<HeaderMeterLimit, "resetsAt">,
-  now: number,
-): boolean {
-  const time = Date.parse(limit.resetsAt ?? "");
-  return Number.isFinite(time) && time <= now;
-}
-
 export function quotaResetLabel(resetsAt: string | null, now: number): string {
   const time = Date.parse(resetsAt ?? "");
   if (!Number.isFinite(time)) return "Reset time unavailable";
@@ -39,29 +32,19 @@ export function clampRemainingPercent(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 0;
 }
 
-function windowOrder(limit: HeaderMeterLimit): number {
-  return limit.windowMinutes && limit.windowMinutes > 0
-    ? limit.windowMinutes
-    : Number.MAX_SAFE_INTEGER;
-}
-
 export function headerUsageMeterModel(
   usage: EnvironmentUsageSummary | null,
   now = Date.now(),
 ): HeaderUsageMeterModel | null {
   if (!usage || usage.quota.source !== "selected-route") return null;
-  const limits = usage.quota.limits
-    .filter((limit) => Number.isFinite(limit.remainingPercent))
-    .sort((left, right) => windowOrder(left) - windowOrder(right));
-  const primary = limits[0];
+  const limits = sortedUsageWindows(usage.quota.limits);
+  const { shown, overall, tightest } = selectUsageWindows(limits, usage.modelNames, now);
+  const bars = overall.length > 0 ? overall : shown;
+  const primary = bars[0];
   if (!primary) return null;
-  const secondary = limits.length > 1 ? limits[limits.length - 1]! : null;
+  const timed = bars.filter((limit) => limit !== primary && limit.windowMinutes);
+  const secondary = timed.at(-1) ?? bars.find((limit) => limit !== primary) ?? null;
   const freshness = usage.quota.freshness;
-  const current = limits.filter((limit) => !isQuotaResetDue(limit, now));
-  const tightest = current.reduce<HeaderMeterLimit | null>(
-    (lowest, limit) => !lowest || limit.remainingPercent < lowest.remainingPercent ? limit : lowest,
-    null,
-  );
   if (!tightest) {
     return {
       primary,

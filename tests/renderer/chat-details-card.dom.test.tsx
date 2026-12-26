@@ -713,12 +713,14 @@ const METER_NOW = Date.parse("2026-09-09T12:00:00.000Z");
 
 function usageSummary(overrides: {
   limits?: EnvironmentUsageSummary["quota"]["limits"];
+  modelNames?: readonly string[];
   quota?: Partial<EnvironmentUsageSummary["quota"]>;
   context?: Partial<EnvironmentUsageSummary["context"]>;
 } = {}): EnvironmentUsageSummary {
   return {
     providerId: "codex",
     providerLabel: "Codex",
+    modelNames: overrides.modelNames ?? ["gpt-5.2-codex"],
     context: {
       quality: "current", remainingPercent: 84, valueLabel: "84%", accessibleLabel: "Context 84% remaining",
       updatedAt: "2026-09-09T11:59:00.000Z", ...overrides.context,
@@ -813,15 +815,14 @@ describe("ambient usage meters", () => {
     expect(chatDetailsMetersModel(usageSummary({ quota: { source: "isolated" }, context: { quality: "unavailable", remainingPercent: null } }), METER_NOW)).toBeNull();
   });
 
-  it("renders the low, reset and stale states and shows the first and last of several limits", async () => {
+  it("renders the low, reset and stale states", async () => {
     const user = userEvent.setup();
     render(<WorkspaceHeader {...props({
       onOpenUsage: vi.fn(),
       usage: usageSummary({
         limits: [
-          { id: "weekly", label: "Weekly", remainingPercent: 4, windowMinutes: 10_080, resetsAt: "2026-09-09T11:00:00.000Z" },
-          { id: "daily", label: "Daily", remainingPercent: 50, windowMinutes: 1_440, resetsAt: null },
-          { id: "session", label: "Session", remainingPercent: 12, windowMinutes: 300, resetsAt: "2026-09-09T14:05:00.000Z" },
+          { id: "codex:secondary", label: "Codex usage · secondary", remainingPercent: 4, windowMinutes: 10_080, resetsAt: "2026-09-09T11:00:00.000Z" },
+          { id: "codex:primary", label: "Codex usage", remainingPercent: 12, windowMinutes: 300, resetsAt: "2026-09-09T14:05:00.000Z" },
         ],
         context: { quality: "stale", remainingPercent: 9 },
       }),
@@ -839,6 +840,40 @@ describe("ambient usage meters", () => {
     expect(context).toHaveAttribute("data-stale", "true");
     expect(context).toHaveAttribute("data-low", "true");
     expect(context).toHaveAccessibleDescription("From the previous turn");
+  });
+
+  it("keeps a nearly exhausted Weekly limit in view on an account with several weekly windows", async () => {
+    const user = userEvent.setup();
+    const week = { windowMinutes: 10_080, resetsAt: "2026-09-12T12:00:00.000Z" };
+    const claude = (modelNames: readonly string[], apps = 95) => usageSummary({
+      modelNames,
+      limits: [
+        { id: "claude:five_hour", label: "Session", remainingPercent: 80, windowMinutes: 300, resetsAt: "2026-09-09T14:05:00.000Z" },
+        { id: "claude:seven_day", label: "Weekly", remainingPercent: 5, ...week },
+        { id: "claude:seven_day_oauth_apps", label: "Weekly · Apps", remainingPercent: apps, ...week },
+        { id: "claude:seven_day_opus", label: "Weekly · Opus", remainingPercent: 60, ...week },
+        { id: "claude:seven_day_sonnet", label: "Weekly · Sonnet", remainingPercent: 90, ...week },
+      ],
+      context: { quality: "unavailable", remainingPercent: null },
+    });
+    const header = (usage: EnvironmentUsageSummary) => <WorkspaceHeader {...props({ usage, onOpenUsage: vi.fn() })} />;
+    const view = render(header(claude(["claude-haiku-4-5"])));
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    const rows = () => within(meters).getAllByRole("button");
+    expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual(["Session: 80% left", "Weekly: 5% left"]);
+    expect(rows()[1]).toHaveAttribute("data-low", "true");
+    expect(rows()[0]).not.toHaveAttribute("data-low");
+
+    view.rerender(header(claude(["claude-sonnet-4-5", "sonnet"])));
+    expect(rows().map((row) => row.getAttribute("aria-label")))
+      .toEqual(["Session: 80% left", "Weekly: 5% left", "Weekly · Sonnet: 90% left"]);
+    expect(rows()[2]!.querySelector(".lucide-calendar-days")).not.toBeNull();
+
+    view.rerender(header(claude(["claude-opus-4-5"], 2)));
+    expect(rows().map((row) => row.getAttribute("aria-label")))
+      .toEqual(["Session: 80% left", "Weekly: 5% left", "Weekly · Apps: 2% left", "Weekly · Opus: 60% left"]);
+    expect(rows()[2]).toHaveAttribute("data-low", "true");
   });
 
   it("animates only meters that arrive after the card opened, and never under reduced motion", async () => {

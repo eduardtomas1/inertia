@@ -153,6 +153,7 @@ const summary: EnvironmentSummarySnapshot = {
   usage: {
     providerId: "codex",
     providerLabel: "Codex",
+    modelNames: [],
     context: {
       quality: "current",
       remainingPercent: 72,

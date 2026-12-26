@@ -76,6 +76,7 @@ type EnvironmentUsageFreshness =
 export interface EnvironmentUsageSummary {
   providerId: string | null;
   providerLabel: string;
+  modelNames: readonly string[];
   context: {
     quality: ContextUsageDataQuality;
     remainingPercent: number | null;
@@ -153,6 +154,7 @@ interface EnvironmentSummaryInput {
     ProviderInfo,
     "id" | "label" | "rateLimits" | "metadataState"
   > | null;
+  usageModelNames?: readonly string[];
   usageIdentity?: {
     providerId: string | null;
     label: string;
@@ -254,6 +256,7 @@ function usageSummary(
   provider: EnvironmentSummaryInput["usageProvider"],
   identity: EnvironmentSummaryInput["usageIdentity"],
   quotaSource: UsageQuotaSource,
+  modelNames: readonly string[],
 ): EnvironmentUsageSummary | null {
   if (!usage && !provider) return null;
   const contextQuality = contextUsageQualityForTurn(
@@ -280,6 +283,7 @@ function usageSummary(
   return {
     providerId: identity ? identity.providerId : provider?.id ?? null,
     providerLabel: identity?.label ?? provider?.label ?? "Selected provider",
+    modelNames,
     context: {
       quality: context.quality,
       remainingPercent: context.remainingPercent,
@@ -306,7 +310,7 @@ export function buildWorkspaceSurfaceSummary({
   gitError = null, projects = [], conversations = [],
   visibleProjectIds: additionalVisibleProjectIds = [], usage = null,
   latestTurnId = null, usageProvider = null, usageIdentity = null,
-  usageQuotaSource = "isolated",
+  usageQuotaSource = "isolated", usageModelNames = [],
 }: EnvironmentSummaryInput): WorkspaceSurfaceSummary {
   const visibleRuns: WorkspaceRun[] = [];
   if (connectionStatus === "online" && runs.length > 0) {
@@ -434,7 +438,7 @@ export function buildWorkspaceSurfaceSummary({
     gitNotice,
     checks,
     localServers,
-    usage: usageSummary(usage, latestTurnId, usageProvider, usageIdentity, usageQuotaSource),
+    usage: usageSummary(usage, latestTurnId, usageProvider, usageIdentity, usageQuotaSource, usageModelNames),
     attachments: attachmentGallery ? galleryWithLiveAttachments(attachmentGallery, liveMessages) : recentAttachments(messages),
   };
 }

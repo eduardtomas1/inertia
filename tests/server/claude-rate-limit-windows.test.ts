@@ -6,10 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { ProviderRateLimit } from "../../src/shared/contracts";
 import type { UsageAccount } from "../../src/shared/provider-usage-limits";
 import { parseClaudeRateLimits } from "../../src/server/provider/claude-agent-sdk-metadata";
-import {
-  CLAUDE_MODEL_WEEKLY_LIMIT_ID,
-  canonicalClaudeRateLimits,
-} from "../../src/server/provider/claude-rate-limit-windows";
+import { CLAUDE_MODEL_WEEKLY_LIMIT_ID } from "../../src/shared/claude-model-weekly-windows";
+import { canonicalClaudeRateLimits } from "../../src/server/provider/claude-rate-limit-windows";
 import { parseClaudeRateLimitEvents } from "../../src/server/provider/claude-usage";
 import {
   ProviderMetadataCache,

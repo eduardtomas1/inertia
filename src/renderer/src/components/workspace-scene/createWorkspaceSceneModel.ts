@@ -76,6 +76,7 @@ import {
   goalExecutionStatus,
 } from "../../utils/goalExecution";
 import { usageQuotaSourceForSelection } from "../../utils/usageDisplay";
+import { chatUsageModelNames } from "../../utils/usageWindowSelection";
 import { compactOnReturnChatState } from "../../utils/compactOnReturn";
 import { WORKSPACE_BOUND_SURFACES } from "../../utils/rightPanelSurfaces";
 import { requestGitBlame } from "../../utils/gitHistoryCommands";
@@ -572,6 +573,7 @@ export function createWorkspaceSceneModel({
     usageProvider,
     usageIdentity,
     usageQuotaSource,
+    usageModelNames: conversation ? chatUsageModelNames(conversation.modelSelection, usageProvider) : [],
   });
   const canUpdatePlan = planActionsAvailable(conversation);
   const panelPlanSteps = visiblePlanSteps(

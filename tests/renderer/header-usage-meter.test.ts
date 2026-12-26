@@ -4,9 +4,9 @@ import type { EnvironmentUsageSummary } from "../../src/renderer/src/utils/envir
 import {
   HEADER_METER_LOW_REMAINING_PERCENT,
   headerUsageMeterModel,
-  isQuotaResetDue,
   quotaResetLabel,
 } from "../../src/renderer/src/utils/headerUsageMeter";
+import { isQuotaResetDue } from "../../src/renderer/src/utils/usageWindowSelection";
 
 function usage(
   limits: EnvironmentUsageSummary["quota"]["limits"],
@@ -15,6 +15,7 @@ function usage(
   return {
     providerId: "claude",
     providerLabel: "Claude",
+    modelNames: ["claude-opus-4-5"],
     context: {
       quality: "current",
       remainingPercent: 74,
@@ -73,6 +74,22 @@ describe("header usage meter", () => {
     });
   });
 
+  it("draws the session and overall weekly bars when Claude also reports weekly windows per model", () => {
+    const claude = [
+      { ...fiveHour, id: "claude:five_hour" },
+      { ...weekly, id: "claude:seven_day", remainingPercent: 5 },
+      { ...weekly, id: "claude:seven_day_opus", label: "Weekly · Opus", remainingPercent: 60 },
+      { ...weekly, id: "claude:seven_day_sonnet", label: "Weekly · Sonnet", remainingPercent: 2 },
+    ];
+    const model = headerUsageMeterModel(usage(claude), NOW);
+    expect(model?.primary.id).toBe("claude:five_hour");
+    expect(model?.secondary?.id).toBe("claude:seven_day");
+    expect(model?.tightest.id).toBe("claude:seven_day");
+    expect(model?.low).toBe(true);
+    expect(model?.accessibleLabel).toBe("Usage: 5% of Weekly limit left");
+    expect(model?.limits).toHaveLength(4);
+  });
+
   it("shows a single bar when only one window is reported", () => {
     const model = headerUsageMeterModel(usage([fiveHour]), NOW);
     expect(model?.secondary).toBeNull();
@@ -93,7 +110,8 @@ describe("header usage meter", () => {
 
   it("labels windows and resets", () => {
     const fable = { id: "claude:seven_day_overage_included", label: "Weekly · Fable", remainingPercent: 14, windowMinutes: 10_080, resetsAt: weekly.resetsAt };
-    expect(headerUsageMeterModel(usage([weekly, fable]), NOW)?.accessibleLabel).toBe("Usage: 14% of Weekly limit · Fable left");
+    expect(headerUsageMeterModel({ ...usage([weekly, fable]), modelNames: ["claude-fable-5-2"] }, NOW)?.accessibleLabel)
+      .toBe("Usage: 14% of Weekly limit · Fable left");
     const now = Date.parse("2026-09-21T12:00:00.000Z");
     expect(quotaResetLabel("2026-09-21T14:20:00.000Z", now)).toBe("Resets in 2h 20m");
     expect(quotaResetLabel("2026-09-21T12:30:00.000Z", now)).toBe("Resets in 30m");

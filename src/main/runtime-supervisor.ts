@@ -36,14 +36,12 @@ import type { RuntimeSupervisorQueries } from "./runtime-supervisor-queries.js";
 import type { RuntimeAgentSecretCoordinator, RuntimeAgentSecretDelivery, RuntimeAgentSecretDeliveryOutcome } from "./runtime-agent-secret-coordinator.js";
 import type { RuntimeHtmlRenderDocument } from "../node/runtime-html-render-protocol.js";
 import { RuntimeSupervisorStartupRecovery } from "./runtime-supervisor-startup-recovery.js";
+import { settleDrainedRuntimeExit, type RuntimeExitSettlementHost } from "./runtime-supervisor-exit-settlement.js";
 import { createRuntimeSupervisorState } from "./runtime-supervisor-state.js";
 import { handleRuntimeWorkerMessage, type RuntimeWorkerMessageHost } from "./runtime-supervisor-worker-messages.js";
 import { RuntimeOwnedProcessJournal } from "../node/runtime-owned-processes.js";
 import type { ModernDarwinRecoveryAuthorityDescriptor } from "../node/runtime-modern-recovery-authorities.js";
-import {
-  createRuntimeProcessRecord,
-  recoverUnconfirmedRuntimeCleanup, runtimeRecordAcceptsBrokerRequests, shouldRecoverUnconfirmedWindowsTree,
-} from "./runtime-supervisor-process-record.js";
+import { createRuntimeProcessRecord, runtimeRecordAcceptsBrokerRequests } from "./runtime-supervisor-process-record.js";
 import { runtimeSupervisorRecoveryWaitMs } from "../node/runtime-shutdown-deadline.js";
 import type { RuntimeProcessContainmentAdmission } from "./runtime-process-containment-admission.js";
 import { RuntimeSupervisorRecoveryAdmission } from "./runtime-supervisor-recovery-admission.js";
@@ -102,6 +100,7 @@ export class RuntimeSupervisor {
   private readonly quarantineReconciliation: RuntimeQuarantineReconciliation;
   private readonly testRecycle = new RuntimeSupervisorRecycle();
   private readonly workerMessages: RuntimeWorkerMessageHost;
+  private readonly exitSettlement: RuntimeExitSettlementHost;
   constructor(options: RuntimeSupervisorOptions) {
     this.platform = options.platform ?? process.platform;
     this.stopAttempt = runtimeStopAttemptState();
@@ -227,6 +226,23 @@ export class RuntimeSupervisor {
         this.rejectTestRecycle(record, message, cleanupRejected),
       startReadinessDeadline: (record) => this.startReadinessDeadline(record),
       post: (child, command) => this.post(child, command),
+    };
+    this.exitSettlement = {
+      state: this.state,
+      systemBootId: this.systemBootId,
+      recoveryWaitMs: this.recoveryWaitMs,
+      recoverOwnedProcesses: this.recoverOwnedProcesses,
+      attachmentRequests: this.attachmentRequests,
+      testRecycle: this.testRecycle,
+      clearShutdownTimers: () => this.clearShutdownTimers(),
+      rejectTestRecycle: (record, message, cleanupRejected) =>
+        this.rejectTestRecycle(record, message, cleanupRejected),
+      emitState: () => this.emitState(),
+      scheduleRestart: () => this.scheduleRestart(),
+      spawnNext: () => this.spawnNext(),
+      settleStopped: (record) => this.settleStopped(record),
+      completeGenerationCleanup: (record) => this.completeGenerationCleanup(record),
+      requiresExplicitModernDarwinRecovery: () => this.requiresExplicitModernDarwinRecovery(),
     };
   }
   start(): void { if (this.state.lifecycle !== "unused" || this.state.restartBlocked) return;
@@ -648,217 +664,13 @@ export class RuntimeSupervisor {
     this.credentials.clear(record);
     this.secureFiles.clear(record);
     if (!this.secureFiles.hasUtilityOperations(record)) {
-      this.handleDrainedExit(record, code, true);
+      settleDrainedRuntimeExit(this.exitSettlement, record, code, true);
       return;
     }
     void this.secureFiles.drain(record, true).then(
-      (confirmed) => this.handleDrainedExit(record, code, confirmed),
-      () => this.handleDrainedExit(record, code, false),
+      (confirmed) => settleDrainedRuntimeExit(this.exitSettlement, record, code, confirmed),
+      () => settleDrainedRuntimeExit(this.exitSettlement, record, code, false),
     );
-  }
-  private handleDrainedExit(record: RuntimeProcessRecord, code: number, secureFileCleanupConfirmed: boolean): void {
-    if (this.state.current !== record) return;
-    if (!secureFileCleanupConfirmed) {
-      record.cleanupConfirmed = false;
-      record.utilityCleanupUnconfirmed = true;
-      this.state.current = null;
-      this.clearShutdownTimers();
-      this.state.quarantined.add(record);
-      this.state.restartBlocked = true;
-      this.state.desiredRunning = false;
-      this.state.phase = "stopped";
-      this.state.lastError = "Conversation attachment storage shutdown could not be confirmed.";
-      this.rejectTestRecycle(record, this.state.lastError, true);
-      this.state.resolveStop?.(false);
-      this.state.resolveStop = null;
-      this.emitState();
-      return;
-    }
-    if (!record.cleanupConfirmed && !record.processTreeTermination) {
-      this.state.phase = this.state.desiredRunning ? "restarting" : "stopping";
-      this.emitState();
-      const deadlineAt = record.shutdownDeadlineAt
-        ?? Date.now() + this.recoveryWaitMs;
-      const finishRecovery = (confirmed: boolean): void => {
-        if (this.state.current !== record) return;
-        if (confirmed) {
-          record.cleanupConfirmed = true;
-          record.processTreeTerminationConfirmed = true;
-          record.processTreeTerminationSettled = true;
-          this.handleDrainedExit(record, code, true);
-          return;
-        }
-        this.state.current = null;
-        this.clearShutdownTimers();
-        this.state.quarantined.add(record);
-        this.state.lastError = unconfirmedRuntimeCleanupMessage(this.systemBootId,
-          "The runtime exited before complete process-tree cleanup was confirmed.");
-        if (!this.state.desiredRunning) {
-          this.state.phase = "stopped";
-          this.state.restartBlocked = true;
-          this.state.resolveStop?.(false);
-          this.state.resolveStop = null;
-        } else if (
-          this.requiresExplicitModernDarwinRecovery()
-          || this.state.unconfirmedRestarts
-            >= runtimeSupervisorDefaults.maxUnconfirmedRestarts
-        ) {
-          this.state.phase = "stopped";
-          this.state.restartBlocked = true;
-          this.state.liveModernDarwinRecoveryEligible =
-            this.requiresExplicitModernDarwinRecovery();
-          this.state.desiredRunning = false;
-        } else {
-          this.state.unconfirmedRestarts += 1;
-          this.scheduleRestart();
-        }
-        this.emitState();
-      };
-      let recovery: boolean | Promise<boolean> | null;
-      try {
-        recovery = this.recoverOwnedProcesses(record.runtimeGenerationId, this.systemBootId, deadlineAt);
-      } catch { // An unreadable journal cannot admit a replacement; retain cleanup authority.
-        this.state.desiredRunning = false; finishRecovery(false); return;
-      }
-      if (typeof recovery === "boolean") finishRecovery(recovery);
-      else if (recovery) void recovery.catch(() => false).then(finishRecovery);
-      else finishRecovery(false);
-      return;
-    }
-    const continueAfterTermination = (confirmed: boolean, exactRecoveryAttempted = false): void => {
-      if (this.state.current !== record) return;
-      if (shouldRecoverUnconfirmedWindowsTree(record, confirmed, exactRecoveryAttempted)) {
-        this.state.phase = this.state.desiredRunning ? "restarting" : "stopping";
-        this.emitState(); recoverUnconfirmedRuntimeCleanup({
-          record, systemBootId: this.systemBootId,
-          recoverOwnedProcesses: this.recoverOwnedProcesses,
-          deadlineAt: record.shutdownDeadlineAt ?? Date.now() + this.recoveryWaitMs,
-          isCurrent: () => this.state.current === record,
-          onSettled: (outcome) => {
-            const recovered = outcome === "recovered";
-            if (recovered) { record.processTreeTerminationConfirmed = true;
-              record.processTreeTerminationSettled = true; this.state.lastError = null; }
-            continueAfterTermination(recovered, true);
-          },
-        }); return;
-      }
-      if (confirmed && record.cleanupConfirmed
-        && !this.completeGenerationCleanup(record)) return;
-      this.clearShutdownTimers();
-      if (!confirmed) {
-        if (!this.state.desiredRunning) {
-          this.settleStopped(record);
-          return;
-        }
-        this.state.current = null;
-        this.rejectTestRecycle(record, "The recycled runtime process tree could not be confirmed stopped.", false);
-        this.state.quarantined.add(record);
-        this.state.restartBlocked = true;
-        this.state.liveModernDarwinRecoveryEligible =
-          this.requiresExplicitModernDarwinRecovery();
-        this.state.desiredRunning = false;
-        this.state.phase = "stopped";
-        this.state.lastError = "The runtime process tree could not be confirmed stopped.";
-        this.emitState();
-        return;
-      }
-      if (!record.cleanupConfirmed && record.cleanupRecoveryRequired) {
-        this.state.phase = this.state.desiredRunning ? "restarting" : "stopping";
-        this.emitState();
-        recoverUnconfirmedRuntimeCleanup({
-          record,
-          recoverOwnedProcesses: this.recoverOwnedProcesses,
-          systemBootId: this.systemBootId,
-          deadlineAt: record.shutdownDeadlineAt
-            ?? Date.now() + this.recoveryWaitMs,
-          isCurrent: () => this.state.current === record,
-          onSettled: (outcome) => {
-            if (outcome === "recovered") {
-              continueAfterTermination(true);
-              return;
-            }
-            this.state.current = null;
-            this.state.quarantined.add(record);
-            this.clearShutdownTimers();
-            this.state.lastError = unconfirmedRuntimeCleanupMessage(this.systemBootId,
-              "The runtime process tree was stopped, but prior detached work could not be confirmed cleaned up.");
-            this.state.restartBlocked = true;
-            this.state.liveModernDarwinRecoveryEligible =
-              this.requiresExplicitModernDarwinRecovery();
-            this.state.desiredRunning = false;
-            this.state.phase = "stopped";
-            this.state.resolveStop?.(false);
-            this.state.resolveStop = null;
-            this.emitState();
-          },
-        });
-        return;
-      }
-      if (!record.cleanupConfirmed) {
-        this.state.phase = this.state.desiredRunning ? "restarting" : "stopping";
-        this.emitState();
-        recoverUnconfirmedRuntimeCleanup({
-          record, recoverOwnedProcesses: this.recoverOwnedProcesses, systemBootId: this.systemBootId,
-          deadlineAt: record.shutdownDeadlineAt ?? Date.now() + this.recoveryWaitMs,
-          isCurrent: () => this.state.current === record,
-          onSettled: (outcome) => {
-            if (outcome === "recovered") { continueAfterTermination(true); return; }
-            if (!this.state.desiredRunning) { this.settleStopped(record); return; }
-            this.state.current = null;
-            this.state.quarantined.add(record);
-            this.state.lastError = unconfirmedRuntimeCleanupMessage(this.systemBootId,
-              "The runtime process tree was stopped, but prior detached work could not be confirmed cleaned up.");
-            if (
-              this.requiresExplicitModernDarwinRecovery()
-              || this.state.unconfirmedRestarts
-                >= runtimeSupervisorDefaults.maxUnconfirmedRestarts
-            ) {
-              this.state.restartBlocked = true;
-              this.state.liveModernDarwinRecoveryEligible =
-                this.requiresExplicitModernDarwinRecovery();
-              this.state.desiredRunning = false;
-              this.state.phase = "stopped";
-              this.emitState();
-              return;
-            }
-            this.state.unconfirmedRestarts += 1;
-            this.scheduleRestart();
-          },
-        });
-        return;
-      }
-      if (!this.state.desiredRunning) {
-        this.settleStopped(record);
-        return;
-      }
-      this.state.current = null;
-      this.attachmentRequests.clear(record);
-      if (this.testRecycle.sourceIs(record)) {
-        this.state.lastError = null;
-        this.state.restartAttempt = 0;
-        this.spawnNext();
-        const replacement = this.state.current;
-        if (!replacement || !this.testRecycle.bindReplacement(replacement)) {
-          this.rejectTestRecycle(record, "The clean runtime replacement could not be started.", false);
-        }
-        return;
-      }
-      this.state.lastError = record.reportedFailure
-        ?? this.state.lastError
-        ?? `The runtime process exited unexpectedly (code ${code}).`;
-      this.scheduleRestart();
-    };
-    if (record.processTreeTermination) {
-      if (!record.processTreeTerminationSettled) {
-        this.state.phase = this.state.desiredRunning ? "restarting" : "stopping";
-        this.emitState();
-        void record.processTreeTermination.then(continueAfterTermination);
-        return;
-      }
-      continueAfterTermination(record.processTreeTerminationConfirmed);
-      return;
-    }
-    continueAfterTermination(record.cleanupConfirmed);
   }
   private scheduleRestart(): void {
     if (!this.state.desiredRunning || this.state.current || this.restartTimer.scheduled) return;

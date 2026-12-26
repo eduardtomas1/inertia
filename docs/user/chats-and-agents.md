@@ -142,7 +142,7 @@ A group is only a way of arranging chats. It holds nothing of its own, a chat is
 
 - Right-click a chat and choose **Add to group**, or **Move to group** when it is already in one, then the group. **Remove from group** takes it out.
 - Drag a chat onto a group. The other chats move apart to show where it will land; release it there. Drop it on a folded group's heading to add it at the end. Drag a chat out of its group, among the chats outside it, to remove it. Press Escape to cancel a drag.
-- The chat's actions menu in the chat header and **Search everything** (⌘K, Ctrl+K elsewhere) offer the same choices for the chat you have open.
+- The chat's actions menu in the chat header and **Search everything** (⌘K, Ctrl+K elsewhere) offer the same choices for the chat you have open. **Search everything** also lists the actions for its whole group, such as **Rename group**, **Snooze group** and **Wake group**.
 
 After each of these the sidebar offers **Undo** for a few seconds (⌘Z, or Ctrl+Z on Windows and Linux). It puts the chat back in its place in the group it came from. When the chat was the last one in its group, the group returns with its name.
 

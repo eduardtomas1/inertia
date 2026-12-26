@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { groupPaletteCommands } from "../../src/renderer/src/components/sidebar/groupPaletteCommands";
 import type { SidebarGroupActions } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
+import { requestInSidebar } from "../../src/renderer/src/utils/sidebarRequests";
+import { threadSnoozePresets } from "../../src/shared/thread-organization";
 import type { Conversation, WorkspaceRun } from "../../src/shared/contracts";
+
+vi.mock("../../src/renderer/src/utils/sidebarRequests", () => ({ requestInSidebar: vi.fn() }));
+const request = vi.mocked(requestInSidebar);
 
 const NOW = Date.parse("2026-12-26T09:00:00.000Z");
 const STAMP = "2026-12-20T09:00:00.000Z";
@@ -31,7 +36,6 @@ function member(id: string, order: number, overrides: Partial<Conversation> = {}
 function palette(conversations: Conversation[], current: Conversation, runs: WorkspaceRun[] = []) {
   const actions = {
     set: vi.fn<SidebarGroupActions["set"]>(() => Promise.resolve()),
-    start: vi.fn<SidebarGroupActions["start"]>(),
     move: vi.fn<SidebarGroupActions["move"]>(),
     send: vi.fn<SidebarGroupActions["send"]>(() => Promise.resolve({ type: "request.ok", requestId: "request" })),
     chats: () => ({ conversations, runs }),
@@ -60,7 +64,7 @@ describe("chat group commands in the palette", () => {
     run("group:join:group-launch");
     expect(actions.set).toHaveBeenCalledExactlyOnceWith(loose, LAUNCH);
     run("group:new");
-    expect(actions.start).toHaveBeenCalledExactlyOnceWith(loose);
+    expect(request).toHaveBeenLastCalledWith({ kind: "create-group", conversationId: "loose", currentGroupId: null });
   });
 
   it("offers a grouped chat the move, reorder and whole-group commands", () => {
@@ -72,7 +76,8 @@ describe("chat group commands in the palette", () => {
       member("auth", 1, {}, AUTH),
     ], first);
 
-    expect(list.map(({ label, detail, disabledReason }) => [label, detail, disabledReason])).toEqual([
+    expect(list.filter(({ id }) => !id.startsWith("group:snooze:"))
+      .map(({ label, detail, disabledReason }) => [label, detail, disabledReason])).toEqual([
       ["Move to group: Auth", undefined, undefined],
       ["New group from this chat", undefined, undefined],
       ["Remove from group", "Launch", undefined],
@@ -81,9 +86,14 @@ describe("chat group commands in the palette", () => {
       ["Pin group", "Launch, 3 chats", undefined],
       ["Settle group", "Launch, 3 chats", undefined],
       ["Reopen group", "Launch, 3 chats", undefined],
+      ["Rename group", "Launch, 3 chats", undefined],
       ["Ungroup chats", "Launch, 3 chats", undefined],
     ]);
 
+    run("group:new");
+    expect(request).toHaveBeenLastCalledWith({ kind: "create-group", conversationId: "first", currentGroupId: LAUNCH.id });
+    run("group:rename");
+    expect(request).toHaveBeenLastCalledWith({ kind: "rename-group", conversationId: "first", currentGroupId: LAUNCH.id });
     run("group:leave");
     expect(actions.set).toHaveBeenCalledExactlyOnceWith(first, null);
     run("group:up");
@@ -105,6 +115,38 @@ describe("chat group commands in the palette", () => {
     expect(sent()).toEqual([{ type: "conversation.group.dissolve", payload: { groupId: LAUNCH.id } }]);
   });
 
+  it("snoozes every open chat in the group until the chosen time, and wakes the snoozed ones", () => {
+    const first = member("first", 1);
+    const { actions, list, run } = palette([
+      first,
+      member("asleep", 2, { snoozedUntil: LATER }),
+      member("busy", 3, { status: "running" }),
+      member("done", 4, { settledAt: STAMP }),
+    ], first);
+    const sent = (): unknown[] => actions.send.mock.calls.splice(0).map(([command]) => command);
+
+    const snoozes = list.filter(({ id }) => id.startsWith("group:snooze:"));
+    expect(snoozes.map(({ id }) => id)).toEqual(threadSnoozePresets(new Date(NOW)).map(({ id }) => `group:snooze:${id}`));
+    expect(snoozes[0]).toMatchObject({ label: expect.stringMatching(/^Snooze group: In 1 hour \(/u), detail: "Launch, 4 chats" });
+
+    run("group:snooze:next-week");
+    const snoozedUntil = expect.stringMatching(/^\d{4}-/u);
+    expect(sent()).toEqual(["first", "asleep"].map((conversationId) => (
+      { type: "conversation.update", payload: { conversationId, snoozedUntil } }
+    )));
+    expect(actions.offerUndo).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ label: "Snoozed group" }));
+
+    run("group:wake");
+    expect(sent()).toEqual([{ type: "conversation.update", payload: { conversationId: "asleep", snoozedUntil: null } }]);
+  });
+
+  it("offers to wake a group only while one of its chats is snoozed", () => {
+    const only = member("only", 1);
+    expect(palette([only], only).list.map(({ id }) => id)).not.toContain("group:wake");
+    const done = member("done", 1, { settledAt: STAMP });
+    expect(palette([done], done).list.map(({ id }) => id).filter((id) => /snooze|wake/u.test(id))).toEqual([]);
+  });
+
   it("says why a group cannot be settled while its open chats are working", () => {
     const only = member("only", 1, { status: "running", pinnedAt: STAMP });
     const { list } = palette([only], only);
@@ -116,6 +158,7 @@ describe("chat group commands in the palette", () => {
       ["Move down in group", "This chat is already last in its group."],
       ["Unpin group", undefined],
       ["Settle group", "Every open chat in the group is working or waiting for you."],
+      ["Rename group", undefined],
       ["Ungroup chats", undefined],
     ]);
   });

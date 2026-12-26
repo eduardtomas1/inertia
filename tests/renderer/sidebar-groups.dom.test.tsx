@@ -1,9 +1,13 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type {
-  SidebarGroupActions,
-  SidebarGroupEvent,
+import { CommandPalette } from "../../src/renderer/src/components/CommandPalette";
+import {
+  SidebarGroupActionsContext,
+  SidebarGroupConversationsContext,
+  type SidebarGroupActions,
+  type SidebarGroupEvent,
 } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import {
   GROUP_TOGGLES_STORAGE_KEY,
@@ -886,6 +890,46 @@ describe("a request to start a group from outside the sidebar", () => {
     expect(input).toHaveFocus();
     expect(input.closest("[data-work-section]")).toHaveAttribute("data-work-section", "done");
     expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("keeps the focus in the name when the command palette closes after Rename group", () => {
+    const chats = [member("first", "Plan the launch", 1), chat("loose", "Loose chat")];
+    const { actions } = renderGroups(chats);
+    const loose = row("Loose chat");
+    loose.focus();
+    function Palette(): React.JSX.Element {
+      const [open, setOpen] = useState(true);
+      return (
+        <SidebarGroupActionsContext.Provider value={actions}>
+          <SidebarGroupConversationsContext.Provider value={chats}>
+            <CommandPalette
+              open={open}
+              currentProjectId={project.id}
+              projects={[project]}
+              conversations={chats}
+              newThreadShortcut="⌘N"
+              onClose={() => setOpen(false)}
+              onSelectProject={vi.fn()}
+              onSelectConversation={vi.fn()}
+              onNewThread={vi.fn()}
+              onNewThreadIn={vi.fn()}
+              onAddProject={vi.fn()}
+              onOpenSettings={vi.fn()}
+              groupChat={chats[0]}
+            />
+          </SidebarGroupConversationsContext.Provider>
+        </SidebarGroupActionsContext.Provider>
+      );
+    }
+    render(<Palette />);
+    const search = screen.getByRole("combobox");
+    expect(search).toHaveFocus();
+
+    fireEvent.change(search, { target: { value: "rename group" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+
+    expect(screen.queryByRole("dialog", { name: "Search Inertia" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Rename group Launch" })).toHaveFocus();
   });
 
   it("waits for a sidebar that has the group commands, then runs once", () => {

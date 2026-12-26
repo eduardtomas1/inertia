@@ -149,7 +149,7 @@ export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServ
       activeTurn: (conversationId) => turns.activeIdentity(conversationId) }),
     createTodoCommandHandler({ ...services.turnInteraction, creation: services.agentThreads.creation, broadcastSnapshot: flushSnapshot }),
     createCustomAgentCommandHandler({ store }),
-    createConversationGroupCommandHandler({ store }),
+    createConversationGroupCommandHandler({ store, send, broadcastSnapshot: flushSnapshot }),
     createProjectProfileCommandHandler({ store }),
     createLibraryCommandHandler({ store, broadcast, send }),
     createSecretRequestCommandHandler({ service: () => services.agentThreads.secrets, send }),

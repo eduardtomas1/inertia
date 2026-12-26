@@ -187,7 +187,7 @@ describe("profiles in the sidebar", () => {
     expect(screen.getByRole("button", { name: "Filter work by project" })).toHaveAccessibleDescription("Showing all projects");
   });
 
-  it("lists only a group's members inside the profile and counts what is listed", () => {
+  it("lists only a group's members inside the profile and says how many of the group that is", () => {
     const launch = { id: "group-launch", name: "Launch" };
     mount({ chats: [
       conversation("studio-plan", "Studio plan", now, { group: { ...launch, order: 0 } }),
@@ -197,10 +197,10 @@ describe("profiles in the sidebar", () => {
     const heading = (count: string): HTMLElement => screen.getByRole("button", { name: new RegExp(`^Launch, group of ${count}`, "u") });
     expect(heading("3 chats").querySelector(".work-group-count")).toHaveTextContent(/^3$/u);
     fireEvent.click(chip("Work"));
-    expect(heading("2 chats").querySelector(".work-group-count")).toHaveTextContent(/^2$/u);
+    expect(heading("3 chats, 2 listed here").querySelector(".work-group-count")).toHaveTextContent(/^2 of 3$/u);
     expect(titles()).toEqual(["Studio plan", "Studio build"]);
     fireEvent.click(chip("Writing"));
-    expect(heading("1 chat").querySelector(".work-group-count")).toHaveTextContent(/^1$/u);
+    expect(heading("3 chats, 1 listed here").querySelector(".work-group-count")).toHaveTextContent(/^1 of 3$/u);
     expect(titles()).toEqual(["Docs notes"]);
   });
 

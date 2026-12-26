@@ -2285,3 +2285,25 @@ describe("compact on return projections", () => {
     expect(() => parseServerEvent(settingsEvent({ ...defaultSettings, compactOnReturn: "always" }))).toThrow("Malformed server event");
   });
 });
+
+describe("chat group change results", () => {
+  const changed = (snoozed: unknown): unknown => ({
+    type: "request.result",
+    requestId: "request-1",
+    result: { kind: "conversation.group.changed", snoozed },
+  });
+
+  it("accepts a change with or without a snoozed chat and rejects a malformed one", () => {
+    expect(parseServerEvent(changed(null))).toMatchObject({ result: { snoozed: null } });
+    const snoozed = { conversationId: "chat-1", groupId: "group-1", until: "2026-12-30T09:00:00.000Z" };
+    expect(parseServerEvent(changed(snoozed))).toMatchObject({ result: { snoozed } });
+    for (const malformed of [
+      undefined,
+      "chat-1",
+      { conversationId: "chat-1", until: "2026-12-30T09:00:00.000Z" },
+      { conversationId: "chat-1", groupId: "group-1", until: 5 },
+    ]) {
+      expect(() => parseServerEvent(changed(malformed))).toThrow("Malformed server event");
+    }
+  });
+});

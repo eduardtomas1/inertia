@@ -192,7 +192,7 @@ export function createConversationCommandHandler(
           command.payload,
           command.requestId,
           group
-            ? (created) => { dependencies.store.conversationGroups.set({ conversationId: created.id, group }); }
+            ? (created) => { dependencies.store.conversationGroups.attachCreated(created.id, group); }
             : undefined,
         );
         if (command.payload.useWorktree || command.payload.worktreePath) {

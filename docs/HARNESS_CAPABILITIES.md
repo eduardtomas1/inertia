@@ -346,12 +346,17 @@ stored-secret check, and delegated agents are not offered it. The alternative,
 an approval prompt for each change, was rejected because a group can be undone
 from the sidebar in one step and holds no content.
 
-Membership also follows how a chat starts. A chat an agent starts with
-`inertia_create_conversation` joins the starting chat's group, and a fork joins
-its source's group; when the starting chat has no group, a new one named after
-it is formed with both chats. Sub-agents and delegated children never join. A
-chat the user took out of a group stays out, because nothing re-adds an
-existing chat.
+No chat is grouped unless the user or a call to `inertia_group_conversation`
+asks for it. A chat only inherits a group that already exists: a chat an agent
+starts with `inertia_create_conversation` joins the starting chat's group, and
+a fork joins its source's group. When the starting chat or the source has no
+group, the new chat has none either. Sub-agents and delegated children never
+join. A chat taken out of a group therefore stays out, and so do the chats it
+starts later, with nothing recorded beyond the missing label. The alternative,
+forming a group named after an ungrouped starting chat, was rejected because a
+heading repeating the chat's title appeared in the sidebar without anyone
+asking for it, and keeping such a chat out after the user removed it needed a
+separate stored mark.
 
 ### Frontend workbench
 

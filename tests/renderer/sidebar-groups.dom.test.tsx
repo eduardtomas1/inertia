@@ -1,7 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { SidebarGroupActions } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
+import type {
+  SidebarGroupActions,
+  SidebarGroupEvent,
+} from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import {
   GROUP_TOGGLES_STORAGE_KEY,
   toggleSidebarGroup,
@@ -13,6 +16,7 @@ import {
   WORK_SECTION_HEIGHT,
 } from "../../src/renderer/src/hooks/useSidebarWorkIndex";
 import { currentChatDrag } from "../../src/renderer/src/utils/chatDrag";
+import { nativePreviewSuspended } from "../../src/renderer/src/utils/nativePreviewOverlay";
 import { requestInSidebar, SIDEBAR_REQUEST_LIFETIME_MS } from "../../src/renderer/src/utils/sidebarRequests";
 import type { ConversationShell, Project } from "../../src/shared/contracts";
 import {
@@ -43,12 +47,31 @@ function member(
   return chat(id, title, { group: { ...group, order }, ...overrides });
 }
 
-function groupActions(): { [Key in keyof SidebarGroupActions]: ReturnType<typeof vi.fn<SidebarGroupActions[Key]>> } {
+type GroupActionMocks = { [Key in keyof SidebarGroupActions]: ReturnType<typeof vi.fn<SidebarGroupActions[Key]>> };
+
+function groupActions(): GroupActionMocks & { emit: (event: SidebarGroupEvent) => void } {
+  const listeners = new Set<(event: SidebarGroupEvent) => void>();
   return {
     set: vi.fn<SidebarGroupActions["set"]>(() => Promise.resolve()),
+    start: vi.fn<SidebarGroupActions["start"]>(),
     rename: vi.fn<SidebarGroupActions["rename"]>(),
-    dissolve: vi.fn<SidebarGroupActions["dissolve"]>(),
     createChat: vi.fn<SidebarGroupActions["createChat"]>(),
+    move: vi.fn<SidebarGroupActions["move"]>(),
+    pin: vi.fn<SidebarGroupActions["pin"]>(),
+    settle: vi.fn<SidebarGroupActions["settle"]>(),
+    reopen: vi.fn<SidebarGroupActions["reopen"]>(),
+    snooze: vi.fn<SidebarGroupActions["snooze"]>(),
+    ungroup: vi.fn<SidebarGroupActions["ungroup"]>(),
+    revert: vi.fn<SidebarGroupActions["revert"]>(),
+    subscribe: vi.fn<SidebarGroupActions["subscribe"]>((listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    }),
+    emit: (event) => act(() => {
+      for (const listener of listeners) listener(event);
+    }),
   };
 }
 
@@ -69,6 +92,10 @@ function listOrder(): string[] {
 
 function heading(name: string, count: number): HTMLElement {
   return screen.getByRole("button", { name: new RegExp(`^${name}, group of ${count} chats?`, "u") });
+}
+
+function partHeading(name: string, listed: number, total: number): HTMLElement {
+  return screen.getByRole("button", { name: new RegExp(`^${name}, group of ${total} chats, ${listed} listed here`, "u") });
 }
 
 function row(title: string): HTMLElement {
@@ -201,11 +228,11 @@ describe("sidebar chat groups", () => {
       member("done-b", "Check the links", 3, LAUNCH, { settledAt }),
     ]);
 
-    expect(heading("Launch", 1).closest("[data-work-section]")).toHaveAttribute("data-work-section", "idle");
+    expect(partHeading("Launch", 1, 3).closest("[data-work-section]")).toHaveAttribute("data-work-section", "idle");
 
     fireEvent.click(screen.getByRole("button", { name: "Settled 2" }));
 
-    const settled = heading("Launch", 2);
+    const settled = partHeading("Launch", 2, 3);
     expect(settled.closest("[data-work-section]")).toHaveAttribute("data-work-section", "done");
     expect(settled).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: /^Draft the page,/u })).toBeNull();
@@ -231,7 +258,7 @@ describe("sidebar chat groups", () => {
     expect(screen.queryByRole("button", { name: /^Loose chat,/u })).toBeNull();
   });
 
-  it("counts only the chats listed for the chosen project", () => {
+  it("lists only the chosen project's chats and says how many of the group that is", () => {
     const other: Project = {
       ...project,
       id: "project-docs",
@@ -252,9 +279,31 @@ describe("sidebar chat groups", () => {
     fireEvent.click(screen.getByRole("button", { name: "Filter work by project" }));
     fireEvent.click(screen.getByRole("option", { name: /Docs/u }));
 
-    expect(heading("Launch", 1)).toBeVisible();
+    expect(within(partHeading("Launch", 1, 2)).getByText("1 of 2")).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Plan the launch,/u })).toBeNull();
     expect(row("Write the announcement")).toBeVisible();
+  });
+
+  it("pages a group in Idle as one entry, so Show more never lists part of it", () => {
+    const pinned = Array.from({ length: 10 }, (_, index) => chat(`pinned-${index}`, `Pinned ${index}`, {
+      pinnedAt: NOW.toISOString(),
+    }));
+    renderGroups([
+      ...pinned,
+      member("first", "Plan the launch", 1),
+      member("second", "Write the announcement", 2),
+      member("third", "Draft the page", 3),
+    ]);
+
+    expect(screen.getByRole("heading", { name: "Idle 13" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Launch, group of/u })).toBeNull();
+    expect(document.querySelectorAll(".work-group-member")).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show more 3 older" }));
+
+    expect(within(heading("Launch", 3)).getByText("3")).toBeVisible();
+    expect(document.querySelectorAll(".work-group-member")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Show more/u })).toBeNull();
   });
 
   it("walks the heading and its members with the arrow keys", () => {
@@ -312,47 +361,62 @@ describe("sidebar group actions", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("applies pin, settle and snooze to every listed member", () => {
-    const view = renderGroups([
-      member("first", "Plan the launch", 1, LAUNCH, { pinnedAt: NOW.toISOString() }),
+  it("sends pin, settle, reopen and snooze to the whole group", () => {
+    const stamp = NOW.toISOString();
+    const { actions } = renderGroups([
+      member("first", "Plan the launch", 1, LAUNCH, { pinnedAt: stamp }),
       member("second", "Write the announcement", 2),
+      member("done", "Draft the page", 3, LAUNCH, { settledAt: stamp }),
     ]);
-    const open = (): void => {
+    const choose = (name: string): void => {
       fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
+      fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name }));
     };
 
-    open();
-    fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "Pin group" }));
-    expect(view.props.onPinConversation.mock.calls.map(([target, pinned]) => [target.id, pinned]))
-      .toEqual([["second", true]]);
-
-    open();
-    fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "Settle group" }));
-    expect(view.props.onSettleConversation.mock.calls.map(([target]) => target.id)).toEqual(["first", "second"]);
-
-    open();
-    fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "Snooze group" }));
+    choose("Pin group");
+    expect(actions.pin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH), true);
+    choose("Settle group");
+    expect(actions.settle).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH));
+    choose("Reopen group");
+    expect(actions.reopen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH));
+    choose("Snooze group");
     fireEvent.click(within(screen.getByRole("menu", { name: "Snooze group" })).getAllByRole("menuitem")[0]!);
-    expect(view.onSnoozeConversation.mock.calls.map(([target]) => target.id)).toEqual(["first", "second"]);
-    expect(view.onSnoozeConversation.mock.calls.every(([, until]) => typeof until === "string")).toBe(true);
+    expect(actions.snooze).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH), expect.any(String));
   });
 
-  it("offers to unpin a fully pinned group and to reopen a settled one", () => {
+  it("offers to unpin a fully pinned group and only to reopen a settled one", () => {
     const stamp = NOW.toISOString();
-    const view = renderGroups([
+    const { actions } = renderGroups([
       member("first", "Plan the launch", 1, LAUNCH, { pinnedAt: stamp }),
       member("done", "Draft the page", 1, AUTH, { settledAt: stamp }),
     ]);
 
     fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
     fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "Unpin group" }));
-    expect(view.props.onPinConversation.mock.calls.map(([target, pinned]) => [target.id, pinned]))
-      .toEqual([["first", false]]);
+    expect(actions.pin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH), false);
 
     fireEvent.click(screen.getByRole("button", { name: "Settled 1" }));
     fireEvent.click(screen.getByRole("button", { name: "Group actions for Auth" }));
+    expect(within(groupMenu("Auth")).queryByRole("menuitem", { name: "Settle group" })).toBeNull();
     fireEvent.click(within(groupMenu("Auth")).getByRole("menuitem", { name: "Reopen group" }));
-    expect(view.props.onRestoreConversation.mock.calls.map(([target]) => target.id)).toEqual(["done"]);
+    expect(actions.reopen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(AUTH));
+  });
+
+  it("counts every chat in the group and says when some are not listed", () => {
+    const stamp = NOW.toISOString();
+    renderGroups([
+      member("first", "Plan the launch", 1),
+      member("second", "Write the announcement", 2),
+      member("done", "Draft the page", 3, LAUNCH, { settledAt: stamp }),
+      member("stored", "Old notes", 4, LAUNCH, { archivedAt: stamp }),
+    ]);
+
+    expect(within(partHeading("Launch", 2, 4)).getByText("2 of 4")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
+    const menu = groupMenu("Launch");
+    expect(menu).toHaveAccessibleDescription("These apply to all 4 chats in the group. 2 are not listed here.");
+    expect(within(menu).getByRole("menuitem", { name: "Reopen group" })).toBeEnabled();
   });
 
   it("starts a chat in the group and ungroups its chats", () => {
@@ -363,11 +427,51 @@ describe("sidebar group actions", () => {
 
     fireEvent.contextMenu(heading("Launch", 2), { clientX: 40, clientY: 60 });
     fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "New chat in group" }));
-    expect(actions.createChat).toHaveBeenCalledExactlyOnceWith(project, LAUNCH);
+    expect(actions.createChat).toHaveBeenCalledExactlyOnceWith(project, expect.objectContaining(LAUNCH));
 
     fireEvent.contextMenu(heading("Launch", 2), { clientX: 40, clientY: 60 });
     fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "Ungroup chats" }));
-    expect(actions.dissolve).toHaveBeenCalledExactlyOnceWith(LAUNCH);
+    expect(actions.ungroup).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LAUNCH));
+  });
+
+  it("starts a chat in a group whose chats have no project", () => {
+    const scratch: Project = { ...project, id: "project-scratch", name: "Scratch", workspaceKind: "scratch" };
+    const { actions } = renderGroups([
+      member("first", "Plan the launch", 1, LAUNCH, { projectId: scratch.id }),
+      member("second", "Write the announcement", 2, LAUNCH, { projectId: scratch.id }),
+    ], [project, scratch]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
+    fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "New chat in group" }));
+
+    expect(actions.createChat).toHaveBeenCalledExactlyOnceWith(scratch, expect.objectContaining(LAUNCH));
+  });
+
+  it("names the chats without a project when the group spans projects", () => {
+    const scratch: Project = { ...project, id: "project-scratch", name: "Scratch", workspaceKind: "scratch" };
+    renderGroups([
+      member("first", "Plan the launch", 1),
+      member("second", "Write the announcement", 2, LAUNCH, { projectId: scratch.id }),
+    ], [project, scratch]);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Group actions for Launch" })[0]!);
+    fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "New chat in group" }));
+
+    expect(within(screen.getByRole("menu", { name: "New chat in group" })).getAllByRole("menuitem")
+      .map((item) => item.textContent)).toEqual(["Studio", "Chat folder"]);
+  });
+
+  it("suspends native browser views while the group menu is open", () => {
+    vi.useFakeTimers();
+    renderGroups([member("first", "Plan the launch", 1), member("second", "Write the announcement", 2)]);
+    expect(nativePreviewSuspended()).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
+    expect(nativePreviewSuspended()).toBe(true);
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    act(() => { vi.advanceTimersByTime(50); });
+    expect(nativePreviewSuspended()).toBe(false);
   });
 
   it("renames in place, saves on Enter and returns focus to the heading", async () => {
@@ -455,7 +559,7 @@ describe("chat menu group actions", () => {
     expect(setCalls(actions).at(-1)).toEqual(["first", null, undefined]);
   });
 
-  it("starts a new group named after the chat and opens its name for editing", async () => {
+  it("starts a new group from the chat and opens its name for editing once it is listed", async () => {
     const loose = chat("loose", "Fix the login redirect");
     const { actions, rerenderSnapshot } = renderGroups([loose, chat("other", "Other chat")]);
 
@@ -463,13 +567,9 @@ describe("chat menu group actions", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Add to group" }));
     fireEvent.click(within(screen.getByRole("menu", { name: "Add to group" })).getByRole("menuitem", { name: "New group" }));
 
-    expect(setCalls(actions)).toEqual([[
-      "loose",
-      { id: expect.stringMatching(/^[0-9a-f-]{36}$/u), name: "Fix the login redirect" },
-      undefined,
-    ]]);
-    const created = actions.set.mock.calls[0]![1]!;
-
+    expect(actions.start.mock.calls.map(([target]) => target.id)).toEqual(["loose"]);
+    const created = { id: "group-new", name: "Fix the login redirect" };
+    actions.emit({ kind: "started", groupId: created.id });
     rerenderSnapshot(snapshot([{ ...loose, group: { ...created, order: 1 } }, chat("other", "Other chat")]));
 
     const input = await screen.findByRole("textbox", { name: "Rename group Fix the login redirect" });
@@ -477,10 +577,23 @@ describe("chat menu group actions", () => {
     fireEvent.change(input, { target: { value: "Sign-in" } });
     fireEvent.submit(input.closest("form")!);
 
-    expect(actions.rename).toHaveBeenCalledExactlyOnceWith(created, "Sign-in");
+    expect(actions.rename).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(created), "Sign-in");
   });
 
-  it("joins the existing group when a new group is given that group's name", async () => {
+  it("does not open a name for editing after the new group could not be created", () => {
+    const loose = chat("loose", "Fix the login redirect");
+    const { actions, rerenderSnapshot } = renderGroups([loose, chat("other", "Other chat")]);
+    const created = { id: "group-new", name: "Fix the login redirect" };
+
+    actions.emit({ kind: "started", groupId: created.id });
+    actions.emit({ kind: "start-failed", groupId: created.id });
+    rerenderSnapshot(snapshot([{ ...loose, group: { ...created, order: 1 } }, chat("other", "Other chat")]));
+
+    expect(heading("Fix the login redirect", 1)).toBeVisible();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("sends a rename to another group's name as a rename, whatever is listed", () => {
     const { actions } = renderGroups([
       member("solo", "Fix the login redirect", 1, { id: "group-new", name: "Fix the login redirect" }),
       member("first", "Plan the launch", 1),
@@ -493,8 +606,80 @@ describe("chat menu group actions", () => {
     fireEvent.change(input, { target: { value: "launch" } });
     fireEvent.submit(input.closest("form")!);
 
-    expect(actions.rename).not.toHaveBeenCalled();
-    expect(setCalls(actions)).toEqual([["solo", LAUNCH, undefined]]);
+    expect(actions.rename).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "group-new" }), "launch");
+    expect(actions.set).not.toHaveBeenCalled();
+  });
+
+  it("marks a snoozed group among the groups a chat can join", () => {
+    const later = new Date(NOW.getTime() + 3_600_000).toISOString();
+    renderGroups([
+      chat("loose", "Loose chat"),
+      member("first", "Plan the launch", 1),
+      member("auth", "Fix the login", 1, AUTH, { snoozedUntil: later }),
+    ]);
+
+    fireEvent.contextMenu(row("Loose chat"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add to group" }));
+    const choices = within(screen.getByRole("menu", { name: "Add to group" })).getAllByRole("menuitem");
+
+    expect(choices.map((item) => item.textContent)).toEqual(["AuthSnoozed", "Launch", "New group"]);
+  });
+
+  it("moves a chat up and down inside its group from the menu", () => {
+    const { actions } = renderGroups([
+      member("first", "Plan the launch", 1),
+      member("second", "Write the announcement", 2),
+      member("third", "Draft the page", 3),
+    ]);
+
+    fireEvent.contextMenu(row("Plan the launch"));
+    expect(screen.getByRole("menuitem", { name: "Move up in group" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move down in group" }));
+    expect(actions.move.mock.calls.map(([target, step]) => [target.id, step])).toEqual([["first", 1]]);
+
+    fireEvent.contextMenu(row("Draft the page"));
+    expect(screen.getByRole("menuitem", { name: "Move down in group" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move up in group" }));
+    expect(actions.move.mock.calls.map(([target, step]) => [target.id, step]).at(-1)).toEqual(["third", -1]);
+  });
+
+  it("moves the focused chat inside its group with Alt and the arrow keys", () => {
+    const { actions } = renderGroups([
+      member("first", "Plan the launch", 1),
+      member("second", "Write the announcement", 2),
+      chat("loose", "Loose chat"),
+    ]);
+    const second = row("Write the announcement");
+    expect(second).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
+    expect(second.getAttribute("aria-description")).toContain("Alt+Up or Alt+Down moves it within its group.");
+
+    fireEvent.keyDown(second, { key: "ArrowUp", altKey: true });
+    fireEvent.keyDown(second, { key: "ArrowDown", altKey: true });
+    fireEvent.keyDown(second, { key: "ArrowDown", altKey: true, shiftKey: true });
+    fireEvent.keyDown(row("Loose chat"), { key: "ArrowUp", altKey: true });
+
+    expect(actions.move.mock.calls.map(([target, step]) => [target.id, step])).toEqual([["second", -1], ["second", 1]]);
+    expect(row("Loose chat")).not.toHaveAttribute("aria-keyshortcuts");
+  });
+
+  it("moves a chat among the chats the list shows when a search hides part of its group", () => {
+    const { actions } = renderGroups([
+      member("first", "Plan the launch", 1),
+      member("second", "Write the announcement", 2),
+      member("third", "Plan the page", 3),
+    ]);
+    fireEvent.change(openSearch(), { target: { value: "plan" } });
+    expect(partHeading("Launch", 2, 3)).toBeVisible();
+
+    fireEvent.keyDown(row("Plan the page"), { key: "ArrowUp", altKey: true });
+    fireEvent.contextMenu(row("Plan the launch"));
+    expect(screen.getByRole("menuitem", { name: "Move up in group" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move down in group" }));
+
+    expect(actions.move.mock.calls.map(([target, step, among]) => [target.id, step, among?.map(({ id }) => id)])).toEqual([
+      ["third", -1, ["first", "third"]],
+      ["first", 1, ["first", "third"]],
+    ]);
   });
 
   it("offers no group actions without the group commands", () => {
@@ -509,22 +694,16 @@ describe("chat menu group actions", () => {
 });
 
 describe("a request to start a group from outside the sidebar", () => {
-  it("groups the named chat and opens the new name for editing", async () => {
-    const open = chat("open", "Fix the login redirect");
-    const { actions, rerenderSnapshot } = renderGroups([chat("other", "Other chat"), open]);
+  function started(actions: ReturnType<typeof groupActions>): string[] {
+    return actions.start.mock.calls.map(([target]) => target.id);
+  }
+
+  it("starts a group from the named chat", () => {
+    const { actions } = renderGroups([chat("other", "Other chat"), chat("open", "Fix the login redirect")]);
 
     act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
 
-    expect(setCalls(actions)).toEqual([[
-      "open",
-      { id: expect.stringMatching(/^[0-9a-f-]{36}$/u), name: "Fix the login redirect" },
-      undefined,
-    ]]);
-    const created = actions.set.mock.calls[0]![1]!;
-    rerenderSnapshot(snapshot([chat("other", "Other chat"), { ...open, group: { ...created, order: 1 } }]));
-
-    const input = await screen.findByRole("textbox", { name: "Rename group Fix the login redirect" });
-    await waitFor(() => expect(input).toHaveFocus());
+    expect(started(actions)).toEqual(["open"]);
   });
 
   it("never groups another chat when the named one already has a group or is gone", () => {
@@ -536,7 +715,7 @@ describe("a request to start a group from outside the sidebar", () => {
     act(() => requestInSidebar({ kind: "create-group", conversationId: "first" }));
     act(() => requestInSidebar({ kind: "create-group", conversationId: "missing" }));
 
-    expect(setCalls(actions)).toEqual([]);
+    expect(started(actions)).toEqual([]);
   });
 
   it("waits for a sidebar that has the group commands, then runs once", () => {
@@ -545,10 +724,10 @@ describe("a request to start a group from outside the sidebar", () => {
     withoutCommands.unmount();
 
     const { actions, rerenderSnapshot } = renderGroups([chat("loose", "Loose chat")]);
-    expect(setCalls(actions)).toEqual([["loose", { id: expect.any(String), name: "Loose chat" }, undefined]]);
+    expect(started(actions)).toEqual(["loose"]);
 
     rerenderSnapshot(snapshot([chat("loose", "Loose chat")]));
-    expect(setCalls(actions)).toHaveLength(1);
+    expect(started(actions)).toHaveLength(1);
   });
 
   it("drops a request that no sidebar took in time", () => {
@@ -559,7 +738,7 @@ describe("a request to start a group from outside the sidebar", () => {
     const { actions } = renderGroups([chat("loose", "Loose chat")]);
     now.mockRestore();
 
-    expect(setCalls(actions)).toEqual([]);
+    expect(started(actions)).toEqual([]);
   });
 });
 
@@ -727,7 +906,9 @@ describe("sidebar group drag", () => {
     moveTo(FIRST_TOP + 10);
     release(FIRST_TOP + 10);
     await settled();
+    const list = document.querySelector<HTMLElement>(".project-list")!;
     expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:first", "thread:second", "thread:other"]);
+    expect(list).toHaveAttribute("data-group-write", "pending");
 
     press(row("Other chat"), LOOSE_TOP + 20);
     moveTo(FIRST_TOP + 10);
@@ -738,6 +919,7 @@ describe("sidebar group drag", () => {
     rerenderSnapshot(snapshot([first, second, { ...loose, group: { ...LAUNCH, order: 0.5 } }, other]));
     await act(async () => { finish(); });
 
+    expect(list).not.toHaveAttribute("data-group-write");
     expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:first", "thread:second", "thread:other"]);
     press(row("Other chat"), LOOSE_TOP + 20);
     moveTo(SECOND_TOP + 50);

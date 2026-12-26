@@ -109,6 +109,7 @@ export function VignetteWorkList({
             <WorkGroupHeading
               key={item.id}
               block={item.block}
+              total={item.block.members.length}
               expanded={item.expanded}
               active={false}
               dropTarget={false}

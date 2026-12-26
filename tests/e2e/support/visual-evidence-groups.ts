@@ -64,14 +64,6 @@ export async function openChatMenu(chat: VisualChat): Promise<Locator> {
   return menu;
 }
 
-export async function dismissMenus(): Promise<void> {
-  const page = sidebar().page();
-  await expect(async () => {
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toHaveCount(0, { timeout: 1_000 });
-  }).toPass({ timeout: 10_000 });
-}
-
 export async function middleOf(target: Locator): Promise<{ x: number; y: number }> {
   const box = await target.boundingBox();
   if (!box) throw new Error("The target has no box.");
@@ -105,14 +97,6 @@ export async function dragRowOver(chat: VisualChat, target: Locator): Promise<{ 
   }
   await expect(dragLift()).toBeVisible();
   return { x: from.x, y };
-}
-
-export async function cancelDrag(): Promise<void> {
-  const page = sidebar().page();
-  await page.keyboard.press("Escape");
-  await page.mouse.up();
-  await expect(dragLift()).toHaveCount(0);
-  await expect(dragGap()).toHaveCount(0);
 }
 
 export async function dropRow(): Promise<void> {

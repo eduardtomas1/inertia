@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -130,11 +130,13 @@ const reporters = process.env.GITHUB_ACTIONS === "true" ? "line,github,json" : "
 const playwrightExit = await new Promise((resolveExit, rejectExit) => {
   const child = spawn(process.execPath, [
     playwrightCli, "test", ...(recording ? recordingSpecs : stillSpecs),
-    "--workers", "1", "--reporter", reporters,
+    "--reporter", reporters,
+    "--output", join("test-results", recording ? "visual-evidence-recordings" : "visual-evidence"),
   ], {
     cwd: repositoryRoot,
     env: {
       ...process.env,
+      INERTIA_E2E_WORKERS: "1",
       PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath,
       INERTIA_VISUAL_EVIDENCE_DIR: recording ? "" : outDirectory,
       INERTIA_VISUAL_EVIDENCE_RECORDINGS_DIR: recording ? outDirectory : "",
@@ -162,7 +164,8 @@ for (const { name, status } of captures) {
   if (status === "captured" && !existsSync(join(outDirectory, `${name}${extension}`))) problems.push(`${name} passed without writing ${name}${extension}.`);
 }
 const { version } = JSON.parse(await readFile(join(repositoryRoot, "package.json"), "utf8"));
-await writeFile(join(outDirectory, "manifest.json"), `${JSON.stringify({ version, baseline: options.baseline, captures }, null, 2)}\n`, "utf8");
+const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repositoryRoot, encoding: "utf8" }).trim();
+await writeFile(join(outDirectory, "manifest.json"), `${JSON.stringify({ version, commit, baseline: options.baseline, captures }, null, 2)}\n`, "utf8");
 
 let totalBytes = 0;
 const large = [];

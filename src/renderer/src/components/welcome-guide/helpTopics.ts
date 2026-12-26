@@ -73,7 +73,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       },
       {
         name: "Chats without a project",
-        detail: "Choose No project from the composer's Project button, or Start without a project in the command palette. The chat works in its own chat folder, appears under No project in the sidebar and keeps that folder when it is deleted.",
+        detail: "Choose No project from the composer's Project button, or Start without a project in the command palette. The chat works in its own chat folder, is listed in the sidebar as Chat folder and keeps that folder when it is deleted.",
       },
       {
         name: "Import CLI conversations",
@@ -159,7 +159,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     entries: [
       {
         name: "Work list",
-        detail: "The sidebar lists your chats with live activity and elapsed time. A chat that needs your input or finishes gets a brief cue.",
+        detail: "The sidebar lists your chats under Needs you, Idle and Working. A dot marks a chat that waits on you, has finished unread or is working, and a chat that waits on you shows the command or the question under its title.",
       },
       {
         name: "Organize chats",
@@ -392,7 +392,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       },
       {
         name: "Resume at reset",
-        detail: "When a chat stops at a subscription limit, the sidebar shows it as Limited and the composer offers Resume at reset and Snooze until reset. Continue with another model opens the model chooser to carry the chat to another provider. Inertia must be running to resume. If the provider has not reported new quota within an hour of the reset, or Inertia was closed at the time, nothing is sent and Resume now waits for you.",
+        detail: "When a chat stops at a subscription limit, the sidebar lists it under Needs you and the composer offers Resume at reset and Snooze until reset. Continue with another model opens the model chooser to carry the chat to another provider. Inertia must be running to resume. If the provider has not reported new quota within an hour of the reset, or Inertia was closed at the time, nothing is sent and Resume now waits for you.",
       },
       {
         name: "In the composer",

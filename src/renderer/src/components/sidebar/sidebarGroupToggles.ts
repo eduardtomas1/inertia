@@ -11,10 +11,6 @@ export function toggledGroupKeys(current: readonly string[], key: string): strin
   return without.length < current.length ? without : [...without, key].slice(-MAX_GROUP_TOGGLES);
 }
 
-export function groupExpanded(toggles: ReadonlySet<string>, key: string, startsCollapsed: boolean): boolean {
-  return toggles.has(key) === startsCollapsed;
-}
-
 function readGroupToggles(): ReadonlySet<string> {
   try {
     const stored: unknown = JSON.parse(window.localStorage.getItem(GROUP_TOGGLES_STORAGE_KEY) ?? "[]");

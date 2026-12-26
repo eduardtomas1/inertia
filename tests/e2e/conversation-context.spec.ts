@@ -405,8 +405,6 @@ test("references this chat beside two other chats and keeps what was sent", asyn
   const closePreview = preview.getByRole("button", { name: "Close preview" });
   if (await closePreview.isVisible()) await closePreview.click();
   const target = page.getByRole("button", { name: /^Provider boundary review,/u });
-  const earlier = page.getByRole("button", { name: /^Earlier/u });
-  if (!(await target.isVisible()) && await earlier.isVisible()) await earlier.click();
   await target.click();
   await expect(page.getByRole("heading", { name: "Provider boundary review", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: /From External research/u })).toHaveCount(0);

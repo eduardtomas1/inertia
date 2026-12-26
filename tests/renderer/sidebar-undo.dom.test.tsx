@@ -4,11 +4,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
-import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import {
   conversation,
+  openSearch,
   renderSidebar,
-  runningRun,
   ScopedSidebar,
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
   snapshot,
@@ -20,7 +19,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.localStorage.removeItem(SIDEBAR_WORK_SECTIONS_STORAGE_KEY);
-  setWorkingShelfEnabled(true);
 });
 
 describe("sidebar undo", () => {
@@ -41,7 +39,7 @@ describe("sidebar undo", () => {
     expect(notice).toBeEmptyDOMElement();
 
     fireEvent.click(screen.getByRole("button", { name: "Settle Undo me" }));
-    const search = screen.getByRole("searchbox");
+    const search = openSearch();
     fireEvent.keyDown(search, { key: "z", ctrlKey: true });
     expect(view.props.onRestoreConversation).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
@@ -177,20 +175,5 @@ describe("sidebar undo", () => {
     fireEvent.click(undo);
     expect(view.props.onRestoreConversation).toHaveBeenCalledExactlyOnceWith(row);
     expect(screen.getByRole("button", { name: /^Focus me,/u })).toHaveFocus();
-  });
-
-  it("restores the expanded Working shelf after the sidebar remounts", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 7, 11, 12));
-    const open = conversation("open-run", "Open running chat", new Date(2026, 7, 11, 11), { status: "running" });
-    const background = conversation("bg-run", "Background running chat", new Date(2026, 7, 11, 10), { status: "running" });
-    const runs = [runningRun(open), runningRun(background)];
-    const first = renderSidebar([open, background], vi.fn(), runs);
-    fireEvent.click(screen.getByRole("button", { name: "Working 2" }));
-    expect(screen.getByRole("button", { name: "Working 2" })).toHaveAttribute("aria-expanded", "true");
-    first.unmount();
-    renderSidebar([open, background], vi.fn(), runs);
-    expect(screen.getByRole("button", { name: "Working 2" })).toHaveAttribute("aria-expanded", "true");
-    expect(within(screen.getByRole("list", { name: "Working" })).getByText("Background running chat")).toBeInTheDocument();
   });
 });

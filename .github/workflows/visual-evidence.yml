@@ -32,21 +32,23 @@ jobs:
       matrix:
         include:
           - side: before
-            ref: ${{ github.event.pull_request.base.sha }}
             baseline: --baseline
           - side: after
-            ref: ${{ github.sha }}
             baseline: ""
     env:
       CI: "true"
 
     steps:
-      - name: Check out the build to capture
+      - name: Check out the pull request merged onto its base
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.ref }}
-          fetch-depth: 0
+          ref: ${{ github.sha }}
+          fetch-depth: 2
           persist-credentials: false
+
+      - name: Go back to the base the pull request is merged onto
+        if: matrix.side == 'before'
+        run: git checkout --detach HEAD^1
 
       - name: Check out the pull request's harness
         if: matrix.side == 'before'
@@ -101,8 +103,16 @@ jobs:
       - name: Capture the screenshots under Xvfb
         run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" node scripts/visual-evidence.mjs --out visual-evidence ${{ matrix.baseline }}
 
-      - name: Install the recorder Playwright records video with
+      - name: Restore the recorder Playwright records video with
+        id: recorder
         if: ${{ !cancelled() && matrix.side == 'after' && steps.electron.outcome == 'success' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-recorder-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
+
+      - name: Install the recorder Playwright records video with
+        if: ${{ !cancelled() && matrix.side == 'after' && steps.electron.outcome == 'success' && steps.recorder.outputs.cache-hit != 'true' }}
         run: npm exec -- playwright install ffmpeg
 
       - name: Record the flows under Xvfb
@@ -172,15 +182,13 @@ jobs:
 
       - name: Summarize what changed
         env:
-          BEFORE_COMMIT: ${{ github.event.pull_request.base.sha }}
-          AFTER_COMMIT: ${{ github.event.pull_request.head.sha }}
+          PULL_REQUEST_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: >-
           node scripts/ci/compare-visual-evidence.mjs
           --before evidence/visual-evidence-before
           --after evidence/visual-evidence-after
           --recordings evidence/visual-evidence-recordings
-          --before-commit "$BEFORE_COMMIT"
-          --after-commit "$AFTER_COMMIT"
+          --pull-request-commit "$PULL_REQUEST_COMMIT"
           --out visual-evidence-comparison.md
 
       - name: Keep the comparison

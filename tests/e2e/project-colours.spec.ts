@@ -19,7 +19,7 @@ async function color(locator: Locator): Promise<string> {
 }
 
 function projectRows(page: Page, name: string): Locator {
-  return page.locator(".activity-thread-projectline").filter({ has: page.locator(".activity-thread-project-meta", { hasText: new RegExp(`^${name}$`, "u") }) });
+  return page.locator(".activity-thread-context").filter({ has: page.locator(".activity-thread-context-text", { hasText: new RegExp(`^${name}$`, "u") }) });
 }
 
 function storedPreferences() {
@@ -52,7 +52,7 @@ test("colours a project from the filter menu, updates every surface and window l
   const rows = projectRows(page, "Munich - Etendo");
   const otherRows = projectRows(page, "Atlas billing");
   await expect(rows).toHaveCount(2);
-  const untintedName = await color(otherRows.first().locator(".activity-thread-project-meta"));
+  const untintedName = await color(otherRows.first().locator(".activity-thread-context-text"));
 
   await page.locator(".workspace-header .header-title-button").click();
   const opened = app.electronApp.waitForEvent("window");
@@ -70,15 +70,15 @@ test("colours a project from the filter menu, updates every surface and window l
   await colours.getByRole("radio", { name: "Teal" }).click();
   await expect(rows.first().locator(".project-monogram")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.teal.dark));
   await expect(rows.nth(1).locator(".project-monogram")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.teal.dark));
-  expect(await color(rows.first().locator(".activity-thread-project-meta"))).toBe(untintedName);
+  expect(await color(rows.first().locator(".activity-thread-context-text"))).toBe(untintedName);
   await page.keyboard.press("ArrowRight");
   await expect(colours.getByRole("radio", { name: "Blue" })).toBeFocused();
   await expect(rows.first().locator(".project-monogram")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
   await panel.getByRole("radio", { name: "Icon and name" }).click();
   for (const row of [rows.first(), rows.nth(1)]) {
-    await expect(row.locator(".activity-thread-project-meta")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
+    await expect(row.locator(".activity-thread-context-text")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
   }
-  expect(await color(otherRows.first().locator(".activity-thread-project-meta"))).toBe(untintedName);
+  expect(await color(otherRows.first().locator(".activity-thread-context-text"))).toBe(untintedName);
   await expect(page.locator(".header-breadcrumb-project .project-name-tinted")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
   await expect(popup.locator(".header-breadcrumb-project .project-name-tinted")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
   await expect(popup.locator(".header-breadcrumb-project svg")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
@@ -90,7 +90,7 @@ test("colours a project from the filter menu, updates every surface and window l
   expect(storedPreferences()).toMatchObject({ color: { kind: "palette", name: "blue" }, colorEmphasis: "icon-and-name" });
 
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
-  await expect(rows.first().locator(".activity-thread-project-meta")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.light));
+  await expect(rows.first().locator(".activity-thread-context-text")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.light));
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
 
   await trigger.click();
@@ -105,7 +105,7 @@ test("colours a project from the filter menu, updates every surface and window l
   const restarted = app.page;
   const restartedRows = projectRows(restarted, "Munich - Etendo");
   await expect(restartedRows).toHaveCount(2);
-  await expect(restartedRows.first().locator(".activity-thread-project-meta")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
+  await expect(restartedRows.first().locator(".activity-thread-context-text")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
   await expect(restarted.locator(".header-breadcrumb-project svg")).toHaveCSS("color", rgb(PROJECT_COLOR_PALETTE.blue.dark));
   expect(app.rendererErrors).toEqual([]);
 });
@@ -157,7 +157,7 @@ async function expectSquareCentredMonogram(mark: Locator, size: number): Promise
 
 test("draws every project monogram as a centred square badge in the rows, the filter and its menu", async () => {
   const page = app.page;
-  const rowMarks = page.locator(".activity-thread-projectline .project-monogram");
+  const rowMarks = page.locator(".activity-thread-context .project-monogram");
   await expect(rowMarks.first()).toBeVisible();
   for (const mark of await rowMarks.all()) await expectSquareCentredMonogram(mark, 14);
 

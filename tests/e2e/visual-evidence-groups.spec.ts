@@ -2,19 +2,16 @@
 import { expect, type Page } from "@playwright/test";
 
 import {
+  arrangeSidebar,
   capture,
   captureSurfaces,
   launchVisualEvidence,
   openChat,
-  setDisclosure,
-  settledToggle,
   sidebar,
   sidebarRow,
   type Surface,
 } from "./support/visual-evidence";
 import {
-  cancelDrag,
-  dismissMenus,
   dragGap,
   dragLift,
   dragRowOver,
@@ -34,6 +31,7 @@ let page!: Page;
 
 async function showGroup(expanded: boolean): Promise<void> {
   await openChat("handoff");
+  await arrangeSidebar();
   await setGroupExpanded(OPEN_GROUP, expanded);
 }
 
@@ -61,7 +59,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await showGroup(false);
       await expect(sidebarRow("multi")).toHaveCount(0);
       await capture("groups-collapsed", theme, size);
-      await setGroupExpanded(OPEN_GROUP, true);
     },
   },
   {
@@ -72,7 +69,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(sidebarRow("multi")).toBeVisible();
       await expect(sidebarRow("yesterday")).toHaveCount(0);
       await capture("groups-collapsed-open-chat", theme, size);
-      await setGroupExpanded(OPEN_GROUP, true);
     },
   },
   {
@@ -91,7 +87,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await showGroup(true);
       await openGroupMenu(OPEN_GROUP);
       await capture("groups-heading-menu", theme, size, { keepFocus: true });
-      await dismissMenus();
     },
   },
   {
@@ -103,7 +98,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await trigger.click();
       await expect(page.getByRole("menu", { name: "Snooze group", exact: true }).getByRole("menuitem").first()).toBeVisible();
       await capture("groups-snooze-menu", theme, size, { keepFocus: true, pointer: await middleOf(trigger) });
-      await dismissMenus();
     },
   },
   {
@@ -115,8 +109,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       const field = sidebar().getByRole("textbox", { name: `Rename group ${OPEN_GROUP.name}`, exact: true });
       await expect(field).toBeFocused();
       await capture("groups-rename", theme, size, { keepFocus: true });
-      await field.press("Escape");
-      await expect(groupHeading(OPEN_GROUP)).toBeVisible();
     },
   },
   {
@@ -130,7 +122,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(groups.getByRole("menuitem", { name: OPEN_GROUP.name })).toBeVisible();
       await expect(groups.getByRole("menuitem", { name: "New group" })).toBeVisible();
       await capture("groups-chat-menu", theme, size, { keepFocus: true, pointer: await middleOf(trigger) });
-      await dismissMenus();
     },
   },
   {
@@ -141,7 +132,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(menu.getByRole("menuitem", { name: "Move to group" })).toBeVisible();
       await expect(menu.getByRole("menuitem", { name: "Remove from group" })).toBeVisible();
       await capture("groups-member-menu", theme, size, { keepFocus: true });
-      await dismissMenus();
     },
   },
   {
@@ -153,8 +143,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(dragLift().locator(".work-drag-lift-row")).toHaveClass(/is-member/u);
       await expect(groupHeading(OPEN_GROUP, OPEN_GROUP.members.length + 1)).toBeVisible();
       await capture("groups-drag-into", theme, size, { keepFocus: true, pointer });
-      await cancelDrag();
-      await expect(groupHeading(OPEN_GROUP)).toBeVisible();
     },
   },
   {
@@ -164,18 +152,16 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       const pointer = await dragRowOver("finished", groupHeadingRow(OPEN_GROUP));
       await expect(groupHeadingRow(OPEN_GROUP)).toHaveClass(/is-drop-target/u);
       await capture("groups-drag-onto-collapsed", theme, size, { keepFocus: true, pointer });
-      await cancelDrag();
-      await setGroupExpanded(OPEN_GROUP, true);
     },
   },
   {
     name: "groups-settled",
     run: async (theme, size) => {
       await showGroup(true);
-      await setDisclosure(settledToggle(), true);
+      await arrangeSidebar({ settled: true });
+      await groupHeading(SETTLED_GROUP).scrollIntoViewIfNeeded();
       await expect(groupHeading(SETTLED_GROUP)).toHaveAttribute("aria-expanded", "false");
       await capture("groups-settled", theme, size);
-      await setDisclosure(settledToggle(), false);
     },
   },
 ];

@@ -5,7 +5,6 @@ import { COLOR_THEME_IDS, defaultSettings, type ModelBackendProfileView } from "
 import { modelSelectionSchema, providerNativeModelSelection } from "../../src/shared/model-routing";
 import { RESTORE_DEFAULTS_DESCRIPTION } from "../../src/renderer/src/components/settings/RestoreDefaults";
 import { RESTORE_DEFAULTS_KEEPS, RESTORE_DEFAULTS_RESETS } from "../../src/shared/restore-defaults";
-import { setWorkingShelfEnabled, WORKING_SHELF_STORAGE_KEY } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import { modelRouteIdentityKey } from "../../src/renderer/src/utils/modelFavorites";
 import { conversation } from "./composer-fixtures";
 import { openSettingsCategory, RoutedSettingsView, settingsProvider, settingsViewProps } from "./settings-view-fixtures";
@@ -429,7 +428,7 @@ describe("Restore defaults", () => {
       if (label === "project grouping and the compact sidebar") continue;
       expect(RESTORE_DEFAULTS_DESCRIPTION).toContain(label);
     }
-    expect(RESTORE_DEFAULTS_DESCRIPTION).toContain("project grouping, the compact sidebar, the Working section");
+    expect(RESTORE_DEFAULTS_DESCRIPTION).toContain("project grouping, the compact sidebar,");
     for (const kept of RESTORE_DEFAULTS_KEEPS) expect(RESTORE_DEFAULTS_DESCRIPTION).toContain(kept);
   });
 
@@ -445,36 +444,5 @@ describe("Restore defaults", () => {
     expect(onRestoreDefaults).toHaveBeenCalledOnce();
     expect(onUpdate).not.toHaveBeenCalled();
     expect(await restore.findByText("Defaults restored.")).toBeInTheDocument();
-  });
-
-  it("turns the Working section back on with the other defaults and names it in the scope", async () => {
-    setWorkingShelfEnabled(false);
-    expect(window.localStorage.getItem(WORKING_SHELF_STORAGE_KEY)).toBe("off");
-    let finish: () => void = () => undefined;
-    const onRestoreDefaults = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
-    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "data" }, onRestoreDefaults })} />);
-    expect(await screen.findByText(RESTORE_DEFAULTS_DESCRIPTION)).toHaveTextContent("the compact sidebar, the Working section");
-    const restore = within(row("restore-defaults"));
-    fireEvent.click(restore.getByRole("button", { name: "Restore defaults…" }));
-    fireEvent.click(within(screen.getByRole("group", { name: "Confirm restore defaults" })).getByRole("button", { name: "Restore defaults" }));
-    await act(async () => undefined);
-    expect(onRestoreDefaults).toHaveBeenCalledOnce();
-    expect(window.localStorage.getItem(WORKING_SHELF_STORAGE_KEY)).toBe("off");
-    await act(async () => finish());
-    expect(window.localStorage.getItem(WORKING_SHELF_STORAGE_KEY)).toBe("on");
-    expect(await restore.findByText("Defaults restored.")).toBeInTheDocument();
-  });
-
-  it("keeps the Working section off when the restore command fails", async () => {
-    setWorkingShelfEnabled(false);
-    const onRestoreDefaults = vi.fn(async () => { throw new Error("offline"); });
-    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "data" }, onRestoreDefaults })} />);
-    const restore = within(await screen.findByText(RESTORE_DEFAULTS_DESCRIPTION).then(() => row("restore-defaults")));
-    fireEvent.click(restore.getByRole("button", { name: "Restore defaults…" }));
-    fireEvent.click(within(screen.getByRole("group", { name: "Confirm restore defaults" })).getByRole("button", { name: "Restore defaults" }));
-    await act(async () => undefined);
-    expect(onRestoreDefaults).toHaveBeenCalledOnce();
-    expect(window.localStorage.getItem(WORKING_SHELF_STORAGE_KEY)).toBe("off");
-    setWorkingShelfEnabled(true);
   });
 });

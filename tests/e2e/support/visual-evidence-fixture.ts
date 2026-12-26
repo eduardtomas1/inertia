@@ -92,7 +92,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     return;
   }
   if (message.method === "account/rateLimits/read") {
-    const now = Math.floor(Date.now() / 1000);
+    const now = ${VISUAL_FIXED_NOW / 1000};
     send({ id: message.id, result: { rateLimits: {
       limitId: "codex",
       primary: { usedPercent: 38, windowDurationMins: 300, resetsAt: now + 2 * 60 * 60 },

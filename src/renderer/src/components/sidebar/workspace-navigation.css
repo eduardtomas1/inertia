@@ -64,11 +64,6 @@
   border: 1px solid transparent;
   border-radius: var(--radius-xs);
   color: var(--text-muted);
-  background: transparent;
-  transition: background-color var(--dur-fast) var(--ease-fade);
-}
-.sidebar-search-wrap:hover,
-.sidebar-search-wrap:focus-within {
   background: var(--fill);
 }
 .sidebar-search-wrap > svg {
@@ -85,7 +80,7 @@
   font-size: var(--text-sm);
 }
 .sidebar-search-wrap input::placeholder {
-  color: var(--text);
+  color: var(--text-faint);
 }
 .sidebar-search-wrap input::-webkit-search-cancel-button {
   display: none;
@@ -93,12 +88,6 @@
 .sidebar-project-navigation {
   position: relative;
   margin: 2px 0 10px;
-}
-.sidebar-search-row {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 2px;
 }
 .sidebar-project-scope {
   position: relative;

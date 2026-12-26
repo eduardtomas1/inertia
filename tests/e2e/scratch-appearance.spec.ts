@@ -1,5 +1,5 @@
 // @inertia-e2e-resource isolated
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import Database from "better-sqlite3";
 import { join } from "node:path";
 import { RuntimeStore } from "../../src/server/database";
@@ -39,23 +39,25 @@ async function expectSidebarGeometry(page: Page): Promise<void> {
     const left = (selector: string): number | null =>
       document.querySelector(selector)?.getBoundingClientRect().left ?? null;
     return {
-      heading: left(".work-thread-section.is-no-project > h2 > span"),
-      rowText: left("[data-work-section='no-project'] .activity-thread-projectline"),
-      projectDone: left("[data-work-focus-id='section:done']"),
-      noProjectDone: left("[data-work-focus-id='section:no-project-done']"),
-      noProjectSnoozed: left("[data-work-focus-id='section:no-project-snoozed']"),
+      heading: left("[data-work-section-heading='idle'] > h2 > span"),
+      rowText: left("[data-work-section='idle'] .activity-thread-topline"),
+      snoozed: left("[data-work-focus-id='section:snoozed']"),
+      done: left("[data-work-focus-id='section:done']"),
     };
   });
   expect(geometry.heading, JSON.stringify(geometry)).not.toBeNull();
   expect(Math.abs((geometry.heading ?? 0) - (geometry.rowText ?? 0)), JSON.stringify(geometry)).toBeLessThanOrEqual(0.5);
-  expect(Math.abs((geometry.projectDone ?? 0) - (geometry.noProjectDone ?? 0)), JSON.stringify(geometry)).toBeLessThanOrEqual(0.5);
-  expect(Math.abs((geometry.projectDone ?? 0) - (geometry.noProjectSnoozed ?? 0)), JSON.stringify(geometry)).toBeLessThanOrEqual(0.5);
-  const rows = page.locator("[data-work-section^='no-project'] .activity-thread-select");
-  await expect(rows.first()).toBeVisible();
-  for (const row of await rows.all()) {
-    await expect(row.locator(".activity-thread-projectline")).toContainText("Chat folder");
-    await expect(row).not.toContainText("Local workspace");
-  }
+  expect(geometry.done, JSON.stringify(geometry)).not.toBeNull();
+  expect(Math.abs((geometry.done ?? 0) - (geometry.snoozed ?? 0)), JSON.stringify(geometry)).toBeLessThanOrEqual(0.5);
+  const rows = chatFolderRows(page);
+  await expect(rows).toHaveCount(4);
+  await expect(page.locator(".sidebar .activity-thread-select").filter({ hasText: "Local workspace" })).toHaveCount(0);
+}
+
+function chatFolderRows(page: Page): Locator {
+  return page.locator(".sidebar .activity-thread").filter({
+    has: page.locator(".activity-thread-context-text", { hasText: /^Chat folder$/u }),
+  });
 }
 
 async function expandSection(page: Page, id: string): Promise<void> {
@@ -128,13 +130,13 @@ test("shows project-free chats, the selector and the palette entries in both the
     await app.resizeWindow(1440, 920);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(page.getByRole("heading", { name: "Plan a relaxed weekend", level: 1 })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "No project 4", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Idle 4", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^No project/u })).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Chat checkout context" })).toHaveCount(0);
+    await expandSection(page, "snoozed");
     await expandSection(page, "done");
-    await expandSection(page, "no-project-done");
-    await expandSection(page, "no-project-snoozed");
-    await expect(page.getByRole("button", { name: "Settled 1, No project", exact: true })).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("button", { name: "Snoozed 1, No project", exact: true })).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "Snoozed 1", exact: true })).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "Settled 2", exact: true })).toHaveAttribute("aria-expanded", "true");
     await blurFocus(page);
     await expectSidebarGeometry(page);
     await expectLayoutHolds(app);
@@ -153,7 +155,7 @@ test("shows project-free chats, the selector and the palette entries in both the
     await capture(page, info, "no-project-chat-dark-760x600");
     await page.getByRole("button", { name: "Toggle project navigation", exact: true }).click();
     await expect(page.locator(".sidebar.is-open")).toBeVisible();
-    await page.locator(".sidebar [data-work-section='no-project']").first().scrollIntoViewIfNeeded();
+    await chatFolderRows(page).first().scrollIntoViewIfNeeded();
     await blurFocus(page);
     await capture(page, info, "no-project-sidebar-dark-760x600");
     await page.getByRole("button", { name: "Close navigation", exact: true }).first().click();

@@ -257,11 +257,10 @@ export class RuntimeStore {
     this.executionLedgerRepository = new ExecutionLedgerRepository({
       assertAgentTurnIdentity: (conversationId, runId, turnId) =>
         this.assertAgentTurnIdentity(conversationId, runId, turnId),
-      conversationPath: (conversationId) =>
-        this.conversationRepository.path(conversationId),
       database: this.database,
       requireAgentTurn: (turnId) => this.requireAgentTurn(turnId),
       requireConversation: (conversationId) => this.requireConversation(conversationId),
+      requireProject: (projectId) => this.requireProject(projectId),
     });
     this.gitArtifactRepository = new GitArtifactRepository({
       agentTurn: (turnId) => this.agentTurn(turnId),

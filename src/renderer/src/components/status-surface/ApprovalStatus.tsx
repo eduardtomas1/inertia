@@ -106,6 +106,12 @@ function MoreDecisions({
   );
 }
 
+const OTHER_DECISION = '[data-agent-request-decision="deny"], .status-panel-more';
+
+function choosesAnotherDecision(target: EventTarget): boolean {
+  return target instanceof Element && target.closest(OTHER_DECISION) !== null;
+}
+
 export function ApprovalStatus({
   request,
   source = null,
@@ -151,7 +157,7 @@ export function ApprovalStatus({
         if (!expanded || event.defaultPrevented) return;
         if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
         event.preventDefault();
-        decide("approve");
+        if (!choosesAnotherDecision(event.target)) decide("approve");
       }}
       footer={(
         <div className="status-panel-actions">

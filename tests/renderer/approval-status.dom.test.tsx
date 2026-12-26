@@ -238,8 +238,22 @@ describe("approval status", () => {
     expect(onRespond).not.toHaveBeenCalled();
 
     fireEvent.click(toggle);
-    fireEvent.keyDown(decline, { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(within(panel).getByRole("button", { name: "Approve once" }), { key: "Enter", ctrlKey: true });
     expect(onRespond).toHaveBeenCalledExactlyOnceWith(approval, "approve");
+  });
+
+  it("ignores Ctrl or Cmd+Enter while another decision or its menu has focus", () => {
+    const { panel, onRespond } = renderApproval();
+    arm();
+    const more = within(panel).getByRole("button", { name: "More decisions" });
+    fireEvent.keyDown(within(panel).getByRole("button", { name: "Decline" }), { key: "Enter", metaKey: true });
+    fireEvent.keyDown(more, { key: "Enter", metaKey: true });
+    fireEvent.click(more);
+    const cancel = within(panel).getByRole("menuitem", { name: "Cancel turn" });
+    expect(cancel).toHaveFocus();
+    fireEvent.keyDown(cancel, { key: "Enter", metaKey: true });
+    fireEvent.keyDown(cancel, { key: "Enter", ctrlKey: true });
+    expect(onRespond).not.toHaveBeenCalled();
   });
 
   it("locks its decisions while an answer is in flight", async () => {

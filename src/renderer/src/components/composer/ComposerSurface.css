@@ -37,6 +37,7 @@
   }
 }
 .composer-shell .composer-entry {
+  --composer-entry-slot: calc(var(--composer-icon-button-size) + 4px);
   position: relative;
   z-index: 1;
   display: grid;
@@ -48,7 +49,7 @@
 .composer-shell .composer-input-zone {
   position: relative;
   z-index: 1;
-  min-height: var(--composer-icon-button-size);
+  min-height: var(--composer-entry-slot);
   align-content: center;
   padding: 3px 6px;
   border: 0;
@@ -219,16 +220,17 @@
 }
 .composer-shell .composer-attach-actions {
   display: flex;
+  min-height: var(--composer-entry-slot);
   flex: 0 0 auto;
   align-items: center;
 }
 .composer-shell .composer-attach-actions .icon-button {
-  border-radius: 50%;
-}
-.composer-shell :is(.composer-tools-toggle, .composer-more-trigger, .composer-attach-actions .icon-button) {
   width: var(--composer-icon-button-size);
   height: var(--composer-icon-button-size);
   min-height: var(--composer-icon-button-size);
+  border-radius: 50%;
+}
+.composer-shell :is(.composer-tools-toggle, .composer-more-trigger, .composer-attach-actions .icon-button) {
   flex: 0 0 auto;
   color: var(--text-muted);
 }

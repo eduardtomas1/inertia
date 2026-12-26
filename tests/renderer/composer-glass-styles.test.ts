@@ -265,7 +265,10 @@ describe("composer control chips", () => {
     expect([entry.get("display"), entry.get("grid-template-columns"), entry.get("align-items"), entry.get("padding")])
       .toEqual(["grid", "auto minmax(0, 1fr) auto", "end", "var(--composer-entry-padding)"]);
     const zone = declarationsFor(surfaceRules, ".composer-shell .composer-input-zone");
-    expect([zone.get("min-height"), zone.get("align-content")]).toEqual(["var(--composer-icon-button-size)", "center"]);
+    expect(entry.get("--composer-entry-slot")).toBe("calc(var(--composer-icon-button-size) + 4px)");
+    expect([zone.get("min-height"), zone.get("align-content")]).toEqual(["var(--composer-entry-slot)", "center"]);
+    const attachSlot = declarationsFor(surfaceRules, ".composer-shell .composer-attach-actions");
+    expect([attachSlot.get("min-height"), attachSlot.get("align-items")]).toEqual(["var(--composer-entry-slot)", "center"]);
     expect(declarationsFor(surfaceRules, ".composer-shell .composer textarea").get("min-height")).toBe("1lh");
     const toolbar = declarationsFor(footerRules, ".composer-shell .composer-toolbar");
     expect([toolbar.get("display"), toolbar.get("height"), toolbar.get("margin-top"), toolbar.get("padding")])
@@ -291,9 +294,10 @@ describe("composer control chips", () => {
 
   it("puts Attach left of the text and the capsule right of it, with footer buttons on the footer height", () => {
     const icons = declarationsFor(surfaceRules, ".composer-shell :is(.composer-tools-toggle, .composer-more-trigger, .composer-attach-actions .icon-button)");
-    expect([icons.get("width"), icons.get("height"), icons.get("color")])
-      .toEqual(["var(--composer-icon-button-size)", "var(--composer-icon-button-size)", "var(--text-muted)"]);
-    expect(declarationsFor(surfaceRules, ".composer-shell .composer-attach-actions .icon-button").get("border-radius")).toBe("50%");
+    expect([icons.has("width"), icons.has("height"), icons.get("color")]).toEqual([false, false, "var(--text-muted)"]);
+    const attach = declarationsFor(surfaceRules, ".composer-shell .composer-attach-actions .icon-button");
+    expect([attach.get("width"), attach.get("height"), attach.get("border-radius")])
+      .toEqual(["var(--composer-icon-button-size)", "var(--composer-icon-button-size)", "50%"]);
     const capsule = declarationsFor(rules, ".capsule-group");
     expect([capsule.get("display"), capsule.get("gap"), capsule.get("padding"), capsule.get("border-radius"), capsule.get("background")])
       .toEqual(["inline-flex", "2px", "2px", "999px", "var(--fill)"]);

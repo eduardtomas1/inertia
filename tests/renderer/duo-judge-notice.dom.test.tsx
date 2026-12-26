@@ -81,7 +81,7 @@ describe("Duo judge notice", () => {
   it("tells the judge chat it is waiting for both chats", () => {
     const { onCancel } = renderNotice(entry("judge", "waiting"));
     const notice = statusItem();
-    expect(notice).toHaveAttribute("data-status-kind", "notice");
+    expect(notice).toHaveAttribute("data-status-kind", "routine");
     expect(notice).toHaveAttribute("data-status-tone", "neutral");
     expect(notice).toHaveAttribute("data-duo-judge-notice", "muted");
     expect(notice.querySelector("svg.lucide-columns-2")).not.toBeNull();

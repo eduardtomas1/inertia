@@ -54,7 +54,7 @@ export async function injectCodexHistory(input: {
       { threadId: input.threadId, items: history.items.map((item) => ({ ...item })) },
       (result) => {
         // The protocol answers an empty object; anything else is not a confirmation.
-        wellFormed = result !== undefined;
+        wellFormed = result !== null;
       },
       (code, message) => !isCodexUnknownMethod(INJECT_METHOD, code, message),
     );

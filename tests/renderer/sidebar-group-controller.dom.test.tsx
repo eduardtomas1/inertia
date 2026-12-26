@@ -2,16 +2,21 @@ import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-li
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { groupPaletteCommands } from "../../src/renderer/src/components/sidebar/groupPaletteCommands";
 import { useConversationGroupMenu } from "../../src/renderer/src/components/sidebar/conversationGroupMenu";
-import { SidebarGroupActionsProvider } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
+import {
+  SidebarGroupActionsProvider,
+  type SidebarGroupActions,
+} from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import {
   GROUP_TOGGLES_STORAGE_KEY,
   toggleSidebarGroup,
 } from "../../src/renderer/src/components/sidebar/sidebarGroupToggles";
 import { loadGroupActions, loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
-import type { ConversationShell, ServerEvent, WorkspaceRun } from "../../src/shared/contracts";
+import type { ConversationShell, Project, ServerEvent, WorkspaceRun } from "../../src/shared/contracts";
 import type { WatcherLinkView } from "../../src/shared/watcher";
+import type { ProjectProfile } from "../../src/shared/project-profiles";
 import type { ConversationGroupRoster, ConversationGroupSnooze } from "../../src/shared/conversation-groups";
 import {
   conversation,
@@ -22,6 +27,7 @@ import {
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
   snapshot,
 } from "./sidebar-work-fixtures";
+import { profile } from "./work-scope-fixtures";
 import { link } from "./watcher-fixtures";
 
 const LAUNCH = { id: "group-launch", name: "Launch" };
@@ -53,11 +59,18 @@ function changed(
 
 function renderController(
   conversations: ConversationShell[],
-  options: { runs?: WorkspaceRun[]; reply?: (command: CommandWithoutId) => Promise<ServerEvent> } = {},
+  options: {
+    runs?: WorkspaceRun[];
+    reply?: (command: CommandWithoutId) => Promise<ServerEvent>;
+    projects?: Project[];
+    projectProfiles?: ProjectProfile[];
+  } = {},
 ) {
   const sent: CommandWithoutId[] = [];
   const passive: boolean[] = [];
   const view = renderSidebar(conversations, undefined, options.runs, {
+    projects: options.projects,
+    projectProfiles: options.projectProfiles,
     groupRun: (_key, command, runOptions) => {
       sent.push(command);
       passive.push(runOptions?.passive === true);
@@ -364,6 +377,59 @@ describe("starting, renaming and reordering", () => {
     fireEvent.submit(input.closest("form")!);
 
     expect(payloads(view.take())).toEqual([["conversation.group.rename", { groupId: created.id, name: "Sign-in" }]]);
+  });
+
+  describe("from outside the list", () => {
+    const elsewhere: Project = { ...project, id: "elsewhere", name: "Elsewhere", path: "/elsewhere" };
+    const away = profile("profile-away", "Away", [elsewhere.id]);
+    const noActions = {} as SidebarGroupActions;
+
+    function newGroupFromPalette(chats: readonly ConversationShell[], from: ConversationShell): void {
+      act(() => groupPaletteCommands(noActions, chats, [], from, NOW.getTime()).find(({ id }) => id === "group:new")!.run());
+    }
+
+    it("shows the chat and names its group when the current profile does not hold it", () => {
+      const chats = [loose, chat("away", "Away chat", { projectId: elsewhere.id })];
+      const setup = { projects: [project, elsewhere], projectProfiles: [away] };
+      const view = renderController(chats, setup);
+      fireEvent.click(screen.getByRole("button", { name: "Away" }));
+      expect(screen.queryByRole("button", { name: /^Fix the login redirect,/u })).toBeNull();
+
+      newGroupFromPalette(chats, loose);
+      const created = startedGroup(view.sent[0]!);
+      view.rerenderSnapshot({
+        ...snapshot([{ ...loose, group: { ...created, order: 1 } }, chats[1]!], [], setup.projects),
+        projectProfiles: setup.projectProfiles,
+      });
+
+      expect(screen.getByRole("button", { name: "All projects" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("textbox", { name: "Rename group Fix the login redirect" })).toHaveFocus();
+    });
+
+    it("unfolds Settled for a settled chat", () => {
+      const settled = { ...loose, settledAt: STAMP };
+      const view = renderController([settled, other]);
+      expect(screen.getByRole("button", { name: "Settled 1" })).toHaveAttribute("aria-expanded", "false");
+
+      newGroupFromPalette([settled, other], settled);
+      const created = startedGroup(view.sent[0]!);
+      view.rerenderSnapshot(snapshot([{ ...settled, group: { ...created, order: 1 } }, other]));
+
+      expect(screen.getByRole("button", { name: "Settled 1" })).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("textbox", { name: "Rename group Fix the login redirect" })).toHaveFocus();
+    });
+
+    it("lists as many entries as it takes to show the group", () => {
+      const pinned = Array.from({ length: 12 }, (_, index) => chat(`pinned-${index}`, `Pinned ${index}`, { pinnedAt: STAMP }));
+      const view = renderController([...pinned, loose]);
+      expect(screen.queryByRole("button", { name: /^Fix the login redirect,/u })).toBeNull();
+
+      newGroupFromPalette([...pinned, loose], loose);
+      const created = startedGroup(view.sent[0]!);
+      view.rerenderSnapshot(snapshot([...pinned, { ...loose, group: { ...created, order: 1 } }]));
+
+      expect(screen.getByRole("textbox", { name: "Rename group Fix the login redirect" })).toHaveFocus();
+    });
   });
 
   it("forgets a new group that could not be created", async () => {

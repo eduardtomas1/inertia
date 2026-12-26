@@ -130,13 +130,13 @@ Right-click a chat in the sidebar, or focus it and press Shift+F10 or the Menu k
 
 ## Chat groups
 
-A group keeps related chats together in the sidebar under one heading. The heading shows the group's name and how many chats it holds; choose it to fold the group away or open it again. A folded group still shows a dot when one of its chats needs you, failed, is working or has something unread. Searching the sidebar finds chats by their group's name too.
+A group keeps related chats together in the sidebar under one heading. The heading shows the group's name and how many chats it holds; choose it to fold the group away or open it again. A folded group still shows a dot when one of its chats needs you, failed, is working or has something unread. Searching the sidebar finds chats by their group's name too, and opens the groups it finds; folding one then lasts for that search.
 
 A group is only a way of arranging chats. It holds nothing of its own, a chat is in one group at a time, and the group ends when its last chat leaves.
 
-**Where a group is listed.** A group's open chats stay together: the group sits in **Needs you** while one of them needs you and in **Idle** otherwise, also while one of them is working. Its snoozed and settled chats are listed under the same heading in **Snoozed** and **Settled**. In **Idle** and **Settled** a group counts as one entry, so **Show more** brings in a whole group and never part of one.
+**Where a group is listed.** A group's open chats stay together: the group sits in **Needs you** while one of them needs you and in **Idle** otherwise, also while one of them is working. The number beside **Needs you** counts only the chats that need you, not the others listed with them. Its snoozed and settled chats are listed under the same heading in **Snoozed** and **Settled**. In **Idle** and **Settled** a group counts as one entry, so **Show more** brings in a whole group and never part of one.
 
-**Create a group.** Right-click a chat, choose **Add to group** and then **New group**. The group is named after the chat and its name opens for editing: type a name and press Enter, or press Escape to keep it.
+**Create a group.** Right-click a chat, choose **Add to group** and then **New group**. The group is named after the chat and its name opens for editing: type a name and press Enter, or press Escape to keep it. Wherever you start it from, the sidebar shows the new group: it unfolds the section, clears a search, and shows all projects when the current profile does not hold the chat.
 
 **Add, move and remove chats.**
 

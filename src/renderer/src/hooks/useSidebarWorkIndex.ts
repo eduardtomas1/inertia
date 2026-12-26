@@ -39,7 +39,7 @@ export type WorkPages = Readonly<Record<PaginatedWorkSectionId, number>>;
 
 export const INITIAL_WORK_PAGES: WorkPages = { idle: WORK_PAGE_SIZE, done: WORK_PAGE_SIZE };
 
-function paginatedSection(sectionId: SidebarWorkSectionId): PaginatedWorkSectionId | null {
+export function paginatedSection(sectionId: SidebarWorkSectionId): PaginatedWorkSectionId | null {
   return PAGINATED_WORK_SECTIONS.find((candidate) => candidate === sectionId) ?? null;
 }
 
@@ -119,6 +119,7 @@ interface SidebarWorkIndexOptions {
   pages: WorkPages;
   enabled: boolean;
   expandedSections: ReadonlySet<SidebarWorkSectionId>;
+  foldedInSearch: ReadonlySet<string>;
   groupToggles: ReadonlySet<string>;
   liftedConversationId: string | null;
   motionEnabled: boolean;
@@ -135,6 +136,7 @@ export function useSidebarWorkIndex({
   pages,
   enabled,
   expandedSections,
+  foldedInSearch,
   groupToggles,
   liftedConversationId,
   motionEnabled,
@@ -201,7 +203,9 @@ export function useSidebarWorkIndex({
           continue;
         }
         const { block } = entry;
-        const open = searchActive || groupExpanded(groupToggles, block.key, groupStartsCollapsed(section.id));
+        const open = searchActive
+          ? !foldedInSearch.has(block.key)
+          : groupExpanded(groupToggles, block.key, groupStartsCollapsed(section.id));
         next.push({ id: `group:${block.key}`, kind: "group", block, expanded: open });
         const members = open
           ? block.members
@@ -222,6 +226,7 @@ export function useSidebarWorkIndex({
   }, [
     activeConversationId,
     expandedSections,
+    foldedInSearch,
     groupToggles,
     liftedConversationId,
     pages,

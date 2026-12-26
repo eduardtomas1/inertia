@@ -1,0 +1,168 @@
+# Provider integration review — 2026-12-26
+
+Reviewed on `wip/v0.0.97-providers`, which starts at `c2db1057f` (v0.0.96) and
+carries `release/v0.0.97` at `88b9b37c1` (the package and CI work of the
+[same day's dependency review](2026-12-26.md)). It covers every provider
+integration: what release each was last read against, what the provider has
+shipped since, and what Inertia had to change.
+
+Sources: published npm packages (old and new contents compared), generated
+Codex App Server schemas, provider changelogs and documentation, the drift
+canary's reports, and provider command-line tools downloaded into a throwaway
+folder and run with a clean home and an empty environment. **No signed-in
+provider session was run and no account was used.** The last section lists
+what therefore rests on schemas, changelogs and fixtures only.
+
+## Why the drift canary was red
+
+The scheduled runs of 2026-12-14 and 2026-12-21 failed in one place: the ACP
+fence file did not list `session_rewound`, a session update that Agent Client
+Protocol SDK 2.15.0 added. SDK 2.16 then removed that update again, removed
+`usage` from the typed prompt response and added a `token_usage` update, so a
+run on 2026-12-26 failed on those instead. Every other canary check passed
+against the newest releases (Codex 0.180.0, Claude Code 2.1.358, Kimi Code
+2.11.0, OpenCode 1.19.6, Antigravity 1.6.4, Grok Build 2.0.25, Pi 1.12.0 and
+the Cursor command-line tool).
+
+The fence file was compiled only by the canary, against the newest SDK, so it
+had been out of step with the installed 2.15.0 without any local check
+noticing. `tsconfig.test.unit.json` now includes
+`scripts/provider-drift-sdk-surface.ts`, and `npm run typecheck` holds the
+fences to the locked packages.
+
+## Inventory
+
+| Integration | Last reviewed | Current release | Canary |
+| --- | --- | --- | --- |
+| Agent Client Protocol SDK (Cursor, Kimi Code, Grok, Antigravity) | 2.15.0 | 2.16.1 (2026-12-24); 2.16.0 (2026-12-22) taken | Failed, now fixed |
+| Claude Agent SDK / Claude Code | 0.3.346 / 2.1.346 | 0.3.358 / 2.1.358; 0.3.357 taken by the dependency review | Passed |
+| Codex App Server | 0.175.0 | 0.180.0 (2026-12-23) | Passed |
+| OpenCode 1 (SDK and server) | 1.19.6 | 1.19.6 | Passed |
+| OpenCode 2 (owned server over HTTP) | 2.0.28 | 2.6.7 (2026-12-22) | Not covered |
+| Cursor SDK | 1.5.7 | 1.7.0 (2026-12-22); 1.6.1 taken by the dependency review | Passed |
+| Kimi Code | 2.10.0 | 2.11.0 (2026-12-23) | Passed |
+| Grok Build | No version recorded; last provider update 2026-12-10 | 2.0.25 | Passed |
+| Antigravity | 1.5.28 (the floor) | 1.6.4 | Passed |
+| Pi | No version recorded; 1.9.1 was current at the last provider update, 2026-12-10 | 1.12.0 (2026-12-25) | Passed |
+
+## Findings and fixes
+
+Severity is what a person would see today: *breaks*, *degrades*, *cosmetic*
+or *none*.
+
+1. **ACP prompt usage (degrades).** SDK 2.16 validates the `session/prompt`
+   response against a schema without `usage`, so the token totals that agents
+   attach to it were dropped before Inertia saw them. `AcpPromptFrames` now
+   keeps the `usage` object from the raw response frame for all four ACP
+   adapters, and treats it as untrusted: only non-negative safe integers are
+   kept. `acp-adapter-drift.test.ts` and `acp-prompt-frames.test.ts` cover
+   well-formed and malformed values.
+2. **ACP session total (degrades).** `usage_update` gained `cumulativeUsage`,
+   the session's total including subagents. The adapters now read it, and it
+   takes precedence over prompt-response usage. The four adapters each had a
+   copy of the usage code; they now share `AcpUsageProjection`
+   (`acp-usage-projection.test.ts`).
+3. **ACP `token_usage` (none).** The new per-request update is sent only to a
+   client that advertises `session.tokenUsage`. Inertia does not, and ignores
+   one that arrives anyway. The alternative, advertising it and summing the
+   counts per run, would report a second figure that disagrees with the
+   session total whenever a subagent runs.
+4. **Claude usage limit wait (degrades).** Since Claude Code 2.1.347 a retry
+   notice can carry `usage_limit`: Claude waits, for up to six hours, until
+   the account's limit resets. Inertia's ten-minute retry budget ended such a
+   turn with *Claude exceeded the retry time limit without making progress.*
+   The activity row now says Claude is waiting for a usage limit and when it
+   resets, and the turn ends as usage-limited with *Claude reached an account
+   usage limit. Try again after it resets.* (`claude-sdk-message-projection`
+   and `claude-steer-read-and-manifest` tests). Ending the turn at the first
+   such notice, without the ten-minute wait, was not done: whether a short
+   wait often succeeds can only be judged from signed-in runs.
+5. **Claude read-only commands (none).** Claude Code now asks before a
+   read-only shell command that holds `$`, brackets, a comment, an
+   assignment, a line break or a non-ASCII letter. Inertia shows the approval
+   card with the exact command and runs it on approval;
+   `claude-permission-broker.test.ts` now proves it for supervised and
+   auto-edit access. No code change.
+6. **Claude, other (none).** The new terminal reason `conversation_ended`
+   gets the default wording. Inertia does not set `CLAUDE_CODE_EXTRA_BODY`,
+   so the thinking settings Claude Sonnet 5.6 refuses are never sent.
+7. **Codex App Server 0.176–0.180 (none).** The generated notification and
+   request discriminants are identical to 0.175.0; the tables are marked
+   reviewed against 0.180.0. Additions are optional fields and enum values:
+   a `gatewaySpendLimitExceeded` error, which reads like the existing
+   spend-limit errors, new plan types, and `clientTurnId` on turns. From
+   0.180 some workspace-write sessions default to automatic approval review;
+   Inertia already names the user as approvals reviewer on every thread
+   start, resume, fork and turn.
+8. **OpenCode 2 plugin policy (degrades later).** OpenCode 2.2.3 renamed the
+   policy that denies plugins and documents the old `experimental.policies`
+   form as deprecated. 2.6.7 still converts it, so nothing fails today, and
+   discovery would refuse the server if it stopped working. Inertia now sends
+   the form each version reads (`openCode2PluginDenyConfig`,
+   `opencode2-native-conversation.test.ts`). Both forms were proved against
+   the real 2.0.28 and 2.6.7 servers with the credential-free isolation
+   proof. The routes and events Inertia uses are unchanged in 2.6.7.
+9. **Kimi Code 2.11 (cosmetic, not changed).** Kimi sends retry notices, and
+   the new *Tool approval review unavailable* notice, as structured `notice`
+   updates only to a client that advertises `session.notices`; otherwise they
+   arrive inside the answer text. Adopting the capability needs a design for
+   where notices appear and is left for later. Kimi reports no token usage
+   over ACP, and its model list is unchanged.
+10. **Cursor (none).** The Cursor command-line tool's subagent updates are
+    sent only when a client asks for them. Cursor SDK 1.7.0 was declined by
+    the dependency review; taking it would mean handling the new
+    `WAITING_FOR_BACKGROUND_WORK` run status and reviewing the changed login
+    key minting on Linux.
+11. **Pi, Grok Build, Antigravity (none found).** Pi's RPC documentation is
+    unchanged between 1.9.1 and 1.12.0. Grok Build and Antigravity publish no
+    protocol changelog; the canary's version, help and ACP initialize checks
+    pass on 2.0.25 and 1.6.4.
+
+## Models and prices
+
+- New API keys start on the current models: Claude Fable 5.2, Claude Opus
+  5.6, Claude Sonnet 5.6 and Claude Haiku 5.5 for Anthropic keys, and GPT-6.3
+  Astra for OpenAI keys. Keys already added keep the models saved with them.
+- The bundled price list is refreshed from LiteLLM commit
+  `295a1f19eb87dce950aa611153636f5eac16f797`: 508 models, 41 added, 15
+  repriced, none removed. It adds Claude Opus 5.6, Claude Sonnet 5.6,
+  GPT-6.2 Sol, GPT-6.2 Astra and GPT-6.3 Astra.
+- Native providers list their models at run time, so no other catalog
+  changes.
+
+## Packages
+
+| Package | Update | Why |
+| --- | --- | --- |
+| `@agentclientprotocol/sdk` | 2.15.0 → 2.16.0 | Findings 1–3. 2.16.0 is past the three-day cooldown. Only its three lockfile lines change, edited by hand so the 27 `libc` fields stay; the notices file is unchanged. |
+
+Not taken: `@agentclientprotocol/sdk` 2.16.1 (inside the cooldown; its schema
+is the same as 2.16.0), `@modelcontextprotocol/sdk` 1.32.3 (no change that
+reaches Inertia; left to the weekly update), and the Claude Agent SDK,
+Anthropic SDK and Cursor SDK, which the dependency review owns.
+
+## Identity pins and canary
+
+- `acp-v1/sdk-2.16.0/<provider>` for the four ACP adapters, and
+  `opencode-owned-server/sdk-1.19.6+http-2.6.7`.
+- `scripts/provider-drift-sdk-surface.ts`: the prompt response fence is
+  `stopReason` only, `token_usage` is listed as ignored, and two new fences
+  hold the `usage_update` and session-total fields Inertia reads.
+- `tsconfig.test.unit.json` includes that file.
+
+## Not verified without a signed-in run
+
+- Which ACP agents send `cumulativeUsage` or prompt-response usage today. The
+  fixtures cover both; the Cursor command-line tool still defines the
+  prompt-response form, and Kimi Code sends neither.
+- The live shape of Claude's `usage_limit` retry notice and how long such a
+  wait lasts in practice.
+- Codex 0.180.0 turns, approvals and the automatic approval review default.
+- OpenCode 2.6.7 turns. The server start, health check and plugin isolation
+  were exercised; prompts, permissions and events were not.
+- Grok Build 2.0.25 and Antigravity 1.6.4 beyond the unauthenticated
+  initialize handshake.
+- Four ACP harness tests (Antigravity sign-in discovery and session cancel,
+  Grok and Kimi Code cancel with descendant cleanup) timed out in parallel
+  runs on the busy review machine, on the untouched base commit as well. They
+  pass in the serial `npm run test:portable` run.

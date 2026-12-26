@@ -379,7 +379,7 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "opencode",
     harnessId: "opencode-sdk",
     implementationRevision: 3,
-    protocolRevision: "opencode-owned-server/sdk-1.19.6+http-2.0.28",
+    protocolRevision: "opencode-owned-server/sdk-1.19.6+http-2.6.7",
     bundledSdkVersion: "1.19.6",
     support: {
       ...CORE_NATIVE,

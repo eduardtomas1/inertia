@@ -839,6 +839,70 @@ behaviour and is not blocked by a floor: a development build that prints
 such as an OpenCode snapshot build. Antigravity keeps its original comparison,
 which blocks an unknown version and `0.0.0` builds.
 
+## Reviewed provider releases
+
+Each integration records the provider release it was last read against. The
+weekly drift canary (`.github/workflows/provider-contract-drift.yml`) compares
+the same surfaces with whatever is newest, without credentials. The review of
+2026-12-26 is in
+[dependency-reviews/2026-12-26-providers.md](dependency-reviews/2026-12-26-providers.md).
+
+| Integration | Reviewed release | Where it is held |
+| --- | --- | --- |
+| Codex App Server | 0.180.0 | The notification and request tables in `src/server/codex/app-server-notifications.ts` and `app-server-requests.ts`. The canary compares their discriminants with the newest CLI's generated schema. |
+| Claude Agent SDK and Claude Code | 0.3.357 and 2.1.357 | The manifest pin, held to `package.json`, and the SDK fences in `scripts/provider-drift-sdk-surface.ts`. |
+| Agent Client Protocol SDK (Cursor, Kimi Code, Grok, Antigravity) | 2.16.0 | The manifest pins `acp-v1/sdk-2.16.0/<provider>` and the same fence file. `npm run typecheck` compiles the fences against the locked packages, so a fence that no longer matches the installed SDK fails locally and not only in the canary. |
+| Cursor SDK | 1.6.1 | `CURSOR_SDK_VERSION`. |
+| OpenCode 1 and OpenCode 2 | 1.19.6 and 2.6.7 | The manifest revision `opencode-owned-server/sdk-1.19.6+http-2.6.7` and the plugin isolation proof that discovery runs. |
+| Kimi Code, Grok Build, Antigravity, Pi | 2.11.0, 2.0.25, 1.6.4, 1.12.0 | The canary's version, help and initialize checks. |
+
+### Token totals from ACP agents
+
+Cursor, Kimi Code, Grok and Antigravity share one usage projection
+(`src/server/provider/acp-usage-projection.ts`). It reads, in this order:
+
+1. `usage_update.used` and `usage_update.size`, the context window. A value
+   that is not a non-negative safe integer fails the turn with a message such
+   as *Grok ACP sent a malformed usage update.* A window whose `used` exceeds
+   `size` is ignored.
+2. `usage_update.cumulativeUsage`, the session's token total including
+   subagents. An object with a valid `totalTokens` replaces the total, `null`
+   clears it, and an omitted or malformed value keeps the last one. Category
+   counts that are not non-negative safe integers are dropped one by one.
+3. The `usage` object on the `session/prompt` response, which agents older
+   than the session total still send. ACP SDK 2.16 removes it from the typed
+   response, so `AcpPromptFrames` keeps it from the raw frame. It is used only
+   while the agent has reported no session total in this run.
+
+Inertia does not advertise the `session.tokenUsage` client capability, so a
+conforming agent never sends the per-request `token_usage` update, and one that
+arrives anyway is ignored: summed per-request counts would double-count
+against the session total. Every usage event carries
+`totalProcessedScope: "session"`.
+
+### OpenCode 2 plugin policy
+
+Inertia's owned OpenCode 2 server gets a policy that denies every plugin
+through `OPENCODE_CONFIG_CONTENT`. OpenCode 2.2.3 renamed the policy:
+`openCode2PluginDenyConfig` sends `policies: [{ action: "plugin.use",
+resource: "*", effect: "deny" }]` to 2.2.3 and newer, and the earlier
+`experimental.policies` entry (`integration.use` on `plugin:*`) to older
+releases and to any version it cannot parse. Discovery still proves the result
+before a run: a server that loads the sentinel plugin under the policy is
+refused, whichever form it was given.
+
+### Claude waiting for a usage limit
+
+From Claude Code 2.1.347 a retry notice can say that Claude is waiting for the
+account's usage limit to reset, a wait of up to six hours. Inertia shows that
+as *Claude is waiting for a usage limit to reset* with the limit and the reset
+time when the notice gives well-formed ones. Its ten-minute retry budget still
+applies: when it ends during such a wait, the turn fails with *Claude reached
+an account usage limit. Try again after it resets.* and is marked
+usage-limited, so it follows the same resume-after-reset path as a rejected
+rate limit. An ordinary retry loop keeps *Claude exceeded the retry time limit
+without making progress.*
+
 ## Antigravity ACP contract
 
 Antigravity is Inertia's only Google provider; the former Gemini CLI provider
@@ -948,7 +1012,8 @@ authenticated human smoke test before claiming full GA confidence:
   Enterprise ADC, and Orchestrator accounts;
 - interactive question delivery via ACP elicitation forms vs. multiplexed
   `session/request_permission`;
-- live `usage_update` and per-turn usage fields;
+- live `usage_update` windows, session totals (`cumulativeUsage`) and
+  prompt-response usage fields;
 - end-to-end HTTP MCP host tool calls, `--process-per-session` worker cleanup
   under cancellation/SIGKILL, and `gemini-api-key` child-env isolation.
 

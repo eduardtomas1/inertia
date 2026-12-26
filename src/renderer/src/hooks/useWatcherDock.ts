@@ -110,7 +110,7 @@ export function setWatcherDockOpen(
 ): void {
   const current = readState(watchedId);
   const focus = open && options.focusHeading === true;
-  if (open) openRequests.set(watchedId, Date.now());
+  if (open) openRequests.set(watchedId, performance.now());
   else openRequests.delete(watchedId);
   if (focus) focusTokens.set(watchedId, (focusTokens.get(watchedId) ?? 0) + 1);
   if (current.open === open) {
@@ -133,7 +133,7 @@ export function setWatcherDockPresentation(watchedId: string, presentation: Watc
   const requestedAt = openRequests.get(watchedId);
   openRequests.delete(watchedId);
   if (presentation === "sheet") {
-    const requested = requestedAt !== undefined && Date.now() - requestedAt <= OPEN_REQUEST_MS;
+    const requested = requestedAt !== undefined && performance.now() - requestedAt <= OPEN_REQUEST_MS;
     sheetOpen.set(watchedId, requested && readWatcherDock(watchedId).open);
     notify(watchedId);
     return;

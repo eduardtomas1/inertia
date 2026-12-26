@@ -165,19 +165,33 @@ describe("inertia_group_conversation", () => {
     expect(f.store.conversation(f.source.id).group).toBeUndefined();
   });
 
-  it("puts a chat the agent starts into the starting chat's group, and forms one when there is none", async () => {
+  it("leaves a chat the agent starts ungrouped while the starting chat has no group", async () => {
     const f = await open();
+
+    const started = parsed<{ conversationId: string }>(
+      await f.invoke("inertia_create_conversation", { title: "First child", prompt: "Work" }),
+    );
+
+    expect(f.store.conversation(f.source.id).group).toBeUndefined();
+    expect(f.store.conversation(started.conversationId).group).toBeUndefined();
+  });
+
+  it("puts a chat the agent starts into the starting chat's group, and stops once the starting chat is taken out", async () => {
+    const f = await open();
+    await f.invoke(GROUP_CONVERSATION_TOOL_NAME, { group: GROUP });
     const first = parsed<{ conversationId: string }>(
       await f.invoke("inertia_create_conversation", { title: "First child", prompt: "Work" }),
     );
-    const formed = f.store.conversation(f.source.id).group;
-    expect(formed).toMatchObject({ name: "Parent chat", order: 1 });
-    expect(f.store.conversation(first.conversationId).group).toEqual({ ...formed, order: 2 });
+    expect(f.store.conversation(first.conversationId).group).toEqual({ ...GROUP, order: 2 });
 
+    await f.invoke(GROUP_CONVERSATION_TOOL_NAME, { group: null });
     const second = parsed<{ conversationId: string }>(
       await f.invoke("inertia_create_conversation", { title: "Second child", prompt: "Work" }),
     );
-    expect(f.store.conversation(second.conversationId).group).toEqual({ ...formed, order: 3 });
+
+    expect(f.store.conversation(f.source.id).group).toBeUndefined();
+    expect(f.store.conversation(second.conversationId).group).toBeUndefined();
+    expect(f.store.conversation(first.conversationId).group).toEqual({ ...GROUP, order: 2 });
   });
 
   it("keeps delegated children out of the parent's group", async () => {

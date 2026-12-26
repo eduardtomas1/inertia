@@ -76,13 +76,13 @@ export function groupConversationForAgent(
         conversationId: target.id,
         group: null,
         expectedGroupId: currentGroupId,
-      }),
+      }).changed,
     };
   }
   if (currentGroupId !== null && currentGroupId !== requested.id) {
     throw new Error("That chat is already in another group. Take it out with `group: null` first, then add it to this one.");
   }
-  const group = store.conversationGroups.find(requested.id) ?? requested;
+  const group = store.conversationGroups.stored(requested);
   return {
     conversationId: target.id,
     group,
@@ -90,6 +90,6 @@ export function groupConversationForAgent(
       conversationId: target.id,
       group,
       expectedGroupId: currentGroupId,
-    }),
+    }).changed,
   };
 }

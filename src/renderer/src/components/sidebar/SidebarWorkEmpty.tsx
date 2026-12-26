@@ -13,9 +13,8 @@ export function SidebarWorkEmpty({
   return (
     <div className="sidebar-empty">
       <span>{searching ? "No matching work" : !hasProjects ? "No projects yet"
-        : emptyProfile ? `No projects in ${scope.name} yet`
+        : emptyProfile ? `Double-click ${scope.name} below to choose its projects`
           : scope.name ? `No work in ${scope.name}` : "No work yet"}</span>
-      {emptyProfile && !searching && <span>Double-click the profile below to choose its projects.</span>}
     </div>
   );
 }

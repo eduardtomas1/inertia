@@ -37,7 +37,12 @@ const writing = profile("writing", "Writing", [docs.id, scratch.id], { color: "p
 const empty = profile("empty", "Empty", [], { position: 2 });
 const profiles = [work, writing, empty];
 
-function mount(options: { profiles?: ProjectProfile[]; projects?: Project[]; chats?: ConversationShell[]; swipe?: boolean } = {}) {
+function mount(options: {
+  profiles?: ProjectProfile[];
+  projects?: Project[];
+  chats?: ConversationShell[];
+  swipe?: boolean;
+} = {}) {
   return renderSidebar(options.chats ?? chats, vi.fn(), [], {
     projects: options.projects ?? projects,
     projectProfiles: options.profiles ?? profiles,
@@ -128,11 +133,12 @@ describe("profiles in the sidebar", () => {
   it("explains an empty profile and a profile with no work", () => {
     mount({ chats: chats.filter(({ projectId }) => projectId === studio.id) });
     fireEvent.click(chip("Empty"));
-    expect(screen.getByText("No projects in Empty yet")).toBeInTheDocument();
-    expect(screen.getByText("Double-click the profile below to choose its projects.")).toBeInTheDocument();
+    const emptyState = document.querySelector(".sidebar-empty")!;
+    expect(emptyState).toHaveTextContent(/^Double-click Empty below to choose its projects$/u);
+    expect(emptyState.children).toHaveLength(1);
     fireEvent.click(chip("Writing"));
-    expect(screen.getByText("No work in Writing")).toBeInTheDocument();
-    expect(screen.queryByText(/^Double-click the profile/u)).toBeNull();
+    expect(emptyState.isConnected ? emptyState : document.querySelector(".sidebar-empty")).toHaveTextContent(/^No work in Writing$/u);
+    expect(screen.queryByText(/^Double-click/u)).toBeNull();
     fireEvent.change(openSearch(), { target: { value: "zzz" } });
     expect(screen.getByText("No matching work")).toBeInTheDocument();
   });

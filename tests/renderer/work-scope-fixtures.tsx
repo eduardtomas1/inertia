@@ -32,6 +32,7 @@ export function fixedWorkScope(
   projects: readonly Project[] = [],
 ): WorkScopeController {
   return {
+    resolved: true,
     scope,
     projects,
     profiles,
@@ -44,11 +45,17 @@ export function fixedWorkScope(
 }
 
 export function profileActionSpies(): ProfileActions {
-  return { create: vi.fn(), update: vi.fn(), remove: vi.fn(), reorder: vi.fn() };
+  return {
+    create: vi.fn(() => Promise.resolve()),
+    update: vi.fn(),
+    setProject: vi.fn(() => Promise.resolve()),
+    move: vi.fn(),
+    remove: vi.fn(),
+  };
 }
 
 export function fixedSidebarProfiles(overrides: Partial<SidebarProfiles> = {}): SidebarProfiles {
-  return { platform: "linux", workScope: fixedWorkScope(), actions: profileActionSpies(), ...overrides };
+  return { platform: "linux", workScope: fixedWorkScope(), actions: profileActionSpies(), confirmDelete: true, ...overrides };
 }
 
 export function FixedSidebarProfiles({

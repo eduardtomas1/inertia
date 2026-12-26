@@ -86,6 +86,13 @@ test(`returns to the same historical row after navigating through an empty chat 
     await expect(message).toHaveValue("Draft kept across Settings");
     await expect.poll(async () => (await position()).id).toBe(reading.id);
     await expect.poll(async () => Math.abs((await position()).offset - reading.offset)).toBeLessThan(3);
+    await page.locator(".sidebar").getByRole("button", { name: "Tasks", exact: true }).click();
+    await expect(page.getByRole("main", { name: "Tasks" })).toBeVisible();
+    await page.locator(".activity-thread-select").filter({ hasText: "Scroll history A" }).click();
+    await expect(page.getByRole("main", { name: "Tasks" })).toHaveCount(0);
+    await expect(message).toHaveValue("Draft kept across Settings");
+    await expect.poll(async () => (await position()).id).toBe(reading.id);
+    await expect.poll(async () => Math.abs((await position()).offset - reading.offset)).toBeLessThan(3);
     await message.fill("");
     await page.getByRole("button", { name: "Jump to latest" }).click();
     await expect.poll(() => transcript.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight)).toBeLessThan(120);

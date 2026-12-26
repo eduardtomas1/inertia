@@ -210,10 +210,11 @@ The profile spec seeds the same two groups and two profiles: Billing (teal) hold
 | --- | --- |
 | `profiles-strip` | The strip at rest with All projects pressed. Billing carries a status dot because its chats are waiting for you. |
 | `profiles-active` | Billing pressed: its ring, the list limited to billing-service, and the Invoice export group counting only the two members listed. |
-| `profiles-editor` | The editor of Billing, opened by double-click: name, colour, projects with billing-service ticked. |
+| `profiles-editor` | The editor of Billing, opened by double-click: the name, the eight colour swatches with teal marked, and the projects with billing-service ticked. |
+| `profiles-delete-confirmation` | The same editor after Delete: the question, with Cancel focused beside Delete. |
 | `profiles-new` | New profile just pressed: the editor of Profile 1 with its name selected, over a list with no projects. |
 | `profiles-empty` | That empty profile with the editor closed and the hint to double-click it. |
-| `profiles-many-narrow` | The sidebar at its narrowest (220 pixels) with eight profiles, so the strip scrolls. |
+| `profiles-many-narrow` | The sidebar at its narrowest (220 pixels) with eight profiles: the chips scroll and fade at the edge they continue past, and New profile stays in view. |
 | `profiles-palette` | The command palette searching `profile`: the Profiles group. |
 | `profiles-keyboard-settings` | Settings, Keyboard, scrolled to the two profile shortcut rows. |
 

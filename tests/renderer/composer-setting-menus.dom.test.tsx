@@ -107,26 +107,21 @@ describe("composer setting menus", () => {
     expect(plan.querySelector("small")).toHaveTextContent("Inspect and propose steps first");
   });
 
-  it("draws reasoning as icon, label and chevron and the other settings as label and chevron", () => {
+  it("draws each setting as one chip of an icon and its current value, with no chevron", () => {
     renderComposer();
     const family = screen.getByRole("group", { name: "Composer settings" });
     const run = screen.getByRole("group", { name: "Run settings" });
     expect(family.contains(run)).toBe(false);
     const chips = [family, run].flatMap((group) => [...group.querySelectorAll<HTMLButtonElement>("button[data-composer-setting]")]);
     expect(chips.map((chip) => chip.dataset.composerSetting)).toEqual(["reasoning", "access", "mode"]);
+    const glyphs = { reasoning: "lucide-gauge", access: "lucide-shield", mode: "lucide-code-xml" } as const;
     for (const chip of chips) {
-      const reasoning = chip.dataset.composerSetting === "reasoning";
+      const setting = chip.dataset.composerSetting as keyof typeof glyphs;
       const parts = [...chip.children].map((child) => child.getAttribute("class") ?? "");
-      expect(parts, chip.dataset.composerSetting).toEqual([
-        ...(reasoning ? [expect.stringContaining("composer-setting-icon")] : []),
-        "composer-setting-value",
-        expect.stringContaining("composer-setting-chevron"),
-      ]);
-      if (reasoning) {
-        expect(chip.firstElementChild).toHaveClass("lucide-gauge");
-        expect(chip.firstElementChild).toHaveAttribute("aria-hidden", "true");
-      }
-      expect(chip.lastElementChild).toHaveAttribute("aria-hidden", "true");
+      expect(parts, setting).toEqual([expect.stringContaining("composer-setting-icon"), "composer-setting-value"]);
+      expect(chip.firstElementChild, setting).toHaveClass(glyphs[setting]);
+      expect(chip.firstElementChild).toHaveAttribute("aria-hidden", "true");
+      expect(chip.querySelectorAll("svg")).toHaveLength(1);
       expect(chip).toHaveAttribute("aria-haspopup", "menu");
       expect(chip).toHaveAttribute("aria-expanded", "false");
     }
@@ -174,7 +169,7 @@ describe("composer setting menus", () => {
       ["mode", "Build"],
     ]);
     for (const chip of chips) {
-      expect(chip.querySelector(".composer-setting-chevron")).toHaveAttribute("width", "12");
+      expect(chip.querySelector(".composer-setting-icon")).toHaveAttribute("width", "14");
       expect(chip.querySelector(".composer-setting-value")?.childNodes).toHaveLength(1);
     }
 
@@ -207,16 +202,16 @@ describe("composer setting menus", () => {
     expect(declarationsFor(css, ".composer-setting-value").get("max-width")).toBe("12em !important");
   });
 
-  it("shows the access chip as its label and chevron, in every access mode", () => {
+  it("shows the access chip as the shield and its label, in every access mode", () => {
     for (const accessMode of ["supervised", "auto-edit", "full"] as const) {
       const current = conversation(`access-${accessMode}`);
       const { unmount } = render(<Composer {...composerProps({ ...current, accessMode })} />);
       const label = { supervised: "Supervised", "auto-edit": "Auto-accept edits", full: "Full access" }[accessMode];
       const trigger = screen.getByRole("button", { name: `Choose project access. Current access: ${label}.` });
       expect(trigger).toHaveTextContent(label);
-      expect(trigger.firstElementChild).toHaveClass("composer-setting-value");
+      expect(trigger.lastElementChild).toHaveClass("composer-setting-value");
       expect([...trigger.querySelectorAll("svg")].map((svg) => svg.getAttribute("class"))).toEqual([
-        expect.stringContaining("composer-setting-chevron"),
+        expect.stringContaining("lucide-shield"),
       ]);
       fireEvent.click(trigger);
       expect(within(screen.getByRole("menu", { name: "Project access" })).getByRole("menuitemradio", { name: new RegExp(label, "u") }))

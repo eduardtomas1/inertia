@@ -386,24 +386,19 @@ describe("icon primitives", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("draws lucide glyphs at 14px or 16px with the shared stroke, and composer chip chevrons at 12px", () => {
+  it("draws lucide glyphs at 14px or 16px with the shared stroke, and no chevron on a composer chip", () => {
     const offSize: string[] = [];
-    const chipChevrons: string[] = [];
     for (const { path, source, names } of lucideImports) {
       if (path.endsWith("WelcomeDemos.tsx") || names.length === 0) continue;
       const tags = new RegExp(String.raw`<(?:${names.join("|")})\b[^<>]*?size=\{(\d+)\}`, "gsu");
       for (const match of source.matchAll(tags)) {
-        if (/^<ChevronDown\s+className="composer-setting-chevron"\s+size=\{12\}$/u.test(match[0])) {
-          chipChevrons.push(path);
-          continue;
-        }
         if (!["14", "16"].includes(match[1]!)) offSize.push(`${path}: ${match[0].slice(0, 60)}`);
       }
       const stroked = new RegExp(String.raw`<(?:${names.join("|")})\b[^<>]*?strokeWidth=`, "su");
       if (stroked.test(source)) offSize.push(`${path}: strokeWidth`);
+      expect(source, path).not.toContain("composer-setting-chevron");
     }
     expect(offSize).toEqual([]);
-    expect(chipChevrons).toEqual([expect.stringMatching(/ComposerSettings\.tsx$/u)]);
     expect(css).toMatch(/svg\.lucide \{\n  stroke-width: 1\.75;\n\}/u);
   });
 });

@@ -131,18 +131,12 @@
   --model-chooser-width: min(452px, calc(100vw - 32px));
   --composer-input-padding-inline: 14px;
   --composer-input-padding-block: 11px;
-  --composer-control-padding-inline: 12px;
-  --composer-control-padding-block: 6px;
   --composer-zone-gap: 7px;
   --composer-density-spacing-adjustment: 0px;
   --composer-bottom-breathing-room: 18px;
   --composer-preview-size: calc(var(--composer-control-height) + 2px);
-  --composer-zone-padding-top: 16px;
-  --composer-zone-padding-inline: 16px;
-  --composer-zone-padding-bottom: 8px;
-  --composer-input-min-height: 44px;
-  --composer-toolbar-height: 40px;
-  --composer-toolbar-padding-bottom: 12px;
+  --composer-entry-padding: 10px;
+  --composer-footer-height: 26px;
   --composer-icon-button-size: 28px;
   --usage-ring-size: 28px;
   --active-work-text-highlight: #2a294e;
@@ -188,15 +182,9 @@
   --model-chooser-width: min(424px, calc(100vw - 28px));
   --composer-input-padding-inline: 12px;
   --composer-input-padding-block: 9px;
-  --composer-control-padding-inline: 10px;
-  --composer-control-padding-block: 5px;
   --composer-bottom-breathing-room: 14px;
-  --composer-zone-padding-top: 14px;
-  --composer-zone-padding-inline: 14px;
-  --composer-zone-padding-bottom: 6px;
-  --composer-input-min-height: 40px;
-  --composer-toolbar-height: 38px;
-  --composer-toolbar-padding-bottom: 10px;
+  --composer-entry-padding: 8px;
+  --composer-footer-height: 24px;
   --composer-icon-button-size: 26px;
 }
 
@@ -218,15 +206,9 @@
   --model-chooser-width: min(468px, calc(100vw - 36px));
   --composer-input-padding-inline: 15px;
   --composer-input-padding-block: 12px;
-  --composer-control-padding-inline: 13px;
-  --composer-control-padding-block: 7px;
   --composer-bottom-breathing-room: 20px;
-  --composer-zone-padding-top: 17px;
-  --composer-zone-padding-inline: 17px;
-  --composer-zone-padding-bottom: 9px;
-  --composer-input-min-height: 46px;
-  --composer-toolbar-height: 42px;
-  --composer-toolbar-padding-bottom: 13px;
+  --composer-entry-padding: 11px;
+  --composer-footer-height: 28px;
   --composer-icon-button-size: 30px;
 }
 
@@ -249,15 +231,9 @@
   --model-chooser-width: min(486px, calc(100vw - 40px));
   --composer-input-padding-inline: 16px;
   --composer-input-padding-block: 13px;
-  --composer-control-padding-inline: 14px;
-  --composer-control-padding-block: 8px;
   --composer-bottom-breathing-room: 22px;
-  --composer-zone-padding-top: 18px;
-  --composer-zone-padding-inline: 18px;
-  --composer-zone-padding-bottom: 10px;
-  --composer-input-min-height: 48px;
-  --composer-toolbar-height: 44px;
-  --composer-toolbar-padding-bottom: 14px;
+  --composer-entry-padding: 12px;
+  --composer-footer-height: 30px;
   --composer-icon-button-size: 32px;
 }
 

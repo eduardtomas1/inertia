@@ -1,5 +1,4 @@
 .composer-shell {
-  --composer-footer-height: 26px;
   --composer-footer-gap: 6px;
 }
 
@@ -38,7 +37,6 @@
 .composer-shell .composer-toolbar > .composer-checkout-context {
   flex: 1 1 0;
   min-width: min(96px, 30%);
-  gap: 2px;
 }
 
 .composer-shell .composer-toolbar .composer-checkout-context > *,
@@ -57,49 +55,6 @@
   justify-content: flex-end;
   gap: 2px;
   margin-left: auto;
-}
-
-.composer-shell .composer-toolbar .composer-options,
-.composer-shell .composer-toolbar .composer-setting-family {
-  gap: 2px;
-}
-
-.composer-shell .composer-toolbar :is(.composer-chip, .selected-model-chip) {
-  height: var(--composer-footer-height);
-  min-height: var(--composer-footer-height);
-  padding: 0 var(--composer-chip-inset);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-weight: 400;
-}
-
-.composer-shell .composer-toolbar :is(.composer-chip, .selected-model-chip):hover:not(:disabled),
-.composer-shell .composer-toolbar :is(.composer-chip, .selected-model-chip)[aria-expanded="true"] {
-  color: var(--text);
-}
-
-.composer-shell .composer-toolbar .composer-chip > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.composer-shell .composer-toolbar .composer-chip .composer-setting-icon {
-  width: 14px;
-  height: 14px;
-}
-
-.composer-shell .composer-toolbar .selected-model-chip-label {
-  font-weight: 400;
-}
-
-.composer-shell .composer-toolbar .selected-model-chip-chevron {
-  display: none;
-}
-
-.composer-shell .composer-toolbar .composer-run-lock {
-  color: var(--text-faint);
 }
 
 .composer-shell .composer-toolbar :is(.icon-button, .usage-popover-trigger) {

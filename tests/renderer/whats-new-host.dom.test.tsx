@@ -7,6 +7,7 @@ import {
   nativePreviewSuspended,
   setNativePreviewSuspension,
 } from "../../src/renderer/src/utils/nativePreviewOverlay";
+import { installGlobalShortcuts } from "../../src/renderer/src/utils/globalShortcuts";
 import { closeWelcomeGuide, openWelcomeGuide } from "../../src/renderer/src/utils/welcomeGuide";
 import {
   closeWhatsNew,
@@ -15,6 +16,7 @@ import {
   whatsNewShouldOpen,
 } from "../../src/renderer/src/utils/whatsNew";
 import type { AppUpdateStatus } from "../../src/shared/desktop";
+import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
 import type { ReleaseHighlightsStatus, ReleaseHighlightVersion } from "../../src/shared/release-highlights";
 
 const chunk = vi.hoisted(() => ({
@@ -64,6 +66,7 @@ function bridge(pendingVersion: ReleaseHighlightVersion | null = version) {
 function hostProps(overrides: Partial<React.ComponentProps<typeof WhatsNewHost>> = {}) {
   return {
     workspaceReady: true,
+    snapshot: null,
     appUpdateStatus: null,
     onOpenSettings: vi.fn(),
     onLoadError: vi.fn(),
@@ -75,6 +78,7 @@ function tree(props: React.ComponentProps<typeof WhatsNewHost>): React.JSX.Eleme
   return (
     <>
       <button type="button">Composer</button>
+      <textarea aria-label="Message" />
       <WhatsNewHost {...props} />
     </>
   );
@@ -148,18 +152,18 @@ describe("What’s new host", () => {
     expect(api.getReleaseHighlights).toHaveBeenCalledOnce();
   });
 
-  it("returns focus to where the person was working", async () => {
+  it("returns focus to the empty message box the person was in", async () => {
     bridge();
     await renderHost();
-    const composer = screen.getByRole("button", { name: "Composer" });
-    composer.focus();
+    const message = screen.getByRole("textbox", { name: "Message" });
+    message.focus();
 
     await wait(QUIET_MS);
     expect(screen.getByRole("button", { name: "Take a look" })).toHaveFocus();
     fireEvent.keyDown(dialog()!, { key: "Escape" });
     await wait(0);
 
-    expect(composer).toHaveFocus();
+    expect(message).toHaveFocus();
   });
 
   it("waits again whenever the person types or clicks", async () => {
@@ -170,9 +174,71 @@ describe("What’s new host", () => {
     fireEvent.keyDown(window, { key: "a" });
     await wait(QUIET_MS - 200);
     fireEvent.pointerDown(document.body);
+    fireEvent.pointerUp(document.body);
     await wait(QUIET_MS - 1);
     expect(dialog()).toBeNull();
     await wait(1);
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("never opens over a draft the person has in front of them", async () => {
+    bridge();
+    await renderHost();
+    const message = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+    message.focus();
+    fireEvent.keyDown(message, { key: "h" });
+    message.value = "half a thought";
+
+    await wait(QUIET_MS * 6);
+    expect(dialog()).toBeNull();
+    expect(message).toHaveFocus();
+
+    message.value = "";
+    await wait(QUIET_MS);
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("opens once the person has left a draft for something else", async () => {
+    bridge();
+    await renderHost();
+    const message = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+    message.focus();
+    message.value = "half a thought";
+    await wait(QUIET_MS * 2);
+    expect(dialog()).toBeNull();
+
+    screen.getByRole("button", { name: "Composer" }).focus();
+    await wait(QUIET_MS);
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("never opens while the pointer is held down", async () => {
+    bridge();
+    await renderHost();
+
+    fireEvent.pointerDown(document.body);
+    await wait(QUIET_MS * 6);
+    expect(dialog()).toBeNull();
+
+    fireEvent.pointerUp(document.body);
+    await wait(QUIET_MS - 1);
+    expect(dialog()).toBeNull();
+    await wait(1);
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("never opens in the middle of a drag", async () => {
+    bridge();
+    await renderHost();
+
+    fireEvent.pointerDown(document.body);
+    fireEvent.dragStart(document.body);
+    fireEvent.pointerCancel(document.body);
+    await wait(QUIET_MS * 6);
+    expect(dialog()).toBeNull();
+
+    fireEvent.dragEnd(document.body);
+    await wait(QUIET_MS);
     expect(dialog()).not.toBeNull();
   });
 
@@ -311,10 +377,10 @@ describe("What’s new host", () => {
     const api = bridge();
     const { props } = await renderHost();
     await wait(QUIET_MS);
-    const settings = release.highlights.find(({ action }) => action?.id === "open-settings")!;
+    const settings = release.highlights.find(({ action }) => action === "open-settings")!;
 
     fireEvent.click(within(screen.getByRole("list", { name: "In this release" })).getByRole("button", { name: settings.title }));
-    fireEvent.click(screen.getByRole("button", { name: settings.action!.label }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
     await wait(0);
 
     expect(props.onOpenSettings).toHaveBeenCalledExactlyOnceWith();
@@ -371,22 +437,126 @@ describe("What’s new host", () => {
     expect(dialog()).toHaveAccessibleName(release.headline);
   });
 
-  it("closes and reports once when the dialog cannot be loaded, leaving the release for the next launch", async () => {
+  it("stays closed and silent when it cannot be loaded for its own opening, leaving the release for the next launch", async () => {
     const api = bridge();
     chunk.loaded = null;
     const { props } = await renderHost();
-    await wait(QUIET_MS);
-    expect(whatsNewIsOpen()).toBe(true);
+    expect(chunk.pending).toHaveLength(1);
 
+    await act(async () => { for (const request of chunk.pending.splice(0)) request.reject(new Error("chunk unavailable")); });
+    await wait(QUIET_MS * 4);
+
+    expect(whatsNewIsOpen()).toBe(false);
+    expect(chunk.pending).toHaveLength(0);
+    expect(props.onLoadError).not.toHaveBeenCalled();
+    expect(api.acknowledgeReleaseHighlights).not.toHaveBeenCalled();
+  });
+
+  it("closes and reports once when the dialog cannot be loaded on request", async () => {
+    const api = bridge(null);
+    chunk.loaded = null;
+    const { props } = await renderHost();
+
+    act(() => { openWhatsNew(); });
     await act(async () => { for (const request of chunk.pending.splice(0)) request.reject(new Error("chunk unavailable")); });
     await wait(0);
 
     expect(whatsNewIsOpen()).toBe(false);
     expect(nativePreviewSuspended()).toBe(false);
-    await wait(QUIET_MS * 4);
-    expect(whatsNewIsOpen()).toBe(false);
     expect(props.onLoadError).toHaveBeenCalledExactlyOnceWith("What’s new could not be loaded. Try again.");
     expect(api.acknowledgeReleaseHighlights).not.toHaveBeenCalled();
+  });
+});
+
+describe("leaving What’s new", () => {
+  const palette = { key: DEFAULT_APP_KEYBINDINGS.search, ctrlKey: true };
+  const lastPage = release.highlights.length + 1;
+  const settingsPage = release.highlights.findIndex(({ action }) => action === "open-settings") + 1;
+  const pages = [["the first page", 0], ["a middle page", settingsPage], ["the last page", lastPage]] as const;
+  const exits = [
+    ["Escape", () => { fireEvent.keyDown(document.activeElement!, { key: "Escape" }); }],
+    ["Skip or Close", () => { fireEvent.click(screen.getByRole("button", { name: /^(?:Skip|Close)$/u })); }],
+    ["Done", () => { fireEvent.click(screen.getByRole("button", { name: "Done" })); }],
+    ["Open Settings", () => { fireEvent.click(screen.getByRole("button", { name: "Open Settings" })); }],
+  ] as const;
+  let setPaletteOpen = vi.fn();
+  let uninstall = (): void => undefined;
+
+  async function openOn(page: number, reducedMotion: boolean): Promise<void> {
+    bridge(null);
+    vi.stubGlobal("matchMedia", vi.fn(() => ({
+      matches: reducedMotion,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
+    await renderHost();
+    screen.getByRole("textbox", { name: "Message" }).focus();
+    act(() => { openWhatsNew(); });
+    for (let step = 0; step < page; step += 1) {
+      fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+      await wait(400);
+    }
+    expect(screen.getByRole("status")).toHaveTextContent(`${page + 1} of ${lastPage + 1}`);
+  }
+
+  beforeEach(() => {
+    setPaletteOpen = vi.fn();
+    uninstall = installGlobalShortcuts(window, {
+      current: {
+        keybindings: DEFAULT_APP_KEYBINDINGS,
+        createConversation: vi.fn(),
+        mobileNavigation: false,
+        suspended: false,
+        toggleTerminal: vi.fn(),
+        openSurfaceChooser: vi.fn(),
+        setPaletteOpen,
+        setSidebarCollapsed: vi.fn(),
+        setSidebarOpen: vi.fn(),
+        toggleSettings: vi.fn(),
+        openTasks: vi.fn(),
+      },
+    });
+  });
+
+  afterEach(() => {
+    uninstall();
+  });
+
+  for (const reducedMotion of [true, false]) {
+    for (const [pageName, page] of pages) {
+      for (const [exitName, leave] of exits) {
+        if (exitName === "Done" && page !== lastPage) continue;
+        if (exitName === "Open Settings" && page !== settingsPage) continue;
+        it(`by ${exitName} from ${pageName}, ${reducedMotion ? "without" : "with"} motion, hands the keyboard straight back`, async () => {
+          await openOn(page, reducedMotion);
+          fireEvent.keyDown(document.activeElement!, palette);
+          fireEvent.keyUp(document.activeElement!, palette);
+          expect(setPaletteOpen).not.toHaveBeenCalled();
+
+          leave();
+
+          expect(document.querySelectorAll(".dialog-presence.is-closing")).toHaveLength(reducedMotion ? 0 : 1);
+          if (exitName !== "Open Settings") expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
+          fireEvent.keyDown(document.activeElement!, palette);
+          expect(setPaletteOpen).toHaveBeenCalledExactlyOnceWith(true);
+          await wait(120);
+          expect(document.querySelector('[role="dialog"], [aria-modal], [inert], .dialog-presence')).toBeNull();
+          expect(nativePreviewSuspended()).toBe(false);
+        });
+      }
+    }
+  }
+
+  it("stays open when the person clicks outside it", async () => {
+    await openOn(settingsPage, true);
+    const backdrop = document.querySelector(".whats-new-backdrop")!;
+
+    fireEvent.pointerDown(backdrop);
+    fireEvent.mouseDown(backdrop);
+    fireEvent.click(backdrop);
+
+    expect(dialog()).not.toBeNull();
+    expect(whatsNewIsOpen()).toBe(true);
   });
 });
 

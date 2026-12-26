@@ -1,9 +1,11 @@
 import type Database from "better-sqlite3";
 
 import {
-  conversationGroupNameFromTitle,
+  compareConversationGroupNames,
   conversationGroupSchema,
+  sameConversationGroupName,
   type ConversationGroup,
+  type ConversationGroupSnooze,
 } from "../../shared/conversation-groups";
 import { requireRow } from "./required-row";
 import type { ConversationRow } from "./rows";
@@ -18,6 +20,13 @@ export interface SetConversationGroupInput {
   beforeConversationId?: string | null;
   now?: string;
 }
+
+export interface ConversationGroupWrite {
+  changed: string[];
+  snoozed: ConversationGroupSnooze | null;
+}
+
+const UNCHANGED: ConversationGroupWrite = { changed: [], snoozed: null };
 
 interface MemberRow {
   id: string;
@@ -37,9 +46,9 @@ export function conversationGroupOrderAt(orders: readonly number[], index: numbe
 export class ConversationGroupRepository {
   constructor(private readonly database: Database.Database) {}
 
-  set(input: SetConversationGroupInput): string[] {
+  set(input: SetConversationGroupInput): ConversationGroupWrite {
     const group = input.group === null ? null : conversationGroupSchema.parse(input.group);
-    return this.database.transaction((): string[] => {
+    return this.database.transaction((): ConversationGroupWrite => {
       const current = this.shareable(input.conversationId);
       const currentGroupId = current.group_id ?? null;
       if (input.expectedGroupId !== undefined && input.expectedGroupId !== currentGroupId) {
@@ -50,19 +59,12 @@ export class ConversationGroupRepository {
         );
       }
       if (group === null) {
-        if (currentGroupId === null) return [];
+        if (currentGroupId === null) return UNCHANGED;
         this.clear([current.id]);
-        return [current.id];
+        return { changed: [current.id], snoozed: null };
       }
-      const changed = new Set<string>();
-      for (const id of this.renameMembers(group.id, group.name)) changed.add(id);
-      const joining = currentGroupId !== group.id;
-      if (!joining && input.beforeConversationId === undefined) return [...changed];
-      for (const id of this.place(current.id, group, input.beforeConversationId ?? null)) changed.add(id);
-      if (joining && this.snoozeWithGroup(current, group.id, input.now ?? new Date().toISOString())) {
-        changed.add(current.id);
-      }
-      return [...changed];
+      if (currentGroupId === group.id && input.beforeConversationId === undefined) return UNCHANGED;
+      return this.move(current, this.stored(group), input.beforeConversationId ?? null, input.now);
     })();
   }
 
@@ -73,9 +75,26 @@ export class ConversationGroupRepository {
     return name === undefined ? null : { id: groupId, name };
   }
 
-  rename(groupId: string, name: string): string[] {
+  stored(group: ConversationGroup): ConversationGroup {
+    return this.find(group.id) ?? group;
+  }
+
+  attachCreated(conversationId: string, group: ConversationGroup): string[] {
+    const requested = conversationGroupSchema.parse(group);
+    return this.database.transaction(() => (
+      this.place(this.shareable(conversationId).id, this.stored(requested), null)
+    ))();
+  }
+
+  rename(groupId: string, name: string, now?: string): ConversationGroupWrite {
     const group = conversationGroupSchema.parse({ id: groupId, name });
-    return this.database.transaction(() => this.renameMembers(group.id, group.name))();
+    return this.database.transaction((): ConversationGroupWrite => {
+      const members = this.members(group.id);
+      const namesake = members.length === 1 ? this.openNamesake(group) : null;
+      return namesake
+        ? this.move(this.require(members[0]!.id), namesake, null, now)
+        : { changed: this.renameMembers(group.id, group.name), snoozed: null };
+    })();
   }
 
   dissolve(groupId: string): string[] {
@@ -86,24 +105,41 @@ export class ConversationGroupRepository {
     })();
   }
 
-  adoptStarted(starterId: string, startedId: string, mintId: () => string): string[] {
+  joinSourceGroup(sourceId: string, startedId: string): string[] {
     return this.database.transaction((): string[] => {
-      const starter = this.require(starterId);
+      const source = this.require(sourceId);
       const started = this.require(startedId);
       if (
-        starter.relationship_to_parent === "subagent"
+        source.relationship_to_parent === "subagent"
         || started.relationship_to_parent === "subagent"
         || started.group_id
+        || !source.group_id
+        || !source.group_name
       ) return [];
-      if (starter.group_id && starter.group_name) {
-        return this.place(started.id, { id: starter.group_id, name: starter.group_name }, null);
-      }
-      const group = { id: mintId(), name: conversationGroupNameFromTitle(starter.title) };
-      return [
-        ...this.place(starter.id, group, null),
-        ...this.place(started.id, group, null),
-      ];
+      return this.place(started.id, { id: source.group_id, name: source.group_name }, null);
     })();
+  }
+
+  private openNamesake(group: ConversationGroup): ConversationGroup | null {
+    const open = cachedStatement(this.database, `
+      SELECT DISTINCT group_id AS id, group_name AS name FROM conversations
+      WHERE group_id IS NOT NULL AND group_id <> ? AND archived_at IS NULL AND settled_at IS NULL
+    `).all(group.id) as ConversationGroup[];
+    return open
+      .filter(({ name }) => sameConversationGroupName(name, group.name))
+      .sort((left, right) => compareConversationGroupNames(left.name, right.name) || (left.id < right.id ? -1 : 1))[0]
+      ?? null;
+  }
+
+  private move(
+    current: ConversationRow,
+    group: ConversationGroup,
+    beforeConversationId: string | null,
+    now = new Date().toISOString(),
+  ): ConversationGroupWrite {
+    const changed = this.place(current.id, group, beforeConversationId);
+    const until = current.group_id === group.id ? null : this.snoozeWithGroup(current, group.id, now);
+    return { changed, snoozed: until === null ? null : { conversationId: current.id, groupId: group.id, until } };
   }
 
   private require(conversationId: string): ConversationRow {
@@ -163,24 +199,24 @@ export class ConversationGroupRepository {
     return ordered;
   }
 
-  private snoozeWithGroup(joining: ConversationRow, groupId: string, now: string): boolean {
+  private snoozeWithGroup(joining: ConversationRow, groupId: string, now: string): string | null {
     if (
       joining.archived_at !== null
       || joining.settled_at !== null
       || joining.status === "running"
       || joining.status === "needs-input"
-    ) return false;
+    ) return null;
     const open = cachedStatement(this.database, `
       SELECT snoozed_until FROM conversations
       WHERE group_id = ? AND id <> ? AND archived_at IS NULL AND settled_at IS NULL
     `).pluck().all(groupId, joining.id) as (string | null)[];
     const nowTime = Date.parse(now);
     const wakeTimes = open.map((value) => (value === null ? Number.NaN : Date.parse(value)));
-    if (wakeTimes.length === 0 || !wakeTimes.every((time) => time > nowTime)) return false;
+    if (wakeTimes.length === 0 || !wakeTimes.every((time) => time > nowTime)) return null;
     const latest = open[wakeTimes.indexOf(Math.max(...wakeTimes))]!;
-    if (joining.snoozed_until === latest) return false;
+    if (joining.snoozed_until === latest) return null;
     cachedStatement(this.database, "UPDATE conversations SET snoozed_until = ? WHERE id = ?")
       .run(latest, joining.id);
-    return true;
+    return latest;
   }
 }

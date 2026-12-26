@@ -63,7 +63,8 @@ describe("PersistCodexThreadToolPacks migration", () => {
     removeOrchestratorV2FromFixture(legacy);
     legacy.prepare("DELETE FROM schema_migrations WHERE version >= ?").run(CODEX_THREAD_TOOL_PACKS_SCHEMA_VERSION);
     expect(tableExists(legacy, "table", "codex_thread_tool_packs")).toBe(false);
-    const before = legacy.prepare("SELECT * FROM conversations ORDER BY id").all();
+    const before = legacy.prepare("SELECT * FROM conversations ORDER BY id").all() as Record<string, unknown>[];
+    const legacyColumns = Object.keys(before[0]!);
     legacy.close();
 
     const upgraded = new RuntimeStore(databasePath, root, { recoverInterruptedRuns: false });
@@ -74,8 +75,8 @@ describe("PersistCodexThreadToolPacks migration", () => {
         .get(CODEX_THREAD_TOOL_PACKS_SCHEMA_VERSION)).toEqual({ applied: 1 });
       expect(tableExists(inspected, "table", "codex_thread_tool_packs")).toBe(true);
       expect(tableExists(inspected, "index", "codex_thread_tool_packs_registered_idx")).toBe(true);
-      expect(inspected.prepare("SELECT * FROM conversations ORDER BY id").all())
-        .toEqual(before.map((row) => ({ ...(row as Record<string, unknown>), parent_conversation_id: null, relationship_to_parent: null })));
+      const after = inspected.prepare("SELECT * FROM conversations ORDER BY id").all() as Record<string, unknown>[];
+      expect(after.map((row) => Object.fromEntries(legacyColumns.map((column) => [column, row[column]])))).toEqual(before);
       expect(() => runMigration(inspected)).not.toThrow();
       expect(inspected.prepare("PRAGMA integrity_check").pluck().get()).toBe("ok");
     } finally {

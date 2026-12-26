@@ -4,10 +4,11 @@ import { PROJECT_COLOR_PALETTE } from "@shared/project-colors";
 import type { ProjectProfile, ProjectProfileDraft } from "@shared/project-profiles";
 
 export interface ProfileActions {
-  create: (profileId: string, draft: ProjectProfileDraft) => void;
-  update: (profileId: string, update: Partial<ProjectProfileDraft>) => void;
+  create: (profileId: string, draft: ProjectProfileDraft) => Promise<void>;
+  update: (profileId: string, update: Partial<Pick<ProjectProfileDraft, "name" | "color">>) => void;
+  setProject: (profileId: string, projectId: string, included: boolean) => Promise<void>;
+  move: (profileId: string, offset: 1 | -1) => void;
   remove: (profileId: string) => void;
-  reorder: (profileIds: readonly string[]) => void;
 }
 
 export function profileTintStyle(color: ProjectProfile["color"]): CSSProperties {

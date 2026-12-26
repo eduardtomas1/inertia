@@ -37,6 +37,7 @@ function storeSelection(selection: WorkScopeSelection): void {
 }
 
 export interface WorkScopeController {
+  resolved: boolean;
   scope: WorkScope;
   projects: readonly Project[];
   profiles: readonly ProjectProfile[];
@@ -47,7 +48,20 @@ export interface WorkScopeController {
   selectAt: (index: number) => boolean;
 }
 
-export function useWorkScope(snapshot: AppSnapshot | null): WorkScopeController {
+interface ShownWork {
+  projectId: string | null;
+  conversationId: string | null;
+}
+
+function leftBehind(shown: ShownWork, snapshot: AppSnapshot): boolean {
+  return (shown.conversationId !== null && !snapshot.conversations.some(({ id }) => id === shown.conversationId))
+    || (shown.projectId !== null && !snapshot.projects.some(({ id }) => id === shown.projectId));
+}
+
+export function useWorkScope(
+  snapshot: AppSnapshot | null,
+  setProfileProject: (profileId: string, projectId: string, included: boolean) => Promise<void>,
+): WorkScopeController {
   const [selection, setSelection] = useState(readStoredSelection);
   const projects = snapshot?.projects ?? NO_PROJECTS;
   const profiles = snapshot?.projectProfiles ?? NO_PROFILES;
@@ -62,27 +76,31 @@ export function useWorkScope(snapshot: AppSnapshot | null): WorkScopeController 
   }, [scope.key, select, selection, snapshot]);
 
   const knownProjectIdsRef = useRef<ReadonlySet<string> | null>(null);
-  const openedConversationRef = useRef<string | null | undefined>(undefined);
+  const shownRef = useRef<ShownWork | null>(null);
   useEffect(() => {
     if (!snapshot) return;
     const known = knownProjectIdsRef.current;
     const current = new Set(snapshot.projects.filter(({ workspaceKind }) => workspaceKind !== "scratch").map(({ id }) => id));
     knownProjectIdsRef.current = current;
-    const previousConversationId = openedConversationRef.current;
-    openedConversationRef.current = snapshot.activeConversationId;
-    const activeProjectId = snapshot.activeProjectId;
+    const shown = shownRef.current;
+    const { activeProjectId, activeConversationId } = snapshot;
+    shownRef.current = { projectId: activeProjectId, conversationId: activeConversationId };
     if (known && activeProjectId && current.has(activeProjectId) && !known.has(activeProjectId)) {
-      select({ kind: "project", projectId: activeProjectId });
+      const added: WorkScopeSelection = { kind: "project", projectId: activeProjectId };
+      if (scope.profile) setProfileProject(scope.profile.id, activeProjectId, true).catch(() => select(added));
+      else select(added);
       return;
     }
-    if (previousConversationId === undefined || previousConversationId === snapshot.activeConversationId) return;
-    const opened = snapshot.conversations.find(({ id }) => id === snapshot.activeConversationId);
+    if (!shown || shown.conversationId === activeConversationId || leftBehind(shown, snapshot)) return;
+    const opened = snapshot.conversations.find(({ id }) => id === activeConversationId);
     if (opened && !workScopeIncludes(scope, opened.projectId)) select(ALL_PROJECTS);
-  }, [scope, select, snapshot]);
+  }, [scope, select, setProfileProject, snapshot]);
 
   const order = useMemo(() => workScopeOrder(profiles, scope), [profiles, scope]);
   const currentProjectId = workScopeProjectId(scope, projects, snapshot?.activeProjectId ?? null);
+  const resolved = snapshot !== null;
   return useMemo(() => ({
+    resolved,
     scope,
     projects,
     profiles,
@@ -101,5 +119,5 @@ export function useWorkScope(snapshot: AppSnapshot | null): WorkScopeController 
       select(next);
       return true;
     },
-  }), [currentProjectId, order, profiles, projects, scope, select]);
+  }), [currentProjectId, order, profiles, projects, resolved, scope, select]);
 }

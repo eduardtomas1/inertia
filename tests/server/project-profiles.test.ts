@@ -64,12 +64,16 @@ describe("project profile storage", () => {
     expect(work).toMatchObject({ name: "Work", color: "red", projectIds: [beta.id, alpha.id], position: 0 });
     expect(profiles.list().map(({ name, position }) => [name, position])).toEqual([["Work", 0], ["Home", 1], ["Lab", 2]]);
 
-    profiles.update(work.id, { projectIds: [alpha.id, gamma.id, beta.id], color: "violet" });
-    expect(profiles.list()[0]).toMatchObject({ name: "Work", color: "violet", projectIds: [alpha.id, gamma.id, beta.id] });
+    profiles.update(work.id, { color: "violet" });
+    expect(profiles.list()[0]).toMatchObject({ name: "Work", color: "violet", projectIds: [beta.id, alpha.id] });
     profiles.update(home.id, { name: "Personal" });
     expect(profiles.list()[1]).toMatchObject({ name: "Personal", color: "orange", projectIds: [] });
 
-    profiles.reorder([lab.id, work.id, home.id]);
+    profiles.move(lab.id, -1);
+    profiles.move(lab.id, -1);
+    expect(profiles.list().map(({ name, position }) => [name, position])).toEqual([["Lab", 0], ["Work", 1], ["Personal", 2]]);
+    profiles.move(lab.id, -1);
+    profiles.move(home.id, 1);
     expect(profiles.list().map(({ name, position }) => [name, position])).toEqual([["Lab", 0], ["Work", 1], ["Personal", 2]]);
 
     profiles.delete(work.id);
@@ -92,7 +96,31 @@ describe("project profile storage", () => {
     ]);
   });
 
-  it("refuses unknown projects, duplicate identities, stale reorders and invalid drafts", async () => {
+  it("adds and removes one project at a time, so edits made from stale lists all land", async () => {
+    const { store, project } = await openStore();
+    const [alpha, beta, gamma] = [await project("alpha"), await project("beta"), await project("gamma")];
+    const profiles = store.projectProfiles;
+    const work = profiles.create(randomUUID(), { name: "Work", color: "red", projectIds: [] });
+
+    profiles.addProject(work.id, alpha.id);
+    profiles.addProject(work.id, beta.id);
+    profiles.addProject(work.id, alpha.id);
+    expect(profiles.list()[0]?.projectIds).toEqual([alpha.id, beta.id]);
+
+    profiles.removeProject(work.id, alpha.id);
+    profiles.removeProject(work.id, alpha.id);
+    profiles.addProject(work.id, gamma.id);
+    profiles.addProject(work.id, alpha.id);
+    expect(profiles.list()[0]?.projectIds).toEqual([beta.id, gamma.id, alpha.id]);
+    expect(store.shellSnapshot().projectProfiles?.[0]?.projectIds).toEqual([beta.id, gamma.id, alpha.id]);
+
+    expect(() => profiles.addProject(work.id, randomUUID())).toThrow("A project in this profile no longer exists.");
+    expect(() => profiles.addProject(randomUUID(), alpha.id)).toThrow("The profile no longer exists.");
+    expect(() => profiles.removeProject(randomUUID(), alpha.id)).toThrow("The profile no longer exists.");
+    expect(() => profiles.move(randomUUID(), 1)).toThrow("The profile no longer exists.");
+  });
+
+  it("refuses unknown projects, duplicate identities and invalid drafts", async () => {
     const { store, project } = await openStore();
     const alpha = await project("alpha");
     const profiles = store.projectProfiles;
@@ -103,15 +131,11 @@ describe("project profile storage", () => {
       .toThrow(ProjectProfileRepositoryError);
     expect(() => profiles.create(randomUUID(), { name: "Ghost", color: "red", projectIds: [randomUUID()] }))
       .toThrow("A project in this profile no longer exists.");
-    expect(() => profiles.update(profileId, { projectIds: [randomUUID()] }))
-      .toThrow("A project in this profile no longer exists.");
     expect(profiles.list()[0]?.projectIds).toEqual([alpha.id]);
     expect(() => profiles.update(profileId, { name: "   " })).toThrow(ProjectProfileRepositoryError);
     expect(() => profiles.update(profileId, { color: "magenta" as never })).toThrow(ProjectProfileRepositoryError);
     expect(() => profiles.update(randomUUID(), { name: "Nobody" })).toThrow("The profile no longer exists.");
     expect(() => profiles.delete(randomUUID())).toThrow("The profile no longer exists.");
-    expect(() => profiles.reorder([])).toThrow("Profiles changed before they could be reordered. Try again.");
-    expect(() => profiles.reorder([profileId, profileId])).toThrow(ProjectProfileRepositoryError);
 
     const failure = (() => {
       try { profiles.delete(randomUUID()); } catch (error) { return error; }
@@ -132,7 +156,7 @@ describe("project profile storage", () => {
     expect(profiles.list()).toHaveLength(MAX_PROJECT_PROFILES);
   });
 
-  it("routes the four commands through the repository as snapshot mutations", async () => {
+  it("routes the six commands through the repository as snapshot mutations", async () => {
     const { store, project } = await openStore();
     const alpha = await project("alpha");
     const handler = createProjectProfileCommandHandler({ store });
@@ -143,17 +167,27 @@ describe("project profile storage", () => {
       "project-profile.create",
       "project-profile.update",
       "project-profile.delete",
-      "project-profile.reorder",
+      "project-profile.project.add",
+      "project-profile.project.remove",
+      "project-profile.move",
     ]);
     const [first, second] = [randomUUID(), randomUUID()];
     await expect(run({ type: "project-profile.create", payload: { profileId: first, name: "Work", color: "red", projectIds: [alpha.id] } })).resolves.toBe("mutation");
     await expect(run({ type: "project-profile.create", payload: { profileId: second, name: "Home", color: "orange", projectIds: [] } })).resolves.toBe("mutation");
-    await expect(run({ type: "project-profile.update", payload: { profileId: second, projectIds: [alpha.id] } })).resolves.toBe("mutation");
-    await expect(run({ type: "project-profile.reorder", payload: { profileIds: [second, first] } })).resolves.toBe("mutation");
+    await expect(run({ type: "project-profile.update", payload: { profileId: second, name: "Personal" } })).resolves.toBe("mutation");
+    await expect(run({ type: "project-profile.project.add", payload: { profileId: second, projectId: alpha.id } })).resolves.toBe("mutation");
+    await expect(run({ type: "project-profile.project.remove", payload: { profileId: first, projectId: alpha.id } })).resolves.toBe("mutation");
+    await expect(run({ type: "project-profile.move", payload: { profileId: second, offset: -1 } })).resolves.toBe("mutation");
+    expect(store.projectProfiles.list()).toMatchObject([
+      { id: second, name: "Personal", projectIds: [alpha.id], position: 0 },
+      { id: first, name: "Work", projectIds: [], position: 1 },
+    ]);
     await expect(run({ type: "project-profile.delete", payload: { profileId: first } })).resolves.toBe("mutation");
-    expect(store.projectProfiles.list()).toMatchObject([{ id: second, name: "Home", projectIds: [alpha.id], position: 0 }]);
+    expect(store.projectProfiles.list()).toMatchObject([{ id: second, name: "Personal", projectIds: [alpha.id], position: 0 }]);
 
     expect(clientCommandSchema.safeParse({ requestId: randomUUID(), type: "project-profile.update", payload: { profileId: second } }).success).toBe(false);
+    expect(clientCommandSchema.safeParse({ requestId: randomUUID(), type: "project-profile.update", payload: { profileId: second, projectIds: [alpha.id] } }).success).toBe(false);
+    expect(clientCommandSchema.safeParse({ requestId: randomUUID(), type: "project-profile.move", payload: { profileId: second, offset: 2 } }).success).toBe(false);
     expect(clientCommandSchema.safeParse({ requestId: randomUUID(), type: "project-profile.create", payload: { profileId: second, name: "Line\nbreak", color: "red", projectIds: [] } }).success).toBe(false);
     expect(clientCommandSchema.safeParse({ requestId: randomUUID(), type: "project-profile.create", payload: { profileId: second, name: "Twice", color: "red", projectIds: [alpha.id, alpha.id] } }).success).toBe(false);
   });

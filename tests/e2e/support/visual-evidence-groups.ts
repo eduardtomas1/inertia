@@ -16,6 +16,8 @@ interface VisualGroup {
 
 export const OPEN_GROUP: VisualGroup = { id: "group-invoice-export", name: "Invoice export", members: ["approval", "multi", "yesterday"] };
 export const SETTLED_GROUP: VisualGroup = { id: "group-docs-cleanup", name: "Docs cleanup", members: ["threeDays", "sixDays"] };
+export const SNOOZED_GROUP: VisualGroup = { id: "group-next-sprint", name: "Next sprint", members: ["welcome"] };
+const SNOOZED_UNTIL = "2999-01-01T09:00:00.000Z";
 
 export function seedVisualGroups(input: {
   testDirectory: string;
@@ -26,12 +28,15 @@ export function seedVisualGroups(input: {
     recoverInterruptedRuns: false,
   });
   try {
-    for (const { id, name, members } of [OPEN_GROUP, SETTLED_GROUP]) {
+    for (const { id, name, members } of [OPEN_GROUP, SETTLED_GROUP, SNOOZED_GROUP]) {
       for (const member of members) {
         store.conversationGroups.set({ conversationId: input.conversations[member], group: { id, name } });
       }
     }
     for (const member of SETTLED_GROUP.members) store.settleConversation(input.conversations[member], true);
+    for (const member of SNOOZED_GROUP.members) {
+      store.updateConversation(input.conversations[member], { snoozedUntil: SNOOZED_UNTIL });
+    }
   } finally {
     store.close();
   }
@@ -39,6 +44,28 @@ export function seedVisualGroups(input: {
 
 export function groupHeading(group: VisualGroup, count: number = group.members.length): Locator {
   return sidebar().getByRole("button", { name: new RegExp(`^${group.name}, group of ${count} chats`, "u") });
+}
+
+export function partialGroupHeading(group: VisualGroup, listed: number): Locator {
+  return sidebar().getByRole("button", {
+    name: new RegExp(`^${group.name}, group of ${group.members.length} chats, ${listed} listed here`, "u"),
+  });
+}
+
+export async function filterWorkByProject(project: string): Promise<void> {
+  const page = sidebar().page();
+  await sidebar().getByRole("button", { name: "Filter work by project" }).click();
+  await page.getByRole("dialog", { name: "Choose project filter" }).getByRole("option", { name: project }).click();
+  await expect(page.getByRole("dialog", { name: "Choose project filter" })).toHaveCount(0);
+}
+
+export function undoNotice(): Locator {
+  return sidebar().page().locator('.sidebar-undo-notice[data-visible="true"]');
+}
+
+export async function undoFromNotice(label: string): Promise<void> {
+  await sidebar().getByRole("button", { name: label, exact: true }).click();
+  await expect(undoNotice()).toHaveCount(0, { timeout: 10_000 });
 }
 
 export function groupHeadingRow(group: VisualGroup): Locator {

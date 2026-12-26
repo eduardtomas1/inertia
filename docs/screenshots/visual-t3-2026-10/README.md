@@ -184,7 +184,7 @@ The offer of Resume at reset and Snooze until reset needs a subscription account
 
 ### Group set (0.0.97)
 
-The group spec adds two groups to the seeded chats: Invoice export holds the approval chat, the three-turn chat and yesterday's docs chat, and Docs cleanup holds the two Earlier chats, both settled.
+The group spec adds three groups to the seeded chats: Invoice export holds the approval chat, the three-turn chat and yesterday's docs chat, Docs cleanup holds the two oldest docs chats, both settled, and Next sprint holds the empty new chat, snoozed.
 
 | Surface | What it shows |
 | --- | --- |
@@ -196,10 +196,17 @@ The group spec adds two groups to the seeded chats: Invoice export holds the app
 | `groups-heading-menu` | The group actions menu. |
 | `groups-snooze-menu` | Its Snooze group submenu. |
 | `groups-rename` | The heading being renamed. |
-| `groups-chat-menu` | A chat's menu with Add to group open. |
-| `groups-member-menu` | A member's menu, with Move to group and Remove from group. |
+| `groups-chat-menu` | A chat's menu with Add to group open, the snoozed group marked Snoozed. |
+| `groups-member-menu` | A member's menu, with Move to group, Move up in group, Move down in group and Remove from group. |
 | `groups-drag-into` | A chat held over the group: the gap and the lifted row. |
 | `groups-drag-onto-collapsed` | A chat held over the closed group's heading. |
+| `groups-partial-heading` | The list filtered to one project: the heading counts 1 of 3. |
+| `groups-partial-menu` | The group menu under that filter, saying its actions apply to all three chats. |
+| `groups-undo-notice` | The undo notice after Pin group. |
+| `groups-ungroup-undo` | The undo notice after Ungroup chats, with the chats listed outside a group. |
+| `groups-join-snoozed` | The notice after a chat joins the snoozed group: Snoozed with its group. |
+| `groups-palette` | Search everything with the Chat group commands for the open chat. |
+| `groups-header-menu` | The chat header's menu for a member, with the same group items. |
 | `groups-settled` | The Settled list open with the Docs cleanup group in it. |
 
 ### Profile set (0.0.97)
@@ -210,10 +217,11 @@ The profile spec seeds the same two groups and two profiles: Billing (teal) hold
 | --- | --- |
 | `profiles-strip` | The strip at rest with All projects pressed. Billing carries a status dot because its chats are waiting for you. |
 | `profiles-active` | Billing pressed: its ring, the list limited to billing-service, and the Invoice export group counting only the two members listed. |
-| `profiles-editor` | The editor of Billing, opened by double-click: name, colour, projects with billing-service ticked. |
+| `profiles-editor` | The editor of Billing, opened by double-click: the name, the eight colour swatches with teal marked, and the projects with billing-service ticked. |
+| `profiles-delete-confirmation` | The same editor after Delete: the question, with Cancel focused beside Delete. |
 | `profiles-new` | New profile just pressed: the editor of Profile 1 with its name selected, over a list with no projects. |
 | `profiles-empty` | That empty profile with the editor closed and the hint to double-click it. |
-| `profiles-many-narrow` | The sidebar at its narrowest (220 pixels) with eight profiles, so the strip scrolls. |
+| `profiles-many-narrow` | The sidebar at its narrowest (220 pixels) with eight profiles: the chips scroll and fade at the edge they continue past, and New profile stays in view. |
 | `profiles-palette` | The command palette searching `profile`: the Profiles group. |
 | `profiles-keyboard-settings` | Settings, Keyboard, scrolled to the two profile shortcut rows. |
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import type { AppSnapshot } from "@shared/contracts";
 import type { AppUpdateStatus } from "@shared/desktop";
 import type { ReleaseHighlightsStatus } from "@shared/release-highlights";
 
@@ -13,15 +14,12 @@ import {
   closeWhatsNew,
   openWhatsNew,
   subscribeWhatsNew,
-  useWhatsNewAction,
   whatsNewIsOpen,
   whatsNewShouldOpen,
 } from "../utils/whatsNew";
 import { DialogPresence, useDialogPresence } from "./DialogPresence";
 import { loadWhatsNew } from "./whatsNewLoader";
 
-const QUIET_MS = 1_500;
-const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], [role="alertdialog"], dialog[open]';
 const NO_RELEASE_PAGES: ReleaseHighlightsStatus["releasePages"] = [];
 const UPDATE_STATES_IN_PROGRESS: ReadonlySet<string> = new Set(["downloading", "downloaded", "installing"]);
 
@@ -32,11 +30,13 @@ function subscribeOverlays(onChange: () => void): () => void {
 
 export function WhatsNewHost({
   workspaceReady,
+  snapshot,
   appUpdateStatus,
   onOpenSettings,
   onLoadError,
 }: {
   workspaceReady: boolean;
+  snapshot: AppSnapshot | null;
   appUpdateStatus: AppUpdateStatus | null;
   onOpenSettings: () => void;
   onLoadError: (message: string) => void;
@@ -58,7 +58,6 @@ export function WhatsNewHost({
   }
 
   useNativePreviewSuspension(useDialogPresence(open));
-  useWhatsNewAction("open-settings", onOpenSettings);
 
   useEffect(() => {
     const read = window.inertia?.getReleaseHighlights;
@@ -82,22 +81,16 @@ export function WhatsNewHost({
   });
   useEffect(() => {
     if (!shouldOpen) return;
-    void loadWhatsNew();
-    let timer = 0;
-    const wait = (): void => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (document.querySelector(MODAL_SELECTOR)) wait();
-        else openWhatsNew();
-      }, QUIET_MS);
-    };
-    wait();
-    window.addEventListener("keydown", wait, true);
-    window.addEventListener("pointerdown", wait, true);
+    let current = true;
+    let stop = (): void => undefined;
+    void loadWhatsNew().then(({ openWhenQuiet }) => {
+      if (current) stop = openWhenQuiet(openWhatsNew);
+    }, () => {
+      if (current) setDeferred(true);
+    });
     return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("keydown", wait, true);
-      window.removeEventListener("pointerdown", wait, true);
+      current = false;
+      stop();
     };
   }, [shouldOpen]);
 
@@ -135,6 +128,7 @@ export function WhatsNewHost({
           initialVersion={session.version}
           productName={(status ?? appUpdateStatus)?.channel === "canary" ? "Inertia Canary" : "Inertia"}
           releasePages={status?.releasePages ?? NO_RELEASE_PAGES}
+          workspace={{ snapshot, online: workspaceReady, onOpenSettings }}
           onClose={close}
           onAction={(run) => {
             close();

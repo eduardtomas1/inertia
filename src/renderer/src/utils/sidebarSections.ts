@@ -48,7 +48,7 @@ const SECTION_LABELS: ReadonlyArray<readonly [SidebarWorkSectionId, string]> = [
   ["done", "Settled"],
 ];
 
-function workArea(thread: SidebarThreadView, now: number): WorkArea | null {
+export function workArea(thread: SidebarThreadView, now: number): WorkArea | null {
   const { conversation, hidden, settled } = thread;
   const working = isWorkingSignal(workSignal(thread));
   if (

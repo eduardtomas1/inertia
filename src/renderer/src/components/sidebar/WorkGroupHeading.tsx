@@ -17,8 +17,18 @@ const URGENT_LABELS: Record<WorkSignal, string> = {
   unread: "a chat has a new completion",
 };
 
+function groupCountLabel(listed: number, total: number): string {
+  return total > listed ? `${listed} of ${total}` : `${listed}`;
+}
+
+function groupSizeLabel(listed: number, total: number): string {
+  const size = `group of ${total} ${total === 1 ? "chat" : "chats"}`;
+  return total > listed ? `${size}, ${listed} listed here` : size;
+}
+
 export function WorkGroupHeading({
   block,
+  total,
   expanded,
   active,
   dropTarget,
@@ -31,6 +41,7 @@ export function WorkGroupHeading({
   onOpenMenu,
 }: {
   block: SidebarGroupBlock;
+  total: number;
   expanded: boolean;
   active: boolean;
   dropTarget: boolean;
@@ -43,11 +54,12 @@ export function WorkGroupHeading({
   onOpenMenu: ((anchor: { x: number; y: number }) => void) | undefined;
 }): React.JSX.Element {
   const { name } = block.group;
-  const count = block.members.length;
+  const listed = block.members.length;
+  const size = Math.max(total, listed);
   const cue = expanded ? null : urgentStatus;
   const label = [
     name,
-    `group of ${count} ${count === 1 ? "chat" : "chats"}`,
+    groupSizeLabel(listed, size),
     cue ? URGENT_LABELS[cue] : null,
   ].filter(Boolean).join(", ");
   return (
@@ -92,7 +104,7 @@ export function WorkGroupHeading({
               <span className="work-status-dot" />
             </span>
           )}
-          <span className="work-group-count" aria-hidden="true">{count}</span>
+          <span className="work-group-count" aria-hidden="true">{groupCountLabel(listed, size)}</span>
         </button>
       )}
       {onOpenMenu && <IconButton

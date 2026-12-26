@@ -14,6 +14,7 @@ import { forgetCalledAgent } from "../../src/renderer/src/components/composer/ca
 import { ComposerAgentCallMenu } from "../../src/renderer/src/components/composer/ComposerAgentCallMenu";
 import { ComposerCalledAgentChip } from "../../src/renderer/src/components/composer/ComposerCalledAgentChip";
 import { composerProps, conversation } from "./composer-fixtures";
+import { statusError } from "./support/status-surface";
 
 function agent(update: Partial<CustomAgent> & Pick<CustomAgent, "id" | "name" | "handle">): CustomAgent {
   return {
@@ -269,7 +270,7 @@ describe("composer /calling", () => {
       fireEvent.keyDown(input, { key: "Enter" });
     });
     expect(onSend).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("No custom agent answers to /calling nobody.");
+    expect(statusError()).toHaveTextContent("No custom agent answers to /calling nobody.");
   });
 
   it("resets the highlight when the query changes so a finished exact handle wins", async () => {
@@ -303,7 +304,7 @@ describe("composer /calling", () => {
       fireEvent.keyDown(input, { key: "Enter" });
     });
     expect(onSend).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("The agent you called was deleted. Remove it to send.");
+    expect(statusError()).toHaveTextContent("The agent you called was deleted. Remove it to send.");
     fireEvent.click(within(chip).getByRole("button", { name: "Remove deleted agent" }));
     await waitFor(() => expect(screen.queryByRole("group", { name: "Agent deleted" })).toBeNull());
     expect(window.localStorage.getItem(key)).toBeNull();

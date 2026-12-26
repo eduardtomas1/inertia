@@ -111,7 +111,7 @@ describe("composer checkout branch while Git status loads", () => {
       </CheckoutBranchControlProvider>
     );
     const view = render(draft(false));
-    await screen.findByRole("group", { name: "Run context" });
+    await screen.findByRole("group", { name: "Composer controls" });
     expect(screen.queryByRole("group", { name: "Chat checkout context" })).toBeNull();
 
     view.rerender(draft(true));

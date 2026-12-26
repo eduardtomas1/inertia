@@ -43,6 +43,8 @@ import {
   type Surface,
 } from "./support/visual-evidence";
 import { openSettingsCategory } from "./support/settings-navigation";
+import { setStatusExpanded, statusDetail, statusTitle } from "./support/status-surface";
+import { pendingApproval, pendingQuestion, STATUS_SINCE, statusState } from "./support/visual-evidence-status";
 
 let app!: AppFixture;
 let page!: Page;
@@ -55,7 +57,7 @@ function turn(id: string): Locator {
 }
 
 function runContext(): Locator {
-  return page.getByRole("group", { name: "Run context" });
+  return page.getByRole("group", { name: buildHas(STATUS_SINCE) ? "Composer controls" : "Run context" });
 }
 
 async function openNewChat(): Promise<Locator> {
@@ -201,10 +203,17 @@ const surfaces: Surface[] = [
     name: "chat-working-header",
     run: async (theme, size) => {
       await openChat("running");
-      const header = turn(seed.turns.running.id).locator(".turn-working-state");
-      await expect(header).toHaveAttribute("data-working-header", "working");
-      await expect(header).toContainText("Working for");
-      await scrollIntoTranscriptView(header);
+      const working = statusState(page, "working");
+      if (buildHas(STATUS_SINCE)) {
+        await expect(statusTitle(working)).toHaveText("Working");
+        await expect(statusDetail(working)).toHaveText(/\d/u);
+        await expect(turn(seed.turns.running.id).locator("[data-active-work-region]")).toBeVisible();
+        await scrollTranscript("bottom");
+      } else {
+        await expect(working).toHaveAttribute("data-working-header", "working");
+        await expect(working).toContainText("Working for");
+        await scrollIntoTranscriptView(working);
+      }
       await capture("chat-working-header", theme, size);
     },
   },
@@ -213,13 +222,15 @@ const surfaces: Surface[] = [
     run: async (theme, size) => {
       await openChat("question");
       await ensureLiveRequest("question");
-      const drawer = page.locator(".composer-question-drawer");
-      await setDisclosure(drawer.locator(".composer-question-toggle"), true);
-      await expect(drawer.getByRole("radio")).toHaveCount(2);
-      await composerInput().fill("A compact table with the total pinned to the right");
+      const question = pendingQuestion(page);
+      if (buildHas(STATUS_SINCE)) await setStatusExpanded(question, true);
+      else await setDisclosure(question.locator(".composer-question-toggle"), true);
+      await expect(question.getByRole("radio")).toHaveCount(2);
+      const answer = buildHas(STATUS_SINCE) ? question.getByRole("textbox", { name: "Your answer" }) : composerInput();
+      await answer.fill("A compact table with the total pinned to the right");
       await scrollTranscript("bottom");
       await capture("chat-question-drawer", theme, size, { keepFocus: true });
-      await composerInput().fill("");
+      await answer.fill("");
     },
   },
   {
@@ -227,7 +238,8 @@ const surfaces: Surface[] = [
     run: async (theme, size) => {
       await openChat("approval");
       await ensureLiveRequest("approval");
-      const row = page.locator(".approval-row");
+      if (buildHas(STATUS_SINCE)) await setStatusExpanded(pendingApproval(page), true);
+      const row = page.locator(buildHas(STATUS_SINCE) ? '[data-agent-request-state="approval-row"]' : ".approval-row");
       await expect(row).toBeVisible();
       await scrollIntoTranscriptView(row);
       await capture("chat-approval-row", theme, size);

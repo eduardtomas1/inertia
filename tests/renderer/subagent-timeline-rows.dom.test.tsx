@@ -144,7 +144,6 @@ function timeline(
     showChangedFileSummaries={false}
     checkpointRestoreDisabled
     subagents={subagents}
-    onRespondToApproval={async () => undefined}
     onRespondToInput={async () => undefined}
     onRevertCheckpoint={() => undefined}
     onOpenTurnDiff={() => undefined}

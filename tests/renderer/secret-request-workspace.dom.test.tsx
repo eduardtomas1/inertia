@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +7,6 @@ import { createStreamingAgentStore } from "../../src/renderer/src/hooks/useStrea
 import {
   createPendingRequestRevealer,
   REVEAL_PENDING_REQUEST_MAX_FRAMES,
-  revealSecretRequest,
 } from "../../src/renderer/src/utils/agentInputNavigation";
 import type { SecretRequestReference } from "../../src/shared/agent-secrets";
 import type {
@@ -27,13 +26,17 @@ vi.mock("../../src/renderer/src/hooks/useNativePreviewSuspension", () => ({
   useNativePreviewSuspension: (suspended: boolean) => nativePreviewSuspension(suspended),
 }));
 
-vi.mock("../../src/renderer/src/components/Composer", () => ({
-  Composer: () => (
-    <section aria-label="Message composer">
-      <textarea aria-label="Message" defaultValue="" />
-    </section>
-  ),
-}));
+vi.mock("../../src/renderer/src/components/Composer", async () => {
+  const { StatusSurface } = await import("../../src/renderer/src/components/status-surface/StatusSurface");
+  return {
+    Composer: () => (
+      <section aria-label="Message composer">
+        <StatusSurface />
+        <textarea aria-label="Message" defaultValue="" />
+      </section>
+    ),
+  };
+});
 
 const project: Project = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -224,6 +227,7 @@ function workspaceProps(
 
 const SECRET = "fake-token-workspace-VALUE";
 const REQUEST_ID = "0d9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e";
+const PENDING_ROW = "Asking for a secret: Tailscale auth key";
 
 function secretMessage(agentTurn: AgentTurn, update: Partial<SecretRequestReference> = {}): ChatMessage {
   const secretRequest: SecretRequestReference = {
@@ -303,19 +307,21 @@ afterEach(() => {
 });
 
 describe("secret requests in the chat workspace", () => {
-  it("renders the card inline and a composer notice that reveals it", async () => {
+  it("leaves a quiet row in the transcript and asks for the secret in the panel above the composer", async () => {
     renderWorkspace((agentTurn) => [secretMessage(agentTurn)]);
-    const card = await screen.findByRole("region", { name: "Tailscale auth key" }, { timeout: 5_000 });
+    const card = await screen.findByRole("region", { name: PENDING_ROW }, { timeout: 5_000 });
     expect(card).toHaveAttribute("id", `secret-request-${REQUEST_ID}`);
     expect(card.closest('[aria-label="Agent work transcript"]')).not.toBeNull();
+    expect(card.querySelector("input")).toBeNull();
     expect(screen.queryByRole("article", { name: "Agent system notice" })).toBeNull();
-    const notice = screen.getByText("Agent is asking for a secret").closest(".pending-input-notice")!;
-    expect(notice).toHaveTextContent("Enter it in the private card, not here");
-    const reveal = screen.getByRole("button", { name: "Enter secret" });
-    expect(reveal).toHaveAttribute("aria-controls", `secret-request-${REQUEST_ID}`);
     const field = await screen.findByLabelText("Tailscale auth key", { selector: "input" });
+    const item = field.closest("[data-status-kind]")!;
+    expect(item).toHaveAttribute("data-status-kind", "secret");
+    expect(item).toHaveAttribute("data-secret-request-status", REQUEST_ID);
+    expect(item.closest('[aria-label="Agent work transcript"]')).toBeNull();
+    expect(item.closest('[aria-label="Message composer"]')).not.toBeNull();
     screen.getByLabelText("Message").focus();
-    fireEvent.click(reveal);
+    fireEvent.click(within(card).getByRole("button", { name: "Answer below" }));
     expect(field).toHaveFocus();
   });
 
@@ -338,9 +344,9 @@ describe("secret requests in the chat workspace", () => {
     expect(JSON.stringify(onSecretRequestCommand.mock.calls)).not.toContain(SECRET);
   });
 
-  it("drops the notice and shows a quiet row once the request is answered", async () => {
+  it("drops the panel and shows a quiet row once the request is answered", async () => {
     const { view, runningTurn, props } = renderWorkspace((agentTurn) => [secretMessage(agentTurn)]);
-    await screen.findByRole("region", { name: "Tailscale auth key" }, { timeout: 5_000 });
+    await screen.findByLabelText("Tailscale auth key", { selector: "input" }, { timeout: 5_000 });
     view.rerender(
       <ChatWorkspace
         {...props}
@@ -350,14 +356,14 @@ describe("secret requests in the chat workspace", () => {
         onSecretRequestCommand={onSecretRequestCommand}
       />,
     );
-    await waitFor(() => expect(screen.queryByText("Agent is asking for a secret")).toBeNull());
+    await waitFor(() => expect(document.querySelector("[data-secret-request-status]")).toBeNull());
     expect(screen.queryByRole("region", { name: /Tailscale auth key/u })).toBeNull();
     const row = document.getElementById(`secret-request-${REQUEST_ID}`)!;
     expect(row).toHaveAttribute("data-secret-request-state", "declined");
     expect(row).toHaveTextContent("Declined");
   });
 
-  it("keeps earlier prose above a pending card and later streamed text below it without remounting the card", async () => {
+  it("keeps earlier prose above a pending row and later streamed text below it without remounting the row or the panel", async () => {
     const activeConversation = conversation("13131313-1313-4131-8131-131313131313");
     const runningTurn = turn(activeConversation, 1, "running");
     const props = workspaceProps(activeConversation);
@@ -409,7 +415,7 @@ describe("secret requests in the chat workspace", () => {
 
   it("suspends native browser preview while a secret request is pending and resumes when settled", async () => {
     const { view, runningTurn, props } = renderWorkspace((agentTurn) => [secretMessage(agentTurn)]);
-    await screen.findByRole("region", { name: "Tailscale auth key" }, { timeout: 5_000 });
+    await screen.findByRole("region", { name: PENDING_ROW }, { timeout: 5_000 });
     expect(nativePreviewSuspension).toHaveBeenLastCalledWith(true);
 
     view.rerender(
@@ -424,34 +430,33 @@ describe("secret requests in the chat workspace", () => {
     await waitFor(() => expect(nativePreviewSuspension).toHaveBeenLastCalledWith(false));
   });
 
-  it("reveals an already-mounted card without calling scrollToLatest to fight scrollIntoView", async () => {
+  it("opens the panel from the transcript row without scrolling the transcript", async () => {
     renderWorkspace((agentTurn) => [secretMessage(agentTurn)]);
     const field = await screen.findByLabelText("Tailscale auth key", { selector: "input" }, { timeout: 5_000 });
     const scrollTo = HTMLElement.prototype.scrollTo as ReturnType<typeof vi.fn>;
     scrollTo.mockClear();
 
     screen.getByLabelText("Message").focus();
-    fireEvent.click(screen.getByRole("button", { name: "Enter secret" }));
+    fireEvent.click(screen.getByRole("button", { name: "Answer below" }));
     expect(field).toHaveFocus();
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  it("reflects read-only notice and focuses the card container when the window cannot answer", async () => {
+  it("says where to answer, with nothing to fill in, when the window cannot answer", async () => {
     Object.defineProperty(window, "inertia", {
       configurable: true,
       writable: true,
       value: { getPlatform: () => "linux" },
     });
     renderWorkspace((agentTurn) => [secretMessage(agentTurn)]);
-    const card = await screen.findByRole("region", { name: "Asking for a secret: Tailscale auth key" }, { timeout: 5_000 });
-    const notice = screen.getByText("Agent is asking for a secret").closest(".pending-input-notice")!;
-    expect(notice).toHaveAttribute("data-secret-request-mode", "read-only");
-    expect(notice).toHaveTextContent("Waiting for your answer in the main window");
-    const viewButton = screen.getByRole("button", { name: "View request" });
-    fireEvent.click(viewButton);
-    expect(card).toHaveFocus();
-    expect(revealSecretRequest(REQUEST_ID)).toBe(true);
+    const card = await screen.findByRole("region", { name: PENDING_ROW }, { timeout: 5_000 });
+    expect(card).toHaveAttribute("data-secret-request-mode", "read-only");
+    const item = document.querySelector("[data-secret-request-status]")!;
+    expect(item).toHaveAttribute("data-secret-request-mode", "read-only");
+    expect(item).toHaveAttribute("data-status-form", "pill");
+    expect(item).toHaveTextContent("Secret neededWaiting for your answer in the main window");
+    expect(item.querySelector("input, button")).toBeNull();
   });
 
   it("retries virtualized reveals up to 12 frames in one loop and cancels on re-click or cleanup", () => {

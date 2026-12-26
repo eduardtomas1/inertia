@@ -188,6 +188,7 @@ export type ChatWorkspaceProps = {
   onClearPromptContext?: () => void;
   onLatestContentVisibilityChange?: (visible: boolean) => void;
   readOnlyBar?: ReactNode;
+  statusItems?: ReactNode;
   sidePanel?: boolean;
   delegatedAgentOpener?: { openAgent: OpenDelegatedAgent; openNativeAgent?: OpenNativeAgent | undefined; panelUnavailableReason?: string } | null;
   lineage?: ChatDetailsSource | null;

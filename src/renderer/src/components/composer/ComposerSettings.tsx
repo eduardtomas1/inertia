@@ -1,5 +1,5 @@
 import { accessModeUnavailableReason, effectiveAccessMode } from "@shared/access-modes";
-import { Check, ChevronDown, Gauge } from "lucide-react";
+import { Check, CodeXml, Gauge, ListChecks, Shield, Zap } from "lucide-react";
 import clsx from "clsx";
 import type {
   Conversation,
@@ -15,16 +15,6 @@ import { useWatcherRunLock, WATCHER_RUN_LOCK_LABEL } from "../watcher/watcherCon
 import type { ComposerMenuController } from "./useComposerMenus";
 import type { ComposerFoldKey } from "./useComposerChipFolding";
 import { ComposerErpBuildControl } from "./ComposerErpBuildControl";
-
-export function SettingChevron(): React.JSX.Element {
-  return (
-    <ChevronDown
-      className="composer-setting-chevron"
-      size={12}
-      aria-hidden="true"
-    />
-  );
-}
 
 export interface ComposerSettingsModel {
   reasoningOptions: ReadonlyArray<{
@@ -131,11 +121,10 @@ export function ComposerSettings({
           >
             <Gauge
               className="composer-setting-icon"
-              size={16}
+              size={14}
               aria-hidden="true"
             />
             <span className="composer-setting-value">{reasoningLabel}</span>
-            <SettingChevron />
           </button>
           {menu === "reasoning" && (
             <div
@@ -193,8 +182,8 @@ export function ComposerSettings({
             onClick={() => toggleMenu("speed")}
             onKeyDown={(event) => handleComposerMenuTriggerKeyDown("speed", event)}
           >
+            <Zap className="composer-setting-icon" size={14} aria-hidden="true" />
             <span className="composer-setting-value">{responseSpeedLabel}</span>
-            <SettingChevron />
           </button>
           {menu === "speed" && (
             <div
@@ -239,8 +228,8 @@ export function ComposerSettings({
           onKeyDown={(event) =>
             handleComposerMenuTriggerKeyDown("access", event)}
         >
+          <Shield className="composer-setting-icon" size={14} aria-hidden="true" />
           <span className="composer-setting-value">{access.label}</span>
-          <SettingChevron />
         </button>
         {menu === "access" && (
           <div
@@ -298,10 +287,12 @@ export function ComposerSettings({
           onKeyDown={(event) =>
             handleComposerMenuTriggerKeyDown("mode", event)}
         >
+          {conversation.interactionMode === "build"
+            ? <CodeXml className="composer-setting-icon" size={14} aria-hidden="true" />
+            : <ListChecks className="composer-setting-icon" size={14} aria-hidden="true" />}
           <span className="composer-setting-value">
             {conversation.interactionMode === "build" ? "Build" : "Plan"}
           </span>
-          <SettingChevron />
         </button>
         {menu === "mode" && (
           <div
@@ -339,7 +330,6 @@ export function ComposerSettings({
       <ComposerErpBuildControl
         conversation={conversation}
         disabled={disabled}
-        chevron={<SettingChevron />}
         menuController={menuController}
       />
       </>}

@@ -415,12 +415,12 @@ async function expectLayoutHolds(app: AppFixture, region: Locator): Promise<void
 async function expectInStatusColumn(line: Locator): Promise<void> {
   const edges = await line.evaluate((element) => {
     const turn = element.closest("[data-turn-id]");
-    const left = (selector: string): number | null =>
-      turn?.querySelector(selector)?.getBoundingClientRect().left ?? null;
+    const row = turn?.querySelector(".turn-working-live-line, .turn-settled-summary, .turn-fold-row");
+    const rail = turn?.querySelector<HTMLElement>(".turn-execution-rail");
+    const inset = rail ? Number.parseFloat(getComputedStyle(rail).borderLeftWidth) + Number.parseFloat(getComputedStyle(rail).paddingLeft) : 0;
     return {
       line: element.getBoundingClientRect().left,
-      row: left(".turn-working-status, .turn-settled-summary, .turn-fold-row"),
-      rail: left(".turn-execution-rail"),
+      row: row?.getBoundingClientRect().left ?? (rail ? rail.getBoundingClientRect().left + inset : null),
     };
   });
   expect(edges.row, JSON.stringify(edges)).not.toBeNull();

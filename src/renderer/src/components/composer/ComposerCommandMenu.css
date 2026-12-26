@@ -71,40 +71,6 @@
   text-align: center;
 }
 
-.composer-compact-notice {
-  display: grid;
-  min-width: 0;
-  align-items: center;
-  gap: 7px;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  padding: 2px 1px;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-}
-
-.composer-compact-notice-icon {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  color: var(--text-muted);
-}
-
-.composer-compact-notice-state {
-  display: grid;
-  min-width: 22px;
-  place-items: center;
-}
-
-.composer-compact-notice.is-success .composer-compact-notice-state {
-  color: var(--status-completed);
-}
-
-.composer-compact-notice.is-error,
-.composer-compact-notice.is-error .composer-compact-notice-state {
-  color: var(--danger);
-}
-
 .composer-agent-call-heading {
   padding: 4px 8px 2px;
   color: var(--text-faint);

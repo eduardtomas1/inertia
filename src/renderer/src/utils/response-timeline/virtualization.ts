@@ -1,7 +1,6 @@
 import { assistantCitationsToPlainText } from "@shared/assistant-citations";
 import type {
   AgentActivity,
-  AgentApprovalRequest,
   AgentInputRequest,
   InterfaceScale,
   ResponseDensity,
@@ -14,7 +13,8 @@ import {
   visibleFollowUps,
   type TurnExecutionStreamEntry,
 } from "./execution";
-import { estimateSecretRequestHeight } from "./secretRequests";
+import { SECRET_REQUEST_ROW_HEIGHT } from "./secretRequests";
+import { questionStatusEligible } from "../../components/agent-request/questionStatusRequests";
 import { latestFailureIndex, resolveActivityGroupWindow } from "./activity-summary";
 import {
   isQuietSettledTurn,
@@ -441,21 +441,7 @@ function estimateMarkdownHeight(content: string, columns: number): number {
   return Math.min(12_000, contentHeight + Math.max(0, blocks.length - 1) * 12);
 }
 
-function estimateApprovalHeight(
-  approval: AgentApprovalRequest,
-  columns: number,
-): number {
-  const commandHeight = approval.command
-    ? Math.min(136, 16 + estimatedWrappedLines(approval.command, Math.max(24, columns - 8)) * 14)
-    : approval.detail
-      ? estimatedWrappedLines(approval.detail, columns) * 14
-      : 0;
-  const detailRows = Number(Boolean(approval.reason))
-    + Number(Boolean(approval.cwd))
-    + Number(Boolean(approval.networkScope))
-    + Number(approval.permissionRoots.length > 0);
-  return 82 + commandHeight + detailRows * 15;
-}
+const REQUEST_POINTER_ROW_HEIGHT = 36;
 
 function estimateInputRequestHeight(
   request: AgentInputRequest,
@@ -689,12 +675,12 @@ function estimateTurnRowSize(
   const foldedSubagentsHeight = workExpanded && options.settledSubagentsFoldable === true
     ? SUBAGENT_GROUP_ROW_HEIGHT
     : 0;
-  const exceptionalHeight = turn.approvals.reduce((total, approval) =>
-    total + estimateApprovalHeight(approval, answerColumns), 0)
-    + turn.inputRequests.reduce((total, request) =>
-      total + estimateInputRequestHeight(request, answerColumns), 0)
-    + turn.secretRequests.reduce((total, message) =>
-      total + estimateSecretRequestHeight(message.secretRequest, answerColumns), 0);
+  const statusQuestion = turn.inputRequests.find(questionStatusEligible);
+  const exceptionalHeight = turn.approvals.length * REQUEST_POINTER_ROW_HEIGHT
+    + turn.inputRequests.reduce((total, request) => total + (request === statusQuestion
+      ? REQUEST_POINTER_ROW_HEIGHT
+      : estimateInputRequestHeight(request, answerColumns)), 0)
+    + turn.secretRequests.length * SECRET_REQUEST_ROW_HEIGHT;
 
   const systemHeight = turn.systemMessages.reduce((total, message) =>
     total + 35 + estimatedWrappedLines(message.content, answerColumns) * 20, 0);

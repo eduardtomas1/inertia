@@ -73,34 +73,34 @@ export function turnFailureGuidance(
   if (failure.kind === "billing") {
     const official = officialBilling(route);
     return {
-      title: `${route.displayName} is out of credits`,
+      title: "Add credits to continue",
       detail: official === "anthropic"
-        ? "Add credits in the Anthropic Console, then send again."
+        ? `${route.displayName} is out of credits. Add them in the Anthropic Console.`
         : official === "openai"
-          ? "Add credits at platform.openai.com, then send again."
-          : "Check your credits with this backend's provider, then send again.",
+          ? `${route.displayName} is out of credits. Add them at platform.openai.com.`
+          : `${route.displayName} is out of credits. Add them with its provider.`,
       action: null,
     };
   }
   if (failure.kind === "authentication") {
     return {
-      title: `${route.displayName} was rejected`,
-      detail: "The API key is no longer accepted. Replace it to keep using this route.",
+      title: "Replace the API key to continue",
+      detail: `${route.displayName} no longer accepts the saved key.`,
       action: { kind: "replace-key", label: "Replace key" },
     };
   }
   if (failure.kind === "rate-limited") {
     return {
-      title: `${route.displayName} is rate limited`,
+      title: "Wait before sending again",
       detail: failure.resetsAt
-        ? `The provider limits how often this key can be used. Try again ${resetLabel(failure.resetsAt, now)}.`
-        : "The provider limits how often this key can be used. Try again in a moment.",
+        ? `${route.displayName} accepts requests again ${resetLabel(failure.resetsAt, now)}.`
+        : `${route.displayName} accepts requests again in a moment.`,
       action: null,
     };
   }
   return {
-    title: `${route.displayName} does not offer this model`,
-    detail: "The model may have been renamed or retired. Edit the models for this route.",
+    title: "Choose another model to continue",
+    detail: `${route.displayName} no longer offers this one.`,
     action: { kind: "edit-models", label: "Edit models" },
   };
 }

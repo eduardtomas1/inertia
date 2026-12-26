@@ -70,7 +70,7 @@ import {
 import { SIDEBAR_MIN_WIDTH } from "../hooks/useWorkspaceLayout";
 import { useLaunchIntro } from "../hooks/useLaunchIntro";
 import { useSidebarCollapseMotion } from "../hooks/useSidebarCollapseMotion";
-import { RuntimeConnectionBanner } from "./RuntimeConnectionBanner";
+import { RuntimeConnectionFallback } from "./RuntimeConnectionStatus";
 import type { MultiSpawnController } from "../hooks/useMultiSpawn";
 import type { MainWindowTargetAppActions } from "../hooks/useMainWindowTargets";
 import type { AppView } from "../appView";
@@ -948,7 +948,6 @@ export const AppLayout = memo(function AppLayout({
             {...(actions.refreshGitStatus ? { onRefreshGitStatus: actions.refreshGitStatus } : {})}
             onOpenGitHistory={() => setGitHistoryOwner(commitReviewOwner)}
           />
-          <RuntimeConnectionBanner connection={connection} />
           {cornerControlsVisible && (
             <PanelLayoutControls
               usage={headerTools?.usage.usage ?? null}
@@ -1046,6 +1045,7 @@ export const AppLayout = memo(function AppLayout({
                 actions.dropConversationInSplit?.(conversationId, plan)}
             />
           )}
+          <RuntimeConnectionFallback />
           <StatusToastStack
             confirmation={taskCreation.notice && (
               <TaskCreatedNotice

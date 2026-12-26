@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 
 import {
   beat,
+  ensureLiveRequest,
   launchVisualEvidence,
   leaveSettings,
   openChat,
@@ -34,6 +35,8 @@ import {
   showProfile,
 } from "./support/visual-evidence-profiles";
 import { openSettingsCategory, showSettingsList } from "./support/settings-navigation";
+import { setStatusExpanded, statusItem } from "./support/status-surface";
+import { pendingApproval, pendingQuestion, setApprovalDetails, STATUS_SINCE } from "./support/visual-evidence-status";
 import { expectWhatsNewPage, openWhatsNew, WHATS_NEW_PAGES, WHATS_NEW_SINCE } from "./support/visual-evidence-whats-new";
 
 let page!: Page;
@@ -79,6 +82,41 @@ const flows: Flow[] = [
       await settingsSettled();
       await beat(2);
       await leaveSettings();
+    },
+  },
+  {
+    name: "status-surface",
+    since: STATUS_SINCE,
+    run: async () => {
+      await setGroupExpanded(OPEN_GROUP, true);
+      await openChat("running");
+      await expect(statusItem(page, "working")).toBeVisible();
+      await beat(2);
+      await openChat("approval");
+      await ensureLiveRequest("approval");
+      const approval = pendingApproval(page);
+      await setStatusExpanded(approval, false);
+      await beat();
+      await setStatusExpanded(approval, true);
+      await beat(2);
+      await setApprovalDetails(approval, true);
+      await beat(2);
+      await setApprovalDetails(approval, false);
+      await beat();
+      await openChat("question");
+      await ensureLiveRequest("question");
+      const question = pendingQuestion(page);
+      await setStatusExpanded(question, false);
+      await beat();
+      await setStatusExpanded(question, true);
+      await beat();
+      await question.getByRole("radio").first().focus();
+      await page.keyboard.press("2");
+      await expect(question.getByRole("radio", { checked: true })).toHaveCount(1);
+      await beat(2);
+      await page.keyboard.press("Escape");
+      await expect(question).toHaveAttribute("data-status-form", "pill");
+      await beat(2);
     },
   },
   {

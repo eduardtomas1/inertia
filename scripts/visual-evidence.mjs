@@ -13,6 +13,8 @@ const stillSpecs = [
   "tests/e2e/visual-evidence-structure.spec.ts",
   "tests/e2e/visual-evidence-groups.spec.ts",
   "tests/e2e/visual-evidence-profiles.spec.ts",
+  "tests/e2e/visual-evidence-status.spec.ts",
+  "tests/e2e/visual-evidence-connection.spec.ts",
 ];
 const recordingSpecs = ["tests/e2e/visual-evidence-recordings.spec.ts"];
 const harnessFiles = [
@@ -22,9 +24,11 @@ const harnessFiles = [
   "tests/e2e/support/visual-evidence-fixture.ts",
   "tests/e2e/support/visual-evidence-groups.ts",
   "tests/e2e/support/visual-evidence-profiles.ts",
+  "tests/e2e/support/visual-evidence-status.ts",
   "tests/e2e/support/visual-evidence-structure-fixture.ts",
   "tests/e2e/support/visual-evidence-whats-new.ts",
   "tests/e2e/support/settings-navigation.ts",
+  "tests/e2e/support/status-surface.ts",
   "scripts/visual-evidence.mjs",
   "scripts/ci/visual-evidence-report.mjs",
 ];

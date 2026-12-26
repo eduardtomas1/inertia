@@ -6,6 +6,17 @@ import { join } from "node:path";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture } from "./support/app-fixture";
 
+const ALIKE_TITLE = "Compare provider answers";
+const ALIKE = [
+  ["codex", "codex/provider-answers"],
+  ["claude", "claude/provider-answers"],
+  ["cursor", "cursor/provider-icon"],
+  ["kimi", "kimi/acp-bridge"],
+  ["opencode", "opencode/offline-assets"],
+  ["antigravity", "antigravity/headless-provider"],
+  ["grok", "grok/acp-provider"],
+] as const;
+
 test("keeps two-line Work sidebar geometry", async ({
   browserName: _browserName,
 }, testInfo) => {
@@ -28,31 +39,9 @@ test("keeps two-line Work sidebar geometry", async ({
         "Review provider metadata",
         { providerId: "claude", branch: "main", activate: false },
       );
-      store.createConversation(
-        project.id,
-        "Validate Cursor handoff",
-        { providerId: "cursor", branch: "cursor/provider-icon", activate: false },
-      );
-      store.createConversation(
-        project.id,
-        "Exercise Antigravity CLI",
-        { providerId: "antigravity", branch: "antigravity/headless-provider", activate: false },
-      );
-      store.createConversation(
-        project.id,
-        "Inspect Kimi ACP bridge",
-        { providerId: "kimi", branch: "kimi/acp-bridge", activate: false },
-      );
-      store.createConversation(
-        project.id,
-        "Check OpenCode packaging",
-        { providerId: "opencode", branch: "opencode/offline-assets", activate: false },
-      );
-      store.createConversation(
-        project.id,
-        "Review Grok ACP",
-        { providerId: "grok", branch: "grok/acp-provider", activate: false },
-      );
+      for (const [providerId, branch] of ALIKE) {
+        store.createConversation(project.id, ALIKE_TITLE, { providerId, branch, activate: false });
+      }
       const earlier = store.createConversation(
         project.id,
         "Investigate keyboard focus behavior",
@@ -104,19 +93,24 @@ test("keeps two-line Work sidebar geometry", async ({
     const rowHeight = async (): Promise<number> => (await row.boundingBox())?.height ?? 0;
     const lineHeights = async (): Promise<number[]> => row.evaluate((element) => [
       ".activity-thread-topline",
-      ".activity-thread-projectline",
+      ".activity-thread-context",
     ].map((selector) => element.querySelector(selector)?.getBoundingClientRect().height ?? 0));
-    expect(await rowHeight()).toBeCloseTo(56, 0);
-    expect(await lineHeights()).toEqual([20, 18]);
-    await expect(row.locator(".activity-thread-trailing time")).toBeVisible();
-    await expect(row.locator(".activity-thread-trailing time svg")).toHaveCount(0);
-    await expect(row.locator(".activity-thread-project-meta")).toBeVisible();
-    await expect(row.locator(".activity-thread-branch-meta")).toHaveText("codex/compact-work-tab");
-    for (const providerId of ["codex", "claude", "cursor", "kimi", "opencode", "antigravity", "grok"]) {
-      const icon = sidebar.locator(
-        `.provider-brand-icon[data-provider-id="${providerId}"][data-provider-icon-kind="official"]`,
-      ).first();
+    expect(await rowHeight()).toBeCloseTo(44, 0);
+    expect(await lineHeights()).toEqual([20, 16]);
+    await expect(row.locator(".activity-thread-time")).toBeVisible();
+    await expect(row.locator(".activity-thread-time svg")).toHaveCount(0);
+    await expect(row.locator(".activity-thread-context-text")).toBeVisible();
+    await expect(row.locator(".activity-thread-branch")).toHaveCount(0);
+    await expect(row.locator(".activity-thread-provider")).toHaveCount(0);
+    await expect(sidebar.getByRole("heading", { name: `Idle ${ALIKE.length + 3}`, exact: true })).toBeVisible();
+    const alike = sidebar.locator(".activity-thread").filter({ hasText: ALIKE_TITLE });
+    await expect(alike).toHaveCount(ALIKE.length);
+    for (const [providerId, branch] of ALIKE) {
+      const mark = `.activity-thread-provider .provider-brand-icon[data-provider-id="${providerId}"][data-provider-icon-kind="official"]`;
+      const alikeRow = alike.filter({ has: app.page.locator(mark) });
+      const icon = alikeRow.locator(mark);
       await expect(icon).toBeVisible();
+      await expect(alikeRow.locator(".activity-thread-branch")).toHaveText(branch);
       const box = await icon.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.width).toBeCloseTo(12, 3);
@@ -155,12 +149,12 @@ test("keeps two-line Work sidebar geometry", async ({
     expect(await row.evaluate((element) => (
       element.closest(".sidebar")?.getBoundingClientRect().width
     ))).toBe(220);
-    expect(await rowHeight()).toBeCloseTo(56, 0);
-    expect(await lineHeights()).toEqual([20, 18]);
-    expect(await row.locator(".activity-thread-project-meta").evaluate((element) => (
+    expect(await rowHeight()).toBeCloseTo(44, 0);
+    expect(await lineHeights()).toEqual([20, 16]);
+    expect(await row.locator(".activity-thread-context-text").evaluate((element) => (
       element.scrollWidth <= element.clientWidth
     ))).toBe(true);
-    await expect(row.locator(".activity-thread-trailing time")).toBeVisible();
+    await expect(row.locator(".activity-thread-time")).toBeVisible();
     expect(await sidebar.locator(".project-list").evaluate((element) => (
       element.scrollWidth <= element.clientWidth
     ))).toBe(true);
@@ -179,8 +173,8 @@ test("keeps two-line Work sidebar geometry", async ({
     await app.resizeWindow(1440, 900);
     await sidebarHandle.press("End");
     await expect(sidebarHandle).toHaveAttribute("aria-valuenow", "420");
-    expect(await rowHeight()).toBeCloseTo(56, 0);
-    await expect(row.locator(".activity-thread-branch-meta")).toBeVisible();
+    expect(await rowHeight()).toBeCloseTo(44, 0);
+    await expect(alike.first().locator(".activity-thread-branch")).toBeVisible();
 
     await app.page.evaluate(() => {
       document.documentElement.dataset.theme = "dark";
@@ -214,8 +208,6 @@ test("keeps two-line Work sidebar geometry", async ({
     });
     await expect(sidebar.getByRole("group", { name: "Filter conversations" }))
       .toHaveCount(0);
-    await expect(sidebar.getByRole("button", { name: "Earlier 1" }))
-      .toHaveAttribute("aria-expanded", "false");
     await expect(sidebar.getByRole("button", { name: "Settled 1" }))
       .toHaveAttribute("aria-expanded", "false");
     expect(await sidebar.locator(".project-list").evaluate((element) => (

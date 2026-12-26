@@ -7,6 +7,7 @@ import {
   nativePreviewSuspended,
   setNativePreviewSuspension,
 } from "../../src/renderer/src/utils/nativePreviewOverlay";
+import { installGlobalShortcuts } from "../../src/renderer/src/utils/globalShortcuts";
 import { closeWelcomeGuide, openWelcomeGuide } from "../../src/renderer/src/utils/welcomeGuide";
 import {
   closeWhatsNew,
@@ -15,6 +16,7 @@ import {
   whatsNewShouldOpen,
 } from "../../src/renderer/src/utils/whatsNew";
 import type { AppUpdateStatus } from "../../src/shared/desktop";
+import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
 import type { ReleaseHighlightsStatus, ReleaseHighlightVersion } from "../../src/shared/release-highlights";
 
 const chunk = vi.hoisted(() => ({
@@ -416,6 +418,45 @@ describe("What’s new host", () => {
     expect(dialog()).toHaveAccessibleName(release.headline);
     fireEvent.click(within(screen.getByRole("navigation", { name: "Panels" })).getAllByRole("button").at(-1)!);
     expect(screen.queryByRole("button", { name: "Read the full release notes" })).toBeNull();
+  });
+
+  it("lets the palette shortcut through as soon as it has been dismissed", async () => {
+    bridge(null);
+    vi.stubGlobal("matchMedia", vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
+    const setPaletteOpen = vi.fn();
+    const uninstall = installGlobalShortcuts(window, {
+      current: {
+        keybindings: DEFAULT_APP_KEYBINDINGS,
+        createConversation: vi.fn(),
+        mobileNavigation: false,
+        suspended: false,
+        toggleTerminal: vi.fn(),
+        openSurfaceChooser: vi.fn(),
+        setPaletteOpen,
+        setSidebarCollapsed: vi.fn(),
+        setSidebarOpen: vi.fn(),
+        toggleSettings: vi.fn(),
+        openTasks: vi.fn(),
+      },
+    });
+    await renderHost();
+    const palette = { key: DEFAULT_APP_KEYBINDINGS.search, ctrlKey: true };
+
+    act(() => { openWhatsNew(); });
+    fireEvent.keyDown(document.activeElement!, palette);
+    fireEvent.keyUp(document.activeElement!, palette);
+    expect(setPaletteOpen).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(document.querySelector('.dialog-presence.is-closing [role="dialog"]')).not.toBeNull();
+    fireEvent.keyDown(document.activeElement!, palette);
+
+    expect(setPaletteOpen).toHaveBeenCalledExactlyOnceWith(true);
+    uninstall();
   });
 
   it("loads the dialog only when it is needed and appears when the chunk arrives", async () => {

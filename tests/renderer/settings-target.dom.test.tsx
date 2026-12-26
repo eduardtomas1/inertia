@@ -1,20 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useState, type ComponentProps } from "react";
-
-import { SettingsView } from "../../src/renderer/src/components/SettingsView";
-import type { SettingsTarget } from "../../src/renderer/src/lib/settingsTarget";
+import type { ComponentProps } from "react";
 import { defaultSettings } from "../../src/shared/contracts";
 import type { PrivateConnectStateView } from "../../src/shared/private-connect/protocol";
-import { openSettingsCategory } from "./settings-view-fixtures";
-
-let openTarget!: (target: SettingsTarget) => void;
-
-function Routed({ target: initial = null, ...props }: ComponentProps<typeof SettingsView>): React.JSX.Element {
-  const [target, setTarget] = useState(initial);
-  openTarget = setTarget;
-  return <SettingsView {...props} target={target} onNavigate={setTarget} />;
-}
+import { openSettingsCategory, RoutedSettingsView } from "./settings-view-fixtures";
 
 afterEach(() => {
   Reflect.deleteProperty(window, "inertia");
@@ -88,7 +77,7 @@ describe("Settings external section targets", () => {
     });
     const providersTarget = { section: "agents" as const };
     const onUpdate = vi.fn(async () => undefined);
-    const props: ComponentProps<typeof SettingsView> = {
+    const props: ComponentProps<typeof RoutedSettingsView> = {
       target: providersTarget,
       settings: defaultSettings,
       disabled: false,
@@ -136,7 +125,7 @@ describe("Settings external section targets", () => {
       onSetBackendDefault: vi.fn(async () => undefined),
       onClearBackendDefault: vi.fn(async () => undefined),
     };
-    const view = render(<Routed {...props} />);
+    const view = render(<RoutedSettingsView {...props} />);
     expect(screen.getByRole("heading", { level: 2, name: "Agents" })).toHaveFocus();
     expect(screen.getByRole("heading", { level: 2, name: "Agents" }))
       .toHaveClass("settings-page-title");
@@ -152,11 +141,10 @@ describe("Settings external section targets", () => {
     expect(answerScrollSwitch).toBeChecked();
     fireEvent.click(answerScrollSwitch);
     expect(onUpdate).toHaveBeenCalledWith({ autoScrollToFinalAnswer: false });
-    view.rerender(<Routed {...props} disabled />);
+    view.rerender(<RoutedSettingsView {...props} disabled />);
     expect(screen.getByRole("heading", { level: 2, name: "Chats" })).toBeInTheDocument();
 
-    view.rerender(<Routed {...props} />);
-    act(() => openTarget({ section: "devices" }));
+    view.rerender(<RoutedSettingsView {...props} target={{ section: "devices" }} />);
     expect(screen.getByRole("heading", {
       level: 2,
       name: "Devices & integrations",
@@ -187,11 +175,10 @@ describe("Settings external section targets", () => {
     ));
 
     openSettingsCategory("Chats");
-    view.rerender(<Routed {...props} disabled />);
+    view.rerender(<RoutedSettingsView {...props} target={{ section: "devices" }} disabled />);
     expect(screen.getByRole("heading", { level: 2, name: "Chats" })).toBeInTheDocument();
 
-    view.rerender(<Routed {...props} />);
-    act(() => openTarget({ section: "devices" }));
+    view.rerender(<RoutedSettingsView {...props} target={{ section: "devices", anchor: "private-connect" }} />);
     expect(await screen.findByLabelText("Access Phone")).toBeVisible();
 
     expect(getAppHealth).not.toHaveBeenCalled();

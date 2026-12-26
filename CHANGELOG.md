@@ -22,6 +22,8 @@ and Settings, a one-time tour of what changed, and current provider support.
   Shift-click or Shift+Space, then pin, settle, reopen, snooze or group them
   together, or drag them all at once. One Undo puts them all back.
 - Settling a chat ends its snooze, and Undo brings the snooze back.
+- Rows no longer shift slightly the first time you fold a group after launch,
+  and a row that turns back mid-move continues from where it is.
 - The open chat stays readable when the system uses forced colours.
 
 ### Chat groups

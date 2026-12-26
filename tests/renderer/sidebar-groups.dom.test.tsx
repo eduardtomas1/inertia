@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { SidebarGroupActions } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
@@ -8,6 +8,7 @@ import {
 } from "../../src/renderer/src/components/sidebar/sidebarGroupToggles";
 import { loadGroupActions, loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 import { currentChatDrag } from "../../src/renderer/src/utils/chatDrag";
+import { useWhatsNewActionHandler } from "../../src/renderer/src/utils/whatsNew";
 import type { ConversationShell, Project } from "../../src/shared/contracts";
 import {
   conversation,
@@ -480,6 +481,53 @@ describe("chat menu group actions", () => {
     fireEvent.contextMenu(row("Loose chat"));
     expect(screen.getByRole("menuitem", { name: "Rename thread" })).toBeVisible();
     expect(screen.queryByRole("menuitem", { name: "Add to group" })).toBeNull();
+  });
+});
+
+describe("create a group from the release showcase", () => {
+  function showcaseAction(): (() => void) | undefined {
+    return renderHook(() => useWhatsNewActionHandler("create-group")).result.current;
+  }
+
+  it("groups the open chat and opens the new name for editing", async () => {
+    const open = chat("open", "Fix the login redirect");
+    const { actions, rerenderSnapshot } = renderGroups([open, chat("other", "Other chat")]);
+
+    const run = showcaseAction()!;
+    act(run);
+
+    expect(setCalls(actions)).toEqual([[
+      "open",
+      { id: expect.stringMatching(/^[0-9a-f-]{36}$/u), name: "Fix the login redirect" },
+      undefined,
+    ]]);
+    const created = actions.set.mock.calls[0]![1]!;
+    rerenderSnapshot(snapshot([{ ...open, group: { ...created, order: 1 } }, chat("other", "Other chat")]));
+
+    const input = await screen.findByRole("textbox", { name: "Rename group Fix the login redirect" });
+    await waitFor(() => expect(input).toHaveFocus());
+  });
+
+  it("starts from the first chat outside a group when the open chat already has one", () => {
+    const { actions } = renderGroups([
+      member("first", "Plan the launch", 1),
+      chat("loose", "Loose chat"),
+      chat("other", "Other chat"),
+    ]);
+
+    const run = showcaseAction()!;
+    act(run);
+
+    expect(setCalls(actions)).toEqual([["loose", { id: expect.any(String), name: "Loose chat" }, undefined]]);
+  });
+
+  it("is not offered without a chat to group or without the group commands", () => {
+    const grouped = renderGroups([member("first", "Plan the launch", 1)]);
+    expect(showcaseAction()).toBeUndefined();
+    grouped.unmount();
+
+    renderSidebar([chat("loose", "Loose chat")]);
+    expect(showcaseAction()).toBeUndefined();
   });
 });
 

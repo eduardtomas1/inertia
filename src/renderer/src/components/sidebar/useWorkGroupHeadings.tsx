@@ -11,7 +11,13 @@ import {
 import type { SidebarGroupDrag } from "../../hooks/useSidebarGroupDrag";
 import type { WorkGroupMember, WorkIndexItem } from "../../hooks/useSidebarWorkIndex";
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
-import { groupUrgentStatus, listedGroups, type SidebarGroupBlock } from "../../utils/sidebarGroups";
+import {
+  groupUrgentStatus,
+  isOpenWorkSection,
+  listedGroups,
+  type SidebarGroupBlock,
+} from "../../utils/sidebarGroups";
+import { useWhatsNewAction } from "../../utils/whatsNew";
 import type { ConversationGroupMenu } from "../ConversationActionsMenu";
 import type { SidebarGroupActions } from "./SidebarGroupActions";
 import type { SidebarProps } from "./SidebarProps";
@@ -109,6 +115,26 @@ export function useWorkGroupHeadings({
   const join = (conversation: Conversation, group: ConversationGroup | null): void => {
     void actions?.set(conversation, group).catch(() => undefined);
   };
+  const startGroup = (conversation: Conversation): void => {
+    const id = crypto.randomUUID();
+    setNewGroupId(id);
+    join(conversation, { id, name: conversationGroupNameFromTitle(conversation.title) });
+  };
+  const starter = useMemo(() => {
+    if (!actions || !online) return null;
+    const loose = items.flatMap((item) => (
+      item.kind === "thread" && !item.conversation.group && isOpenWorkSection(item.sectionId)
+        ? [item.conversation]
+        : []
+    ));
+    return loose.find(({ id }) => id === activeConversationId) ?? loose[0] ?? null;
+  }, [actions, activeConversationId, items, online]);
+  const startRef = useRef<() => void>(() => undefined);
+  startRef.current = () => {
+    if (starter) startGroup(starter);
+  };
+  const starterId = starter?.id ?? null;
+  useWhatsNewAction("create-group", useMemo(() => (starterId ? () => startRef.current() : null), [starterId]));
   const endRename = (block: SidebarGroupBlock, save: boolean, refocus: boolean): void => {
     const name = conversationGroupName(draft);
     if (save && name && name !== block.group.name) {
@@ -228,11 +254,7 @@ export function useWorkGroupHeadings({
     chatMenu: (conversation) => (actions ? {
       groups: listedGroups(conversations).filter(({ id, open }) => open && id !== conversation.group?.id),
       onJoin: ({ id, name }) => join(conversation, { id, name }),
-      onNew: () => {
-        const id = crypto.randomUUID();
-        setNewGroupId(id);
-        join(conversation, { id, name: conversationGroupNameFromTitle(conversation.title) });
-      },
+      onNew: () => startGroup(conversation),
       onLeave: () => join(conversation, null),
     } : undefined),
   };

@@ -91,6 +91,10 @@ import { WorkingShelf } from "./sidebar/WorkingShelf";
 import { SidebarFooter } from "./sidebar/SidebarFooter";
 import { SIDEBAR_UNDO_TIMEOUT_MS, SidebarUndoNotice, useSidebarUndo } from "./sidebar/SidebarUndoNotice";
 import { useWorkingShelfEnabled } from "./sidebar/sidebarPreferences";
+import { useSidebarProfiles } from "./sidebar/SidebarProfiles";
+import { SidebarWorkEmpty } from "./sidebar/SidebarWorkEmpty";
+import { useSidebarProfileRow } from "./sidebar/useSidebarProfileRow";
+import { ALL_PROJECTS, workScopeIncludes } from "../utils/workScope";
 const WORK_DONE_PAGE_SIZE = 10;
 const INITIAL_DONE_VISIBLE: Readonly<Record<PaginatedWorkSectionId, number>> = {
   done: WORK_DONE_PAGE_SIZE,
@@ -172,9 +176,9 @@ function SidebarView({
   onUpdateProjectAppearance,
   appUpdate,
   updateEverything,
-  projectScopeId,
-  onProjectScopeChange,
 }: SidebarProps): React.JSX.Element {
+  const { workScope } = useSidebarProfiles();
+  const { scope } = workScope;
   const [query, setQuery] = useState("");
   const {
     menu,
@@ -337,21 +341,19 @@ function SidebarView({
     [attentionViewsById, workingSubagents],
   );
   const auroraActivity = useMemo(() => sidebarAuroraActivity(listedThreadViews(conversations, threadViewsById)), [conversations, threadViewsById]);
-  const scopedProjectId = projectScopeId && regularProjects.some(({ id }) => id === projectScopeId) ? projectScopeId : null;
   const tasksNeedYou = useMemo(() => tasksNeedingYou({
     todos: snapshot?.todos,
     conversations: allConversations,
     threadViews: taskThreadViewsById,
-    projectId: scopedProjectId,
+    projectIds: scope.projectIds,
     now: Date.now(),
-  }), [allConversations, scopedProjectId, snapshot?.todos, taskThreadViewsById]);
+  }), [allConversations, scope.projectIds, snapshot?.todos, taskThreadViewsById]);
   const activityThreads = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
     return sortSidebarThreadViews(
       conversations
         .filter((conversation) => {
-          if (scopedProjectId && conversation.projectId !== scopedProjectId
-            && !scratchProjectIds.has(conversation.projectId)) return false;
+          if (!workScopeIncludes(scope, conversation.projectId)) return false;
           if (!needle) return true;
           const project = projectById.get(conversation.projectId);
           const providerLabel = snapshot?.settings.providerIdentityLabels[conversation.providerId]
@@ -373,8 +375,7 @@ function SidebarView({
         .map((conversation) => threadViewsById.get(conversation.id)!),
     );
   }, [
-    scopedProjectId,
-    scratchProjectIds,
+    scope,
     projectById,
     query,
     conversations,
@@ -455,6 +456,19 @@ function SidebarView({
     searchActive: workSearchActive,
     sections: listSections,
     watchersByParent: nestedWork.watchersByParent,
+  });
+  const profileRow = useSidebarProfileRow({
+    sidebarRef,
+    scrollerRef: navigationRef,
+    streamRef: workStreamRef,
+    shelfRef,
+    shown: regularProjects.length > 0,
+    conversations,
+    threadViews: threadViewsById,
+    now: snoozeNow,
+    motionEnabled: !reducedMotion,
+    disabled: busy || connectionStatus !== "online",
+    onSwitch: () => dismissMenu("context-change"),
   });
   useLayoutEffect(() => {
     groupDrag.layoutRef.current = {
@@ -1082,6 +1096,7 @@ function SidebarView({
         }}
       >
         <SidebarAurora moving={!reducedMotion && (!mobile || open) && auroraActivity !== "idle"} activity={auroraActivity} />
+        {profileRow.pill}
         <div className="window-drag-strip drag-region" aria-hidden="true" />
         <div className="sidebar-brand drag-region">
           {preview.preview}
@@ -1095,7 +1110,7 @@ function SidebarView({
         <div className="sidebar-primary-row">
           <button type="button" className="sidebar-primary-action" aria-describedby={newChatShortcut ? newChatShortcutId : undefined} aria-haspopup={regularProjects.length !== 1 ? "dialog" : undefined} disabled={connectionStatus !== "online"} onClick={(event) => {
             if (regularProjects.length > 1 && !event.shiftKey) { onChooseNewChatProject(); return; }
-            const target = regularProjects.find((project) => project.id === (scopedProjectId ?? snapshot?.activeProjectId)) ?? regularProjects[0];
+            const target = regularProjects.find((project) => project.id === workScope.currentProjectId) ?? regularProjects[0];
             if (target) onCreateConversation(target); else onChooseNewChatProject();
           }}>
             <SquarePen size={16} aria-hidden="true" />
@@ -1110,7 +1125,7 @@ function SidebarView({
             <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search projects and conversations" placeholder="Search" type="search" />
             {query && <IconButton label="Clear search" className="search-clear" onClick={() => setQuery("")}><X size={14} /></IconButton>}
           </div>
-          <ProjectScopePicker projects={regularProjects} selectedId={scopedProjectId} onSelect={onProjectScopeChange} onAdd={onImportProject} disabled={busy || connectionStatus !== "online"}
+          <ProjectScopePicker projects={regularProjects} selectedId={scope.project?.id ?? null} onSelect={(projectId) => workScope.select(projectId ? { kind: "project", projectId } : ALL_PROJECTS)} onAdd={onImportProject} disabled={busy || connectionStatus !== "online"}
             onCustomize={connectionStatus === "online" ? onUpdateProjectAppearance : undefined} onOpenSettings={onOpenProjectSettings} onManage={(project, trigger) => {
               setMenuTrigger(`:${project.id}`, trigger);
               toggleMenu(`:${project.id}`);
@@ -1153,12 +1168,7 @@ function SidebarView({
                 height: `${workIndexTotalSize}px`,
               } : undefined}
             >
-              {visibleWorkCount === 0 && (
-                <div className="sidebar-empty">
-                  <span>{query ? "No matching work" : regularProjects.length === 0 ? "No projects yet"
-                    : scopedProjectId ? `No work in ${projectById.get(scopedProjectId)?.name ?? "this project"}` : "No work yet"}</span>
-                </div>
-              )}
+              {visibleWorkCount === 0 && <SidebarWorkEmpty searching={Boolean(query)} hasProjects={regularProjects.length > 0} scope={scope} />}
               {renderedWorkItems.map((rendered) => {
                 if (!virtualizedWorkIndex) {
                   return (
@@ -1218,6 +1228,7 @@ function SidebarView({
           appUpdate={appUpdate}
           updateEverything={updateEverything}
           snapshot={snapshot}
+          profileRow={profileRow.row}
           undoNotice={<SidebarUndoNotice action={undo.action} onUndo={undoFromNotice} onHold={undo.hold} />}
           onNavigate={navigate}
           onOpenDailyWork={onOpenDailyWork}

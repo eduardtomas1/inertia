@@ -11,6 +11,7 @@ import { assistantCitationSearchTextMigration } from "./assistant-citation-searc
 import { conversationSubagentLineageMigration } from "./conversation-subagent-lineage";
 import { conversationErpBuildPoliciesMigration } from "./conversation-erp-build-policies";
 import { conversationGroupsMigration } from "./conversation-groups";
+import { projectProfilesMigration } from "./project-profiles";
 import { limitResetMigration } from "./limit-reset";
 import { orchestrationV2Migration } from "./orchestration-v2";
 import { nativePiProviderMigration } from "./native-pi-provider";
@@ -127,4 +128,5 @@ export const recentMigrationDefinitions: readonly DatabaseMigrationDefinition[] 
   conversationSubagentLineageMigration,
   conversationErpBuildPoliciesMigration,
   conversationGroupsMigration,
+  projectProfilesMigration,
 ];

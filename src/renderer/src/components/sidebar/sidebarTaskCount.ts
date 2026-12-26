@@ -9,14 +9,14 @@ export function tasksNeedingYou(input: {
   todos: readonly Todo[] | undefined;
   conversations: readonly ConversationShell[];
   threadViews: ReadonlyMap<string, Pick<SidebarThreadView, "status">>;
-  projectId: string | null;
+  projectIds: ReadonlySet<string> | null;
   now: number;
 }): number {
   if (!input.todos?.length) return 0;
   const shells = new Map(listedConversations(input.conversations).map((conversation) => [conversation.id, conversation]));
   return input.todos.filter((todo) => {
     if (todo.completedAt !== null || todo.conversationId === null) return false;
-    if (input.projectId && todo.projectId !== null && todo.projectId !== input.projectId) return false;
+    if (input.projectIds && todo.projectId !== null && !input.projectIds.has(todo.projectId)) return false;
     return deriveTaskStatus({
       todo,
       status: input.threadViews.get(todo.conversationId)?.status ?? null,

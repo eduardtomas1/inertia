@@ -449,3 +449,37 @@ describe("sidebar index position motion", () => {
     }
   });
 });
+
+describe("sidebar index motion inside a scaled list", () => {
+  it("measures rows in the list's own coordinates", () => {
+    let scale = 1;
+    vi.stubGlobal("DOMMatrixReadOnly", class { readonly a = scale; });
+    vi.spyOn(window, "getComputedStyle").mockImplementation(() => (
+      { transform: scale === 1 ? "none" : `matrix(${scale}, 0, 0, ${scale}, 0, 0)` } as CSSStyleDeclaration
+    ));
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function getBounds(this: HTMLElement) {
+        const index = this.hasAttribute("data-sidebar-motion-id")
+          ? [...(this.parentElement?.children ?? [])].indexOf(this)
+          : 0;
+        const top = index * 48 * scale;
+        return { bottom: top + 48, height: 48, left: 0, right: 240, top, width: 240, x: 0, y: top, toJSON: () => ({}) };
+      });
+    const animate = installAnimateStub();
+    const container = document.createElement("div");
+    container.innerHTML = ["a", "b", "c"].map((id) => `<div data-sidebar-motion-id="${id}"></div>`).join("");
+    document.body.append(container);
+    const identities = new Set(["a", "b", "c"]);
+
+    updateSidebarIndexMotion(container, identities);
+    scale = 0.96;
+    updateSidebarIndexMotion(container, identities);
+    scale = 1;
+    updateSidebarIndexMotion(container, identities);
+    expect(animate).not.toHaveBeenCalled();
+
+    cancelSidebarIndexMotion(container);
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+});

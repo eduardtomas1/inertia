@@ -25,6 +25,7 @@ import { createConversationCommandHandler, type ConversationCommandDependencies 
 import { createConversationGroupCommandHandler } from "./conversation-group-commands";
 import { createConversationCompactionCommandHandler, type ConversationCompactionCommandDependencies } from "./conversation-compaction-commands";
 import { createCustomAgentCommandHandler } from "./custom-agent-commands";
+import { createProjectProfileCommandHandler } from "./project-profile-commands";
 import { createCursorSdkLoginCommandHandler } from "./cursor-sdk-login-commands";
 import { createDelegationCommandHandler } from "./delegation-commands";
 import { createObservedChildCommandHandler } from "./observed-child-commands";
@@ -149,6 +150,7 @@ export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServ
     createTodoCommandHandler({ ...services.turnInteraction, creation: services.agentThreads.creation, broadcastSnapshot: flushSnapshot }),
     createCustomAgentCommandHandler({ store }),
     createConversationGroupCommandHandler({ store }),
+    createProjectProfileCommandHandler({ store }),
     createLibraryCommandHandler({ store, broadcast, send }),
     createSecretRequestCommandHandler({ service: () => services.agentThreads.secrets, send }),
     createAgentWorkflowCommandHandler({

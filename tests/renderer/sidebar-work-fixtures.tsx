@@ -1,5 +1,5 @@
 import { render } from "@testing-library/react";
-import { Profiler } from "react";
+import { Profiler, useMemo } from "react";
 import { vi } from "vitest";
 
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
@@ -7,8 +7,10 @@ import {
   SidebarGroupActionsContext,
   type SidebarGroupActions,
 } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
+import { SidebarProfilesContext } from "../../src/renderer/src/components/sidebar/SidebarProfiles";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
-import { useProjectScope } from "../../src/renderer/src/hooks/useProjectScope";
+import type { ProfileActions } from "../../src/renderer/src/components/sidebar/profilePresentation";
+import { WORK_SCOPE_STORAGE_KEY, useWorkScope } from "../../src/renderer/src/hooks/useWorkScope";
 import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import type {
   AppSnapshot,
@@ -18,6 +20,9 @@ import type {
 } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
+import type { ProjectProfile } from "../../src/shared/project-profiles";
+
+const NO_PROFILE_ACTIONS: ProfileActions = { create: vi.fn(), update: vi.fn(), remove: vi.fn(), reorder: vi.fn() };
 
 export const SIDEBAR_WORK_SECTIONS_STORAGE_KEY = "inertia:sidebar:work-sections:v1";
 
@@ -117,10 +122,17 @@ export function dismissedRun(conversation: ConversationShell): WorkspaceRun {
 
 export function ScopedSidebar({
   collapsed = false,
+  platform = "linux",
+  profileActions = NO_PROFILE_ACTIONS,
   ...props
-}: Omit<SidebarProps, "projectScopeId" | "onProjectScopeChange"> & { collapsed?: boolean }) {
-  const [projectScopeId, setProjectScopeId] = useProjectScope(props.snapshot);
-  return collapsed ? null : <Sidebar {...props} projectScopeId={projectScopeId} onProjectScopeChange={setProjectScopeId} />;
+}: SidebarProps & { collapsed?: boolean; platform?: string; profileActions?: ProfileActions }) {
+  const workScope = useWorkScope(props.snapshot);
+  const profiles = useMemo(() => ({ platform, workScope, actions: profileActions }), [platform, profileActions, workScope]);
+  return (
+    <SidebarProfilesContext.Provider value={profiles}>
+      {collapsed ? null : <Sidebar {...props} />}
+    </SidebarProfilesContext.Provider>
+  );
 }
 
 export function renderSidebar(
@@ -138,9 +150,13 @@ export function renderSidebar(
     workingShelf?: boolean;
     groupActions?: SidebarGroupActions;
     onRender?: () => void;
+    projectProfiles?: ProjectProfile[];
+    profileActions?: ProfileActions;
+    platform?: string;
   } = {},
 ) {
   if (options.workingShelf !== undefined) setWorkingShelfEnabled(options.workingShelf);
+  window.localStorage.removeItem(WORK_SCOPE_STORAGE_KEY);
   const onSnoozeConversation = vi.fn();
   const onOpenDailyWork = vi.fn();
   const onClose = vi.fn();
@@ -183,13 +199,21 @@ export function renderSidebar(
     onSetProjectGitRepositoryLimit: vi.fn(),
     onRemoveProject: vi.fn(),
   };
-  const initialSnapshot = snapshot(conversations, runs, options.projects);
+  const profileProps = {
+    ...(options.profileActions ? { profileActions: options.profileActions } : {}),
+    ...(options.platform ? { platform: options.platform } : {}),
+  };
+  const initialSnapshot: AppSnapshot = {
+    ...snapshot(conversations, runs, options.projects),
+    ...(options.projectProfiles ? { projectProfiles: options.projectProfiles } : {}),
+  };
   const onRender = options.onRender ?? (() => undefined);
   const view = render(
     <Profiler id="sidebar" onRender={onRender}>
       <ScopedSidebar
         snapshot={initialSnapshot}
         {...sidebarProps}
+        {...profileProps}
       />
     </Profiler>,
     {
@@ -214,7 +238,7 @@ export function renderSidebar(
     rerenderSnapshot(nextSnapshot: AppSnapshot, collapsed = false) {
       view.rerender(
         <Profiler id="sidebar" onRender={onRender}>
-          <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} />
+          <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} {...profileProps} />
         </Profiler>,
       );
     },

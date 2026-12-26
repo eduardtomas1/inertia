@@ -13,6 +13,7 @@ planning, cache isolation, and security invariants.
 - Superseded `pull_request` and `push` runs cancel their predecessors via workflow-level `concurrency`.
 - **Release (`.github/workflows/release-platforms.yml`)** is a separate, non-cancellable tag owner with queued per-channel publication (`queue: max`, `cancel-in-progress: false`), validated by `npm run check:workflow-concurrency`.
 - **Provider drift (`.github/workflows/provider-contract-drift.yml`)** runs weekly and on manual dispatch outside required merge checks, without repository secrets. See [Provider drift canary](#provider-drift-canary).
+- **Visual evidence (`.github/workflows/visual-evidence.yml`)** runs for pull requests that touch the renderer or the capture harness, outside required merge checks. See [Visual evidence](#visual-evidence).
 
 ## Change Classification Tiers
 
@@ -386,6 +387,36 @@ OpenCode 1.x isolation proof
 (`src/server/provider/opencode-pure-isolation.ts`) uses the same layout. Its
 OpenCode 2.x proof writes a global plugin into a separate config folder, so it
 keeps that folder.
+
+## Visual evidence
+
+`.github/workflows/visual-evidence.yml` produces before and after screenshots
+for a pull request. It is not part of `merge-ready` and no job waits for it.
+
+- **Trigger:** `pull_request` to `main`, only when the diff touches
+  `src/renderer/**`, the harness (`tests/e2e/visual-evidence*.spec.ts`,
+  `tests/e2e/support/visual-evidence*.ts`, `scripts/visual-evidence.mjs`, the
+  comparison scripts) or the workflow itself. A newer push cancels the run in
+  progress.
+- **`capture` (before, after):** each side checks out its commit (the pull
+  request's base, and `github.sha`), installs dependencies, runs the steps of
+  `npm run build:packaged` except the renderer budget gate, and captures under
+  the same Xvfb command as the Electron jobs. A build that is over budget is
+  still captured; its chunk sizes are recorded and the step adds a warning. The before side first copies the pull request's harness over
+  the base checkout and passes `--baseline`, so a surface the base does not
+  have is recorded as absent. The after side also records the scripted flows.
+- **`compare`:** downloads both sets, compares each pair pixel by pixel and
+  writes the job summary: the pairs that differ, the new captures, the
+  recordings, and each renderer chunk's bytes before and after as printed by
+  `scripts/check-renderer-bundle.mjs`.
+- **Artifacts (14 days):** `visual-evidence-before`, `visual-evidence-after`,
+  `visual-evidence-recordings`, `visual-evidence-comparison`. On failure also
+  `ci-test-results-visual-evidence-<side>` and
+  `ci-xvfb-log-visual-evidence-<side>` (7 days).
+- **Permissions:** `contents: read`, no secrets, actions pinned by SHA.
+
+The surfaces, the seeded data and the local commands are in
+[`docs/screenshots/visual-t3-2026-10/README.md`](screenshots/visual-t3-2026-10/README.md).
 
 ## Cache Isolation
 

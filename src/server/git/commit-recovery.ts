@@ -1,11 +1,6 @@
-import { createHash } from "node:crypto";
-import { constants as fsConstants } from "node:fs";
-import { lstat, open } from "node:fs/promises";
-import { dirname, isAbsolute, resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { FILE_OPEN_NO_FOLLOW } from
-  "../../node/platform-file-open-flags";
 import {
   runGitInspection,
   withPreparedGitRefReservation,
@@ -15,22 +10,26 @@ import {
   assertPreparedReferenceLocksSync,
   acquireIndexReservationSync,
   commitLockIdentity,
+  digest,
   installPrivateIndexStageSync,
   isOwnedReservation,
   MAX_COMMIT_JOURNAL_BYTES,
   observeCommitTransactionJournalSync,
   parseCommitTransactionJournal,
+  pathExists,
+  readOptionalRegularFile,
+  readRegularFile,
   removeOwnedCommitTransactionJournal,
   removeOwnedCommitTransactionJournalAlias,
   releaseOwnedIndexReservation,
   removeVerifiedStageSync,
   sameCommitLockIdentity,
+  syncDirectory,
   type CommitLockIdentity,
   type OwnedCommitTransactionJournal,
 } from "./commit-transaction";
 import { GitError } from "./types";
 
-const MAX_INDEX_BYTES = 256 * 1024 * 1024;
 const REFERENCE_LOCK_RELEASE_GRACE_MS = 500;
 const REFERENCE_LOCK_POLL_MS = 10;
 
@@ -64,56 +63,8 @@ interface CommitRecoveryHooks {
   beforeJournalUnlink?: () => void;
 }
 
-function digest(content: Buffer): string {
-  return createHash("sha256").update(content).digest("hex");
-}
-
 function stripTerminalEol(value: string): string {
   return value.replace(/(?:\r\n|\n)$/u, "");
-}
-
-async function syncDirectory(path: string): Promise<void> {
-  const handle = await open(dirname(path), "r").catch(() => null);
-  if (!handle) return;
-  try {
-    await handle.sync().catch(() => undefined);
-  } finally {
-    await handle.close().catch(() => undefined);
-  }
-}
-
-async function readOptionalRegularFile(path: string): Promise<Buffer | null> {
-  let handle;
-  try {
-    handle = await open(
-      path,
-      fsConstants.O_RDONLY | FILE_OPEN_NO_FOLLOW,
-    );
-  } catch (error) {
-    if (
-      typeof error === "object"
-      && error !== null
-      && "code" in error
-      && error.code === "ENOENT"
-    ) return null;
-    throw error;
-  }
-  try {
-    const info = await handle.stat();
-    if (!info.isFile() || info.size > MAX_INDEX_BYTES) {
-      throw new GitError(
-        "output-limit",
-        "The repository index is unavailable for an atomic reviewed commit.",
-      );
-    }
-    return await handle.readFile();
-  } finally {
-    await handle.close();
-  }
-}
-
-async function readRegularFile(path: string): Promise<Buffer> {
-  return await readOptionalRegularFile(path) ?? Buffer.alloc(0);
 }
 
 async function headState(root: string): Promise<HeadState> {
@@ -237,21 +188,6 @@ async function acquireOrAdopt(
       "conflict",
       "A reviewed commit recovery could not reserve the repository index. Inspect it before continuing.",
     );
-  }
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await lstat(path);
-    return true;
-  } catch (error) {
-    if (
-      typeof error === "object"
-      && error !== null
-      && "code" in error
-      && error.code === "ENOENT"
-    ) return false;
-    throw error;
   }
 }
 

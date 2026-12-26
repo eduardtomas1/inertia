@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   classifyNightlyJobs,
+  failingTestFiles,
   jobNeverGotRunner,
   parseMergeReadyFailures,
   previousNightlyConclusion,
@@ -26,12 +27,14 @@ function fakeGitHub({
   listWorkflowRuns,
   jobs = [] as unknown[],
   issueBody = `${MARKER}\nfailed`,
+  listAnnotations,
 }: {
   issueState?: "open" | "closed" | null;
   issueBody?: string;
   runs?: Run[];
   listWorkflowRuns?: (parameters: Record<string, unknown>) => Promise<unknown>;
   jobs?: unknown[];
+  listAnnotations?: (parameters: Record<string, unknown>) => Promise<unknown>;
 } = {}) {
   const issue = issueState === null ? null
     : { number: 272, state: issueState, user: { login: "github-actions[bot]" }, body: issueBody };
@@ -39,6 +42,9 @@ function fakeGitHub({
     actions: {
       listJobsForWorkflowRun: vi.fn(async () => ({ data: { jobs } })),
       listWorkflowRuns: vi.fn(listWorkflowRuns ?? (async () => ({ data: { workflow_runs: runs } }))),
+    },
+    checks: {
+      listAnnotations: vi.fn(listAnnotations ?? (async () => ({ data: [] }))),
     },
     issues: {
       listForRepo: vi.fn(async () => ({ data: [] })),
@@ -454,5 +460,141 @@ describe("reporting a runner-starved nightly", () => {
       "",
       "Provider/version is only applicable when named by a failed provider step; exact",
     ].join("\n"));
+  });
+});
+
+const exitCodeAnnotation = {
+  annotation_level: "failure", path: ".github", start_line: 4794, title: "",
+  message: "Process completed with exit code 1.",
+};
+const vitestAnnotation = {
+  annotation_level: "failure", path: "tests/server/database-recovery-bundle.test.ts", start_line: 356,
+  title: "[node] tests/server/database-recovery-bundle.test.ts > portable recovery bundles > refuses corrupted hash",
+  message: "TestTimeoutError: Test timed out in 15000ms.",
+};
+const playwrightAnnotation = {
+  annotation_level: "failure", path: "tests/e2e/support/electron-app.ts", start_line: 784,
+  title: "[display-sensitive] › tests/e2e/quiet-ledger.spec.ts:56:1 › presents the Quiet Ledger states",
+  message: "Test timeout of 45000ms exceeded.",
+};
+
+describe("failing test files", () => {
+  it("names each failing test file once from the annotation title, then from its path", () => {
+    expect(failingTestFiles([
+      exitCodeAnnotation,
+      vitestAnnotation,
+      { ...vitestAnnotation, start_line: 400 },
+      playwrightAnnotation,
+      { annotation_level: "failure", path: "tests\\renderer\\chat-details-card.dom.test.tsx", title: "" },
+    ])).toEqual([
+      "tests/e2e/quiet-ledger.spec.ts",
+      "tests/renderer/chat-details-card.dom.test.tsx",
+      "tests/server/database-recovery-bundle.test.ts",
+    ]);
+  });
+
+  it("ignores warnings, source files and anything that is not a repository test file", () => {
+    expect(failingTestFiles([
+      { ...vitestAnnotation, annotation_level: "warning" },
+      { annotation_level: "failure", path: "src/server/database.ts", title: "TypeError" },
+      { annotation_level: "failure", path: "/Users/runner/secret.txt", title: "[x](https://example.test) @someone" },
+      { annotation_level: "failure", path: 7, title: null },
+      null,
+    ])).toEqual([]);
+    expect(failingTestFiles("tests/server/database.test.ts")).toEqual([]);
+  });
+
+  it("copies only the file name out of an annotation that also carries other text", () => {
+    expect(failingTestFiles([{
+      annotation_level: "failure",
+      path: ".github",
+      title: "@someone [node] tests/server/agent-thread-manager.test.ts > <img src=x> > does not charge",
+    }])).toEqual(["tests/server/agent-thread-manager.test.ts"]);
+  });
+
+  it("bounds the files named for one job", () => {
+    const annotations = Array.from({ length: 30 }, (_, index) => ({
+      annotation_level: "failure", path: `tests/server/file-${String(index).padStart(2, "0")}.test.ts`,
+    }));
+    expect(failingTestFiles(annotations)).toHaveLength(10);
+  });
+});
+
+describe("naming failing test files on a failed nightly", () => {
+  const unitJob = { id: 155050749683, name: "macOS x64 unit tests (1/2)", conclusion: "failure",
+    runner_id: 1000055113, runner_name: "GitHub Actions 1000055113",
+    steps: [{ name: "Run macOS x64 unit-test shard", conclusion: "failure" }] };
+  const electronJob = { id: 153505351345, name: "macOS x64 Electron (display-sensitive)", conclusion: "failure",
+    runner_id: 1000055114, runner_name: "GitHub Actions 1000055114",
+    steps: [{ name: "Run display-sensitive Electron end-to-end tests", conclusion: "failure" }] };
+  const mergeReadyWithId = { ...mergeReadyJob, id: 155086774558 };
+
+  it("lists the test files the failed jobs annotated, between the failing steps and the starved jobs", async () => {
+    const listAnnotations = vi.fn(async (parameters: Record<string, unknown>) => ({
+      data: parameters.check_run_id === unitJob.id
+        ? [exitCodeAnnotation, vitestAnnotation]
+        : [exitCodeAnnotation, playwrightAnnotation],
+    }));
+    const { github, rest } = fakeGitHub({
+      issueState: "open",
+      jobs: [{ ...passedJob("Quality gate"), id: 1 }, unitJob, electronJob, ...starvedNight.slice(1, 3), mergeReadyWithId],
+      listAnnotations,
+    });
+    expect(await reportNightly({
+      github, context, mergeReadyResult: "failure",
+      mergeReadyFailures: JSON.stringify(["Required job macos-x64-unit: failure."]), workflowId: "ci.yml",
+    })).toBe("commented");
+    expect(listAnnotations.mock.calls.map(([parameters]) => parameters.check_run_id))
+      .toEqual([unitJob.id, electronJob.id]);
+    expect(listAnnotations).toHaveBeenCalledWith(expect.objectContaining({
+      owner: "eduardtomas1", repo: "inertia", per_page: 100,
+    }));
+    const body = commentBody(rest);
+    expect(body).toContain([
+      "- merge-ready: Require complete exact-candidate evidence",
+      "",
+      "### Failing test files",
+      "Named by the failed jobs' test annotations. No test output is copied here.",
+      "- macOS x64 unit tests (1/2): tests/server/database-recovery-bundle.test.ts",
+      "- macOS x64 Electron (display-sensitive): tests/e2e/quiet-ledger.spec.ts",
+      "",
+      "### Jobs that never got a GitHub runner",
+    ].join("\n"));
+    expect(body).not.toContain("TestTimeoutError");
+    expect(body).not.toContain("refuses corrupted hash");
+  });
+
+  it("reports the failed steps alone when a job's annotations cannot be read in time", async () => {
+    const signals: AbortSignal[] = [];
+    const { github, rest } = fakeGitHub({
+      issueState: "open",
+      jobs: [unitJob, electronJob, mergeReadyWithId],
+      listAnnotations: (parameters) => {
+        if (parameters.check_run_id === unitJob.id) return Promise.reject(new Error("Not Found"));
+        signals.push((parameters.request as { signal: AbortSignal }).signal);
+        return new Promise(() => {});
+      },
+    });
+    expect(await reportNightly({
+      github, context, mergeReadyResult: "failure",
+      mergeReadyFailures: JSON.stringify(["Required job macos-x64-unit: failure."]), workflowId: "ci.yml",
+      timeoutMs: 5,
+    })).toBe("commented");
+    expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+    const body = commentBody(rest);
+    expect(body).toContain("- macOS x64 unit tests (1/2): Run macOS x64 unit-test shard");
+    expect(body).not.toContain("### Failing test files");
+  });
+
+  it("does not read annotations for a runner-starved night", async () => {
+    const { github, rest } = fakeGitHub({
+      issueState: "open",
+      jobs: starvedNight.map((job, index) => ({ ...job, id: index + 1 })),
+    });
+    expect(await reportNightly({
+      github, context, mergeReadyResult: "failure",
+      mergeReadyFailures: starvedMergeReadyFailures, workflowId: "ci.yml",
+    })).toBe("runner-starved-commented");
+    expect(rest.checks.listAnnotations).not.toHaveBeenCalled();
   });
 });

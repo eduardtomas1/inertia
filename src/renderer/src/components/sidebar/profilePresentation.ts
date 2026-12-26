@@ -5,7 +5,7 @@ import type { ProjectProfile, ProjectProfileDraft } from "@shared/project-profil
 
 export interface ProfileActions {
   create: (profileId: string, draft: ProjectProfileDraft) => Promise<void>;
-  update: (profileId: string, update: Partial<Pick<ProjectProfileDraft, "name" | "color">>) => void;
+  update: (profileId: string, update: Partial<Pick<ProjectProfileDraft, "name" | "color">>) => Promise<void>;
   setProject: (profileId: string, projectId: string, included: boolean) => Promise<void>;
   move: (profileId: string, offset: 1 | -1) => void;
   remove: (profileId: string) => void;

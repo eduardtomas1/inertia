@@ -715,6 +715,87 @@ describe("a request to start a group from outside the sidebar", () => {
     expect(started(actions)).toEqual(["open"]);
   });
 
+  describe("while the list hides the chat", () => {
+    const elsewhere: Project = { ...project, id: "elsewhere", name: "Elsewhere", path: "/elsewhere" };
+    const home = profile("profile-home", "Home", [project.id]);
+    const away = profile("profile-away", "Away", [elsewhere.id]);
+    const open = chat("open", "Fix the login redirect");
+    const other = chat("other", "Other chat", { projectId: elsewhere.id });
+
+    function renderFiltered() {
+      const actions = groupActions();
+      const view = renderSidebar([open, other], undefined, [], {
+        groupActions: actions,
+        projects: [project, elsewhere],
+        projectProfiles: [home, away],
+      });
+      return { actions, ...view };
+    }
+
+    function chip(name: string): HTMLElement {
+      return within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name });
+    }
+
+    it("shows all projects and clears the search before the group starts, and names it in view", () => {
+      const { actions, rerenderSnapshot } = renderFiltered();
+      fireEvent.click(chip("Away"));
+      fireEvent.change(openSearch(), { target: { value: "other" } });
+      expect(screen.queryByRole("button", { name: /^Fix the login redirect,/u })).toBeNull();
+
+      act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
+
+      expect(started(actions)).toEqual(["open"]);
+      expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByRole("searchbox")).toBeNull();
+      expect(row("Fix the login redirect")).toBeVisible();
+
+      actions.emit({ kind: "started", groupId: LAUNCH.id, conversationId: "open" });
+      rerenderSnapshot({
+        ...snapshot([member("open", "Fix the login redirect", 1), other], [], [project, elsewhere]),
+        projectProfiles: [home, away],
+      });
+      expect(screen.getByRole("textbox", { name: "Rename group Launch" })).toHaveFocus();
+    });
+
+    it("keeps a profile that already holds the chat", () => {
+      const { actions } = renderFiltered();
+      fireEvent.click(chip("Home"));
+      fireEvent.change(openSearch(), { target: { value: "nothing like it" } });
+
+      act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
+
+      expect(started(actions)).toEqual(["open"]);
+      expect(chip("Home")).toHaveAttribute("aria-pressed", "true");
+      expect(row("Fix the login redirect")).toBeVisible();
+    });
+
+    it("shows the chat in a sidebar that opens for the request", () => {
+      const { actions, rerenderSnapshot } = renderFiltered();
+      const current = { ...snapshot([open, other], [], [project, elsewhere]), projectProfiles: [home, away] };
+      fireEvent.click(chip("Away"));
+      rerenderSnapshot(current, true);
+
+      act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
+      expect(started(actions)).toEqual([]);
+      rerenderSnapshot(current);
+
+      expect(started(actions)).toEqual(["open"]);
+      expect(row("Fix the login redirect")).toBeVisible();
+    });
+
+    it("leaves the profile and the search alone when the chat is gone", () => {
+      const { actions } = renderFiltered();
+      fireEvent.click(chip("Away"));
+      fireEvent.change(openSearch(), { target: { value: "other" } });
+
+      act(() => requestInSidebar({ kind: "create-group", conversationId: "missing" }));
+
+      expect(started(actions)).toEqual([]);
+      expect(chip("Away")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("searchbox")).toHaveValue("other");
+    });
+  });
+
   it("never groups another chat when the named one already has a group or is gone", () => {
     const { actions } = renderGroups([
       member("first", "Plan the launch", 1),

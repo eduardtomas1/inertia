@@ -111,7 +111,7 @@ export function useHtmlRenderLinkOpener(
     if (!frame || frame.ownerDocument.activeElement !== frame) return;
     const activation = navigator.userActivation as UserActivation | undefined;
     if (!activation?.isActive) return;
-    const now = Date.now();
+    const now = performance.now();
     if (now - lastOpenedAt.current < LINK_OPEN_INTERVAL_MS) return;
     lastOpenedAt.current = now;
     void window.inertia.openExternal(url).catch(() => undefined);

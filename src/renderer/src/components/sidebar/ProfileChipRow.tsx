@@ -257,6 +257,8 @@ export function ProfileChipRow({
     setEditingId(pendingId);
   }, [onSelect, pendingId, profiles]);
 
+  useEffect(() => { setPendingId(null); }, [scope.key]);
+
   useEffect(() => {
     if (editingId && scope.profile?.id !== editingId) setEditingId(null);
   }, [editingId, scope.profile?.id]);

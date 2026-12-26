@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { whatsNewOffers, type WhatsNewOffer } from "../../src/renderer/src/components/whats-new/actions";
 import type { AppSnapshot, ConversationShell, Project } from "../../src/shared/contracts";
-import type { WatcherLinkView } from "../../src/shared/watcher";
 import { MAX_PROJECT_PROFILES, type ProjectProfile } from "../../src/shared/project-profiles";
 
 const NOW = Date.parse("2026-12-26T12:00:00.000Z");
@@ -42,14 +41,15 @@ describe("What’s new actions", () => {
     expect(groupOffer(open, [chat({ id: "loose", title: "Loose chat" })])).toEqual({ unavailable: HOW_TO_GROUP });
   });
 
-  it("explains the menu path while the open chat is watching another", () => {
-    const watching = { watcherConversationId: "open", status: "watching" } as WatcherLinkView;
-    const offer = (watchers: WatcherLinkView[]) => (
-      offers({ conversations: [chat()], activeConversationId: "open", watchers })["create-group"]
-    );
+  it("offers no group for a chat that watches another, which the sidebar lists under that chat", () => {
+    const watched = (status: "watching" | "detached"): WhatsNewOffer => offers({
+      conversations: [chat()],
+      activeConversationId: "open",
+      watchers: [{ watcherConversationId: "open", status }] as AppSnapshot["watchers"],
+    })["create-group"]!;
 
-    expect(offer([watching])).toEqual({ unavailable: HOW_TO_GROUP });
-    expect(offer([{ ...watching, status: "detached" }])).toHaveProperty("label");
+    expect(watched("watching")).toEqual({ unavailable: HOW_TO_GROUP });
+    expect(watched("detached")).toHaveProperty("label");
   });
 
   it("explains the menu path when no chat is open", () => {

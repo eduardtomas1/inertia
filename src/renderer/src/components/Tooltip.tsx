@@ -16,7 +16,7 @@ export const TOOLTIP_WARM_MS = 400;
 const TOOLTIP_GAP = 4;
 const VIEWPORT_PADDING = 8;
 
-let warmUntil = 0;
+let warmUntil = Number.NEGATIVE_INFINITY;
 let lastNavigationKeyAt = Number.NEGATIVE_INFINITY;
 const NAVIGATION_KEY_WINDOW_MS = 500;
 const NAVIGATION_KEYS = new Set(["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
@@ -31,13 +31,12 @@ function trackNavigationKeys(document: Document): void {
   if (trackedDocuments.has(document)) return;
   trackedDocuments.add(document);
   document.addEventListener("keydown", (event) => {
-    if (NAVIGATION_KEYS.has(event.key)) lastNavigationKeyAt = Date.now();
+    if (NAVIGATION_KEYS.has(event.key)) lastNavigationKeyAt = performance.now();
   }, true);
 }
 
 function focusFollowsNavigationKey(): boolean {
-  const elapsed = Date.now() - lastNavigationKeyAt;
-  return elapsed >= 0 && elapsed < NAVIGATION_KEY_WINDOW_MS;
+  return performance.now() - lastNavigationKeyAt < NAVIGATION_KEY_WINDOW_MS;
 }
 
 interface TooltipPosition {
@@ -71,7 +70,7 @@ export function useTooltip<T extends HTMLElement>(
 
   const close = useCallback(() => {
     clearTimer();
-    if (openRef.current) warmUntil = Date.now() + TOOLTIP_WARM_MS;
+    if (openRef.current) warmUntil = performance.now() + TOOLTIP_WARM_MS;
     openRef.current = false;
     setLayer(null);
   }, [clearTimer]);
@@ -86,7 +85,7 @@ export function useTooltip<T extends HTMLElement>(
       openRef.current = true;
       setLayer(trigger.closest<HTMLElement>("[popover], dialog") ?? trigger.ownerDocument.body);
     };
-    if (Date.now() < warmUntil) reveal();
+    if (performance.now() < warmUntil) reveal();
     else timer.current = window.setTimeout(reveal, TOOLTIP_DELAY_MS);
   }, [clearTimer, enabled, triggerRef]);
 

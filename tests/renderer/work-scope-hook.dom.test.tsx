@@ -1,8 +1,13 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  useAsyncOperationQueue,
+  useAuthoritativeConversationCreateQueue,
+  useWorkspaceAuthorityCommandQueue,
+} from "../../src/renderer/src/hooks/useConversationSelectionQueue";
 import { WORK_SCOPE_STORAGE_KEY, useWorkScope } from "../../src/renderer/src/hooks/useWorkScope";
-import type { AppSnapshot, ConversationShell, Project } from "../../src/shared/contracts";
+import type { AppSnapshot, ConversationShell, Project, ServerEvent } from "../../src/shared/contracts";
 import type { ProjectProfile } from "../../src/shared/project-profiles";
 import { profile } from "./work-scope-fixtures";
 
@@ -117,6 +122,121 @@ describe("the window's work scope", () => {
     });
     expect(removed.result.current.scope.key).toBe("profile:work");
     expect(setProject).not.toHaveBeenCalled();
+  });
+
+  describe("when an opened chat arrives late", () => {
+    const run = vi.fn<() => Promise<ServerEvent>>();
+    const start = snapshot({ activeConversationId: "in-studio" });
+    const siteOpen = { activeConversationId: "in-site", activeProjectId: "site" };
+
+    function mountWithQueue(initial = start) {
+      run.mockReset();
+      run.mockReturnValue(new Promise(() => undefined));
+      const view = renderHook(({ state }) => {
+        const enqueue = useAsyncOperationQueue();
+        const send = useWorkspaceAuthorityCommandQueue(run, state, enqueue);
+        const create = useAuthoritativeConversationCreateQueue(run, state, enqueue);
+        return { scope: useWorkScope(state, setProject), send, create };
+      }, { initialProps: { state: initial } });
+      const choose = (profileId: string | null): void => act(() => {
+        view.result.current.scope.select(profileId ? { kind: "profile", profileId } : { kind: "all" });
+      });
+      const open = (conversationId: string): Promise<unknown> => {
+        let sent!: Promise<unknown>;
+        act(() => {
+          sent = view.result.current.send("conversation.select", { type: "conversation.select", payload: { conversationId } });
+          sent.catch(() => undefined);
+        });
+        return sent;
+      };
+      return { ...view, choose, open, key: () => view.result.current.scope.scope.key };
+    }
+
+    it("keeps the profile chosen after the chat was opened", () => {
+      const view = mountWithQueue();
+      void view.open("in-site");
+      view.choose("work");
+      view.rerender({ state: snapshot(siteOpen) });
+      expect(view.key()).toBe("profile:work");
+      expect(window.localStorage.getItem(WORK_SCOPE_STORAGE_KEY)).toBe("profile:work");
+    });
+
+    it("shows all projects when the chat was opened after the profile was chosen", () => {
+      const view = mountWithQueue();
+      view.choose("work");
+      void view.open("in-site");
+      view.rerender({ state: snapshot(siteOpen) });
+      expect(view.key()).toBe("all");
+    });
+
+    it("tells apart a chat opened before the switch and one opened after it", () => {
+      const view = mountWithQueue(snapshot({
+        projects: [studio, site, docs],
+        conversations: [chat("in-studio", "studio"), chat("in-site", "site"), chat("in-docs", "docs")],
+        activeConversationId: "in-studio",
+      }));
+      const later = (conversationId: string, projectId: string) => snapshot({
+        projects: [studio, site, docs],
+        conversations: [chat("in-studio", "studio"), chat("in-site", "site"), chat("in-docs", "docs")],
+        activeConversationId: conversationId,
+        activeProjectId: projectId,
+      });
+      void view.open("in-site");
+      view.choose("work");
+      void view.open("in-docs");
+      view.rerender({ state: later("in-site", "site") });
+      expect(view.key()).toBe("profile:work");
+      view.rerender({ state: later("in-docs", "docs") });
+      expect(view.key()).toBe("all");
+    });
+
+    it("keeps the profile chosen while a new chat elsewhere was being created", () => {
+      const view = mountWithQueue();
+      act(() => {
+        void view.result.current.create("conversation.create", {
+          type: "conversation.create",
+          payload: { projectId: "site", title: "New chat" },
+        });
+      });
+      view.choose("work");
+      view.rerender({
+        state: snapshot({ conversations: [...start.conversations, chat("new", "site")], activeConversationId: "new", activeProjectId: "site" }),
+      });
+      expect(view.key()).toBe("profile:work");
+    });
+
+    it("forgets a chat that could not be opened", async () => {
+      const view = mountWithQueue();
+      run.mockRejectedValueOnce(new Error("The runtime refused."));
+      const refused = view.open("in-site");
+      view.choose("work");
+      await act(async () => { await refused.catch(() => undefined); });
+      view.rerender({ state: snapshot(siteOpen) });
+      expect(view.key()).toBe("all");
+    });
+
+    it("keeps all projects chosen while a project was being added", () => {
+      const view = mountWithQueue();
+      view.choose("work");
+      act(() => {
+        void view.result.current.send("project.create", { type: "project.create", payload: { name: "Docs", path: "/work/docs" } });
+      });
+      view.choose(null);
+      view.rerender({ state: snapshot({ projects: [studio, site, docs], activeProjectId: "docs" }) });
+      expect(view.key()).toBe("all");
+      expect(setProject).not.toHaveBeenCalled();
+    });
+  });
+
+  it("keeps a later choice when the profile turns out not to take the new project", async () => {
+    let refuse = (): void => undefined;
+    setProject.mockReturnValue(new Promise((_resolve, reject) => { refuse = () => reject(new Error("full")); }));
+    const view = mount();
+    act(() => view.result.current.select({ kind: "profile", profileId: "work" }));
+    view.rerender({ state: snapshot({ projects: [studio, site, docs], activeProjectId: "docs" }) });
+    act(() => view.result.current.select({ kind: "profile", profileId: "personal" }));
+    await act(async () => { refuse(); await Promise.resolve(); });
+    expect(view.result.current.scope.key).toBe("profile:personal");
   });
 
   it("narrows to a project that was just added while all projects are showing", () => {

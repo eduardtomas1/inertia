@@ -83,7 +83,7 @@ export function useConversationHistory({ conversationId, online, detailState, se
       cancelPrefetch.current = null;
       if (owner !== generation.current || pending.current) return;
       const response = request({ type: "conversation.detail.load", payload: { conversationId, history: { before } } });
-      const page: PrefetchedOlderPage = { conversationId, before, response, detail: null, at: Date.now() };
+      const page: PrefetchedOlderPage = { conversationId, before, response, detail: null, at: performance.now() };
       const discard = () => { if (prefetched.current === page) prefetched.current = null; };
       prefetched.current = page;
       response.then((event) => {
@@ -106,7 +106,7 @@ export function useConversationHistory({ conversationId, online, detailState, se
     const early = mode === "older" ? prefetched.current : null;
     if (mode === "older") prefetched.current = null;
     const reusable = early?.conversationId === conversationId && sameCursor(early.before, history.before)
-      && Date.now() - early.at <= PREFETCHED_PAGE_MAX_AGE_MS
+      && performance.now() - early.at <= PREFETCHED_PAGE_MAX_AGE_MS
       ? early
       : null;
     if (reusable?.detail) {

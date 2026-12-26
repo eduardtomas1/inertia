@@ -20,7 +20,7 @@ function creation(targetProject: Project | null = project) {
     project: targetProject,
     authority: { selectionGenerationRef: { current: 0 }, conversationCreateQueue: vi.fn(() => created.promise) },
     deactivateGlobalChat: vi.fn(),
-    openNoProjectChat: vi.fn(),
+    startWithoutTarget: vi.fn(),
     discardDraft: vi.fn(),
     showWorkspace: vi.fn(),
     setActionError: vi.fn(),
@@ -64,10 +64,10 @@ describe("new chat creation", () => {
     expect(options.setActionError).toHaveBeenCalledExactlyOnceWith("Synthetic failure");
   });
 
-  it("starts a chat without a project when none is open", () => {
+  it("leaves a chat with no target project to its caller", () => {
     const { options, create } = creation(null);
     act(() => create());
-    expect(options.openNoProjectChat).toHaveBeenCalledOnce();
+    expect(options.startWithoutTarget).toHaveBeenCalledOnce();
     expect(options.authority.conversationCreateQueue).not.toHaveBeenCalled();
   });
 });

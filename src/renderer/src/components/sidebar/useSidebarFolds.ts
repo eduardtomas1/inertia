@@ -15,8 +15,8 @@ import { toggleSidebarGroup, useSidebarGroupToggles } from "./sidebarGroupToggle
 const WORK_SECTIONS_STORAGE_KEY = "inertia:sidebar:work-sections:v1";
 const NO_FOLDS: ReadonlySet<string> = new Set();
 
-interface QueryView {
-  query: string;
+interface SearchView {
+  search: string;
   pages: WorkPages;
   foldedGroups: ReadonlySet<string>;
 }
@@ -47,14 +47,18 @@ function toggled<T>(current: ReadonlySet<T>, value: T): Set<T> {
   return next;
 }
 
-export function useSidebarFolds(query: string): SidebarFolds {
+function freshView(search: string): SearchView {
+  return { search, pages: INITIAL_WORK_PAGES, foldedGroups: NO_FOLDS };
+}
+
+export function useSidebarFolds(query: string, scopeKey: string): SidebarFolds {
+  const search = query.trim() ? `${scopeKey}\0${query}` : "";
   const [expandedSections, setExpandedSections] = useState<ReadonlySet<SidebarWorkSectionId>>(storedExpandedSections);
-  const [stored, setStored] = useState<QueryView>({ query, pages: INITIAL_WORK_PAGES, foldedGroups: NO_FOLDS });
+  const [stored, setView] = useState(() => freshView(search));
+  const view = stored.search === search ? stored : freshView(search);
+  if (view !== stored) setView(view);
+  const { pages, foldedGroups } = view;
   const groupToggles = useSidebarGroupToggles();
-  const forQuery = (view: QueryView): QueryView => (
-    view.query === query ? view : { query, pages: INITIAL_WORK_PAGES, foldedGroups: NO_FOLDS }
-  );
-  const { pages, foldedGroups } = forQuery(stored);
 
   useEffect(() => {
     try {
@@ -65,10 +69,9 @@ export function useSidebarFolds(query: string): SidebarFolds {
   }, [expandedSections]);
 
   const setPage = (sectionId: PaginatedWorkSectionId, size: (current: number) => number): void => {
-    setStored((current) => {
-      const view = forQuery(current);
-      const next = size(view.pages[sectionId]);
-      return next === view.pages[sectionId] ? view : { ...view, pages: { ...view.pages, [sectionId]: next } };
+    setView((current) => {
+      const next = size(current.pages[sectionId]);
+      return next === current.pages[sectionId] ? current : { ...current, pages: { ...current.pages, [sectionId]: next } };
     });
   };
 
@@ -80,14 +83,11 @@ export function useSidebarFolds(query: string): SidebarFolds {
     showMore: (sectionId) => setPage(sectionId, (current) => current + WORK_PAGE_SIZE),
     toggleSection: (sectionId) => setExpandedSections((current) => toggled(current, sectionId)),
     toggleGroup: (key) => {
-      if (!query.trim()) {
+      if (!search) {
         toggleSidebarGroup(key);
         return;
       }
-      setStored((current) => {
-        const view = forQuery(current);
-        return { ...view, foldedGroups: toggled(view.foldedGroups, key) };
-      });
+      setView((current) => ({ ...current, foldedGroups: toggled(current.foldedGroups, key) }));
     },
     revealGroupOf: (conversationId, sections) => {
       for (const { id, entries } of sections) {

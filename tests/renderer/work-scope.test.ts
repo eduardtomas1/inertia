@@ -74,7 +74,9 @@ describe("the project a new chat or command starts in", () => {
     const scope = resolveWorkScope(inWork, projects, profiles);
     expect(workScopeProjectId(scope, projects, "site")).toBe("site");
     expect(workScopeProjectId(scope, projects, "docs")).toBe("studio");
-    expect(workScopeProjectId(resolveWorkScope(inPersonal, projects, profiles), projects, "scratch")).toBe("docs");
+    expect(workScopeProjectId(resolveWorkScope(inPersonal, projects, profiles), projects, "scratch")).toBe("scratch");
+    expect(workScopeProjectId(resolveWorkScope(inPersonal, projects, profiles), projects, "site")).toBe("docs");
+    expect(workScopeProjectId(resolveWorkScope(inPersonal, projects, profiles), projects, null)).toBe("docs");
   });
 
   it("follows the active project once a chosen project is gone, and has none before projects load", () => {
@@ -82,9 +84,11 @@ describe("the project a new chat or command starts in", () => {
     expect(workScopeProjectId(resolveWorkScope(onlyStudio, [], profiles), [], null)).toBeNull();
   });
 
-  it("keeps the active project for a profile with no regular projects", () => {
+  it("never leaves a profile: chats without a project count when it has nothing else, and an empty one has none", () => {
+    const loose = profile("loose", "Loose", ["removed", "scratch"]);
+    expect(workScopeProjectId(resolveWorkScope({ kind: "profile", profileId: "loose" }, projects, [loose]), projects, "site")).toBe("scratch");
     const empty = profile("empty", "Empty");
-    expect(workScopeProjectId(resolveWorkScope({ kind: "profile", profileId: "empty" }, projects, [empty]), projects, "site")).toBe("site");
+    expect(workScopeProjectId(resolveWorkScope({ kind: "profile", profileId: "empty" }, projects, [empty]), projects, "site")).toBeNull();
   });
 });
 

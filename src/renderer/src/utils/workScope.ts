@@ -81,11 +81,10 @@ export function workScopeProjectId(
 ): string | null {
   if (scope.project) return scope.project.id;
   if (!scope.profile) return activeProjectId;
-  const regular = new Set(projects.filter((project) => !isScratch(project)).map(({ id }) => id));
-  if (activeProjectId && regular.has(activeProjectId) && workScopeIncludes(scope, activeProjectId)) {
-    return activeProjectId;
-  }
-  return scope.profile.projectIds.find((id) => regular.has(id)) ?? activeProjectId;
+  if (activeProjectId && workScopeIncludes(scope, activeProjectId)) return activeProjectId;
+  const members = projects.filter(({ id }) => workScopeIncludes(scope, id));
+  const regular = new Set(members.filter((project) => !isScratch(project)).map(({ id }) => id));
+  return scope.profile.projectIds.find((id) => regular.has(id)) ?? members[0]?.id ?? null;
 }
 
 export function workScopeOrder(

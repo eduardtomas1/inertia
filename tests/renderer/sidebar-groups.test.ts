@@ -244,7 +244,10 @@ describe("sidebar group sections", () => {
       member("a", IOS, 1, { status: "failed" }),
       member("b", IOS, 2, { status: "needs-input", attentionKind: "approval" }),
     ])).toBe("approval");
-    expect(status([member("a", IOS, 1, { completedAt: TODAY, lastViewedAt: YESTERDAY })])).toBe("unread");
+    expect(status([
+      member("a", IOS, 1, { status: "running" }),
+      member("b", IOS, 2, { completedAt: TODAY, lastViewedAt: YESTERDAY }),
+    ])).toBe("unread");
   });
 
   it("lists each group once with its member count and whether any member is open", () => {

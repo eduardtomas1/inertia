@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatWorkspace } from "../../src/renderer/src/components/ChatWorkspace";
+import { loadRequestStatuses } from "../../src/renderer/src/components/status-surface/loadRequestStatuses";
 import type {
   AgentTurn,
   AgentWorkflowState,
@@ -357,6 +358,10 @@ function workspaceProps(
     onOpenTurnFile: () => undefined,
   };
 }
+
+beforeAll(async () => {
+  await loadRequestStatuses();
+});
 
 beforeEach(() => {
   timelineLifecycle.mounts = 0;

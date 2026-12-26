@@ -25,7 +25,10 @@ import {
   OPEN_GROUP,
   openChatMenu,
   openGroupMenu,
+  openSelectionMenu,
   seedVisualGroups,
+  selectChats,
+  SELECTED_CHATS,
   setGroupExpanded,
   SETTLED_GROUP,
   SNOOZED_GROUP,
@@ -217,6 +220,42 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(undoNotice()).toContainText(`Joined ${SNOOZED_GROUP.name}, snoozed`);
       const pointer = await middleOf(undoNotice());
       const shown = await capture("groups-join-snoozed", theme, size, { quick: true, pointer, ready: () => undoNotice().isVisible() });
+      if (!shown) throw new Error("The undo notice cleared before it could be captured.");
+    },
+  },
+  {
+    name: "groups-selection",
+    run: async (theme, size) => {
+      await showGroup(true);
+      await selectChats(SELECTED_CHATS);
+      await expect(sidebarRow("handoff")).toHaveAttribute("aria-current", "page");
+      await capture("groups-selection", theme, size);
+    },
+  },
+  {
+    name: "groups-selection-menu",
+    run: async (theme, size) => {
+      await showGroup(true);
+      await selectChats(SELECTED_CHATS);
+      const menu = await openSelectionMenu(SELECTED_CHATS);
+      await expect(menu.getByRole("menuitem", { name: `Pin ${SELECTED_CHATS.length} chats` })).toBeVisible();
+      await expect(menu.getByRole("menuitem", { name: `Add ${SELECTED_CHATS.length} chats to group` })).toBeVisible();
+      await capture("groups-selection-menu", theme, size, { keepFocus: true });
+    },
+  },
+  {
+    name: "groups-selection-undo",
+    run: async (theme, size) => {
+      await showGroup(true);
+      await selectChats(SELECTED_CHATS);
+      const menu = await openSelectionMenu(SELECTED_CHATS);
+      const add = `Add ${SELECTED_CHATS.length} chats to group`;
+      await menu.getByRole("menuitem", { name: add }).click();
+      await page.getByRole("menu", { name: add, exact: true }).getByRole("menuitem", { name: OPEN_GROUP.name }).click();
+      await expect(undoNotice()).toContainText(`Moved ${SELECTED_CHATS.length} chats to ${OPEN_GROUP.name}`);
+      await expect(groupHeading(OPEN_GROUP, OPEN_GROUP.members.length + SELECTED_CHATS.length)).toBeVisible();
+      const pointer = await middleOf(undoNotice());
+      const shown = await capture("groups-selection-undo", theme, size, { quick: true, pointer, ready: () => undoNotice().isVisible() });
       if (!shown) throw new Error("The undo notice cleared before it could be captured.");
     },
   },

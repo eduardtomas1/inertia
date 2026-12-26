@@ -94,6 +94,13 @@ describe("visual CSS contracts", () => {
     }
   });
 
+  it("shortens a long chat title in a tour action instead of running the text under the picture", () => {
+    const tour = css("components/whats-new/WhatsNew.css");
+    expect(block(tour, ".whats-new-copy")).toContain("grid-template-columns: minmax(0, 1fr);");
+    expect(block(tour, ".whats-new-action")).toContain("max-width: 100%;");
+    expect(block(tour, ".whats-new-action > span")).toContain("text-overflow: ellipsis;");
+  });
+
   it("wraps the sidebar footer instead of pushing buttons past the sidebar", () => {
     const footer = block(css("components/sidebar/workspace-navigation.css"), ".sidebar-footer");
     expect(footer).toContain("flex-wrap: wrap;");

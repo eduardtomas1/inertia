@@ -16,7 +16,7 @@ interface VisualGroup {
 
 export const OPEN_GROUP: VisualGroup = { id: "group-invoice-export", name: "Invoice export", members: ["approval", "multi", "yesterday"] };
 export const SETTLED_GROUP: VisualGroup = { id: "group-docs-cleanup", name: "Docs cleanup", members: ["threeDays", "sixDays"] };
-export const SNOOZED_GROUP: VisualGroup = { id: "group-key-rotation", name: "Key rotation", members: ["failed"] };
+export const SNOOZED_GROUP: VisualGroup = { id: "group-next-sprint", name: "Next sprint", members: ["welcome"] };
 const SNOOZED_UNTIL = "2999-01-01T09:00:00.000Z";
 
 export function seedVisualGroups(input: {

@@ -62,15 +62,19 @@ export function profileChip(name: string): Locator {
   return profileRow().getByRole("button", { name, exact: true });
 }
 
-export function profileEditor(name: string): Locator {
+function profileEditor(name: string): Locator {
   return sidebar().page().getByRole("dialog", { name: `Edit profile ${name}`, exact: true });
+}
+
+export async function expectProfileShown(name: string): Promise<void> {
+  await expect(profileChip(name)).toHaveAttribute("aria-pressed", "true");
+  await expect(sidebar().locator(".profile-label-pill")).toHaveCount(0);
 }
 
 export async function showProfile(name: string): Promise<void> {
   const chip = profileChip(name);
   if (await chip.getAttribute("aria-pressed") !== "true") await chip.click();
-  await expect(chip).toHaveAttribute("aria-pressed", "true");
-  await expect(sidebar().locator(".profile-label-pill")).toHaveCount(0);
+  await expectProfileShown(name);
 }
 
 export async function createProfile(name: string): Promise<Locator> {
@@ -86,16 +90,4 @@ export async function editProfile(name: string): Promise<Locator> {
   const editor = profileEditor(name);
   await expect(editor.getByRole("textbox", { name: "Name", exact: true })).toBeFocused();
   return editor;
-}
-
-export async function closeProfileEditor(editor: Locator): Promise<void> {
-  await editor.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(editor).toBeHidden();
-}
-
-export async function deleteProfile(name: string): Promise<void> {
-  const editor = await profileEditor(name).isVisible() ? profileEditor(name) : await editProfile(name);
-  await editor.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(profileChip(name)).toHaveCount(0);
-  await expect(profileChip(ALL_PROJECTS)).toHaveAttribute("aria-pressed", "true");
 }

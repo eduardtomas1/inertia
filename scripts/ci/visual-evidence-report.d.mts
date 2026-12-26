@@ -41,6 +41,7 @@ export function bundleTable(before: BundleMeasurements | null, after: BundleMeas
 export function evidenceSummary(input: {
   beforeCommit: string;
   afterCommit: string;
+  pullRequestCommit?: string;
   comparison: EvidenceComparison;
   recordings: readonly EvidenceCapture[];
   bundle: { before: BundleMeasurements | null; after: BundleMeasurements | null };

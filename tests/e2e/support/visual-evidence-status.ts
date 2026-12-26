@@ -8,7 +8,7 @@ import { queuedRouteIdentity } from "../../../src/server/persistence/queued-mess
 import type { AgentApprovalRequest } from "../../../src/shared/contracts";
 import { publishCapturedWebSocketEvent } from "./browser-websocket-fixture";
 import { statusItem, type StatusKind } from "./status-surface";
-import { buildHas, composerInput } from "./visual-evidence";
+import { buildHas } from "./visual-evidence";
 import { activity, at, beginTurn, HOUR, MINUTE, SECOND, settleTurn, type VisualChat } from "./visual-evidence-fixture";
 
 export const STATUS_SINCE = "0.0.97";
@@ -179,28 +179,4 @@ export async function dropUnsupportedFile(page: Page): Promise<void> {
     transfer.items.add(new File([new Uint8Array([1, 2, 3, 4])], name, { type: "" }));
     element.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
   }, UNSUPPORTED_FILE);
-}
-
-export async function reloadWithoutLiveRequests(page: Page): Promise<void> {
-  await page.reload();
-  await expect(composerInput()).toBeVisible();
-}
-
-export async function resolveSecondApproval(page: Page, request: AgentApprovalRequest): Promise<void> {
-  await publishCapturedWebSocketEvent(page, {
-    type: "agent.approval.resolved",
-    conversationId: request.conversationId,
-    runId: request.runId,
-    turnId: request.turnId,
-    requestId: SECOND_APPROVAL_ID,
-    decision: "deny",
-  });
-  await expect(pendingApproval(page)).toHaveCount(1);
-}
-
-export async function clearComposerError(page: Page): Promise<void> {
-  const error = statusState(page, "error");
-  if (buildHas(STATUS_SINCE)) await error.getByRole("button", { name: "Dismiss" }).click();
-  else await reloadWithoutLiveRequests(page);
-  await expect(error).toHaveCount(0);
 }

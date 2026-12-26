@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 export type SidebarRequest =
   | { kind: "create-group"; conversationId: string }
@@ -16,6 +16,7 @@ export const SIDEBAR_REQUEST_LIFETIME_MS = 5_000;
 
 const takers = new Set<() => void>();
 let reveal: (() => void) | null = null;
+let showChat: ((conversationId: string) => void) | null = null;
 let pending: PendingSidebarRequest | null = null;
 
 export function requestInSidebar(request: SidebarRequest): void {
@@ -41,6 +42,15 @@ export function useSidebarReveal(
   }, [drawer, setCollapsed, setDrawerOpen]);
 }
 
+export function useSidebarChatReveal(show: (conversationId: string) => void): void {
+  useLayoutEffect(() => {
+    showChat = show;
+    return () => {
+      if (showChat === show) showChat = null;
+    };
+  });
+}
+
 export function useSidebarRequest<Kind extends SidebarRequestKind>(
   kind: Kind,
   run: ((request: SidebarRequestOf<Kind>) => void) | null,
@@ -51,7 +61,9 @@ export function useSidebarRequest<Kind extends SidebarRequestKind>(
       const current = pending;
       if (current?.request.kind !== kind) return;
       pending = null;
-      if (performance.now() <= current.expiresAt) run(current.request as SidebarRequestOf<Kind>);
+      if (performance.now() > current.expiresAt) return;
+      if ("conversationId" in current.request) showChat?.(current.request.conversationId);
+      run(current.request as SidebarRequestOf<Kind>);
     };
     take();
     takers.add(take);

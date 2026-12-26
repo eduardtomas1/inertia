@@ -235,6 +235,35 @@ describe("composer popover DOM placement", () => {
     expect(popover.getBoundingClientRect().top).toBe(placement.top);
   });
 
+  it("lands on its placement again while reduced motion turns every change into a transition", () => {
+    document.body.innerHTML = `<div class="chat-workspace"><button>Access</button><div id="menu"></div></div>`;
+    const workspace = document.querySelector<HTMLElement>(".chat-workspace")!;
+    const trigger = document.querySelector<HTMLButtonElement>("button")!;
+    const popover = document.getElementById("menu")!;
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(360);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(420);
+    vi.spyOn(workspace, "getBoundingClientRect").mockReturnValue(rect({ top: 0, left: 0, right: 360, bottom: 420 }));
+    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(rect({ top: 360, left: 214, right: 240, bottom: 386 }));
+    let painted = 0;
+    vi.spyOn(popover, "getBoundingClientRect").mockImplementation(() => {
+      const offset = popover.style.transitionProperty === "none"
+        ? Number.parseFloat(popover.style.translate) || 0
+        : painted;
+      return rect({ top: 200, left: offset - 40, right: offset + 240, bottom: 340 });
+    });
+    Object.defineProperties(popover, {
+      clientHeight: { configurable: true, value: 140 },
+      scrollHeight: { configurable: true, value: 140 },
+    });
+
+    for (let pass = 0; pass < 2; pass += 1) {
+      const placement = positionComposerPopover(trigger, popover);
+      painted = Number.parseFloat(popover.style.translate) || 0;
+      expect(painted - 40).toBe(placement.left);
+      expect(placement.left).toBeGreaterThanOrEqual(8);
+    }
+  });
+
   it("places the popover again when its own entrance animation ends", () => {
     document.body.innerHTML = `<div class="chat-workspace"><button>Model</button><div class="composer-popover"><span></span></div></div>`;
     const workspace = document.querySelector<HTMLElement>(".chat-workspace")!;

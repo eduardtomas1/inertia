@@ -204,6 +204,7 @@ export function positionComposerPopover(
   popover: HTMLElement,
   preferredVertical: PopoverVerticalPlacement = "above",
 ): ComposerPopoverPlacement {
+  popover.style.transitionProperty = "none";
   popover.style.translate = "none";
   for (const property of ["max-width", "min-width", "max-height", "overflow-y"]) {
     popover.style.removeProperty(property);

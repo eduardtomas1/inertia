@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ComposerSendActions } from "../../src/renderer/src/components/composer/ComposerSendActions";
@@ -99,14 +99,14 @@ describe("composer morphing send actions", () => {
     (label, primaryAction) => {
       const props = { ...idle, primaryAction };
       const view = render(
-        <div className="composer-actions">
+        <div className="composer-input-actions">
           <ComposerSendActionsFallback {...props} />
         </div>,
       );
       screen.getByRole("button", { name: label }).focus();
 
       view.rerender(
-        <div className="composer-actions">
+        <div className="composer-input-actions">
           <ComposerSendActions {...props} />
         </div>,
       );
@@ -114,6 +114,39 @@ describe("composer morphing send actions", () => {
       expect(screen.getByRole("button", { name: label })).toHaveFocus();
     },
   );
+
+  it("returns focus to the send of the composer that had it when two composers load their actions together", () => {
+    const props = { ...idle, primaryAction: "send-ready" as const };
+    const composers = (loaded: boolean): React.JSX.Element => (
+      <>
+        {["first", "second"].map((name) => (
+          <section key={name} aria-label={name}>
+            <div className="composer-input-actions">
+              {loaded
+                ? <ComposerSendActions {...props} conversationId={name} />
+                : <ComposerSendActionsFallback {...props} />}
+            </div>
+          </section>
+        ))}
+      </>
+    );
+    const view = render(composers(false));
+    within(screen.getByRole("region", { name: "second" })).getByRole("button", { name: "Send message" }).focus();
+
+    view.rerender(composers(true));
+
+    expect(within(screen.getByRole("region", { name: "second" })).getByRole("button", { name: "Send message" })).toHaveFocus();
+  });
+
+  it("leaves focus alone when a send outside any composer action group loses it", () => {
+    const props = { ...idle, primaryAction: "send-ready" as const };
+    const view = render(<><ComposerSendActionsFallback {...props} /><div className="composer-input-actions" /></>);
+    screen.getByRole("button", { name: "Send message" }).focus();
+
+    view.rerender(<><span /><div className="composer-input-actions"><ComposerSendActions {...props} /></div></>);
+
+    expect(document.body).toHaveFocus();
+  });
 
   it("keeps one primary control mounted across send and Stop states", () => {
     const view = render(

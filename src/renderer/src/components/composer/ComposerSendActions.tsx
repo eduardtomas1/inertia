@@ -181,13 +181,13 @@ export function ComposerSendActions({
   }, [conversationId, explicitQueueHost]);
   const queueHost = explicitQueueHost !== undefined ? explicitQueueHost : fallbackQueueHost;
   const focusedElement = document.activeElement;
-  const focusedGroup = focusedElement?.closest(".composer-actions");
+  const focusedGroup = focusedElement?.closest(".composer-input-actions") ?? null;
   const focusedAction = focusedElement?.classList.contains("send-button")
     ? "primary"
     : null;
   useLayoutEffect(() => {
-    const group = primaryRef.current?.closest<HTMLElement>(".composer-actions");
-    if (group !== focusedGroup || document.activeElement !== document.body) return;
+    const group = primaryRef.current?.closest<HTMLElement>(".composer-input-actions");
+    if (!group || group !== focusedGroup || document.activeElement !== document.body) return;
     if (focusedAction === "primary") primaryRef.current?.focus();
   }, [focusedAction, focusedGroup]);
   const presentation = primaryPresentation(primaryAction, compactOnReturn, compacting, awaitingInput);

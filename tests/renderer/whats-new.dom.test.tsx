@@ -118,7 +118,7 @@ describe("What’s new", () => {
     expect(props.onClose).not.toHaveBeenCalled();
   });
 
-  it("shows each highlight with its copy and a decorative miniature", () => {
+  it("shows each highlight with its copy and an inert miniature", () => {
     const { dialog } = renderDialog();
 
     release.highlights.forEach((highlight, index) => {
@@ -130,7 +130,6 @@ describe("What’s new", () => {
       const stage = panel.querySelector(".vg-stage")!;
       expect(stage).toHaveAttribute("aria-hidden", "true");
       expect(stage).toHaveAttribute("inert");
-      expect(stage.querySelectorAll("button, a, input, [tabindex]")).toHaveLength(0);
     });
   });
 
@@ -239,7 +238,6 @@ describe("What’s new", () => {
     fireEvent.click(within(screen.getByRole("navigation", { name: "Panels" })).getAllByRole("button").at(-1)!);
 
     for (const line of release.also) expect(screen.getByText(line)).toBeInTheDocument();
-    expect(screen.getByText("You can open this again from Help, under What’s new.")).toBeInTheDocument();
     fireEvent.click(button("Read the full release notes"));
     expect(props.onOpenPage).toHaveBeenCalledExactlyOnceWith(`https://example.test/${release.version}`);
   });

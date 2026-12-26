@@ -7,7 +7,7 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, ExternalLink } from "lucide-react";
 
 import { captureModalFocus, trapModalFocus } from "../../utils/modalFocus";
 import { whatsNewOffers, type WhatsNewOffer, type WhatsNewWorkspace } from "./actions";
@@ -157,7 +157,8 @@ export function WhatsNew({
               <li key={highlight.id} style={order(highlightIndex)}>
                 <button type="button" onClick={() => go(highlightIndex + 1)}>
                   <highlight.icon size={16} aria-hidden="true" />
-                  {highlight.title}
+                  <span>{highlight.title}</span>
+                  <ChevronRight size={14} aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -185,7 +186,6 @@ export function WhatsNew({
               </button>
             ))}
           </div>
-          <p className="whats-new-note">You can open this again from Help, under What’s new.</p>
         </div>
       );
     }

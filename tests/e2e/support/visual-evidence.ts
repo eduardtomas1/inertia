@@ -61,6 +61,7 @@ export interface Surface {
   name: string;
   sizes?: "wide" | "all";
   since?: string;
+  breaksTheApp?: boolean;
   run: (theme: Theme, size: Size) => Promise<void>;
 }
 
@@ -138,7 +139,7 @@ export function captureSurfaces(options: EvidenceApp & { title: string; surfaces
           await setViewport(size);
           await surface.run(theme, size);
           expect(captured.has(name), `${surface.name} wrote no capture named ${name}.`).toBe(true);
-          expect(app.rendererErrors).toEqual([]);
+          if (!surface.breaksTheApp) expect(app.rendererErrors).toEqual([]);
         });
       }
     }

@@ -18,7 +18,7 @@ The harness is seven Playwright specs that share `tests/e2e/support/visual-evide
 | `tests/e2e/visual-evidence-connection.spec.ts` | The stopped local service. Its launch also answers the recovery prompt macOS can show when the service is crashed. |
 | `tests/e2e/visual-evidence-recordings.spec.ts` | Short scripted flows, recorded as video. |
 
-Every capture is its own test, named like its file (`<surface>-<theme>-<width>x<height>`), and every test launches its own app from the seed and closes it afterwards. So no capture sees what another one opened, scrolled, read or changed, a capture that fails does not affect the others, and `--surfaces` captures the same pixels as the full run. A click, a fill or an expectation that finds nothing fails after 15 seconds and names its locator; a whole surface, launch included, has three minutes.
+Every capture is its own test, named like its file (`<surface>-<theme>-<width>x<height>`), and every test launches its own app from the seed and closes it afterwards. So no capture sees what another one opened, scrolled, read or changed, a capture that fails does not affect the others, and `--surfaces` captures the same pixels as the full run. A click, a fill or an expectation that finds nothing fails after 15 seconds and names its locator; a whole surface, launch included, has three minutes. A surface also fails when the renderer logged an error while it ran, unless it declares `breaksTheApp`, as the stopped local service does.
 
 Both builds run the same steps, so a surface without `since` has to find its way on the older build too. Find elements by role and name. Where only a class or attribute will do, check that it exists at the base commit (`git grep <class> <base> -- src/renderer`), or put the step behind `buildHas`.
 
@@ -168,7 +168,7 @@ The status spec adds three chats to billing-service: Summarize the support backl
 
 | Surface | What it shows |
 | --- | --- |
-| `status-connection` | The local service stopped, with Restart. Before 0.0.97, the banner at the top of the chat. The surface stops the service by crashing it until it is not restarted, captures, and restarts it. |
+| `status-connection` | The local service stopped, with Restart. Before 0.0.97, the banner at the top of the chat. The surface stops the service by crashing it until it is not restarted, captures, and restarts it so its app closes from a running service. It declares `breaksTheApp`, because the stop logs renderer errors. |
 
 The offer of Resume at reset and Snooze until reset needs a subscription account with a reported reset time, which this fixture does not have; `tests/e2e/limit-reset-appearance.spec.ts` attaches those states to its own report.
 

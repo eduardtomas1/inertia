@@ -11,6 +11,7 @@ import {
   WELCOME_GUIDE_STORAGE_KEY,
   welcomeGuideIsOpen,
 } from "../../src/renderer/src/utils/welcomeGuide";
+import { closeWhatsNew, whatsNewIsOpen } from "../../src/renderer/src/utils/whatsNew";
 
 function hostProps() {
   return {
@@ -22,7 +23,6 @@ function hostProps() {
       "daily-work": vi.fn(),
       tasks: vi.fn(),
       library: vi.fn(),
-      "welcome-guide": vi.fn(),
     },
     onOpenSettings: vi.fn(),
     onLeave: vi.fn(),
@@ -62,6 +62,7 @@ afterEach(() => {
   act(() => {
     closeHelpGuide();
     closeWelcomeGuide();
+    closeWhatsNew();
   });
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -269,7 +270,13 @@ describe("Help", () => {
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
         if ("command" in target) {
           commandCalls += 1;
-          expect(props.commands[target.command]).toHaveBeenCalled();
+          if (target.command === "welcome-guide") expect(welcomeGuideIsOpen()).toBe(true);
+          else if (target.command === "whats-new") expect(whatsNewIsOpen()).toBe(true);
+          else expect(props.commands[target.command]).toHaveBeenCalled();
+          act(() => {
+            closeWelcomeGuide();
+            closeWhatsNew();
+          });
         } else {
           expectedSettings.push(target.settings);
         }

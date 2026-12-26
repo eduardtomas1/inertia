@@ -201,7 +201,7 @@ export default defineConfig({
               "DiscordSettings", "DocumentAttachmentPreview", "SidebarUpdateControl", "CanaryRollbackSetting",
               "LifecycleIntegritySettings", "failurePanel", "morphicons", "iconRegion", "pdf", "xlsx",
               "WorkspaceBranchMenu", "WorkspaceGitActionMenu", "application-diagnostics", "LegacyPromptStash", "UsageLimitsPanel", "ReviewNoteDialog",
-              "WelcomeGuide", "SnapshotSettings", "SnapshotControl", "AttachmentStorageSettings", "WorkspaceHeaderActions", "OrbCanvas", "ProjectCustomizePanel", "project-color-contrast",
+              "WelcomeGuide", "WhatsNew", "SnapshotSettings", "SnapshotControl", "AttachmentStorageSettings", "WorkspaceHeaderActions", "OrbCanvas", "ProjectCustomizePanel", "project-color-contrast",
               "WatcherDock", "WatcherAttachDialog", "ChatDetails", "ChatDetailsCard", "DelegatedLineageSection", "DelegatedAgentPane",
               "WorkspaceMediaPreviewDialog", "FilesPanelMediaPreview", "WorkspaceMediaViewer",
             ]);

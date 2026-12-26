@@ -58,9 +58,9 @@ import { TaskCreatedNotice } from "./tasks/TaskCreatedNotice";
 import { TaskCreationContext, useTaskCreationController } from "./tasks/taskCreation";
 import { WelcomeGuideHost } from "./WelcomeGuideHost";
 import { HelpGuideHost } from "./HelpGuideHost";
+import { WhatsNewHost } from "./WhatsNewHost";
 import { useHelpGuideOpen } from "../hooks/useHelpGuideOpen";
 import type { SettingsSection, SettingsTarget } from "../lib/settingsTarget";
-import { openWelcomeGuide } from "../utils/welcomeGuide";
 import { WorkspaceHeader, type HeaderConversationMenu } from "./WorkspaceHeader";
 import { PanelLayoutControls } from "./workspace-header/PanelLayoutControls";
 import {
@@ -1231,7 +1231,6 @@ export const AppLayout = memo(function AppLayout({
           "daily-work": () => setDailyWorkOpen(true),
           tasks: tasksActions.open,
           library: libraryActions.open,
-          "welcome-guide": openWelcomeGuide,
         }}
         projects={connection.snapshot?.projects ?? []}
         currentProjectId={paletteCurrentProjectId(connection.snapshot, projectScopeId)}
@@ -1239,6 +1238,8 @@ export const AppLayout = memo(function AppLayout({
         onLeave={() => setSidebarOpen(false)}
         onLoadError={setActionError}
       />
+      <WhatsNewHost workspaceReady={connection.status === "online" && connection.snapshot !== null}
+        appUpdateStatus={appUpdate.status} onOpenSettings={actions.openSettings} onLoadError={setActionError} />
     </div>
     </EditorPreferenceContext.Provider>
   );

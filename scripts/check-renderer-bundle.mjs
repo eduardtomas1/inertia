@@ -160,6 +160,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // v0.0.93, measured on macOS arm64 against main afb26f54e: the shared surface-help panel, the Report, Projects and Diagnostics demos and their Help entries add 5,835 bytes.
   deferredWelcomeGuideJavaScript: 13 * kibibyte + 2_133 + 13_691 + 192 + 6_856 + 539 + 197 + 89 + 39 + 198 + 785 + 125 + 202 + 750 + 281 + 8 + 169 + 63 + 69 + 1 + 1_066 + 370 + 697 + 5_835,
+  deferredWhatsNewJavaScript: 26_978,
   deferredWorkingOrbJavaScript: 22 * kibibyte,
   // Dedicated capture setup stays off both chat routes (4.9 KiB measured).
   deferredSnapshotSettingsJavaScript: 5.2 * kibibyte + 886,
@@ -195,7 +196,7 @@ const budgets = {
   deferredProjectSettingsJavaScript: 12.5 * kibibyte + 567 + 3_226 + 1_065 + 6_387 + 5 + 83 + 465 + 256 + 265,
   // Role labels for the themed marks: 40,166 deferred bytes (+5).
   // Larger unframed gallery labels and preview sizes: 40,313 bytes (+147).
-  deferredCustomAgentsSettingsJavaScript: 29_962 + 8_423 + 1_353 + 423 + 5 + 147,
+  deferredCustomAgentsSettingsJavaScript: 29_962 + 8_423 + 1_353 + 423 + 5 + 147 + 43,
   deferredCliConversationImportJavaScript: 9_797 + 256,
   // "Add a watcher…" / "Open watcher" and its availability rules add 605 bytes.
   deferredThreadActionsJavaScript: 8 * kibibyte + 75 + 255 + 605 + 1 - 43 + 210 + 282,
@@ -885,6 +886,12 @@ if (mainWorkbenchJavaScriptClosure.has(welcomeGuideEntry) || detachedChatJavaScr
   throw new Error("The welcome guide must remain deferred from the initial workbench");
 }
 const deferredWelcomeGuideJavaScriptBytes = await closureBytes(await javaScriptClosure(welcomeGuideEntry), new Set([...entryJavaScriptClosure, ...mainWorkbenchJavaScriptClosure, ...detachedChatJavaScriptClosure]));
+const whatsNewEntry = assetNames.find((name) => /^WhatsNew-.*\.js$/u.test(name));
+if (!whatsNewEntry) throw new Error("Missing deferred release showcase");
+if (initialRouteJavaScriptClosure.has(whatsNewEntry)) {
+  throw new Error("The release showcase must remain deferred from the initial routes");
+}
+const deferredWhatsNewJavaScriptBytes = await closureBytes(await javaScriptClosure(whatsNewEntry), initialRouteJavaScriptClosure);
 const workingOrbEntry = assetNames.find((name) => /^OrbCanvas-.*\.js$/u.test(name));
 if (!workingOrbEntry) throw new Error("Missing deferred working indicator orb renderer");
 if (entryJavaScriptClosure.has(workingOrbEntry) || mainWorkbenchJavaScriptClosure.has(workingOrbEntry) || detachedChatJavaScriptClosure.has(workingOrbEntry)) {
@@ -977,6 +984,7 @@ const coreJavaScriptBytes =
   - deferredWatcherDockJavaScriptBytes
   - deferredWatcherAttachJavaScriptBytes
   - deferredWelcomeGuideJavaScriptBytes
+  - deferredWhatsNewJavaScriptBytes
   - deferredWorkingOrbJavaScriptBytes
   - deferredSnapshotSettingsJavaScriptBytes
   - deferredSnapshotControlJavaScriptBytes
@@ -1029,6 +1037,7 @@ const measurements = {
   deferredWatcherDockJavaScript: deferredWatcherDockJavaScriptBytes,
   deferredWatcherAttachJavaScript: deferredWatcherAttachJavaScriptBytes,
   deferredWelcomeGuideJavaScript: deferredWelcomeGuideJavaScriptBytes,
+  deferredWhatsNewJavaScript: deferredWhatsNewJavaScriptBytes,
   deferredWorkingOrbJavaScript: deferredWorkingOrbJavaScriptBytes,
   deferredSnapshotSettingsJavaScript: deferredSnapshotSettingsJavaScriptBytes,
   deferredSnapshotControlJavaScript: deferredSnapshotControlJavaScriptBytes,

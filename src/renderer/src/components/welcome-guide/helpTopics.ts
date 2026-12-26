@@ -11,6 +11,7 @@ export const HELP_COMMANDS = [
   "tasks",
   "library",
   "welcome-guide",
+  "whats-new",
 ] as const;
 
 export type HelpCommand = typeof HELP_COMMANDS[number];
@@ -89,12 +90,18 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         detail: "Replay the first-run tour at any time.",
         jump: "Show welcome guide",
       },
+      {
+        name: "What’s new",
+        detail: "A short tour of the latest release, with a link to the full release notes.",
+        jump: "Show what’s new",
+      },
     ],
     jumps: [
       { label: "Add a project", command: "add-project" },
       { label: "Open Settings → Agents", settings: "agents" },
       { label: "Open Settings → Projects", settings: "projects" },
       { label: "Show welcome guide", command: "welcome-guide" },
+      { label: "Show what’s new", command: "whats-new" },
     ],
   },
   {

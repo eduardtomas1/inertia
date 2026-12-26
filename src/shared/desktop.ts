@@ -953,6 +953,8 @@ export interface DesktopBridge {
   openCanaryRollback: () => Promise<CanaryRollbackStatus>;
   /** Receives sanitized authoritative updater snapshots. */
   onAppUpdateStatus: (listener: (status: AppUpdateStatus) => void) => () => void;
+  getReleaseHighlights: () => Promise<import("./release-highlights").ReleaseHighlightsStatus>;
+  acknowledgeReleaseHighlights: () => Promise<import("./release-highlights").ReleaseHighlightsStatus>;
   /** Fetches authoritative release metadata and sends the latest comparison to Discord. */
   sendDiscordReleaseInfo: (
     request: SendDiscordReleaseInfoRequest,

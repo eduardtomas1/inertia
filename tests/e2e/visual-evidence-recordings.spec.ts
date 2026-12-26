@@ -74,6 +74,10 @@ const flows: Flow[] = [
       await matches.first().click();
       await settingsSettled();
       await beat(2);
+      await page.getByRole("button", { name: "Back to Settings", exact: true }).click();
+      await expect(field).toHaveValue("theme");
+      await expect(matches.first()).toBeVisible();
+      await beat(2);
       await openSettingsCategory(page, "Chats");
       await settingsSettled();
       await beat(2);

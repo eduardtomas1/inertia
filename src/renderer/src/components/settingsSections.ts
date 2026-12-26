@@ -32,6 +32,7 @@ import {
   chatsSummary,
   customAgentsSummary,
   dataSummary,
+  devicesSummary,
   helpSummary,
   keyboardSummary,
   notificationsSummary,
@@ -87,7 +88,7 @@ export interface SettingsSectionDefinition {
   label: string;
   icon: LucideIcon;
   group: SettingsSectionGroup;
-  summary?: SettingsSummary;
+  summary: SettingsSummary;
   contentClassName?: string;
   reset?: SettingsSectionReset;
   /** The surface whose help button sits beside the section title. */
@@ -258,6 +259,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
     ...settingsSectionRows("devices"),
     icon: MonitorSmartphone,
     group: "connections",
+    summary: devicesSummary,
     load: sectionAfter(DevicesSettings, loadDevicesSections),
     select: (context) => ({
       projects: context.regularProjects,

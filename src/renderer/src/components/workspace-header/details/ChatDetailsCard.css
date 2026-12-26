@@ -293,8 +293,21 @@ button.chat-details-row:focus-visible,
   opacity: var(--settled-dim);
 }
 
+.chat-details-meter-note {
+  margin: 0;
+  padding: 2px 10px 6px 36px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.chat-details-meter-note[data-failed] {
+  color: var(--danger);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .chat-details-meter[data-arrived] {
+  :is(.chat-details-meter, .chat-details-row-group)[data-arrived] {
     animation: chat-details-meter-arrive var(--dur) var(--ease-out-soft) both;
   }
 }
@@ -308,15 +321,21 @@ button.chat-details-row:focus-visible,
 
 .chat-details-git-menu {
   z-index: 60;
+  display: flex;
+  flex-direction: column;
 }
 
 .chat-details-git-menu > .header-popover {
-  top: 0;
+  position: static;
+  min-height: 0;
+  max-height: none;
 }
 
 .conversation-menu.chat-details-editor-menu {
   z-index: 60;
+  right: auto;
   width: 220px;
+  overflow-y: auto;
   border-radius: var(--radius-sm);
 }
 

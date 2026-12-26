@@ -14,8 +14,11 @@ export function settingsCategoryTitle(scope: SettingsScope, label: string): Loca
 export async function showSettingsList(scope: SettingsScope): Promise<void> {
   const list = scope.getByRole("navigation", { name: "Settings sections" });
   const back = scope.getByRole("button", { name: "Back to Settings", exact: true });
-  await list.or(back).first().waitFor();
+  const search = scope.getByRole("combobox", { name: "Search settings" });
+  await list.or(back).or(search).first().waitFor();
   if (await back.isVisible()) await back.click();
+  await list.or(search).first().waitFor();
+  if (await search.isVisible() && await search.inputValue() !== "") await search.fill("");
   await list.waitFor();
 }
 

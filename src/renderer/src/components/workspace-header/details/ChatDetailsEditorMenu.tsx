@@ -1,9 +1,9 @@
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Check, Code2 } from "lucide-react";
 import type { EditorId } from "@shared/editor-ids";
 import { navigateMenuItems } from "../../../utils/menuKeyboard";
-import { closeChatDetailsLayerOnKey, useChatDetailsLayerDismiss, useChatDetailsLayerPosition } from "./chatDetailsLayer";
+import { useChatDetailsLayer } from "./chatDetailsLayer";
 
 export interface ChatDetailsEditorOption {
   id: EditorId;
@@ -21,17 +21,11 @@ interface ChatDetailsEditorMenuProps {
 
 export function ChatDetailsEditorMenu({ id, anchor, options, current, onSelect, onClose }: ChatDetailsEditorMenuProps): React.JSX.Element {
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const position = useChatDetailsLayerPosition(anchor);
-  useChatDetailsLayerDismiss(anchor, menuRef, onClose);
+  useChatDetailsLayer(anchor, menuRef, onClose);
 
   useEffect(() => {
     menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]')?.focus({ preventScroll: true });
   }, []);
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (closeChatDetailsLayerOnKey(event, onClose)) return;
-    navigateMenuItems(event, '[role="menuitemradio"]');
-  };
 
   return createPortal(
     <div
@@ -41,8 +35,8 @@ export function ChatDetailsEditorMenu({ id, anchor, options, current, onSelect, 
       aria-label="Open in editor"
       className="conversation-menu chat-details-editor-menu"
       data-chat-details-layer
-      style={{ position: "fixed", top: position.top, right: position.right, left: "auto" }}
-      onKeyDown={onKeyDown}
+      style={{ position: "fixed" }}
+      onKeyDown={(event) => navigateMenuItems(event, '[role="menuitemradio"]')}
       onContextMenu={(event) => event.preventDefault()}
     >
       {options.map((option) => (

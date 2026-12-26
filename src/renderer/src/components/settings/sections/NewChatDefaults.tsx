@@ -58,9 +58,9 @@ function newChatRoutes({ settings, providers, backendProfiles, backendDefaults }
   return { effective, routes, effectiveKey, effectiveRoute: routes.find(({ key }) => key === effectiveKey) };
 }
 
-export function newChatModelLabel(input: NewChatRouteInput): string | null {
+export function newChatModelLabel(input: NewChatRouteInput): string {
   const { effectiveRoute } = newChatRoutes(input);
-  return effectiveRoute ? routeLabel(effectiveRoute) : null;
+  return effectiveRoute ? routeLabel(effectiveRoute) : "Default model unavailable";
 }
 
 function isNativeRoute(route: Pick<ComposerModelRoute, "providerId" | "backendProfileId">): boolean {

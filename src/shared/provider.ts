@@ -39,3 +39,9 @@ export const KIMI_EXPLICIT_COMPACTION_UNAVAILABLE_REASON =
 
 export const GROK_EXPLICIT_COMPACTION_UNAVAILABLE_REASON =
   "Grok compacts in its own terminal with /compact and auto-compact. Inertia cannot confirm an explicit compaction request, so that action is unavailable.";
+
+export function explicitCompactionUnavailableReason(providerId: ProviderId): string | null {
+  if (providerId === "antigravity") return ANTIGRAVITY_EXPLICIT_COMPACTION_UNAVAILABLE_REASON;
+  if (providerId === "kimi") return KIMI_EXPLICIT_COMPACTION_UNAVAILABLE_REASON;
+  return providerId === "grok" ? GROK_EXPLICIT_COMPACTION_UNAVAILABLE_REASON : null;
+}

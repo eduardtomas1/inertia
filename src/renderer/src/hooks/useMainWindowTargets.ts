@@ -63,6 +63,12 @@ export function performMainWindowTarget(
     }
     case "settings":
       return target.page ? actions.openSettings({ section: target.page }) : actions.openSettings();
+    case "project-settings": {
+      const source = snapshot.conversations.find(({ id }) => id === sourceConversationId);
+      const project = snapshot.projects.find(({ id }) => id === source?.projectId);
+      if (!project) return actions.reportUnavailable("That project is no longer available.");
+      return actions.openSettings({ section: "projects", projectId: project.id });
+    }
     case "provider-setup":
       if (!snapshot.providers.some(({ id }) => id === target.providerId)) {
         return actions.reportUnavailable("That agent is no longer available.");

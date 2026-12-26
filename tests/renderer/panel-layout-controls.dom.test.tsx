@@ -9,6 +9,7 @@ function usage(fiveHourRemaining: number): EnvironmentUsageSummary {
   return {
     providerId: "claude",
     providerLabel: "Claude",
+    modelNames: [],
     context: {
       quality: "current",
       remainingPercent: 74,

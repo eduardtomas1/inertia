@@ -3,7 +3,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
+import { SETTINGS_SECTION_ROWS } from "../../src/renderer/src/components/settingsRows";
 import { RuntimeStore } from "../../src/server/database";
+import type { SettingsSection } from "../../src/shared/settings-sections";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
 import { openSettingsCategory, settingsCategory, settingsCategoryTitle, showSettingsList } from "./support/settings-navigation";
@@ -109,53 +111,42 @@ type Card = readonly [state: string, heading: string | null];
 
 const ARCHIVED_PAGE_FILLER = 8;
 
-const SECTIONS: ReadonlyArray<{
-  id: string;
-  label: string;
+const SECTION_EVIDENCE: Record<SettingsSection, {
   overview: string;
   select?: string;
   cards?: readonly Card[];
-}> = [
-  {
-    id: "appearance",
-    label: "Appearance",
+}> = {
+  appearance: {
     overview: "theme",
     cards: [["theme", null], ["scale", "interface-scale-heading"], ["working-indicator", "working-indicator-heading"]],
   },
-  {
-    id: "chats",
-    label: "Chats",
+  chats: {
     overview: "new-chats",
     cards: [["new-chats", null], ["transcript", "transcript-heading"], ["review-terminal", "source-heading"]],
   },
-  {
-    id: "notifications",
-    label: "Notifications",
+  notifications: {
     overview: "alerts",
     cards: [["alerts", null], ["sound", "completion-sound-heading"], ["mascot", "desktop-mascot-heading"]],
   },
-  { id: "keyboard", label: "Keyboard", overview: "default" },
-  { id: "projects", label: "Projects", overview: "all" },
-  { id: "agents", label: "Agents", overview: "codex", select: "Configure Codex" },
-  {
-    id: "devices",
-    label: "Devices & integrations",
+  keyboard: { overview: "default" },
+  agents: { overview: "codex", select: "Configure Codex" },
+  "custom-agents": { overview: "empty" },
+  projects: { overview: "all" },
+  devices: {
     overview: "private-connect",
     cards: [["private-connect", null], ["snapshots", "snapshot-capture-heading"], ["discord", "discord-heading"]],
   },
-  {
-    id: "data",
-    label: "Data",
+  data: {
     overview: "storage",
     cards: [["storage", null], ["recovery", "recovery-heading"], ["archived", "archive-heading"], ["defaults", "restore-defaults-heading"]],
   },
-  {
-    id: "help",
-    label: "Help",
+  help: {
     overview: "report-issue",
     cards: [["report-issue", null], ["diagnostics", "diagnostics-heading"], ["support", "support-heading"], ["updates", "application-update-heading"]],
   },
-];
+};
+
+const SECTIONS = SETTINGS_SECTION_ROWS.map(({ id, label }) => ({ id, label, ...SECTION_EVIDENCE[id] }));
 
 function sectionCards(id: string): readonly Card[] {
   return SECTIONS.find((section) => section.id === id)!.cards!;
@@ -316,7 +307,7 @@ async function captureProjectStates(viewport: Viewport): Promise<void> {
   await capture(evidenceName("projects", "advanced", viewport)(null));
   await advanced.click();
 
-  const addAction = page.getByRole("button", { name: "Add action" });
+  const addAction = settingsContent().getByRole("button", { name: "Add action" });
   await addAction.click();
   const actionForm = page.locator(".project-action-form");
   await expect(actionForm).toBeVisible();
@@ -434,8 +425,11 @@ async function captureSearchStates(viewport: Viewport): Promise<void> {
   await expect(page.locator(".settings-content :focus")).toHaveCount(1);
   await page.waitForTimeout(300);
   await capture(evidenceName("search", "opened", viewport)(null), { keepFocus: true });
-  await showSettingsList(page);
-  await search.click();
+  await page.getByRole("button", { name: "Back to Settings", exact: true }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("sound");
+  await expect(results.getByRole("option", { selected: true })).toHaveCount(1);
+  await capture(evidenceName("search", "returned", viewport)(null), { keepFocus: true });
   await search.fill("zzzz");
   await expect(page.getByText("No settings match")).toBeVisible();
   await capture(evidenceName("search", "no-results", viewport)(null), { keepFocus: true });

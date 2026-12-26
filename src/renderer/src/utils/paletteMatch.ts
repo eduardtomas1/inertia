@@ -1,5 +1,5 @@
 import { createElement, Fragment, type ReactNode } from "react";
-import { messageSearchPattern } from "@shared/message-search";
+import { apostropheInsensitivePattern, searchWords } from "./searchText";
 
 interface PaletteMatchItem {
   id: string;
@@ -8,12 +8,17 @@ interface PaletteMatchItem {
   keywords?: string;
 }
 
+function scoreFolded(label: string, detail: string | undefined, needle: string, keywords: string): number {
+  const words = searchWords(`${label} ${detail ?? ""} ${keywords}`);
+  if (searchWords(label).join(" ").startsWith(needle)) return 4;
+  if (words.some((word) => word.startsWith(needle))) return 3;
+  return words.join(" ").includes(needle) ? 2 : 0;
+}
+
 export function paletteScore(label: string, detail: string | undefined, query: string, keywords = ""): number {
-  const target = `${label} ${detail ?? ""} ${keywords}`.toLocaleLowerCase();
-  if (!query) return 1;
-  if (label.toLocaleLowerCase().startsWith(query)) return 4;
-  if (target.split(/\s+/u).some((word) => word.startsWith(query))) return 3;
-  return target.includes(query) ? 2 : 0;
+  if (!query.trim()) return 1;
+  const needle = searchWords(query).join(" ");
+  return needle ? scoreFolded(label, detail, needle, keywords) : 0;
 }
 
 export function rankPaletteItems<T extends PaletteMatchItem>(
@@ -22,9 +27,12 @@ export function rankPaletteItems<T extends PaletteMatchItem>(
   limit?: number,
   wordMatches?: ReadonlySet<string>,
 ): T[] {
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = searchWords(query).join(" ");
+  const score = !query.trim() ? () => 1
+    : needle ? (item: T) => scoreFolded(item.label, item.detail, needle, item.keywords ?? "")
+      : () => 0;
   return items
-    .map((item) => ({ item, rank: paletteScore(item.label, item.detail, needle, item.keywords) || (wordMatches?.has(item.id) ? 1 : 0) }))
+    .map((item) => ({ item, rank: score(item) || (wordMatches?.has(item.id) ? 1 : 0) }))
     .filter(({ rank }) => rank > 0)
     .sort((left, right) => right.rank - left.rank)
     .slice(0, limit)
@@ -33,7 +41,7 @@ export function rankPaletteItems<T extends PaletteMatchItem>(
 
 export function Highlight({ text, query }: { text: string; query: string }): ReactNode {
   if (!query.trim()) return text;
-  const pattern = new RegExp(messageSearchPattern(query.trim()), "giu");
+  const pattern = new RegExp(apostropheInsensitivePattern(query.trim()), "giu");
   let offset = 0;
   const parts: ReactNode[] = [];
   for (const match of text.matchAll(pattern)) {

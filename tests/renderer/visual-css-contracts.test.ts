@@ -47,7 +47,7 @@ describe("visual CSS contracts", () => {
     expect(maximize).not.toMatch(/\.watcher-dock(?:-resize-handle)?[,)]/u);
   });
 
-  it("truncates a thread row's title on its first line and its branch before its context on the second, never the dot, the age or the project mark", () => {
+  it("gives up a thread row's Watcher word, then its title, on the first line and its branch, then its context, on the second, never the dot, the age or the project mark", () => {
     const index = css("sidebar-work-index.css");
     const row = block(index, ".activity-thread-select");
     expect(row).toContain("overflow: hidden;");
@@ -60,11 +60,14 @@ describe("visual CSS contracts", () => {
       index,
       ".activity-thread-topline > :is(.conversation-pin, .conversation-detached-mark, .conversation-split-mark),\n.activity-thread-provider",
     )).toContain("flex: 0 0 auto;");
-    expect(block(index, ".thread-watcher-mark")).toContain("flex: 0 0 auto;");
+    const watcher = block(index, ".thread-watcher-mark");
+    for (const rule of ["min-width: 0;", "flex: 0 100000 auto;", "overflow: hidden;", "text-overflow: ellipsis;", "white-space: nowrap;"]) {
+      expect(watcher, rule).toContain(rule);
+    }
     expect(block(css("components/sidebar/SidebarSubagentBadge.css"), ".sidebar-subagent-badge")).toContain("flex: 0 0 auto;");
 
     const title = block(index, ".activity-thread-title");
-    for (const rule of ["min-width: 0;", "flex: 1 1 auto;", "overflow: hidden;", "white-space: nowrap;"]) {
+    for (const rule of ["min-width: 20px;", "flex: 1 1 64px;", "overflow: hidden;", "white-space: nowrap;"]) {
       expect(title, rule).toContain(rule);
     }
     const context = block(index, ".activity-thread-context-text");

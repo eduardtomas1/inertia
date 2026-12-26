@@ -422,7 +422,7 @@ describe("host-tool exposure tiers and deferred proxy", () => {
       browserEnabled: true,
       invoke: async () => ({ success: true, text: "{}" }),
     });
-    expect(registry.manifest().packs.find(({ id }) => id === INERTIA_ORCHESTRATION_PACK_ID)?.revision).toBe(9);
+    expect(registry.manifest().packs.find(({ id }) => id === INERTIA_ORCHESTRATION_PACK_ID)?.revision).toBe(10);
 
     expect(Buffer.byteLength(PROXY_EXPOSURE_INSTRUCTION, "utf8")).toBeLessThanOrEqual(300);
     for (const nativeSubagents of [true, false]) {

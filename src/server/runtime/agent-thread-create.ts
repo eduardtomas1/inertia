@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type { z } from "zod";
 
 import type {
@@ -330,6 +332,7 @@ export async function createManagedConversation(
       sourceHarnessId: source.turn.harnessId,
       now: dependencies.now(),
     }, operationId);
+    if (!delegated) dependencies.store.conversationGroups.adoptStarted(current.id, inserted.id, randomUUID);
   }, internalOptions);
   try {
     if (signal.aborted) {

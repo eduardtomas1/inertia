@@ -3,6 +3,10 @@ import { Profiler } from "react";
 import { vi } from "vitest";
 
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
+import {
+  SidebarGroupActionsContext,
+  type SidebarGroupActions,
+} from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
 import { useProjectScope } from "../../src/renderer/src/hooks/useProjectScope";
 import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
@@ -132,6 +136,7 @@ export function renderSidebar(
     tasksShortcut?: string;
     settingsShortcut?: string;
     workingShelf?: boolean;
+    groupActions?: SidebarGroupActions;
     onRender?: () => void;
   } = {},
 ) {
@@ -187,6 +192,13 @@ export function renderSidebar(
         {...sidebarProps}
       />
     </Profiler>,
+    {
+      wrapper: ({ children }) => (
+        <SidebarGroupActionsContext.Provider value={options.groupActions ?? null}>
+          {children}
+        </SidebarGroupActionsContext.Provider>
+      ),
+    },
   );
   return {
     props: sidebarProps,

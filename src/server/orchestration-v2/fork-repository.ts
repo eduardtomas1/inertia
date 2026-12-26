@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type Database from "better-sqlite3";
 
 import type { AgentTurn, Conversation } from "../../shared/contracts";
@@ -6,6 +8,7 @@ import { forkHistoryPartSchema, forkLineageSchema, type OrchestrationForkEvent }
 import { isAgentTurnTerminalStatus } from "../../shared/turn-lifecycle";
 import type { NewConversationOptions } from "../persistence/types";
 import { ConversationErpBuildPolicyRepository } from "../persistence/conversation-erp-build-policy-repository";
+import { ConversationGroupRepository } from "../persistence/conversation-group-repository";
 import type { NativeBoundaryRepository } from "./native-boundary-repository";
 import type { OrchestrationEventStore } from "./event-store";
 import type { HistoryRollbackRepository } from "./history-rollback-repository";
@@ -91,6 +94,7 @@ export class ForkRepository {
       // A fork works in the same checkout, so it keeps the source chat's
       // explicit choice of who runs Etendo/Openbravo builds.
       new ConversationErpBuildPolicyRepository(() => this.database).copy(parent.id, target.id, target.createdAt);
+      new ConversationGroupRepository(this.database).adoptStarted(parent.id, target.id, randomUUID);
       const parentLineage = this.get(parent.id);
       const nativeBoundary = this.boundaries.forRun(turn.runId);
       const lineage = forkLineageSchema.parse({ threadId, projectId: parent.projectId,

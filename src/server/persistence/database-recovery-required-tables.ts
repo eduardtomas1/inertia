@@ -14,6 +14,7 @@ import { AGENT_SECRET_REQUESTS_SCHEMA_VERSION } from "./migrations/agent-secret-
 import { SENT_TO_USER_MESSAGES_SCHEMA_VERSION } from "./migrations/sent-to-user-messages";
 import { CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION } from "./migrations/conversation-subagent-lineage";
 import { CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION } from "./migrations/conversation-erp-build-policies";
+import { CONVERSATION_GROUPS_SCHEMA_VERSION } from "./migrations/conversation-groups";
 
 export type DatabaseRequiredTables = readonly (
   readonly [number, readonly string[]]
@@ -307,6 +308,11 @@ const REQUIRED_COLUMNS_BY_SCHEMA_VERSION: DatabaseSchemaRequirements["columns"] 
   [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "agent_turns", [
     "executed_model",
   ]],
+  [CONVERSATION_GROUPS_SCHEMA_VERSION, "conversations", [
+    "group_id",
+    "group_name",
+    "group_order",
+  ]],
 ];
 
 export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
@@ -409,6 +415,7 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [SCHEDULED_TASKS_SCHEMA_VERSION, "scheduled_task_runs_task_idx"],
     [SCHEDULED_TASKS_SCHEMA_VERSION, "scheduled_task_runs_turn_idx"],
     [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "conversations_parent_idx"],
+    [CONVERSATION_GROUPS_SCHEMA_VERSION, "conversations_group_idx"],
   ],
   triggers: [
     [99, "watcher_links_active_limit", [

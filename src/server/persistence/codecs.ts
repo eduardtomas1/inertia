@@ -5,6 +5,7 @@ import { snapshotSourceSchema } from "../../shared/snapshots";
 import { previewAnnotationSchema } from "../../shared/preview-annotation";
 import { parseProjectPreferences } from "../../shared/project-preferences";
 import { isContextCompaction } from "../../shared/context-compaction";
+import type { ConversationGroupMembership } from "../../shared/conversation-groups";
 import { isHtmlRenderReference } from "../../shared/html-render";
 import { isSecretRequestReference } from "../../shared/agent-secrets";
 import { isMessageOriginDeviceId } from "../../shared/contracts/chat-message-schema";
@@ -252,6 +253,12 @@ export function parseAgentTurnContinuationIdentity(
   );
 }
 
+function conversationGroupFromRow(row: ConversationRow): { group?: ConversationGroupMembership } {
+  return row.group_id && row.group_name
+    ? { group: { id: row.group_id, name: row.group_name, order: row.group_order ?? 0 } }
+    : {};
+}
+
 export function conversationFromRow(row: ConversationRow): Conversation {
   const modelSelection = parseModelSelection(
     row.model_selection_json,
@@ -292,6 +299,7 @@ export function conversationFromRow(row: ConversationRow): Conversation {
     snoozedUntil: row.snoozed_until,
     parentConversationId: row.parent_conversation_id ?? null,
     relationshipToParent: row.relationship_to_parent === "subagent" ? "subagent" : null,
+    ...conversationGroupFromRow(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -499,6 +507,7 @@ export function conversationShellFromRow(
     pendingInput: false,
     ...(delegatedParentId ? { delegatedFrom: { parentConversationId: delegatedParentId } } : {}),
     ...(row.relationship_to_parent === "subagent" ? { relationshipToParent: "subagent" as const } : {}),
+    ...(conversation.group ? { group: conversation.group } : {}),
   };
 }
 

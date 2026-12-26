@@ -1,0 +1,119 @@
+import type { ReactNode } from "react";
+import clsx from "clsx";
+import { ChevronRight, Ellipsis } from "lucide-react";
+
+import type { SidebarGroupBlock } from "../../utils/sidebarGroups";
+import type { SidebarThreadStatus } from "../../utils/sidebarModel";
+import { IconButton } from "../ui";
+import "./work-groups.css";
+
+const URGENT_LABELS: Partial<Record<SidebarThreadStatus, string>> = {
+  approval: "a chat needs approval",
+  input: "a chat needs input",
+  failed: "a chat failed",
+  limited: "a chat reached a usage limit",
+  working: "a chat is working",
+  waiting: "a chat is waiting",
+  completed: "a chat has a new completion",
+};
+
+export function groupCountLabel(block: SidebarGroupBlock): string {
+  return `${block.members.length}${block.more ? "+" : ""}`;
+}
+
+export function WorkGroupHeading({
+  block,
+  expanded,
+  active,
+  dropTarget,
+  urgentStatus,
+  menuOpen,
+  menu,
+  rename,
+  setMenuTrigger,
+  onToggle,
+  onOpenMenu,
+}: {
+  block: SidebarGroupBlock;
+  expanded: boolean;
+  active: boolean;
+  dropTarget: boolean;
+  urgentStatus: SidebarThreadStatus | null;
+  menuOpen: boolean;
+  menu: ReactNode;
+  rename: ReactNode;
+  setMenuTrigger: (node: HTMLButtonElement | null) => void;
+  onToggle: () => void;
+  onOpenMenu: ((anchor: { x: number; y: number }) => void) | undefined;
+}): React.JSX.Element {
+  const { name } = block.group;
+  const count = block.members.length;
+  const cue = expanded ? null : urgentStatus;
+  const label = [
+    name,
+    `group of ${count}${block.more ? " or more" : ""} ${count === 1 && !block.more ? "chat" : "chats"}`,
+    cue ? URGENT_LABELS[cue] : null,
+  ].filter(Boolean).join(", ");
+  return (
+    <div
+      className={clsx(
+        "work-group-heading",
+        active && "is-active",
+        menuOpen && "has-open-menu",
+        dropTarget && "is-drop-target",
+      )}
+      role="presentation"
+      data-sidebar-motion-id={`group:${block.key}`}
+      data-work-section={block.sectionId}
+      onContextMenu={(event) => {
+        if (!onOpenMenu || (event.target as HTMLElement).closest("input")) return;
+        event.preventDefault();
+        onOpenMenu({ x: event.clientX, y: event.clientY });
+      }}
+    >
+      {rename ?? (
+        <button
+          type="button"
+          className="work-group-toggle"
+          data-sidebar-nav
+          data-work-focus-id={`group:${block.key}`}
+          aria-expanded={expanded}
+          aria-label={label}
+          aria-description={onOpenMenu ? "Right-click or press Shift+F10 for group actions." : undefined}
+          onClick={onToggle}
+          onKeyDown={(event) => {
+            if (!onOpenMenu || (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const bounds = event.currentTarget.getBoundingClientRect();
+            onOpenMenu({ x: bounds.right, y: bounds.bottom });
+          }}
+        >
+          <ChevronRight size={14} aria-hidden="true" />
+          <span className="work-group-name">{name}</span>
+          {cue && (
+            <span className="work-group-cue" data-status={cue} aria-hidden="true">
+              <span className="work-status-dot" />
+            </span>
+          )}
+          <span className="work-group-count" aria-hidden="true">{groupCountLabel(block)}</span>
+        </button>
+      )}
+      {onOpenMenu && <IconButton
+        ref={setMenuTrigger}
+        label={`Group actions for ${name}`}
+        className="work-group-menu-button"
+        data-work-focus-owner={`group:${block.key}`}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={(event) => {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          onOpenMenu({ x: bounds.left, y: bounds.bottom + 2 });
+        }}
+      >
+        <Ellipsis size={14} />
+      </IconButton>}
+      {menuOpen && menu}
+    </div>
+  );
+}

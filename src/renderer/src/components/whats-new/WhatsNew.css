@@ -158,6 +158,7 @@
 
 .whats-new-copy {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: safe center;
   gap: 12px;
   justify-items: start;

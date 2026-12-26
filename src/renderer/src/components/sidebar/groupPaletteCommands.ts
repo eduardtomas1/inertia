@@ -3,7 +3,8 @@ import { isListedConversation } from "@shared/conversation-listing";
 
 import { conversationGroupMembers, conversationGroupPlan } from "../../utils/conversationGroupChanges";
 import type { PaletteWorkspaceCommand } from "../../utils/paletteWorkspaceCommands";
-import { conversationGroupMenu, type SidebarGroupActions } from "./SidebarGroupActions";
+import { conversationGroupMenu } from "./conversationGroupMenu";
+import type { SidebarGroupActions } from "./SidebarGroupActions";
 
 const BASE = {
   group: "Chat group" as const,

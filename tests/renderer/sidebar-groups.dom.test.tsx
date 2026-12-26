@@ -63,7 +63,7 @@ function groupActions(): GroupActionMocks & { emit: (event: SidebarGroupEvent) =
       };
     }),
     emit: (event) => act(() => {
-      for (const listener of [...listeners]) listener(event);
+      for (const listener of listeners) listener(event);
     }),
   };
 }

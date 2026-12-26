@@ -6,6 +6,7 @@ import { Sidebar } from "../../src/renderer/src/components/Sidebar";
 import {
   SidebarGroupActionsContext,
   SidebarGroupActionsProvider,
+  SidebarGroupConversationsContext,
   type SidebarGroupActions,
 } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import { SidebarProfilesContext } from "../../src/renderer/src/components/sidebar/SidebarProfiles";
@@ -220,10 +221,17 @@ export function renderSidebar(
         <ScopedSidebar snapshot={current} collapsed={collapsed} {...sidebarProps} {...profileProps} />
       </Profiler>
     );
-    return groupRun ? (
-      <SidebarGroupActionsProvider snapshot={current} run={groupRun} createConversation={onCreateGroupChat}>
+    if (groupRun) {
+      return (
+        <SidebarGroupActionsProvider snapshot={current} run={groupRun} createConversation={onCreateGroupChat}>
+          {sidebar}
+        </SidebarGroupActionsProvider>
+      );
+    }
+    return options.groupActions ? (
+      <SidebarGroupConversationsContext.Provider value={current.conversations}>
         {sidebar}
-      </SidebarGroupActionsProvider>
+      </SidebarGroupConversationsContext.Provider>
     ) : sidebar;
   };
   const view = render(tree(initialSnapshot, false), groupRun ? undefined : {

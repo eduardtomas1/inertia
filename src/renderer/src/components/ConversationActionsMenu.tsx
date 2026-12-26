@@ -34,7 +34,7 @@ import {
 } from "lucide-react";
 import type { Conversation, WorkspaceRun } from "@shared/contracts";
 import { workspaceRunAttentionView } from "../../../shared/attention";
-import type { ConversationGroupChoice } from "../utils/conversationGroupChanges";
+import { useConversationGroupMenu } from "./sidebar/conversationGroupMenu";
 import type { SidebarThreadView } from "../utils/sidebarModel";
 import { navigateMenuItems } from "../utils/menuKeyboard";
 import { canOrganizeThread, threadSnoozePresets } from "../../../shared/thread-organization";
@@ -88,19 +88,10 @@ function ConversationMenuItem({
   );
 }
 
-export interface ConversationGroupMenu {
-  groups: readonly ConversationGroupChoice[];
-  onJoin: (group: ConversationGroupChoice) => void;
-  onNew: () => void;
-  onLeave: () => void;
-  onMoveUp: (() => void) | undefined;
-  onMoveDown: (() => void) | undefined;
-}
-
 interface ConversationActionsMenuProps {
   anchor?: { x: number; y: number };
-  groupMenu?: ConversationGroupMenu;
   initialSubmenu?: "snooze";
+  grouping?: boolean;
   projectPath?: string;
   onMarkUnread?: () => void;
   onRegenerateTitle?: () => void;
@@ -132,8 +123,8 @@ interface ConversationActionsMenuProps {
 
 export function ConversationActionsMenu({
   anchor,
-  groupMenu,
   initialSubmenu,
+  grouping = true,
   projectPath,
   onMarkUnread,
   onRegenerateTitle,
@@ -166,6 +157,7 @@ export function ConversationActionsMenu({
   const [copyError, setCopyError] = useState<string | null>(null);
   const [submenu, setSubmenu] = useState<"snooze" | "copy" | "group" | null>(initialSubmenu ?? null);
   const [presets] = useState(() => threadSnoozePresets(new Date()));
+  const groupMenu = useConversationGroupMenu(grouping ? conversation : null);
   const setMenuRef = useCallback((node: HTMLDivElement | null) => {
     menuRef.current = node;
     onSetPopover(node);

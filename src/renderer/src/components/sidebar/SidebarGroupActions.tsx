@@ -1,24 +1,21 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import type { AppSnapshot, Conversation, Project, ServerEvent, WorkspaceRun } from "@shared/contracts";
 import {
   conversationGroupNameFromTitle,
   type ConversationGroup,
   type ConversationGroupSnooze,
 } from "@shared/conversation-groups";
-import { isListedConversation } from "@shared/conversation-listing";
 
 import { useStableActions } from "../../hooks/useStableController";
 import type { NewConversationLocation } from "../../lib/newConversation";
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
 import {
   conversationGroupChangeMembers,
-  conversationGroupChoices,
   conversationGroupMembers,
   conversationGroupMove,
   conversationGroupPlan,
   type ConversationGroupChange,
 } from "../../utils/conversationGroupChanges";
-import type { ConversationGroupMenu } from "../ConversationActionsMenu";
 
 export type SidebarGroupEvent =
   | { kind: "started" | "start-failed"; groupId: string }
@@ -53,38 +50,6 @@ export function useSidebarGroupActions(): SidebarGroupActions | null {
   return useContext(SidebarGroupActionsContext);
 }
 
-export function conversationGroupMenu(
-  actions: SidebarGroupActions,
-  conversations: readonly Conversation[],
-  conversation: Conversation,
-  now: number,
-): ConversationGroupMenu {
-  const join = (group: ConversationGroup | null): void => {
-    void actions.set(conversation, group).catch(() => undefined);
-  };
-  const mover = (step: -1 | 1): (() => void) | undefined => (
-    conversationGroupMove(conversations, conversation, step, now) ? () => actions.move(conversation, step) : undefined
-  );
-  return {
-    groups: conversationGroupChoices(conversations, conversation, now),
-    onJoin: ({ id, name }) => join({ id, name }),
-    onNew: () => actions.start(conversation),
-    onLeave: () => join(null),
-    onMoveUp: mover(-1),
-    onMoveDown: mover(1),
-  };
-}
-
-export function useConversationGroupMenu(conversation: Conversation | null): ConversationGroupMenu | undefined {
-  const actions = useSidebarGroupActions();
-  const conversations = useContext(SidebarGroupConversationsContext);
-  return useMemo(() => (
-    actions && conversation && conversation.archivedAt === null && isListedConversation(conversation)
-      ? conversationGroupMenu(actions, conversations, conversation, Date.now())
-      : undefined
-  ), [actions, conversation, conversations]);
-}
-
 function stillAhead(until: string | null | undefined): string | null {
   return until && Date.parse(until) > Date.now() ? until : null;
 }
@@ -112,7 +77,7 @@ export function SidebarGroupActionsProvider({
   const conversations: readonly Conversation[] = snapshot?.conversations ?? NO_CONVERSATIONS;
   const runs = snapshot?.runs ?? NO_RUNS;
   const emit = (event: SidebarGroupEvent): void => {
-    for (const listener of [...listeners]) listener(event);
+    for (const listener of listeners) listener(event);
   };
   const changed = (change: ConversationGroupChange): void => emit({ kind: "changed", change });
   const send = (command: CommandWithoutId): Promise<ServerEvent> => run(command.type, command, { passive: true });

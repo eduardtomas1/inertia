@@ -3,7 +3,6 @@ import type { ConversationGroup } from "@shared/conversation-groups";
 import { canOrganizeThread } from "@shared/thread-organization";
 
 import { EN_COLLATOR } from "./fastCompare";
-import { listedGroups } from "./sidebarGroups";
 
 type MemberState = Pick<Conversation, "id" | "archivedAt" | "settledAt" | "snoozedUntil" | "pinnedAt" | "group">;
 
@@ -15,10 +14,6 @@ export interface ConversationGroupPlan {
   snooze: readonly Conversation[];
   unsnooze: readonly Conversation[];
   open: boolean;
-}
-
-export interface ConversationGroupChoice extends ConversationGroup {
-  snoozed: boolean;
 }
 
 export type ConversationGroupChange =
@@ -67,22 +62,6 @@ export function conversationGroupPlan(
     unsnooze: open.filter((conversation) => snoozedAt(conversation, now)),
     open: open.length > 0,
   };
-}
-
-export function conversationGroupChoices(
-  conversations: readonly Conversation[],
-  conversation: Conversation,
-  now: number,
-): ConversationGroupChoice[] {
-  return listedGroups(conversations)
-    .filter(({ id, open }) => open && id !== conversation.group?.id)
-    .map(({ id, name }) => ({
-      id,
-      name,
-      snoozed: conversations
-        .filter((member) => member.group?.id === id && member.archivedAt === null && member.settledAt === null)
-        .every((member) => snoozedAt(member, now)),
-    }));
 }
 
 function listingBucket(conversation: Conversation, now: number): "archived" | "settled" | "snoozed" | "open" {

@@ -4,12 +4,12 @@ import {
   conversationGroupChangeHolds,
   conversationGroupChangeLabel,
   conversationGroupChangeSubject,
-  conversationGroupChoices,
   conversationGroupMembers,
   conversationGroupMove,
   conversationGroupPlan,
   type ConversationGroupChange,
 } from "../../src/renderer/src/utils/conversationGroupChanges";
+import { conversationGroupChoices } from "../../src/renderer/src/components/sidebar/conversationGroupMenu";
 import type { Conversation, WorkspaceRun } from "../../src/shared/contracts";
 
 const NOW = Date.parse("2026-12-26T09:00:00.000Z");

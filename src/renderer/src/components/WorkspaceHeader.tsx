@@ -38,7 +38,6 @@ import type { WorkspaceRunsModel } from "../utils/workspaceRuns";
 import { onHeaderBranchMenuRequest, requestCheckoutBranchMenu } from "../utils/checkoutBranchMenu";
 import type { ConversationActionsMenu as ConversationActionsMenuComponent } from "./ConversationActionsMenu";
 import { ProjectIcon, ProjectName } from "./ProjectIcon";
-import { useConversationGroupMenu } from "./sidebar/SidebarGroupActions";
 import { loadThreadActions } from "./sidebar/threadActionLoader";
 import { TooltipButton } from "./TooltipButton";
 import { IconButton } from "./ui";
@@ -87,7 +86,6 @@ export function resolveRenameCommit(input: {
 export type HeaderConversationMenu = Omit<
   ComponentProps<typeof ConversationActionsMenuComponent>,
   | "anchor"
-  | "groupMenu"
   | "initialSubmenu"
   | "activity"
   | "conversation"
@@ -242,7 +240,6 @@ export function WorkspaceHeader({
     return container;
   });
   const ConversationActionsMenu = useLoadedSurface(loadThreadActions, menu === "title");
-  const groupMenu = useConversationGroupMenu(isServerConversation ? conversation : null);
   useNativePreviewSuspension(menu !== null);
 
   useLayoutEffect(() => {
@@ -615,7 +612,6 @@ export function WorkspaceHeader({
         <ConversationActionsMenu
           {...conversationMenu}
           {...(titleAnchor ? { anchor: titleAnchor } : {})}
-          groupMenu={groupMenu}
           activity={false}
           conversation={conversation}
           thread={sidebarThreadView(conversation, conversationMenu.activeConversationId)}

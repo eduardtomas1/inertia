@@ -2,10 +2,8 @@ import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-li
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import {
-  SidebarGroupActionsProvider,
-  useConversationGroupMenu,
-} from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
+import { useConversationGroupMenu } from "../../src/renderer/src/components/sidebar/conversationGroupMenu";
+import { SidebarGroupActionsProvider } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import {
   GROUP_TOGGLES_STORAGE_KEY,
   toggleSidebarGroup,
@@ -403,8 +401,8 @@ describe("starting, renaming and reordering", () => {
   });
 });
 
-describe("group items for the open chat's header menu", () => {
-  function menuFor(conversations: ConversationShell[], current: ConversationShell | null) {
+describe("group items in a chat's actions menu, in the sidebar and the chat header", () => {
+  function menuFor(conversations: ConversationShell[], current: ConversationShell) {
     const sent: CommandWithoutId[] = [];
     const wrapper = ({ children }: { children: ReactNode }): React.JSX.Element => (
       <SidebarGroupActionsProvider
@@ -442,13 +440,13 @@ describe("group items for the open chat's header menu", () => {
     ]);
   });
 
-  it("offers nothing for an archived chat, a chat run inside another, or no chat", () => {
+  it("offers nothing for an archived chat, a chat run inside another, or a chat the runtime does not hold yet", () => {
     const stored = member("stored", "Old notes", 1, { archivedAt: STAMP });
     const child = chat("child", "Child", { relationshipToParent: "subagent" });
 
     expect(menuFor([stored], stored).menu).toBeUndefined();
     expect(menuFor([child], child).menu).toBeUndefined();
-    expect(menuFor([stored], null).menu).toBeUndefined();
+    expect(menuFor([stored], chat("draft", "Draft")).menu).toBeUndefined();
   });
 
   it("offers nothing outside the provider", () => {

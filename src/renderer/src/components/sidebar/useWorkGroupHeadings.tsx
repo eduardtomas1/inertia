@@ -10,8 +10,7 @@ import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspensi
 import { conversationGroupMembers, conversationGroupPlan } from "../../utils/conversationGroupChanges";
 import { groupUrgentStatus, isOpenWorkSection, type SidebarGroupBlock } from "../../utils/sidebarGroups";
 import { useWhatsNewAction } from "../../utils/whatsNew";
-import type { ConversationGroupMenu } from "../ConversationActionsMenu";
-import { conversationGroupMenu, type SidebarGroupActions } from "./SidebarGroupActions";
+import type { SidebarGroupActions } from "./SidebarGroupActions";
 import { toggleSidebarGroup } from "./sidebarGroupToggles";
 import { loadGroupActions } from "./threadActionLoader";
 import { WorkGroupHeading } from "./WorkGroupHeading";
@@ -43,7 +42,6 @@ interface WorkGroupHeadingsInput {
 interface WorkGroupHeadings {
   heading: (item: GroupItem) => React.JSX.Element;
   member: (member: WorkGroupMember, tail: boolean, row: React.JSX.Element) => React.JSX.Element;
-  chatMenu: (conversation: Conversation) => ConversationGroupMenu | undefined;
 }
 
 export function isWorkGroupMenu(menu: string | null): boolean {
@@ -248,6 +246,5 @@ export function useWorkGroupHeadings({
         {row}
       </div>
     ),
-    chatMenu: (conversation) => (actions ? conversationGroupMenu(actions, conversations, conversation, now) : undefined),
   };
 }

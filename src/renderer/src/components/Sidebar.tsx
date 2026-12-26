@@ -840,8 +840,8 @@ function SidebarView({
     return (
       <ConversationActionsMenu
         anchor={menuAnchor}
-        groupMenu={nested ? undefined : groupHeadings.chatMenu(conversation)}
         initialSubmenu={initialSubmenu}
+        grouping={!nested}
         projectPath={projectById.get(conversation.projectId)?.path}
         onMarkUnread={onMarkConversationUnread ? () => onMarkConversationUnread(conversation) : undefined}
         onRegenerateTitle={onRegenerateConversationTitle ? () => onRegenerateConversationTitle(conversation) : undefined}

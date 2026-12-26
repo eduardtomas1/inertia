@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { join } from "node:path";
@@ -194,6 +194,15 @@ export async function prepareVisualWorkspaces(input: {
   return { billingDirectory, docsDirectory };
 }
 
+export function seededId(name: string): string {
+  const digest = createHash("sha256").update(name).digest("hex");
+  return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-4${digest.slice(13, 16)}-8${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
+}
+
+export function seededTurnId(name: string): string {
+  return seededId(`turn:${name}`);
+}
+
 interface TurnSeed {
   id: string;
   conversationId: string;
@@ -211,9 +220,9 @@ export function beginTurn(store: RuntimeStore, seed: TurnSeed) {
   const requestedAt = at(seed.requestedAt);
   const startedAt = at(seed.requestedAt - 2 * SECOND);
   const { turn } = store.beginAgentTurn({
-    id: `visual-${seed.id}`,
+    id: seededTurnId(seed.id),
     conversationId: seed.conversationId,
-    runId: randomUUID(),
+    runId: seededId(`run:${seed.id}`),
     content: seed.prompt,
     providerId,
     modelSelection,

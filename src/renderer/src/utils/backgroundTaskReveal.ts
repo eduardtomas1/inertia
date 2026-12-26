@@ -12,12 +12,12 @@ export interface BackgroundTaskReveal {
 let pending: { reveal: BackgroundTaskReveal; expires: number } | null = null;
 
 export function requestBackgroundTaskReveal(reveal: BackgroundTaskReveal): void {
-  pending = { reveal, expires: Date.now() + REVEAL_TTL_MS };
+  pending = { reveal, expires: performance.now() + REVEAL_TTL_MS };
   window.dispatchEvent(new Event(REVEAL_EVENT));
 }
 
 export function takeBackgroundTaskReveal(conversationId: string): BackgroundTaskReveal | null {
-  if (pending && pending.expires < Date.now()) pending = null;
+  if (pending && pending.expires < performance.now()) pending = null;
   if (pending?.reveal.conversationId !== conversationId) return null;
   const { reveal } = pending;
   pending = null;

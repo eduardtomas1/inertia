@@ -68,11 +68,11 @@ The selectors for the sidebar's rows and sections (`sidebarRow`, `sidebarSection
 
 ## How the captures are made
 
-- One Electron instance per capture and per recording, with a fresh profile and temporary data folder. Settled history is written to the runtime store before launch; the running, approval and question turns are written after the runtime starts, so startup recovery does not settle them, and the window then reloads.
+- One Electron instance per capture and per recording, with a fresh profile and temporary data folder. Settled history is written to the runtime store before launch. The running, approval and question turns cannot be: the runtime interrupts every unfinished turn it finds when it starts. They are written once it is up, each spec's own live work included, in one immediate transaction on one connection, so the harness holds the write lock before it reads anything and never writes from a snapshot the runtime has moved past. Their run ids are UUIDs, the length the schema requires of a run that a secret request points to. The window then reloads, and the launch is over when the header's Commit action is there, which needs the first Git status, and the app passes one settled sample; a surface that starts earlier can lose a menu to the status arriving.
 - Codex is a fake app-server that lists two models and reports a five-hour limit at 38% used that resets two hours after the fixed clock and a weekly limit at 11% used that resets four days after it; Claude is a fake CLI that reports signed out. No real credentials and no network. The pending approval and question are delivered to the renderer as provider events on the runtime socket, the same events a provider sends.
 - The window is 1440×860 and every size is a Playwright-emulated viewport at device scale factor 1: 1440×920 for every surface, plus 760×600 and 1920×1200 for `composer`, `transcript-finished` and `transcript-running`. Every capture is taken in light and in dark.
 - The renderer clock is fixed at 2026-10-03 10:30 UTC, so relative ages and running timers do not move between runs. Clock times, and on a build before 0.0.97 the sidebar's day groups, follow the capturing machine's time zone.
-- For screenshots `prefers-reduced-motion: reduce` is emulated, so loaders and the sidebar aurora render their static frame. Recordings keep motion on and let the clock run from the same instant, and each flow is recorded from the 1440×860 window with the pointer and clicks drawn in. Each capture waits until fonts are loaded, no finite animation runs, scroll heights, popover boxes and page text are unchanged across two stable windows, and no loading or checking text is shown (provider checks, Git status, diff and file loading, message search). It is taken with animations disabled and the caret hidden.
+- For screenshots `prefers-reduced-motion: reduce` is emulated, so loaders and the sidebar aurora render their static frame. Recordings keep motion on and let the clock run from the same instant, and each flow is recorded from the 1440×860 window with the pointer and clicks drawn in. Each capture waits until fonts are loaded, no finite animation runs, scroll heights, popover boxes and page text are unchanged across two stable windows, and no loading or checking text is shown (provider checks, Git status, diff and file loading, message search). A surface whose state keeps such a line for good names it with `lasting`, as the stopped local service does for its provider check. It is taken with animations disabled and the caret hidden.
 - The pointer rests at the top-right edge of the window, outside any control, except on the hover captures; focus is cleared unless the surface is about focus (model chooser, command palette, composer menu, Commit dialog).
 - The model chooser is opened three times before its capture. For it and the composer access menu, the harness alternately resizes the viewport by one pixel and back and closes and reopens the popover with the mouse until it sits where its own recorded placement says, and fails the run if it never does; on main a composer popover can otherwise keep a stale position from one measuring pass. A model chip that still shows a raw model id (while provider models refresh) also counts as unsettled, because the chip row reflows when the label returns.
 - A transcript that is held at its top or bottom is scrolled there again just before the capture if a late composer reflow moved it. The pending approval and question are delivered again if a runtime snapshot dropped them. From 0.0.97 their sidebar rows show the pending command and the question on the second line, so the harness also delivers them again before any surface whose sidebar rows lost that line.
@@ -100,7 +100,7 @@ From 0.0.97 the sidebar lists these by status: the approval and the question und
 
 ## Surfaces
 
-Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1440x920.png`; the four marked with sizes also have `-760x600` and `-1920x1200` files in both themes. The main set is 88 files, the structure set 76, the group set 26, the profile set 16, the status set 24 and the connection set 2. The sets below this section were captured before the surfaces marked 0.0.97 existed.
+Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1440x920.png`; the four marked with sizes also have `-760x600` and `-1920x1200` files in both themes. The main set is 90 files, the structure set 76, the group set 40, the profile set 18, the status set 24 and the connection set 2. The sets below this section were captured before the surfaces marked 0.0.97 existed.
 
 | Surface | What it shows |
 | --- | --- |
@@ -133,7 +133,7 @@ Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1
 | `settings-chats` | Settings, Chats. |
 | `settings-search` | Settings search with the query `theme` and its matches. |
 | `settings-search-empty` | Settings search with a query that matches nothing. |
-| `whats-new-<page>` (0.0.97) | The What's new dialog on each of its pages: `opening`, `groups`, `profiles`, `composer`, `environment`, `settings`, `closing`. |
+| `whats-new-<page>` (0.0.97) | The What's new dialog on each of its pages: `opening`, `sidebar`, `groups`, `profiles`, `composer`, `environment`, `settings`, `closing`. |
 | `toast` | The error toast (Invalid command.) shown after answering an approval the runtime does not hold. |
 | `background-tasks` | The running chat's Background tasks panel with its two agent cards. |
 
@@ -178,7 +178,7 @@ The status spec adds three chats to billing-service: Summarize the support backl
 
 | Surface | What it shows |
 | --- | --- |
-| `status-connection` | The local service stopped, with Restart. Before 0.0.97, the banner at the top of the chat. The surface stops the service by crashing it until it is not restarted, captures, and restarts it so its app closes from a running service. It declares `breaksTheApp`, because the stop logs renderer errors. |
+| `status-connection` | The local service stopped, with Restart. Before 0.0.97, the banner at the top of the chat. The surface stops the service by crashing it until it is not restarted, captures with the composer's provider check still shown because nothing answers it, and restarts it so its app closes from a running service. It declares `breaksTheApp`, because the stop logs renderer errors. |
 
 The offer of Resume at reset and Snooze until reset needs a subscription account with a reported reset time, which this fixture does not have; `tests/e2e/limit-reset-appearance.spec.ts` attaches those states to its own report.
 

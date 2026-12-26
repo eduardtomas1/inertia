@@ -88,12 +88,17 @@ export function useSidebarThreads(snapshot: AppSnapshot | null) {
     () => sidebarThreadViewMap(allConversations, activeConversationId, runs ?? []),
     [activeConversationId, allConversations, runs],
   );
+  const attentionViewsById = useMemo(
+    () => withDelegatedAttention(ownThreadViewsById, delegatedAttention),
+    [delegatedAttention, ownThreadViewsById],
+  );
+  const waitingViewsById = useMemo(
+    () => withSubagentWait(attentionViewsById, workingSubagents),
+    [attentionViewsById, workingSubagents],
+  );
   const threadViewsById = useMemo(
-    () => withQuietWatchers(
-      withSubagentWait(withDelegatedAttention(ownThreadViewsById, delegatedAttention), workingSubagents),
-      watchers,
-    ),
-    [delegatedAttention, ownThreadViewsById, watchers, workingSubagents],
+    () => withQuietWatchers(waitingViewsById, watchers),
+    [waitingViewsById, watchers],
   );
   const providerLabel = useMemo(() => (conversation: Pick<Conversation, "providerId">): string => (
     providerLabels?.[conversation.providerId] ?? agentRequestProviderName(conversation.providerId)

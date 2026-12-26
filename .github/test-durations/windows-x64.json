@@ -914,7 +914,7 @@
     "tests/renderer/welcome-guide.dom.test.tsx": 880,
     "tests/renderer/window-error-boundary.dom.test.tsx": 39,
     "tests/renderer/window-overlay-css.test.ts": 5,
-    "tests/renderer/work-status-cue.dom.test.tsx": 204,
+    "tests/renderer/work-status-dot.dom.test.tsx": 204,
     "tests/renderer/working-indicator-motion.test.ts": 6,
     "tests/renderer/working-indicator.dom.test.tsx": 733,
     "tests/renderer/working-orb-dwell-paint.test.ts": 5,

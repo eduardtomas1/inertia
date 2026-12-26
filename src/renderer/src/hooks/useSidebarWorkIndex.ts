@@ -26,7 +26,7 @@ const WORK_INDEX_OVERSCAN = 8;
 export const WORK_ROW_HEIGHT = 46;
 export const WORK_ROW_COMPACT_HEIGHT = 40;
 const WORK_WATCHER_ROW_HEIGHT = 30;
-const WORK_SECTION_HEIGHT = 34;
+export const WORK_SECTION_HEIGHT = 34;
 const WORK_SHOW_MORE_HEIGHT = 30;
 export const WORK_GROUP_HEIGHT = 32;
 export const WORK_PAGE_SIZE = 10;
@@ -167,8 +167,8 @@ export function useSidebarWorkIndex({
       });
       const pageId = paginatedSection(section.id);
       const { entries } = section;
-      const limit = !expanded ? 0 : pageId ? pages[pageId] : entries.length;
-      const shown = entries.filter((entry, index) => index < limit || holdsActive(entry));
+      const limit = pageId ? pages[pageId] : entries.length;
+      const shown = expanded ? entries.filter((entry, index) => index < limit || holdsActive(entry)) : [];
       const pushThread = ({ conversation }: SidebarThreadView, member?: WorkGroupMember): void => {
         threadPosition += 1;
         const lifted = conversation.id === liftedConversationId;

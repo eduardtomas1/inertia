@@ -168,10 +168,7 @@ function SidebarView({
     };
   }, [mobile, open]);
 
-  const auroraActivity = useMemo(
-    () => sidebarAuroraActivity(listedThreadViews(conversations, threadViewsById)),
-    [conversations, threadViewsById],
-  );
+  const auroraActivity = useMemo(() => sidebarAuroraActivity(listedThreadViews(conversations, threadViewsById)), [conversations, threadViewsById]);
   const tasksNeedYou = useMemo(() => tasksNeedingYou({
     todos: snapshot?.todos,
     conversations: allConversations,
@@ -405,10 +402,7 @@ function SidebarView({
         inert={hidden ? true : undefined}
         onFocusCapture={focus.onFocusCapture}
       >
-        <SidebarAurora
-          moving={!reducedMotion && (!mobile || open) && auroraActivity !== "idle"}
-          activity={auroraActivity}
-        />
+        <SidebarAurora moving={!reducedMotion && (!mobile || open) && auroraActivity !== "idle"} activity={auroraActivity} />
         {profileRow.pill}
         <div className="window-drag-strip drag-region" aria-hidden="true" />
         <SidebarHeader

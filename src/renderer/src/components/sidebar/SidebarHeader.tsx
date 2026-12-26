@@ -194,18 +194,18 @@ export function SidebarHeader({
             >
               <Columns2 size={16} />
             </IconButton>
-            <ProjectScopePicker
-              projects={projects}
-              selectedId={scopeProjectId}
-              onSelect={onSelectProject}
-              onAdd={onImportProject}
-              disabled={busy || !online}
-              onCustomize={online ? onUpdateProjectAppearance : undefined}
-              onOpenSettings={onOpenProjectSettings}
-              onManage={onManageProject}
-            />
           </>
         )}
+        <ProjectScopePicker
+          projects={projects}
+          selectedId={scopeProjectId}
+          onSelect={onSelectProject}
+          onAdd={onImportProject}
+          disabled={busy || !online}
+          onCustomize={online ? onUpdateProjectAppearance : undefined}
+          onOpenSettings={onOpenProjectSettings}
+          onManage={onManageProject}
+        />
         {projectMenu && <div className="sidebar-scope-actions">{projectMenu}</div>}
       </div>
       {renamingProject && (

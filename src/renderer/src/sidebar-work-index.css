@@ -224,7 +224,7 @@
   white-space: nowrap;
 }
 
-.activity-thread.is-active :is(.activity-thread-time, .activity-thread-branch) {
+.activity-thread.is-active :is(.activity-thread-time, .activity-thread-branch, .activity-thread-provider) {
   color: var(--text-muted);
 }
 
@@ -252,10 +252,6 @@
 .work-status-mark[data-work-status="waiting"] > .work-status-dot {
   border: 1.5px solid currentcolor;
   background: transparent;
-}
-
-.activity-thread.is-receded .work-status-mark[data-work-status="failed"] {
-  color: color-mix(in srgb, var(--status-failed) 72%, var(--text-muted));
 }
 
 .thread-inline-actions {

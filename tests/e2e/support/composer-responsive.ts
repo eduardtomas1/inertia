@@ -468,12 +468,12 @@ const FOOTER_CONTROLS = [
   /^(?:Branch|Checkout context differs|Detached HEAD)/u,
   /^Choose work mode/u,
   /^Choose model/u,
-  /^Choose reasoning level/u,
   /^Choose project access/u,
 ] as const;
 
-export async function expectEveryComposerControl(dock: Locator): Promise<void> {
+export async function expectEveryComposerControl(dock: Locator, { reasoningLevels }: { reasoningLevels: boolean }): Promise<void> {
   const footer = dock.getByRole("group", { name: "Composer controls" });
+  await expect(footer.getByRole("button", { name: /^Choose reasoning level/u }).filter({ visible: true })).toHaveCount(reasoningLevels ? 1 : 0);
   for (const name of FOOTER_CONTROLS) await expect(footer.getByRole("button", { name })).toBeVisible();
   await expect(footer.locator(".usage-popover-trigger")).toBeVisible();
   await expect(footer.getByRole("button", { name: "More tools", exact: true })).toBeVisible();
@@ -695,7 +695,7 @@ export async function expectLongestLabelsShortenAtLarge(
     effort: ["Extra high", "Standard"],
   };
   const inspectLabels = async (width: number): Promise<number> => {
-    await expectEveryComposerControl(dock);
+    await expectEveryComposerControl(dock, { reasoningLevels: true });
     await expect(dock.getByRole("button", { name: /^Choose response speed/u })).toBeVisible();
     const row = await inspectComposerFooter(dock);
     expect(row.rows, `composer at ${width}px keeps one footer row`).toBe(1);

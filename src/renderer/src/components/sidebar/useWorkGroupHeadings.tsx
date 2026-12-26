@@ -8,7 +8,7 @@ import type { WorkGroupMember, WorkIndexItem } from "../../hooks/useSidebarWorkI
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
 import { failedFloatingMenu } from "../surfaceFailure";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
-import type { SidebarGroupBlock } from "../../utils/sidebarGroups";
+import { isOpenWorkSection, type SidebarGroupBlock } from "../../utils/sidebarGroups";
 import { mostUrgentSignal } from "../../utils/sidebarModel";
 import { useSidebarRequest } from "../../utils/sidebarRequests";
 import type { SidebarGroupActions } from "./SidebarGroupActions";
@@ -205,8 +205,12 @@ export function useWorkGroupHeadings({
     event.stopPropagation();
     actions.move(moving, step, block.members.map(({ conversation }) => conversation));
   };
-  const holdsActive = (block: SidebarGroupBlock): boolean => activeConversationId !== null
-    && block.members.some(({ conversation }) => conversation.id === activeConversationId);
+  const heldActive = drag.held && activeConversationId !== null && drag.liftedConversationId === activeConversationId
+    ? conversations.find(({ id }) => id === activeConversationId)
+    : undefined;
+  const holdsActive = (block: SidebarGroupBlock): boolean => (heldActive
+    ? isOpenWorkSection(block.sectionId) && block.group.id === heldActive.group?.id
+    : block.members.some(({ conversation }) => conversation.id === activeConversationId));
 
   return {
     heading: ({ block, count, expanded }) => {

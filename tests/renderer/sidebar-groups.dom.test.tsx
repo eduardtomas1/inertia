@@ -923,6 +923,8 @@ describe("sidebar group drag", () => {
     moveTo(LOOSE_TOP + 80);
 
     expect(heading("Launch", 2)).toBeVisible();
+    expect(document.querySelector(".work-group-heading")).toHaveClass("is-active");
+    expect(row("Write the announcement").closest(".work-group-member")).toHaveClass("is-active-group");
     expect(document.querySelector("[data-work-drag-gap]")!.closest(".work-group-member")).toBeNull();
     expect(document.querySelector(".work-drag-lift-row")).not.toHaveClass("is-member");
 
@@ -930,6 +932,8 @@ describe("sidebar group drag", () => {
 
     expect(setCalls(actions)).toEqual([["first", null, undefined]]);
     expect(heading("Launch", 1)).toBeVisible();
+    expect(document.querySelector(".work-group-heading")).not.toHaveClass("is-active");
+    expect(row("Write the announcement").closest(".work-group-member")).not.toHaveClass("is-active-group");
     await settled();
   });
 

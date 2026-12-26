@@ -308,15 +308,21 @@ button.chat-details-row:focus-visible,
 
 .chat-details-git-menu {
   z-index: 60;
+  display: flex;
+  flex-direction: column;
 }
 
 .chat-details-git-menu > .header-popover {
-  top: 0;
+  position: static;
+  min-height: 0;
+  max-height: none;
 }
 
 .conversation-menu.chat-details-editor-menu {
   z-index: 60;
+  right: auto;
   width: 220px;
+  overflow-y: auto;
   border-radius: var(--radius-sm);
 }
 

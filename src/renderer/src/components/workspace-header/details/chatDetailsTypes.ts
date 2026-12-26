@@ -8,6 +8,7 @@ import type { NativeAgentSource } from "../../native-agents/nativeAgentsModel";
 import type { OpenNativeAgent } from "../../native-agents/native-agents-contract";
 import type { DelegatedAgentCommandType, DelegationCommandRunner } from "../../orchestration/delegation-model";
 import type { EnvironmentUsageSummary } from "../../../utils/environmentSummary";
+import type { GitActionHandlers } from "../useGitActionDispatch";
 
 export interface ChatDetailsSource {
   conversations: readonly DelegatedAgentShell[];
@@ -21,15 +22,8 @@ export interface ChatDetailsSource {
   openNativeAgent?: OpenNativeAgent | undefined;
 }
 
-export interface ChatDetailsGitActions {
+export interface ChatDetailsGitActions extends GitActionHandlers {
   notice: string | null;
-  onOpenBranches: () => void;
-  onCommit: () => void;
-  onPush: () => void;
-  onPull: () => void;
-  onFetch?: (() => void) | undefined;
-  onOpenPullRequest: () => void;
-  onPushAndCreatePullRequest: () => void;
   onOpenHistory?: (() => void) | undefined;
 }
 

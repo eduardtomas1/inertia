@@ -540,8 +540,10 @@ describe("version control section", () => {
     expect(within(section).queryByRole("button", { name: "Pull request" })).toBeNull();
     await user.click(branch);
     expect(onRefreshBranches).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
     view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus(), onRefreshBranches })} />);
-    const upToDate = within(section).getByRole("button", { name: "Branch feat/previous-agents" });
+    await user.click(await toggleButton());
+    const upToDate = await screen.findByRole("button", { name: "Branch feat/previous-agents" });
     expect(upToDate.querySelector(".chat-details-row-trailing")).toBeNull();
     expect(upToDate).toHaveAccessibleDescription("Up to date with last fetch · Switch or create a branch");
   });
@@ -591,6 +593,13 @@ describe("version control section", () => {
     expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
 
     await user.click(more);
+    await waitFor(() => expect(within(screen.getByRole("menu", { name: "Git actions" })).getByRole("menuitem", { name: "Commit" })).toHaveFocus());
+    await user.keyboard("{Tab}");
+    expect(screen.queryByRole("menu", { name: "Git actions" })).toBeNull();
+    expect(more).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+
+    await user.click(more);
     await user.click(within(await screen.findByRole("menu", { name: "Git actions" })).getByRole("menuitem", { name: "Pull request" }));
     expect(onOpenPullRequest).toHaveBeenCalledOnce();
     expect(screen.queryByRole("menu", { name: "Git actions" })).toBeNull();
@@ -623,6 +632,8 @@ describe("version control section", () => {
     expect(detached.querySelector(".chat-details-row-trailing")).toBeNull();
     await user.click(within(section).getByRole("button", { name: "Create branch" }));
     expect(onRefreshBranches).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    await user.click(await toggleButton());
     view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus({ isRepository: false }) })} />);
     expect(screen.queryByRole("region", { name: "Version control" })).toBeNull();
     expect(screen.getByRole("region", { name: "Workspace" })).toBeInTheDocument();
@@ -692,6 +703,10 @@ describe("changes and editor rows", () => {
     expect(screen.queryByRole("menu", { name: "Open in editor" })).toBeNull();
     expect(chevron).toHaveFocus();
     expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    await user.click(chevron);
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(screen.queryByRole("menu", { name: "Open in editor" })).toBeNull();
+    expect(chevron).toHaveFocus();
     await user.click(chevron);
     await user.click(within(screen.getByRole("menu", { name: "Open in editor" })).getByRole("menuitemradio", { name: "Zed" }));
     expect(onOpenInEditor).toHaveBeenLastCalledWith("zed");

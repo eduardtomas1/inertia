@@ -65,6 +65,7 @@ import {
   type RuntimeDatabaseStartupRecoveryReport,
 } from "./runtime-database-recovery-protocol";
 import { parseRuntimeShutdownUnconfirmedEvent, type RuntimeShutdownUnconfirmedEvent } from "./runtime-shutdown-protocol.js";
+import { plainObject } from "./plain-object.js";
 export { validRuntimeGenerationId, validSystemBootId } from "./runtime-identity-protocol";
 export type { RuntimeDatabaseStartupRecoveryReport } from "./runtime-database-recovery-protocol";
 export type { RuntimeShutdownUnconfirmedReason } from "./runtime-shutdown-protocol.js";
@@ -254,10 +255,6 @@ export type RuntimeWorkerEvent =
   | RuntimeFeatureWorkerEvent | RuntimeAttachmentConversationsEvent;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function runtimePath(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 4096 && !value.includes("\0") && isAbsolute(value);

@@ -67,7 +67,10 @@ describe("backend preset catalogue", () => {
       baseUrl: "https://api.openai.com/v1",
       displayName: "OpenAI API key",
       providerId: "codex",
-      defaultModels: [{ id: "gpt-6.3-astra", displayName: "GPT-6.3 Astra" }],
+      defaultModels: [
+        { id: "gpt-6.2-sol", displayName: "GPT-6.2 Sol" },
+        { id: "gpt-6.3-astra", displayName: "GPT-6.3 Astra" },
+      ],
     });
   });
 

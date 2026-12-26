@@ -29,7 +29,7 @@ import { RuntimeRequestError } from "../../runtime-errors";
 import { emptyGitStatusSnapshot, gitStatusSnapshot } from "../../runtime-snapshots";
 import { TurnGitArtifactError, type TurnGitArtifactManager } from "../../turn-git-artifacts";
 import type { RuntimeSecureFileBroker } from "../../secure-files";
-import { canonicalDirectoryPath, isContained, repositoryMetadataMarkerIdentity, repositoryRoot, sameFilesystemPath } from "../../git/paths";
+import { canonicalDirectoryPath, repositoryMetadataMarkerIdentity, repositoryRoot, sameFilesystemPath } from "../../git/paths";
 import {
   changedFiles,
   discoverWorkspaceGitRepositories,
@@ -59,6 +59,7 @@ import {
   sourceControlMutationInvalidation,
   sourceControlScanAuthorityGeneration,
 } from "./source-control-scan-coordination";
+import { isContained } from "../../../node/path-containment";
 
 export interface SourceControlCommandDependencies {
   store: RuntimeStore;

@@ -34,6 +34,7 @@ import type { Project } from "@shared/contracts";
 import type { WorkspaceMediaPreviewTarget } from "@shared/workspace-media-preview";
 import type { WorkspacePanelProps, WorkspacePanelTab } from "./WorkspacePanel";
 import type { UsageSurfaceProps } from "./UsageSurface";
+import type { ContextCompactionControl } from "../utils/contextCompactionControl";
 import type { AttachmentsSurfaceProps } from "./AttachmentsSurface";
 import type { BackgroundTasksSurfaceProps } from "./BackgroundTasksSurface";
 import type { WorkspaceRunsModel } from "../utils/workspaceRuns";
@@ -125,6 +126,7 @@ export interface WorkspaceToolScene {
   activeTool: WorkspacePanelTab | null;
   panel: Omit<WorkspacePanelProps, "children">;
   usage: UsageSurfaceProps;
+  contextCompaction?: ContextCompactionControl | null;
   agents: BackgroundTasksSurfaceProps;
   attachments: AttachmentsSurfaceProps;
   runs: WorkspaceRunsModel;

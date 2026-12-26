@@ -17,6 +17,7 @@ import {
 import type { PrivateConnectInvitation } from "../../shared/private-connect/protocol";
 import { sanitizePrivateConnectLabel } from "../../shared/private-connect/sanitizer";
 import { isPrivateConnectPairingNonce } from "../../shared/private-connect/pairing-link";
+import { plainObject } from "../../node/plain-object";
 
 const SESSION_COOKIE = "__Host-inertia-private-connect";
 const CSRF_HEADER = "x-inertia-private-connect-csrf";
@@ -773,10 +774,6 @@ export function secretsMatch(presented: string, expected: string): boolean {
   const padded = Buffer.alloc(right.byteLength);
   left.copy(padded);
   return timingSafeEqual(padded, right) && left.byteLength === right.byteLength;
-}
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 async function readJsonBody(

@@ -11,6 +11,7 @@ import {
 import { inspectGitRemoteRouting } from "./remote-routing";
 import { runGitInspection } from "./runner";
 import { GitError } from "./types";
+import { plainObject } from "../../node/plain-object";
 
 /** Every check GitHub reports is counted; at most this many are parsed. */
 export const MAX_PULL_REQUEST_CHECKS = 100;
@@ -67,10 +68,6 @@ export class GitHubPullRequestStatusError extends Error {
     super(message, options);
     this.name = "GitHubPullRequestStatusError";
   }
-}
-
-function record(value: unknown): value is UnknownRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function text(value: unknown): string {
@@ -135,14 +132,14 @@ function chooseListed(source: string, branch: string, headOwner: string | null):
   const parsed = parseJson(source);
   if (!Array.isArray(parsed)) throw malformed();
   const candidates = parsed.filter((entry): entry is UnknownRecord => (
-    record(entry)
+    plainObject(entry)
     && text(entry.headRefName) === branch
     && STATES.has(text(entry.state))
     && Number.isSafeInteger(entry.number) && Number(entry.number) > 0
     && (headOwner === null
       ? entry.isCrossRepository !== true
       : entry.isCrossRepository === true
-        && record(entry.headRepositoryOwner)
+        && plainObject(entry.headRepositoryOwner)
         && text(entry.headRepositoryOwner.login).toLowerCase() === headOwner.toLowerCase())
   ));
   const newest = (entries: UnknownRecord[]) => entries
@@ -153,7 +150,7 @@ function chooseListed(source: string, branch: string, headOwner: string | null):
 
 function parseView(source: string, repositoryBaseUrl: string, expectedNumber: number): GitHubPullRequestStatus {
   const value = parseJson(source);
-  if (!record(value) || value.number !== expectedNumber) throw malformed();
+  if (!plainObject(value) || value.number !== expectedNumber) throw malformed();
   const url = verifiedGitHubPullRequestUrl(text(value.url), repositoryBaseUrl, expectedNumber);
   const state = text(value.state).toUpperCase();
   const mergeable = text(value.mergeable).toUpperCase() || "UNKNOWN";
@@ -235,8 +232,8 @@ export async function inspectGitHubPullRequestStatus(
     if (number === null) {
       // A fork's pull requests live in the repository it was forked from.
       const parent = parseJson(await run(["repo", "view", sourceSlug, "--json", "parent"], MAX_LIST_OUTPUT_BYTES));
-      const parentRecord = record(parent) && record(parent.parent) ? parent.parent : null;
-      const owner = parentRecord && record(parentRecord.owner) ? text(parentRecord.owner.login) : "";
+      const parentRecord = plainObject(parent) && plainObject(parent.parent) ? parent.parent : null;
+      const owner = parentRecord && plainObject(parentRecord.owner) ? text(parentRecord.owner.login) : "";
       const parentSlug = `${owner}/${parentRecord ? text(parentRecord.name) : ""}`;
       if (SLUG.test(parentSlug)) {
         number = chooseListed(await list(parentSlug), branch, sourceSlug.split("/")[0]!);

@@ -89,6 +89,7 @@ async function openChatDetails(): Promise<Locator> {
   if (buildHas("0.0.97")) {
     await expect(card.locator('[data-chat-details-meter="limit"]')).toHaveCount(2);
     await expect(card.locator('[data-chat-details-meter="context"]')).toBeVisible();
+    await expect(card.locator("[data-chat-details-compact]")).toBeVisible();
   }
   return card;
 }

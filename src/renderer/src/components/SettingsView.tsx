@@ -114,6 +114,7 @@ const SettingsShell = memo(function SettingsShell({
   const pendingAnchor = useRef<string | null>(null);
   const settlingRow = useRef<MutationObserver | null>(null);
   const indexFocus = useRef<SettingsSection | null>(null);
+  const newSearch = useRef(false);
   useEffect(() => {
     void loadAvailableEditors(true);
     return () => settlingRow.current?.disconnect();
@@ -126,6 +127,11 @@ const SettingsShell = memo(function SettingsShell({
       .find((element) => element.dataset.settingId === anchor);
     if (row) settlingRow.current = focusSettingRow(row, headingRef.current);
     else headingRef.current?.focus();
+  }, []);
+  const focusSearch = useCallback(() => {
+    searchRef.current?.focus();
+    if (newSearch.current) searchRef.current?.select();
+    newSearch.current = false;
   }, []);
   useLayoutEffect(() => {
     settlingRow.current?.disconnect();
@@ -140,8 +146,9 @@ const SettingsShell = memo(function SettingsShell({
       ? listRef.current?.querySelector<HTMLElement>(`[data-settings-section="${indexFocus.current}"]`)
       : null;
     indexFocus.current = null;
-    (row ?? searchRef.current)?.focus();
-  }, [target]);
+    if (row) row.focus();
+    else focusSearch();
+  }, [focusSearch, target]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== "/" || event.defaultPrevented || event.isComposing) return;
@@ -151,8 +158,9 @@ const SettingsShell = memo(function SettingsShell({
       if (!origin || origin.closest(TYPING)) return;
       if (origin !== document.body && !rootRef.current?.contains(origin)) return;
       event.preventDefault();
+      newSearch.current = true;
       if (section === null) {
-        searchRef.current?.focus();
+        focusSearch();
         return;
       }
       indexFocus.current = null;
@@ -160,7 +168,7 @@ const SettingsShell = memo(function SettingsShell({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onNavigate, section]);
+  }, [focusSearch, onNavigate, section]);
   const regularProjects = useMemo(
     () => view.projects.filter(({ workspaceKind }) => workspaceKind !== "scratch"),
     [view.projects],
@@ -171,9 +179,10 @@ const SettingsShell = memo(function SettingsShell({
     [hasProjects],
   );
   const openRow = useCallback((row: SettingsRowMetadata) => {
-    const projectId = isProjectSettingsRow(row)
-      ? chosenProjectId(memory, null) ?? regularProjects[0]?.id
-      : undefined;
+    const remembered = chosenProjectId(memory, null);
+    const projectId = !isProjectSettingsRow(row) ? undefined
+      : regularProjects.some(({ id }) => id === remembered) ? remembered
+        : regularProjects[0]?.id;
     onNavigate?.({ section: row.sectionId, anchor: row.id, ...(projectId ? { projectId } : {}) });
   }, [memory, onNavigate, regularProjects]);
   const openSection = useCallback((next: SettingsSection) => onNavigate?.({ section: next }), [onNavigate]);

@@ -47,9 +47,14 @@ export const COMPOSER_TIMELINE: VignetteTimeline<ComposerScene> = {
 
 const settle = (): Promise<void> => Promise.resolve();
 
-function Setting({ name, icon: Icon, value }: { name: string; icon: LucideIcon; value: string }): React.JSX.Element {
+function Setting({ name, control, icon: Icon, value }: {
+  name: string;
+  control: string;
+  icon: LucideIcon;
+  value: string;
+}): React.JSX.Element {
   return (
-    <div className={`composer-setting-control composer-${name}-control`}>
+    <div className={control}>
       <button type="button" className="composer-pill composer-setting-trigger composer-chip" data-composer-setting={name}>
         <Icon className="composer-setting-icon" size={14} />
         <span className="composer-setting-value">{value}</span>
@@ -113,11 +118,11 @@ export function ComposerVignette({ playing }: VignetteProps): React.JSX.Element 
                     </button>
                   </div>
                   <div className="composer-setting-family">
-                    <Setting name="reasoning" icon={Gauge} value="High" />
+                    <Setting name="reasoning" control="composer-setting-control composer-reasoning-control" icon={Gauge} value="High" />
                   </div>
                   <div className="composer-setting-family composer-run-settings">
-                    <Setting name="access" icon={Shield} value={ACCESS_MODE_LABELS.supervised} />
-                    <Setting name="mode" icon={CodeXml} value={INTERACTION_MODE_LABELS.build} />
+                    <Setting name="access" control="composer-setting-control composer-access-control" icon={Shield} value={ACCESS_MODE_LABELS.supervised} />
+                    <Setting name="mode" control="composer-setting-control composer-mode-control" icon={CodeXml} value={INTERACTION_MODE_LABELS.build} />
                   </div>
                 </div>
               </div>

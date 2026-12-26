@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { ConversationAttachmentStore } from "../../src/node/conversation-attachment-store";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 test("manages retained files across chats, persists disk settings and confirms cleanup", async ({ browserName: _browserName }, testInfo) => {
   const ids: string[] = [];
@@ -33,7 +34,7 @@ test("manages retained files across chats, persists disk settings and confirms c
     let page = app.page;
     const open = async () => {
       await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await page.getByRole("button", { name: "Data", exact: true }).click();
+      await openSettingsCategory(page, "Data");
     };
     await open();
     await expect(page.getByText(/2 of 65,536 files/u)).toBeVisible();

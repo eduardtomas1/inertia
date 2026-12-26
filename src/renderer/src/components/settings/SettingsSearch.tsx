@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type Ref } from "react";
 import clsx from "clsx";
+import { Search } from "lucide-react";
 
 import type { SettingsRowMetadata, SettingsSectionRows } from "../settingsRows";
 import { searchSettings, type SettingsMatchRange } from "./settingsMatcher";
@@ -24,13 +25,17 @@ function MarkedTitle({ title, ranges }: { title: string; ranges: readonly Settin
 export function SettingsSearch({
   query,
   sections,
+  inputRef,
   onQueryChange,
   onChoose,
+  onLeaveDown,
 }: {
   query: string;
   sections: readonly SettingsSectionRows[];
+  inputRef?: Ref<HTMLInputElement>;
   onQueryChange: (query: string) => void;
   onChoose: (row: SettingsRowMetadata) => void;
+  onLeaveDown: () => void;
 }): React.JSX.Element {
   const [activeId, setActiveId] = useState<string | null>(null);
   const groups = useMemo(() => searchSettings(query, sections), [query, sections]);
@@ -58,12 +63,15 @@ export function SettingsSearch({
   return (
     <>
       <div className="settings-search">
+        <Search size={14} aria-hidden="true" />
         <input
-          className="setting-input settings-search-input"
+          ref={inputRef}
+          className="settings-search-input"
           data-escape-leaves=""
           value={query}
           placeholder="Search settings"
           aria-label="Search settings"
+          aria-keyshortcuts="/"
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={listed}
@@ -78,9 +86,10 @@ export function SettingsSearch({
             if (event.key === "Escape" && query) {
               event.preventDefault();
               changeQuery("");
-            } else if (event.key === "ArrowDown" && searching) {
+            } else if (event.key === "ArrowDown") {
               event.preventDefault();
-              move(1);
+              if (searching) move(1);
+              else onLeaveDown();
             } else if (event.key === "ArrowUp" && searching) {
               event.preventDefault();
               move(-1);
@@ -90,6 +99,7 @@ export function SettingsSearch({
             }
           }}
         />
+        {!query && <kbd className="kbd-chip" aria-hidden="true">/</kbd>}
       </div>
       {listed && (
         <div className="settings-search-results">

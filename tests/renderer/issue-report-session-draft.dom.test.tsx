@@ -16,11 +16,10 @@ function Harness({ overrides }: { overrides?: SettingsOverrides }): React.JSX.El
     <>
       <section id="main-workspace" tabIndex={-1} aria-label="Main workspace">
         {view === "settings" ? (
-          <SettingsView {...settingsViewProps(overrides)} target={mode.settingsTarget}
-            initialSection={mode.lastSection} onSectionChange={mode.rememberSection} />
+          <SettingsView {...settingsViewProps(overrides)} target={mode.settingsRoute.target} onNavigate={mode.openSettings} />
         ) : <section aria-label="Message composer"><textarea aria-label="Message" /></section>}
       </section>
-      <button type="button" onClick={() => mode.openSettings()}>Open settings</button>
+      <button type="button" onClick={() => mode.openSettings({ section: "help" })}>Open settings</button>
       <button type="button" onClick={() => mode.toggleSettings()}>Toggle settings</button>
       <output aria-label="Current view">{view}</output>
     </>
@@ -52,7 +51,6 @@ const onReportCommand = vi.fn(async () => ({
 
 async function typeReport(): Promise<HTMLElement> {
   fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
-  fireEvent.click(screen.getByRole("button", { name: "Help" }));
   const description = await screen.findByRole("textbox", { name: "What happened" });
   await waitFor(() => expect(description).toBeEnabled());
   fireEvent.change(description, { target: { value: "Typed for five minutes" } });

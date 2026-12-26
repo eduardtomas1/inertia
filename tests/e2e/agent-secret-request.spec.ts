@@ -20,6 +20,7 @@ import {
   type SecretProviderEvent,
 } from "./support/secret-request-provider-fixture";
 import { agentSecretDataPath } from "../../src/main/agent-secret-data-path";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const WIDTH = 1512;
 const HEIGHT = 868;
@@ -219,7 +220,7 @@ function secretHalves(): string[] {
 
 async function openAgentSecrets(target: Page): Promise<Locator> {
   await target.getByRole("button", { name: "Settings", exact: true }).click();
-  await target.getByRole("button", { name: "Data", exact: true }).click();
+  await openSettingsCategory(target, "Data");
   const group = target.locator('[data-setting-id="agent-secrets"]');
   await expect(group).toBeVisible();
   await expect(group.getByRole("heading", { name: "Agent secrets" })).toBeVisible();

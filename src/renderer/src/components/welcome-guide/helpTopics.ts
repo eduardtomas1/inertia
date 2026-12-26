@@ -503,7 +503,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         shortcut: "open-surface",
         jump: "Open Settings → Keyboard",
       },
-      { name: "Settings", detail: "⌘, on macOS or Ctrl+, elsewhere opens and closes Settings. Search settings finds a setting by name; ↑, ↓ and Enter open it. Escape clears the search, then leaves Settings." },
+      { name: "Settings", detail: "⌘, on macOS or Ctrl+, elsewhere opens and closes Settings. It opens on a list of categories, each with its current value. / moves to Search settings, which finds a setting by name; ↑, ↓ and Enter open it. Escape clears the search, returns from a category to the list, then leaves Settings." },
       {
         name: "Chats and transcript",
         detail: "Shift+F10 opens a focused chat's actions. In the transcript, Alt+↑ and Alt+↓ move between turns.",

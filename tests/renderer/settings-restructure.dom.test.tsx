@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SettingsView } from "../../src/renderer/src/components/SettingsView";
 import { COLOR_THEME_IDS, defaultSettings, type ModelBackendProfileView } from "../../src/shared/contracts";
 import { modelSelectionSchema, providerNativeModelSelection } from "../../src/shared/model-routing";
 import { RESTORE_DEFAULTS_DESCRIPTION } from "../../src/renderer/src/components/settings/RestoreDefaults";
@@ -9,7 +8,7 @@ import { RESTORE_DEFAULTS_KEEPS, RESTORE_DEFAULTS_RESETS } from "../../src/share
 import { setWorkingShelfEnabled, WORKING_SHELF_STORAGE_KEY } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import { modelRouteIdentityKey } from "../../src/renderer/src/utils/modelFavorites";
 import { conversation } from "./composer-fixtures";
-import { settingsProvider, settingsViewProps } from "./settings-view-fixtures";
+import { openSettingsCategory, RoutedSettingsView, settingsProvider, settingsViewProps } from "./settings-view-fixtures";
 import { backendView } from "./backend-view-fixtures";
 import { archivedChatsProps, archivedLoader } from "./archived-chats-fixtures";
 
@@ -97,48 +96,43 @@ afterEach(() => {
   Reflect.deleteProperty(window, "inertia");
 });
 
-describe("Settings navigation landmark", () => {
-  it("lists the ten sections in a labelled navigation landmark, grouped like T3", () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" } })} />);
+describe("Settings category list", () => {
+  it("lists the ten sections in a labelled navigation landmark, grouped by spacing instead of headings", () => {
+    render(<RoutedSettingsView {...settingsViewProps()} />);
     const navigation = screen.getByRole("navigation", { name: "Settings sections" });
-    expect(within(navigation).getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Appearance", "Chats", "Notifications", "Keyboard", "Agents", "Custom agents", "Projects", "Devices & integrations", "Data", "Help",
+    const labels = (scope: Element): (string | null)[] => [...scope.querySelectorAll(".settings-index-label")].map((label) => label.textContent);
+    expect(within(navigation).getAllByRole("button")).toHaveLength(10);
+    expect(within(navigation).getAllByRole("list").map(labels)).toEqual([
+      ["Appearance", "Chats", "Notifications", "Keyboard"],
+      ["Agents", "Custom agents"],
+      ["Projects"],
+      ["Devices & integrations"],
+      ["Data", "Help"],
     ]);
-    const groups = within(navigation).getAllByRole("group");
-    expect(groups.map((group) => [group.getAttribute("aria-labelledby") && document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent,
-      within(group).getAllByRole("button").map((button) => button.textContent)])).toEqual([
-      ["Agents", ["Agents", "Custom agents"]],
-      ["Code", ["Projects"]],
-      ["Connections", ["Devices & integrations"]],
-    ]);
-    expect(within(groups[0]!).getByRole("button", { name: "Agents" })).not.toHaveAttribute("aria-current");
-    const groupBlocks = navigation.querySelectorAll(":scope > .settings-navigation-group");
-    expect(groupBlocks).toHaveLength(5);
-    expect([...groupBlocks[0]!.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Appearance", "Chats", "Notifications", "Keyboard"]);
-    expect(groupBlocks[0]).not.toHaveAttribute("role");
-    expect([...groupBlocks[4]!.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Data", "Help"]);
+    expect(within(navigation).queryAllByRole("heading")).toHaveLength(0);
+    expect(within(navigation).queryAllByRole("group")).toHaveLength(0);
+    expect(navigation.querySelector("[aria-current]")).toBeNull();
   });
 
-  it("names the section in a Settings breadcrumb bar instead of a content heading", async () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "keyboard" } })} />);
-    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
-    const breadcrumb = document.querySelector<HTMLElement>(".settings-breadcrumb-bar .settings-breadcrumb")!;
-    expect(breadcrumb).toHaveTextContent("Settings/Keyboard");
-    expect(breadcrumb.querySelector(".settings-breadcrumb-separator")).toHaveAttribute("aria-hidden", "true");
-    expect(within(breadcrumb).queryAllByRole("listitem")).toHaveLength(0);
-    const heading = within(breadcrumb).getByRole("heading", { level: 2, name: "Keyboard" });
+  it("names the open category in a page header with a way back to the list", async () => {
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "keyboard" } })} />);
+    expect(screen.queryByRole("navigation", { name: "Settings sections" })).toBeNull();
+    const header = document.querySelector<HTMLElement>(".settings-page-header")!;
+    const heading = within(header).getByRole("heading", { level: 2, name: "Keyboard" });
     expect(heading).toHaveAttribute("tabindex", "-1");
     expect(document.querySelector(".settings-content .settings-page-title")).toBeNull();
-    expect(document.querySelector(".settings-breadcrumb-actions")).toBeNull();
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", { name: "Help" }));
-    await waitFor(() => expect(within(breadcrumb).getByRole("heading", { level: 2 })).toHaveTextContent("Help"));
+    expect(document.querySelector(".settings-page-actions")).toBeNull();
+    fireEvent.click(within(header).getByRole("button", { name: "Back to Settings" }));
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    openSettingsCategory("Help");
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Help"));
     expect(document.querySelector(".settings-content")).toHaveClass("is-diagnostics");
   });
 });
 
 describe("New chats single home", () => {
   it("shows the effective custom backend default once and leaves no new-chat defaults in Agents", async () => {
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "chats" },
       providers: [settingsProvider("codex", "Codex"), settingsProvider("claude", "Claude")],
       backendProfiles: [teamProfile()],
@@ -153,7 +147,7 @@ describe("New chats single home", () => {
     expect(within(screen.getByRole("region", { name: "New chats" })).getAllByRole("combobox")
       .map((select) => select.getAttribute("aria-label"))).toEqual(newChatNames);
 
-    fireEvent.click(screen.getByRole("button", { name: "Agents" }));
+    openSettingsCategory("Agents");
     await screen.findByRole("heading", { name: "Accounts and API keys" });
     expect(screen.queryByRole("combobox", { name: /default/iu })).toBeNull();
     for (const name of newChatNames) expect(screen.queryByRole("combobox", { name })).toBeNull();
@@ -164,7 +158,7 @@ describe("New chats single home", () => {
     const onSetDefaultModel = vi.fn(async () => undefined);
     const onSetBackendDefault = vi.fn(async () => undefined);
     const onUpdate = vi.fn(async () => undefined);
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "chats" },
       providers: [settingsProvider("codex", "Codex"), settingsProvider("claude", "Claude")],
       backendProfiles: [teamProfile()],
@@ -185,7 +179,7 @@ describe("New chats single home", () => {
   it("sets a custom backend as the global default", async () => {
     const onSetBackendDefault = vi.fn(async () => undefined);
     const onSetDefaultModel = vi.fn(async () => undefined);
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "chats" },
       providers: [settingsProvider("codex", "Codex")],
       backendProfiles: [teamProfile()],
@@ -201,7 +195,7 @@ describe("New chats single home", () => {
   it("keeps the model select enabled and focused while saving and reports a rejected save in its row", async () => {
     let fail!: (error: Error) => void;
     const onSetBackendDefault = vi.fn(() => new Promise<void>((_resolve, reject) => { fail = reject; }));
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "chats" },
       providers: [settingsProvider("codex", "Codex")],
       backendProfiles: [teamProfile()],
@@ -221,7 +215,7 @@ describe("New chats single home", () => {
 
   it("marks reasoning unavailable and shows Model default when the model exposes no levels", () => {
     const onSetDefaultModel = vi.fn(async () => undefined);
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "chats" },
       providers: [settingsProvider("codex", "Codex")],
       onSetDefaultModel,
@@ -239,7 +233,7 @@ describe("New chats single home", () => {
 describe("Projects", () => {
   it("shows project grouping and compact sidebar for all projects and no second new-chat location", async () => {
     const onUpdate = vi.fn(async () => undefined);
-    render(<SettingsView {...settingsViewProps({ target: { section: "projects" }, onUpdate })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "projects" }, onUpdate })} />);
     const grouping = await screen.findByRole("radiogroup", { name: "Group projects" });
     expect(within(grouping).getByRole("radio", { name: "Keep separate" })).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("switch", { name: "Compact sidebar" }));
@@ -257,7 +251,7 @@ describe("Archived chats paging", () => {
   }));
 
   it("shows twenty at a time newest first, moves focus to the first new chat and filters by title", async () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "data" }, ...archivedChatsProps(archived), providers: [settingsProvider("codex", "Codex")] })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "data" }, ...archivedChatsProps(archived), providers: [settingsProvider("codex", "Codex")] })} />);
     const list = await screen.findByRole("list", { name: "Archived chats" });
     const titles = () => within(list).getAllByRole("listitem").map((item) => item.querySelector("strong")!.textContent);
     expect(titles()).toHaveLength(20);
@@ -287,7 +281,7 @@ describe("Archived chats paging", () => {
     const chats = archived.slice(0, 3);
     const load = archivedLoader(chats);
     load.mockRejectedValueOnce(new Error("offline"));
-    render(<SettingsView {...settingsViewProps({ target: { section: "data" }, archivedCount: 3, onLoadArchived: load,
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "data" }, archivedCount: 3, onLoadArchived: load,
       providers: [settingsProvider("codex", "Codex"), settingsProvider("claude", "Claude")] })} />);
     expect(await screen.findByText("Archived chats could not be loaded.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -298,7 +292,7 @@ describe("Archived chats paging", () => {
   });
 
   it("says so when nothing is archived", async () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "data" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "data" } })} />);
     expect(await screen.findByText("No archived chats.")).toBeInTheDocument();
     expect(screen.queryByRole("searchbox", { name: "Filter archived chats" })).toBeNull();
   });
@@ -306,7 +300,7 @@ describe("Archived chats paging", () => {
 
 describe("Discord release post", () => {
   it("asks before posting, keeps focus on Cancel and posts only after confirmation", async () => {
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "devices" },
       settings: { ...defaultSettings, discordReleaseRepositoryUrl: "https://github.com/org/repo" },
     })} />);
@@ -328,7 +322,7 @@ describe("Discord release post", () => {
   });
 
   it("cancels the confirmation with Escape without leaving Settings and returns focus after posting", async () => {
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "devices" },
       settings: { ...defaultSettings, discordReleaseRepositoryUrl: "https://github.com/org/repo" },
     })} />);
@@ -347,12 +341,12 @@ describe("Discord release post", () => {
   });
 });
 
-describe("Section reset in the breadcrumb bar", () => {
+describe("Section reset in the page header", () => {
   it("restores only the appearance settings after a confirmation and is unavailable at the defaults", async () => {
     const onUpdate = vi.fn(async () => undefined);
     const changed = { ...defaultSettings, theme: "light" as const, interfaceScale: "large" as const, compactSidebar: true, confirmDestructiveActions: true };
-    const view = render(<SettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: changed, onUpdate })} />);
-    const bar = document.querySelector<HTMLElement>(".settings-breadcrumb-bar")!;
+    const view = render(<RoutedSettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: changed, onUpdate })} />);
+    const bar = document.querySelector<HTMLElement>(".settings-page-header")!;
     const trigger = within(bar).getByRole("button", { name: "Restore appearance defaults" });
     expect(trigger).not.toHaveAttribute("aria-disabled");
     fireEvent.click(trigger);
@@ -377,7 +371,7 @@ describe("Section reset in the breadcrumb bar", () => {
     expect(update.interfaceScale).toBe(defaultSettings.interfaceScale);
     expect(update).not.toHaveProperty("compactSidebar");
     expect(await within(bar).findByText("Defaults restored.")).toBeInTheDocument();
-    view.rerender(<SettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: { ...defaultSettings, compactSidebar: true }, onUpdate })} />);
+    view.rerender(<RoutedSettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: { ...defaultSettings, compactSidebar: true }, onUpdate })} />);
     const atDefaults = within(bar).getByRole("button", { name: "Restore appearance defaults" });
     expect(atDefaults).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(atDefaults);
@@ -388,26 +382,26 @@ describe("Section reset in the breadcrumb bar", () => {
   it("offers the reset while only a per-appearance colour theme or custom colour differs from the defaults", () => {
     const onUpdate = vi.fn(async () => undefined);
     const props = (settings: typeof defaultSettings) => settingsViewProps({ target: { section: "appearance" }, settings, onUpdate });
-    const view = render(<SettingsView {...props({ ...defaultSettings, lightColorTheme: defaultSettings.colorTheme, darkColorTheme: defaultSettings.colorTheme, lightCustomColor: null })} />);
+    const view = render(<RoutedSettingsView {...props({ ...defaultSettings, lightColorTheme: defaultSettings.colorTheme, darkColorTheme: defaultSettings.colorTheme, lightCustomColor: null })} />);
     const trigger = () => screen.getByRole("button", { name: "Restore appearance defaults" });
     expect(trigger()).toHaveAttribute("aria-disabled", "true");
     const other = COLOR_THEME_IDS.find((id) => id !== defaultSettings.colorTheme)!;
-    view.rerender(<SettingsView {...props({ ...defaultSettings, darkColorTheme: other })} />);
+    view.rerender(<RoutedSettingsView {...props({ ...defaultSettings, darkColorTheme: other })} />);
     expect(trigger()).not.toHaveAttribute("aria-disabled");
-    view.rerender(<SettingsView {...props({ ...defaultSettings, lightCustomColor: "#336699" })} />);
+    view.rerender(<RoutedSettingsView {...props({ ...defaultSettings, lightCustomColor: "#336699" })} />);
     expect(trigger()).not.toHaveAttribute("aria-disabled");
   });
 
   it("closes the reset confirmation when focus leaves it", () => {
     const onUpdate = vi.fn(async () => undefined);
-    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: { ...defaultSettings, theme: "light", confirmDestructiveActions: true }, onUpdate })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: { ...defaultSettings, theme: "light", confirmDestructiveActions: true }, onUpdate })} />);
     const trigger = screen.getByRole("button", { name: "Restore appearance defaults" });
     fireEvent.click(trigger);
     const confirm = screen.getByRole("group", { name: "Confirm restore appearance defaults" });
     const cancel = within(confirm).getByRole("button", { name: "Cancel" });
     fireEvent.blur(cancel, { relatedTarget: within(confirm).getByRole("button", { name: "Restore" }) });
     expect(screen.getByRole("group", { name: "Confirm restore appearance defaults" })).toBeInTheDocument();
-    const elsewhere = within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", { name: "Chats" });
+    const elsewhere = screen.getByRole("button", { name: "Back to Settings" });
     fireEvent.blur(cancel, { relatedTarget: elsewhere });
     expect(screen.queryByRole("group", { name: "Confirm restore appearance defaults" })).toBeNull();
     expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -416,15 +410,16 @@ describe("Section reset in the breadcrumb bar", () => {
 
   it("restores at once when destructive actions need no confirmation, and other sections carry no reset", async () => {
     const onUpdate = vi.fn(async () => undefined);
-    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: { ...defaultSettings, theme: "light", confirmDestructiveActions: false }, onUpdate })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "appearance" }, settings: { ...defaultSettings, theme: "light", confirmDestructiveActions: false }, onUpdate })} />);
     const trigger = screen.getByRole("button", { name: "Restore appearance defaults" });
     expect(trigger).not.toHaveAttribute("aria-expanded");
     fireEvent.click(trigger);
     await act(async () => undefined);
     expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ theme: defaultSettings.theme }));
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", { name: "Chats" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Restore appearance defaults" })).toBeNull());
-    expect(document.querySelector(".settings-breadcrumb-actions")).toBeNull();
+    openSettingsCategory("Chats");
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Chats"));
+    expect(screen.queryByRole("button", { name: "Restore appearance defaults" })).toBeNull();
+    expect(document.querySelector(".settings-page-actions")).toBeNull();
   });
 });
 
@@ -441,7 +436,7 @@ describe("Restore defaults", () => {
   it("states what it resets and keeps, asks first and runs the restore command", async () => {
     const onRestoreDefaults = vi.fn(async () => undefined);
     const onUpdate = vi.fn(async () => undefined);
-    render(<SettingsView {...settingsViewProps({ target: { section: "data" }, onRestoreDefaults, onUpdate })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "data" }, onRestoreDefaults, onUpdate })} />);
     const restore = within(await screen.findByText(RESTORE_DEFAULTS_DESCRIPTION).then(() => row("restore-defaults")));
     fireEvent.click(restore.getByRole("button", { name: "Restore defaults…" }));
     expect(onRestoreDefaults).not.toHaveBeenCalled();
@@ -457,7 +452,7 @@ describe("Restore defaults", () => {
     expect(window.localStorage.getItem(WORKING_SHELF_STORAGE_KEY)).toBe("off");
     let finish: () => void = () => undefined;
     const onRestoreDefaults = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
-    render(<SettingsView {...settingsViewProps({ target: { section: "data" }, onRestoreDefaults })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "data" }, onRestoreDefaults })} />);
     expect(await screen.findByText(RESTORE_DEFAULTS_DESCRIPTION)).toHaveTextContent("the compact sidebar, the Working section");
     const restore = within(row("restore-defaults"));
     fireEvent.click(restore.getByRole("button", { name: "Restore defaults…" }));
@@ -473,7 +468,7 @@ describe("Restore defaults", () => {
   it("keeps the Working section off when the restore command fails", async () => {
     setWorkingShelfEnabled(false);
     const onRestoreDefaults = vi.fn(async () => { throw new Error("offline"); });
-    render(<SettingsView {...settingsViewProps({ target: { section: "data" }, onRestoreDefaults })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "data" }, onRestoreDefaults })} />);
     const restore = within(await screen.findByText(RESTORE_DEFAULTS_DESCRIPTION).then(() => row("restore-defaults")));
     fireEvent.click(restore.getByRole("button", { name: "Restore defaults…" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Confirm restore defaults" })).getByRole("button", { name: "Restore defaults" }));

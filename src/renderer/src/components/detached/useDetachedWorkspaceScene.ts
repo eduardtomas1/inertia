@@ -275,7 +275,7 @@ export function useDetachedWorkspaceScene({
     openBackendSetup: (profileId: string) =>
       handoff.openInMain({ kind: "backend-setup", profileId }),
     openSettings: (target?: SettingsTarget) =>
-      handoff.openInMain({ kind: "settings", page: target?.section ?? "appearance" }),
+      handoff.openInMain(target ? { kind: "settings", page: target.section } : { kind: "settings" }),
     openProjectPath: runtimeActions.openProjectPath,
     followUpSubagent: (trace: SubagentTrace) => {
       requestSubagentFollowUp(conversationId, trace, projection.turns);

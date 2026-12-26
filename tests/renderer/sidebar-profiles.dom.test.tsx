@@ -246,4 +246,20 @@ describe("profiles in the sidebar", () => {
     swipe([30, 40, 50]);
     expect(active()).toBe("All projects");
   });
+
+  it("leaves the list still on a sideways swipe when there is no profile to switch to", async () => {
+    const list = (): HTMLElement => document.querySelector<HTMLElement>(".activity-thread-stream")!;
+    const sidebar = (): HTMLElement => document.querySelector<HTMLElement>("aside.sidebar")!;
+    const view = mount({ swipe: true });
+    await act(async () => { await vi.dynamicImportSettled(); });
+    swipe([20]);
+    expect(sidebar()).toHaveAttribute("data-profile-swiping");
+    view.unmount();
+    mount({ swipe: true, profiles: [] });
+    swipe([20]);
+    expect(sidebar()).not.toHaveAttribute("data-profile-swiping");
+    expect(list().style.transform).toBe("");
+    swipe([30, 40, 50]);
+    expect(active()).toBe("All projects");
+  });
 });

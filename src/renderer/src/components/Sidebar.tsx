@@ -299,6 +299,7 @@ function SidebarView({
   const groupHeadings = useWorkGroupHeadings({
     actions: groupActions,
     online,
+    hidden,
     menu,
     menuAnchor: rowActions.menuAnchor,
     openMenu: (key, anchor) => {
@@ -334,10 +335,6 @@ function SidebarView({
     onViewChange(nextView);
     onClose();
   };
-  const nestedWatcherIds = useMemo(
-    () => new Set([...nested.watchersByParent.values()].map(({ conversation }) => conversation.id)),
-    [nested.watchersByParent],
-  );
   const rowContext: ActivityRowContext = {
     view,
     highlightedConversationId,
@@ -359,11 +356,7 @@ function SidebarView({
     renaming: rowActions.renaming,
     preview,
     renameForm: rowActions.renameForm,
-    conversationActions: (conversation) => rowActions.actionsMenu(
-      conversation,
-      !nestedWatcherIds.has(conversation.id),
-      groupHeadings.siblings(conversation),
-    ),
+    conversationActions: (conversation) => rowActions.actionsMenu(conversation, groupHeadings.siblings(conversation)),
     setMenuTrigger,
     openMenu: rowActions.openMenu,
     activate: (conversation: Conversation) => {

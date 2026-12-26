@@ -214,7 +214,7 @@ The strip at rest without any profile is in every capture that shows the sidebar
 | Flow | What it records |
 | --- | --- |
 | `whats-new` (0.0.97, light and dark) | Stepping through every page of What's new, which is already open when the recording starts, and closing it with Done. |
-| `settings-search` (0.0.97, light) | Opening Settings, typing a query into its search, opening a match, then opening a category from the list. |
+| `settings-search` (0.0.97, light) | Opening Settings, typing a query into its search, opening a match, going back to the same results, then opening a category from the list. |
 | `status-surface` (0.0.97, light and dark) | The Working pill on the running chat, then the approval closing to its pill, opening into its panel and showing its details, then the question panel taking 2 from the keyboard and closing with Escape. |
 | `groups-drag` (0.0.97, light and dark) | Dragging a chat into a group, dragging it to another place in the group, dragging it out again, then collapsing the group. |
 | `profiles-switch` (0.0.97, light and dark) | Switching from All projects to one seeded profile and then the other with a click, then back to All projects and on to the next profile with the keyboard. The two-finger swipe exists only on macOS and is not recorded. |

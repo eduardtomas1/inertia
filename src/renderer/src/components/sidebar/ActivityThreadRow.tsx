@@ -7,8 +7,12 @@ import { canOrganizeThread } from "../../../../shared/thread-organization";
 import type { AppView } from "../../appView";
 import { INTERFACE_LOCALE } from "../../lib/locale";
 import { startChatDrag } from "../../utils/chatDrag";
+import type { SidebarGroupDifferences } from "../../utils/sidebarGroups";
+import { useWaitingText } from "../../utils/waitingRequests";
 import {
+  needsYou,
   sidebarThreadView,
+  workSignal,
   type SidebarThreadStatus,
   type SidebarThreadView,
   type SidebarWorkSectionId,
@@ -21,9 +25,11 @@ import { ProjectMark } from "./ProjectMark";
 import { SidebarConversationMarks } from "./SidebarConversationMarks";
 import { SidebarSubagentBadge, subagentsRunningLabel } from "./SidebarSubagentBadge";
 import type { useThreadPreview } from "./useThreadPreview";
-import { WorkStatusCue as LiveWorkStatusCue, type WorkUnreadMark } from "./WorkStatusCue";
+import { WorkRowTime as LiveWorkRowTime, WorkStatusDot as LiveWorkStatusDot } from "./WorkStatusDot";
 
-const WorkStatusCue = memo(LiveWorkStatusCue);
+const WorkStatusDot = memo(LiveWorkStatusDot);
+const WorkRowTime = memo(LiveWorkRowTime);
+const OWN_REQUESTS: readonly string[] = [];
 
 export const statusLabels: Record<SidebarThreadStatus, string> = {
   working: "Working",
@@ -35,8 +41,6 @@ export const statusLabels: Record<SidebarThreadStatus, string> = {
   completed: "Done",
   idle: "Idle",
 };
-
-const NEEDS_YOU_STATUSES: ReadonlySet<SidebarThreadStatus> = new Set(["approval", "input"]);
 
 export function workProjectLabel(project: Project | undefined): string {
   return project?.name ?? "Unknown project";
@@ -63,13 +67,14 @@ export function workRepositoryLabel(project: Project | undefined): string | null
     : null;
 }
 
-export function rowUnreadMark(model: Pick<SidebarThreadView, "unread">, conversation: Conversation, watcher: boolean): WorkUnreadMark | null {
-  if (!model.unread || (watcher && !conversation.markedUnreadAt)) return null;
-  return conversation.markedUnreadAt ? "unread" : "done";
-}
+const ROW_SHOWS_PROJECT: SidebarGroupDifferences = { project: true, branch: false, provider: false };
 
-export function rowRecedes(status: SidebarThreadStatus, active: boolean, unread: boolean): boolean {
-  return !active && !unread && !NEEDS_YOU_STATUSES.has(status);
+function rowDifferences(
+  member: SidebarGroupDifferences | undefined,
+  lookalike: Pick<SidebarGroupDifferences, "branch" | "provider"> | undefined,
+): SidebarGroupDifferences {
+  if (member) return member;
+  return lookalike ? { project: true, ...lookalike } : ROW_SHOWS_PROJECT;
 }
 
 export interface ActivityRowContext {
@@ -80,7 +85,8 @@ export interface ActivityRowContext {
   threadViewsById: ReadonlyMap<string, SidebarThreadView>;
   projectById: ReadonlyMap<string, Project>;
   providerLabel: (conversation: Conversation) => string;
-  showProvider: boolean;
+  lookalikes: ReadonlyMap<string, Pick<SidebarGroupDifferences, "branch" | "provider">>;
+  delegatedRequests: ReadonlyMap<string, readonly string[]>;
   detachedConversationIds: ReadonlySet<string>;
   splitConversationIds: ReadonlySet<string>;
   runs: readonly WorkspaceRun[];
@@ -105,12 +111,14 @@ export function ActivityThreadRow({
   position,
   setSize,
   sectionId,
+  memberDifferences,
   context,
 }: {
   conversation: Conversation;
   position: number;
   setSize: number;
   sectionId: SidebarWorkSectionId;
+  memberDifferences?: SidebarGroupDifferences;
   context: ActivityRowContext;
 }): React.JSX.Element {
   const {
@@ -135,10 +143,21 @@ export function ActivityThreadRow({
   const canOrganize = canOrganizeThread(conversation, context.runs);
   const workingSince = model.run?.status === "running" ? model.run.startedAt : null;
   const watcherLink = context.topLevelWatchers.get(conversation.id);
-  const unreadMark = rowUnreadMark(model, conversation, Boolean(watcherLink));
-  const unread = unreadMark !== null;
-  const receded = rowRecedes(model.status, isActive, unread);
-  const cueStatus: SidebarThreadStatus = model.status === "idle" && unreadMark === "done" ? "completed" : model.status;
+  const { unread } = model;
+  const receded = !isActive && !needsYou(model);
+  const asksYou = model.status === "approval" || model.status === "input";
+  const delegated = context.delegatedRequests.get(conversation.id) ?? OWN_REQUESTS;
+  const waitingOn = useWaitingText(delegated.length > 0 ? [conversation.id, ...delegated] : [conversation.id], asksYou);
+  const shows = rowDifferences(memberDifferences, context.lookalikes.get(conversation.id));
+  const branchLabel = conversation.branch ?? (conversation.worktreePath ? "Worktree" : null);
+  const projectText = chatFolder ? "Chat folder" : projectLabel;
+  const contextText = waitingOn ?? (shows.project ? projectText : null);
+  const showsBranch = shows.branch && branchLabel !== null;
+  const twoLines = contextText !== null || shows.provider || showsBranch;
+  const completedUnread = model.status === "idle" && unread && !conversation.markedUnreadAt;
+  const statusWord = completedUnread
+    ? statusLabels.completed
+    : model.status === "completed" && !unread ? "Completed" : statusLabels[model.status];
   const watcherParent = watcherLink?.watchedConversationId
     ? context.conversations.find(({ id }) => id === watcherLink.watchedConversationId)
     : undefined;
@@ -152,7 +171,8 @@ export function ActivityThreadRow({
     projectLabel,
     repositoryLabel ? `Repository ${repositoryLabel}` : null,
     conversation.branch ? `Branch ${conversation.branch}` : conversation.worktreePath ? "Worktree" : null,
-    cueStatus === "completed" && unreadMark !== "done" ? "Completed" : statusLabels[cueStatus],
+    statusWord,
+    waitingOn,
     subagentCount > 0 ? subagentsRunningLabel(subagentCount) : null,
     conversation.snoozedUntil && Date.parse(conversation.snoozedUntil) > context.snoozeNow
       ? "Snoozed"
@@ -174,6 +194,7 @@ export function ActivityThreadRow({
         `status-${model.status}`,
         isActive && "is-active",
         receded && "is-receded",
+        !twoLines && "is-single-line",
         isDetached && "is-detached",
         isSplit && "is-split",
         unread && "is-unread",
@@ -226,37 +247,42 @@ export function ActivityThreadRow({
           onClick={() => context.activate(conversation)}
         >
           <span className="activity-thread-topline">
+            <span className="activity-thread-dot" aria-hidden="true">
+              <WorkStatusDot
+                conversationId={conversation.id}
+                kind={workSignal(model)}
+                latestTurn={(conversation as Partial<ConversationShell>).latestTurn}
+              />
+            </span>
             <span className="activity-thread-title">{conversation.title}</span>
             {watcherLink && <span className="thread-watcher-mark" aria-hidden="true">Watcher</span>}
             <SidebarConversationMarks pinned={Boolean(conversation.pinnedAt)} detached={isDetached} split={isSplit} />
             <SidebarSubagentBadge count={subagentCount} />
+            <WorkRowTime updatedAt={conversation.updatedAt} workingSince={workingSince} />
           </span>
-          <span className="activity-thread-projectline">
-            {chatFolder ? <Folder size={14} aria-hidden="true" /> : <ProjectMark project={project} size={14} />}
-            {chatFolder ? <span className="activity-thread-project-meta">Chat folder</span>
-              : <ProjectName project={project} className="activity-thread-project-meta">{projectLabel}</ProjectName>}
-            {context.showProvider && (
-              <span className="activity-thread-provider" aria-hidden="true">
-                <ProviderBrandIcon providerId={conversation.providerId} size={12} />
+          {twoLines && (
+            <span className="activity-thread-context">
+              <span className="activity-thread-mark" aria-hidden="true">
+                {contextText !== null && shows.project && (
+                  chatFolder ? <Folder size={14} /> : <ProjectMark project={project} size={14} />
+                )}
               </span>
-            )}
-            {conversation.branch
-              ? <span className="activity-thread-branch-meta"><GitBranch size={14} aria-hidden="true" /><span>{conversation.branch}</span></span>
-              : conversation.worktreePath
-                ? <span className="activity-thread-branch-meta"><GitBranch size={14} aria-hidden="true" /><span>Worktree</span></span>
-                : !chatFolder && repositoryLabel && <span className="activity-thread-branch-meta"><span>{repositoryLabel}</span></span>}
-            <span className="activity-thread-trailing" aria-hidden="true">
-              <WorkStatusCue
-                conversationId={conversation.id}
-                status={cueStatus}
-                label={statusLabels[cueStatus]}
-                updatedAt={conversation.updatedAt}
-                workingSince={workingSince}
-                latestTurn={(conversation as Partial<ConversationShell>).latestTurn}
-                unreadMark={unreadMark}
-              />
+              {contextText !== null && (waitingOn === null && !chatFolder
+                ? <ProjectName project={project} className="activity-thread-context-text">{projectText}</ProjectName>
+                : <span className="activity-thread-context-text" data-waiting-on={waitingOn === null ? undefined : ""}>{contextText}</span>)}
+              {shows.provider && (
+                <span className="activity-thread-provider" aria-hidden="true">
+                  <ProviderBrandIcon providerId={conversation.providerId} size={12} />
+                </span>
+              )}
+              {showsBranch && (
+                <span className="activity-thread-branch">
+                  <GitBranch size={14} aria-hidden="true" />
+                  <span>{branchLabel}</span>
+                </span>
+              )}
             </span>
-          </span>
+          )}
         </button>
       )}
       {canOrganize && (

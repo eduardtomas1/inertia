@@ -19,7 +19,8 @@ import { clientCommandSchema } from "../../src/shared/contracts/client-command";
 import { serverEventSchema } from "../../src/shared/contracts/server-event-schema";
 import type { NativeUsageReader } from "../../src/server/usage/native";
 import type { UsageAccount } from "../../src/shared/provider-usage-limits";
-import { groupWorkThreads, sortActivityThreads } from "../../src/renderer/src/utils/sidebarModel";
+import { sortActivityThreads } from "../../src/renderer/src/utils/sidebarModel";
+import { groupWorkThreads } from "../../src/renderer/src/utils/sidebarSections";
 import { hold, release } from "../../src/server/runtime/update-hold";
 
 const instant = Date.parse("2026-10-01T12:00:00.000Z");

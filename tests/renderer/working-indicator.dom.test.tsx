@@ -9,7 +9,7 @@ import { SubagentStatusMark } from "../../src/renderer/src/components/SubagentSt
 import { ActivityRow } from "../../src/renderer/src/components/response-timeline/activity";
 import { ReasoningSummary } from "../../src/renderer/src/components/response-timeline/thinking";
 import { AgentPixelLoader } from "../../src/renderer/src/components/working-indicator/AgentPixelLoader";
-import { WorkStatusCue } from "../../src/renderer/src/components/sidebar/WorkStatusCue";
+import { WorkStatusDot } from "../../src/renderer/src/components/sidebar/WorkStatusDot";
 import { WorkingIndicatorProvider } from "../../src/renderer/src/components/working-indicator/WorkingIndicatorContext";
 import { WorkingIndicatorSettings } from "../../src/renderer/src/components/working-indicator/WorkingIndicatorSettings";
 import { usePublishLiveAgentPhase } from "../../src/renderer/src/components/working-indicator/liveAgentPhases";
@@ -52,7 +52,7 @@ describe("working indicator placements", () => {
     expect(compacting.container.querySelector(".context-compaction-icon")).not.toBeNull();
     expect(compacting.container.querySelector(".working-orb")).toBeNull();
     const cue = render(
-      <WorkStatusCue conversationId="classic-cue" status="working" label="Working" updatedAt="2026-09-01T10:00:00.000Z" workingSince={null} />,
+      <WorkStatusDot conversationId="classic-cue" kind="working" />,
     );
     expect(cue.container.querySelector('.agent-pixel-loader[data-rhythm="orbit"]')).not.toBeNull();
     expect(cue.container.querySelector(".working-orb")).toBeNull();
@@ -120,12 +120,9 @@ describe("working indicator placements", () => {
         <>
           <div data-testid="timeline"><AgentPixelLoader animated phase={phase} conversationId="synced-chat" /></div>
           <div data-testid="sidebar">
-            <WorkStatusCue
+            <WorkStatusDot
               conversationId="synced-chat"
-              status="working"
-              label="Working"
-              updatedAt="2026-09-01T10:00:00.000Z"
-              workingSince={null}
+              kind="working"
               latestTurn={{ id: "turn-9", status: "running" }}
             />
           </div>
@@ -149,12 +146,9 @@ describe("working indicator placements", () => {
     }
     const unopened = render(
       <WorkingIndicatorProvider settings={automatic}>
-        <WorkStatusCue
+        <WorkStatusDot
           conversationId="synced-chat"
-          status="working"
-          label="Working"
-          updatedAt="2026-09-01T10:00:00.000Z"
-          workingSince={null}
+          kind="working"
           latestTurn={{ id: "turn-9", status: "running", runState: { state: "delegated", providerState: null, revision: 2 } }}
         />
       </WorkingIndicatorProvider>,

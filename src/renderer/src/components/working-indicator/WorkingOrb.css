@@ -16,12 +16,6 @@
   pointer-events: none;
 }
 
-.activity-thread-status-label:has(.working-orb) {
-  box-sizing: content-box;
-  margin: -6px 0 -6px -6px;
-  padding: 6px 0 6px 6px;
-}
-
 .agent-activity.is-running .agent-activity-icon[data-activity-indicator="orb"]::after,
 .subagent-status-mark[data-live="true"][data-status-indicator="orb"]::after,
 .turn-activity-group-mark[data-running="true"][data-group-indicator="orb"]::after {

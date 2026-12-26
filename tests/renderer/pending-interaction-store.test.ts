@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { AgentApprovalRequest, AgentInputRequest, ServerEvent } from "../../src/shared/contracts";
 import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
@@ -20,6 +20,25 @@ describe("pending interaction store", () => {
     store.apply({ type: "agent.input.resolved", conversationId: child, requestId: "input-1" } as ServerEvent);
     expect(store.approvals()).toEqual([]);
     expect(store.inputs()).toEqual([]);
+  });
+
+  it("tells subscribers when a request arrives, changes or resolves and stays quiet otherwise", () => {
+    const store = new PendingInteractionStore();
+    const listener = vi.fn();
+    const unsubscribe = store.subscribe(listener);
+    store.apply({ type: "agent.approval.requested", request: approval } as ServerEvent);
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.apply({ type: "agent.approval.requested", request: { ...approval, title: "Run again" } } as ServerEvent);
+    expect(listener).toHaveBeenCalledTimes(2);
+    store.apply(welcome);
+    store.apply({ type: "agent.input.resolved", conversationId: child, requestId: "missing" } as ServerEvent);
+    expect(listener).toHaveBeenCalledTimes(2);
+    store.apply(synced);
+    expect(listener).toHaveBeenCalledTimes(3);
+    expect(store.approvals()).toEqual([]);
+    unsubscribe();
+    store.apply({ type: "agent.input.requested", request: input } as ServerEvent);
+    expect(listener).toHaveBeenCalledTimes(3);
   });
 
   it("keeps what a reconnect hydrates again and drops what it does not", () => {

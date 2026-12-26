@@ -2,11 +2,11 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
-import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import type { ConversationShell, Project } from "../../src/shared/contracts";
 import type { ProjectProfile } from "../../src/shared/project-profiles";
 import {
   conversation,
+  openSearch,
   project as studio,
   renderSidebar,
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
@@ -70,7 +70,6 @@ beforeAll(async () => { await loadThreadActions(); });
 afterEach(() => {
   vi.useRealTimers();
   window.localStorage.removeItem(SIDEBAR_WORK_SECTIONS_STORAGE_KEY);
-  setWorkingShelfEnabled(true);
 });
 
 describe("profiles in the sidebar", () => {
@@ -109,7 +108,7 @@ describe("profiles in the sidebar", () => {
     fireEvent.click(chip("Writing"));
     expect(titles()).toEqual(["Docs outline", "Loose idea"]);
     expect(screen.queryByRole("button", { name: /^Settled/u })).toBeNull();
-    expect(screen.getByRole("heading", { name: "No project 1" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Idle 2" })).toBeVisible();
 
     fireEvent.click(chip("All projects"));
     expect(titles()).toEqual(["Studio review", "Site launch", "Docs outline", "Loose idea"]);
@@ -134,7 +133,7 @@ describe("profiles in the sidebar", () => {
     fireEvent.click(chip("Writing"));
     expect(screen.getByText("No work in Writing")).toBeInTheDocument();
     expect(screen.queryByText(/^Double-click the profile/u)).toBeNull();
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz" } });
+    fireEvent.change(openSearch(), { target: { value: "zzz" } });
     expect(screen.getByText("No matching work")).toBeInTheDocument();
   });
 

@@ -1,5 +1,5 @@
 import { render } from "@testing-library/react";
-import { Profiler } from "react";
+import { Profiler, useMemo } from "react";
 import { vi } from "vitest";
 
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
@@ -7,6 +7,7 @@ import {
   SidebarGroupActionsContext,
   type SidebarGroupActions,
 } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
+import { SidebarProfilesContext } from "../../src/renderer/src/components/sidebar/SidebarProfiles";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
 import type { ProfileActions } from "../../src/renderer/src/components/sidebar/profilePresentation";
 import { WORK_SCOPE_STORAGE_KEY, useWorkScope } from "../../src/renderer/src/hooks/useWorkScope";
@@ -121,10 +122,17 @@ export function dismissedRun(conversation: ConversationShell): WorkspaceRun {
 
 export function ScopedSidebar({
   collapsed = false,
+  platform = "linux",
+  profileActions = NO_PROFILE_ACTIONS,
   ...props
-}: Omit<SidebarProps, "workScope" | "profileActions"> & { collapsed?: boolean; profileActions?: ProfileActions }) {
+}: SidebarProps & { collapsed?: boolean; platform?: string; profileActions?: ProfileActions }) {
   const workScope = useWorkScope(props.snapshot);
-  return collapsed ? null : <Sidebar profileActions={NO_PROFILE_ACTIONS} {...props} workScope={workScope} />;
+  const profiles = useMemo(() => ({ platform, workScope, actions: profileActions }), [platform, profileActions, workScope]);
+  return (
+    <SidebarProfilesContext.Provider value={profiles}>
+      {collapsed ? null : <Sidebar {...props} />}
+    </SidebarProfilesContext.Provider>
+  );
 }
 
 export function renderSidebar(
@@ -144,7 +152,7 @@ export function renderSidebar(
     onRender?: () => void;
     projectProfiles?: ProjectProfile[];
     profileActions?: ProfileActions;
-    profileSwipeEnabled?: boolean;
+    platform?: string;
   } = {},
 ) {
   if (options.workingShelf !== undefined) setWorkingShelfEnabled(options.workingShelf);
@@ -190,8 +198,10 @@ export function renderSidebar(
     onSetProjectGrouping: vi.fn(),
     onSetProjectGitRepositoryLimit: vi.fn(),
     onRemoveProject: vi.fn(),
+  };
+  const profileProps = {
     ...(options.profileActions ? { profileActions: options.profileActions } : {}),
-    ...(options.profileSwipeEnabled ? { profileSwipeEnabled: true } : {}),
+    ...(options.platform ? { platform: options.platform } : {}),
   };
   const initialSnapshot: AppSnapshot = {
     ...snapshot(conversations, runs, options.projects),
@@ -203,6 +213,7 @@ export function renderSidebar(
       <ScopedSidebar
         snapshot={initialSnapshot}
         {...sidebarProps}
+        {...profileProps}
       />
     </Profiler>,
     {
@@ -227,7 +238,7 @@ export function renderSidebar(
     rerenderSnapshot(nextSnapshot: AppSnapshot, collapsed = false) {
       view.rerender(
         <Profiler id="sidebar" onRender={onRender}>
-          <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} />
+          <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} {...profileProps} />
         </Profiler>,
       );
     },

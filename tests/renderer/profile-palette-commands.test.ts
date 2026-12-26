@@ -19,7 +19,7 @@ function commands(selection: WorkScopeSelection, profiles: readonly ProjectProfi
   const scope = resolveWorkScope(selection, projects, profiles);
   const select = vi.fn();
   const step = vi.fn(() => true);
-  const list = profilePaletteCommands({ platform, scope, profiles, order: workScopeOrder(profiles, scope), select, step });
+  const list = profilePaletteCommands(platform, { scope, profiles, order: workScopeOrder(profiles, scope), select, step });
   return { list, select, step };
 }
 

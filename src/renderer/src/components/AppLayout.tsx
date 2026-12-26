@@ -25,8 +25,6 @@ import type { ProjectAppearancePatch } from "@shared/project-preferences";
 import type { useAppUpdate } from "../app-update";
 import type { UpdateEverythingController } from "../hooks/useUpdateEverything";
 import type { useInertiaConnection } from "../hooks/useInertiaConnection";
-import { useProfileControls } from "../hooks/useProfileControls";
-import type { WorkScopeController } from "../hooks/useWorkScope";
 import type { ProviderQuotaNoticeController } from "../hooks/useProviderQuotaNotices";
 import type {
   useWorkspaceLayout,
@@ -43,6 +41,7 @@ import type { SplitDropZone } from "../utils/splitConversation";
 import type { SplitDropPlan, SplitPaneOwner } from "../utils/splitLayout";
 import { rootGitMutationScope } from "../utils/workspaceGit";
 import { paletteWorkspaceCommands } from "../utils/paletteWorkspaceCommands";
+import { useSidebarProfiles } from "./sidebar/SidebarProfiles";
 import { requestHeaderBranchMenu } from "../utils/checkoutBranchMenu";
 import { AppNavigationOverlays } from "./AppNavigationOverlays";
 import type { CommandPaletteView } from "./CommandPalette";
@@ -176,7 +175,6 @@ interface AppLayoutActions {
 
 interface AppLayoutProps {
   platform: string;
-  workScope: WorkScopeController;
   documentActive: boolean;
   documentVisible: boolean;
   settings: AppSettings;
@@ -300,7 +298,6 @@ export function activeConversationIsVisible(input: {
 
 export const AppLayout = memo(function AppLayout({
   platform,
-  workScope,
   documentActive,
   documentVisible,
   settings,
@@ -537,7 +534,7 @@ export const AppLayout = memo(function AppLayout({
       }
     },
   });
-  const profileControls = useProfileControls({ platform, workScope, paletteOpen, run: actions.run });
+  const { workScope } = useSidebarProfiles();
   const tasksActions = useStableActions({
     request: (command: CommandWithoutId, options?: { passive?: boolean }) => actions.run(command.type, command, options),
     openConversation: (thread: Conversation) => {
@@ -792,10 +789,6 @@ export const AppLayout = memo(function AppLayout({
             open={sidebarOpen}
             concealed={sidebarMotion === "collapsing"}
             busy={busyAction === "project.create"}
-            workScope={workScope}
-            profileActions={profileControls.actions}
-            profileShortcutLabel={profileControls.chipShortcutLabel}
-            profileSwipeEnabled={profileControls.swipeEnabled}
             appUpdate={appUpdate}
             updateEverything={updateEverything}
             layoutWidth={sidebarMotion === "collapsing" ? sidebarLayout.openValue : sidebarLayout.value}
@@ -1201,7 +1194,6 @@ export const AppLayout = memo(function AppLayout({
         openLibrary={libraryActions.open}
         addTask={tasksActions.addTask}
         {...(workspaceCommands ? { workspaceCommands } : {})}
-        profileCommands={profileControls.paletteCommands}
       />
       <AppStatusOverlays
         providerAuth={providerAuth}

@@ -13,7 +13,7 @@ import { defaultSettings } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { PROJECT_COLOR_PALETTE } from "../../src/shared/project-colors";
 import { defaultProjectPreferences, type ProjectAppearancePatch, type ProjectPreferences } from "../../src/shared/project-preferences";
-import { fixedWorkScope, profileActionSpies } from "./work-scope-fixtures";
+import { FixedSidebarProfiles } from "./work-scope-fixtures";
 
 beforeAll(async () => { await Promise.all([loadThreadActions(), loadProjectCustomizePanel(), loadProjectColorContrast()]); });
 
@@ -42,7 +42,7 @@ function snapshot(projects: Project[], conversations: ConversationShell[]): AppS
 const noop = vi.fn();
 function sidebarProps(state: AppSnapshot, onUpdateProjectAppearance = vi.fn()): SidebarProps {
   return { snapshot: state, connectionStatus: "online", view: "workspace", open: true, busy: false, layoutWidth: 276, onClose: noop, onViewChange: noop,
-    onOpenHome: noop, onImportProject: noop, workScope: fixedWorkScope(), profileActions: profileActionSpies(), onSelectConversation: noop, splitConversationIds: new Set(),
+    onOpenHome: noop, onImportProject: noop, onSelectConversation: noop, splitConversationIds: new Set(),
     onOpenConversationInSplit: noop, onCloseConversationSplit: noop, onCreateConversation: noop, onChooseNewChatProject: noop, onOpenMultiSpawn: noop, onOpenDailyWork: noop,
     dailyWorkOpen: false, onRenameConversation: noop, onPinConversation: noop, onSnoozeConversation: noop, onArchiveConversation: noop,
     onSettleConversation: noop, onRestoreConversation: noop, onDeleteConversation: noop, onAcknowledgeRun: noop, onDismissRun: noop, onOpenProject: noop,
@@ -58,7 +58,7 @@ describe("project colour marks", () => {
     const studio = project("studio", "Studio", { color: { kind: "palette", name: "blue" }, colorEmphasis: "icon-and-name" });
     const other = project("other", "Other");
     const conversations = [chat("a", "studio", "Studio review"), chat("b", "studio", "Studio polish"), chat("c", "other", "Other task")];
-    const view = render(<Sidebar {...sidebarProps(snapshot([studio, other], conversations))} />);
+    const view = render(<Sidebar {...sidebarProps(snapshot([studio, other], conversations))} />, { wrapper: FixedSidebarProfiles });
     for (const title of ["Studio review", "Studio polish"]) {
       const line = projectLine(title);
       const name = line.querySelector<HTMLElement>(".activity-thread-project-meta")!;

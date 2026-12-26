@@ -1,5 +1,10 @@
+import { useState, type ReactNode } from "react";
 import { vi } from "vitest";
 
+import {
+  SidebarProfilesContext,
+  type SidebarProfiles,
+} from "../../src/renderer/src/components/sidebar/SidebarProfiles";
 import type { ProfileActions } from "../../src/renderer/src/components/sidebar/profilePresentation";
 import type { WorkScopeController } from "../../src/renderer/src/hooks/useWorkScope";
 import {
@@ -24,9 +29,11 @@ export function profileScope(projects: readonly Project[], profile: ProjectProfi
 export function fixedWorkScope(
   scope: WorkScope = allProjectsScope,
   profiles: readonly ProjectProfile[] = [],
+  projects: readonly Project[] = [],
 ): WorkScopeController {
   return {
     scope,
+    projects,
     profiles,
     order: workScopeOrder(profiles, scope),
     currentProjectId: scope.project?.id ?? null,
@@ -38,6 +45,21 @@ export function fixedWorkScope(
 
 export function profileActionSpies(): ProfileActions {
   return { create: vi.fn(), update: vi.fn(), remove: vi.fn(), reorder: vi.fn() };
+}
+
+export function fixedSidebarProfiles(overrides: Partial<SidebarProfiles> = {}): SidebarProfiles {
+  return { platform: "linux", workScope: fixedWorkScope(), actions: profileActionSpies(), ...overrides };
+}
+
+export function FixedSidebarProfiles({
+  profiles,
+  children,
+}: {
+  profiles?: SidebarProfiles;
+  children: ReactNode;
+}): React.JSX.Element {
+  const [fallback] = useState(fixedSidebarProfiles);
+  return <SidebarProfilesContext.Provider value={profiles ?? fallback}>{children}</SidebarProfilesContext.Provider>;
 }
 
 export function profile(

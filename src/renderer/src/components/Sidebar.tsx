@@ -91,15 +91,10 @@ import { WorkingShelf } from "./sidebar/WorkingShelf";
 import { SidebarFooter } from "./sidebar/SidebarFooter";
 import { SIDEBAR_UNDO_TIMEOUT_MS, SidebarUndoNotice, useSidebarUndo } from "./sidebar/SidebarUndoNotice";
 import { useWorkingShelfEnabled } from "./sidebar/sidebarPreferences";
-import { ProfileChipRow, ProfileLabelPill } from "./sidebar/ProfileChipRow";
-import { useProfileSwitchMotion } from "../hooks/useProfileSwitchMotion";
-import { projectStatusRollups } from "../utils/profileStatus";
-import {
-  ALL_PROJECTS,
-  parseStoredWorkScope,
-  workScopeDirection,
-  workScopeIncludes,
-} from "../utils/workScope";
+import { useSidebarProfiles } from "./sidebar/SidebarProfiles";
+import { SidebarWorkEmpty } from "./sidebar/SidebarWorkEmpty";
+import { useSidebarProfileRow } from "./sidebar/useSidebarProfileRow";
+import { ALL_PROJECTS, workScopeIncludes } from "../utils/workScope";
 const WORK_DONE_PAGE_SIZE = 10;
 const INITIAL_DONE_VISIBLE: Readonly<Record<PaginatedWorkSectionId, number>> = {
   done: WORK_DONE_PAGE_SIZE,
@@ -181,12 +176,9 @@ function SidebarView({
   onUpdateProjectAppearance,
   appUpdate,
   updateEverything,
-  workScope,
-  profileActions,
-  profileShortcutLabel,
-  profileSwipeEnabled = false,
 }: SidebarProps): React.JSX.Element {
-  const { scope, profiles, order: scopeOrder, select: selectScope, step: stepScope } = workScope;
+  const { workScope } = useSidebarProfiles();
+  const { scope } = workScope;
   const [query, setQuery] = useState("");
   const {
     menu,
@@ -349,10 +341,6 @@ function SidebarView({
     [attentionViewsById, workingSubagents],
   );
   const auroraActivity = useMemo(() => sidebarAuroraActivity(listedThreadViews(conversations, threadViewsById)), [conversations, threadViewsById]);
-  const profileRollups = useMemo(
-    () => projectStatusRollups(listedThreadViews(conversations, threadViewsById), snoozeNow),
-    [conversations, snoozeNow, threadViewsById],
-  );
   const tasksNeedYou = useMemo(() => tasksNeedingYou({
     todos: snapshot?.todos,
     conversations: allConversations,
@@ -469,24 +457,19 @@ function SidebarView({
     sections: listSections,
     watchersByParent: nestedWork.watchersByParent,
   });
-  const profilesShown = regularProjects.length > 0;
-  const emptyProfile = scope.profile !== null && scope.projectIds?.size === 0;
-  useProfileSwitchMotion({
+  const profileRow = useSidebarProfileRow({
     sidebarRef,
     scrollerRef: navigationRef,
     streamRef: workStreamRef,
     shelfRef,
-    swipeEnabled: profileSwipeEnabled && profilesShown,
+    shown: regularProjects.length > 0,
+    conversations,
+    threadViews: threadViewsById,
+    now: snoozeNow,
     motionEnabled: !reducedMotion,
-    scopeKey: scope.key,
-    directionOf: (previousKey) => workScopeDirection(scopeOrder, parseStoredWorkScope(previousKey), scope.selection),
-    onStep: stepScope,
+    disabled: busy || connectionStatus !== "online",
+    onSwitch: () => dismissMenu("context-change"),
   });
-  useLayoutEffect(() => {
-    dismissMenu("context-change");
-    setRenaming(null);
-    setRenameDraft("");
-  }, [dismissMenu, scope.key]);
   useLayoutEffect(() => {
     groupDrag.layoutRef.current = {
       stream: workStreamRef.current,
@@ -1113,7 +1096,7 @@ function SidebarView({
         }}
       >
         <SidebarAurora moving={!reducedMotion && (!mobile || open) && auroraActivity !== "idle"} activity={auroraActivity} />
-        {profilesShown && <ProfileLabelPill scope={scope} />}
+        {profileRow.pill}
         <div className="window-drag-strip drag-region" aria-hidden="true" />
         <div className="sidebar-brand drag-region">
           {preview.preview}
@@ -1142,7 +1125,7 @@ function SidebarView({
             <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search projects and conversations" placeholder="Search" type="search" />
             {query && <IconButton label="Clear search" className="search-clear" onClick={() => setQuery("")}><X size={14} /></IconButton>}
           </div>
-          <ProjectScopePicker projects={regularProjects} selectedId={scope.project?.id ?? null} onSelect={(projectId) => selectScope(projectId ? { kind: "project", projectId } : ALL_PROJECTS)} onAdd={onImportProject} disabled={busy || connectionStatus !== "online"}
+          <ProjectScopePicker projects={regularProjects} selectedId={scope.project?.id ?? null} onSelect={(projectId) => workScope.select(projectId ? { kind: "project", projectId } : ALL_PROJECTS)} onAdd={onImportProject} disabled={busy || connectionStatus !== "online"}
             onCustomize={connectionStatus === "online" ? onUpdateProjectAppearance : undefined} onOpenSettings={onOpenProjectSettings} onManage={(project, trigger) => {
               setMenuTrigger(`:${project.id}`, trigger);
               toggleMenu(`:${project.id}`);
@@ -1185,14 +1168,7 @@ function SidebarView({
                 height: `${workIndexTotalSize}px`,
               } : undefined}
             >
-              {visibleWorkCount === 0 && (
-                <div className="sidebar-empty">
-                  <span>{query ? "No matching work" : regularProjects.length === 0 ? "No projects yet"
-                    : emptyProfile ? `No projects in ${scope.name} yet`
-                      : scope.name ? `No work in ${scope.name}` : "No work yet"}</span>
-                  {emptyProfile && !query && <span>Double-click the profile below to choose its projects.</span>}
-                </div>
-              )}
+              {visibleWorkCount === 0 && <SidebarWorkEmpty searching={Boolean(query)} hasProjects={regularProjects.length > 0} scope={scope} />}
               {renderedWorkItems.map((rendered) => {
                 if (!virtualizedWorkIndex) {
                   return (
@@ -1252,18 +1228,7 @@ function SidebarView({
           appUpdate={appUpdate}
           updateEverything={updateEverything}
           snapshot={snapshot}
-          profileRow={profilesShown && (
-            <ProfileChipRow
-              scope={scope}
-              profiles={profiles}
-              projects={snapshot?.projects ?? []}
-              rollups={profileRollups}
-              disabled={busy || connectionStatus !== "online"}
-              shortcutLabel={profileShortcutLabel}
-              actions={profileActions}
-              onSelect={selectScope}
-            />
-          )}
+          profileRow={profileRow.row}
           undoNotice={<SidebarUndoNotice action={undo.action} onUndo={undoFromNotice} onHold={undo.hold} />}
           onNavigate={navigate}
           onOpenDailyWork={onOpenDailyWork}

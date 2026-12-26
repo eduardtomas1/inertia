@@ -7,7 +7,22 @@ type ProfileShortcutEvent = Pick<
   "altKey" | "code" | "ctrlKey" | "isComposing" | "key" | "metaKey" | "shiftKey"
 > & Partial<Pick<KeyboardEvent, "getModifierState">>;
 
+type ProfileShortcutHandler = (shortcut: ProfileShortcut) => boolean;
+
 export const PROFILE_SHORTCUT_SLOTS = 9;
+
+let shortcutHandler: ProfileShortcutHandler | null = null;
+
+export function provideProfileShortcutHandler(run: ProfileShortcutHandler): () => void {
+  shortcutHandler = run;
+  return () => {
+    if (shortcutHandler === run) shortcutHandler = null;
+  };
+}
+
+export function profileShortcutHandler(): ProfileShortcutHandler | null {
+  return shortcutHandler;
+}
 
 export function matchProfileShortcut(event: ProfileShortcutEvent, platform: string): ProfileShortcut | null {
   if (event.shiftKey || event.isComposing || event.getModifierState?.("AltGraph")) return null;

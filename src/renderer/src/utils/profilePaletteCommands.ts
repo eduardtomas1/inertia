@@ -1,23 +1,12 @@
-import type { ProjectProfile } from "@shared/project-profiles";
-
+import type { WorkScopeController } from "../hooks/useWorkScope";
 import type { PaletteWorkspaceCommand } from "./paletteWorkspaceCommands";
 import { profileShortcutLabel } from "./profileShortcuts";
-import {
-  ALL_PROJECTS_LABEL,
-  workScopeKey,
-  type WorkScope,
-  type WorkScopeSelection,
-} from "./workScope";
+import { ALL_PROJECTS_LABEL, workScopeKey } from "./workScope";
 
-export function profilePaletteCommands(input: {
-  platform: string;
-  scope: WorkScope;
-  profiles: readonly ProjectProfile[];
-  order: readonly WorkScopeSelection[];
-  select: (selection: WorkScopeSelection) => void;
-  step: (step: 1 | -1) => boolean;
-}): PaletteWorkspaceCommand[] {
-  const { platform, scope, profiles, order, select, step } = input;
+export function profilePaletteCommands(
+  platform: string,
+  { scope, profiles, order, select, step }: Pick<WorkScopeController, "scope" | "profiles" | "order" | "select" | "step">,
+): PaletteWorkspaceCommand[] {
   if (profiles.length === 0 && scope.selection.kind === "all") return [];
   const names = new Map(profiles.map(({ id, name }) => [id, name]));
   const base = { group: "Profiles" as const, icon: { kind: "profile" as const }, keywords: "profile scope projects switch" };

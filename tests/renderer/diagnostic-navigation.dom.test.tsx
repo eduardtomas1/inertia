@@ -9,6 +9,7 @@ import { navigateDiagnosticContext } from "../../src/renderer/src/utils/diagnost
 import type { AppView } from "../../src/renderer/src/appView";
 import type { AppSnapshot, ServerEvent } from "../../src/shared/contracts";
 import { conversation, deferred } from "./composer-fixtures";
+import { FixedSidebarProfiles } from "./work-scope-fixtures";
 
 const primary = conversation("11111111-1111-4111-8111-111111111111");
 const affected = { ...conversation("22222222-2222-4222-8222-222222222222"), title: "Affected thread" };
@@ -55,7 +56,7 @@ function setup({ palette = false, detached = false, online = true, available = t
       <output aria-label="Current view">{view}</output><output aria-label="Settings section">{section}</output>
       {sidebarOpen && <aside aria-label="Sidebar" />}
       <button onClick={() => projectNavigation.navigateToView("settings")}>Later settings navigation</button>
-      <AppNavigationOverlays openNoProjectChat={vi.fn()} snapshot={snapshot} paletteOpen={paletteOpen} paletteView="search" currentProjectId={null} profileCommands={[]} setPaletteOpen={setPaletteOpen}
+      <AppNavigationOverlays openNoProjectChat={vi.fn()} snapshot={snapshot} paletteOpen={paletteOpen} paletteView="search" currentProjectId={null} setPaletteOpen={setPaletteOpen}
         newThreadShortcut="⌘N" setWorkspaceView={() => projectNavigation.navigateToView("workspace")}
         selectConversation={navigation.selectConversation}
         selectMessage={(hit, signal) => navigation.selectMessage(hit, () => setView("workspace"), signal)}
@@ -63,7 +64,7 @@ function setup({ palette = false, detached = false, online = true, available = t
         importProject={async () => undefined} openSettings={vi.fn()} openTasks={vi.fn()} addTask={vi.fn()} />
     </>;
   }
-  return { ...render(<Harness />), focused, focus, select, error };
+  return { ...render(<Harness />, { wrapper: FixedSidebarProfiles }), focused, focus, select, error };
 }
 
 describe("diagnostic and thread navigation", () => {

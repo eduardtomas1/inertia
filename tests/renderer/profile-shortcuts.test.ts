@@ -7,6 +7,7 @@ import {
 import {
   matchProfileShortcut,
   profileShortcutLabel,
+  provideProfileShortcutHandler,
   type ProfileShortcut,
 } from "../../src/renderer/src/utils/profileShortcuts";
 import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
@@ -110,9 +111,10 @@ describe("profile shortcut chords", () => {
 });
 
 describe("profile shortcuts in the app window", () => {
-  function install(platform: string, overrides: Partial<GlobalShortcutActions> = {}) {
+  function install(platform: string, overrides: Partial<GlobalShortcutActions> = {}, provided = true) {
     const target = new EventTarget();
     const selectProfile = vi.fn<(shortcut: ProfileShortcut) => boolean>(() => true);
+    const withdraw = provided ? provideProfileShortcutHandler(selectProfile) : () => undefined;
     const current: { current: GlobalShortcutActions } = {
       current: {
         keybindings: DEFAULT_APP_KEYBINDINGS,
@@ -126,11 +128,14 @@ describe("profile shortcuts in the app window", () => {
         setSidebarOpen: vi.fn(),
         toggleSettings: vi.fn(),
         openTasks: vi.fn(),
-        selectProfile,
         ...overrides,
       },
     };
-    const dispose = installGlobalShortcuts(target as unknown as Parameters<typeof installGlobalShortcuts>[0], current, platform);
+    const uninstall = installGlobalShortcuts(target as unknown as Parameters<typeof installGlobalShortcuts>[0], current, platform);
+    const dispose = (): void => {
+      uninstall();
+      withdraw();
+    };
     const press = (chord: Chord, type: "keydown" | "keyup" = "keydown"): ChordEvent => {
       const event = new ChordEvent(type, chord);
       target.dispatchEvent(event);
@@ -171,9 +176,25 @@ describe("profile shortcuts in the app window", () => {
     expect(suspended.press({ key: "ArrowLeft", metaKey: true, altKey: true }).defaultPrevented).toBe(false);
     expect(suspended.selectProfile).not.toHaveBeenCalled();
     suspended.dispose();
-    const detached = install("darwin", { selectProfile: undefined });
+    const detached = install("darwin", {}, false);
     expect(detached.press(digit(1, { ctrlKey: true })).defaultPrevented).toBe(false);
     detached.dispose();
+  });
+
+  it("stops switching once the handler is withdrawn, unless a newer one took its place", () => {
+    const first = vi.fn(() => true);
+    const second = vi.fn(() => true);
+    const withdrawFirst = provideProfileShortcutHandler(first);
+    const withdrawSecond = provideProfileShortcutHandler(second);
+    const { dispose, press } = install("darwin", {}, false);
+    withdrawFirst();
+    expect(press(digit(1, { ctrlKey: true })).defaultPrevented).toBe(true);
+    expect(second).toHaveBeenCalledOnce();
+    expect(first).not.toHaveBeenCalled();
+    press({ key: "1" }, "keyup");
+    withdrawSecond();
+    expect(press(digit(1, { ctrlKey: true })).defaultPrevented).toBe(false);
+    dispose();
   });
 
   it("keeps the other app shortcuts working", () => {

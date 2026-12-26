@@ -230,6 +230,7 @@ export class SnapshotRepository {
       providers,
       promptPresets: this.promptPresets.list(),
       customAgents: this.customAgents.list(),
+      projectProfiles: this.projectProfiles.list(),
       todos: this.todos.list(),
       library: this.library.snapshot(),
       settings: settingsFromState(state),

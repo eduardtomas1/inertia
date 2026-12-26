@@ -122,7 +122,7 @@ Right-click a chat in the sidebar, or focus it and press Shift+F10 or the Menu k
 
 - **Pin** or **unpin** it.
 - **Snooze** it for one or three hours, until this evening, tomorrow or next week.
-- **Settle** finished work, or **reopen** it.
+- **Settle** finished work, or **reopen** it. Settling a snoozed chat ends its snooze, and **Undo** brings the snooze back.
 - **Rename** it, **regenerate the title** from the latest message, or **mark it unread**.
 - **Copy** its path or thread ID.
 - **Archive** it with **Archive thread**.
@@ -130,23 +130,25 @@ Right-click a chat in the sidebar, or focus it and press Shift+F10 or the Menu k
 
 ## Chat groups
 
-A group keeps related chats together in the sidebar under one heading. The heading shows the group's name and how many chats it holds; choose it to fold the group away or open it again. A folded group still shows a dot when one of its chats needs you, failed, has something unread or is working, in that order. Searching the sidebar finds chats by their group's name too.
+A group keeps related chats together in the sidebar under one heading. The heading shows the group's name and how many chats it holds; choose it to fold the group away or open it again. A folded group still shows a dot when one of its chats needs you, failed, has something unread or is working, in that order. Searching the sidebar finds chats by their group's name too, and opens the groups it finds; folding one then lasts for that search.
 
 A group is only a way of arranging chats. It holds nothing of its own, a chat is in one group at a time, and the group ends when its last chat leaves.
 
-**Where a group is listed.** A group's open chats stay together: the group sits in **Needs you** while one of them needs you and in **Idle** otherwise, also while one of them is working. Its snoozed and settled chats are listed under the same heading in **Snoozed** and **Settled**. In **Idle** and **Settled** a group counts as one entry, so **Show more** brings in a whole group and never part of one.
+**Where a group is listed.** A group's open chats stay together: the group sits in **Needs you** while one of them needs you and in **Idle** otherwise, also while one of them is working. The number beside **Needs you** counts only the chats that need you, not the others listed with them. Its snoozed and settled chats are listed under the same heading in **Snoozed** and **Settled**. In **Idle** and **Settled** a group counts as one entry, so **Show more** brings in a whole group and never part of one.
 
-**Create a group.** Right-click a chat, choose **Add to group** and then **New group**. The group is named after the chat and its name opens for editing: type a name and press Enter, or press Escape to keep it.
+**Create a group.** Right-click a chat, choose **Add to group** and then **New group**. The group is named after the chat and its name opens for editing: type a name and press Enter, or press Escape to keep it. Wherever you start it from, the sidebar shows the new group: it unfolds the section, clears a search, and shows all projects when the current profile does not hold the chat.
 
 **Add, move and remove chats.**
 
 - Right-click a chat and choose **Add to group**, or **Move to group** when it is already in one, then the group. **Remove from group** takes it out.
 - Drag a chat onto a group. The other chats move apart to show where it will land; release it there. Drop it on a folded group's heading to add it at the end. Drag a chat out of its group, among the chats outside it, to remove it. Press Escape to cancel a drag.
-- The chat's actions menu in the chat header and **Search everything** (⌘K, Ctrl+K elsewhere) offer the same choices for the chat you have open.
+- The chat's actions menu in the chat header and **Search everything** (⌘K, Ctrl+K elsewhere) offer the same choices for the chat you have open. **Search everything** also lists the actions for its whole group, such as **Rename group**, **Snooze group** and **Wake group**.
+
+After each of these the sidebar offers **Undo** for a few seconds (⌘Z, or Ctrl+Z on Windows and Linux). It puts the chat back in its place in the group it came from. When the chat was the last one in its group, the group returns with its name.
 
 A watcher stays with the chat it watches and cannot be put in a group. After **Stop watching** it is an ordinary chat and can join one.
 
-A group marked **Snoozed** in the list is asleep: a chat you add to it is snoozed with it, until the group's latest wake time. The sidebar says **Snoozed with its group** and offers **Undo**, which puts the chat back where it was.
+A group marked **Snoozed** in the list is asleep: a chat you add to it is snoozed with it, until the group's latest wake time. The sidebar says so, and **Undo** puts the chat back where it was, awake.
 
 **Reorder chats.** Drag a chat up or down inside its group. With the keyboard, focus the chat and press Alt+↑ or Alt+↓ (⌥↑ or ⌥↓ on macOS), or choose **Move up in group** or **Move down in group** from its menu.
 
@@ -154,10 +156,10 @@ A group marked **Snoozed** in the list is asleep: a chat you add to it is snooze
 
 - **New chat in group** starts a chat that joins the group. When the group's chats come from several projects, choose which one; chats that belong to no project are listed as **Chat folder**.
 - **Pin group** or **Unpin group**, **Settle group**, **Reopen group** and **Snooze group** act on every chat in the group, including chats listed in another section or hidden by the current profile or project. Archived chats are left as they are, and a chat that is working or waiting for you is not settled or snoozed.
-- **Rename group** changes the name for every chat in it. Giving a group that lists a single chat the name of another open group moves that chat into the other group, and the group's archived chats go with it; otherwise two groups can share a name.
+- **Rename group** changes the name for every chat in it. Giving a group that lists a single chat the name of another open group moves that chat into the other group, and the group's archived chats go with it; the sidebar then says which group it joined. Otherwise two groups can share a name. **Undo** gives the group its old name back, and takes joined groups apart again.
 - **Ungroup chats** takes every chat out, archived ones included, and ends the group. The chats themselves are not changed.
 
-After **Settle group**, **Reopen group**, **Snooze group**, **Pin group**, **Unpin group** or **Ungroup chats**, the sidebar offers **Undo** for a few seconds (⌘Z, or Ctrl+Z on Windows and Linux). One undo reverses the action for the whole group: unread marks come back after **Settle group**, and **Ungroup chats** is undone with the same order and the archived chats. A chat that has since been deleted or put in another group is left as it is.
+After **Settle group**, **Reopen group**, **Snooze group**, **Pin group**, **Unpin group** or **Ungroup chats**, the sidebar offers **Undo** for a few seconds (⌘Z, or Ctrl+Z on Windows and Linux). One undo reverses the action for the whole group: unread marks and snoozes come back after **Settle group**, and **Ungroup chats** is undone with the same order and the archived chats. A chat that has since been deleted or put in another group is left as it is.
 
 **When a group is only partly listed.** A profile, a project filter or a search lists only the matching chats of a group, and its snoozed and settled chats are listed in their own sections. The heading then counts both, such as **2 of 5**, without archived chats, and the group's menu says how many chats its actions apply to. Moving a chat up or down steps over the chats listed with it.
 

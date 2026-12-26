@@ -20,7 +20,12 @@ export function createConversationGroupCommandHandler(input: {
     input.send(socket, {
       type: "request.result",
       requestId: command.requestId,
-      result: { kind: "conversation.group.changed", snoozed: write.snoozed, previous: write.previous },
+      result: {
+        kind: "conversation.group.changed",
+        snoozed: write.snoozed,
+        previous: write.previous,
+        current: write.current,
+      },
     });
     return "handled";
   };

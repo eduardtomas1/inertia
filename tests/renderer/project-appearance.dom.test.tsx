@@ -45,7 +45,7 @@ function sidebarProps(state: AppSnapshot, onUpdateProjectAppearance = vi.fn()): 
     onOpenHome: noop, onImportProject: noop, onSelectConversation: noop, splitConversationIds: new Set(),
     onOpenConversationInSplit: noop, onCloseConversationSplit: noop, onCreateConversation: noop, onChooseNewChatProject: noop, onOpenMultiSpawn: noop, onOpenDailyWork: noop,
     dailyWorkOpen: false, onRenameConversation: noop, onPinConversation: noop, onSnoozeConversation: noop, onArchiveConversation: noop,
-    onSettleConversation: noop, onRestoreConversation: noop, onDeleteConversation: noop, onAcknowledgeRun: noop, onDismissRun: noop, onOpenProject: noop,
+    onSettleConversation: noop, onRestoreConversation: noop, onRestoreSettledState: noop, onDeleteConversation: noop, onAcknowledgeRun: noop, onDismissRun: noop, onOpenProject: noop,
     onRenameProject: noop, onSetProjectGrouping: noop, onSetProjectGitRepositoryLimit: noop, onRemoveProject: noop, onUpdateProjectAppearance };
 }
 

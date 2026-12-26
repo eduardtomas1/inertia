@@ -14,6 +14,7 @@ import type {
   DatabaseRecoveryExportResult,
   DatabaseRecoveryImportResult,
 } from "@shared/desktop";
+import { MAX_PROJECT_PROFILES } from "@shared/project-profiles";
 import { useLoadedSurface } from "../../../hooks/useLoadedSurface";
 import { failedNotice } from "../../surfaceFailure";
 import { INTERFACE_LOCALE } from "../../../lib/locale";
@@ -91,7 +92,10 @@ function formatRecoveryImportResult(result: DatabaseRecoveryImportResult): strin
   if (result.summary.alreadyImported) {
     return "That recovery file was already imported into the authorized folder; no data was duplicated.";
   }
-  const { projects, conversations, messages, attachments, missingAttachments } = result.summary;
+  const { projects, conversations, messages, attachments, missingAttachments, skippedProfiles = 0 } = result.summary;
+  const profileSuffix = skippedProfiles > 0
+    ? ` ${skippedProfiles} ${skippedProfiles === 1 ? "profile was" : "profiles were"} left out because Inertia keeps at most ${MAX_PROJECT_PROFILES} profiles.`
+    : "";
   if (attachments !== undefined || missingAttachments !== undefined) {
     const count = attachments ?? 0;
     const missing = missingAttachments ?? 0;
@@ -99,9 +103,9 @@ function formatRecoveryImportResult(result: DatabaseRecoveryImportResult): strin
     const missingSuffix = missing > 0
       ? ` (${missing} unavailable ${missing === 1 ? "attachment was" : "attachments were"} missing from the bundle.)`
       : "";
-    return `Imported ${projects} projects, ${conversations} conversations, ${messages} messages, and ${attachmentText} under new identities with supervised access.${missingSuffix}`;
+    return `Imported ${projects} projects, ${conversations} conversations, ${messages} messages, and ${attachmentText} under new identities with supervised access.${missingSuffix}${profileSuffix}`;
   }
-  return `Imported ${projects} projects, ${conversations} conversations, and ${messages} messages under new identities with supervised access.`;
+  return `Imported ${projects} projects, ${conversations} conversations, and ${messages} messages under new identities with supervised access.${profileSuffix}`;
 }
 
 interface DataSettingsProps {
@@ -370,7 +374,7 @@ export function DataSettings({
           id="recovery-export"
           className="runtime-log-setting"
           title="Portable conversation recovery export"
-          description="Project paths and messages as JSON, or optionally bundled with retained attachments. Imports create new supervised identities."
+          description="Projects, chats, groups and profiles as JSON, or optionally bundled with retained attachments. Imports create new supervised identities."
           notice={recovery.notice}
           actions={(
             <>
@@ -421,8 +425,8 @@ export function DataSettings({
             </small>
             <small>
               {includeAttachments
-                ? "Exports a portable .tar bundle with messages and retained attachments. Credentials, provider sessions, and vault data are excluded."
-                : "Exports a readable .json file with project paths and messages only. Attachments, credentials, provider sessions, and vault data are excluded."}
+                ? "Exports a portable .tar bundle with messages, chat groups, profiles and retained attachments. Credentials, provider sessions, and vault data are excluded."
+                : "Exports a readable .json file with project paths, messages, chat groups and profiles only. Attachments, credentials, provider sessions, and vault data are excluded."}
             </small>
             <div>
               <button type="button" className="secondary-button" aria-disabled={recoveryUnavailable || undefined} onClick={closeExportDialog}>Cancel</button>

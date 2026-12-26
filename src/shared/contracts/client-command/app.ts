@@ -448,6 +448,7 @@ export const appCommandSchemas = [
       settledAt: z.string().datetime({ offset: true }).nullable(),
       markedUnreadAt: z.string().datetime({ offset: true }).nullable(),
       lastViewedAt: z.string().datetime({ offset: true }).nullable(),
+      snoozedUntil: z.string().datetime({ offset: true }).nullable(),
     })).min(1).max(CONVERSATION_GROUP_MEMBERS_MAX) }),
   }),
   z

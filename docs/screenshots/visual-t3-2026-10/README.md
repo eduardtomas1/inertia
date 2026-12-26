@@ -205,7 +205,7 @@ The group spec adds three groups to the seeded chats: Invoice export holds the a
 | `groups-partial-menu` | The group menu under that filter, saying its actions apply to all three chats. |
 | `groups-undo-notice` | The undo notice after Pin group. |
 | `groups-ungroup-undo` | The undo notice after Ungroup chats, with the chats listed outside a group. |
-| `groups-join-snoozed` | The notice after a chat joins the snoozed group: Snoozed with its group. |
+| `groups-join-snoozed` | The notice after a chat joins the snoozed group: Joined Next sprint, snoozed. |
 | `groups-palette` | Search everything with the Chat group commands for the open chat. |
 | `groups-header-menu` | The chat header's menu for a member, with the same group items. |
 | `groups-settled` | The Settled list open with the Docs cleanup group in it. |

@@ -25,6 +25,7 @@ export function useSidebarOrganize({
     SidebarProps,
     | "onSettleConversation"
     | "onRestoreConversation"
+    | "onRestoreSettledState"
     | "onSnoozeConversation"
     | "onArchiveConversation"
     | "onUnarchiveConversation"
@@ -36,8 +37,7 @@ export function useSidebarOrganize({
   focusIdentity: (identity: string) => boolean;
 }): SidebarOrganize {
   const undo = useSidebarUndo({
-    settle: handlers.onSettleConversation,
-    reopen: handlers.onRestoreConversation,
+    restoreSettled: handlers.onRestoreSettledState,
     snooze: handlers.onSnoozeConversation,
     unarchive: handlers.onUnarchiveConversation,
   }, { armed, scope, conversations });

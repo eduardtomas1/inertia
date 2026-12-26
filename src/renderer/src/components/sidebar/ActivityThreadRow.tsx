@@ -10,6 +10,7 @@ import { startChatDrag } from "../../utils/chatDrag";
 import type { SidebarGroupDifferences } from "../../utils/sidebarGroups";
 import { useWaitingText, type WaitingRequests } from "../../utils/waitingRequests";
 import {
+  asksYou,
   needsYou,
   sidebarThreadView,
   workSignal,
@@ -24,7 +25,6 @@ import { IconButton } from "../ui";
 import { ProjectMark } from "./ProjectMark";
 import { SidebarConversationMarks } from "./SidebarConversationMarks";
 import { SidebarSubagentBadge, subagentsRunningLabel } from "./SidebarSubagentBadge";
-import type { useThreadPreview } from "./useThreadPreview";
 import { WorkRowTime as LiveWorkRowTime, WorkStatusDot as LiveWorkStatusDot } from "./WorkStatusDot";
 
 const WorkStatusDot = memo(LiveWorkStatusDot);
@@ -67,14 +67,17 @@ export function workRepositoryLabel(project: Project | undefined): string | null
     : null;
 }
 
-const ROW_SHOWS_PROJECT: SidebarGroupDifferences = { project: true, branch: false, provider: false };
+const ALIKE: SidebarGroupDifferences = { branch: false, provider: false };
 
-function rowDifferences(
-  member: SidebarGroupDifferences | undefined,
-  lookalike: Pick<SidebarGroupDifferences, "branch" | "provider"> | undefined,
-): SidebarGroupDifferences {
-  if (member) return member;
-  return lookalike ? { project: true, ...lookalike } : ROW_SHOWS_PROJECT;
+export interface ThreadRowActions {
+  activate: (conversation: Conversation) => void;
+  closePreview: () => void;
+  enterPreview: (conversationId: string, anchor: HTMLElement) => void;
+  leavePreview: () => void;
+  openMenu: (conversation: Conversation, anchor: { x: number; y: number }, submenu?: "snooze") => void;
+  reopen: (conversation: Conversation) => void;
+  setMenuTrigger: (id: string, node: HTMLButtonElement | null) => void;
+  settle: (conversation: Conversation) => void;
 }
 
 export interface ActivityRowContext {
@@ -85,7 +88,7 @@ export interface ActivityRowContext {
   threadViewsById: ReadonlyMap<string, SidebarThreadView>;
   projectById: ReadonlyMap<string, Project>;
   providerLabel: (conversation: Conversation) => string;
-  lookalikes: ReadonlyMap<string, Pick<SidebarGroupDifferences, "branch" | "provider">>;
+  lookalikes: ReadonlyMap<string, SidebarGroupDifferences>;
   delegatedRequests: ReadonlyMap<string, readonly string[]>;
   waiting: WaitingRequests;
   detachedConversationIds: ReadonlySet<string>;
@@ -96,15 +99,55 @@ export interface ActivityRowContext {
   snoozeNow: number;
   conversationMenu: string | null;
   renaming: string | null;
-  preview: ReturnType<typeof useThreadPreview>;
+  preview: { conversationId?: string; describedId?: string };
   renameForm: (conversation: Conversation) => ReactNode;
   conversationActions: (conversation: Conversation) => ReactNode;
-  setMenuTrigger: (id: string, node: HTMLButtonElement | null) => void;
-  openMenu: (conversation: Conversation, anchor: { x: number; y: number }, submenu?: "snooze") => void;
-  activate: (conversation: Conversation) => void;
-  settle: (conversation: Conversation) => void;
-  reopen: (conversation: Conversation) => void;
+  actions: ThreadRowActions;
+  listDrag: (conversationId: string) => boolean;
+}
+
+interface ThreadRowProps {
+  conversation: Conversation;
+  position: number;
+  setSize: number;
+  sectionId: SidebarWorkSectionId;
+  model: SidebarThreadView;
+  project: Project | undefined;
+  providerLabel: string;
+  isActive: boolean;
+  isDetached: boolean;
+  isSplit: boolean;
+  isSnoozed: boolean;
+  describedBy: string | undefined;
+  canOrganize: boolean;
+  splitDrag: boolean;
   listDrag: boolean;
+  showsBranch: boolean;
+  showsProvider: boolean;
+  watcherLabel: string | null;
+  subagentCount: number;
+  waiting: WaitingRequests;
+  delegated: readonly string[];
+  menuOpen: boolean;
+  menu: ReactNode;
+  renameForm: ReactNode;
+  actions: ThreadRowActions;
+}
+
+function watcherRowLabel(
+  link: WatcherLinkView | undefined,
+  conversations: readonly Conversation[],
+): string | null {
+  if (!link) return null;
+  const watched = conversations.find(({ id }) => id === link.watchedConversationId);
+  return `${watcherRowName(link.preset)}${watched ? `, watching ${watched.title}` : ""}`;
+}
+
+export function delegatedRequestIds(
+  context: Pick<ActivityRowContext, "delegatedRequests">,
+  conversationId: string,
+): readonly string[] {
+  return context.delegatedRequests.get(conversationId) ?? OWN_REQUESTS;
 }
 
 export function ActivityThreadRow({
@@ -122,56 +165,90 @@ export function ActivityThreadRow({
   memberDifferences?: SidebarGroupDifferences;
   context: ActivityRowContext;
 }): React.JSX.Element {
-  const {
-    view,
-    preview,
-    conversationMenu,
-    detachedConversationIds,
-    splitConversationIds,
-  } = context;
-  const model = context.threadViewsById.get(conversation.id)
-    ?? sidebarThreadView(conversation, context.activeConversationId);
-  const project = context.projectById.get(conversation.projectId);
-  const isActive = context.highlightedConversationId === conversation.id && view === "workspace";
-  const providerLabel = context.providerLabel(conversation);
+  const { id, snoozedUntil } = conversation;
+  const inWorkspace = context.view === "workspace";
+  const isDetached = context.detachedConversationIds.has(id);
+  const menuOpen = context.conversationMenu === id;
+  const shows = memberDifferences ?? context.lookalikes.get(id) ?? ALIKE;
+  return (
+    <ThreadRow
+      conversation={conversation}
+      position={position}
+      setSize={setSize}
+      sectionId={sectionId}
+      model={context.threadViewsById.get(id) ?? sidebarThreadView(conversation, context.activeConversationId)}
+      project={context.projectById.get(conversation.projectId)}
+      providerLabel={context.providerLabel(conversation)}
+      isActive={inWorkspace && context.highlightedConversationId === id}
+      isDetached={isDetached}
+      isSplit={context.splitConversationIds.has(id)}
+      isSnoozed={Boolean(snoozedUntil && Date.parse(snoozedUntil) > context.snoozeNow)}
+      describedBy={context.preview.conversationId === id ? context.preview.describedId : undefined}
+      canOrganize={canOrganizeThread(conversation, context.runs)}
+      splitDrag={inWorkspace && !isDetached}
+      listDrag={context.listDrag(id)}
+      showsBranch={shows.branch}
+      showsProvider={shows.provider}
+      watcherLabel={watcherRowLabel(context.topLevelWatchers.get(id), context.conversations)}
+      subagentCount={context.runningSubagents.get(id) ?? 0}
+      waiting={context.waiting}
+      delegated={delegatedRequestIds(context, id)}
+      menuOpen={menuOpen}
+      menu={menuOpen ? context.conversationActions(conversation) : null}
+      renameForm={context.renaming === id ? context.renameForm(conversation) : null}
+      actions={context.actions}
+    />
+  );
+}
+
+const ThreadRow = memo(function ThreadRow({
+  conversation,
+  position,
+  setSize,
+  sectionId,
+  model,
+  project,
+  providerLabel,
+  isActive,
+  isDetached,
+  isSplit,
+  isSnoozed,
+  describedBy,
+  canOrganize,
+  splitDrag,
+  listDrag,
+  showsBranch: branchDiffers,
+  showsProvider,
+  watcherLabel,
+  subagentCount,
+  waiting,
+  delegated,
+  menuOpen,
+  menu,
+  renameForm,
+  actions,
+}: ThreadRowProps): React.JSX.Element {
   const projectLabel = workProjectLabel(project);
   const repositoryLabel = workRepositoryLabel(project);
   const chatFolder = project?.workspaceKind === "scratch";
-  const isDetached = detachedConversationIds.has(conversation.id);
-  const isSplit = splitConversationIds.has(conversation.id);
-  const splitDrag = view === "workspace" && !isDetached;
-  const menuOpen = conversationMenu === conversation.id;
-  const canOrganize = canOrganizeThread(conversation, context.runs);
   const workingSince = model.run?.status === "running" ? model.run.startedAt : null;
-  const watcherLink = context.topLevelWatchers.get(conversation.id);
   const { unread } = model;
   const receded = !isActive && !needsYou(model);
-  const asksYou = model.status === "approval" || model.status === "input";
-  const delegated = context.delegatedRequests.get(conversation.id) ?? OWN_REQUESTS;
   const waitingOn = useWaitingText(
-    context.waiting,
+    waiting,
     delegated.length > 0 ? [conversation.id, ...delegated] : [conversation.id],
-    asksYou,
+    asksYou(model),
   );
-  const shows = rowDifferences(memberDifferences, context.lookalikes.get(conversation.id));
   const branchLabel = conversation.branch ?? (conversation.worktreePath ? "Worktree" : null);
   const projectText = chatFolder ? "Chat folder" : projectLabel;
-  const contextText = waitingOn ?? (shows.project ? projectText : null);
-  const showsBranch = shows.branch && branchLabel !== null;
-  const twoLines = contextText !== null || shows.provider || showsBranch;
+  const showsBranch = branchDiffers && branchLabel !== null;
   const completedUnread = model.status === "idle" && unread && !conversation.markedUnreadAt;
   const statusWord = completedUnread
     ? statusLabels.completed
     : model.status === "completed" && !unread ? "Completed" : statusLabels[model.status];
-  const watcherParent = watcherLink?.watchedConversationId
-    ? context.conversations.find(({ id }) => id === watcherLink.watchedConversationId)
-    : undefined;
-  const subagentCount = context.runningSubagents.get(conversation.id) ?? 0;
   const accessibleContext = [
     conversation.title,
-    watcherLink
-      ? `${watcherRowName(watcherLink.preset)}${watcherParent ? `, watching ${watcherParent.title}` : ""}`
-      : null,
+    watcherLabel,
     providerLabel,
     projectLabel,
     repositoryLabel ? `Repository ${repositoryLabel}` : null,
@@ -179,9 +256,7 @@ export function ActivityThreadRow({
     statusWord,
     waitingOn,
     subagentCount > 0 ? subagentsRunningLabel(subagentCount) : null,
-    conversation.snoozedUntil && Date.parse(conversation.snoozedUntil) > context.snoozeNow
-      ? "Snoozed"
-      : null,
+    isSnoozed ? "Snoozed" : null,
     conversation.pinnedAt ? "Pinned" : null,
     conversation.group ? `Group ${conversation.group.name}` : null,
     isDetached ? "Open in a separate chat window" : null,
@@ -189,8 +264,8 @@ export function ActivityThreadRow({
     unread ? conversation.markedUnreadAt ? "Unread" : "New completion" : null,
   ].filter((value): value is string => Boolean(value)).join(", ");
   const openMenuAt = (anchor: { x: number; y: number }, submenu?: "snooze"): void => {
-    preview.close();
-    context.openMenu(conversation, anchor, submenu);
+    actions.closePreview();
+    actions.openMenu(conversation, anchor, submenu);
   };
   return (
     <div
@@ -199,7 +274,6 @@ export function ActivityThreadRow({
         `status-${model.status}`,
         isActive && "is-active",
         receded && "is-receded",
-        !twoLines && "is-single-line",
         isDetached && "is-detached",
         isSplit && "is-split",
         unread && "is-unread",
@@ -217,30 +291,30 @@ export function ActivityThreadRow({
         openMenuAt({ x: event.clientX, y: event.clientY });
       }}
     >
-      {context.renaming === conversation.id ? context.renameForm(conversation) : (
+      {renameForm ?? (
         <button
           type="button"
-          ref={(node) => context.setMenuTrigger(conversation.id, node)}
+          ref={(node) => actions.setMenuTrigger(conversation.id, node)}
           className="activity-thread-select"
           data-sidebar-nav
           data-work-focus-id={`thread:${conversation.id}`}
           aria-current={isActive ? "page" : undefined}
           aria-label={accessibleContext}
-          aria-description={`${workingSince ? `Working since ${new Date(workingSince).toLocaleString(INTERFACE_LOCALE)}. ` : ""}Right-click or press Shift+F10 for thread actions.${conversation.group && context.listDrag ? " Alt+Up or Alt+Down moves it within its group." : ""}`}
-          aria-keyshortcuts={conversation.group && context.listDrag ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+          aria-description={`${workingSince ? `Working since ${new Date(workingSince).toLocaleString(INTERFACE_LOCALE)}. ` : ""}Right-click or press Shift+F10 for thread actions.${conversation.group && listDrag ? " Alt+Up or Alt+Down moves it within its group." : ""}`}
+          aria-keyshortcuts={conversation.group && listDrag ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           aria-controls={menuOpen ? `conversation-actions-${conversation.id}` : undefined}
-          aria-describedby={preview.conversationId === conversation.id ? preview.describedId : undefined}
-          onPointerEnter={(event) => preview.enter(conversation.id, event.currentTarget)}
-          onPointerLeave={preview.leave}
-          onFocus={(event) => preview.enter(conversation.id, event.currentTarget)}
-          onBlur={preview.leave}
-          onPointerDown={conversation.archivedAt === null && (splitDrag || context.listDrag)
+          aria-describedby={describedBy}
+          onPointerEnter={(event) => actions.enterPreview(conversation.id, event.currentTarget)}
+          onPointerLeave={actions.leavePreview}
+          onFocus={(event) => actions.enterPreview(conversation.id, event.currentTarget)}
+          onBlur={actions.leavePreview}
+          onPointerDown={conversation.archivedAt === null && (splitDrag || listDrag)
             ? (event) => startChatDrag(
                 event,
-                { conversationId: conversation.id, title: conversation.title, split: splitDrag, list: context.listDrag },
-                preview.close,
+                { conversationId: conversation.id, title: conversation.title, split: splitDrag, list: listDrag },
+                actions.closePreview,
               )
             : undefined}
           onKeyDown={(event) => {
@@ -250,7 +324,7 @@ export function ActivityThreadRow({
             const bounds = event.currentTarget.getBoundingClientRect();
             openMenuAt({ x: bounds.right, y: bounds.top });
           }}
-          onClick={() => context.activate(conversation)}
+          onClick={() => actions.activate(conversation)}
         >
           <span className="activity-thread-topline">
             <span className="activity-thread-dot" aria-hidden="true">
@@ -261,34 +335,30 @@ export function ActivityThreadRow({
               />
             </span>
             <span className="activity-thread-title">{conversation.title}</span>
-            {watcherLink && <span className="thread-watcher-mark" aria-hidden="true">Watcher</span>}
+            {watcherLabel && <span className="thread-watcher-mark" aria-hidden="true">Watcher</span>}
             <SidebarConversationMarks pinned={Boolean(conversation.pinnedAt)} detached={isDetached} split={isSplit} />
             <SidebarSubagentBadge count={subagentCount} />
             <WorkRowTime updatedAt={conversation.updatedAt} workingSince={workingSince} />
           </span>
-          {twoLines && (
-            <span className="activity-thread-context">
-              <span className="activity-thread-mark" aria-hidden="true">
-                {contextText !== null && shows.project && (
-                  chatFolder ? <Folder size={14} /> : <ProjectMark project={project} size={14} />
-                )}
-              </span>
-              {contextText !== null && (waitingOn === null && !chatFolder
-                ? <ProjectName project={project} className="activity-thread-context-text">{projectText}</ProjectName>
-                : <span className="activity-thread-context-text" data-waiting-on={waitingOn === null ? undefined : ""}>{contextText}</span>)}
-              {shows.provider && (
-                <span className="activity-thread-provider" aria-hidden="true">
-                  <ProviderBrandIcon providerId={conversation.providerId} size={12} />
-                </span>
-              )}
-              {showsBranch && (
-                <span className="activity-thread-branch">
-                  <GitBranch size={14} aria-hidden="true" />
-                  <span>{branchLabel}</span>
-                </span>
-              )}
+          <span className="activity-thread-context">
+            <span className="activity-thread-mark" aria-hidden="true">
+              {chatFolder ? <Folder size={14} /> : <ProjectMark project={project} size={14} />}
             </span>
-          )}
+            {waitingOn === null && !chatFolder
+              ? <ProjectName project={project} className="activity-thread-context-text">{projectText}</ProjectName>
+              : <span className="activity-thread-context-text" data-waiting-on={waitingOn === null ? undefined : ""}>{waitingOn ?? projectText}</span>}
+            {showsProvider && (
+              <span className="activity-thread-provider" aria-hidden="true">
+                <ProviderBrandIcon providerId={conversation.providerId} size={12} />
+              </span>
+            )}
+            {showsBranch && (
+              <span className="activity-thread-branch">
+                <GitBranch size={14} aria-hidden="true" />
+                <span>{branchLabel}</span>
+              </span>
+            )}
+          </span>
         </button>
       )}
       {canOrganize && (
@@ -309,9 +379,9 @@ export function ActivityThreadRow({
             className="thread-inline-settle"
             aria-label={`${conversation.settledAt ? "Reopen" : "Settle"} ${conversation.title}`}
             onClick={() => {
-              preview.close();
-              if (conversation.settledAt) context.reopen(conversation);
-              else context.settle(conversation);
+              actions.closePreview();
+              if (conversation.settledAt) actions.reopen(conversation);
+              else actions.settle(conversation);
             }}
           >
             {conversation.settledAt ? <RotateCcw size={14} aria-hidden="true" /> : <CircleCheck size={14} aria-hidden="true" />}
@@ -319,7 +389,7 @@ export function ActivityThreadRow({
           </button>
         </div>
       )}
-      {menuOpen && context.conversationActions(conversation)}
+      {menu}
     </div>
   );
-}
+});

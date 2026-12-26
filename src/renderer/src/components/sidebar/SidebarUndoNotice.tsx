@@ -23,8 +23,7 @@ export interface SidebarUndoOptions {
 }
 
 export interface SidebarUndoHandlers {
-  settle: (conversation: Conversation) => void;
-  reopen: (conversation: Conversation) => void;
+  restoreSettled: (conversation: Conversation) => void;
   snooze: (conversation: Conversation, until: string | null) => void;
   unarchive?: (conversation: Conversation) => void;
 }
@@ -38,6 +37,11 @@ const NOTICE_LABELS: Record<SidebarChatUndoAction["kind"], string> = {
 
 function noticeLabel(action: SidebarUndoAction): string {
   return action.kind === "group" ? action.label : NOTICE_LABELS[action.kind];
+}
+
+function undoLabel(action: SidebarUndoAction): string {
+  const label = noticeLabel(action);
+  return `Undo ${label.charAt(0).toLocaleLowerCase()}${label.slice(1)} ${noticeSubject(action)}`;
 }
 
 function noticeSubject(action: SidebarUndoAction): string {
@@ -104,8 +108,7 @@ export function useSidebarUndo(handlers: SidebarUndoHandlers, { armed, scope, co
     const { conversation } = current;
     const target = handlersRef.current;
     if (current.kind === "group") current.revert();
-    else if (current.kind === "settle") target.reopen(conversation);
-    else if (current.kind === "reopen") target.settle(conversation);
+    else if (current.kind === "settle" || current.kind === "reopen") target.restoreSettled(conversation);
     else if (current.kind === "archive") target.unarchive?.(conversation);
     else if (current.kind === "snooze") target.snooze(conversation, stillAhead(current.previousSnoozedUntil));
   }, [clear]);
@@ -175,7 +178,7 @@ export function SidebarUndoNotice({ action, onUndo, onHold }: {
           <button
             type="button"
             className="sidebar-undo-notice-action"
-            aria-label={`Undo ${noticeLabel(action).toLocaleLowerCase()} ${noticeSubject(action)}`}
+            aria-label={undoLabel(action)}
             aria-keyshortcuts={shortcut === "⌘Z" ? "Meta+Z" : "Control+Z"}
             onClick={onUndo}
           >

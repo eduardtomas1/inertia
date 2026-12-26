@@ -86,7 +86,7 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
     run: async (theme, size) => {
       await showAllProjects();
       await createProfile(CROWD[0]);
-      await expect(sidebar().getByText(`Double-click ${CROWD[0]} below to choose its projects`, { exact: true })).toBeVisible();
+      await expect(sidebar().getByText(`No projects in ${CROWD[0]}`, { exact: true })).toBeVisible();
       await capture("profiles-new", theme, size, { keepFocus: true });
     },
   },
@@ -97,7 +97,8 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       const editor = await createProfile(CROWD[0]);
       await page.keyboard.press("Escape");
       await expect(editor).toBeHidden();
-      await expect(sidebar().getByText(`Double-click ${CROWD[0]} below to choose its projects`, { exact: true })).toBeVisible();
+      await expect(sidebar().getByText(`No projects in ${CROWD[0]}`, { exact: true })).toBeVisible();
+      await expect(sidebar().getByRole("button", { name: "Choose projects", exact: true })).toBeVisible();
       await capture("profiles-empty", theme, size);
     },
   },

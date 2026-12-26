@@ -55,7 +55,7 @@ test("filters Work by project and manages chat history", async () => {
   await expect(projectMenu.getByRole("menuitem", { name: "New chat in Inertia" })).toBeVisible();
   await expect(projectMenu.getByRole("menuitem", { name: "Rename" })).toBeVisible();
   await expect(projectMenu.getByRole("group", { name: "Grouping behavior" })).toBeVisible();
-  await sidebar.getByRole("button", { name: "Search", exact: true }).click();
+  await sidebar.getByRole("searchbox", { name: "Search projects and conversations" }).click();
   await expect(projectMenu).toHaveCount(0);
   await expect(sidebar.getByRole("searchbox", { name: "Search projects and conversations" })).toBeFocused();
   await sidebar.getByRole("button", { name: "Filter work by project" }).click();

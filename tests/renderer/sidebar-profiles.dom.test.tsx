@@ -7,7 +7,7 @@ import type { ConversationShell, Project } from "../../src/shared/contracts";
 import type { ProjectProfile } from "../../src/shared/project-profiles";
 import {
   conversation,
-  openSearch,
+  searchField,
   project as studio,
   renderSidebar,
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
@@ -132,16 +132,20 @@ describe("profiles in the sidebar", () => {
     expect(screen.getByRole("button", { name: "Settled 1" })).toBeVisible();
   });
 
-  it("explains an empty profile and a profile with no work", () => {
+  it("offers an empty profile its projects and explains a profile with no work", async () => {
     mount({ chats: chats.filter(({ projectId }) => projectId === studio.id) });
     fireEvent.click(chip("Empty"));
     const emptyState = document.querySelector(".sidebar-empty")!;
-    expect(emptyState).toHaveTextContent(/^Double-click Empty below to choose its projects$/u);
-    expect(emptyState.children).toHaveLength(1);
+    expect(emptyState).toHaveTextContent(/^No projects in Empty/u);
+    fireEvent.click(within(emptyState as HTMLElement).getByRole("button", { name: "Choose projects" }));
+    expect(await screen.findByRole("dialog", { name: /Empty/u })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Choose projects" })).toBeNull();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Choose projects" })).toBeVisible();
     fireEvent.click(chip("Writing"));
     expect(emptyState.isConnected ? emptyState : document.querySelector(".sidebar-empty")).toHaveTextContent(/^No work in Writing$/u);
-    expect(screen.queryByText(/^Double-click/u)).toBeNull();
-    fireEvent.change(openSearch(), { target: { value: "zzz" } });
+    expect(screen.queryByRole("button", { name: "Choose projects" })).toBeNull();
+    fireEvent.change(searchField(), { target: { value: "zzz" } });
     expect(screen.getByText("No matching work")).toBeInTheDocument();
   });
 
@@ -210,7 +214,7 @@ describe("profiles in the sidebar", () => {
     const profileActions = profileActionSpies();
     const view = mount({ profileActions });
     fireEvent.click(chip("Writing"));
-    fireEvent.change(openSearch(), { target: { value: "nothing like it" } });
+    fireEvent.change(searchField(), { target: { value: "nothing like it" } });
 
     act(() => requestInSidebar({ kind: "new-profile" }));
     const [id, draft] = vi.mocked(profileActions.create).mock.calls[0]!;
@@ -263,10 +267,24 @@ describe("profiles in the sidebar", () => {
     expect(active()).toBe("All projects");
   });
 
+  it("leaves archived chats outside the profile out of the search and counts settled ones", () => {
+    mount({ chats: [
+      conversation("docs-open", "Docs outline", now, { projectId: docs.id }),
+      conversation("site-archived", "Site launch", now, { projectId: site.id, archivedAt: settledAt }),
+      conversation("site-done", "Site audit", now, { projectId: site.id, settledAt }),
+    ] });
+    fireEvent.click(chip("Writing"));
+    const searchAll = (): HTMLElement | null => screen.queryByRole("button", { name: "Search all projects" });
+    fireEvent.change(searchField(), { target: { value: "launch" } });
+    expect(searchAll()).toBeNull();
+    fireEvent.change(searchField(), { target: { value: "audit" } });
+    expect(searchAll()).toBeVisible();
+  });
+
   it("says when a search in a profile has matches outside it and searches all projects from there", () => {
     mount();
     fireEvent.click(chip("Writing"));
-    const search = openSearch();
+    const search = searchField();
     const searchAll = (): HTMLElement | null => screen.queryByRole("button", { name: "Search all projects" });
     expect(searchAll()).toBeNull();
 

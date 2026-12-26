@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { AppSnapshot } from "../../src/shared/contracts";
+import type { AppSnapshot, ConversationShell } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
 import { MAX_ACTIVE_WATCHERS as SHARED_MAX_ACTIVE_WATCHERS, WATCHER_PRESET_LABELS } from "../../src/shared/watcher";
-import { sidebarThreadView } from "../../src/renderer/src/utils/sidebarModel";
+import { projectStatusRollups } from "../../src/renderer/src/utils/profileStatus";
+import {
+  sidebarThreadView,
+  type SidebarThreadStatus,
+  type SidebarThreadView,
+} from "../../src/renderer/src/utils/sidebarModel";
+import { groupWorkThreads } from "../../src/renderer/src/utils/sidebarSections";
 import { nestWatcherThreads } from "../../src/renderer/src/utils/watcherSidebar";
 import { watcherClockTime, watcherDeliveryText } from "../../src/renderer/src/utils/watcherCopy";
 import {
@@ -52,6 +58,73 @@ describe("watcher nesting in the sidebar", () => {
     expect(working.topLevelWatchers.has(WATCHER_ID)).toBe(true);
     const idle = nestWatcherThreads([parent, { ...watcher, status: "idle" as const }], [link()]);
     expect(idle.watchersByParent.get(WATCHED_ID)?.conversation.id).toBe(WATCHER_ID);
+  });
+
+  describe("when a nested watcher needs you", () => {
+    const NOW_MS = Date.parse("2026-10-19T12:00:00.000Z");
+    const view = (id: string, status: SidebarThreadStatus, overrides: Partial<ConversationShell> = {}): SidebarThreadView => ({
+      ...sidebarThreadView(shell(id, `Chat ${id.slice(0, 4)}`, overrides), null),
+      status,
+      needsAttention: ["approval", "input", "failed", "limited"].includes(status),
+    });
+    const seated = (parent: SidebarThreadView, watcher: SidebarThreadView) => {
+      const nested = nestWatcherThreads([parent, watcher], [link()]);
+      return {
+        nested: nested.watchersByParent.has(WATCHED_ID),
+        sections: Object.fromEntries(groupWorkThreads(nested.threads, NOW_MS)
+          .filter(({ threads }) => threads.length > 0)
+          .map(({ id, threads }) => [id, threads.map(({ conversation }) => conversation.id)])),
+        chip: projectStatusRollups(nested.threads, NOW_MS).get(project.id),
+      };
+    };
+    const NOTHING = { approval: 0, input: 0, failed: 0, working: 0, unread: 0 };
+
+    it("seats its chat in Needs you and counts the pair once on the profile chip", () => {
+      expect(seated(view(WATCHED_ID, "idle"), view(WATCHER_ID, "approval"))).toEqual({
+        nested: true,
+        sections: { "needs-you": [WATCHED_ID] },
+        chip: { ...NOTHING, approval: 1 },
+      });
+      expect(seated(view(WATCHED_ID, "working"), view(WATCHER_ID, "input"))).toMatchObject({
+        sections: { "needs-you": [WATCHED_ID] },
+        chip: { ...NOTHING, input: 1 },
+      });
+    });
+
+    it("keeps the chat's own signal when that is the more urgent one", () => {
+      expect(seated(view(WATCHED_ID, "approval"), view(WATCHER_ID, "failed")).chip).toEqual({ ...NOTHING, approval: 1 });
+    });
+
+    it("leaves the chat where it is while the watcher only works", () => {
+      expect(seated(view(WATCHED_ID, "idle"), view(WATCHER_ID, "working"))).toEqual({
+        nested: true,
+        sections: { idle: [WATCHED_ID] },
+        chip: undefined,
+      });
+      const unread = { ...view(WATCHED_ID, "completed"), unread: true };
+      expect(seated(unread, view(WATCHER_ID, "working")).sections).toEqual({ "needs-you": [WATCHED_ID] });
+    });
+
+    it("brings a snoozed chat back with it and stands on its own under a settled chat", () => {
+      expect(seated(view(WATCHED_ID, "idle", { snoozedUntil: "2026-10-20T12:00:00.000Z" }), view(WATCHER_ID, "approval"))).toMatchObject({
+        nested: true,
+        sections: { "needs-you": [WATCHED_ID] },
+        chip: { ...NOTHING, approval: 1 },
+      });
+      expect(seated(view(WATCHED_ID, "idle", { settledAt: "2026-10-19T09:00:00.000Z" }), view(WATCHER_ID, "approval"))).toEqual({
+        nested: false,
+        sections: { "needs-you": [WATCHER_ID], done: [WATCHED_ID] },
+        chip: { ...NOTHING, approval: 1 },
+      });
+    });
+
+    it("keeps one raised view while neither chat changes", () => {
+      const parent = view(WATCHED_ID, "idle");
+      const watcher = view(WATCHER_ID, "approval");
+      const first = nestWatcherThreads([parent, watcher], [link()]).threads[0];
+      expect(first).not.toBe(parent);
+      expect(nestWatcherThreads([parent, watcher], [link()]).threads[0]).toBe(first);
+    });
   });
 
   it("returns the threads unchanged without links", () => {

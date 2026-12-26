@@ -2,26 +2,33 @@ import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-li
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { groupPaletteCommands } from "../../src/renderer/src/components/sidebar/groupPaletteCommands";
 import { useConversationGroupMenu } from "../../src/renderer/src/components/sidebar/conversationGroupMenu";
-import { SidebarGroupActionsProvider } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
+import {
+  SidebarGroupActionsProvider,
+  useSidebarGroupActions,
+  type SidebarGroupActions,
+} from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import {
   GROUP_TOGGLES_STORAGE_KEY,
   toggleSidebarGroup,
 } from "../../src/renderer/src/components/sidebar/sidebarGroupToggles";
 import { loadGroupActions, loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
-import type { ConversationShell, ServerEvent, WorkspaceRun } from "../../src/shared/contracts";
+import type { ConversationShell, Project, ServerEvent, WorkspaceRun } from "../../src/shared/contracts";
 import type { WatcherLinkView } from "../../src/shared/watcher";
-import type { ConversationGroupRoster, ConversationGroupSnooze } from "../../src/shared/conversation-groups";
+import type { ProjectProfile } from "../../src/shared/project-profiles";
+import type { ConversationGroup, ConversationGroupRoster, ConversationGroupSnooze } from "../../src/shared/conversation-groups";
 import {
   conversation,
-  openSearch,
+  searchField,
   project,
   renderSidebar,
   runningRun,
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
   snapshot,
 } from "./sidebar-work-fixtures";
+import { profile } from "./work-scope-fixtures";
 import { link } from "./watcher-fixtures";
 
 const LAUNCH = { id: "group-launch", name: "Launch" };
@@ -47,17 +54,25 @@ function member(
 function changed(
   snoozed: ConversationGroupSnooze | null = null,
   previous: ConversationGroupRoster | null = null,
+  current: ConversationGroup | null = null,
 ): ServerEvent {
-  return { type: "request.result", requestId: "request", result: { kind: "conversation.group.changed", snoozed, previous } };
+  return { type: "request.result", requestId: "request", result: { kind: "conversation.group.changed", snoozed, previous, current } };
 }
 
 function renderController(
   conversations: ConversationShell[],
-  options: { runs?: WorkspaceRun[]; reply?: (command: CommandWithoutId) => Promise<ServerEvent> } = {},
+  options: {
+    runs?: WorkspaceRun[];
+    reply?: (command: CommandWithoutId) => Promise<ServerEvent>;
+    projects?: Project[];
+    projectProfiles?: ProjectProfile[];
+  } = {},
 ) {
   const sent: CommandWithoutId[] = [];
   const passive: boolean[] = [];
   const view = renderSidebar(conversations, undefined, options.runs, {
+    projects: options.projects,
+    projectProfiles: options.projectProfiles,
     groupRun: (_key, command, runOptions) => {
       sent.push(command);
       passive.push(runOptions?.passive === true);
@@ -131,8 +146,8 @@ describe("whole-group actions", () => {
     expect(payloads(view.take())).toEqual([
       ["conversation.settled.restore", {
         conversations: [
-          { conversationId: "first", settledAt: null, markedUnreadAt: STAMP, lastViewedAt: STAMP },
-          { conversationId: "asleep", settledAt: null, markedUnreadAt: null, lastViewedAt: asleep.lastViewedAt },
+          { conversationId: "first", settledAt: null, markedUnreadAt: STAMP, lastViewedAt: STAMP, snoozedUntil: null },
+          { conversationId: "asleep", settledAt: null, markedUnreadAt: null, lastViewedAt: asleep.lastViewedAt, snoozedUntil: LATER },
         ],
       }],
     ]);
@@ -150,7 +165,7 @@ describe("whole-group actions", () => {
     expect(payloads(view.take())).toEqual([
       ["conversation.settled.restore", {
         conversations: [
-          { conversationId: "done", settledAt: STAMP, markedUnreadAt: null, lastViewedAt: done.lastViewedAt },
+          { conversationId: "done", settledAt: STAMP, markedUnreadAt: null, lastViewedAt: done.lastViewedAt, snoozedUntil: null },
         ],
       }],
     ]);
@@ -279,17 +294,17 @@ describe("joining a snoozed group", () => {
     fireEvent.contextMenu(row(title));
     fireEvent.click(screen.getByRole("menuitem", { name: submenu }));
     fireEvent.click(within(screen.getByRole("menu", { name: submenu })).getByRole("menuitem", { name: /^Auth/u }));
-    await waitFor(() => expect(notice()).toHaveTextContent("Snoozed with its group"));
+    await waitFor(() => expect(notice()).toHaveTextContent("Joined Auth, snoozed"));
     view.take();
   }
 
   it("says the chat was snoozed with the group and takes it out again on undo", async () => {
     const view = renderController([loose, asleep], {
-      reply: (command) => Promise.resolve(changed(command.type === "conversation.group.set" ? snoozed : null)),
+      reply: (command) => Promise.resolve(changed(command.type === "conversation.group.set" ? snoozed : null, null, AUTH)),
     });
 
     await join(view, "Fix the login", "Add to group");
-    undo("Undo snoozed with its group Fix the login");
+    undo("Undo joined Auth, snoozed (Fix the login)");
 
     await waitFor(() => expect(view.sent).toHaveLength(2));
     expect(payloads(view.take())).toEqual([
@@ -303,12 +318,12 @@ describe("joining a snoozed group", () => {
     const previous = { group: LAUNCH, members: [{ conversationId: "loose", order: 1.5 }] };
     const view = renderController([mover, member("next", "Plan the launch", 2), asleep], {
       reply: (command) => Promise.resolve(
-        command.type === "conversation.group.set" ? changed(snoozed, previous) : changed(),
+        command.type === "conversation.group.set" ? changed(snoozed, previous, AUTH) : changed(),
       ),
     });
 
     await join(view, "Fix the login", "Move to group");
-    undo("Undo snoozed with its group Fix the login");
+    undo("Undo joined Auth, snoozed (Fix the login)");
 
     await waitFor(() => expect(view.sent).toHaveLength(2));
     expect(payloads(view.take())).toEqual([
@@ -317,19 +332,120 @@ describe("joining a snoozed group", () => {
     ]);
   });
 
-  it("leaves no notice when the chat joins a group that is awake", async () => {
-    const view = renderController([loose, member("awake", "Rotate the keys", 1, {}, AUTH)]);
+});
 
-    fireEvent.contextMenu(row("Fix the login"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Add to group" }));
-    fireEvent.click(within(screen.getByRole("menu", { name: "Add to group" })).getByRole("menuitem", { name: "Auth" }));
+describe("undoing a single change to a group", () => {
+  const first = member("first", "Plan the launch", 1);
+  const second = member("second", "Write the announcement", 2);
+  const loose = chat("loose", "Fix the login");
+  const keys = member("keys", "Rotate the keys", 1, {}, AUTH);
+  const place = { group: LAUNCH, members: [{ conversationId: "second", order: 2 }] };
 
-    await waitFor(() => expect(view.sent).toHaveLength(1));
+  function reply(result: ServerEvent) {
+    return { reply: () => Promise.resolve(result) };
+  }
+
+  function choose(title: string, submenu: string, item: string): void {
+    fireEvent.contextMenu(row(title));
+    fireEvent.click(screen.getByRole("menuitem", { name: submenu }));
+    fireEvent.click(within(screen.getByRole("menu", { name: submenu })).getByRole("menuitem", { name: item }));
+  }
+
+  it("puts a chat back that was removed from its group", async () => {
+    const view = renderController([first, second], reply(changed(null, place)));
+
+    fireEvent.contextMenu(row("Write the announcement"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove from group" }));
+    await waitFor(() => expect(notice()).toHaveTextContent("Removed from Launch"));
+    view.take();
+    undo("Undo removed from Launch (Write the announcement)");
+
+    expect(payloads(view.take())).toEqual([["conversation.group.restore", { previous: place, leavingGroupId: null }]]);
+  });
+
+  it("moves a chat back to the group it came from", async () => {
+    const view = renderController([first, second, keys], reply(changed(null, place, AUTH)));
+
+    choose("Write the announcement", "Move to group", "Auth");
+    await waitFor(() => expect(notice()).toHaveTextContent("Joined Auth"));
+    view.take();
+    undo("Undo joined Auth (Write the announcement)");
+
+    expect(payloads(view.take())).toEqual([["conversation.group.restore", { previous: place, leavingGroupId: AUTH.id }]]);
+  });
+
+  it("takes a chat out again that had no group before", async () => {
+    const view = renderController([loose, keys], reply(changed(null, null, AUTH)));
+
+    choose("Fix the login", "Add to group", "Auth");
     expect(payloads(view.take())).toEqual([
       ["conversation.group.set", { conversationId: "loose", group: AUTH, expectedGroupId: null }],
     ]);
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await waitFor(() => expect(notice()).toHaveTextContent("Joined Auth"));
+    undo("Undo joined Auth (Fix the login)");
+
+    expect(payloads(view.take())).toEqual([
+      ["conversation.group.set", { conversationId: "loose", group: null, expectedGroupId: AUTH.id }],
+    ]);
+  });
+
+  it("drops the undo once the chat has left the group again", async () => {
+    const view = renderController([loose, keys], reply(changed(null, null, AUTH)));
+    choose("Fix the login", "Add to group", "Auth");
+    await waitFor(() => expect(notice()).toHaveTextContent("Joined Auth"));
+
+    view.rerenderSnapshot(snapshot([{ ...loose, group: { ...AUTH, order: 2 } }, keys]));
+    expect(notice()).toHaveTextContent("Joined Auth");
+    view.rerenderSnapshot(snapshot([loose, keys]));
+
     expect(notice()).toBeEmptyDOMElement();
+  });
+
+  function rename(from: string, to: string): void {
+    chooseGroupAction(from, "Rename group");
+    const input = screen.getByRole("textbox", { name: `Rename group ${from}` });
+    fireEvent.change(input, { target: { value: to } });
+    fireEvent.submit(input.closest("form")!);
+  }
+
+  it("gives a renamed group its name back", async () => {
+    const previous = { group: LAUNCH, members: [{ conversationId: "first", order: 1 }, { conversationId: "second", order: 2 }] };
+    const view = renderController([first, second], reply(changed(null, previous, { ...LAUNCH, name: "Release" })));
+
+    rename("Launch", "Release");
+    await waitFor(() => expect(notice()).toHaveTextContent("Renamed group"));
+    view.take();
+    undo("Undo renamed group Release");
+
+    expect(payloads(view.take())).toEqual([["conversation.group.restore", { previous, leavingGroupId: LAUNCH.id }]]);
+  });
+
+  it("says which group a renamed group joined and takes it apart again", async () => {
+    const previous = { group: AUTH, members: [{ conversationId: "keys", order: 1 }, { conversationId: "stored", order: 2 }] };
+    const view = renderController([first, second, keys], reply(changed(null, previous, LAUNCH)));
+
+    rename("Auth", "launch");
+    await waitFor(() => expect(notice()).toHaveTextContent("Joined Launch"));
+    view.take();
+    undo("Undo joined Launch (Rotate the keys)");
+
+    expect(payloads(view.take())).toEqual([["conversation.group.restore", { previous, leavingGroupId: LAUNCH.id }]]);
+  });
+
+  it("offers nothing for a chat that only changed places in its group, or for a change that did nothing", async () => {
+    for (const result of [changed(null, place, LAUNCH), changed()]) {
+      const actions: { current: SidebarGroupActions | null } = { current: null };
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <SidebarGroupActionsProvider snapshot={snapshot([first, second])} run={() => Promise.resolve(result)} createConversation={() => undefined}>
+          {children}
+        </SidebarGroupActionsProvider>
+      );
+      const events: string[] = [];
+      renderHook(() => { actions.current = useSidebarGroupActions(); }, { wrapper });
+      actions.current!.subscribe(({ kind }) => events.push(kind));
+      await actions.current!.set(second, LAUNCH, { beforeConversationId: "first" });
+      expect(events).toEqual([]);
+    }
   });
 });
 
@@ -366,6 +482,59 @@ describe("starting, renaming and reordering", () => {
     expect(payloads(view.take())).toEqual([["conversation.group.rename", { groupId: created.id, name: "Sign-in" }]]);
   });
 
+  describe("from outside the list", () => {
+    const elsewhere: Project = { ...project, id: "elsewhere", name: "Elsewhere", path: "/elsewhere" };
+    const away = profile("profile-away", "Away", [elsewhere.id]);
+    const noActions = {} as SidebarGroupActions;
+
+    function newGroupFromPalette(chats: readonly ConversationShell[], from: ConversationShell): void {
+      act(() => groupPaletteCommands(noActions, chats, [], from, NOW.getTime()).find(({ id }) => id === "group:new")!.run());
+    }
+
+    it("shows the chat and names its group when the current profile does not hold it", () => {
+      const chats = [loose, chat("away", "Away chat", { projectId: elsewhere.id })];
+      const setup = { projects: [project, elsewhere], projectProfiles: [away] };
+      const view = renderController(chats, setup);
+      fireEvent.click(screen.getByRole("button", { name: "Away" }));
+      expect(screen.queryByRole("button", { name: /^Fix the login redirect,/u })).toBeNull();
+
+      newGroupFromPalette(chats, loose);
+      const created = startedGroup(view.sent[0]!);
+      view.rerenderSnapshot({
+        ...snapshot([{ ...loose, group: { ...created, order: 1 } }, chats[1]!], [], setup.projects),
+        projectProfiles: setup.projectProfiles,
+      });
+
+      expect(screen.getByRole("button", { name: "All projects" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("textbox", { name: "Rename group Fix the login redirect" })).toHaveFocus();
+    });
+
+    it("unfolds Settled for a settled chat", () => {
+      const settled = { ...loose, settledAt: STAMP };
+      const view = renderController([settled, other]);
+      expect(screen.getByRole("button", { name: "Settled 1" })).toHaveAttribute("aria-expanded", "false");
+
+      newGroupFromPalette([settled, other], settled);
+      const created = startedGroup(view.sent[0]!);
+      view.rerenderSnapshot(snapshot([{ ...settled, group: { ...created, order: 1 } }, other]));
+
+      expect(screen.getByRole("button", { name: "Settled 1" })).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("textbox", { name: "Rename group Fix the login redirect" })).toHaveFocus();
+    });
+
+    it("lists as many entries as it takes to show the group", () => {
+      const pinned = Array.from({ length: 12 }, (_, index) => chat(`pinned-${index}`, `Pinned ${index}`, { pinnedAt: STAMP }));
+      const view = renderController([...pinned, loose]);
+      expect(screen.queryByRole("button", { name: /^Fix the login redirect,/u })).toBeNull();
+
+      newGroupFromPalette([...pinned, loose], loose);
+      const created = startedGroup(view.sent[0]!);
+      view.rerenderSnapshot(snapshot([...pinned, { ...loose, group: { ...created, order: 1 } }]));
+
+      expect(screen.getByRole("textbox", { name: "Rename group Fix the login redirect" })).toHaveFocus();
+    });
+  });
+
   it("forgets a new group that could not be created", async () => {
     const view = renderController([loose, other], { reply: () => Promise.reject(new Error("offline")) });
 
@@ -387,7 +556,7 @@ describe("starting, renaming and reordering", () => {
     };
     const view = renderController([solo, asleep], {
       reply: (command) => Promise.resolve(command.type === "conversation.group.rename"
-        ? changed({ conversationId: "solo", groupId: AUTH.id, until: LATER }, previous)
+        ? changed({ conversationId: "solo", groupId: AUTH.id, until: LATER }, previous, AUTH)
         : changed()),
     });
 
@@ -397,9 +566,9 @@ describe("starting, renaming and reordering", () => {
     fireEvent.submit(input.closest("form")!);
 
     expect(payloads(view.take())).toEqual([["conversation.group.rename", { groupId: "group-solo", name: "auth" }]]);
-    await waitFor(() => expect(notice()).toHaveTextContent("Snoozed with its group"));
+    await waitFor(() => expect(notice()).toHaveTextContent("Joined Auth, snoozed"));
 
-    undo("Undo snoozed with its group Fix the login");
+    undo("Undo joined Auth, snoozed (Fix the login)");
     await waitFor(() => expect(view.sent).toHaveLength(2));
     expect(payloads(view.take())).toEqual([
       ["conversation.group.restore", { previous, leavingGroupId: AUTH.id }],
@@ -435,7 +604,7 @@ describe("starting, renaming and reordering", () => {
       member("third", "Plan the page", 3),
       member("fourth", "Plan the talk", 4),
     ]);
-    fireEvent.change(openSearch(), { target: { value: "plan" } });
+    fireEvent.change(searchField(), { target: { value: "plan" } });
 
     fireEvent.keyDown(row("Plan the talk"), { key: "ArrowUp", altKey: true });
     fireEvent.keyDown(row("Plan the talk"), { key: "ArrowUp", altKey: true });

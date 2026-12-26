@@ -62,6 +62,11 @@ export function groupChangeResult(response: ServerEvent): ConversationGroupChang
     : null;
 }
 
+function movedLabel({ previous, current, snoozed }: ConversationGroupChangeResult): string {
+  if (!current) return previous ? `Removed from ${previous.group.name}` : "Removed from group";
+  return `Joined ${current.name}${snoozed ? ", snoozed" : ""}`;
+}
+
 export function SidebarGroupActionsProvider({
   snapshot,
   run,
@@ -104,28 +109,34 @@ export function SidebarGroupActionsProvider({
       ...(placement ? { beforeConversationId: placement.beforeConversationId } : {}),
     },
   });
-  const offerSnoozeUndo = (response: ServerEvent, before: readonly Conversation[]): void => {
+  const offerUndo = (response: ServerEvent, moved: readonly Conversation[], started = false): void => {
     const change = groupChangeResult(response);
-    const snoozed = change?.snoozed;
-    const conversation = snoozed && before.find(({ id }) => id === snoozed.conversationId);
-    if (!snoozed || !conversation) return;
-    const { conversationId, groupId, until } = snoozed;
-    const { previous } = change;
-    const leave = (): Promise<ServerEvent> => send(previous
-      ? { type: "conversation.group.restore", payload: { previous, leavingGroupId: groupId } }
-      : { type: "conversation.group.set", payload: { conversationId, group: null, expectedGroupId: groupId } });
+    const [conversation] = moved;
+    if (!change || !conversation) return;
+    const { previous, current, snoozed } = change;
+    const renamed = previous !== null && previous.group.id === current?.id;
+    if ((!previous && !current) || (renamed && previous.group.name === current.name)) return;
+    const leavingGroupId = current?.id ?? null;
+    const movedIds = new Set(moved.map(({ id }) => id));
+    const back = (): Promise<ServerEvent> => send(previous
+      ? { type: "conversation.group.restore", payload: { previous, leavingGroupId } }
+      : { type: "conversation.group.set", payload: { conversationId: conversation.id, group: null, expectedGroupId: leavingGroupId } });
     emit({
       kind: "changed",
       undo: {
-        label: "Snoozed with its group",
-        subject: conversation.title,
+        label: renamed ? "Renamed group" : started ? "Started group" : movedLabel(change),
+        subject: renamed || started ? current!.name : `(${conversation.title})`,
         conversation,
         holds: (latest) => latest.some(({ id, archivedAt, group, snoozedUntil }) => (
-          id === conversationId && archivedAt === null && group?.id === groupId && sameInstant(snoozedUntil, until)
+          movedIds.has(id)
+          && archivedAt === null
+          && (group?.id ?? null) === leavingGroupId
+          && (!renamed || group?.name === current.name)
+          && (snoozed?.conversationId !== id || sameInstant(snoozedUntil, snoozed.until))
         )),
-        revert: () => quietly(leave().then(() => send({
+        revert: () => quietly(back().then(() => snoozed && send({
           type: "conversation.update",
-          payload: { conversationId, snoozedUntil: stillAhead(conversation.snoozedUntil) },
+          payload: { conversationId: conversation.id, snoozedUntil: stillAhead(conversation.snoozedUntil) },
         }))),
       },
     });
@@ -133,17 +144,20 @@ export function SidebarGroupActionsProvider({
 
   const actions = useStableActions<SidebarGroupActions>({
     set: async (conversation, group, placement) => {
-      offerSnoozeUndo(await place(conversation, group, placement), [conversation]);
+      offerUndo(await place(conversation, group, placement), [conversation]);
     },
     start: (conversation) => {
       const group = { id: crypto.randomUUID(), name: conversationGroupNameFromTitle(conversation.title) };
       emit({ kind: "started", groupId: group.id, conversationId: conversation.id });
-      void place(conversation, group).catch(() => emit({ kind: "start-failed", groupId: group.id }));
+      void place(conversation, group).then(
+        (response) => offerUndo(response, [conversation], true),
+        () => emit({ kind: "start-failed", groupId: group.id }),
+      );
     },
     rename: ({ id: groupId }, name) => {
-      const before = conversations;
+      const members = conversations.filter(({ archivedAt, group }) => archivedAt === null && group?.id === groupId);
       quietly(send({ type: "conversation.group.rename", payload: { groupId, name } })
-        .then((response) => offerSnoozeUndo(response, before)));
+        .then((response) => offerUndo(response, members)));
     },
     createChat: (project, { id, name }) => {
       createConversation(project, { kind: "defaults" }, { group: { id, name } });

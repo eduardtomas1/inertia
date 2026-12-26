@@ -326,6 +326,7 @@ describe("ConversationGroupRepository", () => {
         group: SERVER,
         members: [{ conversationId: archived, order: 1 }, { conversationId: listed, order: 2 }],
       },
+      current: IOS,
     });
     expect(memberIds(database, IOS.id)).toEqual([member, listed, archived]);
     expect(row(database, archived!)).toMatchObject({ group_name: IOS.name, snoozed_until: null });
@@ -407,7 +408,7 @@ describe("ConversationGroupRepository", () => {
     const before = [first!, last!, archived!].map((id) => row(database, id));
 
     const { previous } = groups.dissolve(IOS.id);
-    expect(groups.restore(previous!, null)).toEqual({ changed: [first, last, archived], snoozed: null, previous: null });
+    expect(groups.restore(previous!, null)).toEqual({ changed: [first, last, archived], snoozed: null, previous: null, current: IOS });
 
     expect([first!, last!, archived!].map((id) => row(database, id))).toEqual(before);
   });
@@ -437,10 +438,60 @@ describe("ConversationGroupRepository", () => {
       .toEqual(["Phone checks"]);
   });
 
+  it("brings a group back with its name and order when the departure of its last chat is undone", async () => {
+    const { database, groups, ids: [first, last] } = await groupsFixture(2);
+    for (const id of [first!, last!]) groups.set({ conversationId: id, group: IOS });
+    groups.set({ conversationId: first!, group: null });
+    const place = row(database, last!);
+
+    const left = groups.set({ conversationId: last!, group: null, expectedGroupId: IOS.id });
+    expect(left).toEqual({
+      changed: [last],
+      snoozed: null,
+      previous: { group: IOS, members: [{ conversationId: last, order: 2 }] },
+      current: null,
+    });
+    expect(groups.find(IOS.id)).toBeNull();
+
+    expect(groups.restore(left.previous!, null).changed).toEqual([last]);
+    expect(row(database, last!)).toEqual(place);
+  });
+
+  it("puts a chat back in its place in the group it was moved from", async () => {
+    const { database, groups, ids: [first, moved, last, elsewhere] } = await groupsFixture(4);
+    idle(database);
+    for (const id of [first!, moved!, last!]) groups.set({ conversationId: id, group: IOS });
+    groups.set({ conversationId: elsewhere!, group: SERVER });
+
+    const { previous, current } = groups.set({ conversationId: moved!, group: SERVER });
+    expect(current).toEqual(SERVER);
+    groups.restore(previous!, current!.id);
+
+    expect(memberIds(database, IOS.id)).toEqual([first, moved, last]);
+    expect(memberIds(database, SERVER.id)).toEqual([elsewhere]);
+  });
+
+  it("gives a renamed group its old name back, also when another open group has that name", async () => {
+    const { database, groups, ids: [alone, namesake, joined] } = await groupsFixture(3);
+    idle(database);
+    groups.set({ conversationId: alone!, group: SERVER });
+    groups.set({ conversationId: namesake!, group: { id: "namesake", name: SERVER.name } });
+
+    const { previous, current } = groups.rename(SERVER.id, "Phone checks");
+    expect(current).toEqual({ id: SERVER.id, name: "Phone checks" });
+    groups.set({ conversationId: joined!, group: SERVER });
+    groups.restore(previous!, SERVER.id);
+
+    expect(memberIds(database, SERVER.id)).toEqual([alone, joined]);
+    expect(groups.find(SERVER.id)).toEqual(SERVER);
+    expect(row(database, joined!).group_name).toBe(SERVER.name);
+    expect(memberIds(database, "namesake")).toEqual([namesake]);
+  });
+
   it("reports nothing to restore when an unknown group is dissolved", async () => {
     const { groups } = await groupsFixture(1);
 
-    expect(groups.dissolve("gone")).toEqual({ changed: [], snoozed: null, previous: null });
+    expect(groups.dissolve("gone")).toEqual({ changed: [], snoozed: null, previous: null, current: null });
   });
 
   it("moves a chat one listed place at a time from where it is now", async () => {
@@ -584,6 +635,7 @@ describe("ConversationGroupRepository", () => {
     expect(groups.rename(SERVER.id, IOS.name, "2026-12-26T09:00:00.000Z")).toEqual({
       changed: [alone],
       previous: { group: SERVER, members: [{ conversationId: alone, order: 1 }] },
+      current: IOS,
       snoozed: { conversationId: alone, groupId: IOS.id, until: "2026-12-30T09:00:00.000Z" },
     });
   });
@@ -607,7 +659,7 @@ describe("ConversationGroupRepository", () => {
 
 describe("conversation group commands", () => {
   const conversationId = "11111111-1111-4111-8111-111111111111";
-  const unchanged = { changed: [], snoozed: null, previous: null };
+  const unchanged = { changed: [], snoozed: null, previous: null, current: null };
 
   function handlerFor(conversationGroups: Partial<ConversationGroupRepository>) {
     const send = vi.fn();
@@ -626,7 +678,7 @@ describe("conversation group commands", () => {
 
   it("accepts a set command with an expected group and an insertion point", async () => {
     const previous = { group: SERVER, members: [{ conversationId, order: 2 }] };
-    const set = vi.fn(() => ({ changed: [conversationId], snoozed: null, previous }));
+    const set = vi.fn(() => ({ changed: [conversationId], snoozed: null, previous, current: IOS }));
     const payload = {
       conversationId,
       group: IOS,
@@ -643,22 +695,22 @@ describe("conversation group commands", () => {
     expect(send).toHaveBeenCalledWith({}, {
       type: "request.result",
       requestId: request.requestId,
-      result: { kind: "conversation.group.changed", snoozed: null, previous },
+      result: { kind: "conversation.group.changed", snoozed: null, previous, current: IOS },
     });
   });
 
   it("tells the client when the chat was snoozed with the group it joined", async () => {
     const snoozed = { conversationId, groupId: IOS.id, until: "2026-12-30T09:00:00.000Z" };
-    const set = vi.fn(() => ({ changed: [conversationId], snoozed, previous: null }));
-    const rename = vi.fn(() => ({ changed: [conversationId], snoozed, previous: null }));
+    const set = vi.fn(() => ({ changed: [conversationId], snoozed, previous: null, current: IOS }));
+    const rename = vi.fn(() => ({ changed: [conversationId], snoozed, previous: null, current: IOS }));
     const { handler, send } = handlerFor({ set, rename });
 
     await handler({} as never, command("conversation.group.set", { conversationId, group: IOS }));
     await handler({} as never, command("conversation.group.rename", { groupId: SERVER.id, name: IOS.name }));
 
     expect(send.mock.calls.map(([, event]) => event.result)).toEqual([
-      { kind: "conversation.group.changed", snoozed, previous: null },
-      { kind: "conversation.group.changed", snoozed, previous: null },
+      { kind: "conversation.group.changed", snoozed, previous: null, current: IOS },
+      { kind: "conversation.group.changed", snoozed, previous: null, current: IOS },
     ]);
   });
 

@@ -198,7 +198,7 @@ describe("groups vignette", () => {
     act(() => { vi.advanceTimersByTime(GROUPS_TIMELINE.scenes[2]![1]); });
     expect(container.querySelector(".work-group-member .work-drag-gap")).not.toBeNull();
     expect(container.querySelector(".work-drag-lift-row")).toHaveClass("is-member");
-    expect(count()).toBe("3");
+    expect(count()).toBe("2");
 
     act(() => { vi.advanceTimersByTime(GROUPS_TIMELINE.scenes[3]![1]); });
     expect(container.querySelector(".work-drag-lift")).toBeNull();

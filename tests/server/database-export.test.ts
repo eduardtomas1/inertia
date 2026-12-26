@@ -22,7 +22,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RuntimeStore } from "../../src/server/database";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { parseDatabaseRecoveryExport } from "../../src/server/persistence/database-export";
+import {
+  DATABASE_RECOVERY_EXPORT_VERSION,
+  parseDatabaseRecoveryExport,
+} from "../../src/server/persistence/database-export";
 import {
   readDatabaseRecoveryExportFile,
   writeDatabaseRecoveryExportFile,
@@ -511,7 +514,7 @@ describe("safe database recovery exports", () => {
         }>;
       }>;
     };
-    expect(exported.version).toBe(3);
+    expect(exported.version).toBe(DATABASE_RECOVERY_EXPORT_VERSION);
     expect(exported.projects[0]?.conversations[0]?.messages.map(
       ({ role, content }) => ({ role, content }),
     )).toEqual(expected);
@@ -680,7 +683,7 @@ describe("safe database recovery exports", () => {
       expect(conversations.find(({ title }) => title === "Current provider chat"))
         .toMatchObject({ providerId: "claude", model: "claude-test", reasoningEffort: "medium" });
       const reexported = parseDatabaseRecoveryExport(store.exportRecoveryData());
-      expect(reexported.version).toBe(3);
+      expect(reexported.version).toBe(DATABASE_RECOVERY_EXPORT_VERSION);
       expect(reexported.projects[0]!.conversations.find(
         ({ title }) => title === "Retired Gemini chat",
       )).toMatchObject({

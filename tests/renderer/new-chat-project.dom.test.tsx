@@ -47,6 +47,7 @@ const inHome = chat("a1111111-1111-4111-8111-111111111111", HOME, "Garden plan")
 const alsoInHome = chat("a2222222-2222-4222-8222-222222222222", HOME, "Paint colours");
 const inWorkToo = chat("a3333333-3333-4333-8333-333333333333", WORK_TOO, "Release notes");
 const inFolder = chat("a4444444-4444-4444-8444-444444444444", FOLDER, "Loose question");
+const LAUNCH = { id: "c0000000-0000-4000-8000-000000000001", name: "Launch" };
 const client = profile("client", "Client", [WORK, WORK_TOO]);
 const empty = profile("empty", "Empty", [], { position: 1 });
 const loose = profile("loose", "Loose", [FOLDER], { position: 2 });
@@ -129,6 +130,7 @@ async function openApp(initial: AppSnapshot, scope: string | null) {
   const sidebar = screen.getByRole("complementary", { name: "Project navigation" });
   return {
     sidebar: within(sidebar),
+    created: () => commands.flatMap((command) => (command.type === "conversation.create" ? [command.payload] : [])),
     createdIn: () => commands.filter((command) => command.type === "conversation.create").map(({ payload }) => payload.projectId),
     scope: () => window.localStorage.getItem(WORK_SCOPE_STORAGE_KEY),
     holdOpening: () => {
@@ -250,6 +252,32 @@ describe("the project a new chat goes to", () => {
     await settle();
     pressNewChat();
     await waitFor(() => expect(app.createdIn()).toEqual([WORK_TOO]));
+  });
+
+  it("is the group's own project from the group menu, and the profile that holds it stays", async () => {
+    const grouped = { ...inWorkToo, group: { ...LAUNCH, order: 1 } };
+    const app = await openApp(snapshotWith(inHome, { conversations: [inHome, grouped] }), "profile:client");
+    fireEvent.click(app.sidebar.getByRole("button", { name: "Group actions for Launch" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "New chat in group" }, { timeout: 5_000 }));
+    await waitFor(() => expect(app.createdIn()).toEqual([WORK_TOO]));
+    expect(app.created()[0]!.group).toEqual(LAUNCH);
+    await settle();
+    expect(app.scope()).toBe("profile:client");
+  });
+
+  it("is the project named in the menu of a group that reaches outside the profile, and all projects show it", async () => {
+    const conversations = [
+      { ...inHome, group: { ...LAUNCH, order: 1 } },
+      { ...inWorkToo, group: { ...LAUNCH, order: 2 } },
+    ];
+    const app = await openApp(snapshotWith(inWorkToo, { conversations }), "profile:client");
+    fireEvent.click(app.sidebar.getByRole("button", { name: "Group actions for Launch" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "New chat in group" }, { timeout: 5_000 }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "New chat in group" })).getByRole("menuitem", { name: "Home" }));
+    await waitFor(() => expect(app.createdIn()).toEqual([HOME]));
+    expect(app.created()[0]!.group).toEqual(LAUNCH);
+    await waitFor(() => expect(app.sidebar.getByRole("button", { name: /^Fresh chat,/u })).toBeVisible());
+    expect(app.scope()).toBe("all");
   });
 
   it("is the named project from the header, whatever the sidebar shows", async () => {

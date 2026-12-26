@@ -1,5 +1,5 @@
-import { SIGNAL_URGENCY, workSignal, type SidebarThreadView, type SidebarWorkSectionId, type WorkSignal } from "./sidebarModel";
-import { groupWorkThreads } from "./sidebarSections";
+import { SIGNAL_URGENCY, workSignal, type SidebarThreadView, type WorkSignal } from "./sidebarModel";
+import { workArea } from "./sidebarSections";
 
 export type ProfileSignal = "approval" | "input" | "failed" | "working" | "unread";
 
@@ -11,7 +11,6 @@ export interface ProfileStatusRollup {
   unread: number;
 }
 
-const LIVE_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new Set(["needs-you", "idle", "working"]);
 const EMPTY_ROLLUP: ProfileStatusRollup = Object.freeze({ approval: 0, input: 0, failed: 0, working: 0, unread: 0 });
 
 const PROFILE_SIGNALS: Record<WorkSignal, ProfileSignal> = {
@@ -30,16 +29,13 @@ export function projectStatusRollups(
   now: number,
 ): ReadonlyMap<string, ProfileStatusRollup> {
   const byProject = new Map<string, ProfileStatusRollup>();
-  for (const section of groupWorkThreads(threads, now)) {
-    if (!LIVE_SECTIONS.has(section.id)) continue;
-    for (const thread of section.threads) {
-      const signal = workSignal(thread);
-      if (!signal) continue;
-      const projectId = thread.conversation.projectId;
-      const rollup = byProject.get(projectId) ?? { ...EMPTY_ROLLUP };
-      rollup[PROFILE_SIGNALS[signal]] += 1;
-      byProject.set(projectId, rollup);
-    }
+  for (const thread of threads) {
+    const signal = workSignal(thread);
+    if (!signal || workArea(thread, now) !== "open") continue;
+    const projectId = thread.conversation.projectId;
+    const rollup = byProject.get(projectId) ?? { ...EMPTY_ROLLUP };
+    rollup[PROFILE_SIGNALS[signal]] += 1;
+    byProject.set(projectId, rollup);
   }
   return byProject;
 }

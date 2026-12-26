@@ -117,6 +117,7 @@ function mount(options: {
   function Harness() {
     const { profiles, resolved } = useSyncExternalStore(subscribe, () => view);
     const [selection, setSelection] = useState(options.selection ?? ALL_PROJECTS);
+    const [editingId, setEditingId] = useState<string | null>(null);
     const scope = resolveWorkScope(selection, projects, profiles);
     return (
       <div className="sidebar">
@@ -130,6 +131,8 @@ function mount(options: {
           confirmDelete={options.confirmDelete ?? false}
           shortcutLabel={(index) => `⌃${index + 1}`}
           actions={actions}
+          editingId={editingId}
+          onEditingChange={setEditingId}
           onSelect={(next) => {
             spies.select(next);
             setSelection(next);

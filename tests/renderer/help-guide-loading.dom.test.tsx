@@ -75,6 +75,7 @@ function PaletteAndHelp({ props }: { props: ReturnType<typeof hostProps> }): Rea
         paletteOpen={paletteOpen}
         paletteView="search"
         currentProjectId={null}
+        profileCommands={[]}
         newThreadShortcut="⌘N"
         setPaletteOpen={setPaletteOpen}
         setWorkspaceView={vi.fn()}

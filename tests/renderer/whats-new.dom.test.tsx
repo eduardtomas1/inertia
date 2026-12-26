@@ -216,7 +216,7 @@ describe("What’s new", () => {
     const { props } = renderDialog({
       workspace: workspace({ conversations: [open], activeConversationId: "open" } as Partial<AppSnapshot>),
     });
-    fireEvent.click(button(release.highlights[0]!.title));
+    fireEvent.click(button(release.highlights.find(({ action }) => action === "create-group")!.title));
     fireEvent.click(button("Start a group with “Fix the login redirect”"));
 
     expect(props.onAction).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
@@ -225,7 +225,7 @@ describe("What’s new", () => {
 
   it("says how to start a group when the open chat cannot start one", () => {
     renderDialog({ workspace: workspace({}) });
-    fireEvent.click(button(release.highlights[0]!.title));
+    fireEvent.click(button(release.highlights.find(({ action }) => action === "create-group")!.title));
 
     expect(screen.queryByRole("button", { name: /^Start a group/u })).toBeNull();
     expect(screen.getByText(

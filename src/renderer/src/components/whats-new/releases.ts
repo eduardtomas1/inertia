@@ -1,4 +1,4 @@
-import { Gauge, ListTree, MessageSquareText, SlidersHorizontal, UsersRound, type LucideIcon } from "lucide-react";
+import { Gauge, ListTree, MessageSquareText, PanelLeft, SlidersHorizontal, UsersRound, type LucideIcon } from "lucide-react";
 import {
   compareReleaseVersions,
   RELEASE_HIGHLIGHT_VERSIONS,
@@ -11,6 +11,7 @@ import { EnvironmentVignette } from "./vignettes/EnvironmentVignette";
 import { GroupsVignette } from "./vignettes/GroupsVignette";
 import { ProfilesVignette } from "./vignettes/ProfilesVignette";
 import { SettingsVignette } from "./vignettes/SettingsVignette";
+import { SidebarVignette } from "./vignettes/SidebarVignette";
 import type { Vignette } from "./vignettes/vignetteProps";
 import "./vignettes/Vignettes.css";
 
@@ -38,15 +39,28 @@ export interface ReleaseShowcase extends ReleaseShowcaseContent {
 const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
   "0.0.97": {
     headline: "Groups, profiles and a calmer workspace",
-    summary: "Keep related chats together, switch between sets of projects, and see what a chat needs in one place.",
+    summary: "The sidebar sorts chats by what they need, groups keep related chats together, and profiles switch between sets of projects.",
     highlights: [
+      {
+        id: "sidebar",
+        icon: PanelLeft,
+        title: "A sidebar sorted by what needs you",
+        body: "The sidebar lists open chats in three sections: Needs you, Idle and Working. A chat moves between them as its state changes.",
+        points: [
+          "A dot marks a chat that needs you or is working. An idle chat has none.",
+          "When a chat waits on an approval or a question, the command or question shows under its title.",
+          "Snoozed and settled chats sit in folded sections at the end.",
+          "Search opens from an icon in the header.",
+        ],
+        visual: SidebarVignette,
+      },
       {
         id: "groups",
         icon: ListTree,
         title: "Chat groups",
         body: "Keep chats from different projects together under one heading in the sidebar. Drag a chat in or out, and fold the group when it can wait.",
         points: [
-          "The heading counts its chats.",
+          "A group moves to Needs you when one of its chats needs you.",
           "Rename, pin, snooze, settle or ungroup from the heading’s menu.",
           "Agents can put a chat in a group too.",
         ],

@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { openCommandPalette } from "./visual-evidence";
 
 export const WHATS_NEW_SINCE = "0.0.97";
-export const WHATS_NEW_PAGES = ["opening", "groups", "profiles", "composer", "environment", "settings", "closing"] as const;
+export const WHATS_NEW_PAGES = ["opening", "sidebar", "groups", "profiles", "composer", "environment", "settings", "closing"] as const;
 export type WhatsNewPage = (typeof WHATS_NEW_PAGES)[number];
 
 export function whatsNewDialog(page: Page): Locator {

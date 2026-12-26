@@ -147,6 +147,28 @@ describe.each(["cursor", "kimi", "grok", "antigravity"] as const)("%s ACP drift 
     expect(usage).toEqual([10]);
   });
 
+  it("reads the session token total from usage updates and keeps it over the prompt response usage", async () => {
+    const { start } = fixture(providerId, undefined, [
+      { sessionUpdate: "usage_update", used: 10, size: 1000, cumulativeUsage: {
+        totalTokens: 900, inputTokens: 700, outputTokens: 200, thoughtTokens: 50, cachedReadTokens: 300, cachedWriteTokens: 40,
+        models: [{ modelId: "fixture-model", totalTokens: 900 }],
+      } },
+      { sessionUpdate: "usage_update", used: 20, size: 1000, cumulativeUsage: { totalTokens: "950" } },
+      { sessionUpdate: "usage_update", used: 30, size: 1000 },
+    ], undefined, false, { stopReason: "end_turn", usage: { totalTokens: 350 } });
+    const usage: object[] = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "extension" && "event" in event && event.event.type === "usage") usage.push(event.event.usage);
+    } }).result;
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(usage).toHaveLength(3);
+    expect(usage.at(-1)).toEqual({
+      usedTokens: 30, maxTokens: 1000, totalProcessedTokens: 900, totalProcessedScope: "session",
+      inputTokens: 700, cachedInputTokens: 300, cacheWriteInputTokens: 40, outputTokens: 200,
+      reasoningOutputTokens: 50, compactsAutomatically: null,
+    });
+  });
+
   it("keeps the token totals an agent reports on its prompt response", async () => {
     const { start } = fixture(providerId, undefined, { sessionUpdate: "usage_update", used: 321, size: 200_000 }, undefined, false, {
       stopReason: "end_turn",

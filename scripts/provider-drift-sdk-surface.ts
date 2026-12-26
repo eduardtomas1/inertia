@@ -137,6 +137,19 @@ export const acpSessionUpdateDispositions = {
   acp.SessionNotification["update"]["sessionUpdate"],
   "projected" | "ignored" | "refused"
 >;
+export type AcpUsageUpdateSurface = Pick<
+  acp.UsageUpdate,
+  "used" | "size" | "cumulativeUsage"
+>;
+export type AcpSessionTotalSurface = Pick<
+  acp.CumulativeUsage,
+  | "totalTokens"
+  | "inputTokens"
+  | "outputTokens"
+  | "thoughtTokens"
+  | "cachedReadTokens"
+  | "cachedWriteTokens"
+>;
 export const acpPlanRepresentations = {
   items: true,
   markdown: true,

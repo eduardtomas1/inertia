@@ -44,30 +44,51 @@ function tokenTotals(value: Record<string, unknown>): AcpTokenTotals {
 export class AcpUsageProjection {
   private usedTokens: number | null = null;
   private maxTokens: number | null = null;
+  private sessionTotals = NO_TOTALS;
+  private sessionTotalsReported = false;
 
   constructor(
     private readonly providerName: string,
     private readonly emitter: AgentHarnessEmitter,
   ) {}
 
-  observeContextWindow(update: { used: unknown; size: unknown }): void {
+  observeContextWindow(update: { used: unknown; size: unknown; cumulativeUsage?: unknown }): void {
     const usedTokens = tokenCount(update.used);
     const maxTokens = tokenCount(update.size);
     if (usedTokens === null || maxTokens === null) {
       throw new Error(`${this.providerName} ACP sent a malformed usage update.`);
     }
-    if (usedTokens > maxTokens) return;
-    this.usedTokens = usedTokens;
-    this.maxTokens = maxTokens;
-    this.emit(NO_TOTALS);
+    const windowReported = usedTokens <= maxTokens;
+    if (windowReported) {
+      this.usedTokens = usedTokens;
+      this.maxTokens = maxTokens;
+    }
+    const totalsReported = this.acceptSessionTotals(update.cumulativeUsage);
+    if (windowReported || totalsReported) this.emit();
   }
 
   observePromptResponse(usage: unknown): void {
     const reported = record(usage);
-    if (reported) this.emit(tokenTotals(reported));
+    if (!reported || this.sessionTotalsReported) return;
+    this.sessionTotals = tokenTotals(reported);
+    this.emit();
   }
 
-  private emit(totals: AcpTokenTotals): void {
+  private acceptSessionTotals(cumulativeUsage: unknown): boolean {
+    if (cumulativeUsage === null) {
+      this.sessionTotals = NO_TOTALS;
+      this.sessionTotalsReported = true;
+      return true;
+    }
+    const reported = record(cumulativeUsage);
+    if (!reported || tokenCount(reported.totalTokens) === null) return false;
+    this.sessionTotals = tokenTotals(reported);
+    this.sessionTotalsReported = true;
+    return true;
+  }
+
+  private emit(): void {
+    const totals = this.sessionTotals;
     this.emitter.capability("usage-tokens", true);
     this.emitter.rich({
       type: "usage",

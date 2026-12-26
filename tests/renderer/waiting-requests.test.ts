@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import type { AgentApprovalRequest, AgentInputRequest } from "../../src/shared/contracts";
-import { approvalSummary } from "../../src/renderer/src/components/status-surface/requestSummaries";
+import type { AgentApprovalRequest, AgentInputRequest, ChatMessage } from "../../src/shared/contracts";
+import { approvalSummary, secretSummary } from "../../src/renderer/src/components/status-surface/requestSummaries";
 import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
+import type { SecretRequestMessage } from "../../src/renderer/src/utils/response-timeline/secretRequests";
 import {
   approvalSubject,
   approvalWaitingText,
   inputWaitingText,
+  secretWaitingText,
   waitingText,
 } from "../../src/renderer/src/utils/waitingRequests";
 
@@ -19,6 +21,13 @@ function approval(conversationId: string, overrides: Partial<AgentApprovalReques
 
 function input(conversationId: string, questions: Array<{ question?: string; header?: string }>): AgentInputRequest {
   return { id: `input-${conversationId}`, conversationId, questions } as AgentInputRequest;
+}
+
+function secret(conversationId: string, title: string): SecretRequestMessage {
+  return {
+    id: `secret-${conversationId}`, conversationId, turnId: "turn", role: "system", content: `Asked for a secret: ${title}`,
+    secretRequest: { requestId: `request-${conversationId}`, title, status: "pending" },
+  } as ChatMessage as SecretRequestMessage;
 }
 
 describe("waiting request text", () => {
@@ -54,7 +63,7 @@ describe("waiting request text", () => {
     expect(long?.endsWith("…")).toBe(true);
   });
 
-  it("names the request the surface shows first: approvals in arrival order, then the chat's own question", () => {
+  it("names the request the surface shows first: approvals in arrival order, then the chat's own secret, then its question", () => {
     const store = new PendingInteractionStore();
     const family = [PARENT, CHILD];
     const ask = (request: AgentApprovalRequest) => store.apply({ type: "agent.approval.requested", request });
@@ -62,6 +71,8 @@ describe("waiting request text", () => {
     expect(waitingText(store, family)).toBe("Which port?");
     store.apply({ type: "agent.input.requested", request: input(PARENT, [{ question: "Ship it?" }]) });
     expect(waitingText(store, family)).toBe("Ship it?");
+    store.apply({ type: "conversation.message.persisted", message: secret(PARENT, "  Deploy\n token ") });
+    expect(waitingText(store, family)).toBe("Deploy token");
     ask(approval("other", { command: "ignored" }));
     ask(approval(CHILD, { command: "rm -rf dist" }));
     ask(approval(PARENT, { command: "npm publish" }));
@@ -70,5 +81,11 @@ describe("waiting request text", () => {
     expect(waitingText(store, family)).toBe("rm -rf dist");
     expect(waitingText(store, [PARENT])).toBe("npm publish");
     expect(waitingText(store, ["none"])).toBeNull();
+  });
+
+  it("names a secret the same way in the sidebar row and in the status surface", () => {
+    const message = secret(PARENT, "Deploy token");
+    expect(secretWaitingText(message)).toBe(secretSummary(message, true).detail);
+    expect(secretWaitingText(message)).toBe("Deploy token");
   });
 });

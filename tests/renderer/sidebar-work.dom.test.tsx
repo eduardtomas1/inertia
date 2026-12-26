@@ -143,6 +143,29 @@ describe("compact Work sidebar", () => {
     }
   });
 
+  it("names the secret a chat is waiting for, and stops once it is answered", () => {
+    const waiting = conversation("secret", "Deploy the site", new Date(), { status: "needs-input", attentionKind: "input", pendingInput: true });
+    const store = new PendingInteractionStore();
+    const withdraw = provideWindowPendingInteractions(store);
+    const publish = (status: string): void => act(() => store.apply({
+      type: "conversation.message.persisted",
+      message: { id: "message", conversationId: waiting.id, turnId: "turn", role: "system", content: "Asked for a secret: Deploy token",
+        secretRequest: { requestId: "secret-1", title: "Deploy token", description: "From the hosting dashboard.", status } },
+    } as unknown as ServerEvent));
+    try {
+      renderSidebar([waiting]);
+      const row = screen.getByRole("button", { name: /^Deploy the site,/u });
+      publish("pending");
+      expect(row.querySelector("[data-waiting-on]")).toHaveTextContent(/^Deploy token$/u);
+      expect(row).toHaveAccessibleName(/, Input, Deploy token(?:,|$)/u);
+      publish("saved");
+      expect(row.querySelector("[data-waiting-on]")).toBeNull();
+      expect(row.querySelector(".activity-thread-context-text")).toHaveTextContent(/^Studio$/u);
+    } finally {
+      withdraw();
+    }
+  });
+
   it("re-renders only the row a pending request belongs to, from the requests its list supplies", () => {
     const studio = vignetteProject("Studio", "blue");
     const asking = vignetteChat("Run the migration on staging", studio, "approval", 1);

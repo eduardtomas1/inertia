@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { AgentApprovalRequest, AgentInputRequest } from "@shared/contracts";
 
 import type { PendingInteractionSource } from "./pendingInteractionStore";
+import type { SecretRequestMessage } from "./response-timeline/secretRequests";
 
 const MAX_WAITING_TEXT_LENGTH = 160;
 
@@ -24,6 +25,10 @@ export function inputWaitingText(request: Pick<AgentInputRequest, "questions">):
   return oneLine(first?.question) ?? oneLine(first?.header);
 }
 
+export function secretWaitingText({ secretRequest }: Pick<SecretRequestMessage, "secretRequest">): string | null {
+  return oneLine(secretRequest.title);
+}
+
 export function waitingText(
   source: PendingInteractionSource,
   conversationIds: readonly string[],
@@ -33,6 +38,10 @@ export function waitingText(
     if (text) return text;
   }
   for (const conversationId of conversationIds) {
+    for (const message of source.secrets()) {
+      const text = message.conversationId === conversationId ? secretWaitingText(message) : null;
+      if (text) return text;
+    }
     for (const request of source.inputs()) {
       if (request.conversationId !== conversationId) continue;
       const text = inputWaitingText(request);

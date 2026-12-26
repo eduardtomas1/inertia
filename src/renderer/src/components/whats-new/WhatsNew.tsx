@@ -15,6 +15,8 @@ import { RELEASE_SHOWCASES, type ReleaseHighlight, type ReleaseShowcase } from "
 import type { Vignette } from "./vignettes/vignetteProps";
 import "./WhatsNew.css";
 
+export { openWhenQuiet } from "./quietOpening";
+
 const PANEL_EXIT_MS = 220;
 const IN_VIEW_RATIO = 0.98;
 

@@ -20,15 +20,8 @@ import {
 import { DialogPresence, useDialogPresence } from "./DialogPresence";
 import { loadWhatsNew } from "./whatsNewLoader";
 
-const QUIET_MS = 1_500;
-const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], [role="alertdialog"], dialog[open]';
 const NO_RELEASE_PAGES: ReleaseHighlightsStatus["releasePages"] = [];
 const UPDATE_STATES_IN_PROGRESS: ReadonlySet<string> = new Set(["downloading", "downloaded", "installing"]);
-
-function holdsDraft(element: Element | null): boolean {
-  if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) return element.value !== "";
-  return element instanceof HTMLElement && element.isContentEditable && element.textContent !== "";
-}
 
 function subscribeOverlays(onChange: () => void): () => void {
   window.addEventListener(NATIVE_PREVIEW_SUSPENSION_CHANGED, onChange);
@@ -88,42 +81,16 @@ export function WhatsNewHost({
   });
   useEffect(() => {
     if (!shouldOpen) return;
-    void loadWhatsNew();
-    let timer = 0;
-    let pointerHeld = false;
-    let dragging = false;
-    const interrupts = (): boolean => pointerHeld
-      || dragging
-      || holdsDraft(document.activeElement)
-      || document.querySelector(MODAL_SELECTOR) !== null;
-    const wait = (): void => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (interrupts()) wait();
-        else openWhatsNew();
-      }, QUIET_MS);
-    };
-    const track = (type: string, update: () => void): (() => void) => {
-      const listener = (): void => {
-        update();
-        wait();
-      };
-      window.addEventListener(type, listener, true);
-      return () => window.removeEventListener(type, listener, true);
-    };
-    const untrack = [
-      track("keydown", () => undefined),
-      track("pointerdown", () => { pointerHeld = true; }),
-      track("pointerup", () => { pointerHeld = false; }),
-      track("pointercancel", () => { pointerHeld = false; }),
-      track("dragstart", () => { dragging = true; }),
-      track("dragend", () => { dragging = false; }),
-      track("drop", () => { dragging = false; }),
-    ];
-    wait();
+    let current = true;
+    let stop = (): void => undefined;
+    void loadWhatsNew().then(({ openWhenQuiet }) => {
+      if (current) stop = openWhenQuiet(openWhatsNew);
+    }, () => {
+      if (current) setDeferred(true);
+    });
     return () => {
-      window.clearTimeout(timer);
-      for (const stop of untrack) stop();
+      current = false;
+      stop();
     };
   }, [shouldOpen]);
 

@@ -437,20 +437,32 @@ describe("What’s new host", () => {
     expect(dialog()).toHaveAccessibleName(release.headline);
   });
 
-  it("closes and reports once when the dialog cannot be loaded, leaving the release for the next launch", async () => {
+  it("stays closed and silent when it cannot be loaded for its own opening, leaving the release for the next launch", async () => {
     const api = bridge();
     chunk.loaded = null;
     const { props } = await renderHost();
-    await wait(QUIET_MS);
-    expect(whatsNewIsOpen()).toBe(true);
+    expect(chunk.pending).toHaveLength(1);
 
+    await act(async () => { for (const request of chunk.pending.splice(0)) request.reject(new Error("chunk unavailable")); });
+    await wait(QUIET_MS * 4);
+
+    expect(whatsNewIsOpen()).toBe(false);
+    expect(chunk.pending).toHaveLength(0);
+    expect(props.onLoadError).not.toHaveBeenCalled();
+    expect(api.acknowledgeReleaseHighlights).not.toHaveBeenCalled();
+  });
+
+  it("closes and reports once when the dialog cannot be loaded on request", async () => {
+    const api = bridge(null);
+    chunk.loaded = null;
+    const { props } = await renderHost();
+
+    act(() => { openWhatsNew(); });
     await act(async () => { for (const request of chunk.pending.splice(0)) request.reject(new Error("chunk unavailable")); });
     await wait(0);
 
     expect(whatsNewIsOpen()).toBe(false);
     expect(nativePreviewSuspended()).toBe(false);
-    await wait(QUIET_MS * 4);
-    expect(whatsNewIsOpen()).toBe(false);
     expect(props.onLoadError).toHaveBeenCalledExactlyOnceWith("What’s new could not be loaded. Try again.");
     expect(api.acknowledgeReleaseHighlights).not.toHaveBeenCalled();
   });

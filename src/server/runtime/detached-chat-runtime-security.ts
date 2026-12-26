@@ -46,7 +46,7 @@ interface DetachedChatRuntimeAuthorizationError {
   message: string;
 }
 
-interface DetachedChatRuntimeSecurity {
+export interface DetachedChatRuntimeSecurity {
   activate(websocketUrl: string): void;
   authorizationError(
     authority: RuntimeClientAuthority,

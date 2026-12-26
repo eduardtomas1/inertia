@@ -82,6 +82,16 @@ vi.mock("../../src/renderer/src/components/Composer", async (importOriginal) => 
   const { memo } = await import("react");
   return { ...actual, Composer: counting.counted("Composer", actual.Composer, memo as never) };
 });
+vi.mock("../../src/renderer/src/components/status-surface/StatusSurface", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/renderer/src/components/status-surface/StatusSurface")>();
+  const { memo } = await import("react");
+  return { ...actual, StatusSurfaceProvider: counting.counted("StatusSurfaceProvider", actual.StatusSurfaceProvider, memo as never) };
+});
+vi.mock("../../src/renderer/src/components/status-surface/WorkingStatus", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/renderer/src/components/status-surface/WorkingStatus")>();
+  const { memo } = await import("react");
+  return { ...actual, WorkingStatus: counting.counted("WorkingStatus", actual.WorkingStatus, memo as never) };
+});
 vi.mock("../../src/renderer/src/components/response-timeline/viewport", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/renderer/src/components/response-timeline/viewport")>();
   const { memo } = await import("react");
@@ -351,7 +361,7 @@ async function mountQuietApp() {
 }
 
 describe("streamed agent text", () => {
-  it("coalesces same-frame tokens into one transcript commit and keeps the shell still", async () => {
+  it("coalesces same-frame tokens into one transcript commit, moves the working pill to its next phase in one commit of its own, and keeps the shell and the surface still", async () => {
     // LiveElapsed ticks independently of token delivery. Keep its clock fixed
     // while counting token commits, including on slower Windows workers.
     vi.useFakeTimers({ toFake: [...STREAMING_TIMERS] });
@@ -379,9 +389,13 @@ describe("streamed agent text", () => {
       WorkspaceScene: 0,
       ChatWorkspace: 0,
       Composer: 0,
+      StatusSurfaceProvider: 0,
+      WorkingStatus: 1,
       ResponseTimeline: 2,
       TurnTimeline: 2,
     });
+    expect(counter.commits - counting.renders.WorkingStatus!).toBe(counting.renders.ResponseTimeline);
+    expect(view.container.querySelector("[data-working-phase]")).toHaveAttribute("data-working-phase", "responding");
     vi.useRealTimers();
     await waitFor(() => expect(view.container.textContent)
       .toContain(`token${TOKENS - 1}`));

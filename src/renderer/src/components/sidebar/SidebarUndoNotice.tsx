@@ -39,6 +39,11 @@ function noticeLabel(action: SidebarUndoAction): string {
   return action.kind === "group" ? action.label : NOTICE_LABELS[action.kind];
 }
 
+function undoLabel(action: SidebarUndoAction): string {
+  const label = noticeLabel(action);
+  return `Undo ${label.charAt(0).toLocaleLowerCase()}${label.slice(1)} ${noticeSubject(action)}`;
+}
+
 function noticeSubject(action: SidebarUndoAction): string {
   return action.kind === "group" ? action.subject : action.conversation.title;
 }
@@ -173,7 +178,7 @@ export function SidebarUndoNotice({ action, onUndo, onHold }: {
           <button
             type="button"
             className="sidebar-undo-notice-action"
-            aria-label={`Undo ${noticeLabel(action).toLocaleLowerCase()} ${noticeSubject(action)}`}
+            aria-label={undoLabel(action)}
             aria-keyshortcuts={shortcut === "⌘Z" ? "Meta+Z" : "Control+Z"}
             onClick={onUndo}
           >

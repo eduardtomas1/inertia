@@ -35,6 +35,7 @@ export interface ConversationGroupChangeResult {
   kind: "conversation.group.changed";
   snoozed: ConversationGroupSnooze | null;
   previous: ConversationGroupRoster | null;
+  current: ConversationGroup | null;
 }
 
 export function isConversationGroupId(value: string): boolean {

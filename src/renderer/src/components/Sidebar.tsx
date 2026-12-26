@@ -16,8 +16,9 @@ import { useSnoozeClock } from "../hooks/useSnoozeClock";
 import { focusModalOnAnimationFrame, trapModalFocus } from "../utils/modalFocus";
 import { listedThreadViews } from "../utils/sidebarListing";
 import type { SidebarWorkSectionId } from "../utils/sidebarModel";
+import { useSidebarChatReveal } from "../utils/sidebarRequests";
 import { windowWaitingRequests } from "../utils/waitingRequests";
-import { ALL_PROJECTS } from "../utils/workScope";
+import { ALL_PROJECTS, workScopeIncludes } from "../utils/workScope";
 import type { ActivityRowContext } from "./sidebar/ActivityThreadRow";
 import { ProjectActionsMenu } from "./sidebar/ProjectActionsMenu";
 import { SidebarAurora } from "./sidebar/SidebarAurora";
@@ -107,7 +108,8 @@ function SidebarView({
   const { workScope } = useSidebarProfiles();
   const { scope } = workScope;
   const online = connectionStatus === "online";
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState<string | null>(null);
+  const query = search ?? "";
   const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } = useDismissibleMenu<string>();
   const projectMenu = menu?.[0] === ":" ? menu.slice(1) : null;
   const conversationMenu = projectMenu || isWorkGroupMenu(menu) ? null : menu;
@@ -125,6 +127,12 @@ function SidebarView({
     regularProjects,
     threadViewsById,
   } = threads;
+  useSidebarChatReveal((conversationId) => {
+    const chat = conversations.find(({ id }) => id === conversationId);
+    if (!chat) return;
+    if (!workScopeIncludes(scope, chat.projectId)) workScope.select(ALL_PROJECTS);
+    setSearch(null);
+  });
   const snoozeNow = useSnoozeClock(conversations);
   const sidebarRef = useRef<HTMLElement>(null);
   const navigationRef = useRef<HTMLDivElement>(null);
@@ -413,7 +421,7 @@ function SidebarView({
           projects={regularProjects}
           newChatProjectId={workScope.currentProjectId}
           scopeProjectId={scope.project?.id ?? null}
-          query={query}
+          search={search}
           newChatShortcut={newChatShortcut}
           preview={preview.preview}
           renamingProject={renamingProject ? projectById.get(renamingProject) : undefined}
@@ -442,7 +450,7 @@ function SidebarView({
               onRemoveProject={onRemoveProject}
             />
           )}
-          onQueryChange={setQuery}
+          onSearchChange={setSearch}
           onOpenHome={onOpenHome}
           onClose={onClose}
           onCreateConversation={onCreateConversation}

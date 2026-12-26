@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
+import { requestInSidebar } from "../../src/renderer/src/utils/sidebarRequests";
 import type { ConversationShell, Project } from "../../src/shared/contracts";
 import type { ProjectProfile } from "../../src/shared/project-profiles";
 import {
@@ -42,11 +43,12 @@ function mount(options: {
   projects?: Project[];
   chats?: ConversationShell[];
   swipe?: boolean;
+  profileActions?: ReturnType<typeof profileActionSpies>;
 } = {}) {
   return renderSidebar(options.chats ?? chats, vi.fn(), [], {
     projects: options.projects ?? projects,
     projectProfiles: options.profiles ?? profiles,
-    profileActions: profileActionSpies(),
+    profileActions: options.profileActions ?? profileActionSpies(),
     platform: options.swipe ? "darwin" : "linux",
   });
 }
@@ -202,6 +204,23 @@ describe("profiles in the sidebar", () => {
     fireEvent.click(chip("Writing"));
     expect(heading("3 chats, 1 listed here").querySelector(".work-group-count")).toHaveTextContent(/^1 of 3$/u);
     expect(titles()).toEqual(["Docs notes"]);
+  });
+
+  it("opens a profile requested from outside in view, whatever the list is showing", async () => {
+    const profileActions = profileActionSpies();
+    const view = mount({ profileActions });
+    fireEvent.click(chip("Writing"));
+    fireEvent.change(openSearch(), { target: { value: "nothing like it" } });
+
+    act(() => requestInSidebar({ kind: "new-profile" }));
+    const [id, draft] = vi.mocked(profileActions.create).mock.calls[0]!;
+    view.rerenderSnapshot({
+      ...snapshot(chats, [], projects),
+      projectProfiles: [...profiles, profile(id, draft.name, [], { position: 3 })],
+    });
+
+    expect(active()).toBe(draft.name);
+    expect(await screen.findByRole("dialog", { name: new RegExp(draft.name, "u") })).toBeVisible();
   });
 
   it("closes an open row menu when the profile changes", () => {

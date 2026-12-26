@@ -77,11 +77,11 @@ export function openPanelTabSurface(conversationId: string, surface: WorkspacePa
   }
   pending = { conversationId, surface };
   pendingFromReopen = false;
-  pendingExpiresAt = Date.now() + PENDING_PANEL_OPEN_TTL_MS;
+  pendingExpiresAt = performance.now() + PENDING_PANEL_OPEN_TTL_MS;
 }
 
 export function takePendingReopen(conversationId: string): WorkspacePanelSurface | null {
-  if (pendingExpiresAt !== null && Date.now() > pendingExpiresAt) {
+  if (pendingExpiresAt !== null && performance.now() > pendingExpiresAt) {
     pending = null;
     pendingFromReopen = false;
     pendingExpiresAt = null;

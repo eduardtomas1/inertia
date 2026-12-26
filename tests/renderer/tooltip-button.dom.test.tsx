@@ -85,6 +85,31 @@ describe("text button tooltip", () => {
     expect(screen.queryByRole("tooltip", { hidden: true })).toBeNull();
   });
 
+  it.each([-60_000, 60_000])("tells keyboard focus and a warm hint apart by elapsed time when the clock jumps %i ms", (jump) => {
+    render(
+      <>
+        <button type="button">Before</button>
+        <TooltipButton tooltip="Copy code">Copy</TooltipButton>
+      </>,
+    );
+    const copy = screen.getByRole("button", { name: "Copy" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Before" }), { key: "Tab" });
+    vi.setSystemTime(Date.now() + jump);
+    act(() => copy.focus());
+    act(() => { vi.advanceTimersByTime(TOOLTIP_DELAY_MS); });
+    expect(screen.getByRole("tooltip", { hidden: true })).toBeInTheDocument();
+    fireEvent.keyDown(copy, { key: "Escape" });
+
+    vi.setSystemTime(Date.now() + jump);
+    fireEvent.pointerEnter(copy, { pointerType: "mouse" });
+    expect(screen.getByRole("tooltip", { hidden: true })).toBeInTheDocument();
+    fireEvent.pointerLeave(copy, { pointerType: "mouse" });
+    act(() => { vi.advanceTimersByTime(TOOLTIP_WARM_MS + 1); });
+    vi.setSystemTime(Date.now() - TOOLTIP_WARM_MS - 1);
+    fireEvent.pointerEnter(copy, { pointerType: "mouse" });
+    expect(screen.queryByRole("tooltip", { hidden: true })).toBeNull();
+  });
+
   it("leaves Escape to the surface around it when it has no hint to show", () => {
     const collapse = vi.fn();
     render(

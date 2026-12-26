@@ -80,12 +80,12 @@ export function SidebarHeader({
   projects,
   newChatProjectId,
   scopeProjectId,
-  query,
+  search,
   newChatShortcut,
   projectMenu,
   renamingProject,
   preview,
-  onQueryChange,
+  onSearchChange,
   onOpenHome,
   onClose,
   onCreateConversation,
@@ -104,12 +104,12 @@ export function SidebarHeader({
   projects: readonly Project[];
   newChatProjectId: string | null;
   scopeProjectId: string | null;
-  query: string;
+  search: string | null;
   newChatShortcut?: string;
   projectMenu: ReactNode;
   renamingProject: Project | undefined;
   preview: ReactNode;
-  onQueryChange: (query: string) => void;
+  onSearchChange: (search: string | null) => void;
   onOpenHome: () => void;
   onClose: () => void;
   onCreateConversation: (project: Project) => void;
@@ -124,8 +124,7 @@ export function SidebarHeader({
   onOpenProjectSettings?: (project: Project) => void;
 }): React.JSX.Element {
   const newChatShortcutId = useId();
-  const [searchOpen, setSearchOpen] = useState(false);
-  const searching = searchOpen || query !== "";
+  const searching = search !== null;
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const refocusToggleRef = useRef(false);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -136,8 +135,7 @@ export function SidebarHeader({
   }, [searching]);
   const closeSearch = (refocus: boolean): void => {
     refocusToggleRef.current = refocus;
-    onQueryChange("");
-    setSearchOpen(false);
+    onSearchChange(null);
   };
   return (
     <>
@@ -151,7 +149,7 @@ export function SidebarHeader({
       </div>
       <div ref={rowRef} className="sidebar-project-navigation sidebar-primary-row">
         {searching ? (
-          <SidebarSearchField query={query} onQueryChange={onQueryChange} onClose={closeSearch} />
+          <SidebarSearchField query={search} onQueryChange={onSearchChange} onClose={closeSearch} />
         ) : (
           <>
             <button
@@ -179,7 +177,7 @@ export function SidebarHeader({
               label="Search"
               className="sidebar-search-toggle"
               data-sidebar-focus-fallback
-              onClick={() => setSearchOpen(true)}
+              onClick={() => onSearchChange("")}
             >
               <Search size={16} />
             </IconButton>

@@ -1,3 +1,5 @@
+export const CURSOR_SDK_VERSION = "1.5.7" as const;
+
 export type CursorSdkLoginState =
   | { status: "starting" | "cancelling" | "cancelled" | "expired" | "failed" }
   | { status: "waiting"; loginUrl: string }
@@ -12,7 +14,7 @@ export interface CursorSdkStatusResult {
   kind: "provider.cursor-sdk.status";
   available: boolean;
   hasCredential: boolean;
-  sdkVersion: "1.5.7";
+  sdkVersion: typeof CURSOR_SDK_VERSION;
 }
 
 export interface CursorSdkModelsResult {

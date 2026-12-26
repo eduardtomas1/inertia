@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CursorSdkController } from "../../src/server/provider/cursor-sdk-controller";
+import { CURSOR_SDK_VERSION } from "../../src/shared/cursor-sdk-auth";
 
 const service = vi.hoisted(() => ({ status: vi.fn(), models: vi.fn(), login: vi.fn(), installation: vi.fn() }));
 vi.mock("../../src/server/provider/cursor-sdk-service", () => ({
@@ -9,7 +10,7 @@ vi.mock("../../src/server/provider/cursor-sdk-installation", () => ({ inspectCur
 
 beforeEach(() => {
   vi.resetAllMocks();
-  service.status.mockResolvedValue({ available: true, hasCredential: true, sdkVersion: "1.5.7" });
+  service.status.mockResolvedValue({ available: true, hasCredential: true, sdkVersion: CURSOR_SDK_VERSION });
   service.models.mockResolvedValue([{ id: "fixture-model", displayName: "Fixture model" }]);
   service.login.mockResolvedValue({ expiresAt: Date.now() + 60_000 });
   service.installation.mockReturnValue({ fingerprint: "fixture-installation" });

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { HARNESS_STEERING_CAPABILITIES } from "../../shared/follow-up-steer";
 import type { KnownHarnessId } from "../../shared/model-routing";
 import type { ProviderId } from "./contracts";
+import { CURSOR_SDK_VERSION } from "../../shared/cursor-sdk-auth";
 
 export const PROVIDER_CAPABILITY_IDS = [
   "text-streaming",
@@ -353,7 +354,7 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
   },
   {
     providerId: "cursor", harnessId: "cursor-sdk", implementationRevision: 1,
-    protocolRevision: "cursor-sdk/1.5.7/owned-worker-v1", bundledSdkVersion: "1.5.7",
+    protocolRevision: `cursor-sdk/${CURSOR_SDK_VERSION}/owned-worker-v1`, bundledSdkVersion: CURSOR_SDK_VERSION,
     support: { "text-streaming": "native", reasoning: "native", "tool-activity": "native",
       "session-resume": "native", "native-session-id": "native", cancellation: "native",
       "follow-up-steer": "native", "provider-native-tools": "native", "host-tool-bridge": "host-exact-turn",

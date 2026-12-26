@@ -33,6 +33,7 @@ import { DialogPresence } from "./components/DialogPresence";
 import { LoadingMark } from "./components/ui";
 import { useInertiaConnection } from "./hooks/useInertiaConnection";
 import { useGlobalShortcuts } from "./hooks/useGlobalShortcuts";
+import { useWorkScope } from "./hooks/useWorkScope";
 import { useHelpGuideOpen } from "./hooks/useHelpGuideOpen";
 import { useProviderMaintenance } from "./hooks/useProviderMaintenance";
 import { useUpdateEverything } from "./hooks/useUpdateEverything";
@@ -739,6 +740,7 @@ export default function App(): React.JSX.Element {
       setActionError(error instanceof Error ? error.message : "The project could not be added.");
     }),
   });
+  const workScope = useWorkScope(connection.snapshot);
   useGlobalShortcuts({
     keybindings: settings.keybindings,
     createConversation: () => createConversation(),
@@ -760,6 +762,7 @@ export default function App(): React.JSX.Element {
       setTasksFocusAddRequest((request) => request + 1);
       if (view !== "tasks") navigateToView("tasks");
     },
+    selectProfile: (shortcut) => shortcut.kind === "step" ? workScope.step(shortcut.step) : workScope.selectAt(shortcut.index),
   });
   useSnapshotQueue(setActionError, {
     hasChat: Boolean(conversation || draftConversation.conversation),
@@ -1198,6 +1201,7 @@ export default function App(): React.JSX.Element {
       onClose={watchers.attach.close} onAttached={watchers.attach.attached}
       onOpenProviderSetup={openProviderSetup} onOpenBackendSetup={openBackendSetup} />
     <AppLayout
+      workScope={workScope}
       platform={platform} documentActive={documentActive} documentVisible={documentVisible}
       settings={settings} connection={connection} appUpdate={appUpdate} updateEverything={updateEverything}
       providerQuotaNotices={providerQuotaNotices} workspaceLayout={workspaceLayout}

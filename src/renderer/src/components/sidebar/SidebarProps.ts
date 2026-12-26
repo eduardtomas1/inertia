@@ -11,6 +11,8 @@ import type { ProjectAppearanceUpdate } from "../ProjectCustomizePanel";
 import type { ConnectionStatus } from "../../hooks/useInertiaConnection";
 import type { AppUpdateController } from "../../hooks/useAppUpdate";
 import type { UpdateEverythingController } from "../../hooks/useUpdateEverything";
+import type { WorkScopeController } from "../../hooks/useWorkScope";
+import type { ProfileActions } from "./profilePresentation";
 
 export interface SidebarProps {
   snapshot: AppSnapshot | null;
@@ -26,8 +28,10 @@ export interface SidebarProps {
   onViewChange: (view: AppView) => void;
   onOpenHome: () => void;
   onImportProject: () => void;
-  projectScopeId: string | null;
-  onProjectScopeChange: (projectId: string | null) => void;
+  workScope: WorkScopeController;
+  profileActions: ProfileActions;
+  profileShortcutLabel?: (index: number) => string | undefined;
+  profileSwipeEnabled?: boolean;
   onSelectConversation: (conversation: Conversation) => void;
   detachedConversationIds?: ReadonlySet<string>;
   detachedChatLimitReached?: boolean;

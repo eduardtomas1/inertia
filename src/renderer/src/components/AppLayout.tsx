@@ -25,7 +25,8 @@ import type { ProjectAppearancePatch } from "@shared/project-preferences";
 import type { useAppUpdate } from "../app-update";
 import type { UpdateEverythingController } from "../hooks/useUpdateEverything";
 import type { useInertiaConnection } from "../hooks/useInertiaConnection";
-import { useProjectScope } from "../hooks/useProjectScope";
+import { useProfileControls } from "../hooks/useProfileControls";
+import type { WorkScopeController } from "../hooks/useWorkScope";
 import type { ProviderQuotaNoticeController } from "../hooks/useProviderQuotaNotices";
 import type {
   useWorkspaceLayout,
@@ -42,6 +43,7 @@ import type { SplitDropZone } from "../utils/splitConversation";
 import type { SplitDropPlan, SplitPaneOwner } from "../utils/splitLayout";
 import { rootGitMutationScope } from "../utils/workspaceGit";
 import { paletteWorkspaceCommands } from "../utils/paletteWorkspaceCommands";
+import { workScopeProjectId } from "../utils/workScope";
 import { requestHeaderBranchMenu } from "../utils/checkoutBranchMenu";
 import { AppNavigationOverlays } from "./AppNavigationOverlays";
 import type { CommandPaletteView } from "./CommandPalette";
@@ -175,6 +177,7 @@ interface AppLayoutActions {
 
 interface AppLayoutProps {
   platform: string;
+  workScope: WorkScopeController;
   documentActive: boolean;
   documentVisible: boolean;
   settings: AppSettings;
@@ -248,14 +251,6 @@ export function formatAppShortcutLabel(
   return `${platform === "darwin" ? "⌘" : "Ctrl+"}${key.toUpperCase()}`;
 }
 
-export function paletteCurrentProjectId(
-  snapshot: AppSnapshot | null,
-  projectScopeId: string | null,
-): string | null {
-  const scoped = projectScopeId && snapshot?.projects.some(({ id }) => id === projectScopeId) ? projectScopeId : null;
-  return scoped ?? snapshot?.activeProjectId ?? null;
-}
-
 export function conversationLinkedTask(
   todos: AppSnapshot["todos"],
   conversationId: string | null,
@@ -306,6 +301,7 @@ export function activeConversationIsVisible(input: {
 
 export const AppLayout = memo(function AppLayout({
   platform,
+  workScope,
   documentActive,
   documentVisible,
   settings,
@@ -366,7 +362,6 @@ export const AppLayout = memo(function AppLayout({
   const LibraryView = useLoadedSurface(loadLibraryView, view === "library");
   const DailyWorkDialog = useLoadedSurface(loadDailyWorkDialog, dailyWorkOpen);
   const [cornerControlsWidth, setCornerControlsWidth] = useState(0);
-  const [projectScopeId, setProjectScopeId] = useProjectScope(connection.snapshot);
   const [paletteView, setPaletteView] = useState<CommandPaletteView>("search");
   useEffect(() => { if (!paletteOpen) setPaletteView("search"); }, [paletteOpen]);
   const rootRepository = rootGitMutationScope(gitStatus);
@@ -540,6 +535,7 @@ export const AppLayout = memo(function AppLayout({
       }
     },
   });
+  const profileControls = useProfileControls({ platform, workScope, paletteOpen, run: actions.run });
   const tasksActions = useStableActions({
     request: (command: CommandWithoutId, options?: { passive?: boolean }) => actions.run(command.type, command, options),
     openConversation: (thread: Conversation) => {
@@ -731,6 +727,10 @@ export const AppLayout = memo(function AppLayout({
         } : null,
       })
     : undefined;
+  const paletteCommands = workspaceCommands || profileControls.paletteCommands.length
+    ? [...(workspaceCommands ?? []), ...profileControls.paletteCommands]
+    : undefined;
+  const paletteProjectId = workScopeProjectId(workScope.scope, connection.snapshot?.projects ?? [], connection.snapshot?.activeProjectId ?? null);
 
   const [appBooted, setAppBooted] = useState(false);
   useEffect(() => {
@@ -794,8 +794,10 @@ export const AppLayout = memo(function AppLayout({
             open={sidebarOpen}
             concealed={sidebarMotion === "collapsing"}
             busy={busyAction === "project.create"}
-            projectScopeId={projectScopeId}
-            onProjectScopeChange={setProjectScopeId}
+            workScope={workScope}
+            profileActions={profileControls.actions}
+            profileShortcutLabel={profileControls.chipShortcutLabel}
+            profileSwipeEnabled={profileControls.swipeEnabled}
             appUpdate={appUpdate}
             updateEverything={updateEverything}
             layoutWidth={sidebarMotion === "collapsing" ? sidebarLayout.openValue : sidebarLayout.value}
@@ -990,7 +992,7 @@ export const AppLayout = memo(function AppLayout({
                   snapshot={connection.snapshot}
                   settings={settings}
                   status={connection.status}
-                  projectScopeId={projectScopeId}
+                  scope={workScope.scope}
                   request={tasksActions.request}
                   onOpenConversation={tasksActions.openConversation}
                   onOpenArchivedConversation={tasksActions.openArchivedConversation}
@@ -1008,7 +1010,7 @@ export const AppLayout = memo(function AppLayout({
                 <ScheduledTasksView
                   snapshot={connection.snapshot}
                   status={connection.status}
-                  projectScopeId={projectScopeId}
+                  scope={workScope.scope}
                   refreshNonce={connection.scheduledTasksRevision}
                   request={tasksActions.request}
                   onOpenConversation={tasksActions.openConversation}
@@ -1179,7 +1181,7 @@ export const AppLayout = memo(function AppLayout({
         snapshot={connection.snapshot}
         paletteOpen={paletteOpen}
         paletteView={paletteView}
-        currentProjectId={paletteCurrentProjectId(connection.snapshot, projectScopeId)}
+        currentProjectId={paletteProjectId}
         newThreadShortcut={formatAppShortcutLabel(
           platform,
           settings.keybindings["new-chat"],
@@ -1198,7 +1200,7 @@ export const AppLayout = memo(function AppLayout({
         openTasks={tasksActions.open}
         openLibrary={libraryActions.open}
         addTask={tasksActions.addTask}
-        {...(workspaceCommands ? { workspaceCommands } : {})}
+        {...(paletteCommands ? { workspaceCommands: paletteCommands } : {})}
       />
       <AppStatusOverlays
         providerAuth={providerAuth}
@@ -1232,7 +1234,7 @@ export const AppLayout = memo(function AppLayout({
           "welcome-guide": openWelcomeGuide,
         }}
         projects={connection.snapshot?.projects ?? []}
-        currentProjectId={paletteCurrentProjectId(connection.snapshot, projectScopeId)}
+        currentProjectId={paletteProjectId}
         onOpenSettings={actions.openSettings}
         onLeave={() => setSidebarOpen(false)}
         onLoadError={setActionError}

@@ -4,7 +4,8 @@ import { vi } from "vitest";
 
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
-import { useProjectScope } from "../../src/renderer/src/hooks/useProjectScope";
+import type { ProfileActions } from "../../src/renderer/src/components/sidebar/profilePresentation";
+import { WORK_SCOPE_STORAGE_KEY, useWorkScope } from "../../src/renderer/src/hooks/useWorkScope";
 import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import type {
   AppSnapshot,
@@ -14,6 +15,9 @@ import type {
 } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
+import type { ProjectProfile } from "../../src/shared/project-profiles";
+
+const NO_PROFILE_ACTIONS: ProfileActions = { create: vi.fn(), update: vi.fn(), remove: vi.fn(), reorder: vi.fn() };
 
 export const SIDEBAR_WORK_SECTIONS_STORAGE_KEY = "inertia:sidebar:work-sections:v1";
 
@@ -114,9 +118,9 @@ export function dismissedRun(conversation: ConversationShell): WorkspaceRun {
 export function ScopedSidebar({
   collapsed = false,
   ...props
-}: Omit<SidebarProps, "projectScopeId" | "onProjectScopeChange"> & { collapsed?: boolean }) {
-  const [projectScopeId, setProjectScopeId] = useProjectScope(props.snapshot);
-  return collapsed ? null : <Sidebar {...props} projectScopeId={projectScopeId} onProjectScopeChange={setProjectScopeId} />;
+}: Omit<SidebarProps, "workScope" | "profileActions"> & { collapsed?: boolean; profileActions?: ProfileActions }) {
+  const workScope = useWorkScope(props.snapshot);
+  return collapsed ? null : <Sidebar profileActions={NO_PROFILE_ACTIONS} {...props} workScope={workScope} />;
 }
 
 export function renderSidebar(
@@ -133,9 +137,13 @@ export function renderSidebar(
     settingsShortcut?: string;
     workingShelf?: boolean;
     onRender?: () => void;
+    projectProfiles?: ProjectProfile[];
+    profileActions?: ProfileActions;
+    profileSwipeEnabled?: boolean;
   } = {},
 ) {
   if (options.workingShelf !== undefined) setWorkingShelfEnabled(options.workingShelf);
+  window.localStorage.removeItem(WORK_SCOPE_STORAGE_KEY);
   const onSnoozeConversation = vi.fn();
   const onOpenDailyWork = vi.fn();
   const onClose = vi.fn();
@@ -177,8 +185,13 @@ export function renderSidebar(
     onSetProjectGrouping: vi.fn(),
     onSetProjectGitRepositoryLimit: vi.fn(),
     onRemoveProject: vi.fn(),
+    ...(options.profileActions ? { profileActions: options.profileActions } : {}),
+    ...(options.profileSwipeEnabled ? { profileSwipeEnabled: true } : {}),
   };
-  const initialSnapshot = snapshot(conversations, runs, options.projects);
+  const initialSnapshot: AppSnapshot = {
+    ...snapshot(conversations, runs, options.projects),
+    ...(options.projectProfiles ? { projectProfiles: options.projectProfiles } : {}),
+  };
   const onRender = options.onRender ?? (() => undefined);
   const view = render(
     <Profiler id="sidebar" onRender={onRender}>

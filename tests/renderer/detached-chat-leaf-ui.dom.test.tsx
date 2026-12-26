@@ -15,6 +15,7 @@ import {
   type Project,
 } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
+import { fixedWorkScope, profileActionSpies } from "./work-scope-fixtures";
 
 const project: Project = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -355,8 +356,8 @@ describe("detached chat leaf controls", () => {
         view="workspace"
         open
         busy={false}
-        projectScopeId={null}
-        onProjectScopeChange={vi.fn()}
+        workScope={fixedWorkScope()}
+        profileActions={profileActionSpies()}
         layoutWidth={276}
         detachedConversationIds={new Set([conversation.id])}
         detachedChatLimitReached={false}

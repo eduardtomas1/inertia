@@ -35,6 +35,7 @@ vi.mock("../../src/renderer/src/components/workspace-header/PanelLayoutControls"
 vi.mock("../../src/renderer/src/hooks/useThreadNotifications", () => ({ ThreadNotifications: () => null }));
 
 import { AppLayout } from "../../src/renderer/src/components/AppLayout";
+import { fixedWorkScope } from "./work-scope-fixtures";
 
 type LayoutProps = ComponentProps<typeof AppLayout>;
 
@@ -65,6 +66,7 @@ function deferred() {
 function props(conversation: Conversation, mutateRemote: LayoutProps["actions"]["mutateRemote"]): LayoutProps {
   return {
     platform: "darwin",
+    workScope: fixedWorkScope(),
     documentActive: true,
     documentVisible: true,
     settings: defaultSettings,

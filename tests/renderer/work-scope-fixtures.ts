@@ -1,0 +1,58 @@
+import { vi } from "vitest";
+
+import type { ProfileActions } from "../../src/renderer/src/components/sidebar/profilePresentation";
+import type { WorkScopeController } from "../../src/renderer/src/hooks/useWorkScope";
+import {
+  ALL_PROJECTS,
+  resolveWorkScope,
+  workScopeOrder,
+  type WorkScope,
+} from "../../src/renderer/src/utils/workScope";
+import type { Project } from "../../src/shared/contracts";
+import type { ProjectProfile } from "../../src/shared/project-profiles";
+
+export const allProjectsScope: WorkScope = resolveWorkScope(ALL_PROJECTS, [], []);
+
+export function projectScope(projects: readonly Project[], projectId: string): WorkScope {
+  return resolveWorkScope({ kind: "project", projectId }, projects, []);
+}
+
+export function profileScope(projects: readonly Project[], profile: ProjectProfile): WorkScope {
+  return resolveWorkScope({ kind: "profile", profileId: profile.id }, projects, [profile]);
+}
+
+export function fixedWorkScope(
+  scope: WorkScope = allProjectsScope,
+  profiles: readonly ProjectProfile[] = [],
+): WorkScopeController {
+  return {
+    scope,
+    profiles,
+    order: workScopeOrder(profiles, scope),
+    select: vi.fn(),
+    step: vi.fn(() => false),
+    selectAt: vi.fn(() => false),
+  };
+}
+
+export function profileActionSpies(): ProfileActions {
+  return { create: vi.fn(), update: vi.fn(), remove: vi.fn(), reorder: vi.fn() };
+}
+
+export function profile(
+  id: string,
+  name: string,
+  projectIds: string[] = [],
+  overrides: Partial<ProjectProfile> = {},
+): ProjectProfile {
+  return {
+    id,
+    name,
+    color: "blue",
+    projectIds,
+    position: 0,
+    createdAt: "2026-10-12T07:00:00.000Z",
+    updatedAt: "2026-10-12T07:00:00.000Z",
+    ...overrides,
+  };
+}

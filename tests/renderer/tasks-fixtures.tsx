@@ -14,6 +14,7 @@ import type {
 import { defaultSettings } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import type { Todo } from "../../src/shared/todos";
+import { allProjectsScope, projectScope } from "./work-scope-fixtures";
 
 export const NOW = new Date(2026, 9, 12, 9);
 export const stamp = "2026-10-12T07:00:00.000Z";
@@ -184,6 +185,8 @@ export function snapshot(todos: Todo[], overrides: Partial<AppSnapshot> = {}): A
   };
 }
 
+export const firstProjectScope = projectScope(snapshot([]).projects, firstProjectId);
+
 export const ok = (): ServerEvent => ({ type: "request.ok", requestId: "request" });
 
 export const started = (id = conversationId): ServerEvent => ({
@@ -204,7 +207,7 @@ export function harness(initial: AppSnapshot, overrides: Partial<TasksViewProps>
     snapshot: current,
     settings,
     status: "online",
-    projectScopeId: null,
+    scope: allProjectsScope,
     request,
     onOpenConversation,
     onError,

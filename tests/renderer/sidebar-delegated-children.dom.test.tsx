@@ -20,6 +20,7 @@ import type { SidebarProps } from "../../src/renderer/src/components/sidebar/Sid
 import type { AppSnapshot, ArchivedDelegatedChild, ConversationShell, Project, WorkspaceRun } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
+import { fixedWorkScope, profileActionSpies } from "./work-scope-fixtures";
 
 beforeAll(async () => { await loadThreadActions(); });
 afterEach(() => {
@@ -143,8 +144,8 @@ function renderSidebar(conversations: ConversationShell[], activeConversationId:
     onSetProjectGrouping: vi.fn(),
     onSetProjectGitRepositoryLimit: vi.fn(),
     onRemoveProject: vi.fn(),
-    projectScopeId: null,
-    onProjectScopeChange: vi.fn(),
+    workScope: fixedWorkScope(),
+    profileActions: profileActionSpies(),
   };
   const view = render(<Sidebar {...props} />);
   return {

@@ -351,7 +351,7 @@
   },
   "overrides": {
     "@hono/node-server": "2.1.8",
-    "hono": "4.13.18",
+    "hono": "4.13.28",
     "minimatch@>=7.0.0 <11.0.1": "11.0.8",
     "cross-spawn": "7.1.2",
     "app-builder-lib": {

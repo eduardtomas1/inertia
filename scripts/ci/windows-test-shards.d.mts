@@ -44,3 +44,9 @@ export function loadWindowsDurationManifest(
   repositoryRoot?: string,
   manifestPath?: string,
 ): Promise<WindowsDurationManifest>;
+
+export function shardVitestArguments(
+  files: readonly string[],
+  resultsPath: string,
+  environment?: Readonly<Record<string, string | undefined>>,
+): string[];

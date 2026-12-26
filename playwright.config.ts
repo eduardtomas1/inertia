@@ -30,7 +30,7 @@ export default defineConfig({
   expect: { timeout: assertionTimeout },
   fullyParallel: false,
   workers,
-  reporter: "line",
+  reporter: process.env.GITHUB_ACTIONS === "true" ? [["line"], ["github"]] : "line",
   use: {
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

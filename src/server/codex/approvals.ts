@@ -9,7 +9,7 @@ import type {
   AgentApprovalRequest,
 } from "../provider/interactions";
 import { isSafeApprovalDisplayText } from "../provider/approval-display";
-import { RUNNING_COMMAND_INPUT_TITLE } from "../../shared/approval-titles";
+import { COMMAND_APPROVAL_TITLE, RUNNING_COMMAND_INPUT_TITLE } from "../../shared/approval-titles";
 import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_PERMISSION_ROOTS = 12;
@@ -439,7 +439,7 @@ export function parseCodexApprovalRequest(method: string, params: JsonObject): P
       request: {
         requestId,
         kind: "command",
-        title: "Approve command",
+        title: COMMAND_APPROVAL_TITLE,
         command: legacy,
         cwd,
         ...(reason ? { reason } : {}),
@@ -496,7 +496,7 @@ export function parseCodexApprovalRequest(method: string, params: JsonObject): P
         kind: "command",
         title: params.kind === "writeStdin"
           ? RUNNING_COMMAND_INPUT_TITLE
-          : "Approve command",
+          : COMMAND_APPROVAL_TITLE,
         ...(command ? { command } : {}),
         ...(cwd ? { cwd } : {}),
         ...(reason ? { reason } : {}),

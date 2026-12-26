@@ -12,12 +12,11 @@ import type { SidebarGroupDrag } from "../../hooks/useSidebarGroupDrag";
 import type { WorkGroupMember, WorkIndexItem } from "../../hooks/useSidebarWorkIndex";
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
 import {
-  isOpenWorkSection,
   listedGroups,
   type SidebarGroupBlock,
 } from "../../utils/sidebarGroups";
 import { mostUrgentSignal } from "../../utils/sidebarModel";
-import { useWhatsNewAction } from "../../utils/whatsNew";
+import { useSidebarRequest } from "../../utils/sidebarRequests";
 import type { ConversationGroupMenu } from "../ConversationActionsMenu";
 import type { SidebarGroupActions } from "./SidebarGroupActions";
 import type { SidebarProps } from "./SidebarProps";
@@ -120,21 +119,15 @@ export function useWorkGroupHeadings({
     setNewGroupId(id);
     join(conversation, { id, name: conversationGroupNameFromTitle(conversation.title) });
   };
-  const starter = useMemo(() => {
-    if (!actions || !online) return null;
-    const loose = items.flatMap((item) => (
-      item.kind === "thread" && !item.conversation.group && isOpenWorkSection(item.sectionId)
-        ? [item.conversation]
-        : []
-    ));
-    return loose.find(({ id }) => id === activeConversationId) ?? loose[0] ?? null;
-  }, [actions, activeConversationId, items, online]);
-  const startRef = useRef<() => void>(() => undefined);
-  startRef.current = () => {
-    if (starter) startGroup(starter);
+  const startRequested = useRef<(conversationId: string) => void>(() => undefined);
+  startRequested.current = (conversationId) => {
+    const conversation = conversations.find(({ id }) => id === conversationId);
+    if (conversation && !conversation.group) startGroup(conversation);
   };
-  const starterId = starter?.id ?? null;
-  useWhatsNewAction("create-group", useMemo(() => (starterId ? () => startRef.current() : null), [starterId]));
+  const canStart = Boolean(actions) && online;
+  useSidebarRequest("create-group", useMemo(() => (
+    canStart ? ({ conversationId }) => startRequested.current(conversationId) : null
+  ), [canStart]));
   const endRename = (block: SidebarGroupBlock, save: boolean, refocus: boolean): void => {
     const name = conversationGroupName(draft);
     if (save && name && name !== block.group.name) {

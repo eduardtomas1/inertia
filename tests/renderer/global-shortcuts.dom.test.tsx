@@ -3,6 +3,7 @@ import { useLayoutEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CommandPalette } from "../../src/renderer/src/components/CommandPalette";
+import { DialogPresence } from "../../src/renderer/src/components/DialogPresence";
 import { useGlobalShortcuts } from "../../src/renderer/src/hooks/useGlobalShortcuts";
 import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
 
@@ -123,6 +124,33 @@ function ImmediateNewChatHarness({
     <>
       <ImmediateShortcutOwner createConversation={createConversation} />
       <ImmediateShortcutDispatch onDispatch={onDispatch} />
+    </>
+  );
+}
+
+function LeavingModalHarness({ open, setPaletteOpen }: {
+  open: boolean;
+  setPaletteOpen: (open: boolean) => void;
+}): React.JSX.Element {
+  useGlobalShortcuts({
+    keybindings: DEFAULT_APP_KEYBINDINGS,
+    createConversation: vi.fn(),
+    mobileNavigation: false,
+    suspended: false,
+    toggleTerminal: vi.fn(),
+    openSurfaceChooser: vi.fn(),
+    setPaletteOpen,
+    setSidebarCollapsed: vi.fn(),
+    setSidebarOpen: vi.fn(),
+    toggleSettings: vi.fn(),
+    openTasks: vi.fn(),
+  });
+  return (
+    <>
+      <textarea aria-label="Message" />
+      <DialogPresence open={open}>
+        <section role="dialog" aria-modal="true" aria-label="Guide" />
+      </DialogPresence>
     </>
   );
 }
@@ -256,6 +284,26 @@ describe("global shortcut DOM integration", () => {
     expect(toggleTerminal).not.toHaveBeenCalled();
     expect(setPaletteOpen).not.toHaveBeenCalled();
     expect(setSidebarCollapsed).not.toHaveBeenCalled();
+  });
+
+  it("acts again while a dismissed modal is still leaving the page", async () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const setPaletteOpen = vi.fn();
+    const view = render(<LeavingModalHarness open setPaletteOpen={setPaletteOpen} />);
+    await waitFor(() => expect(add.mock.calls.filter(
+      ([name]) => name === "keydown" || name === "keyup",
+    )).toHaveLength(2));
+    const prompt = screen.getByRole("textbox", { name: "Message" });
+
+    fireEvent.keyDown(prompt, { key: "k", ctrlKey: true });
+    fireEvent.keyUp(prompt, { key: "k", ctrlKey: true });
+    expect(setPaletteOpen).not.toHaveBeenCalled();
+
+    view.rerender(<LeavingModalHarness open={false} setPaletteOpen={setPaletteOpen} />);
+    expect(document.querySelector('[role="dialog"][aria-modal="true"]')).not.toBeNull();
+    fireEvent.keyDown(prompt, { key: "k", ctrlKey: true });
+
+    expect(setPaletteOpen).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it("does not run background shortcuts from inside the command palette", async () => {

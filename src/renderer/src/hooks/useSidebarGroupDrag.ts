@@ -13,11 +13,11 @@ import type { Conversation } from "@shared/contracts";
 import { cancelChatDrag, currentChatDrag, registerChatListDropZone, subscribeChatDrag } from "../utils/chatDrag";
 import {
   autoscrollSpeed,
+  groupDropAreas,
   groupDropPreview,
-  groupDropRows,
   planGroupDrop,
   sameGroupPreview,
-  type GroupDropRow,
+  type GroupDropArea,
 } from "../utils/sidebarGroupDrop";
 import { isOpenWorkSection, type SidebarGroupPreview } from "../utils/sidebarGroups";
 import type { WorkIndexItem, WorkIndexLayout } from "./useSidebarWorkIndex";
@@ -28,6 +28,7 @@ const SETTLE_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 interface DropPlan {
   preview: SidebarGroupPreview | null;
+  arrangement: SidebarGroupPreview | null;
   folded: boolean;
 }
 
@@ -39,8 +40,18 @@ interface DragState extends DropPlan {
   settling: boolean;
 }
 
-const NO_DROP: DropPlan = { preview: null, folded: false };
+const NO_DROP: DropPlan = { preview: null, arrangement: null, folded: false };
 const NOTHING_MOVING: readonly string[] = [];
+
+interface WorkListLayouts {
+  resting: WorkIndexLayout;
+  drawn: WorkIndexLayout;
+}
+
+interface DropAreas {
+  resting: GroupDropArea[];
+  drawn: GroupDropArea[];
+}
 
 interface PendingWrite {
   preview: SidebarGroupPreview;
@@ -72,14 +83,18 @@ export interface SidebarGroupDrag {
   active: boolean;
   held: boolean;
   preview: SidebarGroupPreview | null;
+  arrangement: SidebarGroupPreview | null;
   liftedConversationId: string | null;
   movingConversationIds: ReadonlySet<string>;
   refusal: string | null;
-  overFolded: boolean;
   liftMember: boolean;
   liftRef: (node: HTMLDivElement | null) => void;
-  setRestingLayout: (layout: WorkIndexLayout) => void;
+  setLayouts: (resting: WorkIndexLayout, drawn: WorkIndexLayout) => void;
   cancel: () => void;
+}
+
+function dropAreas({ items, offsets, sizeOf }: WorkIndexLayout): GroupDropArea[] {
+  return groupDropAreas(items, offsets, sizeOf);
 }
 
 function chatDragging(): boolean {
@@ -130,12 +145,12 @@ export function useSidebarGroupDrag({
   const [drag, setDrag] = useState<DragState | null>(null);
   const [pending, setPending] = useState<PendingWrite | null>(null);
   const dragging = useSyncExternalStore(subscribeChatDrag, chatDragging);
-  const layoutRef = useRef<WorkIndexLayout | null>(null);
+  const layoutsRef = useRef<WorkListLayouts | null>(null);
   const liftNodeRef = useRef<HTMLDivElement | null>(null);
   const geometryRef = useRef<DragGeometry | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const pendingRef = useRef<PendingWrite | null>(null);
-  const rowsRef = useRef<GroupDropRow[] | null>(null);
+  const areasRef = useRef<DropAreas | null>(null);
   const scrollFrameRef = useRef<number | null>(null);
   const live = useRef({ enabled, canStart, conversation, carried, refusal, commit });
   live.current = { enabled, canStart, conversation, carried, refusal, commit };
@@ -171,29 +186,34 @@ export function useSidebarGroupDrag({
         && current.inList === next.inList
         && current.settling === next.settling
         && current.folded === next.folded
-        && sameGroupPreview(current.preview, next.preview))
+        && sameGroupPreview(current.preview, next.preview)
+        && sameGroupPreview(current.arrangement, next.arrangement))
     ) return;
     dragRef.current = next;
     setDrag(next);
   }, []);
 
-  const plan = useCallback(({ conversationIds, refusal: refused }: DragState): DropPlan => {
-    const layout = layoutRef.current;
+  const plan = useCallback(({ conversationIds, refusal: refused, arrangement }: DragState): DropPlan => {
+    const layouts = layoutsRef.current;
     const stream = streamRef.current;
     const geometry = geometryRef.current;
     const dragged = conversationIds.flatMap((id) => live.current.conversation(id) ?? []);
-    if (!layout || !stream || !geometry || refused || dragged.length === 0) return NO_DROP;
-    rowsRef.current ??= groupDropRows(layout.items, layout.offsets, layout.sizeOf);
+    if (!layouts || !stream || !geometry || refused || dragged.length === 0) return NO_DROP;
+    areasRef.current ??= { resting: dropAreas(layouts.resting), drawn: dropAreas(layouts.drawn) };
     const y = geometry.y - stream.getBoundingClientRect().top;
-    const target = planGroupDrop(rowsRef.current, y, new Set(conversationIds));
-    return { preview: groupDropPreview(target, dragged), folded: target.kind === "join" && target.folded };
+    const target = planGroupDrop(areasRef.current.drawn, areasRef.current.resting, y, new Set(conversationIds));
+    const preview = groupDropPreview(target, dragged);
+    if (target.kind !== "join" || !target.folded) return { preview, arrangement: preview, folded: false };
+    return { preview, arrangement: arrangement?.group ? null : arrangement, folded: true };
   }, [streamRef]);
 
-  const setRestingLayout = useCallback((layout: WorkIndexLayout): void => {
-    layoutRef.current = layout;
-    rowsRef.current = null;
+  const setLayouts = useCallback((resting: WorkIndexLayout, drawn: WorkIndexLayout): void => {
+    const redrawn = layoutsRef.current?.resting === resting;
+    layoutsRef.current = { resting, drawn };
+    areasRef.current = null;
     const active = dragRef.current;
-    if (active?.inList && !active.settling) update({ ...active, ...plan(active) });
+    if (!active?.inList || active.settling || (redrawn && active.arrangement?.group)) return;
+    update({ ...active, ...plan(active) });
   }, [plan, update]);
 
   const track = useCallback((_conversationId: string, x: number, y: number): boolean => {
@@ -239,7 +259,7 @@ export function useSidebarGroupDrag({
 
   useEffect(() => registerChatListDropZone({
     accepts: (conversationId) => {
-      const items = layoutRef.current?.items;
+      const items = layoutsRef.current?.resting.items;
       if (!items || dragRef.current || pendingRef.current || live.current.canStart?.() === false) return false;
       if (live.current.carried(conversationId).length > 1) return true;
       if (!live.current.enabled) return false;
@@ -266,7 +286,7 @@ export function useSidebarGroupDrag({
         conversationId,
         conversationIds,
         refusal: conversationIds.length > 1
-          ? live.current.refusal(layoutRef.current?.items ?? [], conversationIds)
+          ? live.current.refusal(layoutsRef.current?.resting.items ?? [], conversationIds)
           : null,
         inList: false,
         settling: false,
@@ -283,7 +303,7 @@ export function useSidebarGroupDrag({
       const preview = drop ? current.preview : null;
       const unchanged = !preview
         || dragged.length !== current.conversationIds.length
-        || alreadyPlaced(layoutRef.current?.items ?? [], preview);
+        || alreadyPlaced(layoutsRef.current?.resting.items ?? [], preview);
       if (preview && !unchanged) {
         const write: PendingWrite = {
           preview,
@@ -308,7 +328,8 @@ export function useSidebarGroupDrag({
         update(null);
         return;
       }
-      update({ ...current, preview: unchanged ? null : preview, settling: true });
+      const landing = unchanged ? null : preview;
+      update({ ...current, preview: landing, arrangement: landing, settling: true });
     },
   }), [navigationRef, stopAutoscroll, streamRef, track, update]);
 
@@ -364,13 +385,13 @@ export function useSidebarGroupDrag({
     active: dragging || drag !== null,
     held: drag !== null && !drag.settling,
     preview,
+    arrangement: shown ? shown.arrangement : preview,
     liftedConversationId: shown?.conversationId ?? null,
     movingConversationIds,
     refusal: shown?.refusal ?? null,
-    overFolded: shown !== null && !shown.settling && shown.folded,
     liftMember: shown ? (shown.preview ? shown.preview.group !== null : Boolean(lifted?.group)) : false,
     liftRef,
-    setRestingLayout,
+    setLayouts,
     cancel,
   };
 }

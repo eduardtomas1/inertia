@@ -1392,26 +1392,6 @@ describe("sidebar group drag", () => {
       await settled();
     });
 
-    it("answers a position the same way whatever was shown before it", async () => {
-      toggleSidebarGroup(AUTH.id);
-      const { actions } = renderDragList([other, unread, pinned, authFirst, authSecond, first, second, loose]);
-      for (const title of ["Unread chat", "Pinned chat", "Plan the launch", "Loose chat"]) {
-        const total = WORK_SECTION_HEIGHT * 2 + WORK_GROUP_HEIGHT * 2 + WORK_ROW_HEIGHT * 6;
-        const positions = Array.from({ length: Math.ceil(total / 9) }, (_, index) => index * 9 + 4);
-        press(row(title), total + 40);
-        const down = positions.map((y) => hold(y, 3));
-        const up = [...positions].reverse().map((y) => hold(y, 2)).reverse();
-        const scattered = positions.map((_, index) => positions[(index * 17) % positions.length]!);
-        expect(up).toEqual(down);
-        for (const y of scattered) expect(hold(y, 2)).toEqual(down[positions.indexOf(y)]);
-        expect(new Set(down.map(String)).size).toBeGreaterThan(3);
-        fireEvent.keyDown(window, { key: "Escape" });
-        release(0);
-        await settled();
-      }
-      expect(actions.set).not.toHaveBeenCalled();
-    });
-
     it("follows the rows when a live update adds and removes some above it", async () => {
       const { actions, rerenderSnapshot } = renderDragList([unread, first, second, loose]);
       const firstTop = WORK_SECTION_HEIGHT * 2 + WORK_ROW_HEIGHT + WORK_GROUP_HEIGHT;

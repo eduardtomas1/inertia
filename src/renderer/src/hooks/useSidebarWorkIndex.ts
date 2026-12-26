@@ -263,7 +263,6 @@ interface SidebarWorkIndexOptions extends Omit<WorkIndexRows, "movingConversatio
     held: boolean;
     liftedConversationId: string | null;
     movingConversationIds: ReadonlySet<string>;
-    overFolded: boolean;
   };
   enabled: boolean;
   motionEnabled: boolean;
@@ -276,7 +275,7 @@ interface SidebarWorkIndexOptions extends Omit<WorkIndexRows, "movingConversatio
 export function useSidebarWorkIndex({
   activeConversationId,
   compact,
-  drag: { held, liftedConversationId, movingConversationIds, overFolded },
+  drag: { held, liftedConversationId, movingConversationIds },
   pages,
   enabled,
   expandedSections,
@@ -319,12 +318,12 @@ export function useSidebarWorkIndex({
   const layout = useMemo(() => {
     if (liftedConversationId === null && sections === restingSections) return restingLayout;
     return workIndexLayout(workIndexItems(rows, {
-      sections: overFolded ? restingSections : sections,
+      sections,
       restingSections,
       countedSections: held ? restingSections : sections,
       liftedConversationId,
     }), compact);
-  }, [compact, held, liftedConversationId, overFolded, restingLayout, restingSections, rows, sections]);
+  }, [compact, held, liftedConversationId, restingLayout, restingSections, rows, sections]);
   const { items, offsets, sizeOf: estimateSize, totalSize } = layout;
   const {
     focusOrder,
@@ -489,6 +488,7 @@ export function useSidebarWorkIndex({
 
   return {
     items,
+    layout,
     restingLayout,
     totalSize,
     virtualized,

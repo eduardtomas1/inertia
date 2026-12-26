@@ -41,9 +41,7 @@ export function SidebarProfilesProvider({
   };
   const actions = useStableActions<ProfileActions>({
     create: (profileId, draft) => send({ type: "project-profile.create", payload: { profileId, ...draft } }),
-    update: (profileId, update) => {
-      sendQuietly({ type: "project-profile.update", payload: { profileId, ...update } });
-    },
+    update: (profileId, update) => send({ type: "project-profile.update", payload: { profileId, ...update } }),
     setProject: (profileId, projectId, included) => send({
       type: included ? "project-profile.project.add" : "project-profile.project.remove",
       payload: { profileId, projectId },

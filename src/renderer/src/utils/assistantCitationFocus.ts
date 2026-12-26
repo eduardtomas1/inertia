@@ -76,7 +76,7 @@ export function requestAssistantCitationFocus(citation: AssistantCitation, origi
   const request: PendingCitationFocus = {
     citation,
     origin,
-    expires: Date.now() + FOCUS_LIFETIME_MS,
+    expires: performance.now() + FOCUS_LIFETIME_MS,
     timer: 0,
   };
   request.timer = window.setTimeout(() => {
@@ -89,7 +89,7 @@ export function requestAssistantCitationFocus(citation: AssistantCitation, origi
 }
 
 export function pendingAssistantCitationFocus(conversationId: string): AssistantCitation | null {
-  if (pending && pending.expires < Date.now()) settle();
+  if (pending && pending.expires < performance.now()) settle();
   return pending?.citation.conversationId === conversationId ? pending.citation : null;
 }
 

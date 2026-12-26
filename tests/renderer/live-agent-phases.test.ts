@@ -22,6 +22,7 @@ function network() {
     members.set(windowId, member);
     const environment: LivePhaseEnvironment = {
       now: () => now,
+      timestamp: () => 1_700_000_000_000 + now,
       windowId,
       transport: {
         post: (message) => {

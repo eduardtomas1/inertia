@@ -19,14 +19,14 @@ function useAutoDismiss(key: string | null, paused: boolean, onExpire: () => voi
     if (remaining.current?.key !== key) remaining.current = { key, ms: AUTO_DISMISS_MS };
     if (paused) return;
     const countdown = remaining.current;
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     const timer = setTimeout(() => {
       countdown.ms = 0;
       expire.current();
     }, countdown.ms);
     return () => {
       clearTimeout(timer);
-      countdown.ms = Math.max(0, countdown.ms - (Date.now() - startedAt));
+      countdown.ms = Math.max(0, countdown.ms - (performance.now() - startedAt));
     };
   }, [key, paused]);
 }

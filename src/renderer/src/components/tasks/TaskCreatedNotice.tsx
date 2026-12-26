@@ -31,11 +31,11 @@ export function TaskCreatedNotice({
 
   useEffect(() => {
     if (held) return;
-    const started = Date.now();
+    const started = performance.now();
     const timer = window.setTimeout(() => dismiss.current(), remaining.current);
     return () => {
       window.clearTimeout(timer);
-      remaining.current = Math.max(0, remaining.current - (Date.now() - started));
+      remaining.current = Math.max(0, remaining.current - (performance.now() - started));
     };
   }, [held, notice.id]);
 

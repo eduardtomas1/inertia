@@ -89,7 +89,7 @@ export function useReadableThinkingLine(
   const next = advanceThinkingLine(state, lines, {
     active,
     length: content.length,
-    now: Date.now(),
+    now: performance.now(),
   });
   if (next !== state) setState(next);
   const wakeAt = thinkingLineWakeAt(next, lines, active);
@@ -100,9 +100,9 @@ export function useReadableThinkingLine(
       setState((current) => advanceThinkingLine(current, lines, {
         active,
         length,
-        now: Date.now(),
+        now: performance.now(),
       }));
-    }, Math.max(0, wakeAt - Date.now()));
+    }, Math.max(0, wakeAt - performance.now()));
     return () => window.clearTimeout(timer);
   }, [active, length, lines, wakeAt]);
   return {
@@ -122,20 +122,19 @@ export interface ReasoningSpan {
 export function useReasoningSpan(active: boolean): ReasoningSpan {
   const [span, setSpan] = useState(() => ({
     active,
-    since: active ? Date.now() : 0,
+    since: performance.now(),
+    startedAt: new Date().toISOString(),
     spentMs: 0,
   }));
   let current = span;
   if (span.active !== active) {
-    const now = Date.now();
-    current = active
-      ? { active, since: now, spentMs: span.spentMs }
-      : { active, since: 0, spentMs: span.spentMs + now - span.since };
+    const now = performance.now();
+    const spentMs = span.active ? span.spentMs + now - span.since : span.spentMs;
+    current = { active, since: now, startedAt: new Date(Date.now() - spentMs).toISOString(), spentMs };
     setSpan(current);
   }
   return {
-    startedAt: new Date((current.active ? current.since : Date.now()) - current.spentMs)
-      .toISOString(),
+    startedAt: current.startedAt,
     durationMs: !current.active && current.spentMs > 0 ? current.spentMs : null,
   };
 }

@@ -81,7 +81,6 @@ and Settings, a one-time tour of what changed, and current provider support.
   minutes and otherwise ends the turn as usage-limited straight away.
 - Kimi Code's retry and approval-review notices appear as activity in the
   turn and no longer inside the answer.
-- A Cursor run that waits for background work says so.
 - OpenCode 2.2.3 and newer receive the plugin restriction in the form they now
   read.
 - New API keys start on the current model at the price they had: Claude Fable

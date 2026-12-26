@@ -182,7 +182,7 @@ const MAXIMUM_CLAUDE_BOOLEAN_LENGTH = 16;
 const MAXIMUM_CLAUDE_REGION_PREFIX_LENGTH = 16;
 const MAXIMUM_CLAUDE_TEXT_LENGTH = 256;
 
-function decodedUrlRepresentations(value: string): string[] | null {
+export function decodedUrlRepresentations(value: string): string[] | null {
   const representations = [value];
   let current = value;
   for (let pass = 0; pass < MAXIMUM_URL_DECODE_PASSES; pass += 1) {

@@ -46,8 +46,9 @@ export interface OwnedCommitTransactionJournal {
 }
 
 export const MAX_COMMIT_JOURNAL_BYTES = 4_096;
+const MAX_INDEX_BYTES = 256 * 1024 * 1024;
 
-async function syncDirectory(path: string): Promise<void> {
+export async function syncDirectory(path: string): Promise<void> {
   const handle = await open(dirname(path), "r").catch(() => null);
   if (!handle) return;
   try {
@@ -55,6 +56,59 @@ async function syncDirectory(path: string): Promise<void> {
   } finally {
     await handle.close().catch(() => undefined);
   }
+}
+
+export async function pathExists(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    if (
+      typeof error === "object"
+      && error !== null
+      && "code" in error
+      && error.code === "ENOENT"
+    ) return false;
+    throw error;
+  }
+}
+
+export async function readOptionalRegularFile(path: string): Promise<Buffer | null> {
+  let handle;
+  try {
+    handle = await open(
+      path,
+      fsConstants.O_RDONLY | FILE_OPEN_NO_FOLLOW,
+    );
+  } catch (error) {
+    if (
+      typeof error === "object"
+      && error !== null
+      && "code" in error
+      && error.code === "ENOENT"
+    ) return null;
+    throw error;
+  }
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size > MAX_INDEX_BYTES) {
+      throw new GitError(
+        "output-limit",
+        "The repository index is unavailable for an atomic reviewed commit.",
+      );
+    }
+    return await handle.readFile();
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function readRegularFile(path: string): Promise<Buffer> {
+  return await readOptionalRegularFile(path) ?? Buffer.alloc(0);
+}
+
+export function digest(content: Buffer): string {
+  return createHash("sha256").update(content).digest("hex");
 }
 
 export function createPrivateIndexStagePath(indexPath: string): string {

@@ -314,6 +314,19 @@ const REQUIRED_COLUMNS_BY_SCHEMA_VERSION: DatabaseSchemaRequirements["columns"] 
     "group_name",
     "group_order",
   ]],
+  [PROJECT_PROFILES_SCHEMA_VERSION, "project_profiles", [
+    "id",
+    "name",
+    "color",
+    "position",
+    "created_at",
+    "updated_at",
+  ]],
+  [PROJECT_PROFILES_SCHEMA_VERSION, "project_profile_projects", [
+    "profile_id",
+    "project_id",
+    "position",
+  ]],
 ];
 
 export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
@@ -375,6 +388,7 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
   tables: REQUIRED_TABLES_BY_SCHEMA_VERSION,
   columns: REQUIRED_COLUMNS_BY_SCHEMA_VERSION,
   indexes: [
+    [67, "subagent_traces_turn_order_idx"],
     [90, "workspace_runs_conversation_started_idx"],
     [92, "agent_turns_provider_session_before_idx"],
     [92, "agent_turns_provider_session_after_idx"],
@@ -418,6 +432,8 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [SCHEDULED_TASKS_SCHEMA_VERSION, "scheduled_task_runs_turn_idx"],
     [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "conversations_parent_idx"],
     [CONVERSATION_GROUPS_SCHEMA_VERSION, "conversations_group_idx"],
+    [PROJECT_PROFILES_SCHEMA_VERSION, "project_profiles_position_idx"],
+    [PROJECT_PROFILES_SCHEMA_VERSION, "project_profile_projects_project_idx"],
   ],
   triggers: [
     [99, "watcher_links_active_limit", [
@@ -468,6 +484,11 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "conversations_lineage_immutable", [
       "before update of relationship_to_parent, parent_conversation_id on conversations",
       "new.relationship_to_parent is not old.relationship_to_parent",
+      "raise(abort,",
+    ]],
+    [PROJECT_PROFILES_SCHEMA_VERSION, "project_profiles_count_limit", [
+      "before insert on project_profiles",
+      "(select count(*) from project_profiles) >= 24",
       "raise(abort,",
     ]],
   ],

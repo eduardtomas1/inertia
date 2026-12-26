@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { inflateRawSync } from "node:zlib";
+import { crc32, inflateRawSync } from "node:zlib";
 
 import * as XLSX from "xlsx";
 
@@ -56,16 +56,6 @@ const REQUIRED_XLSX_ENTRIES = new Set([
 const OLE_COMPOUND_FILE_SIGNATURE = Buffer.from([
   0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1,
 ]);
-
-const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, value) => {
-  let checksum = value;
-  for (let bit = 0; bit < 8; bit += 1) {
-    checksum = (checksum & 1) === 1
-      ? 0xedb88320 ^ (checksum >>> 1)
-      : checksum >>> 1;
-  }
-  return checksum >>> 0;
-});
 
 export function attachmentPickerConfiguration(mode: AttachmentPickerMode): {
   title: string;
@@ -270,14 +260,6 @@ function archiveExtraFieldsAreSafe(bytes: Buffer): boolean {
     cursor += size;
   }
   return cursor === bytes.length;
-}
-
-function crc32(bytes: Buffer): number {
-  let checksum = 0xffffffff;
-  for (const byte of bytes) {
-    checksum = CRC32_TABLE[(checksum ^ byte) & 0xff]! ^ (checksum >>> 8);
-  }
-  return (checksum ^ 0xffffffff) >>> 0;
 }
 
 interface XlsxCentralDirectoryEntry {

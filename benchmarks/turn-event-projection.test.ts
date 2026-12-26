@@ -29,6 +29,7 @@ const UPDATES_PER_TASK = 25;
 const TEXT_DELTAS = 4_000;
 const OUTPUT_DELTAS = 1_000;
 const DELTAS_PER_FLUSH = 20;
+const NATIVE_SESSION_ID = "bench-native-session";
 
 const rows: BenchmarkRow[] = [];
 const directories: string[] = [];
@@ -130,17 +131,19 @@ describe("turn event projection benchmarks", () => {
         await settleMicrotasks();
         const input = provider.input;
         if (!input?.runId || !input.turnId) throw new Error("The benchmark turn did not start.");
-        return {
+        const identity = {
           providerId: input.providerId,
           conversationId: conversation.id,
           runId: input.runId,
           turnId: input.turnId,
         } as const;
+        provider.emit({ ...identity, type: "session", sessionId: NATIVE_SESSION_ID });
+        return identity;
       };
       const endTurn = async () => {
         runProjectionTimers(scheduler);
         await settleMicrotasks();
-        provider.resolve();
+        provider.resolve({ sessionId: NATIVE_SESSION_ID });
         for (let step = 0; step < 100 && controller.isActive(conversation.id); step += 1) {
           await new Promise((resolve) => setImmediate(resolve));
           runProjectionTimers(scheduler);

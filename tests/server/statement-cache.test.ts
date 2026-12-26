@@ -17,6 +17,12 @@ import {
   parseCachedModelSelectionJson,
 } from "../../src/server/persistence/codec-parse-cache";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
+import {
+  cleanupTurnControllerTestDirectories,
+  createTurnControllerTestRuntime,
+  flushTurnControllerTestPromises,
+  turnControllerTestIdentity,
+} from "../support/turn-controller-runtime";
 
 const directories: string[] = [];
 
@@ -209,6 +215,43 @@ describe("per-connection prepared statement cache", () => {
         .toBe(turn.id);
     } finally {
       store.close();
+    }
+  });
+
+  it("keeps provider output acknowledgements and workspace authority checks off the SQL compiler after first use", async () => {
+    const runtime = await createTurnControllerTestRuntime();
+    try {
+      const queued = runtime.controller.queue({
+        conversationId: runtime.conversationId,
+        content: "Stream an answer",
+      });
+      runtime.controller.start(queued.turn.id);
+      const identity = turnControllerTestIdentity(runtime);
+      runtime.provider.emit({ ...identity, type: "session", sessionId: "native-session" });
+      runtime.provider.emit({ ...identity, type: "text", text: "First" });
+      const acknowledge = (): void => {
+        runtime.store.orchestration.acknowledge(identity.runId);
+        expect(runtime.store.conversationPath(runtime.conversationId)).toBe(runtime.workspace);
+      };
+      acknowledge();
+
+      const prepare = vi.spyOn(Database.prototype, "prepare");
+      for (let index = 0; index < 5; index += 1) acknowledge();
+      runtime.provider.emit({ ...identity, type: "text", text: " second" });
+      expect(prepare).not.toHaveBeenCalled();
+      prepare.mockRestore();
+
+      const lookup = {
+        threadId: runtime.conversationId,
+        providerId: "codex",
+        workspaceKey: runtime.workspace,
+        identity: queued.turn.continuationIdentity,
+      } as const;
+      expect(runtime.store.orchestration.backings.find(lookup)?.status).toBe("ready");
+      runtime.provider.resolve({ sessionId: "native-session" });
+      await flushTurnControllerTestPromises();
+    } finally {
+      await cleanupTurnControllerTestDirectories();
     }
   });
 

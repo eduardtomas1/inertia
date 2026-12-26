@@ -1,4 +1,4 @@
-export const CURSOR_SDK_VERSION = "1.6.1" as const;
+export const CURSOR_SDK_VERSION = "1.7.0" as const;
 
 export type CursorSdkLoginState =
   | { status: "starting" | "cancelling" | "cancelled" | "expired" | "failed" }

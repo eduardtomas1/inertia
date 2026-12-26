@@ -883,7 +883,7 @@ the same surfaces with whatever is newest, without credentials. The review of
 | Codex App Server | 0.180.0 | The notification and request tables in `src/server/codex/app-server-notifications.ts` and `app-server-requests.ts`. The canary compares their discriminants with the newest CLI's generated schema. |
 | Claude Agent SDK and Claude Code | 0.3.357 and 2.1.357 | The manifest pin, held to `package.json`, and the SDK fences in `scripts/provider-drift-sdk-surface.ts`. |
 | Agent Client Protocol SDK (Cursor, Kimi Code, Grok, Antigravity) | 2.16.0 | The manifest pins `acp-v1/sdk-2.16.0/<provider>` and the same fence file. `npm run typecheck` compiles the fences against the locked packages, so a fence that no longer matches the installed SDK fails locally and not only in the canary. |
-| Cursor SDK | 1.6.1 | `CURSOR_SDK_VERSION`. |
+| Cursor SDK | 1.7.0 | `CURSOR_SDK_VERSION`, held to `package.json` by `cursor-sdk-packaging.test.ts`. The run status table in `cursor-sdk-harness.ts` is typed by the SDK's own status list, so a status a later SDK adds fails the typecheck. |
 | OpenCode 1 and OpenCode 2 | 1.19.6 and 2.6.7 | The manifest revision `opencode-owned-server/sdk-1.19.6+http-2.6.7` and the plugin isolation proof that discovery runs. |
 | Kimi Code, Grok Build, Antigravity, Pi | 2.11.0, 2.0.25, 1.6.4, 1.12.0 | The canary's version, help and initialize checks. |
 

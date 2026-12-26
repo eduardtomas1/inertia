@@ -39,7 +39,7 @@ fences to the locked packages.
 | Codex App Server | 0.175.0 | 0.180.0 (2026-12-23) | Passed |
 | OpenCode 1 (SDK and server) | 1.19.6 | 1.19.6 | Passed |
 | OpenCode 2 (owned server over HTTP) | 2.0.28 | 2.6.7 (2026-12-22) | Not covered |
-| Cursor SDK | 1.5.7 | 1.7.0 (2026-12-22); 1.6.1 taken by the dependency review | Passed |
+| Cursor SDK | 1.5.7 | 1.7.0 (2026-12-22), taken | Passed |
 | Kimi Code | 2.10.0 | 2.11.0 (2026-12-23) | Passed |
 | Grok Build | No version recorded; last provider update 2026-12-10 | 2.0.25 | Passed |
 | Antigravity | 1.5.28 (the floor) | 1.6.4 | Passed |
@@ -108,11 +108,40 @@ or *none*.
    arrive inside the answer text. Adopting the capability needs a design for
    where notices appear and is left for later. Kimi reports no token usage
    over ACP, and its model list is unchanged.
-10. **Cursor (none).** The Cursor command-line tool's subagent updates are
-    sent only when a client asks for them. Cursor SDK 1.7.0 was declined by
-    the dependency review; taking it would mean handling the new
-    `WAITING_FOR_BACKGROUND_WORK` run status and reviewing the changed login
-    key minting on Linux.
+10. **Cursor SDK 1.7.0 (none, taken).** The Cursor command-line tool's
+    subagent updates are sent only when a client asks for them. For the SDK,
+    1.6.1 and 1.7.0 were compared in the published packages:
+    - *Sign-in key.* `Cursor.auth.login()` now asks Cursor for a personal key
+      limited to two uses: trading it for a session (`cli:session`) and the
+      Cloud Agents API (`agent:*`). 1.6.1 created an unrestricted user key.
+      Only when the server answers that it has no such keys does the SDK
+      create the old kind; it then sends one analytics event
+      (`sdk.login.legacy_key_fallback`, with the SDK version, platform and
+      architecture, no key in its body) over the authenticated analytics
+      channel that run events already use, and waits at most two seconds for
+      it. The key's name now ends with the sign-in time, and its lifetime
+      stays 90 days by default, capped at 364. What Inertia reads back,
+      `apiKey` and `apiKeyExpiresAtMs`, has the same shape; Inertia's check
+      of the key does not depend on its prefix; and with `store: null`, which
+      Inertia passes, the SDK reads and writes no credential file. The only
+      step that differs by platform is opening a browser, which Inertia turns
+      off. No problem was found, and a key that can do less is the better
+      one to keep in Inertia's vault.
+    - *Run status.* `WAITING_FOR_BACKGROUND_WORK` is set by cloud runs only.
+      Local runs, the only kind Inertia starts, report `RUNNING`, `FINISHED`
+      and `ERROR`, plus `CANCELLED` and `EXPIRED` for a run that was
+      replaced. The message type is shared, so Inertia now reads run status
+      messages: a waiting run shows the activity row *Cursor is waiting for
+      background work* and carries on, and a status the bundled SDK does not
+      declare fails the run like any other malformed output
+      (`cursor-sdk-harness.test.ts`). The table is typed by the SDK's status
+      list, so a status added by a later SDK fails the typecheck.
+    - *Background commands.* A command a local run starts in the background
+      now lives until its agent closes, not until the run ends. Inertia
+      closes the agent, and then the worker's whole process tree, at the end
+      of every turn, so such commands still stop with the turn.
+    - *Auto-review.* Team review instructions apply only with the
+      `autoReview` option, which Inertia does not set.
 11. **Pi, Grok Build, Antigravity (none found).** Pi's RPC documentation is
     unchanged between 1.9.1 and 1.12.0. Grok Build and Antigravity publish no
     protocol changelog; the canary's version, help and ACP initialize checks
@@ -136,14 +165,17 @@ or *none*.
 | --- | --- | --- |
 | `@agentclientprotocol/sdk` | 2.15.0 → 2.16.0 | Findings 1–3. 2.16.0 is past the three-day cooldown. Only its three lockfile lines change, edited by hand so the 27 `libc` fields stay; the notices file is unchanged. |
 
+| `@cursor/sdk` | 1.6.1 → 1.7.0 | Finding 10. Published 2026-12-22, past the cooldown. Only the lines of its six lockfile entries change, edited by hand; the notices file is unchanged and `npm run check:dependency-audit` passes. |
+
 Not taken: `@agentclientprotocol/sdk` 2.16.1 (inside the cooldown; its schema
 is the same as 2.16.0), `@modelcontextprotocol/sdk` 1.32.3 (no change that
-reaches Inertia; left to the weekly update), and the Claude Agent SDK,
-Anthropic SDK and Cursor SDK, which the dependency review owns.
+reaches Inertia; left to the weekly update), and the Claude Agent SDK and
+Anthropic SDK, which the dependency review owns.
 
 ## Identity pins and canary
 
-- `acp-v1/sdk-2.16.0/<provider>` for the four ACP adapters, and
+- `acp-v1/sdk-2.16.0/<provider>` for the four ACP adapters,
+  `cursor-sdk/1.7.0/owned-worker-v1`, and
   `opencode-owned-server/sdk-1.19.6+http-2.6.7`.
 - `scripts/provider-drift-sdk-surface.ts`: the prompt response fence is
   `stopReason` only, `token_usage` is listed as ignored, and two new fences
@@ -158,6 +190,9 @@ Anthropic SDK and Cursor SDK, which the dependency review owns.
 - The live shape of Claude's `usage_limit` retry notice and how long such a
   wait lasts in practice.
 - Codex 0.180.0 turns, approvals and the automatic approval review default.
+- Cursor sign-in with SDK 1.7.0: that Cursor's servers accept the narrower
+  key for the model list and for local runs. The SDK's own declarations name
+  those two uses as what the key is for.
 - OpenCode 2.6.7 turns. The server start, health check and plugin isolation
   were exercised; prompts, permissions and events were not.
 - Grok Build 2.0.25 and Antigravity 1.6.4 beyond the unauthenticated

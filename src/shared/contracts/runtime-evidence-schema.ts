@@ -5,8 +5,6 @@ import {
 import { currentKnownHarnessIdSchema } from "../model-routing";
 import { plainObject } from "../plain-object";
 
-type UnknownRecord = Record<string, unknown>;
-
 const PROVIDER_HARNESS_IDS = {
   codex: "codex-app-server",
   claude: "claude-agent-sdk",

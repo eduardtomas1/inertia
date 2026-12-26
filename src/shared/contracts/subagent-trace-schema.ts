@@ -13,8 +13,6 @@ import type { SubagentTaskUsage } from "./agent";
 import { SERVER_EVENT_OPTIONS } from "./server-event-discriminants";
 import { plainObject } from "../plain-object";
 
-type UnknownRecord = Record<string, unknown>;
-
 const PROVIDER_IDS: readonly string[] = Object.keys({
   codex: true,
   claude: true,

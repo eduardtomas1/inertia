@@ -19,7 +19,7 @@ const recorded = vi.hoisted(() => {
   };
   return { state, now, later };
 });
-const { now, later } = recorded;
+const { later } = recorded;
 
 class RecordingServer extends EventEmitter {
   listen(_port: number, _host: string, listening: () => void): void {

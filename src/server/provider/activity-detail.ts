@@ -15,8 +15,6 @@ export const MAX_PROVIDER_FAILURE_DETAIL_CHARS = 16 * 1024;
 /** Failure summaries stay useful in the transcript without becoming logs. */
 const MAX_PROVIDER_FAILURE_SUMMARY_CHARS = 480;
 
-type JsonObject = Record<string, unknown>;
-
 const ANSI_ESCAPE = [
   // OSC, including hyperlinks and window-title control strings.
   /\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)/gu,

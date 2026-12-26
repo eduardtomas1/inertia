@@ -200,7 +200,7 @@ export function ProfileEditor({ profile, profiles, projects, trigger, actions, c
               setConfirming(false);
             }}
           >
-            <span className="profile-editor-confirm">Delete this profile?</span>
+            <span className="profile-editor-confirm">Delete profile?</span>
             <button ref={cancelDelete} type="button" className="subtle-button" onClick={() => setConfirming(false)}>Cancel</button>
             <button type="button" className="secondary-button is-danger" onClick={remove}>Delete</button>
           </div>

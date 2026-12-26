@@ -785,7 +785,7 @@ describe("profile editor", () => {
     expect(within(dialog).queryByRole("button", { name: "Delete" })).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete…" }));
     const confirm = within(dialog).getByRole("group", { name: "Confirm deleting Work" });
-    expect(confirm).toHaveTextContent("Delete this profile?");
+    expect(confirm).toHaveTextContent("Delete profile?");
     expect(within(confirm).getByRole("button", { name: "Cancel" })).toHaveFocus();
     expect(within(dialog).queryByRole("button", { name: "Done" })).toBeNull();
     expect(spies.remove).not.toHaveBeenCalled();

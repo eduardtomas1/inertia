@@ -118,7 +118,6 @@ function timelineProps(messages: ChatMessage[]): ResponseTimelineProps {
     autoCollapseWorkLog: true,
     showChangedFileSummaries: false,
     checkpointRestoreDisabled: false,
-    onRespondToApproval: vi.fn(async () => undefined),
     onRespondToInput: vi.fn(async () => undefined),
     onRevertCheckpoint: vi.fn(),
     onOpenTurnDiff: vi.fn(),

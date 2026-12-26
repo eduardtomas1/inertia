@@ -20,6 +20,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearance } from "./support/appearance";
 import { openSettingsCategory } from "./support/settings-navigation";
+import { statusItem, statusTitle } from "./support/status-surface";
 
 const evidenceDirectory = join(process.cwd(), "docs", "pr-evidence", "compact-on-return");
 const CLAUDE_SELECTION = providerNativeModelSelection({
@@ -339,7 +340,7 @@ test("offers Compact and send on a stale API-key chat, then shows the compaction
     activate: false,
     reason: "on-return",
   });
-  await expect(page.getByRole("status").filter({ hasText: "Compacting before sending…" })).toBeVisible();
+  await expect(statusTitle(statusItem(page, "activity"))).toHaveText("Compacting before sending…");
   await expect(page.getByRole("separator", { name: "Compacting before sending" })).toBeVisible();
   await expect(message).toHaveValue(DRAFT);
   await capture(testInfo, "compacting-before-sending-light");

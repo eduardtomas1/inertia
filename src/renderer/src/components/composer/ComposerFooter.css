@@ -1,0 +1,90 @@
+.composer-shell {
+  --composer-footer-gap: 6px;
+}
+
+.composer-shell .composer {
+  --composer-strip-offset: calc(var(--composer-footer-height) + var(--composer-footer-gap));
+}
+
+.composer-shell:has(.composer-toolbar) {
+  padding-bottom: max(6px, calc(var(--composer-bottom-breathing-room) - var(--composer-footer-height) + 6px));
+}
+
+.composer-shell .composer-toolbar {
+  --composer-chip-inset: 6px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  height: var(--composer-footer-height);
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--composer-footer-gap);
+  padding: 0 2px;
+  font-size: var(--text-sm);
+  transition: opacity 200ms var(--ease-fade);
+}
+
+.composer-shell .composer-toolbar[data-running="true"] {
+  opacity: 0.6;
+}
+
+.composer-shell .composer-toolbar[data-running="true"]:is(:hover, :focus-within),
+.composer-shell .composer-toolbar:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+
+.composer-shell .composer-toolbar > .composer-checkout-context {
+  flex: 1 1 0;
+  min-width: min(96px, 30%);
+}
+
+.composer-shell .composer-toolbar .composer-checkout-context > *,
+.composer-shell .composer-toolbar .composer-branch-control {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.composer-shell .composer-primary-rail {
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.composer-shell .composer-toolbar :is(.icon-button, .usage-popover-trigger) {
+  width: var(--composer-footer-height);
+  height: var(--composer-footer-height);
+  min-height: var(--composer-footer-height);
+}
+
+@container (max-width: 560px) {
+  .composer-shell .composer-toolbar {
+    gap: 4px;
+  }
+
+  .composer-shell .composer-toolbar > .composer-checkout-context {
+    min-width: 28px;
+  }
+
+  .composer-shell .composer-toolbar .composer-mode-control .composer-setting-value {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-shell .composer-toolbar {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .composer-shell .composer-toolbar[data-running="true"] {
+    opacity: 1;
+  }
+}

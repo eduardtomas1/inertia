@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SDKStatusMessage } from "@cursor/sdk";
 import { CURSOR_SDK_SECRET_REFERENCE } from "../../node/runtime-credential-protocol";
 import { CURSOR_SDK_RUN_TIMEOUT_MS, cursorSdkAuthoritySchema, cursorSdkStartResultSchema } from "../../node/cursor-sdk-protocol";
 import { providerInstanceId } from "../orchestration-v2/provider-instance";
@@ -30,6 +31,10 @@ const eventSchema = z.object({ authority: cursorSdkAuthoritySchema, message: z.o
   type: z.enum(["system", "assistant", "user", "thinking", "status", "request", "tool_call", "task", "summary", "usage"]),
   agent_id: z.string().min(1).max(512), run_id: z.string().min(1).max(512),
 }).passthrough() }).strict();
+const RUN_STATUS_ACTIVITY: Record<SDKStatusMessage["status"], string | null> = {
+  CREATING: null, RUNNING: null, WAITING_FOR_BACKGROUND_WORK: "Cursor is waiting for background work",
+  FINISHED: null, ERROR: null, CANCELLED: null, EXPIRED: null,
+};
 const hostSchema = z.object({ authority: cursorSdkAuthoritySchema, callId: z.string().uuid(), tool: z.string().min(1).max(128), arguments: z.unknown() }).strict();
 
 /** `existing`: the store of the checkout a moved chat's agent was created in; it is opened, never created. */
@@ -171,6 +176,11 @@ export function startCursorSdkRun(options: AgentHarnessStartOptions, dependencie
           } else if (message.type === "summary") {
             const summary = z.object({ status: z.enum(["running", "completed", "error"]) }).passthrough().parse(message);
             if (summary.status === "completed") compacted = true;
+          } else if (message.type === "status") {
+            const { status } = z.object({ status: z.string().max(64) }).passthrough().parse(message);
+            if (!Object.hasOwn(RUN_STATUS_ACTIVITY, status)) throw new Error("Cursor SDK run status is unknown.");
+            const label = RUN_STATUS_ACTIVITY[status as SDKStatusMessage["status"]];
+            if (label) emit.activity("system", "info", label);
           } else if (message.type === "tool_call") {
             const tool = z.object({ name: z.string().max(128), status: z.enum(["running", "completed", "error"]), call_id: z.string().max(512) }).parse(message);
             emit.activity("tool", tool.status === "running" ? "started" : tool.status === "completed" ? "completed" : "failed", redact.payload(tool.name));

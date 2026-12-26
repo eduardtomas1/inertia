@@ -51,7 +51,7 @@ const menuController = {
 function control(client: ErpBuildControlClient, id: string): React.JSX.Element {
   return (
     <ErpBuildControlContext.Provider value={client}>
-      <ComposerErpBuildControl conversation={chat(id)} disabled={false} chevron={null} menuController={menuController} />
+      <ComposerErpBuildControl conversation={chat(id)} disabled={false} menuController={menuController} />
     </ErpBuildControlContext.Provider>
   );
 }

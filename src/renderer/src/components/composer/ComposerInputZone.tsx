@@ -1,17 +1,16 @@
 import { PASTED_TEXT_ATTACHMENT_BYTES } from "@shared/attachments";
+import { ComposerErrorStatus } from "./ComposerStatusItems";
 import { INTERFACE_LOCALE } from "../../lib/locale";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   ArrowLeftRight,
   Check,
-  CircleAlert,
   MessageSquarePlus,
   MessagesSquare,
   Plus,
   X,
 } from "lucide-react";
 import clsx from "clsx";
-import { usePhaseLockedAnimations } from "../../hooks/usePhaseLockedAnimations";
 import type {
   AgentSkillSummary,
   ChatAttachment,
@@ -34,7 +33,6 @@ import {
   type SidebarNavigationKey,
 } from "../../utils/sidebarModel";
 import { ComposerAttachmentList } from "../ComposerAttachmentList";
-import { ContextCompactionIcon } from "../ContextCompactionIcon";
 import { TooltipButton } from "../TooltipButton";
 import { LoadingMark } from "../ui";
 import { useWatcherRunLock } from "../watcher/watcherContext";
@@ -129,10 +127,6 @@ interface ComposerInputZoneProps {
   compactUnavailableReason: string | null;
   /** Announces that the next turn hands this chat's history to another provider. */
   handoffNotice?: string | null;
-  compactNotice: {
-    kind: "working" | "success" | "error";
-    message: string;
-  } | null;
   goalAvailable: boolean;
   onOpenGoal: () => void;
   onOpenResume: () => void;
@@ -198,7 +192,6 @@ export function ComposerInputZone({
   agentCall,
   onCompactCommand,
   compactUnavailableReason,
-  compactNotice,
   handoffNotice = null,
   goalAvailable,
   onOpenGoal,
@@ -310,9 +303,6 @@ export function ComposerInputZone({
   const previewDismissLabel = previewContextSelected
     ? "Remove attached preview" : "Dismiss preview suggestion";
   const suggestionMenuVisible = skillOpen || mentionMenuVisible || slashMenuVisible || agentMenuVisible;
-  const compactWorking = compactNotice?.kind === "working";
-  const compactError = compactNotice?.kind === "error";
-  const compactNoticeRef = usePhaseLockedAnimations<HTMLDivElement>(compactWorking);
 
   const moveMentionHighlight = (
     key: SidebarNavigationKey,
@@ -551,29 +541,6 @@ export function ComposerInputZone({
             <span>{handoffNotice}</span>
           </div>
         )}
-        {compactNotice && (
-          <div
-            ref={compactNoticeRef}
-            className={clsx(
-              "composer-compact-notice",
-              `is-${compactNotice.kind}`,
-            )}
-            role={compactError ? "alert" : "status"}
-            aria-live={compactError ? "assertive" : "polite"}
-          >
-            <span className="composer-compact-notice-icon" aria-hidden="true">
-              <ContextCompactionIcon />
-            </span>
-            <span>{compactNotice.message}</span>
-            <span className="composer-compact-notice-state" aria-hidden="true">
-              {compactWorking ? null : compactNotice.kind === "success" ? (
-                <Check size={14} />
-              ) : (
-                <CircleAlert size={14} />
-              )}
-            </span>
-          </div>
-        )}
         {citationChips}
         <textarea
           ref={textareaRef}
@@ -743,12 +710,19 @@ export function ComposerInputZone({
             : placeholder}
         />
         {!messageFits && (
-          <p className="composer-limit-warning" role="alert">
-            This message exceeds the {MAX_CHAT_MESSAGE_CHARS.toLocaleString(INTERFACE_LOCALE)} character limit.
-          </p>
+          <ComposerErrorStatus
+            id="composer-length"
+            title="Message too long"
+            message={`This message exceeds the ${MAX_CHAT_MESSAGE_CHARS.toLocaleString(INTERFACE_LOCALE)} character limit.`}
+          />
         )}
         {pasteError && (
-          <p className="composer-limit-warning" role="alert">{pasteError.message}</p>
+          <ComposerErrorStatus
+            id="composer-paste"
+            title="Could not paste"
+            message={pasteError.message}
+            onDismiss={() => setPasteError(null)}
+          />
         )}
       </div>
       {mentionMenuVisible && (

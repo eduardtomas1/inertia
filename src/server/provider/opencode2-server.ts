@@ -9,7 +9,7 @@ import type { ProviderInstallationUseTransfer } from "./contracts";
 import { CappedProviderBuffer } from "./io";
 import { startOwnedOpenCodeServer } from "./opencode-owned-server";
 import { OpenCode2Client } from "./opencode2-client";
-import { providerVersionBelowFloor } from "./provider-version-floors";
+import { providerVersionAtLeast } from "./provider-version-floors";
 
 interface OpenCode2ServerOptions {
   executable: string;
@@ -25,9 +25,7 @@ interface OpenCode2ServerOptions {
 const PLUGIN_POLICY_ACTION_VERSION = "2.2.3";
 
 export function openCode2PluginDenyConfig(installationVersion: string | null | undefined): Record<string, unknown> {
-  const hasPluginAction = /^v?\d+\.\d+\.\d+/u.test(installationVersion ?? "")
-    && !providerVersionBelowFloor(installationVersion ?? undefined, PLUGIN_POLICY_ACTION_VERSION);
-  return hasPluginAction
+  return providerVersionAtLeast(installationVersion, PLUGIN_POLICY_ACTION_VERSION)
     ? { policies: [{ action: "plugin.use", resource: "*", effect: "deny" }] }
     : { experimental: { policies: [{ action: "integration.use", resource: "plugin:*", effect: "deny" }] } };
 }

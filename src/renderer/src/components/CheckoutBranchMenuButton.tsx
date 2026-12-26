@@ -19,7 +19,6 @@ import { conversationContextMismatch } from "../lib/newConversation";
 import { onCheckoutBranchMenuRequest } from "../utils/checkoutBranchMenu";
 import { checkoutBranchChip, ISOLATED_WORKTREE, type CheckoutBranchMenuOpener } from "./checkoutBranchChip";
 import type { CheckoutBranchControlModel } from "./checkoutBranchControlModel";
-import { SettingChevron } from "./composer/ComposerSettings";
 import "./CheckoutBranchControl.css";
 
 const WorkspaceBranchMenu = lazy(() => import("./WorkspaceBranchMenu"));
@@ -169,7 +168,6 @@ export default function CheckoutBranchMenuButton({
       >
         <Icon className="composer-setting-icon" size={16} aria-hidden="true" />
         <code translate="no">{chip.text}</code>
-        <SettingChevron />
       </button>
       {menu === "branch" && position && createPortal(
         <div

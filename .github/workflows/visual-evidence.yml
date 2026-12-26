@@ -9,6 +9,7 @@ on:
       - tests/e2e/visual-evidence*.spec.ts
       - tests/e2e/support/visual-evidence*.ts
       - tests/e2e/support/settings-navigation.ts
+      - tests/e2e/support/status-surface.ts
       - scripts/visual-evidence.mjs
       - scripts/ci/visual-evidence-report.mjs
       - scripts/ci/compare-visual-evidence.mjs

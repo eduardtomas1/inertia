@@ -54,6 +54,7 @@ const timelineRenderedProps = vi.hoisted(() => ({
 
 vi.mock("../../src/renderer/src/components/Composer", async () => {
   const { memo } = await import("react");
+  const { StatusSurface } = await import("../../src/renderer/src/components/status-surface/StatusSurface");
   return {
     Composer: memo(function MockComposer({
       onSend,
@@ -62,7 +63,6 @@ vi.mock("../../src/renderer/src/components/Composer", async () => {
       running,
       promptHistory,
       onStop,
-      question,
     }: {
       onSend(
         content: string,
@@ -73,7 +73,6 @@ vi.mock("../../src/renderer/src/components/Composer", async () => {
       running: boolean;
       promptHistory?: readonly { id: string; content: string }[];
       onStop: () => Promise<void>;
-      question?: { request: AgentInputRequest; onRespond: unknown } | null;
     }): React.JSX.Element {
       composerRenderCount.value += 1;
       composerHistoryProjection.value = [...(promptHistory ?? [])];
@@ -95,7 +94,8 @@ vi.mock("../../src/renderer/src/components/Composer", async () => {
           <button type="button" onClick={() => void onStop()}>
             Stop from composer mock
           </button>
-          <section aria-label="Message composer" data-question-request={question?.request.id}>
+          <StatusSurface />
+          <section aria-label="Message composer">
             <textarea aria-label="Message" />
           </section>
           {onCompact && (
@@ -398,7 +398,11 @@ describe("draft turn anchoring", () => {
       manualCommand: null,
     }} />);
 
-    expect(await screen.findByText("codex update available")).toBeVisible();
+    const title = await screen.findByText("codex update available", { selector: ".status-title" });
+    const notice = title.closest<HTMLElement>(".status-item")!;
+    expect(notice).toHaveAttribute("data-status-kind", "notice");
+    expect(notice.closest("[data-status-surface]")!.nextElementSibling).toBe(screen.getByRole("region", { name: "Message composer" }));
+    expect(notice.querySelector(".status-detail")).toHaveTextContent("Installed 1.0.0 · Latest 2.0.0");
     fireEvent.click(screen.getByRole("button", { name: "Dismiss codex update notice" }));
     expect(screen.queryByText("codex update available")).not.toBeInTheDocument();
   });
@@ -1440,8 +1444,14 @@ describe("draft turn anchoring", () => {
       />,
     );
 
-    expect(screen.getByRole("region", { name: "Message composer" }))
-      .toHaveAttribute("data-question-request", "question-1");
+    const item = await waitFor(() => {
+      const shown = document.querySelector<HTMLElement>("[data-status-surface] .status-item");
+      expect(shown).toHaveAttribute("data-agent-request-id", "question-1");
+      return shown!;
+    });
+    expect(item).toHaveAttribute("data-status-kind", "question");
+    expect(item).toHaveAttribute("data-status-form", "panel");
+    expect(within(item).getByRole("textbox", { name: "Your answer" })).toBeVisible();
     expect(screen.queryByText("Agent needs your answer")).toBeNull();
   });
 
@@ -1471,11 +1481,17 @@ describe("draft turn anchoring", () => {
       />,
     );
 
-    expect(screen.getByRole("region", { name: "Message composer" }))
-      .toHaveAttribute("data-question-request", "active");
-    expect(screen.getByText("Agent needs your answer")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Answer" }))
-      .toHaveAttribute("aria-controls", "agent-input-request-queued");
+    const item = await waitFor(() => {
+      const shown = document.querySelector<HTMLElement>("[data-status-surface] .status-item");
+      expect(shown).toHaveAttribute("data-agent-request-id", "active");
+      return shown!;
+    });
+    expect(within(item).getByRole("group", { name: "Pending items" })).toHaveTextContent("Item 1 of 2");
+    fireEvent.click(within(item).getByRole("button", { name: "Next pending item" }));
+    const waiting = document.querySelector<HTMLElement>("[data-status-surface] .status-item")!;
+    expect(waiting).toHaveAttribute("data-agent-request-state", "pending-input");
+    expect(waiting).toHaveAccessibleName("Agent needs your answer");
+    expect(within(waiting).getByRole("button", { name: "Answer" })).toBeVisible();
   });
 
   it("projects the accepted turn after the draft becomes server-owned", async () => {

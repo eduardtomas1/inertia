@@ -4,6 +4,7 @@ import {
   type AgentBrowserResult,
   type AgentBrowserRunIdentity,
 } from "../shared/agent-browser.js";
+import { plainObject } from "./plain-object.js";
 
 export interface RuntimeAgentBrowserResult {
   type: "runtime.agent-browser-result";
@@ -26,10 +27,6 @@ export type RuntimeAgentBrowserEvent =
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function parseIdentity(value: unknown): AgentBrowserRunIdentity | null {
   if (

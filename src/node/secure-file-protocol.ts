@@ -1,4 +1,5 @@
 import { isAbsolute, posix, win32 } from "node:path";
+import { plainObject } from "./plain-object";
 
 const MAX_SECURE_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_SECURE_FILE_PATH_BYTES = 4_096;
@@ -69,10 +70,6 @@ export type SecureFileResult =
         | "unavailable";
       message: string;
     };
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function safeInteger(value: unknown): value is number {
   return typeof value === "number"

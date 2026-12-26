@@ -30,7 +30,7 @@ test.afterAll(async () => {
 
 test("keeps the Changes panel readable when the side tool area is narrow", async () => {
   await resizeWindow(1024, 800);
-  const gitMenuTrigger = page.getByRole("button", { name: "More Git actions" });
+  const gitMenuTrigger = page.getByRole("group", { name: "Git actions" }).getByRole("button", { name: "More Git actions" });
   await expect(gitMenuTrigger).toBeVisible();
   await expect(gitMenuTrigger.locator("svg").last()).toBeVisible();
   await resizeWindow(1040, 800);

@@ -16,10 +16,11 @@ import {
 import { createCheckpoint } from "../../checkpoints";
 import type { RuntimeStore } from "../../database";
 import { getRepositoryStatus, getUnifiedDiff } from "../../git";
-import { canonicalDirectoryPath, isContained } from "../../git/paths";
+import { canonicalDirectoryPath } from "../../git/paths";
 import { RuntimeRequestError } from "../../runtime-errors";
 import type { RuntimeSecureFileBroker } from "../../secure-files";
 import { resolveWorkspaceGitRepository } from "../../workspace-git";
+import { isContained } from "../../../node/path-containment";
 
 export { assembleReadOnlyReviewRequest } from "../reviews/isolated-run-controller";
 

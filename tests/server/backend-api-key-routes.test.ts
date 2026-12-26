@@ -265,8 +265,8 @@ describe("API key presets", () => {
     const controller = await BackendProfileController.create({ store, credentials: credentialBroker() });
     controller.profiles([installedProvider("codex", {
       models: [{
-        id: "gpt-6.3-astra",
-        label: "GPT-6.3 Astra",
+        id: "gpt-6.2-sol",
+        label: "GPT-6.2 Sol",
         description: "Native model",
         isDefault: true,
         inputModalities: ["text"],
@@ -294,8 +294,9 @@ describe("API key presets", () => {
       displayName: "Work OpenAI key",
       providerId: "codex",
       routeKind: "api-key",
-      routing: { mode: "simple", primaryModelId: "gpt-6.3-astra" },
+      routing: { mode: "simple", primaryModelId: "gpt-6.2-sol" },
     });
+    expect(created.models.map(({ id }) => id)).toEqual(["gpt-6.2-sol", "gpt-6.3-astra"]);
     expect(created.models[0]?.reasoningOptions.map(({ value }) => value))
       .toEqual(["low", "medium", "high", "xhigh"]);
   });

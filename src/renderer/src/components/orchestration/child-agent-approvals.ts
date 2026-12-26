@@ -25,19 +25,3 @@ export function childAgentApprovals(
       : [];
   });
 }
-
-export function approvalAccessLines(request: AgentApprovalRequest): string[] {
-  return [
-    request.reason,
-    request.cwd && `Location: ${request.cwd}`,
-    request.networkScope && `Network: ${request.networkScope.protocol.toUpperCase()} · ${request.networkScope.host}`,
-    request.permissionRoots.length > 0
-      && `Requested access: ${request.permissionRoots.map(({ access, path }) => `${access}: ${path}`).join(" · ")}`,
-  ].filter((line): line is string => Boolean(line));
-}
-
-export function approvalDetail(request: AgentApprovalRequest): string | null {
-  const detail = request.detail?.trim();
-  if (!detail) return null;
-  return detail === request.command?.trim() || detail === request.reason?.trim() ? null : detail;
-}

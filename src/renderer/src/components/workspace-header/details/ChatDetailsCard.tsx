@@ -2,13 +2,12 @@ import { useCallback, useId, useRef, useState } from "react";
 import { ChevronDown, Code2, Ellipsis, FileDiff, Folder, GitBranch, Laptop, Plus } from "lucide-react";
 import type { GitStatusSnapshot } from "@shared/contracts";
 import { editorLabel, isEditorId, type EditorId } from "@shared/editor-ids";
-import { resolveQuickAction } from "../../../utils/gitActionsControl";
 import { gitSyncSummary } from "../../../utils/headerGitActions";
 import { HintButton } from "../../HintButton";
-import { loadCommitDialog } from "../../lazySurfaceLoaders";
 import { DelegatedAgentsLineage } from "../../orchestration/DelegatedAgentsLineage";
 import { IconButton } from "../../ui";
 import { GitQuickActionIcon } from "../GitActionsControl";
+import { useGitActionDispatch } from "../useGitActionDispatch";
 import type { ChatDetailsCardProps, ChatDetailsGitActions } from "./chatDetailsTypes";
 import { ChatDetailsEditorMenu, type ChatDetailsEditorOption } from "./ChatDetailsEditorMenu";
 import { ChatDetailsGitMenu } from "./ChatDetailsGitMenu";
@@ -145,18 +144,7 @@ function BranchRow({ gitStatus, gitBusy, git }: {
   const sync = aheadBehind(gitStatus.ahead, gitStatus.behind);
   const summary = gitSyncSummary(gitStatus);
   const hint = gitStatus.branch && summary ? `${summary} · Switch or create a branch` : "Switch or create a branch";
-  const quickAction = resolveQuickAction(gitStatus, gitBusy);
-  const runQuickAction = (): void => {
-    if (quickAction.disabled) return;
-    if (quickAction.kind === "commit") git.onCommit();
-    else if (quickAction.kind === "push") git.onPush();
-    else if (quickAction.kind === "pull") git.onPull();
-    else if (quickAction.kind === "push_pull_request") git.onPushAndCreatePullRequest();
-    else if (quickAction.kind === "create_branch") git.onOpenBranches();
-  };
-  const preloadCommit = (): void => {
-    if (quickAction.kind === "commit") void loadCommitDialog();
-  };
+  const { quickAction, runQuickAction, preloadQuickAction } = useGitActionDispatch(gitStatus, gitBusy, git);
   return (
     <div className="chat-details-row-group" data-open={menuOpen || undefined}>
       <HintButton type="button" className="chat-details-row" hint={hint} aria-label={`Branch ${branch}`} onClick={git.onOpenBranches}>
@@ -171,8 +159,8 @@ function BranchRow({ gitStatus, gitBusy, git }: {
         aria-disabled={quickAction.disabled || undefined}
         hint={quickAction.hint ?? quickAction.label}
         data-chat-details-git-quick-action={quickAction.kind}
-        onFocus={preloadCommit}
-        onPointerEnter={preloadCommit}
+        onFocus={preloadQuickAction}
+        onPointerEnter={preloadQuickAction}
         onClick={runQuickAction}
       >
         <GitQuickActionIcon quickAction={quickAction} size={16} />
@@ -200,12 +188,13 @@ export default function ChatDetailsCard(props: ChatDetailsCardProps): React.JSX.
   const checkoutName = checkoutPath?.split(/[\\/]/u).filter(Boolean).at(-1) ?? checkoutPath ?? "";
   const editor = onOpenInEditor ? openInEditor(props) : null;
   const repository = gitStatus?.isRepository && git ? gitStatus : null;
+  const checkoutLabelId = useId();
   return (
     <div className="chat-details-scroll">
       <section className="chat-details-section chat-details-header" aria-label="Workspace">
-        <div className="chat-details-row is-static">
+        <div className="chat-details-row is-static" role="group" aria-labelledby={checkoutLabelId}>
           <Laptop size={16} className="chat-details-row-icon" aria-hidden="true" />
-          <span className="chat-details-row-label">{checkoutName}</span>
+          <span id={checkoutLabelId} className="chat-details-row-label">{checkoutName}</span>
           <IconButton label="Open folder" className="chat-details-row-action" onClick={onOpenFolder}>
             <Folder size={16} aria-hidden="true" />
           </IconButton>

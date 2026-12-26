@@ -345,7 +345,7 @@ describe("detached chat window", () => {
     });
     await act(async () => { await vi.dynamicImportSettled(); });
 
-    expect(await screen.findByText("Review this request in the main window.")).toBeInTheDocument();
+    expect(await screen.findByText("Review this request in the main window.", { selector: ".status-detail" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Agent requested chat context" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Share chat" })).toBeNull();
   });
@@ -480,7 +480,7 @@ describe("detached chat window", () => {
       ]);
       expect(screen.getAllByRole("region", { name: "Agent requested chat context" })).toEqual([card]);
       expect(card).toHaveTextContent("Source chat");
-      expect(screen.getByText("Review this request in the main window.")).toBeInTheDocument();
+      expect(screen.getByText("Review this request in the main window.", { selector: ".status-detail" })).toBeInTheDocument();
     });
 
     it("asks before sharing a chat from a different workspace", async () => {

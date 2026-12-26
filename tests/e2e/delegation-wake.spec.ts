@@ -10,6 +10,7 @@ import { setAppearanceInPlace } from "./support/appearance";
 import { focusAppWindow } from "./support/window-focus";
 import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
 import { openSettingsCategory } from "./support/settings-navigation";
+import { approvalStatus, decideApproval } from "./support/status-surface";
 
 const TITLE = "Release coordination";
 const TASKS = {
@@ -264,7 +265,9 @@ async function sendPrompt(text: string): Promise<void> {
 }
 
 async function approveDelegation(info: TestInfo | null, key: keyof typeof TASKS, screenshot: string | null): Promise<void> {
-  const approval = app.page.getByRole("group", { name: `Delegate “${TASKS[key].title}”` });
+  await app.page.getByRole("group", { name: `Delegate “${TASKS[key].title}”` }).getByRole("button", { name: "Review below" }).click();
+  const approval = approvalStatus(app.page.locator(".workspace-chat-column").first())
+    .filter({ hasText: `Delegate “${TASKS[key].title}”` });
   await expect(approval).toBeVisible();
   await expect(approval).toContainText("delegated task · wakes this chat on result");
   if (info && screenshot) {
@@ -273,7 +276,7 @@ async function approveDelegation(info: TestInfo | null, key: keyof typeof TASKS,
       await approval.scrollIntoViewIfNeeded();
     });
   }
-  await approval.getByRole("button", { name: "Approve once", exact: true }).click();
+  await decideApproval(approval, "approve");
   await expect(approval).toHaveCount(0);
   await expect.poll(() => captured().filter(({ kind, key: entry }) => kind === "tool-result" && entry === key)
     .map(({ success }) => success)).toEqual([true]);

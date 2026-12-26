@@ -22,6 +22,10 @@ const documentPresenceSource = readFileSync(
   new URL("../../src/renderer/src/hooks/useDocumentPresence.ts", import.meta.url),
   "utf8",
 );
+const liveElapsedSource = readFileSync(
+  new URL("../../src/renderer/src/components/LiveElapsed.tsx", import.meta.url),
+  "utf8",
+);
 const activitySource = readFileSync(
   new URL("../../src/renderer/src/components/response-timeline/activity.tsx", import.meta.url),
   "utf8",
@@ -100,10 +104,10 @@ describe("Quiet Ledger active-to-settled motion", () => {
   });
 
   it("pauses live visual work only when the document is hidden", () => {
-    expect(activitySource).toContain("useDocumentVisibility()");
-    expect(activitySource).toContain("if (!documentVisible) return;");
-    expect(activitySource).toContain("1_000");
-    expect(activitySource).not.toContain("document.hasFocus() ? 100 : 1_000");
+    expect(liveElapsedSource).toContain("useDocumentVisibility()");
+    expect(liveElapsedSource).toContain("if (!documentVisible) return;");
+    expect(liveElapsedSource).toContain("1_000");
+    expect(liveElapsedSource).not.toContain("document.hasFocus() ? 100 : 1_000");
     expect(documentPresenceSource).toContain('[window, "blur"]');
     expect(activitySource).not.toContain('window.addEventListener("blur", synchronize)');
     expect(appSource).toContain("useDocumentPresence()");

@@ -70,12 +70,19 @@ describe("delegation boot order", () => {
   });
 
   it("wires recovery between queue reconcile and scheduling in the runtime entry point", () => {
-    const source = readFileSync(resolve("src/server/index.ts"), "utf8");
-    const created = source.indexOf("delegation = createDelegationRuntime(");
-    const started = source.indexOf("queuedMessages.start(async () => { await delegation?.recover(); scheduledTasks?.start(); });");
+    const entry = readFileSync(resolve("src/server/index.ts"), "utf8");
+    const snapshots = readFileSync(resolve("src/server/boot/snapshots.ts"), "utf8");
+    const turnRuntime = readFileSync(resolve("src/server/boot/turn-runtime.ts"), "utf8");
+    const created = turnRuntime.indexOf("delegation = createDelegationRuntime(");
+    const published = turnRuntime.indexOf("boot.delegation = delegation;");
+    const started = turnRuntime.indexOf("queuedMessages.start(async () => { await delegation?.recover(); scheduledTasks?.start(); });");
     expect(created).toBeGreaterThan(0);
-    expect(started).toBeGreaterThan(created);
-    expect(source).toContain("(settled) => delegation?.onTurnSettled(settled),");
-    expect(source).toContain("delegation?.observe(event);");
+    expect(published).toBeGreaterThan(created);
+    expect(started).toBeGreaterThan(published);
+    expect(turnRuntime).toContain("(settled) => boot.delegation?.onTurnSettled(settled),");
+    expect(snapshots).toContain("boot.delegation?.observe(event);");
+    const snapshotsStaged = entry.indexOf("createRuntimeSnapshots(options, boot,");
+    expect(snapshotsStaged).toBeGreaterThan(0);
+    expect(entry.indexOf("createTurnRuntime(options, boot,")).toBeGreaterThan(snapshotsStaged);
   });
 });

@@ -145,7 +145,7 @@ function workIndexItems(
   const items: WorkIndexItem[] = [];
   let threadPosition = 0;
   const held = (conversationId: string | undefined): boolean => conversationId !== undefined
-    && (conversationId === activeConversationId);
+    && (conversationId === activeConversationId || conversationId === movingConversationId);
   const holdsPlace = (entry: SidebarSectionEntry): boolean => entryThreads(entry).some(({ conversation }) => (
     held(conversation.id) || held(watchersByParent?.get(conversation.id)?.conversation.id)
   ));

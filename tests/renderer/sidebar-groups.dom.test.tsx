@@ -1186,6 +1186,24 @@ describe("sidebar group drag", () => {
     });
   });
 
+  it("shows the gap of a chat that lands past the listed page", async () => {
+    const minutesAgo = (minutes: number): string => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+    const recent = Array.from({ length: 12 }, (_, index) => chat(`recent-${index}`, `Recent chat ${index}`, { updatedAt: minutesAgo(index) }));
+    const oldest = member("oldest", "Oldest chat", 1, LAUNCH, { updatedAt: minutesAgo(600) });
+    const { actions } = renderDragList([...recent, oldest]);
+    expect(entries().at(-1)).toBe("show-more:idle");
+    const outside = FIRST_TOP + WORK_ROW_HEIGHT * 3;
+
+    press(row("Oldest chat"), FIRST_TOP + 20);
+    moveTo(outside);
+
+    expect(entries().slice(-2)).toEqual(["gap", "show-more:idle"]);
+    release(outside);
+    expect(setCalls(actions)).toEqual([["oldest", null, undefined]]);
+    await settled();
+    expect(entries().slice(-2)).toEqual(["thread:oldest", "show-more:idle"]);
+  });
+
   it("keeps a chat's watcher under its gap", async () => {
     const watcher = chat("watcher", "Watcher · Reviewer · Loose chat");
     const { rerenderSnapshot } = renderDragList([first, second, loose, watcher, other]);

@@ -1,0 +1,186 @@
+import type Database from "better-sqlite3";
+
+import {
+  conversationGroupNameFromTitle,
+  conversationGroupSchema,
+  type ConversationGroup,
+} from "../../shared/conversation-groups";
+import { requireRow } from "./required-row";
+import type { ConversationRow } from "./rows";
+import { cachedStatement } from "./statement-cache";
+
+export class ConversationGroupConflictError extends Error {}
+
+export interface SetConversationGroupInput {
+  conversationId: string;
+  group: ConversationGroup | null;
+  expectedGroupId?: string | null;
+  beforeConversationId?: string | null;
+  now?: string;
+}
+
+interface MemberRow {
+  id: string;
+  group_order: number;
+}
+
+export function conversationGroupOrderAt(orders: readonly number[], index: number): number | null {
+  const previous = orders[index - 1];
+  const next = orders[index];
+  if (previous === undefined && next === undefined) return 1;
+  if (previous === undefined) return next! - 1;
+  if (next === undefined) return previous + 1;
+  const middle = previous + (next - previous) / 2;
+  return middle > previous && middle < next ? middle : null;
+}
+
+export class ConversationGroupRepository {
+  constructor(private readonly database: Database.Database) {}
+
+  set(input: SetConversationGroupInput): string[] {
+    const group = input.group === null ? null : conversationGroupSchema.parse(input.group);
+    return this.database.transaction((): string[] => {
+      const current = this.shareable(input.conversationId);
+      const currentGroupId = current.group_id ?? null;
+      if (input.expectedGroupId !== undefined && input.expectedGroupId !== currentGroupId) {
+        throw new ConversationGroupConflictError(
+          currentGroupId === null
+            ? "That chat is no longer in a group."
+            : "That chat is in a different group now.",
+        );
+      }
+      if (group === null) {
+        if (currentGroupId === null) return [];
+        this.clear([current.id]);
+        return [current.id];
+      }
+      const changed = new Set<string>();
+      for (const id of this.renameMembers(group.id, group.name)) changed.add(id);
+      const joining = currentGroupId !== group.id;
+      if (!joining && input.beforeConversationId === undefined) return [...changed];
+      for (const id of this.place(current.id, group, input.beforeConversationId ?? null)) changed.add(id);
+      if (joining && this.snoozeWithGroup(current, group.id, input.now ?? new Date().toISOString())) {
+        changed.add(current.id);
+      }
+      return [...changed];
+    })();
+  }
+
+  find(groupId: string): ConversationGroup | null {
+    const name = cachedStatement(this.database, `
+      SELECT group_name FROM conversations WHERE group_id = ? ORDER BY group_order ASC, created_at ASC, id ASC LIMIT 1
+    `).pluck().get(groupId) as string | undefined;
+    return name === undefined ? null : { id: groupId, name };
+  }
+
+  rename(groupId: string, name: string): string[] {
+    const group = conversationGroupSchema.parse({ id: groupId, name });
+    return this.database.transaction(() => this.renameMembers(group.id, group.name))();
+  }
+
+  dissolve(groupId: string): string[] {
+    return this.database.transaction((): string[] => {
+      const ids = this.members(groupId).map(({ id }) => id);
+      this.clear(ids);
+      return ids;
+    })();
+  }
+
+  adoptStarted(starterId: string, startedId: string, mintId: () => string): string[] {
+    return this.database.transaction((): string[] => {
+      const starter = this.require(starterId);
+      const started = this.require(startedId);
+      if (
+        starter.relationship_to_parent === "subagent"
+        || started.relationship_to_parent === "subagent"
+        || started.group_id
+      ) return [];
+      if (starter.group_id && starter.group_name) {
+        return this.place(started.id, { id: starter.group_id, name: starter.group_name }, null);
+      }
+      const group = { id: mintId(), name: conversationGroupNameFromTitle(starter.title) };
+      return [
+        ...this.place(starter.id, group, null),
+        ...this.place(started.id, group, null),
+      ];
+    })();
+  }
+
+  private require(conversationId: string): ConversationRow {
+    return requireRow(this.database, "conversations", conversationId, "Conversation not found.");
+  }
+
+  private shareable(conversationId: string): ConversationRow {
+    const row = this.require(conversationId);
+    if (row.relationship_to_parent === "subagent") {
+      throw new Error("Sub-agent chats stay under their parent chat and cannot join a group.");
+    }
+    return row;
+  }
+
+  private members(groupId: string, exceptId: string | null = null): MemberRow[] {
+    return cachedStatement(this.database, `
+      SELECT id, group_order FROM conversations
+      WHERE group_id = ? AND id IS NOT ?
+      ORDER BY group_order ASC, created_at ASC, id ASC
+    `).all(groupId, exceptId) as MemberRow[];
+  }
+
+  private renameMembers(groupId: string, name: string): string[] {
+    const stale = cachedStatement(this.database, `
+      SELECT id FROM conversations WHERE group_id = ? AND group_name <> ?
+    `).pluck().all(groupId, name) as string[];
+    if (stale.length > 0) {
+      cachedStatement(this.database, "UPDATE conversations SET group_name = ? WHERE group_id = ?")
+        .run(name, groupId);
+    }
+    return stale;
+  }
+
+  private clear(conversationIds: readonly string[]): void {
+    const clear = cachedStatement(this.database, `
+      UPDATE conversations SET group_id = NULL, group_name = NULL, group_order = NULL WHERE id = ?
+    `);
+    for (const id of conversationIds) clear.run(id);
+  }
+
+  private place(conversationId: string, group: ConversationGroup, beforeConversationId: string | null): string[] {
+    const others = this.members(group.id, conversationId);
+    const anchor = beforeConversationId === null
+      ? -1
+      : others.findIndex(({ id }) => id === beforeConversationId);
+    const index = anchor < 0 ? others.length : anchor;
+    const write = cachedStatement(this.database, `
+      UPDATE conversations SET group_id = ?, group_name = ?, group_order = ? WHERE id = ?
+    `);
+    const order = conversationGroupOrderAt(others.map(({ group_order }) => group_order), index);
+    if (order !== null) {
+      write.run(group.id, group.name, order, conversationId);
+      return [conversationId];
+    }
+    const ordered = [...others.slice(0, index).map(({ id }) => id), conversationId, ...others.slice(index).map(({ id }) => id)];
+    ordered.forEach((id, position) => write.run(group.id, group.name, position + 1, id));
+    return ordered;
+  }
+
+  private snoozeWithGroup(joining: ConversationRow, groupId: string, now: string): boolean {
+    if (
+      joining.archived_at !== null
+      || joining.settled_at !== null
+      || joining.status === "running"
+      || joining.status === "needs-input"
+    ) return false;
+    const open = cachedStatement(this.database, `
+      SELECT snoozed_until FROM conversations
+      WHERE group_id = ? AND id <> ? AND archived_at IS NULL AND settled_at IS NULL
+    `).pluck().all(groupId, joining.id) as (string | null)[];
+    const nowTime = Date.parse(now);
+    const wakeTimes = open.map((value) => (value === null ? Number.NaN : Date.parse(value)));
+    if (wakeTimes.length === 0 || !wakeTimes.every((time) => time > nowTime)) return false;
+    const latest = open[wakeTimes.indexOf(Math.max(...wakeTimes))]!;
+    if (joining.snoozed_until === latest) return false;
+    cachedStatement(this.database, "UPDATE conversations SET snoozed_until = ? WHERE id = ?")
+      .run(latest, joining.id);
+    return true;
+  }
+}

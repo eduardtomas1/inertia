@@ -12,6 +12,7 @@ import { delegationTaskServiceForStore, type DelegationTaskService } from "./del
 import { narrowConversationByTurn } from "./managed-send-modes";
 import { boundedUntrustedAgentText, neutralizeUntrustedAgentText } from "./untrusted-agent-text";
 import { listProjectConversations } from "./agent-thread-list";
+import { agentVisibleConversationGroup } from "./conversation-group-tool";
 
 export const TERMINAL_TURN_STATUSES = new Set(["completed", "failed", "cancelled", "interrupted"]);
 const LATEST_RESULT_RUNNING_NEXT = "Still running; wait for it with inertia_wait_for_conversation, then call inertia_get_latest_result again.";
@@ -65,6 +66,7 @@ export function safeConversation(conversation: Conversation, managed: boolean): 
       : neutralizeUntrustedAgentText(conversation.branch),
     status: conversation.status,
     archived: conversation.archivedAt !== null,
+    ...agentVisibleConversationGroup(conversation),
     managedByCaller: managed,
     createdAt: conversation.createdAt,
     updatedAt: conversation.updatedAt,

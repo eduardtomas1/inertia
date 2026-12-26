@@ -6,16 +6,21 @@ import type { SplitDropPlan } from "./splitLayout";
 interface ChatDragSource {
   conversationId: string;
   title: string;
+  split?: boolean;
+  list?: boolean;
 }
 
 export interface ChatDragTarget extends SplitDropRect {
   plan: SplitDropPlan;
 }
 
-interface ChatDrag extends ChatDragSource {
+interface ChatDrag {
+  conversationId: string;
+  title: string;
   x: number;
   y: number;
   target: ChatDragTarget | null;
+  inList: boolean;
 }
 
 interface ChatDropTarget {
@@ -23,10 +28,18 @@ interface ChatDropTarget {
   drop: (conversationId: string, target: ChatDragTarget) => void;
 }
 
+export interface ChatListDropZone {
+  accepts: (conversationId: string) => boolean;
+  begin: (conversationId: string, x: number, y: number) => void;
+  track: (conversationId: string, x: number, y: number) => boolean;
+  end: (drop: boolean) => void;
+}
+
 const DRAG_THRESHOLD_PX = 6;
 const listeners = new Set<() => void>();
 let current: ChatDrag | null = null;
 let dropTarget: ChatDropTarget | null = null;
+let listZone: ChatListDropZone | null = null;
 
 function publish(next: ChatDrag | null): void {
   current = next;
@@ -51,12 +64,22 @@ export function registerChatDropTarget(target: ChatDropTarget): () => void {
   };
 }
 
+export function registerChatListDropZone(zone: ChatListDropZone): () => void {
+  listZone = zone;
+  return () => {
+    if (listZone === zone) listZone = null;
+  };
+}
+
 export function startChatDrag(
   event: ReactPointerEvent<HTMLElement>,
   source: ChatDragSource,
   onStart?: () => void,
 ): void {
   if (event.button !== 0 || current) return;
+  const split = source.split !== false;
+  const list = source.list && listZone?.accepts(source.conversationId) ? listZone : null;
+  if (!split && !list) return;
   const { pointerId, clientX: startX, clientY: startY } = event;
   const element = event.currentTarget;
   let dragging = false;
@@ -80,17 +103,19 @@ export function startChatDrag(
       dragged = true;
       if (element.isConnected) element.setPointerCapture?.(pointerId);
       document.documentElement.dataset.chatDrag = "active";
+      list?.begin(source.conversationId, startX, startY);
       onStart?.();
     }
+    const inList = list?.track(source.conversationId, moveEvent.clientX, moveEvent.clientY) ?? false;
     publish({
-      ...source,
+      conversationId: source.conversationId,
+      title: source.title,
       x: moveEvent.clientX,
       y: moveEvent.clientY,
-      target: dropTarget?.resolve(
-        source.conversationId,
-        moveEvent.clientX,
-        moveEvent.clientY,
-      ) ?? null,
+      target: split && !inList
+        ? dropTarget?.resolve(source.conversationId, moveEvent.clientX, moveEvent.clientY) ?? null
+        : null,
+      inList,
     });
   };
   const release = (upEvent: PointerEvent): void => {
@@ -101,18 +126,19 @@ export function startChatDrag(
     if (keyEvent.key !== "Escape" || !dragging) return;
     keyEvent.preventDefault();
     keyEvent.stopPropagation();
-    stopDragging();
+    stopDragging(false);
   };
   const swallowClick = (clickEvent: MouseEvent): void => {
     clickEvent.preventDefault();
     clickEvent.stopPropagation();
   };
 
-  function stopDragging(): ChatDrag | null {
+  function stopDragging(drop: boolean): ChatDrag | null {
     const drag = current;
     dragging = false;
     delete document.documentElement.dataset.chatDrag;
     publish(null);
+    list?.end(drop && drag?.inList === true);
     return drag;
   }
 
@@ -123,7 +149,7 @@ export function startChatDrag(
     window.removeEventListener("keydown", cancelOnEscape, true);
     window.removeEventListener("blur", cancel);
     if (!dragged) return;
-    const drag = dragging ? stopDragging() : null;
+    const drag = dragging ? stopDragging(drop) : null;
     window.addEventListener("click", swallowClick, { capture: true, once: true });
     window.setTimeout(() => {
       window.removeEventListener("click", swallowClick, true);

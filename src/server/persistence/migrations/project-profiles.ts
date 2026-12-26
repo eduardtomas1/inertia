@@ -1,6 +1,6 @@
 import type { DatabaseMigrationDefinition } from "./catalog";
 
-export const PROJECT_PROFILES_SCHEMA_VERSION = 138;
+export const PROJECT_PROFILES_SCHEMA_VERSION = 139;
 
 export const projectProfilesMigration: DatabaseMigrationDefinition = {
   name: "PersistProjectProfiles",

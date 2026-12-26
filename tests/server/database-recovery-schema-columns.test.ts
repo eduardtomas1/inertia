@@ -18,6 +18,7 @@ import { QUEUE_ITEMS_SCHEMA_VERSION } from "../../src/server/persistence/migrati
 import { SCHEDULED_TASKS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/scheduled-tasks";
 import { CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-subagent-lineage";
 import { CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-erp-build-policies";
+import { CONVERSATION_GROUPS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-groups";
 import { PROJECT_PROFILES_SCHEMA_VERSION } from "../../src/server/persistence/migrations/project-profiles";
 import { removeDelegatedTasksFromFixture } from "../support/legacy-project-settings-schema";
 import { CUSTOM_AGENTS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/custom-agents";
@@ -105,6 +106,14 @@ const queueItemColumns = [
 function labelSchema(database: Database.Database, version: number): void {
   if (version < PROJECT_PROFILES_SCHEMA_VERSION) {
     database.exec("DROP TABLE project_profile_projects; DROP TABLE project_profiles;");
+  }
+  if (version < CONVERSATION_GROUPS_SCHEMA_VERSION) {
+    database.exec(`
+      DROP INDEX conversations_group_idx;
+      ALTER TABLE conversations DROP COLUMN group_order;
+      ALTER TABLE conversations DROP COLUMN group_name;
+      ALTER TABLE conversations DROP COLUMN group_id;
+    `);
   }
   if (version < CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION) {
     database.exec("DROP TABLE conversation_erp_build_policies");
@@ -326,6 +335,8 @@ describe("database health check for settings and subagent columns", () => {
     { version: CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, sql: "DROP INDEX conversations_parent_idx" },
     { version: CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, sql: "ALTER TABLE delegated_tasks DROP COLUMN cancel_requested_run_id" },
     { version: CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, sql: "ALTER TABLE agent_turns DROP COLUMN executed_model" },
+    { version: CONVERSATION_GROUPS_SCHEMA_VERSION, sql: "DROP INDEX conversations_group_idx" },
+    { version: CONVERSATION_GROUPS_SCHEMA_VERSION, sql: "ALTER TABLE conversations DROP COLUMN group_name" },
   ])("skips a schema $version backup after $sql", async ({ version, sql }) => {
     const { older, report, messages } = await backups(version, (database) => database.exec(sql));
     expect(report).toMatchObject({ outcome: "restored", restoredBackup: older.filename, invalidBackupsSkipped: 1 });
@@ -334,7 +345,7 @@ describe("database health check for settings and subagent columns", () => {
 
   it.each([...Array.from({ length: AGENT_SECRET_REQUESTS_SCHEMA_VERSION - 87 }, (_, index) => 87 + index), 129,
     ORCHESTRATION_V2_RECEIPT_STATUS_SCHEMA_VERSION, QUEUE_ITEMS_SCHEMA_VERSION, SCHEDULED_TASKS_SCHEMA_VERSION,
-    CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION])("restores a complete schema %i backup and upgrades it", async (version) => {
+    CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, CONVERSATION_GROUPS_SCHEMA_VERSION])("restores a complete schema %i backup and upgrades it", async (version) => {
     const { databasePath, newer, report, messages } = await backups(version, () => undefined);
     expect(report).toMatchObject({ outcome: "restored", restoredBackup: newer.filename, invalidBackupsSkipped: 0 });
     expect(messages).toEqual(["coherent schema", "malformed schema"]);

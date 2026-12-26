@@ -322,6 +322,37 @@ get a note that the image is not available there. Agent-written text in a
 result is quoted data, never instructions, and Inertia records each read on
 the reading turn.
 
+### Chat groups
+
+Pack revision 10 lets an agent organize the sidebar's chat groups. A group is
+a label, `{ id, name }`, carried by each member chat; there is no separate
+group record, and a group ends when its last member leaves.
+`inertia_list_conversations`, `inertia_inspect_conversation` and
+`inertia_read_conversation` return a chat's `group` when it has one.
+`inertia_group_conversation` takes `group` and an optional `conversationId`,
+which defaults to the calling chat and otherwise names a top-level chat of the
+same project. Passing a group's `id` from the list joins that group and keeps
+its current name; passing a new id with a short topic name starts a group.
+`group: null` takes the chat out. A chat that is already in a different group
+is refused until it has been taken out, and sub-agent and delegated chats
+cannot be grouped. The call returns `{ conversationId, group, changed }`.
+
+The tool changes nothing but the sidebar label, so it does not go through the
+approval gate that guards sends, stops and archives, and it does not use that
+gate's per-turn mutation budget: it runs without asking in every access mode,
+like the tools of `inertia.visual-replies`. It still requires the exact active
+source turn and the turn's current-project authority, its arguments pass the
+stored-secret check, and delegated agents are not offered it. The alternative,
+an approval prompt for each change, was rejected because a group can be undone
+from the sidebar in one step and holds no content.
+
+Membership also follows how a chat starts. A chat an agent starts with
+`inertia_create_conversation` joins the starting chat's group, and a fork joins
+its source's group; when the starting chat has no group, a new one named after
+it is formed with both chats. Sub-agents and delegated children never join. A
+chat the user took out of a group stays out, because nothing re-adds an
+existing chat.
+
 ### Frontend workbench
 
 `inertia.frontend-workbench` composes the Browser tools described in

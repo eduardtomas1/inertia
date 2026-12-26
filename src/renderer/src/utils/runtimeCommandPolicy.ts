@@ -167,6 +167,9 @@ const RUNTIME_COMMAND_POLICIES = {
   "conversation.context.remove": shortMutation,
   "conversation.context.source.load": shortRetrySafe,
   "conversation.delete": gitMutation,
+  "conversation.group.dissolve": shortMutation,
+  "conversation.group.rename": shortMutation,
+  "conversation.group.set": shortMutation,
   "conversation.detail.load": {
     timeoutMs: CONVERSATION_DETAIL_REQUEST_TIMEOUT_MS,
     timeoutDelivery: "rejected",

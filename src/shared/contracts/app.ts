@@ -7,6 +7,7 @@ import type {
   ModelSelection,
 } from "../model-routing";
 import type { ContinuationReasonCode } from "../continuation-policy";
+import type { ConversationGroupMembership } from "../conversation-groups";
 import type {
   ProviderMaintenanceOperation,
   ProviderMaintenanceStatus,
@@ -310,6 +311,7 @@ export interface Conversation {
   hasHistory?: boolean;
   parentConversationId?: string | null;
   relationshipToParent?: "subagent" | null;
+  group?: ConversationGroupMembership | null;
   createdAt: string;
   updatedAt: string;
 }

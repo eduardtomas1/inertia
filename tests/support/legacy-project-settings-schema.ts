@@ -38,8 +38,10 @@ export function removeSubagentLineageFromFixture(database: Database.Database): v
     DROP TRIGGER IF EXISTS conversations_lineage_paired;
     DROP TRIGGER IF EXISTS conversations_lineage_immutable;
     DROP INDEX IF EXISTS conversations_parent_idx;
+    DROP INDEX IF EXISTS conversations_group_idx;
   `);
-  for (const [table, column] of [["conversations", "parent_conversation_id"], ["conversations", "relationship_to_parent"],
+  for (const [table, column] of [["conversations", "group_order"], ["conversations", "group_name"], ["conversations", "group_id"],
+    ["conversations", "parent_conversation_id"], ["conversations", "relationship_to_parent"],
     ["delegated_tasks", "cancel_requested_run_id"], ["delegated_tasks", "cancel_requested_at"], ["agent_turns", "executed_model"]] as const) {
     if ((database.pragma(`table_info(${table})`) as Array<{ name: string }>).some(({ name }) => name === column)) {
       database.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);

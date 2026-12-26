@@ -1000,8 +1000,13 @@
     },
     {
       "version": 138,
+      "name": "PersistConversationGroups",
+      "digest": "9e7b2245f2a3c134f0f69b15f7bc0f2a23ee1143869ee062bb1c258235f47f98"
+    },
+    {
+      "version": 139,
       "name": "PersistProjectProfiles",
-      "digest": "08ab7f08048758c4344640ac7e813bf4c4a0a6ee4a7a1bb9cdf6a93d42f55661"
+      "digest": "b9869b282fc5513148a68074d90849a0415397241d87e5bfc9caf1d26b778c2f"
     }
   ]
 }

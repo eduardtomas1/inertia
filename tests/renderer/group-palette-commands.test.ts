@@ -33,10 +33,9 @@ function palette(conversations: Conversation[], current: Conversation, runs: Wor
     set: vi.fn<SidebarGroupActions["set"]>(() => Promise.resolve()),
     start: vi.fn<SidebarGroupActions["start"]>(),
     move: vi.fn<SidebarGroupActions["move"]>(),
-    pin: vi.fn<SidebarGroupActions["pin"]>(),
-    settle: vi.fn<SidebarGroupActions["settle"]>(),
-    reopen: vi.fn<SidebarGroupActions["reopen"]>(),
-    ungroup: vi.fn<SidebarGroupActions["ungroup"]>(),
+    send: vi.fn<SidebarGroupActions["send"]>(() => Promise.resolve({ type: "request.ok", requestId: "request" })),
+    chats: () => ({ conversations, runs }),
+    offerUndo: vi.fn<SidebarGroupActions["offerUndo"]>(),
   };
   const list = groupPaletteCommands(actions as unknown as SidebarGroupActions, conversations, runs, current, NOW);
   const run = (id: string): void => list.find((command) => command.id === id)!.run();
@@ -89,15 +88,21 @@ describe("chat group commands in the palette", () => {
     expect(actions.set).toHaveBeenCalledExactlyOnceWith(first, null);
     run("group:up");
     run("group:down");
-    expect(actions.move.mock.calls).toEqual([[first, 1, undefined]]);
+    expect(actions.move.mock.calls.map(([chat, offset, among]) => [chat.id, offset, among.map(({ id }) => id)]))
+      .toEqual([["first", 1, ["first", "second"]]]);
+    const sent = (): unknown[] => actions.send.mock.calls.splice(0).map(([command]) => command);
     run("group:pin");
-    expect(actions.pin).toHaveBeenCalledExactlyOnceWith(first.group, true);
+    expect(sent()).toEqual(["first", "second", "done"].map((conversationId) => (
+      { type: "conversation.update", payload: { conversationId, pinned: true } }
+    )));
     run("group:settle");
-    expect(actions.settle).toHaveBeenCalledExactlyOnceWith(first.group);
+    expect(sent()).toEqual(["first", "second"].map((conversationId) => (
+      { type: "conversation.settle", payload: { conversationId } }
+    )));
     run("group:reopen");
-    expect(actions.reopen).toHaveBeenCalledExactlyOnceWith(first.group);
+    expect(sent()).toEqual([{ type: "conversation.unsettle", payload: { conversationId: "done" } }]);
     run("group:ungroup");
-    expect(actions.ungroup).toHaveBeenCalledExactlyOnceWith(first.group);
+    expect(sent()).toEqual([{ type: "conversation.group.dissolve", payload: { groupId: LAUNCH.id } }]);
   });
 
   it("says why a group cannot be settled while its open chats are working", () => {
@@ -115,11 +120,12 @@ describe("chat group commands in the palette", () => {
     ]);
   });
 
-  it("offers nothing for an archived chat or a chat an agent runs inside another", () => {
+  it("offers nothing for an archived chat, a chat an agent runs inside another, or a chat that cannot be grouped", () => {
     const stored = member("stored", 1, { archivedAt: STAMP });
     const child = chat("child", { relationshipToParent: "subagent" });
 
     expect(palette([stored], stored).list).toEqual([]);
     expect(palette([child], child).list).toEqual([]);
+    expect(palette([member("first", 1)], chat("watcher")).list).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@ import {
   MINUTE,
   pinTimes,
   SECOND,
+  seededTurnId,
   settleTurn,
   storeDatabase,
   type LiveSeed,
@@ -53,7 +54,7 @@ function finishedAnswerMessageId(testDirectory: string): string | null {
   const database = new Database(join(testDirectory, "data", "inertia.sqlite"), { readonly: true });
   try {
     const row = database.prepare("SELECT terminal_assistant_message_id AS id FROM agent_turns WHERE id = ?")
-      .get("visual-finished") as { id: string | null } | undefined;
+      .get(seededTurnId("finished")) as { id: string | null } | undefined;
     return row?.id ?? null;
   } finally {
     database.close();
@@ -143,7 +144,7 @@ export function seedStructureHistory(input: StructureSeedInput): StructureHistor
     if (savedMessageId) {
       store.library.saveAnswer({
         conversationId: input.conversations.finished,
-        turnId: "visual-finished",
+        turnId: seededTurnId("finished"),
         messageId: savedMessageId,
         categoryId: null,
         title: "Invoice export record layout",

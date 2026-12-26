@@ -2,6 +2,13 @@ export const ABSENT_ANNOTATION = "visual-evidence-absent";
 
 const byName = (left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
 
+function sortedCaptures(captures) {
+  const sorted = [...captures].sort(byName);
+  const repeated = sorted.find(({ name }, index) => index > 0 && sorted[index - 1].name === name);
+  if (repeated) throw new Error(`Two evidence tests are named ${repeated.name}.`);
+  return sorted;
+}
+
 export function captureManifest(report) {
   const captures = [];
   const visit = (suite) => {
@@ -15,10 +22,20 @@ export function captureManifest(report) {
     for (const child of suite.suites ?? []) visit(child);
   };
   for (const suite of report.suites ?? []) visit(suite);
-  captures.sort(byName);
-  const repeated = captures.find(({ name }, index) => index > 0 && captures[index - 1].name === name);
-  if (repeated) throw new Error(`Two evidence tests are named ${repeated.name}.`);
-  return captures;
+  return sortedCaptures(captures);
+}
+
+export function joinManifests(manifests) {
+  const [first] = manifests;
+  if (!first) throw new Error("No shard finished, so there is no set to join.");
+  const { shard: { total }, ...set } = first;
+  for (const manifest of manifests) {
+    if (manifest.commit !== set.commit || manifest.shard.total !== total) throw new Error("The shards are not from one capture run.");
+  }
+  const finished = new Set(manifests.map(({ shard }) => shard.index));
+  const missing = Array.from({ length: total }, (_, index) => index + 1).filter((index) => !finished.has(index));
+  if (missing.length > 0) throw new Error(`Shard ${missing.join(", ")} of ${total} did not finish, so the set is incomplete.`);
+  return { ...set, captures: sortedCaptures(manifests.flatMap(({ captures }) => captures)) };
 }
 
 export function differingPixels(before, after) {

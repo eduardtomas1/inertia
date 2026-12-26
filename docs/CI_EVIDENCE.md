@@ -459,20 +459,27 @@ for a pull request. It is not part of `merge-ready` and no job waits for it.
   the same Xvfb command as the Electron jobs. A build that is over budget is
   still captured; its chunk sizes are recorded and the step adds a warning. The before side first copies the pull request's harness over
   the base checkout and passes `--baseline`, so a surface the base does not
-  have is recorded as absent. The after side also records the scripted flows,
-  with Playwright's recorder restored from a cache keyed on the pinned
-  `browsers.json`. Every capture and every recording launches its own app.
-- **`compare`:** downloads both sets, compares each pair pixel by pixel and
-  writes the job summary: the two commits that were built (read from each
+  have is recorded as absent. Each side is split over four runners with
+  Playwright's `--shard`, and a ninth records the scripted flows of the after
+  side, with Playwright's recorder restored from a cache keyed on the pinned
+  `browsers.json`. Every capture and every recording launches its own app from
+  the same seed, so which runner takes a capture does not change what it shows.
+  A capture costs about 7.5 seconds: the whole after set took 27 minutes on one
+  runner and takes about 8 on four, after some 2.5 minutes of setup on each.
+- **`compare`:** joins the shares of each side into one set
+  (`scripts/ci/join-visual-evidence.mjs`, which fails and names the share when
+  one did not finish; re-running the failed jobs completes the set), compares
+  each pair pixel by pixel and writes the job summary: the two commits that were built (read from each
   set's manifest), the pairs that differ, the new captures, the
   recordings, and each renderer chunk's bytes before and after, read from the
   `renderer-bundle.json` that `scripts/check-renderer-bundle.mjs --json` wrote
   into each set. A side without that file (its build failed a structural bundle
   rule, or its commit predates the JSON output) is named instead of compared.
 - **Artifacts (14 days):** `visual-evidence-before`, `visual-evidence-after`,
-  `visual-evidence-recordings`, `visual-evidence-comparison`. On failure also
-  `ci-test-results-visual-evidence-<side>` and
-  `ci-xvfb-log-visual-evidence-<side>` (7 days).
+  `visual-evidence-recordings`, `visual-evidence-comparison`, and each runner's
+  share as `visual-evidence-part-<side>-<n>`. On failure also
+  `ci-test-results-visual-evidence-<side>-<part>` and
+  `ci-xvfb-log-visual-evidence-<side>-<part>` (7 days).
 - **Permissions:** `contents: read`, no secrets, actions pinned by SHA.
 
 The surfaces, the seeded data and the local commands are in

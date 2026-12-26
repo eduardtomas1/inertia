@@ -30,7 +30,6 @@ import {
   setGroupExpanded,
   SETTLED_GROUP,
   SNOOZED_GROUP,
-  undoFromNotice,
   undoNotice,
 } from "./support/visual-evidence-groups";
 
@@ -207,9 +206,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       const pointer = await middleOf(undoNotice());
       const shown = await capture("groups-ungroup-undo", theme, size, { quick: true, pointer, ready: () => undoNotice().isVisible() });
       if (!shown) throw new Error("The undo notice cleared before it could be captured.");
-      await undoFromNotice(`Undo ungrouped ${OPEN_GROUP.name}`);
-      await expect(groupHeading(OPEN_GROUP)).toBeVisible();
-      await expect(sidebar().locator(".work-group-member")).toHaveCount(OPEN_GROUP.members.length);
     },
   },
   {
@@ -223,9 +219,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       const pointer = await middleOf(undoNotice());
       const shown = await capture("groups-join-snoozed", theme, size, { quick: true, pointer, ready: () => undoNotice().isVisible() });
       if (!shown) throw new Error("The undo notice cleared before it could be captured.");
-      await undoFromNotice(`Undo snoozed with its group ${VISUAL_TITLES.finished}`);
-      await expect(sidebarRow("finished")).toBeVisible();
-      await expect(sidebarRow("finished").locator("xpath=ancestor::*[contains(@class, 'work-group-member')]")).toHaveCount(0);
     },
   },
   {

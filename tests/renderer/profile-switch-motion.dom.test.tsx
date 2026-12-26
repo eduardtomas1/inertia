@@ -14,7 +14,7 @@ import type { WorkScopeDirection } from "../../src/renderer/src/utils/workScope"
 const happyDomAnimateDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
 
 interface HarnessProps {
-  scopeKey: string;
+  scopeKey: string | null;
   swipeEnabled?: boolean;
   motionEnabled?: boolean;
   direction?: WorkScopeDirection;
@@ -71,8 +71,8 @@ async function mount(props: Partial<HarnessProps> = {}) {
     Object.defineProperty(event, "timeStamp", { value: time });
     act(() => { target.dispatchEvent(event); });
   };
-  const show = (scopeKey: string, next: Partial<HarnessProps> = {}): void => {
-    view.rerender(<Harness scopeKey={scopeKey} {...props} {...next} onStep={onStep} />);
+  const show = (scopeKey: string | null, next: Partial<HarnessProps> = {}): void => {
+    view.rerender(<Harness {...props} {...next} scopeKey={scopeKey} onStep={onStep} />);
   };
   return { ...view, element, onStep, show, wheel };
 }
@@ -172,6 +172,23 @@ describe("profile swipe on the sidebar", () => {
     expect(view.onStep).toHaveBeenCalledExactlyOnceWith(1);
   });
 
+  it("leaves the list alone while a dialog has the window", async () => {
+    const view = await mount();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    view.wheel(30);
+    view.wheel(40);
+    view.wheel(50);
+    expect(view.onStep).not.toHaveBeenCalled();
+    expect(view.element("stream").style.transform).toBe("");
+    dialog.remove();
+    view.wheel(30);
+    view.wheel(40);
+    expect(view.onStep).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
   it("does nothing where swiping is turned off", async () => {
     installAnimate();
     const view = await mount({ swipeEnabled: false });
@@ -222,6 +239,20 @@ describe("profile deal-in", () => {
     view.show("profile:personal");
     expect(view.element("stream").style.transform).toBe("");
     expect(view.element("stream").style.opacity).toBe("");
+    expect(animate.mock.calls[0]![0]).toEqual([
+      { opacity: 0.35, transform: "translate3d(-28px, 0, 0) scale(0.96)" },
+      { opacity: 1, transform: "none" },
+    ]);
+  });
+
+  it("does not deal the list in when the app opens on a remembered profile", async () => {
+    const animate = installAnimate();
+    const view = await mount({ scopeKey: null });
+    view.element("scroller").scrollTop = 120;
+    view.show("profile:work");
+    expect(animate).not.toHaveBeenCalled();
+    expect(view.element("scroller").scrollTop).toBe(120);
+    view.show("all", { direction: "backward" });
     expect(animate.mock.calls[0]![0]).toEqual([
       { opacity: 0.35, transform: "translate3d(-28px, 0, 0) scale(0.96)" },
       { opacity: 1, transform: "none" },

@@ -77,8 +77,16 @@ describe("Keyboard settings", () => {
       configurable: true,
       value: { getPlatform: () => "win32", getAppHealth: vi.fn(async () => null) },
     });
-    render(<SettingsView {...settingsViewProps({ target: { section: "keyboard" } })} />);
+    const windows = render(<SettingsView {...settingsViewProps({ target: { section: "keyboard" } })} />);
     expect([...row("switch-profile").querySelectorAll("kbd")].map((key) => key.textContent)).toEqual(["Ctrl+Alt+←", "Ctrl+Alt+→"]);
+    expect([...row("show-profile").querySelectorAll("kbd")].map((key) => key.textContent)).toEqual(["Alt+1", "Alt+9"]);
+    windows.unmount();
+    Object.defineProperty(window, "inertia", {
+      configurable: true,
+      value: { getPlatform: () => "linux", getAppHealth: vi.fn(async () => null) },
+    });
+    render(<SettingsView {...settingsViewProps({ target: { section: "keyboard" } })} />);
+    expect([...row("switch-profile").querySelectorAll("kbd")].map((key) => key.textContent)).toEqual(["Alt+←", "Alt+→"]);
     expect([...row("show-profile").querySelectorAll("kbd")].map((key) => key.textContent)).toEqual(["Alt+1", "Alt+9"]);
   });
 

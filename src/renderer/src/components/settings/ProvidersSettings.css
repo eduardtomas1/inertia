@@ -25,8 +25,7 @@
 .provider-settings-shell {
   display: grid;
   min-width: 0;
-  grid-template-columns: minmax(200px, 30%) minmax(0, 1fr);
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-sm);
@@ -41,8 +40,7 @@
   display: grid;
   min-width: 0;
   align-content: start;
-  margin-bottom: -1px;
-  border-right: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
   background: var(--surface);
 }
 
@@ -50,14 +48,18 @@
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 64px;
-  align-items: flex-start;
+  min-height: 40px;
+  align-items: center;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--line-soft);
   color: var(--text);
   background: transparent;
   text-align: left;
+}
+
+.provider-settings-list-row:last-child {
+  border-bottom: 0;
 }
 
 .provider-settings-list-row:hover:not(.is-selected) {
@@ -94,15 +96,16 @@
 
 .provider-settings-list-row > :first-child {
   flex: 0 0 auto;
-  margin-top: 1px;
 }
 
 .provider-settings-list-copy {
   display: flex;
   min-width: 0;
   flex: 1;
-  flex-direction: column;
-  gap: 3px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
 }
 
 .provider-settings-list-copy > strong,
@@ -430,41 +433,6 @@
 
 .provider-settings-editor-body > .provider-settings-empty {
   padding: 16px 0;
-}
-
-@container providers (max-width: 760px) {
-  .provider-settings-shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .provider-settings-rail {
-    margin-bottom: 0;
-    border-right: 0;
-    border-bottom: 1px solid var(--line-soft);
-  }
-
-  .provider-settings-list-row {
-    min-height: 40px;
-    align-items: center;
-    padding: 8px 14px;
-  }
-
-  .provider-settings-list-row:last-child {
-    border-bottom: 0;
-  }
-
-  .provider-settings-list-row > :first-child {
-    margin-top: 0;
-  }
-
-  .provider-settings-list-copy {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 2px 8px;
-  }
-
 }
 
 @container providers (max-width: 520px) {

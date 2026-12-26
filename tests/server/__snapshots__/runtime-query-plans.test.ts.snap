@@ -151,6 +151,21 @@ exports[`hot query plans on a seeded runtime database > snapshots every app snap
     ],
   },
   {
+    "query": "SELECT id, name, color, position, created_at, updated_at FROM project_profiles ORDER BY position ASC, id ASC",
+    "withStatistics": "same",
+    "withoutStatistics": [
+      "SCAN project_profiles USING INDEX project_profiles_position_idx",
+    ],
+  },
+  {
+    "query": "SELECT profile_id, project_id FROM project_profile_projects ORDER BY profile_id ASC, position ASC, project_id ASC",
+    "withStatistics": "same",
+    "withoutStatistics": [
+      "SCAN project_profile_projects",
+      "USE TEMP B-TREE FOR LAST 2 TERMS OF ORDER BY",
+    ],
+  },
+  {
     "query": "SELECT id, title, note, priority, due_date, due_time, project_id, completed_at, conversation_id, linked_at, source_conversation_id, created_at, updated_at FROM …",
     "withStatistics": "same",
     "withoutStatistics": [

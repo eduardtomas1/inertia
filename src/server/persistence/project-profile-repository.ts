@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 
 import {
+  MAX_PROJECT_PROFILE_PROJECTS,
   MAX_PROJECT_PROFILES,
   projectProfileDraftSchema,
   projectProfileSchema,
@@ -100,13 +101,16 @@ export class ProjectProfileRepository {
     })();
   }
 
-  update(profileId: string, update: Partial<ProjectProfileDraft>): ProjectProfile {
+  update(
+    profileId: string,
+    update: Partial<Pick<ProjectProfileDraft, "name" | "color">>,
+  ): ProjectProfile {
     return this.database.transaction(() => {
       const existing = this.require(profileId);
       const draft = parseDraft({
         name: update.name ?? existing.name,
         color: update.color ?? existing.color,
-        projectIds: update.projectIds ?? existing.projectIds,
+        projectIds: existing.projectIds,
       });
       const next = projectProfileSchema.parse({
         ...existing,
@@ -116,15 +120,29 @@ export class ProjectProfileRepository {
       cachedStatement(this.database, `
         UPDATE project_profiles SET name = ?, color = ?, updated_at = ? WHERE id = ?
       `).run(next.name, next.color, next.updatedAt, profileId);
-      if (update.projectIds !== undefined) {
-        this.assertProjectsExist(next.projectIds);
-        cachedStatement(
-          this.database,
-          "DELETE FROM project_profile_projects WHERE profile_id = ?",
-        ).run(profileId);
-        this.writeMembers(profileId, next.projectIds);
-      }
       return next;
+    })();
+  }
+
+  addProject(profileId: string, projectId: string): void {
+    this.database.transaction(() => {
+      const { projectIds } = this.require(profileId);
+      if (projectIds.includes(projectId)) return;
+      if (projectIds.length >= MAX_PROJECT_PROFILE_PROJECTS) {
+        throw new ProjectProfileRepositoryError(
+          `A profile is limited to ${MAX_PROJECT_PROFILE_PROJECTS} projects.`,
+        );
+      }
+      this.assertProjectsExist([projectId]);
+      this.replaceMembers(profileId, [...projectIds, projectId]);
+    })();
+  }
+
+  removeProject(profileId: string, projectId: string): void {
+    this.database.transaction(() => {
+      const { projectIds } = this.require(profileId);
+      if (!projectIds.includes(projectId)) return;
+      this.replaceMembers(profileId, projectIds.filter((candidate) => candidate !== projectId));
     })();
   }
 
@@ -136,19 +154,15 @@ export class ProjectProfileRepository {
     })();
   }
 
-  reorder(profileIds: readonly string[]): void {
+  move(profileId: string, offset: 1 | -1): void {
     this.database.transaction(() => {
-      const current = this.list().map(({ id }) => id);
-      if (
-        profileIds.length !== current.length
-        || new Set(profileIds).size !== profileIds.length
-        || profileIds.some((id) => !current.includes(id))
-      ) {
-        throw new ProjectProfileRepositoryError(
-          "Profiles changed before they could be reordered. Try again.",
-        );
-      }
-      this.writePositions(profileIds);
+      this.require(profileId);
+      const order = this.list().map(({ id }) => id);
+      const index = order.indexOf(profileId);
+      const target = index + offset;
+      if (target < 0 || target >= order.length) return;
+      [order[index], order[target]] = [order[target]!, order[index]!];
+      this.writePositions(order);
     })();
   }
 
@@ -163,6 +177,18 @@ export class ProjectProfileRepository {
     if (projectIds.some((projectId) => exists.get(projectId) === undefined)) {
       throw new ProjectProfileRepositoryError("A project in this profile no longer exists.");
     }
+  }
+
+  private replaceMembers(profileId: string, projectIds: readonly string[]): void {
+    cachedStatement(
+      this.database,
+      "DELETE FROM project_profile_projects WHERE profile_id = ?",
+    ).run(profileId);
+    this.writeMembers(profileId, projectIds);
+    cachedStatement(
+      this.database,
+      "UPDATE project_profiles SET updated_at = ? WHERE id = ?",
+    ).run(this.now(), profileId);
   }
 
   private writeMembers(profileId: string, projectIds: readonly string[]): void {

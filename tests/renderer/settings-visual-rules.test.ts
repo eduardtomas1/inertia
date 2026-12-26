@@ -44,6 +44,7 @@ describe("completion sound choices", () => {
 
 describe("project appearance controls", () => {
   const controls = "../../src/renderer/src/components/ProjectAppearanceControls.css";
+  const swatches = "../../src/renderer/src/components/ColorSwatchGroup.css";
   const panel = "../../src/renderer/src/components/ProjectCustomizePanel.css";
   const projectSettings = "../../src/renderer/src/components/ProjectSettings.css";
 
@@ -58,8 +59,8 @@ describe("project appearance controls", () => {
   });
 
   it("keeps swatches still on hover and dims them with the shared opacity", () => {
-    expect(source(controls)).not.toMatch(/scale\(1\.08\)|opacity: \.5/u);
-    expect(rule(controls, ".project-swatch:disabled")).toContain("opacity: var(--disabled-opacity);");
+    expect(source(controls) + source(swatches)).not.toMatch(/scale\(1\.08\)|opacity: \.5/u);
+    expect(rule(swatches, ".project-swatch:disabled")).toContain("opacity: var(--disabled-opacity);");
     expect(rule(controls, ".project-color-well")).toContain("height: var(--control-height-small);");
   });
 
@@ -85,6 +86,14 @@ describe("agents settings", () => {
     expect(source(providers)).not.toContain("var(--accent)");
     expect(rule(providers, ".provider-settings-tabs button.is-active")).toContain("background: var(--fill-strong);");
     expect(rule(providers, ".provider-settings-tabs button:hover")).toContain("background: var(--fill);");
+  });
+
+  it("lists provider accounts above their editor in the page's single column at every width", () => {
+    const shell = rule(providers, ".provider-settings-shell");
+    expect(shell).toContain("grid-template-columns: minmax(0, 1fr);");
+    expect(rule(providers, ".provider-settings-rail")).toContain("border-bottom: 1px solid var(--line-soft);");
+    expect(rule(providers, ".provider-settings-rail")).not.toContain("border-right");
+    expect(source(providers)).not.toContain("max-width: 760px");
   });
 
   it("uses quiet dividers and chrome sizes inside the provider and backend panes", () => {

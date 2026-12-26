@@ -19,6 +19,7 @@ function loadRuntime(): void {
 }
 
 const HORIZONTAL_SCROLLER = "[data-profile-swipe-exempt]";
+const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], dialog[open]';
 
 function scrollsSideways(target: EventTarget | null): boolean {
   const scroller = target instanceof Element ? target.closest<HTMLElement>(HORIZONTAL_SCROLLER) : null;
@@ -31,7 +32,7 @@ interface ProfileSwitchMotionOptions {
   streamRef: RefObject<HTMLElement | null>;
   swipeEnabled: boolean;
   motionEnabled: boolean;
-  scopeKey: string;
+  scopeKey: string | null;
   directionOf: (previousKey: string) => WorkScopeDirection;
   onStep: (step: 1 | -1) => boolean;
 }
@@ -72,6 +73,7 @@ export function useProfileSwitchMotion({
     };
     const onWheel = (event: WheelEvent): void => {
       if (event.ctrlKey || event.shiftKey || event.deltaMode !== 0 || scrollsSideways(event.target)) return;
+      if (sidebar.ownerDocument.querySelector(MODAL_SELECTOR)) return;
       const step = advanceProfileSwipe(state, { deltaX: event.deltaX, deltaY: event.deltaY, time: event.timeStamp });
       state = step.state;
       window.clearTimeout(lapse);
@@ -109,6 +111,7 @@ export function useProfileSwitchMotion({
     const previousKey = shownKey.current;
     if (previousKey === scopeKey) return;
     shownKey.current = scopeKey;
+    if (previousKey === null || scopeKey === null) return;
     const direction = swipeDirection.current ?? latest.current.directionOf(previousKey);
     swipeDirection.current = null;
     const current = targetsRef.current();

@@ -5,10 +5,12 @@ import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
 
 const mac = process.platform === "darwin";
-const showAllProjects = mac ? "Control+1" : "Alt+1";
-const showFirstProfile = mac ? "Control+2" : "Alt+2";
-const nextProfile = mac ? "Meta+Alt+ArrowRight" : "Control+Alt+ArrowRight";
-const previousProfile = mac ? "Meta+Alt+ArrowLeft" : "Control+Alt+ArrowLeft";
+const stepModifiers = mac ? "Meta+Alt" : process.platform === "win32" ? "Control+Alt" : "Alt";
+const SHOW_ALL_PROJECTS_KEYS = mac ? "Control+1" : "Alt+1";
+const SHOW_FIRST_PROFILE_KEYS = mac ? "Control+2" : "Alt+2";
+const NEXT_PROFILE_KEYS = `${stepModifiers}+ArrowRight`;
+const PREVIOUS_PROFILE_KEYS = `${stepModifiers}+ArrowLeft`;
+const SEARCH_EVERYTHING_KEYS = mac ? "Meta+k" : "Control+k";
 
 let app!: AppFixture;
 
@@ -41,10 +43,26 @@ async function capture(info: TestInfo, name: string): Promise<void> {
 function sidebarParts() {
   const sidebar = app.page.getByRole("complementary", { name: "Project navigation", exact: true });
   const row = sidebar.getByRole("toolbar", { name: "Profiles", exact: true });
+  const chips = row.locator(".sidebar-profile-chips");
   const footer = sidebar.locator(".sidebar-utility-footer");
   const chip = (name: string): Locator => row.getByRole("button", { name, exact: true });
   const destination = (name: string): Locator => footer.getByRole("button", { name, exact: true });
-  return { sidebar, row, footer, chip, destination };
+  const chat = (title: string, project: string): Locator => (
+    sidebar.getByRole("button", { name: new RegExp(`^${title}, Codex, ${project}, `, "u") })
+  );
+  return { sidebar, row, chips, footer, chip, destination, chat };
+}
+
+async function recordLabelPills(sidebar: Locator): Promise<() => Promise<string[]>> {
+  const shown = await sidebar.evaluateHandle((element) => {
+    const texts: string[] = [];
+    new MutationObserver(() => {
+      const text = element.querySelector(".profile-label-pill")?.textContent;
+      if (text && texts.at(-1) !== text) texts.push(text);
+    }).observe(element, { childList: true, subtree: true });
+    return texts;
+  });
+  return () => shown.jsonValue();
 }
 
 async function expectFooterGeometry(): Promise<void> {
@@ -75,22 +93,26 @@ async function expectFooterGeometry(): Promise<void> {
 test("creates, edits and switches profiles from the sidebar footer", async ({ browserName: _browserName }, info) => {
   const page = app.page;
   await app.resizeWindow(1280, 860);
-  const { sidebar, row, chip, destination } = sidebarParts();
+  const { sidebar, row, chip, destination, chat } = sidebarParts();
   await expect(row).toBeVisible();
   await expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");
   await expect(row.getByRole("button")).toHaveCount(2);
   await expectFooterGeometry();
   const settingsAtRest = await box(destination("Settings"));
-  const fixtureChat = sidebar.getByRole("button", { name: "profiles fixture, Codex, Inertia, Idle", exact: true });
+  const fixtureChat = chat("profiles fixture", "Inertia");
+  const companionChat = chat("profiles companion", "Companion");
   await expect(fixtureChat).toBeVisible();
+  await expect(companionChat).toBeVisible();
 
   await chip("New profile").click();
   const firstEditor = page.getByRole("dialog", { name: "Edit profile Profile 1", exact: true });
   await expect(firstEditor).toBeVisible();
+  await expect(firstEditor).toHaveAttribute("aria-modal", "true");
   await expect(chip("Profile 1")).toHaveAttribute("aria-pressed", "true");
-  await expect(sidebar.getByText("No projects in Profile 1 yet", { exact: true })).toBeVisible();
-  await expect(sidebar.getByText("Double-click the profile below to choose its projects.", { exact: true })).toBeVisible();
-  const name = firstEditor.getByRole("textbox", { name: "Name", exact: true });
+  await expect(sidebar.getByText("Double-click Profile 1 below to choose its projects", { exact: true })).toBeVisible();
+  await expect(fixtureChat).toHaveCount(0);
+  await expect(companionChat).toHaveCount(0);
+  const name = firstEditor.getByRole("textbox", { name: "Profile name", exact: true });
   await expect(name).toBeFocused();
   await capture(info, "profile-empty-with-editor");
 
@@ -102,10 +124,21 @@ test("creates, edits and switches profiles from the sidebar footer", async ({ br
   const chipBox = await box(chip("Side work"));
   expectWithinPixel(editorBox.width, 256);
   expect(editorBox.y + editorBox.height).toBeLessThanOrEqual(chipBox.y);
-  await editor.getByRole("radiogroup", { name: "Colour", exact: true }).getByRole("radio", { name: "Teal", exact: true }).click();
+  const colours = editor.getByRole("radiogroup", { name: "Profile colour", exact: true });
+  await expect(colours.getByRole("radio")).toHaveCount(8);
+  await colours.getByRole("radio", { name: "Teal", exact: true }).click();
+  await expect(colours.getByRole("radio", { name: "Teal", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(colours.getByRole("radio", { checked: true })).toHaveCount(1);
+  await expect(colours.locator("svg")).toHaveCount(1);
+  const fills = await colours.locator(".project-swatch-fill").evaluateAll((swatches) => (
+    swatches.map((swatch) => getComputedStyle(swatch).backgroundColor)
+  ));
+  expect(new Set(fills).size).toBe(8);
+  expect(fills).not.toContain("rgba(0, 0, 0, 0)");
   await editor.getByRole("checkbox", { name: "Companion", exact: true }).click();
   await expect(editor.getByRole("checkbox", { name: "Companion", exact: true })).toHaveAttribute("aria-checked", "true");
-  await expect(sidebar.getByText("No work in Side work", { exact: true })).toBeVisible();
+  await expect(editor.getByRole("checkbox", { name: "Inertia", exact: true })).toHaveAttribute("aria-checked", "false");
+  await expect(companionChat).toBeVisible();
   await expect(fixtureChat).toHaveCount(0);
   await capture(info, "profile-editor-with-project");
 
@@ -116,12 +149,31 @@ test("creates, edits and switches profiles from the sidebar footer", async ({ br
   await expect(chip("Side work")).toBeFocused();
   await expect(chip("Side work").locator('span[aria-hidden="true"]').first()).toHaveText("S");
 
+  await page.keyboard.press("Shift+F10");
+  await expect(editor).toBeVisible();
+  const rename = editor.getByRole("textbox", { name: "Profile name", exact: true });
+  await expect(rename).toBeFocused();
+  await rename.fill("Side projects");
+  await page.keyboard.press(NEXT_PROFILE_KEYS);
+  await page.keyboard.press(SHOW_ALL_PROJECTS_KEYS);
+  await page.keyboard.press(SEARCH_EVERYTHING_KEYS);
+  await expect(editor).toBeVisible();
+  await expect(rename).toHaveValue("Side projects");
+  await expect(chip("Side work")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".palette-backdrop")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+  await expect(chip("Side work")).toBeFocused();
+  await expect(chip("Side projects")).toHaveCount(0);
+
+  const pill = sidebar.locator(".profile-label-pill");
+  const labelPills = await recordLabelPills(sidebar);
   await chip("All projects").click();
   await expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");
-  await expect(fixtureChat).toBeVisible();
-  const pill = sidebar.locator(".profile-label-pill");
-  await expect(pill).toHaveText("All projects");
+  await expect.poll(labelPills).toEqual(["All projects"]);
   await expect(pill).toHaveCount(0);
+  await expect(fixtureChat).toBeVisible();
+  await expect(companionChat).toBeVisible();
 
   const inactive = await box(chip("Side work"));
   await chip("Side work").click();
@@ -130,20 +182,23 @@ test("creates, edits and switches profiles from the sidebar footer", async ({ br
   expect(await box(destination("Settings"))).toEqual(settingsAtRest);
   await expectFooterGeometry();
 
-  await page.keyboard.press(showAllProjects);
+  await page.keyboard.press(SHOW_ALL_PROJECTS_KEYS);
   await expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press(showFirstProfile);
+  await page.keyboard.press(SHOW_FIRST_PROFILE_KEYS);
   await expect(chip("Side work")).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press(nextProfile);
+  await page.keyboard.press(NEXT_PROFILE_KEYS);
   await expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press(previousProfile);
+  await page.keyboard.press(PREVIOUS_PROFILE_KEYS);
   await expect(chip("Side work")).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press(showAllProjects);
+  await page.keyboard.press(SHOW_ALL_PROJECTS_KEYS);
+  await expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");
 
   await fixtureChat.click();
   await chip("Side work").click();
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
   await expect(chip("Side work")).toHaveAttribute("aria-pressed", "true");
+  await expect(companionChat).toBeVisible();
+  await expect(fixtureChat).toHaveCount(0);
 
   if (mac) {
     await sidebar.locator(".project-list").hover();
@@ -162,54 +217,90 @@ test("creates, edits and switches profiles from the sidebar footer", async ({ br
   expect(app.rendererErrors).toEqual([]);
 });
 
-test("keeps the footer in place at the narrowest sidebar and with many profiles", async ({ browserName: _browserName }, info) => {
+test("keeps the footer in place at the narrowest sidebar and every profile within reach", async ({ browserName: _browserName }, info) => {
   const page = app.page;
   await app.resizeWindow(1100, 760);
-  const { sidebar, row, chip, destination } = sidebarParts();
+  const { sidebar, row, chips, chip, destination } = sidebarParts();
   const handle = page.getByRole("separator", { name: "Resize project navigation" });
   await handle.focus();
   await handle.press("Home");
   await expect(handle).toHaveAttribute("aria-valuenow", "220");
   await expectFooterGeometry();
-  expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await chips.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   const settingsBefore = await box(destination("Settings"));
+  const buttonsBefore = await row.getByRole("button").count();
 
+  const created: string[] = [];
   for (let index = 0; index < 10; index += 1) {
     await chip("New profile").click();
     const editor = page.getByRole("dialog", { name: /^Edit profile Profile \d+$/u });
     await expect(editor).toBeVisible();
+    created.push((await editor.getAttribute("aria-label") ?? "").replace("Edit profile ", ""));
     await page.keyboard.press("Escape");
     await expect(editor).toBeHidden();
   }
-  await expect(row.getByRole("button")).toHaveCount(13);
-  expect(await row.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  expect(new Set(created).size).toBe(10);
+  const lastName = created.at(-1)!;
+  await expect(row.getByRole("button")).toHaveCount(buttonsBefore + 10);
+  await expect(chip(lastName)).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(lastName)).toBeFocused();
+  expect(await chips.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   expect(await box(destination("Settings"))).toEqual(settingsBefore);
   const sidebarBox = await box(sidebar);
   const rowBox = await box(row);
   expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width + 1);
-  const activeChip = row.getByRole("button", { pressed: true });
-  const activeBox = await box(activeChip);
+  const addBox = await box(chip("New profile"));
+  expect(addBox.x + addBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width);
+  const activeBox = await box(chip(lastName));
   expect(activeBox.x).toBeGreaterThanOrEqual(rowBox.x - 1);
-  expect(activeBox.x + activeBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 1);
+  expect(activeBox.x + activeBox.width).toBeLessThanOrEqual(addBox.x);
   await capture(info, "profile-chips-many-narrow");
 
-  await page.keyboard.press(showAllProjects);
+  await page.keyboard.press(SHOW_ALL_PROJECTS_KEYS);
   await expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");
-  const firstBox = await box(chip("All projects"));
-  expect(firstBox.x).toBeGreaterThanOrEqual(rowBox.x - 1);
+  await expect(chip("All projects")).toBeInViewport({ ratio: 1 });
   await expectFooterGeometry();
 
-  await chip("Side work").dblclick();
-  const editor = page.getByRole("dialog", { name: "Edit profile Side work", exact: true });
+  await page.keyboard.press("End");
+  await expect(chip("New profile")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(chip(lastName)).toBeFocused();
+  await expect(chip(lastName)).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Home");
+  await expect(chip("All projects")).toBeFocused();
+  await expect(chip("All projects")).toBeInViewport({ ratio: 1 });
+
+  await chips.hover();
+  await page.mouse.wheel(0, 2000);
+  await expect(chip(lastName)).toBeInViewport({ ratio: 1 });
+  await expect(chip("New profile")).toBeInViewport({ ratio: 1 });
+  await page.mouse.wheel(0, -2000);
+  await expect(chip("All projects")).toBeInViewport({ ratio: 1 });
+  await page.mouse.wheel(0, 2000);
+
+  await chip(lastName).dblclick();
+  const editor = page.getByRole("dialog", { name: `Edit profile ${lastName}`, exact: true });
   await expect(editor).toBeVisible();
   const editorBox = await box(editor);
   expect(editorBox.x).toBeGreaterThanOrEqual(0);
   expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(1100);
-  await editor.getByRole("button", { name: "Delete", exact: true }).click();
+  await editor.getByRole("button", { name: "Delete…", exact: true }).click();
+  const confirm = editor.getByRole("group", { name: `Confirm deleting ${lastName}`, exact: true });
+  await expect(confirm.getByText("Delete this profile?", { exact: true })).toBeVisible();
+  await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await capture(info, "profile-delete-confirmation");
+  await page.keyboard.press("Escape");
+  await expect(confirm).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: "Delete…", exact: true })).toBeFocused();
+  await expect(chip(lastName)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(editor).toBeHidden();
-  await expect(chip("Side work")).toHaveCount(0);
+  await expect(chip(lastName)).toHaveCount(0);
   await expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");
-  await expect(row.getByRole("button")).toHaveCount(12);
+  await expect(chip("All projects")).toBeFocused();
+  await expect(chip("All projects")).toBeInViewport({ ratio: 1 });
+  await expect(row.getByRole("button")).toHaveCount(buttonsBefore + 9);
   await app.expectNoViewportOverflow();
   expect(app.rendererErrors).toEqual([]);
 });

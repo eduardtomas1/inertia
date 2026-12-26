@@ -15,7 +15,9 @@ export function createProjectProfileCommandHandler(
     "project-profile.create",
     "project-profile.update",
     "project-profile.delete",
-    "project-profile.reorder",
+    "project-profile.project.add",
+    "project-profile.project.remove",
+    "project-profile.move",
   ], async (_socket, command) => {
     const profiles = dependencies.store.projectProfiles;
     switch (command.type) {
@@ -32,8 +34,14 @@ export function createProjectProfileCommandHandler(
       case "project-profile.delete":
         profiles.delete(command.payload.profileId);
         return "mutation";
-      case "project-profile.reorder":
-        profiles.reorder(command.payload.profileIds);
+      case "project-profile.project.add":
+        profiles.addProject(command.payload.profileId, command.payload.projectId);
+        return "mutation";
+      case "project-profile.project.remove":
+        profiles.removeProject(command.payload.profileId, command.payload.projectId);
+        return "mutation";
+      case "project-profile.move":
+        profiles.move(command.payload.profileId, command.payload.offset);
         return "mutation";
       default:
         return "not-handled";

@@ -671,3 +671,54 @@ describe("composer primary action contrast", () => {
     }
   });
 });
+
+describe("composer footer contrast while the agent runs", () => {
+  const footerWindow = new Window();
+  afterAll(async () => {
+    await footerWindow.happyDOM.close();
+  });
+  const footerCascade = createCascade([
+    "../../src/renderer/src/styles.css",
+    "../../src/renderer/src/components/composer/ComposerSurface.css",
+    "../../src/renderer/src/components/composer/ComposerFooter.css",
+  ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n").replace(/\r\n?/gu, "\n"));
+  footerWindow.document.body.innerHTML = [
+    '<div class="composer-shell">',
+    '<section class="composer" aria-busy="true" data-primary-action="stop-ready" data-disabled="false">',
+    '<div class="composer-toolbar" role="group" data-running="true">',
+    '<div class="composer-checkout-context"><button type="button" class="composer-chip" data-ink="checkout"></button></div>',
+    '<div class="composer-primary-rail"><div class="composer-options">',
+    '<span class="model-chooser-anchor"><button type="button" class="selected-model-chip" data-ink="model"></button></span>',
+    '<span class="composer-setting-family"><button type="button" class="composer-chip" aria-haspopup="menu" data-ink="setting"></button></span>',
+    "</div>",
+    '<div class="composer-actions"><div class="composer-usage"><button type="button" class="usage-popover-trigger">',
+    '<span class="usage-context-ring is-current"><span class="usage-context-ring-label" data-ink="usage"></span></span>',
+    "</button></div></div>",
+    "</div></div></section></div>",
+  ].join("");
+  const inks = [...footerWindow.document.querySelectorAll("[data-ink]")].map((element) => {
+    let color: string | undefined;
+    let alpha = 1;
+    for (let current: typeof element | null = element; current; current = current.parentElement) {
+      color ??= footerCascade(current, ["color"], false);
+      alpha *= Number.parseFloat(footerCascade(current, ["opacity"], false) ?? "1");
+    }
+    return { name: element.getAttribute("data-ink")!, color, alpha };
+  });
+
+  it("draws every footer control in the muted ink at full strength, running or not", () => {
+    expect(inks).toEqual(["checkout", "model", "setting", "usage"].map((name) => ({ name, color: "var(--text-muted)", alpha: 1 })));
+  });
+
+  it.each(themeCases)("keeps the %s %s footer text at 4.5:1 while the agent runs", (colorTheme, theme) => {
+    const tokens = themeTokens(theme, colorTheme);
+    for (const [backgroundName, background] of paintedBackgrounds(tokens)) {
+      for (const { name, color, alpha } of inks) {
+        const ink = resolveColor(color!, tokens);
+        expect(ink, `${name} ink`).toBeDefined();
+        expect(contrast(blend(ink!, background, alpha), background), `${colorTheme} ${theme} ${name} on ${backgroundName}`)
+          .toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});

@@ -22,16 +22,6 @@
   margin-top: var(--composer-footer-gap);
   padding: 0 2px;
   font-size: var(--text-sm);
-  transition: opacity 200ms var(--ease-fade);
-}
-
-.composer-shell .composer-toolbar[data-running="true"] {
-  opacity: 0.6;
-}
-
-.composer-shell .composer-toolbar[data-running="true"]:is(:hover, :focus-within),
-.composer-shell .composer-toolbar:has([aria-expanded="true"]) {
-  opacity: 1;
 }
 
 .composer-shell .composer-toolbar > .composer-checkout-context {
@@ -74,17 +64,5 @@
 
   .composer-shell .composer-toolbar .composer-mode-control .composer-setting-value {
     display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .composer-shell .composer-toolbar {
-    transition: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .composer-shell .composer-toolbar[data-running="true"] {
-    opacity: 1;
   }
 }

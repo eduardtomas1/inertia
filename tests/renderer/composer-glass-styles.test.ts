@@ -339,15 +339,6 @@ describe("composer control chips", () => {
     for (const { innerDiameter, threeDigits } of measured) expect(threeDigits).toBeLessThan(innerDiameter);
   });
 
-  it("quiets the footer while the agent runs and brings it back on hover, focus or an open menu", () => {
-    expect(declarationsFor(footerRules, '.composer-shell .composer-toolbar[data-running="true"]').get("opacity")).toBe("0.6");
-    expect(declarationsFor(footerRules, '.composer-shell .composer-toolbar[data-running="true"]:is(:hover, :focus-within)').get("opacity")).toBe("1");
-    expect(declarationsFor(footerRules, '.composer-shell .composer-toolbar:has([aria-expanded="true"])').get("opacity")).toBe("1");
-    expect(declarationsFor(footerRules, ".composer-shell .composer-toolbar").get("transition")).toBe("opacity 200ms var(--ease-fade)");
-    expect(declarationsFor(footerRules, ".composer-shell .composer-toolbar", REDUCED).get("transition")).toBe("none");
-    expect(declarationsFor(footerRules, '.composer-shell .composer-toolbar[data-running="true"]', FORCED).get("opacity")).toBe("1");
-  });
-
   it("hides folded chips and any chip group left empty by folding", () => {
     expect(declarationsFor(surfaceRules, '.composer-shell [data-composer-fold][data-folded="true"]').get("display")).toBe("none");
     expect(declarationsFor(surfaceRules, '.composer-shell :is(.composer-setting-family, .composer-checkout-context):not(:has(> :not([data-folded="true"])))').get("display"))

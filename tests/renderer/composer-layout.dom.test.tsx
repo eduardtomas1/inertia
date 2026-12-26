@@ -243,24 +243,22 @@ describe("composer layout", () => {
     expect(footer.querySelectorAll(":scope > *")).toHaveLength(1);
   });
 
-  it("dims the footer while a turn runs and draws it under the card with tokens only", () => {
+  it("keeps the footer at full strength while a turn runs and draws it under the card with tokens only", () => {
     const current = settingsConversation("footer-running");
     const view = render(<Composer {...composerProps(current, { providers: [settingsProvider] })} />);
     const footer = (): HTMLElement => screen.getByRole("group", { name: "Composer controls" });
-    expect(footer()).not.toHaveAttribute("data-running");
+    const resting = [...footer().attributes].map(({ name, value }) => `${name}=${value}`);
     view.rerender(<Composer {...composerProps({ ...current, status: "running" }, { providers: [settingsProvider], running: true })} />);
-    expect(footer()).toHaveAttribute("data-running", "true");
+    expect([...footer().attributes].map(({ name, value }) => `${name}=${value}`)).toEqual(resting);
     expect(within(footer()).getByRole("button", { name: /^Choose work mode/u })).toBeEnabled();
 
     const css = readFileSync("src/renderer/src/components/composer/ComposerFooter.css", "utf8");
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/iu);
     expect(css).not.toMatch(/transition:[^;]*height/u);
     expect(css).not.toContain("mask-image");
-    expect(css).toMatch(/\.composer-toolbar\[data-running="true"\] \{\s*opacity: 0\.6;/u);
+    expect(css).not.toMatch(/opacity|data-running/u);
     expect(css).toMatch(/\.composer-toolbar \{[^}]*height: var\(--composer-footer-height\);/u);
     expect(css).toMatch(/--composer-strip-offset: calc\(var\(--composer-footer-height\) \+ var\(--composer-footer-gap\)\);/u);
-    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
-    expect(css).toContain("@media (forced-colors: active)");
     const surface = readFileSync("src/renderer/src/components/composer/ComposerSurface.css", "utf8");
     expect(surface).toMatch(/inset: 0 0 var\(--composer-strip-offset, 0px\)/u);
     expect(surface).toMatch(/\.composer-chip \{[^}]*height: var\(--composer-footer-height\);[^}]*color: var\(--text-muted\);[^}]*font-size: var\(--text-sm\);/u);

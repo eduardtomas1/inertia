@@ -294,7 +294,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
         className="composer-toolbar"
         role="group"
         aria-label="Composer controls"
-        data-running={running ? "true" : undefined}
       >
         <ComposerCheckoutContext
           checkoutStrip={checkoutStrip}

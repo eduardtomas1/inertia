@@ -84,7 +84,7 @@ export function GroupsVignette({ playing }: VignetteProps): React.JSX.Element {
       : { x: HEADING_POINT.x, y: SIDEBAR_INSET + headingTop + HEADING_POINT.y };
   return (
     <VignetteStage name="groups" scene={scene}>
-      <div className="vg-sidebar">
+      <div className="vg-work-pane">
         <VignetteWorkList items={items} context={CONTEXT} playing={playing} liftedId={lifted ? PHONE.conversation.id : null} />
         {lifted && (
           <div className="work-drag-lift" style={{ "--vg-y": `${chatTop}px` } as CSSProperties}>

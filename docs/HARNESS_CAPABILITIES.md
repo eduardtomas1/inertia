@@ -884,8 +884,8 @@ the same surfaces with whatever is newest, without credentials. The review of
 | Claude Agent SDK and Claude Code | 0.3.357 and 2.1.357 | The manifest pin, held to `package.json`, and the SDK fences in `scripts/provider-drift-sdk-surface.ts`. |
 | Agent Client Protocol SDK (Cursor, Kimi Code, Grok, Antigravity) | 2.16.0 | The manifest pins `acp-v1/sdk-2.16.0/<provider>` and the same fence file. `npm run typecheck` compiles the fences against the locked packages, so a fence that no longer matches the installed SDK fails locally and not only in the canary. |
 | Cursor SDK | 1.7.0 | `CURSOR_SDK_VERSION`, held to `package.json` by `cursor-sdk-packaging.test.ts`. The run status table in `cursor-sdk-harness.ts` is typed by the SDK's own status list, so a status a later SDK adds fails the typecheck. |
-| OpenCode 1 and OpenCode 2 | 1.19.6 and 2.6.7 | The manifest revision `opencode-owned-server/sdk-1.19.6+http-2.6.7` and the plugin isolation proof that discovery runs. |
-| Kimi Code, Grok Build, Antigravity, Pi | 2.11.0, 2.0.25, 1.6.4, 1.12.0 | The canary's version, help and initialize checks. |
+| OpenCode 1 and OpenCode 2 | 1.19.6 and 2.6.7 | The manifest revision `opencode-owned-server/sdk-1.19.6+http-2.6.7` and the plugin isolation proof that discovery runs. For 2.6.7 the review compared the package with 2.0.28 and ran the server start, the version and model routes and plugin isolation without credentials; it ran no turn. The canary repeats that proof against the newest `@opencode/cli`. |
+| Kimi Code, Grok Build, Antigravity, Pi | 2.11.0, 2.0.25, 1.6.4, 1.12.0 | The canary's version, help and initialize checks. Kimi Code's notice fields and capability are also held by the fence file. |
 
 ### Token totals from ACP agents
 
@@ -902,8 +902,15 @@ Cursor, Kimi Code, Grok and Antigravity share one usage projection
    counts that are not non-negative safe integers are dropped one by one.
 3. The `usage` object on the `session/prompt` response, which agents older
    than the session total still send. ACP SDK 2.16 removes it from the typed
-   response, so `AcpPromptFrames` keeps it from the raw frame. It is used only
-   while the agent has reported no session total in this run.
+   response, so `AcpPromptFrames` keeps it from the raw frame, for the prompt
+   it answers only. It is used only while the agent has reported no session
+   total in this run.
+
+A total counts as reported only when its `totalTokens` is a non-negative safe
+integer; one function decides that for the session total and the prompt
+response. When an agent has reported neither a context window nor such a
+total, Inertia builds no usage event, so a malformed value never replaces the
+usage already saved for the chat.
 
 Inertia does not advertise the `session.tokenUsage` client capability, so a
 conforming agent never sends the per-request `token_usage` update, and one that
@@ -918,7 +925,9 @@ through `OPENCODE_CONFIG_CONTENT`. OpenCode 2.2.3 renamed the policy:
 `openCode2PluginDenyConfig` sends `policies: [{ action: "plugin.use",
 resource: "*", effect: "deny" }]` to 2.2.3 and newer, and the earlier
 `experimental.policies` entry (`integration.use` on `plugin:*`) to older
-releases and to any version it cannot parse. Discovery still proves the result
+releases and to any version it cannot parse. The version is read by the same
+parser as the version floors (`providerVersionAtLeast`), so `2.6` counts as
+2.6.0 and `2.0.28 custom` is not parsed. Discovery still proves the result
 before a run: a server that loads the sentinel plugin under the policy is
 refused, whichever form it was given.
 
@@ -927,12 +936,35 @@ refused, whichever form it was given.
 From Claude Code 2.1.347 a retry notice can say that Claude is waiting for the
 account's usage limit to reset, a wait of up to six hours. Inertia shows that
 as *Claude is waiting for a usage limit to reset* with the limit and the reset
-time when the notice gives well-formed ones. Its ten-minute retry budget still
-applies: when it ends during such a wait, the turn fails with *Claude reached
-an account usage limit. Try again after it resets.* and is marked
-usage-limited, so it follows the same resume-after-reset path as a rejected
-rate limit. An ordinary retry loop keeps *Claude exceeded the retry time limit
-without making progress.*
+time when the notice gives well-formed ones. What happens next depends on the
+reset time (`src/server/provider/claude-retry-budget.ts`):
+
+| The notice says | Inertia |
+| --- | --- |
+| The limit resets within 12 minutes of the first retry | Waits until 2 minutes past the reset, then ends the turn as usage-limited if Claude has not continued |
+| It resets later, or Claude's own next attempt is later than that | Ends the turn as usage-limited at once |
+| No well-formed reset time | Keeps the ten-minute retry budget, then ends the turn as usage-limited |
+
+A usage-limited turn fails with *Claude reached an account usage limit. Try
+again after it resets.* and follows the same resume-after-reset path as a
+rejected rate limit. The longest wait is 14 minutes, one minute inside the 15
+after which the runtime cancels any turn that is still retrying. Only a retry
+notice starts or ends a wait; the progress frames Claude sends in between do
+not. On a Claude account the notice also reports the exhausted limit and its
+reset time to the usage display, when it names both. An ordinary retry loop
+keeps *Claude exceeded the retry time limit without making progress.*
+
+### Kimi Code notices
+
+Inertia advertises the ACP `session.notices` capability to Kimi Code. Kimi
+Code 2.11 then sends its retry notice and its *Tool approval review
+unavailable* notice as `notice` updates and no longer writes them into the
+answer. Each one becomes an activity row in the turn, such as *Kimi Code
+warning: Model request failed; retrying (attempt 2)*, with Kimi's description
+as the row's detail. A notice needs a known-form severity, a non-empty title
+and a text or absent description; anything else fails the turn as a malformed
+update. A notice does not change the turn's state. Cursor, Grok and
+Antigravity are not offered the capability, and a notice from them is refused.
 
 ## Antigravity ACP contract
 

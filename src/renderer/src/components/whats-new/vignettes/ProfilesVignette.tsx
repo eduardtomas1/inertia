@@ -1,148 +1,102 @@
-import { Layers, Plus } from "lucide-react";
+import type { ProjectProfile } from "@shared/project-profiles";
 
-import {
-  VignetteBadge,
-  VignetteChip,
-  VignettePill,
-  VignettePointer,
-  VignetteRow,
-  VignetteStage,
-  VignetteSurface,
-  type VignetteTone,
-} from "../vignette/VignetteKit";
+import { projectStatusRollups } from "../../../utils/profileStatus";
+import { ALL_PROJECTS, resolveWorkScope, workScopeIncludes, type WorkScopeSelection } from "../../../utils/workScope";
+import { ActivityThreadRow } from "../../sidebar/ActivityThreadRow";
+import { ProfileChips, ProfileLabelPill } from "../../sidebar/ProfileChipRow";
+import { VignettePointer, VignetteStage, type VignettePoint } from "../vignette/VignetteKit";
 import { useVignetteScene, type VignetteTimeline } from "../vignette/timeline";
+import { VIGNETTE_NOW, vignetteChat, vignetteProject, vignetteRowContext } from "./sidebarFixtures";
 import type { VignetteProps } from "./vignetteProps";
 
-type ProfileId = "all" | "work" | "home";
-
-type ProfilesScene =
-  | "all"
-  | "reach-work"
-  | "press-work"
-  | "work"
-  | "work-quiet"
-  | "press-home"
-  | "home"
-  | "home-quiet"
-  | "press-all"
-  | "all-named";
+type ProfilesScene = "all" | "reach-writing" | "press-writing" | "writing" | "reach-work" | "press-work" | "work" | "reset";
 
 interface ProfilesState {
-  profile: ProfileId;
-  named: boolean;
-  over?: ProfileId;
-  pressed?: boolean;
+  selection: WorkScopeSelection;
+  pointer: VignettePoint;
 }
 
-interface ProjectRow {
-  name: string;
-  mark: string;
-  tone: VignetteTone;
-  count: number;
-  profile: Exclude<ProfileId, "all">;
-}
+const STOREFRONT = vignetteProject("Storefront", "blue");
+const HANDBOOK = vignetteProject("Handbook", "violet");
+const MOBILE = vignetteProject("Mobile app", "green");
+const PROJECTS = [STOREFRONT, HANDBOOK, MOBILE];
 
-const PROJECTS: readonly ProjectRow[] = [
-  { name: "storefront", mark: "SF", tone: "amber", count: 5, profile: "work" },
-  { name: "billing", mark: "BL", tone: "blue", count: 3, profile: "work" },
-  { name: "recipes", mark: "RC", tone: "green", count: 2, profile: "home" },
-  { name: "garden-log", mark: "GL", tone: "violet", count: 4, profile: "home" },
+const CHATS = [
+  vignetteChat("Fix the sign-in redirect", STOREFRONT, "approval", 2),
+  vignetteChat("Draft the pricing page", HANDBOOK, "idle", 18),
+  vignetteChat("Test on a phone", MOBILE, "working", 1),
+  vignetteChat("Write the release notes", HANDBOOK, "idle", 64),
 ];
 
-const PROFILES: Record<ProfileId, { label: string; snoozed: number; needsYou: boolean }> = {
-  all: { label: "All projects", snoozed: 3, needsYou: true },
-  work: { label: "Work", snoozed: 1, needsYou: false },
-  home: { label: "Home", snoozed: 2, needsYou: true },
-};
+function profile(name: string, color: ProjectProfile["color"], position: number, projectIds: string[]): ProjectProfile {
+  const createdAt = new Date(VIGNETTE_NOW).toISOString();
+  return { id: `whats-new:${name}`, name, color, position, projectIds, createdAt, updatedAt: createdAt };
+}
 
-const CHIP_ORDER: readonly ProfileId[] = ["all", "work", "home"];
-const CHIP_Y = 178;
-const chipX = (id: ProfileId): number => 12 + CHIP_ORDER.indexOf(id) * 28 + 10;
-const AWAY = { x: 250, y: 84 };
+const WORK = profile("Work", "blue", 0, [STOREFRONT.id, MOBILE.id]);
+const WRITING = profile("Writing", "violet", 1, [HANDBOOK.id]);
+const PROFILES = [WORK, WRITING];
+
+const CONTEXT = vignetteRowContext(CHATS, PROJECTS);
+const ROLLUPS = projectStatusRollups(CHATS, VIGNETTE_NOW);
+const nothing = (): void => undefined;
+
+const IN_WORK: WorkScopeSelection = { kind: "profile", profileId: WORK.id };
+const IN_WRITING: WorkScopeSelection = { kind: "profile", profileId: WRITING.id };
+const AWAY: VignettePoint = { x: 220, y: -70 };
+const OVER_WORK: VignettePoint = { x: 40, y: 20 };
+const OVER_WRITING: VignettePoint = { x: 68, y: 20 };
 
 const STATES: Record<ProfilesScene, ProfilesState> = {
-  all: { profile: "all", named: false },
-  "reach-work": { profile: "all", named: false, over: "work" },
-  "press-work": { profile: "all", named: false, over: "work", pressed: true },
-  work: { profile: "work", named: true, over: "work" },
-  "work-quiet": { profile: "work", named: false, over: "home" },
-  "press-home": { profile: "work", named: false, over: "home", pressed: true },
-  home: { profile: "home", named: true, over: "home" },
-  "home-quiet": { profile: "home", named: false, over: "all" },
-  "press-all": { profile: "home", named: false, over: "all", pressed: true },
-  "all-named": { profile: "all", named: true },
+  all: { selection: ALL_PROJECTS, pointer: AWAY },
+  "reach-writing": { selection: ALL_PROJECTS, pointer: OVER_WRITING },
+  "press-writing": { selection: ALL_PROJECTS, pointer: { ...OVER_WRITING, pressed: true } },
+  writing: { selection: IN_WRITING, pointer: OVER_WRITING },
+  "reach-work": { selection: IN_WRITING, pointer: OVER_WORK },
+  "press-work": { selection: IN_WRITING, pointer: { ...OVER_WORK, pressed: true } },
+  work: { selection: IN_WORK, pointer: OVER_WORK },
+  reset: { selection: ALL_PROJECTS, pointer: AWAY },
 };
 
 export const PROFILES_TIMELINE: VignetteTimeline<ProfilesScene> = {
   scenes: [
     ["all", 1_300],
-    ["reach-work", 560],
-    ["press-work", 170],
-    ["work", 1_500],
-    ["work-quiet", 720],
-    ["press-home", 170],
-    ["home", 1_500],
-    ["home-quiet", 720],
-    ["press-all", 170],
-    ["all-named", 1_200],
+    ["reach-writing", 600],
+    ["press-writing", 240],
+    ["writing", 1_900],
+    ["reach-work", 500],
+    ["press-work", 240],
+    ["work", 1_900],
+    ["reset", 500],
   ],
-  still: "work",
-};
-
-function ProfileMark({ id }: { id: ProfileId }): React.JSX.Element {
-  return id === "all" ? <Layers size={14} /> : <>{PROFILES[id].label.charAt(0)}</>;
-}
-
-const CHIP_TONES: Record<ProfileId, VignetteTone | undefined> = {
-  all: undefined,
-  work: "amber",
-  home: "violet",
+  still: "writing",
 };
 
 export function ProfilesVignette({ playing }: VignetteProps): React.JSX.Element {
   const scene = useVignetteScene(PROFILES_TIMELINE, playing);
-  const state = STATES[scene];
-  const profile = PROFILES[state.profile];
-  const rows = PROJECTS.filter((project) => state.profile === "all" || project.profile === state.profile);
-  const pointer = state.over ? { x: chipX(state.over), y: CHIP_Y } : AWAY;
+  const { selection, pointer } = STATES[scene];
+  const scope = resolveWorkScope(selection, PROJECTS, PROFILES);
+  const shown = CHATS.filter(({ conversation }) => workScopeIncludes(scope, conversation.projectId));
   return (
     <VignetteStage name="profiles" scene={scene}>
-      <div className="vg-reel">
-        <VignetteSurface height={204}>
-          <div key={state.profile} className="vg-profile-list">
-            {rows.map((project) => (
-              <VignetteRow
-                key={project.name}
-                className="is-compact"
-                lead={<VignetteBadge tone={project.tone}>{project.mark}</VignetteBadge>}
-                title={project.name}
-                meta={project.count}
-              />
-            ))}
-            <span className="vg-profile-section">Snoozed<small>{profile.snoozed}</small></span>
-          </div>
-          <span className="vg-profile-label">
-            <VignettePill shown={state.named}>
-              <VignetteChip tone={CHIP_TONES[state.profile]}><ProfileMark id={state.profile} /></VignetteChip>
-              <b>{profile.label}</b>
-            </VignettePill>
-          </span>
-          <div className="vg-profile-chips">
-            {CHIP_ORDER.map((id) => (
-              <VignetteChip
-                key={id}
-                tone={CHIP_TONES[id]}
-                active={state.profile === id}
-                pressed={state.pressed === true && state.over === id}
-                dot={state.profile !== id && PROFILES[id].needsYou}
-              >
-                <ProfileMark id={id} />
-              </VignetteChip>
-            ))}
-            <VignetteChip><Plus size={14} /></VignetteChip>
-          </div>
-          <VignettePointer {...pointer} pressed={state.pressed} />
-        </VignetteSurface>
+      <div className="vg-sidebar">
+        <div className="vg-sidebar-list" key={scope.key}>
+          {shown.map(({ conversation }, index) => (
+            <ActivityThreadRow
+              key={conversation.id}
+              conversation={conversation}
+              position={index + 1}
+              setSize={shown.length}
+              sectionId="recent"
+              context={CONTEXT}
+            />
+          ))}
+        </div>
+        <ProfileLabelPill scope={scope} />
+        <div className="vg-sidebar-footer">
+          <ProfileChips scope={scope} profiles={PROFILES} rollups={ROLLUPS} disabled={false} onSelect={nothing} />
+          <VignettePointer {...pointer} />
+        </div>
       </div>
     </VignetteStage>
   );

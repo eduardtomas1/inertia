@@ -200,7 +200,7 @@ export function createCommandBoundary(
     onDisconnect: (socket) => secureFileAuthorities.clearOwner(socket),
   });
 
-  server.on("error", () => { /* Listen errors are surfaced below; later socket errors are isolated. */ });
+  server.on("error", () => { /* startRuntime surfaces listen errors; later socket errors are isolated. */ });
   return { webSocketBoundary };
 }
 

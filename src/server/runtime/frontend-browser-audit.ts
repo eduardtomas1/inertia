@@ -3,6 +3,7 @@ import {
   agentBrowserSnapshotNextStep,
   nearestAgentBrowserElements,
 } from "../../shared/agent-browser-snapshot";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_ELEMENTS = 200;
 const MAX_ISSUE_REFS = 24;
@@ -44,19 +45,13 @@ interface AuditIssue {
   explanation: string;
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function finite(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 function safeElement(value: unknown): AuditedElement | null {
-  const element = record(value);
-  const rect = record(element?.rect);
+  const element = plainObjectOrNull(value);
+  const rect = plainObjectOrNull(element?.rect);
   const x = finite(rect?.x);
   const y = finite(rect?.y);
   const width = finite(rect?.width);
@@ -132,7 +127,7 @@ function boundedSnapshot(snapshot: Record<string, unknown>): string {
   }
   const sourceText = typeof snapshot.text === "string" ? snapshot.text : "";
   const sourceCount = Array.isArray(snapshot.elements) ? snapshot.elements.length : 0;
-  const prior = record(snapshot.omitted);
+  const prior = plainObjectOrNull(snapshot.omitted);
   const priorCount = (value: unknown): number => (
     typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : 0
   );
@@ -143,11 +138,11 @@ function boundedSnapshot(snapshot: Record<string, unknown>): string {
   if (typeof snapshot.nextStep !== "string") snapshot.nextStep = agentBrowserSnapshotNextStep(false);
   if (typeof snapshot.text === "string") snapshot.text = snapshot.text.slice(0, 4_000);
   const keptText = typeof snapshot.text === "string" ? snapshot.text.length : 0;
-  const audit = record(snapshot.inertiaAudit);
+  const audit = plainObjectOrNull(snapshot.inertiaAudit);
   if (audit) {
     const issues = Array.isArray(audit.issues) ? audit.issues : [];
     audit.issues = issues.map((value) => {
-      const candidate = record(value);
+      const candidate = plainObjectOrNull(value);
       return candidate ? { ...candidate, refs: [] } : value;
     });
   }
@@ -184,7 +179,7 @@ function boundedSnapshot(snapshot: Record<string, unknown>): string {
 export function withFrontendBrowserAudit(snapshotText: string): string {
   let snapshot: Record<string, unknown>;
   try {
-    const parsed = record(JSON.parse(snapshotText) as unknown);
+    const parsed = plainObjectOrNull(JSON.parse(snapshotText) as unknown);
     if (!parsed || !Array.isArray(parsed.elements)) return snapshotText;
     snapshot = { ...parsed };
   } catch {
@@ -197,7 +192,7 @@ export function withFrontendBrowserAudit(snapshotText: string): string {
     .slice(0, MAX_ELEMENTS)
     .map(safeElement)
     .filter((value): value is AuditedElement => value !== null);
-  const viewport = record(snapshot.viewport);
+  const viewport = plainObjectOrNull(snapshot.viewport);
   const viewportWidth = finite(viewport?.width);
   const viewportHeight = finite(viewport?.height);
   const interactive = elements.filter(({ role, actionable, editable, disabled }) => (

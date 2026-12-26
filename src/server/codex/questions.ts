@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { objectValue, type JsonObject } from "./protocol";
+import { type JsonObject } from "./protocol";
 import type { AgentInputQuestion, AgentInputRequest } from "../provider/interactions";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_INPUT_QUESTIONS = 4;
 const MAX_INPUT_OPTIONS = 12;
@@ -37,7 +38,7 @@ export function parseCodexInputRequest(
   const questions: AgentInputQuestion[] = [];
   const questionIds = new Set<string>();
   for (const value of params.questions) {
-    const question = objectValue(value);
+    const question = plainObjectOrNull(value);
     if (!question) return undefined;
     const id = strictText(question.id, MAX_QUESTION_ID_CHARS);
     const prompt = strictText(question.question, MAX_QUESTION_TEXT_CHARS);
@@ -58,7 +59,7 @@ export function parseCodexInputRequest(
       if (!Array.isArray(question.options)) return undefined;
       if (question.options.length > MAX_INPUT_OPTIONS) return undefined;
       for (const rawOption of question.options) {
-        const option = objectValue(rawOption);
+        const option = plainObjectOrNull(rawOption);
         if (!option) return undefined;
         const label = strictText(option.label, MAX_OPTION_LABEL_CHARS);
         if (!label) return undefined;

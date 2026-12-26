@@ -1,21 +1,16 @@
 import { randomUUID } from "node:crypto";
 
 import type { ProviderCustomAgentInput } from "./contracts";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export const OPENCODE_CONFIG_CONTENT = "OPENCODE_CONFIG_CONTENT";
 
 type JsonRecord = Record<string, unknown>;
 
-function plainRecord(value: unknown): JsonRecord | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as JsonRecord
-    : null;
-}
-
 function inheritedConfig(value: string | undefined): JsonRecord {
   if (!value) return {};
   try {
-    return plainRecord(JSON.parse(value)) ?? {};
+    return plainObjectOrNull(JSON.parse(value)) ?? {};
   } catch {
     return {};
   }
@@ -28,7 +23,7 @@ function openCodeCustomAgentConfig(
   return {
     ...inherited,
     agent: {
-      ...plainRecord(inherited.agent),
+      ...plainObjectOrNull(inherited.agent),
       [customAgent.nativeName]: {
         mode: "subagent",
         description: customAgent.description,

@@ -45,7 +45,7 @@ import {
   type WorkspaceEntryIdentity,
   type WorkspaceEntryKind,
 } from "./workspace-traversal";
-import { isContained } from "../node/path-containment";
+import { isInsideOrEqual } from "../node/path-containment";
 
 const MAX_PATH_LENGTH = 4_096;
 const DEFAULT_LIST_LIMIT = 500;
@@ -239,12 +239,12 @@ export async function resolveWorkspacePathForOpen(
   const root = await workspaceRoot(workspacePath);
   const normalized = validateOpenRelativePath(relativePath);
   const candidate = resolve(root, normalized);
-  if (!isContained(root, candidate)) {
+  if (!isInsideOrEqual(root, candidate)) {
     throw new WorkspaceError("outside-workspace", "The requested path is outside the project.");
   }
   try {
     const canonical = await realpath(candidate);
-    if (!isContained(root, canonical)) {
+    if (!isInsideOrEqual(root, canonical)) {
       throw new WorkspaceError("outside-workspace", "The requested path resolves outside the project.");
     }
     const info = await lstat(canonical);
@@ -272,7 +272,7 @@ async function secureExistingPath(
 }> {
   const normalized = validateRelativePath(relativePath, expected === "directory");
   const absolute = resolve(root, normalized);
-  if (!isContained(root, absolute) || (expected === "file" && absolute === root)) {
+  if (!isInsideOrEqual(root, absolute) || (expected === "file" && absolute === root)) {
     throw new WorkspaceError("outside-workspace", "The requested path is outside the workspace.");
   }
 
@@ -287,7 +287,7 @@ async function secureExistingPath(
       }
     }
     const canonical = await realpath(absolute);
-    if (!isContained(root, canonical)) {
+    if (!isInsideOrEqual(root, canonical)) {
       throw new WorkspaceError("outside-workspace", "The requested path resolves outside the workspace.");
     }
     const info = await stat(canonical);

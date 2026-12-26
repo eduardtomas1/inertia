@@ -4,7 +4,8 @@ import {
   isCodexUnknownMethod,
   type CodexRequestFailureRecording,
 } from "./app-server-request-errors";
-import { objectValue, type JsonObject } from "./protocol";
+import { type JsonObject } from "./protocol";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export class CodexHistoryInjectionError extends Error {}
 
@@ -31,17 +32,17 @@ export async function injectCodexHistory(input: {
   history: ProviderHistoryInjection | undefined;
   prompt: string;
   threadId: string;
-  thread: JsonObject | undefined;
+  thread: JsonObject | null;
   turnActive: boolean;
   cancelRequested: () => boolean;
-  request: (method: string, params: JsonObject, onResponseFrame?: (result?: JsonObject) => void,
+  request: (method: string, params: JsonObject, onResponseFrame?: (result: JsonObject | null) => void,
     recordFailure?: CodexRequestFailureRecording) => Promise<JsonObject>;
 }): Promise<string> {
   const { history } = input;
   if (
     !history
     || input.turnActive
-    || objectValue(input.thread?.status)?.type === "active"
+    || plainObjectOrNull(input.thread?.status)?.type === "active"
     || input.cancelRequested()
     || Buffer.byteLength(JSON.stringify(history.items), "utf8") > MAX_HISTORY_INJECTION_BYTES
     || !history.begin()
@@ -53,7 +54,7 @@ export async function injectCodexHistory(input: {
       { threadId: input.threadId, items: history.items.map((item) => ({ ...item })) },
       (result) => {
         // The protocol answers an empty object; anything else is not a confirmation.
-        wellFormed = result !== undefined;
+        wellFormed = result !== null;
       },
       (code, message) => !isCodexUnknownMethod(INJECT_METHOD, code, message),
     );

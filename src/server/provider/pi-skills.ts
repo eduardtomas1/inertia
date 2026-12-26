@@ -1,11 +1,11 @@
 import { basename, dirname, join } from "node:path";
 import { lstat, realpath } from "node:fs/promises";
-import { objectValue } from "../codex/protocol";
 import { isOwnAttachmentPath } from "./attachment-read-grant";
 import { piLaunchConfiguration, piRpcArguments } from "./pi-launch";
 import { openPiRpcConnection } from "./pi-rpc";
 import type { ProviderSkillInput } from "../../shared/contracts";
 import { AcpSecretRedactor } from "./acp-redaction";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 interface PiSkill { name: string; description: string; path: string; scope: "user" | "repo"; argumentHint: string }
 
@@ -30,12 +30,12 @@ export async function readPiSkills(executable: string, environment: NodeJS.Proce
   const connection = openPiRpcConnection({ executable: config.executable, environment, cwd, signal,
     args: piRpcArguments({ ...config, args: [] }, { ephemeral: true }), timeoutMs: 10_000 });
   try {
-    const commands = objectValue(await connection.request("get_commands"))?.commands;
+    const commands = plainObjectOrNull(await connection.request("get_commands"))?.commands;
     if (!Array.isArray(commands) || commands.length > 2_000) throw new Error("Pi skill catalog exceeded its limit.");
     const roots = piSkillRoots(environment, cwd); const skills: PiSkill[] = [];
     const redact = new AcpSecretRedactor(environment);
     for (const command of commands) {
-      const entry = objectValue(command); const source = objectValue(entry?.sourceInfo);
+      const entry = plainObjectOrNull(command); const source = plainObjectOrNull(entry?.sourceInfo);
       if (entry?.source !== "skill" || typeof entry.name !== "string" || !/^skill:[a-zA-Z0-9][a-zA-Z0-9_.-]{0,159}$/u.test(entry.name)
         || typeof source?.path !== "string" || typeof entry.description !== "string") continue;
       const name = entry.name.slice(6);

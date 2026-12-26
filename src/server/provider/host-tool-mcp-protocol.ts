@@ -1,6 +1,7 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { ProviderHostToolDefinition } from "./contracts";
 import type { ProviderHostToolRuntime } from "./host-tool-runtime";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MCP_DEFAULT_PROTOCOL_VERSION = "2025-11-25";
 const MCP_SUPPORTED_PROTOCOL_VERSIONS = new Set([
@@ -62,12 +63,6 @@ export function providerMcpTools(
   });
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function response(id: JsonRpcId, result: unknown): JsonRpcResponse {
   return { jsonrpc: "2.0", id, result };
 }
@@ -81,7 +76,7 @@ function error(
 }
 
 function parse(raw: unknown): ParsedMessage {
-  const value = record(raw);
+  const value = plainObjectOrNull(raw);
   if (!value || value.jsonrpc !== "2.0") return { kind: "invalid", id: null };
   const rawId = value.id;
   const id = typeof rawId === "string" || typeof rawId === "number"
@@ -91,7 +86,7 @@ function parse(raw: unknown): ParsedMessage {
     if ("result" in value || "error" in value) return { kind: "response" };
     return { kind: "invalid", id };
   }
-  const params = record(value.params) ?? {};
+  const params = plainObjectOrNull(value.params) ?? {};
   if (rawId === undefined) {
     return { kind: "notification", method: value.method, params };
   }
@@ -152,7 +147,7 @@ async function handleRequest(
       if (options.includes && !options.includes(tool)) {
         return error(message.id, -32602, `Tool "${tool}" is not served here.`);
       }
-      if (args !== undefined && record(args) === null) {
+      if (args !== undefined && plainObjectOrNull(args) === null) {
         return error(message.id, -32602, "Tool arguments must be an object.");
       }
       const result = await runtime.invoke({

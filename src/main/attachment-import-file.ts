@@ -30,7 +30,7 @@ import {
 } from "./attachment-image-validation.js";
 import { prepareAttachmentImportMetadata, validateAttachmentImport } from "./attachment-import.js";
 import { TextAttachmentError } from "../shared/text-attachment.js";
-import { plainObject } from "../node/plain-object.js";
+import { plainObject } from "../shared/plain-object.js";
 
 const STAGED_ATTACHMENT_EXTENSIONS = new Set(
   ACCEPTED_ATTACHMENT_MIME_TYPES.map(chatAttachmentStorageExtension),

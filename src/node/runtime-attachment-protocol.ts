@@ -4,7 +4,7 @@ import { ACCEPTED_ATTACHMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES } from "../shared/
 import type { TrustedRuntimeAttachment } from "../shared/runtime-attachments";
 import { snapshotSourceSchema, type SnapshotSource } from "../shared/snapshots";
 import { previewAnnotationSchema, type PreviewAnnotation } from "../shared/preview-annotation";
-import { plainObject } from "./plain-object";
+import { plainObject } from "../shared/plain-object";
 
 export interface RuntimeAttachmentReattachMetadata {
   previewAnnotation?: PreviewAnnotation;

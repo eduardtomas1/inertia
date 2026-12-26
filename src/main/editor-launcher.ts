@@ -22,6 +22,7 @@ import {
 } from "./project-path-open";
 import { runtimeProcessEnvironment } from "./runtime-process-environment";
 import { forceKillRuntimeProcessTree } from "./runtime-process-tree";
+import { isInsideOrEqual } from "../node/path-containment.js";
 
 const DEFAULT_CACHE_TTL_MS = 60_000;
 const VERSION_PROBE_TIMEOUT_MS = 2_000;
@@ -158,8 +159,7 @@ function isContainedPath(
   const api = pathApi(platform);
   const normalizedRoot = platform === "win32" ? root.toLocaleLowerCase("en-US") : root;
   const normalizedTarget = platform === "win32" ? target.toLocaleLowerCase("en-US") : target;
-  const rel = api.relative(normalizedRoot, normalizedTarget);
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${api.sep}`) && !api.isAbsolute(rel));
+  return isInsideOrEqual(normalizedRoot, normalizedTarget, api);
 }
 
 function expandTemplatePath(

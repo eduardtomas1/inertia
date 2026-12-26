@@ -38,7 +38,7 @@ export function createProviderRuntime(
     lifetimeSignal: runtimeLifetimeAbort.signal,
     conversationProviderGate: (conversationId, providerId) => store.assertConversationProvider(conversationId, providerId),
     onRunCleanupUnconfirmed: (identity, reason) => commandIncidents.report(providerCleanupIncident(identity, reason)),
-    onRunCleanupConfirmedLate: (identity) => boot.turns.providerCleanupConfirmedLate(identity),
+    onRunCleanupConfirmedLate: (identity) => boot.turns?.providerCleanupConfirmedLate(identity),
     commands: options.codexBinaryPath
       ? { codex: options.codexBinaryPath }
       : savedSettings.codexBinaryPath

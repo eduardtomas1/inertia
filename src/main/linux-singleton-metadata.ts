@@ -1,5 +1,6 @@
 import * as nodeFs from "node:fs";
 import { createRequire } from "node:module";
+import { plainObject } from "../shared/plain-object.js";
 
 const MAX_HEADER_BYTES = 16 * 1_024 * 1_024;
 
@@ -14,10 +15,6 @@ function rawFileSystem(): typeof nodeFs {
 function sameFile(left: nodeFs.BigIntStats, right: nodeFs.BigIntStats): boolean {
   return left.dev === right.dev && left.ino === right.ino && left.size === right.size
     && left.mtimeNs === right.mtimeNs && left.ctimeNs === right.ctimeNs;
-}
-
-function object(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /** Reads only the bounded packed manifest from one held, unchanged raw archive. */
@@ -52,9 +49,9 @@ export function readLinuxSingletonManifest(archivePath: string, maxBytes: number
       || jsonLength > MAX_HEADER_BYTES || BigInt(8 + headerSize) > opened.size
     ) throw new Error("Invalid bounded singleton archive header.");
     const tree: unknown = JSON.parse(read(jsonLength, 16).toString("utf8"));
-    const entry = object(tree) && object(tree.files) ? tree.files["package.json"] : null;
+    const entry = plainObject(tree) && plainObject(tree.files) ? tree.files["package.json"] : null;
     if (
-      !object(entry) || "files" in entry || "link" in entry || "unpacked" in entry
+      !plainObject(entry) || "files" in entry || "link" in entry || "unpacked" in entry
       || typeof entry.size !== "number" || !Number.isSafeInteger(entry.size)
       || entry.size < 0 || entry.size > maxBytes
       || typeof entry.offset !== "string" || !/^(?:0|[1-9]\d*)$/u.test(entry.offset)

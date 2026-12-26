@@ -41,6 +41,7 @@ import type {
 } from "./agent-browser-broker-client.js";
 import { withFrontendBrowserAudit } from "./frontend-browser-audit.js";
 import { isSafeApprovalDisplayText } from "../provider/approval-display.js";
+import { plainObjectOrNull } from "../../shared/plain-object.js";
 
 const REF_PATTERN = "^[A-Za-z0-9_-]{1,64}$";
 const NUL_FREE_PATTERN = "^[^\\u0000]*$";
@@ -545,12 +546,6 @@ function invalidArguments(error: z.ZodError): ProviderHostToolResult {
   );
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function resultText(
   command: AgentBrowserCommand,
   text: string,
@@ -558,13 +553,13 @@ function resultText(
 ): string {
   let parsed: Record<string, unknown> | null;
   try {
-    parsed = record(JSON.parse(text) as unknown);
+    parsed = plainObjectOrNull(JSON.parse(text) as unknown);
   } catch {
     return text;
   }
   if (!parsed) return text;
   if (command.action === "snapshot") {
-    const viewport = record(parsed.viewport);
+    const viewport = plainObjectOrNull(parsed.viewport);
     return withFrontendBrowserAudit(JSON.stringify(
       Array.isArray(parsed.elements)
         ? {
@@ -593,7 +588,7 @@ function screenshotResult(
 ): ProviderHostToolResult {
   let parsed: Record<string, unknown> | null;
   try {
-    parsed = record(JSON.parse(result.text) as unknown);
+    parsed = plainObjectOrNull(JSON.parse(result.text) as unknown);
   } catch {
     parsed = null;
   }

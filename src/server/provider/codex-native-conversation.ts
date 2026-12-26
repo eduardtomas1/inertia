@@ -1,5 +1,5 @@
 import { withCodexControlClient, type CodexControlClient } from "../codex/control-client";
-import { objectValue, type JsonObject } from "../codex/protocol";
+import { type JsonObject } from "../codex/protocol";
 import { validateCodexModelProvider } from "../codex/app-server-config";
 import {
   isCodexArchivedThreadError,
@@ -11,6 +11,7 @@ import {
   nativeId, NativeConversationRejection, retainedNativeHead,
   type NativeConversationBacking, type NativeConversationOperations,
 } from "./native-conversation-operations";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_HISTORY_TURNS = 10_000;
 const TERMINAL = new Set(["completed", "interrupted", "failed"]);
@@ -67,12 +68,12 @@ async function requestWithUnarchiveRetry(
 }
 
 function threadMetadata(response: JsonObject, expectedId: string): JsonObject {
-  const thread = objectValue(response.thread);
+  const thread = plainObjectOrNull(response.thread);
   if (!thread || thread.id !== expectedId
     || (thread.sessionId !== undefined && !nativeId(thread.sessionId))) {
     throw new Error("Invalid native thread identity.");
   }
-  const status = objectValue(thread.status)?.type;
+  const status = plainObjectOrNull(thread.status)?.type;
   if (status !== "idle" && status !== "notLoaded") {
     throw new NativeConversationRejection("rejected", "native-thread-not-idle");
   }
@@ -93,7 +94,7 @@ async function history(client: CodexControlClient, threadId: string, signal: Abo
     });
     if (!Array.isArray(page.data) || page.data.length > 100) throw new Error("Invalid native history page.");
     for (const value of page.data) {
-      const turn = objectValue(value);
+      const turn = plainObjectOrNull(value);
       if (!turn || !nativeId(turn.id) || seenIds.has(turn.id)) throw new Error("Invalid native history turn.");
       seenIds.add(turn.id);
       turns.push({ id: turn.id, finished: typeof turn.status === "string" && TERMINAL.has(turn.status) });
@@ -190,7 +191,7 @@ export function createCodexNativeConversationOperations(
           progress.mutationMayHaveOccurred = true;
           const result = await requestWithUnarchiveRetry(client, sourceId, signal, () =>
             client.request("thread/fork", { ...config, threadId: sourceId, lastTurnId: kept }));
-          const fork = objectValue(result.thread);
+          const fork = plainObjectOrNull(result.thread);
           if (nativeId(fork?.id) && fork.id !== sourceId) progress.createdNativeConversationId = fork.id;
           if (!fork || !nativeId(fork.id) || fork.id === sourceId
             || (fork.forkedFromId !== undefined && fork.forkedFromId !== sourceId)
@@ -208,7 +209,7 @@ export function createCodexNativeConversationOperations(
             ...(typeof fork.sessionId === "string" ? { nativeSessionId: fork.sessionId } : {}), headId: kept, persistedHeadId: kept,
           } };
         }
-        if (objectValue(thread.status)?.type === "notLoaded") {
+        if (plainObjectOrNull(thread.status)?.type === "notLoaded") {
           const resumed = threadMetadata(
             await requestWithUnarchiveRetry(client, sourceId, signal, () =>
               client.request("thread/resume", { ...config, threadId: sourceId })),

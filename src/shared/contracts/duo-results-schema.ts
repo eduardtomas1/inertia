@@ -6,11 +6,11 @@ import {
   nullableStringField,
   oneOf,
   optionalBooleanField,
-  record,
   recordWithStrings,
   stringField,
   type UnknownRecord,
 } from "./server-event-fields";
+import { plainObject } from "../plain-object";
 
 function duoPreparedSide(value: unknown): boolean {
   return recordWithStrings(value, "conversationId", "turnId")
@@ -18,7 +18,7 @@ function duoPreparedSide(value: unknown): boolean {
 }
 
 function duoLaunchSide(value: unknown): boolean {
-  return record(value)
+  return plainObject(value)
     && (value.ordinal === 0 || value.ordinal === 1)
     && nullableStringField(value, "conversationId")
     && nullableStringField(value, "turnId")
@@ -26,7 +26,7 @@ function duoLaunchSide(value: unknown): boolean {
 }
 
 function duoComparison(value: unknown): boolean {
-  return record(value)
+  return plainObject(value)
     && oneOf(value, "state", DUO_COMPARISON_STATES)
     && nullableStringField(value, "conversationId")
     && nullableStringField(value, "turnId")

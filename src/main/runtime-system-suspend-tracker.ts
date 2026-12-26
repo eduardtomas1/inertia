@@ -5,7 +5,7 @@ import {
   readSecureAtomicStateStrict,
   writeSecureAtomicState,
 } from "./secure-atomic-state.js";
-import { plainObject } from "../node/plain-object.js";
+import { plainObject } from "../shared/plain-object.js";
 
 const MAX_PENDING_INTERVALS = 64;
 const MAX_STATE_BYTES = 32 * 1024;

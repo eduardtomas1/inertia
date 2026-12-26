@@ -1,6 +1,7 @@
 import { realpathSync, statSync, type BigIntStats } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { normalizeIdentityPath } from "./project-identity";
+import { isInsideOrEqual } from "../node/path-containment";
 
 export const SCRATCH_RECOVERY_TARGET_REFUSAL =
   "Choose a recovery folder outside Inertia's folder for chats without a project.";
@@ -12,11 +13,6 @@ function isSameDirectory(path: string, identity: BigIntStats): boolean {
   } catch {
     return false;
   }
-}
-
-function isPathInside(root: string, candidate: string): boolean {
-  const child = posix.relative(normalizeIdentityPath(root), normalizeIdentityPath(candidate));
-  return child === "" || (child !== ".." && !child.startsWith("../") && !posix.isAbsolute(child));
 }
 
 export function isWithinScratchRoot(dataDirectory: string, path: string): boolean {
@@ -31,7 +27,7 @@ export function isWithinScratchRoot(dataDirectory: string, path: string): boolea
   } catch {
     return false;
   }
-  if (isPathInside(root, candidate)) return true;
+  if (isInsideOrEqual(normalizeIdentityPath(root), normalizeIdentityPath(candidate), posix)) return true;
   if (identity.ino === 0n) return false;
   for (let current = candidate; ; current = dirname(current)) {
     if (isSameDirectory(current, identity)) return true;

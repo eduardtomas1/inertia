@@ -1,7 +1,8 @@
 import { realpathSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { relative, resolve } from "node:path";
 
 import { normalizeIdentityPath } from "../project-identity";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 export const CHECKOUT_RESTORE_IN_PROGRESS = "Files are being restored in this chat's checkout. Send again when the restore finishes.";
 
@@ -330,11 +331,6 @@ export class ConversationWorkAuthority {
   }
 }
 
-export function checkoutContains(root: string, path: string): boolean {
-  const child = relative(root, path);
-  return !child || (!isAbsolute(child) && child !== ".." && !child.startsWith(`..${sep}`));
-}
-
 function overlappingCheckout(left: string, right: string): boolean {
-  return checkoutContains(left, right) || checkoutContains(right, left);
+  return isInsideOrEqual(left, right) || isInsideOrEqual(right, left);
 }

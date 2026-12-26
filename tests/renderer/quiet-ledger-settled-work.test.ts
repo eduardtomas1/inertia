@@ -190,7 +190,6 @@ function renderTurns(
     autoCollapseWorkLog,
     showChangedFileSummaries: false,
     checkpointRestoreDisabled: false,
-    onRespondToApproval: async () => undefined,
     onRespondToInput: async () => undefined,
     onRevertCheckpoint: () => undefined,
     onOpenTurnDiff: () => undefined,

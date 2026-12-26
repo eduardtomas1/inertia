@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -151,14 +151,15 @@ describe("runtime connection status", () => {
       .toHaveTextContent(`Local service unavailable. ${blockedMessage}`);
   });
 
-  it("is presented once: by the chat that is on screen, or floating over the app when no chat shows it", () => {
+  it("is presented once: by the chat that is on screen, or floating over the app when no chat shows it", async () => {
     const stopped = connection({ status: "offline", runtimeStopped: { restartable: true, message: restartableMessage } });
     const view = render(<App state={stopped} />);
     expect(onlyItem().closest(".chat-workspace")).not.toBeNull();
     expect(document.querySelector(".status-surface-floating")).toBeNull();
 
     view.rerender(<App state={stopped} chat="hidden" />);
-    expect(document.querySelector(".status-surface-floating .status-item")).toHaveTextContent("The local service stopped");
+    await waitFor(() => expect(document.querySelector(".status-surface-floating .status-item"))
+      .toHaveTextContent("The local service stopped"));
 
     view.rerender(<App state={stopped} chat="none" />);
     expect(onlyItem().closest(".status-surface-floating")).not.toBeNull();

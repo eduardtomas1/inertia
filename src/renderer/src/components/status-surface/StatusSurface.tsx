@@ -59,7 +59,7 @@ export function StatusSurfaceProvider({ children }: { children: ReactNode }): Re
   const sequence = useRef(0);
   const previousActiveId = useRef<string | null>(null);
   const locked = useRef(false);
-  const [, bump] = useReducer((version: number) => version + 1, 0);
+  const [version, bump] = useReducer((current: number) => current + 1, 0);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [expansion, setExpansion] = useState<ReadonlyMap<string, boolean>>(() => new Map());
@@ -94,7 +94,7 @@ export function StatusSurfaceProvider({ children }: { children: ReactNode }): Re
     locked.current = false;
     if (document.activeElement === null || document.activeElement === document.body) returnFocusRef.current?.();
     bump();
-  });
+  }, [version, pinnedId, expansion]);
 
   const step = useCallback((direction: 1 | -1): void => {
     const next = stepStatusSurface(stateRef.current, direction);

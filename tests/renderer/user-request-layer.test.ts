@@ -129,7 +129,6 @@ function renderRequest(
     autoCollapseWorkLog: true,
     showChangedFileSummaries: false,
     checkpointRestoreDisabled: options.checkpointRestoreDisabled ?? false,
-    onRespondToApproval: async () => undefined,
     onRespondToInput: async () => undefined,
     onRevertCheckpoint: () => undefined,
     onOpenTurnDiff: () => undefined,

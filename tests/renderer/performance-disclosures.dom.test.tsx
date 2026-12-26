@@ -126,7 +126,6 @@ describe("historical execution disclosure performance", () => {
         autoCollapseWorkLog
         showChangedFileSummaries={false}
         checkpointRestoreDisabled
-        onRespondToApproval={async () => undefined}
         onRespondToInput={async () => undefined}
         onRevertCheckpoint={() => undefined}
         onOpenTurnDiff={() => undefined}

@@ -197,7 +197,6 @@ function props(
     autoCollapseWorkLog: true,
     showChangedFileSummaries: true,
     checkpointRestoreDisabled: false,
-    onRespondToApproval: respond,
     onRespondToInput: respond,
     onRevertCheckpoint: noop,
     onOpenTurnDiff: noop,

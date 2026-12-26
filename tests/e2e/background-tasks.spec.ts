@@ -417,13 +417,10 @@ async function expectInStatusColumn(line: Locator): Promise<void> {
     const turn = element.closest("[data-turn-id]");
     const row = turn?.querySelector(".turn-working-live-line, .turn-settled-summary, .turn-fold-row");
     const rail = turn?.querySelector<HTMLElement>(".turn-execution-rail");
-    const railStyle = rail ? getComputedStyle(rail) : null;
+    const inset = rail ? Number.parseFloat(getComputedStyle(rail).borderLeftWidth) + Number.parseFloat(getComputedStyle(rail).paddingLeft) : 0;
     return {
       line: element.getBoundingClientRect().left,
-      row: row?.getBoundingClientRect().left
-        ?? (rail && railStyle
-          ? rail.getBoundingClientRect().left + Number.parseFloat(railStyle.borderLeftWidth) + Number.parseFloat(railStyle.paddingLeft)
-          : null),
+      row: row?.getBoundingClientRect().left ?? (rail ? rail.getBoundingClientRect().left + inset : null),
     };
   });
   expect(edges.row, JSON.stringify(edges)).not.toBeNull();

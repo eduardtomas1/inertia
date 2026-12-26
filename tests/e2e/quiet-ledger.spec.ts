@@ -22,15 +22,8 @@ import {
 import { attachRuntimeLifecycleFailureDiagnostic } from "./support/runtime-lifecycle-diagnostics";
 import { verifyMobileNavigationControls } from "./support/layout-assertions";
 import { verifyQuietTurnFooter } from "./support/quiet-turn-footer";
-import {
-  approvalDecision,
-  approvalStatus,
-  statusAnnouncement,
-  statusDetail,
-  statusItem,
-  statusSurface,
-  statusTitle,
-} from "./support/status-surface";
+import { verifyQuietLedgerApproval, verifyQuietLedgerQuestion } from "./support/quiet-ledger-requests";
+import { statusAnnouncement, statusDetail, statusItem, statusTitle } from "./support/status-surface";
 
 let app!: AppFixture;
 let electronApp!: AppFixture["electronApp"];
@@ -264,61 +257,17 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
       `[data-turn-id="${approval.turn.id}"]`,
     );
     await revealTurn(approvalTurn, approval.turn.id);
-    const approvalRow = approvalTurn.locator('[data-agent-request-state="approval-row"]');
-    await expect(approvalRow.getByRole("button", { name: "Review below" })).toBeVisible();
-    const approvalCard = approvalStatus(page, approvalRequest.id);
-    await expect(approvalCard).toBeVisible();
-    await expect(approvalCard).toHaveAttribute("data-status-form", "panel");
-    await expect(statusSurface(page).getByRole("group", { name: "Pending items" })).toContainText("1/2");
-    await expect(approvalCard).toContainText(
-      "Approve the focused renderer verification",
-    );
-    await expect(approvalCard.getByLabel("Command awaiting approval"))
-      .toBeVisible();
-    await expect(approvalDecision(approvalCard, "deny")).toHaveText("Decline");
-    const approveOnce = approvalDecision(approvalCard, "approve");
-    await expect(approveOnce).toHaveText("Approve once");
-    await approveOnce.focus();
-    await expect(approveOnce).toBeFocused();
-    await captureScenario("approval-dark-1440x920");
-    await page.keyboard.press("Escape");
-    await expect(approvalCard).toHaveAttribute("data-status-form", "pill");
-    await expect(approvalCard.locator(".status-toggle")).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(approvalCard).toHaveAttribute("data-status-form", "panel");
-    await expect(approvalCard.locator('[data-agent-request-decision="deny"]')).toBeFocused();
+    await verifyQuietLedgerApproval({
+      page, turn: approvalTurn, requestId: approvalRequest.id, capture: () => captureScenario("approval-dark-1440x920"),
+    });
 
     const providerQuestionTurn = page.locator(
       `[data-turn-id="${providerQuestion.turn.id}"]`,
     );
     await revealTurn(providerQuestionTurn, providerQuestion.turn.id);
-    const providerQuestionRow = providerQuestionTurn.locator(
-      '[data-agent-request-state="question-row"]',
-    );
-    await expect(providerQuestionRow).toContainText("Input requested");
-    await providerQuestionRow.getByRole("button", { name: "Answer below" }).click();
-    const providerQuestionCard = statusItem(page, "question");
-    await expect(providerQuestionCard).toBeVisible();
-    await expect(providerQuestionCard).toHaveAttribute("data-status-form", "panel");
-    await expect(statusAnnouncement(page)).toContainText(
-      "Claude needs your input",
-    );
-    await expect(providerQuestionCard.getByRole("radio", { checked: true })).toHaveCount(0);
-    await expect(providerQuestionCard).toContainText(
-      "Which provider presentation should this fixture preserve?",
-    );
-    const firstQuestionOption = providerQuestionCard.getByRole("radio", {
-      name: /Quiet ledger/u,
+    await verifyQuietLedgerQuestion({
+      page, turn: providerQuestionTurn, capture: () => captureScenario("provider-question-dark-1440x920"),
     });
-    await firstQuestionOption.focus();
-    await expect(firstQuestionOption).toBeFocused();
-    await captureScenario("provider-question-dark-1440x920");
-    await page.keyboard.press("2");
-    await expect(providerQuestionCard.getByRole("radio", { name: /Expanded work/u })).toBeChecked();
-    await expect(providerQuestionCard.getByRole("radio", { checked: true })).toHaveCount(1);
-    await page.keyboard.press("Escape");
-    await expect(providerQuestionCard).toHaveAttribute("data-status-form", "pill");
-    await expect(providerQuestionCard.locator(".status-toggle")).toBeFocused();
 
     const completedTurn = page.locator(`[data-turn-id="${completed.turn.id}"]`);
     const detailedTurn = page.locator(`[data-turn-id="${detailed.turn.id}"]`);

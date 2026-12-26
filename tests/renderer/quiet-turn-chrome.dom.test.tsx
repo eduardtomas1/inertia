@@ -109,7 +109,6 @@ function timeline(
     showChangedFileSummaries={false}
     checkpointRestoreDisabled
     providerIdentityLabels={providerIdentityLabels}
-    onRespondToApproval={async () => undefined}
     onRespondToInput={async () => undefined}
     onRevertCheckpoint={() => undefined}
     onOpenTurnDiff={() => undefined}
@@ -403,7 +402,6 @@ describe("quiet turn chrome", () => {
       autoCollapseWorkLog
       showChangedFileSummaries={false}
       checkpointRestoreDisabled
-      onRespondToApproval={async () => undefined}
       onRespondToInput={async () => undefined}
       onRevertCheckpoint={() => undefined}
       onOpenTurnDiff={() => undefined}

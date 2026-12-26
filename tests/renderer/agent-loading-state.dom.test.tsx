@@ -165,7 +165,6 @@ function stateProps(
     autoCollapseWorkLog: true,
     showChangedFileSummaries: false,
     checkpointRestoreDisabled: true,
-    onRespondToApproval: async () => undefined,
     onRespondToInput: async () => undefined,
     onRevertCheckpoint: () => undefined,
     onOpenTurnDiff: () => undefined,

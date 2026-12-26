@@ -29,7 +29,6 @@ import {
   activeAgentPresentation,
   buildTurnExecutionStream,
   isQuietSettledTurn,
-  type ActiveAgentPhase,
   type ResponseTurn,
 } from "../../utils/responseTimeline";
 import { InputRequestCard } from "../AgentRequestCard";

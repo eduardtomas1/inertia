@@ -191,7 +191,6 @@ function renderTimeline(input: {
     autoCollapseWorkLog: true,
     showChangedFileSummaries: true,
     checkpointRestoreDisabled: false,
-    onRespondToApproval: async () => undefined,
     onRespondToInput: async () => undefined,
     onRevertCheckpoint: () => undefined,
     onOpenTurnDiff: () => undefined,

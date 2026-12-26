@@ -9,12 +9,21 @@ export const RUNTIME_RECONNECTING_NOTICE_DELAY_MS = 1_500;
 
 type NoticeConnection = Pick<InertiaConnection, "status" | "snapshot" | "runtimeStopped" | "restartRuntime">;
 
+interface ConnectionPresenters {
+  displayed: Set<() => boolean>;
+  listeners: Set<() => void>;
+}
+
 interface RuntimeConnectionNotice {
   visible: boolean;
   status: InertiaConnection["status"];
   runtimeStopped: InertiaConnection["runtimeStopped"];
   restartRuntime: InertiaConnection["restartRuntime"];
-  presenters: Set<() => boolean>;
+  presenters: ConnectionPresenters;
+}
+
+function presentersChanged(presenters: ConnectionPresenters): void {
+  for (const listener of presenters.listeners) listener();
 }
 
 const RuntimeConnectionContext = createContext<RuntimeConnectionNotice | null>(null);
@@ -37,7 +46,7 @@ export function RuntimeConnectionProvider({
   const { status, snapshot, runtimeStopped, restartRuntime } = connection;
   const reconnecting = runtimeStopped === null && status !== "online" && snapshot !== null;
   const [reconnectingNoticed, setReconnectingNoticed] = useState(false);
-  const [presenters] = useState(() => new Set<() => boolean>());
+  const [presenters] = useState<ConnectionPresenters>(() => ({ displayed: new Set(), listeners: new Set() }));
   useEffect(() => {
     if (!reconnecting) {
       setReconnectingNoticed(false);
@@ -121,8 +130,12 @@ export function RuntimeConnectionStatus(): React.JSX.Element | null {
         && element!.closest("[inert], [hidden]") === null
         && (element!.checkVisibility?.() ?? true);
     };
-    presenters.add(displayed);
-    return () => { presenters.delete(displayed); };
+    presenters.displayed.add(displayed);
+    presentersChanged(presenters);
+    return () => {
+      presenters.displayed.delete(displayed);
+      presentersChanged(presenters);
+    };
   }, [presenters]);
   if (!notice) return null;
   return (
@@ -138,15 +151,17 @@ export function RuntimeConnectionFallback(): React.JSX.Element | null {
   const [presented, setPresented] = useState(true);
   useLayoutEffect(() => {
     if (!notice?.visible) return;
-    let next = false;
-    for (const displayed of notice.presenters) {
-      if (displayed()) {
-        next = true;
-        break;
-      }
-    }
-    setPresented(next);
-  });
+    const { displayed, listeners } = notice.presenters;
+    const sync = (): void => setPresented([...displayed].some((isDisplayed) => isDisplayed()));
+    sync();
+    listeners.add(sync);
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { attributes: true, attributeFilter: ["hidden", "inert"], subtree: true });
+    return () => {
+      listeners.delete(sync);
+      observer.disconnect();
+    };
+  }, [notice]);
   if (!notice?.visible || presented) return null;
   return (
     <StatusSurfaceProvider>

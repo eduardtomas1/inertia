@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -208,28 +208,25 @@ describe("status surface", () => {
   });
 
   it("reveals a named item, expands it and focuses its safe target", () => {
-    let reveal: (id: string) => boolean = () => false;
-    function Revealer(): null {
-      reveal = useStatusReveal();
-      return null;
-    }
-    render(
-      <StatusSurfaceProvider>
-        <Revealer />
-        <StatusItem id="approval" kind="approval" icon={<i />} title="Approval needed" />
-        <StatusItem id="question" kind="question" icon={<i />} title="Question">
-          <button type="button" {...{ [STATUS_AUTOFOCUS_ATTRIBUTE]: "" }}>safe</button>
-        </StatusItem>
-        <StatusSurface />
-      </StatusSurfaceProvider>,
-    );
+    const { result } = renderHook(() => useStatusReveal(), {
+      wrapper: ({ children }) => (
+        <StatusSurfaceProvider>
+          {children}
+          <StatusItem id="approval" kind="approval" icon={<i />} title="Approval needed" />
+          <StatusItem id="question" kind="question" icon={<i />} title="Question">
+            <button type="button" {...{ [STATUS_AUTOFOCUS_ATTRIBUTE]: "" }}>safe</button>
+          </StatusItem>
+          <StatusSurface />
+        </StatusSurfaceProvider>
+      ),
+    });
     expect(surface()).toHaveAttribute("data-status-active", "approval");
     let focused = false;
-    act(() => { focused = reveal("question"); });
+    act(() => { focused = result.current("question"); });
     expect(focused).toBe(true);
     expect(surface()).toHaveAttribute("data-status-active", "question");
     expect(screen.getByRole("button", { name: "safe" })).toHaveFocus();
-    act(() => { focused = reveal("missing"); });
+    act(() => { focused = result.current("missing"); });
     expect(focused).toBe(false);
   });
 

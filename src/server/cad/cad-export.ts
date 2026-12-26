@@ -31,6 +31,7 @@ import {
 } from "./cad-export-scripts";
 import { CadError, type CadDocument } from "./cad-hosts";
 import { publishToPinnedDirectory } from "./cad-export-publish";
+import { isInsideOrEqual, isStrictlyInside } from "../../node/path-containment";
 
 export {
   type CadExportInput,
@@ -224,11 +225,10 @@ async function isWithinDirectory(candidatePath: string, directoryPath: string): 
     canonicalOrNormalized(directoryPath),
     canonicalOrNormalized(candidatePath),
   ]);
-  const rel = relative(
+  return isStrictlyInside(
     windowsPaths ? root.toLowerCase() : root,
     windowsPaths ? target.toLowerCase() : target,
   );
-  return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
 interface Drawing {
@@ -331,11 +331,10 @@ async function verifyAuthorizedAncestorBeforePublish(
   ) {
     throw new Error("ancestor-identity-changed");
   }
-  const relDir = relative(
+  if (!isInsideOrEqual(
     windowsPaths ? authorizedParent.ancestorPath.toLowerCase() : authorizedParent.ancestorPath,
     windowsPaths ? dirname(targetPath).toLowerCase() : dirname(targetPath),
-  );
-  if (relDir === ".." || relDir.startsWith(`..${sep}`) || isAbsolute(relDir)) {
+  )) {
     throw new Error("parent-escaped");
   }
   // Preserve original casing from dirname(targetPath) when splitting segments on Windows.

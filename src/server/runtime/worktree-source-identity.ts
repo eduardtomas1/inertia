@@ -1,5 +1,4 @@
 import { lstat, realpath } from "node:fs/promises";
-import { isAbsolute, relative, sep } from "node:path";
 
 import { GitError } from "../git";
 import { birthtimesMatch } from "../worktree-filesystem-identity";
@@ -8,6 +7,7 @@ import {
   repositoryRoot,
 } from "../git/paths";
 import type { WorkspaceRunController } from "./workspace-run-controller";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 export interface PinnedWorktreeSourceIdentity {
   canonicalWorkspace: string;
@@ -35,15 +35,6 @@ function metadataMarkerIdentitiesEqual(left: string, right: string): boolean {
   ) return false;
   return [2, 3, 4, 7, 8, 9].every(
     (index) => leftParts[index] === rightParts[index],
-  );
-}
-
-function pathIsContained(root: string, candidate: string): boolean {
-  const nested = relative(root, candidate);
-  return nested === "" || (
-    nested !== ".."
-    && !nested.startsWith(`..${sep}`)
-    && !isAbsolute(nested)
   );
 }
 
@@ -142,7 +133,7 @@ async function inspectWorktreeSource(
   try {
     const canonicalWorkspace = await realpath(workspacePath);
     const root = await repositoryRoot(canonicalWorkspace);
-    if (!pathIsContained(root, canonicalWorkspace)) {
+    if (!isInsideOrEqual(root, canonicalWorkspace)) {
       throw changedSourceError();
     }
     const [workspaceInfo, rootInfo, metadataMarkerIdentity] = await Promise.all([

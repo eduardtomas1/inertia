@@ -21,7 +21,7 @@ import {
   ACCEPTED_ATTACHMENT_MIME_TYPES,
   chatAttachmentStorageExtension,
 } from "../shared/attachments.js";
-import { isContained } from "../node/path-containment.js";
+import { isInsideOrEqual } from "../node/path-containment.js";
 
 export const MAX_SESSION_ATTACHMENT_RECORDS = 1_024;
 export const TEMPORARY_ATTACHMENT_STORAGE_FULL =
@@ -227,7 +227,7 @@ export async function securePrivateDirectory(
       expectedParent !== undefined
       && (
         dirname(canonical) !== expectedParent
-        || !isContained(expectedParent, canonical)
+        || !isInsideOrEqual(expectedParent, canonical)
       )
     )
   ) {

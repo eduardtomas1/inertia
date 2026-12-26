@@ -15,6 +15,7 @@ import {
 } from "./approval-display";
 import { INERTIA_HOST_MCP_NAME } from "./host-tool-mcp-config";
 import type { AgentInputRequest, AgentPlanStep } from "./interactions";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
 const MAX_SESSION_TITLE_CHARS = 240;
@@ -150,14 +151,14 @@ export function validateAntigravityInitialize(
       `The selected executable exposed ACP as '${bounded(initialized.agentInfo?.name ?? "unknown")}', not Antigravity.`,
     );
   }
-  const capabilities = objectValue(initialized.agentCapabilities);
-  const promptCapabilities = objectValue(
+  const capabilities = plainObjectOrNull(initialized.agentCapabilities);
+  const promptCapabilities = plainObjectOrNull(
     capabilities?.promptCapabilities ?? capabilities?.prompt_capabilities,
   );
-  const mcpCapabilities = objectValue(
+  const mcpCapabilities = plainObjectOrNull(
     capabilities?.mcpCapabilities ?? capabilities?.mcp_capabilities,
   );
-  const sessionCapabilities = objectValue(
+  const sessionCapabilities = plainObjectOrNull(
     capabilities?.sessionCapabilities ?? capabilities?.session_capabilities,
   );
   return {
@@ -271,7 +272,7 @@ export function resolveAntigravityInputOptionId(
 }
 
 export function antigravityRawCommand(
-  rawInput: Record<string, unknown> | undefined,
+  rawInput: Record<string, unknown> | null,
 ): string | undefined {
   if (!rawInput) return undefined;
   for (const key of ["command", "CommandLine", "command_line", "commandLine"] as const) {
@@ -282,7 +283,7 @@ export function antigravityRawCommand(
 }
 
 function antigravityRawCwd(
-  rawInput: Record<string, unknown> | undefined,
+  rawInput: Record<string, unknown> | null,
 ): string | undefined {
   if (!rawInput) return undefined;
   for (const key of ["cwd", "Cwd", "WorkingDirectory", "working_dir", "workingDir"] as const) {
@@ -293,7 +294,7 @@ function antigravityRawCwd(
 }
 
 function antigravityRawDescription(
-  rawInput: Record<string, unknown> | undefined,
+  rawInput: Record<string, unknown> | null,
 ): string | undefined {
   if (!rawInput) return undefined;
   for (const key of ["description", "Description"] as const) {
@@ -307,7 +308,7 @@ export function isAntigravityInertiaMcpRequest(
   params: Pick<RequestPermissionRequest, "toolCall">,
 ): boolean {
   const title = params.toolCall.title?.trim() ?? "";
-  const rawInput = objectValue(params.toolCall.rawInput);
+  const rawInput = plainObjectOrNull(params.toolCall.rawInput);
   if (antigravityRawCommand(rawInput) !== undefined) return false;
   const proxiedTool = ANTIGRAVITY_PROXIED_MCP_TITLE.exec(title)?.groups?.tool;
   if (proxiedTool !== undefined) {
@@ -324,7 +325,7 @@ export function antigravityApprovalBody(
   params: RequestPermissionRequest,
   fallbackCwd: string,
 ): { command?: string; detail?: string; cwd: string } {
-  const rawInput = objectValue(params.toolCall.rawInput);
+  const rawInput = plainObjectOrNull(params.toolCall.rawInput);
   const rawCwd = antigravityRawCwd(rawInput);
   const cwd = rawCwd && isSafeApprovalDisplayText(rawCwd)
     ? bounded(rawCwd)
@@ -398,12 +399,6 @@ function selectChoices(
   return option.options
     .flatMap((entry) => "options" in entry ? entry.options : [entry])
     .slice(0, 64);
-}
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }
 
 function bounded(value: string): string {

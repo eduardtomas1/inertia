@@ -3,10 +3,10 @@ import { createHash } from "node:crypto";
 import type { Event } from "@opencode-ai/sdk/v2";
 
 import {
-  objectValue,
   openCodeEventSessionId,
   stringValue,
 } from "./opencode-sdk-support";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_OWNED_SESSIONS = 256;
 const MAX_SESSION_ID_CHARS = 512;
@@ -49,7 +49,7 @@ function safeFields(
 }
 
 function validModelRef(value: unknown): boolean {
-  const model = objectValue(value);
+  const model = plainObjectOrNull(value);
   return safeSessionId(model?.providerID) !== undefined
     && safeSessionId(model?.modelID) !== undefined;
 }
@@ -59,15 +59,15 @@ function finiteNumber(value: unknown): boolean {
 }
 
 function validPrompt(value: unknown): boolean {
-  const prompt = objectValue(value);
+  const prompt = plainObjectOrNull(value);
   return typeof prompt?.text === "string"
     && (prompt.files === undefined || Array.isArray(prompt.files))
     && (prompt.agents === undefined || Array.isArray(prompt.agents));
 }
 
 function validStepTokens(value: unknown): boolean {
-  const tokens = objectValue(value);
-  const cache = objectValue(tokens?.cache);
+  const tokens = plainObjectOrNull(value);
+  const cache = plainObjectOrNull(tokens?.cache);
   return finiteNumber(tokens?.input)
     && finiteNumber(tokens?.output)
     && finiteNumber(tokens?.reasoning)
@@ -76,18 +76,18 @@ function validStepTokens(value: unknown): boolean {
 }
 
 function validUnknownError(value: unknown): boolean {
-  const error = objectValue(value);
+  const error = plainObjectOrNull(value);
   return error?.type === "unknown" && typeof error.message === "string";
 }
 
 function validRetryError(value: unknown): boolean {
-  const error = objectValue(value);
+  const error = plainObjectOrNull(value);
   return typeof error?.message === "string"
     && typeof error.isRetryable === "boolean";
 }
 
 function validProviderExecution(value: unknown): boolean {
-  return typeof objectValue(value)?.executed === "boolean";
+  return typeof plainObjectOrNull(value)?.executed === "boolean";
 }
 
 function activeNextDescendantEvent(
@@ -163,15 +163,15 @@ function activeNextDescendantEvent(
     case "session.next.tool.called":
       return safeFields(properties, "assistantMessageID", "callID")
         && stringValue(properties.tool) !== undefined
-        && objectValue(properties.input) !== undefined
+        && plainObjectOrNull(properties.input) !== null
         && validProviderExecution(properties.provider);
     case "session.next.tool.progress":
       return safeFields(properties, "assistantMessageID", "callID")
-        && objectValue(properties.structured) !== undefined
+        && plainObjectOrNull(properties.structured) !== null
         && Array.isArray(properties.content);
     case "session.next.tool.success":
       return safeFields(properties, "assistantMessageID", "callID")
-        && objectValue(properties.structured) !== undefined
+        && plainObjectOrNull(properties.structured) !== null
         && Array.isArray(properties.content)
         && validProviderExecution(properties.provider);
     case "session.next.tool.failed":
@@ -207,17 +207,17 @@ function activeDescendantEvent(event: Event, sessionId: string): boolean {
   if (nextActivity !== undefined) return nextActivity;
   switch (event.type) {
     case "session.status": {
-      const status = objectValue(properties.status);
+      const status = plainObjectOrNull(properties.status);
       return status?.type === "busy" || status?.type === "retry";
     }
     case "message.updated": {
-      const info = objectValue(properties.info);
+      const info = plainObjectOrNull(properties.info);
       return exactSession(info?.sessionID, sessionId)
         && safeSessionId(info?.id) !== undefined
         && (info?.role === "assistant" || info?.role === "user");
     }
     case "message.part.updated": {
-      const part = objectValue(properties.part);
+      const part = plainObjectOrNull(properties.part);
       return exactSession(part?.sessionID, sessionId)
         && safeSessionId(part?.id) !== undefined
         && safeSessionId(part?.messageID) !== undefined
@@ -345,7 +345,7 @@ export class OpenCodeSessionOwnership {
     let added = false;
     if (event.type === "session.created") {
       const properties = event.properties as Record<string, unknown>;
-      const info = objectValue(properties.info);
+      const info = plainObjectOrNull(properties.info);
       const childId = safeSessionId(info?.id);
       const parentId = safeSessionId(info?.parentID);
       if (
@@ -398,7 +398,7 @@ export class OpenCodeSessionOwnership {
       || event.type === "session.deleted"
       || (
         event.type === "session.status"
-        && objectValue(
+        && plainObjectOrNull(
           (event.properties as Record<string, unknown>).status,
         )?.type === "idle"
       )

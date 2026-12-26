@@ -2,10 +2,11 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
 import { runtimeOwnedProcessInvocation, spawnRuntimeOwnedProcess } from "../../node/runtime-owned-processes";
-import { JsonLineDecoder, objectValue, type JsonObject } from "../codex/protocol";
+import { JsonLineDecoder, type JsonObject } from "../codex/protocol";
 import { createOwnedProcessTreeTermination, type ProcessTreeTerminator } from "../process-lifecycle";
 import type { ProviderInstallationUseTransfer } from "./contracts";
 import { providerProcessInvocation } from "./process";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_FRAME_BYTES = 32 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 128 * 1024 * 1024;
@@ -141,8 +142,8 @@ export function openPiRpcConnection(options: PiRpcOptions): PiRpcConnection {
   };
   decoder = new JsonLineDecoder(MAX_FRAME_BYTES, (line) => {
     if (!line.trim()) return;
-    let record: JsonObject | undefined;
-    try { record = objectValue(JSON.parse(line)); }
+    let record: JsonObject | null;
+    try { record = plainObjectOrNull(JSON.parse(line)); }
     catch { fail(new Error("Pi returned malformed JSON.")); return; }
     if (!record || typeof record.type !== "string") { fail(new Error("Pi returned a malformed record.")); return; }
     if (record.type !== "response") {

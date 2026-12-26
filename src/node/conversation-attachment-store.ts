@@ -49,7 +49,7 @@ import { ConversationAttachmentStoreTerminationTracker } from
   "./conversation-attachment-store-termination.js";
 import { attachmentUsage, ConversationAttachmentStorageFullError, ConversationAttachmentDiskFullError, conversationAttachmentEvictions,
   type ConversationAttachmentEvictionOrder, type ConversationAttachmentUsage } from "./conversation-attachment-store-capacity.js";
-import { isContained } from "./path-containment.js";
+import { isInsideOrEqual } from "./path-containment.js";
 
 const STORE_DIRECTORY = "conversation-attachments";
 const MAX_PERSISTED_RECORDS = MAX_RETAINED_ATTACHMENTS;
@@ -192,7 +192,7 @@ async function secureStoreDirectory(
   if (
     canonical !== requested
     || dirname(canonical) !== parent
-    || !isContained(parent, canonical)
+    || !isInsideOrEqual(parent, canonical)
     || !sameExactIdentity(named, verified)
     || !verified.isDirectory()
     || verified.isSymbolicLink()
@@ -1097,7 +1097,7 @@ export class ConversationAttachmentStore {
       || name === ".."
       || basename(name) !== name
       || dirname(target) !== this.directory
-      || !isContained(this.directory, target)
+      || !isInsideOrEqual(this.directory, target)
     ) {
       throw new Error("Conversation attachment cleanup escaped storage.");
     }

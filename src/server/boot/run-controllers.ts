@@ -62,7 +62,7 @@ export function createRunControllers(
   startProjectAutoPull({
     store, workspaceRuns, signal: runtimeLifetimeAbort.signal, track: trackDatabaseWrite,
     idle: () => !boot.closed && !updatePreparation.isAdmissionClosed() && boot.activeRuntimeCommands === 0
-      && !recoveryImportAdmission.isActive() && boot.turns.activeConversationIds().length === 0 && isolatedRuns.activeCount() === 0 && !terminals.hasUpdateBlockingActivity(),
+      && !recoveryImportAdmission.isActive() && boot.turns?.activeConversationIds().length === 0 && isolatedRuns.activeCount() === 0 && !terminals.hasUpdateBlockingActivity(),
     reportIncident: commandIncidents.report, cleanupFailed: options.onOwnedProcessCleanupUnconfirmed,
   });
   const testMessageSearchIndexStartMs = process.env.NODE_ENV === "test" ? Number(process.env.INERTIA_TEST_MESSAGE_SEARCH_INDEX_START_MS ?? Number.NaN) : Number.NaN;
@@ -73,9 +73,9 @@ export function createRunControllers(
     idle: () => messageSearchIndexIdle({
       closed: boot.closed, safetyLocked: Boolean(runtimeSafetyLock), updatePreparing: updatePreparation.isAdmissionClosed(),
       recoveryActive: recoveryImportAdmission.isActive() || boot.activeRecoveryExports > 0, activeRuntimeCommands: boot.activeRuntimeCommands,
-      activeTurns: boot.turns.activeConversationIds().length > 0,
+      activeTurns: boot.turns?.activeConversationIds().length !== 0,
       activeRuns: isolatedRuns.activeCount() > 0 || store.hasRecordedActiveWorkspaceRun(),
-      providerMaintenanceActive: boot.providerMaintenance.activeOperations().length > 0,
+      providerMaintenanceActive: boot.providerMaintenance?.activeOperations().length !== 0,
       backingUp: store.isDatabaseBackingUp(), compacting: store.isDatabaseCompacting(),
     }),
     ...(Number.isFinite(testMessageSearchIndexStartMs) ? { delays: { start: testMessageSearchIndexStartMs, busy: 50, settled: 200 } } : {}),

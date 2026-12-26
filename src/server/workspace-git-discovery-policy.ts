@@ -1,6 +1,7 @@
 import { opendir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
+import { isInsideOrEqual } from "../node/path-containment";
 
 export const WORKSPACE_GIT_DISCOVERY_BOUNDS = Object.freeze({
   maxDepth: 4,
@@ -29,12 +30,7 @@ export function isBroadWorkspaceRoot(
   const root = normalize(directory);
   const userHome = normalize(home);
   // This also covers /home, /Users, drive roots and UNC share roots.
-  const homeRelative = paths.relative(root, userHome);
-  return root === paths.parse(root).root
-    || homeRelative === ""
-    || homeRelative !== ".."
-      && !homeRelative.startsWith(`..${paths.sep}`)
-      && !paths.isAbsolute(homeRelative);
+  return root === paths.parse(root).root || isInsideOrEqual(root, userHome, paths);
 }
 
 let canonicalHome: { path: string; result: Promise<string> } | undefined;

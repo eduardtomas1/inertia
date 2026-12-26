@@ -1,5 +1,5 @@
 import { isAbsolute, posix, win32 } from "node:path";
-import { plainObject } from "./plain-object";
+import { plainObject } from "../shared/plain-object";
 
 const MAX_SECURE_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_SECURE_FILE_PATH_BYTES = 4_096;

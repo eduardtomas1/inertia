@@ -3,7 +3,7 @@ import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { clipCodeUnits } from "../../shared/code-units";
-import { objectValue, type JsonObject } from "../codex/protocol";
+import { type JsonObject } from "../codex/protocol";
 import type { ProcessTreeTerminator } from "../process-lifecycle";
 import { AcpSecretRedactor } from "./acp-redaction";
 import { createAgentHarnessEmitter, type AgentHarness, type AgentHarnessRun, type AgentHarnessStartOptions, type PiRpcHarnessCapabilities } from "./agent-harness";
@@ -22,6 +22,7 @@ import { ensurePiSessionDirectory, locatePiSessionFile, piSessionInCheckout, PiS
   requireUnusedPiSessionId } from "./pi-session";
 import { providerUnconfirmedCleanup } from "./provider-unconfirmed-cleanup";
 import { validatePiSkills } from "./pi-skills";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export const PI_RPC_CAPABILITIES = {
   lifecycle: { events: "push", terminalStatuses: ["completed", "failed", "cancelled"] },
@@ -40,7 +41,7 @@ function extractPiClearedQueueEntries(data: unknown): string[] {
   if (Array.isArray(data)) {
     rawEntries.push(...data);
   } else {
-    const record = objectValue(data);
+    const record = plainObjectOrNull(data);
     if (record) {
       for (const key of ["steering", "steeringMessages", "followUp", "followUpMessages", "follow_up", "cleared", "messages", "queued"]) {
         const list = record[key];
@@ -54,7 +55,7 @@ function extractPiClearedQueueEntries(data: unknown): string[] {
     const rawText = typeof entry === "string"
       ? entry
       : (() => {
-          const item = objectValue(entry);
+          const item = plainObjectOrNull(entry);
           if (!item) return undefined;
           for (const field of ["message", "text", "content"]) {
             if (typeof item[field] === "string") return item[field];
@@ -245,7 +246,7 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
       }
       const thinking = input.modelSelection.reasoningEffort || input.reasoningEffort;
       if (thinking) {
-        const levels = objectValue(await connection.request("get_available_thinking_levels"))?.levels;
+        const levels = plainObjectOrNull(await connection.request("get_available_thinking_levels"))?.levels;
         if (!Array.isArray(levels) || !levels.includes(thinking)) throw new Error("The selected Pi thinking level is unavailable.");
         await connection.request("set_thinking_level", { level: thinking });
       }
@@ -258,7 +259,7 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
         live = false;
         await connection.request("compact", input.operation.instruction ? { customInstructions: input.operation.instruction } : {}, 300_000);
       } else {
-        const response = objectValue(await connection.request("prompt", { message: input.prompt, ...(images.length ? { images } : {}) }, 300_000));
+        const response = plainObjectOrNull(await connection.request("prompt", { message: input.prompt, ...(images.length ? { images } : {}) }, 300_000));
         if (!["started", "queued", "handled"].includes(String(response?.disposition))) throw new Error("Pi did not confirm prompt acceptance.");
         if (response?.disposition !== "handled") await Promise.race([settlement, transportFailed, cancellation]);
       }
@@ -321,7 +322,7 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
           const images = await piImages(steer.imagePaths, input.attachmentReadRoots, controller.signal);
           if (!live || cancelled) return false;
           try {
-            const response = objectValue(await connection.request("steer", { message: steer.content, ...(images.length ? { images } : {}) }));
+            const response = plainObjectOrNull(await connection.request("steer", { message: steer.content, ...(images.length ? { images } : {}) }));
             const disposition = String(response?.disposition);
             if (disposition === "queued" || disposition === "handled") return true;
             if (disposition === "refused" || disposition === "rejected") return false;

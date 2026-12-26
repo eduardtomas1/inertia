@@ -17,6 +17,7 @@ import {
 import { isSafeApprovalDisplayText } from "./approval-display";
 import { CappedProviderBuffer } from "./io";
 import { clipCodeUnits } from "../../shared/code-units";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
 const DEFAULT_OPENCODE_SESSION_TITLE = /^(?:New session|Child session) - /u;
@@ -94,7 +95,7 @@ export function resolveOpenCodeAgent(
 }
 
 export function todoStep(value: unknown): AgentPlanStep[] {
-  const todo = objectValue(value);
+  const todo = plainObjectOrNull(value);
   const content = stringValue(todo?.content);
   if (!content) return [];
   const status = todo?.status === "completed" || todo?.status === "cancelled"
@@ -123,8 +124,8 @@ export function imageMime(path: string): string {
 
 export function openCodeEventSessionId(event: Event): string | undefined {
   const properties = event.properties as Record<string, unknown>;
-  const info = objectValue(properties.info);
-  const part = objectValue(properties.part);
+  const info = plainObjectOrNull(properties.info);
+  const part = plainObjectOrNull(properties.part);
   return stringValue(properties.sessionID)
     ?? stringValue(info?.sessionID)
     ?? stringValue(part?.sessionID)
@@ -140,7 +141,7 @@ export function openCodeSessionTitle(
   sessionId: string | undefined,
 ): { sessionId: string; title: string } | undefined {
   if (!sessionId || event.type !== "session.updated") return undefined;
-  const info = objectValue((event.properties as Record<string, unknown>).info);
+  const info = plainObjectOrNull((event.properties as Record<string, unknown>).info);
   const title = stringValue(info?.id) === sessionId
     ? stringValue(info?.title)?.trim()
     : undefined;
@@ -152,7 +153,7 @@ export function openCodeSessionTitle(
 export function isOpenCodeIdleEvent(event: Event): boolean {
   if (event.type === "session.idle") return true;
   if (event.type !== "session.status") return false;
-  return objectValue(
+  return plainObjectOrNull(
     (event.properties as Record<string, unknown>).status,
   )?.type === "idle";
 }
@@ -162,16 +163,8 @@ export function bounded(value: string): string {
 }
 
 export function openCodeRequestRefused(error: unknown): boolean {
-  const status = error instanceof Error ? objectValue(error.cause)?.status : undefined;
+  const status = error instanceof Error ? plainObjectOrNull(error.cause)?.status : undefined;
   return typeof status === "number" && status >= 400 && status < 500;
-}
-
-export function objectValue(
-  value: unknown,
-): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }
 
 export function stringValue(value: unknown): string | undefined {
@@ -185,7 +178,7 @@ export function finite(value: unknown): number | null {
 }
 
 export function errorMessage(error: Record<string, unknown>): string {
-  const data = objectValue(error.data);
+  const data = plainObjectOrNull(error.data);
   const reported = stringValue(data?.message) ?? stringValue(error.message);
   switch (error.name) {
     case "MessageOutputLengthError":
@@ -207,7 +200,7 @@ export function errorMessage(error: Record<string, unknown>): string {
 }
 
 export function openCodeProviderFailure(
-  error: Record<string, unknown> | undefined,
+  error: Record<string, unknown> | null,
   terminalEvent: string,
   activityId?: string,
   fallback = "OpenCode reported an error.",
@@ -313,10 +306,10 @@ function jsonSummary(value: unknown): string {
 }
 
 function errorTechnicalDetail(
-  error: Record<string, unknown> | undefined,
+  error: Record<string, unknown> | null,
 ): string | undefined {
   if (!error) return undefined;
-  const data = objectValue(error.data);
+  const data = plainObjectOrNull(error.data);
   const values = [
     ["Type", stringValue(error.name) ?? stringValue(error.type)],
     ["Provider", stringValue(data?.providerID)],

@@ -11,6 +11,7 @@ import type { CliSessionOwnership } from "../persistence/cli-conversation-import
 import { RuntimeRequestError } from "../runtime-errors";
 import { CLI_HEAD_CHUNK_BYTES, CLI_RECORD_MAX_BYTES, CliTranscriptDeadline, readCliLines } from "./line-reader";
 import { CLI_TRANSCRIPT_MAX_RECORDS, CliTranscriptParser, EmptyCliTranscript, OverlongCliTranscript, transcriptHeader, type CliTranscriptHeader, type ParsedCliTranscript } from "./transcript";
+import { isStrictlyInside } from "../../node/path-containment";
 
 export const CLI_SCAN_FULL_READ_BYTES = 16 * 1024 * 1024;
 const HEAD_MAX_BYTES = 1024 * 1024;
@@ -45,13 +46,8 @@ export function cliConversationRoots(environment: NodeJS.ProcessEnv = process.en
   ];
 }
 
-function contained(root: string, path: string): boolean {
-  const child = relative(root, path);
-  return child !== "" && !isAbsolute(child) && child !== ".." && !child.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`);
-}
-
 async function openTranscript(root: string, path: string) {
-  if (!contained(root, path) || relative(path, await realpath(path)) !== "") throw new Error("Invalid transcript path.");
+  if (!isStrictlyInside(root, path) || relative(path, await realpath(path)) !== "") throw new Error("Invalid transcript path.");
   const before = await lstat(path);
   if (!before.isFile() || before.isSymbolicLink()) throw new Error("Unsupported transcript file.");
   const handle = await open(path, constants.O_RDONLY | FILE_OPEN_NO_FOLLOW | (process.platform === "win32" ? 0 : constants.O_NONBLOCK));

@@ -1,4 +1,4 @@
-import { plainObject } from "./plain-object";
+import { plainObject } from "../shared/plain-object";
 
 export interface RuntimeDatabaseStartupRecoveryReport {
   checkedAt: string;

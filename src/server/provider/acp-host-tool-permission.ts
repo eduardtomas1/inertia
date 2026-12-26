@@ -5,6 +5,7 @@ import type {
 } from "@agentclientprotocol/sdk/unstable";
 
 import { INERTIA_HOST_MCP_NAME } from "./host-tool-mcp-config";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const DISALLOWED_KINDS = new Set<ToolKind>(["execute", "edit", "delete", "move"]);
 const NAME_PREFIXES = [
@@ -16,12 +17,6 @@ const SERVER_META_KEYS = ["server", "serverName", "mcpServer", "mcp_server", "se
 const TOOL_META_KEYS = ["tool", "toolName", "mcpTool", "mcp_tool", "tool_name"] as const;
 
 type MetaVerdict = "match" | "conflict" | "none";
-
-function plainRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
 
 function nonEmptyString(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -84,10 +79,10 @@ function inspectMeta(
   meta: unknown,
   registeredToolNames: ReadonlySet<string>,
 ): MetaVerdict {
-  const record = plainRecord(meta);
+  const record = plainObjectOrNull(meta);
   if (!record) return "none";
   const top = inspectMetaRecord(record, registeredToolNames, false);
-  const nestedMcp = plainRecord(record.mcp);
+  const nestedMcp = plainObjectOrNull(record.mcp);
   const nested = nestedMcp ? inspectMetaRecord(nestedMcp, registeredToolNames, true) : "none";
   if (top === "conflict" || nested === "conflict") return "conflict";
   if (top === "match" || nested === "match") return "match";

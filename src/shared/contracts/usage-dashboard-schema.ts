@@ -1,8 +1,6 @@
-export type UnknownRecord = Record<string, unknown>;
+import { plainObject } from "../plain-object";
 
-export function record(value: unknown): value is UnknownRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+export type UnknownRecord = Record<string, unknown>;
 
 export function stringField(value: UnknownRecord, key: string): boolean {
   return typeof value[key] === "string";
@@ -21,7 +19,7 @@ export function recordWithStrings(
   value: unknown,
   ...keys: string[]
 ): value is UnknownRecord {
-  return record(value) && keys.every((key) => stringField(value, key));
+  return plainObject(value) && keys.every((key) => stringField(value, key));
 }
 
 export function arrayOf(
@@ -32,17 +30,17 @@ export function arrayOf(
 }
 
 export function uniqueRecordField(values: unknown[], key: string): boolean {
-  return new Set(values.map((entry) => record(entry) ? entry[key] : undefined)).size
+  return new Set(values.map((entry) => plainObject(entry) ? entry[key] : undefined)).size
     === values.length;
 }
 
 export function sumRecordField(values: unknown[], key: string): number {
   return values.reduce<number>((sum, entry) =>
-    sum + (record(entry) ? Number(entry[key]) : 0), 0);
+    sum + (plainObject(entry) ? Number(entry[key]) : 0), 0);
 }
 
 export function measuredValue(value: unknown): boolean {
-  if (!record(value)) return false;
+  if (!plainObject(value)) return false;
   if (!(nullableNonNegativeInteger(value, "value")
     && integerField(value, "measuredRequests")
     && Number(value.measuredRequests) >= 0
@@ -67,7 +65,7 @@ function nonNegativeNumber(value: unknown): boolean {
 }
 
 function costValue(value: unknown): boolean {
-  if (!record(value)) return false;
+  if (!plainObject(value)) return false;
   if (!((value.value === null || nonNegativeNumber(value.value))
     && integerField(value, "measuredRequests")
     && Number(value.measuredRequests) >= 0
@@ -88,11 +86,11 @@ function costValue(value: unknown): boolean {
 }
 
 function costForRequests(value: unknown, requestCount: number): boolean {
-  return costValue(value) && record(value) && value.totalRequests === requestCount;
+  return costValue(value) && plainObject(value) && value.totalRequests === requestCount;
 }
 
 function costSummary(value: unknown): boolean {
-  if (!record(value) || !record(value.pricing) || !record(value.byType)) return false;
+  if (!plainObject(value) || !plainObject(value.pricing) || !plainObject(value.byType)) return false;
   const pricing = value.pricing;
   const byType = value.byType;
   return ["estimated", "unavailable"].includes(String(value.status))
@@ -122,7 +120,7 @@ function statusCounts(value: UnknownRecord): boolean {
 
 function metricForRequests(value: unknown, requestCount: number): boolean {
   return measuredValue(value)
-    && record(value)
+    && plainObject(value)
     && value.totalRequests === requestCount;
 }
 
@@ -148,7 +146,7 @@ function breakdown(value: unknown, model = false): boolean {
 }
 
 export function usageDashboardSchema(value: unknown): boolean {
-  if (!recordWithStrings(value, "generatedAt") || !record(value.range)) return false;
+  if (!recordWithStrings(value, "generatedAt") || !plainObject(value.range)) return false;
   const range = value.range;
   if (
     !integerField(range, "days")
@@ -161,7 +159,7 @@ export function usageDashboardSchema(value: unknown): boolean {
       "endDate",
       "timeZone",
     )
-    || !record(value.totals)
+    || !plainObject(value.totals)
   ) return false;
   const totals = value.totals;
   return statusCounts(totals)
@@ -189,7 +187,7 @@ export function usageDashboardSchema(value: unknown): boolean {
     && sumRecordField(value.daily as unknown[], "requestCount")
       === Number(totals.requestCount)
     && (value.daily as unknown[]).filter((entry) =>
-      record(entry) && Number(entry.requestCount) > 0).length
+      plainObject(entry) && Number(entry.requestCount) > 0).length
       === Number(totals.activeDays)
     && arrayOf(value.providers, (entry) => breakdown(entry))
     && uniqueRecordField(value.providers as unknown[], "key")
@@ -200,7 +198,7 @@ export function usageDashboardSchema(value: unknown): boolean {
     && uniqueRecordField(value.models as unknown[], "key")
     && sumRecordField(value.models as unknown[], "requestCount")
       === Number(totals.requestCount)
-    && record(value.tokens)
+    && plainObject(value.tokens)
     && [
       value.tokens.input,
       value.tokens.cachedInput,

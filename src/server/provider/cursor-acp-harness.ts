@@ -562,7 +562,7 @@ function startCursorRun(
 
   const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
     if (providerEventError) throw providerEventError;
-    usageProjection.observePromptResponse(response.usage);
+    usageProjection.observePromptResponse(promptFrames.responseUsage());
     const turnFailure = inbandErrors.failure(redactHostMcpPayload, options.input.cwd)
       ?? (options.input.operation?.kind === "compact"
         && compactions.completionEvidence() !== "completed"
@@ -1054,6 +1054,7 @@ function handleCursorUpdate(
       return;
     case "prompt_suggestions_update":
     case "cursor_update":
+    case "token_usage":
       return;
     case "notice":
       throw new Error("Cursor ACP sent a notice without negotiated support.");

@@ -11,6 +11,7 @@ function record(value: unknown): Record<string, unknown> | null {
 export class AcpPromptFrames {
   private readonly frames = new WeakSet<object>();
   private promptId: JsonRpcId | undefined;
+  private promptResponseUsage: unknown;
 
   wrap(stream: Stream): Stream {
     const writer = stream.writable.getWriter();
@@ -40,11 +41,18 @@ export class AcpPromptFrames {
     return value !== null && this.frames.has(value);
   }
 
+  responseUsage(): unknown {
+    return this.promptResponseUsage;
+  }
+
   private receive(message: unknown): void {
     const inbound = record(message);
     if (!inbound || this.promptId === undefined) return;
     if (!("method" in inbound)) {
-      if (inbound.id === this.promptId) this.promptId = undefined;
+      if (inbound.id === this.promptId) {
+        this.promptId = undefined;
+        this.promptResponseUsage = record(inbound.result)?.usage;
+      }
       return;
     }
     const params = record(inbound.params);

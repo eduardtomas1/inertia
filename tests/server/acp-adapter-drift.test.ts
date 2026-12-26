@@ -36,6 +36,7 @@ function fixture(
   update?: object | object[],
   replay?: object,
   exitMidPrompt = false,
+  promptResult: object = { stopReason: "end_turn" },
 ) {
   const root = portableFixtureRoot(`${providerId} adapter drift`);
   roots.push(root);
@@ -73,7 +74,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
     burst += frame({ jsonrpc: "2.0", method: "session/update", params: { sessionId, update: {
       sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done" }
     } } });
-    burst += frame({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
+    burst += frame({ jsonrpc: "2.0", id: message.id, result: ${JSON.stringify(promptResult)} });
     return process.stdout.write(burst);
   }
 });
@@ -146,6 +147,37 @@ describe.each(["cursor", "kimi", "grok", "antigravity"] as const)("%s ACP drift 
     expect(usage).toEqual([10]);
   });
 
+  it("keeps the token totals an agent reports on its prompt response", async () => {
+    const { start } = fixture(providerId, undefined, { sessionUpdate: "usage_update", used: 321, size: 200_000 }, undefined, false, {
+      stopReason: "end_turn",
+      usage: { totalTokens: 350, inputTokens: 320, outputTokens: 30, thoughtTokens: 5, cachedReadTokens: 20, cachedWriteTokens: 0.5 },
+    });
+    const usage: object[] = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "extension" && "event" in event && event.event.type === "usage") usage.push(event.event.usage);
+    } }).result;
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(usage.at(-1)).toEqual({
+      usedTokens: 321, maxTokens: 200_000, totalProcessedTokens: 350, totalProcessedScope: "session",
+      inputTokens: 320, cachedInputTokens: 20, cacheWriteInputTokens: null, outputTokens: 30,
+      reasoningOutputTokens: 5, compactsAutomatically: null,
+    });
+  });
+
+  it.each([
+    { usage: "350" }, { usage: [350] }, { usage: { totalTokens: -1 } }, { usage: { totalTokens: 2 ** 53 } },
+  ])("reports no token total for a malformed prompt response usage and completes the turn", async (reported) => {
+    const { start } = fixture(providerId, undefined, undefined, undefined, false, { stopReason: "end_turn", ...reported });
+    const totals: Array<number | null> = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "extension" && "event" in event && event.event.type === "usage") {
+        totals.push(event.event.usage.totalProcessedTokens);
+      }
+    } }).result;
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(totals.every((total) => total === null)).toBe(true);
+  });
+
   it("ignores a session update kind newer than the pinned ACP schema", async () => {
     const { start } = fixture(providerId, undefined, [
       { sessionUpdate: "future_kind_from_newer_agent", value: 1 },
@@ -173,6 +205,23 @@ describe.each(["cursor", "kimi", "grok", "antigravity"] as const)("%s ACP drift 
     const capabilities = requests.find((request) => request.method === "initialize")?.params?.clientCapabilities;
     expect(capabilities).not.toHaveProperty("session.promptSuggestions");
     expect(capabilities).not.toHaveProperty("session.cursors");
+  });
+
+  it("ignores unnegotiated ACP 2.16 per-call token usage and completes the turn", async () => {
+    const { start, marker } = fixture(providerId, undefined, [
+      { sessionUpdate: "token_usage", usage: { totalTokens: 120, inputTokens: 100, outputTokens: 20 }, model: "fixture-model" },
+    ]);
+    const events: string[] = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "extension" && "event" in event) events.push(event.event.type);
+    } }).result;
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(events).toEqual([]);
+    const requests = readFileSync(marker, "utf8").trim().split("\n").map((line) => (
+      JSON.parse(line) as { method: string; params?: { clientCapabilities?: object } }
+    ));
+    expect(requests.find((request) => request.method === "initialize")?.params?.clientCapabilities)
+      .not.toHaveProperty("session.tokenUsage");
   });
 
   it("drops a pre-2.8 file plan the ACP schema rejects, shows a markdown plan that names its file, and completes the turn", async () => {

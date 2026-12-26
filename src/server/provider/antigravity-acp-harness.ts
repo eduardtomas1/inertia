@@ -479,7 +479,7 @@ function startAntigravityRun(
 
   const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
     if (wireError) throw wireError;
-    usageProjection.observePromptResponse(response.usage);
+    usageProjection.observePromptResponse(promptFrames.responseUsage());
     if (
       !cancelRequested
       && response.stopReason === "end_turn"
@@ -1156,6 +1156,7 @@ function handleAntigravityUpdate(
     case "compaction_summary_chunk":
     case "prompt_suggestions_update":
     case "cursor_update":
+    case "token_usage":
       return;
     case "notice":
       throw new Error("Antigravity ACP sent a notice without negotiated support.");

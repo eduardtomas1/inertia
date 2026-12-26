@@ -8,6 +8,7 @@
   },
   "include": [
     "benchmarks/**/*.test.ts",
+    "scripts/provider-drift-sdk-surface.ts",
     "tests/**/*.test.ts",
     "tests/**/*.test.tsx",
     "tests/renderer/dom/**/*.ts"

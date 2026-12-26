@@ -79,6 +79,7 @@ import {
 } from "./kimi-acp-projection";
 import { selectKimiAcpAuthMethod } from "./acp-terminal-auth";
 import { AcpCompactionProjection } from "./acp-compaction-projection";
+import { AcpPromptFrames } from "./acp-prompt-frames";
 import { AcpUsageProjection } from "./acp-usage-projection";
 import {
   AcpCommandAdvertisements,
@@ -218,6 +219,7 @@ function startKimiRun(
   const inputs = new Map<string, PendingInput>();
   const toolActivities = new Map<string, ToolActivity>();
   const usageProjection = new AcpUsageProjection("Kimi Code", emitter);
+  const promptFrames = new AcpPromptFrames();
   const turnEvidence: TurnEvidence = { seen: false };
   const compactions = new AcpCompactionProjection(
     "Kimi Code",
@@ -424,10 +426,10 @@ function startKimiRun(
     wireError ??= error;
   });
   child.stdout.pipe(wireGuard);
-  const stream = acp.ndJsonStream(
+  const stream = promptFrames.wrap(acp.ndJsonStream(
     Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
     Readable.toWeb(wireGuard) as ReadableStream<Uint8Array>,
-  );
+  ));
   const terminateOwnedProcessTree = createOwnedProcessTreeTermination(
     child,
     "Kimi ACP process tree",
@@ -446,7 +448,7 @@ function startKimiRun(
 
   const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
     if (wireError) throw wireError;
-    usageProjection.observePromptResponse(response.usage);
+    usageProjection.observePromptResponse(promptFrames.responseUsage());
     if (
       !cancelRequested
       && response.stopReason === "end_turn"
@@ -1116,6 +1118,7 @@ function handleKimiUpdate(
       return;
     case "prompt_suggestions_update":
     case "cursor_update":
+    case "token_usage":
       return;
     case "notice":
       throw new Error("Kimi ACP sent a notice without negotiated support.");

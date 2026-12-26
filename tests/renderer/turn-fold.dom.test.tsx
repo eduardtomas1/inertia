@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ResponseTimeline } from "../../src/renderer/src/components/ResponseTimeline";
 import type { ResponseTimelineProps } from "../../src/renderer/src/components/ResponseTimeline";
-import { LiveElapsed } from "../../src/renderer/src/components/response-timeline/activity";
+import { LiveElapsed } from "../../src/renderer/src/components/LiveElapsed";
 import { TurnEditSurfaceProvider } from "../../src/renderer/src/components/response-timeline/turnEditSurface";
 import type { ForkCommandRunner } from "../../src/renderer/src/components/orchestration/fork-surface";
 import {
@@ -526,7 +526,7 @@ describe("finished-turn fold", () => {
 
     const waitingTurn = document.querySelector<HTMLElement>("[data-turn-id='turn-waiting']")!;
     expect(waitingTurn.querySelector(".turn-fold-toggle")).toBeNull();
-    expect(waitingTurn.querySelector("[data-agent-request-state='approval']")).not.toBeNull();
+    expect(waitingTurn.querySelector("[data-agent-request-state='approval-row']")).not.toBeNull();
 
     expect(document.querySelector("[data-response-row-id='handoff:turn-handed-off']")).not.toBeNull();
     expect(foldToggle("turn-handed-off")).toBeInTheDocument();
@@ -641,12 +641,12 @@ describe("finished-turn fold", () => {
     expect(screen.getByText("Reading the parser before editing it.")).toBeInTheDocument();
   });
 
-  it("swaps the running header for the fold row in the same place", () => {
+  it("keeps one rail from running to settled and brings the fold row in without a header to swap", () => {
     const running: TurnFixture = { ...working, status: "running" };
     const view = render(<ResponseTimeline {...props([running])} />);
     const rail = document.querySelector(".turn-execution-rail");
     expect(rail).toHaveClass("is-live");
-    expect(rail?.firstElementChild).toHaveClass("turn-working-state");
+    expect(rail?.querySelector("header, .turn-fold-row")).toBeNull();
 
     view.rerender(<ResponseTimeline {...props([working])} />);
     const settledRail = document.querySelector(".turn-execution-rail");
@@ -656,10 +656,8 @@ describe("finished-turn fold", () => {
     expect(settledRail?.querySelector(".turn-fold-row")).not.toBeNull();
     expect(document.querySelector(`[data-turn-id='${working.id}']`)).toHaveClass("is-settling");
 
-    for (const selector of [".turn-working-state", ".turn-fold-row"]) {
-      expect(cssBlock(selector)).toContain("min-height: var(--ledger-row)");
-    }
-    expect(cssBlock(".turn-working-state")).toContain("border-bottom: 1px solid var(--transcript-rule)");
+    expect(cssBlock(".turn-fold-row")).toContain("min-height: var(--ledger-row)");
+    expect(css).not.toContain(".turn-working-state");
     expect(cssBlock(".turn-fold-row")).not.toContain("border");
     expect(cssBlock(".response-turn.is-settling .turn-execution-rail.is-settled"))
       .toContain("animation: quiet-ledger-settle-in var(--dur) var(--ease) both");
@@ -744,7 +742,7 @@ describe("finished-turn fold", () => {
     const turn = document.querySelector<HTMLElement>(`[data-turn-id='${working.id}']`)!;
     expect(turn.querySelector(".turn-fold-row")).toBeNull();
     expect(turn.querySelector(".turn-fold-toggle")).toBeNull();
-    expect(turn.querySelector("[data-agent-request-state='approval']")).not.toBeNull();
+    expect(turn.querySelector("[data-agent-request-state='approval-row']")).not.toBeNull();
     expect(within(turn).getByRole("group", { name: "Approve the cleanup" })).toBeVisible();
     expect(within(turn).getByText("npm run clean")).toBeVisible();
   });

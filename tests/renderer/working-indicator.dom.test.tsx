@@ -8,7 +8,7 @@ import { ContextCompactionIcon } from "../../src/renderer/src/components/Context
 import { SubagentStatusMark } from "../../src/renderer/src/components/SubagentStatusMark";
 import { ActivityRow } from "../../src/renderer/src/components/response-timeline/activity";
 import { ReasoningSummary } from "../../src/renderer/src/components/response-timeline/thinking";
-import { AgentPixelLoader } from "../../src/renderer/src/components/response-timeline/layers";
+import { AgentPixelLoader } from "../../src/renderer/src/components/working-indicator/AgentPixelLoader";
 import { WorkStatusCue } from "../../src/renderer/src/components/sidebar/WorkStatusCue";
 import { WorkingIndicatorProvider } from "../../src/renderer/src/components/working-indicator/WorkingIndicatorContext";
 import { WorkingIndicatorSettings } from "../../src/renderer/src/components/working-indicator/WorkingIndicatorSettings";

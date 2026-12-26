@@ -256,8 +256,7 @@ describe("Quiet Ledger transcript accessibility", () => {
       streamingText: "A token-by-token answer",
     });
 
-    expect(html).toContain('class="turn-working-status" role="status" aria-live="polite" aria-atomic="true"');
-    expect(html).toContain('class="turn-working-elapsed" aria-live="off"');
+    expect(html).not.toMatch(/turn-working-(?:status|elapsed)/u);
     expect(html).toContain('data-turn-completion-announcement=""');
     const finalAnswer = html.slice(
       html.indexOf('data-turn-layer="final-answer"'),
@@ -269,7 +268,7 @@ describe("Quiet Ledger transcript accessibility", () => {
       html.indexOf('data-turn-layer="agent-execution"'),
     );
     expect(requestMeta.match(/aria-live="polite"/gu)).toHaveLength(1);
-    expect(html.match(/aria-live="polite"/gu)).toHaveLength(3);
+    expect(html.match(/aria-live="polite"/gu)).toHaveLength(2);
   });
 
   it("announces only an active-to-terminal transition, never initial history or timer updates", () => {

@@ -29,13 +29,17 @@ import {
   resetTerminalPrompt,
   scrollIntoTranscriptView,
   scrollTranscript,
+  setDisclosure,
   settingsSettled,
   settle,
+  settledToggle,
   sidebar,
   sidebarRow,
   sidebarRowTitled,
   transcript,
   waitForDeclaredPlacement,
+  workingShelf,
+  workingShelfToggle,
   type Surface,
 } from "./support/visual-evidence";
 import { openSettingsCategory } from "./support/settings-navigation";
@@ -52,19 +56,6 @@ function turn(id: string): Locator {
 
 function runContext(): Locator {
   return page.getByRole("group", { name: "Run context" });
-}
-
-function workingShelfToggle(): Locator {
-  return page.locator(".sidebar-working-shelf").getByRole("button", { name: /^Working \d+$/u });
-}
-
-function settledToggle(): Locator {
-  return sidebar().getByRole("button", { name: /^Settled\s*\d+$/u });
-}
-
-async function setDisclosure(toggle: Locator, expanded: boolean): Promise<void> {
-  if (await toggle.getAttribute("aria-expanded") !== String(expanded)) await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", String(expanded));
 }
 
 async function openNewChat(): Promise<Locator> {
@@ -531,7 +522,7 @@ const surfaces: Surface[] = [
     run: async (theme, size) => {
       await openChat("finished");
       await setDisclosure(workingShelfToggle(), true);
-      const shelf = page.locator(".sidebar-working-shelf");
+      const shelf = workingShelf();
       await expect(shelf.getByRole("button", { name: new RegExp(`^${STRUCTURE_TITLES.parent}, .*Waiting`, "u") })).toBeVisible();
       await expect(shelf.getByRole("button", { name: new RegExp(`^${STRUCTURE_TITLES.secondRunning}, `, "u") })).toBeVisible();
       await capture("sidebar-working-shelf", theme, size);

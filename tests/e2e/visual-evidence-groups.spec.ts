@@ -1,11 +1,13 @@
 // @inertia-e2e-resource primary-display
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import {
   capture,
   captureSurfaces,
   launchVisualEvidence,
   openChat,
+  setDisclosure,
+  settledToggle,
   sidebar,
   sidebarRow,
   type Surface,
@@ -29,10 +31,6 @@ import {
 } from "./support/visual-evidence-groups";
 
 let page!: Page;
-
-function settledToggle(): Locator {
-  return sidebar().getByRole("button", { name: /^Settled\s*\d+$/u });
-}
 
 async function showGroup(expanded: boolean): Promise<void> {
   await openChat("handoff");
@@ -174,13 +172,10 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
     name: "groups-settled",
     run: async (theme, size) => {
       await showGroup(true);
-      const toggle = settledToggle();
-      await toggle.click();
-      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await setDisclosure(settledToggle(), true);
       await expect(groupHeading(SETTLED_GROUP)).toHaveAttribute("aria-expanded", "false");
       await capture("groups-settled", theme, size);
-      await toggle.click();
-      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await setDisclosure(settledToggle(), false);
     },
   },
 ];

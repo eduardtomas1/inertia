@@ -392,9 +392,26 @@ export function sidebarRow(chat: VisualChat): Locator {
   return sidebarRowTitled(VISUAL_TITLES[chat]);
 }
 
-export async function expandWorkingShelf(): Promise<void> {
-  const toggle = page().locator(".sidebar-working-shelf").getByRole("button", { name: /^Working \d+$/u });
-  if (await toggle.count() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+export function workingShelf(): Locator {
+  return page().locator(".sidebar-working-shelf");
+}
+
+export function workingShelfToggle(): Locator {
+  return workingShelf().getByRole("button", { name: /^Working \d+$/u });
+}
+
+export function settledToggle(): Locator {
+  return sidebar().getByRole("button", { name: /^Settled\s*\d+$/u });
+}
+
+export async function setDisclosure(toggle: Locator, expanded: boolean): Promise<void> {
+  if (await toggle.getAttribute("aria-expanded") !== String(expanded)) await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", String(expanded));
+}
+
+async function expandWorkingShelf(): Promise<void> {
+  const toggle = workingShelfToggle();
+  if (await toggle.count()) await setDisclosure(toggle, true);
 }
 
 export async function openConversation(title: string): Promise<void> {

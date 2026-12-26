@@ -2,7 +2,7 @@ import { expect, type Locator } from "@playwright/test";
 import { join } from "node:path";
 
 import { RuntimeStore } from "../../../src/server/database";
-import { sidebar, sidebarRow } from "./visual-evidence";
+import { setDisclosure, sidebar, sidebarRow } from "./visual-evidence";
 import type { VisualChat } from "./visual-evidence-fixture";
 
 export const GROUPS_SINCE = "0.0.97";
@@ -46,9 +46,7 @@ export function groupHeadingRow(group: VisualGroup): Locator {
 }
 
 export async function setGroupExpanded(group: VisualGroup, expanded: boolean): Promise<void> {
-  const heading = groupHeading(group);
-  if (await heading.getAttribute("aria-expanded") !== String(expanded)) await heading.click();
-  await expect(heading).toHaveAttribute("aria-expanded", String(expanded));
+  await setDisclosure(groupHeading(group), expanded);
 }
 
 export async function openGroupMenu(group: VisualGroup): Promise<Locator> {

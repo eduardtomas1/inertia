@@ -64,7 +64,7 @@ import { ClaudeMessageProjector } from "./claude-message-projector";
 import { ClaudePromptChannel } from "./claude-prompt-channel";
 import { CLAUDE_MESSAGE_DRAIN_TIMEOUT, nextClaudeMessage, claudeFastModeFailure } from "./claude-sdk-lifecycle-support";
 import { claudeResultUserMessageIds } from "./claude-follow-up-correlation";
-import { claudeCommandLifecycleMessage } from "./claude-message-projector-support";
+import { claudeCommandLifecycleMessage, claudeUsageLimitWait } from "./claude-message-projector-support";
 import { ClaudePermissionBroker, claudeSdkPermissionMode } from "./claude-permission-broker";
 import {
   claudePrompt,
@@ -114,6 +114,8 @@ const CLAUDE_SKILL_FILESYSTEM_TIMEOUT_MS = 6_000;
 export const CLAUDE_RETRY_BUDGET_MS = 10 * 60 * 1_000;
 export const CLAUDE_RETRY_BUDGET_EXCEEDED_MESSAGE =
   "Claude exceeded the retry time limit without making progress.";
+export const CLAUDE_USAGE_LIMIT_WAIT_MESSAGE =
+  "Claude reached an account usage limit. Try again after it resets.";
 export const CLAUDE_STARTUP_INIT_TIMEOUT_MS = 90_000;
 export const CLAUDE_STARTUP_INIT_TIMEOUT_MESSAGE =
   "Claude Code timed out while starting up or connecting MCP servers. Try again.";
@@ -527,6 +529,17 @@ function startClaudeRun(
         let startupInitTimedOut = false;
         let terminalDrainDeadline: number | null = null;
         let retryBudgetDeadline: number | null = null;
+        let retryWaitsForUsageLimit = false;
+        const retryBudgetExceeded = (): ProviderRunResult => {
+          const message = retryWaitsForUsageLimit
+            ? CLAUDE_USAGE_LIMIT_WAIT_MESSAGE
+            : CLAUDE_RETRY_BUDGET_EXCEEDED_MESSAGE;
+          emitter.activity("system", "failed", message);
+          return finishResult("failed", message, {
+            ...claudeFailure(message, "system/retry-budget-exceeded"),
+            ...(retryWaitsForUsageLimit ? { usageLimited: true as const } : {}),
+          });
+        };
         let parentResumedAfterProvisional = false;
         let announcedShortenedEvent = false;
         while (true) {
@@ -551,12 +564,7 @@ function startClaudeRun(
               retryBudgetDeadline !== null
               && (terminalDrainDeadline === null || retryBudgetDeadline <= terminalDrainDeadline)
             ) {
-              emitter.activity("system", "failed", CLAUDE_RETRY_BUDGET_EXCEEDED_MESSAGE);
-              return finishResult(
-                "failed",
-                CLAUDE_RETRY_BUDGET_EXCEEDED_MESSAGE,
-                claudeFailure(CLAUDE_RETRY_BUDGET_EXCEEDED_MESSAGE, "system/retry-budget-exceeded"),
-              );
+              return retryBudgetExceeded();
             }
             break;
           }
@@ -582,16 +590,11 @@ function startClaudeRun(
           }
         if (isClaudeRetryMessage(message)) {
           retryBudgetDeadline ??= now() + retryBudgetMs;
-          if (now() >= retryBudgetDeadline) {
-            emitter.activity("system", "failed", CLAUDE_RETRY_BUDGET_EXCEEDED_MESSAGE);
-            return finishResult(
-              "failed",
-              CLAUDE_RETRY_BUDGET_EXCEEDED_MESSAGE,
-              claudeFailure(CLAUDE_RETRY_BUDGET_EXCEEDED_MESSAGE, "system/retry-budget-exceeded"),
-            );
-          }
+          retryWaitsForUsageLimit = claudeUsageLimitWait(message) !== null;
+          if (now() >= retryBudgetDeadline) return retryBudgetExceeded();
         } else if (isClaudeSubstantiveProgressMessage(message)) {
           retryBudgetDeadline = null;
+          retryWaitsForUsageLimit = false;
         }
         sessionUnavailable ||= options.input.sessionId !== undefined && claudeSessionUnavailable(message);
         sessionNotFound ||= options.input.sessionId !== undefined && claudeSessionNotFound(message);

@@ -3,7 +3,6 @@ import type {
   RequestPermissionRequest,
   SessionConfigOption,
   ToolCallStatus,
-  Usage,
 } from "@agentclientprotocol/sdk/unstable";
 
 import { clipCodeUnits } from "../../shared/code-units";
@@ -32,11 +31,6 @@ const EFFORT_LABELS: Readonly<Record<string, string>> = {
   xhigh: "Extra high",
   max: "Max",
 };
-
-export interface AntigravityContextUsage {
-  usedTokens: number | null;
-  maxTokens: number | null;
-}
 
 interface AntigravityInitializeCapabilities {
   supportsImages: boolean;
@@ -385,37 +379,6 @@ function boundQuestionText(text: string, limit: number): string {
   if (text.length <= limit) return text;
   const prefix = text.slice(0, limit - 3).replace(/[\uD800-\uDBFF]$/u, "");
   return `${prefix}...`;
-}
-
-export function emitAntigravityPromptUsage(
-  usage: Usage,
-  contextUsage: AntigravityContextUsage,
-  emitter: ReturnType<typeof createAgentHarnessEmitter>,
-): void {
-  emitter.capability("usage-tokens", true);
-  emitter.rich({
-    type: "usage",
-    usage: {
-      usedTokens: contextUsage.usedTokens,
-      totalProcessedTokens: tokenCount(usage.totalTokens),
-      totalProcessedScope: "session",
-      maxTokens: contextUsage.maxTokens,
-      inputTokens: tokenCount(usage.inputTokens),
-      cachedInputTokens: tokenCount(usage.cachedReadTokens),
-      cacheWriteInputTokens: tokenCount(usage.cachedWriteTokens),
-      outputTokens: tokenCount(usage.outputTokens),
-      reasoningOutputTokens: tokenCount(usage.thoughtTokens),
-      compactsAutomatically: null,
-    },
-  });
-}
-
-export function tokenCount(value: unknown): number | null {
-  return typeof value === "number"
-    && Number.isSafeInteger(value)
-    && value >= 0
-    ? value
-    : null;
 }
 
 function effortLabel(value: string, name: string | undefined): string {

@@ -339,8 +339,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "cursor",
     harnessId: "cursor-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.15.0/cursor",
-    bundledSdkVersion: "2.15.0",
+    protocolRevision: "acp-v1/sdk-2.16.0/cursor",
+    bundledSdkVersion: "2.16.0",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -364,8 +364,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "kimi",
     harnessId: "kimi-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.15.0/kimi",
-    bundledSdkVersion: "2.15.0",
+    protocolRevision: "acp-v1/sdk-2.16.0/kimi",
+    bundledSdkVersion: "2.16.0",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -379,7 +379,7 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "opencode",
     harnessId: "opencode-sdk",
     implementationRevision: 3,
-    protocolRevision: "opencode-owned-server/sdk-1.19.6+http-2.0.28",
+    protocolRevision: "opencode-owned-server/sdk-1.19.6+http-2.6.7",
     bundledSdkVersion: "1.19.6",
     support: {
       ...CORE_NATIVE,
@@ -393,8 +393,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "antigravity",
     harnessId: "antigravity-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.15.0/antigravity",
-    bundledSdkVersion: "2.15.0",
+    protocolRevision: "acp-v1/sdk-2.16.0/antigravity",
+    bundledSdkVersion: "2.16.0",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -409,8 +409,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "grok",
     harnessId: "grok-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.15.0/grok",
-    bundledSdkVersion: "2.15.0",
+    protocolRevision: "acp-v1/sdk-2.16.0/grok",
+    bundledSdkVersion: "2.16.0",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",

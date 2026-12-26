@@ -73,15 +73,14 @@ import {
 import { providerProcessInvocation } from "./process";
 import {
   emitKimiMetadata,
-  emitKimiPromptUsage,
-  type KimiContextUsage,
   planSteps,
-  tokenCount,
   toolActivityPhase,
   validateKimiInitialize,
 } from "./kimi-acp-projection";
 import { selectKimiAcpAuthMethod } from "./acp-terminal-auth";
 import { AcpCompactionProjection } from "./acp-compaction-projection";
+import { AcpPromptFrames } from "./acp-prompt-frames";
+import { AcpUsageProjection } from "./acp-usage-projection";
 import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
@@ -219,10 +218,8 @@ function startKimiRun(
   const approvals = new Map<string, PendingApproval>();
   const inputs = new Map<string, PendingInput>();
   const toolActivities = new Map<string, ToolActivity>();
-  const contextUsage: KimiContextUsage = {
-    usedTokens: null,
-    maxTokens: null,
-  };
+  const usageProjection = new AcpUsageProjection("Kimi Code", emitter);
+  const promptFrames = new AcpPromptFrames();
   const turnEvidence: TurnEvidence = { seen: false };
   const compactions = new AcpCompactionProjection(
     "Kimi Code",
@@ -359,7 +356,7 @@ function startKimiRun(
           resultText,
           emitter,
           supportsImages,
-          contextUsage,
+          usageProjection,
           toolActivities,
           turnEvidence,
           compactions,
@@ -429,10 +426,10 @@ function startKimiRun(
     wireError ??= error;
   });
   child.stdout.pipe(wireGuard);
-  const stream = acp.ndJsonStream(
+  const stream = promptFrames.wrap(acp.ndJsonStream(
     Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
     Readable.toWeb(wireGuard) as ReadableStream<Uint8Array>,
-  );
+  ));
   const terminateOwnedProcessTree = createOwnedProcessTreeTermination(
     child,
     "Kimi ACP process tree",
@@ -451,9 +448,7 @@ function startKimiRun(
 
   const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
     if (wireError) throw wireError;
-    if (response.usage) {
-      emitKimiPromptUsage(response.usage, contextUsage, emitter);
-    }
+    usageProjection.observePromptResponse(promptFrames.responseUsage());
     if (
       !cancelRequested
       && response.stopReason === "end_turn"
@@ -952,7 +947,7 @@ function handleKimiUpdate(
   resultText: CappedProviderBuffer,
   emitter: ReturnType<typeof createAgentHarnessEmitter>,
   supportsImages: boolean,
-  contextUsage: KimiContextUsage,
+  usageProjection: AcpUsageProjection,
   toolActivities: Map<string, ToolActivity>,
   turnEvidence: TurnEvidence,
   compactions: AcpCompactionProjection,
@@ -1109,33 +1104,9 @@ function handleKimiUpdate(
         );
       }
       return;
-    case "usage_update": {
-      const usedTokens = tokenCount(update.used);
-      const maxTokens = tokenCount(update.size);
-      if (usedTokens === null || maxTokens === null) {
-        throw new Error("Kimi Code ACP sent a malformed usage update.");
-      }
-      if (usedTokens > maxTokens) return;
-      contextUsage.usedTokens = usedTokens;
-      contextUsage.maxTokens = maxTokens;
-      emitter.capability("usage-tokens", true);
-      emitter.rich({
-        type: "usage",
-        usage: {
-          usedTokens: contextUsage.usedTokens,
-          totalProcessedTokens: null,
-          totalProcessedScope: "session",
-          maxTokens: contextUsage.maxTokens,
-          inputTokens: null,
-          cachedInputTokens: null,
-          cacheWriteInputTokens: null,
-          outputTokens: null,
-          reasoningOutputTokens: null,
-          compactsAutomatically: null,
-        },
-      });
+    case "usage_update":
+      usageProjection.observeContextWindow(update);
       return;
-    }
     case "compaction_update":
       compactions.observeUpdate(update);
       return;
@@ -1147,6 +1118,7 @@ function handleKimiUpdate(
       return;
     case "prompt_suggestions_update":
     case "cursor_update":
+    case "token_usage":
       return;
     case "notice":
       throw new Error("Kimi ACP sent a notice without negotiated support.");

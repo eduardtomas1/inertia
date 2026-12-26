@@ -344,6 +344,11 @@ and passes no provider credential. It covers:
 | Grok Build | x.ai's public unified feed (`x.ai/cli/unified`, falling back to its GCS mirror, as `install.sh` does): `latest`, the object's `.sha256`, then the gzip copy, whose decoded bytes must match. It runs through a `grok` link, as installed | `--version` is the published version and still identifies the unified agent host that Cursor discovery refuses. `--help` passes discovery's usage and `agent` command check and lists `--permission-mode`. `agent --help` lists `stdio` and `--always-approve` |
 | Pi | npm `@earendil-works/pi-coding-agent@latest`, `--ignore-scripts` (Pi has no install script, and Inertia allows it none) | Version is 1.x. Discovery's exact offline RPC probe passes (`get_state`, thinking levels, model and command lists). A fresh RPC session under the product's launch arguments attests an owned session file (`piSessionState`'s rules), an entry tree and token usage |
 
+The SDK type surface is `scripts/provider-drift-sdk-surface.ts`. `npm run
+typecheck` compiles it against the locked packages too, so a fence that falls
+behind the installed SDK fails in every pull request and not only in the
+weekly run against the newest release.
+
 Neither Grok nor Antigravity gets an ACP initialize. Signed out, `grok agent`
 refuses to start, and initializing either agent outside a throwaway HOME
 could touch a person's stored sign-in. Their checks stop at version and help

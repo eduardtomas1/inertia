@@ -4,7 +4,8 @@
 }
 
 .composer-shell .composer:has(> .composer-banner-dock > :not(:empty)) > .composer-surface,
-.composer-shell .composer:has(> .composer-banner-dock > :not(:empty)) > .composer-ultra-glow {
+.composer-shell .composer:has(> .composer-banner-dock > :not(:empty)) > .composer-ultra-glow,
+.composer-shell .composer:has(> .composer-banner-dock > :not(:empty))::after {
   grid-row-start: 2;
 }
 

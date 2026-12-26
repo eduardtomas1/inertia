@@ -67,6 +67,7 @@ describe("composer banner dock", () => {
     expect(declarationsFor(rules, occupied).get("display")).toBe("grid");
     expect(declarationsFor(rules, `${occupied} > .composer-surface`).get("grid-row-start")).toBe("2");
     expect(declarationsFor(rules, `${occupied} > .composer-ultra-glow`).get("grid-row-start")).toBe("2");
+    expect(declarationsFor(rules, `${occupied}::after`).get("grid-row-start")).toBe("2");
     const dock = declarationsFor(rules, ".composer-banner-dock");
     expect(dock.get("border-bottom")).toBe("0");
     expect(dock.get("border-radius")).toBe("var(--radius-sm) var(--radius-sm) 0 0");

@@ -75,6 +75,10 @@ and Settings, a one-time tour of what changed, and current provider support.
   answer the next one by accident.
 - A new chat shows what is left of your most used-up limit until it has context
   of its own.
+- A command approval shows the request's title when it says more than the
+  command and its reason.
+- With a goal showing, the ring for maximum reasoning follows the message box
+  only.
 - A pending question no longer takes the Enter key from the message you are
   writing. Answer it in the status pill, with the keys 1 to 9 if you like.
 

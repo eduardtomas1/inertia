@@ -35,6 +35,28 @@ export function openCodeRuntimeTimeoutMs(mode) {
   throw new Error("OpenCode runtime probe mode must be discover or pure.");
 }
 
+export const OPENCODE2_ISOLATION_TIMEOUT_MS = 120_000;
+
+export async function stageOpenCode2IsolationProof(scriptsDirectory, workspace) {
+  const proof = join(workspace, "opencode2-isolation-proof.cjs");
+  await build({
+    stdin: {
+      contents: [
+        'export { probeOpenCodePureIsolation } from "./src/server/provider/opencode-pure-isolation";',
+        'export { terminateProcessTreeAndWait } from "./src/server/process-lifecycle";',
+        "",
+      ].join("\n"),
+      loader: "ts",
+      resolveDir: join(scriptsDirectory, ".."),
+      sourcefile: "opencode2-isolation-proof.ts",
+    },
+    outfile: proof, bundle: true, format: "cjs", platform: "node", target: "node22",
+  });
+  const runtime = join(workspace, "provider-drift-opencode2-runtime.mjs");
+  await copyFile(join(scriptsDirectory, "provider-drift-opencode2-runtime.mjs"), runtime);
+  return { proof, runtime };
+}
+
 // Keep the runtime's local import closure together: the isolated workspace has
 // its own SDK install and must not resolve cleanup helpers from this checkout.
 export async function stageOpenCodeRuntime(scriptsDirectory, workspace) {

@@ -59,6 +59,7 @@ import {
 } from "./host-tool-mcp-config";
 import {
   BoundedKimiJsonLineTransform,
+  KIMI_ACP_NEGOTIATED_UPDATES,
   kimiErrorDetail,
   kimiRuntimeFailure,
   kimiSpawnFailure,
@@ -326,7 +327,10 @@ function startKimiRun(
     )
     .onNotification(acp.methods.client.session.update, (value) => {
       try {
-        return parseAcpSessionNotificationOrIgnoredCommands(value) as SessionNotification | null;
+        return parseAcpSessionNotificationOrIgnoredCommands(
+          value,
+          KIMI_ACP_NEGOTIATED_UPDATES,
+        ) as SessionNotification | null;
       } catch (error) {
         wireError = error instanceof Error
           ? error
@@ -421,6 +425,7 @@ function startKimiRun(
       MAX_RUN_EVENTS,
       MAX_RUN_EVENT_BYTES,
     ),
+    KIMI_ACP_NEGOTIATED_UPDATES,
   );
   wireGuard.once("error", (error: Error) => {
     wireError ??= error;
@@ -493,7 +498,11 @@ function startKimiRun(
       const initialized = await requestControl(
         context.request(acp.methods.agent.initialize, {
           protocolVersion: 1,
-          clientCapabilities: { auth: { terminal: true }, plan: {}, session: { compaction: {} } },
+          clientCapabilities: {
+            auth: { terminal: true },
+            plan: {},
+            session: { compaction: {}, notices: {} },
+          },
           clientInfo: { name: "Inertia", version: INERTIA_VERSION },
         }),
         "initialize",
@@ -1121,7 +1130,9 @@ function handleKimiUpdate(
     case "token_usage":
       return;
     case "notice":
-      throw new Error("Kimi ACP sent a notice without negotiated support.");
+      emitter.activity("system", "info", kimiNoticeLabel(update.severity, update.title),
+        update.description ? { detail: bounded(update.description) } : {});
+      return;
     case "subagent_update":
     case "session_message":
     case "session_message_chunk":
@@ -1156,6 +1167,11 @@ function failedKimiRun(
       respondToInput: () => false,
     },
   };
+}
+
+function kimiNoticeLabel(severity: string, title: string): string {
+  const kind = severity === "warning" || severity === "error" ? severity : "notice";
+  return `Kimi Code ${kind}: ${bounded(title)}`;
 }
 
 function bounded(value: string): string {

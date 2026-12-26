@@ -15,6 +15,7 @@ import {
   claudeAssistantFailure,
   claudeDetailLines as detailLines,
   claudeUsageLimitWait,
+  projectClaudeUsageLimitWait,
   claudeObjectValue as objectValue,
   claudeTextItemId,
   ClaudeProjectedTextLedger,
@@ -644,6 +645,9 @@ export class ClaudeMessageProjector {
         return;
       case "api_retry": {
         const usageLimitWait = claudeUsageLimitWait(message);
+        if (usageLimitWait && this.options.usesNativeAnthropic) {
+          projectClaudeUsageLimitWait(this.options.emitter, usageLimitWait);
+        }
         this.options.emitter.status("retrying", undefined, `system/api_retry attempt ${safePositiveInteger(message.attempt)}`);
         this.options.emitter.activity(
           "system",

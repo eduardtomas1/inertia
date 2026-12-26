@@ -40,6 +40,7 @@ import {
 import { SETTINGS_SECTION_IDS, type SettingsSection } from "./settings-sections";
 import type { RuntimeStartupBlockerCode } from
   "./runtime-startup-diagnostics";
+import { plainObject } from "./plain-object";
 export { PRIVATE_CONNECT_IPC } from "./private-connect/ipc";
 export {
   parseTerminalHandoffIds,
@@ -838,10 +839,6 @@ function boundedEntityIds(value: unknown, maximum: number): value is string[] {
     if (!boundedEntityId(candidate)) return false;
   }
   return true;
-}
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export interface LaunchProjectRequest {

@@ -3,8 +3,10 @@ import { lstat, mkdir, open, opendir, readdir, realpath, unlink } from "node:fs/
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 import { FILE_OPEN_NO_FOLLOW } from "../../node/platform-file-open-flags";
-import { objectValue, type JsonObject } from "../codex/protocol";
-import { isContainedPath, plainPathComponents } from "./claude-config-files";
+import { type JsonObject } from "../codex/protocol";
+import { plainPathComponents } from "./claude-config-files";
+import { isInsideOrEqual } from "../../node/path-containment";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 function isPiSessionId(value: unknown): value is string {
   return typeof value === "string" && /^[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$/iu.test(value);
@@ -42,7 +44,7 @@ const MAX_SESSION_ENTRIES = 20_000;
 /** Opens an owned session file: directly inside `root`, a plain single-link regular file, bounded, not replaced. */
 async function openOwnedPiSessionFile(path: string, root: string, signal?: AbortSignal) {
   signal?.throwIfAborted();
-  if (!isContainedPath(root, path) || dirname(path) !== root
+  if (!isInsideOrEqual(root, path) || dirname(path) !== root
     || !await plainPathComponents(root, path, { signal }) || await realpath(path) !== path) {
     throw new Error("Pi session reference escaped its owned directory.");
   }
@@ -82,7 +84,7 @@ export async function readPiSessionEntryIds(path: string, root: string, signal?:
       // Pi skips a line it cannot parse (`parseSessionEntryLine`), such as a last line torn by a killed process.
       let parsed: unknown;
       try { parsed = JSON.parse(text); } catch { return; }
-      const entry = objectValue(parsed);
+      const entry = plainObjectOrNull(parsed);
       if (!entry || typeof entry.id !== "string" || !entry.id || entry.id.length > 512 || ids.length >= MAX_SESSION_ENTRIES) {
         throw new PiSessionFormatError();
       }
@@ -128,7 +130,7 @@ async function readPiSessionHeader(path: string, root: string, signal?: AbortSig
     signal?.throwIfAborted();
     const newline = buffer.subarray(0, bytesRead).indexOf(10);
     if (newline < 0) throw new Error("Pi session header is missing or oversized.");
-    const header = objectValue(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, newline))));
+    const header = plainObjectOrNull(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, newline))));
     if (!header || header.type !== "session" || !isPiSessionId(header.id) || typeof header.cwd !== "string" || !isAbsolute(header.cwd)) {
       throw new Error("Pi session header has invalid native identity.");
     }
@@ -195,12 +197,12 @@ interface PiSessionState {
   streaming: boolean;
   compacting: boolean;
   pending: number;
-  model: JsonObject | undefined;
+  model: JsonObject | null;
   thinking: string | undefined;
 }
 
 export function piSessionState(value: unknown, root: string, expectedId?: string): PiSessionState {
-  const state = objectValue(value);
+  const state = plainObjectOrNull(value);
   if (!state || !isPiSessionId(state.sessionId) || (expectedId !== undefined && state.sessionId !== expectedId)
     || typeof state.sessionFile !== "string" || !isAbsolute(state.sessionFile)
     || dirname(state.sessionFile) !== root || !basename(state.sessionFile).endsWith(`_${state.sessionId}.jsonl`)
@@ -209,6 +211,6 @@ export function piSessionState(value: unknown, root: string, expectedId?: string
     throw new Error("Pi did not attest the exact owned native session.");
   }
   return { id: state.sessionId, file: state.sessionFile, streaming: state.isStreaming, compacting: state.isCompacting,
-    pending: state.pendingMessageCount as number, model: objectValue(state.model),
+    pending: state.pendingMessageCount as number, model: plainObjectOrNull(state.model),
     thinking: typeof state.thinkingLevel === "string" ? state.thinkingLevel : undefined };
 }

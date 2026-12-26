@@ -12,7 +12,7 @@ import { canonicalDirectoryPath, repositoryRoot, validatedEntryPaths } from "../
 import { GitError } from "../git/types";
 import { restoreConversationCheckpoint } from "./checkpoint-restoration";
 import { claimCheckoutForRestore, type CheckoutRestoreActivity } from "./checkout-restore-fence";
-import { isContained } from "../../node/path-containment";
+import { isInsideOrEqual, isStrictlyInside } from "../../node/path-containment";
 
 export type RestoreConversationCheckpoint = typeof restoreConversationCheckpoint;
 
@@ -252,9 +252,9 @@ async function removeCreated(repositoryPath: string, paths: readonly string[], d
     try {
       const [entry] = await validatedEntryPaths(workspace, [path], options);
       const target = resolve(workspace, entry!);
-      if (!isContained(root, target) || !isContained(workspace, target) || target === workspace) continue;
+      if (!isInsideOrEqual(root, target) || !isStrictlyInside(workspace, target)) continue;
       const canonicalParent = await realpath(dirname(target));
-      if (!isContained(root, canonicalParent) || !isContained(workspace, canonicalParent)) continue;
+      if (!isInsideOrEqual(root, canonicalParent) || !isInsideOrEqual(workspace, canonicalParent)) continue;
       if (!(await lstat(target)).isFile()) continue;
       await unlink(target);
       removed.push(path);

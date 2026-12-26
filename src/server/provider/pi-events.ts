@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import { objectValue, type JsonObject } from "../codex/protocol";
+import { type JsonObject } from "../codex/protocol";
 import type { AgentHarnessEmitter } from "./agent-harness";
 import { AcpSecretRedactor, type BoundarySecretRedactor } from "./acp-redaction";
 import { CappedProviderBuffer, ProviderRunEventBudget } from "./io";
 import { clipCodeUnits } from "../../shared/code-units";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const PI_TEXT_CHARS = 4 * 1024 * 1024;
 const MAX_PI_CONTENT_INDEX = 4095;
@@ -282,13 +283,13 @@ export class PiEvents {
   receive(raw: JsonObject): void {
     this.budget.observe(raw);
     if (raw.type === "message_update") {
-      const delta = objectValue(raw.assistantMessageEvent);
+      const delta = plainObjectOrNull(raw.assistantMessageEvent);
       if (typeof delta?.delta === "string" && delta.delta.length > 64 * 1024) throw new Error("Pi text update exceeded its limit.");
       if (delta) this.contentUpdate(delta);
       return;
     }
     const event = this.redact.payload(raw);
-    if (event.type === "message_start" && objectValue(event.message)?.role === "assistant") {
+    if (event.type === "message_start" && plainObjectOrNull(event.message)?.role === "assistant") {
       this.finish(); this.redact = new AcpSecretRedactor(this.environment); this.streamed = false; this.streamedReasoning = false; this.failed = false;
       if (this.messageCount++ > 0) { this.result.append("\n\n"); this.emit.textBoundary(); }
       this.blocks = new Map(); this.dirty.text = false; this.dirty.thinking = false;
@@ -296,11 +297,11 @@ export class PiEvents {
       this.resultBefore = this.result.toString(); this.resultClosedBefore = this.result.truncated;
       this.reasoningBefore = this.reasoning.toString(); this.reasoningClosedBefore = this.reasoning.truncated;
     } else if (event.type === "message_end") {
-      const message = objectValue(event.message);
+      const message = plainObjectOrNull(event.message);
       if (message?.role !== "assistant") return;
       if (Array.isArray(message.content)) {
         for (const part of message.content) {
-          const block = objectValue(part);
+          const block = plainObjectOrNull(part);
           if (!this.streamed && block?.type === "text" && typeof block.text === "string") this.textChunk(block.text);
           if (!this.streamedReasoning && block?.type === "thinking" && typeof block.thinking === "string") this.reasoningChunk(block.thinking);
         }
@@ -320,9 +321,9 @@ export class PiEvents {
       const tool = typeof raw.toolCallId === "string" ? this.tools.get(raw.toolCallId) : undefined;
       if (!tool || tool.name !== raw.toolName) throw new Error("Pi completed an unknown or mismatched tool.");
       this.tools.delete(raw.toolCallId as string);
-      const content = objectValue(event.result)?.content;
+      const content = plainObjectOrNull(event.result)?.content;
       const detail = Array.isArray(content) ? clipCodeUnits(content.flatMap((part) => {
-        const block = objectValue(part); return block?.type === "text" && typeof block.text === "string" ? [block.text] : [];
+        const block = plainObjectOrNull(part); return block?.type === "text" && typeof block.text === "string" ? [block.text] : [];
       }).join("\n"), 16_384) : undefined;
       this.emit.activity("tool", event.isError === true ? "failed" : "completed", tool.label,
         { activityId: tool.activityId, detail, ...(event.isError !== true && ["edit", "write"].includes(tool.name) ? { fileMutation: true as const } : {}) });

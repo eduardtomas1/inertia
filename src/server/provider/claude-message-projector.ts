@@ -16,7 +16,6 @@ import {
   claudeDetailLines as detailLines,
   claudeUsageLimitWait,
   projectClaudeUsageLimitWait,
-  claudeObjectValue as objectValue,
   claudeTextItemId,
   ClaudeProjectedTextLedger,
   isChildOwnedClaudeMessage as isChildOwned,
@@ -42,6 +41,7 @@ import {
 } from "../../shared/compact-on-return";
 
 import { CLAUDE_COMPACTED_CONTEXT_TITLE } from "./context-compaction-activity";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 type ClaudeSystemMessage = Extract<SDKMessage, { type: "system" }>;
 
@@ -60,8 +60,8 @@ interface ClaudeMessageProjectorOptions {
 }
 
 function reportedPromptCacheLifetime(message: unknown): number | null {
-  const usage = objectValue(objectValue(message)?.usage);
-  const creation = objectValue(usage?.cache_creation);
+  const usage = plainObjectOrNull(plainObjectOrNull(message)?.usage);
+  const creation = plainObjectOrNull(usage?.cache_creation);
   if (!creation) return null;
   const tokens = (value: unknown): number =>
     typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
@@ -251,7 +251,7 @@ export class ClaudeMessageProjector {
     const sessionId = boundedIdentifier(message.session_id);
     const sdkUuid = boundedIdentifier(message.uuid);
     const apiMessageId = event.type === "message_start"
-      ? boundedIdentifier(objectValue(event.message)?.id)
+      ? boundedIdentifier(plainObjectOrNull(event.message)?.id)
       : undefined;
     switch (event.type) {
       case "message_start":
@@ -261,7 +261,7 @@ export class ClaudeMessageProjector {
           ?? this.reportedPromptCacheLifetimeMs;
         return;
       case "content_block_start": {
-        const block = objectValue(event.content_block);
+        const block = plainObjectOrNull(event.content_block);
         if (block && isToolUseBlock(block.type)) this.tools.start(block);
         return;
       }
@@ -362,7 +362,7 @@ export class ClaudeMessageProjector {
     const textItemId = stream?.textItemId
       ?? this.textItemId("message", uuid ?? apiMessageId ?? "assistant");
     const snapshotText = message.message.content.flatMap((value) => {
-      const item = objectValue(value);
+      const item = plainObjectOrNull(value);
       return item?.type === "text" && typeof item.text === "string"
         ? [item.text]
         : [];
@@ -401,7 +401,7 @@ export class ClaudeMessageProjector {
       this.emitText(snapshotText.slice(streamedText.length), textItemId);
     }
     for (let index = 0; index < message.message.content.length; index += 1) {
-      const item = objectValue(message.message.content[index]);
+      const item = plainObjectOrNull(message.message.content[index]);
       if (!item) continue;
       const streamed = stream?.blocks.get(index);
       if (item.type === "text" && typeof item.text === "string") {
@@ -481,7 +481,7 @@ export class ClaudeMessageProjector {
       ? message.message.content
       : [];
     const results = content.flatMap((block) => {
-      const result = objectValue(block);
+      const result = plainObjectOrNull(block);
       return result?.type === "tool_result" ? [result] : [];
     });
     for (const result of results) {
@@ -536,7 +536,7 @@ export class ClaudeMessageProjector {
   }
 
   private observeRateLimitStatus(value: unknown): void {
-    const info = objectValue(value);
+    const info = plainObjectOrNull(value);
     if (!info) return;
     const limit = boundedLabel(info.rateLimitType, "unknown");
     if (
@@ -1012,7 +1012,7 @@ export class ClaudeMessageProjector {
   }
 
   private observeUnknownRuntimeMessage(scope: string, value: unknown): void {
-    const record = objectValue(value);
+    const record = plainObjectOrNull(value);
     const discriminator = (candidate: unknown): string =>
       typeof candidate === "string"
       && /^[A-Za-z0-9_.:/-]{1,120}$/u.test(candidate)
@@ -1021,9 +1021,9 @@ export class ClaudeMessageProjector {
     const type = discriminator(record?.type);
     const subtype = discriminator(record?.subtype);
     const state = discriminator(record?.state);
-    const event = objectValue(record?.event);
+    const event = plainObjectOrNull(record?.event);
     const eventType = discriminator(event?.type);
-    const deltaType = discriminator(objectValue(event?.delta)?.type);
+    const deltaType = discriminator(plainObjectOrNull(event?.delta)?.type);
     const signature = [scope, type, subtype, state, eventType, deltaType].join(":");
     if (type === "system" && QUIET_CLAUDE_SYSTEM_SUBTYPES.has(subtype)) return;
     if (this.unknownRuntimeMessages.has(signature)) return;

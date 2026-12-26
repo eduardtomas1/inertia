@@ -14,7 +14,7 @@ import {
   stat,
   unlink,
 } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 
 import { FILE_OPEN_NO_FOLLOW } from "../../node/platform-file-open-flags";
 import { credentialFreeProviderEnvironment } from "../environment";
@@ -33,6 +33,8 @@ import {
   PROVIDER_VERSION_FLOORS,
   providerVersionBelowFloor,
 } from "./provider-version-floors";
+import { isInsideOrEqual } from "../../node/path-containment";
+import { plainObject } from "../../shared/plain-object";
 
 const MAX_DOWNLOAD_BYTES = 512 * 1024 * 1024;
 const MAX_EXECUTABLE_BYTES = 512 * 1024 * 1024;
@@ -108,10 +110,6 @@ interface InstalledReleaseRecord {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function expectedExecutableName(platform: NodeJS.Platform): string {
   return platform === "win32" ? "agy.exe" : "antigravity";
 }
@@ -138,7 +136,7 @@ async function isContainedPath(targetPath: string, rootDirectory: string): Promi
       realpath(rootDirectory),
       realpath(targetPath),
     ]);
-    return realTarget === realRoot || realTarget.startsWith(`${realRoot}${sep}`);
+    return isInsideOrEqual(realRoot, realTarget);
   } catch {
     return false;
   }
@@ -165,7 +163,7 @@ async function readBoundedJsonFile(filePath: string): Promise<unknown> {
 }
 
 function parseActiveRecord(value: unknown): ActiveReleaseRecord | null {
-  if (!isRecord(value) || typeof value.releaseId !== "string") return null;
+  if (!plainObject(value) || typeof value.releaseId !== "string") return null;
   if (!RELEASE_ID_PATTERN.test(value.releaseId)) return null;
   return { releaseId: value.releaseId };
 }
@@ -175,10 +173,10 @@ function parseInstalledRecord(
   expectedReleaseId: string,
   platform: NodeJS.Platform,
 ): InstalledReleaseRecord | null {
-  if (!isRecord(value)) return null;
+  if (!plainObject(value)) return null;
   if (value.releaseId !== expectedReleaseId) return null;
   if (typeof value.version !== "string" || !VERSION_PATTERN.test(value.version)) return null;
-  if (!isRecord(value.executable)) return null;
+  if (!plainObject(value.executable)) return null;
   const { name, bytes } = value.executable;
   if (
     typeof name !== "string"

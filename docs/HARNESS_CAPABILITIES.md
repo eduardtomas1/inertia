@@ -334,8 +334,10 @@ which defaults to the calling chat and otherwise names a top-level chat of the
 same project. Passing a group's `id` from the list joins that group and keeps
 its current name; passing a new id with a short topic name starts a group.
 `group: null` takes the chat out. A chat that is already in a different group
-is refused until it has been taken out, and sub-agent and delegated chats
-cannot be grouped. The call returns `{ conversationId, group, changed }`.
+is refused until it has been taken out. Sub-agent and delegated chats cannot be
+grouped, and neither can a watcher until it stops watching, because the sidebar
+lists it under the chat it watches. The call returns
+`{ conversationId, group, changed }`.
 
 The tool changes nothing but the sidebar label, so it does not go through the
 approval gate that guards sends, stops and archives, and it does not use that
@@ -966,10 +968,12 @@ Code 2.11 then sends its retry notice and its *Tool approval review
 unavailable* notice as `notice` updates and no longer writes them into the
 answer. Each one becomes an activity row in the turn, such as *Kimi Code
 warning: Model request failed; retrying (attempt 2)*, with Kimi's description
-as the row's detail. A notice needs a known-form severity, a non-empty title
-and a text or absent description; anything else fails the turn as a malformed
-update. A notice does not change the turn's state. Cursor, Grok and
-Antigravity are not offered the capability, and a notice from them is refused.
+as the row's detail. An `error` notice is shown as a failed row, like other
+errors in the timeline; every other severity is information. A notice needs a
+known-form severity, a non-empty title and a text or absent description;
+anything else fails the turn as a malformed update. A notice does not change
+the turn's state. Cursor, Grok and Antigravity are not offered the capability,
+and a notice from them is refused.
 
 ## Antigravity ACP contract
 

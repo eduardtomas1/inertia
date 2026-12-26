@@ -1,25 +1,34 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { AppSnapshot, Conversation, Project, ServerEvent, WorkspaceRun } from "@shared/contracts";
 import {
   conversationGroupNameFromTitle,
   type ConversationGroup,
-  type ConversationGroupSnooze,
+  type ConversationGroupChangeResult,
 } from "@shared/conversation-groups";
 
 import { useStableActions } from "../../hooks/useStableController";
 import type { NewConversationLocation } from "../../lib/newConversation";
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
-import {
-  conversationGroupChangeMembers,
-  conversationGroupMembers,
-  conversationGroupMove,
-  conversationGroupPlan,
-  type ConversationGroupChange,
-} from "../../utils/conversationGroupChanges";
+import { attachedWatcherIds } from "../../utils/attachedWatchers";
+import { sameInstant, stillAhead } from "../../utils/snoozeTimes";
+
+export type GroupChatState = Pick<
+  Conversation,
+  "id" | "settledAt" | "archivedAt" | "snoozedUntil" | "pinnedAt" | "group"
+>;
+
+export interface SidebarGroupUndo {
+  label: string;
+  subject: string;
+  conversation: Conversation;
+  holds: (latest: readonly GroupChatState[]) => boolean;
+  revert: () => void;
+}
 
 export type SidebarGroupEvent =
-  | { kind: "started" | "start-failed"; groupId: string }
-  | { kind: "changed"; change: ConversationGroupChange };
+  | { kind: "started"; groupId: string; conversationId: string }
+  | { kind: "start-failed"; groupId: string }
+  | { kind: "changed"; undo: SidebarGroupUndo };
 
 export interface SidebarGroupActions {
   set: (
@@ -30,13 +39,10 @@ export interface SidebarGroupActions {
   start: (conversation: Conversation) => void;
   rename: (group: ConversationGroup, name: string) => void;
   createChat: (project: Project, group: ConversationGroup) => void;
-  move: (conversation: Conversation, step: -1 | 1, among?: readonly Pick<Conversation, "id">[]) => void;
-  pin: (group: ConversationGroup, pinned: boolean) => void;
-  settle: (group: ConversationGroup) => void;
-  reopen: (group: ConversationGroup) => void;
-  snooze: (group: ConversationGroup, until: string | null) => void;
-  ungroup: (group: ConversationGroup) => void;
-  revert: (change: ConversationGroupChange) => void;
+  move: (conversation: Conversation, offset: -1 | 1, among: readonly Pick<Conversation, "id">[]) => void;
+  chats: () => { conversations: readonly Conversation[]; runs: readonly WorkspaceRun[] };
+  send: (command: CommandWithoutId) => Promise<ServerEvent>;
+  offerUndo: (undo: SidebarGroupUndo) => void;
   subscribe: (listener: (event: SidebarGroupEvent) => void) => () => void;
 }
 
@@ -50,12 +56,10 @@ export function useSidebarGroupActions(): SidebarGroupActions | null {
   return useContext(SidebarGroupActionsContext);
 }
 
-function stillAhead(until: string | null | undefined): string | null {
-  return until && Date.parse(until) > Date.now() ? until : null;
-}
-
-function label({ id, name }: ConversationGroup): ConversationGroup {
-  return { id, name };
+export function groupChangeResult(response: ServerEvent): ConversationGroupChangeResult | null {
+  return response.type === "request.result" && response.result.kind === "conversation.group.changed"
+    ? response.result
+    : null;
 }
 
 export function SidebarGroupActionsProvider({
@@ -74,142 +78,85 @@ export function SidebarGroupActionsProvider({
   children: ReactNode;
 }): React.JSX.Element {
   const [listeners] = useState(() => new Set<(event: SidebarGroupEvent) => void>());
-  const conversations: readonly Conversation[] = snapshot?.conversations ?? NO_CONVERSATIONS;
-  const runs = snapshot?.runs ?? NO_RUNS;
+  const all = snapshot?.conversations;
+  const watchers = snapshot?.watchers;
+  const conversations = useMemo<readonly Conversation[]>(() => {
+    const attached = attachedWatcherIds(watchers);
+    return attached.size === 0 ? all ?? NO_CONVERSATIONS : all?.filter(({ id }) => !attached.has(id)) ?? NO_CONVERSATIONS;
+  }, [all, watchers]);
   const emit = (event: SidebarGroupEvent): void => {
     for (const listener of listeners) listener(event);
   };
-  const changed = (change: ConversationGroupChange): void => emit({ kind: "changed", change });
   const send = (command: CommandWithoutId): Promise<ServerEvent> => run(command.type, command, { passive: true });
-  const quietly = (command: CommandWithoutId): void => {
-    void send(command).catch(() => undefined);
+  const quietly = (work: Promise<unknown>): void => {
+    void work.catch(() => undefined);
   };
-  const write = (
+  const place = (
     conversation: Conversation,
     group: ConversationGroup | null,
     placement?: { beforeConversationId: string | null },
-    expectedGroupId: string | null = conversation.group?.id ?? null,
   ): Promise<ServerEvent> => send({
     type: "conversation.group.set",
     payload: {
       conversationId: conversation.id,
-      group,
-      expectedGroupId,
+      group: group && { id: group.id, name: group.name },
+      expectedGroupId: conversation.group?.id ?? null,
       ...(placement ? { beforeConversationId: placement.beforeConversationId } : {}),
     },
   });
-  const announceSnooze = (response: ServerEvent, before: readonly Conversation[]): void => {
-    const snoozed: ConversationGroupSnooze | null = response.type === "request.result"
-      && response.result.kind === "conversation.group.changed"
-      ? response.result.snoozed
-      : null;
-    const conversation = snoozed ? before.find(({ id }) => id === snoozed.conversationId) : undefined;
-    if (snoozed && conversation) {
-      changed({ kind: "join", conversation, groupId: snoozed.groupId, until: snoozed.until });
-    }
-  };
-  const update = (conversation: Conversation, payload: { pinned?: boolean; snoozedUntil?: string | null }): void => {
-    quietly({ type: "conversation.update", payload: { conversationId: conversation.id, ...payload } });
-  };
-  const settleChat = (conversation: Conversation, settled: boolean): void => {
-    quietly({
-      type: settled ? "conversation.settle" : "conversation.unsettle",
-      payload: { conversationId: conversation.id },
+  const offerSnoozeUndo = (response: ServerEvent, before: readonly Conversation[]): void => {
+    const change = groupChangeResult(response);
+    const snoozed = change?.snoozed;
+    const conversation = snoozed && before.find(({ id }) => id === snoozed.conversationId);
+    if (!snoozed || !conversation) return;
+    const { conversationId, groupId, until } = snoozed;
+    const { previous } = change;
+    const leave = (): Promise<ServerEvent> => send(previous
+      ? { type: "conversation.group.restore", payload: { previous, leavingGroupId: groupId } }
+      : { type: "conversation.group.set", payload: { conversationId, group: null, expectedGroupId: groupId } });
+    emit({
+      kind: "changed",
+      undo: {
+        label: "Snoozed with its group",
+        subject: conversation.title,
+        conversation,
+        holds: (latest) => latest.some(({ id, archivedAt, group, snoozedUntil }) => (
+          id === conversationId && archivedAt === null && group?.id === groupId && sameInstant(snoozedUntil, until)
+        )),
+        revert: () => quietly(leave().then(() => send({
+          type: "conversation.update",
+          payload: { conversationId, snoozedUntil: stillAhead(conversation.snoozedUntil) },
+        }))),
+      },
     });
-  };
-  const plan = (group: ConversationGroup) => (
-    conversationGroupPlan(conversationGroupMembers(conversations, group.id), runs, Date.now())
-  );
-  const regroup = async (group: ConversationGroup, members: readonly Conversation[]): Promise<void> => {
-    for (const member of members) await write(member, group, undefined, null).catch(() => undefined);
-  };
-  const leaveJoined = async (before: Conversation, joinedGroupId: string): Promise<void> => {
-    const previous = before.group;
-    const next = previous
-      ? conversationGroupMembers(conversations, previous.id)
-        .find(({ id, group }) => id !== before.id && group!.order > previous.order)
-      : undefined;
-    await write(
-      before,
-      previous ? label(previous) : null,
-      previous ? { beforeConversationId: next?.id ?? null } : undefined,
-      joinedGroupId,
-    );
-    update(before, { snoozedUntil: stillAhead(before.snoozedUntil) });
   };
 
   const actions = useStableActions<SidebarGroupActions>({
     set: async (conversation, group, placement) => {
-      announceSnooze(await write(conversation, group, placement), [conversation]);
+      offerSnoozeUndo(await place(conversation, group, placement), [conversation]);
     },
     start: (conversation) => {
       const group = { id: crypto.randomUUID(), name: conversationGroupNameFromTitle(conversation.title) };
-      emit({ kind: "started", groupId: group.id });
-      void write(conversation, group).catch(() => emit({ kind: "start-failed", groupId: group.id }));
+      emit({ kind: "started", groupId: group.id, conversationId: conversation.id });
+      void place(conversation, group).catch(() => emit({ kind: "start-failed", groupId: group.id }));
     },
-    rename: (group, name) => {
-      const before = conversationGroupMembers(conversations, group.id);
-      void send({ type: "conversation.group.rename", payload: { groupId: group.id, name } })
-        .then((response) => announceSnooze(response, before))
-        .catch(() => undefined);
+    rename: ({ id: groupId }, name) => {
+      const before = conversations;
+      quietly(send({ type: "conversation.group.rename", payload: { groupId, name } })
+        .then((response) => offerSnoozeUndo(response, before)));
     },
-    createChat: (project, group) => {
-      createConversation(project, { kind: "defaults" }, { group: label(group) });
+    createChat: (project, { id, name }) => {
+      createConversation(project, { kind: "defaults" }, { group: { id, name } });
     },
-    move: (conversation, step, among) => {
-      const placement = conversationGroupMove({ conversations, runs, conversation, step, now: Date.now(), among });
-      if (placement && conversation.group) {
-        void write(conversation, label(conversation.group), placement).catch(() => undefined);
-      }
+    move: ({ id: conversationId }, offset, among) => {
+      quietly(send({
+        type: "conversation.group.move",
+        payload: { conversationId, offset, amongConversationIds: among.map(({ id }) => id) },
+      }));
     },
-    pin: (group, pinned) => {
-      const members = plan(group).members
-        .filter(({ archivedAt, pinnedAt }) => archivedAt === null && Boolean(pinnedAt) !== pinned);
-      for (const member of members) update(member, { pinned });
-      if (members.length > 0) changed({ kind: "pin", group: label(group), members, pinned });
-    },
-    settle: (group) => {
-      const members = plan(group).settle;
-      for (const member of members) settleChat(member, true);
-      if (members.length > 0) changed({ kind: "settle", group: label(group), members });
-    },
-    reopen: (group) => {
-      const members = plan(group).reopen;
-      for (const member of members) settleChat(member, false);
-      if (members.length > 0) changed({ kind: "reopen", group: label(group), members });
-    },
-    snooze: (group, until) => {
-      const { snooze, unsnooze } = plan(group);
-      const members = until === null ? unsnooze : snooze;
-      for (const member of members) update(member, { snoozedUntil: until });
-      if (until !== null && members.length > 0) changed({ kind: "snooze", group: label(group), members, until });
-    },
-    ungroup: (group) => {
-      const members = conversationGroupMembers(conversations, group.id);
-      quietly({ type: "conversation.group.dissolve", payload: { groupId: group.id } });
-      if (members.length > 0) changed({ kind: "ungroup", group: label(group), members });
-    },
-    revert: (change) => {
-      const present = new Set(conversations.map(({ id }) => id));
-      const members = conversationGroupChangeMembers(change).filter(({ id }) => present.has(id));
-      switch (change.kind) {
-        case "settle":
-        case "reopen":
-          for (const member of members) settleChat(member, change.kind === "reopen");
-          return;
-        case "snooze":
-          for (const member of members) update(member, { snoozedUntil: stillAhead(member.snoozedUntil) });
-          return;
-        case "pin":
-          for (const member of members) update(member, { pinned: !change.pinned });
-          return;
-        case "ungroup":
-          void regroup(change.group, members);
-          return;
-        case "join":
-          for (const member of members) void leaveJoined(member, change.groupId).catch(() => undefined);
-      }
-    },
+    chats: () => ({ conversations, runs: snapshot?.runs ?? NO_RUNS }),
+    send,
+    offerUndo: (undo) => emit({ kind: "changed", undo }),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

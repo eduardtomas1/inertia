@@ -16,7 +16,7 @@ import type {
 import { providerNativeHarnessId } from "../../shared/model-routing";
 import { agentSkillsCapability } from "../../shared/agent-skills-capability";
 import { withCodexControlClient } from "../codex/control-client";
-import { objectValue, type JsonObject } from "../codex/protocol";
+import { type JsonObject } from "../codex/protocol";
 import { boundedDisplayString, exactBoundedString, parseCodexGoal } from "./codex-goal-parsing";
 import { ConversationProviderContact } from "./conversation-provider-contact";
 import type { RuntimeStore } from "../database";
@@ -26,6 +26,7 @@ import type { ProviderGoalSnapshot } from "../provider/contracts";
 import { NativeGoalReads, type NativeGoalRead } from "./native-goal-reads";
 import { RuntimeRequestError } from "../runtime-errors";
 import { containsPotentialSkillInvocation, mentionedSkillNames, skillDiscoveryIsFresh } from "./agent-skill-invocation";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_SKILLS = 128;
 const SKILL_CAPABILITY_TTL_MS = 30 * 60 * 1_000;
@@ -121,7 +122,7 @@ function codexSkillListing(
   const entries = Array.isArray(response.data) ? response.data : [];
   const expectedCwd = normalizeIdentityPath(cwd);
   const matchingEntry = entries
-    .map(objectValue)
+    .map(plainObjectOrNull)
     .find((entry) =>
       typeof entry?.cwd === "string"
       && normalizeIdentityPath(entry.cwd) === expectedCwd);
@@ -977,7 +978,7 @@ export class AgentWorkflowController {
     routeKey: string,
     raw: unknown,
   ): SkillCandidate | null {
-    const skill = objectValue(raw);
+    const skill = plainObjectOrNull(raw);
     const name = boundedDisplayString(skill?.name, 160);
     const path = exactBoundedString(skill?.path, 4_096);
     const description = boundedDisplayString(skill?.description, 1_000);
@@ -992,7 +993,7 @@ export class AgentWorkflowController {
     ) return null;
     const identityKey =
       `${conversationId}\0${routeKey}\0codex\0${normalizeIdentityPath(path)}`;
-    const interfaceValue = objectValue(skill?.interface);
+    const interfaceValue = plainObjectOrNull(skill?.interface);
     return {
       identityKey,
       summary: {

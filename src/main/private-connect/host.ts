@@ -1,4 +1,4 @@
-import { join, relative, sep } from "node:path";
+import { join } from "node:path";
 import { lstat, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 
 import { ipcMain, powerMonitor, safeStorage, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
@@ -13,6 +13,7 @@ import { isPrivateConnectUuid, type PrivateConnectStateView } from "../../shared
 import type { RuntimeSupervisor } from "../runtime-supervisor";
 import { PrivateConnectService } from "./service";
 import { createPrivateConnectStoreEncryption, PrivateConnectStore } from "./store";
+import { isInsideOrEqual } from "../../node/path-containment.js";
 
 const MIGRATION_MARKER = "private-connect-migration-v1";
 const LEGACY_NAMES = [/^remote-access\.vault$/u, /^\.remote-access-vault-[0-9a-f-]{36}\.(?:stage|backup)$/u];
@@ -281,8 +282,7 @@ export async function cleanupLegacyAuthority(userDataDirectory: string): Promise
   let cleaned = false;
   for (const name of candidates) {
     const path = join(userDataDirectory, name);
-    const child = relative(userDataDirectory, path);
-    if (child === ".." || child.startsWith(`..${sep}`)) throw new Error("Legacy Private Connect cleanup escaped the user-data directory.");
+    if (!isInsideOrEqual(userDataDirectory, path)) throw new Error("Legacy Private Connect cleanup escaped the user-data directory.");
     const metadata = await lstat(path).catch((error: unknown) => {
       if (error instanceof Error && "code" in error && error.code === "ENOENT") return null;
       throw error;

@@ -1,6 +1,6 @@
 import type { AgentGoal } from "../../shared/contracts";
 import { parseCodexGoalSnapshot } from "../codex/goals";
-import { objectValue } from "../codex/protocol";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export function exactBoundedString(
   value: unknown,
@@ -30,7 +30,7 @@ export function parseCodexGoal(
   value: unknown,
   synchronizedAt = new Date().toISOString(),
 ): AgentGoal | null {
-  const goal = objectValue(value);
+  const goal = plainObjectOrNull(value);
   const providerSessionId = exactBoundedString(goal?.threadId, 512);
   const snapshot = parseCodexGoalSnapshot(goal);
   if (providerSessionId !== expectedSessionId || !snapshot) return null;

@@ -6,7 +6,7 @@ import { isPreferredEditor } from "../editor-ids";
 import { isDatabaseStorageResult } from "../database-storage";
 import { authoritativeRunState } from "./run-state-schema";
 import { conversationHistoryCursorSchema } from "../conversation-history";
-import { isConversationGroupMembership } from "../conversation-groups";
+import { conversationGroupRosterSchema, isConversationGroupMembership } from "../conversation-groups";
 import { isConversationAttachmentGallery } from "../conversation-attachment-gallery";
 import { usageResultValidators } from "./usage-results-schema";
 import { backgroundTasksResult } from "./background-tasks-schema";
@@ -49,8 +49,9 @@ import { workspaceToolResultValidators } from "./workspace-tool-results-schema";
 import { duoResultValidators } from "./duo-results-schema";
 import { scheduledTaskRunSchema, scheduledTaskSchema, MAX_SCHEDULED_TASKS_TOTAL, MAX_SCHEDULED_TASK_RUN_HISTORY } from "../scheduled-tasks";
 import { syncCursor } from "./server-event-discriminants";
-import { record, stringField, nonemptyStringField, nullableStringField, booleanField, numberField, integerField, integerFieldAtLeast, nullableNumberField, optionalStringField, optionalNullableStringField, optionalBooleanField, oneOf, recordWithStrings, arrayOf, type UnknownRecord } from "./server-event-fields";
+import { stringField, nonemptyStringField, nullableStringField, booleanField, numberField, integerField, integerFieldAtLeast, nullableNumberField, optionalStringField, optionalNullableStringField, optionalBooleanField, oneOf, recordWithStrings, arrayOf, type UnknownRecord } from "./server-event-fields";
 import { MAX_ARCHIVED_DELEGATED_CHILDREN } from "../archived-delegated-children";
+import { plainObject } from "../plain-object";
 const UTF8_ENCODER = new TextEncoder(); const PROVIDER_IDS = ["codex", "claude", "cursor", "kimi", "opencode", "antigravity", "grok", "pi"] as const; const USAGE_SCOPES = ["thread", "session", "run"] as const; const ACCESS_MODES = ["supervised", "auto-edit", "full"] as const; const WORKSPACE_RELATIONS = ["same-workspace", "different-workspace"] as const; const PROJECT_GROUPING = ["repository", "repository-path", "separate"] as const; const PATCH_STATES = ["none", "available", "truncated", "expired", "failed"] as const; const COMPLETENESS = ["complete", "truncated", "partial", "unavailable"] as const; const INTERACTION_MODES = ["build", "plan"] as const;
 const utf8Length = (value: string): number => UTF8_ENCODER.encode(value).byteLength;
 function providerId(value: UnknownRecord, key: string): boolean {
@@ -205,7 +206,7 @@ function conversationShell(value: unknown): boolean {
     && (value.compaction === undefined || isConversationCompactionState(value.compaction))
     && (value.relationshipToParent === undefined || value.relationshipToParent === "subagent")
     && (value.delegatedFrom === undefined || value.delegatedFrom === null
-      || (record(value.delegatedFrom) && nonemptyStringField(value.delegatedFrom, "parentConversationId")
+      || (plainObject(value.delegatedFrom) && nonemptyStringField(value.delegatedFrom, "parentConversationId")
         && value.delegatedFrom.parentConversationId !== value.id));
 }
 
@@ -265,7 +266,7 @@ function providerRateLimit(value: unknown): boolean {
 }
 
 function providerInfo(value: unknown): boolean {
-  if (!record(value)) return false;
+  if (!plainObject(value)) return false;
   const expectedFastMode = value.id === "codex" ? "priority"
     : value.id === "claude" ? "fast" : null;
   return recordWithStrings(
@@ -288,19 +289,19 @@ function providerInfo(value: unknown): boolean {
     && arrayOf(value.rateLimits, providerRateLimit)
     && uniqueRecordField(value.models as unknown[], "id")
     && uniqueRecordField(value.rateLimits as unknown[], "id")
-    && record(value.metadataState)
+    && plainObject(value.metadataState)
     && providerMetadataField(value.metadataState.models)
     && providerMetadataField(value.metadataState.rateLimits)
     && optionalProviderCapabilityContract(value.capabilityContract, value.id)
-    && (value.agentThreadManagement === undefined || (record(value.agentThreadManagement) && oneOf(value.agentThreadManagement, "state", ["supported", "unavailable"] as const) && stringField(value.agentThreadManagement, "detail")))
+    && (value.agentThreadManagement === undefined || (plainObject(value.agentThreadManagement) && oneOf(value.agentThreadManagement, "state", ["supported", "unavailable"] as const) && stringField(value.agentThreadManagement, "detail")))
     && optionalProviderAccountKind(value)
     && (value.maintenance === undefined
       || (providerMaintenanceStatus(value.maintenance)
-        && record(value.maintenance)
+        && plainObject(value.maintenance)
         && value.maintenance.providerId === value.id));
 }
 function appSettings(value: unknown): boolean {
-  if (!record(value)) return false;
+  if (!plainObject(value)) return false;
   const strings = ["defaultModel", "defaultReasoningEffort", "codexBinaryPath", "discordReleaseRepositoryUrl"];
   const enums = {
     theme: ["system", "light", "dark"],
@@ -327,7 +328,7 @@ function appSettings(value: unknown): boolean {
     && integerField(value, "terminalFontSize")
     && Number(value.terminalFontSize) >= 11
     && Number(value.terminalFontSize) <= 22
-    && record(value.providerIdentityLabels)
+    && plainObject(value.providerIdentityLabels)
     && Object.entries(value.providerIdentityLabels).every(([key, label]) => (
       PROVIDER_IDS.includes(key as typeof PROVIDER_IDS[number])
       && typeof label === "string"
@@ -345,7 +346,7 @@ function appSettings(value: unknown): boolean {
     && (value.delegationAutomaticWakes === undefined || typeof value.delegationAutomaticWakes === "boolean");
 }
 function appSnapshot(value: unknown): boolean {
-  if (!(record(value)
+  if (!(plainObject(value)
     && arrayOf(value.projects, project)
     && arrayOf(value.conversations, conversationShell)
     && (value.archivedConversationRefs === undefined || arrayOf(value.archivedConversationRefs, archivedConversationRef))
@@ -362,7 +363,7 @@ function appSnapshot(value: unknown): boolean {
     && (value.backendDefaults === undefined
       || arrayOf(value.backendDefaults, backendDefault))
     && (value.databaseBackup === undefined
-      || (record(value.databaseBackup)
+      || (plainObject(value.databaseBackup)
         && nullableStringField(value.databaseBackup, "lastValidatedAt")))
     && optionalRuntimeLifecycleDiagnostics(value.lifecycleDiagnostics)
     && appSettings(value.settings)
@@ -408,7 +409,7 @@ function activity(value: unknown): boolean {
 }
 
 function activityDetailPatch(value: unknown): boolean {
-  return value === undefined || (record(value)
+  return value === undefined || (plainObject(value)
     && integerFieldAtLeast(value, "base")
     && integerFieldAtLeast(value, "offset", 1)
     && (value.offset as number) <= (value.base as number));
@@ -424,9 +425,9 @@ function archivedDelegatedChild(value: unknown): boolean {
   const turn = value.latestTurn;
   return nullableStringField(value, "modelLabel")
     && (value.referenced === undefined || value.referenced === true)
-    && record(value.delegatedFrom) && nonemptyStringField(value.delegatedFrom, "parentConversationId")
+    && plainObject(value.delegatedFrom) && nonemptyStringField(value.delegatedFrom, "parentConversationId")
     && value.delegatedFrom.parentConversationId !== value.id
-    && (turn === null || (record(turn) && oneOf(turn, "status", AGENT_TURN_STATUSES)
+    && (turn === null || (plainObject(turn) && oneOf(turn, "status", AGENT_TURN_STATUSES)
       && nullableStringField(turn, "startedAt") && nullableStringField(turn, "completedAt")));
 }
 
@@ -496,7 +497,7 @@ function agentContextReadSummary(value: unknown): boolean {
 function conversationContextPacket(value: unknown): boolean {
   if (!conversationContextPacketSummary(value) || !arrayOf(value.excerpts, conversationContextExcerpt)
     || (value.excerpts as unknown[]).length !== value.messageCount || !uniqueRecordField(value.excerpts as unknown[], "sourceMessageId")
-    || (value.omissions !== undefined && !(record(value.omissions) && ["earlierMessages", "intermediateAgentUpdates", "gapIndex"].every((key) => integerFieldAtLeast(value.omissions as UnknownRecord, key)) && ((value.omissions as UnknownRecord).gapIndex as number) <= (value.messageCount as number)))) return false;
+    || (value.omissions !== undefined && !(plainObject(value.omissions) && ["earlierMessages", "intermediateAgentUpdates", "gapIndex"].every((key) => integerFieldAtLeast(value.omissions as UnknownRecord, key)) && ((value.omissions as UnknownRecord).gapIndex as number) <= (value.messageCount as number)))) return false;
   const excerpts = value.excerpts as UnknownRecord[];
   let bytes = 0; let characters = 0;
   for (const excerpt of excerpts) { const content = excerpt.content as string; bytes += utf8Length(content); characters += content.length; }
@@ -574,7 +575,7 @@ function workflowGoalCapability(value: unknown): boolean {
 }
 
 function skillDiscovery(value: unknown): boolean {
-  return record(value)
+  return plainObject(value)
     && booleanField(value, "truncated")
     && integerFieldAtLeast(value, "warningCount")
     && nullableStringField(value, "synchronizedAt");
@@ -639,7 +640,7 @@ function pullRequestCapability(
   value: unknown,
   isRepository: boolean, hasRemote: boolean, branch: string | null,
 ): boolean {
-  return record(value)
+  return plainObject(value)
     && booleanField(value, "available")
     && nullableStringField(value, "remoteName")
     && (value.forge === null || oneOf(value, "forge", ["github", "gitlab", "bitbucket"]))
@@ -651,7 +652,7 @@ function pullRequestCapability(
 }
 
 function gitStatus(value: unknown): boolean {
-  return record(value)
+  return plainObject(value)
     && booleanField(value, "isRepository")
     && optionalBooleanField(value, "truncated")
     && optionalNullableStringField(value, "authorityRef")
@@ -699,7 +700,7 @@ function workspaceGitRepository(value: unknown): boolean {
     && booleanField(value, "truncated");
 }
 function workspaceGitStatus(value: unknown): boolean {
-  return record(value)
+  return plainObject(value)
     && arrayOf(value.repositories, workspaceGitRepository)
     && [
       "files", "insertions", "deletions", "scannedDirectories", "skippedDirectories",
@@ -713,7 +714,7 @@ function workspaceGitStatus(value: unknown): boolean {
 
 function workspaceGitDiff(value: unknown): boolean {
   return gitDiff(value)
-    && record(value)
+    && plainObject(value)
     && stringField(value, "repositoryPath")
     && optionalBooleanField(value, "reviewMetadataChanged");
 }
@@ -864,7 +865,7 @@ function agentTurn(value: unknown): boolean {
 
 function turnGitArtifactFile(value: unknown): boolean {
   return changedFile(value)
-    && record(value)
+    && plainObject(value)
     && nullableStringField(value, "previousPath")
     && booleanField(value, "binary");
 }
@@ -935,11 +936,11 @@ function conversationDetail(
   value: unknown,
   expectedConversationId?: string,
 ): boolean {
-  if (!record(value) || !conversation(value.conversation)) return false;
+  if (!plainObject(value) || !conversation(value.conversation)) return false;
   const conversationId = value.conversation.id as string;
   return (expectedConversationId === undefined
       || conversationId === expectedConversationId)
-    && (value.history === undefined || (record(value.history)
+    && (value.history === undefined || (plainObject(value.history)
       && (value.history.older === null || conversationHistoryCursorSchema.safeParse(value.history.older).success)))
     && (value.attachmentGallery === undefined || isConversationAttachmentGallery(value.attachmentGallery))
     && arrayOf(value.agentTurns, agentTurn)
@@ -968,19 +969,19 @@ function conversationDetail(
 }
 
 function runtimeMutationEvent(value: unknown): value is RuntimeMutationEvent {
-  if (!record(value) || typeof value.type !== "string") return false;
+  if (!plainObject(value) || typeof value.type !== "string") return false;
   const type = value.type as RuntimeMutationEvent["type"];
   switch (type) {
     case "snapshot.updated":
       return appSnapshot(value.snapshot);
     case "conversation.shell.updated": {
       const conversationValue = value.conversation;
-      if (!record(conversationValue) || !conversationShell(conversationValue)) {
+      if (!plainObject(conversationValue) || !conversationShell(conversationValue)) {
         return false;
       }
       return arrayOf(value.runs, (entry) =>
         workspaceRun(entry)
-        && record(entry)
+        && plainObject(entry)
         && entry.conversationId === conversationValue.id
         && entry.projectId === conversationValue.projectId)
         && uniqueRecordField(value.runs as unknown[], "id");
@@ -992,7 +993,7 @@ function runtimeMutationEvent(value: unknown): value is RuntimeMutationEvent {
     case "conversation.queue.changed": return stringField(value, "conversationId") && integerFieldAtLeast(value, "revision");
     case "todos.updated": return Array.isArray(value.todos) && todoCollectionCoherent(value.todos);
     case "scheduled-tasks.changed": return optionalStringField(value, "projectId");
-    case "library.updated": return record(value.library) && libraryCoherent(value.library);
+    case "library.updated": return plainObject(value.library) && libraryCoherent(value.library);
     case "conversation.message.persisted":
     case "agent.commentary.persisted":
       return chatMessage(value.message);
@@ -1010,13 +1011,13 @@ function runtimeMutationEvent(value: unknown): value is RuntimeMutationEvent {
     case "agent.reasoning":
       return recordWithStrings(value, "conversationId", "runId", "turnId", "text")
         && (value.replace === undefined || value.replace === true);
-    case "agent.text.replaced": return recordWithStrings(value, "conversationId", "runId", "turnId") && optionalStringField(value, "after") && (value.message === null || (chatMessage(value.message) && record(value.message) && value.message.role === "assistant" && value.message.conversationId === value.conversationId && value.message.turnId === value.turnId));
+    case "agent.text.replaced": return recordWithStrings(value, "conversationId", "runId", "turnId") && optionalStringField(value, "after") && (value.message === null || (chatMessage(value.message) && plainObject(value.message) && value.message.role === "assistant" && value.message.conversationId === value.conversationId && value.message.turnId === value.turnId));
     case "agent.usage":
       return threadUsage(value.usage);
     case "agent.activity":
       return activity(value.activity)
         && activityDetailPatch(value.detailPatch)
-        && (value.detailPatch === undefined || (record(value.activity) && value.activity.detail !== null && value.activity.detailTruncated === undefined));
+        && (value.detailPatch === undefined || (plainObject(value.activity) && value.activity.detail !== null && value.activity.detailTruncated === undefined));
     case "agent.subagent.updated":
       return subagentTrace(value.trace);
     case "agent.approval.requested":
@@ -1083,8 +1084,9 @@ const REQUEST_RESULT_VALIDATORS = {
   "conversation.archived": archivedConversationsPage,
   "activity.detail": activityDetailReadResult,
   "conversation.created": (value) => stringField(value, "conversationId"),
-  "conversation.group.changed": (value) => value.snoozed === null
-    || recordWithStrings(value.snoozed, "conversationId", "groupId", "until"),
+  "conversation.group.changed": (value) => (
+    value.snoozed === null || recordWithStrings(value.snoozed, "conversationId", "groupId", "until")
+  ) && (value.previous === null || conversationGroupRosterSchema.safeParse(value.previous).success),
   "conversation.fork.history": (value) => forkHistoryResultSchema.safeParse(value).success,
   "conversation.rollback": (value) => conversationRollbackResultSchema.safeParse(value).success,
   "conversation.merge-back": (value) => mergeBackResultSchema.safeParse(value).success,
@@ -1113,7 +1115,7 @@ const REQUEST_RESULT_VALIDATORS = {
   "agent.skills": (value) => stringField(value, "conversationId")
     && arrayOf(value.skills, (entry) =>
       agentSkill(entry)
-      && record(entry)
+      && plainObject(entry)
       && entry.conversationId === value.conversationId)
     && uniqueRecordField(value.skills as unknown[], "id")
     && skillDiscovery(value.skillDiscovery),
@@ -1143,7 +1145,7 @@ const REQUEST_RESULT_VALIDATORS = {
   "review.selection.answer": (value) => reviewSelectionAnswer(value.answer),
   "review.summary": (value) => reviewSummary(value.summary),
   "scheduled-tasks.list": (value) => Array.isArray(value.tasks) && value.tasks.length <= MAX_SCHEDULED_TASKS_TOTAL
-    && arrayOf(value.tasks, (entry) => record(entry) && scheduledTaskSchema.safeParse(entry.task).success
+    && arrayOf(value.tasks, (entry) => plainObject(entry) && scheduledTaskSchema.safeParse(entry.task).success
       && Array.isArray(entry.recentRuns) && entry.recentRuns.length <= MAX_SCHEDULED_TASK_RUN_HISTORY
       && arrayOf(entry.recentRuns, (run) => scheduledTaskRunSchema.safeParse(run).success)),
   "scheduled-task": (value) => scheduledTaskSchema.safeParse(value.task).success
@@ -1160,7 +1162,7 @@ function requestResult(value: unknown): value is RequestResult {
 }
 
 function isServerEvent(value: unknown): value is ServerEvent {
-  if (!record(value) || typeof value.type !== "string") return false;
+  if (!plainObject(value) || typeof value.type !== "string") return false;
   const type = value.type as Exclude<ServerEvent["type"], RuntimeMutationEvent["type"]>;
   switch (type) {
     case "provider.cursor-sdk.login.updated":

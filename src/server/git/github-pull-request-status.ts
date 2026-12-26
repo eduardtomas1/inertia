@@ -11,7 +11,7 @@ import {
 import { inspectGitRemoteRouting } from "./remote-routing";
 import { runGitInspection } from "./runner";
 import { GitError } from "./types";
-import { plainObject } from "../../node/plain-object";
+import { plainObject } from "../../shared/plain-object";
 
 /** Every check GitHub reports is counted; at most this many are parsed. */
 export const MAX_PULL_REQUEST_CHECKS = 100;

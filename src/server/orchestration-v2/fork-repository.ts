@@ -1,4 +1,3 @@
-
 import type Database from "better-sqlite3";
 
 import type { AgentTurn, Conversation } from "../../shared/contracts";

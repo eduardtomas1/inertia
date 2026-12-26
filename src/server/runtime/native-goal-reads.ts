@@ -2,8 +2,8 @@ import { isProcessTreeTerminationUnconfirmed } from "../process-lifecycle";
 import { RuntimeRequestError } from "../runtime-errors";
 import {
   canonicalCheckoutIdentity,
-  checkoutContains,
 } from "./conversation-work-authority";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 export interface NativeGoalRead {
   readonly signal: AbortSignal;
@@ -33,7 +33,7 @@ interface Hold {
 function holds(hold: Hold, read: ReadIdentity): boolean {
   return hold.conversationId === read.conversationId
     || (hold.checkoutIdentity !== undefined
-      && checkoutContains(hold.checkoutIdentity, read.checkoutIdentity));
+      && isInsideOrEqual(hold.checkoutIdentity, read.checkoutIdentity));
 }
 
 export class NativeGoalReads {

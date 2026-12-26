@@ -1,5 +1,5 @@
 import { HTML_RENDER_MAX_HTML_BYTES, isHtmlRenderId, isHtmlRenderTitle } from "../shared/html-render.js";
-import { plainObject } from "./plain-object.js";
+import { plainObject } from "../shared/plain-object.js";
 
 /**
  * Main asks the supervised runtime for one stored visual reply so the

@@ -26,7 +26,6 @@ import {
   hasUnpairedSurrogate,
   resolveClaudeLinkTarget,
   type ClaudeLinkPolicy,
-  isContainedPath,
   plainPathComponents,
   readBoundedRegularFile,
 } from "./claude-config-files";
@@ -39,6 +38,7 @@ import {
   runClaudeSkillFilesystemOperation,
   type ClaudeSkillOperationControl,
 } from "./claude-skill-operation";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 const MAX_DISCOVERED_SKILLS = 128;
 const MAX_DISCOVERY_ENTRIES = 512;
@@ -207,7 +207,7 @@ async function realSkillsDirectory(
       root.skillsDirectory,
       async () => await realpath(root.skillsDirectory),
     );
-    return isContainedPath(root.container, skillsDirectory) ? skillsDirectory : null;
+    return isInsideOrEqual(root.container, skillsDirectory) ? skillsDirectory : null;
   } catch {
     checkClaudeSkillOperation(control);
     return null;
@@ -240,7 +240,7 @@ async function resolveSkillDirectory(
   if (!status.isSymbolicLink()) {
     return target === entry ? target : null;
   }
-  return !isContainedPath(target, skillsDirectory)
+  return !isInsideOrEqual(target, skillsDirectory)
     && claudeLinkTargetAllowed(target, root.links, "skills")
     ? target
     : null;
@@ -393,7 +393,7 @@ async function discoverRootSkills(
         skillPath,
         async () => await realpath(skillPath),
       );
-      if (!isContainedPath(skillDirectory, resolvedPath)) continue;
+      if (!isInsideOrEqual(skillDirectory, resolvedPath)) continue;
       skills.push({
         skill: {
           name: parsed.metadata.name,
@@ -503,7 +503,7 @@ async function resolveSkillContentLink(
       : status.isDirectory() ? "directory" : status.isFile() ? "file" : null;
     if (!kind) return null;
     if (target.split(/[\\/]/u).some((part) => VERSION_CONTROL_ENTRIES.has(part))) return null;
-    return isContainedPath(context.skillDirectory, target)
+    return isInsideOrEqual(context.skillDirectory, target)
       || claudeLinkTargetAllowed(target, context.links, "skills")
       ? { target, kind }
       : null;
@@ -541,7 +541,7 @@ async function copyBoundedDirectory(
     source,
     async () => await realpath(source),
   );
-  if (!isContainedPath(sourceRoot, resolvedSource)) {
+  if (!isInsideOrEqual(sourceRoot, resolvedSource)) {
     throw new Error("A selected Claude skill escaped its validated directory.");
   }
   await runClaudeSkillFilesystemOperation(
@@ -778,7 +778,7 @@ async function scanSkillFootprint(
       }
       if (entry.isDirectory() || linked?.kind === "directory") {
         const real = linked?.target ?? join(chain.at(-1) ?? source, entry.name);
-        if (linked && chain.some((ancestor) => isContainedPath(real, ancestor))) {
+        if (linked && chain.some((ancestor) => isInsideOrEqual(real, ancestor))) {
           return {
             kind: "unsupported",
             reason: "A selected Claude skill links back into one of its own folders.",
@@ -970,7 +970,7 @@ async function linkStagedEntry(
 }
 
 async function removeStagedPath(path: string, state: StagingState): Promise<void> {
-  const inside = (link: string): boolean => isContainedPath(path, link);
+  const inside = (link: string): boolean => isInsideOrEqual(path, link);
   const links = state.links.filter(inside);
   for (const link of links) {
     try {

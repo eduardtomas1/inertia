@@ -1,13 +1,11 @@
-const PROVIDER_UPDATE_VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/u;
+import { plainObject } from "../plain-object";
 
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+const PROVIDER_UPDATE_VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/u;
 
 export function validProviderUpdateRequirement(provider: Record<string, unknown>): boolean {
   const requirement = provider.updateRequired;
   if (requirement === undefined) return true;
-  return record(requirement)
+  return plainObject(requirement)
     && Object.keys(requirement).length === 2
     && [requirement.installedVersion, requirement.minimumVersion].every((version) =>
       typeof version === "string" && PROVIDER_UPDATE_VERSION.test(version))

@@ -2287,10 +2287,10 @@ describe("compact on return projections", () => {
 });
 
 describe("chat group change results", () => {
-  const changed = (snoozed: unknown): unknown => ({
+  const changed = (snoozed: unknown, previous: unknown = null): unknown => ({
     type: "request.result",
     requestId: "request-1",
-    result: { kind: "conversation.group.changed", snoozed },
+    result: { kind: "conversation.group.changed", snoozed, previous },
   });
 
   it("accepts a change with or without a snoozed chat and rejects a malformed one", () => {
@@ -2304,6 +2304,18 @@ describe("chat group change results", () => {
       { conversationId: "chat-1", groupId: "group-1", until: 5 },
     ]) {
       expect(() => parseServerEvent(changed(malformed))).toThrow("Malformed server event");
+    }
+  });
+
+  it("accepts the group as it was before the change and rejects an incomplete one", () => {
+    const previous = { group: { id: "group-1", name: "Checks" }, members: [{ conversationId: "chat-1", order: 1.5 }] };
+    expect(parseServerEvent(changed(null, previous))).toMatchObject({ result: { previous } });
+    for (const malformed of [undefined, { ...previous, members: [] }, { ...previous, members: [{ conversationId: "chat-1" }] }]) {
+      expect(() => parseServerEvent({
+        type: "request.result",
+        requestId: "request-1",
+        result: { kind: "conversation.group.changed", snoozed: null, previous: malformed },
+      })).toThrow("Malformed server event");
     }
   });
 });

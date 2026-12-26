@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, isAbsolute, join, normalize, posix, relative, sep, win32 } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, normalize, posix, sep, win32 } from "node:path";
 
 import { z } from "zod";
 
@@ -20,6 +20,7 @@ import {
   CAD_GUIDE_SKETCHUP,
 } from "./bridge-sources";
 import { CadExporter, type CadExportInput, type CadExportResult } from "./cad-export";
+import { isStrictlyInside } from "../../node/path-containment";
 
 type CadGuideTopic = "autocad" | "sketchup" | "presentation";
 
@@ -223,10 +224,9 @@ export function checkDestination(destination: string, platform: NodeJS.Platform,
 function isContainedInDirectory(candidatePath: string, directoryPath: string): boolean {
   const root = normalize(directoryPath);
   const target = normalize(candidatePath);
-  const rel = sep === "\\"
-    ? relative(root.toLowerCase(), target.toLowerCase())
-    : relative(root, target);
-  return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+  return sep === "\\"
+    ? isStrictlyInside(root.toLowerCase(), target.toLowerCase())
+    : isStrictlyInside(root, target);
 }
 
 /** Runs one task at a time: CAD writes are rare and must not interleave in the same app. */

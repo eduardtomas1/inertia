@@ -15,7 +15,7 @@ import {
   type SidebarGroupBlock,
   type SidebarSectionEntry,
 } from "../utils/sidebarGroups";
-import type { SidebarThreadView, SidebarWorkSectionId } from "../utils/sidebarModel";
+import { asksYou, type SidebarThreadView, type SidebarWorkSectionId } from "../utils/sidebarModel";
 import type { SidebarWorkSection } from "../utils/sidebarSections";
 import { useSidebarIndexMotion } from "./useSidebarIndexMotion";
 import "../sidebar-work-index.css";
@@ -76,6 +76,7 @@ export type WorkIndexItem =
       kind: "watcher";
       conversation: Conversation;
       parentId: string;
+      asks: boolean;
       position: number;
       sectionId: SidebarWorkSectionId;
       member?: WorkGroupMember;
@@ -183,6 +184,7 @@ function workIndexItems(
           kind: "watcher",
           conversation: watcher.conversation,
           parentId: conversation.id,
+          asks: asksYou(watcher),
           position: threadPosition,
           sectionId: section.id,
           ...(member ? { member } : {}),
@@ -225,7 +227,7 @@ function workItemSize(item: WorkIndexItem | undefined, compact: boolean): number
   if (item?.kind === "section") return WORK_SECTION_HEIGHT;
   if (item?.kind === "group") return WORK_GROUP_HEIGHT;
   if (item?.kind === "show-more") return WORK_SHOW_MORE_HEIGHT;
-  if (item?.kind === "watcher") return WORK_WATCHER_ROW_HEIGHT;
+  if (item?.kind === "watcher" && !item.asks) return WORK_WATCHER_ROW_HEIGHT;
   return compact ? WORK_ROW_COMPACT_HEIGHT : WORK_ROW_HEIGHT;
 }
 

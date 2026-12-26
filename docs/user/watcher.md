@@ -19,7 +19,7 @@ A watcher is a second agent that sits beside a chat and follows its work as it h
 13. Optionally open **Budgets** and change them. See [Budgets and cost](#budgets-and-cost).
 14. Choose **Add watcher**.
 
-The watcher is its own chat, named **Watcher · *preset* · *chat title***. It works in the same checkout and branch as the chat it watches, and Inertia doesn't rename it. In the sidebar it is nested under its chat.
+The watcher is its own chat, named **Watcher · *preset* · *chat title***. It works in the same checkout and branch as the chat it watches, and Inertia doesn't rename it. In the sidebar it is nested under its chat. When the watcher needs you, for example for an approval, its chat moves to **Needs you** with it, even if the chat is snoozed, and the watcher's row shows what it is waiting for. If the chat is settled, the watcher is listed there on its own.
 
 A chat has at most one watcher, and Inertia keeps up to eight active watchers at a time. A watcher can't watch another watcher, an archived chat or a chat without a project.
 

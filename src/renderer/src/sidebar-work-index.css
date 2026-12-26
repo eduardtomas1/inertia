@@ -530,12 +530,16 @@
   }
 }
 
-.activity-thread.is-watcher {
+.activity-thread.is-watcher:not(.is-asking) {
   --thread-row-height: 28px;
 }
 
 .watcher-work-row {
   padding-left: 18px;
+}
+
+.watcher-work-row > .activity-thread-context {
+  padding-left: 14px;
 }
 
 .watcher-work-row-line {

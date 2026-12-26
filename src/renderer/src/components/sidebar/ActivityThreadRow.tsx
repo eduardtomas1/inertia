@@ -10,6 +10,7 @@ import { startChatDrag } from "../../utils/chatDrag";
 import type { SidebarGroupDifferences } from "../../utils/sidebarGroups";
 import { useWaitingText, type WaitingRequests } from "../../utils/waitingRequests";
 import {
+  asksYou,
   needsYou,
   sidebarThreadView,
   workSignal,
@@ -146,12 +147,11 @@ export function ActivityThreadRow({
   const watcherLink = context.topLevelWatchers.get(conversation.id);
   const { unread } = model;
   const receded = !isActive && !needsYou(model);
-  const asksYou = model.status === "approval" || model.status === "input";
   const delegated = context.delegatedRequests.get(conversation.id) ?? OWN_REQUESTS;
   const waitingOn = useWaitingText(
     context.waiting,
     delegated.length > 0 ? [conversation.id, ...delegated] : [conversation.id],
-    asksYou,
+    asksYou(model),
   );
   const shows = rowDifferences(memberDifferences, context.lookalikes.get(conversation.id));
   const branchLabel = conversation.branch ?? (conversation.worktreePath ? "Worktree" : null);

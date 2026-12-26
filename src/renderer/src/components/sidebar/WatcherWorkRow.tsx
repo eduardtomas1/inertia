@@ -4,8 +4,12 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import type { Conversation } from "@shared/contracts";
 import type { WatcherLinkView } from "@shared/watcher";
 import { useWatcherDock } from "../../hooks/useWatcherDock";
+import { asksYou, needsYou, workSignal, type SidebarThreadView } from "../../utils/sidebarModel";
+import { useWaitingText, type WaitingRequests } from "../../utils/waitingRequests";
 import { watcherRowName, watcherUnseenText } from "../../utils/watcherLinks";
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
+import { statusLabels } from "./ActivityThreadRow";
+import { WorkStatusDot } from "./WorkStatusDot";
 
 function watcherRowState(link: WatcherLinkView | undefined): string | null {
   if (!link) return null;
@@ -30,7 +34,8 @@ export function WatcherWorkRow({
   position,
   setSize,
   active,
-  statusLabel,
+  model,
+  waiting,
   menu,
   onActivate,
 }: {
@@ -40,17 +45,22 @@ export function WatcherWorkRow({
   position: number;
   setSize: number;
   active: boolean;
-  statusLabel: string;
+  model: SidebarThreadView | undefined;
+  waiting: WaitingRequests;
   menu: WatcherWorkRowMenu;
   onActivate: (conversation: Conversation) => void;
 }): React.JSX.Element {
   const name = link ? watcherRowName(link.preset) : conversation.title;
-  const state = watcherRowState(link);
+  const calls = model !== undefined && needsYou(model);
+  const asks = model !== undefined && asksYou(model);
+  const waitingOn = useWaitingText(waiting, [conversation.id], asks);
+  const state = asks ? null : watcherRowState(link);
+  const statusLabel = calls || !state ? statusLabels[model?.status ?? "idle"] : null;
   const dock = useWatcherDock(link?.watchedConversationId ?? null);
   const unseen = link ? watcherUnseenText(link, dock) : null;
   return (
     <div
-      className={clsx("activity-thread is-watcher", active && "is-active", menu.open && "has-open-menu")}
+      className={clsx("activity-thread is-watcher", asks && "is-asking", active && "is-active", menu.open && "has-open-menu")}
       role="listitem"
       aria-posinset={position}
       aria-setsize={setSize}
@@ -70,7 +80,7 @@ export function WatcherWorkRow({
           data-sidebar-nav
           data-work-focus-id={`watcher:${conversation.id}`}
           aria-current={active ? "page" : undefined}
-          aria-label={[`${name}, watching ${parentTitle}`, unseen, state ?? statusLabel].filter(Boolean).join(", ")}
+          aria-label={[`${name}, watching ${parentTitle}`, unseen, statusLabel, state, waitingOn].filter(Boolean).join(", ")}
           aria-description="Right-click or press Shift+F10 for thread actions."
           aria-haspopup="menu"
           aria-expanded={menu.open}
@@ -87,6 +97,11 @@ export function WatcherWorkRow({
         >
           <span className="watcher-work-row-line">
             <span className="watcher-work-row-branch" aria-hidden="true" />
+            {calls && (
+              <span className="activity-thread-dot" aria-hidden="true">
+                <WorkStatusDot conversationId={conversation.id} kind={workSignal(model)} />
+              </span>
+            )}
             <span className="activity-thread-provider" aria-hidden="true">
               <ProviderBrandIcon providerId={conversation.providerId} decorative size={12} />
             </span>
@@ -94,6 +109,12 @@ export function WatcherWorkRow({
             {unseen && <span className="watcher-work-row-new">{unseen}</span>}
             {state && <span className="watcher-work-row-state">{state}</span>}
           </span>
+          {waitingOn && (
+            <span className="activity-thread-context">
+              <span className="activity-thread-mark" aria-hidden="true" />
+              <span className="activity-thread-context-text" data-waiting-on="">{waitingOn}</span>
+            </span>
+          )}
         </button>
       )}
       {menu.open && menu.actions}

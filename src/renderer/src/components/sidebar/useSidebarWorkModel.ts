@@ -10,6 +10,7 @@ import {
 import {
   createSidebarListingSelectors,
   delegatedRequestsByConversation,
+  listedThreadViews,
   sidebarHighlightedConversationId,
   withDelegatedAttention,
   withSubagentWait,
@@ -105,6 +106,11 @@ export function useSidebarThreads(snapshot: AppSnapshot | null) {
     () => withQuietWatchers(waitingViewsById, watchers),
     [waitingViewsById, watchers],
   );
+  const listedViews = useMemo(
+    () => listedThreadViews(conversations, threadViewsById),
+    [conversations, threadViewsById],
+  );
+  const workThreads = useMemo(() => nestWatcherThreads(listedViews, watchers).threads, [listedViews, watchers]);
   const providerLabel = useMemo(() => (conversation: Pick<Conversation, "providerId">): string => (
     providerLabels?.[conversation.providerId] ?? agentRequestProviderName(conversation.providerId)
   ), [providerLabels]);
@@ -121,13 +127,14 @@ export function useSidebarThreads(snapshot: AppSnapshot | null) {
     ownThreadViewsById,
     taskThreadViewsById,
     threadViewsById,
+    listedViews,
+    workThreads,
     providerLabel,
   };
 }
 
 export function useSidebarSections({
-  conversations,
-  threadViewsById,
+  listedViews,
   projectById,
   providerLabel,
   scope,
@@ -137,8 +144,7 @@ export function useSidebarSections({
   watchers,
   now,
 }: {
-  conversations: readonly ConversationShell[];
-  threadViewsById: ReadonlyMap<string, SidebarThreadView>;
+  listedViews: readonly SidebarThreadView[];
   projectById: ReadonlyMap<string, Project>;
   providerLabel: (conversation: Pick<Conversation, "providerId">) => string;
   scope: WorkScope;
@@ -148,16 +154,15 @@ export function useSidebarSections({
   watchers: AppSnapshot["watchers"];
   now: number;
 }) {
-  const threads = useMemo(() => {
+  const nested = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
-    return sortSidebarThreadViews(
-      conversations
-        .filter((conversation) => workScopeIncludes(scope, conversation.projectId)
-          && matchesWorkSearch(conversation, projectById.get(conversation.projectId), providerLabel(conversation), needle))
-        .map((conversation) => threadViewsById.get(conversation.id)!),
+    const { threads, ...watching } = nestWatcherThreads(
+      listedViews.filter(({ conversation }) => workScopeIncludes(scope, conversation.projectId)
+        && matchesWorkSearch(conversation, projectById.get(conversation.projectId), providerLabel(conversation), needle)),
+      watchers,
     );
-  }, [conversations, projectById, providerLabel, query, scope, threadViewsById]);
-  const nested = useMemo(() => nestWatcherThreads(threads, watchers), [threads, watchers]);
+    return { ...watching, threads: sortSidebarThreadViews(threads) };
+  }, [listedViews, projectById, providerLabel, query, scope, watchers]);
   const resting = useMemo(() => seatWork(nested.threads, now), [nested.threads, now]);
   const [held, setHeld] = useState<HeldSeats | null>(null);
   const listing = `${scope.key}\0${query}`;

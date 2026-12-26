@@ -14,7 +14,7 @@ import type { SidebarGroupDrag } from "../../hooks/useSidebarGroupDrag";
 import type { SidebarWorkSectionId } from "../../utils/sidebarModel";
 import { startChatDrag } from "../../utils/chatDrag";
 import { LoadingMark } from "../ui";
-import { ActivityThreadRow, statusLabels, type ActivityRowContext } from "./ActivityThreadRow";
+import { ActivityThreadRow, type ActivityRowContext } from "./ActivityThreadRow";
 import { WatcherWorkRow } from "./WatcherWorkRow";
 import { WorkSectionHeading, WorkShowMore } from "./WorkIndexSection";
 
@@ -80,7 +80,8 @@ export function SidebarWorkList({
         position={position}
         setSize={setSize}
         active={rowContext.highlightedConversationId === watcher.id && view === "workspace"}
-        statusLabel={statusLabels[threadViewsById.get(watcher.id)?.status ?? "idle"]}
+        model={threadViewsById.get(watcher.id)}
+        waiting={rowContext.waiting}
         menu={{
           open: menuOpen,
           actions: menuOpen ? rowContext.conversationActions(watcher) : null,

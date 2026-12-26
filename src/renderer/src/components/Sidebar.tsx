@@ -14,7 +14,6 @@ import {
 } from "../hooks/useSidebarWorkIndex";
 import { useSnoozeClock } from "../hooks/useSnoozeClock";
 import { focusModalOnAnimationFrame, trapModalFocus } from "../utils/modalFocus";
-import { listedThreadViews } from "../utils/sidebarListing";
 import type { SidebarWorkSectionId } from "../utils/sidebarModel";
 import { windowWaitingRequests } from "../utils/waitingRequests";
 import { ALL_PROJECTS } from "../utils/workScope";
@@ -169,7 +168,7 @@ function SidebarView({
     };
   }, [mobile, open]);
 
-  const auroraActivity = useMemo(() => sidebarAuroraActivity(listedThreadViews(conversations, threadViewsById)), [conversations, threadViewsById]);
+  const auroraActivity = useMemo(() => sidebarAuroraActivity(threads.listedViews), [threads.listedViews]);
   const tasksNeedYou = useMemo(() => tasksNeedingYou({
     todos: snapshot?.todos,
     conversations: allConversations,
@@ -193,8 +192,7 @@ function SidebarView({
   });
   const preview = useThreadPreview(conversations, threads.projects, Boolean(menu) || groupDrag.active);
   const { nested, restingSections, sections, lookalikes } = useSidebarSections({
-    conversations,
-    threadViewsById,
+    listedViews: threads.listedViews,
     projectById,
     providerLabel: threads.providerLabel,
     scope,
@@ -240,8 +238,7 @@ function SidebarView({
     scrollerRef: navigationRef,
     streamRef,
     shown: regularProjects.length > 0,
-    conversations,
-    threadViews: threadViewsById,
+    threads: threads.workThreads,
     now: snoozeNow,
     motionEnabled: !reducedMotion,
     disabled: busy || !online,

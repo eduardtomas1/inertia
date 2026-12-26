@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ActivityThreadRow } from "../../src/renderer/src/components/sidebar/ActivityThreadRow";
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 import {
@@ -36,6 +36,7 @@ import {
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
   snapshot,
 } from "./sidebar-work-fixtures";
+import { profile, profileActionSpies } from "./work-scope-fixtures";
 
 const workRenders = vi.hoisted(() => ({ statusDot: 0 }));
 vi.mock("../../src/renderer/src/components/sidebar/WorkStatusDot", async (importOriginal) => {
@@ -2019,6 +2020,68 @@ describe("compact Work sidebar", () => {
     const topLevel = screen.getByRole("button", { name: /^Watcher · Reviewer · Refactor parser, Watcher · Reviewer, watching Refactor parser,/u });
     expect(topLevel.closest("[data-work-section]")).toHaveAttribute("data-work-section", "working");
     expect(topLevel).toHaveFocus();
+  });
+
+  describe("a watcher waiting on you", () => {
+    const now = new Date();
+    const asking = conversation(WATCHER_ID, "Watcher · Reviewer · Refactor parser", now, {
+      status: "needs-input",
+      attentionKind: "approval",
+      pendingApproval: true,
+    });
+
+    function renderWatched(overrides: Partial<ConversationShell>) {
+      const store = new PendingInteractionStore();
+      onTestFinished(provideWindowPendingInteractions(store));
+      const docs = conversation("docs", "Docs", now);
+      const chats = [docs, conversation(WATCHED_ID, "Refactor parser", now, overrides), asking];
+      const view = renderSidebar(chats, vi.fn(), [], {
+        projectProfiles: [profile("work", "Work", [project.id])],
+        profileActions: profileActionSpies(),
+      });
+      view.rerenderSnapshot({
+        ...snapshot(chats),
+        projectProfiles: [profile("work", "Work", [project.id])],
+        watchers: [link({ projectId: project.id, status: "waking" })],
+      });
+      act(() => store.apply({
+        type: "agent.approval.requested",
+        request: { id: "approval-1", conversationId: WATCHER_ID, title: "Run a command", command: "npm run lint" },
+      } as ServerEvent));
+    }
+
+    function section(id: string): string[] {
+      return [...document.querySelectorAll<HTMLElement>(`[data-work-section="${id}"] .activity-thread-title`)]
+        .map((title) => title.textContent!);
+    }
+
+    it("lists its chat in Needs you and shows what it waits for", () => {
+      renderWatched({});
+      expect(section("needs-you")).toEqual(["Refactor parser"]);
+      expect(section("idle")).toEqual(["Docs"]);
+      const nested = screen.getByRole("button", { name: "Watcher · Reviewer, watching Refactor parser, Approval, npm run lint" });
+      expect(nested.closest(".activity-thread")).toHaveClass("is-asking");
+      expect(nested.querySelector('[data-work-status="approval"]')).not.toBeNull();
+      expect(nested.querySelector("[data-waiting-on]")).toHaveTextContent(/^npm run lint$/u);
+      expect(nested.querySelector(".watcher-work-row-state")).toBeNull();
+      expect(screen.getByRole("button", { name: /^Refactor parser,/u }).querySelector("[data-work-status]")).toBeNull();
+      expect(within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name: /^Work/u }))
+        .toHaveAttribute("data-profile-signal", "approval");
+    });
+
+    it("brings it out of a snoozed chat", () => {
+      renderWatched({ snoozedUntil: new Date(now.getTime() + 3_600_000).toISOString() });
+      expect(section("needs-you")).toEqual(["Refactor parser"]);
+      expect(screen.getByRole("button", { name: /^Watcher · Reviewer, watching Refactor parser, Approval,/u })).toBeVisible();
+      expect(document.querySelector('[data-work-section-heading="snoozed"]')).toBeNull();
+    });
+
+    it("lists it on its own while its chat stays settled", () => {
+      renderWatched({ settledAt: now.toISOString() });
+      expect(section("needs-you")).toEqual(["Watcher · Reviewer · Refactor parser"]);
+      expect(document.querySelector('[data-work-section-heading="done"]')).toHaveTextContent(/^Settled1$/u);
+      expect(document.querySelector("[data-waiting-on]")).toHaveTextContent(/^npm run lint$/u);
+    });
   });
 
   it("keeps the watcher marker when the watched chat is archived", () => {

@@ -119,6 +119,7 @@ describe("durable project and thread organization", () => {
       settledAt: null,
       markedUnreadAt: before.markedUnreadAt ?? null,
       lastViewedAt: before.lastViewedAt,
+      snoozedUntil: null,
     };
     store.settleConversation(conversation.id, true);
 
@@ -132,6 +133,34 @@ describe("durable project and thread organization", () => {
     });
   });
 
+  it("ends a snooze when a chat is settled, and brings it back with the undo", () => {
+    const { store, conversation } = fixture();
+    const snoozedUntil = "2999-01-01T09:00:00.000Z";
+    const { lastViewedAt } = store.updateConversation(conversation.id, { snoozedUntil });
+
+    expect(store.settleConversation(conversation.id, true)).toMatchObject({ settledAt: expect.any(String), snoozedUntil: null });
+    expect(store.conversation(conversation.id)).toMatchObject({ settledAt: expect.any(String), snoozedUntil: null });
+
+    store.restoreSettledConversations([
+      { conversationId: conversation.id, settledAt: null, markedUnreadAt: null, lastViewedAt, snoozedUntil },
+    ]);
+    expect(store.conversation(conversation.id)).toMatchObject({ settledAt: null, snoozedUntil });
+  });
+
+  it("keeps a snooze chosen after settling when the settling is undone", () => {
+    const { store, conversation } = fixture();
+    const { lastViewedAt } = store.updateConversation(conversation.id, { snoozedUntil: "2999-01-01T09:00:00.000Z" });
+    store.settleConversation(conversation.id, true);
+    const chosen = "2999-06-01T09:00:00.000Z";
+    store.updateConversation(conversation.id, { snoozedUntil: chosen });
+
+    store.restoreSettledConversations([
+      { conversationId: conversation.id, settledAt: null, markedUnreadAt: null, lastViewedAt, snoozedUntil: "2999-01-01T09:00:00.000Z" },
+    ]);
+
+    expect(store.conversation(conversation.id)).toMatchObject({ settledAt: null, snoozedUntil: chosen });
+  });
+
   it("keeps a settled chat read when it was opened before the undo", () => {
     const { store, path, conversation } = fixture();
     store.markConversationUnread(conversation.id);
@@ -142,7 +171,7 @@ describe("durable project and thread organization", () => {
     database.prepare("UPDATE conversations SET last_viewed_at = ? WHERE id = ?").run(viewedAt, conversation.id);
     database.close();
 
-    store.restoreSettledConversations([{ conversationId: conversation.id, settledAt: null, markedUnreadAt, lastViewedAt }]);
+    store.restoreSettledConversations([{ conversationId: conversation.id, settledAt: null, markedUnreadAt, lastViewedAt, snoozedUntil: null }]);
 
     expect(store.conversation(conversation.id)).toMatchObject({ settledAt: null, markedUnreadAt: null, lastViewedAt: viewedAt });
   });
@@ -158,9 +187,9 @@ describe("durable project and thread organization", () => {
     const { markedUnreadAt = null, lastViewedAt } = store.conversation(conversation.id);
 
     store.restoreSettledConversations([
-      { conversationId: conversation.id, settledAt, markedUnreadAt, lastViewedAt },
-      { conversationId: untouched.id, settledAt: null, markedUnreadAt: settledAt, lastViewedAt: null },
-      { conversationId: "99999999-9999-4999-8999-999999999999", settledAt, markedUnreadAt: null, lastViewedAt: null },
+      { conversationId: conversation.id, settledAt, markedUnreadAt, lastViewedAt, snoozedUntil: null },
+      { conversationId: untouched.id, settledAt: null, markedUnreadAt: settledAt, lastViewedAt: null, snoozedUntil: null },
+      { conversationId: "99999999-9999-4999-8999-999999999999", settledAt, markedUnreadAt: null, lastViewedAt: null, snoozedUntil: null },
     ]);
 
     expect(store.conversation(conversation.id)).toMatchObject({ settledAt, markedUnreadAt });
@@ -174,7 +203,7 @@ describe("durable project and thread organization", () => {
     store.settleConversation(conversation.id, false);
     store.updateConversation(conversation.id, { status: "running" });
 
-    store.restoreSettledConversations([{ conversationId: conversation.id, settledAt, markedUnreadAt: null, lastViewedAt }]);
+    store.restoreSettledConversations([{ conversationId: conversation.id, settledAt, markedUnreadAt: null, lastViewedAt, snoozedUntil: null }]);
 
     expect(store.conversation(conversation.id).settledAt).toBeNull();
   });

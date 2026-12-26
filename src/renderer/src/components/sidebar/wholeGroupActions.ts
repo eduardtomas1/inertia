@@ -7,6 +7,7 @@ import {
   conversationGroupPlan,
   type ConversationGroupPlan,
 } from "../../utils/conversationGroupPlan";
+import { settledRestoreCommand } from "../../utils/settledRestore";
 import { sameInstant, stillAhead } from "../../utils/snoozeTimes";
 import { groupChangeResult, type GroupChatState, type SidebarGroupActions } from "./SidebarGroupActions";
 
@@ -37,17 +38,7 @@ export function wholeGroupActions(actions: SidebarGroupActions, group: Conversat
       quietly({ type: settled ? "conversation.settle" : "conversation.unsettle", payload: { conversationId } });
     }
   };
-  const restoreSettled = (conversations: readonly Conversation[]): void => quietly({
-    type: "conversation.settled.restore",
-    payload: {
-      conversations: conversations.map(({ id, settledAt, markedUnreadAt, lastViewedAt }) => ({
-        conversationId: id,
-        settledAt,
-        markedUnreadAt: markedUnreadAt ?? null,
-        lastViewedAt,
-      })),
-    },
-  });
+  const restoreSettled = (conversations: readonly Conversation[]): void => quietly(settledRestoreCommand(conversations));
   const stillPresent = (conversations: readonly Conversation[]): Conversation[] => {
     const present = new Set(actions.chats().conversations.map(({ id }) => id));
     return conversations.filter(({ id }) => present.has(id));

@@ -131,8 +131,8 @@ describe("whole-group actions", () => {
     expect(payloads(view.take())).toEqual([
       ["conversation.settled.restore", {
         conversations: [
-          { conversationId: "first", settledAt: null, markedUnreadAt: STAMP, lastViewedAt: STAMP },
-          { conversationId: "asleep", settledAt: null, markedUnreadAt: null, lastViewedAt: asleep.lastViewedAt },
+          { conversationId: "first", settledAt: null, markedUnreadAt: STAMP, lastViewedAt: STAMP, snoozedUntil: null },
+          { conversationId: "asleep", settledAt: null, markedUnreadAt: null, lastViewedAt: asleep.lastViewedAt, snoozedUntil: LATER },
         ],
       }],
     ]);
@@ -150,7 +150,7 @@ describe("whole-group actions", () => {
     expect(payloads(view.take())).toEqual([
       ["conversation.settled.restore", {
         conversations: [
-          { conversationId: "done", settledAt: STAMP, markedUnreadAt: null, lastViewedAt: done.lastViewedAt },
+          { conversationId: "done", settledAt: STAMP, markedUnreadAt: null, lastViewedAt: done.lastViewedAt, snoozedUntil: null },
         ],
       }],
     ]);

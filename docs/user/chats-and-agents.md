@@ -122,7 +122,7 @@ Right-click a chat in the sidebar, or focus it and press Shift+F10 or the Menu k
 
 - **Pin** or **unpin** it.
 - **Snooze** it for one or three hours, until this evening, tomorrow or next week.
-- **Settle** finished work, or **reopen** it.
+- **Settle** finished work, or **reopen** it. Settling a snoozed chat ends its snooze, and **Undo** brings the snooze back.
 - **Rename** it, **regenerate the title** from the latest message, or **mark it unread**.
 - **Copy** its path or thread ID.
 - **Archive** it with **Archive thread**.
@@ -157,7 +157,7 @@ A group marked **Snoozed** in the list is asleep: a chat you add to it is snooze
 - **Rename group** changes the name for every chat in it. Giving a group that lists a single chat the name of another open group moves that chat into the other group, and the group's archived chats go with it; otherwise two groups can share a name.
 - **Ungroup chats** takes every chat out, archived ones included, and ends the group. The chats themselves are not changed.
 
-After **Settle group**, **Reopen group**, **Snooze group**, **Pin group**, **Unpin group** or **Ungroup chats**, the sidebar offers **Undo** for a few seconds (⌘Z, or Ctrl+Z on Windows and Linux). One undo reverses the action for the whole group: unread marks come back after **Settle group**, and **Ungroup chats** is undone with the same order and the archived chats. A chat that has since been deleted or put in another group is left as it is.
+After **Settle group**, **Reopen group**, **Snooze group**, **Pin group**, **Unpin group** or **Ungroup chats**, the sidebar offers **Undo** for a few seconds (⌘Z, or Ctrl+Z on Windows and Linux). One undo reverses the action for the whole group: unread marks and snoozes come back after **Settle group**, and **Ungroup chats** is undone with the same order and the archived chats. A chat that has since been deleted or put in another group is left as it is.
 
 **When a group is only partly listed.** A profile, a project filter or a search lists only the matching chats of a group, and its snoozed and settled chats are listed in their own sections. The heading then counts both, such as **2 of 5**, without archived chats, and the group's menu says how many chats its actions apply to. Moving a chat up or down steps over the chats listed with it.
 

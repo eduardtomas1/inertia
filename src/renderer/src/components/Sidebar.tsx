@@ -92,6 +92,7 @@ function SidebarView({
   onArchiveConversation,
   onSettleConversation,
   onRestoreConversation,
+  onRestoreSettledState,
   onUnarchiveConversation,
   onDeleteConversation,
   onAcknowledgeRun,
@@ -264,6 +265,7 @@ function SidebarView({
     handlers: {
       onSettleConversation,
       onRestoreConversation,
+      onRestoreSettledState,
       onSnoozeConversation,
       onArchiveConversation,
       onUnarchiveConversation,

@@ -23,8 +23,7 @@ export interface SidebarUndoOptions {
 }
 
 export interface SidebarUndoHandlers {
-  settle: (conversation: Conversation) => void;
-  reopen: (conversation: Conversation) => void;
+  restoreSettled: (conversation: Conversation) => void;
   snooze: (conversation: Conversation, until: string | null) => void;
   unarchive?: (conversation: Conversation) => void;
 }
@@ -104,8 +103,7 @@ export function useSidebarUndo(handlers: SidebarUndoHandlers, { armed, scope, co
     const { conversation } = current;
     const target = handlersRef.current;
     if (current.kind === "group") current.revert();
-    else if (current.kind === "settle") target.reopen(conversation);
-    else if (current.kind === "reopen") target.settle(conversation);
+    else if (current.kind === "settle" || current.kind === "reopen") target.restoreSettled(conversation);
     else if (current.kind === "archive") target.unarchive?.(conversation);
     else if (current.kind === "snooze") target.snooze(conversation, stillAhead(current.previousSnoozedUntil));
   }, [clear]);

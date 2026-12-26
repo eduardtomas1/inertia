@@ -52,7 +52,7 @@ describe("profiles provided to the sidebar", () => {
     const { run, view } = mount();
     const draft = { name: "Client", color: "green" as const, projectIds: ["studio"] };
     void view.result.current.actions.create("new", draft);
-    view.result.current.actions.update("work", { name: "Office" });
+    void view.result.current.actions.update("work", { name: "Office" });
     void view.result.current.actions.setProject("work", "site", true);
     void view.result.current.actions.setProject("work", "studio", false);
     view.result.current.actions.move("work", 1);
@@ -67,12 +67,12 @@ describe("profiles provided to the sidebar", () => {
     ]);
   });
 
-  it("tells the caller when a create or a project change is refused, and leaves the rest to the runtime's notice", async () => {
+  it("tells the caller when a create, an edit or a project change is refused, and leaves the rest to the runtime's notice", async () => {
     const refused = new Error("Profiles are limited to 24.");
     const { view } = mount(vi.fn(() => Promise.reject(refused)));
     await expect(view.result.current.actions.create("new", { name: "Client", color: "green", projectIds: [] })).rejects.toBe(refused);
     await expect(view.result.current.actions.setProject("work", "site", true)).rejects.toBe(refused);
-    expect(() => view.result.current.actions.update("work", { name: "Office" })).not.toThrow();
+    await expect(view.result.current.actions.update("work", { name: "Office" })).rejects.toBe(refused);
     expect(() => view.result.current.actions.move("work", -1)).not.toThrow();
     expect(() => view.result.current.actions.remove("work")).not.toThrow();
     await act(async () => { await Promise.resolve(); });

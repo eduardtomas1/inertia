@@ -2,6 +2,7 @@ import type { AppSnapshot, Conversation } from "@shared/contracts";
 import { isListedConversation } from "@shared/conversation-listing";
 import { MAX_PROJECT_PROFILES } from "@shared/project-profiles";
 
+import { attachedWatcherIds } from "../../utils/attachedWatchers";
 import { requestInSidebar } from "../../utils/sidebarRequests";
 
 export type WhatsNewActionId = "create-group" | "new-profile" | "open-settings";
@@ -18,8 +19,9 @@ export interface WhatsNewWorkspace {
 
 const OFFLINE = "Available once Inertia reconnects.";
 
-function canStartGroup(conversation: Conversation, now: number): boolean {
+function canStartGroup(conversation: Conversation, { watchers }: AppSnapshot, now: number): boolean {
   return isListedConversation(conversation)
+    && !attachedWatcherIds(watchers).has(conversation.id)
     && !conversation.group
     && conversation.archivedAt === null
     && conversation.settledAt === null
@@ -28,7 +30,7 @@ function canStartGroup(conversation: Conversation, now: number): boolean {
 
 function createGroupOffer(snapshot: AppSnapshot, now: number): WhatsNewOffer {
   const active = snapshot.conversations.find(({ id }) => id === snapshot.activeConversationId);
-  if (!active || !canStartGroup(active, now)) {
+  if (!active || !canStartGroup(active, snapshot, now)) {
     return { unavailable: "To start a group, right-click a chat in the sidebar and choose Add to group, then New group." };
   }
   return {

@@ -32,6 +32,7 @@ interface LivePhaseTransport {
 
 export interface LivePhaseEnvironment {
   now(): number;
+  timestamp(): number;
   windowId: string;
   transport: LivePhaseTransport | null;
   setTimer(callback: () => void, delayMs: number): number;
@@ -191,7 +192,7 @@ export function createLivePhaseRegistry(environment: LivePhaseEnvironment): Live
         && current.turnId === entry.turnId
         && current.phase === entry.phase
       ) return;
-      local.set(token, { ...entry, at: environment.now() });
+      local.set(token, { ...entry, at: environment.timestamp() });
       localChanged();
     },
     withdraw(token) {
@@ -267,7 +268,8 @@ function sharedLivePhaseRegistry(): LivePhaseRegistry {
   if (sharedRegistry) return sharedRegistry;
   const browser = typeof window !== "undefined";
   sharedRegistry = createLivePhaseRegistry({
-    now: () => Date.now(),
+    now: () => performance.now(),
+    timestamp: () => Date.now(),
     windowId: typeof crypto !== "undefined" && "randomUUID" in crypto
       ? crypto.randomUUID()
       : `window-${Math.random().toString(36).slice(2)}`,

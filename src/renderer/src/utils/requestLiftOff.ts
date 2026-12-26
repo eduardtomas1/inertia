@@ -11,7 +11,7 @@ let sentRequests: SentRequest[] = [];
 const composerTimers = new WeakMap<HTMLElement, number>();
 
 function liveRequests(now: number): SentRequest[] {
-  return sentRequests.filter(({ sentAt }) => now - sentAt >= 0 && now - sentAt < FRESH_REQUEST_WINDOW_MS);
+  return sentRequests.filter(({ sentAt }) => now - sentAt < FRESH_REQUEST_WINDOW_MS);
 }
 
 function matches(request: SentRequest, conversationId: string, content: string): boolean {
@@ -19,18 +19,18 @@ function matches(request: SentRequest, conversationId: string, content: string):
     && request.content === content;
 }
 
-export function noteRequestSent(conversationId: string | null, content: string, now = Date.now()): void {
+export function noteRequestSent(conversationId: string | null, content: string, now = performance.now()): void {
   const normalized = content.trim();
   if (!normalized) return;
   sentRequests = [...liveRequests(now), { conversationId, content: normalized, sentAt: now }];
 }
 
-export function isFreshRequest(conversationId: string, content: string, now = Date.now()): boolean {
+export function isFreshRequest(conversationId: string, content: string, now = performance.now()): boolean {
   const normalized = content.trim();
   return normalized !== "" && liveRequests(now).some((request) => matches(request, conversationId, normalized));
 }
 
-export function claimFreshRequest(conversationId: string, content: string, now = Date.now()): boolean {
+export function claimFreshRequest(conversationId: string, content: string, now = performance.now()): boolean {
   const normalized = content.trim();
   const live = liveRequests(now);
   const index = live.findIndex((request) => matches(request, conversationId, normalized));

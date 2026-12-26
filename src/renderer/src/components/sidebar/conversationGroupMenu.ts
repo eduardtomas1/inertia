@@ -3,7 +3,7 @@ import type { Conversation, WorkspaceRun } from "@shared/contracts";
 import type { ConversationGroup } from "@shared/conversation-groups";
 import { isListedConversation } from "@shared/conversation-listing";
 
-import { conversationGroupMove } from "../../utils/conversationGroupChanges";
+import { conversationsListedWith } from "../../utils/conversationGroupPlan";
 import { listedGroups } from "../../utils/sidebarGroups";
 import {
   SidebarGroupConversationsContext,
@@ -60,9 +60,11 @@ export function conversationGroupMenu({
   const join = (group: ConversationGroup | null): void => {
     void actions.set(conversation, group).catch(() => undefined);
   };
-  const mover = (step: -1 | 1): (() => void) | undefined => (
-    conversationGroupMove({ conversations, runs, conversation, step, now, among })
-      ? () => actions.move(conversation, step, among)
+  const siblings = among ?? conversationsListedWith(conversation, conversations, runs, now);
+  const index = siblings.findIndex(({ id }) => id === conversation.id);
+  const mover = (offset: -1 | 1): (() => void) | undefined => (
+    index >= 0 && siblings[index + offset]
+      ? () => actions.move(conversation, offset, siblings)
       : undefined
   );
   return {

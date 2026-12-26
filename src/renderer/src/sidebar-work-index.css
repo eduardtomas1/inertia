@@ -107,6 +107,7 @@
 
 .activity-thread-select {
   display: flex;
+  overflow: hidden;
   width: 100%;
   min-width: 0;
   flex-direction: column;
@@ -150,8 +151,8 @@
 }
 
 .activity-thread-title {
-  min-width: 0;
-  flex: 1 1 auto;
+  min-width: 20px;
+  flex: 1 1 64px;
   overflow: hidden;
   color: var(--text);
   font-weight: 500;
@@ -579,7 +580,11 @@
 }
 
 .thread-watcher-mark {
-  flex: 0 0 auto;
+  min-width: 0;
+  flex: 0 100000 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-muted);
   font-size: var(--text-xs);
 }

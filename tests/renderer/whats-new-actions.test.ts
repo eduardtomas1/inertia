@@ -41,6 +41,17 @@ describe("What’s new actions", () => {
     expect(groupOffer(open, [chat({ id: "loose", title: "Loose chat" })])).toEqual({ unavailable: HOW_TO_GROUP });
   });
 
+  it("offers no group for a chat that watches another, which the sidebar lists under that chat", () => {
+    const watched = (status: "watching" | "detached"): WhatsNewOffer => offers({
+      conversations: [chat()],
+      activeConversationId: "open",
+      watchers: [{ watcherConversationId: "open", status }] as AppSnapshot["watchers"],
+    })["create-group"]!;
+
+    expect(watched("watching")).toEqual({ unavailable: HOW_TO_GROUP });
+    expect(watched("detached")).toHaveProperty("label");
+  });
+
   it("explains the menu path when no chat is open", () => {
     expect(offers({ conversations: [chat()] })["create-group"]).toEqual({ unavailable: HOW_TO_GROUP });
   });

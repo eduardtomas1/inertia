@@ -44,7 +44,7 @@ const surfaces: Surface[] = [
       await stopLocalService();
       const notice = statusState(page, "connection");
       await expect(notice).toContainText("The local service stopped", { timeout: 30_000 });
-      await capture("status-connection", theme, size);
+      await capture("status-connection", theme, size, { lasting: /Checking installation and connection/u });
       await notice.getByRole("button", { name: "Restart" }).click();
       await expect(page.locator(".app-shell")).toHaveAttribute("data-connection-status", "online", { timeout: 60_000 });
       await expect(notice).toBeHidden();

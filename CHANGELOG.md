@@ -4,28 +4,46 @@ The useful changes in each Inertia release, in plain language.
 
 ## 0.0.97 — 2026-12-26
 
-Chat groups and profiles in the sidebar, a calmer chat details card and
-Settings, a one-time tour of what changed, and current provider support.
+A sidebar sorted by what needs you, chat groups, profiles, a calmer message box
+and Settings, a one-time tour of what changed, and current provider support.
 
 ### Sidebar
 
-- Chat groups: keep related chats together under one collapsible heading, even
-  when they belong to different projects. The heading shows how many chats it
-  holds, and a collapsed group still shows the open chat and the most urgent
-  status inside it.
+- Open chats are listed under Needs you, Idle and Working, and move between them
+  as their state changes. The day headings, the separate No project area and
+  the Working shelf with its setting are gone. Chats without a project are
+  listed with the others as Chat folder.
+- Each chat takes two short lines. A dot marks a chat that waits on you, has
+  finished or is working, and a waiting chat shows the command or question
+  under its title. About three more chats fit in the same space.
+- Search opens from an icon in the sidebar header.
+
+### Chat groups
+
+- Keep related chats together under one collapsible heading, even when they
+  belong to different projects. A collapsed group still shows the most urgent
+  state inside it, and the group moves to Needs you when one of its chats does.
 - Drag a chat into a group, reorder it inside the group, or drag it back out.
-  You can also add, move or remove a chat from its menu.
-- Pin, settle, snooze, rename or ungroup a whole group from its heading.
-- Chats an agent starts or forks join the group of the chat they came from, and
-  agents can organize groups themselves.
-- Profiles: save a named, coloured set of projects and switch between them from
-  a row at the bottom of the sidebar. The list, its counts, Tasks and Schedules
-  follow the profile you are in.
+  The chat's menu, the chat header and Search everything offer the same, and
+  Alt+Up and Alt+Down move a chat within its group.
+- Settle, snooze, reopen, pin or ungroup a whole group, with one Undo for all of
+  it. The heading reads "2 of 5" when a profile, project or search hides some
+  of its chats.
+- A fork, or a chat an agent starts, joins the group of the chat it came from
+  when that chat has one. Agents can also organize groups when you ask.
+
+### Profiles
+
+- Save a named, coloured set of projects and switch between them from a row at
+  the bottom of the sidebar. The list, its counts, Tasks and Schedules follow
+  the profile you are in, and a project you add while a profile is showing
+  joins it.
 - A dot on a profile tells you its chats need you, failed, are working or have
   something unread.
-- Switch profiles with a click, from the keyboard, from Search everything, or
-  with a two-finger swipe on macOS.
-- Choosing a single project from the project list is now remembered per window.
+- Switch with a click, from Search everything, with a two-finger swipe on
+  macOS, or from the keyboard: Command+Option+Left and Right on macOS,
+  Ctrl+Alt+Left and Right on Windows, Alt+Left and Right on Linux.
+- The project or profile you were showing comes back after a restart.
 
 ### Chats
 
@@ -33,6 +51,9 @@ Settings, a one-time tour of what changed, and current provider support.
   and context usage are always visible as three small meters.
 - The list of panels you can open shows only the ones that can open right now.
 - A run that fails is reported once, as a short block in the conversation.
+- A long chat returns to the message you were reading after you visit Settings,
+  Tasks, Schedules or the Library.
+- A keyboard shortcut pressed while a dialog is closing is no longer lost.
 - Chats use much less processor time while an answer streams, which helps most
   when several chats run at once or on slower computers.
 - Chats with many delegated tasks stay responsive as the chat grows.
@@ -60,7 +81,6 @@ Settings, a one-time tour of what changed, and current provider support.
   minutes and otherwise ends the turn as usage-limited straight away.
 - Kimi Code's retry and approval-review notices appear as activity in the
   turn and no longer inside the answer.
-- A Cursor run that waits for background work says so.
 - OpenCode 2.2.3 and newer receive the plugin restriction in the form they now
   read.
 - New API keys start on the current model at the price they had: Claude Fable

@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CommandPalette, type CommandPaletteView } from "../../src/renderer/src/components/CommandPalette";
 import {
   SidebarGroupActionsContext,
+  SidebarGroupConversationsContext,
   type SidebarGroupActions,
 } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import type { Conversation, Project } from "../../src/shared/contracts";
@@ -561,10 +562,12 @@ describe("CommandPalette commands for the current chat", () => {
     const onClose = vi.fn();
     renderPalette(
       <SidebarGroupActionsContext.Provider value={{ set } as unknown as SidebarGroupActions}>
-        <CommandPalette open currentProjectId={project.id} projects={[project]} conversations={[first, second]}
-          newThreadShortcut="⌘N" onClose={onClose} onSelectProject={noOp} onSelectConversation={noOp}
-          onNewThread={noOp} onNewThreadIn={noOp} onAddProject={noOp} onOpenSettings={noOp}
-          workspaceCommands={workspaceCommands()} groupChat={first} />
+        <SidebarGroupConversationsContext.Provider value={[first, second]}>
+          <CommandPalette open currentProjectId={project.id} projects={[project]} conversations={[first, second]}
+            newThreadShortcut="⌘N" onClose={onClose} onSelectProject={noOp} onSelectConversation={noOp}
+            onNewThread={noOp} onNewThreadIn={noOp} onAddProject={noOp} onOpenSettings={noOp}
+            workspaceCommands={workspaceCommands()} groupChat={first} />
+        </SidebarGroupConversationsContext.Provider>
       </SidebarGroupActionsContext.Provider>,
     );
     expect(screen.queryByRole("group", { name: "Chat group" })).toBeNull();

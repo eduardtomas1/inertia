@@ -2,8 +2,10 @@ import { usageSourceInputSchema } from "../../provider-usage-limits";
 import { z } from "zod";
 import { conversationHistoryRequestSchema } from "../../conversation-history";
 import {
+  CONVERSATION_GROUP_MEMBERS_MAX,
   conversationGroupIdSchema,
   conversationGroupNameSchema,
+  conversationGroupRosterSchema,
   conversationGroupSchema,
 } from "../../conversation-groups";
 import { backgroundTaskCursorSchema } from "../../background-tasks";
@@ -420,6 +422,33 @@ export const appCommandSchemas = [
     ...requestBase,
     type: z.literal("conversation.group.dissolve"),
     payload: z.strictObject({ groupId: conversationGroupIdSchema }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.group.restore"),
+    payload: z.strictObject({
+      previous: conversationGroupRosterSchema,
+      leavingGroupId: conversationGroupIdSchema.nullable(),
+    }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.group.move"),
+    payload: z.strictObject({
+      conversationId: z.string().uuid(),
+      offset: z.union([z.literal(-1), z.literal(1)]),
+      amongConversationIds: z.array(z.string().uuid()).max(CONVERSATION_GROUP_MEMBERS_MAX),
+    }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.settled.restore"),
+    payload: z.strictObject({ conversations: z.array(z.strictObject({
+      conversationId: z.string().uuid(),
+      settledAt: z.string().datetime({ offset: true }).nullable(),
+      markedUnreadAt: z.string().datetime({ offset: true }).nullable(),
+      lastViewedAt: z.string().datetime({ offset: true }).nullable(),
+    })).min(1).max(CONVERSATION_GROUP_MEMBERS_MAX) }),
   }),
   z
     .object({

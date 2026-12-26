@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AgentApprovalDecision } from "../../src/server/provider/interactions";
@@ -121,7 +123,7 @@ describe("inertia_group_conversation", () => {
     expect(parsed(result)).toEqual({ conversationId: f.source.id, group: null, changed: false });
   });
 
-  it("refuses chats outside the project, sub-agent chats and delegated callers", async () => {
+  it("refuses chats outside the project, sub-agent chats, watchers and delegated callers", async () => {
     const f = await open();
     const elsewhere = f.store.createProject("Other project", f.store.project(f.source.projectId).path);
     const foreign = f.store.createConversation(elsewhere.id, "Foreign chat");
@@ -137,6 +139,18 @@ describe("inertia_group_conversation", () => {
     const nested = await f.invoke(GROUP_CONVERSATION_TOOL_NAME, { conversationId: child.id, group: GROUP });
     expect(errorCode(nested)).toBe("host_tool_failed");
     expect(nested.text).toContain("only top-level chats");
+
+    const watcher = sibling(f, "Watcher");
+    f.database.prepare(`
+      INSERT INTO watcher_links (
+        id, watcher_conversation_id, watched_conversation_id, project_id, preset, sharing_json, budgets_json,
+        status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, 'reviewer', '{}', '{}', 'watching', ?, ?)
+    `).run(randomUUID(), watcher.id, f.source.id, watcher.projectId, watcher.createdAt, watcher.createdAt);
+    const watching = await f.invoke(GROUP_CONVERSATION_TOOL_NAME, { conversationId: watcher.id, group: GROUP });
+    expect(errorCode(watching)).toBe("host_tool_failed");
+    expect(watching.text).toContain("A watcher stays with the chat it watches");
+    expect(f.store.conversation(watcher.id).group).toBeUndefined();
 
     const childTurn = f.beginTurn(child.id);
     const asChild = await f.invokeAs(

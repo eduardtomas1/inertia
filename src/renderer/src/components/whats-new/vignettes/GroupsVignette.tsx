@@ -30,12 +30,15 @@ function member(chat: SidebarThreadView, order: number): SidebarThreadView {
 
 const REDIRECT = member(vignetteChat("Fix the sign-in redirect", STOREFRONT, "approval", 2), 0);
 const PHONE = vignetteChat("Test on a phone", MOBILE, "working", 1);
-const NOTES = member(vignetteChat("Write the release notes", HANDBOOK, "idle", 64), 2);
+const NOTES = member(vignetteChat("Write the release notes", HANDBOOK, "input", 64), 2);
 const CHANGELOG = vignetteChat("Tidy the changelog", HANDBOOK, "idle", 190);
 
 const APART = [REDIRECT, NOTES, CHANGELOG, PHONE];
 const TOGETHER = [REDIRECT, member(PHONE, 1), NOTES, CHANGELOG];
-const CONTEXT = vignetteRowContext(APART, [STOREFRONT, HANDBOOK, MOBILE]);
+const CONTEXT = vignetteRowContext(APART, [STOREFRONT, HANDBOOK, MOBILE], [
+  [REDIRECT, "git push origin fix/sign-in-redirect"],
+  [NOTES, "Should the notes mention the new pricing?"],
+]);
 
 const AWAY: VignettePoint = { x: 236, y: 300 };
 const HEADING_POINT = { x: 22, y: 16 };

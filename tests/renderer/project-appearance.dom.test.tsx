@@ -50,7 +50,7 @@ function sidebarProps(state: AppSnapshot, onUpdateProjectAppearance = vi.fn()): 
 }
 
 function projectLine(title: string): HTMLElement {
-  return screen.getByRole("button", { name: new RegExp(`^${title},`, "u") }).querySelector<HTMLElement>(".activity-thread-projectline")!;
+  return screen.getByRole("button", { name: new RegExp(`^${title},`, "u") }).querySelector<HTMLElement>(".activity-thread-context")!;
 }
 
 describe("project colour marks", () => {
@@ -61,7 +61,7 @@ describe("project colour marks", () => {
     const view = render(<Sidebar {...sidebarProps(snapshot([studio, other], conversations))} />, { wrapper: FixedSidebarProfiles });
     for (const title of ["Studio review", "Studio polish"]) {
       const line = projectLine(title);
-      const name = line.querySelector<HTMLElement>(".activity-thread-project-meta")!;
+      const name = line.querySelector<HTMLElement>(".activity-thread-context-text")!;
       expect(name).toHaveClass("project-name-tinted");
       expect(name.style.getPropertyValue("--project-tint-dark")).toBe(PROJECT_COLOR_PALETTE.blue.dark);
       expect(name.style.getPropertyValue("--project-tint-light")).toBe(PROJECT_COLOR_PALETTE.blue.light);

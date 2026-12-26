@@ -26,8 +26,8 @@ export const GUIDE_TOPICS: Readonly<Record<GuideTopicId, GuideTopic>> = {
     detail: "Drag a chat onto the workspace to split it, up to four chats at once.",
   },
   work: {
-    title: "Work tab",
-    detail: "Running chats show live progress in the Work tab and check off when they finish.",
+    title: "Sidebar",
+    detail: "The sidebar lists chats under Needs you, Idle and Working, and a chat waiting on you shows its command or question under the title.",
   },
   duo: {
     title: "Duo",

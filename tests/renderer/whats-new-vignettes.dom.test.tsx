@@ -70,6 +70,10 @@ function texts(container: HTMLElement, selector: string): string[] {
   return [...container.querySelectorAll(selector)].map((node) => node.textContent ?? "");
 }
 
+function waitingOn(container: HTMLElement): string[] {
+  return texts(container, ".activity-thread-context-text[data-waiting-on]");
+}
+
 describe.each(VIGNETTES)("%s vignette", (name, Vignette, timeline) => {
   it("plays every scene for its hold and loops back to the start", () => {
     const { container } = render(<Vignette playing />);
@@ -143,19 +147,32 @@ describe("sidebar vignette", () => {
     const sections = (): string[] => texts(container, ".work-thread-section > h2");
     const titles = (section: string): string[] => texts(container, `[data-work-section="${section}"] .activity-thread-title`);
 
-    expect(sections()).toEqual(["Idle2", "Working2"]);
+    expect(sections()).toEqual(["Needs you1", "Idle1", "Working2"]);
     expect(titles("working")).toEqual(["Fix the sign-in redirect", "Test on a phone"]);
+    expect(waitingOn(container)).toEqual(["Which plan should the page lead with?"]);
 
     advanceTo(SIDEBAR_TIMELINE, "asks");
-    expect(sections()).toEqual(["Needs you1", "Idle2", "Working1"]);
-    expect(titles("needs-you")).toEqual(["Fix the sign-in redirect"]);
+    expect(sections()).toEqual(["Needs you2", "Idle1", "Working1"]);
+    expect(titles("needs-you")).toEqual(["Fix the sign-in redirect", "Draft the pricing page"]);
     expect(container.querySelector('[data-work-section="needs-you"]')).toHaveClass("status-approval");
+    expect(waitingOn(container)).toEqual(["git push origin fix/sign-in-redirect", "Which plan should the page lead with?"]);
 
     advanceTo(SIDEBAR_TIMELINE, "finished", "asks");
-    expect(titles("needs-you")).toEqual(["Test on a phone"]);
-    expect(container.querySelector('[data-work-section="needs-you"]')).toHaveClass("is-unread");
+    expect(titles("needs-you")).toEqual(["Draft the pricing page", "Test on a phone"]);
+    expect(texts(container, '[data-work-section="needs-you"].is-unread .activity-thread-title')).toEqual(["Test on a phone"]);
     expect(titles("working")).toEqual(["Fix the sign-in redirect"]);
+    expect(waitingOn(container)).toEqual(["Which plan should the page lead with?"]);
     expect(container.querySelectorAll('[data-work-section="idle"] .activity-thread-dot > *')).toHaveLength(0);
+  });
+
+  it("shows the command and the question under the titles in its still frame", () => {
+    reducedMotion = true;
+    const { container } = render(<SidebarVignette playing />);
+
+    expect(waitingOn(container)).toEqual(["git push origin fix/sign-in-redirect", "Which plan should the page lead with?"]);
+    expect(container.querySelector('.status-approval [data-waiting-on]')).toHaveTextContent("git push origin fix/sign-in-redirect");
+    expect(container.querySelector('.status-input [data-waiting-on]')).toHaveTextContent("Which plan should the page lead with?");
+    expect(container.querySelector(".status-approval .activity-thread-mark .project-monogram")).not.toBeNull();
   });
 });
 
@@ -172,6 +189,7 @@ describe("groups vignette", () => {
     expect(sections()).toEqual(["Needs you", "Idle", "Working"]);
     expect(container.querySelector(".work-group-heading")).toHaveAttribute("data-work-section", "needs-you");
     expect(texts(container, '[data-work-section="working"] .activity-thread-title')).toEqual(["Test on a phone"]);
+    expect(waitingOn(container)).toEqual(["git push origin fix/sign-in-redirect", "Should the notes mention the new pricing?"]);
 
     advanceTo(GROUPS_TIMELINE, "lift");
     expect(texts(container, ".work-drag-lift .activity-thread-title")).toEqual(["Test on a phone"]);
@@ -213,6 +231,7 @@ describe("profiles vignette", () => {
     expect(titles()).toHaveLength(4);
     expect(sections()).toEqual(["Needs you", "Idle", "Working"]);
     expect(container.querySelector('[data-profile-chip="profile:whats-new:Work"]')).toHaveAttribute("data-profile-signal", "approval");
+    expect(waitingOn(container)).toEqual(["git push origin fix/sign-in-redirect"]);
 
     advanceTo(PROFILES_TIMELINE, "writing");
     expect(pressed()).toEqual(["Writing"]);

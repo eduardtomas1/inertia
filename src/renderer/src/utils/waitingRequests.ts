@@ -1,7 +1,11 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import type { AgentApprovalRequest, AgentInputRequest } from "@shared/contracts";
 
 import type { PendingInteractionSource, PendingInteractionStore } from "./pendingInteractionStore";
+
+export interface WaitingRequests extends PendingInteractionSource {
+  subscribe: (listener: () => void) => () => void;
+}
 
 const MAX_WAITING_TEXT_LENGTH = 160;
 
@@ -67,10 +71,21 @@ function subscribeWindow(listener: () => void): () => void {
   };
 }
 
-export function useWaitingText(conversationIds: readonly string[], enabled: boolean): string | null {
+export const windowWaitingRequests: WaitingRequests = {
+  subscribe: subscribeWindow,
+  approvals: () => windowStore?.approvals() ?? [],
+  inputs: () => windowStore?.inputs() ?? [],
+};
+
+export function useWaitingText(
+  requests: WaitingRequests,
+  conversationIds: readonly string[],
+  enabled: boolean,
+): string | null {
+  const subscribe = useCallback((listener: () => void) => requests.subscribe(listener), [requests]);
   return useSyncExternalStore(
-    subscribeWindow,
-    () => (enabled && windowStore ? waitingText(windowStore, conversationIds) : null),
+    subscribe,
+    () => (enabled ? waitingText(requests, conversationIds) : null),
     () => null,
   );
 }

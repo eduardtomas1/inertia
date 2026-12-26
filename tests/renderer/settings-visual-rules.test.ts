@@ -216,7 +216,7 @@ describe("welcome and help guides", () => {
     for (const name of ["welcome-step-in", "welcome-rise", "welcome-pop"]) {
       expect(new RegExp(`@keyframes ${name} \\{[^@]*?transform`, "u").test(source(welcome)), name).toBe(false);
     }
-    expect(rule(welcome, ".welcome-guide h2")).toContain("font-weight: 600;");
+    expect(rule(welcome, ".welcome-guide h2:not(:where(.welcome-demo *))")).toContain("font-weight: 600;");
     expect(rule(welcome, ".welcome-guide-topic h3")).toContain("font-weight: 600;");
   });
 });

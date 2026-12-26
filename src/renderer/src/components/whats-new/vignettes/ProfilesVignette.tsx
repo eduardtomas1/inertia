@@ -21,8 +21,9 @@ const HANDBOOK = vignetteProject("Handbook", "violet");
 const MOBILE = vignetteProject("Mobile app", "green");
 const PROJECTS = [STOREFRONT, HANDBOOK, MOBILE];
 
+const REDIRECT = vignetteChat("Fix the sign-in redirect", STOREFRONT, "approval", 2);
 const CHATS = [
-  vignetteChat("Fix the sign-in redirect", STOREFRONT, "approval", 2),
+  REDIRECT,
   vignetteChat("Draft the pricing page", HANDBOOK, "idle", 18),
   vignetteChat("Test on a phone", MOBILE, "working", 1),
   vignetteChat("Write the release notes", HANDBOOK, "idle", 64),
@@ -37,7 +38,7 @@ const WORK = profile("Work", "blue", 0, [STOREFRONT.id, MOBILE.id]);
 const WRITING = profile("Writing", "violet", 1, [HANDBOOK.id]);
 const PROFILES = [WORK, WRITING];
 
-const CONTEXT = vignetteRowContext(CHATS, PROJECTS);
+const CONTEXT = vignetteRowContext(CHATS, PROJECTS, [[REDIRECT, "git push origin fix/sign-in-redirect"]]);
 const ROLLUPS = projectStatusRollups(CHATS, VIGNETTE_NOW);
 const nothing = (): void => undefined;
 

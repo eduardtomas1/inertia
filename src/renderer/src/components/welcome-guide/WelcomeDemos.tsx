@@ -1,15 +1,9 @@
 import { Check, CircleAlert, Folder, GitBranch, Search } from "lucide-react";
 
 import type { WelcomeShortcut } from "../../utils/welcomeGuide";
-import { AgentPixelGrid } from "../AgentPixelGrid";
-import { WorkingOrb } from "../working-indicator/WorkingOrb";
-import { useWorkingIndicator } from "../working-indicator/WorkingIndicatorContext";
-import {
-  orbMotionForPhase,
-  resolveOrbMotion,
-  usesOrbs,
-} from "../working-indicator/orbMotion";
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
+import { SIDEBAR_STILL_LIST } from "../whats-new/vignettes/SidebarVignette";
+import { VignetteWorkList } from "../whats-new/vignettes/VignetteWorkList";
 import type { GuideTopicId } from "./guideTopics";
 
 const SPLIT_CHATS = [
@@ -50,24 +44,10 @@ function SplitDemo(): React.JSX.Element {
 }
 
 function WorkDemo(): React.JSX.Element {
-  const indicator = useWorkingIndicator();
-  const orb = usesOrbs(indicator) ? resolveOrbMotion(indicator, orbMotionForPhase("working")) : null;
   return (
-    <>
-      <span className="d-row is-live">
-        <ProviderBrandIcon providerId="claude" decorative size={14} />
-        <span className="d-row-text"><b>Fix login</b><small>inertia · main</small></span>
-        <span className="d-status">
-          <span className="is-busy">{orb ? <WorkingOrb size={14} design={orb.design} pace={orb.pace} /> : <AgentPixelGrid animated rhythm="orbit" />}<em>Working · 3m</em></span>
-          <span className="is-done"><Check size={12} /><em>Completed</em></span>
-        </span>
-      </span>
-      <span className="d-row is-quiet">
-        <ProviderBrandIcon providerId="codex" decorative size={14} />
-        <span className="d-row-text"><b>Update usage chart</b><small>inertia · usage</small></span>
-        <span className="d-time">12m</span>
-      </span>
-    </>
+    <div className="d-work" inert>
+      <VignetteWorkList items={SIDEBAR_STILL_LIST.items} context={SIDEBAR_STILL_LIST.context} playing={false} />
+    </div>
   );
 }
 
@@ -217,7 +197,7 @@ export function WelcomeDemo({
   leaving?: boolean;
 }): React.JSX.Element {
   return (
-    <span className={`d-stage is-${demo}${leaving ? " is-leaving" : ""}`}>
+    <div className={`d-stage is-${demo}${leaving ? " is-leaving" : ""}`}>
       {demo === "split" && <SplitDemo />}
       {demo === "work" && <WorkDemo />}
       {demo === "duo" && <DuoDemo />}
@@ -227,6 +207,6 @@ export function WelcomeDemo({
       {demo === "report" && <ReportDemo />}
       {demo === "projects" && <ProjectsDemo />}
       {demo === "diagnostics" && <DiagnosticsDemo />}
-    </span>
+    </div>
   );
 }

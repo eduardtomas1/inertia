@@ -44,7 +44,7 @@ test("keeps two-line Work sidebar geometry", async ({
       }
       const earlier = store.createConversation(
         project.id,
-        "Investigate keyboard focus behavior",
+        "Investigate keyboard focus behavior across the sidebar, the composer and every open workspace panel",
         { branch: "fix/sidebar-focus", activate: false },
       );
       const done = store.createConversation(
@@ -154,6 +154,15 @@ test("keeps two-line Work sidebar geometry", async ({
     expect(await row.locator(".activity-thread-context-text").evaluate((element) => (
       element.scrollWidth <= element.clientWidth
     ))).toBe(true);
+    expect(await sidebar.locator(".activity-thread-select").evaluateAll((rows) => rows.every((element) => {
+      const bounds = element.getBoundingClientRect();
+      const inside = (selector: string): boolean => [...element.querySelectorAll(selector)].every((part) => {
+        const box = part.getBoundingClientRect();
+        return box.width > 0 && box.left >= bounds.left && box.right <= bounds.right;
+      });
+      return element.scrollWidth <= element.clientWidth
+        && inside(".activity-thread-dot") && inside(".activity-thread-time") && inside(".activity-thread-mark");
+    }))).toBe(true);
     await expect(row.locator(".activity-thread-time")).toBeVisible();
     expect(await sidebar.locator(".project-list").evaluate((element) => (
       element.scrollWidth <= element.clientWidth

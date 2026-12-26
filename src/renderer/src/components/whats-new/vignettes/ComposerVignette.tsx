@@ -70,7 +70,7 @@ export function ComposerVignette({ playing }: VignetteProps): React.JSX.Element 
   return (
     <VignetteStage name="composer" scene={scene}>
       <div className="composer-shell">
-        <StatusSurfaceProvider>
+        <StatusSurfaceProvider scope={CONVERSATION_ID}>
           {running && (
             <WorkingStatus
               conversationId={CONVERSATION_ID}
@@ -99,11 +99,11 @@ export function ComposerVignette({ playing }: VignetteProps): React.JSX.Element 
                 onStop={settle}
               />
             </div>
-            <div className="composer-toolbar" data-running={running ? "true" : undefined}>
+            <div className="composer-toolbar">
               <div className="composer-checkout-context" data-checkout-context="branch">
                 <div className="composer-branch-control">
                   <span className="composer-checkout-branch composer-chip">
-                    <GitBranch className="composer-setting-icon" size={16} />
+                    <GitBranch className="composer-setting-icon" size={14} />
                     <code translate="no">main</code>
                   </span>
                 </div>

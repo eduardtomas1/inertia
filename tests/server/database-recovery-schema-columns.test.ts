@@ -337,6 +337,12 @@ describe("database health check for settings and subagent columns", () => {
     { version: CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, sql: "ALTER TABLE agent_turns DROP COLUMN executed_model" },
     { version: CONVERSATION_GROUPS_SCHEMA_VERSION, sql: "DROP INDEX conversations_group_idx" },
     { version: CONVERSATION_GROUPS_SCHEMA_VERSION, sql: "ALTER TABLE conversations DROP COLUMN group_name" },
+    { version: SUBAGENT_TASK_SHAPE_SCHEMA_VERSION, sql: "DROP INDEX subagent_traces_turn_order_idx" },
+    { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "ALTER TABLE project_profiles DROP COLUMN updated_at" },
+    { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "ALTER TABLE project_profile_projects DROP COLUMN position" },
+    { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "DROP INDEX project_profiles_position_idx" },
+    { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "DROP INDEX project_profile_projects_project_idx" },
+    { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "DROP TRIGGER project_profiles_count_limit" },
   ])("skips a schema $version backup after $sql", async ({ version, sql }) => {
     const { older, report, messages } = await backups(version, (database) => database.exec(sql));
     expect(report).toMatchObject({ outcome: "restored", restoredBackup: older.filename, invalidBackupsSkipped: 1 });
@@ -345,7 +351,7 @@ describe("database health check for settings and subagent columns", () => {
 
   it.each([...Array.from({ length: AGENT_SECRET_REQUESTS_SCHEMA_VERSION - 87 }, (_, index) => 87 + index), 129,
     ORCHESTRATION_V2_RECEIPT_STATUS_SCHEMA_VERSION, QUEUE_ITEMS_SCHEMA_VERSION, SCHEDULED_TASKS_SCHEMA_VERSION,
-    CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, CONVERSATION_GROUPS_SCHEMA_VERSION])("restores a complete schema %i backup and upgrades it", async (version) => {
+    CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, CONVERSATION_GROUPS_SCHEMA_VERSION, PROJECT_PROFILES_SCHEMA_VERSION])("restores a complete schema %i backup and upgrades it", async (version) => {
     const { databasePath, newer, report, messages } = await backups(version, () => undefined);
     expect(report).toMatchObject({ outcome: "restored", restoredBackup: newer.filename, invalidBackupsSkipped: 0 });
     expect(messages).toEqual(["coherent schema", "malformed schema"]);

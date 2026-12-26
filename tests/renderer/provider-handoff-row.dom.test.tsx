@@ -97,7 +97,6 @@ function timeline(turns: AgentTurn[], providerIdentityLabels?: Record<string, st
     showChangedFileSummaries={false}
     checkpointRestoreDisabled
     providerIdentityLabels={providerIdentityLabels}
-    onRespondToApproval={async () => undefined}
     onRespondToInput={async () => undefined}
     onRevertCheckpoint={() => undefined}
     onOpenTurnDiff={() => undefined}

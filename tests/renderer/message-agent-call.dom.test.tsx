@@ -112,7 +112,6 @@ function renderTimeline(messages: ChatMessage[], turns: AgentTurn[], subagents: 
       autoCollapseWorkLog
       showChangedFileSummaries={false}
       checkpointRestoreDisabled={false}
-      onRespondToApproval={async () => undefined}
       onRespondToInput={async () => undefined}
       onRevertCheckpoint={() => undefined}
       onOpenTurnDiff={() => undefined}

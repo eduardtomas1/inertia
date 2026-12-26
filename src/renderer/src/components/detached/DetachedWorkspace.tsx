@@ -9,7 +9,7 @@ import {
 } from "react";
 import type { AppSettings } from "@shared/contracts";
 
-import { detachedContextRequests, DetachedContextHandoffNotice } from "./detachedContextRequests";
+import { detachedContextRequests, DetachedContextHandoffStatus } from "./detachedContextRequests";
 import { DetachedChatHeader } from "./DetachedChatHeader";
 import { DetachedUsageLimitsProvider } from "./DetachedUsageLimitsProvider";
 import { DetachedChromeFallback, type DetachedWindowActionsProps } from "./DetachedWindowChrome";
@@ -119,6 +119,7 @@ export function DetachedWorkspace({
     ({ conversationContextRequest }) => conversationContextRequest !== undefined,
   )?.id ?? null;
   const decorateNativeTools = nativeAgents.decorateTools;
+  const returnToMain = handoff.dockInMain;
   const visibleScene = useMemo(() => ({
     ...scene,
     tools: decorateNativeTools(scene.tools),
@@ -130,8 +131,11 @@ export function DetachedWorkspace({
       contextSources: contextRequests.contextSources,
       inputRequests: contextRequests.inputRequests,
       delegatedAgentOpener: delegatedAgents.opener,
+      statusItems: contextRequests.mainWindowReviewPending
+        ? <DetachedContextHandoffStatus onReturnToMain={returnToMain} />
+        : undefined,
     },
-  }), [contextRequests, decorateNativeTools, delegatedAgents.opener, scene]);
+  }), [contextRequests, decorateNativeTools, delegatedAgents.opener, returnToMain, scene]);
   const detailState = projection.detailState?.conversationId === conversationId
     ? projection.detailState
     : null;
@@ -200,9 +204,6 @@ export function DetachedWorkspace({
           details={delegatedAgents.details}
           {...windowActions}
         />
-        {contextRequests.mainWindowReviewPending && (
-          <DetachedContextHandoffNotice onReturnToMain={handoff.dockInMain} />
-        )}
         {namedContextRequestId && (
           <p key={namedContextRequestId} className="visually-hidden" role="status" aria-live="polite">
             The agent asked to read another chat.

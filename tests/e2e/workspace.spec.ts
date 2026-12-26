@@ -143,7 +143,7 @@ test("collapses composer settings without displacing send and right-aligns user 
     element.style.maxWidth = "340px";
   });
   await expect(page.locator('.composer-primary-rail [data-composer-fold="reasoning"]')).toHaveCount(0);
-  const strip = page.getByRole("group", { name: "Run context" });
+  const strip = page.getByRole("group", { name: "Composer controls" });
   await expect(strip.getByRole("button", { name: /^Choose work mode\./u })).toBeVisible();
   await expect(strip.getByRole("button", { name: /^Choose project access\./u })).toBeVisible();
   await expect.poll(() => strip.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
@@ -184,7 +184,7 @@ test("collapses composer settings without displacing send and right-aligns user 
 
 test("contains commit dialog focus and restores its trigger", async () => {
   await resizeWindow(1440, 920);
-  const trigger = page.getByRole("button", { name: "Commit", exact: true });
+  const trigger = page.getByRole("group", { name: "Git actions" }).getByRole("button", { name: "Commit", exact: true });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Commit changes" });
   const message = dialog.getByRole("textbox", { name: "Commit message" });

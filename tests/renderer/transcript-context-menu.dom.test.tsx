@@ -126,7 +126,7 @@ function renderTimeline(
           showTimestamps={false} showThinking={false} defaultCodeWrap={false}
           autoCollapseWorkLog showChangedFileSummaries={false} checkpointRestoreDisabled={false}
           scrollElementRef={createRef<HTMLDivElement>()} timelineElementRef={createRef<HTMLDivElement>()}
-          onRespondToApproval={async () => undefined} onRespondToInput={async () => undefined}
+          onRespondToInput={async () => undefined}
           onRevertCheckpoint={() => undefined} onOpenTurnDiff={() => undefined}
           onCompareTurnArtifacts={() => undefined} onOpenTurnFile={onOpenTurnFile}
           onStop={() => undefined}

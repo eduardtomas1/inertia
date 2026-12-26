@@ -138,7 +138,6 @@ describe("long user request expansion", () => {
             checkpointRestoreDisabled={false}
             scrollElementRef={scrollElementRef}
             timelineElementRef={timelineElementRef}
-            onRespondToApproval={async () => undefined}
             onRespondToInput={async () => undefined}
             onRevertCheckpoint={() => undefined}
             onOpenTurnDiff={() => undefined}
@@ -235,7 +234,6 @@ describe("long user request expansion", () => {
         autoCollapseWorkLog
         showChangedFileSummaries={false}
         checkpointRestoreDisabled={false}
-        onRespondToApproval={async () => undefined}
         onRespondToInput={async () => undefined}
         onRevertCheckpoint={() => undefined}
         onOpenTurnDiff={() => undefined}

@@ -76,9 +76,6 @@
 .plan-step.is-in-progress .plan-step-status { color: var(--text); }
 .plan-step.is-blocked .plan-step-status { color: var(--danger); }
 
-.turn-working-status .turn-working-copy strong {
-  color: var(--text-muted);
-}
 .agent-pixel-loader > span { opacity: .15; }
 .agent-pixel-loader[data-animated="true"] > span {
   animation: agent-pixel-shimmer 650ms ease-in-out infinite;
@@ -182,9 +179,6 @@
 .goal-panel-subagents .subagent-trace-details { grid-column: auto; }
 .goal-panel-subagents .subagent-detail-reveal { grid-column: 2 / -1; }
 
-.turn-working-copy small {
-  min-width: 0; overflow: hidden; color: var(--text-muted); font: inherit; text-overflow: ellipsis; white-space: nowrap;
-}
 :is(.composer-attachment, .plan-step, .turn-reasoning-step, .turn-changed-files-list > span):nth-child(2) { --motion-index: 1; }
 :is(.composer-attachment, .plan-step, .turn-reasoning-step, .turn-changed-files-list > span):nth-child(3) { --motion-index: 2; }
 :is(.composer-attachment, .plan-step, .turn-reasoning-step, .turn-changed-files-list > span):nth-child(4) { --motion-index: 3; }
@@ -217,7 +211,6 @@
     animation: none; filter: none; transform: none;
   }
   .response-stream-block, .response-markdown.is-streaming:not(.is-plain-stream) > * { transition: none; }
-  .turn-working-status .turn-working-copy strong { color: var(--text-muted); background: none; animation: none; }
   .agent-pixel-loader[data-animated="true"] > span { animation: none; opacity: .15; }
   .agent-pixel-loader[data-animated="true"][data-phase="thinking"] > span:nth-child(5) { opacity: .07; }
   .agent-input-options input, .agent-input-options input::before,

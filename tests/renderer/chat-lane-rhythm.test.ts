@@ -15,8 +15,7 @@ describe("chat lane and rhythm", () => {
     for (const selector of [".turn-execution-rail.is-live", ".turn-execution-rail.is-settled", ".agent-run-flow > .turn-system-notice"]) {
       expect(declarationsFor(rules, selector).get("max-width")).toBe("var(--chat-lane)");
     }
-    expect(readRendererCss("components/response-timeline/ApprovalRow.css")).toContain("max-width: var(--chat-lane)");
-    expect(readRendererCss("components/agent-request/InputRequestRow.css")).toContain("max-width: var(--chat-lane)");
+    expect(readRendererCss("components/agent-request/RequestPointerRow.css")).toContain("max-width: var(--chat-lane)");
     expect(readRendererCss("components/agent-request/AgentRequestCard.css")).toContain("max-width: var(--chat-lane)");
     expect(styles).not.toContain("@container response-transcript (max-width: 760px)");
   });

@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import {
   beat,
+  ensureLiveRequest,
   glide,
   launchVisualEvidence,
   openChat,
@@ -34,6 +35,8 @@ import {
   WRITING_PROFILE,
 } from "./support/visual-evidence-profiles";
 import { openSettingsCategory, showSettingsList } from "./support/settings-navigation";
+import { setStatusExpanded, statusItem } from "./support/status-surface";
+import { pendingApproval, pendingQuestion, setApprovalDetails, STATUS_SINCE } from "./support/visual-evidence-status";
 import {
   expectWhatsNewPage,
   openWhatsNew,
@@ -97,6 +100,36 @@ const flows: Flow[] = [
       await beat();
       await openSettingsCategory(page, "Chats");
       await settingsSettled();
+    },
+  },
+  {
+    name: "status-surface",
+    since: STATUS_SINCE,
+    themes: ["light", "dark"],
+    prepare: async () => {
+      await setGroupExpanded(OPEN_GROUP, true);
+      await openChat("running");
+      await expect(statusItem(page, "working")).toBeVisible();
+    },
+    run: async () => {
+      await openChat("approval");
+      await ensureLiveRequest("approval");
+      const approval = pendingApproval(page);
+      await setStatusExpanded(approval, false);
+      await beat();
+      await setStatusExpanded(approval, true);
+      await setApprovalDetails(approval, true);
+      await beat();
+      await openChat("question");
+      await ensureLiveRequest("question");
+      const question = pendingQuestion(page);
+      await setStatusExpanded(question, true);
+      await question.getByRole("radio").first().focus();
+      await page.keyboard.press("2");
+      await expect(question.getByRole("radio", { checked: true })).toHaveCount(1);
+      await beat();
+      await page.keyboard.press("Escape");
+      await expect(question).toHaveAttribute("data-status-form", "pill");
     },
   },
   {

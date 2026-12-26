@@ -717,9 +717,13 @@ export function createConversationCommandHandler(
         dependencies.store.lockConversationTitle(command.payload.conversationId);
         return "mutation";
       case "conversation.create": {
+        const { group } = command.payload;
         const conversation = await creation.create(
           command.payload,
           command.requestId,
+          group
+            ? (created) => { dependencies.store.conversationGroups.set({ conversationId: created.id, group }); }
+            : undefined,
         );
         if (command.payload.useWorktree || command.payload.worktreePath) {
           dependencies.queuedMessages?.onWorktreeSetupRetried?.(conversation.id);

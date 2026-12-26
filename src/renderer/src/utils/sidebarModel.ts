@@ -149,8 +149,8 @@ export function isWorkingLikeStatus(status: SidebarThreadStatus): boolean {
   return statusPriority[status] === statusPriority.working;
 }
 
-export function belongsInWorkingShelf({ hidden, needsAttention, status }: SidebarThreadView): boolean {
-  return !hidden && !needsAttention && isWorkingLikeStatus(status);
+export function belongsInWorkingShelf({ conversation, hidden, needsAttention, status }: SidebarThreadView): boolean {
+  return !hidden && !needsAttention && !conversation.group && isWorkingLikeStatus(status);
 }
 
 export function sortActivityThreads(

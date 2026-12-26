@@ -13,6 +13,7 @@ import {
   DELEGATION_TOOL_DEFINITIONS,
   TASK_STATUS_TOOL,
 } from "./delegation/task-tools";
+import { GROUP_CONVERSATION_TOOL_DEFINITION } from "./conversation-group-tool";
 import { FORK_HISTORY_TOOL } from "./fork-history-tool";
 import { ANSWER_QUESTION_TOOL_DEFINITION, ANSWER_QUESTION_TOOL_NAME } from "./managed-child-questions";
 import { EXTENDED_MANAGED_TOOL_DEFINITIONS } from "./managed-extended-tools";
@@ -169,6 +170,7 @@ export const AGENT_THREAD_TOOL_DEFINITIONS: readonly ProviderHostToolDefinition[
     inputValidator: archiveSchema,
     readOnly: false,
   },
+  GROUP_CONVERSATION_TOOL_DEFINITION,
   ...DEFERRED_DELEGATION_TOOLS,
   ...EXTENDED_MANAGED_TOOL_DEFINITIONS,
   ...SCHEDULED_TASK_TOOL_DEFINITIONS,

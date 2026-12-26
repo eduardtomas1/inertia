@@ -97,6 +97,7 @@ export interface ActivityRowContext {
   activate: (conversation: Conversation) => void;
   settle: (conversation: Conversation) => void;
   reopen: (conversation: Conversation) => void;
+  listDrag: boolean;
 }
 
 export function ActivityThreadRow({
@@ -129,6 +130,7 @@ export function ActivityThreadRow({
   const chatFolder = project?.workspaceKind === "scratch";
   const isDetached = detachedConversationIds.has(conversation.id);
   const isSplit = splitConversationIds.has(conversation.id);
+  const splitDrag = view === "workspace" && !isDetached;
   const menuOpen = conversationMenu === conversation.id;
   const canOrganize = canOrganizeThread(conversation, context.runs);
   const workingSince = model.run?.status === "running" ? model.run.startedAt : null;
@@ -156,6 +158,7 @@ export function ActivityThreadRow({
       ? "Snoozed"
       : null,
     conversation.pinnedAt ? "Pinned" : null,
+    conversation.group ? `Group ${conversation.group.name}` : null,
     isDetached ? "Open in a separate chat window" : null,
     isSplit ? "Open in split view" : null,
     unread ? conversation.markedUnreadAt ? "Unread" : "New completion" : null,
@@ -206,8 +209,12 @@ export function ActivityThreadRow({
           onPointerLeave={preview.leave}
           onFocus={(event) => preview.enter(conversation.id, event.currentTarget)}
           onBlur={preview.leave}
-          onPointerDown={view === "workspace" && !isDetached && conversation.archivedAt === null
-            ? (event) => startChatDrag(event, { conversationId: conversation.id, title: conversation.title }, preview.close)
+          onPointerDown={conversation.archivedAt === null && (splitDrag || context.listDrag)
+            ? (event) => startChatDrag(
+                event,
+                { conversationId: conversation.id, title: conversation.title, split: splitDrag, list: context.listDrag },
+                preview.close,
+              )
             : undefined}
           onKeyDown={(event) => {
             if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;

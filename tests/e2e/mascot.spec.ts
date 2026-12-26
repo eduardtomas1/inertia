@@ -8,6 +8,7 @@ import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import type { AgentRunState } from "../../src/shared/run-state";
 import { agentTurnStatusForRunState } from "../../src/shared/run-state";
 import { createAppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 async function capture(page: Page, name: string, info: TestInfo): Promise<void> {
   const path = info.outputPath(`mascot-${name}.png`);
@@ -25,7 +26,7 @@ test("optional mascot follows runtime states, remembers movement, and owns a res
     await app.resizeWindow(1280, 840);
     expect(app.electronApp.windows()).toHaveLength(1);
     await main.getByRole("button", { name: "Settings", exact: true }).click();
-    await main.getByRole("button", { name: "Notifications", exact: true }).click();
+    await openSettingsCategory(main, "Notifications");
     const toggle = main.getByRole("switch", { name: "Show mascot", exact: true });
     await expect(toggle).toHaveAttribute("aria-checked", "false");
     const opened = app.electronApp.waitForEvent("window");

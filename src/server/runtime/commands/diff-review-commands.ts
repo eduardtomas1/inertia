@@ -22,8 +22,8 @@ import { RuntimeRequestError } from "../../runtime-errors";
 import type { RuntimeSecureFileBroker } from "../../secure-files";
 import { sameFilesystemPath } from "../../git/paths";
 import type { ReversalWorkspaceScope } from "../../git/reversal-scope";
-import { changedFiles } from "../../runtime-snapshots";
 import {
+  changedFiles,
   resolveWorkspaceGitRepository,
   resolveWorkspaceGitRepositoryIdentity,
   workspaceGitFilePath,

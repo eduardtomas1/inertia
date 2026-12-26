@@ -25,7 +25,6 @@ import type { ProjectAppearancePatch } from "@shared/project-preferences";
 import type { useAppUpdate } from "../app-update";
 import type { UpdateEverythingController } from "../hooks/useUpdateEverything";
 import type { useInertiaConnection } from "../hooks/useInertiaConnection";
-import { useProjectScope } from "../hooks/useProjectScope";
 import type { ProviderQuotaNoticeController } from "../hooks/useProviderQuotaNotices";
 import type {
   useWorkspaceLayout,
@@ -42,6 +41,7 @@ import type { SplitDropZone } from "../utils/splitConversation";
 import type { SplitDropPlan, SplitPaneOwner } from "../utils/splitLayout";
 import { rootGitMutationScope } from "../utils/workspaceGit";
 import { paletteWorkspaceCommands } from "../utils/paletteWorkspaceCommands";
+import { useSidebarProfiles } from "./sidebar/SidebarProfiles";
 import { requestHeaderBranchMenu } from "../utils/checkoutBranchMenu";
 import { AppNavigationOverlays } from "./AppNavigationOverlays";
 import type { CommandPaletteView } from "./CommandPalette";
@@ -58,9 +58,9 @@ import { TaskCreatedNotice } from "./tasks/TaskCreatedNotice";
 import { TaskCreationContext, useTaskCreationController } from "./tasks/taskCreation";
 import { WelcomeGuideHost } from "./WelcomeGuideHost";
 import { HelpGuideHost } from "./HelpGuideHost";
+import { WhatsNewHost } from "./WhatsNewHost";
 import { useHelpGuideOpen } from "../hooks/useHelpGuideOpen";
 import type { SettingsSection, SettingsTarget } from "../lib/settingsTarget";
-import { openWelcomeGuide } from "../utils/welcomeGuide";
 import { WorkspaceHeader, type HeaderConversationMenu } from "./WorkspaceHeader";
 import { PanelLayoutControls } from "./workspace-header/PanelLayoutControls";
 import {
@@ -70,7 +70,7 @@ import {
 import { SIDEBAR_MIN_WIDTH } from "../hooks/useWorkspaceLayout";
 import { useLaunchIntro } from "../hooks/useLaunchIntro";
 import { useSidebarCollapseMotion } from "../hooks/useSidebarCollapseMotion";
-import { RuntimeConnectionBanner } from "./RuntimeConnectionBanner";
+import { RuntimeConnectionFallback } from "./RuntimeConnectionStatus";
 import type { MultiSpawnController } from "../hooks/useMultiSpawn";
 import type { MainWindowTargetAppActions } from "../hooks/useMainWindowTargets";
 import type { AppView } from "../appView";
@@ -248,14 +248,6 @@ export function formatAppShortcutLabel(
   return `${platform === "darwin" ? "⌘" : "Ctrl+"}${key.toUpperCase()}`;
 }
 
-export function paletteCurrentProjectId(
-  snapshot: AppSnapshot | null,
-  projectScopeId: string | null,
-): string | null {
-  const scoped = projectScopeId && snapshot?.projects.some(({ id }) => id === projectScopeId) ? projectScopeId : null;
-  return scoped ?? snapshot?.activeProjectId ?? null;
-}
-
 export function conversationLinkedTask(
   todos: AppSnapshot["todos"],
   conversationId: string | null,
@@ -366,7 +358,6 @@ export const AppLayout = memo(function AppLayout({
   const LibraryView = useLoadedSurface(loadLibraryView, view === "library");
   const DailyWorkDialog = useLoadedSurface(loadDailyWorkDialog, dailyWorkOpen);
   const [cornerControlsWidth, setCornerControlsWidth] = useState(0);
-  const [projectScopeId, setProjectScopeId] = useProjectScope(connection.snapshot);
   const [paletteView, setPaletteView] = useState<CommandPaletteView>("search");
   useEffect(() => { if (!paletteOpen) setPaletteView("search"); }, [paletteOpen]);
   const rootRepository = rootGitMutationScope(gitStatus);
@@ -406,7 +397,10 @@ export const AppLayout = memo(function AppLayout({
   );
   const sidebarActions = useStableActions({
     close: () => setSidebarOpen(false),
-    viewChange: setView,
+    viewChange: (next: AppView) => {
+      if (next === "settings") actions.openSettings();
+      else setView(next);
+    },
     openHome: actions.openGlobalChat,
     importProject: () => void actions.importProject(),
     selectProject: actions.selectProject,
@@ -540,6 +534,7 @@ export const AppLayout = memo(function AppLayout({
       }
     },
   });
+  const { workScope } = useSidebarProfiles();
   const tasksActions = useStableActions({
     request: (command: CommandWithoutId, options?: { passive?: boolean }) => actions.run(command.type, command, options),
     openConversation: (thread: Conversation) => {
@@ -794,8 +789,6 @@ export const AppLayout = memo(function AppLayout({
             open={sidebarOpen}
             concealed={sidebarMotion === "collapsing"}
             busy={busyAction === "project.create"}
-            projectScopeId={projectScopeId}
-            onProjectScopeChange={setProjectScopeId}
             appUpdate={appUpdate}
             updateEverything={updateEverything}
             layoutWidth={sidebarMotion === "collapsing" ? sidebarLayout.openValue : sidebarLayout.value}
@@ -877,6 +870,9 @@ export const AppLayout = memo(function AppLayout({
             conversation={headerConversation}
             isServerConversation={isServerConversation}
             details={scene.chatDetails}
+            usage={headerTools?.usage.usage ?? null}
+            onOpenUsage={() => scenePanel.openSurface("usage")}
+            contextCompaction={headerTools?.contextCompaction}
             view={view}
             sidebarCollapsed={sidebarCollapsed}
             sidebarShortcut={formatAppShortcutLabel(platform, settings.keybindings["toggle-sidebar"])}
@@ -900,7 +896,7 @@ export const AppLayout = memo(function AppLayout({
               if (mobileNavigation) setSidebarOpen(true);
               else setSidebarCollapsed((collapsed) => !collapsed);
             }}
-            onOpenSettings={() => setView("settings")}
+            onOpenSettings={() => actions.openSettings()}
             onCloseSettings={actions.closeSettings}
             {...(project ? {
               onCreateConversationInProject: () => actions.createConversation(project),
@@ -952,7 +948,6 @@ export const AppLayout = memo(function AppLayout({
             {...(actions.refreshGitStatus ? { onRefreshGitStatus: actions.refreshGitStatus } : {})}
             onOpenGitHistory={() => setGitHistoryOwner(commitReviewOwner)}
           />
-          <RuntimeConnectionBanner connection={connection} />
           {cornerControlsVisible && (
             <PanelLayoutControls
               usage={headerTools?.usage.usage ?? null}
@@ -990,7 +985,7 @@ export const AppLayout = memo(function AppLayout({
                   snapshot={connection.snapshot}
                   settings={settings}
                   status={connection.status}
-                  projectScopeId={projectScopeId}
+                  scope={workScope.scope}
                   request={tasksActions.request}
                   onOpenConversation={tasksActions.openConversation}
                   onOpenArchivedConversation={tasksActions.openArchivedConversation}
@@ -1008,7 +1003,7 @@ export const AppLayout = memo(function AppLayout({
                 <ScheduledTasksView
                   snapshot={connection.snapshot}
                   status={connection.status}
-                  projectScopeId={projectScopeId}
+                  scope={workScope.scope}
                   refreshNonce={connection.scheduledTasksRevision}
                   request={tasksActions.request}
                   onOpenConversation={tasksActions.openConversation}
@@ -1050,6 +1045,7 @@ export const AppLayout = memo(function AppLayout({
                 actions.dropConversationInSplit?.(conversationId, plan)}
             />
           )}
+          <RuntimeConnectionFallback />
           <StatusToastStack
             confirmation={taskCreation.notice && (
               <TaskCreatedNotice
@@ -1179,7 +1175,7 @@ export const AppLayout = memo(function AppLayout({
         snapshot={connection.snapshot}
         paletteOpen={paletteOpen}
         paletteView={paletteView}
-        currentProjectId={paletteCurrentProjectId(connection.snapshot, projectScopeId)}
+        currentProjectId={workScope.currentProjectId}
         newThreadShortcut={formatAppShortcutLabel(
           platform,
           settings.keybindings["new-chat"],
@@ -1229,14 +1225,15 @@ export const AppLayout = memo(function AppLayout({
           "daily-work": () => setDailyWorkOpen(true),
           tasks: tasksActions.open,
           library: libraryActions.open,
-          "welcome-guide": openWelcomeGuide,
         }}
         projects={connection.snapshot?.projects ?? []}
-        currentProjectId={paletteCurrentProjectId(connection.snapshot, projectScopeId)}
+        currentProjectId={workScope.currentProjectId}
         onOpenSettings={actions.openSettings}
         onLeave={() => setSidebarOpen(false)}
         onLoadError={setActionError}
       />
+      <WhatsNewHost workspaceReady={connection.status === "online" && connection.snapshot !== null}
+        appUpdateStatus={appUpdate.status} onOpenSettings={actions.openSettings} onLoadError={setActionError} />
     </div>
     </EditorPreferenceContext.Provider>
   );

@@ -16,6 +16,7 @@ import {
   Copy,
   Eye,
   FolderOpen,
+  Group,
   Hash,
   History,
   Mail,
@@ -26,10 +27,12 @@ import {
   Settings,
   Trash2,
   Undo2,
+  Ungroup,
   X,
 } from "lucide-react";
 import type { Conversation, WorkspaceRun } from "@shared/contracts";
 import { workspaceRunAttentionView } from "../../../shared/attention";
+import type { SidebarListedGroup } from "../utils/sidebarGroups";
 import type { SidebarThreadView } from "../utils/sidebarModel";
 import { navigateMenuItems } from "../utils/menuKeyboard";
 import { canOrganizeThread, threadSnoozePresets } from "../../../shared/thread-organization";
@@ -83,8 +86,16 @@ function ConversationMenuItem({
   );
 }
 
+export interface ConversationGroupMenu {
+  groups: readonly SidebarListedGroup[];
+  onJoin: (group: SidebarListedGroup) => void;
+  onNew: () => void;
+  onLeave: () => void;
+}
+
 interface ConversationActionsMenuProps {
   anchor?: { x: number; y: number };
+  groupMenu?: ConversationGroupMenu;
   initialSubmenu?: "snooze";
   projectPath?: string;
   onMarkUnread?: () => void;
@@ -117,6 +128,7 @@ interface ConversationActionsMenuProps {
 
 export function ConversationActionsMenu({
   anchor,
+  groupMenu,
   initialSubmenu,
   projectPath,
   onMarkUnread,
@@ -148,7 +160,7 @@ export function ConversationActionsMenu({
 }: ConversationActionsMenuProps): React.JSX.Element {
   const menuRef = useRef<HTMLDivElement>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
-  const [submenu, setSubmenu] = useState<"snooze" | "copy" | null>(initialSubmenu ?? null);
+  const [submenu, setSubmenu] = useState<"snooze" | "copy" | "group" | null>(initialSubmenu ?? null);
   const [presets] = useState(() => threadSnoozePresets(new Date()));
   const setMenuRef = useCallback((node: HTMLDivElement | null) => {
     menuRef.current = node;
@@ -260,6 +272,21 @@ export function ConversationActionsMenu({
           if (current) onSnoozeConversation(conversation, current.until);
         }}>{preset.label}</ConversationMenuItem>)}
       </ThreadSubmenu>
+      {groupMenu && (
+        <ThreadSubmenu label={conversation.group ? "Move to group" : "Add to group"} icon={<Group size={14} />}
+          open={submenu === "group"} onOpenChange={(open) => setSubmenu((current) => open ? "group" : current === "group" ? null : current)}>
+          {groupMenu.groups.map((group) => (
+            <ConversationMenuItem {...itemProps} key={group.id} onActivate={() => groupMenu.onJoin(group)}>
+              <span className="thread-menu-group-name">{group.name}</span>
+            </ConversationMenuItem>
+          ))}
+          {groupMenu.groups.length > 0 && <div role="separator" />}
+          <ConversationMenuItem {...itemProps} restoreFocus={false} onActivate={groupMenu.onNew}>New group</ConversationMenuItem>
+        </ThreadSubmenu>
+      )}
+      {groupMenu && conversation.group && (
+        <ConversationMenuItem {...itemProps} onActivate={groupMenu.onLeave}><Ungroup size={14} />Remove from group</ConversationMenuItem>
+      )}
       <div role="separator" />
       <ConversationMenuItem {...itemProps} restoreFocus={false} onActivate={onStartRename}><Pencil size={14} />Rename thread</ConversationMenuItem>
       {onRegenerateTitle && <ConversationMenuItem {...itemProps} disabled={!canSettle} hint={canSettle ? "Use the latest user message as the title. Runs locally without an AI request." : "Available after the current turn finishes."} onActivate={onRegenerateTitle}><RefreshCw size={14} />Regenerate title</ConversationMenuItem>}

@@ -1,11 +1,15 @@
-const PREVIOUS_NIGHTLY_TIMEOUT_MS = 15_000;
+const LOOKUP_TIMEOUT_MS = 15_000;
 const TITLE = "Nightly certification failed";
 const MARKER = "<!-- inertia-nightly-lifecycle-certification -->";
 const RUNNER_CAPACITY_MARKER = "<!-- inertia-nightly-runner-capacity -->";
 const CONCLUSION = /^[a-z_]{1,32}$/u;
 const FAILED_CONCLUSIONS = ["failure", "cancelled", "timed_out", "action_required"];
+const ANNOTATED_CONCLUSIONS = ["failure", "timed_out"];
 const MERGE_READY_JOB = "merge-ready";
 const MAX_MERGE_READY_FAILURES = 64;
+const MAX_ANNOTATED_JOBS = 20;
+const MAX_TEST_FILES_PER_JOB = 10;
+const TEST_FILE = /\btests\/[A-Za-z0-9_./-]{1,200}?\.(?:test|spec)\.tsx?\b/u;
 // merge-ready's line for a required job whose `needs.<job>.result` was not
 // success. GitHub reports a job that no runner ever acquired as `abandoned`.
 const RUNNER_ATTRIBUTABLE_MERGE_READY_FAILURE =
@@ -71,6 +75,59 @@ export function classifyNightlyJobs({ jobs, mergeReadyResult, mergeReadyFailures
   return { verdict: runnerStarved ? "runner-starved" : "failed", failureEvidence, starvedJobs };
 }
 
+export function failingTestFiles(annotations) {
+  const files = new Set();
+  for (const annotation of Array.isArray(annotations) ? annotations : []) {
+    if (annotation?.annotation_level !== "failure") continue;
+    const file = [annotation.title, annotation.path]
+      .map((value) => (typeof value === "string" ? TEST_FILE.exec(value.replaceAll("\\", "/"))?.[0] : undefined))
+      .find((named) => named !== undefined);
+    if (file) files.add(file);
+  }
+  return [...files].sort().slice(0, MAX_TEST_FILES_PER_JOB);
+}
+
+async function bounded(request, timeoutMs, timeoutMessage) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    return await Promise.race([
+      request(controller.signal),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(timeoutMessage)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+}
+
+async function failingTestLines({ github, context, jobs, timeoutMs }) {
+  const failed = jobs
+    .filter((job) => ANNOTATED_CONCLUSIONS.includes(job?.conclusion) && job.name !== MERGE_READY_JOB
+      && Number.isSafeInteger(job.id))
+    .slice(0, MAX_ANNOTATED_JOBS);
+  const lines = await Promise.all(failed.map(async (job) => {
+    try {
+      const response = await bounded(
+        (signal) => github.rest.checks.listAnnotations({
+          ...context.repo,
+          check_run_id: job.id,
+          per_page: 100,
+          request: { signal },
+        }),
+        timeoutMs,
+        "The job annotation lookup timed out.",
+      );
+      return failingTestFiles(response?.data).map((file) => `${job.name}: ${file}`);
+    } catch {
+      return [];
+    }
+  }));
+  return lines.flat();
+}
+
 function starvedJobSection(starvedJobs) {
   return [
     "### Jobs that never got a GitHub runner",
@@ -97,24 +154,21 @@ async function trackedIssue(github, context) {
 }
 
 export async function previousNightlyConclusion({
-  github, context, workflowId, timeoutMs = PREVIOUS_NIGHTLY_TIMEOUT_MS,
+  github, context, workflowId, timeoutMs = LOOKUP_TIMEOUT_MS,
 }) {
-  const controller = new AbortController();
-  let timer;
   try {
-    const response = await Promise.race([
-      github.rest.actions.listWorkflowRuns({
+    const response = await bounded(
+      (signal) => github.rest.actions.listWorkflowRuns({
         ...context.repo,
         workflow_id: workflowId,
         event: "schedule",
         status: "completed",
         per_page: 20,
-        request: { signal: controller.signal },
+        request: { signal },
       }),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error("The previous nightly lookup timed out.")), timeoutMs);
-      }),
-    ]);
+      timeoutMs,
+      "The previous nightly lookup timed out.",
+    );
     const runs = Array.isArray(response?.data?.workflow_runs) ? response.data.workflow_runs : [];
     const previous = runs
       .filter((run) => Number.isSafeInteger(run?.run_number)
@@ -125,9 +179,6 @@ export async function previousNightlyConclusion({
       : null;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
-    controller.abort();
   }
 }
 
@@ -242,6 +293,7 @@ async function reportFailedNightly({
   if (verdict === "runner-starved") {
     return reportRunnerStarvedNightly({ github, context, core, starvedJobs, workflowId, timeoutMs });
   }
+  const failingTests = await failingTestLines({ github, context, jobs, timeoutMs });
   const existing = await trackedIssue(github, context);
   const priorComments = existing
     ? await github.paginate(github.rest.issues.listComments, {
@@ -269,11 +321,19 @@ async function reportFailedNightly({
     ...(failureEvidence.length > 0
       ? failureEvidence.map((value) => `- ${value}`)
       : ["- The workflow stopped before bounded job evidence was available."]),
+    ...(failingTests.length > 0
+      ? [
+          "",
+          "### Failing test files",
+          "Named by the failed jobs' test annotations. No test output is copied here.",
+          ...failingTests.map((value) => `- ${value}`),
+        ]
+      : []),
     ...(starvedJobs.length > 0 ? ["", ...starvedJobSection(starvedJobs)] : []),
     "",
     "Provider/version is only applicable when named by a failed provider step; exact",
     "locked versions remain bound to the linked SHA. This issue contains no runner",
-    "output, prompts, paths, provider payloads, environment values, or credentials.",
+    "output, prompts, runner paths, provider payloads, environment values, or credentials.",
   ].join("\n");
   if (!existing) {
     await github.rest.issues.create({ ...context.repo, title: TITLE, body });
@@ -297,7 +357,7 @@ async function reportFailedNightly({
 
 export async function reportNightly({
   github, context, core, mergeReadyResult, mergeReadyFailures, workflowId,
-  timeoutMs = PREVIOUS_NIGHTLY_TIMEOUT_MS,
+  timeoutMs = LOOKUP_TIMEOUT_MS,
 }) {
   if (mergeReadyResult === "cancelled") return "ignored-cancelled";
   return mergeReadyResult === "success"

@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { ConversationAttachmentStore } from "../../src/node/conversation-attachment-store";
 import { RuntimeStore } from "../../src/server/database";
@@ -353,56 +353,211 @@ describe("portable recovery bundles with attachments", () => {
     destStore.close();
   });
 
-  it("refuses corrupted hash, oversize files, traversal names, symlinks, and truncated bundles with no partial state", async () => {
-    const sourceDir = temporaryDirectory();
-    const bundlePath = join(temporaryDirectory(), "valid.tar");
+  describe("refuses a bundle with no partial state", () => {
+    type ImportOptions = Parameters<RuntimeStore["importRecoveryFile"]>[2];
+    interface ValidBundle {
+      readonly bytes: Buffer;
+      readonly exportBytes: Buffer;
+      readonly manifestBytes: Buffer;
+      readonly entryName: string;
+      readonly attachmentBytes: Buffer;
+      readonly attachmentId: string;
+    }
+    let valid: ValidBundle;
 
-    const sourceStore = new RuntimeStore(
-      join(sourceDir, "inertia.sqlite"),
-      sourceDir,
-      { recoverInterruptedRuns: false },
-    );
-    const sourceAttachments = await ConversationAttachmentStore.open(sourceDir);
-    const project = sourceStore.createProject("Security project", sourceDir);
-    const conversation = sourceStore.createConversation(project.id, "Security chat");
-    const content = Buffer.from("verified attachment payload", "utf8");
-    const attachmentId = randomUUID();
-    const retentionId = randomUUID();
-    const [retained] = await sourceAttachments.retain(
-      [{
-        attachment: {
-          id: attachmentId,
-          name: "report.txt",
-          path: attachmentId,
-          mimeType: "text/plain",
-          size: content.byteLength,
-        },
-        bytes: content,
-      }],
-      undefined,
-      retentionId,
-    );
-    sourceAttachments.acceptRetention(retentionId);
-    sourceStore.createMessage(conversation.id, "Check file", "user", [retained!]);
-    await sourceStore.exportRecoveryBundle(bundlePath);
-    await sourceAttachments.close();
-    sourceStore.close();
+    beforeAll(async () => {
+      const sourceDir = temporaryDirectory();
+      const bundlePath = join(temporaryDirectory(), "valid.tar");
+      const sourceStore = new RuntimeStore(
+        join(sourceDir, "inertia.sqlite"),
+        sourceDir,
+        { recoverInterruptedRuns: false },
+      );
+      const sourceAttachments = await ConversationAttachmentStore.open(sourceDir);
+      const project = sourceStore.createProject("Security project", sourceDir);
+      const conversation = sourceStore.createConversation(project.id, "Security chat");
+      const content = Buffer.from("verified attachment payload", "utf8");
+      const attachmentId = randomUUID();
+      const retentionId = randomUUID();
+      const [retained] = await sourceAttachments.retain(
+        [{
+          attachment: {
+            id: attachmentId,
+            name: "report.txt",
+            path: attachmentId,
+            mimeType: "text/plain",
+            size: content.byteLength,
+          },
+          bytes: content,
+        }],
+        undefined,
+        retentionId,
+      );
+      sourceAttachments.acceptRetention(retentionId);
+      sourceStore.createMessage(conversation.id, "Check file", "user", [retained!]);
+      await sourceStore.exportRecoveryBundle(bundlePath);
+      await sourceAttachments.close();
+      sourceStore.close();
 
-    const validEntries = await readBundleEntries(bundlePath);
-    const exportBytes = validEntries.get("export.json")!;
-    const manifestBytes = validEntries.get("manifest.json")!;
-    const entryName = `attachments/${attachmentId}.txt`;
-    const attachmentBytes = validEntries.get(entryName)!;
+      const entries = await readBundleEntries(bundlePath);
+      const entryName = `attachments/${attachmentId}.txt`;
+      valid = {
+        bytes: readFileSync(bundlePath),
+        exportBytes: entries.get("export.json")!,
+        manifestBytes: entries.get("manifest.json")!,
+        entryName,
+        attachmentBytes: entries.get(entryName)!,
+        attachmentId,
+      };
+    });
 
-    const verifyRejectedCleanly = async (
-      badBundle: Buffer,
-      pattern: RegExp,
-      importOptions?: Parameters<RuntimeStore["importRecoveryFile"]>[2],
-    ): Promise<void> => {
+    function tamperedPayload(): Buffer {
+      const payload = Buffer.from(valid.attachmentBytes);
+      payload[0] = payload[0]! ^ 0xff;
+      return buildRawTar([
+        { name: "export.json", payload: valid.exportBytes },
+        { name: valid.entryName, payload },
+        { name: "manifest.json", payload: valid.manifestBytes },
+      ]);
+    }
+
+    function traversalEntry(): Buffer {
+      return buildRawTar([
+        { name: "export.json", payload: valid.exportBytes },
+        { name: "../escape.txt", payload: valid.attachmentBytes },
+        { name: "manifest.json", payload: valid.manifestBytes },
+      ]);
+    }
+
+    function traversalManifestName(): Buffer {
+      const manifest = JSON.parse(valid.manifestBytes.toString("utf8")) as {
+        attachments: Array<{ name: string }>;
+      };
+      const traversalManifest = Buffer.from(
+        JSON.stringify({
+          ...manifest,
+          attachments: manifest.attachments.map((item) => ({
+            ...item,
+            name: "../evil.txt",
+          })),
+        }),
+        "utf8",
+      );
+      return buildRawTar([
+        { name: "export.json", payload: valid.exportBytes },
+        { name: valid.entryName, payload: valid.attachmentBytes },
+        { name: "manifest.json", payload: traversalManifest },
+      ]);
+    }
+
+    function symlinkEntry(): Buffer {
+      return buildRawTar([
+        { name: "export.json", payload: valid.exportBytes },
+        { name: valid.entryName, payload: Buffer.alloc(0), typeflag: "2" },
+        { name: "manifest.json", payload: valid.manifestBytes },
+      ]);
+    }
+
+    function conflictingDefinitions(): Buffer {
+      const parsedExport = JSON.parse(valid.exportBytes.toString("utf8")) as {
+        projects: Array<{ conversations: Array<{ messages: Array<Record<string, unknown>> }> }>;
+      };
+      const secondPayload = Buffer.from("%PDF-1.4\nconflicting payload\n", "utf8");
+      const secondSha256 = createHash("sha256").update(secondPayload).digest("hex");
+      const secondEntryName = `attachments/${valid.attachmentId}.pdf`;
+      const firstMsg = parsedExport.projects[0]!.conversations[0]!.messages[0]!;
+      const collidingExport = Buffer.from(
+        JSON.stringify({
+          ...parsedExport,
+          projects: [{
+            ...parsedExport.projects[0]!,
+            conversations: [{
+              ...parsedExport.projects[0]!.conversations[0]!,
+              messages: [firstMsg, { ...firstMsg, ordinal: 1, content: "Second message" }],
+            }],
+          }],
+        }),
+        "utf8",
+      );
+      const fullManifest = JSON.parse(valid.manifestBytes.toString("utf8")) as {
+        attachments: Array<{ messageReference: Record<string, unknown> } & Record<string, unknown>>;
+      };
+      const firstAttachment = fullManifest.attachments[0]!;
+      const collidingManifest = Buffer.from(
+        JSON.stringify({
+          ...fullManifest,
+          exportSize: collidingExport.byteLength,
+          exportSha256: createHash("sha256").update(collidingExport).digest("hex"),
+          attachments: [
+            firstAttachment,
+            {
+              ...firstAttachment,
+              messageReference: {
+                ...firstAttachment.messageReference,
+                messageOrdinal: 1,
+              },
+              name: "spoofed.pdf",
+              mimeType: "application/pdf",
+              size: secondPayload.byteLength,
+              sha256: secondSha256,
+              entryPath: secondEntryName,
+            },
+          ],
+        }),
+        "utf8",
+      );
+      return buildRawTar([
+        { name: "export.json", payload: collidingExport },
+        { name: valid.entryName, payload: valid.attachmentBytes },
+        { name: secondEntryName, payload: secondPayload },
+        { name: "manifest.json", payload: collidingManifest },
+      ]);
+    }
+
+    const refusals: ReadonlyArray<{
+      readonly reason: string;
+      readonly bundle: () => Buffer;
+      readonly pattern: RegExp;
+      readonly importOptions?: ImportOptions;
+    }> = [
+      { reason: "a corrupted attachment hash", bundle: tamperedPayload, pattern: /checksum/u },
+      {
+        reason: "an attachment over the per-file limit",
+        bundle: () => valid.bytes,
+        pattern: /maximum allowed size/u,
+        importOptions: { maxAttachmentBytes: 8 },
+      },
+      {
+        reason: "attachments over the total limit",
+        bundle: () => valid.bytes,
+        pattern: /maximum total attachment size|maximum allowed total size/u,
+        importOptions: { maxTotalAttachmentBytes: 8 },
+      },
+      { reason: "a traversal entry path", bundle: traversalEntry, pattern: /unsafe entry path/u },
+      { reason: "a traversal name in the manifest", bundle: traversalManifestName, pattern: /manifest does not match/u },
+      { reason: "a symlink entry", bundle: symlinkEntry, pattern: /unsupported entry type/u },
+      {
+        reason: "a bundle truncated inside its last entries",
+        bundle: () => valid.bytes.subarray(0, valid.bytes.byteLength - 600),
+        pattern: /truncated/u,
+      },
+      {
+        reason: "a bundle truncated after two blocks",
+        bundle: () => valid.bytes.subarray(0, TAR_BLOCK_BYTES * 2),
+        pattern: /truncated/u,
+      },
+      {
+        reason: "conflicting definitions of one attachment",
+        bundle: conflictingDefinitions,
+        pattern: /conflicting attachment definitions/u,
+      },
+    ];
+
+    it.each(refusals)("refuses $reason", async ({ bundle, pattern, importOptions }) => {
       const destDir = temporaryDirectory();
       const authorizedRoot = temporaryDirectory();
       const badPath = join(temporaryDirectory(), "bad.tar");
-      writeFileSync(badPath, badBundle);
+      writeFileSync(badPath, bundle());
       const destStore = new RuntimeStore(
         join(destDir, "inertia.sqlite"),
         destDir,
@@ -423,137 +578,7 @@ describe("portable recovery bundles with attachments", () => {
       } finally {
         destStore.close();
       }
-    };
-
-    const tamperedPayload = Buffer.from(attachmentBytes);
-    tamperedPayload[0] = tamperedPayload[0]! ^ 0xff;
-    await verifyRejectedCleanly(
-      buildRawTar([
-        { name: "export.json", payload: exportBytes },
-        { name: entryName, payload: tamperedPayload },
-        { name: "manifest.json", payload: manifestBytes },
-      ]),
-      /checksum/u,
-    );
-
-    await verifyRejectedCleanly(
-      readFileSync(bundlePath),
-      /maximum allowed size/u,
-      { maxAttachmentBytes: 8 },
-    );
-
-    await verifyRejectedCleanly(
-      readFileSync(bundlePath),
-      /maximum total attachment size|maximum allowed total size/u,
-      { maxTotalAttachmentBytes: 8 },
-    );
-
-    await verifyRejectedCleanly(
-      buildRawTar([
-        { name: "export.json", payload: exportBytes },
-        { name: "../escape.txt", payload: attachmentBytes },
-        { name: "manifest.json", payload: manifestBytes },
-      ]),
-      /unsafe entry path/u,
-    );
-
-    const parsedManifest = JSON.parse(manifestBytes.toString("utf8")) as {
-      attachments: Array<{ name: string }>;
-    };
-    const traversalManifest = Buffer.from(
-      JSON.stringify({
-        ...parsedManifest,
-        attachments: parsedManifest.attachments.map((item) => ({
-          ...item,
-          name: "../evil.txt",
-        })),
-      }),
-      "utf8",
-    );
-    await verifyRejectedCleanly(
-      buildRawTar([
-        { name: "export.json", payload: exportBytes },
-        { name: entryName, payload: attachmentBytes },
-        { name: "manifest.json", payload: traversalManifest },
-      ]),
-      /manifest does not match/u,
-    );
-
-    await verifyRejectedCleanly(
-      buildRawTar([
-        { name: "export.json", payload: exportBytes },
-        { name: entryName, payload: Buffer.alloc(0), typeflag: "2" },
-        { name: "manifest.json", payload: manifestBytes },
-      ]),
-      /unsupported entry type/u,
-    );
-
-    const fullBytes = readFileSync(bundlePath);
-    await verifyRejectedCleanly(
-      fullBytes.subarray(0, fullBytes.byteLength - 600),
-      /truncated/u,
-    );
-    await verifyRejectedCleanly(
-      fullBytes.subarray(0, TAR_BLOCK_BYTES * 2),
-      /truncated/u,
-    );
-
-    const parsedExport = JSON.parse(exportBytes.toString("utf8")) as {
-      projects: Array<{ conversations: Array<{ messages: Array<Record<string, unknown>> }> }>;
-    };
-    const secondPayload = Buffer.from("%PDF-1.4\nconflicting payload\n", "utf8");
-    const secondSha256 = createHash("sha256").update(secondPayload).digest("hex");
-    const secondEntryName = `attachments/${attachmentId}.pdf`;
-    const firstMsg = parsedExport.projects[0]!.conversations[0]!.messages[0]!;
-    const collidingExport = Buffer.from(
-      JSON.stringify({
-        ...parsedExport,
-        projects: [{
-          ...parsedExport.projects[0]!,
-          conversations: [{
-            ...parsedExport.projects[0]!.conversations[0]!,
-            messages: [firstMsg, { ...firstMsg, ordinal: 1, content: "Second message" }],
-          }],
-        }],
-      }),
-      "utf8",
-    );
-    const fullManifest = JSON.parse(manifestBytes.toString("utf8")) as {
-      attachments: Array<{ messageReference: Record<string, unknown> } & Record<string, unknown>>;
-    };
-    const firstAttachment = fullManifest.attachments[0]!;
-    const collidingManifest = Buffer.from(
-      JSON.stringify({
-        ...fullManifest,
-        exportSize: collidingExport.byteLength,
-        exportSha256: createHash("sha256").update(collidingExport).digest("hex"),
-        attachments: [
-          firstAttachment,
-          {
-            ...firstAttachment,
-            messageReference: {
-              ...firstAttachment.messageReference,
-              messageOrdinal: 1,
-            },
-            name: "spoofed.pdf",
-            mimeType: "application/pdf",
-            size: secondPayload.byteLength,
-            sha256: secondSha256,
-            entryPath: secondEntryName,
-          },
-        ],
-      }),
-      "utf8",
-    );
-    await verifyRejectedCleanly(
-      buildRawTar([
-        { name: "export.json", payload: collidingExport },
-        { name: entryName, payload: attachmentBytes },
-        { name: secondEntryName, payload: secondPayload },
-        { name: "manifest.json", payload: collidingManifest },
-      ]),
-      /conflicting attachment definitions/u,
-    );
+    });
   });
 
   it("cleans up staging on interrupted import and reconciles leftover staging on next start", async () => {

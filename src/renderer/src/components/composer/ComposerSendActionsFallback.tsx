@@ -1,9 +1,7 @@
 import type { ComposerPrimaryActionState } from "../../utils/composerPrimaryAction";
-import type { ComposerQuestionAction } from "./useComposerQuestion";
 
 export function ComposerSendActionsFallback({
   primaryAction,
-  questionAction = null,
   compactOnReturnMode = null,
   compacting = false,
   awaitingInput = false,
@@ -12,7 +10,6 @@ export function ComposerSendActionsFallback({
   onFocusInput,
 }: {
   primaryAction: ComposerPrimaryActionState;
-  questionAction?: ComposerQuestionAction | null;
   compactOnReturnMode?: "compact" | "full" | null;
   compacting?: boolean;
   awaitingInput?: boolean;
@@ -20,21 +17,6 @@ export function ComposerSendActionsFallback({
   onStop: () => Promise<void>;
   onFocusInput?: () => void;
 }): React.JSX.Element {
-  if (questionAction) {
-    return (
-      <button
-        type="button"
-        aria-label={questionAction.label}
-        className="icon-button send-button has-label"
-        data-composer-action-state="answer"
-        aria-busy={questionAction.busy}
-        disabled={questionAction.disabled || questionAction.busy}
-        onClick={() => void onSubmit()}
-      >
-        <span className="send-button-label" aria-hidden="true">{questionAction.label}</span>
-      </button>
-    );
-  }
   const stopping = primaryAction === "stop-pending";
   const stopAndSend = primaryAction === "stop-and-send";
   const stop = primaryAction === "stop-ready" || stopping;

@@ -19,6 +19,8 @@ import type { ContextCompactionTrigger } from "../../src/shared/context-compacti
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearance } from "./support/appearance";
+import { openSettingsCategory } from "./support/settings-navigation";
+import { statusItem, statusTitle } from "./support/status-surface";
 
 const evidenceDirectory = join(process.cwd(), "docs", "pr-evidence", "compact-on-return");
 const CLAUDE_SELECTION = providerNativeModelSelection({
@@ -338,7 +340,7 @@ test("offers Compact and send on a stale API-key chat, then shows the compaction
     activate: false,
     reason: "on-return",
   });
-  await expect(page.getByRole("status").filter({ hasText: "Compacting before sending…" })).toBeVisible();
+  await expect(statusTitle(statusItem(page, "activity"))).toHaveText("Compacting before sending…");
   await expect(page.getByRole("separator", { name: "Compacting before sending" })).toBeVisible();
   await expect(message).toHaveValue(DRAFT);
   await capture(testInfo, "compacting-before-sending-light");
@@ -360,15 +362,14 @@ test("offers Compact and send on a stale API-key chat, then shows the compaction
   }
 
   await setAppearance(page, "light", null);
-  const sections = page.getByRole("navigation", { name: "Settings sections" });
-  await sections.getByRole("button", { name: "Chats", exact: true }).click();
+  await openSettingsCategory(page, "Chats");
   const setting = page.getByRole("radiogroup", { name: "Compact large chats" });
   await setting.scrollIntoViewIfNeeded();
   await expect(setting.getByRole("radio", { name: "When you return" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByText(/Send becomes Compact and send/u)).toBeVisible();
   await capture(testInfo, "chats-setting-light");
 
-  await sections.getByRole("button", { name: "Agents", exact: true }).click();
+  await openSettingsCategory(page, "Agents");
   const add = page.getByRole("region", { name: "Claude Code" }).getByRole("button", { name: "Add API key for Claude Code" });
   await add.click();
   const dialog = page.getByRole("dialog", { name: "Add Anthropic API key" });
@@ -432,11 +433,11 @@ test("offers Compact and send on a stale Claude subscription chat, records an id
     await capture(testInfo, `compacted-while-idle-${theme}`);
   }
 
-  const sections = page.getByRole("navigation", { name: "Settings sections" });
+  const settings = page.getByRole("main", { name: "Settings", exact: true });
   const openChatsSettings = async (theme: "light" | "dark") => {
     await setAppearance(page, theme, null);
-    if (!await sections.isVisible()) await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await sections.getByRole("button", { name: "Chats", exact: true }).click();
+    if (!await settings.isVisible()) await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await openSettingsCategory(page, "Chats");
   };
   for (const theme of ["light", "dark"] as const) {
     await openChatsSettings(theme);

@@ -219,6 +219,24 @@ export function requireGrokCliSurface({ versionOutput, help, agentHelp, expected
   return reported;
 }
 
+export const OPENCODE2_PACKAGE = "@opencode/cli";
+export const OPENCODE2_SERVE_OPTIONS = Object.freeze(["--hostname", "--port"]);
+
+export function requireOpenCode2CliSurface({ versionOutput, serveHelp, expectedVersion }) {
+  const reported = /^opencode\s+v?(\d+\.\d+\.\d+)\b/u.exec(firstLine(versionOutput))?.[1];
+  if (reported !== expectedVersion) {
+    throw new Error(`OpenCode reported version ${reported ?? "none"}, not the published ${expectedVersion}.`);
+  }
+  if (!reported.startsWith("2.")) {
+    throw new Error(`OpenCode reported version ${reported}; Inertia's owned server speaks to OpenCode 2.`);
+  }
+  const missing = OPENCODE2_SERVE_OPTIONS.filter((option) => !hasOption(serveHelp, option));
+  if (missing.length > 0) {
+    throw new Error(`\`opencode serve --help\` no longer lists ${missing.join(", ")}.`);
+  }
+  return reported;
+}
+
 // ------------------------------------------------------------------------- Pi
 
 /** Discovery reads the first version and accepts only Pi 1.x. */

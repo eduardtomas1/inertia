@@ -8,8 +8,9 @@ type ProjectChoice = { target: SettingsTarget | null; projectId: string | null }
 
 export function chosenProjectId(memory: SettingsSectionMemory, target: SettingsTarget | null): string | null {
   const choice = memory.get("projects") as ProjectChoice | undefined;
-  if (target?.section === "projects" && choice?.target !== target) return target.projectId ?? null;
-  return choice?.projectId ?? null;
+  if (target?.section !== "projects" || choice?.target === target) return choice?.projectId ?? null;
+  if (target.projectId) return target.projectId;
+  return target.anchor ? null : choice?.projectId ?? null;
 }
 
 export function rememberProjectChoice(memory: SettingsSectionMemory, target: SettingsTarget | null, projectId: string | null): void {

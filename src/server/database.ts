@@ -2,15 +2,20 @@ import { LimitResetRepository } from "./persistence/limit-reset-repository";
 import type { AttemptObserver } from "./orchestration-v2/attempt-fence";
 import { OrchestratedTurnRepository } from "./orchestration-v2/turn-repository";
 import type { CommandSource } from "./orchestration-v2/types";
-import { RestartContinuationRepository } from "./persistence/restart-continuation-repository"; import { WorkspaceToolReads } from "./persistence/workspace-tool-reads";
-import { HtmlRenderRepository } from "./persistence/html-render-repository"; import { SentToUserRepository } from "./persistence/sent-to-user-repository"; import { WatcherLinkRepository } from "./persistence/watcher-link-repository"; import { ConversationErpBuildPolicyRepository } from "./persistence/conversation-erp-build-policy-repository";
-import { CodexThreadToolPackRepository } from "./persistence/codex-thread-tool-pack-repository"; import { IdleCompactionCandidateRepository } from "./persistence/idle-compaction-candidate-repository";
+import { RestartContinuationRepository } from "./persistence/restart-continuation-repository";
+import { WorkspaceToolReads } from "./persistence/workspace-tool-reads";
+import { HtmlRenderRepository } from "./persistence/html-render-repository";
+import { SentToUserRepository } from "./persistence/sent-to-user-repository";
+import { WatcherLinkRepository } from "./persistence/watcher-link-repository";
+import { ConversationErpBuildPolicyRepository } from "./persistence/conversation-erp-build-policy-repository";
+import { CodexThreadToolPackRepository } from "./persistence/codex-thread-tool-pack-repository";
+import { IdleCompactionCandidateRepository } from "./persistence/idle-compaction-candidate-repository";
 import type { MessageSearchTarget } from "../shared/message-search";
 import { PROVIDER_STOP_NOTICE_TITLE } from "../shared/activity-display";
 import { cliConversationImport, cliSessionOwnership, importCliConversation, type CliConversationImportInput, type CliConversationImportRecord, type CliSessionOwnership } from "./persistence/cli-conversation-import";
 import type { ConversationHistoryRequest } from "../shared/conversation-history";
 import { closeDatabaseAfterBackupCancellation } from "./persistence/database-backup-close";
-import Database from "better-sqlite3";
+import type Database from "better-sqlite3";
 import { dirname, resolve } from "node:path";
 import {
   type AgentActivity,
@@ -47,6 +52,7 @@ import { AgentThreadManagementRepository } from "./persistence/agent-thread-mana
 import { ObservedChildRepository } from "./persistence/observed-child-repository";
 import { AgentWorkflowRepository, type NativeAgentGoalMergeResult } from "./persistence/agent-workflow-repository";
 import { ConversationRepository } from "./persistence/conversation-repository";
+import { ConversationGroupRepository } from "./persistence/conversation-group-repository";
 import { ConversationContextPacketRepository } from "./persistence/conversation-context-packet-repository";
 import { ConversationWorktreeRepository } from "./persistence/conversation-worktree-repository";
 import {
@@ -67,8 +73,10 @@ import { GitArtifactRepository } from "./persistence/git-artifact-repository";
 import { migrateRuntimeDatabase } from "./persistence/migrations/runtime-catalog";
 import { assertNotPreMergeOrchestratorV2Database } from "./persistence/orchestrator-v2-development-database";
 import { openRuntimeConnection } from "./persistence/runtime-connection-pragmas";
+import { openRuntimeDatabaseFile } from "./persistence/runtime-database-file";
 import { requireRow } from "./persistence/required-row";
-import { ProviderMetadataRepository } from "./persistence/provider-metadata-repository"; import { ProviderRunOwnershipRepository } from "./persistence/provider-run-ownership-repository";
+import { ProviderMetadataRepository } from "./persistence/provider-metadata-repository";
+import { ProviderRunOwnershipRepository } from "./persistence/provider-run-ownership-repository";
 import { ProjectRepository } from "./persistence/project-repository";
 import {
   PairedLaunchRepository,
@@ -147,6 +155,7 @@ export class RuntimeStore {
   readonly htmlRenders: HtmlRenderRepository;
   readonly sentToUser: SentToUserRepository;
   readonly erpBuildPolicies = new ConversationErpBuildPolicyRepository(() => this.database);
+  readonly conversationGroups: ConversationGroupRepository;
   readonly codexThreadToolPacks = new CodexThreadToolPackRepository(() => this.database); readonly idleCompactionCandidates = new IdleCompactionCandidateRepository(() => this.database);
   readonly watcherLinks: WatcherLinkRepository;
   readonly turnLedgerRepository: TurnLedgerRepository;
@@ -175,7 +184,7 @@ export class RuntimeStore {
     );
     assertNotPreMergeOrchestratorV2Database(databasePath);
     this.recoveryReport = recoverDatabaseOnStartup(databasePath);
-    this.database = new Database(databasePath);
+    this.database = openRuntimeDatabaseFile(databasePath);
     this.backupManager = new DatabaseBackupManager(
       this.database,
       databasePath,
@@ -238,6 +247,7 @@ export class RuntimeStore {
           conversationId, content, "user", attachments, null, undefined, options,
         ),
     });
+    this.conversationGroups = new ConversationGroupRepository(this.database);
     this.watcherLinks = new WatcherLinkRepository({ database: this.database, conversations: this.conversationRepository, turnReads: () => this.contextPackets.turnReads });
     this.conversationWorktrees = new ConversationWorktreeRepository(
       this.database,
@@ -254,11 +264,10 @@ export class RuntimeStore {
     this.executionLedgerRepository = new ExecutionLedgerRepository({
       assertAgentTurnIdentity: (conversationId, runId, turnId) =>
         this.assertAgentTurnIdentity(conversationId, runId, turnId),
-      conversationPath: (conversationId) =>
-        this.conversationRepository.path(conversationId),
       database: this.database,
       requireAgentTurn: (turnId) => this.requireAgentTurn(turnId),
       requireConversation: (conversationId) => this.requireConversation(conversationId),
+      requireProject: (projectId) => this.requireProject(projectId),
     });
     this.gitArtifactRepository = new GitArtifactRepository({
       agentTurn: (turnId) => this.agentTurn(turnId),
@@ -376,6 +385,7 @@ export class RuntimeStore {
   get promptPresets() { return this.snapshotRepository.promptPresets; }
   get todos() { return this.snapshotRepository.todos; }
   customAgents() { return this.snapshotRepository.customAgents; }
+  get projectProfiles() { return this.snapshotRepository.projectProfiles; }
   get library() { return this.snapshotRepository.library; }
   get restartContinuations() { return RestartContinuationRepository.for(this.database); }
   get workspaceToolReads() { return new WorkspaceToolReads(this.database); }

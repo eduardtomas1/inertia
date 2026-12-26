@@ -30,6 +30,7 @@ import {
 } from "./attachment-image-validation.js";
 import { prepareAttachmentImportMetadata, validateAttachmentImport } from "./attachment-import.js";
 import { TextAttachmentError } from "../shared/text-attachment.js";
+import { plainObject } from "../node/plain-object.js";
 
 const STAGED_ATTACHMENT_EXTENSIONS = new Set(
   ACCEPTED_ATTACHMENT_MIME_TYPES.map(chatAttachmentStorageExtension),
@@ -213,7 +214,7 @@ export function extractAttachmentDocumentBytes(
 export function parseAttachmentImportDocumentExtractOperation(
   value: unknown,
 ): AttachmentImportDocumentExtractOperation | null {
-  if (!record(value) || Object.keys(value).length !== 2) return null;
+  if (!plainObject(value) || Object.keys(value).length !== 2) return null;
   if (
     typeof value.mimeType !== "string"
     || !isExtractedDocumentAttachmentMimeType(value.mimeType)
@@ -225,10 +226,6 @@ export function parseAttachmentImportDocumentExtractOperation(
     mimeType: value.mimeType,
     bytes: value.bytes,
   };
-}
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const ALLOWED_OPERATION_KEYS = new Set([
@@ -248,7 +245,7 @@ const ALLOWED_OPERATION_KEYS = new Set([
 export function parseAttachmentImportFileOperation(
   value: unknown,
 ): AttachmentImportFileOperation | null {
-  if (!record(value)) return null;
+  if (!plainObject(value)) return null;
   const keys = Object.keys(value);
   if (
     keys.length < 9
@@ -318,7 +315,7 @@ const ALLOWED_RECEIPT_KEYS = new Set([
 export function parseAttachmentImportValidationReceipt(
   value: unknown,
 ): AttachmentImportValidationReceipt | null {
-  if (!record(value)) return null;
+  if (!plainObject(value)) return null;
   const keys = Object.keys(value);
   if (
     keys.length < 5

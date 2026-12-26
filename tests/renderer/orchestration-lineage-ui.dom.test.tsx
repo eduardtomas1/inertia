@@ -244,7 +244,7 @@ describe("WS-A renderer subagent visibility and lineage-aware navigation", () =>
       }],
       conversations: [{ ...subagent, status: "needs-input", attentionKind: "approval" }],
       threadViews: new Map([[subagent.id, { status: "approval" }]]),
-      projectId: "proj-1",
+      projectIds: new Set(["proj-1"]),
       now: Date.now(),
     });
     expect(count).toBe(0);

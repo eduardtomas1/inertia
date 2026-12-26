@@ -174,7 +174,6 @@ function TurnTimelineComponent({
     turn.agentTurn.modelSelection,
     props.providerIdentityLabels,
   );
-  const timerStart = turn.startedAt ?? turn.requestedAt;
   const omitted = props.omittedTurnIds?.includes(turn.id) ?? false;
   const wasActive = useRef(turn.isActive);
   const [completionAnnouncement, setCompletionAnnouncement] = useState("");
@@ -369,7 +368,6 @@ function TurnTimelineComponent({
                   reasoningContent={reasoningContent}
                   liveContent={liveContent}
                   heldFollowUpIds={heldFollowUpIds}
-                  timerStart={timerStart}
                   completionAnnouncement={completionAnnouncement}
                   fold={fold}
                   agentsInFold={foldVisible && agentsFoldable}
@@ -443,7 +441,6 @@ export function sameTurnTimelineProps(
     && left.autoCollapseWorkLog === right.autoCollapseWorkLog
     && left.showChangedFileSummaries === right.showChangedFileSummaries
     && left.checkpointRestoreDisabled === right.checkpointRestoreDisabled
-    && left.onRespondToApproval === right.onRespondToApproval
     && left.onRespondToInput === right.onRespondToInput
     && left.onSecretRequestCommand === right.onSecretRequestCommand
     && left.onRevertCheckpoint === right.onRevertCheckpoint

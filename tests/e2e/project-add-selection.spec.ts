@@ -5,6 +5,7 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { createAppFixture } from "./support/app-fixture";
 import { openLocalProjectFromDialog } from "./support/add-project";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 function activeChatProject(testDirectory: string): string | null {
   const database = new Database(join(testDirectory, "data", "inertia.sqlite"), { readonly: true, fileMustExist: true });
@@ -201,7 +202,7 @@ test("starts a new chat in the project chosen from the New chat palette", async 
 
     for (const theme of ["Dark", "Light"] as const) {
       await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await page.getByRole("button", { name: "Appearance", exact: true }).click();
+      await openSettingsCategory(page, "Appearance");
       await page.getByRole("radio", { name: theme, exact: true }).click();
       await page.getByRole("button", { name: "Workspace", exact: true }).click();
       await expect(newChat).toHaveAttribute("aria-haspopup", "dialog");

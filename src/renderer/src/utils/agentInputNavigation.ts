@@ -1,5 +1,3 @@
-import { secretRequestElementId } from "./response-timeline/secretRequests";
-
 export const REVEAL_PENDING_REQUEST_MAX_FRAMES = 12;
 
 export function revealAgentInputRequest(requestId: string): boolean {
@@ -9,20 +7,6 @@ export function revealAgentInputRequest(requestId: string): boolean {
   request.querySelector<HTMLElement>(
     "input, button, select, textarea",
   )?.focus();
-  return true;
-}
-
-export function revealSecretRequest(requestId: string): boolean {
-  const card = document.getElementById(secretRequestElementId(requestId));
-  if (!card) return false;
-  card.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  const control = card.querySelector<HTMLElement>("input, button");
-  if (control) {
-    control.focus();
-  } else {
-    if (!card.hasAttribute("tabindex")) card.tabIndex = -1;
-    card.focus();
-  }
   return true;
 }
 

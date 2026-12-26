@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createOpenCode2NativeConversationOperations } from "../../src/server/provider/opencode2-native-conversation";
 import { readOpenCode2History } from "../../src/server/provider/opencode2-history";
-import { openCode2Environment, openOwnedOpenCode2Server } from "../../src/server/provider/opencode2-server";
+import { openCode2Environment, openCode2PluginDenyConfig, openOwnedOpenCode2Server } from "../../src/server/provider/opencode2-server";
 import type { NativeConversationRequest } from "../../src/server/provider/native-conversation-operations";
 import { loopbackPortIsOpen, portableFixtureRoot, removePortableFixture, writeNodeFlagExecutable } from "../helpers/portable-provider-fixture";
 
@@ -101,8 +101,18 @@ describe("OpenCode 2 native history", () => {
   it("rejects old server identities and strips inherited server/config control variables", async () => {
     const f = fixture("old"); await expect(openOwnedOpenCode2Server(f.launch)).rejects.toThrow("not a verified OpenCode 2 server");
     expect(await loopbackPortIsOpen(f.state().port)).toBe(false);
-    const env = openCode2Environment({ OPENCODE_PASSWORD: "old", opencode_server_username: "other", OPENCODE_CONFIG: "/untrusted", OPENCODE_SIMULATE: "1" }, "/private", "replacement-password");
+    const env = openCode2Environment({ OPENCODE_PASSWORD: "old", opencode_server_username: "other", OPENCODE_CONFIG: "/untrusted", OPENCODE_SIMULATE: "1" }, "/private", "replacement-password", "2.0.28");
     expect(env.OPENCODE_PASSWORD).toBe("replacement-password"); expect(env.OPENCODE_CONFIG).toBeUndefined(); expect(env.opencode_server_username).toBeUndefined(); expect(env.OPENCODE_SIMULATE).toBeUndefined();
+  });
+  it.each(["2.2.3", "2.6.7", "v2.6.7", "2.10.0", "2.2.3+build.5", "2.6", " 2.6.7 "])("denies every plugin with the plugin action on OpenCode %s", (version) => {
+    const policy = { policies: [{ action: "plugin.use", resource: "*", effect: "deny" }] };
+    expect(openCode2PluginDenyConfig(version)).toEqual(policy);
+    expect(JSON.parse(openCode2Environment({}, "/private", "password", version).OPENCODE_CONFIG_CONTENT!)).toEqual(policy);
+  });
+  it.each(["2.0.28", "2.2.2", "2.2", "2.2.3-beta.1", "2.0.28 custom", "2.6.7 (custom)", "2.6.7.1", "latest", "", null, undefined])("keeps the prefixed integration deny for OpenCode %s", (version) => {
+    const policy = { experimental: { policies: [{ action: "integration.use", resource: "plugin:*", effect: "deny" }] } };
+    expect(openCode2PluginDenyConfig(version)).toEqual(policy);
+    expect(JSON.parse(openCode2Environment({}, "/private", "password", version).OPENCODE_CONFIG_CONTENT!)).toEqual(policy);
   });
   it("accepts newer compaction metadata while rejecting duplicate IDs and repeated cursors", async () => {
     const compact = { id: "msg_compact", type: "compaction", status: "completed", metadata: { recent: "new native shape" } };

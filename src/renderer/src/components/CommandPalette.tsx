@@ -9,6 +9,8 @@ import {
   GitBranch,
   GitCommitHorizontal,
   GitPullRequest,
+  Gift,
+  Layers,
   ListTodo,
   MessageSquare,
   PanelBottom,
@@ -20,7 +22,7 @@ import {
   SquarePen,
   X,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { Conversation, ConversationShell, Project } from "@shared/contracts";
 import { isListedConversation } from "@shared/conversation-listing";
@@ -31,7 +33,10 @@ import type { SettingsTarget } from "../lib/settingsTarget";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { captureModalFocus, trapModalFocus } from "../utils/modalFocus";
 import { openHelpGuide } from "../utils/helpGuide";
+import { openWhatsNew } from "../utils/whatsNew";
 import type { PaletteWorkspaceCommand, PaletteWorkspaceIcon } from "../utils/paletteWorkspaceCommands";
+import { profilePaletteCommands } from "../utils/profilePaletteCommands";
+import { SidebarProfilesContext } from "./sidebar/SidebarProfiles";
 import { surfaceIcons } from "./workspacePanelIcons";
 import { IconButton } from "./ui";
 import { ProjectIcon } from "./ProjectIcon";
@@ -86,7 +91,7 @@ type PaletteItem = {
   disabledReason?: string;
 };
 
-const groupOrder = ["Actions", "Surfaces", "Git", "Window", "Settings", "Projects", "Threads", "Messages"] as const;
+const groupOrder = ["Actions", "Surfaces", "Git", "Window", "Profiles", "Settings", "Projects", "Threads", "Messages"] as const;
 const EMPTY_WORKSPACE_COMMANDS: readonly PaletteWorkspaceCommand[] = [];
 
 const gitIcons = {
@@ -105,6 +110,7 @@ const windowIcons = {
 
 function workspaceCommandIcon(icon: PaletteWorkspaceIcon): React.JSX.Element {
   if (icon.kind === "surface") return surfaceIcons[icon.surface];
+  if (icon.kind === "profile") return <Layers size={14} aria-hidden="true" />;
   const Icon = icon.kind === "git" ? gitIcons[icon.action] : windowIcons[icon.action];
   return <Icon size={14} aria-hidden="true" />;
 }
@@ -167,7 +173,7 @@ function searchItems(items: PaletteItem[], settings: PaletteItem[], query: strin
   return [...filterItems([...items, ...contextual], query), ...filterItems(settings, query, true, wordMatches)].sort(byGroup);
 }
 
-export function CommandPalette({ open, initialView = "search", currentProjectId, projects, conversations, newThreadShortcut, onClose, onSelectProject, onSelectConversation, sendCommand, onSelectMessage, onNewThread, onNewThreadIn, onNewThreadWithoutProject, onAddProject, onOpenSettings, onOpenTasks, onOpenLibrary, onAddTask, workspaceCommands = EMPTY_WORKSPACE_COMMANDS }: CommandPaletteProps): React.JSX.Element | null {
+export const CommandPalette = memo(function CommandPalette({ open, initialView = "search", currentProjectId, projects, conversations, newThreadShortcut, onClose, onSelectProject, onSelectConversation, sendCommand, onSelectMessage, onNewThread, onNewThreadIn, onNewThreadWithoutProject, onAddProject, onOpenSettings, onOpenTasks, onOpenLibrary, onAddTask, workspaceCommands = EMPTY_WORKSPACE_COMMANDS }: CommandPaletteProps): React.JSX.Element | null {
   const [view, setView] = useState(initialView);
   const choosingProject = view === "new-chat";
   const [query, setQuery] = useState("");
@@ -206,6 +212,7 @@ export function CommandPalette({ open, initialView = "search", currentProjectId,
       ...(onAddTask ? [{ id: "action:add-task", group: "Actions" as const, label: "Add a task", keywords: "to-do todo", icon: <Plus size={14} />, run: onAddTask }] : []),
       { id: "action:settings", group: "Actions", label: "Open settings", icon: <Settings size={14} />, run: onOpenSettings },
       { id: "action:help", group: "Actions", label: "Open help", icon: <CircleHelp size={14} />, run: openHelpGuide },
+      { id: "action:whats-new", group: "Actions", label: "What’s new", keywords: "release highlights changes update tour", icon: <Gift size={14} />, run: openWhatsNew },
       ...watcherPaletteItems(watcherSurface, conversations),
     ];
     const projectItems: PaletteItem[] = projects.filter((project) => project.workspaceKind !== "scratch").map((project) => ({ id: `project:${project.id}`, group: "Projects", label: project.name, detail: project.path, icon: <ProjectIcon project={project} size={14} />, run: () => onSelectProject(project) }));
@@ -213,7 +220,11 @@ export function CommandPalette({ open, initialView = "search", currentProjectId,
     const threadItems: PaletteItem[] = conversations.filter((thread) => thread.archivedAt === null && isListedConversation(thread)).map((thread) => ({ id: `thread:${thread.id}`, group: "Threads", label: thread.title, detail: projectNames.get(thread.projectId) ?? "Thread", icon: <MessageSquare size={14} />, run: () => onSelectConversation(thread) }));
     return [...actions, ...projectItems, ...threadItems];
   }, [conversations, newThreadShortcut, onAddProject, onNewThread, onNewThreadWithoutProject, onOpenSettings, onOpenTasks, onOpenLibrary, onAddTask, onSelectConversation, onSelectProject, projects, watcherSurface]);
-  const contextItems = useMemo<PaletteItem[]>(() => workspaceCommands.map((command) => ({
+  const profiles = useContext(SidebarProfilesContext);
+  const contextItems = useMemo<PaletteItem[]>(() => [
+    ...workspaceCommands,
+    ...(profiles ? profilePaletteCommands(profiles.platform, profiles.workScope) : []),
+  ].map((command) => ({
     id: `chat-${command.id}`,
     group: command.group,
     label: command.label,
@@ -223,7 +234,7 @@ export function CommandPalette({ open, initialView = "search", currentProjectId,
     shortcut: command.shortcut,
     disabledReason: command.disabledReason,
     run: command.run,
-  })), [workspaceCommands]);
+  })), [profiles, workspaceCommands]);
   const settingsItems = useMemo<PaletteItem[]>(() => {
     const regular = projects.filter((project) => project.workspaceKind !== "scratch");
     const projectId = (regular.find(({ id }) => id === currentProjectId) ?? regular[0])?.id;
@@ -402,4 +413,4 @@ export function CommandPalette({ open, initialView = "search", currentProjectId,
       </section>
     </div>
   );
-}
+});

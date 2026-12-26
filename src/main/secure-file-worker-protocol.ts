@@ -4,6 +4,7 @@ import {
   type SecureFileRequest,
   type SecureFileResult,
 } from "../node/secure-file-protocol.js";
+import { plainObject } from "../node/plain-object.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -40,14 +41,10 @@ export type SecureFileWorkerEvent =
       ok: boolean;
     };
 
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export function parseSecureFileWorkerRequest(
   value: unknown,
 ): SecureFileWorkerRequest | null {
-  if (!record(value)) return null;
+  if (!plainObject(value)) return null;
   if (
     value.type === "secure-file.result-ack"
     && Object.keys(value).length === 2
@@ -72,7 +69,7 @@ export function parseSecureFileWorkerRequest(
 export function parseSecureFileWorkerEvent(
   value: unknown,
 ): SecureFileWorkerEvent | null {
-  if (!record(value)) return null;
+  if (!plainObject(value)) return null;
   if (
     typeof value.operationId !== "string"
     || !UUID_PATTERN.test(value.operationId)

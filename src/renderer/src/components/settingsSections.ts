@@ -26,6 +26,19 @@ import { HelpSettings, loadHelpSections } from "./settings/sections/HelpSettings
 import { KeyboardSettings } from "./settings/sections/KeyboardSettings";
 import { NotificationsSettings } from "./settings/sections/NotificationsSettings";
 import { chosenProjectId } from "./settings/sectionMemory";
+import {
+  agentsSummary,
+  appearanceSummary,
+  chatsSummary,
+  customAgentsSummary,
+  dataSummary,
+  devicesSummary,
+  helpSummary,
+  keyboardSummary,
+  notificationsSummary,
+  projectsSummary,
+  type SettingsSummary,
+} from "./settings/settingsSummaries";
 import type { SettingsSectionContext } from "./settings/settingsTypes";
 import {
   loadAttachmentStorageSettings,
@@ -68,16 +81,19 @@ const APPEARANCE_RESET_KEYS: readonly SettingsResetKey[] = [
   "darkCustomColor",
 ];
 
+export type SettingsSectionGroup = "workspace" | "agents" | "code" | "connections" | "system";
+
 export interface SettingsSectionDefinition {
   id: SettingsSection;
   label: string;
   icon: LucideIcon;
+  group: SettingsSectionGroup;
+  summary: SettingsSummary;
   contentClassName?: string;
   reset?: SettingsSectionReset;
   /** The surface whose help button sits beside the section title. */
   help?: SurfaceHelpId;
   load: SectionLoader<object>;
-  prefetch: readonly SurfaceLoader<unknown>[];
   rows: readonly SettingsRowMetadata[];
   select: (context: SettingsSectionContext) => object;
   instanceKey?: (context: SettingsSectionContext) => string;
@@ -113,9 +129,10 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("appearance"),
     icon: Palette,
+    group: "workspace",
+    summary: appearanceSummary,
     reset: { label: "Restore appearance defaults", keys: APPEARANCE_RESET_KEYS },
     load: staticSection(AppearanceSettings),
-    prefetch: [],
     select: (context) => ({
       settings: context.settings,
       disabled: context.disabled,
@@ -125,8 +142,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("chats"),
     icon: MessagesSquare,
+    group: "workspace",
+    summary: chatsSummary,
     load: staticSection(ChatsSettings),
-    prefetch: [],
     select: (context) => ({
       settings: context.settings,
       disabled: context.disabled,
@@ -141,8 +159,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("notifications"),
     icon: Bell,
+    group: "workspace",
+    summary: notificationsSummary,
     load: sectionAfter(NotificationsSettings, loadMascotSettings),
-    prefetch: [],
     select: (context) => ({
       settings: context.settings,
       disabled: context.disabled,
@@ -152,8 +171,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("keyboard"),
     icon: Keyboard,
+    group: "workspace",
+    summary: keyboardSummary,
     load: staticSection(KeyboardSettings),
-    prefetch: [],
     select: (context) => ({
       keybindings: context.settings.keybindings,
       disabled: context.disabled,
@@ -163,8 +183,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("agents"),
     icon: Plug,
+    group: "agents",
+    summary: agentsSummary,
     load: sectionAfter(AgentsSettings, () => Promise.all([loadModelBackendsSettings(), loadLifecycleIntegritySettings()])),
-    prefetch: [],
     select: (context) => ({
       settings: context.settings,
       disabled: context.disabled,
@@ -199,8 +220,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("custom-agents"),
     icon: Users,
+    group: "agents",
+    summary: customAgentsSummary,
     load: lazySection(async () => (await import("./custom-agents/CustomAgentsSettings")).CustomAgentsSettings),
-    prefetch: [],
     select: (context) => ({
       agents: context.customAgents ?? EMPTY_AGENTS,
       skills: context.skills ?? EMPTY_SKILLS,
@@ -212,9 +234,10 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("projects"),
     icon: FolderOpen,
+    group: "code",
+    summary: projectsSummary,
     help: "projects",
     load: lazySection(async () => (await import("./ProjectSettings")).ProjectSettings),
-    prefetch: [],
     select: (context) => ({
       initialProjectId: chosenProjectId(context.memory, context.target) ?? undefined,
       target: context.target,
@@ -235,8 +258,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("devices"),
     icon: MonitorSmartphone,
+    group: "connections",
+    summary: devicesSummary,
     load: sectionAfter(DevicesSettings, loadDevicesSections),
-    prefetch: [],
     select: (context) => ({
       projects: context.regularProjects,
       disabled: context.disabled,
@@ -247,8 +271,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("data"),
     icon: Database,
+    group: "system",
+    summary: dataSummary,
     load: sectionAfter(DataSettings, loadAttachmentStorageSettings),
-    prefetch: [],
     select: (context) => ({
       settings: context.settings,
       disabled: context.disabled,
@@ -268,9 +293,10 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
   defineSection({
     ...settingsSectionRows("help"),
     icon: CircleHelp,
+    group: "system",
+    summary: helpSummary,
     contentClassName: "is-diagnostics",
     load: sectionAfter(HelpSettings, loadHelpSections),
-    prefetch: [],
     select: (context) => ({
       disabled: context.disabled,
       providers: context.providers,
@@ -298,23 +324,12 @@ export function settingsSectionDefinition(section: SettingsSection): SettingsSec
 
 export function prefetchSettingsSection(definition: SettingsSectionDefinition): void {
   void definition.load();
-  for (const loader of definition.prefetch) void loader();
 }
 
-export interface SettingsNavigationGroup {
-  label: string | null;
-  sections: readonly SettingsSectionDefinition[];
-}
-
-const NAVIGATION_GROUPS: readonly { label: string | null; ids: readonly SettingsSection[] }[] = [
-  { label: null, ids: ["appearance", "chats", "notifications", "keyboard"] },
-  { label: "Agents", ids: ["agents", "custom-agents"] },
-  { label: "Code", ids: ["projects"] },
-  { label: "Connections", ids: ["devices"] },
-  { label: null, ids: ["data", "help"] },
-];
-
-export const SETTINGS_NAVIGATION_GROUPS: readonly SettingsNavigationGroup[] = NAVIGATION_GROUPS.map(({ label, ids }) => ({
-  label,
-  sections: ids.map((id) => settingsSectionDefinition(id)),
-}));
+export const SETTINGS_SECTION_GROUPS: readonly (readonly SettingsSectionDefinition[])[] = SETTINGS_SECTIONS
+  .reduce<SettingsSectionDefinition[][]>((groups, definition) => {
+    const current = groups.at(-1);
+    if (current?.[0]?.group === definition.group) current.push(definition);
+    else groups.push([definition]);
+    return groups;
+  }, []);

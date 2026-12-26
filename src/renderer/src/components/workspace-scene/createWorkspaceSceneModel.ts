@@ -76,11 +76,13 @@ import {
   goalExecutionStatus,
 } from "../../utils/goalExecution";
 import { usageQuotaSourceForSelection } from "../../utils/usageDisplay";
+import { chatUsageModelNames } from "../../utils/usageWindowSelection";
+import { contextCompactionControl } from "../../utils/contextCompactionControl";
 import { compactOnReturnChatState } from "../../utils/compactOnReturn";
 import { WORKSPACE_BOUND_SURFACES } from "../../utils/rightPanelSurfaces";
 import { requestGitBlame } from "../../utils/gitHistoryCommands";
 import type { SecretRequestCommandRunner } from "../../utils/response-timeline/secretRequests";
-import type { SettingsSection, SettingsTarget } from "../../lib/settingsTarget";
+import type { SettingsTarget } from "../../lib/settingsTarget";
 
 type Connection = ReturnType<typeof useInertiaConnection>;
 const EMPTY_LIST: never[] = [];
@@ -354,8 +356,7 @@ export interface WorkspaceSceneActions {
 export interface WorkspaceSceneModelInput {
   view: "workspace" | "settings";
   settingsTarget: SettingsTarget | null;
-  settingsSection?: SettingsSection;
-  onSettingsSectionChange?: (section: SettingsSection) => void;
+  onSettingsNavigate?: (target: SettingsTarget | null) => void;
   settings: AppSettings;
   busyAction: string | null;
   project: Project | null;
@@ -418,8 +419,7 @@ export function runtimeConversationReference(
 export function createWorkspaceSceneModel({
   view,
   settingsTarget,
-  settingsSection,
-  onSettingsSectionChange,
+  onSettingsNavigate,
   settings,
   busyAction,
   project,
@@ -574,6 +574,7 @@ export function createWorkspaceSceneModel({
     usageProvider,
     usageIdentity,
     usageQuotaSource,
+    usageModelNames: conversation ? chatUsageModelNames(conversation.modelSelection, usageProvider) : [],
   });
   const canUpdatePlan = planActionsAvailable(conversation);
   const panelPlanSteps = visiblePlanSteps(
@@ -641,8 +642,7 @@ export function createWorkspaceSceneModel({
     view,
     settings: {
       target: settingsTarget,
-      initialSection: settingsSection,
-      onSectionChange: onSettingsSectionChange,
+      onNavigate: onSettingsNavigate,
       settings,
       disabled: connection.status !== "online",
       providers: connection.snapshot?.providers ?? [],
@@ -942,6 +942,11 @@ export function createWorkspaceSceneModel({
           ? { onRefreshUsage: () => actions.refreshUsage(usageProvider.id) }
           : {}),
       },
+      contextCompaction: contextCompactionControl(
+        draftConversation ? null : persistedConversation,
+        compactOnReturnState.compaction,
+        actions.compactConversation,
+      ),
       attachments: { attachments: environmentSummary.attachments, conversationId: conversation?.id ?? null },
       agents: {
         runtimeStatus: environmentSummary.runtime.status,

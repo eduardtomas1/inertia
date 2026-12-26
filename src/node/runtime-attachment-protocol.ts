@@ -4,6 +4,7 @@ import { ACCEPTED_ATTACHMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES } from "../shared/
 import type { TrustedRuntimeAttachment } from "../shared/runtime-attachments";
 import { snapshotSourceSchema, type SnapshotSource } from "../shared/snapshots";
 import { previewAnnotationSchema, type PreviewAnnotation } from "../shared/preview-annotation";
+import { plainObject } from "./plain-object";
 
 export interface RuntimeAttachmentReattachMetadata {
   previewAnnotation?: PreviewAnnotation;
@@ -55,10 +56,6 @@ export type RuntimeAttachmentConversationsEvent =
   | { type: "runtime.attachment-conversations-rejected"; requestId: string; message: string };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function runtimePath(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 4096 && !value.includes("\0") && isAbsolute(value);

@@ -7,9 +7,9 @@ import {
   clampRemainingPercent,
   HEADER_METER_LOW_REMAINING_PERCENT,
   headerUsageMeterModel,
-  isQuotaResetDue,
   quotaResetLabel,
 } from "../../utils/headerUsageMeter";
+import { isQuotaResetDue } from "../../utils/usageWindowSelection";
 
 export function HeaderUsageMeter({
   usage,

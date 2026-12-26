@@ -29,12 +29,11 @@ import {
   activeAgentPresentation,
   buildTurnExecutionStream,
   isQuietSettledTurn,
-  type ActiveAgentPhase,
   type ResponseTurn,
 } from "../../utils/responseTimeline";
 import { InputRequestCard } from "../AgentRequestCard";
 import { InputRequestRow } from "../agent-request/InputRequestRow";
-import { QuestionDrawerContext } from "../agent-request/questionDrawer";
+import { QuestionStatusContext } from "../agent-request/questionStatusRequests";
 import { ApprovalRow } from "./ApprovalRow";
 import "./TurnLane.css";
 import "./TurnLiveHeader.css";
@@ -44,16 +43,7 @@ import { ResponseMarkdown } from "../ResponseMarkdown";
 import { AssistantCitationSource } from "../citations/AssistantCitationSource";
 import { UserMessageText, userMessageSegments } from "../citations/UserMessageText";
 import { TooltipButton } from "../TooltipButton";
-import { ContextCompactionIcon } from "../ContextCompactionIcon";
-import { AgentPixelGrid } from "../AgentPixelGrid";
-import { WorkingOrb } from "../working-indicator/WorkingOrb";
-import { useWorkingIndicator } from "../working-indicator/WorkingIndicatorContext";
-import {
-  orbMotionForPhase,
-  resolveOrbMotion,
-  usesOrbs,
-  workingOrbSyncKey,
-} from "../working-indicator/orbMotion";
+import { isWorkingPhase } from "../status-surface/workingPhase";
 import { usePublishLiveAgentPhase } from "../working-indicator/liveAgentPhases";
 import { MessageAgentCall } from "./MessageAgentCall";
 import { SubagentCallList } from "./SubagentCallBlock";
@@ -68,12 +58,8 @@ import {
 } from "./subagentActivityContext";
 import { useFreshRequest } from "./useFreshRequest";
 import { SentMessageAttachmentList } from "../SentMessageAttachmentList";
-import {
-  LiveElapsed,
-  WorkLog,
-} from "./activity";
+import { WorkLog } from "./activity";
 import { ContextCompactionActivityMarker } from "./ContextCompactionRow";
-import { ProviderSilenceNote } from "./ProviderSilenceNote";
 import {
   ChangedFilesSummary,
   shouldShowChangedFilesSummary,
@@ -99,41 +85,6 @@ export function TurnSubagentActivities({
   const [store] = useState(() => createSubagentActivityStore(subagents));
   useLayoutEffect(() => store.publish(subagents), [store, subagents]);
   return <SubagentActivityContext.Provider value={store}>{children}</SubagentActivityContext.Provider>;
-}
-
-const WORKING_PHASES: ReadonlySet<string> = new Set([
-  "thinking",
-  "searching",
-  "coding",
-  "command",
-  "tool",
-  "responding",
-  "working",
-]);
-
-export function AgentPixelLoader({
-  animated,
-  phase,
-  conversationId,
-}: {
-  animated: boolean;
-  phase: ActiveAgentPhase;
-  conversationId: string;
-}): React.JSX.Element {
-  const indicator = useWorkingIndicator();
-  if (usesOrbs(indicator)) {
-    const motion = resolveOrbMotion(indicator, orbMotionForPhase(phase));
-    return (
-      <WorkingOrb
-        size={16}
-        design={motion.design}
-        pace={motion.pace}
-        syncKey={workingOrbSyncKey(conversationId)}
-      />
-    );
-  }
-  if (phase === "compacting") return <ContextCompactionIcon />;
-  return <AgentPixelGrid animated={animated} phase={phase} />;
 }
 
 export function UserRequestLayer({
@@ -343,7 +294,6 @@ export function AgentExecutionLayer({
   reasoningContent,
   liveContent,
   heldFollowUpIds,
-  timerStart,
   completionAnnouncement,
   fold,
   agentsInFold,
@@ -358,7 +308,6 @@ export function AgentExecutionLayer({
   reasoningContent: string;
   liveContent: string;
   heldFollowUpIds: string[];
-  timerStart: string;
   completionAnnouncement: string;
   fold: TurnFoldControl | null;
   agentsInFold: boolean;
@@ -366,14 +315,6 @@ export function AgentExecutionLayer({
   onAfterToggle?: () => void;
 }): React.JSX.Element {
   const runState = agentRunStateForTurn(turn.agentTurn);
-  const shellTurn = props.latestTurnSummary?.conversationId === props.conversationId
-    && props.latestTurnSummary.turn.id === turn.id
-    ? props.latestTurnSummary.turn
-    : null;
-  const providerActivityAt = runState === "starting" || runState === "running"
-    || runState === "delegated" || runState === "retrying"
-    ? shellTurn?.providerActivityAt ?? null
-    : null;
   const consolidatesSettledWork = isQuietSettledTurn(turn, fold?.visible ?? false);
   const settledCompactions = useMemo(
     () => turn.isActive
@@ -387,7 +328,7 @@ export function AgentExecutionLayer({
     providerLabel,
     streamingChannel: props.streamingChannel ?? null,
   });
-  const working = WORKING_PHASES.has(activePresentation.phase);
+  const working = isWorkingPhase(activePresentation.phase);
   usePublishLiveAgentPhase(turn.isActive
     ? { conversationId: props.conversationId, turnId: turn.id, phase: activePresentation.phase }
     : null);
@@ -406,11 +347,11 @@ export function AgentExecutionLayer({
     tasks: delegatedTasks,
     foldable: groupInFold,
   }), [delegatedTasks, groupInFold, subagentCalls]);
-  const questionsInComposer = useContext(QuestionDrawerContext);
+  const questionsInStatus = useContext(QuestionStatusContext);
   const requestRows = turn.approvals.length + turn.inputRequests.length > 0 ? (
     <>
-      {turn.approvals.map((request) => <ApprovalRow key={request.id} request={request} onRespond={props.onRespondToApproval} />)}
-      {turn.inputRequests.map((request) => questionsInComposer.has(request.id)
+      {turn.approvals.map((request) => <ApprovalRow key={request.id} request={request} />)}
+      {turn.inputRequests.map((request) => questionsInStatus.has(request.id)
         ? <InputRequestRow key={request.id} request={request} />
         : <InputRequestCard key={request.id} request={request} onRespond={props.onRespondToInput} />)}
     </>
@@ -445,30 +386,6 @@ export function AgentExecutionLayer({
           data-active-agent-phase={activePresentation.phase}
           data-work-identity-source="persisted-model-selection"
         >
-          <header className="turn-working-state" data-working-header={working ? "working" : "lifecycle"}>
-            <span className="turn-working-status" role="status" aria-live="polite" aria-atomic="true">
-              <AgentPixelLoader
-                animated={activePresentation.animated}
-                phase={activePresentation.phase}
-                conversationId={props.conversationId}
-              />
-              <span className="turn-working-copy">
-                <strong className={working ? "visually-hidden" : undefined}>
-                  {activePresentation.label}
-                </strong>
-              </span>
-            </span>
-            <span className="turn-working-elapsed" aria-live="off">
-              {working
-                ? <span className="turn-working-heading" aria-hidden="true">Working for</span>
-                : <span className="turn-working-separator" aria-hidden="true">·</span>}
-              <LiveElapsed
-                startedAt={timerStart}
-                excludedMs={turn.agentTurn.suspendedDurationMs}
-              />
-              {providerActivityAt && <ProviderSilenceNote activityAt={providerActivityAt} />}
-            </span>
-          </header>
           <WorkLog
             key="work-log"
             turn={turn}

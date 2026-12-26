@@ -70,15 +70,14 @@ import {
 import { providerProcessInvocation } from "./process";
 import {
   emitGrokMetadata,
-  emitGrokPromptUsage,
-  type GrokContextUsage,
   planSteps,
-  tokenCount,
   toolActivityPhase,
   validateGrokInitialize,
 } from "./grok-acp-projection";
 import { selectGrokAcpAuthMethod } from "./grok-acp-auth";
 import { AcpCompactionProjection } from "./acp-compaction-projection";
+import { AcpPromptFrames } from "./acp-prompt-frames";
+import { AcpUsageProjection } from "./acp-usage-projection";
 import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
@@ -230,10 +229,8 @@ function startGrokRun(
   const approvals = new Map<string, PendingApproval>();
   const inputs = new Map<string, PendingInput>();
   const toolActivities = new Map<string, ToolActivity>();
-  const contextUsage: GrokContextUsage = {
-    usedTokens: null,
-    maxTokens: null,
-  };
+  const usageProjection = new AcpUsageProjection("Grok", emitter);
+  const promptFrames = new AcpPromptFrames();
   const turnEvidence: TurnEvidence = { seen: false };
   const assistantSegment: AssistantSegment = { open: false, afterTool: false };
   const compactions = new AcpCompactionProjection(
@@ -370,7 +367,7 @@ function startGrokRun(
           resultText,
           emitter,
           supportsImages,
-          contextUsage,
+          usageProjection,
           toolActivities,
           turnEvidence,
           assistantSegment,
@@ -497,10 +494,10 @@ function startGrokRun(
     wireError ??= error;
   });
   child.stdout.pipe(wireGuard);
-  const stream = acp.ndJsonStream(
+  const stream = promptFrames.wrap(acp.ndJsonStream(
     Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
     Readable.toWeb(wireGuard) as ReadableStream<Uint8Array>,
-  );
+  ));
   const terminateOwnedProcessTree = createOwnedProcessTreeTermination(
     child,
     "Grok ACP process tree",
@@ -519,9 +516,7 @@ function startGrokRun(
 
   const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
     if (wireError) throw wireError;
-    if (response.usage) {
-      emitGrokPromptUsage(response.usage, contextUsage, emitter);
-    }
+    usageProjection.observePromptResponse(promptFrames.responseUsage());
     if (
       !cancelRequested
       && response.stopReason === "end_turn"
@@ -960,7 +955,7 @@ function handleGrokUpdate(
   resultText: CappedProviderBuffer,
   emitter: ReturnType<typeof createAgentHarnessEmitter>,
   supportsImages: boolean,
-  contextUsage: GrokContextUsage,
+  usageProjection: AcpUsageProjection,
   toolActivities: Map<string, ToolActivity>,
   turnEvidence: TurnEvidence,
   assistantSegment: AssistantSegment,
@@ -1133,33 +1128,9 @@ function handleGrokUpdate(
         );
       }
       return;
-    case "usage_update": {
-      const usedTokens = tokenCount(update.used);
-      const maxTokens = tokenCount(update.size);
-      if (usedTokens === null || maxTokens === null) {
-        throw new Error("Grok ACP sent a malformed usage update.");
-      }
-      if (usedTokens > maxTokens) return;
-      contextUsage.usedTokens = usedTokens;
-      contextUsage.maxTokens = maxTokens;
-      emitter.capability("usage-tokens", true);
-      emitter.rich({
-        type: "usage",
-        usage: {
-          usedTokens: contextUsage.usedTokens,
-          totalProcessedTokens: null,
-          totalProcessedScope: "session",
-          maxTokens: contextUsage.maxTokens,
-          inputTokens: null,
-          cachedInputTokens: null,
-          cacheWriteInputTokens: null,
-          outputTokens: null,
-          reasoningOutputTokens: null,
-          compactsAutomatically: null,
-        },
-      });
+    case "usage_update":
+      usageProjection.observeContextWindow(update);
       return;
-    }
     case "compaction_update":
       compactions.observeUpdate(update);
       return;
@@ -1168,6 +1139,7 @@ function handleGrokUpdate(
       return;
     case "prompt_suggestions_update":
     case "cursor_update":
+    case "token_usage":
       return;
     case "notice":
       throw new Error("Grok ACP sent a notice without negotiated support.");

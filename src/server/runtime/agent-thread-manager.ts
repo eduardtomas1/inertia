@@ -145,9 +145,15 @@ import {
   latestManagedConversationResult,
   listManagedConversations,
   managedTarget,
+  sameProjectConversation,
   statusManagedConversation,
   type AgentThreadSource,
 } from "./agent-thread-reads";
+import {
+  GROUP_CONVERSATION_TOOL_NAME,
+  groupConversationForAgent,
+  groupConversationSchema,
+} from "./conversation-group-tool";
 import {
   activeManagedChildren,
   assertAgentThreadRouteReady,
@@ -158,7 +164,7 @@ import {
 import { AgentThreadMutationGate } from "./agent-thread-mutation-gate";
 
 const STORED_CONTENT_TOOLS = new Set([
-  HTML_RENDER_TOOL_NAME, SEND_TO_USER_TOOL_NAME, SECRET_REQUEST_TOOL_NAME, "inertia_create_conversation", "inertia_send_message",
+  HTML_RENDER_TOOL_NAME, SEND_TO_USER_TOOL_NAME, SECRET_REQUEST_TOOL_NAME, GROUP_CONVERSATION_TOOL_NAME, "inertia_create_conversation", "inertia_send_message",
   MANAGED_QUEUE_TOOL_NAME, ANSWER_QUESTION_TOOL_NAME, DELEGATE_TASK_TOOL, CANCEL_TASK_TOOL,
   ...EXTENDED_FULL_ACCESS_AUTO_APPROVED_TOOLS, ...SCHEDULED_TASK_FULL_ACCESS_AUTO_APPROVED_TOOLS,
 ]);
@@ -486,6 +492,16 @@ export class AgentThreadManager {
         case "inertia_archive_conversation":
           return await this.mutationGate.mutate(source, call, call.tool, (_operationId, signal) =>
             this.archive(source, call.arguments, signal));
+        case GROUP_CONVERSATION_TOOL_NAME: {
+          const input = groupConversationSchema.parse(call.arguments);
+          const target = input.conversationId === undefined
+            ? current
+            : sameProjectConversation(this.dependencies.store, current, input.conversationId);
+          const { changedConversationIds, ...result } = groupConversationForAgent(this.dependencies.store, target, input.group);
+          for (const id of changedConversationIds) this.dependencies.broadcastConversationShell(id);
+          if (changedConversationIds.length > 0) this.dependencies.broadcastSnapshot();
+          return agentThreadJson({ ...result, changed: changedConversationIds.length > 0 });
+        }
         case DELEGATE_TASK_TOOL:
           return await this.mutationGate.delegate(source, call, startedAt);
         case TASK_STATUS_TOOL: {

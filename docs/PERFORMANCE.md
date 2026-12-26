@@ -348,6 +348,65 @@ instead of loading when a row is expanded, archived chats stay in the shell
 snapshot, and the desktop benchmark streams text only, so it does not exercise
 tool activity.
 
+### 2026-12-26 turn event projection
+
+`benchmarks/turn-event-projection.test.ts` drives the production
+`TurnController` with a fake provider in a chat that already holds 20 turns
+and 800 delegated tasks, and reports the CPU time the local runtime spends per
+provider event: 4,000 streamed text deltas, 1,000 command output deltas and
+1,000 delegated task updates, best of three rounds.
+
+```sh
+npx vitest run --config vitest.benchmark.config.ts benchmarks/turn-event-projection.test.ts
+```
+
+A CPU profile of a turn of the same shape on V0.0.96 showed three costs that
+did not depend on what the event carried:
+
+- 13% of the CPU compiled SQL. The orchestration event store, the provider
+  backing, merge-back and history reads and the workspace path authority
+  prepared their statements on every call. They now reuse the connection's
+  prepared statements, like the rest of the persistence layer.
+- Every text delta, text snapshot, approval, input request and plan
+  acknowledged the run: a write transaction, about eight queries and six
+  schema parses, almost always with nothing left to do. An acknowledgement
+  that changed nothing is now skipped until the chat's orchestration log gains
+  an event, after one indexed read of the log's head event. Orchestration
+  entities change only through their own chat's log, so an unchanged head
+  means an unchanged answer.
+- Every delegated task update searched all delegated tasks of the chat for its
+  parent and children, and checked the workspace folder on disk to obtain the
+  path it redacts from provider text. The lookups now use the turn's own index,
+  which holds at most 128 tasks, and the redaction root is the stored checkout
+  path. A delegated task update for a chat whose folder was removed mid-run is
+  now recorded like every other provider event instead of failing.
+
+CPU per event on the same Mac (Apple M5 Pro, Node 22.23.2): three runs of each
+revision, interleaved revision by revision in one session, shown as median
+(lowest to highest):
+
+| Revision | Text delta | Command output delta | Delegated task update |
+| --- | ---: | ---: | ---: |
+| V0.0.96 | 133.1 µs (131.5 to 189.2) | 27.3 µs (27.0 to 41.9) | 270.8 µs (244.8 to 397.2) |
+| Prepared statements reused | 60.4 µs (57.0 to 73.3) | 28.3 µs (24.8 to 30.8) | 227.6 µs (218.5 to 282.9) |
+| Delegated task lookups scoped to the turn | 66.1 µs (56.0 to 99.8) | 28.9 µs (26.1 to 42.6) | 144.1 µs (113.1 to 298.9) |
+| Settled acknowledgements skipped | 12.4 µs (11.7 to 13.2) | 29.2 µs (26.2 to 30.0) | 142.0 µs (140.2 to 155.4) |
+
+From V0.0.96 to the last row a text delta costs 90.7% less runtime CPU and a
+delegated task update 47.6% less, by the medians. The Mac was shared with
+other work, so a single run moves by up to a factor of two under load;
+compare runs of one session only. Command output deltas were already batched
+by the 2026-10-05 change and did not move. This is runtime CPU, not visible
+latency: text is still shown at the 12 ms first and 64 ms sustained cadence,
+so the gain is headroom when several chats stream at once and on slower
+machines. The desktop benchmark was not run for this pass.
+
+Measured and left alone: opening the store takes about 11 ms warm and starting
+the runtime without providers about 38 ms, so startup is not bound by the
+runtime; a Git status refresh spawns four or five Git processes per
+repository, already in parallel; loading the latest page of the heavy chat
+takes about 8 ms, close to half of it estimating the page's JSON size.
+
 ### Historical V0.0.21 to V0.0.24 evidence
 
 The implementation baseline was `4640bbab6a49ffabd4dc211ef9d70b3c8c47e1e9`

@@ -25,6 +25,7 @@ import { withheldEvidenceMessage } from "./preview-agent-messages.js";
 import { agentPageEvidencePrivacy } from "./preview-agent-page.js";
 import { agentPageScreenshotPrivacy } from "./preview-agent-screenshot.js";
 import { startPreviewPickerInPage, stopPreviewPickerInPage } from "./preview-picker-script.js";
+import { plainObject } from "../node/plain-object.js";
 
 const PREVIEW_PARTITION_PATTERN = /^inertia(?:-canary)?-preview-/u;
 const MAX_SCREENSHOT_RESIZE_ATTEMPTS = 4;
@@ -67,10 +68,6 @@ export function previewAnnotationImportDocument(
     frameId: frame.routingId,
     frameToken: frame.frameToken,
   };
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isPreviewPartition(partition: string): boolean {
@@ -122,7 +119,7 @@ function finiteNumber(value: unknown): number | null {
 }
 
 function parseRawBounds(value: unknown): PreviewAnnotationBounds | null {
-  if (!isPlainObject(value)) return null;
+  if (!plainObject(value)) return null;
   const x = finiteNumber(value.x);
   const y = finiteNumber(value.y);
   const width = finiteNumber(value.width);
@@ -144,7 +141,7 @@ export function buildValidatedPreviewAnnotation(
   if (target.kind !== "embed") {
     throw new Error("Only local preview pages can be annotated.");
   }
-  if (!isPlainObject(rawPayload)) {
+  if (!plainObject(rawPayload)) {
     throw new Error("The picked element payload was malformed.");
   }
   const selector = typeof rawPayload.selector === "string"
@@ -372,7 +369,7 @@ export class PreviewPickerCoordinator {
     rawEvent: unknown,
     session: PreviewPickerSessionView | null,
   ): void {
-    if (!session || !isPlainObject(rawEvent)) return;
+    if (!session || !plainObject(rawEvent)) return;
     const pick = this.#activePicks.get(session.contextId);
     const tab = session.activeTab;
     if (
@@ -415,7 +412,7 @@ export class PreviewPickerCoordinator {
     rawPayload: unknown,
   ): Promise<void> {
     try {
-      if (!isPlainObject(rawPayload)) {
+      if (!plainObject(rawPayload)) {
         throw new Error("The picked element payload was malformed.");
       }
       const url = tab.contents.getURL();

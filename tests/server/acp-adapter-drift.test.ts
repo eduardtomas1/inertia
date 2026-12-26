@@ -36,6 +36,7 @@ function fixture(
   update?: object | object[],
   replay?: object,
   exitMidPrompt = false,
+  promptResult: object = { stopReason: "end_turn" },
 ) {
   const root = portableFixtureRoot(`${providerId} adapter drift`);
   roots.push(root);
@@ -73,7 +74,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
     burst += frame({ jsonrpc: "2.0", method: "session/update", params: { sessionId, update: {
       sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done" }
     } } });
-    burst += frame({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
+    burst += frame({ jsonrpc: "2.0", id: message.id, result: ${JSON.stringify(promptResult)} });
     return process.stdout.write(burst);
   }
 });
@@ -146,6 +147,79 @@ describe.each(["cursor", "kimi", "grok", "antigravity"] as const)("%s ACP drift 
     expect(usage).toEqual([10]);
   });
 
+  it("reads the session token total from usage updates and keeps it over the prompt response usage", async () => {
+    const { start } = fixture(providerId, undefined, [
+      { sessionUpdate: "usage_update", used: 10, size: 1000, cumulativeUsage: {
+        totalTokens: 900, inputTokens: 700, outputTokens: 200, thoughtTokens: 50, cachedReadTokens: 300, cachedWriteTokens: 40,
+        models: [{ modelId: "fixture-model", totalTokens: 900 }],
+      } },
+      { sessionUpdate: "usage_update", used: 20, size: 1000, cumulativeUsage: { totalTokens: "950" } },
+      { sessionUpdate: "usage_update", used: 30, size: 1000 },
+    ], undefined, false, { stopReason: "end_turn", usage: { totalTokens: 350 } });
+    const usage: object[] = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "extension" && "event" in event && event.event.type === "usage") usage.push(event.event.usage);
+    } }).result;
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(usage).toHaveLength(3);
+    expect(usage.at(-1)).toEqual({
+      usedTokens: 30, maxTokens: 1000, totalProcessedTokens: 900, totalProcessedScope: "session",
+      inputTokens: 700, cachedInputTokens: 300, cacheWriteInputTokens: 40, outputTokens: 200,
+      reasoningOutputTokens: 50, compactsAutomatically: null,
+    });
+  });
+
+  it("keeps the token totals an agent reports on its prompt response", async () => {
+    const { start } = fixture(providerId, undefined, { sessionUpdate: "usage_update", used: 321, size: 200_000 }, undefined, false, {
+      stopReason: "end_turn",
+      usage: { totalTokens: 350, inputTokens: 320, outputTokens: 30, thoughtTokens: 5, cachedReadTokens: 20, cachedWriteTokens: 0.5 },
+    });
+    const usage: object[] = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "extension" && "event" in event && event.event.type === "usage") usage.push(event.event.usage);
+    } }).result;
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(usage.at(-1)).toEqual({
+      usedTokens: 321, maxTokens: 200_000, totalProcessedTokens: 350, totalProcessedScope: "session",
+      inputTokens: 320, cachedInputTokens: 20, cacheWriteInputTokens: null, outputTokens: 30,
+      reasoningOutputTokens: 5, compactsAutomatically: null,
+    });
+  });
+
+  it.each([
+    { usage: "350" }, { usage: [350] }, { usage: { totalTokens: -1 } }, { usage: { totalTokens: 2 ** 53 } },
+  ])("reports no usage for a malformed prompt response usage and completes the turn", async (reported) => {
+    const { start } = fixture(providerId, undefined, undefined, undefined, false, { stopReason: "end_turn", ...reported });
+    const usageEvents: unknown[] = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "extension" && "event" in event && event.event.type === "usage") {
+        usageEvents.push(event.event.usage);
+      }
+    } }).result;
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(usageEvents).toEqual([]);
+  });
+
+  it("keeps the context window when the prompt response usage is malformed", async () => {
+    const { start } = fixture(
+      providerId,
+      undefined,
+      { sessionUpdate: "usage_update", used: 10, size: 1000 },
+      undefined,
+      false,
+      { stopReason: "end_turn", usage: { totalTokens: -1 } },
+    );
+    const usageEvents: Array<{ usedTokens: number | null; maxTokens: number | null; totalProcessedTokens: number | null }> = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "extension" && "event" in event && event.event.type === "usage") {
+        const { usedTokens, maxTokens, totalProcessedTokens } = event.event.usage;
+        usageEvents.push({ usedTokens, maxTokens, totalProcessedTokens });
+      }
+    } }).result;
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(usageEvents).toEqual([{ usedTokens: 10, maxTokens: 1000, totalProcessedTokens: null }]);
+  });
+
   it("ignores a session update kind newer than the pinned ACP schema", async () => {
     const { start } = fixture(providerId, undefined, [
       { sessionUpdate: "future_kind_from_newer_agent", value: 1 },
@@ -173,6 +247,23 @@ describe.each(["cursor", "kimi", "grok", "antigravity"] as const)("%s ACP drift 
     const capabilities = requests.find((request) => request.method === "initialize")?.params?.clientCapabilities;
     expect(capabilities).not.toHaveProperty("session.promptSuggestions");
     expect(capabilities).not.toHaveProperty("session.cursors");
+  });
+
+  it("ignores unnegotiated ACP 2.16 per-call token usage and completes the turn", async () => {
+    const { start, marker } = fixture(providerId, undefined, [
+      { sessionUpdate: "token_usage", usage: { totalTokens: 120, inputTokens: 100, outputTokens: 20 }, model: "fixture-model" },
+    ]);
+    const events: string[] = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "extension" && "event" in event) events.push(event.event.type);
+    } }).result;
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(events).toEqual([]);
+    const requests = readFileSync(marker, "utf8").trim().split("\n").map((line) => (
+      JSON.parse(line) as { method: string; params?: { clientCapabilities?: object } }
+    ));
+    expect(requests.find((request) => request.method === "initialize")?.params?.clientCapabilities)
+      .not.toHaveProperty("session.tokenUsage");
   });
 
   it("drops a pre-2.8 file plan the ACP schema rejects, shows a markdown plan that names its file, and completes the turn", async () => {
@@ -239,7 +330,58 @@ describe.each(["cursor", "kimi", "grok", "antigravity"] as const)("%s ACP drift 
     expect(result.failure?.reason).toBe("malformed-protocol");
   });
 
-  it("rejects an unnegotiated ACP 1.5 notice and confirms cleanup", async () => {
+  it.runIf(providerId === "kimi")("shows negotiated notices as activity and keeps them out of the answer", async () => {
+    const { start, marker } = fixture(providerId, undefined, [
+      {
+        sessionUpdate: "notice",
+        severity: "warning",
+        title: "Model request failed; retrying (attempt 2)",
+        description: "in 4s · APIConnectionError · 503 · upstream unavailable",
+      },
+      { sessionUpdate: "notice", severity: "warning", title: "Tool approval review unavailable", description: null },
+      { sessionUpdate: "notice", severity: "error", title: "Fixture error\nSecond line" },
+      { sessionUpdate: "notice", severity: "future_severity", title: "Fixture advisory", _meta: { source: "fixture" } },
+    ]);
+    const activities: Array<{ kind: string; phase: string; label: string; detail?: string }> = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "activity" && event.label.startsWith("Kimi Code ")) {
+        activities.push({ kind: event.kind, phase: event.phase, label: event.label, ...(event.detail ? { detail: event.detail } : {}) });
+      }
+    } }).result;
+
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(activities).toEqual([
+      {
+        kind: "system",
+        phase: "info",
+        label: "Kimi Code warning: Model request failed; retrying (attempt 2)",
+        detail: "in 4s · APIConnectionError · 503 · upstream unavailable",
+      },
+      { kind: "system", phase: "info", label: "Kimi Code warning: Tool approval review unavailable" },
+      { kind: "system", phase: "info", label: "Kimi Code error: Fixture error Second line" },
+      { kind: "system", phase: "info", label: "Kimi Code notice: Fixture advisory" },
+    ]);
+    const requests = readFileSync(marker, "utf8").trim().split("\n").map((line) => (
+      JSON.parse(line) as { method: string; params?: { clientCapabilities?: object } }
+    ));
+    expect(requests.find((request) => request.method === "initialize")?.params?.clientCapabilities)
+      .toHaveProperty("session.notices", {});
+  });
+
+  it.runIf(providerId === "kimi").each([
+    ["no title", { severity: "warning" }],
+    ["an empty title", { severity: "warning", title: "" }],
+    ["no severity", { title: "Fixture advisory" }],
+    ["a severity with a control character", { severity: "warn\u0000ing", title: "Fixture advisory" }],
+    ["a description that is not text", { severity: "warning", title: "Fixture advisory", description: 7 }],
+  ])("rejects a negotiated notice with %s and confirms cleanup", async (_name, notice) => {
+    const { start } = fixture(providerId, undefined, { sessionUpdate: "notice", ...notice });
+    const result = await start().result;
+    expect(result).toMatchObject({ status: "failed", cleanupConfirmed: true });
+    expect(result.failure?.reason).toBe("malformed-protocol");
+  });
+
+  it.runIf(providerId !== "kimi")("rejects an unnegotiated ACP 1.5 notice and confirms cleanup", async () => {
     const { start, marker } = fixture(providerId, undefined, {
       sessionUpdate: "notice", severity: "warning", title: "Fixture advisory",
     });

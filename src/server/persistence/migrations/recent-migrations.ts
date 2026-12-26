@@ -10,6 +10,8 @@ import { agentContextReadProjectAccessMigration } from "./agent-context-read-pro
 import { assistantCitationSearchTextMigration } from "./assistant-citation-search-text";
 import { conversationSubagentLineageMigration } from "./conversation-subagent-lineage";
 import { conversationErpBuildPoliciesMigration } from "./conversation-erp-build-policies";
+import { conversationGroupsMigration } from "./conversation-groups";
+import { projectProfilesMigration } from "./project-profiles";
 import { limitResetMigration } from "./limit-reset";
 import { orchestrationV2Migration } from "./orchestration-v2";
 import { nativePiProviderMigration } from "./native-pi-provider";
@@ -125,4 +127,6 @@ export const recentMigrationDefinitions: readonly DatabaseMigrationDefinition[] 
   assistantCitationSearchTextMigration,
   conversationSubagentLineageMigration,
   conversationErpBuildPoliciesMigration,
+  conversationGroupsMigration,
+  projectProfilesMigration,
 ];

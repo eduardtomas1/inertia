@@ -9,6 +9,7 @@ import {
   conversation,
   firstId,
   firstProjectId,
+  firstProjectScope,
   fourthId,
   harness,
   NOW,
@@ -25,6 +26,7 @@ import {
   todo,
   turn,
 } from "./tasks-fixtures";
+import { allProjectsScope } from "./work-scope-fixtures";
 
 const doneAt = "2026-10-11T07:00:00.000Z";
 
@@ -378,7 +380,7 @@ describe("Task list keyboard", () => {
     const view = harness(snapshot([
       todo(firstId, "Mine", { completedAt: doneAt, projectId: firstProjectId }),
       todo(secondId, "Theirs", { completedAt: doneAt, projectId: secondProjectId }),
-    ]), { projectScopeId: firstProjectId });
+    ]), { scope: firstProjectScope });
     await user.click(screen.getByRole("button", { name: "Done actions" }));
     await user.click(screen.getByRole("menuitem", { name: "Clear done" }));
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
@@ -474,19 +476,19 @@ describe("Project scope", () => {
       todo(firstId, "Mine", { projectId: firstProjectId }),
       todo(secondId, "Theirs", { projectId: secondProjectId }),
       todo(thirdId, "Unassigned"),
-    ]), { projectScopeId: firstProjectId });
+    ]), { scope: firstProjectScope });
     expect(openTitles()).toEqual(["Mine", "Unassigned"]);
     expect(screen.getByText("2 to do")).toBeVisible();
     await user.type(screen.getByRole("textbox", { name: "Add a task" }), "New one{Enter}");
     expect(sent(view.request, "todo.create")[0]!.payload.projectId).toBe(firstProjectId);
 
-    view.setProps({ projectScopeId: null });
+    view.setProps({ scope: allProjectsScope });
     expect(openTitles()).toEqual(["Mine", "Theirs", "Unassigned"]);
   });
 
   it("closes the card when its task leaves the scope", async () => {
     const user = userEvent.setup();
-    const view = harness(snapshot([todo(firstId, "Mine", { projectId: firstProjectId })]), { projectScopeId: firstProjectId });
+    const view = harness(snapshot([todo(firstId, "Mine", { projectId: firstProjectId })]), { scope: firstProjectScope });
     await user.click(titleButton("Mine"));
     await user.click(screen.getByRole("button", { name: "Project: Inertia" }));
     const menu = screen.getByRole("menu", { name: "Project" });

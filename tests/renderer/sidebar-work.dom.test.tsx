@@ -192,6 +192,8 @@ describe("compact Work sidebar", () => {
       .getAllByRole("button");
 
     expect(footerButtons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "All projects",
+      "New profile",
       "Settings",
       "Tasks",
       "Schedules",
@@ -347,7 +349,7 @@ describe("compact Work sidebar", () => {
       ] as Todo[],
       conversations: ["c1", "c2", "c3"].map((id) => conversation(id, id, new Date(), { status: "failed" })),
       threadViews: new Map([["c1", { status: "failed" }], ["c2", { status: "failed" }], ["c3", { status: "completed" }]]),
-      projectId: "studio",
+      projectIds: new Set(["studio"]),
       now: Date.now(),
     })).toBe(2);
     expect(sidebarTasksLabel(0)).toBe("Tasks");

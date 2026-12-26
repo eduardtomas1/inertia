@@ -1566,7 +1566,7 @@ describe("inertia_wait_for_conversation", () => {
       expect(definition.description).toMatch(/after a timeout, call again \(uncharged\)/u);
       expect(definition.description).toMatch(/remainingToolCalls/u);
       expect(definition.description.length).toBeLessThanOrEqual(300);
-      expect(env.manager.capabilityManifest().packs.find(({ id }) => id === "inertia.orchestration")?.revision).toBe(9);
+      expect(env.manager.capabilityManifest().packs.find(({ id }) => id === "inertia.orchestration")?.revision).toBe(10);
     } finally { env.store.close(); }
   });
 
@@ -1646,36 +1646,41 @@ describe("inertia_wait_for_conversation", () => {
     try {
       vi.useFakeTimers();
       let sequence = 0;
-      const next = async (tool: string, args: unknown) => {
+      const invoke = (tool: string, args: unknown) => {
         sequence += 1;
-        const pending = owner.invoke({ callId: `call-${sequence}`, tool, arguments: args });
+        return owner.invoke({ callId: `call-${sequence}`, tool, arguments: args });
+      };
+      const wait = async () => {
+        const pending = invoke(WAIT, { conversationId: env.conversationId, timeoutMs: 1_000 });
         await vi.advanceTimersByTimeAsync(1_000);
         return await pending;
       };
-      // A long child: far more timed-out waits than the allowance holds.
-      for (let index = 0; index < MAX_HOST_TOOL_CALLS + 72; index += 1) {
-        const result = await next(WAIT, { conversationId: env.conversationId, timeoutMs: 1_000 });
+      const status = () => invoke("inertia_get_conversation_status", { conversationId: env.conversationId });
+      const expectUnchargedTimeout = async (remainingToolCalls: number) => {
+        const result = await wait();
         expect(result.success).toBe(true);
         expect(JSON.parse(result.text)).toMatchObject({
           outcome: "timeout",
           timedOut: true,
-          remainingToolCalls: MAX_HOST_TOOL_CALLS,
+          remainingToolCalls,
         });
+      };
+
+      await expectUnchargedTimeout(MAX_HOST_TOOL_CALLS);
+      for (let index = 1; index < MAX_HOST_TOOL_CALLS; index += 1) {
+        expect((await status()).success).toBe(true);
       }
+      for (let index = 0; index < 3; index += 1) await expectUnchargedTimeout(1);
 
       env.turns.cancel(env.conversationId);
       env.store.updateConversation(env.conversationId, { status: "completed" });
-      const settled = await next(WAIT, { conversationId: env.conversationId, timeoutMs: 1_000 });
+      const settled = await wait();
       expect(JSON.parse(settled.text)).toMatchObject({
         outcome: "settled",
-        remainingToolCalls: MAX_HOST_TOOL_CALLS - 1,
+        remainingToolCalls: 0,
       });
 
-      for (let index = 1; index < MAX_HOST_TOOL_CALLS; index += 1) {
-        const status = await next("inertia_get_conversation_status", { conversationId: env.conversationId });
-        expect(status.success).toBe(true);
-      }
-      const refused = await next("inertia_get_conversation_status", { conversationId: env.conversationId });
+      const refused = await status();
       expect(refused.success).toBe(false);
       expect(refused.text).toContain("limit for one turn");
     } finally {

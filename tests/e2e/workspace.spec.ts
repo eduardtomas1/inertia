@@ -14,6 +14,7 @@ import {
   createAppFixture,
   type AppFixture,
 } from "./support/app-fixture";
+import { settingsCategory } from "./support/settings-navigation";
 
 const execFileAsync = promisify(execFile);
 
@@ -142,7 +143,7 @@ test("collapses composer settings without displacing send and right-aligns user 
     element.style.maxWidth = "340px";
   });
   await expect(page.locator('.composer-primary-rail [data-composer-fold="reasoning"]')).toHaveCount(0);
-  const strip = page.getByRole("group", { name: "Run context" });
+  const strip = page.getByRole("group", { name: "Composer controls" });
   await expect(strip.getByRole("button", { name: /^Choose work mode\./u })).toBeVisible();
   await expect(strip.getByRole("button", { name: /^Choose project access\./u })).toBeVisible();
   await expect.poll(() => strip.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
@@ -183,7 +184,7 @@ test("collapses composer settings without displacing send and right-aligns user 
 
 test("contains commit dialog focus and restores its trigger", async () => {
   await resizeWindow(1440, 920);
-  const trigger = page.getByRole("button", { name: "Commit", exact: true });
+  const trigger = page.getByRole("group", { name: "Git actions" }).getByRole("button", { name: "Commit", exact: true });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Commit changes" });
   const message = dialog.getByRole("textbox", { name: "Commit message" });
@@ -289,8 +290,7 @@ test("keeps the macOS brand in the native titlebar row and starts a new chat", a
   }
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Appearance", exact: true }))
-    .toHaveAttribute("aria-current", "page");
+  await expect(settingsCategory(page, "Appearance")).toBeVisible();
   await brand.click();
   await expect(page.getByRole("heading", {
     name: /^What should we build in .+\?$/u,

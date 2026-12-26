@@ -237,20 +237,20 @@ describe("API key presets", () => {
       providerId: "claude",
       routing: {
         mode: "advanced",
-        primaryModelId: "claude-opus-5-5",
+        primaryModelId: "claude-opus-5-6",
         tierModels: {
-          fable: "claude-fable-5-1",
-          opus: "claude-opus-5-5",
-          sonnet: "claude-sonnet-5-5",
+          fable: "claude-fable-5-2",
+          opus: "claude-opus-5-6",
+          sonnet: "claude-sonnet-5-6",
           haiku: "claude-haiku-5-5",
         },
-        subagentModelId: "claude-sonnet-5-5",
+        subagentModelId: "claude-sonnet-5-6",
       },
     });
     expect(created.models.map(({ id }) => id)).toEqual([
-      "claude-fable-5-1",
-      "claude-opus-5-5",
-      "claude-sonnet-5-5",
+      "claude-fable-5-2",
+      "claude-opus-5-6",
+      "claude-sonnet-5-6",
       "claude-haiku-5-5",
     ]);
     for (const model of created.models) {
@@ -265,8 +265,8 @@ describe("API key presets", () => {
     const controller = await BackendProfileController.create({ store, credentials: credentialBroker() });
     controller.profiles([installedProvider("codex", {
       models: [{
-        id: "gpt-6.1-sol",
-        label: "GPT-6.1 Sol",
+        id: "gpt-6.2-sol",
+        label: "GPT-6.2 Sol",
         description: "Native model",
         isDefault: true,
         inputModalities: ["text"],
@@ -294,8 +294,9 @@ describe("API key presets", () => {
       displayName: "Work OpenAI key",
       providerId: "codex",
       routeKind: "api-key",
-      routing: { mode: "simple", primaryModelId: "gpt-6.1-sol" },
+      routing: { mode: "simple", primaryModelId: "gpt-6.2-sol" },
     });
+    expect(created.models.map(({ id }) => id)).toEqual(["gpt-6.2-sol", "gpt-6.3-astra"]);
     expect(created.models[0]?.reasoningOptions.map(({ value }) => value))
       .toEqual(["low", "medium", "high", "xhigh"]);
   });
@@ -387,9 +388,9 @@ describe("API key presets", () => {
 
     expect(Object.fromEntries(created.models.map(({ id, reasoningOptions }) =>
       [id, reasoningOptions.map(({ value }) => value)]))).toEqual({
-      "claude-fable-5-1": ["low", "medium", "high"],
-      "claude-opus-5-5": ["low", "medium", "high", "xhigh", "max"],
-      "claude-sonnet-5-5": ["low", "medium", "high"],
+      "claude-fable-5-2": ["low", "medium", "high"],
+      "claude-opus-5-6": ["low", "medium", "high", "xhigh", "max"],
+      "claude-sonnet-5-6": ["low", "medium", "high"],
       "claude-haiku-5-5": ["low", "medium", "high"],
     });
   });

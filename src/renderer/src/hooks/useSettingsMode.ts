@@ -1,19 +1,24 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { AppView } from "../appView";
-import type { SettingsSection, SettingsTarget } from "../lib/settingsTarget";
+import type { SettingsTarget } from "../lib/settingsTarget";
 
 const ESCAPE_OWNERS = 'select:open, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .xterm';
 const TEXT_ENTRY = 'textarea, [contenteditable="true"], input:not([type]), input[type="text"], input[type="search"], '
   + 'input[type="password"], input[type="email"], input[type="url"], input[type="number"], input[type="tel"]';
 
+export interface SettingsRoute {
+  target: SettingsTarget | null;
+  returnsToIndex: boolean;
+}
+
+const SETTINGS_INDEX: SettingsRoute = { target: null, returnsToIndex: false };
+
 interface SettingsMode {
-  settingsTarget: SettingsTarget | null;
-  lastSection: SettingsSection;
-  openSettings: (target?: SettingsTarget) => void;
+  settingsRoute: SettingsRoute;
+  openSettings: (target?: SettingsTarget | null) => void;
   closeSettings: () => void;
   toggleSettings: () => void;
-  rememberSection: (section: SettingsSection) => void;
 }
 
 function focusAfterSettings(opener: HTMLElement | null, view: AppView): void {
@@ -55,8 +60,7 @@ export function useSettingsMode({
   view: AppView;
   navigateToView: (view: AppView) => void;
 }): SettingsMode {
-  const [settingsTarget, setSettingsTarget] = useState<SettingsTarget | null>(null);
-  const [lastSection, setLastSection] = useState<SettingsSection>("appearance");
+  const [settingsRoute, setSettingsRoute] = useState<SettingsRoute>(SETTINGS_INDEX);
   const returnView = useRef<AppView>("workspace");
   const opener = useRef<HTMLElement | null>(null);
   const lastFocused = useRef<HTMLElement | null>(null);
@@ -82,15 +86,17 @@ export function useSettingsMode({
       return;
     }
     if (before !== "settings") return;
-    setSettingsTarget(null);
+    setSettingsRoute(SETTINGS_INDEX);
     const restore = opener.current;
     opener.current = null;
     const frame = window.requestAnimationFrame(() => focusAfterSettings(restore, view));
     return () => window.cancelAnimationFrame(frame);
   }, [view]);
 
-  const openSettings = useCallback((target?: SettingsTarget) => {
-    if (target) setSettingsTarget(target);
+  const openSettings = useCallback((target?: SettingsTarget | null) => {
+    setSettingsRoute(target
+      ? { target, returnsToIndex: previousView.current === "settings" }
+      : SETTINGS_INDEX);
     navigateToView("settings");
   }, [navigateToView]);
 
@@ -105,6 +111,7 @@ export function useSettingsMode({
     else openSettings();
   }, [closeSettings, openSettings]);
 
+  const returnsToIndex = settingsRoute.target !== null && settingsRoute.returnsToIndex;
   useEffect(() => {
     if (view !== "settings") return;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -112,18 +119,17 @@ export function useSettingsMode({
       if (!action) return;
       event.preventDefault();
       if (action === "release") releaseSettingsFocus();
+      else if (returnsToIndex) setSettingsRoute(SETTINGS_INDEX);
       else closeSettings();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [closeSettings, view]);
+  }, [closeSettings, returnsToIndex, view]);
 
   return {
-    settingsTarget,
-    lastSection,
+    settingsRoute,
     openSettings,
     closeSettings,
     toggleSettings,
-    rememberSection: setLastSection,
   };
 }

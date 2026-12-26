@@ -18,7 +18,6 @@ import {
   DEFAULT_STAGE_TIMEOUT_MS,
   FIXED_FAILURE_MESSAGES,
   MAX_TIMEOUT_MS,
-  plainObject,
   stringField,
   throwIfAborted,
   type BackendCompatibilityProbeDependencies,
@@ -26,6 +25,7 @@ import {
   type HttpBackendProtocol,
   type ProbeObservation,
 } from "./core";
+import { plainObject } from "../../../../node/plain-object";
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 const TEXT_PROBE_MAX_OUTPUT_TOKENS = 256;

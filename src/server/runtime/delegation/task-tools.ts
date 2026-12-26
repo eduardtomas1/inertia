@@ -26,9 +26,6 @@ export const DELEGATE_TASK_TOOL = "inertia_delegate_task";
 export const TASK_STATUS_TOOL = "inertia_get_task_status";
 export const TASK_WAIT_TOOL = "inertia_wait_for_task";
 export const CANCEL_TASK_TOOL = "inertia_cancel_task";
-export const DELEGATION_TOOL_NAMES: ReadonlySet<string> = new Set([
-  DELEGATE_TASK_TOOL, TASK_STATUS_TOOL, TASK_WAIT_TOOL, CANCEL_TASK_TOOL,
-]);
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
 const TASK_ID_PATTERN = "^[0-9a-f]{64}$";

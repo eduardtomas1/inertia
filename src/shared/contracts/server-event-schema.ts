@@ -6,6 +6,7 @@ import { isPreferredEditor } from "../editor-ids";
 import { isDatabaseStorageResult } from "../database-storage";
 import { authoritativeRunState } from "./run-state-schema";
 import { conversationHistoryCursorSchema } from "../conversation-history";
+import { isConversationGroupMembership } from "../conversation-groups";
 import { isConversationAttachmentGallery } from "../conversation-attachment-gallery";
 import { usageResultValidators } from "./usage-results-schema";
 import { backgroundTasksResult } from "./background-tasks-schema";
@@ -191,6 +192,7 @@ function conversation(value: unknown): value is UnknownRecord {
     && nullableStringField(value, "lastViewedAt")
     && ["markedUnreadAt", "pinnedAt", "snoozedUntil", "parentConversationId"].every((key) => value[key] === undefined || nullableStringField(value, key))
     && (value.relationshipToParent === undefined || value.relationshipToParent === null || value.relationshipToParent === "subagent")
+    && (value.group === undefined || value.group === null || isConversationGroupMembership(value.group))
     && optionalBooleanField(value, "hasHistory");
 }
 

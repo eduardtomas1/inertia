@@ -102,6 +102,8 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
       ["shortcut-tasks", "Open tasks", ["tasks", "to-do", "todo", "keyboard shortcuts", "shortcut", "hotkey", "keybindings"]],
       ["shortcut-open-surface", "Open a surface", ["surface chooser", "right panel", "panel", "keyboard shortcuts", "shortcut", "hotkey", "keybindings"]],
       ["open-settings", "Open settings", ["preferences", "comma", "shortcut", "hotkey", "keybindings"]],
+      ["switch-profile", "Next or previous profile", ["profiles", "switch profile", "sidebar", "keyboard shortcuts", "shortcut", "hotkey", "keybindings"]],
+      ["show-profile", "Switch to a profile", ["profiles", "all projects", "sidebar", "keyboard shortcuts", "shortcut", "hotkey", "keybindings"]],
       ["reset-shortcuts", "Reset shortcuts", ["default shortcuts", "keyboard defaults", "keyboard shortcuts", "hotkey", "keybindings"]],
     ],
     "Global shortcut": [
@@ -224,7 +226,7 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
       ["help-button-split", "Split view", ["help button", "side by side", "demo"]],
     ],
     "About and updates": [
-      ["app-updates", "About and updates", ["version", "update", "check for updates", "release", "release notes", "canary", "general"]],
+      ["app-updates", "About and updates", ["version", "update", "check for updates", "release", "release notes", "what’s new", "highlights", "canary", "general"]],
     ],
   }),
 ];

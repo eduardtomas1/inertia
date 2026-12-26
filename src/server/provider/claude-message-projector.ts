@@ -14,6 +14,8 @@ import {
   claudeCommandLifecycleMessage as commandLifecycleMessage,
   claudeAssistantFailure,
   claudeDetailLines as detailLines,
+  claudeUsageLimitWait,
+  projectClaudeUsageLimitWait,
   claudeObjectValue as objectValue,
   claudeTextItemId,
   ClaudeProjectedTextLedger,
@@ -641,15 +643,23 @@ export class ClaudeMessageProjector {
           },
         );
         return;
-      case "api_retry":
+      case "api_retry": {
+        const usageLimitWait = claudeUsageLimitWait(message);
+        if (usageLimitWait && this.options.usesNativeAnthropic) {
+          projectClaudeUsageLimitWait(this.options.emitter, usageLimitWait);
+        }
         this.options.emitter.status("retrying", undefined, `system/api_retry attempt ${safePositiveInteger(message.attempt)}`);
         this.options.emitter.activity(
           "system",
           "info",
-          `Claude API retry ${safePositiveInteger(message.attempt)}/${safePositiveInteger(message.max_retries)}`,
+          usageLimitWait
+            ? "Claude is waiting for a usage limit to reset"
+            : `Claude API retry ${safePositiveInteger(message.attempt)}/${safePositiveInteger(message.max_retries)}`,
           {
             activityId: boundedIdentifier(message.uuid),
             detail: detailLines([
+              usageLimitWait?.limit ? `Limit: ${usageLimitWait.limit}` : null,
+              usageLimitWait?.resetsAt ? `Resets: ${usageLimitWait.resetsAt}` : null,
               `Error: ${message.error}`,
               message.error_status === null
                 ? "HTTP status: connection error"
@@ -659,6 +669,7 @@ export class ClaudeMessageProjector {
           },
         );
         return;
+      }
       case "control_request_progress":
         if (message.status === "api_retry") {
           this.options.emitter.status("retrying", undefined, `control_request/api_retry attempt ${safePositiveInteger(message.attempt)}`);

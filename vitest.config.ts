@@ -7,7 +7,10 @@ process.env.LC_ALL = "en_US.UTF-8";
 process.env.TZ = "UTC";
 
 // Native Git, SQLite, and WebSocket fixtures contend heavily on hosted Windows.
-const isWindowsCi = process.platform === "win32" && process.env.CI === "true";
+const isCi = process.env.CI === "true";
+const isWindowsCi = process.platform === "win32" && isCi;
+const isIntelMacCi = process.platform === "darwin" && process.arch === "x64" && isCi;
+const isSlowHostedRunner = isWindowsCi || isIntelMacCi;
 const windowsRuntimeJobIntegrity: unknown = JSON.parse(readFileSync(resolve(
   "resources/generated/windows-runtime-job-integrity.json",
 ), "utf8"));
@@ -49,8 +52,9 @@ export default defineConfig({
     // #74 established that two hosted-Windows workers contend across native
     // Git, SQLite, and WebSocket fixtures. Sharding reduces wall time without
     // reintroducing that per-runner race.
+    setupFiles: ["tests/support/migrated-database-setup.ts"],
     maxWorkers: isWindowsCi ? 1 : undefined,
-    testTimeout: isWindowsCi ? 30_000 : 15_000,
+    testTimeout: isSlowHostedRunner ? 30_000 : 15_000,
     projects: [
       {
         extends: true,

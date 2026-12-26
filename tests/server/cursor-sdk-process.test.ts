@@ -9,6 +9,7 @@ import { runtimeOwnedProcessStopConfirmation } from "../../src/node/runtime-owne
 
 import { build } from "esbuild";
 import { fork, type ChildProcess } from "node:child_process";
+import { CURSOR_SDK_VERSION } from "../../src/shared/cursor-sdk-auth";
 
 const supported = process.platform === "linux";
 let bundleRoot: string;
@@ -48,8 +49,8 @@ describe("Cursor SDK owned worker", () => {
         handle: async () => { throw new Error("unexpected"); } }, { workerPath });
       expect(runtimeOwnedProcessStopConfirmation(worker.child)).toBe(false);
       const hello = await worker.channel.request("hello", null);
-      expect(hello).toMatchObject({ version: "1.5.7", node: process.versions.node });
-      await expect(worker.channel.request("inspect", null)).resolves.toEqual({ sdkVersion: "1.5.7", nativeStore: true, storeKind: "inertia-journal-v1" });
+      expect(hello).toMatchObject({ version: CURSOR_SDK_VERSION, node: process.versions.node });
+      await expect(worker.channel.request("inspect", null)).resolves.toEqual({ sdkVersion: CURSOR_SDK_VERSION, nativeStore: true, storeKind: "inertia-journal-v1" });
       await worker.close(); expect(runtimeOwnedProcessStopConfirmation(worker.child)).toBe(true);
     } finally { deactivate?.(); await rm(root, { recursive: true, force: true }); }
   }, 20_000);

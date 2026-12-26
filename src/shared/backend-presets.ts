@@ -42,16 +42,16 @@ export interface BackendPresetDefinition {
 
 export const ANTHROPIC_API_KEY_TIER_MODEL_IDS: Readonly<Record<ClaudeInternalTierId, string>> =
   Object.freeze({
-    fable: "claude-fable-5-1",
-    opus: "claude-opus-5-5",
-    sonnet: "claude-sonnet-5-5",
+    fable: "claude-fable-5-2",
+    opus: "claude-opus-5-6",
+    sonnet: "claude-sonnet-5-6",
     haiku: "claude-haiku-5-5",
   });
 
 const ANTHROPIC_TIER_DISPLAY_NAMES: Readonly<Record<ClaudeInternalTierId, string>> = {
-  fable: "Claude Fable 5.1",
-  opus: "Claude Opus 5.5",
-  sonnet: "Claude Sonnet 5.5",
+  fable: "Claude Fable 5.2",
+  opus: "Claude Opus 5.6",
+  sonnet: "Claude Sonnet 5.6",
   haiku: "Claude Haiku 5.5",
 };
 
@@ -82,7 +82,10 @@ export const BACKEND_PRESETS: Readonly<Record<BackendPresetId, BackendPresetDefi
       baseUrl: "https://api.openai.com/v1",
       displayName: "OpenAI API key",
       providerId: "codex",
-      defaultModels: presetModels([{ id: "gpt-6.1-sol", displayName: "GPT-6.1 Sol" }]),
+      defaultModels: presetModels([
+        { id: "gpt-6.2-sol", displayName: "GPT-6.2 Sol" },
+        { id: "gpt-6.3-astra", displayName: "GPT-6.3 Astra" },
+      ]),
     }),
     "kimi-code": Object.freeze({
       harnessId: "claude-agent-sdk",

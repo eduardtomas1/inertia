@@ -59,6 +59,7 @@ export function SidebarFooter({
   appUpdate,
   updateEverything,
   snapshot,
+  profileRow,
   undoNotice,
   onNavigate,
   onOpenDailyWork,
@@ -73,6 +74,7 @@ export function SidebarFooter({
   appUpdate?: AppUpdateController;
   updateEverything?: UpdateEverythingController;
   snapshot: AppSnapshot | null;
+  profileRow: ReactNode;
   undoNotice: ReactNode;
   onNavigate: (view: AppView) => void;
   onOpenDailyWork: () => void;
@@ -81,6 +83,7 @@ export function SidebarFooter({
 }): React.JSX.Element {
   return (
     <div className="sidebar-footer sidebar-utility-footer">
+      {profileRow}
       {view !== "workspace" && view !== "home" && (
         <IconButton label="Back to workspace" aria-label="Workspace" className="sidebar-destination" onClick={() => onNavigate("workspace")}>
           <ArrowLeft size={16} />

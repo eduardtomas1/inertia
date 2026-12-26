@@ -19,7 +19,7 @@ Change them in **Settings → Keyboard → App shortcuts**. Each action uses ⌘
 
 While a Browser page has focus, it hands back only the keys your app shortcuts are bound to, plus ⌘W / Ctrl+W to close the surface, and only with ⌘ on macOS or Ctrl on Windows and Linux. Every other chord stays with the page: an unbound key such as Ctrl+Y or Ctrl+U, and on macOS the Control text-editing keys such as Ctrl+H.
 
-**Open a surface** shows the surface chooser for the current chat: the right panel's launcher when no surface is open, otherwise its **Add panel surface** menu. Then press a surface's letter on its own, without ⌘ or Ctrl.
+**Open a surface** shows the surface chooser for the current chat: the right panel's launcher when no surface is open, otherwise its **Add panel surface** menu. Then press a surface's letter on its own, without ⌘ or Ctrl. The launcher lists only the surfaces this chat can open now; a note under the list names the others and says what they are waiting for.
 
 Search everything (⌘K / Ctrl+K) also lists commands for the current chat once you type: **Open Changes** and the other surfaces, the Git actions the header currently allows (**Commit…**, **Fetch**, **Pull**, **Push**, **Create pull request…**, **Switch branch…**), **Toggle terminal dock** and **Open chat in a new window**. A command that is not available yet stays listed with the reason.
 
@@ -28,7 +28,9 @@ Search everything (⌘K / Ctrl+K) also lists commands for the current chat once 
 | Action | Keys |
 |---|---|
 | Open or close Settings | ⌘, / Ctrl+, |
-| Leave Settings | Esc (a text field keeps its text: the first Esc leaves the field, the next leaves Settings) |
+| Go back or leave Settings | Esc (a text field keeps its text: the first Esc leaves the field; in a category opened from the list, Esc returns to the list; the next Esc leaves Settings) |
+| Search settings | / |
+| Move through the categories | ↓ from **Search settings**, then ↑ ↓ Home End, Enter to open one |
 | Move through search results | ↑ ↓ in **Search settings**, Enter to open the setting |
 | Clear the search | Esc while the search has text |
 
@@ -46,6 +48,12 @@ Turn on Window snapshots in **Settings → Devices & integrations**, and choose 
 |---|---|
 | Move between chats in the Work list | ↑ ↓, Home, End |
 | Open a chat's actions | Shift+F10 or the Menu key |
+| Next or previous profile | ⌘⌥→ and ⌘⌥← on macOS, Ctrl+Alt+→ and Ctrl+Alt+← on Windows and Linux |
+| Switch to a profile | ⌃1 to ⌃9 on macOS, Alt+1 to Alt+9 on Windows and Linux |
+| Move between profiles in the row | ← →, Home, End |
+| Edit the focused profile | F2, Shift+F10 or the Menu key |
+
+The profile keys follow the row at the bottom of the sidebar: 1 shows all projects, and 2 to 9 show your profiles in order. Moving past the last profile wraps to the first. These shortcuts are fixed. On macOS you can also swipe sideways on the sidebar with two fingers. Search everything lists **Next profile**, **Previous profile**, **Show all projects** and one **Switch to** command for each profile. See [Profiles](chats-and-agents.md#profiles).
 
 ## Right-click menus
 
@@ -86,6 +94,20 @@ Changes, Files, Browser and Terminal are available after the chat's first messag
 | Queue a follow-up for the next turn (up to 20 queued messages) | Tab, while *Enter sends · Tab queues* or *Enter stops and sends · Tab queues* is shown |
 | Save an in-place queued message edit | Enter, while editing a queued message |
 | Cancel an in-place queued message edit | Esc, while editing a queued message (with no suggestion menu open) |
+
+## Above the composer
+
+The pill above the composer shows what needs you. These keys work while the keyboard focus is in it.
+
+| Action | Keys |
+|---|---|
+| Open or close the pill | Enter or Space on the pill |
+| Close the open panel | Esc |
+| Go back to the composer | Esc on the closed pill |
+| Approve once | ⌘Enter / Ctrl+Enter in an open approval |
+| Choose an answer | 1 to 9 in an open question, outside its text field |
+| Move between answers | ↑ ↓, Home, End |
+| Send the answer, or go to the next question | ⌘Enter / Ctrl+Enter in an open question |
 
 Type these in the composer:
 

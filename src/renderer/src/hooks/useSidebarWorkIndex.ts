@@ -13,6 +13,8 @@ import type {
   SidebarWorkSection,
   SidebarWorkSectionId,
 } from "../utils/sidebarModel";
+import { groupExpanded } from "../components/sidebar/sidebarGroupToggles";
+import { groupStartsCollapsed, sectionEntries, type SidebarGroupBlock } from "../utils/sidebarGroups";
 import { useSidebarIndexMotion } from "./useSidebarIndexMotion";
 import "../sidebar-work-index.css";
 
@@ -24,6 +26,7 @@ export const WORK_ROW_COMPACT_HEIGHT = 50;
 const WORK_WATCHER_ROW_HEIGHT = 36;
 const WORK_SECTION_HEIGHT = 36;
 const WORK_SHOW_MORE_HEIGHT = 30;
+export const WORK_GROUP_HEIGHT = 32;
 
 export const COLLAPSIBLE_WORK_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new Set([
   "earlier",
@@ -32,6 +35,11 @@ export const COLLAPSIBLE_WORK_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new 
   "no-project-done",
   "no-project-snoozed",
 ]);
+
+export interface WorkGroupMember {
+  block: SidebarGroupBlock;
+  last: boolean;
+}
 
 export type WorkIndexItem =
   | {
@@ -42,11 +50,19 @@ export type WorkIndexItem =
       disclosure: boolean;
     }
   | {
+      id: `group:${string}`;
+      kind: "group";
+      block: SidebarGroupBlock;
+      expanded: boolean;
+    }
+  | {
       id: `thread:${string}`;
       kind: "thread";
       conversation: Conversation;
       position: number;
       sectionId: SidebarWorkSectionId;
+      member?: WorkGroupMember;
+      lifted?: boolean;
     }
   | {
       id: `watcher:${string}`;
@@ -55,6 +71,7 @@ export type WorkIndexItem =
       parentId: string;
       position: number;
       sectionId: SidebarWorkSectionId;
+      member?: WorkGroupMember;
     }
   | {
       id: "show-more:done" | "show-more:no-project-done";
@@ -97,6 +114,8 @@ interface SidebarWorkIndexOptions {
   doneVisible: Readonly<Record<PaginatedWorkSectionId, number>>;
   enabled: boolean;
   expandedSections: ReadonlySet<SidebarWorkSectionId>;
+  groupToggles: ReadonlySet<string>;
+  liftedConversationId: string | null;
   motionEnabled: boolean;
   navigationRef: RefObject<HTMLDivElement | null>;
   searchActive: boolean;
@@ -110,6 +129,8 @@ export function useSidebarWorkIndex({
   doneVisible,
   enabled,
   expandedSections,
+  groupToggles,
+  liftedConversationId,
   motionEnabled,
   navigationRef,
   searchActive,
@@ -140,16 +161,19 @@ export function useSidebarWorkIndex({
       const visibleThreads = pageId
         ? section.threads.slice(0, doneVisible[pageId])
         : section.threads;
-      for (const { conversation } of visibleThreads) {
+      const pushThread = ({ conversation }: SidebarThreadView, member?: WorkGroupMember): void => {
         threadPosition += 1;
+        const lifted = conversation.id === liftedConversationId;
         next.push({
           id: `thread:${conversation.id}`,
           kind: "thread",
           conversation,
           position: threadPosition,
           sectionId: section.id,
+          ...(member ? { member } : {}),
+          ...(lifted ? { lifted } : {}),
         });
-        const watcher = watchersByParent?.get(conversation.id);
+        const watcher = lifted ? undefined : watchersByParent?.get(conversation.id);
         if (watcher) {
           threadPosition += 1;
           next.push({
@@ -159,8 +183,22 @@ export function useSidebarWorkIndex({
             parentId: conversation.id,
             position: threadPosition,
             sectionId: section.id,
+            ...(member ? { member } : {}),
           });
         }
+      };
+      for (const entry of sectionEntries(section.id, visibleThreads, section.threads)) {
+        if (entry.kind === "thread") {
+          pushThread(entry.thread);
+          continue;
+        }
+        const { block } = entry;
+        const open = searchActive || groupExpanded(groupToggles, block.key, groupStartsCollapsed(section.id));
+        next.push({ id: `group:${block.key}`, kind: "group", block, expanded: open });
+        const shown = open
+          ? block.members
+          : block.members.filter(({ conversation }) => conversation.id === activeConversationId);
+        shown.forEach((thread, index) => pushThread(thread, { block, last: index === shown.length - 1 }));
       }
       if (pageId && visibleThreads.length < section.threads.length) {
         next.push({
@@ -172,7 +210,16 @@ export function useSidebarWorkIndex({
       }
     }
     return next;
-  }, [doneVisible, expandedSections, searchActive, sections, watchersByParent]);
+  }, [
+    activeConversationId,
+    doneVisible,
+    expandedSections,
+    groupToggles,
+    liftedConversationId,
+    searchActive,
+    sections,
+    watchersByParent,
+  ]);
   const {
     focusOrder,
     indexByIdentity,
@@ -205,6 +252,7 @@ export function useSidebarWorkIndex({
   const estimateSize = useCallback((index: number): number => {
     const item = items[index];
     if (item?.kind === "section") return WORK_SECTION_HEIGHT;
+    if (item?.kind === "group") return WORK_GROUP_HEIGHT;
     if (item?.kind === "show-more") return WORK_SHOW_MORE_HEIGHT;
     if (item?.kind === "watcher") return WORK_WATCHER_ROW_HEIGHT;
     return compact ? WORK_ROW_COMPACT_HEIGHT : WORK_ROW_HEIGHT;
@@ -363,5 +411,8 @@ export function useSidebarWorkIndex({
     virtualized,
     visibleConversationIds,
     retainFocusedItem,
+    items,
+    offsets,
+    estimateSize,
   ] as const;
 }

@@ -1,7 +1,6 @@
 import { ProjectIcon, ProjectName } from "../ProjectIcon";
 import { useEffect, useRef, useState } from "react";
 import { ProjectSearchDialog } from "../ProjectSearchDialog";
-import { SettingChevron } from "./ComposerSettings";
 import type { NewChatProjectPicker } from "./types";
 
 export function ProjectPicker({ picker }: { picker: NewChatProjectPicker }): React.JSX.Element {
@@ -16,7 +15,7 @@ export function ProjectPicker({ picker }: { picker: NewChatProjectPicker }): Rea
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); }
         }}>
-        <ProjectIcon project={picker.selectedProject} size={16} /><ProjectName project={picker.selectedProject}>{picker.selectedProject.name}</ProjectName><SettingChevron />
+        <ProjectIcon project={picker.selectedProject} size={16} /><ProjectName project={picker.selectedProject}>{picker.selectedProject.name}</ProjectName>
       </button>
       {open && !picker.disabled && <ProjectSearchDialog projects={picker.projects} selectedId={picker.selectedProject.id}
         onSelectNoProject={() => { if (picker.selectedProject.workspaceKind !== "scratch") picker.onChange(null); }}

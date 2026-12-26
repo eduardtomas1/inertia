@@ -26,6 +26,7 @@ import {
 } from "../../src/shared/model-routing";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
+import { openSettingsCategory, settingsCategoryTitle } from "./support/settings-navigation";
 
 const WIDTH = 1512;
 const HEIGHT = 868;
@@ -224,7 +225,7 @@ async function holdSavedNotices(target: Page, hold: boolean): Promise<void> {
 
 async function openCustomAgents(target: Page): Promise<Locator> {
   await target.getByRole("button", { name: "Settings", exact: true }).click();
-  await target.getByRole("button", { name: "Custom agents", exact: true }).click();
+  await openSettingsCategory(target, "Custom agents");
   const settings = target.locator(".custom-agents-settings");
   await expect(settings).toBeVisible();
   return settings;
@@ -443,7 +444,7 @@ test("builds, duplicates, deletes, exports and imports custom agents from Settin
   await emptyMenu.getByRole("option", { name: "Create one in Settings" }).click();
   const settings = page.locator(".custom-agents-settings");
   await expect(settings).toBeVisible();
-  await expect(page.getByRole("button", { name: "Custom agents", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(settingsCategoryTitle(page, "Custom agents")).toBeVisible();
 
   const empty = settings.locator(".custom-agents-empty");
   await expect(empty.getByText("No agents yet", { exact: true })).toBeVisible();

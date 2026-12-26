@@ -38,7 +38,7 @@ import {
   formatAttachmentSize,
   type AttachmentPreviewSource,
 } from "../utils/composerAttachments";
-import { focusModalOnAnimationFrame } from "../utils/modalFocus";
+import { focusModalInitially, focusModalOnAnimationFrame } from "../utils/modalFocus";
 import { pdfCanvasLayout } from "../utils/pdfCanvasLayout";
 import { DialogShell } from "./DialogShell";
 import { ZoomableAttachmentImage } from "./ZoomableAttachmentImage";
@@ -376,7 +376,7 @@ export function AttachmentPreviewDialog({
 
   useEffect(() => {
     const restoreFocus = focusModalOnAnimationFrame(
-      () => closeRef.current?.focus(),
+      () => focusModalInitially(closeRef.current),
     );
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;

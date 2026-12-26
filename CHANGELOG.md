@@ -2,6 +2,84 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.97 — 2026-12-26
+
+Chat groups and profiles in the sidebar, a calmer chat details card and
+Settings, a one-time tour of what changed, and current provider support.
+
+### Sidebar
+
+- Chat groups: keep related chats together under one collapsible heading, even
+  when they belong to different projects. The heading shows how many chats it
+  holds, and a collapsed group still shows the open chat and the most urgent
+  status inside it.
+- Drag a chat into a group, reorder it inside the group, or drag it back out.
+  You can also add, move or remove a chat from its menu.
+- Pin, settle, snooze, rename or ungroup a whole group from its heading.
+- Chats an agent starts or forks join the group of the chat they came from, and
+  agents can organize groups themselves.
+- Profiles: save a named, coloured set of projects and switch between them from
+  a row at the bottom of the sidebar. The list, its counts, Tasks and Schedules
+  follow the profile you are in.
+- A dot on a profile tells you its chats need you, failed, are working or have
+  something unread.
+- Switch profiles with a click, from the keyboard, from Search everything, or
+  with a two-finger swipe on macOS.
+- Choosing a single project from the project list is now remembered per window.
+
+### Chats
+
+- The chat details card is denser: its controls sit inline, and session, weekly
+  and context usage are always visible as three small meters.
+- The list of panels you can open shows only the ones that can open right now.
+- A run that fails is reported once, as a short block in the conversation.
+- Chats use much less processor time while an answer streams, which helps most
+  when several chats run at once or on slower computers.
+- Chats with many delegated tasks stay responsive as the chat grows.
+- A delegated task keeps recording its progress if the project folder is moved
+  or removed while the chat is running.
+
+### Settings
+
+- Settings opens on one searchable list of every category with its current
+  value. Press `/` to search, open a category, and use Escape to step back.
+
+### What's new
+
+- After updating, Inertia shows the new features once, each with a short
+  demonstration and a button to try it. You can reopen it from Help, Search
+  everything or Settings.
+
+### Agents and providers
+
+- Token totals from Cursor, Kimi Code, Grok and Antigravity are kept again, and
+  include subagent use when the provider reports a session total. A malformed
+  total no longer replaces the usage already saved for a chat.
+- When Claude is waiting for an account usage limit to reset, Inertia says so
+  and shows when the limit resets. It waits when the reset is within 12
+  minutes and otherwise ends the turn as usage-limited straight away.
+- Kimi Code's retry and approval-review notices appear as activity in the
+  turn and no longer inside the answer.
+- A Cursor run that waits for background work says so.
+- OpenCode 2.2.3 and newer receive the plugin restriction in the form they now
+  read.
+- New API keys start on the current model at the price they had: Claude Fable
+  5.2, Opus 5.6, Sonnet 5.6 and Haiku 5.5, and GPT-6.2 Sol, with GPT-6.3 Astra
+  to choose. Cost estimates know the newest models.
+- Checked without signing in: Codex App Server 0.180.0, Claude Code 2.1.357,
+  Kimi Code 2.11.0, Pi 1.12.0 and OpenCode 2.6.7.
+
+### Dependencies
+
+- Electron 45.8.2, Claude Agent SDK 0.3.357, Anthropic SDK 1.25.0, Cursor SDK
+  1.7.0 and Agent Client Protocol SDK 2.16.0.
+- TanStack Virtual 3.15.4, highlight.js 11.13.0, Lucide 1.96.0, ws 8.23.4,
+  xa11y 0.16.4 and Inter 5.3.2.
+- hono 4.13.28 and parse5 8.1.1, which fix security advisories in the
+  production dependency audit.
+- Development tools: TypeScript 7.1.2, oxlint 1.99.0, oxlint-tsgolint 7.1.2000
+  and Babel parser 7.29.21.
+
 ## 0.0.96 — 2026-12-17
 
 A fix for messages sent to an agent twice when you send them while it is still

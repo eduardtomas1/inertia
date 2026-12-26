@@ -13,6 +13,7 @@ planning, cache isolation, and security invariants.
 - Superseded `pull_request` and `push` runs cancel their predecessors via workflow-level `concurrency`.
 - **Release (`.github/workflows/release-platforms.yml`)** is a separate, non-cancellable tag owner with queued per-channel publication (`queue: max`, `cancel-in-progress: false`), validated by `npm run check:workflow-concurrency`.
 - **Provider drift (`.github/workflows/provider-contract-drift.yml`)** runs weekly and on manual dispatch outside required merge checks, without repository secrets. See [Provider drift canary](#provider-drift-canary).
+- **Visual evidence (`.github/workflows/visual-evidence.yml`)** runs for pull requests that touch the renderer or the capture harness, outside required merge checks. See [Visual evidence](#visual-evidence).
 
 ## Change Classification Tiers
 
@@ -103,6 +104,18 @@ Any other failure is reported exactly as before. Starved jobs are listed in
 their own section, not as failing invariants. `merge-ready`'s verdict is
 unchanged for every event: the output only exposes its existing failure lines.
 
+A failed night's report also names the failing test files, one line per job
+and file, under "Failing test files". The reporter reads the annotations of
+each failed job (at most 20 jobs, 10 files per job) and copies only a
+repository test path matching `tests/**.test.ts(x)` or `tests/**.spec.ts`,
+taken from the annotation title or path. No message, test title or runner path
+is copied. Reading annotations needs `checks: read`, the only permission the
+job holds besides `actions: read`, `contents: read` and `issues: write`, so the
+lookup does not depend on the repository being public. It is bounded to 15
+seconds per job, and on any error the report is posted without that section. The tracked issue
+therefore records which test failed on which night, so a recurring flake is
+visible in one thread without opening logs.
+
 Measured on the scheduled runs from 2026-11-24 to 2026-12-10:
 
 - **Starvation hits macOS arm64 (`macos-15`) only.** GitHub annotates those
@@ -131,6 +144,131 @@ Measured on the scheduled runs from 2026-11-24 to 2026-12-10:
 - **The audit failures are fixed.** The Linux x64 "Audit all dependencies"
   failures of 2026-12-05 to 2026-12-09 were the tar advisories. v0.0.92
   records them as reviewed exceptions, and the step passed on 2026-12-10.
+
+## Failure Signal and Diagnostics
+
+- **Every test runner annotates its failures on the run.** Vitest adds its
+  `github-actions` reporter on GitHub Actions by default, which annotates each
+  failed test and writes the failed tests to the job summary. The Windows
+  shards pass explicit reporters for their duration evidence, so
+  `windows-test-shards.mjs` adds `github-actions` itself on GitHub Actions.
+  Playwright runs `line` plus `github` on GitHub Actions and `line` alone
+  elsewhere. Before 2026-12-26 a failed Windows shard or Electron job carried
+  only "Process completed with exit code 1" (for example jobs 154214822781
+  and 153505351345), and the failing test had to be found in the log.
+- **Scheduled runs keep failure diagnostics for 30 days, pull requests for
+  7.** A nightly failure is examined when it recurs, not the day it happens.
+  The trace of the `delegation-wake.spec.ts` failure of 2026-12-17 had expired
+  by 2026-12-24, before the cause was found, while that run's 14-day
+  screenshots and performance evidence were still downloadable. The `test`,
+  `electron` and `windows-unit` jobs set the retention from the event.
+- **Time bounds follow the measured runner, not the fastest one.** On hosted
+  Windows and on the Intel macOS runner (`macos-15-intel`) the default Vitest
+  test bound is 30 seconds, elsewhere 15. Intel ran the same files 2 to 4
+  times slower than Apple silicon (per-file median 1.7 to 3.9, p90 3.4 to
+  5.0) and 1.4 times slower from one night to the next. An Electron scenario
+  that walks many states declares its own bound with `test.setTimeout`
+  instead of relying on the 45-second project default.
+- **No retry.** Playwright retries stay at zero and a failed nightly is never
+  rerun automatically. A test that fails once is reported once.
+
+Measured on the scheduled runs from 2026-11-27 to 2026-12-25 (28 runs: 22
+failed, 4 passed, 2 cancelled), by distinct cause:
+
+| Cause | Nights | Outcome |
+| --- | --- | --- |
+| Advisory published against a locked dependency | 12-05 to 12-09 (tar), 12-15 and 12-16 (semver), 12-22 to 12-25 (hono, parse5) | Reviewed or updated each time; hono 4.13.28 and parse5 8.1.1 on 2026-12-26 |
+| macOS arm64 jobs never acquired a runner | Among others 12-10, 12-14 and 12-22 to 12-25 | GitHub capacity; classified as runner-starved above |
+| A unit test over the 15-second default on the Intel macOS runner | 12-16, 12-17, 12-18 | Each test fixed at its cause; the Intel default is now 30 seconds |
+| A long display-sensitive scenario over the 45-second default | 12-12, 12-16 | Both scenarios declare 120 seconds |
+| Runner network failure (checkout, Electron download, artifact upload) | 12-17, 12-20 | GitHub infrastructure; not retried |
+| Tests already fixed in #797, #801 and #825 | 12-01, 12-03, 12-12, 12-13 | Fixed before this review |
+| Single occurrences not reproduced (Windows font-scan stall, `delegation-wake`, desktop benchmark, fixture close) | 11-27, 11-28, 12-17 | Diagnostics had expired; see the retention change above |
+
+## Unit Test Database Template
+
+Vitest does not replay the migration catalog for every new database. The
+first `RuntimeStore` a test file opens on a new path builds a template: a
+temporary database migrated by `openRuntimeConnection` and
+`runDatabaseMigrations` with the catalog that file loaded, checkpointed, closed
+and read into memory. Every new database in that file is then written from
+those bytes, and the store runs its normal migration path over it and finds
+nothing pending.
+
+- **One boundary, nothing switchable in production.** `RuntimeStore` opens its
+  file through `openRuntimeDatabaseFile`
+  (`src/server/persistence/runtime-database-file.ts`), which only constructs
+  the connection. `tests/support/migrated-database-setup.ts`, a Vitest setup
+  file, replaces that module for unit tests; the shipped application has no
+  option, environment variable or registry that selects a template.
+- **Never stale.** The template lives in the memory of the test-file process
+  that built it, keyed by a digest of every migration's version, name,
+  foreign-key mode and source. It is rebuilt whenever the catalog differs and
+  cannot outlive the code it was built from, in watch mode included.
+- **Nothing shared between workers.** No template file is shared across
+  processes, so there is no lock, no cleanup race and no copy for an antivirus
+  scanner to delay; each database is one exclusive write of about 1.3 MB.
+- **Real paths stay real.** A path that already exists, has a `-wal`, `-shm`
+  or `-journal` sibling, is `:memory:` or cannot be provisioned is left alone,
+  so upgrades from older fixtures, recovery, raw `migrateRuntimeDatabase`
+  calls, in-memory databases, child processes and worker threads migrate for
+  real. Startup recovery still reports `first-launch`, because it runs before
+  the file is opened. A test that must replay every migration through
+  `RuntimeStore` on a new file calls
+  `vi.unmock("../../src/server/persistence/runtime-database-file")`.
+- **Proved equal.** `tests/server/migrated-database-template.test.ts` compares
+  a provisioned database with a freshly migrated one: every `sqlite_schema`
+  row with its root page, the pragmas (page count, schema cookie, WAL,
+  auto-vacuum), and every row of every table with timestamps masked.
+
+Measured on 2026-12-26 with `npm test -- --maxWorkers=4` on the same machine:
+
+| | Before | After |
+| --- | --- | --- |
+| Full replays of 137 migrations through the store | 3,408 in 314 files | 316 (one per file, two more in the template's own test) |
+| Time in those replays, summed over workers | 911 s | 83 s, plus 1.5 s writing 3,408 databases |
+| Sum of test-file durations | 2,526 s | 1,511 s |
+| Wall time | 837 s | 548 s |
+
+Electron scenarios seed their databases outside Vitest and are unchanged, as
+are the benchmarks, which use their own configuration.
+
+## Renderer Bundle Budgets
+
+`npm run check:renderer-bundle` (the last step of `npm run build` and
+`npm run build:bundle`) measures every renderer closure in `out/renderer` and
+compares it with a ceiling. `scripts/check-renderer-bundle.mjs` measures the
+closures and enforces which chunks must stay deferred;
+`scripts/renderer-bundle-budgets.mjs` compares, reports and writes ceilings.
+
+- **Ceilings are data.** `scripts/renderer-bundle-budgets.json` holds one whole
+  number of bytes per closure, keys sorted, one per line, so a change touches
+  one line per closure. The reason a ceiling moved belongs in the commit and
+  pull request that moved it, not in the file.
+- **One headroom rule.** A written ceiling is the measured size plus 512 bytes
+  (`CEILING_HEADROOM_BYTES`), for every closure. Five scheduled runs between
+  2026-11-26 and 2026-12-21 measured 58 to 62 closures on Linux x64, Linux
+  ARM64, macOS arm64, macOS x64, Windows x64 and Windows ARM64, and every
+  closure had the same size on all six in every run, so ceilings written on
+  one platform hold on the others. The 512 bytes are margin for a toolchain
+  difference that has not been observed, not room to grow into.
+- **Raising or lowering a ceiling is a command.** After a build,
+  `npm run check:renderer-bundle -- --write` sets every ceiling to the measured
+  size plus the headroom, adds closures that are newly measured and drops
+  those that no longer are. Review and commit the changed lines.
+- **The check reports every closure.** It prints one table with the measured
+  size, ceiling and headroom left of each closure. It fails when a closure is
+  over its ceiling, is measured without a ceiling, or has a ceiling and is no
+  longer measured; it then lists each failing closure with the bytes over and
+  the write command, and appends the failing rows to the GitHub job summary.
+- **Machine-readable sizes.** `npm run check:renderer-bundle -- --json <file>`
+  also writes `{ "measured": {...}, "ceilings": {...} }`, keyed by closure
+  name, whether the check passes or fails. The visual evidence workflow
+  compares the `measured` sizes of a pull request's base and head.
+
+The files under `docs/pr-evidence/` and `docs/dependency-reviews/` that record
+earlier budget changes describe the previous convention, in which the script
+held each ceiling as a sum of deltas, and are kept as history.
 
 ## Main-Reused Verification (`main-reused`)
 
@@ -239,10 +377,16 @@ and passes no provider credential. It covers:
 | --- | --- | --- |
 | Claude Agent SDK, ACP, Anthropic, MCP and OpenCode SDKs | npm `@latest`, no install scripts | The product's SDK type surface compiles, and its runtime surface constructs |
 | Codex, Claude Code, Kimi Code, OpenCode | npm `@latest` | Version and help shapes; Codex notification and request discriminants against the reviewed tables; Kimi ACP initialize; OpenCode plugin-free runtime handshake |
+| OpenCode 2 | npm `@opencode/cli@latest`, installed into a folder of its own because it and `opencode-ai` both install an `opencode` command | `--version` is the published version and is 2.x. `serve --help` lists every option Inertia starts the server with (`--hostname`, `--port`). The product's isolation proof (`probeOpenCodePureIsolation`, bundled from `src/` as it is) then starts the server twice with no credential: once with plugins allowed, where a project plugin and a global plugin must both run, and once with the configuration Inertia sends, where neither may. Both starts read `/api/info`, which must report the same version, and the model list, and both must end with the server's process tree confirmed gone |
 | Cursor | `cursor.com/install` download URL, checked against the expected host and path | Version, `acp --help`, ACP initialize |
 | Antigravity | Google's per-target release manifest, parsed by the product's `parseAntigravityCliRelease`; the archive comes from Google's GCS prefix and must match its SHA-512 | The archive holds exactly one regular `antigravity`, as the managed install requires. `--version` is the published version and at or above `PROVIDER_VERSION_FLOORS.antigravity`. `acp --help` lists ACP and every flag Inertia passes (`--stdio`, `--process-per-session`, `--dangerously-skip-permissions`, `--login`) |
 | Grok Build | x.ai's public unified feed (`x.ai/cli/unified`, falling back to its GCS mirror, as `install.sh` does): `latest`, the object's `.sha256`, then the gzip copy, whose decoded bytes must match. It runs through a `grok` link, as installed | `--version` is the published version and still identifies the unified agent host that Cursor discovery refuses. `--help` passes discovery's usage and `agent` command check and lists `--permission-mode`. `agent --help` lists `stdio` and `--always-approve` |
 | Pi | npm `@earendil-works/pi-coding-agent@latest`, `--ignore-scripts` (Pi has no install script, and Inertia allows it none) | Version is 1.x. Discovery's exact offline RPC probe passes (`get_state`, thinking levels, model and command lists). A fresh RPC session under the product's launch arguments attests an owned session file (`piSessionState`'s rules), an entry tree and token usage |
+
+The SDK type surface is `scripts/provider-drift-sdk-surface.ts`. `npm run
+typecheck` compiles it against the locked packages too, so a fence that falls
+behind the installed SDK fails in every pull request and not only in the
+weekly run against the newest release.
 
 Neither Grok nor Antigravity gets an ACP initialize. Signed out, `grok agent`
 refuses to start, and initializing either agent outside a throwaway HOME
@@ -281,6 +425,53 @@ OpenCode 1.x isolation proof
 (`src/server/provider/opencode-pure-isolation.ts`) uses the same layout. Its
 OpenCode 2.x proof writes a global plugin into a separate config folder, so it
 keeps that folder.
+
+The canary runs that OpenCode 2.x proof itself against the newest
+`@opencode/cli`. `stageOpenCode2IsolationProof` bundles
+`probeOpenCodePureIsolation` and the product's process-tree cleanup with
+esbuild, so the canary proves the policy the app sends (chosen per version by
+`openCode2PluginDenyConfig`) and not a copy of it. OpenCode 2 installs no
+plugin package, so the whole proof took 11 s on macOS arm64 with 2.6.7; its
+bound is 120 s, which covers two server starts, their requests and both
+five-second observation windows at their own limits.
+`tests/scripts/provider-drift-opencode2-runtime.test.ts` runs the staged
+proof against two fixture servers and fails if a server that loads plugins
+despite the policy were to pass. The proof covers the server start, the
+version and model routes and plugin isolation. It sends no prompt, so turns,
+permissions and events of a new OpenCode 2 release are still not exercised
+anywhere without a signed-in run.
+
+## Visual evidence
+
+`.github/workflows/visual-evidence.yml` produces before and after screenshots
+for a pull request. It is not part of `merge-ready` and no job waits for it.
+
+- **Trigger:** `pull_request` to `main`, only when the diff touches
+  `src/renderer/**`, the harness (`tests/e2e/visual-evidence*.spec.ts`,
+  `tests/e2e/support/visual-evidence*.ts`, `scripts/visual-evidence.mjs`, the
+  comparison scripts) or the workflow itself. A newer push cancels the run in
+  progress.
+- **`capture` (before, after):** each side checks out its commit (the pull
+  request's base, and `github.sha`), installs dependencies, runs the steps of
+  `npm run build:packaged` except the renderer budget gate, and captures under
+  the same Xvfb command as the Electron jobs. A build that is over budget is
+  still captured; its chunk sizes are recorded and the step adds a warning. The before side first copies the pull request's harness over
+  the base checkout and passes `--baseline`, so a surface the base does not
+  have is recorded as absent. The after side also records the scripted flows.
+- **`compare`:** downloads both sets, compares each pair pixel by pixel and
+  writes the job summary: the pairs that differ, the new captures, the
+  recordings, and each renderer chunk's bytes before and after, read from the
+  `renderer-bundle.json` that `scripts/check-renderer-bundle.mjs --json` wrote
+  into each set. A side without that file (its build failed a structural bundle
+  rule, or its commit predates the JSON output) is named instead of compared.
+- **Artifacts (14 days):** `visual-evidence-before`, `visual-evidence-after`,
+  `visual-evidence-recordings`, `visual-evidence-comparison`. On failure also
+  `ci-test-results-visual-evidence-<side>` and
+  `ci-xvfb-log-visual-evidence-<side>` (7 days).
+- **Permissions:** `contents: read`, no secrets, actions pinned by SHA.
+
+The surfaces, the seeded data and the local commands are in
+[`docs/screenshots/visual-t3-2026-10/README.md`](screenshots/visual-t3-2026-10/README.md).
 
 ## Cache Isolation
 

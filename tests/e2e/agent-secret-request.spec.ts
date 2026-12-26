@@ -20,6 +20,8 @@ import {
   type SecretProviderEvent,
 } from "./support/secret-request-provider-fixture";
 import { agentSecretDataPath } from "../../src/main/agent-secret-data-path";
+import { openSettingsCategory } from "./support/settings-navigation";
+import { statusItem, statusPanel, statusTitle } from "./support/status-surface";
 
 const WIDTH = 1512;
 const HEIGHT = 868;
@@ -132,7 +134,7 @@ async function send(target: Page, text: string): Promise<Locator> {
 }
 
 function pendingCard(target: Page): Locator {
-  return target.locator('.secret-request-card[data-secret-request-state="pending"]');
+  return statusItem(target, "secret");
 }
 
 function cardIn(turn: Locator): Locator {
@@ -173,16 +175,18 @@ async function nthToolResult(index: number): Promise<SecretProviderEvent> {
 async function expectPendingCard(target: Page): Promise<Locator> {
   const card = pendingCard(target);
   await expect(card).toBeVisible({ timeout: 30_000 });
-  await expect(card.getByText("Asking for a secret", { exact: true })).toBeVisible();
+  await expect(statusTitle(card)).toHaveText("Secret needed");
+  await expect(card).toHaveAttribute("data-status-form", "panel");
+  await expect(statusPanel(card).getByText("Asking for a secret", { exact: true })).toBeVisible();
   await expect(card.getByRole("heading", { name: SECRET_TITLE, level: 3 })).toBeVisible();
-  await expect(card.locator(".secret-request-description")).toHaveText(SECRET_DESCRIPTION);
+  await expect(card.locator(".status-secret > .status-panel-text")).toHaveText(SECRET_DESCRIPTION);
   const input = card.getByRole("textbox", { name: SECRET_TITLE }).or(card.locator('input[name="agent-secret"]'));
   await expect(input).toHaveAttribute("type", "password");
   await expect(input).toHaveAttribute("placeholder", "Paste the secret");
   await expect(card.getByRole("button", { name: "Show secret" })).toHaveAttribute("aria-pressed", "false");
   await expect(card.getByRole("button", { name: "Save securely" })).toBeDisabled();
   await expect(card.getByRole("button", { name: "Decline" })).toBeEnabled();
-  await expect(card.locator(".secret-request-footnote")).toHaveText(FOOTNOTE);
+  await expect(card.locator(".status-panel-footnote")).toHaveText(FOOTNOTE);
   return card;
 }
 
@@ -219,7 +223,7 @@ function secretHalves(): string[] {
 
 async function openAgentSecrets(target: Page): Promise<Locator> {
   await target.getByRole("button", { name: "Settings", exact: true }).click();
-  await target.getByRole("button", { name: "Data", exact: true }).click();
+  await openSettingsCategory(target, "Data");
   const group = target.locator('[data-setting-id="agent-secrets"]');
   await expect(group).toBeVisible();
   await expect(group.getByRole("heading", { name: "Agent secrets" })).toBeVisible();
@@ -302,20 +306,18 @@ test("asks for a secret in a private card and hands the agent only a file path",
   const card = await expectPendingCard(target);
   await expect(cardIn(turn)).toHaveCount(1);
 
-  const notice = target.locator("[data-secret-request-notice]");
-  await expect(notice).toBeVisible();
-  await expect(notice.getByText("Agent is asking for a secret", { exact: true })).toBeVisible();
-  await expect(notice.getByText("Enter it in the private card, not here", { exact: true })).toBeVisible();
-  await expect(notice.getByRole("button", { name: "Enter secret" })).toBeVisible();
-  await expect(turn.getByText("Codex · OpenAI is waiting for input", { exact: true })).toBeVisible();
+  const pointer = cardIn(turn).locator('[data-agent-request-state="secret-row"]');
+  await expect(pointer).toContainText("Asking for a secret");
+  await expect(pointer.getByRole("button", { name: "Answer below" })).toBeVisible();
+  await expect(statusItem(target, "working")).toHaveCount(0);
 
   const thread = (await secretProviderEvents(app.workspaceDirectory)).find((event) => event.event === "thread");
   expect(thread?.tools).toContain("inertia_request_secret");
   expect(await toolResults()).toEqual([]);
 
-  await captureThemes(target, "01-card-pending.png", "08-card-pending-light.png", () => centre(card));
+  await captureThemes(target, "01-card-pending.png", "08-card-pending-light.png", () => centre(pointer));
   await captureThemes(target, "03-composer-notice.png", "11-composer-notice-light.png",
-    () => centre(card), () => notice);
+    () => centre(pointer), () => card);
 
   const input = card.locator('input[name="agent-secret"]');
   await input.fill(SECRET);
@@ -340,7 +342,7 @@ test("asks for a secret in a private card and hands the agent only a file path",
     systemKeychain() ? "Saved · expires in 23h" : "Saved · expires in 23h · kept until Inertia quits",
   );
   await expect(row.getByRole("button", { name: `Revoke ${SECRET_TITLE}` })).toBeVisible();
-  await expect(notice).toHaveCount(0);
+  await expect(card).toHaveCount(0);
   await expect(turn.getByText(SECRET_SAVED_REPLY)).toBeVisible({ timeout: 30_000 });
 
   const runDetails = turn.getByRole("button", { name: /^Worked for /u });
@@ -439,7 +441,6 @@ test("answers the request from a detached chat window", async () => {
   const turn = await send(popup, "Connect the simulator VM to the tailnet too.");
   const card = await expectPendingCard(popup);
   await expect(card).not.toHaveAttribute("data-secret-request-mode", "read-only");
-  await centre(card);
   await capture(popup, "07-detached-window-card.png");
 
   await card.locator('input[name="agent-secret"]').fill(SECRET);

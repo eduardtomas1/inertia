@@ -10,6 +10,8 @@ import {
 } from "./support/browser-websocket-fixture";
 import { elapseObservationWindow, waitForStableSample } from "./support/stable-sample";
 import { createWorkingIndicatorFixture } from "./support/working-indicator-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
+import { statusItem } from "./support/status-surface";
 
 let app!: AppFixture;
 let page!: Page;
@@ -35,7 +37,8 @@ test.afterAll(async () => {
 });
 
 const activeTurn = (): Locator => page.locator(`[data-turn-id="${fixture.active.turn.id}"]`);
-const workingRowOrb = (): Locator => activeTurn().locator(".turn-working-status .working-orb");
+const workingPill = (): Locator => statusItem(page, "working");
+const workingRowOrb = (): Locator => workingPill().locator(".working-orb");
 const sidebarRow = (title: string): Locator => page.locator(".activity-thread", { hasText: title });
 const sidebarOrb = (title: string): Locator => sidebarRow(title).locator('[data-work-status="working"] .working-orb');
 
@@ -49,7 +52,7 @@ async function canvasSignature(orb: Locator): Promise<string> {
 
 async function openAppearanceSettings(): Promise<void> {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await openSettingsCategory(page, "Appearance");
   await page.locator(".working-indicator-settings").scrollIntoViewIfNeeded();
 }
 
@@ -82,7 +85,7 @@ test("changes the indicator from Settings with the keyboard and updates the open
 
   await page.getByRole("button", { name: "Workspace", exact: true }).click();
   await expect(workingRowOrb()).toHaveAttribute("data-orb-design", "connecting");
-  await expect(activeTurn().locator(".agent-pixel-loader")).toHaveCount(0);
+  await expect(workingPill().locator(".agent-pixel-loader")).toHaveCount(0);
   await expect(activeTurn().locator('.agent-activity-icon[data-activity-indicator="orb"]')).toHaveCount(2);
   const surfaces = await workingRowOrb().evaluate((host) => {
     const canvas = host.querySelector("canvas")!;
@@ -174,7 +177,7 @@ test("follows the phase in Automatic and keeps the sidebar row in step with the 
   await openAppearanceSettings();
   await page.getByRole("radio", { name: "Classic" }).click();
   await page.getByRole("button", { name: "Workspace", exact: true }).click();
-  await expect(activeTurn().locator(".turn-working-status .agent-pixel-loader > span")).toHaveCount(9);
+  await expect(workingPill().locator(".agent-pixel-loader > span")).toHaveCount(9);
   await expect(page.locator(".working-orb")).toHaveCount(0);
   await openAppearanceSettings();
   await page.getByRole("radio", { name: "Automatic" }).click();

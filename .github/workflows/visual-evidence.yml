@@ -1,0 +1,192 @@
+name: Visual evidence
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - src/renderer/**
+      - tests/e2e/visual-evidence*.spec.ts
+      - tests/e2e/support/visual-evidence*.ts
+      - tests/e2e/support/settings-navigation.ts
+      - tests/e2e/support/status-surface.ts
+      - scripts/visual-evidence.mjs
+      - scripts/ci/visual-evidence-report.mjs
+      - scripts/ci/compare-visual-evidence.mjs
+      - .github/workflows/visual-evidence.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-evidence-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    name: Capture ${{ matrix.side }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - side: before
+            ref: ${{ github.event.pull_request.base.sha }}
+            baseline: --baseline
+          - side: after
+            ref: ${{ github.sha }}
+            baseline: ""
+    env:
+      CI: "true"
+
+    steps:
+      - name: Check out the build to capture
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the pull request's harness
+        if: matrix.side == 'before'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: head-harness
+          persist-credentials: false
+
+      - name: Install Linux guardian toolchain
+        timeout-minutes: 10
+        uses: ./.github/actions/install-linux-packages
+        with:
+          packages: binutils linux-libc-dev musl-tools=1.2.4-2 dbus-daemon dbus-bin gnome-keyring at-spi2-core openbox xdotool
+
+      - name: Install locked dependencies
+        uses: ./.github/actions/install-dependencies
+        with:
+          electron-binary: "true"
+
+      - name: Capture the base with the pull request's harness
+        if: matrix.side == 'before'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node head-harness/scripts/visual-evidence.mjs --install .
+          rm -rf head-harness
+
+      - name: Build the application bundle without the budget gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run notices:generate
+          npm run prebuild:bundle
+          npm exec -- electron-vite build
+          npm run build:private-connect
+
+      - name: Record the renderer chunk sizes
+        shell: bash
+        env:
+          SIDE: ${{ matrix.side }}
+        run: |
+          set -euo pipefail
+          mkdir -p visual-evidence
+          node scripts/check-renderer-bundle.mjs --json visual-evidence/renderer-bundle.json \
+            || echo "::warning::The renderer bundle check did not pass on the $SIDE build."
+
+      - name: Prepare Electron end-to-end binary
+        id: electron
+        run: node scripts/ci/prepare-electron-binary.mjs
+
+      - name: Capture the screenshots under Xvfb
+        run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" node scripts/visual-evidence.mjs --out visual-evidence ${{ matrix.baseline }}
+
+      - name: Install the recorder Playwright records video with
+        if: ${{ !cancelled() && matrix.side == 'after' && steps.electron.outcome == 'success' }}
+        run: npm exec -- playwright install ffmpeg
+
+      - name: Record the flows under Xvfb
+        if: ${{ !cancelled() && matrix.side == 'after' && steps.electron.outcome == 'success' }}
+        run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" node scripts/visual-evidence.mjs --recordings visual-evidence-recordings
+
+      - name: Keep the screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-evidence-${{ matrix.side }}
+          path: visual-evidence
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Keep the recordings
+        if: ${{ !cancelled() && matrix.side == 'after' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-evidence-recordings
+          path: visual-evidence-recordings
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Keep failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-test-results-visual-evidence-${{ matrix.side }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Keep Xvfb server log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-xvfb-log-visual-evidence-${{ matrix.side }}
+          path: ${{ runner.temp }}/xvfb.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  compare:
+    name: Compare before and after
+    needs: capture
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CI: "true"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install locked dependencies
+        uses: ./.github/actions/install-dependencies
+
+      - name: Fetch both sets and the recordings
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: visual-evidence-*
+          path: evidence
+
+      - name: Summarize what changed
+        env:
+          BEFORE_COMMIT: ${{ github.event.pull_request.base.sha }}
+          AFTER_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          node scripts/ci/compare-visual-evidence.mjs
+          --before evidence/visual-evidence-before
+          --after evidence/visual-evidence-after
+          --recordings evidence/visual-evidence-recordings
+          --before-commit "$BEFORE_COMMIT"
+          --after-commit "$AFTER_COMMIT"
+          --out visual-evidence-comparison.md
+
+      - name: Keep the comparison
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-evidence-comparison
+          path: visual-evidence-comparison.md
+          if-no-files-found: error
+          retention-days: 14

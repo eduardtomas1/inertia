@@ -149,19 +149,16 @@ describe("agent secrets", () => {
     expect(source(data)).not.toMatch(/var\(--accent/u);
   });
 
-  it("gives the pending card one accent edge, a quiet outline and no glow", () => {
+  it("keeps the transcript row quiet: a soft outline once settled, none while it points at the panel, no accent and no glow", () => {
     expect(rule(card, ".secret-request-card")).toContain("border: 1px solid var(--line-soft);");
-    expect(rule(card, ".secret-request-card.is-pending::after")).toContain("background: linear-gradient(to right, var(--accent) 2px, transparent 2px);");
-    const accents = source(card).replace(/@media \(forced-colors: active\)[\s\S]*$/u, "").match(/var\(--accent\)/gu) ?? [];
-    expect(accents).toHaveLength(2);
-    expect(rule(card, ".secret-request-field:focus-within")).toContain("border-color: var(--accent);");
-    expect(source(card)).not.toMatch(/box-shadow|outline: 2px|font-size:\s*\d+px|#[0-9a-f]{3,8}\b/iu);
+    expect(rule(card, ".secret-request-card.is-pointer")).toContain("border: 0;");
+    expect(source(card)).not.toMatch(/var\(--accent\)|box-shadow|outline: 2px|font-size:\s*\d+px|#[0-9a-f]{3,8}\b/iu);
+    expect(source(card)).not.toMatch(/secret-request-(?:field|form|description|actions)/u);
   });
 
-  it("keeps settled rows one control tall and handles reduced motion and forced colours", () => {
+  it("keeps settled rows one control tall and stills the revoke action for reduced motion", () => {
     expect(rule(card, ".secret-request-card.is-settled")).toContain("height: calc(var(--ui-control-height) + 4px);");
     expect(source(card)).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?transition: none;/u);
-    expect(source(card)).toMatch(/@media \(forced-colors: active\) \{[\s\S]*?Highlight 2px/u);
   });
 });
 
@@ -260,7 +257,7 @@ describe("settings shell rules", () => {
     expect(heading).not.toMatch(/text-transform|letter-spacing/u);
   });
 
-  it("draws groups as hairline cards on a faint raised tint and keeps the navigation on the sidebar tone", () => {
+  it("draws groups as hairline cards on a faint raised tint inside one centred column", () => {
     const card = rule(settings, ".settings-card");
     expect(card).toContain("padding: 0 16px 14px;");
     expect(card).toContain("border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);");
@@ -271,34 +268,63 @@ describe("settings shell rules", () => {
     expect(card).not.toMatch(/overflow:/u);
     expect(source(settings)).toMatch(/\.settings-card:has\([^{]*\.setting-row[^{]*\)\s*\{\s*padding-bottom: 0;/u);
     expect(rule(settings, ".settings-card-heading")).toContain("padding: 14px 0 6px;");
-    const navigation = rule(settings, ".settings-navigation");
-    expect(navigation).toContain("width: 240px;");
-    expect(navigation).toContain("background: var(--surface);");
-    expect(rule(settings, ".settings-navigation nav button.is-active")).toContain("background: var(--sidebar-row-selected);");
+    const view = rule(settings, ".settings-view");
+    expect(view).toContain("--settings-column: calc(var(--ui-control-height) * 20);");
+    expect(view).toContain("--settings-gutter: max(24px, calc((100% - var(--settings-column)) / 2));");
+    expect(view).toContain("background: var(--bg);");
+    for (const scroller of [".settings-index", ".settings-content"]) {
+      expect(rule(settings, scroller)).toContain("padding: 16px var(--settings-gutter) 48px;");
+      expect(rule(settings, scroller)).toContain("overflow-y: auto;");
+      expect(rule(settings, scroller)).not.toContain("max-width");
+    }
     expect(rule(settings, ".settings-content")).toContain("scroll-padding-block: 24px;");
     expect(rule(settings, ".settings-content")).not.toContain("mask");
     expect(source(styles)).not.toMatch(/\n\s*\.settings-card\s*\{/u);
   });
 
-  it("tops each section with a 48px Settings breadcrumb bar and labels navigation groups quietly", () => {
-    const bar = rule(settings, ".settings-breadcrumb-bar");
-    expect(bar).toContain("min-height: 48px;");
-    expect(bar).toContain("border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);");
-    expect(bar).toContain("padding: 0 12px 0 20px;");
-    expect(rule(settings, ".settings-breadcrumb-root")).toContain("color: var(--text-muted);");
-    expect(rule(settings, ".settings-breadcrumb-separator")).toContain("color: color-mix(in srgb, var(--text-muted) 70%, transparent);");
-    expect(settings).not.toContain(".settings-breadcrumb li");
+  it("tops each category with a borderless header in the column and a quiet way back", () => {
+    const header = rule(settings, ".settings-page-header");
+    expect(header).toContain("min-height: 48px;");
+    expect(header).toContain("padding: 8px var(--settings-gutter) 0;");
+    expect(header).toContain("flex-wrap: wrap;");
+    expect(header).not.toMatch(/border|mask-image|overflow:/u);
+    const back = rule(settings, ".settings-back");
+    expect(back).toContain("color: var(--text-muted);");
+    expect(back).toContain("background: transparent;");
+    expect(rule(settings, ".settings-back:hover")).toContain("color: var(--text);");
     const title = rule(settings, ".settings-page-title");
     expect(title).toContain("margin: 0;");
-    expect(title).toContain("font-weight: 500;");
-    const label = rule(settings, ".settings-navigation-group-label");
-    expect(label).toContain("font-size: var(--text-xs);");
-    expect(label).toContain("font-weight: 500;");
-    expect(label).toContain("color: var(--text-muted);");
-    expect(rule(settings, ".settings-navigation-group + .settings-navigation-group")).toContain("padding-top: 12px;");
+    expect(title).toContain("font-size: var(--text-base);");
+    expect(title).toContain("font-weight: 600;");
     expect(rule(settings, ".header-popover.settings-section-reset-confirm")).toContain("border-radius: 8px;");
-    expect(source(settings)).toMatch(/\.settings-navigation-group \{\s*display: contents;/u);
-    expect(rule(settings, ".settings-breadcrumb-bar")).not.toMatch(/mask-image|overflow:/u);
+  });
+
+  it("lists categories as dense neutral rows separated by spacing, with the value truncating first", () => {
+    const list = rule(settings, ".settings-index nav");
+    expect(list).toContain("gap: 12px;");
+    expect(rule(settings, ".settings-index-group")).not.toMatch(/border|gap/u);
+    const row = rule(settings, ".settings-index-row");
+    expect(row).toContain("min-height: var(--ui-control-height);");
+    expect(row).toContain("font-size: var(--text-sm);");
+    expect(row).toContain("background: transparent;");
+    expect(row).not.toMatch(/border(?!-radius)/u);
+    expect(rule(settings, ".settings-index-row:hover")).toContain("background: var(--fill);");
+    expect(rule(settings, ".settings-index-label")).toContain("flex: 0 0 auto;");
+    const summary = rule(settings, ".settings-index-summary");
+    expect(summary).toContain("color: var(--text-muted);");
+    expect(summary).toContain("text-overflow: ellipsis;");
+    expect(source(settings)).not.toMatch(/\.settings-index[^{]*\{[^}]*var\(--(?:accent|danger|success|warning)/u);
+  });
+
+  it("fades between the list and a category only when motion is allowed, and outlines hover in forced colours", () => {
+    const css = source(settings);
+    const motion = css.slice(css.indexOf("@media (prefers-reduced-motion: no-preference)"), css.indexOf("@media (forced-colors: active)"));
+    expect(motion).toMatch(/\.settings-index,\s*\.settings-page \{\s*animation: settings-step-in var\(--dur-fast\) var\(--ease-fade\) backwards;/u);
+    expect(css.slice(0, css.indexOf("@media (prefers-reduced-motion: no-preference)"))).not.toMatch(/animation:|transition:/u);
+    const forced = css.slice(css.indexOf("@media (forced-colors: active)"), css.indexOf("@media (max-width: 900px)"));
+    expect(forced).toMatch(/\.settings-index-row:hover,\s*\.settings-back:hover \{\s*outline: 1px solid Highlight;/u);
+    expect(rule(search, ".settings-search")).toContain("background: var(--fill);");
+    expect(source(search)).toMatch(/@media \(forced-colors: active\) \{[\s\S]*\.settings-search \{\s*border: 1px solid CanvasText;/u);
   });
 
   it("gives action rows the same title weight, gap and divider as other rows", () => {
@@ -332,7 +358,8 @@ describe("settings shell rules", () => {
 
   it("marks the keyboard-active search result like a selected row", () => {
     expect(rule(search, ".settings-search-group > span")).toContain("font-size: var(--text-sm);");
-    expect(rule(search, ".settings-search-group button")).toContain("border-radius: var(--radius-xs);");
+    expect(rule(search, ".settings-search-group button")).toContain("border-radius: var(--radius-control);");
+    expect(rule(settings, ".settings-index-row")).toContain("border-radius: var(--radius-control);");
     expect(rule(search, ".settings-search-group button.is-active")).toContain("background: var(--fill-strong);");
     const mark = rule(search, ".settings-search-group mark");
     expect(mark).toContain("font-weight: 500;");

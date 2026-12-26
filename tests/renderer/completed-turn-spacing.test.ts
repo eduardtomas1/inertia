@@ -28,7 +28,8 @@ describe("completed-turn spacing", () => {
   it("does not shrink active work or interactive disclosure targets", () => {
     expect(cssBlock("\n.agent-run-flow {"))
       .toContain("margin-bottom: var(--turn-step)");
-    expect(cssBlock(".turn-working-state {")).toContain("min-height: var(--ledger-row)");
+    expect(cssBlock(".turn-fold-row {")).toContain("min-height: var(--ledger-row)");
+    expect(css).not.toContain(".turn-working-state");
     expect(cssBlock(".turn-changed-files-disclosure {"))
       .toContain("min-height: max(26px, var(--ledger-row))");
     expect(cssBlock("\n.turn-meta-primary {")).toContain("min-height: 28px");

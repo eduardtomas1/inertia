@@ -13,10 +13,14 @@ function block(selector: string, source = css): string {
 }
 
 describe("workspace panel launcher", () => {
-  it("hovers on --fill, highlights on --fill-strong and dims unavailable rows to the shared opacity", () => {
+  it("hovers on --fill, highlights on --fill-strong and has no heading or dimmed rows", () => {
     expect(block(".workspace-panel-launcher-list > button:hover")).toContain("background: var(--fill);");
     expect(block(".workspace-panel-launcher-list > button.is-highlighted")).toContain("background: var(--fill-strong);");
-    expect(block(".workspace-panel-launcher-list > .is-unavailable")).toContain("opacity: var(--disabled-opacity);");
+    expect(block(".workspace-panel-launcher-list > button")).toContain("min-height: var(--ui-control-height);");
+    expect(block(".workspace-panel-launcher-list > button")).toContain("color: var(--text);");
+    expect(css).not.toContain(".workspace-panel-launcher-list > h3");
+    expect(css).not.toContain(".workspace-panel-launcher-list > .is-unavailable");
+    expect(block(".workspace-panel-launcher-notes")).toContain("color: var(--text-faint);");
   });
 
   it("keeps menu hints and loading lines in muted text, not the warning colour", () => {

@@ -198,7 +198,7 @@ export function createInertiaHarnessCapabilities(
 ): HarnessCapabilityRegistry {
   const packs: HarnessCapabilityPack[] = [{
     id: INERTIA_ORCHESTRATION_PACK_ID,
-    revision: 9,
+    revision: 10,
     title: "Inertia orchestration",
     summary: "Bounded, approval-owned delegation to child agents and coordination of top-level Inertia chats.",
     instructions: [ORCHESTRATION_INSTRUCTION],

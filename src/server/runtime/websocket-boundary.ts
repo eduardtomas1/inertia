@@ -88,7 +88,7 @@ export interface RuntimeWebSocketBoundaryOptions {
   onDisconnect?(socket: WebSocket): void;
 }
 
-interface RuntimeWebSocketBoundary {
+export interface RuntimeWebSocketBoundary {
   close(): Promise<void>;
 }
 

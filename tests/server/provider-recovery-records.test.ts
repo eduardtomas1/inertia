@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ProviderTerminalResumeRegistry } from "../../src/server/provider/terminal-resume";
 import { providerCleanupIncident } from "../../src/server/provider/run-cleanup-settlement";
-import { stopOwnedManagedTurn } from "../../src/server/runtime/managed-turn-ownership";
+import { stopManagedTurnForAgent } from "../../src/server/runtime/managed-turn-ownership";
 import {
   createConversationCommandHandler,
   type ConversationCommandDependencies,
@@ -117,12 +117,13 @@ describe("provider run recovery records", () => {
     const runtime = await createTurnControllerTestRuntime();
     try {
       const turn = await forceDetachedTurn(runtime);
-      await expect(stopOwnedManagedTurn(
+      await expect(stopManagedTurnForAgent(
         runtime.store,
         runtime.controller,
         runtime.conversationId,
         { turnId: turn.id, runId: turn.runId },
-      )).resolves.toBeUndefined();
+        "operation-1",
+      )).resolves.toBe("stopped");
       expect(runtime.store.agentTurn(turn.id).status).toBe("cancelled");
       expect(runtime.store.providerRunOwnership.forConversation(runtime.conversationId))
         .toHaveLength(1);

@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { createAppFixture, type AppFixture } from "../e2e/support/app-fixture";
+import { settingsCategory, showSettingsList } from "../e2e/support/settings-navigation";
 import { rightPanelToggle } from "../e2e/support/workspace-tools";
 import {
   armScreenOpen,
@@ -98,10 +99,9 @@ async function openSettings(page: Page): Promise<void> {
   await page.locator(".settings-view").waitFor();
 }
 
-async function settingsSection(page: Page, label: string): Promise<void> {
-  await page.getByRole("navigation", { name: "Settings sections" })
-    .getByRole("button", { name: label, exact: true }).click();
-  await expect(page.locator(".settings-view .settings-page-title")).toHaveText(label);
+async function settingsList(page: Page): Promise<void> {
+  await showSettingsList(page);
+  await settingsCategory(page, "Help").waitFor();
 }
 
 function workspaceTools(page: Page) {
@@ -158,21 +158,20 @@ const steps: ScreenStep[] = [
   {
     id: "settings",
     start: pointer,
-    target: { selector: ".settings-view .settings-content", text: "Appearance", ready: "settled" },
+    target: { selector: ".settings-view .settings-index", text: "Appearance", ready: "settled" },
     act: async (page) => await page.locator(".sidebar-footer").getByRole("button", { name: "Settings", exact: true }).click(),
     reset: backToWorkspace,
   },
   ...SETTINGS_SECTIONS.map((label): ScreenStep => ({
     id: `settings-${label.toLowerCase().replace(/[^a-z]+/gu, "-")}`,
     start: pointer,
-    target: { selector: ".settings-view .settings-content", text: label, ready: label === "Agents" ? "visible" : "settled" },
+    target: { selector: ".settings-view .settings-page", text: label, ready: label === "Agents" ? "visible" : "settled" },
     prepare: async (page) => {
       await openSettings(page);
-      await settingsSection(page, "Appearance");
+      await settingsList(page);
     },
-    act: async (page) => await page.getByRole("navigation", { name: "Settings sections" })
-      .getByRole("button", { name: label, exact: true }).click(),
-    reset: async (page) => await settingsSection(page, "Appearance"),
+    act: async (page) => await settingsCategory(page, label).click(),
+    reset: settingsList,
   })),
   {
     id: "settings-exit",

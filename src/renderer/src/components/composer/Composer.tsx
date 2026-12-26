@@ -1,6 +1,6 @@
 import { isMaximumReasoning } from "../../utils/maxReasoning";
 import "./ComposerSurface.css";
-import { lazy, memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import type { ChatAttachment, PromptPreset } from "@shared/contracts";
 import { chatAttachmentKind } from "@shared/attachments";
@@ -75,13 +75,15 @@ import { useCompactOnReturn } from "./useCompactOnReturn";
 import { CompactOnReturnFailure } from "./CompactOnReturnFailure";
 import { composeComposerCitations } from "../../utils/composerCitations";
 import { useComposerCitations } from "./useComposerCitations";
+import { lazySurface } from "../lazySurface";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 /*
  * The resume surface only matters once /resume runs, and the composer sits in
  * the entry chunk. Loading it on demand keeps the picker and its list rendering
  * out of first paint.
  */
-const ChatResumeControl = lazy(async () => ({ default: (await import("../ChatResumeControl")).ChatResumeControl }));
-const ChatGoalControl = lazy(async () => ({ default: (await import("../ChatGoalControl")).ChatGoalControl }));
+const ChatResumeControl = lazySurface(async () => ({ default: (await import("../ChatResumeControl")).ChatResumeControl }), failedComposerSurface("The chat list"));
+const ChatGoalControl = lazySurface(async () => ({ default: (await import("../ChatGoalControl")).ChatGoalControl }), failedComposerSurface("The goal panel", ({ open }) => open));
 export const DRAFT_PERSISTENCE_DELAY_MS = 275;
 // The first non-empty edit is synchronous. During uninterrupted typing, a
 // force-terminated renderer can lose at most this much newer draft history;

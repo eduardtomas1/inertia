@@ -1,5 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ComposerErrorStatus } from "./ComposerStatusItems";
+import { lazySurface } from "../lazySurface";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 import type {
   AgentConversationContextRequest,
   ConversationContextPacketSummary,
@@ -12,21 +14,21 @@ import type {
   ConversationContextCommandRunner,
   ConversationContextSourceOption,
 } from "../conversation-context/types";
-const ConversationContextPacketStrip = lazy(async () => ({
+const ConversationContextPacketStrip = lazySurface(async () => ({
   default: (await import("../conversation-context/ConversationContextPacketStrip")).ConversationContextPacketStrip,
-}));
+}), failedComposerSurface("The attached chat context"));
 
-const PreviewCard = lazy(async () => ({
+const PreviewCard = lazySurface(async () => ({
   default: (await import("./ComposerConversationContextCards"))
     .ConversationContextPreviewCard,
-}));
-const RequestCard = lazy(async () => ({
+}), failedComposerSurface("The context preview"));
+const RequestCard = lazySurface(async () => ({
   default: (await import("./ComposerConversationContextCards"))
     .ConversationContextRequestCard,
-}));
-const ChatReferenceConfirmation = lazy(async () => ({
+}), failedComposerSurface("A chat context request"));
+const ChatReferenceConfirmation = lazySurface(async () => ({
   default: (await import("./ComposerConversationContextCards")).ChatReferenceConfirmation,
-}));
+}), failedComposerSurface("The chat reference"));
 
 export interface ComposerConversationContextController {
   contextPacketIds: string[];

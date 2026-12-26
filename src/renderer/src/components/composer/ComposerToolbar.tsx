@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { memo, Suspense, useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
 import {
   ChevronDown,
   Ellipsis,
@@ -46,19 +46,26 @@ import { useComposerChipFolding } from "./useComposerChipFolding";
 import type { NewChatProjectPicker, PromptPresetCommandRunner } from "./types";
 import type { PromptStashEntry } from "../../utils/promptStash";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
+import { lazySurface } from "../lazySurface";
+import { failedControl, SurfaceFailureControl } from "../surfaceFailure";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 
-const PromptStashMenu = lazy(async () => ({
+const PromptStashMenu = lazySurface(async () => ({
   default: (await import("./PromptStashMenu")).PromptStashMenu,
-}));
-const PromptPresetMenu = lazy(async () => ({
+}), failedControl("Scratch prompts"));
+const PromptPresetMenu = lazySurface(async () => ({
   default: (await import("./PromptPresetMenu")).PromptPresetMenu,
-}));
-const ComposerSkillsMenu = lazy(async () => ({
+}), failedControl("Prompt presets"));
+const ComposerSkillsMenu = lazySurface(async () => ({
   default: (await import("./ComposerSkillsMenu")).ComposerSkillsMenu,
-}));
-const ComposerMoreMenu = lazy(async () => ({
+}), failedComposerSurface("Skills", ({ completion }) => typeof completion === "string"));
+const ComposerMoreMenu = lazySurface(async () => ({
   default: (await import("./ComposerMoreMenu")).ComposerMoreMenu,
-}));
+}), ({ folded }, retry) => (
+  <span className="composer-more-control" data-overflow={folded.size > 0}>
+    <SurfaceFailureControl name="More options" onRetry={retry} />
+  </span>
+));
 
 const COMPOSER_TOOL_MENUS: ReadonlySet<string> = new Set(["presets", "stash", "action"]);
 

@@ -1,7 +1,7 @@
 import { PASTED_TEXT_ATTACHMENT_BYTES } from "@shared/attachments";
 import { ComposerErrorStatus } from "./ComposerStatusItems";
 import { INTERFACE_LOCALE } from "../../lib/locale";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   ArrowLeftRight,
   Check,
@@ -43,18 +43,20 @@ import type { ComposerCommandMenuItem } from "./ComposerCommandMenu";
 import type { ComposerAgentCall } from "./useComposerAgentCall";
 import { useProviderSlashCommands, type ProviderCommandsConversation } from "./useProviderSlashCommands";
 import type { ProviderCommandsLoader } from "../../hooks/useAgentWorkflows";
+import { lazySurface } from "../lazySurface";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 
 type RouteReadiness = ReturnType<typeof composerRouteReadiness>;
 
-const ComposerCommandMenu = lazy(async () => ({
+const ComposerCommandMenu = lazySurface(async () => ({
   default: (await import("./ComposerCommandMenu")).ComposerCommandMenu,
-}));
-const ComposerAgentCallMenu = lazy(async () => ({
+}), failedComposerSurface("The command menu"));
+const ComposerAgentCallMenu = lazySurface(async () => ({
   default: (await import("./ComposerAgentCallMenu")).ComposerAgentCallMenu,
-}));
-const ComposerCalledAgentChip = lazy(async () => ({
+}), failedComposerSurface("The agent list"));
+const ComposerCalledAgentChip = lazySurface(async () => ({
   default: (await import("./ComposerCalledAgentChip")).ComposerCalledAgentChip,
-}));
+}), failedComposerSurface("The called agent"));
 
 interface ComposerSlashCommand extends ComposerCommandMenuItem {
   action?: () => void;

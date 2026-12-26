@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useLayoutEffect,
   useRef,
@@ -18,15 +17,17 @@ import type { ComposerPrimaryActionState } from "../../utils/composerPrimaryActi
 import type { AgentTurnStatus } from "../../../../shared/turn-lifecycle";
 import "./ComposerSendActions.css";
 import "./SendButton.css";
+import { lazySurface } from "../lazySurface";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 import type { QueueCommandRunner, QueuedMessageEdit } from "./runtimeQueueClient";
 
 const playMorphIcon = [
   ["path", { d: "M6 3 20 12 6 21 6 3Z" }],
 ] as const satisfies IconNode;
 
-const ComposerQueuedActions = lazy(async () => ({
+const ComposerQueuedActions = lazySurface(async () => ({
   default: (await import("./ComposerQueuedActions")).ComposerQueuedActions,
-}));
+}), failedComposerSurface("The message queue"));
 
 export interface ComposerCompactOnReturnAction {
   mode: "compact" | "full";

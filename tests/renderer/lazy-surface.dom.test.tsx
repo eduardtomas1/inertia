@@ -100,7 +100,6 @@ describe("lazy surfaces in the source", () => {
 
   it("uses React's lazy only behind the shared boundary", () => {
     const direct = sources
-      .filter(({ path }) => !path.startsWith("components/composer/"))
       .filter(({ source }) => /import\s*\{[^}]*\blazy\b[^}]*\}\s*from "react"/u.test(source))
       .map(({ path }) => path);
     expect(direct).toEqual(["components/lazySurface.tsx"]);

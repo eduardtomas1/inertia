@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -12,6 +12,7 @@ import { deferred } from "./composer-fixtures";
 import {
   ChatHarness,
   queryStatusItem,
+  renderAnswerable,
   statusAnnouncement,
   statusItem,
   statusPanel,
@@ -51,7 +52,7 @@ function inputRequest(questions: AgentInputQuestion[], overrides: Partial<AgentI
 }
 
 function renderQuestion(request: AgentInputRequest, onRespond: Respond = vi.fn<Respond>(async () => undefined), pointer = false) {
-  render(
+  renderAnswerable(
     <ChatHarness>
       {pointer && <InputRequestRow request={request} />}
       <QuestionStatus request={request} onRespond={onRespond} />
@@ -282,7 +283,7 @@ describe("question status", () => {
     function Chat({ pending }: { pending: boolean }): React.JSX.Element {
       return <ChatHarness>{pending && <QuestionStatus request={request} onRespond={onRespond} />}</ChatHarness>;
     }
-    const view = render(<Chat pending />);
+    const view = renderAnswerable(<Chat pending />);
     const submit = within(statusPanel()).getByRole("button", { name: "Submit" });
     await userEvent.click(within(statusPanel()).getByRole("radio", { name: /^Whole renderer/u }));
     submit.focus();
@@ -370,7 +371,7 @@ describe("question status", () => {
 
   it("keeps what was chosen and typed while the person looks at another pending item", async () => {
     const request = inputRequest([scopeQuestion({ isOther: true, allowMultiple: true })]);
-    render(
+    renderAnswerable(
       <ChatHarness>
         <QuestionStatus request={request} onRespond={vi.fn<Respond>(async () => undefined)} />
         <StatusItem id="limit" kind="limit" icon={<i />} title="Usage limit reached" />

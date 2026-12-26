@@ -16,6 +16,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, X } from "lucide-rea
 import {
   resolveStatusSurface,
   statusAnnouncements,
+  statusKindIsRequest,
   statusPinHolds,
   stepStatusSurface,
   type StatusAnnouncement,
@@ -41,6 +42,7 @@ interface StatusSurfaceController {
   settleFocus: () => void;
   isExpanded: (id: string, fallback: boolean) => boolean;
   setExpanded: (id: string, expanded: boolean) => void;
+  answersWait: boolean;
   returnFocus: () => void;
   setReturnFocus: (returnFocus: (() => void) | null) => void;
 }
@@ -55,6 +57,7 @@ interface SurfaceView {
 const StatusSurfaceContext = createContext<StatusSurfaceController | null>(null);
 
 export const STATUS_AUTOFOCUS_ATTRIBUTE = "data-status-autofocus";
+export const STATUS_ANSWER_WAIT_MS = 400;
 
 const AVAILABLE = ":not([aria-disabled=\"true\"])";
 
@@ -87,6 +90,19 @@ function focusRowTarget(host: HTMLElement | null): boolean {
 
 function focusToggle(host: HTMLElement | null): boolean {
   return focusStatusElement(host?.querySelector<HTMLElement>(".status-toggle"));
+}
+
+function useAnswerWait(requestKey: string | null): boolean {
+  const [ready, setReady] = useState<string | null>(null);
+  useEffect(() => {
+    if (requestKey === null) return;
+    const timer = window.setTimeout(() => setReady(requestKey), STATUS_ANSWER_WAIT_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setReady(null);
+    };
+  }, [requestKey]);
+  return ready !== requestKey;
 }
 
 function emptyView(scope: string): SurfaceView {
@@ -131,6 +147,7 @@ export function StatusSurfaceProvider({ scope, children }: { scope: string; chil
   const active = state.ordered.find(({ id }) => id === state.activeId) ?? null;
   const spoken = JSON.stringify(statusAnnouncements({ entries: registry.current.values(), state, steppedId: view.steppedId }));
   const announcements = useMemo(() => JSON.parse(spoken) as Record<"polite" | "assertive", StatusAnnouncement[]>, [spoken]);
+  const answersWait = useAnswerWait(host && active && statusKindIsRequest(active.kind) ? `${scope}\u0000${active.id}` : null);
   shown.current = { scope, id: state.activeId };
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -244,9 +261,10 @@ export function StatusSurfaceProvider({ scope, children }: { scope: string; chil
     settleFocus,
     isExpanded,
     setExpanded,
+    answersWait,
     returnFocus,
     setReturnFocus,
-  }), [active?.kind, announcements, host, isExpanded, remove, returnFocus, reveal, setExpanded, setReturnFocus, settleFocus, state.activeId, state.position, state.total, step, upsert]);
+  }), [active?.kind, announcements, answersWait, host, isExpanded, remove, returnFocus, reveal, setExpanded, setReturnFocus, settleFocus, state.activeId, state.position, state.total, step, upsert]);
 
   return <StatusSurfaceContext.Provider value={controller}>{children}</StatusSurfaceContext.Provider>;
 }
@@ -261,6 +279,10 @@ export function StatusSurfaceBoundary({ scope, children }: { scope: string; chil
   return useContext(StatusSurfaceContext)
     ? <>{children}</>
     : <StatusSurfaceProvider scope={scope}>{children}</StatusSurfaceProvider>;
+}
+
+export function useStatusAnswersWait(): boolean {
+  return useStatusSurface().answersWait;
 }
 
 export function useStatusReveal(): (id: string) => boolean {

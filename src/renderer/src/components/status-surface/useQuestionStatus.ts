@@ -9,6 +9,7 @@ import {
   selectQuestionOption,
   type AgentQuestionAnswers,
 } from "../agent-request/useAgentQuestionState";
+import { useStatusAnswersWait } from "./StatusSurface";
 
 export type RespondToQuestion = (request: AgentInputRequest, answers: Record<string, string[]>) => Promise<void>;
 
@@ -28,6 +29,7 @@ export interface QuestionStatusController {
   customAllowed: boolean;
   canAdvance: boolean;
   busy: boolean;
+  waiting: boolean;
   actionLabel: "Submit" | "Next";
   submit: () => Promise<void>;
   choose: (optionId: string) => void;
@@ -75,6 +77,7 @@ export function useQuestionStatus({
 }): QuestionStatusController | null {
   const [stored, setStored] = useState<QuestionState | null>(null);
   const [busy, setBusy] = useState(false);
+  const waiting = useStatusAnswersWait();
   const state: QuestionState = stored?.requestId === request.id
     ? stored
     : { requestId: request.id, answers: {}, custom: {}, index: 0 };
@@ -101,7 +104,7 @@ export function useQuestionStatus({
     update({ custom: { ...state.custom, [question.id]: value } });
   };
   const choose = (optionId: string): void => {
-    if (!question || busyRef.current) return;
+    if (!question || busyRef.current || waiting) return;
     const checked = question.allowMultiple ? !selected.includes(optionId) : true;
     const answers = selectQuestionOption(state.answers, question, optionId, checked);
     if (question.allowMultiple) {
@@ -112,7 +115,7 @@ export function useQuestionStatus({
     update({ answers, custom, index: isLast ? index : index + 1 });
   };
   const submit = async (): Promise<void> => {
-    if (busyRef.current || !activeComplete) return;
+    if (busyRef.current || waiting || !activeComplete) return;
     if (!isLast) {
       goTo(index + 1);
       return;
@@ -154,6 +157,7 @@ export function useQuestionStatus({
     customAllowed,
     canAdvance: activeComplete,
     busy,
+    waiting,
     actionLabel: isLast ? "Submit" : "Next",
     submit,
     choose,

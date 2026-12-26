@@ -28,7 +28,7 @@ function QuestionBody({
   controller: QuestionStatusController;
   questionId: string;
 }): React.JSX.Element {
-  const { question, index, total, selected, busy } = controller;
+  const { question, index, total, selected, busy, waiting } = controller;
   const baseId = useId();
   const bodyRef = useRef<HTMLDivElement>(null);
   const pagerRef = useRef<HTMLSpanElement>(null);
@@ -93,7 +93,7 @@ function QuestionBody({
                 aria-checked={checked}
                 aria-describedby={descriptionId}
                 aria-keyshortcuts={optionIndex < 9 ? String(optionIndex + 1) : undefined}
-                aria-disabled={busy}
+                aria-disabled={busy || waiting}
                 tabIndex={optionIndex === focusIndex ? 0 : -1}
                 data-question-option={option.id}
                 {...(optionIndex === focusIndex ? { [STATUS_AUTOFOCUS_ATTRIBUTE]: "" } : {})}
@@ -125,7 +125,7 @@ function QuestionAnswer({
   request: AgentInputRequest;
   controller: QuestionStatusController;
 }): React.JSX.Element {
-  const { question, busy } = controller;
+  const { question, busy, waiting } = controller;
   const hasOptions = question.options.length > 0;
   return (
     <>
@@ -158,7 +158,7 @@ function QuestionAnswer({
           data-motion-state={busy ? "sending" : "send"}
           aria-label={controller.actionLabel}
           aria-busy={busy || undefined}
-          aria-disabled={busy || !controller.canAdvance}
+          aria-disabled={busy || waiting || !controller.canAdvance}
         >
           {busy
             ? <LoadingMark className="composer-send-motion-icon" size={16} aria-hidden="true" />

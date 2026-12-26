@@ -125,6 +125,7 @@ test("mascot follows three provider chats by priority, lists the others and spea
     await select("A");
     const status = app.page.getByRole("region", { name: "Status", exact: true });
     const answer = status.getByRole("radio", { name: /Keep finished chats visible/u });
+    await expect(answer).toBeEnabled();
     await answer.focus();
     await app.page.keyboard.press("1");
     await expect(answer).toBeChecked();

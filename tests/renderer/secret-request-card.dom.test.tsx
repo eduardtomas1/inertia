@@ -14,7 +14,7 @@ import { SecretRequestContext } from "../../src/renderer/src/components/response
 import { SecretStatus } from "../../src/renderer/src/components/status-surface/SecretStatus";
 import { StatusItem, StatusSurface, StatusSurfaceProvider } from "../../src/renderer/src/components/status-surface/StatusSurface";
 import type { SecretRequestCommandRunner, SecretRequestMessage } from "../../src/renderer/src/utils/response-timeline/secretRequests";
-import { statusAnnouncements, statusItem, statusPanel, statusPanelBody, statusPanelFooter, statusSurface } from "./support/status-surface";
+import { passAnswerWait, renderAnswerable, statusAnnouncements, statusItem, statusPanel, statusPanelBody, statusPanelFooter, statusSurface } from "./support/status-surface";
 
 const CONVERSATION_ID = "11111111-1111-4111-8111-111111111111";
 const SECRET = "fake-token-k7Qx9-SECRET-VALUE";
@@ -131,7 +131,7 @@ afterEach(() => {
 
 describe("pending secret request", () => {
   it("opens a panel above the composer with plain-text instructions, a masked field and the TTL footnote", () => {
-    render(pending());
+    renderAnswerable(pending());
     const item = statusItem();
     const panel = statusPanel();
     expect(item).toHaveAttribute("data-status-kind", "secret");
@@ -161,7 +161,7 @@ describe("pending secret request", () => {
   });
 
   it("never takes focus when it arrives, whatever the composer holds", () => {
-    const empty = render(pending());
+    const empty = renderAnswerable(pending());
     expect(statusItem()).toHaveAttribute("data-status-form", "panel");
     expect(document.body).toHaveFocus();
     empty.unmount();
@@ -176,7 +176,7 @@ describe("pending secret request", () => {
   });
 
   it("keeps the typed value out of every attribute, announcement and line of markup", () => {
-    render(pending());
+    renderAnswerable(pending());
     fireEvent.change(input(), { target: { value: SECRET } });
     expect(input().value).toBe(SECRET);
     expect(input()).not.toHaveAttribute("value");
@@ -189,7 +189,7 @@ describe("pending secret request", () => {
 
   it("keeps the typed value, the reveal choice and an error while the person looks at another pending item", async () => {
     saveAgentSecret.mockRejectedValueOnce(new Error("That secret request is no longer pending."));
-    render(pending(reference(), { beside: <StatusItem id="limit" kind="limit" icon={<i />} title="Usage limit reached" /> }));
+    renderAnswerable(pending(reference(), { beside: <StatusItem id="limit" kind="limit" icon={<i />} title="Usage limit reached" /> }));
     fireEvent.change(input(), { target: { value: SECRET } });
     fireEvent.click(screen.getByRole("button", { name: "Show secret" }));
     await act(async () => { fireEvent.submit(input().closest("form")!); });
@@ -201,6 +201,7 @@ describe("pending secret request", () => {
     step();
     expect(input().value).toBe(SECRET);
     expect(input()).toHaveAttribute("type", "text");
+    await passAnswerWait();
     expect(screen.getByRole("button", { name: "Save securely" })).toHaveAttribute("aria-disabled", "false");
     expect(within(statusPanel()).getByRole("alert")).toHaveTextContent("That secret request is no longer pending.");
     expect(document.documentElement.outerHTML).not.toContain(SECRET);
@@ -209,7 +210,7 @@ describe("pending secret request", () => {
   it("keeps a save in flight while the person looks at another pending item, and never sends it twice", async () => {
     let resolve!: (result: SaveAgentSecretResult) => void;
     saveAgentSecret.mockImplementation(() => new Promise<SaveAgentSecretResult>((done) => { resolve = done; }));
-    render(pending(reference(), { beside: <StatusItem id="limit" kind="limit" icon={<i />} title="Usage limit reached" /> }));
+    renderAnswerable(pending(reference(), { beside: <StatusItem id="limit" kind="limit" icon={<i />} title="Usage limit reached" /> }));
     fireEvent.change(input(), { target: { value: SECRET } });
     fireEvent.submit(input().closest("form")!);
     step();
@@ -227,7 +228,7 @@ describe("pending secret request", () => {
 
   it("opens the panel again to show an error after the person folded it", async () => {
     onCommand.mockRejectedValueOnce(new Error("That secret request is no longer pending."));
-    render(pending());
+    renderAnswerable(pending());
     const decline = screen.getByRole("button", { name: "Decline" });
     fireEvent.click(statusItem().querySelector<HTMLElement>(".status-toggle")!);
     expect(statusItem()).toHaveAttribute("data-status-form", "pill");
@@ -238,7 +239,7 @@ describe("pending secret request", () => {
 
   it("leaves a quiet row in the transcript that opens the panel and never holds the field", async () => {
     const user = userEvent.setup();
-    render(pending());
+    renderAnswerable(pending());
     const card = screen.getByRole("region", { name: "Asking for a secret: Tailscale auth key" });
     expect(card).toHaveAttribute("data-secret-request-state", "pending");
     expect(card).toHaveClass("is-pointer");
@@ -251,14 +252,14 @@ describe("pending secret request", () => {
   });
 
   it("follows the requested time to live in the footnote", () => {
-    const { rerender } = render(pending(reference({ ttlHours: 1 })));
+    const { rerender } = renderAnswerable(pending(reference({ ttlHours: 1 })));
     expect(screen.getByText("Kept out of chat, in a private file this agent's commands can read for 1 hour")).toBeVisible();
     rerender(pending(reference({ ttlHours: 6 })));
     expect(screen.getByText("Kept out of chat, in a private file this agent's commands can read for 6 hours")).toBeVisible();
   });
 
   it("reveals and hides the value with a pressed toggle and preserves caret selection", () => {
-    render(pending());
+    renderAnswerable(pending());
     fireEvent.change(input(), { target: { value: SECRET } });
     input().focus();
     input().setSelectionRange(5, 10);
@@ -277,7 +278,7 @@ describe("pending secret request", () => {
 
   it("saves through the desktop bridge only, clears the field, and focus returns to the composer once the request is answered", async () => {
     const logs = [vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error"), vi.spyOn(console, "info"), vi.spyOn(console, "debug")];
-    const view = render(pending());
+    const view = renderAnswerable(pending());
     fireEvent.change(input(), { target: { value: `  ${SECRET}  ` } });
     input().focus();
     await act(async () => {
@@ -298,7 +299,7 @@ describe("pending secret request", () => {
 
   it("submits with the Enter key; Escape only folds the panel and keeps the typed value out of every command", async () => {
     const user = userEvent.setup();
-    render(pending());
+    renderAnswerable(pending());
     await user.click(input());
     await user.keyboard(SECRET);
     await user.keyboard("{Escape}");
@@ -317,7 +318,7 @@ describe("pending secret request", () => {
   it("sends a double submit once and shows Saving while busy", async () => {
     let resolve!: (result: SaveAgentSecretResult) => void;
     saveAgentSecret.mockImplementation(() => new Promise<SaveAgentSecretResult>((done) => { resolve = done; }));
-    render(pending());
+    renderAnswerable(pending());
     fireEvent.change(input(), { target: { value: SECRET } });
     const form = input().closest("form")!;
     fireEvent.submit(form);
@@ -331,7 +332,7 @@ describe("pending secret request", () => {
 
   it("keeps the value after a failure and shows only fixed copy", async () => {
     saveAgentSecret.mockRejectedValueOnce(new Error("Error invoking remote method 'inertia:save-agent-secret': Error: That secret request is no longer pending."));
-    render(pending());
+    renderAnswerable(pending());
     fireEvent.change(input(), { target: { value: SECRET } });
     await act(async () => { fireEvent.submit(input().closest("form")!); });
     expect(within(statusPanel()).getByRole("alert")).toHaveTextContent("That secret request is no longer pending.");
@@ -345,7 +346,7 @@ describe("pending secret request", () => {
   });
 
   it("rejects too-short (under 8 chars) and overly long values before they leave the panel", async () => {
-    render(pending());
+    renderAnswerable(pending());
     fireEvent.change(input(), { target: { value: "1234567" } });
     await act(async () => { fireEvent.submit(input().closest("form")!); });
     expect(saveAgentSecret).not.toHaveBeenCalled();
@@ -360,7 +361,7 @@ describe("pending secret request", () => {
   it("declines through the runtime command, clears the field and resets reveal", async () => {
     let resolveDecline!: (event: ServerEvent) => void;
     onCommand.mockImplementationOnce(() => new Promise<ServerEvent>((resolve) => { resolveDecline = resolve; }));
-    render(pending());
+    renderAnswerable(pending());
     fireEvent.change(input(), { target: { value: SECRET } });
     fireEvent.click(screen.getByRole("button", { name: "Show secret" }));
     expect(input()).toHaveAttribute("type", "text");
@@ -379,7 +380,7 @@ describe("pending secret request", () => {
 
   it("shows fixed decline errors and preserves typed value on failure", async () => {
     onCommand.mockRejectedValueOnce(new Error("That secret request is no longer pending."));
-    render(pending());
+    renderAnswerable(pending());
     fireEvent.change(input(), { target: { value: SECRET } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Decline" })); });
     expect(within(statusPanel()).getByRole("alert")).toHaveTextContent("That secret request is no longer pending.");
@@ -393,7 +394,7 @@ describe("pending secret request", () => {
 
   it("answers from a detached chat window whose bridge exposes saveAgentSecret", async () => {
     installBridge({ getWindowContext: vi.fn(), openInMainWindow: vi.fn(), saveAgentSecret });
-    render(pending());
+    renderAnswerable(pending());
     fireEvent.change(input(), { target: { value: SECRET } });
     await act(async () => { fireEvent.submit(input().closest("form")!); });
     expect(saveAgentSecret).toHaveBeenCalledOnce();

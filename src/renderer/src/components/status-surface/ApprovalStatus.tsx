@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Ellipsis } from "lucide-react";
 import type { AgentApprovalDecision, AgentApprovalRequest } from "@shared/contracts";
 import { useDismissibleMenu } from "../../hooks/useDismissibleMenu";
 import { navigateMenuItems } from "../../utils/menuKeyboard";
 import { approvalFacts, approvalReason } from "./approvalPresentation";
 import { approvalSummary } from "./requestSummaries";
-import { focusStatusElement, STATUS_AUTOFOCUS_ATTRIBUTE, StatusItem } from "./StatusSurface";
-
-export const APPROVAL_DECISION_GUARD_MS = 400;
+import { focusStatusElement, STATUS_AUTOFOCUS_ATTRIBUTE, StatusItem, useStatusAnswersWait } from "./StatusSurface";
 
 export type RespondToApproval = (request: AgentApprovalRequest, decision: AgentApprovalDecision) => Promise<void>;
 
@@ -20,13 +18,10 @@ const DECISION_LABEL: Record<AgentApprovalDecision, string> = {
 function ApprovalRequestBody({
   request,
   source,
-  onShown,
 }: {
   request: AgentApprovalRequest;
   source: string | null;
-  onShown: () => () => void;
 }): React.JSX.Element {
-  useEffect(() => onShown(), [onShown]);
   const reasonId = useId();
   const reason = approvalReason(request);
   const facts = approvalFacts(request, source);
@@ -121,20 +116,13 @@ export function ApprovalStatus({
   onRespond: RespondToApproval;
 }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
-  const [armed, setArmed] = useState(false);
+  const waiting = useStatusAnswersWait();
   const answering = useRef(false);
   const can = (decision: AgentApprovalDecision): boolean => request.availableDecisions.includes(decision);
   const more = request.availableDecisions.filter((decision) => decision !== "approve" && decision !== "deny");
-  const blocked = busy || !armed;
-  const arm = useCallback((): (() => void) => {
-    const timer = window.setTimeout(() => setArmed(true), APPROVAL_DECISION_GUARD_MS);
-    return () => {
-      window.clearTimeout(timer);
-      setArmed(false);
-    };
-  }, []);
+  const blocked = busy || waiting;
   const decide = (decision: AgentApprovalDecision): void => {
-    if (answering.current || !armed || !can(decision)) return;
+    if (answering.current || waiting || !can(decision)) return;
     answering.current = true;
     setBusy(true);
     void onRespond(request, decision).catch(() => undefined).finally(() => {
@@ -173,7 +161,7 @@ export function ApprovalStatus({
         </div>
       )}
     >
-      <ApprovalRequestBody request={request} source={source} onShown={arm} />
+      <ApprovalRequestBody request={request} source={source} />
     </StatusItem>
   );
 }

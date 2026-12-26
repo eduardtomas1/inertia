@@ -1,44 +1,34 @@
-import { readFileSync } from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
-import { resolve } from "node:path";
-import { parse } from "@babel/parser";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { Conversation, ServerEvent } from "../../src/shared/contracts";
+import type { ServerEvent } from "../../src/shared/contracts";
 import { useConversationNavigation } from "../../src/renderer/src/hooks/useConversationNavigation";
+import { useConversationPlacement } from "../../src/renderer/src/hooks/useConversationPlacement";
 import type { DetachedChatWindowsController } from "../../src/renderer/src/hooks/useDetachedChatWindows";
 import {
   markTerminalPanelMounted,
   terminalStorageKey,
 } from "../../src/renderer/src/components/TerminalPanelSupport";
 import { liveTerminalIdsForHandoff } from "../../src/renderer/src/components/terminalTabStorage";
+import { PRIMARY_SPLIT_LAYOUT } from "../../src/renderer/src/utils/splitLayout";
 import { conversation, deferred } from "./composer-fixtures";
 
-const appSource = readFileSync(resolve("src/renderer/src/App.tsx"), "utf8");
-const appAst = parse(appSource, { sourceType: "module", plugins: ["typescript", "jsx"] });
+type PlacementOptions = Parameters<typeof useConversationPlacement>[0];
+type OpenAction = "openConversationInWindow" | "openConversationInSplit";
 
-// Exercise the actual App callbacks with the real navigation hook, without
-// replacing the callbacks or mounting unrelated runtime/desktop subsystems.
-function bindAppAction(name: string, dependencies: {
-  detachedChats: DetachedChatWindowsController;
-  selectConversation: (conversation: Conversation) => void;
-  setActionError: (message: string | null) => void;
-  conversation: Conversation;
-  [dependency: string]: unknown;
-}): (conversation: Conversation) => void {
-  const exported = appAst.program.body.find((node) => node.type === "ExportDefaultDeclaration");
-  if (exported?.declaration.type !== "FunctionDeclaration") throw new Error("App was not found");
-  const variable = exported.declaration.body.body.flatMap((node) =>
-    node.type === "VariableDeclaration" ? node.declarations : [],
-  ).find((node) => node.id.type === "Identifier" && node.id.name === name);
-  const expression = variable?.init?.type === "CallExpression" ? variable.init.arguments[0] : variable?.init;
-  if (expression?.type !== "ArrowFunctionExpression" || expression.start == null || expression.end == null) {
-    throw new Error("App action was not found");
-  }
-  const compiled = stripTypeScriptTypes(`(${appSource.slice(expression.start, expression.end)})`);
-  const create = new Function(...Object.keys(dependencies), `return ${compiled}`) as
-    (...values: unknown[]) => (conversation: Conversation) => void;
-  return create(...Object.values(dependencies));
+function placement(options: Pick<PlacementOptions, "detachedChats" | "selectConversation" | "setActionError">
+  & Partial<PlacementOptions>) {
+  return renderHook(() => useConversationPlacement({
+    snapshot: null,
+    conversation: primary,
+    split: {
+      layout: PRIMARY_SPLIT_LAYOUT, freeOwner: "secondary", ownerOf: () => null, commitLayout: vi.fn(),
+      setPaneConversation: vi.fn(), updateSplitConversationId: vi.fn(), closePane: vi.fn(),
+    },
+    suppressed: { suppressedIds: new Set(), suppressInMain: vi.fn(), showInMain: vi.fn() },
+    exitGlobalChat: vi.fn(),
+    showWorkspace: vi.fn(),
+    ...options,
+  })).result.current;
 }
 
 const primary = conversation("primary");
@@ -46,7 +36,7 @@ const target = conversation("detached");
 const newer = conversation("newer");
 const ok: ServerEvent = { type: "request.ok", requestId: "selection" };
 
-function fixture(action: string) {
+function fixture(action: OpenAction) {
   const focused = deferred<boolean>();
   const focus = vi.fn(() => focused.promise);
   const select = vi.fn(async () => ok);
@@ -59,18 +49,17 @@ function fixture(action: string) {
   const hook = renderHook(() => useConversationNavigation({
     snapshot: null, conversation: primary, splitConversation: null, detachedChats,
     exitGlobalChat: vi.fn(), conversationSelectionGenerationRef: generation,
-    splitSelectionTransitionsRef: { current: 0 }, setSuppressedMainConversationIds: vi.fn(),
+    splitSelectionTransitionsRef: { current: 0 }, showInMain: vi.fn(),
     setSecondaryPaneFirst: vi.fn(), selectConversationCommand: select,
     updateSplitConversationId: vi.fn(), request: vi.fn(), setActionError: error,
   }));
-  const invoke = bindAppAction(action, {
-    detachedChats, selectConversation: hook.result.current.selectConversation,
-    setActionError: error, conversation: primary,
-  });
+  const invoke = placement({
+    detachedChats, selectConversation: hook.result.current.selectConversation, setActionError: error,
+  })[action];
   return { invoke, hook, focused, focus, select, error };
 }
 
-describe.each(["openConversationInWindow", "openConversationInSplit"])("%s detached ownership", (action) => {
+describe.each<OpenAction>(["openConversationInWindow", "openConversationInSplit"])("%s detached ownership", (action) => {
   it.each(["false", "rejected"])("falls back to main when native focus is %s", async (outcome) => {
     const f = fixture(action);
     act(() => f.invoke(target));
@@ -120,21 +109,14 @@ describe("openConversationInWindow terminal handoff", () => {
       ready: true, windows: [], conversationIds: new Set(), atLimit: false,
       focus: vi.fn(), open,
     };
-    const invoke = bindAppAction("openConversationInWindow", {
+    const { openConversationInWindow } = placement({
       detachedChats,
       selectConversation: vi.fn(),
       setActionError: vi.fn(),
-      conversation: primary,
-      prepareComposerDetachment: () => ({ status: "ready", draft: "" }),
-      suppressedMainConversationIds: new Set<string>(),
-      splitOwnerOf: () => null,
-      setSuppressedMainConversationIds: vi.fn(() => unmountPanel()),
-      setSplitPaneConversation: vi.fn(),
-      liveTerminalIdsForHandoff,
-      detachedChatWindowTitle: (title: string) => title,
+      suppressed: { suppressedIds: new Set(), suppressInMain: vi.fn(() => unmountPanel()), showInMain: vi.fn() },
     });
     try {
-      invoke(target);
+      openConversationInWindow(target);
       expect(liveTerminalIdsForHandoff(target.projectId, target.id)).toEqual([]);
       await vi.waitFor(() => expect(open).toHaveBeenCalledExactlyOnceWith({
         conversationId: target.id,
@@ -146,5 +128,27 @@ describe("openConversationInWindow terminal handoff", () => {
       unmountPanel();
       window.sessionStorage.clear();
     }
+  });
+});
+
+describe("openConversationInWindow failure", () => {
+  it.each([[false, 1], [true, 0]])("restores the pane, and the main view unless it was already hidden (%s)", async (hidden, shown) => {
+    const showInMain = vi.fn();
+    const setPaneConversation = vi.fn();
+    const setActionError = vi.fn();
+    const { openConversationInWindow } = placement({
+      detachedChats: { conversationIds: new Set(), open: vi.fn(async () => { throw new Error("No window"); }) },
+      selectConversation: vi.fn(),
+      setActionError,
+      split: {
+        layout: PRIMARY_SPLIT_LAYOUT, freeOwner: "tertiary", ownerOf: () => "secondary", commitLayout: vi.fn(),
+        setPaneConversation, updateSplitConversationId: vi.fn(), closePane: vi.fn(),
+      },
+      suppressed: { suppressedIds: new Set(hidden ? [target.id] : []), suppressInMain: vi.fn(), showInMain },
+    });
+    openConversationInWindow(target);
+    await vi.waitFor(() => expect(setActionError).toHaveBeenLastCalledWith("No window"));
+    expect(setPaneConversation.mock.calls).toEqual([["secondary", null], ["secondary", target.id]]);
+    expect(showInMain).toHaveBeenCalledTimes(shown);
   });
 });

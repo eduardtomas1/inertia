@@ -13,7 +13,6 @@ import type {
   ConversationCompactAndSendResult,
   MessageSendAcceptance,
   Project,
-  ProviderMaintenanceProviderId,
   ServerEvent,
   SubagentTrace,
   TurnRequestContext,
@@ -22,11 +21,10 @@ import type {
 import type { useAppUpdate } from "../app-update";
 import type { SplitPaneDetails } from "../components/WorkspaceScene";
 import type { DelegatedAgentHostTools } from "../components/delegated-agents/delegatedAgentHostTools";
-import {
-  createWorkspaceSceneModel,
-  type WorkspaceSceneActions,
-} from "../components/workspace-scene/createWorkspaceSceneModel";
+import type { WorkspaceSceneActions } from "../components/workspace-scene/createWorkspaceSceneModel";
 import { createWorkspaceTurnActions } from "../components/workspace-scene/createWorkspaceTurnActions";
+import { conversationDetailLoading, conversationMaintenance } from "../components/workspace-scene/sceneConversationState";
+import { useWorkspaceSceneModel } from "../components/workspace-scene/useWorkspaceSceneModel";
 import {
   commandRefreshesConversationDetail,
   withRequestId,
@@ -390,16 +388,6 @@ export function useSplitWorkspaceScene({
       }
     },
     ...turnActions,
-    stopSubagent: async (trace: SubagentTrace) => {
-      try {
-        await turnActions.stopSubagent(trace);
-      } catch (error) {
-        setActionError(error instanceof Error
-          ? error.message
-          : "The delegated task could not be stopped.");
-        throw error;
-      }
-    },
     run,
     runQueueCommand: actions.runQueueCommand ?? unavailableQueue,
     runLimitResetCommand: actions.runLimitResetCommand ?? unavailableLimitReset,
@@ -412,7 +400,7 @@ export function useSplitWorkspaceScene({
     project: splitProject,
     workspaceToolsUnavailable: false,
   });
-  const model = useMemo(() => createWorkspaceSceneModel({
+  const model = useWorkspaceSceneModel({
     view: "workspace",
     settingsTarget: null,
     settings,
@@ -434,48 +422,13 @@ export function useSplitWorkspaceScene({
     appUpdate,
     planSteps,
     workflow,
-    detailLoading: Boolean(
-      splitConversation
-      && (
-        projection.detailState?.conversationId !== splitConversation.id
-        || projection.detailState.state === "loading"
-      )
-    ),
-    selectedMaintenanceStatus: splitConversation
-      ? providerMaintenance.statuses.get(
-          splitConversation.providerId as ProviderMaintenanceProviderId,
-        ) ?? null
-      : null,
-    selectedMaintenanceOperation: splitConversation
-      ? providerMaintenance.operations.get(
-          splitConversation.providerId as ProviderMaintenanceProviderId,
-        ) ?? null
-      : null,
+    detailLoading: conversationDetailLoading(projection.detailState, splitConversation),
+    ...conversationMaintenance(providerMaintenance, splitConversation),
     workspaceOptions,
     actions: sceneActions,
     setActionError,
     setLatestContentVisible,
-  }), [
-    activityActions,
-    appUpdate,
-    backendProfileActions,
-    workspaceOptions,
-    busyAction,
-    busyPrefix,
-    connection,
-    desktopTools,
-    layout,
-    planSteps,
-    projection,
-    providerMaintenance,
-    sceneActions,
-    setActionError,
-    settings,
-    splitConversation,
-    splitProject,
-    tools,
-    workflow,
-  ]);
+  });
 
   const pane = useMemo((): SplitPaneDetails | null => {
     if (!splitConversation || !splitProject) return null;

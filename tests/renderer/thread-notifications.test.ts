@@ -1,10 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  activeConversationIsVisible,
-  activateNotificationConversation,
-  formatAppShortcutLabel,
-} from "../../src/renderer/src/components/AppLayout";
+import { formatAppShortcutLabel } from "../../src/renderer/src/utils/appShortcutLabel";
+import { activeConversationIsVisible } from "../../src/renderer/src/utils/activeConversationVisibility";
+import { activateNotificationConversation } from "../../src/renderer/src/utils/notificationActivation";
 import {
   checkingWatcherIds,
   threadNotificationKind,

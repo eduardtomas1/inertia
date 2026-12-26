@@ -9,6 +9,14 @@ import { setAppearanceInPlace } from "./support/appearance";
 import { closeChatDetails, expectDockedLaneClearsCard } from "./support/chat-details";
 import { expectComposerEndsAtDock } from "./support/layout-assertions";
 import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
+import {
+  approvalDecision,
+  approvalStatus,
+  decideApproval,
+  statusPanel,
+  statusSurface,
+  statusTitle,
+} from "./support/status-surface";
 
 const TITLE = "Release checks";
 const TASKS = {
@@ -172,83 +180,96 @@ function chatColumn(page: Page): Locator {
   return page.locator(".workspace-chat-column");
 }
 
-function approvals(page: Page): Locator {
-  return chatColumn(page).getByRole("group", { name: "Subagent approvals" });
+function approval(page: Page): Locator {
+  return approvalStatus(chatColumn(page));
 }
 
-function childCard(page: Page, key: keyof typeof TASKS): Locator {
-  return approvals(page).getByRole("region", { name: `Approval from ${TASKS[key].title}` });
+function pendingItems(page: Page): Locator {
+  return statusSurface(chatColumn(page)).getByRole("group", { name: "Pending items" });
 }
 
-async function expectStackOnComposer(page: Page): Promise<void> {
+async function expectApprovalFrom(page: Page, key: keyof typeof TASKS): Promise<void> {
+  await expect(statusTitle(approval(page))).toHaveText("Subagent approval needed");
+  await expect(approval(page)).toHaveAttribute("data-status-form", "panel");
+  await expect(statusPanel(approval(page))).toContainText(`from ${TASKS[key].title}`);
+  await expect(approval(page).getByLabel("Command awaiting approval")).toHaveText(TASKS[key].command);
+}
+
+async function expectSurfaceAboveComposer(page: Page): Promise<void> {
   await expect.poll(async () => await page.evaluate(() => {
-    const stack = document.querySelector<HTMLElement>(".workspace-chat-column .child-agent-approvals");
+    const item = document.querySelector<HTMLElement>(".workspace-chat-column [data-status-surface] .status-item");
     const composer = document.querySelector<HTMLElement>(".workspace-chat-column .composer-shell > .composer");
-    if (!stack || !composer) return "missing";
-    const a = stack.getBoundingClientRect();
+    if (!item || !composer) return "missing";
+    const a = item.getBoundingClientRect();
     const b = composer.getBoundingClientRect();
-    const off = [a.left - b.left, a.right - b.right].map((value) => Math.round(Math.abs(value)));
-    if (off.some((value) => value > 1)) return `edges off by ${off.join(",")}`;
-    return a.bottom <= b.top + 1 ? "on composer" : `overlaps composer by ${Math.round(a.bottom - b.top)}`;
-  })).toBe("on composer");
+    if (a.left < b.left - 1 || a.right > b.right + 1) return `wider than the composer by ${Math.round(b.left - a.left)},${Math.round(a.right - b.right)}`;
+    const offCentre = Math.round(Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2));
+    if (offCentre > 1) return `off centre by ${offCentre}`;
+    return a.bottom <= b.top + 1 ? "above composer" : `overlaps composer by ${Math.round(a.bottom - b.top)}`;
+  })).toBe("above composer");
 }
 
 async function delegate(page: Page, key: keyof typeof TASKS): Promise<void> {
   await chatColumn(page).getByRole("textbox", { name: "Message" }).fill(PARENT_PROMPTS[key]);
   await chatColumn(page).getByRole("button", { name: "Send message", exact: true }).click();
-  const delegation = page.getByRole("group", { name: `Delegate “${TASKS[key].title}”` });
+  await page.getByRole("group", { name: `Delegate “${TASKS[key].title}”` }).getByRole("button", { name: "Review below" }).click();
+  const delegation = approval(page).filter({ hasText: `Delegate “${TASKS[key].title}”` });
   await expect(delegation).toBeVisible();
-  await delegation.getByRole("button", { name: "Approve once", exact: true }).click();
+  await decideApproval(delegation, "approve");
   await expect.poll(() => captured().find(({ kind, key: entry }) => kind === "tool-result" && entry === key)?.success).toBe(true);
 }
 
-test("answers each subagent's approval from the parent chat, above its composer", async ({ browserName: _browserName }, info) => {
+test("answers each subagent's approval from the parent chat, one at a time in the status surface", async ({ browserName: _browserName }, info) => {
   test.setTimeout(180_000);
   const { page } = app;
   await app.resizeWindow(1440, 920);
   await expect(page.getByRole("heading", { name: TITLE, level: 1 })).toBeVisible();
 
   await delegate(page, "a");
-  await expect(childCard(page, "a")).toBeVisible();
+  await expectApprovalFrom(page, "a");
   await delegate(page, "b");
-  await expect(childCard(page, "b")).toBeVisible();
+  await expect(pendingItems(page)).toContainText("1/2");
 
-  const first = childCard(page, "a");
-  await expect(first).toContainText(`Approval needed from ${TASKS.a.title}`);
-  await expect(first.getByLabel("Command awaiting approval")).toHaveText(TASKS.a.command);
-  await expect(first.getByText(TASKS.a.command, { exact: true })).toHaveCount(1);
-  await expect(first.getByRole("button")).toHaveText(["Cancel turn", "Deny", "Approve once"]);
-  await expect(childCard(page, "b").getByLabel("Command awaiting approval")).toHaveText(TASKS.b.command);
+  await expectApprovalFrom(page, "a");
+  await expect(approvalDecision(approval(page), "deny")).toHaveText("Decline");
+  await expect(approvalDecision(approval(page), "approve")).toHaveText("Approve once");
+  await approval(page).getByRole("button", { name: "Show approval details" }).click();
+  await expect(approvalDecision(approval(page), "cancel")).toHaveText("Cancel turn");
+  await approval(page).getByRole("button", { name: "Hide approval details" }).click();
+  await pendingItems(page).getByRole("button", { name: "Next pending item" }).click();
+  await expect(pendingItems(page)).toContainText("2/2");
+  await expectApprovalFrom(page, "b");
+  await pendingItems(page).getByRole("button", { name: "Previous pending item" }).click();
+  await expectApprovalFrom(page, "a");
   await expectDockedLaneClearsCard(page);
-  await expectStackOnComposer(page);
+  await expectSurfaceAboveComposer(page);
   expect(captured().filter(({ kind }) => kind === "approval")).toEqual([]);
   await capture(page, info, "child-agent-approvals-stack", async () => {
-    await expect(childCard(page, "a")).toBeVisible();
-    await expect(childCard(page, "b")).toBeVisible();
+    await expectApprovalFrom(page, "a");
+    await expect(pendingItems(page)).toContainText("1/2");
   });
   await closeChatDetails(page);
-  await expectStackOnComposer(page);
+  await expectSurfaceAboveComposer(page);
   await capture(page, info, "child-agent-approvals-stack-undocked", async () => {
-    await expect(childCard(page, "a")).toBeVisible();
-    await expect(childCard(page, "b")).toBeVisible();
+    await expectApprovalFrom(page, "a");
+    await expect(pendingItems(page)).toContainText("1/2");
   });
   await expectDockedLaneClearsCard(page);
 
-  await first.getByRole("button", { name: "Approve once", exact: true }).click();
+  await decideApproval(approval(page), "approve");
   await expect.poll(() => captured().filter(({ kind }) => kind === "approval").map(({ key, decision }) => `${key}:${decision}`))
     .toEqual(["a:accept"]);
-  await expect(childCard(page, "a")).toHaveCount(0);
-  await expect(childCard(page, "b")).toBeVisible();
+  await expectApprovalFrom(page, "b");
+  await expect(pendingItems(page)).toHaveCount(0);
   await capture(page, info, "child-agent-approvals-one-left", async () => {
-    await expect(childCard(page, "a")).toHaveCount(0);
-    await expect(childCard(page, "b")).toBeVisible();
+    await expectApprovalFrom(page, "b");
+    await expect(pendingItems(page)).toHaveCount(0);
   });
 
-  await childCard(page, "b").getByRole("button", { name: "Deny", exact: true }).click();
+  await decideApproval(approval(page), "deny");
   await expect.poll(() => captured().filter(({ kind }) => kind === "approval").map(({ key, decision }) => `${key}:${decision}`))
     .toEqual(["a:accept", "b:decline"]);
-  await expect(approvals(page)).toHaveCount(0);
-  await expect(page.locator(".composer-above-slot")).toHaveCount(0);
+  await expect(approval(page)).toHaveCount(0);
   await expectComposerEndsAtDock(chatColumn(page).getByRole("region", { name: "Message composer" }));
   await expect(chatColumn(page).getByRole("textbox", { name: "Message" })).toBeFocused();
   expect(app.rendererErrors).toEqual([]);

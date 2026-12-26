@@ -143,7 +143,7 @@ test("collapses composer settings without displacing send and right-aligns user 
     element.style.maxWidth = "340px";
   });
   await expect(page.locator('.composer-primary-rail [data-composer-fold="reasoning"]')).toHaveCount(0);
-  const strip = page.getByRole("group", { name: "Run context" });
+  const strip = page.getByRole("group", { name: "Composer controls" });
   await expect(strip.getByRole("button", { name: /^Choose work mode\./u })).toBeVisible();
   await expect(strip.getByRole("button", { name: /^Choose project access\./u })).toBeVisible();
   await expect.poll(() => strip.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);

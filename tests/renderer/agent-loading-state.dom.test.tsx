@@ -3,8 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ResponseTimeline } from "../../src/renderer/src/components/ResponseTimeline";
 import { ActivityGroup } from "../../src/renderer/src/components/response-timeline/activity";
-import { PROVIDER_SILENCE_NOTICE_MS } from "../../src/renderer/src/components/response-timeline/ProviderSilenceNote";
-import { PROVIDER_ACTIVITY_PUBLISH_INTERVAL_MS } from "../../src/shared/run-state";
 import {
   THINKING_LINE_MAX_DWELL_MS,
   THINKING_LINE_MIN_DWELL_MS,
@@ -167,7 +165,6 @@ function stateProps(
     autoCollapseWorkLog: true,
     showChangedFileSummaries: false,
     checkpointRestoreDisabled: true,
-    onRespondToApproval: async () => undefined,
     onRespondToInput: async () => undefined,
     onRevertCheckpoint: () => undefined,
     onOpenTurnDiff: () => undefined,
@@ -206,34 +203,23 @@ describe("agent loading and trace DOM", () => {
     expect(screen.queryByRole("button", { name: /running operations/u })).not.toBeInTheDocument();
   });
 
-  it("renders an inert pixel grid, a Working for header, the exact activity on the live line, and a quiet timer", () => {
+  it("shows the exact activity on the live line and leaves the indicator, timer and Stop out of the transcript", () => {
     const { container, onStop } = renderState({
       activities: [activity("Web search")],
     });
     const rail = container.querySelector("[data-active-work-region]");
-    const grid = container.querySelector(".agent-pixel-loader");
 
     expect(rail).toHaveAttribute("data-active-agent-phase", "searching");
-    expect(container.querySelector(".turn-working-status")).toHaveTextContent(
-      "Codex · Codex App Server is searching",
-    );
-    expect(container.querySelector(".turn-working-copy small")).toBeNull();
-    expect(container.querySelector(".turn-working-copy strong"))
-      .toHaveClass("visually-hidden");
-    expect(container.querySelector(".turn-working-heading")).toHaveTextContent("Working for");
-    expect(container.querySelector(".turn-working-separator")).toBeNull();
+    expect(container.querySelector("header")).toBeNull();
+    expect(container.querySelector(".agent-pixel-loader")).toBeNull();
+    expect(rail!.querySelector('[role="status"]')).toBeNull();
+    expect(container).not.toHaveTextContent("Working for");
     const liveLine = container.querySelector(".turn-working-live-line")!;
     expect(liveLine).toHaveAttribute("aria-hidden", "true");
     expect(liveLine).toHaveTextContent("Codex · Codex App Server is searchingWeb search");
     expect(liveLine.querySelector(".turn-working-detail")).toHaveTextContent("Web search");
     expect(rail!.lastElementChild === liveLine || liveLine.compareDocumentPosition(rail!.querySelector(".turn-work-log")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(container.querySelector(".turn-working-detail-chip")).toBeNull();
-    expect(grid).toHaveAttribute("aria-hidden", "true");
-    expect(grid).toHaveAttribute("data-animated", "true");
-    expect(grid).toHaveAttribute("data-phase", "searching");
-    expect(grid?.querySelectorAll(":scope > span")).toHaveLength(9);
-    expect(container.querySelector(".turn-working-elapsed"))
-      .toHaveAttribute("aria-live", "off");
     expect(container.querySelector('[data-activity-category="searching"]'))
       .toBeInTheDocument();
 
@@ -315,10 +301,6 @@ describe("agent loading and trace DOM", () => {
 
     expect(container.querySelector("[data-active-agent-phase=thinking]"))
       .toBeInTheDocument();
-    expect(container.querySelector(".agent-pixel-loader"))
-      .toHaveAttribute("data-phase", "thinking");
-    expect(container.querySelectorAll(".turn-working-status .agent-pixel-loader > span"))
-      .toHaveLength(9);
     expect(container.querySelector("[data-agent-trace=thinking] > summary"))
       .toHaveTextContent(/^Thinking·\s*\d+s\s*Live provider summary/u);
   });
@@ -341,8 +323,7 @@ describe("agent loading and trace DOM", () => {
         summary.querySelector(".turn-thinking-line > .is-entering");
       expect(summary.querySelector(".turn-thinking-label")).toHaveTextContent("Thinking");
       expect(summary.querySelector(".turn-thinking-line")).toHaveAttribute("aria-hidden", "true");
-      expect(summary.querySelector(".agent-pixel-loader")).toBeNull();
-      expect(container.querySelectorAll(".agent-pixel-loader")).toHaveLength(1);
+      expect(container.querySelector(".agent-pixel-loader")).toBeNull();
       const pulse = summary.querySelector(".turn-thinking-pulse");
       const brain = pulse?.firstElementChild;
       expect(brain).toHaveClass("lucide-brain", "turn-thinking-icon");
@@ -780,7 +761,7 @@ describe("agent loading and trace DOM", () => {
 
     expect(container.querySelector("[data-active-work-region]"))
       .not.toBeInTheDocument();
-    expect(container.querySelector(".turn-working-status"))
+    expect(container.querySelector(".turn-working-live-line"))
       .not.toBeInTheDocument();
     expect(screen.queryByRole("button", {
       name: "Stop Codex · Codex App Server run",
@@ -790,7 +771,7 @@ describe("agent loading and trace DOM", () => {
 
     expect(container.querySelector("[data-active-work-region]"))
       .not.toBeInTheDocument();
-    expect(container.querySelector(".turn-working-status"))
+    expect(container.querySelector(".turn-working-live-line"))
       .not.toBeInTheDocument();
     expect(screen.queryByRole("button", {
       name: "Stop Codex · Codex App Server run",
@@ -908,7 +889,7 @@ describe("agent loading and trace DOM", () => {
     expect(screen.queryByRole("button", {
       name: "Stop Codex · Codex App Server run",
     })).not.toBeInTheDocument();
-    expect(container.querySelector("[data-active-work-region] .turn-working-heading")).toHaveTextContent("Working for");
+    expect(container.querySelectorAll("[data-active-work-region]")).toHaveLength(1);
   });
 
   it("renders delegated, retrying, and exact-process cancellation as live states", () => {
@@ -921,8 +902,6 @@ describe("agent loading and trace DOM", () => {
     });
     expect(container.querySelector("[data-active-work-region]"))
       .toHaveAttribute("data-active-work-state", "delegated");
-    expect(container.querySelector(".turn-working-status"))
-      .toHaveTextContent("Codex · Codex App Server delegating");
 
     rerender(<ResponseTimeline {...stateProps({
       runState: {
@@ -933,8 +912,6 @@ describe("agent loading and trace DOM", () => {
     }, onStop)} />);
     expect(container.querySelector("[data-active-agent-phase=retrying]"))
       .toBeInTheDocument();
-    expect(container.querySelector(".turn-working-status"))
-      .toHaveTextContent("Codex · Codex App Server retrying");
 
     rerender(<ResponseTimeline {...stateProps({
       runState: {
@@ -945,74 +922,22 @@ describe("agent loading and trace DOM", () => {
     }, onStop)} />);
     expect(container.querySelector("[data-active-work-state=cancelling]"))
       .toBeInTheDocument();
-    expect(container.querySelector(".turn-working-status"))
-      .toHaveTextContent("Codex · Codex App Server stopping");
-    expect(container.querySelector(".turn-working-state")).toHaveAttribute("data-working-header", "lifecycle");
-    expect(container.querySelector(".turn-working-copy strong")).not.toHaveClass("visually-hidden");
     expect(container.querySelector(".turn-working-live-line")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Stop /u })).toBeNull();
     expect(onStop).not.toHaveBeenCalled();
   });
 
-  it("says how long the provider has been silent on the working line once it passes three minutes", () => {
-    vi.useFakeTimers();
-    try {
-      const now = Date.parse("2026-08-12T12:10:00.000Z");
-      vi.setSystemTime(now);
-      const onStop = vi.fn<() => void>();
-      const summary = (providerActivityAt: string, runState?: AgentTurn["runState"], id = "turn-agent-loading") => ({
-        conversationId,
-        turn: {
-          ...agentTurn("running", runState),
-          id,
-          providerActivityAt,
-        } as unknown as NonNullable<React.ComponentProps<typeof ResponseTimeline>["latestTurnSummary"]>["turn"],
-      });
-      const quietSince = new Date(now - PROVIDER_SILENCE_NOTICE_MS - PROVIDER_ACTIVITY_PUBLISH_INTERVAL_MS).toISOString();
-      const props = (latestTurnSummary: ReturnType<typeof summary>, runState?: AgentTurn["runState"]) => ({
-        ...stateProps({ runState }, onStop),
-        latestTurnSummary,
-      });
-      const elapsed = (container: HTMLElement) => container.querySelector(".turn-working-elapsed");
-
-      const { container, rerender } = render(<ResponseTimeline {...props(summary(quietSince))} />);
-      expect(elapsed(container)).toHaveTextContent("No output for 3 min");
-      expect(container.querySelector(".turn-working-silence")).toHaveAttribute("aria-live", "polite");
-
-      act(() => { vi.advanceTimersByTime(60_000); });
-      expect(elapsed(container)).toHaveTextContent("No output for 4 min");
-
-      rerender(<ResponseTimeline {...props(summary(new Date(Date.now()).toISOString()))} />);
-      expect(elapsed(container)).not.toHaveTextContent("No output");
-
-      rerender(<ResponseTimeline {...props(summary(quietSince, undefined, "another-turn"))} />);
-      expect(elapsed(container)).not.toHaveTextContent("No output");
-
-      const waiting = { state: "waiting-for-approval" as const, providerState: null, revision: 2 };
-      rerender(<ResponseTimeline {...props(summary(quietSince, waiting), waiting)} />);
-      expect(container).not.toHaveTextContent("No output");
-
-      const cancelling = { state: "cancelling" as const, providerState: null, revision: 3 };
-      rerender(<ResponseTimeline {...props(summary(quietSince, cancelling), cancelling)} />);
-      expect(container).not.toHaveTextContent("No output");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it("drops the bottom live line while the answer itself streams", () => {
     const { container } = renderState({ streamingChannel: "text", streamingText: "Here is the plan" });
     expect(container.querySelector("[data-active-work-region]")).toHaveAttribute("data-active-agent-phase", "responding");
-    expect(container.querySelector(".turn-working-heading")).toHaveTextContent("Working for");
     expect(container.querySelector(".turn-working-live-line")).toBeNull();
   });
 
-  it("leaves stopping to the composer while the live header keeps the stopping state", () => {
+  it("leaves stopping to the composer while the live region keeps the stopping state", () => {
     const { container, onStop } = renderState({
       runState: { state: "cancelling", providerState: "cancel/requested", revision: 5 },
     });
-    expect(container.querySelector(".turn-working-status")).toHaveTextContent("Codex · Codex App Server stopping");
-    expect(container.querySelector(".turn-working-separator")).toHaveTextContent("·");
+    expect(container.querySelector("[data-active-work-region]")).toHaveAttribute("data-active-agent-phase", "cancelling");
     expect(screen.queryByRole("button", { name: /^Stop /u })).toBeNull();
     expect(onStop).not.toHaveBeenCalled();
   });

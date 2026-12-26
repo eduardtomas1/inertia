@@ -200,7 +200,7 @@ describe("composer provider handoff", () => {
 
     await chooseRoute("Claude Route", "Claude");
 
-    expect(await screen.findByText("The provider is not ready.")).toBeInTheDocument();
+    expect(await screen.findByText("The provider is not ready.", { selector: ".status-detail" })).toBeInTheDocument();
     expect(screen.queryByText(claudeNotice)).not.toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });

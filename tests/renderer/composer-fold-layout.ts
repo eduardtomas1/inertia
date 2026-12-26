@@ -9,7 +9,6 @@ export const SIMULATED_CHIP_WIDTHS: Readonly<Record<ComposerFoldKey, number>> = 
 };
 export const SIMULATED_MODEL_WIDTH = 150;
 export const SIMULATED_MORE_WIDTH = 28;
-export const SIMULATED_STATUS_WIDTH = 120;
 export const SIMULATED_POPOVER_OVERFLOW = 99;
 
 function folded(element: Element): boolean {
@@ -74,15 +73,13 @@ export function simulateComposerLayout(initialWidth: number): SimulatedComposerL
   }
   vi.stubGlobal("ResizeObserver", SimulatedResizeObserver);
   const originalRects = Element.prototype.getClientRects;
-  const room = (rail: Element | null): number =>
-    available - (rail?.querySelector(":scope > .provider-status") ? SIMULATED_STATUS_WIDTH : 0);
   const box = (element: Element): DOMRect | null => {
     const rail = element.closest(".composer-primary-rail");
     if (!rail) return null;
     if (element === rail) return rect(0, available + 200);
     const options = rail.querySelector(":scope > .composer-options");
     if (!options) return null;
-    if (element === options) return rect(0, Math.min(optionsContent(options), room(rail)));
+    if (element === options) return rect(0, Math.min(optionsContent(options), available));
     if (element.parentElement === options) {
       let left = 0;
       for (const child of options.children) {
@@ -90,9 +87,6 @@ export function simulateComposerLayout(initialWidth: number): SimulatedComposerL
         if (child === element) return rect(left, width);
         left += width;
       }
-    }
-    if (element.parentElement === rail && element.classList.contains("provider-status")) {
-      return rect(room(rail), SIMULATED_STATUS_WIDTH);
     }
     if (element.parentElement === rail) return rect(available, 28);
     const key = (element as HTMLElement).dataset.composerFold as ComposerFoldKey | undefined;
@@ -119,7 +113,7 @@ export function simulateComposerLayout(initialWidth: number): SimulatedComposerL
   });
   const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
     return this.classList.contains("composer-options")
-      ? Math.min(optionsContent(this), room(this.closest(".composer-primary-rail")))
+      ? Math.min(optionsContent(this), available)
       : 0;
   });
   return {

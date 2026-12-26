@@ -38,6 +38,19 @@ export function pendingSecretRequest(messages: readonly ChatMessage[]): SecretRe
   return null;
 }
 
+export function agentSecretSaver(): typeof window.inertia.saveAgentSecret | null {
+  const save = (window as Partial<Window>).inertia?.saveAgentSecret;
+  return typeof save === "function" ? save : null;
+}
+
+export function secretRequestAnswerable(onCommand: SecretRequestCommandRunner | undefined): boolean {
+  return Boolean(onCommand) && agentSecretSaver() !== null;
+}
+
+export function secretStatusId(requestId: string): string {
+  return `secret:${requestId}`;
+}
+
 export function secretRequestElementId(requestId: string): string {
   return `secret-request-${requestId}`;
 }
@@ -80,12 +93,4 @@ export function secretRevokeFailure(error: unknown, fallback = SECRET_REQUEST_RE
   return Object.values(AGENT_SECRET_REVOKE_ERRORS).find((known) => message.endsWith(known)) ?? fallback;
 }
 
-const SECRET_REQUEST_SETTLED_HEIGHT = 36;
-
-export function estimateSecretRequestHeight(reference: SecretRequestReference, columns: number): number {
-  if (reference.status !== "pending") return SECRET_REQUEST_SETTLED_HEIGHT + 8;
-  const width = Math.max(24, columns);
-  const lines = reference.description.split("\n")
-    .reduce((total, line) => total + Math.max(1, Math.ceil(line.length / width)), 0);
-  return 172 + lines * 20;
-}
+export const SECRET_REQUEST_ROW_HEIGHT = 44;

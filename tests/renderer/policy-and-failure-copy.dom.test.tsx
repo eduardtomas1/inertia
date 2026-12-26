@@ -11,6 +11,7 @@ import { turnFailure, turnFailureGuidance, type TurnFailureRoute } from "../../s
 import type { ProviderInfo, ServerEvent } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { usageAccount } from "../helpers/usage-limits";
+import { StatusHarness, statusItem, statusPanel } from "./support/status-surface";
 
 function provider(id: ProviderInfo["id"], overrides: Partial<ProviderInfo> & { accountKind?: string } = {}): ProviderInfo {
   const metadata = { freshness: "fresh" as const, provenance: "provider" as const, updatedAt: null, lastAttemptedAt: null, refreshing: false };
@@ -94,17 +95,18 @@ describe("turn failure guidance", () => {
 
   it("tells the person where to add credits for an official API key route", () => {
     expect(turnFailureGuidance({ kind: "billing", resetsAt: null }, { ...keyRoute("anthropic-messages"), preset: "anthropic-api-key" })?.detail)
-      .toBe("Add credits in the Anthropic Console, then send again.");
+      .toBe("Personal key is out of credits. Add them in the Anthropic Console.");
     expect(turnFailureGuidance({ kind: "billing", resetsAt: null }, { ...keyRoute("openai-responses"), preset: "openai-api-key" })?.detail)
-      .toBe("Add credits at platform.openai.com, then send again.");
+      .toBe("Personal key is out of credits. Add them at platform.openai.com.");
     expect(turnFailureGuidance({ kind: "billing", resetsAt: null }, { ...keyRoute("anthropic-messages"), preset: "custom", endpointHost: "api.anthropic.com" })?.detail)
-      .toBe("Add credits in the Anthropic Console, then send again.");
+      .toBe("Personal key is out of credits. Add them in the Anthropic Console.");
+    expect(turnFailureGuidance({ kind: "billing", resetsAt: null }, keyRoute("anthropic-messages"))?.title).toBe("Add credits to continue");
   });
 
   it("gives gateways generic credit advice", () => {
     for (const protocol of ["anthropic-messages", "openai-responses"]) {
       expect(turnFailureGuidance({ kind: "billing", resetsAt: null }, { ...keyRoute(protocol), preset: "custom", endpointHost: "gateway.example.test" })?.detail)
-        .toBe("Check your credits with this backend's provider, then send again.");
+        .toBe("Personal key is out of credits. Add them with its provider.");
     }
   });
 
@@ -118,7 +120,8 @@ describe("turn failure guidance", () => {
   it("names the reset time for a rate limit", () => {
     const now = new Date("2026-10-24T10:00:00").getTime();
     const guidance = turnFailureGuidance({ kind: "rate-limited", resetsAt: "2026-10-24T10:30:00" }, keyRoute("anthropic-messages"), now);
-    expect(guidance?.detail).toMatch(/^The provider limits how often this key can be used\. Try again at 10:30/u);
+    expect(guidance?.title).toBe("Wait before sending again");
+    expect(guidance?.detail).toMatch(/^Personal key accepts requests again at 10:30/u);
   });
 
   it("keeps the usage-limit copy for subscription routes", () => {
@@ -129,10 +132,23 @@ describe("turn failure guidance", () => {
     const user = userEvent.setup();
     const onAction = vi.fn();
     const guidance = turnFailureGuidance({ kind: "authentication", resetsAt: null }, keyRoute("anthropic-messages"))!;
-    render(<TurnFailureNotice guidance={guidance} disabled={false} onAction={onAction} />);
-    const notice = screen.getByRole("group", { name: "Route problem" });
-    expect(notice).toHaveTextContent("Personal key was rejected");
+    const view = render(<StatusHarness><TurnFailureNotice guidance={guidance} disabled={false} onAction={onAction} /></StatusHarness>);
+    const notice = statusItem();
+    expect(notice).toHaveAttribute("data-status-kind", "route");
+    expect(notice).toHaveAttribute("data-status-tone", "attention");
+    expect(notice).toHaveAttribute("data-status-form", "pill");
+    expect(notice).toHaveAccessibleName("Replace the API key to continue");
+    expect(notice.querySelector(".status-detail")).toHaveTextContent("Personal key no longer accepts the saved key.");
+    await user.click(within(notice).getByRole("button", { name: /Replace the API key to continue/u }));
+    expect(notice).toHaveAttribute("data-status-form", "panel");
+    expect(statusPanel()).toHaveTextContent("Personal key no longer accepts the saved key.");
     await user.click(within(notice).getByRole("button", { name: "Replace key" }));
     expect(onAction).toHaveBeenCalledWith({ kind: "replace-key", label: "Replace key" });
+
+    view.rerender(<StatusHarness><TurnFailureNotice guidance={guidance} disabled onAction={onAction} /></StatusHarness>);
+    const locked = within(statusItem()).getByRole("button", { name: "Replace key" });
+    expect(locked).toHaveAttribute("aria-disabled", "true");
+    await user.click(locked);
+    expect(onAction).toHaveBeenCalledOnce();
   });
 });

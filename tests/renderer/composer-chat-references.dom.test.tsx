@@ -11,6 +11,7 @@ import { ComposerConversationContextPreview, type ComposerConversationContextCon
 import { ConversationContextPreviewCard, ConversationContextRequestCard } from "../../src/renderer/src/components/composer/ComposerConversationContextCards";
 
 import { composerProps, conversation, deferred } from "./composer-fixtures";
+import { findStatusError, statusError } from "./support/status-surface";
 
 const sourceOption = {
   conversationId: "44444444-4444-4444-8444-444444444444",
@@ -312,7 +313,7 @@ describe("composer chat references", () => {
 
     fireEvent.keyDown(editor, { key: "Enter" });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await findStatusError()).toHaveTextContent(
       "Follow-ups while the agent is working cannot include a referenced chat. Send this after the turn ends, or remove the reference.",
     );
     expect(onSend).not.toHaveBeenCalled();
@@ -348,7 +349,7 @@ describe("composer chat references", () => {
     await user.click(within(await screen.findByRole("listbox", { name: "Chats and project files" }))
       .getByRole("option", { name: /Architecture decisions/u }));
     expect(editor).toHaveValue("Explain @Architect");
-    expect(screen.getByRole("alert")).toHaveTextContent("could not be referenced");
+    expect(statusError()).toHaveTextContent("could not be referenced");
     expect(screen.queryByText("Adding chat reference…")).not.toBeInTheDocument();
   });
 

@@ -4,13 +4,15 @@ import type { SecretRequestReference } from "@shared/agent-secrets";
 import {
   SECRET_REQUEST_LABEL,
   secretRequestAnnouncement,
+  secretRequestAnswerable,
   secretRequestElementId,
   secretRequestStatusText,
   secretRevokeFailure,
+  secretStatusId,
   type SecretRequestMessage,
 } from "../../utils/response-timeline/secretRequests";
 import { SecretRequestContext } from "./secretRequestContext";
-import { PendingSecretForm } from "./PendingSecretForm";
+import { RequestPointerRow } from "../agent-request/RequestPointerRow";
 import "./SecretRequestCard.css";
 
 function useMinuteClock(active: boolean): number {
@@ -33,11 +35,6 @@ function useTransitionAnnouncement(reference: SecretRequestReference): string {
     setAnnouncement(secretRequestAnnouncement(reference.status));
   }, [reference.status]);
   return announcement;
-}
-
-function bridgeSave(): typeof window.inertia.saveAgentSecret | null {
-  const save = (window as Partial<Window>).inertia?.saveAgentSecret;
-  return typeof save === "function" ? save : null;
 }
 
 function SettledSecretRow({
@@ -89,18 +86,9 @@ function SecretRequestCardComponent({ message }: { message: SecretRequestMessage
   const reference = message.secretRequest;
   const announcement = useTransitionAnnouncement(reference);
   const titleId = useId();
-  const save = bridgeSave();
   const onCommand = context.onCommand;
-  const conversationId = context.conversationId || message.conversationId;
-  const answerable = Boolean(onCommand && save);
+  const answerable = secretRequestAnswerable(onCommand);
   const interactive = reference.status === "pending" && answerable;
-  const decline = async (): Promise<void> => {
-    if (!onCommand) return;
-    await onCommand("secret-request.decline", {
-      type: "secret-request.decline",
-      payload: { conversationId, requestId: reference.requestId },
-    });
-  };
   const revoke = onCommand
     ? async () => {
         await onCommand("secret-request.revoke", {
@@ -112,7 +100,7 @@ function SecretRequestCardComponent({ message }: { message: SecretRequestMessage
   return (
     <section
       id={secretRequestElementId(reference.requestId)}
-      className={interactive ? "secret-request-card is-pending" : "secret-request-card is-settled"}
+      className={interactive ? "secret-request-card is-pointer" : "secret-request-card is-settled"}
       role={reference.status === "pending" ? "region" : undefined}
       aria-labelledby={reference.status === "pending" ? titleId : undefined}
       tabIndex={reference.status === "pending" && !answerable ? -1 : undefined}
@@ -120,22 +108,18 @@ function SecretRequestCardComponent({ message }: { message: SecretRequestMessage
       data-secret-request-mode={reference.status === "pending" && !answerable ? "read-only" : undefined}
     >
       <span className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{announcement}</span>
-      {interactive && save ? (
+      {interactive ? (
         <>
-          <div className="secret-request-heading">
-            <span className="secret-request-mark" aria-hidden="true"><Lock size={16} /></span>
-            <span className="secret-request-titles">
-              <small>{SECRET_REQUEST_LABEL}</small>
-              <h3 id={titleId}>{reference.title}</h3>
-            </span>
-          </div>
-          <PendingSecretForm
-            key={reference.requestId}
-            reference={reference}
-            conversationId={conversationId}
-            titleId={titleId}
-            save={save}
-            onDecline={decline}
+          <span id={titleId} className="visually-hidden">{`${SECRET_REQUEST_LABEL}: ${reference.title}`}</span>
+          <RequestPointerRow
+            name={SECRET_REQUEST_LABEL}
+            icon={<Lock size={16} />}
+            label={SECRET_REQUEST_LABEL}
+            summary={reference.title}
+            action="Answer below"
+            statusId={secretStatusId(reference.requestId)}
+            kind="secret"
+            state="secret-row"
           />
         </>
       ) : (

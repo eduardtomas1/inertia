@@ -132,7 +132,7 @@ export function ScopedSidebar({
   profileActions = NO_PROFILE_ACTIONS,
   ...props
 }: SidebarProps & { collapsed?: boolean; platform?: string; profileActions?: ProfileActions }) {
-  const workScope = useWorkScope(props.snapshot);
+  const workScope = useWorkScope(props.snapshot, profileActions.setProject);
   const confirmDelete = props.snapshot?.settings.confirmDestructiveActions ?? true;
   const profiles = useMemo(
     () => ({ platform, workScope, actions: profileActions, confirmDelete }),

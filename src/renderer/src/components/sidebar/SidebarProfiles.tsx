@@ -55,7 +55,7 @@ export function SidebarProfilesProvider({
       sendQuietly({ type: "project-profile.delete", payload: { profileId } });
     },
   });
-  const workScope = useWorkScope(snapshot);
+  const workScope = useWorkScope(snapshot, actions.setProject);
   useEffect(() => provideProfileShortcutHandler((shortcut) => (
     shortcut.kind === "step" ? workScope.step(shortcut.step) : workScope.selectAt(shortcut.index)
   )), [workScope]);

@@ -69,6 +69,11 @@ test("drags chats into, within and out of a sidebar group", async () => {
     const bounds = await box(locator);
     return bounds.y + bounds.height / 2;
   };
+  const settled = async (): Promise<void> => {
+    await expect.poll(() => list.evaluate((node) => node.getAnimations({ subtree: true }).filter((animation) => (
+      animation.playState !== "finished" && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
+    )).length)).toBe(0);
+  };
   const pickUp = async (source: Locator): Promise<{ x: number; y: number }> => {
     const start = await box(source);
     const x = start.x + start.width / 2;
@@ -98,11 +103,13 @@ test("drags chats into, within and out of a sidebar group", async () => {
     await expect.poll(storedTitles).toEqual(titles);
     await expect(list).not.toHaveAttribute("data-group-write", "pending");
     expect(await groupedTitles()).toEqual(titles);
+    await settled();
   };
 
   await expect(heading(2)).toBeVisible();
   await expect(heading(2)).toHaveAttribute("aria-expanded", "true");
   expect(await groupedTitles()).toEqual([firstTitle, secondTitle]);
+  await settled();
   expect((await box(heading(2))).y).toBeLessThan((await box(row(firstTitle))).y);
   expect((await box(row(secondTitle))).y).toBeLessThan((await box(row(looseTitle))).y);
   const memberIndent = (await box(row(firstTitle))).x - (await box(row(looseTitle))).x;
@@ -184,6 +191,7 @@ test("drags chats into, within and out of a sidebar group", async () => {
     nodes.map((node) => (node as HTMLElement).dataset.workSectionHeading)
   ));
   await expect.poll(sectionIds).toEqual(["needs-you", "idle"]);
+  await settled();
   const foldedAt = await box(groupHeading);
   const placeAt = await box(row(unreadTitle));
   await pickUp(row(unreadTitle));

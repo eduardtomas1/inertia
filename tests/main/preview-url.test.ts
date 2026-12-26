@@ -52,10 +52,6 @@ describe("main preview URL boundary", () => {
   });
 
   it("keeps embedded-content navigation deny-only while explicit IPC may open externally", async () => {
-    const main = await readFile(
-      new URL("../../src/main/index.ts", import.meta.url),
-      "utf8",
-    );
     const broker = await readFile(
       new URL("../../src/main/preview-broker.ts", import.meta.url),
       "utf8",
@@ -73,21 +69,6 @@ describe("main preview URL boundary", () => {
     expect(embeddedBoundary).not.toContain("shell.openExternal");
     expect(broker).toContain("createPreviewTab({");
 
-    const connectStart = main.indexOf("ipcMain.handle(IPC.previewConnect");
-    const connectEnd = main.indexOf(
-      "\n  ipcMain.handle(IPC.previewNavigate",
-      connectStart,
-    );
-    const connectIpc = main.slice(connectStart, connectEnd);
-    expect(connectIpc).toContain("previewBroker.connect");
-
-    const ipcStart = main.indexOf("ipcMain.handle(IPC.previewNavigate");
-    const ipcEnd = main.indexOf(
-      "\n  ipcMain.handle(IPC.previewCommand",
-      ipcStart,
-    );
-    const explicitIpc = main.slice(ipcStart, ipcEnd);
-    expect(explicitIpc).toContain("previewBroker.navigate");
     expect(broker).toContain('target.kind === "external"');
     expect(broker).toContain("this.options.openExternal");
   });

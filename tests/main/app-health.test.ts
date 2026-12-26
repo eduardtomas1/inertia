@@ -1,7 +1,11 @@
+import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import {
   AppHealthCollector,
+  databaseFileBytes,
   InertiaHealthRegistry,
   type HealthRenderer,
   type HealthSession,
@@ -204,5 +208,45 @@ describe("app health collection", () => {
     });
     expect(healthy.clearCache).toHaveBeenCalledOnce();
     expect(failed.clearCache).toHaveBeenCalledOnce();
+  });
+});
+
+describe("database storage size", () => {
+  it("adds the database, its write-ahead log and its shared memory file", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "inertia-database-bytes-"));
+    try {
+      await writeFile(join(directory, "inertia.sqlite"), Buffer.alloc(400));
+      await writeFile(join(directory, "inertia.sqlite-wal"), Buffer.alloc(30));
+      await writeFile(join(directory, "inertia.sqlite-shm"), Buffer.alloc(2));
+      await writeFile(join(directory, "unrelated.sqlite"), Buffer.alloc(5_000));
+
+      await expect(databaseFileBytes(directory)).resolves.toBe(432);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("counts missing files as empty", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "inertia-database-bytes-"));
+    try {
+      await writeFile(join(directory, "inertia.sqlite"), Buffer.alloc(64));
+
+      await expect(databaseFileBytes(directory)).resolves.toBe(64);
+      await expect(databaseFileBytes(join(directory, "absent"))).resolves.toBe(0);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform === "win32")("does not follow a linked database file", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "inertia-database-bytes-"));
+    try {
+      await writeFile(join(directory, "elsewhere"), Buffer.alloc(900));
+      await symlink(join(directory, "elsewhere"), join(directory, "inertia.sqlite"));
+
+      await expect(databaseFileBytes(directory)).resolves.toBe(0);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

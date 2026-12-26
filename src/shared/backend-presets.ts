@@ -82,7 +82,10 @@ export const BACKEND_PRESETS: Readonly<Record<BackendPresetId, BackendPresetDefi
       baseUrl: "https://api.openai.com/v1",
       displayName: "OpenAI API key",
       providerId: "codex",
-      defaultModels: presetModels([{ id: "gpt-6.3-astra", displayName: "GPT-6.3 Astra" }]),
+      defaultModels: presetModels([
+        { id: "gpt-6.2-sol", displayName: "GPT-6.2 Sol" },
+        { id: "gpt-6.3-astra", displayName: "GPT-6.3 Astra" },
+      ]),
     }),
     "kimi-code": Object.freeze({
       harnessId: "claude-agent-sdk",

@@ -1,11 +1,11 @@
 import type { KeyboardEvent, RefObject } from "react";
-import { ChevronRight } from "lucide-react";
 
 import { usePrivateConnectState } from "../../hooks/usePrivateConnectState";
 import type { SettingsSection } from "../../lib/settingsTarget";
 import type { SettingsRowMetadata, SettingsSectionRows } from "../settingsRows";
 import { prefetchSettingsSection, SETTINGS_SECTION_GROUPS } from "../settingsSections";
 import { useSectionMemory } from "./sectionMemory";
+import { SettingsIndexRow } from "./SettingsIndexRow";
 import { EMPTY_SETTINGS_SEARCH, SettingsSearch, type SettingsSearchState } from "./SettingsSearch";
 import type { SettingsSummaryContext } from "./settingsSummaries";
 import type { SettingsSectionContext } from "./settingsTypes";
@@ -60,25 +60,18 @@ export function SettingsIndex({
           {SETTINGS_SECTION_GROUPS.map((group) => (
             <ul className="settings-index-group" key={group[0]!.group}>
               {group.map((definition) => {
-                const Icon = definition.icon;
-                const summary = definition.summary(summaryContext);
                 const prefetch = (): void => prefetchSettingsSection(definition);
                 return (
                   <li key={definition.id}>
-                    <button
-                      type="button"
-                      className="settings-index-row"
+                    <SettingsIndexRow
+                      icon={definition.icon}
+                      label={definition.label}
+                      summary={definition.summary(summaryContext)}
                       data-settings-section={definition.id}
-                      aria-label={`${definition.label}, ${summary}`}
                       onFocus={prefetch}
                       onPointerEnter={prefetch}
                       onClick={() => onOpenSection(definition.id)}
-                    >
-                      <Icon size={16} aria-hidden="true" />
-                      <span className="settings-index-label">{definition.label}</span>
-                      <span className="settings-index-summary">{summary}</span>
-                      <ChevronRight size={14} aria-hidden="true" className="settings-index-chevron" />
-                    </button>
+                    />
                   </li>
                 );
               })}

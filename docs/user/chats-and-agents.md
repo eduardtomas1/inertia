@@ -148,7 +148,7 @@ A group marked **Snoozed** in the list is asleep: a chat you add to it is snooze
 
 **Act on the whole group.** Open the group's menu with the **⋯** button on its heading, by right-clicking the heading, or by focusing it and pressing Shift+F10 or the Menu key:
 
-- **New chat in group** starts a chat that joins the group. When the group's chats come from several projects, choose which one; chats that belong to no project are listed as **No project**.
+- **New chat in group** starts a chat that joins the group. When the group's chats come from several projects, choose which one; chats that belong to no project are listed as **Chat folder**.
 - **Pin group** or **Unpin group**, **Settle group**, **Reopen group** and **Snooze group** act on every chat in the group, including chats listed in another section or hidden by the current profile or project. Archived chats are left as they are, and a chat that is working or waiting for you is not settled or snoozed.
 - **Rename group** changes the name for every chat in it. Giving a group that holds a single chat the name of another open group moves that chat into the other group; otherwise two groups can share a name.
 - **Ungroup chats** takes every chat out and ends the group. The chats themselves are not changed.

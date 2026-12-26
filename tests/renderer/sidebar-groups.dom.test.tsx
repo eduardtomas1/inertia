@@ -436,7 +436,7 @@ describe("sidebar group actions", () => {
     fireEvent.click(within(groupMenu("Launch")).getByRole("menuitem", { name: "New chat in group" }));
 
     expect(within(screen.getByRole("menu", { name: "New chat in group" })).getAllByRole("menuitem")
-      .map((item) => item.textContent)).toEqual(["Studio", "No project"]);
+      .map((item) => item.textContent)).toEqual(["Studio", "Chat folder"]);
   });
 
   it("suspends native browser views while the group menu is open", () => {

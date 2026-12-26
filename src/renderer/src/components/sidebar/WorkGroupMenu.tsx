@@ -29,7 +29,7 @@ export function groupScopeNote(total: number, listed: number): string | null {
 }
 
 function projectLabel(project: Project): string {
-  return project.workspaceKind === "scratch" ? "No project" : project.name;
+  return project.workspaceKind === "scratch" ? "Chat folder" : project.name;
 }
 
 export function WorkGroupMenu({

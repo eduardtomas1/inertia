@@ -100,6 +100,32 @@ describe("ACP usage projection", () => {
     expect(current.reported().at(-1)).toMatchObject({ totalProcessedTokens: 900, inputTokens: 700 });
   });
 
+  it.each([
+    ["an empty object", {}],
+    ["a negative total", { totalTokens: -1 }],
+    ["a total beyond the safe integer range", { totalTokens: 2 ** 53 }],
+    ["category counts without a total", { inputTokens: 320, outputTokens: 30 }],
+    ["text", "350"],
+    ["a list", [350]],
+  ])("reports nothing for a prompt response usage that is %s", (_name, usage) => {
+    const alone = projection();
+    alone.usage.observePromptResponse(usage);
+    expect(alone.reported()).toEqual([]);
+
+    const afterWindow = projection();
+    afterWindow.usage.observeContextWindow({ used: 10, size: 1000 });
+    afterWindow.usage.observePromptResponse(usage);
+    expect(afterWindow.reported()).toHaveLength(1);
+  });
+
+  it("reports nothing when neither a context window nor a total is known", () => {
+    const { usage, reported } = projection();
+    usage.observeContextWindow({ used: 2000, size: 1000 });
+    usage.observeContextWindow({ used: 2000, size: 1000, cumulativeUsage: null });
+    usage.observeContextWindow({ used: 2000, size: 1000, cumulativeUsage: { inputTokens: 5 } });
+    expect(reported()).toEqual([]);
+  });
+
   it("refuses a context window outside the safe integer range", () => {
     const { usage, reported } = projection();
     expect(() => usage.observeContextWindow({ used: 2 ** 53, size: 2 ** 54, cumulativeUsage: SESSION_TOTAL }))

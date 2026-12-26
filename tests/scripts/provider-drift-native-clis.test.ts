@@ -16,15 +16,18 @@ import {
   requireAntigravityArchiveListing,
   requireAntigravityCliSurface,
   requireGrokCliSurface,
+  requireOpenCode2CliSurface,
   requirePiDiscoverySurface,
   requirePiSessionSurface,
   requirePiVersion,
   GROK_UNIFIED_FEEDS,
   isOfficialDownloadUrl,
+  OPENCODE2_SERVE_OPTIONS,
   OFFICIAL_DOWNLOAD_ORIGINS,
 } from "../../scripts/provider-drift-native-clis.mjs";
 import { antigravityAcpLaunchArguments } from "../../src/server/provider/antigravity-acp-harness";
 import { grokAcpLaunchArguments } from "../../src/server/provider/grok-acp-harness";
+import { openCodeServerProcessInvocation } from "../../src/server/provider/opencode-owned-server";
 import { piRpcArguments } from "../../src/server/provider/pi-launch";
 import { piModels } from "../../src/server/provider/pi-models";
 import { piSessionState } from "../../src/server/provider/pi-session";
@@ -75,6 +78,20 @@ Commands:
 Options:
       --always-approve
           Auto-approve all tool executions
+`;
+const OPENCODE2_VERSION = "opencode v2.6.7\n";
+const OPENCODE2_SERVE_HELP = `DESCRIPTION
+  Start the v2 API and web server
+
+USAGE
+  opencode serve [flags]
+
+FLAGS
+  --hostname string    
+  --port integer       
+  --cors string        Additional allowed CORS origin (repeat for multiple origins)
+  --service            
+  --stdio              
 `;
 const SESSION_ROOT = "/runner/provider-drift/pi-sessions-abc123";
 const SESSION_ID = "019b0a37-1f8e-7c6a-9d1e-6f3a2b1c0d9e";
@@ -227,6 +244,32 @@ describe("Grok Build drift surface", () => {
     }
     expect([...before].sort()).toEqual([...GROK_GLOBAL_OPTIONS].sort());
     expect([...after].sort()).toEqual([...GROK_AGENT_OPTIONS].sort());
+  });
+});
+
+describe("OpenCode 2 drift surface", () => {
+  it("accepts the published OpenCode 2 release with its server options", () => {
+    expect(requireOpenCode2CliSurface({
+      versionOutput: OPENCODE2_VERSION, serveHelp: OPENCODE2_SERVE_HELP, expectedVersion: "2.6.7",
+    })).toBe("2.6.7");
+  });
+
+  it.each([
+    ["the binary is another version", { expectedVersion: "2.6.8" }, "not the published 2.6.8"],
+    ["the version names no opencode", { versionOutput: "v2.6.7\n" }, "version none"],
+    ["the release is not OpenCode 2", { versionOutput: "opencode v3.0.0\n", expectedVersion: "3.0.0" }, "speaks to OpenCode 2"],
+    ["serve help loses --hostname", { serveHelp: OPENCODE2_SERVE_HELP.replace("--hostname string", "--host string") }, "--hostname"],
+    ["serve help loses --port", { serveHelp: OPENCODE2_SERVE_HELP.replace("--port integer", "--listen integer") }, "--port"],
+  ])("fails when %s", (_label, change, message) => {
+    expect(() => requireOpenCode2CliSurface({
+      versionOutput: OPENCODE2_VERSION, serveHelp: OPENCODE2_SERVE_HELP, expectedVersion: "2.6.7", ...change,
+    })).toThrow(message);
+  });
+
+  it("checks every option Inertia starts the OpenCode 2 server with", () => {
+    const { args } = openCodeServerProcessInvocation("opencode", {}, "linux", false);
+    expect(args[0]).toBe("serve");
+    expect(args.slice(1).map((argument) => argument.split("=")[0])).toEqual([...OPENCODE2_SERVE_OPTIONS]);
   });
 });
 

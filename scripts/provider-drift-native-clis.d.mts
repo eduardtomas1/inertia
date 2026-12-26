@@ -33,6 +33,14 @@ export interface PiRpcRequest {
   id: string;
   type: string;
 }
+export const OPENCODE2_PACKAGE: string;
+export const OPENCODE2_SERVE_OPTIONS: readonly string[];
+export function requireOpenCode2CliSurface(options: {
+  versionOutput: string;
+  serveHelp: string;
+  expectedVersion: string;
+}): string;
+
 export function requirePiVersion(output: string): string;
 export function piSessionArguments(sessionDirectory: string): string[];
 export function piRpcInput(requests: readonly PiRpcRequest[]): string;

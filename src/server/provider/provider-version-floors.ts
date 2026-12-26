@@ -69,6 +69,14 @@ export function providerVersionBelowFloor(
   return installed.prerelease && !minimum.prerelease;
 }
 
+export function providerVersionAtLeast(
+  version: string | null | undefined,
+  minimumVersion: string,
+): boolean {
+  const installed = version ?? undefined;
+  return parsedVersion(installed) !== null && !providerVersionBelowFloor(installed, minimumVersion);
+}
+
 export function providerVersionFloorMessage(
   floor: ProviderVersionFloor,
   installedVersion: string,

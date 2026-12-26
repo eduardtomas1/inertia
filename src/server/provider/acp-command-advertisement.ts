@@ -1,7 +1,7 @@
 import type { ProviderSlashCommand } from "../../shared/contracts";
 import type { ProviderId } from "../../shared/provider";
 import type { AgentHarnessEmitter } from "./agent-harness";
-import { parseAcpSessionNotification } from "./acp-json-rpc";
+import { parseAcpSessionNotification, type AcpNegotiatedSessionUpdates } from "./acp-json-rpc";
 import { acpSlashCommands } from "./provider-slash-commands";
 
 const MAX_PENDING_ADVERTISED_SESSIONS = 8;
@@ -16,9 +16,10 @@ function commandAdvertisementUpdate(value: unknown): boolean {
 
 export function parseAcpSessionNotificationOrIgnoredCommands(
   value: unknown,
+  negotiated?: AcpNegotiatedSessionUpdates,
 ): ReturnType<typeof parseAcpSessionNotification> | null {
   try {
-    return parseAcpSessionNotification(value);
+    return parseAcpSessionNotification(value, negotiated);
   } catch (error) {
     if (commandAdvertisementUpdate(value)) return null;
     throw error;

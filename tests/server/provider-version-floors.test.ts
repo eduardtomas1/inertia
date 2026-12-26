@@ -7,6 +7,7 @@ import { detectProvider, ProviderManager } from "../../src/server/providers";
 import {
   OPENCODE_VERSION_CEILING,
   PROVIDER_VERSION_FLOORS,
+  providerVersionAtLeast,
   providerVersionBelowFloor,
   providerVersionFloorMessage,
 } from "../../src/server/provider/provider-version-floors";
@@ -107,6 +108,25 @@ describe("provider version floors", { concurrent: false }, () => {
       expect(providerVersionBelowFloor(version, "1.18.22")).toBe(false);
     },
   );
+
+  it.each([
+    ["2.2.3", true],
+    ["v2.10.0", true],
+    ["2.3", true],
+    ["2.2.3+build.5", true],
+    ["2.2.2", false],
+    ["2.2", false],
+    ["2.2.3-beta.1", false],
+    ["2.0.28 custom", false],
+    ["2.6.7 (custom)", false],
+    ["2.6.7.1", false],
+    ["latest", false],
+    ["", false],
+    [null, false],
+    [undefined, false],
+  ])("says whether %s is a parsed version at or above 2.2.3", (version, atLeast) => {
+    expect(providerVersionAtLeast(version, "2.2.3")).toBe(atLeast);
+  });
 
   it("explains the floor in plain words with both versions and the fix", () => {
     expect(providerVersionFloorMessage(PROVIDER_VERSION_FLOORS.claude, "2.1.150"))

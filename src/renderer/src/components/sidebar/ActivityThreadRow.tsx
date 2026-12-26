@@ -111,7 +111,7 @@ export interface ActivityRowContext {
   renameForm: (conversation: Conversation) => ReactNode;
   conversationActions: (conversation: Conversation) => ReactNode;
   actions: ThreadRowActions;
-  listDrag: boolean;
+  listDrag: (conversationId: string) => boolean;
 }
 
 interface ThreadRowProps {
@@ -195,7 +195,7 @@ export function ActivityThreadRow({
       describedBy={context.preview.conversationId === id ? context.preview.describedId : undefined}
       canOrganize={canOrganizeThread(conversation, context.runs)}
       splitDrag={inWorkspace && !isDetached}
-      listDrag={context.listDrag}
+      listDrag={context.listDrag(id)}
       showsProject={shows.project}
       showsBranch={shows.branch}
       showsProvider={shows.provider}

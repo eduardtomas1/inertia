@@ -1293,6 +1293,32 @@ describe("sidebar group drag", () => {
     expect(entries().slice(-2)).toEqual(["thread:oldest", "show-more:idle"]);
   });
 
+  it("drags a watcher listed on its own to split view only, until it stops watching", async () => {
+    const watcher = chat("watcher", "Watcher · Reviewer · Shelved chat");
+    const chats = [other, first, second, watcher];
+    const watching = watcherLink({ projectId: project.id, watchedConversationId: "shelved", watcherConversationId: "watcher" });
+    const { actions, rerenderSnapshot } = renderDragList(chats);
+    rerenderSnapshot({ ...snapshot(chats), watchers: [watching] });
+    const watcherRow = row("Watcher · Reviewer · Shelved chat");
+    expect(watcherRow.querySelector(".thread-watcher-mark")).not.toBeNull();
+
+    press(watcherRow, 400);
+    moveTo(FIRST_TOP + 10);
+    expect(currentChatDrag()).toMatchObject({ conversationId: "watcher", inList: false });
+    expect(document.querySelector(".work-drag-lift")).toBeNull();
+    expect(document.querySelector("[data-work-drag-gap]")).toBeNull();
+    release(FIRST_TOP + 10);
+    expect(actions.set).not.toHaveBeenCalled();
+
+    rerenderSnapshot({ ...snapshot(chats), watchers: [{ ...watching, status: "detached", detachedReason: "user", watchedConversationId: null }] });
+    press(row("Watcher · Reviewer · Shelved chat"), 400);
+    moveTo(FIRST_TOP + 10);
+    expect(document.querySelector(".work-drag-lift")).not.toBeNull();
+    release(FIRST_TOP + 10);
+    expect(setCalls(actions)).toEqual([["watcher", LAUNCH, { beforeConversationId: "first" }]]);
+    await settled();
+  });
+
   it("keeps a chat's watcher under its gap", async () => {
     const watcher = chat("watcher", "Watcher · Reviewer · Loose chat");
     const { rerenderSnapshot } = renderDragList([first, second, loose, watcher, other]);

@@ -100,6 +100,6 @@ export function vignetteRowContext(
     renameForm: () => null,
     conversationActions: () => null,
     actions: NO_ROW_ACTIONS,
-    listDrag: false,
+    listDrag: () => false,
   };
 }

@@ -14,6 +14,7 @@ import {
 } from "../hooks/useSidebarWorkIndex";
 import { useSnoozeClock } from "../hooks/useSnoozeClock";
 import { useStableActions } from "../hooks/useStableController";
+import { attachedWatcherIds } from "../utils/attachedWatchers";
 import { focusModalOnAnimationFrame, trapModalFocus } from "../utils/modalFocus";
 import type { SidebarWorkSectionId } from "../utils/sidebarModel";
 import { useSidebarChatReveal } from "../utils/sidebarRequests";
@@ -355,6 +356,8 @@ function SidebarView({
     setMenuTrigger,
     settle: organize.settle,
   });
+  const watcherLinks = snapshot?.watchers;
+  const attachedWatchers = useMemo(() => attachedWatcherIds(watcherLinks), [watcherLinks]);
   const rowContext: ActivityRowContext = {
     view,
     highlightedConversationId,
@@ -378,7 +381,7 @@ function SidebarView({
     renameForm: rowActions.renameForm,
     conversationActions: (conversation) => rowActions.actionsMenu(conversation, groupHeadings.siblings(conversation)),
     actions: threadRowActions,
-    listDrag: Boolean(groupActions),
+    listDrag: (conversationId) => Boolean(groupActions) && !attachedWatchers.has(conversationId),
   };
   const menuProject = projectMenu ? projectById.get(projectMenu) : undefined;
 
@@ -477,7 +480,7 @@ function SidebarView({
             <SidebarWorkEmpty searching={Boolean(query)} hasProjects={regularProjects.length > 0} scope={scope} />
           )}
           rowContext={rowContext}
-          watcherLinks={snapshot?.watchers}
+          watcherLinks={watcherLinks}
           groups={groupHeadings}
           drag={groupDrag}
           onKeyDown={focus.onNavigationKeyDown}

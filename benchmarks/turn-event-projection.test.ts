@@ -174,7 +174,7 @@ describe("turn event projection benchmarks", () => {
               status: finished ? "completed" : "running",
               isLive: !finished,
               sequence: task * 1_000 + update,
-              activity: finished ? null : `Read ${workspace}/src/file-${update}.ts`,
+              ...(finished ? {} : { activity: `Read ${workspace}/src/file-${update}.ts` }),
             };
             provider.emit(event);
           }
@@ -191,7 +191,11 @@ describe("turn event projection benchmarks", () => {
       const emitter = createAgentHarnessEmitter(
         "codex",
         conversation.id,
-        { onEvent: (event) => provider.emit(event) },
+        {
+          onEvent: (event) => {
+            if (event.type !== "capability-observation" && event.type !== "extension") provider.emit(event);
+          },
+        },
         identity.runId,
         identity.turnId,
         workspace,

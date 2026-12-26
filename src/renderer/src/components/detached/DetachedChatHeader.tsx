@@ -140,6 +140,7 @@ export function DetachedChatHeader({
         details={details}
         usage={toolScene?.usage.usage ?? null}
         onOpenUsage={() => layout.openSurface("usage")}
+        contextCompaction={toolScene?.contextCompaction}
         view="workspace"
         sidebarCollapsed={false}
         gitStatus={gitStatus}

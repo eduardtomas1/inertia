@@ -872,6 +872,7 @@ export const AppLayout = memo(function AppLayout({
             details={scene.chatDetails}
             usage={headerTools?.usage.usage ?? null}
             onOpenUsage={() => scenePanel.openSurface("usage")}
+            contextCompaction={headerTools?.contextCompaction}
             view={view}
             sidebarCollapsed={sidebarCollapsed}
             sidebarShortcut={formatAppShortcutLabel(platform, settings.keybindings["toggle-sidebar"])}

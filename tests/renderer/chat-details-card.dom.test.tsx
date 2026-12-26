@@ -903,7 +903,79 @@ describe("ambient usage meters", () => {
     const arrived = [...card.querySelectorAll("[data-chat-details-meter]")].map((row) => row.hasAttribute("data-arrived"));
     expect(arrived).toEqual([true, true, false]);
     const css = rendererCss("components/workspace-header/details/ChatDetailsCard.css");
-    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.chat-details-meter\[data-arrived\] \{\s*animation: chat-details-meter-arrive var\(--dur\) var\(--ease-out-soft\) both;/u);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*:is\(\.chat-details-meter, \.chat-details-row-group\)\[data-arrived\] \{\s*animation: chat-details-meter-arrive var\(--dur\) var\(--ease-out-soft\) both;/u);
+  });
+
+  it("offers no compact action where the chat cannot be compacted", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props({ usage: usageSummary(), onOpenUsage: vi.fn(), contextCompaction: null })} />);
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    expect(within(meters).getByRole("button", { name: "Context: 16% used" })).toBeInTheDocument();
+    expect(within(meters).queryByRole("button", { name: /compact/iu })).toBeNull();
+  });
+
+  it("compacts from the end of the Context row, shows progress, then reports the result", async () => {
+    const user = userEvent.setup();
+    const onOpenUsage = vi.fn();
+    let finish: (result: { message: string }) => void = () => undefined;
+    const run = vi.fn(() => new Promise<{ message: string }>((resolve) => { finish = resolve; }));
+    render(<WorkspaceHeader {...props({ usage: usageSummary(), onOpenUsage, contextCompaction: { state: "ready", reason: null, run } })} />);
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    const compact = within(meters).getByRole("button", { name: "Compact context" });
+    expect(compact.previousElementSibling).toBe(within(meters).getByRole("button", { name: "Context: 16% used" }));
+    expect(compact.querySelector(".lucide-minimize2, .lucide-minimize-2")).not.toBeNull();
+    expect(compact).not.toHaveAttribute("aria-disabled");
+    await user.click(compact);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(onOpenUsage).not.toHaveBeenCalled();
+    const working = within(meters).getByRole("button", { name: "Compacting context" });
+    expect(working).toBe(compact);
+    expect(working).toHaveAttribute("aria-disabled", "true");
+    expect(working).toHaveAttribute("aria-busy", "true");
+    expect(working.querySelector(".loading-mark")).not.toBeNull();
+    await user.click(working);
+    expect(run).toHaveBeenCalledTimes(1);
+    await act(async () => { finish({ message: "Context compacted." }); });
+    expect(within(meters).getByRole("status")).toHaveTextContent("Context compacted.");
+    expect(within(meters).getByRole("button", { name: "Compact context" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("reports a failed compaction beside the meter and lets the user try again", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn()
+      .mockRejectedValueOnce(new Error("The provider could not compact this chat."))
+      .mockResolvedValueOnce({ message: "Context compacted." });
+    render(<WorkspaceHeader {...props({ usage: usageSummary(), onOpenUsage: vi.fn(), contextCompaction: { state: "ready", reason: null, run } })} />);
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    await user.click(within(meters).getByRole("button", { name: "Compact context" }));
+    expect(await within(meters).findByRole("alert")).toHaveTextContent("The provider could not compact this chat.");
+    await user.click(within(meters).getByRole("button", { name: "Compact context" }));
+    expect(await within(meters).findByRole("status")).toHaveTextContent("Context compacted.");
+    expect(within(meters).queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the compact action in place but unavailable while a turn runs or a compaction started elsewhere is in progress", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn();
+    const header = (contextCompaction: HeaderProps["contextCompaction"]) =>
+      <WorkspaceHeader {...props({ usage: usageSummary(), onOpenUsage: vi.fn(), contextCompaction })} />;
+    const view = render(header({ state: "blocked", reason: "Wait for the current provider turn to finish.", run }));
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    const blocked = within(meters).getByRole("button", { name: "Compact context" });
+    expect(blocked).toHaveAttribute("aria-disabled", "true");
+    expect(blocked).toHaveAccessibleDescription("Wait for the current provider turn to finish.");
+    await user.click(blocked);
+    view.rerender(header({ state: "compacting", reason: null, run }));
+    const working = within(meters).getByRole("button", { name: "Compacting context" });
+    expect(working).toHaveAttribute("aria-busy", "true");
+    await user.click(working);
+    expect(run).not.toHaveBeenCalled();
+    view.rerender(header({ state: "ready", reason: null, run }));
+    expect(within(meters).getByRole("button", { name: "Compact context" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("uses the compact control height for rows, the full one for meters, and system colours in forced colours", () => {

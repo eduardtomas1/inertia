@@ -293,8 +293,21 @@ button.chat-details-row:focus-visible,
   opacity: var(--settled-dim);
 }
 
+.chat-details-meter-note {
+  margin: 0;
+  padding: 2px 10px 6px 36px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.chat-details-meter-note[data-failed] {
+  color: var(--danger);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .chat-details-meter[data-arrived] {
+  :is(.chat-details-meter, .chat-details-row-group)[data-arrived] {
     animation: chat-details-meter-arrive var(--dur) var(--ease-out-soft) both;
   }
 }

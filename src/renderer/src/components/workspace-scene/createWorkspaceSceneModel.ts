@@ -77,6 +77,7 @@ import {
 } from "../../utils/goalExecution";
 import { usageQuotaSourceForSelection } from "../../utils/usageDisplay";
 import { chatUsageModelNames } from "../../utils/usageWindowSelection";
+import { contextCompactionControl } from "../../utils/contextCompactionControl";
 import { compactOnReturnChatState } from "../../utils/compactOnReturn";
 import { WORKSPACE_BOUND_SURFACES } from "../../utils/rightPanelSurfaces";
 import { requestGitBlame } from "../../utils/gitHistoryCommands";
@@ -941,6 +942,11 @@ export function createWorkspaceSceneModel({
           ? { onRefreshUsage: () => actions.refreshUsage(usageProvider.id) }
           : {}),
       },
+      contextCompaction: contextCompactionControl(
+        draftConversation ? null : persistedConversation,
+        compactOnReturnState.compaction,
+        actions.compactConversation,
+      ),
       attachments: { attachments: environmentSummary.attachments, conversationId: conversation?.id ?? null },
       agents: {
         runtimeStatus: environmentSummary.runtime.status,

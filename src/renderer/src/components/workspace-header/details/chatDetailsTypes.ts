@@ -7,6 +7,7 @@ import type { DelegatedAgentShell } from "../../orchestration/delegated-agents-m
 import type { NativeAgentSource } from "../../native-agents/nativeAgentsModel";
 import type { OpenNativeAgent } from "../../native-agents/native-agents-contract";
 import type { DelegatedAgentCommandType, DelegationCommandRunner } from "../../orchestration/delegation-model";
+import type { ContextCompactionControl } from "../../../utils/contextCompactionControl";
 import type { EnvironmentUsageSummary } from "../../../utils/environmentSummary";
 import type { GitActionHandlers } from "../useGitActionDispatch";
 
@@ -30,6 +31,7 @@ export interface ChatDetailsGitActions extends GitActionHandlers {
 export interface ChatDetailsUsage {
   summary: EnvironmentUsageSummary;
   onOpen: () => void;
+  compaction: ContextCompactionControl | null;
 }
 
 export interface ChatDetailsCardProps {

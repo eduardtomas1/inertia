@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
 import {
   SidebarGroupActionsContext,
+  SidebarGroupActionsProvider,
   type SidebarGroupActions,
 } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import { SidebarProfilesContext } from "../../src/renderer/src/components/sidebar/SidebarProfiles";
@@ -135,6 +136,8 @@ export function ScopedSidebar({
   );
 }
 
+type GroupRun = Parameters<typeof SidebarGroupActionsProvider>[0]["run"];
+
 export function renderSidebar(
   conversations: ConversationShell[],
   onSelectConversation = vi.fn(),
@@ -149,6 +152,7 @@ export function renderSidebar(
     settingsShortcut?: string;
     workingShelf?: boolean;
     groupActions?: SidebarGroupActions;
+    groupRun?: GroupRun;
     onRender?: () => void;
     projectProfiles?: ProjectProfile[];
     profileActions?: ProfileActions;
@@ -208,22 +212,27 @@ export function renderSidebar(
     ...(options.projectProfiles ? { projectProfiles: options.projectProfiles } : {}),
   };
   const onRender = options.onRender ?? (() => undefined);
-  const view = render(
-    <Profiler id="sidebar" onRender={onRender}>
-      <ScopedSidebar
-        snapshot={initialSnapshot}
-        {...sidebarProps}
-        {...profileProps}
-      />
-    </Profiler>,
-    {
-      wrapper: ({ children }) => (
-        <SidebarGroupActionsContext.Provider value={options.groupActions ?? null}>
-          {children}
-        </SidebarGroupActionsContext.Provider>
-      ),
-    },
-  );
+  const onCreateGroupChat = vi.fn();
+  const { groupRun } = options;
+  const tree = (current: AppSnapshot, collapsed: boolean): React.JSX.Element => {
+    const sidebar = (
+      <Profiler id="sidebar" onRender={onRender}>
+        <ScopedSidebar snapshot={current} collapsed={collapsed} {...sidebarProps} {...profileProps} />
+      </Profiler>
+    );
+    return groupRun ? (
+      <SidebarGroupActionsProvider snapshot={current} run={groupRun} createConversation={onCreateGroupChat}>
+        {sidebar}
+      </SidebarGroupActionsProvider>
+    ) : sidebar;
+  };
+  const view = render(tree(initialSnapshot, false), groupRun ? undefined : {
+    wrapper: ({ children }) => (
+      <SidebarGroupActionsContext.Provider value={options.groupActions ?? null}>
+        {children}
+      </SidebarGroupActionsContext.Provider>
+    ),
+  });
   return {
     props: sidebarProps,
     onCreateConversation: sidebarProps.onCreateConversation,
@@ -235,12 +244,9 @@ export function renderSidebar(
     onOpenDailyWork,
     onClose,
     onViewChange,
+    onCreateGroupChat,
     rerenderSnapshot(nextSnapshot: AppSnapshot, collapsed = false) {
-      view.rerender(
-        <Profiler id="sidebar" onRender={onRender}>
-          <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} {...profileProps} />
-        </Profiler>,
-      );
+      view.rerender(tree(nextSnapshot, collapsed));
     },
     ...view,
   };

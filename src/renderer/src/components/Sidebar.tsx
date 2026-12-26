@@ -492,7 +492,7 @@ function SidebarView({
     setMenuTrigger,
     setMenuPopover,
     conversations,
-    projects: regularProjects,
+    projects: snapshot?.projects ?? [],
     runs: snapshot?.runs ?? [],
     now: snoozeNow,
     items: workItems,
@@ -500,7 +500,6 @@ function SidebarView({
     activeConversationId: view === "workspace" ? highlightedConversationId : null,
     drag: groupDrag,
     focusWorkIdentity,
-    organize: { onPinConversation, onSettleConversation, onRestoreConversation, onSnoozeConversation },
   });
   useLayoutEffect(() => {
     if (conversationMenu && !visibleWorkConversationIds.has(conversationMenu) && !shelfVisibleIds.has(conversationMenu)) {
@@ -1154,7 +1153,7 @@ function SidebarView({
           </form>
         )}
 
-        <div className="project-list" ref={navigationRef} onKeyDown={handleNavigationKeyDown} onScroll={updateWorkViewport} role="list" aria-label="Work">
+        <div className="project-list" ref={navigationRef} onKeyDown={handleNavigationKeyDown} onScroll={updateWorkViewport} role="list" aria-label="Work" data-group-write={groupDrag.preview && !groupDrag.liftedConversationId ? "pending" : undefined}>
           {!snapshot && <div className="sidebar-loading"><LoadingMark label="Loading projects" /></div>}
           {snapshot && (
             <div

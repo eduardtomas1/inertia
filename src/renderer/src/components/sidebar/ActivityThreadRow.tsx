@@ -200,7 +200,8 @@ export function ActivityThreadRow({
           data-work-focus-id={`thread:${conversation.id}`}
           aria-current={isActive ? "page" : undefined}
           aria-label={accessibleContext}
-          aria-description={`${workingSince ? `Working since ${new Date(workingSince).toLocaleString(INTERFACE_LOCALE)}. ` : ""}Right-click or press Shift+F10 for thread actions.`}
+          aria-description={`${workingSince ? `Working since ${new Date(workingSince).toLocaleString(INTERFACE_LOCALE)}. ` : ""}Right-click or press Shift+F10 for thread actions.${conversation.group && context.listDrag ? " Alt+Up or Alt+Down moves it within its group." : ""}`}
+          aria-keyshortcuts={conversation.group && context.listDrag ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           aria-controls={menuOpen ? `conversation-actions-${conversation.id}` : undefined}

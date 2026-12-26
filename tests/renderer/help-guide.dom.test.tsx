@@ -242,7 +242,7 @@ describe("Help", () => {
     const panel = within(dialog).getByRole("tabpanel", { name: "Keyboard" });
     expect([...panel.querySelectorAll(".help-guide-entries kbd")].map((key) => key.textContent))
       .toEqual(["⌘Y", "⌘N", "⌘B", "⌘J", "⌘T", "⌘G"]);
-    expect(within(panel).getByText(/⌘, on macOS or Ctrl\+, elsewhere opens and closes Settings\. Search settings finds a setting by name; ↑, ↓ and Enter open it\. Escape clears the search, then leaves Settings\./u)).toBeInTheDocument();
+    expect(within(panel).getByText(/⌘, on macOS or Ctrl\+, elsewhere opens and closes Settings\. It opens on a list of categories, each with its current value\. \/ moves to Search settings, which finds a setting by name; ↑, ↓ and Enter open it\. Escape clears the search, returns from a category to the list, then leaves Settings\./u)).toBeInTheDocument();
     const demo = panel.querySelector(".welcome-demo");
     expect(demo).toHaveAttribute("aria-hidden", "true");
     expect([...demo!.querySelectorAll(".d-key kbd")].map((key) => key.textContent))

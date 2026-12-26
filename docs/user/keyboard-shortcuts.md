@@ -28,7 +28,9 @@ Search everything (⌘K / Ctrl+K) also lists commands for the current chat once 
 | Action | Keys |
 |---|---|
 | Open or close Settings | ⌘, / Ctrl+, |
-| Leave Settings | Esc (a text field keeps its text: the first Esc leaves the field, the next leaves Settings) |
+| Go back or leave Settings | Esc (a text field keeps its text: the first Esc leaves the field; in a category opened from the list, Esc returns to the list; the next Esc leaves Settings) |
+| Search settings | / |
+| Move through the categories | ↓ from **Search settings**, then ↑ ↓ Home End, Enter to open one |
 | Move through search results | ↑ ↓ in **Search settings**, Enter to open the setting |
 | Clear the search | Esc while the search has text |
 

@@ -9,9 +9,10 @@ import {
   realpathSync,
   type BigIntStats,
 } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 
 import { FILE_OPEN_NO_FOLLOW } from "../node/platform-file-open-flags";
+import { isInsideOrEqual } from "../node/path-containment";
 
 interface ContainedFileRead {
   relativePath: string;
@@ -61,10 +62,10 @@ export function readContainedFileSync(
 ): ContainedFileRead {
   const root = realpathSync(rootPath);
   const canonical = realpathSync(resolve(root, requestedPath));
-  const relation = relative(root, canonical);
-  if (relation === ".." || relation.startsWith(`..${sep}`) || isAbsolute(relation)) {
+  if (!isInsideOrEqual(root, canonical)) {
     throw new Error(`${label} resolves outside the project workspace.`);
   }
+  const relation = relative(root, canonical);
   const segments = relation.split(sep).filter(Boolean);
   if (segments.length === 0) throw new Error(`${label} must resolve to a regular file.`);
   const changed = (): Error => new Error(`${label} ${relation} changed while it was being read.`);

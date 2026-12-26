@@ -1,5 +1,5 @@
 import { lstat } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 import { MAX_WORKTREE_STATUS_ENTRIES } from "../../shared/worktrees";
 import { MAX_PATH_LENGTH } from "./constants";
@@ -7,6 +7,7 @@ import { validateBranch } from "./paths";
 import { runGit, runGitInspection } from "./runner";
 import { requireGitWorktreeSupport } from "./worktree-support";
 import { GitError } from "./types";
+import { isStrictlyInside } from "../../node/path-containment";
 
 /** Every inventory inspection is a short local read. */
 const WORKTREE_INSPECTION_TIMEOUT_MS = 5_000;
@@ -245,8 +246,7 @@ async function inspectHiddenWorktreeEdits(
   }
   for (const path of listing.skipWorktree) {
     const target = join(worktreePath, path);
-    const child = relative(worktreePath, target);
-    if (child === "" || isAbsolute(child) || child.split(sep)[0] === "..") return null;
+    if (!isStrictlyInside(worktreePath, target)) return null;
     const present = await lstat(target).then(() => true, (error: unknown) =>
       error && typeof error === "object" && "code" in error
         && (error.code === "ENOENT" || error.code === "ENOTDIR")

@@ -45,7 +45,6 @@ import {
   bounded,
   errorMessage,
   finite,
-  objectValue,
   openCodeApprovalDisplay,
   openCodeProviderFailure,
   stringValue,
@@ -53,6 +52,7 @@ import {
 } from "./opencode-sdk-support";
 import { OPENCODE_COMPACTED_CONTEXT_TITLE } from "./context-compaction-activity";
 import { matchErpBuildCommand } from "../erp/erp-build-command-matcher";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 /**
  * OpenCode asks for a bash permission with each command it parsed as a
@@ -325,7 +325,7 @@ export function handleOpenCodeEvent(
     onFailure,
   )) return;
   if (event.type === "message.updated") {
-    const info = objectValue(properties.info);
+    const info = plainObjectOrNull(properties.info);
     const messageId = stringValue(info?.id);
     if (messageId) {
       const assistant = info?.role === "assistant";
@@ -350,9 +350,9 @@ export function handleOpenCodeEvent(
       if (ownedAssistant) promptLifecycle.activityObserved = true;
     }
     if (info?.role === "assistant" && messageId) {
-      const tokens = objectValue(info.tokens);
+      const tokens = plainObjectOrNull(info.tokens);
       if (tokens) emitOpenCodeUsage(messageId, tokens, usageState, emitter.rich);
-      const error = objectValue(info.error);
+      const error = plainObjectOrNull(info.error);
       if (error) {
         const failure = openCodeProviderFailure(
           error,
@@ -380,7 +380,7 @@ export function handleOpenCodeEvent(
         emitter,
         eventState,
       );
-      if (finite(objectValue(info.time)?.completed) !== null) {
+      if (finite(plainObjectOrNull(info.time)?.completed) !== null) {
         endOpenCodeAssistantText(messageId, eventState, emitter);
       }
     }
@@ -392,7 +392,7 @@ export function handleOpenCodeEvent(
       endOpenCodeAssistantText(messageId, eventState, emitter);
     }
   } else if (event.type === "message.part.updated") {
-    const part = objectValue(properties.part);
+    const part = plainObjectOrNull(properties.part);
     if (part) {
       const messageId = stringValue(part.messageID);
       const ownedAssistant = ownership.ownsAssistant(messageId);
@@ -502,7 +502,7 @@ export function handleOpenCodeEvent(
     if (!ownership.ownsPromptOrAssistant(messageIdentity)) return;
     ownership.markActivePromptWork();
     promptLifecycle.activityObserved = true;
-    const model = objectValue(properties.model);
+    const model = plainObjectOrNull(properties.model);
     const providerId = stringValue(model?.providerID);
     const modelId = stringValue(model?.modelID);
     const label = [providerId, modelId].filter(Boolean).join("/");
@@ -522,7 +522,7 @@ export function handleOpenCodeEvent(
     ) return;
     promptLifecycle.activityObserved = true;
     const agent = stringValue(properties.agent);
-    const model = objectValue(properties.model);
+    const model = plainObjectOrNull(properties.model);
     const providerId = stringValue(model?.providerID);
     const modelId = stringValue(model?.modelID);
     const modelLabel = [providerId, modelId].filter(Boolean).join("/");
@@ -541,7 +541,7 @@ export function handleOpenCodeEvent(
     if (!ownership.ownsAssistant(messageId)) return;
     ownership.markAssistantWork(messageId);
     promptLifecycle.activityObserved = true;
-    const tokens = objectValue(properties.tokens);
+    const tokens = plainObjectOrNull(properties.tokens);
     if (messageId && tokens) emitOpenCodeUsage(messageId, tokens, usageState, emitter.rich);
     if (messageId && failureState.pending?.activityId === messageId) {
       failureState.pending = undefined;
@@ -558,7 +558,7 @@ export function handleOpenCodeEvent(
       activityIdentity(messageId),
     );
   } else if (event.type === "session.next.step.failed") {
-    const error = objectValue(properties.error);
+    const error = plainObjectOrNull(properties.error);
     const messageId = stringValue(properties.assistantMessageID);
     if (!ownership.ownsAssistant(messageId)) return;
     ownership.markAssistantWork(messageId);
@@ -586,7 +586,7 @@ export function handleOpenCodeEvent(
   } else if (event.type === "session.next.retried") {
     if (!ownership.markActivePromptWork()) return;
     promptLifecycle.activityObserved = true;
-    const error = objectValue(properties.error);
+    const error = plainObjectOrNull(properties.error);
     const attempt = finite(properties.attempt);
     failureState.pending = undefined;
     emitter.activity(
@@ -641,13 +641,13 @@ export function handleOpenCodeEvent(
     };
     throw new Error(message);
   } else if (event.type === "session.status") {
-    const status = objectValue(properties.status);
+    const status = plainObjectOrNull(properties.status);
     if (status?.type === "retry") {
       if (!ownership.markActivePromptWork()) return;
       promptLifecycle.activityObserved = true;
       failureState.pending = undefined;
       const attempt = finite(status.attempt);
-      const action = objectValue(status.action);
+      const action = plainObjectOrNull(status.action);
       emitter.status(
         "retrying",
         undefined,
@@ -679,7 +679,7 @@ export function handleOpenCodeEvent(
       });
     }
   } else if (event.type === "session.error") {
-    const error = objectValue(properties.error);
+    const error = plainObjectOrNull(properties.error);
     const failure = openCodeProviderFailure(
       error,
       "session.error",
@@ -713,8 +713,8 @@ function ownsOpenCodeInteractionSource(
   ownership: OpenCodeRunOwnership,
 ): boolean {
   const source = eventType === "permission.v2.asked"
-    ? objectValue(properties.source)
-    : objectValue(properties.tool);
+    ? plainObjectOrNull(properties.source)
+    : plainObjectOrNull(properties.tool);
   const messageId = stringValue(source?.messageID);
   return messageId
     ? ownership.markAssistantWork(messageId)

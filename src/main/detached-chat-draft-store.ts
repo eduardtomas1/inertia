@@ -28,7 +28,7 @@ import {
   SecureAtomicStateReadError,
   writeSecureAtomicState,
 } from "./secure-atomic-state.js";
-import { plainObject } from "../node/plain-object.js";
+import { plainObject } from "../shared/plain-object.js";
 
 const STORE_VERSION = 1;
 export const MAX_PENDING_DETACHED_CHAT_DRAFTS = 16;

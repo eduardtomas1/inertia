@@ -20,7 +20,7 @@ import {
   agentPageNestedEvidenceVerdict,
   type AgentPageNestedEvidence,
 } from "./preview-agent-nested-evidence.js";
-import { plainObject } from "../node/plain-object.js";
+import { plainObject } from "../shared/plain-object.js";
 import {
   boundedString,
   MAX_PAGE_TEXT_CHARS,

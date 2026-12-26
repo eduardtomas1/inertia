@@ -1,6 +1,6 @@
 import { isPreferredEditor, type PreferredEditor } from "../shared/editors";
 import { UUID_PATTERN } from "../shared/request-identifiers";
-import { plainObject } from "./plain-object";
+import { plainObject } from "../shared/plain-object";
 
 export interface RuntimeEditorContextQuery {
   type: "runtime.editor-context";

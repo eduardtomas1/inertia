@@ -50,7 +50,6 @@ import {
   detectRecoveryFileFormat,
   ensureSecureAttachmentRoot,
   errorCode,
-  isContained,
   isPrivateEntry,
   readSmallSecureFile,
   reconcileRecoveryAttachmentStaging,
@@ -80,6 +79,7 @@ import {
   streamRecoveryTarEntries,
   TAR_BLOCK_BYTES,
 } from "./recovery-tar";
+import { isStrictlyInside } from "../../node/path-containment";
 
 export { reconcileRecoveryAttachmentStaging };
 
@@ -698,7 +698,7 @@ export async function stageRecoveryBundleImport(
       for (const id of publishedIds) {
         if (!RECOVERY_ATTACHMENT_UUID_V4.test(id)) continue;
         const target = join(rootAuthority.path, id);
-        if (!isContained(rootAuthority.path, target)) continue;
+        if (!isStrictlyInside(rootAuthority.path, target)) continue;
         await rm(target, {
           recursive: true,
           force: true,

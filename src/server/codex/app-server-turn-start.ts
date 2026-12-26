@@ -8,7 +8,7 @@ import {
 } from "./app-server-config";
 import type { OpenCodexTurnOptions } from "./app-server-open-turn-options";
 import { codexGoalMayContinue } from "./app-server-orphan-goal-turns";
-import { boundedText, objectValue, type JsonObject } from "./protocol";
+import { boundedText, type JsonObject } from "./protocol";
 import { codexWatcherThreadConfig } from "./read-only-thread-config";
 import { injectCodexHistory } from "./app-server-history-injection";
 import { CodexErrorResponse, isCodexActiveWriterError } from "./app-server-request-errors";
@@ -28,6 +28,7 @@ import { codexModelProviderThreadConfig } from "./model-provider-config";
 import { withoutInternalProviderInstructions } from "../runtime/turns/request-context";
 import { withoutSessionInstructions } from "../runtime/turns/turn-instruction-delivery";
 import type { CodexAppServerOptions } from "./types";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const CODEX_CLOSING_THREAD_RETRY_DELAY_MS = 200;
 const CODEX_REASONING_SUMMARY_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/u;
@@ -61,15 +62,15 @@ function normalizedCodexReasoningSummary(value: unknown): string | undefined {
 
 function configuredReasoningSummary(config: JsonObject | null): string | undefined {
   return normalizedCodexReasoningSummary(
-    objectValue(config?.config)?.model_reasoning_summary,
+    plainObjectOrNull(config?.config)?.model_reasoning_summary,
   );
 }
 
 function openedReasoningSummary(opened: JsonObject): string | undefined {
   return normalizedCodexReasoningSummary(opened.reasoningSummary)
     ?? normalizedCodexReasoningSummary(opened.summary)
-    ?? normalizedCodexReasoningSummary(objectValue(opened.config)?.model_reasoning_summary)
-    ?? normalizedCodexReasoningSummary(objectValue(opened.thread)?.reasoningSummary);
+    ?? normalizedCodexReasoningSummary(plainObjectOrNull(opened.config)?.model_reasoning_summary)
+    ?? normalizedCodexReasoningSummary(plainObjectOrNull(opened.thread)?.reasoningSummary);
 }
 
 async function readCodexConfigSnapshot(
@@ -261,7 +262,7 @@ export async function openCodexTurn({
     });
   }
 
-  const thread = objectValue(opened.thread);
+  const thread = plainObjectOrNull(opened.thread);
   const openedThreadId = boundedText(thread?.id, 512);
   if (!openedThreadId) {
     throw new Error("Codex did not return a thread identifier.");
@@ -411,7 +412,7 @@ export async function openCodexTurn({
       },
     } : {}),
   }, (result) => {
-    const respondedTurnId = boundedText(objectValue(result?.turn)?.id, 512);
+    const respondedTurnId = boundedText(plainObjectOrNull(result?.turn)?.id, 512);
     // T3 54d0a161bb: never adopt or emit a native boundary for a turn ID that
     // already completed before turn/start answered.
     if (respondedTurnId && isAlreadyCompletedTurn(respondedTurnId)) {
@@ -423,7 +424,7 @@ export async function openCodexTurn({
     if (respondedTurnId) replayPreResponseTurnNotifications?.(respondedTurnId);
   });
   if (isSettled()) return;
-  const turn = objectValue(started.turn);
+  const turn = plainObjectOrNull(started.turn);
   const startedTurnId = boundedText(turn?.id, 512);
   if (!startedTurnId) {
     throw new Error("Codex did not return a turn identifier.");

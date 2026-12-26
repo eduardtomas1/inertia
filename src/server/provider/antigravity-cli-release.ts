@@ -1,4 +1,5 @@
 import { access } from "node:fs/promises";
+import { plainObject } from "../../shared/plain-object";
 
 export const ANTIGRAVITY_CLI_MANIFEST_BASE =
   "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests";
@@ -26,10 +27,6 @@ interface FetchLatestAntigravityReleaseOptions {
   musl?: boolean;
   timeoutMs?: number;
   signal?: AbortSignal;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function antigravityCliTarget(
@@ -64,7 +61,7 @@ export function parseAntigravityCliRelease(
   arch: string,
   musl = false,
 ): AntigravityCliReleaseAsset | null {
-  if (!isRecord(value) || antigravityCliTarget(platform, arch, musl) === null) {
+  if (!plainObject(value) || antigravityCliTarget(platform, arch, musl) === null) {
     return null;
   }
   const { version, url, sha512 } = value;

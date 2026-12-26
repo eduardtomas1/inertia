@@ -731,7 +731,7 @@ describe("Codex App Server goal event ordering", () => {
         }
         if (method === "turn/start") {
           return new Promise((resolve) => {
-            onResponseFrame?.();
+            onResponseFrame?.(null);
             resolve({
               turn: {
                 id: TURN_ID,

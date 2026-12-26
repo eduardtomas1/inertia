@@ -4,7 +4,7 @@ import {
   opendir,
   realpath,
 } from "node:fs/promises";
-import { isContained } from "../node/path-containment";
+import { isInsideOrEqual } from "../node/path-containment";
 
 export type WorkspaceEntryKind =
   | "file"
@@ -72,7 +72,7 @@ async function stableContainedDirectory(
   return !info.isSymbolicLink()
     && info.isDirectory()
     && sameIdentity(info, identity)
-    && isContained(root, await realpath(absolute));
+    && isInsideOrEqual(root, await realpath(absolute));
 }
 
 export async function openStableWorkspaceDirectory(

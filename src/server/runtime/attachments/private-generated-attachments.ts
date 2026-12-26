@@ -11,7 +11,7 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 
 import { FILE_OPEN_DIRECTORY, FILE_OPEN_NO_FOLLOW } from "../../../node/platform-file-open-flags";
-import { isContained } from "../../../node/path-containment";
+import { isInsideOrEqual } from "../../../node/path-containment";
 
 const GENERATED_DIRECTORY = "runtime-generated-attachments";
 const MAX_GENERATED_RECORDS = 256;
@@ -101,7 +101,7 @@ async function secureGeneratedDirectory(dataDirectory: string): Promise<{
   if (
     canonical !== requested
     || dirname(canonical) !== parent
-    || !isContained(parent, canonical)
+    || !isInsideOrEqual(parent, canonical)
     || !sameDirectory(named, verified)
   ) throw new Error("Generated attachment storage could not be secured.");
   return { directory: canonical, authority: verified };

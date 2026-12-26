@@ -104,6 +104,7 @@ import {
 } from "./provider-natural-close";
 import { ACP_WATCHER_PLAN_DECLINED, ACP_WATCHER_QUESTION_DECLINED, acpFileMutation, acpReadOnlyWatcher } from "./acp-watcher";
 import { clipCodeUnits } from "../../shared/code-units";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
@@ -921,7 +922,7 @@ function handleCursorUpdate(
       const kind = update.kind === "execute" ? "command" : "tool";
       const label = boundedToolStateText(update.title || "Cursor tool");
       const phase = cursorToolActivityPhase(update.status);
-      const rawInput = objectValue(update.rawInput);
+      const rawInput = plainObjectOrNull(update.rawInput);
       const command = typeof rawInput?.command === "string"
         ? boundedToolStateText(rawInput.command)
         : undefined;
@@ -966,7 +967,7 @@ function handleCursorUpdate(
       const status = update.status ?? existing?.status;
       const toolKind = update.kind ?? existing?.toolKind;
       const phase = cursorToolActivityPhase(status);
-      const rawInput = objectValue(update.rawInput);
+      const rawInput = plainObjectOrNull(update.rawInput);
       const command = typeof rawInput?.command === "string"
         ? boundedToolStateText(rawInput.command)
         : existing?.command;
@@ -1175,10 +1176,5 @@ function boundedToolActivityId(value: unknown): string {
     throw new Error("Cursor ACP sent an invalid tool call identity.");
   }
   return value;
-}
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }
 function safeError(error: unknown, fallback: string): string { return error instanceof Error && error.message ? bounded(error.message) : fallback; }

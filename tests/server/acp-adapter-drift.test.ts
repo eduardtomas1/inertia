@@ -358,7 +358,7 @@ describe.each(["cursor", "kimi", "grok", "antigravity"] as const)("%s ACP drift 
         detail: "in 4s · APIConnectionError · 503 · upstream unavailable",
       },
       { kind: "system", phase: "info", label: "Kimi Code warning: Tool approval review unavailable" },
-      { kind: "system", phase: "info", label: "Kimi Code error: Fixture error Second line" },
+      { kind: "system", phase: "failed", label: "Kimi Code error: Fixture error Second line" },
       { kind: "system", phase: "info", label: "Kimi Code notice: Fixture advisory" },
     ]);
     const requests = readFileSync(marker, "utf8").trim().split("\n").map((line) => (

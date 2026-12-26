@@ -12,6 +12,7 @@ import type { ProviderRunFailure } from "./contracts";
 import type { ProviderRunEventBudget } from "./io";
 import { acpResumeStep, acpSessionUnavailable } from "./session-unavailable";
 import { clipCodeUnits } from "../../shared/code-units";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_ERROR_DETAIL_CHARS = 1024 * 1024;
 const MAX_TECHNICAL_DETAIL_CHARS = 16 * 1024;
@@ -257,7 +258,7 @@ export function grokErrorDetail(error: unknown, fallback: string): string {
       parts.push(current);
       break;
     }
-    const record = objectValue(current);
+    const record = plainObjectOrNull(current);
     if (!record) break;
     for (const key of ["name", "code", "message", "data"] as const) {
       const value = record[key];
@@ -266,10 +267,4 @@ export function grokErrorDetail(error: unknown, fallback: string): string {
     current = record.cause;
   }
   return clipCodeUnits(parts.join("\n") || fallback, MAX_ERROR_DETAIL_CHARS);
-}
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }

@@ -4,7 +4,6 @@ import { validateSubagentTaskUsage } from "../provider/usage-values";
 import {
   boundedText,
   CappedTextBuffer,
-  objectValue,
   stringValue,
   type JsonObject,
 } from "./protocol";
@@ -16,6 +15,7 @@ import {
 import { codexTurnInterruptionFailure } from "./app-server-status";
 import type { CodexAppServerOptions } from "./types";
 import { parseCodexTokenUsage } from "./usage";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export type CodexSubagentUpdate = Parameters<
   NonNullable<CodexAppServerOptions["onSubagent"]>
@@ -162,7 +162,7 @@ function parseSpawnMetadata(item: JsonObject): {
   } catch {
     return null;
   }
-  const args = objectValue(parsed);
+  const args = plainObjectOrNull(parsed);
   if (!args) return null;
   return {
     toolUseId,
@@ -176,11 +176,11 @@ function parseSpawnMetadata(item: JsonObject): {
 function parseThreadSpawnSource(
   thread: JsonObject,
 ): CodexThreadSpawnSource | null {
-  const source = objectValue(thread.source);
-  const subAgent = objectValue(source?.subAgent)
-    ?? objectValue(source?.subagent);
-  const spawn = objectValue(subAgent?.thread_spawn)
-    ?? objectValue(subAgent?.threadSpawn);
+  const source = plainObjectOrNull(thread.source);
+  const subAgent = plainObjectOrNull(source?.subAgent)
+    ?? plainObjectOrNull(source?.subagent);
+  const spawn = plainObjectOrNull(subAgent?.thread_spawn)
+    ?? plainObjectOrNull(subAgent?.threadSpawn);
   if (!spawn) return null;
   const parentThreadId = strictCodexProviderIdentifier(
     spawn.parent_thread_id ?? spawn.parentThreadId,
@@ -384,7 +384,7 @@ export class CodexSubagentLifecycle {
     }
     events.push(event);
     const turnId = strictCodexProviderIdentifier(
-      objectValue(event.params.turn)?.id,
+      plainObjectOrNull(event.params.turn)?.id,
     );
     if (event.method === "turn/started" && turnId) {
       this.provisionalActiveTurns.set(threadId, turnId);
@@ -394,7 +394,7 @@ export class CodexSubagentLifecycle {
       || (event.method === "error" && event.params.willRetry !== true)
       || (
         event.method === "thread/status/changed"
-        && objectValue(event.params.status)?.type === "systemError"
+        && plainObjectOrNull(event.params.status)?.type === "systemError"
       )
     ) {
       this.provisionalActiveTurns.delete(threadId);
@@ -414,7 +414,7 @@ export class CodexSubagentLifecycle {
     threadId: string,
   ): ProvisionalChildEvent | null {
     if (method === "turn/started" || method === "turn/completed") {
-      const turn = objectValue(params.turn);
+      const turn = plainObjectOrNull(params.turn);
       const turnId = strictCodexProviderIdentifier(turn?.id);
       if (!turnId) return null;
       return {
@@ -424,10 +424,10 @@ export class CodexSubagentLifecycle {
           turn: {
             id: turnId,
             status: boundedText(turn?.status, 200) ?? null,
-            error: boundedText(objectValue(turn?.error)?.message, 16_000)
+            error: boundedText(plainObjectOrNull(turn?.error)?.message, 16_000)
               ? {
                   message: boundedText(
-                    objectValue(turn?.error)?.message,
+                    plainObjectOrNull(turn?.error)?.message,
                     16_000,
                   ),
                 }
@@ -437,7 +437,7 @@ export class CodexSubagentLifecycle {
       };
     }
     if (method === "thread/status/changed") {
-      const status = objectValue(params.status);
+      const status = plainObjectOrNull(params.status);
       const type = boundedText(status?.type, 200);
       if (!type) return null;
       const activeFlags = Array.isArray(status?.activeFlags)
@@ -453,7 +453,7 @@ export class CodexSubagentLifecycle {
           threadId,
           willRetry: params.willRetry === true,
           error: {
-            message: boundedText(objectValue(params.error)?.message, 16_000)
+            message: boundedText(plainObjectOrNull(params.error)?.message, 16_000)
               ?? "Codex reported an error for this delegated agent.",
           },
         },
@@ -532,7 +532,7 @@ export class CodexSubagentLifecycle {
     const model = tool === "spawnAgent"
       ? boundedText(item.model, 200)
       : undefined;
-    const agentsStates = objectValue(item.agentsStates) ?? {};
+    const agentsStates = plainObjectOrNull(item.agentsStates) ?? {};
     for (const providerAgentId of receiverThreadIds) {
       const rootThreadId = this.host.rootThreadId();
       if (
@@ -543,7 +543,7 @@ export class CodexSubagentLifecycle {
         !this.childParents.has(providerAgentId)
         && !this.registerChild(providerAgentId, senderThreadId)
       ) continue;
-      const agentState = objectValue(agentsStates[providerAgentId]);
+      const agentState = plainObjectOrNull(agentsStates[providerAgentId]);
       const providerStatus = boundedText(agentState?.status, 200) ?? null;
       const exactStatus = this.collabStatus(providerStatus);
       const fallbackStatus: CodexSubagentUpdate["status"] | null =
@@ -657,7 +657,7 @@ export class CodexSubagentLifecycle {
             && turnId !== this.childActiveTurns.get(ownerThreadId)
       )
     ) return;
-    const item = objectValue(params.item);
+    const item = plainObjectOrNull(params.item);
     if (!item) return;
     const parsed = parseSpawnMetadata(item);
     if (!parsed) return;
@@ -692,7 +692,7 @@ export class CodexSubagentLifecycle {
   }
 
   private handleChildThread(params: JsonObject): boolean {
-    const thread = objectValue(params.thread);
+    const thread = plainObjectOrNull(params.thread);
     if (!thread) return false;
     const childThreadId = strictCodexProviderIdentifier(thread.id);
     const directParentThreadId = strictCodexProviderIdentifier(
@@ -792,7 +792,7 @@ export class CodexSubagentLifecycle {
     threadId: string,
   ): boolean {
     if (method === "turn/started") {
-      const turnId = strictCodexProviderIdentifier(objectValue(params.turn)?.id);
+      const turnId = strictCodexProviderIdentifier(plainObjectOrNull(params.turn)?.id);
       if (!turnId) return true;
       const completionKey = `${threadId}\0${turnId}`;
       if (this.completedChildTurns.has(completionKey)) return true;
@@ -804,14 +804,14 @@ export class CodexSubagentLifecycle {
       this.childActiveTurns.set(threadId, turnId);
       const projection = this.host.projection(threadId);
       this.emitChildLifecycle(threadId, "running", "turn", {
-        providerStatus: boundedText(objectValue(params.turn)?.status, 200)
+        providerStatus: boundedText(plainObjectOrNull(params.turn)?.status, 200)
           ?? "inProgress",
         revived: projection !== undefined && !projection.isLive && !this.host.cancelRequested(),
       });
       return true;
     }
     if (method === "thread/status/changed") {
-      const status = objectValue(params.status);
+      const status = plainObjectOrNull(params.status);
       const statusType = boundedText(status?.type, 200);
       if (statusType === "active") {
         const waiting = Array.isArray(status?.activeFlags)
@@ -834,7 +834,7 @@ export class CodexSubagentLifecycle {
     }
     if (method === "error") {
       if (params.willRetry === true) return true;
-      const message = boundedText(objectValue(params.error)?.message, 16_000)
+      const message = boundedText(plainObjectOrNull(params.error)?.message, 16_000)
         ?? "Codex reported an error for this delegated agent.";
       this.retireChildTurn(threadId);
       this.emitChildLifecycle(threadId, "failed", "turn", {
@@ -871,7 +871,7 @@ export class CodexSubagentLifecycle {
       return true;
     }
     if (method === "item/started" || method === "item/completed") {
-      const item = objectValue(params.item);
+      const item = plainObjectOrNull(params.item);
       if (!item) return true;
       if (this.handleItem(
         item,
@@ -921,7 +921,7 @@ export class CodexSubagentLifecycle {
       return true;
     }
     if (method !== "turn/completed") return false;
-    const turn = objectValue(params.turn);
+    const turn = plainObjectOrNull(params.turn);
     const turnId = strictCodexProviderIdentifier(turn?.id);
     if (!turnId) return true;
     const completionKey = `${threadId}\0${turnId}`;
@@ -930,7 +930,7 @@ export class CodexSubagentLifecycle {
     if (activeTurnId && activeTurnId !== turnId) return true;
     this.retireChildTurn(threadId, turnId);
     const status = stringValue(turn?.status);
-    const turnError = objectValue(turn?.error);
+    const turnError = plainObjectOrNull(turn?.error);
     const interruptionFailure = codexTurnInterruptionFailure(
       status, turnError, this.host.cancelRequested(),
     );

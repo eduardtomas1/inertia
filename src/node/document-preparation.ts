@@ -5,6 +5,7 @@ import {
   MAX_CHAT_ATTACHMENT_TOTAL_BYTES,
   type ChatAttachmentMimeType,
 } from "../shared/attachments";
+import { plainObject } from "../shared/plain-object";
 
 export const DOCUMENT_PREPARATION_TIMEOUT_MS = 43_000;
 export const DOCUMENT_PREPARATION_CONTEXT_BYTES = 96 * 1024;
@@ -41,8 +42,6 @@ export type DocumentPreparationRunner = (
   signal?: AbortSignal,
 ) => DocumentPreparationExecution;
 
-const record = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const id = (value: unknown): value is string => typeof value === "string"
   && value.length > 0 && value.length <= 200 && !/[\u0000-\u001f\u007f]/u.test(value);
 const keys = (value: Record<string, unknown>, expected: readonly string[]): boolean =>
@@ -51,14 +50,14 @@ const bytes = (value: unknown): value is Uint8Array => value instanceof Uint8Arr
   && value.byteLength > 0 && value.byteLength <= MAX_CHAT_ATTACHMENT_BYTES;
 
 export function parseDocumentPreparationOperation(value: unknown): DocumentPreparationOperation | null {
-  if (!record(value) || !keys(value, ["payloads", "deadlineAt"])
+  if (!plainObject(value) || !keys(value, ["payloads", "deadlineAt"])
     || !Number.isSafeInteger(value.deadlineAt) || (value.deadlineAt as number) < 1
     || !Array.isArray(value.payloads) || value.payloads.length < 1
     || value.payloads.length > MAX_CHAT_ATTACHMENTS) return null;
   const seen = new Set<string>();
   let total = 0;
   for (const payload of value.payloads) {
-    if (!record(payload) || !keys(payload, ["id", "name", "mimeType", "bytes"])
+    if (!plainObject(payload) || !keys(payload, ["id", "name", "mimeType", "bytes"])
       || !id(payload.id) || seen.has(payload.id)
       || typeof payload.name !== "string" || payload.name.length < 1 || payload.name.length > 512
       || typeof payload.mimeType !== "string"
@@ -72,14 +71,14 @@ export function parseDocumentPreparationOperation(value: unknown): DocumentPrepa
 }
 
 export function parseDocumentPreparationResult(value: unknown): DocumentPreparationResult | null {
-  if (!record(value) || !keys(value, ["contexts", "images", "imageOrder"])
+  if (!plainObject(value) || !keys(value, ["contexts", "images", "imageOrder"])
     || !Array.isArray(value.contexts) || value.contexts.length > MAX_CHAT_ATTACHMENTS
     || !Array.isArray(value.images) || value.images.length > MAX_CHAT_ATTACHMENTS
     || !Array.isArray(value.imageOrder) || value.imageOrder.length > MAX_CHAT_ATTACHMENTS) return null;
   const contextIds = new Set<string>();
   let contextBytes = 0;
   for (const context of value.contexts) {
-    if (!record(context) || !keys(context, ["attachmentId", "label", "content", "truncated"])
+    if (!plainObject(context) || !keys(context, ["attachmentId", "label", "content", "truncated"])
       || !id(context.attachmentId) || contextIds.has(context.attachmentId)
       || typeof context.label !== "string" || context.label.length > 1_024
       || typeof context.content !== "string" || typeof context.truncated !== "boolean") return null;
@@ -90,7 +89,7 @@ export function parseDocumentPreparationResult(value: unknown): DocumentPreparat
   const imageIds = new Set<string>();
   let imageBytes = 0;
   for (const image of value.images) {
-    if (!record(image) || !keys(image, ["id", "bytes"])
+    if (!plainObject(image) || !keys(image, ["id", "bytes"])
       || !id(image.id) || imageIds.has(image.id) || !bytes(image.bytes)
       || image.bytes.length < 4 || image.bytes[0] !== 0xff || image.bytes[1] !== 0xd8
       || image.bytes.at(-2) !== 0xff || image.bytes.at(-1) !== 0xd9) return null;
@@ -100,7 +99,7 @@ export function parseDocumentPreparationResult(value: unknown): DocumentPreparat
   }
   const seen = new Set<string>();
   for (const entry of value.imageOrder) {
-    if (!record(entry)) return null;
+    if (!plainObject(entry)) return null;
     const source = keys(entry, ["sourceId"]) && id(entry.sourceId);
     const generated = keys(entry, ["generatedId"]) && id(entry.generatedId) && imageIds.has(entry.generatedId);
     if (!source && !generated) return null;

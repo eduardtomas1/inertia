@@ -1,12 +1,7 @@
 import type { AnyMessage, JsonRpcId, Stream } from "@agentclientprotocol/sdk/unstable";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const PROMPT_METHOD = "session/prompt";
-
-function record(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
 
 export class AcpPromptFrames {
   private readonly frames = new WeakSet<object>();
@@ -17,7 +12,7 @@ export class AcpPromptFrames {
     return {
       writable: new WritableStream<AnyMessage>({
         write: (message) => {
-          const outbound = record(message);
+          const outbound = plainObjectOrNull(message);
           if (outbound?.method === PROMPT_METHOD && "id" in outbound) {
             this.prompt = { id: outbound.id as JsonRpcId, answered: false, usage: undefined };
           }
@@ -36,7 +31,7 @@ export class AcpPromptFrames {
   }
 
   owns(params: unknown): boolean {
-    const value = record(params);
+    const value = plainObjectOrNull(params);
     return value !== null && this.frames.has(value);
   }
 
@@ -45,17 +40,17 @@ export class AcpPromptFrames {
   }
 
   private receive(message: unknown): void {
-    const inbound = record(message);
+    const inbound = plainObjectOrNull(message);
     const prompt = this.prompt;
     if (!inbound || !prompt || prompt.answered) return;
     if (!("method" in inbound)) {
       if (inbound.id === prompt.id) {
         prompt.answered = true;
-        prompt.usage = record(inbound.result)?.usage;
+        prompt.usage = plainObjectOrNull(inbound.result)?.usage;
       }
       return;
     }
-    const params = record(inbound.params);
+    const params = plainObjectOrNull(inbound.params);
     if (!("id" in inbound) && params) this.frames.add(params);
   }
 }

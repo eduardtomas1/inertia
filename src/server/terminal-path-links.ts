@@ -7,6 +7,7 @@ import {
   type TerminalPathResolution,
 } from "../shared/contracts/terminal-links";
 import { resolveWorkspacePathForOpen } from "./workspace";
+import { isStrictlyInside } from "../node/path-containment";
 
 interface TerminalPathReference {
   path: string;
@@ -109,13 +110,9 @@ export function workspaceRelativeCandidate(
     absolute = paths.isAbsolute(path) ? paths.resolve(path) : paths.resolve(canonicalBase, path);
   }
   for (const base of bases) {
-    const child = paths.relative(paths.resolve(base), absolute);
-    if (
-      child === ""
-      || paths.isAbsolute(child)
-      || child.split(paths.sep)[0] === ".."
-    ) continue;
-    return child.split(paths.sep).join("/");
+    const root = paths.resolve(base);
+    if (!isStrictlyInside(root, absolute, paths)) continue;
+    return paths.relative(root, absolute).split(paths.sep).join("/");
   }
   return null;
 }

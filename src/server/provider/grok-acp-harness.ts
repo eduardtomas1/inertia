@@ -103,6 +103,7 @@ import {
 import { markdownPlanSteps } from "./markdown-plan-steps";
 import { clipCodeUnits } from "../../shared/code-units";
 import { acpPermissionPreflight } from "./acp-erp-build-permission";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
@@ -918,7 +919,7 @@ async function grokPermission(
 function grokApprovalBody(
   params: RequestPermissionRequest,
 ): { command?: string; detail?: string } {
-  const rawInput = objectValue(params.toolCall.rawInput);
+  const rawInput = plainObjectOrNull(params.toolCall.rawInput);
   if (params.toolCall.kind === "execute" && typeof rawInput?.command === "string") {
     const description = typeof rawInput.description === "string" ? rawInput.description.trim() : "";
     return {
@@ -1008,7 +1009,7 @@ function handleGrokUpdate(
       const kind = update.kind === "execute" ? "command" : "tool";
       const label = boundedToolStateText(update.title || "Grok tool");
       const phase = toolActivityPhase(update.status);
-      const rawInput = objectValue(update.rawInput);
+      const rawInput = plainObjectOrNull(update.rawInput);
       const command = typeof rawInput?.command === "string"
         ? boundedToolStateText(rawInput.command)
         : undefined;
@@ -1053,7 +1054,7 @@ function handleGrokUpdate(
       const status = update.status ?? existing?.status;
       const toolKind = update.kind ?? existing?.toolKind;
       const phase = toolActivityPhase(status);
-      const rawInput = objectValue(update.rawInput);
+      const rawInput = plainObjectOrNull(update.rawInput);
       const command = typeof rawInput?.command === "string"
         ? boundedToolStateText(rawInput.command)
         : existing?.command;
@@ -1192,10 +1193,4 @@ function boundedId(value: string, label: string): string {
     throw new Error(`Grok ACP sent an invalid ${label} identity.`);
   }
   return value;
-}
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }

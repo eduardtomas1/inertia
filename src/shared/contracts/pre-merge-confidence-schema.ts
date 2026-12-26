@@ -1,3 +1,5 @@
+import { plainObject } from "../plain-object";
+
 type UnknownRecord = Record<string, unknown>;
 
 const EVIDENCE_STATES = [
@@ -5,16 +7,12 @@ const EVIDENCE_STATES = [
   "missing", "unknown",
 ] as const;
 
-function record(value: unknown): value is UnknownRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function stringField(value: UnknownRecord, key: string): boolean {
   return typeof value[key] === "string";
 }
 
 function strings(value: unknown, ...keys: string[]): value is UnknownRecord {
-  return record(value) && keys.every((key) => stringField(value, key));
+  return plainObject(value) && keys.every((key) => stringField(value, key));
 }
 
 function nullableString(value: UnknownRecord, key: string): boolean {
@@ -79,7 +77,7 @@ export function validatePreMergeConfidence(value: unknown): boolean {
   if (!strings(value, "generatedAt", "state")) return false;
   if (!oneOf(value, "state", ["ready", "no-pull-request", "unavailable"])
     || !nullableString(value, "unavailableReason")
-    || !record(value.local)
+    || !plainObject(value.local)
     || !nullableString(value.local, "branch")
     || !nullableString(value.local, "head")
     || typeof value.local.dirty !== "boolean"

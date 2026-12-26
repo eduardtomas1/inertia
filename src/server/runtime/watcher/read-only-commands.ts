@@ -1,4 +1,5 @@
 import { posix, win32 } from "node:path";
+import { isInsideOrEqual } from "../../../node/path-containment";
 
 const MAX_READ_ONLY_COMMAND_CHARS = 4_096;
 const MAX_READ_ONLY_COMMAND_ARGUMENTS = 256;
@@ -283,8 +284,7 @@ function pathProblem(word: Word, context: ReadOnlyCommandContext, providerPaths:
     if (windowsPaths && providerPaths && candidate.replace(/^[A-Za-z]:(?=[\\/])/u, "").includes(":")) return OUTSIDE_WORKSPACE;
     const segments = candidate.split(separators);
     if (paths.isAbsolute(candidate) || segments.includes("..")) {
-      const relative = paths.relative(context.cwd, paths.resolve(context.cwd, candidate));
-      if (relative === ".." || relative.startsWith(`..${paths.sep}`) || paths.isAbsolute(relative)) return OUTSIDE_WORKSPACE;
+      if (!isInsideOrEqual(context.cwd, paths.resolve(context.cwd, candidate), paths)) return OUTSIDE_WORKSPACE;
     }
     if (!pattern && candidate.split(/[\\/:]/u).some((segment) => ENVIRONMENT_FILE_NAME.test(segment))) return ENVIRONMENT_FILE;
   }

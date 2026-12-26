@@ -68,7 +68,7 @@ export function createProviderMaintenance(
       installed: provider?.installState === "installed" && provider.available,
     };
   };
-  const providerMaintenance = new ProviderMaintenanceController({
+  const providerMaintenance: ProviderMaintenanceController = new ProviderMaintenanceController({
     dataDirectory,
     installationLeases: providerInstallationLeases,
     maintenanceJournal: providerMaintenanceJournal,
@@ -101,7 +101,7 @@ export function createProviderMaintenance(
       if (!boot.closed) {
         broadcast({
           type: "provider.maintenance.updated",
-          providers: boot.providerMaintenance.current(),
+          providers: providerMaintenance.current(),
         });
       }
     },

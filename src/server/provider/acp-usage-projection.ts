@@ -1,4 +1,5 @@
 import type { AgentHarnessEmitter } from "./agent-harness";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 interface AcpTokenTotals {
   totalTokens: number | null;
@@ -18,12 +19,6 @@ const NO_TOTALS: AcpTokenTotals = {
   thoughtTokens: null,
 };
 
-function record(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function tokenCount(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
     ? value
@@ -31,7 +26,7 @@ function tokenCount(value: unknown): number | null {
 }
 
 function reportedTotals(value: unknown): AcpTokenTotals | null {
-  const reported = record(value);
+  const reported = plainObjectOrNull(value);
   const totalTokens = tokenCount(reported?.totalTokens);
   if (!reported || totalTokens === null) return null;
   return {

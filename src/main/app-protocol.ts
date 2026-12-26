@@ -25,7 +25,7 @@ import {
 import type { RuntimeSupervisor } from "./runtime-supervisor.js";
 import { resolveWorkspaceImagePreviewResponse } from "./workspace-image-preview.js";
 import { resolveWorkspaceMediaPreviewResponse } from "./workspace-media-preview.js";
-import { isContained } from "../node/path-containment.js";
+import { isInsideOrEqual } from "../node/path-containment.js";
 
 const APP_SCHEME = "inertia";
 export const APP_HOST = "bundle";
@@ -175,7 +175,7 @@ function registerAppProtocol(options: {
         }
       }
       const target = resolve(rendererRoot, requestedPath);
-      if (!isContained(rendererRoot, target)) throw new Error();
+      if (!isInsideOrEqual(rendererRoot, target)) throw new Error();
       return net.fetch(pathToFileURL(target).toString());
     } catch {
       return new Response("Not found", {

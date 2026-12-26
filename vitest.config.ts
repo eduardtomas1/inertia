@@ -49,10 +49,10 @@ export default defineConfig({
       GIT_CONFIG_COUNT: "0",
       DISABLE_SYSTEM_FONTS_LOAD: "1",
     },
+    setupFiles: ["tests/support/migrated-database-setup.ts"],
     // #74 established that two hosted-Windows workers contend across native
     // Git, SQLite, and WebSocket fixtures. Sharding reduces wall time without
     // reintroducing that per-runner race.
-    setupFiles: ["tests/support/migrated-database-setup.ts"],
     maxWorkers: isWindowsCi ? 1 : undefined,
     testTimeout: isSlowHostedRunner ? 30_000 : 15_000,
     projects: [

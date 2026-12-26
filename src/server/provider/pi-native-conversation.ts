@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 
-import { objectValue, type JsonObject } from "../codex/protocol";
+import { type JsonObject } from "../codex/protocol";
 import { AcpSecretRedactor } from "./acp-redaction";
 import { controlNativeConversation } from "./native-conversation-control";
 import { nativeId, NativeConversationRejection, retainedNativeHead, type NativeConversationOperations } from "./native-conversation-operations";
@@ -10,14 +10,15 @@ import { piLaunchConfiguration, piRpcArguments, type PiLaunchConfiguration } fro
 import { openPiRpcConnection, type PiRpcConnection, type PiRpcOptions } from "./pi-rpc";
 import { ensurePiSessionDirectory, findPiSessionFile, listPiSessionFiles, locatePiSessionFile, piSessionInCheckout, piSessionState,
   readPiSessionEntryIds, removeUnannouncedPiSession } from "./pi-session";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export function piActiveEntries(value: unknown): { entries: JsonObject[]; leafId: string | null } {
-  const record = objectValue(value);
+  const record = plainObjectOrNull(value);
   if (!record || !Array.isArray(record.entries) || record.entries.length > 20_000
     || (record.leafId !== null && !nativeId(record.leafId))) throw new Error("Invalid Pi session tree.");
   const entries = new Map<string, JsonObject>();
   for (const raw of record.entries) {
-    const entry = objectValue(raw);
+    const entry = plainObjectOrNull(raw);
     if (!entry || !nativeId(entry.id) || entries.has(entry.id) || (entry.parentId !== null && !nativeId(entry.parentId))) throw new Error("Invalid Pi entry identity.");
     entries.set(entry.id, entry);
   }
@@ -53,7 +54,7 @@ const PI_SETTINGS_METADATA = new Set(["thinking_level_change", "model_change"]);
  * entries is empty or foreign (definite); one that holds more than the original plus settings metadata (the
  * original grew meanwhile) is an ordinary failure.
  */
-export function piForkCopyHolds(sourceIds: readonly string[], copied: readonly (JsonObject | undefined)[], leafId: string | null): void {
+export function piForkCopyHolds(sourceIds: readonly string[], copied: readonly (JsonObject | null)[], leafId: string | null): void {
   const ids = copied.map((entry) => entry?.id);
   if (ids.length < sourceIds.length || sourceIds.some((id, index) => ids[index] !== id)) {
     throw new PiForkRefusedError("Pi's copy does not hold the original session's history.");
@@ -96,9 +97,9 @@ export async function forkPiSessionIntoCheckout(input: {
     created = { id: state.id, file: state.file };
     if (input.redact.payload(state.id) !== state.id) throw new Error("Pi returned an unsafe native identity.");
     if (state.streaming || state.compacting || state.pending) throw new Error("Pi fork is not idle.");
-    const record = objectValue(await target.request("get_entries"));
+    const record = plainObjectOrNull(await target.request("get_entries"));
     piActiveEntries(record);
-    const copied = Array.isArray(record?.entries) ? record.entries.map((entry) => objectValue(entry)) : [];
+    const copied = Array.isArray(record?.entries) ? record.entries.map((entry) => plainObjectOrNull(entry)) : [];
     piForkCopyHolds(sourceEntries, copied, (record?.leafId ?? null) as string | null);
     const head = record?.leafId as string | null;
     if (head !== null && input.redact.payload(head) !== head) throw new Error("Pi returned an unsafe native anchor.");
@@ -162,7 +163,7 @@ export function createPiNativeConversationOperations(active: ReadonlySet<string>
         }
         const retainedIndex = tree.entries.findIndex((entry) => entry.id === retained);
         const discarded = tree.entries.slice(retainedIndex + 1);
-        const forkAt = discarded.find((entry) => entry.type === "message" && objectValue(entry.message)?.role === "user");
+        const forkAt = discarded.find((entry) => entry.type === "message" && plainObjectOrNull(entry.message)?.role === "user");
         // Native fork excludes a user entry. Never silently retain discarded assistant/tool work.
         if (discarded.some((entry) => entry.type === "message") && discarded.find((entry) => entry.type === "message") !== forkAt) {
           throw new NativeConversationRejection("unsupported", "boundary-is-not-a-complete-native-turn");
@@ -179,7 +180,7 @@ export function createPiNativeConversationOperations(active: ReadonlySet<string>
             throw new Error("Pi source history changed while creating the fork.");
           }
           if (forkAt) {
-            const result = objectValue(await target.request("fork", { entryId: forkAt.id }));
+            const result = plainObjectOrNull(await target.request("fork", { entryId: forkAt.id }));
             if (result?.cancelled !== false) throw new Error("Pi fork was not confirmed.");
             state = piSessionState(await target.request("get_state"), root);
             if (state.id === request.source.nativeConversationId) throw new Error("Pi fork reverted to its source.");

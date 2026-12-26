@@ -25,7 +25,7 @@ import {
   type HttpBackendProtocol,
   type ProbeObservation,
 } from "./core";
-import { plainObject } from "../../../../node/plain-object";
+import { plainObject } from "../../../../shared/plain-object";
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 const TEXT_PROBE_MAX_OUTPUT_TOKENS = 256;

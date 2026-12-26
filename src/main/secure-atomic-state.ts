@@ -16,9 +16,7 @@ import {
 import {
   basename,
   dirname,
-  isAbsolute,
   join,
-  relative,
   resolve,
 } from "node:path";
 
@@ -26,6 +24,7 @@ import {
   FILE_OPEN_DIRECTORY,
   FILE_OPEN_NO_FOLLOW,
 } from "../node/platform-file-open-flags.js";
+import { isStrictlyInside } from "../node/path-containment.js";
 
 const FILE_MODE = 0o600;
 
@@ -65,8 +64,7 @@ export function resolveSecureAtomicStatePaths(
   }
   const directory = realpathSync(dirname(resolve(path)));
   const target = resolve(directory, name);
-  const contained = relative(directory, target);
-  if (!contained || contained === ".." || isAbsolute(contained)) {
+  if (!isStrictlyInside(directory, target)) {
     throw new Error("Secure state escaped its directory");
   }
   return { directory, target };

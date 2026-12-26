@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, realpathSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 
 import type Database from "better-sqlite3";
 
@@ -30,6 +30,7 @@ import {
 import type { ConversationRow, MessageRow, ProjectRow } from "./rows";
 import { MESSAGE_PROJECTION_COLUMNS } from "./stream-text-storage";
 import type { NewConversationOptions } from "./types";
+import { isStrictlyInside } from "../../node/path-containment";
 
 type RecoveryProject = DatabaseRecoveryExport["projects"][number];
 type RecoveryConversation = RecoveryProject["conversations"][number];
@@ -147,13 +148,7 @@ function verifyRecoveredProjectDirectory(path: string, root: string): string {
     throw new Error("The recovered project destination is not a local directory.");
   }
   const canonical = resolve(realpathSync(path));
-  const child = relative(root, canonical);
-  if (
-    !child
-    || child === ".."
-    || child.startsWith(`..${sep}`)
-    || isAbsolute(child)
-  ) {
+  if (!isStrictlyInside(root, canonical)) {
     throw new Error("The recovered project destination escaped its authorized folder.");
   }
   return canonical;

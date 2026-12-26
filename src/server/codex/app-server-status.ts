@@ -1,6 +1,7 @@
 import type { ProviderActivityPhase, ProviderRunFailure } from "../provider/contracts";
-import { objectValue, type JsonObject } from "./protocol";
+import { type JsonObject } from "./protocol";
 import type { TurnFailureKind } from "../../shared/turn-lifecycle";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export type CodexCommandOrPatchStatus =
   | "inProgress"
@@ -61,7 +62,7 @@ export function codexHookActivityPhase(
 
 export function codexTurnInterruptionFailure(
   status: string | undefined,
-  turnError: JsonObject | undefined,
+  turnError: JsonObject | null,
   cancelRequested: boolean,
 ): Pick<ProviderRunFailure, "message" | "technicalDetail"> | undefined {
   // Guardian's strict circuit breaker carries its error on the interrupted
@@ -89,7 +90,7 @@ export function codexFailureKind(errorInfo: unknown): TurnFailureKind | undefine
 }
 
 function codexErrorInfoName(value: unknown): string | undefined {
-  const keys = Object.keys(objectValue(value) ?? {});
+  const keys = Object.keys(plainObjectOrNull(value) ?? {});
   const name = typeof value === "string" ? value : keys.length === 1 ? keys[0] : undefined;
   return name && /^[A-Za-z][A-Za-z0-9]{0,63}$/u.test(name) ? name : undefined;
 }

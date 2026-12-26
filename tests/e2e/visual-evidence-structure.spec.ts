@@ -45,6 +45,14 @@ import {
   type Theme,
 } from "./support/visual-evidence";
 import { openSettingsCategory } from "./support/settings-navigation";
+import {
+  approvalDecision,
+  approvalStatus,
+  setStatusExpanded,
+  statusDetail,
+  statusItem,
+  statusTitle,
+} from "./support/status-surface";
 
 test.skip(!evidenceDirectory, "Set INERTIA_VISUAL_EVIDENCE_DIR to capture the visual evidence set.");
 
@@ -59,7 +67,7 @@ function turn(id: string): Locator {
 }
 
 function runContext(): Locator {
-  return page.getByRole("group", { name: "Run context" });
+  return page.getByRole("group", { name: "Composer controls" });
 }
 
 function workingShelfToggle(): Locator {
@@ -219,10 +227,12 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
     name: "chat-working-header",
     run: async (theme, size) => {
       await openChat("running");
-      const header = turn(seed.turns.running.id).locator(".turn-working-state");
-      await expect(header).toHaveAttribute("data-working-header", "working");
-      await expect(header).toContainText("Working for");
-      await scrollIntoTranscriptView(header);
+      const pill = statusItem(page, "working");
+      await expect(statusTitle(pill)).toHaveText("Working");
+      await expect(pill).toHaveAttribute("data-status-form", "pill");
+      await expect(statusDetail(pill)).toHaveText(/\d/u);
+      await expect(turn(seed.turns.running.id).locator("[data-active-work-region]")).toBeVisible();
+      await scrollTranscript("bottom");
       await capture("chat-working-header", theme, size);
     },
   },
@@ -231,13 +241,15 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
     run: async (theme, size) => {
       await openChat("question");
       await ensureLiveRequest("question");
-      const drawer = page.locator(".composer-question-drawer");
-      await setDisclosure(drawer.locator(".composer-question-toggle"), true);
-      await expect(drawer.getByRole("radio")).toHaveCount(2);
-      await composerInput().fill("A compact table with the total pinned to the right");
+      const question = statusItem(page, "question");
+      await setStatusExpanded(question, true);
+      await expect(question.getByRole("radio")).toHaveCount(2);
+      await expect(question.getByRole("radio", { checked: true })).toHaveCount(0);
+      const answer = question.getByRole("textbox", { name: "Your answer" });
+      await answer.fill("A compact table with the total pinned to the right");
       await scrollTranscript("bottom");
       await capture("chat-question-drawer", theme, size, { keepFocus: true });
-      await composerInput().fill("");
+      await answer.fill("");
     },
   },
   {
@@ -245,8 +257,12 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
     run: async (theme, size) => {
       await openChat("approval");
       await ensureLiveRequest("approval");
-      const row = page.locator(".approval-row");
-      await expect(row).toBeVisible();
+      const approval = approvalStatus(page);
+      await setStatusExpanded(approval, true);
+      await expect(approvalDecision(approval, "deny")).toHaveText("Decline");
+      await expect(approvalDecision(approval, "approve")).toHaveText("Approve once");
+      const row = page.locator('[data-agent-request-state="approval-row"]');
+      await expect(row.getByRole("button", { name: "Review below" })).toBeVisible();
       await scrollIntoTranscriptView(row);
       await capture("chat-approval-row", theme, size);
     },

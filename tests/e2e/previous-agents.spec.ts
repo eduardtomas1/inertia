@@ -9,6 +9,7 @@ import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { sendRuntimeCommandInPlace, setAppearanceInPlace } from "./support/appearance";
 import { focusAppWindow } from "./support/window-focus";
 import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
+import { approvalDecision, approvalStatus, decideApproval } from "./support/status-surface";
 
 const TITLE = "Release coordination";
 const COMPANION_TITLE = "Release notes draft";
@@ -232,9 +233,10 @@ async function sendParentPrompt(page: Page, text: string): Promise<void> {
 
 async function delegate(page: Page, key: keyof typeof TASKS): Promise<void> {
   await sendParentPrompt(page, PARENT_PROMPTS[key]);
-  const approval = page.getByRole("group", { name: `Delegate “${TASKS[key].title}”` });
+  await page.getByRole("group", { name: `Delegate “${TASKS[key].title}”` }).getByRole("button", { name: "Review below" }).click();
+  const approval = approvalStatus(page.locator(".workspace-chat-column")).filter({ hasText: `Delegate “${TASKS[key].title}”` });
   await expect(approval).toBeVisible();
-  await approval.getByRole("button", { name: "Approve once", exact: true }).click();
+  await decideApproval(approval, "approve");
   await expect.poll(() => captured().find(({ kind, key: entry }) => kind === "tool-result" && entry === key)?.success).toBe(true);
   await expect.poll(() => captured().some(({ kind, key: entry }) => kind === "child" && entry === key)).toBe(true);
 }
@@ -342,7 +344,7 @@ test("a delegated child stays out of the sidebar and opens beside its parent wit
   await expect(parentHeading(page)).toBeVisible();
   await expect(page.locator(".workspace-chat-column").getByRole("textbox", { name: "Message" })).toHaveValue("");
 
-  const approve = agentPane(page, "a").getByRole("button", { name: "Approve once", exact: true });
+  const approve = approvalDecision(approvalStatus(agentPane(page, "a")), "approve");
   const rootApproval = parentRow(page).locator('[data-work-status="approval"]');
   await expect(approve).toBeVisible();
   await expect(agentTab(page, "a")).toHaveAccessibleName(`${TASKS.a.title}, needs approval`);

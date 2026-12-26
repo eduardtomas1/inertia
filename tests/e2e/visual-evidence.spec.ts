@@ -32,6 +32,7 @@ import {
   type Theme,
 } from "./support/visual-evidence";
 import { openSettingsCategory } from "./support/settings-navigation";
+import { approvalStatus, decideApproval } from "./support/status-surface";
 
 test.skip(!evidenceDirectory, "Set INERTIA_VISUAL_EVIDENCE_DIR to capture the visual evidence set.");
 
@@ -340,9 +341,9 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
     sizes: "wide",
     run: async (theme, size) => {
       await openChat("approval");
-      const card = page.locator('[data-agent-request-state="approval"]');
+      const card = approvalStatus(page);
       await ensureLiveRequest("approval");
-      await card.getByRole("button", { name: "Approve once" }).click();
+      await decideApproval(card, "approve");
       const toast = page.locator(".status-overlay-stack [role='alert']").first();
       await expect(toast).toBeVisible();
       await capture("toast", theme, size);

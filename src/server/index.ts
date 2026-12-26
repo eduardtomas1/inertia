@@ -79,7 +79,8 @@ import { registerRunControlEffectHandlers } from "./runtime/run-control-effect-h
 import { createDelegationRuntime, type DelegationRuntime } from "./runtime/delegation/delegation-runtime";
 import { pendingInteractionFlags, rolledUpPendingFlags, shellRollUpTargets, subagentParentId } from "./runtime/pending-interaction-flags";
 import { createScheduledTaskRuntime, type ScheduledTaskRuntime } from "./runtime/scheduled-tasks/scheduled-task-runtime";
-import type { ConversationCompactionCommandDependencies } from "./runtime/commands/conversation-compaction-commands"; import { startIdleCompaction } from "./runtime/idle-compaction-scheduler";
+import type { ConversationCompactionCommandDependencies } from "./runtime/commands/conversation-compaction-commands";
+import { startIdleCompaction } from "./runtime/idle-compaction-scheduler";
 import { ConversationCompactionStates } from "./runtime/conversation-compaction-states";
 import { AgentWorkflowController } from "./runtime/agent-workflow-controller";
 import { createAgentThreadRuntime, type AgentThreadRuntime } from "./runtime/agent-thread-runtime";

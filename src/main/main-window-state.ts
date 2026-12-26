@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from "node:fs";
+
 import type { Rectangle } from "electron";
 
 import {
@@ -61,4 +63,30 @@ export function restoreMainWindowState(
     height: restored.height,
     maximized: candidate.maximized === true,
   };
+}
+
+export function readMainWindowState(
+  path: string,
+  displays: readonly WindowBoundsDisplay[],
+): MainWindowState {
+  try {
+    return restoreMainWindowState(JSON.parse(readFileSync(path, "utf8")), displays);
+  } catch {
+    return { ...MAIN_WINDOW_DEFAULT_STATE };
+  }
+}
+
+export function writeMainWindowState(
+  path: string,
+  window: { isMaximized(): boolean; getNormalBounds(): Rectangle },
+): void {
+  try {
+    writeFileSync(
+      path,
+      JSON.stringify(mainWindowStateSnapshot(window)),
+      { encoding: "utf8", mode: 0o600 },
+    );
+  } catch {
+    // Window-state persistence is best effort and never blocks shutdown.
+  }
 }

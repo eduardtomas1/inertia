@@ -71,5 +71,3 @@ export const WORKSPACE_JSON_SCHEMA = {
   required: ["kind"],
 } as const;
 
-export type ManagedRouteInput = z.infer<typeof routeSchema>;
-export type ManagedWorkspaceInput = z.infer<typeof workspaceSchema>;

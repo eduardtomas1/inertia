@@ -56,8 +56,12 @@ test("shows the release showcase once to a profile that updated, then only on re
 
     await relaunched.page.keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
     const search = relaunched.page.getByRole("combobox", { name: "Search commands, projects, chats, and messages" });
-    await search.fill("What’s new");
-    await relaunched.page.getByRole("option", { name: /What’s new/u }).click();
+    await search.pressSequentially("what's new");
+    const tour = relaunched.page.getByRole("option", { name: /What’s new/u });
+    await expect(tour).toHaveAttribute("aria-selected", "true");
+    await search.fill("whats new");
+    await expect(tour).toHaveAttribute("aria-selected", "true");
+    await search.press("Enter");
     const reopened = showcase(relaunched.page);
     await expect(reopened).toBeVisible();
     await relaunched.page.keyboard.press("Escape");

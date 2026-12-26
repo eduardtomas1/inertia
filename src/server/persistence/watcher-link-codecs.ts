@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 
+import { parseJson } from "./codecs";
 import { cachedStatement } from "./statement-cache";
 
 import { clipCodeUnits } from "../../shared/code-units";
@@ -147,14 +148,6 @@ export const LATEST_WATCHER_WAKE_SQL = `
     ORDER BY candidate.sequence DESC LIMIT 1
   )
 `;
-
-function parseJson(value: string): unknown {
-  try {
-    return JSON.parse(value);
-  } catch {
-    return undefined;
-  }
-}
 
 function stringArray(value: string, maximum: number): string[] {
   const parsed = parseJson(value);

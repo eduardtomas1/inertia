@@ -108,6 +108,17 @@ describe("status surface", () => {
     render(<StatusSurfaceProvider scope="chat"><StatusSurface /></StatusSurfaceProvider>);
     expect(surface().querySelector(".status-surface-body")).toBeEmptyDOMElement();
     expect(surface()).not.toHaveAttribute("data-status-active");
+    expect(screen.queryByRole("region")).toBeNull();
+  });
+
+  it("is a landmark named Status for as long as it shows something, so a pending item can be reached by region", () => {
+    const view = render(<StatusSurfaceProvider scope="chat"><Working /><StatusSurface /></StatusSurfaceProvider>);
+    const region = screen.getByRole("region", { name: "Status" });
+    expect(region).toBe(surface());
+    expect(within(region).getByRole("group", { name: "Working" })).toBe(item());
+    view.rerender(<StatusSurfaceProvider scope="chat"><StatusSurface /></StatusSurfaceProvider>);
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(surface()).not.toHaveAttribute("aria-label");
   });
 
   it("refuses to render an item or a surface with no provider, so nothing can be dropped silently", () => {

@@ -275,6 +275,8 @@ export function StatusSurface({ onReturnFocus }: { onReturnFocus?: () => void })
   return (
     <div
       className="status-surface"
+      role={controller.activeKind ? "region" : undefined}
+      aria-label={controller.activeKind ? "Status" : undefined}
       data-status-surface=""
       data-status-active={controller.activeKind ?? undefined}
     >

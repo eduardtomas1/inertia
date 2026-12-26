@@ -177,7 +177,7 @@ Profiles live in a row of round buttons at the bottom of the sidebar, once you h
 
 A small dot on a profile you are not looking at tells you what matters most among its chats: one needs you, one failed, one has finished unread, or one is working, in that order. Hover the profile for how many of each.
 
-A new chat starts in the profile you are looking at, from **New chat**, its shortcut or search: in the open chat's project when the profile has it, otherwise in the profile's first project. A profile with no projects asks which one to use.
+A new chat starts in the profile you are looking at, from **New chat**, its shortcut or search: in the open chat's project when the profile has it, otherwise in the profile's first project. A profile with no projects asks which one to use. When a search in the sidebar also finds chats outside the profile, it says so; choose **Search all projects** to see them.
 
 A chat group lists only its chats from the profile's projects, and its heading says how many of the group's chats that is. See [Chat groups](#chat-groups).
 

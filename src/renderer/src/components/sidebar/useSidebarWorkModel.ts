@@ -143,15 +143,19 @@ export function useSidebarSections({
   watchers: AppSnapshot["watchers"];
   now: number;
 }) {
-  const threads = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    return sortSidebarThreadViews(
-      conversations
-        .filter((conversation) => workScopeIncludes(scope, conversation.projectId)
-          && matchesWorkSearch(conversation, projectById.get(conversation.projectId), providerLabel(conversation), needle))
-        .map((conversation) => threadViewsById.get(conversation.id)!),
-    );
-  }, [conversations, projectById, providerLabel, query, scope, threadViewsById]);
+  const needle = query.trim().toLocaleLowerCase();
+  const matches = useMemo(() => conversations.filter((conversation) => (
+    matchesWorkSearch(conversation, projectById.get(conversation.projectId), providerLabel(conversation), needle)
+  )), [conversations, needle, projectById, providerLabel]);
+  const inScope = useMemo(
+    () => matches.filter(({ projectId }) => workScopeIncludes(scope, projectId)),
+    [matches, scope],
+  );
+  const matchesElsewhere = needle !== "" && inScope.length < matches.length;
+  const threads = useMemo(
+    () => sortSidebarThreadViews(inScope.map(({ id }) => threadViewsById.get(id)!)),
+    [inScope, threadViewsById],
+  );
   const nested = useMemo(() => nestWatcherThreads(threads, watchers), [threads, watchers]);
   const resting = useMemo(() => seatWork(nested.threads, now), [nested.threads, now]);
   const [held, setHeld] = useState<WorkSeats | null>(null);
@@ -161,5 +165,5 @@ export function useSidebarSections({
   const arranged = useMemo(() => applyGroupPreview(nested.threads, groupPreview), [groupPreview, nested.threads]);
   const sections = useMemo(() => listWork(seats, arranged, now), [arranged, now, seats]);
   const lookalikes = useMemo(() => lookalikeDifferences(arranged), [arranged]);
-  return { nested, sections, lookalikes };
+  return { nested, sections, lookalikes, matchesElsewhere };
 }

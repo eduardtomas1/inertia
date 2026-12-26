@@ -28,6 +28,7 @@ import { SidebarFooter } from "./sidebar/SidebarFooter";
 import { useSidebarGroupActions } from "./sidebar/SidebarGroupActions";
 import { useSidebarGroupToggles } from "./sidebar/sidebarGroupToggles";
 import { SidebarHeader } from "./sidebar/SidebarHeader";
+import { SidebarMatchesElsewhere } from "./sidebar/SidebarMatchesElsewhere";
 import { useSidebarProfiles } from "./sidebar/SidebarProfiles";
 import type { SidebarProps } from "./sidebar/SidebarProps";
 import { tasksNeedingYou } from "./sidebar/sidebarTaskCount";
@@ -199,7 +200,7 @@ function SidebarView({
     ) ?? Promise.resolve(),
   });
   const preview = useThreadPreview(conversations, threads.projects, Boolean(menu) || groupDrag.active);
-  const { nested, sections, lookalikes } = useSidebarSections({
+  const { nested, sections, lookalikes, matchesElsewhere } = useSidebarSections({
     conversations,
     threadViewsById,
     projectById,
@@ -492,6 +493,15 @@ function SidebarView({
             });
           }}
         />
+        {matchesElsewhere && (
+          <SidebarMatchesElsewhere
+            scope={scope}
+            onSearchAll={() => {
+              workScope.select(ALL_PROJECTS);
+              sidebarRef.current?.querySelector<HTMLElement>("[data-sidebar-focus-fallback]")?.focus({ preventScroll: true });
+            }}
+          />
+        )}
         <SidebarFooter
           view={view}
           tasksNeedYou={tasksNeedYou}

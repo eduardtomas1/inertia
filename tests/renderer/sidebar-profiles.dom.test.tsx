@@ -262,4 +262,31 @@ describe("profiles in the sidebar", () => {
     swipe([30, 40, 50]);
     expect(active()).toBe("All projects");
   });
+
+  it("says when a search in a profile has matches outside it and searches all projects from there", () => {
+    mount();
+    fireEvent.click(chip("Writing"));
+    const search = openSearch();
+    const searchAll = (): HTMLElement | null => screen.queryByRole("button", { name: "Search all projects" });
+    expect(searchAll()).toBeNull();
+
+    fireEvent.change(search, { target: { value: "outline" } });
+    expect(titles()).toEqual(["Docs outline"]);
+    expect(searchAll()).toBeNull();
+
+    fireEvent.change(search, { target: { value: "l" } });
+    expect(titles()).toEqual(["Docs outline", "Loose idea"]);
+    expect(screen.getByText("More matches outside Writing")).toBeVisible();
+
+    fireEvent.change(search, { target: { value: "launch" } });
+    expect(titles()).toEqual([]);
+    expect(screen.getByText("No matching work")).toBeVisible();
+    searchAll()!.focus();
+    fireEvent.click(searchAll()!);
+    expect(active()).toBe("All projects");
+    expect(titles()).toEqual(["Site launch"]);
+    expect(search).toHaveValue("launch");
+    expect(search).toHaveFocus();
+    expect(searchAll()).toBeNull();
+  });
 });

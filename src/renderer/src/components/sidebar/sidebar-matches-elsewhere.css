@@ -1,0 +1,17 @@
+.sidebar-matches-elsewhere {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding: 6px 4px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.sidebar-matches-elsewhere > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

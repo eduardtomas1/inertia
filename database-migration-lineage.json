@@ -997,6 +997,11 @@
       "version": 137,
       "name": "PersistConversationErpBuildPolicies",
       "digest": "b63d3bb721c9d77ea002a264c3555d08a740b1be7610bd4039b4165133dd8897"
+    },
+    {
+      "version": 138,
+      "name": "PersistConversationGroups",
+      "digest": "9e7b2245f2a3c134f0f69b15f7bc0f2a23ee1143869ee062bb1c258235f47f98"
     }
   ]
 }

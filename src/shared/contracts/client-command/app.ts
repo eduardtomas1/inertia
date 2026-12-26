@@ -1,6 +1,11 @@
 import { usageSourceInputSchema } from "../../provider-usage-limits";
 import { z } from "zod";
 import { conversationHistoryRequestSchema } from "../../conversation-history";
+import {
+  conversationGroupIdSchema,
+  conversationGroupNameSchema,
+  conversationGroupSchema,
+} from "../../conversation-groups";
 import { backgroundTaskCursorSchema } from "../../background-tasks";
 import { archivedConversationsRequestSchema } from "../../archived-conversations";
 import { ATTACHMENT_STORAGE_GIB_OPTIONS } from "../../attachment-storage";
@@ -396,6 +401,26 @@ export const appCommandSchemas = [
         .strict(),
     })
     .strict(),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.group.set"),
+    payload: z.strictObject({
+      conversationId: z.string().uuid(),
+      group: conversationGroupSchema.nullable(),
+      expectedGroupId: conversationGroupIdSchema.nullable().optional(),
+      beforeConversationId: z.string().uuid().nullable().optional(),
+    }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.group.rename"),
+    payload: z.strictObject({ groupId: conversationGroupIdSchema, name: conversationGroupNameSchema }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.group.dissolve"),
+    payload: z.strictObject({ groupId: conversationGroupIdSchema }),
+  }),
   z
     .object({
       ...requestBase,

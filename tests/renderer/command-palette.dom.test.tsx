@@ -548,6 +548,25 @@ describe("CommandPalette commands for the current chat", () => {
       .toHaveTextContent("⌘J");
   });
 
+  it("lists chat group commands under their own heading, after the window commands", async () => {
+    const user = userEvent.setup();
+    const leave = vi.fn();
+    render([
+      ...workspaceCommands(),
+      { id: "group:leave", group: "Chat group", label: "Remove from group", detail: "Launch", keywords: "group organize sidebar chats", icon: { kind: "group" }, run: leave },
+      { id: "group:up", group: "Chat group", label: "Move up in group", keywords: "group organize sidebar chats", icon: { kind: "group" }, disabledReason: "This chat is already first in its group.", run: noOp },
+    ]);
+
+    await user.type(search(), "group");
+
+    const group = screen.getByRole("group", { name: "Chat group" });
+    expect(within(group).getAllByRole("option").map((option) => option.querySelector("strong")?.textContent))
+      .toEqual(["Remove from group", "Move up in group"]);
+    expect(within(group).getByRole("option", { name: /Move up in group/u })).toHaveAttribute("aria-disabled", "true");
+    await user.click(within(group).getByRole("option", { name: /Remove from group/u }));
+    expect(leave).toHaveBeenCalledOnce();
+  });
+
   it("lists an unavailable command with its reason and does not run it", async () => {
     const user = userEvent.setup();
     const changes = vi.fn();

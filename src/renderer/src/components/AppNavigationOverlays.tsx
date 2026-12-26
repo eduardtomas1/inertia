@@ -13,6 +13,8 @@ import type { MessageSearchCommand } from "../hooks/useMessageSearch";
 import type { SettingsTarget } from "../lib/settingsTarget";
 import type { PaletteWorkspaceCommand } from "../utils/paletteWorkspaceCommands";
 import { profilePaletteCommands } from "../utils/profilePaletteCommands";
+import { groupPaletteCommands } from "./sidebar/groupPaletteCommands";
+import { useSidebarGroupActions } from "./sidebar/SidebarGroupActions";
 import { useSidebarProfiles } from "./sidebar/SidebarProfiles";
 
 function PaletteLoadingShell(): React.JSX.Element {
@@ -46,6 +48,7 @@ interface AppNavigationOverlaysProps {
   openLibrary?: () => void;
   addTask: () => void;
   workspaceCommands?: readonly PaletteWorkspaceCommand[];
+  groupChat?: Conversation | null;
 }
 
 export function AppNavigationOverlays({
@@ -69,6 +72,7 @@ export function AppNavigationOverlays({
   openLibrary,
   addTask,
   workspaceCommands,
+  groupChat = null,
 }: AppNavigationOverlaysProps): React.JSX.Element {
   // Suspend the native preview from the always-loaded shell. Waiting for the
   // palette's lazy chunk to mount would briefly place untrusted native content
@@ -78,6 +82,10 @@ export function AppNavigationOverlays({
   const conversations = snapshot?.conversations ?? [];
   const CommandPalette = useLoadedSurface(loadCommandPalette, paletteOpen);
   const profiles = useSidebarProfiles();
+  const groupActions = useSidebarGroupActions();
+  const groupCommands = paletteOpen && groupActions && groupChat
+    ? groupPaletteCommands(groupActions, conversations, snapshot?.runs ?? [], groupChat, Date.now())
+    : [];
   return (
     <>
       {paletteOpen && (
@@ -108,7 +116,11 @@ export function AppNavigationOverlays({
             onOpenTasks={openTasks}
             onOpenLibrary={openLibrary}
             onAddTask={addTask}
-            workspaceCommands={[...(workspaceCommands ?? []), ...profilePaletteCommands(profiles.platform, profiles.workScope)]}
+            workspaceCommands={[
+              ...(workspaceCommands ?? []),
+              ...groupCommands,
+              ...profilePaletteCommands(profiles.platform, profiles.workScope),
+            ]}
           />
         ) : <PaletteLoadingShell />
       )}

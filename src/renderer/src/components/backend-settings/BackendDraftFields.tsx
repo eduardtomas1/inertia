@@ -149,7 +149,7 @@ export function BackendDraftFields({
   const protocolError = issues.get("protocol");
   const modelsError = issues.get("models");
   const contextError = issues.get("contextWindow");
-  const idPlaceholder = draft.protocol === "anthropic-messages" ? "claude-sonnet-5-5" : "gpt-6.1-sol";
+  const idPlaceholder = draft.protocol === "anthropic-messages" ? "claude-sonnet-5-6" : "gpt-6.3-astra";
 
   return (
     <>

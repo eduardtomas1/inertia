@@ -9,9 +9,10 @@ import {
   type SecretRequestMessage,
 } from "../../utils/response-timeline/secretRequests";
 import { questionStatusId } from "../../utils/response-timeline/questionStatus";
+import { approvalSubject } from "../../utils/waitingRequests";
 import { childAgentApprovals } from "../orchestration/child-agent-approvals";
 import { useDelegationSurface } from "../orchestration/delegation-surface";
-import { approvalStatusId, approvalSubject } from "./approvalPresentation";
+import { approvalStatusId } from "./approvalPresentation";
 import type { StatusItemProps } from "./StatusSurface";
 
 export type RequestSummary = Pick<StatusItemProps, "id" | "kind" | "tone" | "icon" | "title" | "detail" | "announcement" | "attributes">;

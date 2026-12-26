@@ -15,10 +15,6 @@ export function approvalStatusId(requestId: string): string {
   return `approval:${requestId}`;
 }
 
-export function approvalSubject(request: AgentApprovalRequest): string {
-  return request.command?.trim() || request.title;
-}
-
 export function approvalGrantRows(request: AgentApprovalRequest): Array<[string, string]> {
   return ([
     ["Requested access", request.permissionRoots.length > 0 && request.permissionRoots.map(({ access, path }) => `${access}: ${path}`).join(" · ")],

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { AgentApprovalRequest, AgentInputRequest } from "../../src/shared/contracts";
+import { approvalSummary } from "../../src/renderer/src/components/status-surface/requestSummaries";
 import {
+  approvalSubject,
   approvalWaitingText,
   inputWaitingText,
   waitingText,
@@ -23,6 +25,17 @@ describe("waiting request text", () => {
     expect(approvalWaitingText({ command: "npm run build", title: "Run a command" })).toBe("npm run build");
     expect(approvalWaitingText({ command: "  ", title: "Edit package.json" })).toBe("Edit package.json");
     expect(approvalWaitingText({ command: "", title: "" })).toBeNull();
+  });
+
+  it("names an approval the same way in the sidebar row and in the status surface", () => {
+    for (const request of [
+      approval(PARENT, { command: "npm run build", title: "Run a command" }),
+      approval(PARENT, { command: "  ", title: "Edit package.json" }),
+      approval(PARENT, { title: "Grant network access" }),
+    ]) {
+      expect(approvalSummary(request, null).detail).toBe(approvalSubject(request));
+      expect(approvalWaitingText(request)).toBe(approvalSubject(request));
+    }
   });
 
   it("shows the first question of an input request and falls back to its header", () => {

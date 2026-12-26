@@ -11,8 +11,12 @@ function oneLine(value: string | null | undefined): string | null {
   return text.length > MAX_WAITING_TEXT_LENGTH ? `${text.slice(0, MAX_WAITING_TEXT_LENGTH - 1)}…` : text;
 }
 
+export function approvalSubject(request: Pick<AgentApprovalRequest, "command" | "title">): string {
+  return request.command?.trim() || request.title;
+}
+
 export function approvalWaitingText(request: Pick<AgentApprovalRequest, "command" | "title">): string | null {
-  return oneLine(request.command) ?? oneLine(request.title);
+  return oneLine(approvalSubject(request));
 }
 
 export function inputWaitingText(request: Pick<AgentInputRequest, "questions">): string | null {

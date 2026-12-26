@@ -92,7 +92,7 @@ function mount(options: {
     },
     update: (id, update) => {
       spies.update(id, update);
-      quietly((current) => current.map((entry) => (entry.id === id ? touched(entry, update) : entry)));
+      return apply((current) => current.map((entry) => (entry.id === id ? touched(entry, update) : entry)));
     },
     setProject: (id, projectId, included) => {
       spies.setProject(id, projectId, included);
@@ -367,6 +367,16 @@ describe("profile chips", () => {
 });
 
 describe("profile editor", () => {
+  it("stays where the person went when they switch before a new profile arrives", async () => {
+    const { snapshot } = mount();
+    fireEvent.click(chip("New profile"));
+    fireEvent.click(chip("personal"));
+    await snapshot();
+    expect(chipNames()).toEqual(["All projects", "Work", "personal", "Profile 1", "New profile"]);
+    expect(pressed()).toEqual(["personal"]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("creates a profile, makes it active and opens its editor on the name", async () => {
     const { spies, snapshot } = mount();
     fireEvent.click(chip("New profile"));
@@ -478,6 +488,76 @@ describe("profile editor", () => {
     expect(nameField(dialog)).toBeInTheDocument();
     expect(within(dialog).getByRole("radiogroup", { name: "Profile colour" })).toBeInTheDocument();
     expect(projectList(dialog)).toBeInTheDocument();
+  });
+
+  it("sends a refused name again on Enter, and a refused colour again on the next click", async () => {
+    const { spies, control, settle, snapshot, saved } = mount();
+    fireEvent.doubleClick(chip("Work"));
+    const dialog = await editor("Work");
+    const name = nameField(dialog);
+    control.refusing = true;
+    fireEvent.change(name, { target: { value: "Client work" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    fireEvent.keyDown(name, { key: "Enter" });
+    expect(spies.update).toHaveBeenCalledExactlyOnceWith(work.id, { name: "Client work" });
+    await snapshot();
+    expect(name).toHaveValue("Client work");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Pink" }));
+    await settle();
+
+    control.refusing = false;
+    fireEvent.keyDown(name, { key: "Enter" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Pink" }));
+    expect(spies.update.mock.calls.slice(1)).toEqual([
+      [work.id, { color: "pink" }],
+      [work.id, { name: "Client work" }],
+      [work.id, { color: "pink" }],
+    ]);
+    await snapshot();
+    expect(saved()[0]).toMatchObject({ name: "Client work", color: "pink" });
+    fireEvent.click(within(await editor("Client work")).getByRole("button", { name: "Done" }));
+    expect(spies.update).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps waiting for a newer name when an earlier one is refused", async () => {
+    const { spies, control, hold, settle, snapshot, saved } = mount();
+    fireEvent.doubleClick(chip("Work"));
+    const name = nameField(await editor("Work"));
+    const save = (value: string): void => {
+      fireEvent.change(name, { target: { value } });
+      fireEvent.keyDown(name, { key: "Enter" });
+    };
+    control.refusing = true;
+    save("Clients");
+    const release = hold();
+    save("Client work");
+    await settle();
+    control.refusing = false;
+    save("Client work");
+    expect(spies.update.mock.calls.map(([, update]) => update.name)).toEqual(["Clients", "Client work"]);
+    release();
+    await snapshot();
+    expect(saved()[0]?.name).toBe("Client work");
+  });
+
+  it("can move and delete again after the app refuses", async () => {
+    const { spies, control, snapshot } = mount();
+    fireEvent.doubleClick(chip("Work"));
+    const dialog = await editor("Work");
+    control.refusing = true;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Move right" }));
+    await snapshot();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Move right" }));
+    expect(spies.move).toHaveBeenCalledTimes(2);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await snapshot();
+    expect(chipNames()).toContain("Work");
+    fireEvent.doubleClick(chip("Work"));
+    control.refusing = false;
+    fireEvent.click(within(await editor("Work")).getByRole("button", { name: "Delete" }));
+    await snapshot();
+    expect(spies.remove).toHaveBeenCalledTimes(2);
+    expect(chipNames()).not.toContain("Work");
   });
 
   it("renames on Enter or blur and restores an emptied name", async () => {

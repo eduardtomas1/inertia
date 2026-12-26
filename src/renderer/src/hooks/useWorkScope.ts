@@ -14,6 +14,7 @@ import {
   type WorkScope,
   type WorkScopeSelection,
 } from "../utils/workScope";
+import { overruleWorkOpenings, settleWorkOpening } from "../utils/workOpenings";
 
 export const WORK_SCOPE_STORAGE_KEY = "inertia:sidebar:work-scope:v1";
 
@@ -66,14 +67,20 @@ export function useWorkScope(
   const projects = snapshot?.projects ?? NO_PROJECTS;
   const profiles = snapshot?.projectProfiles ?? NO_PROFILES;
   const scope = useMemo(() => resolveWorkScope(selection, projects, profiles), [profiles, projects, selection]);
-  const select = useCallback((next: WorkScopeSelection): void => {
+  const show = useCallback((next: WorkScopeSelection): void => {
     setSelection(next);
     storeSelection(next);
   }, []);
+  const choices = useRef(0);
+  const select = useCallback((next: WorkScopeSelection): void => {
+    choices.current += 1;
+    overruleWorkOpenings();
+    show(next);
+  }, [show]);
 
   useEffect(() => {
-    if (snapshot && workScopeKey(selection) !== scope.key) select(ALL_PROJECTS);
-  }, [scope.key, select, selection, snapshot]);
+    if (snapshot && workScopeKey(selection) !== scope.key) show(ALL_PROJECTS);
+  }, [scope.key, selection, show, snapshot]);
 
   const knownProjectIdsRef = useRef<ReadonlySet<string> | null>(null);
   const shownRef = useRef<ShownWork | null>(null);
@@ -87,14 +94,24 @@ export function useWorkScope(
     shownRef.current = { projectId: activeProjectId, conversationId: activeConversationId };
     if (known && activeProjectId && current.has(activeProjectId) && !known.has(activeProjectId)) {
       const added: WorkScopeSelection = { kind: "project", projectId: activeProjectId };
-      if (scope.profile) setProfileProject(scope.profile.id, activeProjectId, true).catch(() => select(added));
-      else select(added);
+      const { overruled } = settleWorkOpening("new-project");
+      if (scope.profile) {
+        const choice = choices.current;
+        setProfileProject(scope.profile.id, activeProjectId, true).catch(() => {
+          if (choices.current === choice) show(added);
+        });
+      } else if (!overruled) {
+        show(added);
+      }
       return;
     }
-    if (!shown || shown.conversationId === activeConversationId || leftBehind(shown, snapshot)) return;
+    if (!shown || shown.conversationId === activeConversationId) return;
     const opened = snapshot.conversations.find(({ id }) => id === activeConversationId);
-    if (opened && !workScopeIncludes(scope, opened.projectId)) select(ALL_PROJECTS);
-  }, [scope, select, setProfileProject, snapshot]);
+    if (!opened) return;
+    const { overruled } = settleWorkOpening(`conversation:${opened.id}`, `project:${opened.projectId}`);
+    if (overruled || leftBehind(shown, snapshot)) return;
+    if (!workScopeIncludes(scope, opened.projectId)) show(ALL_PROJECTS);
+  }, [scope, setProfileProject, show, snapshot]);
 
   const order = useMemo(() => workScopeOrder(profiles, scope), [profiles, scope]);
   const currentProjectId = workScopeProjectId(scope, projects, snapshot?.activeProjectId ?? null);

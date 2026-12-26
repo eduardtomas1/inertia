@@ -29,6 +29,7 @@ import { projectNameFromPath } from "../lib/format";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import type { ConversationContextCommandRunner } from "../components/conversation-context/types";
 import { runtimeCommandDelivery } from "../utils/connectionMessages";
+import { withWorkOpening } from "../utils/workOpenings";
 import { persistComposerDraft } from "../utils/composerDraftPersistence";
 import {
   forgetPersistedDraftConversation,
@@ -631,7 +632,7 @@ export function useDraftConversation({
     }
   };
 
-  const sendFromComposer = async (
+  const deliverFromComposer = async (
     content: string,
     attachments: ChatAttachment[],
     context?: TurnRequestContext,
@@ -737,6 +738,13 @@ export function useDraftConversation({
       );
     }
     return await materializeAndSend(content, attachments, context);
+  };
+
+  const sendFromComposer = (
+    ...args: Parameters<typeof deliverFromComposer>
+  ): ReturnType<typeof deliverFromComposer> => {
+    const projectId = draftRef.current?.conversation.projectId;
+    return withWorkOpening(projectId ? `project:${projectId}` : null, () => deliverFromComposer(...args));
   };
 
   const updateConversation = async (change: ConversationUpdate): Promise<void> => {

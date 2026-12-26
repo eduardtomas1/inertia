@@ -1,4 +1,4 @@
-.input-request-row {
+.request-pointer-row {
   display: flex;
   width: 100%;
   max-width: var(--chat-lane);
@@ -15,17 +15,17 @@
 }
 
 @starting-style {
-  .input-request-row {
+  .request-pointer-row {
     opacity: 0;
   }
 }
 
-.input-request-row-icon {
+.request-pointer-row-icon {
   flex: 0 0 auto;
   color: var(--text-muted);
 }
 
-.input-request-row-label {
+.request-pointer-row-label {
   display: flex;
   min-width: 0;
   flex: 1;
@@ -33,24 +33,24 @@
   gap: 6px;
 }
 
-.input-request-row-label > span:first-child {
+.request-pointer-row-label > span:first-child {
   flex: 0 0 auto;
   color: var(--text);
 }
 
-.input-request-row-summary {
+.request-pointer-row-summary {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.input-request-row-summary::before {
+.request-pointer-row-summary::before {
   content: "· ";
   color: var(--text-faint);
 }
 
-.input-request-row-action {
+.request-pointer-row-action {
   position: relative;
   display: inline-flex;
   min-height: 22px;
@@ -69,31 +69,31 @@
   transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.input-request-row-action::after {
+.request-pointer-row-action::after {
   position: absolute;
   inset: -2px 0;
   content: "";
 }
 
-.input-request-row-action:hover {
+.request-pointer-row-action:hover {
   color: var(--text);
   background: var(--fill);
 }
 
-.input-request-row-action:focus-visible {
+.request-pointer-row-action:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .input-request-row,
-  .input-request-row-action {
+  .request-pointer-row,
+  .request-pointer-row-action {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
-  .input-request-row-action {
+  .request-pointer-row-action {
     border: 1px solid ButtonText;
     color: ButtonText;
   }

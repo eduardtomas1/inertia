@@ -1,8 +1,8 @@
-import { MessagesSquare, PanelTopOpen } from "lucide-react";
-import "../composer/ComposerBannerDock.css";
+import { MessagesSquare } from "lucide-react";
 import type { AgentInputRequest } from "@shared/contracts";
 
 import type { ConversationContextSourceOption } from "../conversation-context/types";
+import { StatusAction, StatusItem } from "../status-surface/StatusSurface";
 
 const NO_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
 
@@ -46,26 +46,21 @@ export function detachedContextRequests(
   };
 }
 
-export function DetachedContextHandoffNotice({
+export function DetachedContextHandoffStatus({
   onReturnToMain,
 }: {
   onReturnToMain: () => void;
 }): React.JSX.Element {
   return (
-    <div
-      className="pending-input-notice detached-chat-context-handoff"
-      role="status"
-      aria-live="polite"
-    >
-      <MessagesSquare size={14} aria-hidden="true" />
-      <span>
-        <strong>Agent requested chat context</strong>
-        <small>Review this request in the main window.</small>
-      </span>
-      <button type="button" onClick={onReturnToMain}>
-        <PanelTopOpen size={14} aria-hidden="true" />
-        Return to main
-      </button>
-    </div>
+    <StatusItem
+      id="detached-context-handoff"
+      kind="question"
+      tone="attention"
+      icon={<MessagesSquare size={16} />}
+      title="Agent requested chat context"
+      detail="Review this request in the main window."
+      attributes={{ "data-detached-context-handoff": "" }}
+      actions={<StatusAction emphasis="primary" onClick={onReturnToMain}>Return to main</StatusAction>}
+    />
   );
 }

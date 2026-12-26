@@ -39,7 +39,7 @@ import { CheckoutBranchControlContext } from "../CheckoutBranchControl";
 import type { CheckoutBranchMenuOpener } from "../checkoutBranchChip";
 import { setComposerToolsOpen, useComposerToolsOpen } from "../../hooks/useComposerToolsOpen";
 import { ModelChooser } from "../ModelChooser";
-import { IconButton, LoadingMark } from "../ui";
+import { IconButton } from "../ui";
 import { UsageIndicator } from "../UsageIndicator";
 import { menuId } from "./config";
 import {
@@ -55,7 +55,6 @@ import type { AgentTurnStatus } from "../../../../shared/turn-lifecycle";
 import type { PromptStashEntry } from "../../utils/promptStash";
 import type { QueueCommandRunner, QueuedMessageEdit } from "./runtimeQueueClient";
 import type { ComposerCompactOnReturnAction } from "./ComposerSendActions";
-import type { ComposerQuestionAction } from "./useComposerQuestion";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
 
 const PromptStashMenu = lazy(async () => ({
@@ -126,7 +125,6 @@ export interface ComposerToolbarProps {
   running: boolean;
   attachmentCount: number;
   attachmentDisabled: boolean;
-  attachmentImporting: boolean;
   onChooseAttachments: () => Promise<void>;
   imageInputUnavailableReason: string | null;
   onRunAction: (action: ProjectAction) => void;
@@ -178,7 +176,6 @@ export interface ComposerToolbarProps {
     >>,
   ) => Promise<void>;
   conversationUpdatePending: boolean;
-  conversationUpdateError: string | null;
   menuController: ComposerMenuController;
   selectedProvider: ProviderInfo | undefined;
   selectedBackendProfile: ModelBackendProfileView | undefined;
@@ -188,7 +185,6 @@ export interface ComposerToolbarProps {
   latestTurn: AgentTurn | null;
   onUsageDisplayModeChange: (mode: UsageDisplayMode) => void;
   primaryAction: ComposerPrimaryActionState;
-  questionAction?: ComposerQuestionAction | null;
   compactOnReturn?: ComposerCompactOnReturnAction | null;
   compacting?: boolean;
   promptCache?: Pick<PromptCacheFacts, "lastRequestStartedAt" | "lifetimeMs" | "source"> | null;
@@ -213,7 +209,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   running,
   attachmentCount,
   attachmentDisabled,
-  attachmentImporting,
   onChooseAttachments,
   imageInputUnavailableReason,
   onRunAction,
@@ -257,7 +252,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   newChatCheckout = false,
   onUpdateConversation,
   conversationUpdatePending,
-  conversationUpdateError,
   menuController,
   selectedProvider,
   selectedBackendProfile,
@@ -267,7 +261,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   latestTurn,
   onUsageDisplayModeChange,
   primaryAction,
-  questionAction = null,
   compactOnReturn = null,
   compacting = false,
   promptCache = null,
@@ -394,15 +387,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
             onOpenChange={handleModelChooserOpenChange}
             onSelect={onChooseModelRoute}
           />
-          {conversationUpdateError ? (
-            <p
-              className="composer-control-error composer-route-control-error"
-              role="alert"
-              aria-live="assertive"
-            >
-              {conversationUpdateError}
-            </p>
-          ) : null}
           <ComposerSettings {...settingsProps} part="model" folded={folded} />
           <Suspense fallback={null}>
             <ComposerMoreMenu
@@ -422,12 +406,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
             />
           </Suspense>
         </div>
-        {attachmentImporting && (
-          <span className="provider-status" role="status">
-            <LoadingMark size={14} aria-hidden="true" />
-            <span>Adding attachments…</span>
-          </span>
-        )}
         <Suspense fallback={null}>
           <ComposerSkillsMenu
             skills={skills}
@@ -618,7 +596,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
           fallback={(
             <ComposerSendActionsFallback
               primaryAction={primaryAction}
-              questionAction={questionAction}
               compactOnReturnMode={compactOnReturn?.mode ?? null}
               compacting={compacting}
               onSubmit={onSubmit}
@@ -631,7 +608,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
           <ComposerSendActions
             conversationId={conversation.id}
             primaryAction={primaryAction}
-            questionAction={questionAction}
             canSendQueuedNow={canSendQueuedNow}
             running={running}
             canSteer={canSteer}

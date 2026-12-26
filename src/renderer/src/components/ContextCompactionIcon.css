@@ -10,7 +10,3 @@
 @media (prefers-reduced-motion: reduce) {
   .context-compaction-icon > g { animation: none; }
 }
-[data-active-agent-phase="compacting"] .turn-working-copy > strong {
-  color: var(--text-muted);
-  font-weight: 400;
-}

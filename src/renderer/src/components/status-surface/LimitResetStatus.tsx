@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CircleAlert, Clock } from "lucide-react";
 import type { LimitResetResult } from "@shared/limit-reset";
-import type { LimitResetCommand, LimitResetCommandRunner } from "./limitResetClient";
+import type { LimitResetCommand, LimitResetCommandRunner } from "../composer/limitResetClient";
 import { INTERFACE_LOCALE } from "../../lib/locale";
 import { diagnosticErrorReference } from "../../utils/diagnosticNavigation";
 import { useDocumentActivity } from "../../hooks/useDocumentPresence";
-import "./LimitResetBanner.css";
 import { TooltipText } from "../TooltipText";
+import { StatusAction, StatusItem } from "./StatusSurface";
 
 const PENDING_POLL_MS = 30_000;
 const RETRY_DELAYS_MS = [1_000, 3_000, 10_000, 30_000];
@@ -41,7 +41,7 @@ function refreshDelay(result: LimitResetResult, now: number): number | null {
   return remaining > 0 ? Math.min(remaining + 1_000, MAX_TIMER_MS) : PENDING_POLL_MS;
 }
 
-export function LimitResetBanner({ conversationId, latestTurnId, snoozedUntil, disabled, providerState, onCommand, onContinueElsewhere }: {
+export function LimitResetStatus({ conversationId, latestTurnId, snoozedUntil, disabled, providerState, onCommand, onContinueElsewhere }: {
   conversationId: string;
   latestTurnId: string | null;
   snoozedUntil: string | null;
@@ -95,16 +95,8 @@ export function LimitResetBanner({ conversationId, latestTurnId, snoozedUntil, d
     const timer = window.setTimeout(refresh, delay);
     return () => window.clearTimeout(timer);
   }, [active, result, conversationId, disabled, refresh]);
-  const rowRef = useRef<HTMLDivElement>(null);
-  const keepFocus = useRef(false);
-  useLayoutEffect(() => {
-    if (busy || !keepFocus.current) return;
-    keepFocus.current = false;
-    if (document.activeElement === document.body) rowRef.current?.querySelector("button")?.focus();
-  });
   const mutate = async (command: LimitResetCommand): Promise<void> => {
     if (busy || disabled) return;
-    keepFocus.current = rowRef.current?.contains(document.activeElement) ?? false;
     const owner = generation.current;
     revision.current += 1;
     setBusy(true);
@@ -129,19 +121,28 @@ export function LimitResetBanner({ conversationId, latestTurnId, snoozedUntil, d
   };
   if (result?.conversationId !== conversationId) return null;
   const unavailable = disabled || busy;
-  const action = "secondary-button limit-reset-action";
-  const continueElsewhere = onContinueElsewhere && <button type="button" className={action} aria-disabled={unavailable || undefined}
-    onClick={() => { if (!unavailable) onContinueElsewhere(); }}>Continue with another model</button>;
+  const id = `limit:${conversationId}`;
+  const continueElsewhere = onContinueElsewhere && (
+    <StatusAction aria-disabled={unavailable || undefined} onClick={() => { if (!unavailable) onContinueElsewhere(); }}>
+      Continue with another model
+    </StatusAction>
+  );
   const plan = result.plan && !["cancelled", "completed"].includes(result.plan.state)
     && (latestTurnId === null || result.plan.failedTurnId === latestTurnId) ? result.plan : null;
   const offer = result.offer;
   if (!plan && !offer) {
     return result.usageLimited
-      ? <div className="limit-reset" role="group" aria-label="Usage limit" data-state="limited">
-        <Clock className="limit-reset-icon" size={14} aria-hidden="true" />
-        <span className="limit-reset-copy"><strong>Usage limit reached</strong></span>
-        {continueElsewhere && <span className="limit-reset-actions">{continueElsewhere}</span>}
-      </div>
+      ? (
+        <StatusItem
+          id={id}
+          kind="limit"
+          tone="attention"
+          icon={<Clock size={16} />}
+          title="Usage limit reached"
+          actions={continueElsewhere || undefined}
+          attributes={{ "data-limit-reset-state": "limited" }}
+        />
+      )
       : null;
   }
   const pending = plan?.state === "waiting" || plan?.state === "dispatching";
@@ -164,29 +165,67 @@ export function LimitResetBanner({ conversationId, latestTurnId, snoozedUntil, d
     if (!offer || snoozed) return;
     void mutate({ type: "conversation.limit-reset.snooze", payload: { conversationId, failedTurnId: offer.failedTurnId, resetsAt: offer.resetsAt } });
   };
-  return <div ref={rowRef} className="limit-reset" role="group" aria-label="Usage limit" data-state={state}>
-    <Icon className="limit-reset-icon" size={14} aria-hidden="true" />
-    <span className="limit-reset-copy">
-      <strong>{title}</strong>
-      <TooltipText className="limit-reset-when" tooltip={new Date(resetsAt).toLocaleString(INTERFACE_LOCALE)}>
-        <time dateTime={resetsAt}>
-          {pending ? "Resumes" : missed ? "Reset" : "Resets"} {when}
-        </time>
-      </TooltipText>
-    </span>
-    <span className="limit-reset-actions">
-      {missed && <button type="button" className={action} aria-disabled={unavailable || undefined}
-        onClick={() => void mutate({ type: "conversation.limit-reset.resume", payload: { conversationId, id: plan.id } })}>Resume now</button>}
-      {plan
-        ? <button type="button" className={action} aria-disabled={unavailable || undefined}
-          onClick={() => void mutate({ type: "conversation.limit-reset.cancel", payload: { conversationId, id: plan.id } })}>Cancel resume</button>
-        : offer && <button type="button" className={action} aria-disabled={unavailable || !offer.canResume || undefined}
-          aria-describedby={reason ? reasonId : undefined} onClick={schedule}>Resume at reset</button>}
-      {offer && <button type="button" className={action} aria-disabled={unavailable || snoozed || undefined}
-        onClick={snooze}>{snoozed ? "Snoozed until reset" : "Snooze until reset"}</button>}
-      {!pending && continueElsewhere}
-    </span>
-    {message && <p className="limit-reset-message" role={error ? "alert" : "status"}>{message}</p>}
-    {reason && !error && <p className="limit-reset-message" id={reasonId}>{reason}</p>}
-  </div>;
+  const timing = `${pending ? "Resumes" : missed ? "Reset" : "Resets"} ${when}`;
+  const note = reason && !error ? reason : null;
+  return (
+    <StatusItem
+      id={id}
+      kind="limit"
+      tone={blocked || missed ? "danger" : "attention"}
+      icon={<Icon size={16} />}
+      title={title}
+      detail={(
+        <TooltipText tooltip={new Date(resetsAt).toLocaleString(INTERFACE_LOCALE)}>
+          <time dateTime={resetsAt}>{timing}</time>
+        </TooltipText>
+      )}
+      announcement={`${title}. ${timing}`}
+      busy={busy}
+      defaultExpanded={Boolean(message)}
+      attributes={{ "data-limit-reset-state": state }}
+      actions={(
+        <>
+          {missed && (
+            <StatusAction
+              emphasis="primary"
+              aria-disabled={unavailable || undefined}
+              onClick={() => void mutate({ type: "conversation.limit-reset.resume", payload: { conversationId, id: plan.id } })}
+            >
+              Resume now
+            </StatusAction>
+          )}
+          {plan ? (
+            <StatusAction
+              aria-disabled={unavailable || undefined}
+              onClick={() => void mutate({ type: "conversation.limit-reset.cancel", payload: { conversationId, id: plan.id } })}
+            >
+              Cancel resume
+            </StatusAction>
+          ) : offer && (
+            <StatusAction
+              emphasis="primary"
+              aria-disabled={unavailable || !offer.canResume || undefined}
+              aria-describedby={note ? reasonId : undefined}
+              onClick={schedule}
+            >
+              Resume at reset
+            </StatusAction>
+          )}
+          {offer && (
+            <StatusAction emphasis="quiet" aria-disabled={unavailable || snoozed || undefined} onClick={snooze}>
+              {snoozed ? "Snoozed until reset" : "Snooze until reset"}
+            </StatusAction>
+          )}
+        </>
+      )}
+    >
+      {message || note || (!pending && continueElsewhere) ? (
+        <>
+          {message && <p className="status-panel-text" role={error ? "alert" : "status"}>{message}</p>}
+          {note && <p className="status-panel-text" id={reasonId}>{note}</p>}
+          {!pending && continueElsewhere && <div className="status-panel-actions">{continueElsewhere}</div>}
+        </>
+      ) : null}
+    </StatusItem>
+  );
 }

@@ -1,6 +1,7 @@
 import { CircleAlert } from "lucide-react";
 
 import type { TurnFailureAction, TurnFailureGuidance } from "../../utils/turnFailureGuidance";
+import { StatusAction, StatusItem } from "../status-surface/StatusSurface";
 
 export function TurnFailureNotice({
   guidance,
@@ -11,24 +12,25 @@ export function TurnFailureNotice({
   disabled: boolean;
   onAction: (action: TurnFailureAction) => void;
 }): React.JSX.Element {
+  const action = guidance.action;
   return (
-    <div className="limit-reset turn-failure-notice" role="group" aria-label="Route problem" data-state="limited">
-      <CircleAlert className="limit-reset-icon" size={14} aria-hidden="true" />
-      <span className="limit-reset-copy">
-        <strong>{guidance.title}</strong>
-        <span>{guidance.detail}</span>
-      </span>
-      {guidance.action && (
-        <span className="limit-reset-actions">
-          <button
-            type="button"
-            aria-disabled={disabled || undefined}
-            onClick={() => { if (!disabled && guidance.action) onAction(guidance.action); }}
-          >
-            {guidance.action.label}
-          </button>
-        </span>
+    <StatusItem
+      id="route-problem"
+      kind="route"
+      tone="danger"
+      icon={<CircleAlert size={16} />}
+      title={guidance.title}
+      detail={guidance.detail}
+      attributes={{ "data-route-problem": "" }}
+      actions={action && (
+        <StatusAction
+          emphasis="primary"
+          aria-disabled={disabled || undefined}
+          onClick={() => { if (!disabled) onAction(action); }}
+        >
+          {action.label}
+        </StatusAction>
       )}
-    </div>
+    />
   );
 }

@@ -1,7 +1,7 @@
-import { Columns2, X } from "lucide-react";
+import { Columns2 } from "lucide-react";
 import type { ThreadStatus } from "@shared/contracts";
 import type { DuoConversationComparison } from "../hooks/useDuoLaunchWatch";
-import { IconButton } from "./ui";
+import { StatusAction, StatusItem } from "./status-surface/StatusSurface";
 
 type NoticeAction = "retry" | "cancel" | "open" | "read" | "dismiss";
 
@@ -132,44 +132,36 @@ export function DuoJudgeNotice({
   const judgeConversationId = entry.comparison.conversationId;
   const busy = pendingAction !== null;
   return (
-    <div
-      className={`duo-judge-notice${copy.tone === "failed"
-        ? " is-failed"
-        : copy.tone === "warning" ? " is-warning" : ""}`}
-      role="status"
-      aria-live="polite"
-    >
-      <Columns2 size={14} aria-hidden="true" />
-      <span>
-        <strong>{copy.title}</strong>
-        {copy.detail && <small>{copy.detail}</small>}
-      </span>
-      {copy.actions.map((action) => {
+    <StatusItem
+      id={`duo-judge:${entry.launchId}`}
+      kind="notice"
+      tone={copy.tone === "failed" ? "danger" : copy.tone === "warning" ? "attention" : "neutral"}
+      icon={<Columns2 size={16} />}
+      title={copy.title}
+      detail={copy.detail ?? undefined}
+      busy={busy}
+      attributes={{ "data-duo-judge-notice": copy.tone }}
+      dismiss={copy.actions.includes("dismiss") ? { label: "Dismiss verdict notice", onDismiss } : undefined}
+      actions={copy.actions.some((action) => action !== "dismiss") ? copy.actions.map((action) => {
+        if (action === "dismiss") return null;
         if (action === "retry") {
           return (
-            <button key={action} type="button" disabled={busy} onClick={onRetry}>
+            <StatusAction key={action} emphasis="primary" disabled={busy} onClick={onRetry}>
               {pendingAction === "retry" ? "Retrying…" : "Retry"}
-            </button>
+            </StatusAction>
           );
         }
         if (action === "cancel") {
           return (
-            <button key={action} type="button" disabled={busy} onClick={onCancel}>
+            <StatusAction key={action} emphasis="quiet" disabled={busy} onClick={onCancel}>
               {pendingAction === "cancel" ? "Cancelling…" : "Cancel judge"}
-            </button>
-          );
-        }
-        if (action === "dismiss") {
-          return (
-            <IconButton key={action} label="Dismiss verdict notice" onClick={onDismiss}>
-              <X size={14} />
-            </IconButton>
+            </StatusAction>
           );
         }
         return (
-          <button
+          <StatusAction
             key={action}
-            type="button"
+            emphasis={action === "read" ? "primary" : "secondary"}
             disabled={!judgeConversationId}
             onClick={() => {
               if (!judgeConversationId) return;
@@ -178,9 +170,9 @@ export function DuoJudgeNotice({
             }}
           >
             {action === "read" ? "Read verdict" : "Open judge"}
-          </button>
+          </StatusAction>
         );
-      })}
-    </div>
+      }) : undefined}
+    />
   );
 }

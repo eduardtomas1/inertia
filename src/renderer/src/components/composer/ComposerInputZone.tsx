@@ -1,4 +1,5 @@
 import { PASTED_TEXT_ATTACHMENT_BYTES } from "@shared/attachments";
+import { ComposerErrorStatus } from "./ComposerStatusItems";
 import { INTERFACE_LOCALE } from "../../lib/locale";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
@@ -743,12 +744,19 @@ export function ComposerInputZone({
             : placeholder}
         />
         {!messageFits && (
-          <p className="composer-limit-warning" role="alert">
-            This message exceeds the {MAX_CHAT_MESSAGE_CHARS.toLocaleString(INTERFACE_LOCALE)} character limit.
-          </p>
+          <ComposerErrorStatus
+            id="composer-length"
+            title="Message too long"
+            message={`This message exceeds the ${MAX_CHAT_MESSAGE_CHARS.toLocaleString(INTERFACE_LOCALE)} character limit.`}
+          />
         )}
         {pasteError && (
-          <p className="composer-limit-warning" role="alert">{pasteError.message}</p>
+          <ComposerErrorStatus
+            id="composer-paste"
+            title="Could not paste"
+            message={pasteError.message}
+            onDismiss={() => setPasteError(null)}
+          />
         )}
       </div>
       {mentionMenuVisible && (

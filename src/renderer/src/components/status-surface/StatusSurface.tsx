@@ -85,9 +85,14 @@ export function StatusSurfaceProvider({ children }: { children: ReactNode }): Re
   stateRef.current = state;
   const hostRef = useRef(host);
   hostRef.current = host;
+  const returnFocusRef = useRef<(() => void) | null>(null);
 
   useLayoutEffect(() => {
     if (pinnedId !== null && !registry.current.has(pinnedId)) setPinnedId(null);
+    if (!locked.current || hostRef.current?.contains(document.activeElement)) return;
+    locked.current = false;
+    if (document.activeElement === null || document.activeElement === document.body) returnFocusRef.current?.();
+    bump();
   });
 
   const step = useCallback((direction: 1 | -1): void => {
@@ -117,7 +122,6 @@ export function StatusSurfaceProvider({ children }: { children: ReactNode }): Re
     (id: string, fallback: boolean): boolean => expansion.get(id) ?? fallback,
     [expansion],
   );
-  const returnFocusRef = useRef<(() => void) | null>(null);
   const returnFocus = useCallback((): void => returnFocusRef.current?.(), []);
   const setReturnFocus = useCallback((next: (() => void) | null): void => {
     returnFocusRef.current = next;
@@ -243,9 +247,8 @@ export interface StatusItemProps {
   dismiss?: { label: string; onDismiss: () => void };
   children?: ReactNode;
   defaultExpanded?: boolean;
-  expanded?: boolean;
-  onExpandedChange?: (expanded: boolean) => void;
   busy?: boolean;
+  onKeyDown?: (event: React.KeyboardEvent<HTMLElement>, expanded: boolean) => void;
   attributes?: Readonly<Record<`data-${string}`, string | undefined>>;
 }
 
@@ -261,9 +264,8 @@ export function StatusItem({
   dismiss,
   children,
   defaultExpanded = false,
-  expanded: controlledExpanded,
-  onExpandedChange,
   busy = false,
+  onKeyDown,
   attributes,
 }: StatusItemProps): React.JSX.Element | null {
   const controller = useContext(StatusSurfaceContext);
@@ -279,13 +281,10 @@ export function StatusItem({
 
   if (!controller || controller.activeId !== id || !controller.host) return null;
   const hasPanel = children !== undefined && children !== null && children !== false;
-  const expanded = hasPanel && (controlledExpanded ?? controller.isExpanded(id, defaultExpanded));
+  const expanded = hasPanel && controller.isExpanded(id, defaultExpanded);
   const panelId = `${baseId}-panel`;
   const titleId = `${baseId}-title`;
-  const setExpanded = (next: boolean): void => {
-    if (onExpandedChange) onExpandedChange(next);
-    else controller.setExpanded(id, next);
-  };
+  const setExpanded = (next: boolean): void => controller.setExpanded(id, next);
   const toggle = (): void => {
     const next = !expanded;
     flushSync(() => setExpanded(next));
@@ -313,6 +312,7 @@ export function StatusItem({
       data-status-form={expanded ? "panel" : "pill"}
       {...attributes}
       onKeyDown={(event) => {
+        onKeyDown?.(event, expanded);
         if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
         if (!expanded) {

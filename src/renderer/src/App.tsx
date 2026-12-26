@@ -28,7 +28,7 @@ import type { ProviderAuthMethod } from "@shared/provider";
 import { useConversationNavigation } from "./hooks/useConversationNavigation";
 import "./detached-chat-workbench.css";
 import { AppLayout } from "./components/AppLayout";
-import { connectionToastError } from "./components/RuntimeConnectionBanner";
+import { connectionToastError } from "./components/RuntimeConnectionStatus";
 import { DialogPresence } from "./components/DialogPresence";
 import { LoadingMark } from "./components/ui";
 import { useInertiaConnection } from "./hooks/useInertiaConnection";

@@ -5,9 +5,9 @@ import { turnFailure, turnFailureGuidance } from "../../utils/turnFailureGuidanc
 import { TurnFailureNotice } from "./TurnFailureNotice";
 import type { ComposerProps } from "./types";
 
-const LimitResetBanner = lazy(async () => ({ default: (await import("./LimitResetBanner")).LimitResetBanner }));
+const LimitResetStatus = lazy(async () => ({ default: (await import("../status-surface/LimitResetStatus")).LimitResetStatus }));
 
-export function ComposerRouteBanners({
+export function ComposerRouteStatus({
   conversation,
   latestTurn,
   latestTurnSummary,
@@ -61,7 +61,7 @@ export function ComposerRouteBanners({
   if (latestTurn?.status !== "failed" && latestTurnSummary?.status !== "failed") return null;
   return (
     <Suspense fallback={null}>
-      <LimitResetBanner
+      <LimitResetStatus
         conversationId={conversation.id}
         latestTurnId={latestTurn?.id ?? latestTurnSummary?.id ?? null}
         snoozedUntil={conversation.snoozedUntil ?? null}

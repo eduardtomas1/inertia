@@ -23,15 +23,22 @@ import type {
 } from "@shared/contracts";
 import type { ContextCompactionTrigger } from "@shared/context-compaction";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
+import { agentRunStateForTurn } from "@shared/run-state";
+import { StatusSurface, StatusSurfaceProvider } from "./status-surface/StatusSurface";
+import { WorkingStatus } from "./status-surface/WorkingStatus";
+import { runStateIsLive } from "./status-surface/workingPhase";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { useReaderScrollIntent } from "../hooks/useReaderScrollIntent";
 import { readerScrollFollow } from "../utils/responseTimeline";
 import { EMPTY_STREAMING_AGENT_SOURCE } from "../hooks/useStreamingAgentState";
 import { turnEventOwner } from "../utils/terminalTurnProjection";
-import { ComposerRegionNotices } from "./composer/ComposerRegionNotices";
-import { ComposerBannerHostProvider, useComposerBannerHost } from "./composer/ComposerBannerDock";
-import { AboveComposer, ComposerAboveHostProvider } from "./composer/ComposerAboveSlot";
+import { DuoJudgeNoticeSlot } from "./DuoJudgeNoticeContext";
+import { RuntimeConnectionStatus } from "./RuntimeConnectionStatus";
+import { ApprovalStatuses } from "./status-surface/ApprovalStatus";
+import { PendingInputStatus } from "./status-surface/PendingInputStatus";
+import { QuestionStatus } from "./status-surface/QuestionStatus";
+import { SecretStatus } from "./status-surface/SecretStatus";
 import { QuestionDrawerContext, questionDrawerRequests } from "./agent-request/questionDrawer";
 import { createPendingRequestRevealer } from "../utils/agentInputNavigation";
 import { pendingSecretRequest } from "../utils/response-timeline/secretRequests";
@@ -69,7 +76,7 @@ import "./ChatWorkspace.css";
 import "./TimelineQueue.css";
 
 const SubagentNowLines = lazy(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }));
-const ChildAgentApprovals = lazy(async () => ({ default: (await import("./orchestration/ChildAgentApprovals")).ChildAgentApprovals }));
+const ProviderMaintenanceNotice = lazy(async () => ({ default: (await import("./ProviderMaintenanceNotice")).ProviderMaintenanceNotice }));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
 const EMPTY_CONTEXT_PACKETS: readonly ConversationContextPacketSummary[] = [];
@@ -192,7 +199,7 @@ export function ChatWorkspace({
   onPreviewMedia,
   onClearPromptContext,
   onLatestContentVisibilityChange,
-  readOnlyBar, sidePanel = false, delegatedAgentOpener = null, lineage = null,
+  readOnlyBar, statusItems, sidePanel = false, delegatedAgentOpener = null, lineage = null,
 }: ChatWorkspaceProps): React.JSX.Element {
   const ResponseTimeline = useLoadedSurface(loadResponseTimeline, Boolean(project && conversation));
   const Root = embedded ? "section" : "main";
@@ -322,6 +329,8 @@ export function ChatWorkspace({
     && latestTurnSummary.id === stopTurn?.id
     ? latestTurnSummary.status
     : stopTurn?.status ?? null;
+  const workingTurn = latestTurnSummary ?? stopTurn;
+  const workingRunState = workingTurn ? agentRunStateForTurn(workingTurn) : null;
   const stopOwner = `${conversationId ?? "none"}:${stopTurn?.id ?? "unknown"}`;
   liveTurnRef.current = Boolean(stopTurnStatus && !isAgentTurnTerminalStatus(stopTurnStatus));
   useEffect(() => {
@@ -398,12 +407,8 @@ export function ChatWorkspace({
   const timelineLatestTurnSummary = useMemo(() => latestTurnSummary && conversationId
     ? { conversationId, turn: latestTurnSummary }
     : null, [conversationId, latestTurnSummary]);
-  const [bannerHost, setBannerHost] = useComposerBannerHost();
-  const [aboveHost, setAboveHost] = useState<HTMLElement | null>(null);
-  const childApprovalsWaiting = Boolean(delegation?.asParent && allApprovals && allApprovals.length > ownedApprovals.length);
   const drawerRequests = useMemo(() => readOnlyBar ? [] : questionDrawerRequests(visibleInputRequests), [readOnlyBar, visibleInputRequests]);
   const drawerRequestIds = useMemo<ReadonlySet<string>>(() => new Set(drawerRequests.map(({ id }) => id)), [drawerRequests]);
-  const composerQuestion = useMemo(() => drawerRequests[0] ? { request: drawerRequests[0], onRespond: onRespondToInput } : null, [drawerRequests, onRespondToInput]);
   const pendingInputRequest = visibleInputRequests.filter(({ id }) => !drawerRequestIds.has(id)).at(-1) ?? null;
   const pendingSecret = useMemo(() => pendingSecretRequest(ownedMessages), [ownedMessages]);
   useNativePreviewSuspension(approvals.length > 0 || inputRequests.length > 0 || pendingSecret !== null);
@@ -825,6 +830,17 @@ export function ChatWorkspace({
     );
   }
 
+  const maintenance = maintenanceStatus && (maintenanceOperation || maintenanceStatus.versionStatus === "update-available") ? {
+    providerLabel: providerIdentityLabels?.[conversation.providerId]
+      ?? providers.find(({ id }) => id === conversation.providerId)?.label
+      ?? conversation.providerId,
+    status: maintenanceStatus,
+    operation: maintenanceOperation,
+    onRefresh: onRefreshProviderMaintenance,
+    onUpdate: onUpdateProvider,
+    onCancel: onCancelProviderUpdate,
+    onOpenInstructions: onOpenProviderUpdateInstructions,
+  } : null;
   const canRollBackToStart = (!stopTurnStatus || isAgentTurnTerminalStatus(stopTurnStatus))
     && ownedTurns.some(({ id, status }) => isAgentTurnTerminalStatus(status) && !rolledBackTurnIds?.includes(id));
 
@@ -837,6 +853,7 @@ export function ChatWorkspace({
     <DelegationSurfaceProvider conversationId={conversation.id} delegation={delegation}
       conversations={conversations} run={onDelegationCommand} openConversation={onOpenConversation}>
     <AssistantCitationNavigationContext.Provider value={openAssistantCitation}>
+    <StatusSurfaceProvider>
     <Root
       className={clsx(
         "chat-workspace",
@@ -945,7 +962,6 @@ export function ChatWorkspace({
               timelineElementRef={timelineRef}
               checkpointRestoreDisabled={Boolean(readOnlyBar) || conversation.status === "running"
                 || conversation.status === "needs-input"}
-              onRespondToApproval={onRespondToApproval}
               onRespondToInput={onRespondToInput}
               onRevertCheckpoint={onRevertCheckpoint}
               onOpenTurnDiff={onOpenTurnDiff}
@@ -964,30 +980,26 @@ export function ChatWorkspace({
 
       <div ref={composerRegionRef} className="composer-region">
         <TimelineJumpToLatest visible={showJump} scrollElementRef={scrollRef} onJump={scrollToLatest} />
-        {childApprovalsWaiting && allApprovals && <AboveComposer host={readOnlyBar ? null : aboveHost}><Suspense fallback={null}><ChildAgentApprovals approvals={allApprovals} onRespond={onRespondToApproval} /></Suspense></AboveComposer>}
-        <ComposerRegionNotices
-          host={readOnlyBar ? null : bannerHost}
-          conversationId={conversation.id}
-          conversationStatus={conversation.status}
-          maintenance={maintenanceStatus && (maintenanceOperation || maintenanceStatus.versionStatus === "update-available") ? {
-            providerLabel: providerIdentityLabels?.[conversation.providerId]
-              ?? providers.find(({ id }) => id === conversation.providerId)?.label
-              ?? conversation.providerId,
-            status: maintenanceStatus,
-            operation: maintenanceOperation,
-            onRefresh: onRefreshProviderMaintenance,
-            onUpdate: onUpdateProvider,
-            onCancel: onCancelProviderUpdate,
-            onOpenInstructions: onOpenProviderUpdateInstructions,
-          } : null}
-          inputRequest={pendingInputRequest}
-          secretRequest={pendingSecret}
-          secretRequestAnswerable={Boolean(onSecretRequestCommand && typeof (window as Partial<Window>).inertia?.saveAgentSecret === "function")}
-          onReveal={revealPendingRequest}
-        />
-        {readOnlyBar ?? <ComposerBannerHostProvider register={setBannerHost}><ComposerAboveHostProvider register={setAboveHost} active={childApprovalsWaiting}><Composer
+        {workingTurn && workingRunState && runStateIsLive(workingRunState) && (
+          <WorkingStatus
+            conversationId={conversation.id}
+            turnId={workingTurn.id}
+            runState={workingRunState}
+            startedAt={workingTurn.startedAt ?? workingTurn.requestedAt}
+            excludedMs={stopTurn?.id === workingTurn.id ? stopTurn.suspendedDurationMs ?? 0 : 0}
+            providerActivityAt={latestTurnSummary?.id === workingTurn.id ? latestTurnSummary.providerActivityAt ?? null : null}
+          />
+        )}
+        <RuntimeConnectionStatus />
+        {statusItems}
+        <ApprovalStatuses owned={ownedApprovals} all={delegation?.asParent ? allApprovals : undefined} onRespond={onRespondToApproval} />
+        {drawerRequests.map((request) => <QuestionStatus key={request.id} request={request} onRespond={onRespondToInput} />)}
+        {pendingInputRequest && <PendingInputStatus request={pendingInputRequest} onReveal={revealPendingRequest} />}
+        {pendingSecret && <SecretStatus message={pendingSecret} onCommand={onSecretRequestCommand} />}
+        {maintenance && <Suspense fallback={null}><ProviderMaintenanceNotice {...maintenance} /></Suspense>}
+        <DuoJudgeNoticeSlot conversationId={conversation.id} conversationStatus={conversation.status} />
+        {readOnlyBar ? <><StatusSurface />{readOnlyBar}</> : <Composer
           conversation={conversation}
-          question={composerQuestion}
           checkoutBranch={checkoutBranch}
           showCheckoutContext={showCheckoutContext}
           scratchWorkspace={project.workspaceKind === "scratch"}
@@ -1053,9 +1065,10 @@ export function ChatWorkspace({
           onUsageDisplayModeChange={onUsageDisplayModeChange}
           onStop={stopWithPromptRestore}
           onClearPromptContext={onClearPromptContext}
-        /></ComposerAboveHostProvider></ComposerBannerHostProvider>}
+        />}
       </div>
     </Root>
+    </StatusSurfaceProvider>
     </AssistantCitationNavigationContext.Provider>
     </DelegationSurfaceProvider>
     </DelegatedAgentOpenerProvider>

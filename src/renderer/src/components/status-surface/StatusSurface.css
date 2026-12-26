@@ -445,3 +445,184 @@
     outline-color: Highlight;
   }
 }
+
+.status-detail-note::before {
+  margin-inline: 6px;
+  color: var(--text-faint);
+  content: "·";
+}
+
+.status-icon > :is(.agent-pixel-loader, .context-compaction-icon, .working-orb) {
+  flex: 0 0 auto;
+}
+
+.status-surface-floating {
+  position: absolute;
+  z-index: 100;
+  inset-inline: 16px;
+  bottom: 8px;
+  pointer-events: none;
+}
+
+.status-panel-text[data-strong] {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.status-panel-footnote {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 8px 0;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.status-panel-footnote > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.status-panel-error {
+  margin: 8px 8px 0;
+  color: var(--danger);
+  font-size: var(--text-xs);
+}
+
+.status-panel-spacer {
+  flex: 1 1 auto;
+}
+
+.status-approval-details {
+  margin-bottom: 12px;
+}
+
+.status-approval-details[hidden] {
+  display: none;
+}
+
+.status-approval-details > .status-panel-button {
+  margin: 8px 0 0;
+}
+
+.status-question-options {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.status-question-option {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: color-mix(in srgb, var(--text) 78%, transparent);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.status-question-option:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--fill);
+}
+
+.status-question-option[aria-checked="true"] {
+  color: var(--text);
+  background: var(--fill-strong);
+}
+
+.status-question-option:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.status-question-option:disabled {
+  cursor: default;
+}
+
+.status-question-key {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-question-key:empty::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+  opacity: 0.5;
+}
+
+.status-question-option[aria-checked="true"] .status-question-key {
+  border-color: transparent;
+  color: var(--ink-fill-text);
+  background: var(--ink-fill);
+}
+
+.status-question-option-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.status-question-option-label {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.status-question-option-description {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.status-secret-form {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.status-secret-form > .status-panel-field {
+  flex: 0 0 auto;
+  margin-bottom: 10px;
+}
+
+.status-secret-form > .status-panel-actions {
+  justify-content: flex-end;
+}
+
+.status-secret-form > .status-panel-actions > .status-panel-button {
+  flex: 0 0 auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-question-option {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .status-question-option[aria-checked="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .status-question-option[aria-checked="true"] .status-question-key {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+}

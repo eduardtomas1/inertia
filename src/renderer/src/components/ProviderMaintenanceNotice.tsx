@@ -12,6 +12,7 @@ import type {
   ProviderMaintenanceOperation,
   ProviderMaintenanceStatus,
 } from "@shared/contracts";
+import { StatusAction, StatusItem } from "./status-surface/StatusSurface";
 import { IconButton, LoadingMark } from "./ui";
 
 const DISMISSED_UPDATES_KEY = "inertia:provider-updates-dismissed:v1";
@@ -218,10 +219,55 @@ export function ProviderMaintenanceNotice({
       status.message,
     ].filter(Boolean).join(" · ");
 
+  const failed = displayOperation?.status === "failed";
+  const action = activeOperation
+    ? { label: "Cancel", ActionIcon: null, onClick: () => void run(() => onCancel(operation.id)) }
+    : (updateAvailable || managedActionAvailable) && status.updateAvailability === "available"
+      ? {
+          label: managedActionAvailable ? "Check & update" : "Update",
+          ActionIcon: Download,
+          onClick: () => {
+            if (!window.confirm(
+              managedActionAvailable
+                ? `Ask ${providerLabel} to check for and install updates using its provider-managed updater?`
+                : `Update ${providerLabel} from ${status.installedVersion ?? "the installed version"} to ${status.latestVersion ?? "the latest version"}?`,
+            )) return;
+            void run(onUpdate);
+          },
+        }
+      : (updateAvailable || showStatus) && status.updateAvailability === "instructions-only"
+        ? { label: "Instructions", ActionIcon: ExternalLink, onClick: () => onOpenInstructions(status.instructionsUrl) }
+        : !displayOperation && !showStatus
+          ? { label: "Check", ActionIcon: RefreshCw, onClick: () => void run(onRefresh) }
+          : null;
+
+  if (!showStatus) {
+    return (
+      <StatusItem
+        id={`provider-maintenance:${status.providerId}`}
+        kind="notice"
+        tone={failed ? "danger" : "neutral"}
+        icon={<Icon size={16} aria-hidden="true" />}
+        title={title}
+        detail={detail || undefined}
+        busy={activeOperation}
+        attributes={{ "data-provider-maintenance": status.providerId }}
+        actions={action && (
+          <StatusAction emphasis={activeOperation ? "quiet" : "primary"} disabled={disabled} onClick={action.onClick}>
+            {action.label}
+          </StatusAction>
+        )}
+        dismiss={dismissible && !activeOperation
+          ? { label: `Dismiss ${providerLabel} update notice`, onDismiss: dismiss }
+          : undefined}
+      />
+    );
+  }
+
   return (
     <div
-      className={`provider-maintenance-notice${activeOperation ? " is-active" : ""}${displayOperation?.status === "failed" ? " is-failed" : ""}`}
-      role={displayOperation?.status === "failed" ? "alert" : "status"}
+      className={`provider-maintenance-notice${activeOperation ? " is-active" : ""}${failed ? " is-failed" : ""}`}
+      role={failed ? "alert" : "status"}
       aria-live="polite"
       aria-busy={activeOperation}
     >
@@ -229,60 +275,19 @@ export function ProviderMaintenanceNotice({
       <span>
         <strong>{title}</strong>
         {detail && <small>{detail}</small>}
-        {showStatus
-          && !activeOperation
+        {!activeOperation
           && status.updateAvailability === "instructions-only"
           && status.manualCommand
           && <code className="provider-maintenance-command">{status.manualCommand}</code>}
       </span>
       <span className="provider-maintenance-actions">
-        {activeOperation ? (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => void run(() => onCancel(operation.id))}
-          >
-            Cancel
+        {action && (
+          <button type="button" disabled={disabled} onClick={action.onClick}>
+            {action.ActionIcon && <action.ActionIcon size={14} aria-hidden="true" />}
+            {action.label}
           </button>
-        ) : (
-          updateAvailable || managedActionAvailable
-        ) && status.updateAvailability === "available" ? (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => {
-              if (!window.confirm(
-                managedActionAvailable
-                  ? `Ask ${providerLabel} to check for and install updates using its provider-managed updater?`
-                  : `Update ${providerLabel} from ${status.installedVersion ?? "the installed version"} to ${status.latestVersion ?? "the latest version"}?`,
-              )) return;
-              void run(onUpdate);
-            }}
-          >
-            <Download size={14} aria-hidden="true" />
-            {managedActionAvailable ? "Check & update" : "Update"}
-          </button>
-        ) : (updateAvailable || showStatus)
-          && status.updateAvailability === "instructions-only" ? (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onOpenInstructions(status.instructionsUrl)}
-            >
-              <ExternalLink size={14} aria-hidden="true" />
-              Instructions
-            </button>
-          ) : !displayOperation && !showStatus ? (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => void run(onRefresh)}
-            >
-              <RefreshCw size={14} aria-hidden="true" />
-              Check
-            </button>
-          ) : null}
-        {showStatus && !activeOperation && (
+        )}
+        {!activeOperation && (
           <button
             type="button"
             disabled={disabled}

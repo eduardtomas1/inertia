@@ -9,7 +9,8 @@ import {
   secretSaveFailureMessage,
   secretValueIssue,
 } from "../../utils/response-timeline/secretRequestForm";
-import { claimSecretRequestAutoFocus } from "./secretRequestContext";
+import { claimSecretRequestAutoFocus } from "../response-timeline/secretRequestContext";
+import { STATUS_AUTOFOCUS_ATTRIBUTE } from "./StatusSurface";
 
 const COMPOSER_TEXTAREA = 'section[aria-label="Message composer"] textarea';
 
@@ -123,17 +124,17 @@ export function PendingSecretForm({
   };
 
   return (
-    <div className="secret-request-body" onClick={focusInput}>
-      <p id={descriptionId} className="secret-request-description">{reference.description}</p>
+    <div className="status-secret" onClick={focusInput}>
+      <p id={descriptionId} className="status-panel-text">{reference.description}</p>
       <form
         ref={formRef}
-        className="secret-request-form"
+        className="status-secret-form"
         autoComplete="off"
         noValidate
         aria-busy={busy !== null}
         onSubmit={(event) => void submit(event)}
       >
-        <div className="secret-request-field" data-invalid={error ? "true" : undefined}>
+        <div className="status-panel-field" data-invalid={error ? "true" : undefined}>
           <input
             ref={inputRef}
             type={revealed ? "text" : "password"}
@@ -151,6 +152,7 @@ export function PendingSecretForm({
             data-1p-ignore=""
             data-lpignore="true"
             data-bwignore=""
+            {...{ [STATUS_AUTOFOCUS_ATTRIBUTE]: "" }}
             onChange={(event) => {
               setValue(event.currentTarget.value);
               if (error) setError(null);
@@ -158,7 +160,7 @@ export function PendingSecretForm({
           />
           <button
             type="button"
-            className="secret-request-reveal"
+            className="status-icon-action"
             aria-pressed={revealed}
             aria-label={revealed ? "Hide secret" : "Show secret"}
             onMouseDown={(event) => event.preventDefault()}
@@ -167,16 +169,16 @@ export function PendingSecretForm({
             {revealed ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
           </button>
         </div>
-        {error && <p id={errorId} className="secret-request-error" role="alert">{error}</p>}
-        <div className="secret-request-actions">
-          <button type="submit" className="primary-button" disabled={busy !== null || !value.trim()}>
-            {busy === "saving" ? "Saving…" : "Save securely"}
-          </button>
-          <button type="button" className="secondary-button" disabled={busy !== null} onClick={() => void decline()}>
+        {error && <p id={errorId} className="status-panel-error" role="alert">{error}</p>}
+        <div className="status-panel-actions">
+          <button type="button" className="status-panel-button" disabled={busy !== null} onClick={() => void decline()}>
             {busy === "declining" ? "Declining…" : "Decline"}
           </button>
+          <button type="submit" className="status-panel-button" data-emphasis="primary" disabled={busy !== null || !value.trim()}>
+            {busy === "saving" ? "Saving…" : "Save securely"}
+          </button>
         </div>
-        <p id={footnoteId} className="secret-request-footnote">
+        <p id={footnoteId} className="status-panel-footnote">
           <ShieldCheck size={14} aria-hidden="true" />
           <span>{secretRequestFootnote(reference.ttlHours)}</span>
         </p>

@@ -319,6 +319,10 @@
   mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
 }
 
+.sidebar.is-chat-dragging .project-list {
+  overflow-anchor: none;
+}
+
 .sidebar.is-chat-dragging .activity-thread-stream {
   pointer-events: none;
 }

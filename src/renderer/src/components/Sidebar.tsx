@@ -183,6 +183,7 @@ function SidebarView({
     motionEnabled: !reducedMotion,
     sidebarRef,
     navigationRef,
+    streamRef,
     conversation: (conversationId) => threadViewsById.get(conversationId)?.conversation,
     commit: (conversation, target) => groupActions?.set(
       conversation,
@@ -191,7 +192,7 @@ function SidebarView({
     ) ?? Promise.resolve(),
   });
   const preview = useThreadPreview(conversations, threads.projects, Boolean(menu) || groupDrag.active);
-  const { nested, sections, lookalikes } = useSidebarSections({
+  const { nested, restingSections, sections, lookalikes } = useSidebarSections({
     conversations,
     threadViewsById,
     projectById,
@@ -206,8 +207,7 @@ function SidebarView({
   const searchActive = Boolean(query.trim());
   const {
     items,
-    offsets,
-    itemSize,
+    restingLayout,
     totalSize,
     virtualized,
     renderedItems,
@@ -222,13 +222,14 @@ function SidebarView({
   } = useSidebarWorkIndex({
     activeConversationId: highlightedConversationId,
     compact,
+    drag: groupDrag,
     pages,
     enabled: true,
     expandedSections,
     groupToggles,
-    liftedConversationId: groupDrag.liftedConversationId,
     motionEnabled: !reducedMotion,
     navigationRef,
+    restingSections,
     searchActive,
     sections,
     streamRef,
@@ -249,9 +250,8 @@ function SidebarView({
       groupDrag.cancel();
     },
   });
-  useLayoutEffect(() => {
-    groupDrag.layoutRef.current = { stream: streamRef.current, items, offsets, sizeOf: itemSize };
-  }, [groupDrag.layoutRef, itemSize, items, offsets]);
+  const { setRestingLayout } = groupDrag;
+  useLayoutEffect(() => setRestingLayout(restingLayout), [restingLayout, setRestingLayout]);
   const organize = useSidebarOrganize({
     handlers: {
       onSettleConversation,

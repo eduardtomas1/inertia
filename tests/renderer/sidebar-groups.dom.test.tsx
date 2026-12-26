@@ -27,6 +27,7 @@ import {
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
   snapshot,
 } from "./sidebar-work-fixtures";
+import { link as watcherLink } from "./watcher-fixtures";
 import { profile, profileActionSpies } from "./work-scope-fixtures";
 
 const LAUNCH = { id: "group-launch", name: "Launch" };
@@ -992,6 +993,214 @@ describe("sidebar group drag", () => {
     release(launchTop + 10);
 
     expect(setCalls(actions)).toEqual([["auth-first", LAUNCH, { beforeConversationId: "first" }]]);
+    await settled();
+  });
+
+  describe("with the pointer held still", () => {
+    const unread = chat("unread", "Unread chat", { markedUnreadAt: NOW.toISOString() });
+    const pinned = chat("pinned", "Pinned chat", { pinnedAt: NOW.toISOString() });
+    const authFirst = member("auth-first", "Rotate the keys", 1, AUTH);
+    const authSecond = member("auth-second", "Review the scopes", 2, AUTH);
+
+    function shown(): string[] {
+      return [
+        ...listOrder().map((id) => (id === "gap" ? `gap in ${gapGroup()}` : id)),
+        ...[...document.querySelectorAll(".work-group-heading.is-drop-target [data-work-focus-id]")]
+          .map((node) => `drop on ${(node as HTMLElement).dataset.workFocusId}`),
+        ...sectionLabels(),
+      ];
+    }
+
+    function gapGroup(): string {
+      return document.querySelector("[data-work-drag-gap]")!.closest(".work-group-member") ? "a group" : "the list";
+    }
+
+    function sectionLabels(): string[] {
+      return [...document.querySelectorAll<HTMLElement>("[data-work-section-heading]")]
+        .map((node) => node.dataset.workSectionHeading!);
+    }
+
+    function hold(y: number, times = 6): string[] {
+      moveTo(y);
+      const first = shown();
+      for (let index = 1; index < times; index += 1) {
+        moveTo(y);
+        expect(shown()).toEqual(first);
+      }
+      return first;
+    }
+
+    it("saves to the collapsed group under the pointer when the section above empties", async () => {
+      toggleSidebarGroup(AUTH.id);
+      const { actions } = renderDragList([other, unread, authFirst, authSecond, first, second]);
+      const authTop = WORK_SECTION_HEIGHT * 2 + WORK_ROW_HEIGHT;
+      const resting = ["group:group-auth", "group:group-launch", "thread:first", "thread:second", "thread:other"];
+      expect(listOrder()).toEqual(["thread:unread", ...resting]);
+
+      press(row("Unread chat"), WORK_SECTION_HEIGHT + 20);
+      expect(hold(authTop + 16)).toEqual(["gap in the list", ...resting, "drop on group:group-auth", "needs-you", "idle"]);
+      expect(heading("Auth", 3)).toBeVisible();
+      release(authTop + 16);
+
+      expect(setCalls(actions)).toEqual([["unread", AUTH, { beforeConversationId: null }]]);
+      await settled();
+      expect(listOrder()).toEqual(resting);
+    });
+
+    it("saves at the end of an open group when the section above empties", async () => {
+      const { actions } = renderDragList([unread, first, second]);
+      const lastBottom = WORK_SECTION_HEIGHT * 2 + WORK_ROW_HEIGHT * 3 + WORK_GROUP_HEIGHT;
+
+      press(row("Unread chat"), WORK_SECTION_HEIGHT + 20);
+      expect(hold(lastBottom - 6)).toEqual([
+        "group:group-launch",
+        "thread:first",
+        "thread:second",
+        "gap in a group",
+        "needs-you",
+        "idle",
+      ]);
+      release(lastBottom - 6);
+
+      expect(setCalls(actions)).toEqual([["unread", LAUNCH, { beforeConversationId: null }]]);
+      await settled();
+    });
+
+    it("keeps a pinned chat's place while it is over a collapsed group below", async () => {
+      toggleSidebarGroup(LAUNCH.id);
+      const { actions } = renderDragList([other, first, second, pinned]);
+      expect(listOrder()).toEqual(["thread:pinned", "group:group-launch", "thread:other"]);
+      const launchTop = WORK_SECTION_HEIGHT + WORK_ROW_HEIGHT;
+
+      press(row("Pinned chat"), WORK_SECTION_HEIGHT + 20);
+      expect(hold(launchTop + 24)).toEqual([
+        "gap in the list",
+        "group:group-launch",
+        "thread:other",
+        "drop on group:group-launch",
+        "idle",
+      ]);
+      release(launchTop + 24);
+
+      expect(setCalls(actions)).toEqual([["pinned", LAUNCH, { beforeConversationId: null }]]);
+      await settled();
+    });
+
+    it("keeps the place in its own group while a member is over a collapsed group below", async () => {
+      toggleSidebarGroup(LAUNCH.id);
+      const { actions } = renderDragList([authFirst, authSecond, first, second]);
+      const launchTop = WORK_SECTION_HEIGHT + WORK_GROUP_HEIGHT + WORK_ROW_HEIGHT * 2;
+
+      press(row("Rotate the keys"), WORK_SECTION_HEIGHT + WORK_GROUP_HEIGHT + 20);
+      expect(hold(launchTop + 24)).toEqual([
+        "group:group-auth",
+        "gap in a group",
+        "thread:auth-second",
+        "group:group-launch",
+        "drop on group:group-launch",
+        "idle",
+      ]);
+      expect(heading("Auth", 1)).toBeVisible();
+      expect(heading("Launch", 3)).toBeVisible();
+      release(launchTop + 24);
+
+      expect(setCalls(actions)).toEqual([["auth-first", LAUNCH, { beforeConversationId: null }]]);
+      await settled();
+    });
+
+    it("answers a position the same way whatever was shown before it", async () => {
+      toggleSidebarGroup(AUTH.id);
+      const { actions } = renderDragList([other, unread, pinned, authFirst, authSecond, first, second, loose]);
+      for (const title of ["Unread chat", "Pinned chat", "Plan the launch", "Loose chat"]) {
+        const total = WORK_SECTION_HEIGHT * 2 + WORK_GROUP_HEIGHT * 2 + WORK_ROW_HEIGHT * 6;
+        const positions = Array.from({ length: Math.ceil(total / 9) }, (_, index) => index * 9 + 4);
+        press(row(title), total + 40);
+        const down = positions.map((y) => hold(y, 3));
+        const up = [...positions].reverse().map((y) => hold(y, 2)).reverse();
+        const scattered = positions.map((_, index) => positions[(index * 17) % positions.length]!);
+        expect(up).toEqual(down);
+        for (const y of scattered) expect(hold(y, 2)).toEqual(down[positions.indexOf(y)]);
+        expect(new Set(down.map(String)).size).toBeGreaterThan(3);
+        fireEvent.keyDown(window, { key: "Escape" });
+        release(0);
+        await settled();
+      }
+      expect(actions.set).not.toHaveBeenCalled();
+    });
+
+    it("follows the rows when a live update adds and removes some above it", async () => {
+      const { actions, rerenderSnapshot } = renderDragList([unread, first, second, loose]);
+      const firstTop = WORK_SECTION_HEIGHT * 2 + WORK_ROW_HEIGHT + WORK_GROUP_HEIGHT;
+      const late = chat("late", "Late chat", { markedUnreadAt: NOW.toISOString() });
+
+      press(row("Loose chat"), firstTop + WORK_ROW_HEIGHT * 2 + 20);
+      expect(hold(firstTop + WORK_ROW_HEIGHT + 10)).toContain("gap in a group");
+      expect(entries()).toEqual(["thread:unread", "group:group-launch", "thread:first", "gap", "thread:second"]);
+
+      rerenderSnapshot(snapshot([unread, late, first, second, loose]));
+      expect(entries()).toEqual(["thread:late", "thread:unread", "group:group-launch", "gap", "thread:first", "thread:second"]);
+      hold(firstTop + WORK_ROW_HEIGHT + 10);
+
+      rerenderSnapshot(snapshot([first, second, loose]));
+      expect(sectionLabels()).toEqual(["idle"]);
+      hold(firstTop - WORK_ROW_HEIGHT - WORK_SECTION_HEIGHT + 10);
+      expect(entries()).toEqual(["group:group-launch", "gap", "thread:first", "thread:second"]);
+      release(firstTop - WORK_ROW_HEIGHT - WORK_SECTION_HEIGHT + 10);
+
+      expect(setCalls(actions)).toEqual([["loose", LAUNCH, { beforeConversationId: "first" }]]);
+      await settled();
+    });
+
+    it("plans from the scrolled position while the list scrolls under the pointer", async () => {
+      const { actions } = renderDragList([unread, first, second, loose, other]);
+      const list = document.querySelector<HTMLElement>(".project-list")!;
+      const stream = document.querySelector<HTMLElement>(".activity-thread-stream")!;
+      vi.mocked(list.getBoundingClientRect).mockReturnValue(new DOMRect(0, 0, 276, 120));
+      vi.spyOn(stream, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, -list.scrollTop, 276, 400));
+      let scrollTop = 0;
+      Object.defineProperty(list, "scrollTop", {
+        configurable: true,
+        get: () => scrollTop,
+        set: (value: number) => { scrollTop = Math.max(0, Math.min(value, 100)); },
+      });
+
+      press(row("Unread chat"), WORK_SECTION_HEIGHT + 20);
+      moveTo(110);
+      expect(shown()[0]).toBe("gap in the list");
+      await waitFor(() => expect(scrollTop).toBe(100));
+      expect(shown()).toEqual([
+        "group:group-launch",
+        "thread:first",
+        "gap in a group",
+        "thread:second",
+        "thread:loose",
+        "thread:other",
+        "needs-you",
+        "idle",
+      ]);
+      hold(110);
+      release(110);
+
+      expect(setCalls(actions)).toEqual([["unread", LAUNCH, { beforeConversationId: "second" }]]);
+      await settled();
+    });
+  });
+
+  it("keeps a chat's watcher under its gap", async () => {
+    const watcher = chat("watcher", "Watcher · Reviewer · Loose chat");
+    const { rerenderSnapshot } = renderDragList([first, second, loose, watcher, other]);
+    rerenderSnapshot({
+      ...snapshot([first, second, loose, watcher, other]),
+      watchers: [watcherLink({ projectId: project.id, watchedConversationId: "loose", watcherConversationId: "watcher" })],
+    });
+
+    press(row("Loose chat"), LOOSE_TOP + 20);
+    moveTo(LOOSE_TOP + 40);
+    expect(entries()).toEqual(["group:group-launch", "thread:first", "thread:second", "gap", "watcher:watcher", "thread:other"]);
+    moveTo(FIRST_TOP + 10);
+    expect(entries()).toEqual(["group:group-launch", "gap", "watcher:watcher", "thread:first", "thread:second", "thread:other"]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    release(FIRST_TOP + 10);
     await settled();
   });
 

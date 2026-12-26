@@ -159,7 +159,11 @@ export function useSidebarSections({
   if (holding !== (held !== null)) setHeld(holding ? resting : null);
   const seats = held ?? resting;
   const arranged = useMemo(() => applyGroupPreview(nested.threads, groupPreview), [groupPreview, nested.threads]);
-  const sections = useMemo(() => listWork(seats, arranged, now), [arranged, now, seats]);
+  const restingSections = useMemo(() => listWork(seats, nested.threads, now), [nested.threads, now, seats]);
+  const sections = useMemo(
+    () => (arranged === nested.threads ? restingSections : listWork(seats, arranged, now)),
+    [arranged, nested.threads, now, restingSections, seats],
+  );
   const lookalikes = useMemo(() => lookalikeDifferences(arranged), [arranged]);
-  return { nested, sections, lookalikes };
+  return { nested, restingSections, sections, lookalikes };
 }

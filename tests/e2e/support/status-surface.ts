@@ -38,6 +38,10 @@ export function statusPanel(item: Locator): Locator {
   return item.locator(".status-panel");
 }
 
+export function statusFact(item: Locator, label: string): Locator {
+  return item.locator(`.status-panel-facts dt:text-is("${label}") + dd`);
+}
+
 export function statusAnnouncement(scope: StatusScope, politeness: "polite" | "assertive" = "polite"): Locator {
   return statusSurface(scope).locator(`[aria-live="${politeness}"]`);
 }

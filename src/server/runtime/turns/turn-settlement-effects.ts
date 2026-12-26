@@ -1,4 +1,5 @@
 import type { AgentTurn } from "../../../shared/contracts";
+import { TURN_POST_PROCESSING_FAILED } from "../../../shared/turn-post-processing";
 import type { RuntimeStore } from "../../database";
 import type { TurnControllerHooks } from "./turn-controller-types";
 
@@ -78,7 +79,7 @@ export class TurnSettlementEffects {
     const { turn, store, hooks } = this.options;
     const failure = EFFECT_FAILURES[effect];
     const detail = {
-      code: "turn-post-processing-failed",
+      code: TURN_POST_PROCESSING_FAILED,
       effect,
       responsibility: failure.responsibility,
       outcome: turn.status,

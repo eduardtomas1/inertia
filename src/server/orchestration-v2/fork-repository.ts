@@ -94,7 +94,7 @@ export class ForkRepository {
       // A fork works in the same checkout, so it keeps the source chat's
       // explicit choice of who runs Etendo/Openbravo builds.
       new ConversationErpBuildPolicyRepository(() => this.database).copy(parent.id, target.id, target.createdAt);
-      new ConversationGroupRepository(this.database).adoptStarted(parent.id, target.id, randomUUID);
+      new ConversationGroupRepository(this.database).joinSourceGroup(parent.id, target.id);
       const parentLineage = this.get(parent.id);
       const nativeBoundary = this.boundaries.forRun(turn.runId);
       const lineage = forkLineageSchema.parse({ threadId, projectId: parent.projectId,
@@ -115,7 +115,7 @@ export class ForkRepository {
       this.events.commit({ ...identity, command: source.command, expectedRevision: this.events.revision(threadId),
         events: [{ type: "fork.history-sealed", payload: { inheritedItems: totals.items, inheritedParts: totals.parts } }],
         result: { conversationId: target.id, sourceConversationId: parent.id, sourceTurnId: turn.id } });
-      return target;
+      return this.access.conversation(target.id);
     }).immediate();
   }
 

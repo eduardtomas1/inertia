@@ -25,11 +25,8 @@ import {
 import {
   basename,
   dirname,
-  isAbsolute,
   join,
-  relative,
   resolve,
-  sep,
 } from "node:path";
 
 import {
@@ -52,6 +49,7 @@ import { ConversationAttachmentStoreTerminationTracker } from
   "./conversation-attachment-store-termination.js";
 import { attachmentUsage, ConversationAttachmentStorageFullError, ConversationAttachmentDiskFullError, conversationAttachmentEvictions,
   type ConversationAttachmentEvictionOrder, type ConversationAttachmentUsage } from "./conversation-attachment-store-capacity.js";
+import { isContained } from "./path-containment.js";
 
 const STORE_DIRECTORY = "conversation-attachments";
 const MAX_PERSISTED_RECORDS = MAX_RETAINED_ATTACHMENTS;
@@ -124,13 +122,6 @@ interface StoreDirectoryAuthority {
   readonly uid: string | null;
 }
 
-function contained(root: string, target: string): boolean {
-  const relation = relative(root, target);
-  return relation !== ".."
-    && !relation.startsWith(`..${sep}`)
-    && !isAbsolute(relation);
-}
-
 function sameExactIdentity(
   left: { dev: bigint; ino: bigint },
   right: { dev: bigint; ino: bigint },
@@ -201,7 +192,7 @@ async function secureStoreDirectory(
   if (
     canonical !== requested
     || dirname(canonical) !== parent
-    || !contained(parent, canonical)
+    || !isContained(parent, canonical)
     || !sameExactIdentity(named, verified)
     || !verified.isDirectory()
     || verified.isSymbolicLink()
@@ -1106,7 +1097,7 @@ export class ConversationAttachmentStore {
       || name === ".."
       || basename(name) !== name
       || dirname(target) !== this.directory
-      || !contained(this.directory, target)
+      || !isContained(this.directory, target)
     ) {
       throw new Error("Conversation attachment cleanup escaped storage.");
     }

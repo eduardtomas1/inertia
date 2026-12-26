@@ -8,9 +8,10 @@ import {
   realpath,
   unlink,
 } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 import { FILE_OPEN_DIRECTORY, FILE_OPEN_NO_FOLLOW } from "../../../node/platform-file-open-flags";
+import { isContained } from "../../../node/path-containment";
 
 const GENERATED_DIRECTORY = "runtime-generated-attachments";
 const MAX_GENERATED_RECORDS = 256;
@@ -34,13 +35,6 @@ function errorCode(error: unknown): string | null {
     && typeof error.code === "string"
     ? error.code
     : null;
-}
-
-function contained(root: string, target: string): boolean {
-  const relation = relative(root, target);
-  return relation !== ".."
-    && !relation.startsWith(`..${sep}`)
-    && !isAbsolute(relation);
 }
 
 function wait(delayMs: number): Promise<void> {
@@ -107,7 +101,7 @@ async function secureGeneratedDirectory(dataDirectory: string): Promise<{
   if (
     canonical !== requested
     || dirname(canonical) !== parent
-    || !contained(parent, canonical)
+    || !isContained(parent, canonical)
     || !sameDirectory(named, verified)
   ) throw new Error("Generated attachment storage could not be secured.");
   return { directory: canonical, authority: verified };

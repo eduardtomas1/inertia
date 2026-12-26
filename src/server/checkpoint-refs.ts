@@ -4,12 +4,12 @@ import { isAbsolute, join, resolve } from "node:path";
 
 import {
   canonicalDirectoryPath,
-  isContained,
   repositoryRoot,
 } from "./git/paths";
 import { runGit as runBoundedGit } from "./git/runner";
 import { GitError, isGitProcessTreeTerminationFailure } from "./git/types";
 import { normalizeIdentityPath } from "./project-identity";
+import { isContained } from "../node/path-containment";
 
 export class CheckpointError extends Error {}
 

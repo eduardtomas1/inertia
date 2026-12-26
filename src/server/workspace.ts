@@ -45,6 +45,7 @@ import {
   type WorkspaceEntryIdentity,
   type WorkspaceEntryKind,
 } from "./workspace-traversal";
+import { isContained } from "../node/path-containment";
 
 const MAX_PATH_LENGTH = 4_096;
 const DEFAULT_LIST_LIMIT = 500;
@@ -163,11 +164,6 @@ function boundedInteger(value: number | undefined, fallback: number, maximum: nu
 
 function slashPath(path: string): string {
   return path.split(sep).join("/");
-}
-
-function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child === "" || (child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child));
 }
 
 function workspacePathSegments(path: string): string[] {

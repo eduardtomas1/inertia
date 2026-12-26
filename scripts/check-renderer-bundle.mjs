@@ -95,7 +95,7 @@ const budgets = {
   // The cross-window citation opener and its main-window target add 1,445
   // bytes. See docs/pr-evidence/assistant-citations/review-fixes-renderer-bundle.json.
   // v0.0.93, measured on macOS arm64 against main afb26f54e: the ERP build control's eager gate, client and policy contract (the menu loads only in ERP chats) and the surface help button add 1,657 bytes.
-  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250 + 282 + 4_839 + 383 + 7_458 + 1_445 + 5_440 + 22 + 36 + 6_036 + 349 + 199 + 721 + 874 + 22_347 + 232 + 159 + 908 + 1_657,
+  mainWorkbenchFirstLoadJavaScript: 1_014_344 + 512 + 4_526 + 526 + 4_941 + 431 + 2_957 + 938 + 103 + 2_250 + 282 + 4_839 + 383 + 7_458 + 1_445 + 5_440 + 22 + 36 + 6_036 + 349 + 199 + 721 + 874 + 22_347 + 232 + 159 + 908 + 1_657 + 3_165,
   // Immediate prompt-history caret placement is also used in detached chats.
   // With Snapshot integration this route measures 579,589 bytes on macOS ARM64;
   // allow the new behavior 0.25 KiB while retaining only 251 bytes of headroom.
@@ -153,6 +153,7 @@ const budgets = {
   // docs/pr-evidence/tools-offer-integration/renderer-bundle.json.
   // v0.0.93, measured on macOS arm64 against main afb26f54e: the shared surface-help panel, the Report, Projects and Diagnostics demos and their Help entries add 5,835 bytes.
   deferredWelcomeGuideJavaScript: 13 * kibibyte + 2_133 + 13_691 + 192 + 6_856 + 539 + 197 + 89 + 39 + 198 + 785 + 125 + 202 + 750 + 281 + 8 + 169 + 63 + 69 + 1 + 1_066 + 370 + 697 + 5_835,
+  deferredWhatsNewJavaScript: 26_978,
   deferredWorkingOrbJavaScript: 22 * kibibyte,
   // Dedicated capture setup stays off both chat routes (4.9 KiB measured).
   deferredSnapshotSettingsJavaScript: 5.2 * kibibyte + 886,
@@ -188,7 +189,7 @@ const budgets = {
   deferredProjectSettingsJavaScript: 12.5 * kibibyte + 567 + 3_226 + 1_065 + 6_387 + 5 + 83 + 465 + 256 + 265,
   // Role labels for the themed marks: 40,166 deferred bytes (+5).
   // Larger unframed gallery labels and preview sizes: 40,313 bytes (+147).
-  deferredCustomAgentsSettingsJavaScript: 29_962 + 8_423 + 1_353 + 423 + 5 + 147,
+  deferredCustomAgentsSettingsJavaScript: 29_962 + 8_423 + 1_353 + 423 + 5 + 147 + 43,
   deferredCliConversationImportJavaScript: 9_797 + 256,
   // "Add a watcher…" / "Open watcher" and its availability rules add 605 bytes.
   deferredThreadActionsJavaScript: 8 * kibibyte + 75 + 255 + 605 + 1 - 43 + 210 + 282,
@@ -327,7 +328,7 @@ const budgets = {
   // v0.0.93, measured on macOS arm64 against main afb26f54e: #411, #412 and #464 add 12,721 bytes in total, most of it in deferred chunks.
   // v0.0.95, measured on macOS arm64 against main ad7bb27f3: #820 adds 2,277 bytes. The code block header's truncating label, the Usage sources chevron
   // and the commit dialog's focus return add 365.
-  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538 + 2_283 + 209 + 937 + 49_745 + 223 + 329 + 159 + 3_468 + 12_721 + 2_277 + 365,
+  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538 + 2_283 + 209 + 937 + 49_745 + 223 + 329 + 159 + 3_468 + 12_721 + 2_277 + 365 + 1_434,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,
 };
@@ -878,6 +879,12 @@ if (mainWorkbenchJavaScriptClosure.has(welcomeGuideEntry) || detachedChatJavaScr
   throw new Error("The welcome guide must remain deferred from the initial workbench");
 }
 const deferredWelcomeGuideJavaScriptBytes = await closureBytes(await javaScriptClosure(welcomeGuideEntry), new Set([...entryJavaScriptClosure, ...mainWorkbenchJavaScriptClosure, ...detachedChatJavaScriptClosure]));
+const whatsNewEntry = assetNames.find((name) => /^WhatsNew-.*\.js$/u.test(name));
+if (!whatsNewEntry) throw new Error("Missing deferred release showcase");
+if (initialRouteJavaScriptClosure.has(whatsNewEntry)) {
+  throw new Error("The release showcase must remain deferred from the initial routes");
+}
+const deferredWhatsNewJavaScriptBytes = await closureBytes(await javaScriptClosure(whatsNewEntry), initialRouteJavaScriptClosure);
 const workingOrbEntry = assetNames.find((name) => /^OrbCanvas-.*\.js$/u.test(name));
 if (!workingOrbEntry) throw new Error("Missing deferred working indicator orb renderer");
 if (entryJavaScriptClosure.has(workingOrbEntry) || mainWorkbenchJavaScriptClosure.has(workingOrbEntry) || detachedChatJavaScriptClosure.has(workingOrbEntry)) {
@@ -970,6 +977,7 @@ const coreJavaScriptBytes =
   - deferredWatcherDockJavaScriptBytes
   - deferredWatcherAttachJavaScriptBytes
   - deferredWelcomeGuideJavaScriptBytes
+  - deferredWhatsNewJavaScriptBytes
   - deferredWorkingOrbJavaScriptBytes
   - deferredSnapshotSettingsJavaScriptBytes
   - deferredSnapshotControlJavaScriptBytes
@@ -1022,6 +1030,7 @@ const measurements = {
   deferredWatcherDockJavaScript: deferredWatcherDockJavaScriptBytes,
   deferredWatcherAttachJavaScript: deferredWatcherAttachJavaScriptBytes,
   deferredWelcomeGuideJavaScript: deferredWelcomeGuideJavaScriptBytes,
+  deferredWhatsNewJavaScript: deferredWhatsNewJavaScriptBytes,
   deferredWorkingOrbJavaScript: deferredWorkingOrbJavaScriptBytes,
   deferredSnapshotSettingsJavaScript: deferredSnapshotSettingsJavaScriptBytes,
   deferredSnapshotControlJavaScript: deferredSnapshotControlJavaScriptBytes,

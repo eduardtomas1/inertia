@@ -28,6 +28,7 @@ import type { ProviderAuthMethod } from "@shared/provider";
 import { useConversationNavigation } from "./hooks/useConversationNavigation";
 import "./detached-chat-workbench.css";
 import { AppLayout } from "./components/AppLayout";
+import { SidebarGroupActionsProvider } from "./components/sidebar/SidebarGroupActions";
 import { connectionToastError } from "./components/RuntimeConnectionBanner";
 import { DialogPresence } from "./components/DialogPresence";
 import { LoadingMark } from "./components/ui";
@@ -1198,6 +1199,7 @@ export default function App(): React.JSX.Element {
     <WatcherAttachHost target={watchers.attach.target} snapshot={connection.snapshot} settings={settings} request={request}
       onClose={watchers.attach.close} onAttached={watchers.attach.attached}
       onOpenProviderSetup={openProviderSetup} onOpenBackendSetup={openBackendSetup} />
+    <SidebarGroupActionsProvider run={runUserCommand} createConversation={createConversation}>
     <AppLayout
       platform={platform} documentActive={documentActive} documentVisible={documentVisible}
       settings={settings} connection={connection} appUpdate={appUpdate} updateEverything={updateEverything}
@@ -1229,6 +1231,7 @@ export default function App(): React.JSX.Element {
       providerAuth={layoutProviderAuth}
       actions={layoutActions}
     />
+    </SidebarGroupActionsProvider>
     </WatcherContext.Provider>
     </AssistantCitationAppNavigationContext.Provider>
     </LibraryAnswerContext.Provider>

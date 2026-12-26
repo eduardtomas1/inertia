@@ -13,7 +13,8 @@ import type { WorkGroupMember, WorkIndexItem } from "../../hooks/useSidebarWorkI
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
 import { groupUrgentStatus, listedGroups, type SidebarGroupBlock } from "../../utils/sidebarGroups";
 import type { ConversationGroupMenu } from "../ConversationActionsMenu";
-import type { SidebarGroupActions, SidebarProps } from "./SidebarProps";
+import type { SidebarGroupActions } from "./SidebarGroupActions";
+import type { SidebarProps } from "./SidebarProps";
 import { toggleSidebarGroup } from "./sidebarGroupToggles";
 import { loadGroupActions } from "./threadActionLoader";
 import { WorkGroupHeading } from "./WorkGroupHeading";
@@ -23,7 +24,7 @@ const GROUP_MENU_PREFIX = "group:";
 type GroupItem = Extract<WorkIndexItem, { kind: "group" }>;
 
 interface WorkGroupHeadingsInput {
-  actions: SidebarGroupActions | undefined;
+  actions: SidebarGroupActions | null;
   online: boolean;
   menu: string | null;
   menuAnchor: { x: number; y: number } | undefined;

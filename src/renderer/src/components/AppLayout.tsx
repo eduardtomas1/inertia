@@ -36,8 +36,6 @@ import { EditorPreferenceContext, useAvailableEditors } from "../hooks/useAvaila
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { useStableActions } from "../hooks/useStableController";
 import { forgetCalledAgent } from "./composer/calledAgentStorage";
-import type { ConversationGroup } from "@shared/conversation-groups";
-import { useSidebarGroupActions } from "../hooks/useSidebarGroupActions";
 import type { NewConversationLocation } from "../lib/newConversation";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import type { SplitDropZone } from "../utils/splitConversation";
@@ -143,7 +141,7 @@ interface AppLayoutActions {
   createConversation: (
     project?: Project | null,
     location?: NewConversationLocation,
-    options?: { draft?: string; group?: ConversationGroup },
+    options?: { draft?: string },
   ) => void;
   updateSettings: (update: Partial<AppSettings>) => Promise<void>;
   openProjectPath: (
@@ -674,7 +672,6 @@ export const AppLayout = memo(function AppLayout({
   const linkedTask = view === "workspace" && isServerConversation
     ? conversationLinkedTask(connection.snapshot?.todos, headerConversation?.id ?? null)
     : null;
-  const sidebarGroupActions = useSidebarGroupActions(actions);
   const headerConversationMenu: HeaderConversationMenu | null = headerConversation
     && isServerConversation
     ? {
@@ -824,7 +821,6 @@ export const AppLayout = memo(function AppLayout({
             settingsShortcut={formatAppShortcutLabel(platform, ",")}
             dailyWorkOpen={dailyWorkOpen}
             onRenameConversation={sidebarActions.renameConversation}
-            groupActions={sidebarGroupActions}
             onPinConversation={sidebarActions.pinConversation}
             onSnoozeConversation={sidebarActions.snoozeConversation}
             onArchiveConversation={sidebarActions.archiveConversation}

@@ -6,24 +6,11 @@ import type {
   WorkspaceRun,
 } from "@shared/contracts";
 
-import type { ConversationGroup } from "@shared/conversation-groups";
-
 import type { AppView } from "../../appView";
 import type { ProjectAppearanceUpdate } from "../ProjectCustomizePanel";
 import type { ConnectionStatus } from "../../hooks/useInertiaConnection";
 import type { AppUpdateController } from "../../hooks/useAppUpdate";
 import type { UpdateEverythingController } from "../../hooks/useUpdateEverything";
-
-export interface SidebarGroupActions {
-  set: (
-    conversation: Conversation,
-    group: ConversationGroup | null,
-    placement?: { beforeConversationId: string | null },
-  ) => Promise<void>;
-  rename: (group: ConversationGroup, name: string) => void;
-  dissolve: (group: ConversationGroup) => void;
-  createChat: (project: Project, group: ConversationGroup) => void;
-}
 
 export interface SidebarProps {
   snapshot: AppSnapshot | null;
@@ -69,7 +56,6 @@ export interface SidebarProps {
   onRestoreConversation: (conversation: Conversation) => void;
   onUnarchiveConversation?: (conversation: Conversation) => void;
   onDeleteConversation: (conversation: Conversation) => void;
-  groupActions?: SidebarGroupActions;
   onAcknowledgeRun: (run: WorkspaceRun) => void;
   onDismissRun: (run: WorkspaceRun) => void;
   onOpenProject: (project: Project) => void;

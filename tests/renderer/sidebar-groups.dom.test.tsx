@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { SidebarGroupActions } from "../../src/renderer/src/components/sidebar/SidebarProps";
+import type { SidebarGroupActions } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import {
   GROUP_TOGGLES_STORAGE_KEY,
   toggleSidebarGroup,

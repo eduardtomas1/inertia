@@ -3,7 +3,11 @@ import { Profiler } from "react";
 import { vi } from "vitest";
 
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
-import type { SidebarGroupActions, SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
+import {
+  SidebarGroupActionsContext,
+  type SidebarGroupActions,
+} from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
+import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
 import { useProjectScope } from "../../src/renderer/src/hooks/useProjectScope";
 import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import type {
@@ -171,7 +175,6 @@ export function renderSidebar(
     onRestoreConversation: vi.fn(),
     onUnarchiveConversation: vi.fn(),
     onDeleteConversation: vi.fn(),
-    groupActions: options.groupActions,
     onAcknowledgeRun: vi.fn(),
     onDismissRun: vi.fn(),
     onOpenProject: vi.fn(),
@@ -182,14 +185,14 @@ export function renderSidebar(
   };
   const initialSnapshot = snapshot(conversations, runs, options.projects);
   const onRender = options.onRender ?? (() => undefined);
-  const view = render(
-    <Profiler id="sidebar" onRender={onRender}>
-      <ScopedSidebar
-        snapshot={initialSnapshot}
-        {...sidebarProps}
-      />
-    </Profiler>,
+  const frame = (nextSnapshot: AppSnapshot, collapsed = false) => (
+    <SidebarGroupActionsContext.Provider value={options.groupActions ?? null}>
+      <Profiler id="sidebar" onRender={onRender}>
+        <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} />
+      </Profiler>
+    </SidebarGroupActionsContext.Provider>
   );
+  const view = render(frame(initialSnapshot));
   return {
     props: sidebarProps,
     onCreateConversation: sidebarProps.onCreateConversation,
@@ -202,11 +205,7 @@ export function renderSidebar(
     onClose,
     onViewChange,
     rerenderSnapshot(nextSnapshot: AppSnapshot, collapsed = false) {
-      view.rerender(
-        <Profiler id="sidebar" onRender={onRender}>
-          <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} />
-        </Profiler>,
-      );
+      view.rerender(frame(nextSnapshot, collapsed));
     },
     ...view,
   };

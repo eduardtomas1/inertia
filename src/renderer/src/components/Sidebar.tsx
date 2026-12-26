@@ -66,6 +66,7 @@ import { nestWatcherThreads } from "../utils/watcherSidebar";
 import { loadThreadActions } from "./sidebar/threadActionLoader";
 import { useSidebarGroupToggles } from "./sidebar/sidebarGroupToggles";
 import { isWorkGroupMenu, useWorkGroupHeadings } from "./sidebar/useWorkGroupHeadings";
+import { useSidebarGroupActions } from "./sidebar/SidebarGroupActions";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
 import "./sidebar/thread-actions.css";
 import { IconButton, LoadingMark } from "./ui";
@@ -161,7 +162,6 @@ function SidebarView({
   onRestoreConversation,
   onUnarchiveConversation,
   onDeleteConversation,
-  groupActions,
   onAcknowledgeRun,
   onDismissRun,
   onOpenProject,
@@ -187,6 +187,7 @@ function SidebarView({
   const conversationMenu = projectMenu || isWorkGroupMenu(menu) ? null : menu;
   const ConversationActionsMenu = useLoadedSurface(loadThreadActions, conversationMenu !== null);
   const groupToggles = useSidebarGroupToggles();
+  const groupActions = useSidebarGroupActions();
   const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | undefined>();
   const [initialSubmenu, setInitialSubmenu] = useState<"snooze" | undefined>();
   const [renaming, setRenaming] = useState<string | null>(null);

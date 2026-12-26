@@ -10,6 +10,8 @@ import {
 import { createPortal } from "react-dom";
 import {
   Archive,
+  ArrowDown,
+  ArrowUp,
   CircleCheck,
   Clock,
   Columns2,
@@ -32,7 +34,7 @@ import {
 } from "lucide-react";
 import type { Conversation, WorkspaceRun } from "@shared/contracts";
 import { workspaceRunAttentionView } from "../../../shared/attention";
-import type { SidebarListedGroup } from "../utils/sidebarGroups";
+import { useConversationGroupMenu } from "./sidebar/conversationGroupMenu";
 import type { SidebarThreadView } from "../utils/sidebarModel";
 import { navigateMenuItems } from "../utils/menuKeyboard";
 import { canOrganizeThread, threadSnoozePresets } from "../../../shared/thread-organization";
@@ -86,17 +88,11 @@ function ConversationMenuItem({
   );
 }
 
-export interface ConversationGroupMenu {
-  groups: readonly SidebarListedGroup[];
-  onJoin: (group: SidebarListedGroup) => void;
-  onNew: () => void;
-  onLeave: () => void;
-}
-
 interface ConversationActionsMenuProps {
   anchor?: { x: number; y: number };
-  groupMenu?: ConversationGroupMenu;
   initialSubmenu?: "snooze";
+  grouping?: boolean;
+  groupSiblings?: readonly Pick<Conversation, "id">[];
   projectPath?: string;
   onMarkUnread?: () => void;
   onRegenerateTitle?: () => void;
@@ -128,8 +124,9 @@ interface ConversationActionsMenuProps {
 
 export function ConversationActionsMenu({
   anchor,
-  groupMenu,
   initialSubmenu,
+  grouping = true,
+  groupSiblings,
   projectPath,
   onMarkUnread,
   onRegenerateTitle,
@@ -162,6 +159,7 @@ export function ConversationActionsMenu({
   const [copyError, setCopyError] = useState<string | null>(null);
   const [submenu, setSubmenu] = useState<"snooze" | "copy" | "group" | null>(initialSubmenu ?? null);
   const [presets] = useState(() => threadSnoozePresets(new Date()));
+  const groupMenu = useConversationGroupMenu(grouping ? conversation : null, runs, groupSiblings);
   const setMenuRef = useCallback((node: HTMLDivElement | null) => {
     menuRef.current = node;
     onSetPopover(node);
@@ -278,6 +276,7 @@ export function ConversationActionsMenu({
           {groupMenu.groups.map((group) => (
             <ConversationMenuItem {...itemProps} key={group.id} onActivate={() => groupMenu.onJoin(group)}>
               <span className="thread-menu-group-name">{group.name}</span>
+              {group.snoozed && <span className="thread-menu-group-state">Snoozed</span>}
             </ConversationMenuItem>
           ))}
           {groupMenu.groups.length > 0 && <div role="separator" />}
@@ -285,7 +284,11 @@ export function ConversationActionsMenu({
         </ThreadSubmenu>
       )}
       {groupMenu && conversation.group && (
-        <ConversationMenuItem {...itemProps} onActivate={groupMenu.onLeave}><Ungroup size={14} />Remove from group</ConversationMenuItem>
+        <>
+          <ConversationMenuItem {...itemProps} disabled={!groupMenu.onMoveUp} onActivate={() => groupMenu.onMoveUp?.()}><ArrowUp size={14} />Move up in group</ConversationMenuItem>
+          <ConversationMenuItem {...itemProps} disabled={!groupMenu.onMoveDown} onActivate={() => groupMenu.onMoveDown?.()}><ArrowDown size={14} />Move down in group</ConversationMenuItem>
+          <ConversationMenuItem {...itemProps} onActivate={groupMenu.onLeave}><Ungroup size={14} />Remove from group</ConversationMenuItem>
+        </>
       )}
       <div role="separator" />
       <ConversationMenuItem {...itemProps} restoreFocus={false} onActivate={onStartRename}><Pencil size={14} />Rename thread</ConversationMenuItem>

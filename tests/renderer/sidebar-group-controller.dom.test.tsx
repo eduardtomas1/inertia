@@ -1,0 +1,455 @@
+import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { useConversationGroupMenu } from "../../src/renderer/src/components/sidebar/conversationGroupMenu";
+import { SidebarGroupActionsProvider } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
+import {
+  GROUP_TOGGLES_STORAGE_KEY,
+  toggleSidebarGroup,
+} from "../../src/renderer/src/components/sidebar/sidebarGroupToggles";
+import { loadGroupActions, loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
+import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
+import type { ConversationShell, ServerEvent, WorkspaceRun } from "../../src/shared/contracts";
+import type { ConversationGroupSnooze } from "../../src/shared/conversation-groups";
+import {
+  conversation,
+  project,
+  renderSidebar,
+  runningRun,
+  SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
+  snapshot,
+} from "./sidebar-work-fixtures";
+
+const LAUNCH = { id: "group-launch", name: "Launch" };
+const AUTH = { id: "group-auth", name: "Auth" };
+const NOW = new Date();
+const STAMP = NOW.toISOString();
+const LATER = new Date(NOW.getTime() + 3 * 3_600_000).toISOString();
+
+function chat(id: string, title: string, overrides: Partial<ConversationShell> = {}): ConversationShell {
+  return conversation(id, title, NOW, overrides);
+}
+
+function member(
+  id: string,
+  title: string,
+  order: number,
+  overrides: Partial<ConversationShell> = {},
+  group = LAUNCH,
+): ConversationShell {
+  return chat(id, title, { group: { ...group, order }, ...overrides });
+}
+
+function changed(snoozed: ConversationGroupSnooze | null = null): ServerEvent {
+  return { type: "request.result", requestId: "request", result: { kind: "conversation.group.changed", snoozed } };
+}
+
+function renderController(
+  conversations: ConversationShell[],
+  options: { runs?: WorkspaceRun[]; reply?: (command: CommandWithoutId) => Promise<ServerEvent> } = {},
+) {
+  const sent: CommandWithoutId[] = [];
+  const passive: boolean[] = [];
+  const view = renderSidebar(conversations, undefined, options.runs, {
+    groupRun: (_key, command, runOptions) => {
+      sent.push(command);
+      passive.push(runOptions?.passive === true);
+      return options.reply ? options.reply(command) : Promise.resolve(changed());
+    },
+  });
+  const take = (): CommandWithoutId[] => sent.splice(0);
+  return { sent, passive, take, ...view };
+}
+
+function chooseGroupAction(group: string, name: string): void {
+  fireEvent.click(screen.getByRole("button", { name: `Group actions for ${group}` }));
+  fireEvent.click(within(screen.getByRole("menu", { name: `Group actions for ${group}` })).getByRole("menuitem", { name }));
+}
+
+function notice(): HTMLElement {
+  return document.querySelector<HTMLElement>(".sidebar-footer .sidebar-undo-notice")!;
+}
+
+function undo(label: string): void {
+  fireEvent.click(within(notice()).getByRole("button", { name: label }));
+}
+
+function row(title: string): HTMLElement {
+  return screen.getByRole("button", { name: new RegExp(`^${title},`, "u") });
+}
+
+function payload(command: CommandWithoutId): Record<string, unknown> {
+  return "payload" in command ? { ...command.payload } : {};
+}
+
+function payloads(commands: CommandWithoutId[]): unknown[] {
+  return commands.map((command) => [command.type, payload(command)]);
+}
+
+beforeAll(async () => {
+  await Promise.all([loadThreadActions(), loadGroupActions()]);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  const toggled: unknown = JSON.parse(window.localStorage.getItem(GROUP_TOGGLES_STORAGE_KEY) ?? "[]");
+  if (Array.isArray(toggled)) toggled.forEach((key) => toggleSidebarGroup(String(key)));
+  window.localStorage.removeItem(GROUP_TOGGLES_STORAGE_KEY);
+  window.localStorage.removeItem(SIDEBAR_WORK_SECTIONS_STORAGE_KEY);
+});
+
+describe("whole-group actions", () => {
+  const first = member("first", "Plan the launch", 1);
+  const asleep = member("asleep", "Book the venue", 2, { snoozedUntil: LATER });
+  const working = member("working", "Write the announcement", 3, { status: "running" });
+  const done = member("done", "Draft the page", 4, { settledAt: STAMP });
+  const stored = member("stored", "Old notes", 5, { archivedAt: STAMP });
+  const everyone = [first, asleep, working, done, stored];
+
+  it("settles every chat in the group that can be settled, listed or not, and undoes it as one action", () => {
+    const view = renderController(everyone, { runs: [runningRun(working)] });
+
+    chooseGroupAction("Launch", "Settle group");
+
+    expect(payloads(view.take())).toEqual([
+      ["conversation.settle", { conversationId: "first" }],
+      ["conversation.settle", { conversationId: "asleep" }],
+    ]);
+    expect(view.passive.every(Boolean)).toBe(true);
+    expect(view.props.onSettleConversation).not.toHaveBeenCalled();
+    expect(notice()).toHaveTextContent("Settled group");
+
+    undo("Undo settled group Launch");
+
+    expect(payloads(view.take())).toEqual([
+      ["conversation.unsettle", { conversationId: "first" }],
+      ["conversation.unsettle", { conversationId: "asleep" }],
+    ]);
+    expect(notice()).toBeEmptyDOMElement();
+  });
+
+  it("reopens the settled chats that are not listed under the heading and undoes it", () => {
+    const view = renderController(everyone);
+
+    chooseGroupAction("Launch", "Reopen group");
+    expect(payloads(view.take())).toEqual([["conversation.unsettle", { conversationId: "done" }]]);
+    expect(notice()).toHaveTextContent("Reopened group");
+
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    expect(payloads(view.take())).toEqual([["conversation.settle", { conversationId: "done" }]]);
+  });
+
+  it("snoozes the group and gives each chat back the snooze it had", () => {
+    const view = renderController(everyone);
+
+    fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Group actions for Launch" }))
+      .getByRole("menuitem", { name: "Snooze group" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Snooze group" })).getAllByRole("menuitem").at(-1)!);
+
+    const snoozes = view.take();
+    expect(snoozes.map((command) => [command.type, payload(command).conversationId]))
+      .toEqual([["conversation.update", "first"], ["conversation.update", "asleep"]]);
+    const untils = new Set(snoozes.map((command) => String(payload(command).snoozedUntil)));
+    expect(untils.size).toBe(1);
+    expect(Date.parse([...untils][0]!)).toBeGreaterThan(NOW.getTime());
+    expect(notice()).toHaveTextContent("Snoozed group");
+
+    undo("Undo snoozed group Launch");
+
+    expect(payloads(view.take())).toEqual([
+      ["conversation.update", { conversationId: "first", snoozedUntil: null }],
+      ["conversation.update", { conversationId: "asleep", snoozedUntil: LATER }],
+    ]);
+  });
+
+  it("wakes the snoozed chats without leaving anything to undo", () => {
+    const view = renderController(everyone);
+
+    fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Group actions for Launch" }))
+      .getByRole("menuitem", { name: "Snooze group" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Snooze group" })).getByRole("menuitem", { name: "Unsnooze" }));
+
+    expect(payloads(view.take())).toEqual([["conversation.update", { conversationId: "asleep", snoozedUntil: null }]]);
+    expect(notice()).toBeEmptyDOMElement();
+  });
+
+  it("pins the chats that are not pinned and unpins only those on undo", () => {
+    const view = renderController([{ ...first, pinnedAt: STAMP }, asleep, working, done, stored]);
+
+    chooseGroupAction("Launch", "Pin group");
+
+    expect(payloads(view.take())).toEqual([
+      ["conversation.update", { conversationId: "asleep", pinned: true }],
+      ["conversation.update", { conversationId: "working", pinned: true }],
+      ["conversation.update", { conversationId: "done", pinned: true }],
+    ]);
+    expect(view.props.onPinConversation).not.toHaveBeenCalled();
+    expect(notice()).toHaveTextContent("Pinned group");
+
+    undo("Undo pinned group Launch");
+
+    expect(payloads(view.take())).toEqual([
+      ["conversation.update", { conversationId: "asleep", pinned: false }],
+      ["conversation.update", { conversationId: "working", pinned: false }],
+      ["conversation.update", { conversationId: "done", pinned: false }],
+    ]);
+  });
+
+  it("ungroups the chats and puts them back in their order on undo", async () => {
+    const view = renderController(everyone);
+
+    chooseGroupAction("Launch", "Ungroup chats");
+
+    expect(payloads(view.take())).toEqual([["conversation.group.dissolve", { groupId: LAUNCH.id }]]);
+    expect(notice()).toHaveTextContent("Ungrouped");
+
+    undo("Undo ungrouped Launch");
+
+    await waitFor(() => expect(view.sent).toHaveLength(5));
+    expect(payloads(view.take())).toEqual(everyone.map(({ id }) => [
+      "conversation.group.set",
+      { conversationId: id, group: LAUNCH, expectedGroupId: null },
+    ]));
+  });
+
+  it("drops the undo once the chats have changed again", () => {
+    const view = renderController([first, asleep]);
+
+    chooseGroupAction("Launch", "Settle group");
+    view.take();
+    view.rerenderSnapshot(snapshot([{ ...first, settledAt: STAMP }, { ...asleep, settledAt: STAMP }]));
+    expect(notice()).toHaveTextContent("Settled group");
+
+    view.rerenderSnapshot(snapshot([first, { ...asleep, settledAt: STAMP }]));
+    expect(notice()).toBeEmptyDOMElement();
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    expect(view.sent).toEqual([]);
+  });
+});
+
+describe("joining a snoozed group", () => {
+  const loose = chat("loose", "Fix the login");
+  const asleep = member("asleep", "Rotate the keys", 1, { snoozedUntil: LATER }, AUTH);
+  const snoozed = { conversationId: "loose", groupId: AUTH.id, until: LATER };
+
+  async function join(view: ReturnType<typeof renderController>, title: string, submenu: string): Promise<void> {
+    fireEvent.contextMenu(row(title));
+    fireEvent.click(screen.getByRole("menuitem", { name: submenu }));
+    fireEvent.click(within(screen.getByRole("menu", { name: submenu })).getByRole("menuitem", { name: /^Auth/u }));
+    await waitFor(() => expect(notice()).toHaveTextContent("Snoozed with its group"));
+    view.take();
+  }
+
+  it("says the chat was snoozed with the group and takes it out again on undo", async () => {
+    const view = renderController([loose, asleep], {
+      reply: (command) => Promise.resolve(changed(command.type === "conversation.group.set" ? snoozed : null)),
+    });
+
+    await join(view, "Fix the login", "Add to group");
+    undo("Undo snoozed with its group Fix the login");
+
+    await waitFor(() => expect(view.sent).toHaveLength(2));
+    expect(payloads(view.take())).toEqual([
+      ["conversation.group.set", { conversationId: "loose", group: null, expectedGroupId: AUTH.id }],
+      ["conversation.update", { conversationId: "loose", snoozedUntil: null }],
+    ]);
+  });
+
+  it("returns a chat to its place in the group it came from", async () => {
+    const mover = member("loose", "Fix the login", 1);
+    const next = member("next", "Plan the launch", 2);
+    const view = renderController([mover, next, asleep], {
+      reply: (command) => Promise.resolve(changed(
+        command.type === "conversation.group.set" && command.payload.group?.id === AUTH.id ? snoozed : null,
+      )),
+    });
+
+    await join(view, "Fix the login", "Move to group");
+    undo("Undo snoozed with its group Fix the login");
+
+    await waitFor(() => expect(view.sent).toHaveLength(2));
+    expect(payloads(view.take())).toEqual([
+      ["conversation.group.set", {
+        conversationId: "loose",
+        group: LAUNCH,
+        expectedGroupId: AUTH.id,
+        beforeConversationId: "next",
+      }],
+      ["conversation.update", { conversationId: "loose", snoozedUntil: null }],
+    ]);
+  });
+
+  it("leaves no notice when the chat joins a group that is awake", async () => {
+    const view = renderController([loose, member("awake", "Rotate the keys", 1, {}, AUTH)]);
+
+    fireEvent.contextMenu(row("Fix the login"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add to group" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Add to group" })).getByRole("menuitem", { name: "Auth" }));
+
+    await waitFor(() => expect(view.sent).toHaveLength(1));
+    expect(payloads(view.take())).toEqual([
+      ["conversation.group.set", { conversationId: "loose", group: AUTH, expectedGroupId: null }],
+    ]);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(notice()).toBeEmptyDOMElement();
+  });
+});
+
+describe("starting, renaming and reordering", () => {
+  const loose = chat("loose", "Fix the login redirect");
+  const other = chat("other", "Other chat");
+
+  function startGroup(): void {
+    fireEvent.contextMenu(row("Fix the login redirect"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add to group" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Add to group" })).getByRole("menuitem", { name: "New group" }));
+  }
+
+  function startedGroup(command: CommandWithoutId): { id: string; name: string } {
+    if (command.type !== "conversation.group.set" || !command.payload.group) throw new Error("no group was started");
+    return command.payload.group;
+  }
+
+  it("names a new group after the chat and opens the name for editing when it is listed", async () => {
+    const view = renderController([loose, other]);
+
+    startGroup();
+
+    const created = startedGroup(view.sent[0]!);
+    expect(created).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/u), name: "Fix the login redirect" });
+    view.rerenderSnapshot(snapshot([{ ...loose, group: { ...created, order: 1 } }, other]));
+
+    const input = await screen.findByRole("textbox", { name: "Rename group Fix the login redirect" });
+    await waitFor(() => expect(input).toHaveFocus());
+    view.take();
+    fireEvent.change(input, { target: { value: "Sign-in" } });
+    fireEvent.submit(input.closest("form")!);
+
+    expect(payloads(view.take())).toEqual([["conversation.group.rename", { groupId: created.id, name: "Sign-in" }]]);
+  });
+
+  it("forgets a new group that could not be created", async () => {
+    const view = renderController([loose, other], { reply: () => Promise.reject(new Error("offline")) });
+
+    startGroup();
+    const created = startedGroup(view.sent[0]!);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    view.rerenderSnapshot(snapshot([{ ...loose, group: { ...created, order: 1 } }, other]));
+
+    expect(screen.getByRole("button", { name: /^Fix the login redirect, group of 1 chat/u })).toBeVisible();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("reports a rename that snoozed the group's only chat with the group it joined", async () => {
+    const solo = member("solo", "Fix the login", 1, {}, { id: "group-solo", name: "Sign-in" });
+    const asleep = member("asleep", "Rotate the keys", 1, { snoozedUntil: LATER }, AUTH);
+    const view = renderController([solo, asleep], {
+      reply: (command) => Promise.resolve(changed(command.type === "conversation.group.rename"
+        ? { conversationId: "solo", groupId: AUTH.id, until: LATER }
+        : null)),
+    });
+
+    chooseGroupAction("Sign-in", "Rename group");
+    const input = screen.getByRole("textbox", { name: "Rename group Sign-in" });
+    fireEvent.change(input, { target: { value: "auth" } });
+    fireEvent.submit(input.closest("form")!);
+
+    expect(payloads(view.take())).toEqual([["conversation.group.rename", { groupId: "group-solo", name: "auth" }]]);
+    await waitFor(() => expect(notice()).toHaveTextContent("Snoozed with its group"));
+
+    undo("Undo snoozed with its group Fix the login");
+    await waitFor(() => expect(view.sent).toHaveLength(2));
+    expect(payloads(view.take())).toEqual([
+      ["conversation.group.set", {
+        conversationId: "solo",
+        group: { id: "group-solo", name: "Sign-in" },
+        expectedGroupId: AUTH.id,
+        beforeConversationId: null,
+      }],
+      ["conversation.update", { conversationId: "solo", snoozedUntil: null }],
+    ]);
+  });
+
+  it("moves a chat one place with Alt and an arrow key, and from its menu", () => {
+    const first = member("first", "Plan the launch", 1);
+    const second = member("second", "Write the announcement", 2);
+    const third = member("third", "Draft the page", 3);
+    const view = renderController([first, second, third]);
+
+    fireEvent.keyDown(row("Write the announcement"), { key: "ArrowUp", altKey: true });
+    fireEvent.keyDown(row("Write the announcement"), { key: "ArrowDown", altKey: true });
+    fireEvent.keyDown(row("Plan the launch"), { key: "ArrowUp", altKey: true });
+    fireEvent.contextMenu(row("Plan the launch"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move down in group" }));
+
+    expect(payloads(view.take())).toEqual([
+      ["conversation.group.set", { conversationId: "second", group: LAUNCH, expectedGroupId: LAUNCH.id, beforeConversationId: "first" }],
+      ["conversation.group.set", { conversationId: "second", group: LAUNCH, expectedGroupId: LAUNCH.id, beforeConversationId: null }],
+      ["conversation.group.set", { conversationId: "first", group: LAUNCH, expectedGroupId: LAUNCH.id, beforeConversationId: "third" }],
+    ]);
+  });
+
+  it("starts a chat in the group with the group's label", () => {
+    const view = renderController([member("first", "Plan the launch", 1), member("second", "Write the announcement", 2)]);
+
+    chooseGroupAction("Launch", "New chat in group");
+
+    expect(view.onCreateGroupChat).toHaveBeenCalledExactlyOnceWith(project, { kind: "defaults" }, { group: LAUNCH });
+  });
+});
+
+describe("group items in a chat's actions menu, in the sidebar and the chat header", () => {
+  function menuFor(conversations: ConversationShell[], current: ConversationShell) {
+    const sent: CommandWithoutId[] = [];
+    const wrapper = ({ children }: { children: ReactNode }): React.JSX.Element => (
+      <SidebarGroupActionsProvider
+        snapshot={snapshot(conversations)}
+        run={(_key, command) => {
+          sent.push(command);
+          return Promise.resolve(changed());
+        }}
+        createConversation={vi.fn()}
+      >
+        {children}
+      </SidebarGroupActionsProvider>
+    );
+    return { sent, menu: renderHook(() => useConversationGroupMenu(current, []), { wrapper }).result.current };
+  }
+
+  it("offers the same joins, moves and removal as the sidebar and sends the same commands", () => {
+    const first = member("first", "Plan the launch", 1);
+    const second = member("second", "Write the announcement", 2);
+    const auth = member("auth", "Rotate the keys", 1, { snoozedUntil: LATER }, AUTH);
+    const { sent, menu } = menuFor([first, second, auth], first);
+
+    expect(menu?.groups).toEqual([{ ...AUTH, snoozed: true }]);
+    expect(menu?.onMoveUp).toBeUndefined();
+    act(() => {
+      menu?.onMoveDown?.();
+      menu?.onLeave();
+      menu?.onJoin({ ...AUTH, snoozed: true });
+    });
+
+    expect(payloads(sent)).toEqual([
+      ["conversation.group.set", { conversationId: "first", group: LAUNCH, expectedGroupId: LAUNCH.id, beforeConversationId: null }],
+      ["conversation.group.set", { conversationId: "first", group: null, expectedGroupId: LAUNCH.id }],
+      ["conversation.group.set", { conversationId: "first", group: AUTH, expectedGroupId: LAUNCH.id }],
+    ]);
+  });
+
+  it("offers nothing for an archived chat, a chat run inside another, or a chat the runtime does not hold yet", () => {
+    const stored = member("stored", "Old notes", 1, { archivedAt: STAMP });
+    const child = chat("child", "Child", { relationshipToParent: "subagent" });
+
+    expect(menuFor([stored], stored).menu).toBeUndefined();
+    expect(menuFor([child], child).menu).toBeUndefined();
+    expect(menuFor([stored], chat("draft", "Draft")).menu).toBeUndefined();
+  });
+
+  it("offers nothing outside the provider", () => {
+    expect(renderHook(() => useConversationGroupMenu(chat("loose", "Loose chat"), [])).result.current).toBeUndefined();
+  });
+});

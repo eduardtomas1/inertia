@@ -184,7 +184,7 @@ The offer of Resume at reset and Snooze until reset needs a subscription account
 
 ### Group set (0.0.97)
 
-The group spec adds two groups to the seeded chats: Invoice export holds the approval chat, the three-turn chat and yesterday's docs chat, and Docs cleanup holds the two Earlier chats, both settled.
+The group spec adds three groups to the seeded chats: Invoice export holds the approval chat, the three-turn chat and yesterday's docs chat, Docs cleanup holds the two oldest docs chats, both settled, and Next sprint holds the empty new chat, snoozed.
 
 | Surface | What it shows |
 | --- | --- |
@@ -196,10 +196,17 @@ The group spec adds two groups to the seeded chats: Invoice export holds the app
 | `groups-heading-menu` | The group actions menu. |
 | `groups-snooze-menu` | Its Snooze group submenu. |
 | `groups-rename` | The heading being renamed. |
-| `groups-chat-menu` | A chat's menu with Add to group open. |
-| `groups-member-menu` | A member's menu, with Move to group and Remove from group. |
+| `groups-chat-menu` | A chat's menu with Add to group open, the snoozed group marked Snoozed. |
+| `groups-member-menu` | A member's menu, with Move to group, Move up in group, Move down in group and Remove from group. |
 | `groups-drag-into` | A chat held over the group: the gap and the lifted row. |
 | `groups-drag-onto-collapsed` | A chat held over the closed group's heading. |
+| `groups-partial-heading` | The list filtered to one project: the heading counts 1 of 3. |
+| `groups-partial-menu` | The group menu under that filter, saying its actions apply to all three chats. |
+| `groups-undo-notice` | The undo notice after Pin group. |
+| `groups-ungroup-undo` | The undo notice after Ungroup chats, with the chats listed outside a group. |
+| `groups-join-snoozed` | The notice after a chat joins the snoozed group: Snoozed with its group. |
+| `groups-palette` | Search everything with the Chat group commands for the open chat. |
+| `groups-header-menu` | The chat header's menu for a member, with the same group items. |
 | `groups-settled` | The Settled list open with the Docs cleanup group in it. |
 
 ### Profile set (0.0.97)

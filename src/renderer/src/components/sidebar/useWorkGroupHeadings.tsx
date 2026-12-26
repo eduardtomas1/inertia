@@ -1,25 +1,17 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import type { Conversation, Project, WorkspaceRun } from "@shared/contracts";
-import {
-  conversationGroupName,
-  conversationGroupNameFromTitle,
-  sameConversationGroupName,
-  type ConversationGroup,
-} from "@shared/conversation-groups";
+import { conversationGroupName } from "@shared/conversation-groups";
 
 import type { SidebarGroupDrag } from "../../hooks/useSidebarGroupDrag";
 import type { WorkGroupMember, WorkIndexItem } from "../../hooks/useSidebarWorkIndex";
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
-import {
-  listedGroups,
-  type SidebarGroupBlock,
-} from "../../utils/sidebarGroups";
+import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
+import { conversationGroupMembers, conversationGroupPlan } from "../../utils/conversationGroupChanges";
+import type { SidebarGroupBlock } from "../../utils/sidebarGroups";
 import { mostUrgentSignal } from "../../utils/sidebarModel";
 import { useSidebarRequest } from "../../utils/sidebarRequests";
-import type { ConversationGroupMenu } from "../ConversationActionsMenu";
 import type { SidebarGroupActions } from "./SidebarGroupActions";
-import type { SidebarProps } from "./SidebarProps";
 import { toggleSidebarGroup } from "./sidebarGroupToggles";
 import { loadGroupActions } from "./threadActionLoader";
 import { WorkGroupHeading } from "./WorkGroupHeading";
@@ -46,16 +38,12 @@ interface WorkGroupHeadingsInput {
   activeConversationId: string | null;
   drag: Pick<SidebarGroupDrag, "liftedConversationId" | "preview">;
   focusWorkIdentity: (identity: string) => void;
-  organize: Pick<
-    SidebarProps,
-    "onPinConversation" | "onSettleConversation" | "onRestoreConversation" | "onSnoozeConversation"
-  >;
 }
 
 interface WorkGroupHeadings {
   heading: (item: GroupItem) => React.JSX.Element;
   member: (member: WorkGroupMember, tail: boolean, row: React.JSX.Element) => React.JSX.Element;
-  chatMenu: (conversation: Conversation) => ConversationGroupMenu | undefined;
+  siblings: (conversation: Conversation) => readonly Conversation[] | undefined;
 }
 
 export function isWorkGroupMenu(menu: string | null): boolean {
@@ -80,7 +68,6 @@ export function useWorkGroupHeadings({
   activeConversationId,
   drag,
   focusWorkIdentity,
-  organize,
 }: WorkGroupHeadingsInput): WorkGroupHeadings {
   const openKey = menu !== null && isWorkGroupMenu(menu) ? menu.slice(GROUP_MENU_PREFIX.length) : null;
   const GroupActionsMenu = useLoadedSurface(loadGroupActions, openKey !== null);
@@ -89,6 +76,32 @@ export function useWorkGroupHeadings({
   const [newGroupId, setNewGroupId] = useState<string | null>(null);
   const refocusRef = useRef<string | null>(null);
   const blocks = useMemo(() => items.flatMap((item) => (item.kind === "group" ? [item.block] : [])), [items]);
+  const siblings = useMemo(() => {
+    const listed = new Map<string, readonly Conversation[]>();
+    for (const { members } of blocks) {
+      const conversations = members.map(({ conversation }) => conversation);
+      for (const { id } of conversations) listed.set(id, conversations);
+    }
+    return listed;
+  }, [blocks]);
+  const totals = useMemo(() => {
+    const counts = new Map<string, number>();
+    const count = (groupId: string | undefined, step: number): void => {
+      if (groupId) counts.set(groupId, (counts.get(groupId) ?? 0) + step);
+    };
+    for (const { group } of conversations) count(group?.id, 1);
+    const moving = drag.preview && conversations.find(({ id }) => id === drag.preview?.conversationId);
+    if (moving) {
+      count(moving.group?.id, -1);
+      count(drag.preview?.group?.id, 1);
+    }
+    return counts;
+  }, [conversations, drag.preview]);
+  useNativePreviewSuspension(openKey !== null);
+  useEffect(() => actions?.subscribe((event) => {
+    if (event.kind === "started") setNewGroupId(event.groupId);
+    if (event.kind === "start-failed") setNewGroupId((current) => (current === event.groupId ? null : current));
+  }), [actions]);
 
   useLayoutEffect(() => {
     const rendered = (key: string): boolean => renderedItems.some(({ item }) => item.id === `group:${key}`);
@@ -111,18 +124,10 @@ export function useWorkGroupHeadings({
     focusWorkIdentity(`group:${key}`);
   }, [focusWorkIdentity, renaming]);
 
-  const join = (conversation: Conversation, group: ConversationGroup | null): void => {
-    void actions?.set(conversation, group).catch(() => undefined);
-  };
-  const startGroup = (conversation: Conversation): void => {
-    const id = crypto.randomUUID();
-    setNewGroupId(id);
-    join(conversation, { id, name: conversationGroupNameFromTitle(conversation.title) });
-  };
   const startRequested = useRef<(conversationId: string) => void>(() => undefined);
   startRequested.current = (conversationId) => {
     const conversation = conversations.find(({ id }) => id === conversationId);
-    if (conversation && !conversation.group) startGroup(conversation);
+    if (conversation && !conversation.group) actions?.start(conversation);
   };
   const canStart = Boolean(actions) && online;
   useSidebarRequest("create-group", useMemo(() => (
@@ -130,15 +135,7 @@ export function useWorkGroupHeadings({
   ), [canStart]));
   const endRename = (block: SidebarGroupBlock, save: boolean, refocus: boolean): void => {
     const name = conversationGroupName(draft);
-    if (save && name && name !== block.group.name) {
-      const existing = block.members.length === 1
-        ? listedGroups(conversations).find((group) => (
-            group.id !== block.group.id && group.open && sameConversationGroupName(group.name, name)
-          ))
-        : undefined;
-      if (existing) join(block.members[0]!.conversation, { id: existing.id, name: existing.name });
-      else actions?.rename(block.group, name);
-    }
+    if (save && name && name !== block.group.name) actions?.rename(block.group, name);
     if (refocus) refocusRef.current = block.key;
     setRenaming(null);
   };
@@ -173,35 +170,42 @@ export function useWorkGroupHeadings({
   );
   const actionsMenu = (block: SidebarGroupBlock): React.JSX.Element | null => {
     if (!GroupActionsMenu || !actions) return null;
-    const memberProjects = [...new Set(block.members.map(({ conversation }) => conversation.projectId))]
+    const plan = conversationGroupPlan(conversationGroupMembers(conversations, block.group.id), runs, now);
+    const memberProjects = [...new Set(plan.members.map(({ projectId }) => projectId))]
       .flatMap((projectId) => projects.filter(({ id }) => id === projectId));
     return (
       <GroupActionsMenu
         anchor={menuAnchor}
         block={block}
+        plan={plan}
         projects={memberProjects}
-        runs={runs}
-        now={now}
         canCreate={online}
         actions={{
           newChat: (project) => actions.createChat(project, block.group),
-          pin: (members, pinned) => members
-            .filter(({ pinnedAt }) => Boolean(pinnedAt) !== pinned)
-            .forEach((conversation) => organize.onPinConversation(conversation, pinned)),
-          settle: (members) => members.forEach((conversation) => organize.onSettleConversation(conversation)),
-          reopen: (members) => members.forEach((conversation) => organize.onRestoreConversation(conversation)),
-          snooze: (members, until) => members
-            .forEach((conversation) => organize.onSnoozeConversation(conversation, until)),
+          pin: (pinned) => actions.pin(block.group, pinned),
+          settle: () => actions.settle(block.group),
+          reopen: () => actions.reopen(block.group),
+          snooze: (until) => actions.snooze(block.group, until),
           startRename: () => {
             setDraft(block.group.name);
             setRenaming(block.key);
           },
-          ungroup: () => actions.dissolve(block.group),
+          ungroup: () => actions.ungroup(block.group),
         }}
         onDismiss={dismissMenu}
         onSetPopover={(node) => setMenuPopover(`${GROUP_MENU_PREFIX}${block.key}`, node)}
       />
     );
+  };
+  const moveMember = (event: React.KeyboardEvent<HTMLDivElement>, block: SidebarGroupBlock): void => {
+    if (!actions || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : null;
+    const focused = (event.target as HTMLElement).closest<HTMLElement>("[data-work-focus-id]")?.dataset.workFocusId;
+    const moving = block.members.find(({ conversation }) => `thread:${conversation.id}` === focused)?.conversation;
+    if (step === null || !moving) return;
+    event.preventDefault();
+    event.stopPropagation();
+    actions.move(moving, step, siblings.get(moving.id));
   };
   const holdsActive = (block: SidebarGroupBlock): boolean => activeConversationId !== null
     && block.members.some(({ conversation }) => conversation.id === activeConversationId);
@@ -212,6 +216,7 @@ export function useWorkGroupHeadings({
       return (
         <WorkGroupHeading
           block={block}
+          total={totals.get(block.group.id) ?? 0}
           expanded={expanded}
           active={holdsActive(block)}
           dropTarget={!expanded && drag.liftedConversationId !== null && drag.preview?.group?.id === block.group.id}
@@ -237,15 +242,11 @@ export function useWorkGroupHeadings({
           holdsActive(member.block) && "is-active-group",
         )}
         role="presentation"
+        onKeyDown={(event) => moveMember(event, member.block)}
       >
         {row}
       </div>
     ),
-    chatMenu: (conversation) => (actions ? {
-      groups: listedGroups(conversations).filter(({ id, open }) => open && id !== conversation.group?.id),
-      onJoin: ({ id, name }) => join(conversation, { id, name }),
-      onNew: () => startGroup(conversation),
-      onLeave: () => join(conversation, null),
-    } : undefined),
+    siblings: (conversation) => siblings.get(conversation.id),
   };
 }

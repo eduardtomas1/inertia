@@ -1196,7 +1196,7 @@ export const AppLayout = memo(function AppLayout({
         openTasks={tasksActions.open}
         openLibrary={libraryActions.open}
         addTask={tasksActions.addTask}
-        {...(workspaceCommands ? { workspaceCommands } : {})}
+        {...(workspaceCommands ? { workspaceCommands, groupChat: isServerConversation ? conversation : null } : {})}
       />
       <AppStatusOverlays
         providerAuth={providerAuth}

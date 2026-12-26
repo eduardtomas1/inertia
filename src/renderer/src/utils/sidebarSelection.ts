@@ -35,11 +35,11 @@ export function selectionDropRefusal(
   { online, watching }: { online: boolean; watching: (conversationId: string) => boolean },
 ): string | null {
   if (!online) return "Not connected";
-  if (conversationIds.some(watching)) return "A watcher can’t join a group";
+  if (conversationIds.some(watching)) return "Can’t group a watcher";
   const dragged = new Set(conversationIds);
   const rows = items.flatMap((item) => (item.kind === "thread" && dragged.has(item.conversation.id) ? [item] : []));
-  if (rows.some(({ sectionId }) => !isOpenWorkSection(sectionId))) return "Settled and snoozed chats can’t be moved";
+  if (rows.some(({ sectionId }) => !isOpenWorkSection(sectionId))) return "Can’t move settled or snoozed chats";
   const hasGroup = rows.some(({ member }) => member)
     || items.some((item) => item.kind === "group" && isOpenWorkSection(item.block.sectionId));
-  return hasGroup ? null : "No group to move them to";
+  return hasGroup ? null : "No group to move to";
 }

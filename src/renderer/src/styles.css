@@ -96,7 +96,7 @@
   --button-outline-hover: color-mix(in srgb, var(--text) 2%, var(--paper));
   --sidebar-row-hover: color-mix(in srgb, var(--text) 4%, var(--surface));
   --sidebar-row-active: var(--paper);
-  --sidebar-row-selected: var(--paper);
+  --sidebar-row-selected: color-mix(in srgb, var(--text) 7%, var(--surface));
   --sidebar-row-ring: inset 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
   --fill-solid: color-mix(in srgb, var(--text) 4%, var(--bg));
   --fill-raised: color-mix(in srgb, var(--text) 4%, var(--surface-raised));

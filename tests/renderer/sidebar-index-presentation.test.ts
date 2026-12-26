@@ -106,5 +106,12 @@ describe("sidebar index presentation contracts", () => {
     expect(css).not.toContain(':root[data-theme="dark"] .activity-thread.is-active');
     expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*?\.activity-thread\.is-active \{[^}]*background: Highlight;[^}]*box-shadow: none;/u);
   });
+
+  it("tells selected chats from the open chat, with and without system colours", () => {
+    expect(css).toMatch(/:root \{[^}]*--sidebar-row-selected: color-mix\(in srgb, var\(--text\) 7%, var\(--surface\)\);/u);
+    expect(css).toMatch(/\.activity-thread\.is-active\.is-selected \{\s*background: linear-gradient\(var\(--sidebar-row-selected\) 0 0\), var\(--sidebar-row-active\);/u);
+    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*?\.activity-thread\.is-selected \{[^}]*outline: 1px solid Highlight;/u);
+    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*?\.activity-thread\.is-active\.is-selected \{\s*outline-color: HighlightText;/u);
+  });
 });
 

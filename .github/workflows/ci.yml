@@ -801,7 +801,7 @@ jobs:
             test-results
             coverage/coverage-summary.json
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
       - name: Keep Xvfb server log
         if: failure() && runner.os == 'Linux'
@@ -810,7 +810,7 @@ jobs:
           name: ci-xvfb-log-${{ matrix.artifact }}
           path: ${{ runner.temp }}/xvfb.log
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
       - name: Keep cross-platform performance evidence
         if: always() && (needs.classify.outputs.benchmarks == 'true')
@@ -943,7 +943,7 @@ jobs:
           name: ci-test-results-electron-${{ matrix.evidence_artifact }}
           path: test-results
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
       - name: Keep Xvfb server log
         if: failure() && runner.os == 'Linux'
@@ -952,7 +952,7 @@ jobs:
           name: ci-xvfb-log-electron-${{ matrix.evidence_artifact }}
           path: ${{ runner.temp }}/xvfb.log
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
       - name: Keep desktop performance evidence
         if: always() && (needs.classify.outputs.benchmarks == 'true') && matrix.artifact == 'linux-x64' && matrix.phase == 'isolated'
@@ -1012,7 +1012,7 @@ jobs:
           name: ci-test-results-windows-unit-${{ matrix.shard }}
           path: test-results
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
   macos-arm64-unit:
     name: macOS arm64 unit tests (${{ matrix.shard }}/2)

@@ -141,7 +141,7 @@
 
 .color-theme-options {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(144px, 30%), 1fr));
   gap: 8px;
 }
 

@@ -844,7 +844,6 @@
     "tests/renderer/terminal-resume-status.dom.test.tsx": 50,
     "tests/renderer/terminal-session-options.dom.test.tsx": 466,
     "tests/renderer/terminal-size-bounds.dom.test.tsx": 359,
-    "tests/renderer/textarea-autosize.dom.test.tsx": 24,
     "tests/renderer/theme-library.dom.test.tsx": 333,
     "tests/renderer/theme.test.ts": 2,
     "tests/renderer/thinking-orbs-engine.test.ts": 19,

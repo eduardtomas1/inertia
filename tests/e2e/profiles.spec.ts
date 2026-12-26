@@ -292,7 +292,7 @@ test("keeps the footer in place at the narrowest sidebar and every profile withi
   expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(1100);
   await editor.getByRole("button", { name: "Delete…", exact: true }).click();
   const confirm = editor.getByRole("group", { name: `Confirm deleting ${lastName}`, exact: true });
-  await expect(confirm.getByText("Delete this profile?", { exact: true })).toBeVisible();
+  await expect(confirm.getByText("Delete profile?", { exact: true })).toBeVisible();
   await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
   await capture(info, "profile-delete-confirmation");
   await page.keyboard.press("Escape");

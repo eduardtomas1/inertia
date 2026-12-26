@@ -77,7 +77,7 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       await showAllProjects();
       const editor = await editProfile(BILLING_PROFILE.name);
       const confirm = await askToDeleteProfile(editor, BILLING_PROFILE.name);
-      await expect(confirm.getByText("Delete this profile?", { exact: true })).toBeVisible();
+      await expect(confirm.getByText("Delete profile?", { exact: true })).toBeVisible();
       await capture("profiles-delete-confirmation", theme, size, { keepFocus: true });
     },
   },

@@ -224,7 +224,7 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
       ["help-button-split", "Split view", ["help button", "side by side", "demo"]],
     ],
     "About and updates": [
-      ["app-updates", "About and updates", ["version", "update", "check for updates", "release", "release notes", "canary", "general"]],
+      ["app-updates", "About and updates", ["version", "update", "check for updates", "release", "release notes", "what’s new", "highlights", "canary", "general"]],
     ],
   }),
 ];

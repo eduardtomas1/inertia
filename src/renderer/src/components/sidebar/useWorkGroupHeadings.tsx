@@ -8,9 +8,9 @@ import type { WorkGroupMember, WorkIndexItem } from "../../hooks/useSidebarWorkI
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
 import { conversationGroupMembers, conversationGroupPlan } from "../../utils/conversationGroupChanges";
-import { isOpenWorkSection, type SidebarGroupBlock } from "../../utils/sidebarGroups";
+import type { SidebarGroupBlock } from "../../utils/sidebarGroups";
 import { mostUrgentSignal } from "../../utils/sidebarModel";
-import { useWhatsNewAction } from "../../utils/whatsNew";
+import { useSidebarRequest } from "../../utils/sidebarRequests";
 import type { SidebarGroupActions } from "./SidebarGroupActions";
 import { toggleSidebarGroup } from "./sidebarGroupToggles";
 import { loadGroupActions } from "./threadActionLoader";
@@ -124,21 +124,15 @@ export function useWorkGroupHeadings({
     focusWorkIdentity(`group:${key}`);
   }, [focusWorkIdentity, renaming]);
 
-  const starter = useMemo(() => {
-    if (!actions || !online) return null;
-    const loose = items.flatMap((item) => (
-      item.kind === "thread" && !item.conversation.group && isOpenWorkSection(item.sectionId)
-        ? [item.conversation]
-        : []
-    ));
-    return loose.find(({ id }) => id === activeConversationId) ?? loose[0] ?? null;
-  }, [actions, activeConversationId, items, online]);
-  const startRef = useRef<() => void>(() => undefined);
-  startRef.current = () => {
-    if (starter) actions?.start(starter);
+  const startRequested = useRef<(conversationId: string) => void>(() => undefined);
+  startRequested.current = (conversationId) => {
+    const conversation = conversations.find(({ id }) => id === conversationId);
+    if (conversation && !conversation.group) actions?.start(conversation);
   };
-  const starterId = starter?.id ?? null;
-  useWhatsNewAction("create-group", useMemo(() => (starterId ? () => startRef.current() : null), [starterId]));
+  const canStart = Boolean(actions) && online;
+  useSidebarRequest("create-group", useMemo(() => (
+    canStart ? ({ conversationId }) => startRequested.current(conversationId) : null
+  ), [canStart]));
   const endRename = (block: SidebarGroupBlock, save: boolean, refocus: boolean): void => {
     const name = conversationGroupName(draft);
     if (save && name && name !== block.group.name) actions?.rename(block.group, name);

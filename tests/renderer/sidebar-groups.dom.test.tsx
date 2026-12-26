@@ -1,4 +1,4 @@
-import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -17,7 +17,7 @@ import {
 } from "../../src/renderer/src/hooks/useSidebarWorkIndex";
 import { currentChatDrag } from "../../src/renderer/src/utils/chatDrag";
 import { nativePreviewSuspended } from "../../src/renderer/src/utils/nativePreviewOverlay";
-import { useWhatsNewActionHandler } from "../../src/renderer/src/utils/whatsNew";
+import { requestInSidebar, SIDEBAR_REQUEST_LIFETIME_MS } from "../../src/renderer/src/utils/sidebarRequests";
 import type { ConversationShell, Project } from "../../src/shared/contracts";
 import {
   conversation,
@@ -693,41 +693,52 @@ describe("chat menu group actions", () => {
   });
 });
 
-describe("create a group from the release showcase", () => {
-  function showcaseAction(): (() => void) | undefined {
-    return renderHook(() => useWhatsNewActionHandler("create-group")).result.current;
+describe("a request to start a group from outside the sidebar", () => {
+  function started(actions: ReturnType<typeof groupActions>): string[] {
+    return actions.start.mock.calls.map(([target]) => target.id);
   }
 
-  it("groups the open chat", () => {
-    const open = chat("open", "Fix the login redirect");
-    const { actions } = renderGroups([open, chat("other", "Other chat")]);
+  it("starts a group from the named chat", () => {
+    const { actions } = renderGroups([chat("other", "Other chat"), chat("open", "Fix the login redirect")]);
 
-    const run = showcaseAction()!;
-    act(run);
+    act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
 
-    expect(actions.start.mock.calls.map(([target]) => target.id)).toEqual(["open"]);
+    expect(started(actions)).toEqual(["open"]);
   });
 
-  it("starts from the first chat outside a group when the open chat already has one", () => {
+  it("never groups another chat when the named one already has a group or is gone", () => {
     const { actions } = renderGroups([
       member("first", "Plan the launch", 1),
       chat("loose", "Loose chat"),
-      chat("other", "Other chat"),
     ]);
 
-    const run = showcaseAction()!;
-    act(run);
+    act(() => requestInSidebar({ kind: "create-group", conversationId: "first" }));
+    act(() => requestInSidebar({ kind: "create-group", conversationId: "missing" }));
 
-    expect(actions.start.mock.calls.map(([target]) => target.id)).toEqual(["loose"]);
+    expect(started(actions)).toEqual([]);
   });
 
-  it("is not offered without a chat to group or without the group commands", () => {
-    const grouped = renderGroups([member("first", "Plan the launch", 1)]);
-    expect(showcaseAction()).toBeUndefined();
-    grouped.unmount();
+  it("waits for a sidebar that has the group commands, then runs once", () => {
+    const withoutCommands = renderSidebar([chat("loose", "Loose chat")]);
+    act(() => requestInSidebar({ kind: "create-group", conversationId: "loose" }));
+    withoutCommands.unmount();
 
-    renderSidebar([chat("loose", "Loose chat")]);
-    expect(showcaseAction()).toBeUndefined();
+    const { actions, rerenderSnapshot } = renderGroups([chat("loose", "Loose chat")]);
+    expect(started(actions)).toEqual(["loose"]);
+
+    rerenderSnapshot(snapshot([chat("loose", "Loose chat")]));
+    expect(started(actions)).toHaveLength(1);
+  });
+
+  it("drops a request that no sidebar took in time", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    act(() => requestInSidebar({ kind: "create-group", conversationId: "loose" }));
+    now.mockReturnValue(1_000 + SIDEBAR_REQUEST_LIFETIME_MS + 1);
+
+    const { actions } = renderGroups([chat("loose", "Loose chat")]);
+    now.mockRestore();
+
+    expect(started(actions)).toEqual([]);
   });
 });
 

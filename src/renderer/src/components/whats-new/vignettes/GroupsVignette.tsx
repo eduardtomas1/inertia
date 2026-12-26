@@ -1,89 +1,64 @@
-import { ChevronDown, Ellipsis, ListTree } from "lucide-react";
+import type { CSSProperties } from "react";
+import clsx from "clsx";
 
-import {
-  VignetteBadge,
-  VignetteCount,
-  VignettePointer,
-  VignetteRow,
-  VignetteStage,
-  VignetteStatus,
-  VignetteSurface,
-  type VignetteStatusState,
-  type VignetteTone,
-} from "../vignette/VignetteKit";
+import type { SidebarThreadView } from "../../../utils/sidebarModel";
+import { ActivityThreadRow } from "../../sidebar/ActivityThreadRow";
+import { VignettePointer, VignetteStage, type VignettePoint } from "../vignette/VignetteKit";
 import { useVignetteScene, type VignetteTimeline } from "../vignette/timeline";
+import { SIDEBAR_INSET, vignetteChat, vignetteProject, vignetteRowContext } from "./sidebarFixtures";
+import { VignetteWorkList, vignetteChatTop, vignetteWorkItems } from "./VignetteWorkList";
 import type { VignetteProps } from "./vignetteProps";
 
-type GroupsScene =
-  | "rest"
-  | "reach"
-  | "lift"
-  | "carry"
-  | "drop"
-  | "settled"
-  | "fold"
-  | "folded"
-  | "reset";
-
-type ChatId = "redirect" | "notes" | "ios" | "changelog";
+type GroupsScene = "rest" | "reach" | "lift" | "carry" | "drop" | "settled" | "fold" | "folded" | "reset";
 
 interface GroupsState {
-  order: readonly ChatId[];
-  members: readonly ChatId[];
-  count: number;
-  hover?: ChatId | "heading";
-  lifted?: ChatId;
-  folded?: boolean;
-  pointer: { x: number; y: number; pressed?: boolean };
+  joined: boolean;
+  lifted: boolean;
+  folded: boolean;
+  pointer: "away" | "chat" | "heading";
+  pressed: boolean;
 }
 
-const HEADING_Y = 6;
-const FIRST_ROW_Y = 36;
-const ROW_PITCH = 40;
-const ROW_CENTER = 19;
-const AWAY = { x: 262, y: 96 };
+const STOREFRONT = vignetteProject("Storefront", "blue");
+const HANDBOOK = vignetteProject("Handbook", "violet");
+const MOBILE = vignetteProject("Mobile app", "green");
+const GROUP = { id: "whats-new:launch-week", name: "Launch week" };
 
-const rowY = (slot: number): number => FIRST_ROW_Y + slot * ROW_PITCH;
-const overRow = (slot: number): { x: number; y: number } => ({ x: 176, y: rowY(slot) + ROW_CENTER });
-const OVER_HEADING = { x: 14, y: HEADING_Y + 12 };
+function member(chat: SidebarThreadView, order: number): SidebarThreadView {
+  return { ...chat, conversation: { ...chat.conversation, group: { ...GROUP, order } } };
+}
 
-const CHATS: Record<ChatId, {
-  title: string;
-  status: VignetteStatusState;
-  time: string;
-  project: string;
-  mark: string;
-  tone: VignetteTone;
-}> = {
-  redirect: { title: "Fix the sign-in redirect", status: "needs", time: "2m", project: "web", mark: "WB", tone: "amber" },
-  notes: { title: "Write the release notes", status: "idle", time: "1h", project: "docs", mark: "DC", tone: "violet" },
-  ios: { title: "Test on a phone", status: "working", time: "now", project: "mobile", mark: "MB", tone: "blue" },
-  changelog: { title: "Tidy the changelog", status: "done", time: "3h", project: "docs", mark: "DC", tone: "violet" },
-};
+const REDIRECT = member(vignetteChat("Fix the sign-in redirect", STOREFRONT, "approval", 2), 0);
+const PHONE = vignetteChat("Test on a phone", MOBILE, "working", 1);
+const NOTES = member(vignetteChat("Write the release notes", HANDBOOK, "idle", 64), 2);
+const CHANGELOG = vignetteChat("Tidy the changelog", HANDBOOK, "idle", 190);
 
-const APART: readonly ChatId[] = ["redirect", "notes", "ios", "changelog"];
-const TOGETHER: readonly ChatId[] = ["redirect", "ios", "notes", "changelog"];
-const PAIR: readonly ChatId[] = ["redirect", "notes"];
-const TRIO: readonly ChatId[] = ["redirect", "ios", "notes"];
+const APART = [REDIRECT, NOTES, CHANGELOG, PHONE];
+const TOGETHER = [REDIRECT, member(PHONE, 1), NOTES, CHANGELOG];
+const CONTEXT = vignetteRowContext(APART, [STOREFRONT, HANDBOOK, MOBILE]);
+
+const AWAY: VignettePoint = { x: 236, y: 300 };
+const HEADING_POINT = { x: 22, y: 16 };
+const CHAT_POINT = { x: 150, y: 24 };
 
 const STATES: Record<GroupsScene, GroupsState> = {
-  rest: { order: APART, members: PAIR, count: 2, pointer: AWAY },
-  reach: { order: APART, members: PAIR, count: 2, hover: "ios", pointer: overRow(2) },
-  lift: { order: APART, members: PAIR, count: 2, lifted: "ios", pointer: { ...overRow(2), pressed: true } },
-  carry: { order: TOGETHER, members: TRIO, count: 2, lifted: "ios", pointer: { ...overRow(1), pressed: true } },
-  drop: { order: TOGETHER, members: TRIO, count: 3, hover: "ios", pointer: overRow(1) },
-  settled: { order: TOGETHER, members: TRIO, count: 3, pointer: AWAY },
-  fold: { order: TOGETHER, members: TRIO, count: 3, hover: "heading", pointer: { ...OVER_HEADING, pressed: true } },
-  folded: { order: TOGETHER, members: TRIO, count: 3, folded: true, pointer: AWAY },
-  reset: { order: APART, members: PAIR, count: 2, pointer: AWAY },
+  rest: { joined: false, lifted: false, folded: false, pointer: "away", pressed: false },
+  reach: { joined: false, lifted: false, folded: false, pointer: "chat", pressed: false },
+  lift: { joined: false, lifted: true, folded: false, pointer: "chat", pressed: true },
+  carry: { joined: true, lifted: true, folded: false, pointer: "chat", pressed: true },
+  drop: { joined: true, lifted: false, folded: false, pointer: "chat", pressed: false },
+  settled: { joined: true, lifted: false, folded: false, pointer: "away", pressed: false },
+  fold: { joined: true, lifted: false, folded: false, pointer: "heading", pressed: true },
+  folded: { joined: true, lifted: false, folded: true, pointer: "away", pressed: false },
+  reset: { joined: false, lifted: false, folded: false, pointer: "away", pressed: false },
 };
 
 export const GROUPS_TIMELINE: VignetteTimeline<GroupsScene> = {
   scenes: [
     ["rest", 1_200],
     ["reach", 650],
-    ["lift", 380],
-    ["carry", 760],
+    ["lift", 420],
+    ["carry", 820],
     ["drop", 520],
     ["settled", 1_700],
     ["fold", 420],
@@ -95,44 +70,27 @@ export const GROUPS_TIMELINE: VignetteTimeline<GroupsScene> = {
 
 export function GroupsVignette({ playing }: VignetteProps): React.JSX.Element {
   const scene = useVignetteScene(GROUPS_TIMELINE, playing);
-  const state = STATES[scene];
-  const lastMember = [...state.order].reverse().find((id) => state.members.includes(id) && id !== state.lifted);
-  const loose = state.order.filter((id) => !state.members.includes(id));
+  const { joined, lifted, folded, pointer, pressed } = STATES[scene];
+  const items = vignetteWorkItems(joined ? TOGETHER : APART, folded ? GROUP.id : null);
+  const chatTop = vignetteChatTop(items, PHONE);
+  const headingTop = items.find(({ kind }) => kind === "group")?.top ?? 0;
+  const point = pointer === "away"
+    ? AWAY
+    : pointer === "chat"
+      ? { x: CHAT_POINT.x, y: SIDEBAR_INSET + chatTop + CHAT_POINT.y }
+      : { x: HEADING_POINT.x, y: SIDEBAR_INSET + headingTop + HEADING_POINT.y };
   return (
     <VignetteStage name="groups" scene={scene}>
-      <div className="vg-reel">
-        <VignetteSurface height={204}>
-          <div className={`vg-group-heading${state.hover === "heading" ? " is-hover" : ""}${state.folded ? " is-folded" : ""}`}>
-            <ChevronDown size={14} className="vg-group-chevron" />
-            <ListTree size={14} />
-            <span className="vg-group-name">Launch week</span>
-            <i className="vg-group-cue" />
-            <VignetteCount value={state.count} />
-            <Ellipsis size={14} />
+      <div className="vg-sidebar">
+        <VignetteWorkList items={items} context={CONTEXT} playing={playing} liftedId={lifted ? PHONE.conversation.id : null} />
+        {lifted && (
+          <div className="work-drag-lift" style={{ "--vg-y": `${chatTop}px` } as CSSProperties}>
+            <div className={clsx("work-drag-lift-row", joined && "is-member")}>
+              <ActivityThreadRow conversation={PHONE.conversation} position={1} setSize={1} sectionId="idle" context={CONTEXT} />
+            </div>
           </div>
-          {state.order.map((id, slot) => {
-            const chat = CHATS[id];
-            const member = state.members.includes(id);
-            const hidden = member && Boolean(state.folded);
-            return (
-              <VignetteRow
-                key={id}
-                y={state.folded && !member ? rowY(loose.indexOf(id)) : rowY(slot)}
-                member={member}
-                last={id === lastMember}
-                hover={state.hover === id}
-                lifted={state.lifted === id}
-                hidden={hidden}
-                strong={chat.status === "needs"}
-                lead={<VignetteStatus state={chat.status} />}
-                title={chat.title}
-                meta={chat.time}
-                detail={<><VignetteBadge tone={chat.tone}>{chat.mark}</VignetteBadge>{chat.project}</>}
-              />
-            );
-          })}
-          <VignettePointer {...state.pointer} />
-        </VignetteSurface>
+        )}
+        <VignettePointer {...point} pressed={pressed} />
       </div>
     </VignetteStage>
   );

@@ -13,7 +13,7 @@ import type { ProfileActions } from "../../src/renderer/src/components/sidebar/p
 import { installGlobalShortcuts, type GlobalShortcutActions } from "../../src/renderer/src/utils/globalShortcuts";
 import { provideProfileShortcutHandler } from "../../src/renderer/src/utils/profileShortcuts";
 import type { ProfileStatusRollup } from "../../src/renderer/src/utils/profileStatus";
-import { useWhatsNewActionHandler } from "../../src/renderer/src/utils/whatsNew";
+import { requestInSidebar, SIDEBAR_REQUEST_LIFETIME_MS } from "../../src/renderer/src/utils/sidebarRequests";
 import {
   ALL_PROJECTS,
   resolveWorkScope,
@@ -40,11 +40,6 @@ const stamp = "2026-10-12T07:00:00.000Z";
 
 function rollup(overrides: Partial<ProfileStatusRollup>): ProfileStatusRollup {
   return { approval: 0, input: 0, failed: 0, working: 0, unread: 0, ...overrides };
-}
-
-function ShowcaseAction(): React.JSX.Element | null {
-  const run = useWhatsNewActionHandler("new-profile");
-  return run ? <button type="button" onClick={run}>Showcase new profile</button> : null;
 }
 
 interface RuntimeView {
@@ -140,7 +135,6 @@ function mount(options: {
             setSelection(next);
           }}
         />
-        <ShowcaseAction />
       </div>
     );
   }
@@ -331,9 +325,9 @@ describe("profile chips", () => {
     expect(spies.create).not.toHaveBeenCalled();
   });
 
-  it("gives the release highlights the same action as the add button", async () => {
+  it("runs a request from outside the sidebar as the add button does", async () => {
     const { spies, snapshot } = mount();
-    fireEvent.click(screen.getByRole("button", { name: "Showcase new profile" }));
+    act(() => requestInSidebar({ kind: "new-profile" }));
     expect(spies.create).toHaveBeenCalledExactlyOnceWith(
       expect.stringMatching(/^[0-9a-f-]{36}$/u),
       { name: "Profile 1", color: "red", projectIds: [] },
@@ -343,14 +337,20 @@ describe("profile chips", () => {
     expect(pressed()).toEqual(["Profile 1"]);
   });
 
-  it("withdraws that action at the limit and while the app cannot save changes", () => {
+  it("leaves that request alone at the limit and while the app cannot save changes", () => {
     const full = mount({
       profiles: Array.from({ length: MAX_PROJECT_PROFILES }, (_, index) => profile(`id-${index}`, `Profile ${index + 1}`, [], { position: index })),
     });
-    expect(screen.queryByRole("button", { name: "Showcase new profile" })).toBeNull();
+    act(() => requestInSidebar({ kind: "new-profile" }));
+    expect(full.spies.create).not.toHaveBeenCalled();
     full.unmount();
-    mount({ disabled: true });
-    expect(screen.queryByRole("button", { name: "Showcase new profile" })).toBeNull();
+    const offline = mount({ disabled: true });
+    expect(offline.spies.create).not.toHaveBeenCalled();
+    offline.unmount();
+
+    const now = vi.spyOn(performance, "now").mockReturnValue(performance.now() + SIDEBAR_REQUEST_LIFETIME_MS + 1);
+    expect(mount().spies.create).not.toHaveBeenCalled();
+    now.mockRestore();
   });
 
   it("offers no editing while the app cannot save changes", () => {

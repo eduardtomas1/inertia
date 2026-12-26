@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import clsx from "clsx";
 import { Layers, Plus } from "lucide-react";
 
@@ -18,7 +18,7 @@ import {
   type ProfileStatusRollup,
 } from "../../utils/profileStatus";
 import { createSurfaceLoader } from "../../utils/surfaceLoader";
-import { useWhatsNewAction } from "../../utils/whatsNew";
+import { useSidebarRequest } from "../../utils/sidebarRequests";
 import {
   ALL_PROJECTS,
   ALL_PROJECTS_LABEL,
@@ -89,6 +89,139 @@ interface ChipModel {
   rollup: ProfileStatusRollup | null;
 }
 
+export function ProfileChips({
+  scope,
+  profiles,
+  rollups,
+  disabled,
+  editingId = null,
+  shortcutLabel,
+  rowRef,
+  setChip,
+  onSelect,
+  onEdit,
+  onCreate,
+  onPrepareCreate,
+  onKeyDown,
+}: {
+  scope: WorkScope;
+  profiles: readonly ProjectProfile[];
+  rollups: ReadonlyMap<string, ProfileStatusRollup>;
+  disabled: boolean;
+  editingId?: string | null;
+  shortcutLabel?: (index: number) => string | undefined;
+  rowRef?: Ref<HTMLDivElement>;
+  setChip?: (key: string, node: HTMLButtonElement | null) => void;
+  onSelect: (selection: WorkScopeSelection) => void;
+  onEdit?: (profile: ProjectProfile) => void;
+  onCreate?: () => void;
+  onPrepareCreate?: () => void;
+  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
+}): React.JSX.Element {
+  const chips = useMemo<ChipModel[]>(() => [
+    { key: "all", selection: ALL_PROJECTS, name: ALL_PROJECTS_LABEL, profile: null, project: null, rollup: combineStatusRollups(rollups, null) },
+    ...profiles.map((profile): ChipModel => ({
+      key: `profile:${profile.id}`,
+      selection: { kind: "profile", profileId: profile.id },
+      name: profile.name,
+      profile,
+      project: null,
+      rollup: combineStatusRollups(rollups, profile.projectIds),
+    })),
+    ...(scope.project ? [{
+      key: scope.key,
+      selection: scope.selection,
+      name: scope.project.name,
+      profile: null,
+      project: scope.project,
+      rollup: null,
+    }] : []),
+  ], [profiles, rollups, scope.key, scope.project, scope.selection]);
+  const atLimit = profiles.length >= MAX_PROJECT_PROFILES;
+  const announcement = scope.name ? `Showing ${scope.name}` : "Showing all projects";
+  return (
+    <div
+      ref={rowRef}
+      className="sidebar-profile-row"
+      role="toolbar"
+      aria-label="Profiles"
+      onKeyDown={onKeyDown}
+    >
+      <div
+        className="sidebar-profile-chips"
+        data-profile-swipe-exempt=""
+        onWheel={(event) => {
+          if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY;
+        }}
+      >
+        {chips.map((chip, index) => {
+          const active = chip.key === scope.key;
+          const signal = !active && chip.rollup ? profileSignal(chip.rollup) : null;
+          const summary = chip.rollup ? profileStatusSummary(chip.rollup) : "";
+          const profile = disabled || !onEdit ? null : chip.profile;
+          const edit = profile ? (): void => onEdit?.(profile) : undefined;
+          const tooltip = active && edit
+            ? `${chip.name} · ${EDIT_HINT}`
+            : chip.project
+              ? `${chip.name} · Only this project`
+              : summary ? `${chip.name} · ${summary}` : chip.name;
+          return (
+            <TooltipButton
+              key={chip.key}
+              ref={(node) => setChip?.(chip.key, node)}
+              type="button"
+              className={clsx("profile-chip", chip.profile && "has-project-tint", active && "is-active")}
+              style={chip.profile ? profileTintStyle(chip.profile.color) : undefined}
+              tooltip={tooltip}
+              shortcut={shortcutLabel?.(index)}
+              aria-label={chip.name}
+              aria-pressed={active}
+              aria-haspopup={edit ? "dialog" : undefined}
+              aria-expanded={edit ? editingId === chip.profile?.id : undefined}
+              tabIndex={active ? 0 : -1}
+              data-profile-chip={chip.key}
+              data-profile-signal={signal ?? undefined}
+              onClick={() => { if (!active) onSelect(chip.selection); }}
+              onDoubleClick={edit}
+              onContextMenu={edit && ((event) => {
+                event.preventDefault();
+                edit();
+              })}
+              onKeyDown={edit && ((event) => {
+                if (event.key !== "F2" && event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+                event.preventDefault();
+                event.stopPropagation();
+                edit();
+              })}
+            >
+              {chip.profile
+                ? <span aria-hidden="true">{projectProfileInitial(chip.profile.name)}</span>
+                : chip.project ? <ProjectMark project={chip.project} size={16} /> : <Layers size={14} aria-hidden="true" />}
+              {signal && <span className="profile-chip-dot" aria-hidden="true" />}
+            </TooltipButton>
+          );
+        })}
+      </div>
+      <TooltipButton
+        type="button"
+        className="profile-chip profile-chip-add"
+        tooltip={atLimit ? `Profiles are limited to ${MAX_PROJECT_PROFILES}` : "New profile"}
+        describeTooltip={atLimit}
+        aria-label="New profile"
+        aria-disabled={atLimit || undefined}
+        disabled={disabled}
+        tabIndex={-1}
+        onPointerEnter={onPrepareCreate}
+        onFocus={onPrepareCreate}
+        onClick={onCreate}
+      >
+        <Plus size={14} aria-hidden="true" />
+      </TooltipButton>
+      <span className="visually-hidden" role="status" aria-live="polite">{announcement}</span>
+    </div>
+  );
+}
+
 export function ProfileChipRow({
   scope,
   profiles,
@@ -116,26 +249,6 @@ export function ProfileChipRow({
   const rowRef = useRef<HTMLDivElement>(null);
   const ProfileEditor = useLoadedSurface(loadProfileEditor, editingId !== null);
   const editing = editingId ? profiles.find(({ id }) => id === editingId) : undefined;
-
-  const chips = useMemo<ChipModel[]>(() => [
-    { key: "all", selection: ALL_PROJECTS, name: ALL_PROJECTS_LABEL, profile: null, project: null, rollup: combineStatusRollups(rollups, null) },
-    ...profiles.map((profile): ChipModel => ({
-      key: `profile:${profile.id}`,
-      selection: { kind: "profile", profileId: profile.id },
-      name: profile.name,
-      profile,
-      project: null,
-      rollup: combineStatusRollups(rollups, profile.projectIds),
-    })),
-    ...(scope.project ? [{
-      key: scope.key,
-      selection: scope.selection,
-      name: scope.project.name,
-      profile: null,
-      project: scope.project,
-      rollup: null,
-    }] : []),
-  ], [profiles, rollups, scope.key, scope.project, scope.selection]);
 
   useEffect(() => {
     if (!pendingId || !profiles.some(({ id }) => id === pendingId)) return;
@@ -167,8 +280,8 @@ export function ProfileChipRow({
   };
   const latestCreate = useRef(create);
   useLayoutEffect(() => { latestCreate.current = create; });
-  const createFromShowcase = useCallback(() => latestCreate.current(), []);
-  useWhatsNewAction("new-profile", disabled || atLimit ? null : createFromShowcase);
+  const createOnRequest = useCallback(() => latestCreate.current(), []);
+  useSidebarRequest("new-profile", disabled || atLimit ? null : createOnRequest);
 
   const moveFocus = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -183,12 +296,6 @@ export function ProfileChipRow({
     buttons[next]?.focus();
   };
 
-  const edit = (chip: ChipModel): void => {
-    if (!chip.profile) return;
-    onSelect(chip.selection);
-    setEditingId(chip.profile.id);
-  };
-
   const removeEditing = (): void => {
     if (!editing) return;
     actions.remove(editing.id);
@@ -197,91 +304,29 @@ export function ProfileChipRow({
     chipRefs.current.get(workScopeKey(ALL_PROJECTS))?.focus({ preventScroll: true });
   };
 
-  const announcement = scope.name ? `Showing ${scope.name}` : "Showing all projects";
-
   return (
     <>
-      <div
-        ref={rowRef}
-        className="sidebar-profile-row"
-        role="toolbar"
-        aria-label="Profiles"
+      <ProfileChips
+        scope={scope}
+        profiles={profiles}
+        rollups={rollups}
+        disabled={disabled}
+        editingId={editingId}
+        shortcutLabel={shortcutLabel}
+        rowRef={rowRef}
+        setChip={(key, node) => {
+          if (node) chipRefs.current.set(key, node);
+          else chipRefs.current.delete(key);
+        }}
+        onSelect={onSelect}
+        onEdit={(profile) => {
+          onSelect({ kind: "profile", profileId: profile.id });
+          setEditingId(profile.id);
+        }}
+        onCreate={create}
+        onPrepareCreate={() => void loadProfileEditor()}
         onKeyDown={moveFocus}
-      >
-        <div
-          className="sidebar-profile-chips"
-          data-profile-swipe-exempt=""
-          onWheel={(event) => {
-            if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY;
-          }}
-        >
-          {chips.map((chip, index) => {
-            const active = chip.key === scope.key;
-            const signal = !active && chip.rollup ? profileSignal(chip.rollup) : null;
-            const summary = chip.rollup ? profileStatusSummary(chip.rollup) : "";
-            const editable = chip.profile !== null && !disabled;
-            const tooltip = active && editable
-              ? `${chip.name} · ${EDIT_HINT}`
-              : chip.project
-                ? `${chip.name} · Only this project`
-                : summary ? `${chip.name} · ${summary}` : chip.name;
-            return (
-              <TooltipButton
-                key={chip.key}
-                ref={(node) => {
-                  if (node) chipRefs.current.set(chip.key, node);
-                  else chipRefs.current.delete(chip.key);
-                }}
-                type="button"
-                className={clsx("profile-chip", chip.profile && "has-project-tint", active && "is-active")}
-                style={chip.profile ? profileTintStyle(chip.profile.color) : undefined}
-                tooltip={tooltip}
-                shortcut={shortcutLabel?.(index)}
-                aria-label={chip.name}
-                aria-pressed={active}
-                aria-haspopup={editable ? "dialog" : undefined}
-                aria-expanded={editable ? editingId === chip.profile?.id : undefined}
-                tabIndex={active ? 0 : -1}
-                data-profile-chip={chip.key}
-                data-profile-signal={signal ?? undefined}
-                onClick={() => { if (!active) onSelect(chip.selection); }}
-                onDoubleClick={editable ? () => edit(chip) : undefined}
-                onContextMenu={editable ? (event) => {
-                  event.preventDefault();
-                  edit(chip);
-                } : undefined}
-                onKeyDown={editable ? (event) => {
-                  if (event.key !== "F2" && event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  edit(chip);
-                } : undefined}
-              >
-                {chip.profile
-                  ? <span aria-hidden="true">{projectProfileInitial(chip.profile.name)}</span>
-                  : chip.project ? <ProjectMark project={chip.project} size={16} /> : <Layers size={14} aria-hidden="true" />}
-                {signal && <span className="profile-chip-dot" aria-hidden="true" />}
-              </TooltipButton>
-            );
-          })}
-        </div>
-        <TooltipButton
-          type="button"
-          className="profile-chip profile-chip-add"
-          tooltip={atLimit ? `Profiles are limited to ${MAX_PROJECT_PROFILES}` : "New profile"}
-          describeTooltip={atLimit}
-          aria-label="New profile"
-          aria-disabled={atLimit || undefined}
-          disabled={disabled}
-          tabIndex={-1}
-          onPointerEnter={() => void loadProfileEditor()}
-          onFocus={() => void loadProfileEditor()}
-          onClick={create}
-        >
-          <Plus size={14} aria-hidden="true" />
-        </TooltipButton>
-        <span className="visually-hidden" role="status" aria-live="polite">{announcement}</span>
-      </div>
+      />
       {editing && ProfileEditor && (
         <ProfileEditor
           key={editing.id}

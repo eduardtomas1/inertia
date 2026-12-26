@@ -1,11 +1,13 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { defaultSettings, type Project } from "../../src/shared/contracts";
 import type { CustomAgent } from "../../src/shared/custom-agents";
 import type { AppUpdateStatus } from "../../src/shared/desktop";
 import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
+import type { PrivateConnectStateView } from "../../src/shared/private-connect/protocol";
 import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { INERTIA_VERSION } from "../../src/shared/version";
 import { RoutedSettingsView, settingsCategoryRow, settingsProvider, settingsViewProps } from "./settings-view-fixtures";
 
 function project(id: string, name: string, workspaceKind?: "scratch"): Project {
@@ -68,27 +70,57 @@ function rowNames(): (string | null)[] {
 }
 
 describe("Settings category list", () => {
-  it("names each category with its current value and shows no value where there is nothing to state", () => {
+  it("names each category with its current value, including when there is nothing yet", () => {
     render(<RoutedSettingsView {...settingsViewProps()} />);
     expect(rowNames()).toEqual([
       "Appearance, System · Inertia",
-      "Chats",
+      "Chats, Default model unavailable",
       "Notifications, Alerts on",
       "Keyboard, Default shortcuts",
-      "Agents",
-      "Custom agents",
-      "Projects",
-      "Devices & integrations",
-      "Data",
-      "Help",
+      "Agents, No provider ready",
+      "Custom agents, No custom agents",
+      "Projects, No projects",
+      "Devices & integrations, Private Connect unavailable",
+      "Data, No archived chats",
+      `Help, Version ${INERTIA_VERSION}`,
     ]);
     const appearance = settingsCategoryRow("Appearance");
     expect(appearance.querySelector(".settings-index-label")).toHaveTextContent("Appearance");
     expect(appearance.querySelector(".settings-index-summary")).toHaveTextContent("System · Inertia");
     expect(appearance.querySelectorAll("svg[aria-hidden='true']")).toHaveLength(2);
-    const devices = settingsCategoryRow("Devices & integrations");
-    expect(devices).not.toHaveAttribute("aria-label");
-    expect(devices.querySelector(".settings-index-summary")).toBeNull();
+    for (const row of within(screen.getByRole("navigation", { name: "Settings sections" })).getAllByRole("button")) {
+      expect(row.querySelector(".settings-index-summary")?.textContent).not.toBe("");
+    }
+  });
+
+  it("shows what Private Connect is doing on the Devices row once its state arrives", async () => {
+    const state = {
+      available: true, enabled: true, status: "ready",
+      devices: [{ revokedAt: null, expiresAt: "2999-01-01T00:00:00.000Z" }],
+    } as PrivateConnectStateView;
+    let publish: (next: PrivateConnectStateView) => void = () => undefined;
+    let resolveState: (next: PrivateConnectStateView) => void = () => undefined;
+    Object.defineProperty(window, "inertia", {
+      configurable: true,
+      value: {
+        getPrivateConnectState: () => new Promise<PrivateConnectStateView>((resolve) => { resolveState = resolve; }),
+        onPrivateConnectState: (listener: (next: PrivateConnectStateView) => void) => {
+          publish = listener;
+          return () => undefined;
+        },
+      },
+    });
+    try {
+      render(<RoutedSettingsView {...settingsViewProps()} />);
+      const devices = settingsCategoryRow("Devices & integrations");
+      expect(devices).toHaveAccessibleName("Devices & integrations, Checking Private Connect…");
+      await act(async () => { resolveState(state); });
+      expect(devices).toHaveAccessibleName("Devices & integrations, Private Connect on · 1 device");
+      act(() => publish({ ...state, enabled: false, status: "off" }));
+      expect(devices).toHaveAccessibleName("Devices & integrations, Private Connect off");
+    } finally {
+      Reflect.deleteProperty(window, "inertia");
+    }
   });
 
   it("keeps the values current as settings and data change", () => {
@@ -119,7 +151,7 @@ describe("Settings category list", () => {
     expect(names[4]).toBe("Agents, 1 provider ready");
     expect(names[5]).toBe("Custom agents, 1 agent");
     expect(names[6]).toBe("Projects, 2 projects");
-    expect(names[7]).toBe("Devices & integrations");
+    expect(names[7]).toBe("Devices & integrations, Private Connect unavailable");
     expect(names[8]).toBe("Data, 3 archived chats");
     expect(names[9]).toBe("Help, Update 0.0.98 available");
   });

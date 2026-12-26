@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SETTINGS_SECTIONS } from "../../src/renderer/src/components/settingsSections";
 import { SETTINGS_SECTION_ROWS } from "../../src/renderer/src/components/settingsRows";
+import type { SettingsSummaryContext } from "../../src/renderer/src/components/settings/settingsSummaries";
 import { legacySettingsTarget, parseSettingsTarget } from "../../src/renderer/src/lib/settingsTarget";
 import { SETTINGS_SECTION_IDS } from "../../src/shared/settings-sections";
 import { defaultSettings, type Conversation, type Project } from "../../src/shared/contracts";
@@ -119,6 +120,24 @@ describe("Settings section registry", () => {
     for (const section of SETTINGS_SECTIONS) {
       expect(section.rows.length).toBeGreaterThan(0);
       expect(section.rows.every(({ sectionId }) => sectionId === section.id)).toBe(true);
+    }
+  });
+
+  it("gives every section a summary that states a value even before anything is set up or loaded", () => {
+    const nothingYet = {
+      settings: defaultSettings,
+      providers: [],
+      backendProfiles: [],
+      backendDefaults: [],
+      projects: [],
+      regularProjects: [],
+      conversations: [],
+      appUpdateStatus: null,
+      privateConnect: { state: null, error: null },
+    } as unknown as SettingsSummaryContext;
+    for (const section of SETTINGS_SECTIONS) {
+      expect(section.summary, section.id).toBeTypeOf("function");
+      expect(section.summary(nothingYet).trim(), section.id).not.toBe("");
     }
   });
 

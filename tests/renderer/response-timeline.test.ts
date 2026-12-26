@@ -15,7 +15,7 @@ import {
   turnGitArtifactCompletenessWarning,
   turnGitArtifactPatchAvailable,
 } from "../../src/renderer/src/components/ResponseTimeline";
-import { FollowUpRow } from "../../src/renderer/src/components/response-timeline/activity";
+import { FollowUpRow } from "../../src/renderer/src/components/response-timeline/agentMessageRows";
 import { TurnMetadata } from "../../src/renderer/src/components/response-timeline/metadata";
 import {
   activityNeedsAttention,

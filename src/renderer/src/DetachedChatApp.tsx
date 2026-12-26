@@ -21,7 +21,7 @@ import { useDetachedShortcuts } from "./components/detached/useDetachedShortcuts
 import { useDocumentPresence } from "./hooks/useDocumentPresence";
 import { EditorPreferenceContext, useAvailableEditors } from "./hooks/useAvailableEditors";
 import { useInertiaConnection } from "./hooks/useInertiaConnection";
-import { RuntimeConnectionProvider } from "./components/RuntimeConnectionStatus";
+import { connectionToastError, RuntimeConnectionFallback, RuntimeConnectionProvider } from "./components/RuntimeConnectionStatus";
 import { useStableController } from "./hooks/useStableController";
 import { useTheme } from "./hooks/useTheme";
 import { withRequestId, type CommandWithoutId } from "./lib/runtimeCommands";
@@ -295,6 +295,7 @@ export default function DetachedChatApp({
     detectedEditors,
   }), [detectedEditors, settings.preferredEditor]);
   const platform = window.inertia?.getPlatform?.() ?? "unknown";
+  const visibleError = actionError ?? connectionToastError(connection);
   return (
     <EditorPreferenceContext.Provider value={editorPreference}>
     <RuntimeConnectionProvider connection={connection}>
@@ -324,9 +325,10 @@ export default function DetachedChatApp({
         onTerminalToggleChange={setTerminalToggle}
       />
 
-      {(actionError || connection.error) && (
+      <RuntimeConnectionFallback />
+      {visibleError && (
         <div className="detached-chat-error" role="alert">
-          <span>{actionError ?? connection.error}</span>
+          <span>{visibleError}</span>
           <button type="button" onClick={() => {
             setActionError(null);
             connection.clearError();

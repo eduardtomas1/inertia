@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   connectionToastError,
@@ -28,27 +28,63 @@ function connection(update: Partial<NoticeConnection> = {}): NoticeConnection {
   };
 }
 
+function Chat({ name }: { name: string }): React.JSX.Element {
+  return (
+    <section className="chat-workspace" aria-label={name}>
+      <StatusSurfaceProvider scope={name}>
+        <RuntimeConnectionStatus />
+        <div className="composer-region">
+          <StatusSurface onReturnFocus={() => screen.getByRole("textbox", { name: `${name} message` }).focus()} />
+        </div>
+        <textarea aria-label={`${name} message`} />
+      </StatusSurfaceProvider>
+    </section>
+  );
+}
+
 function App({
   state,
   chat = "shown",
+  covered = false,
 }: {
   state: NoticeConnection;
-  chat?: "shown" | "hidden" | "none";
+  chat?: "shown" | "split" | "none";
+  covered?: boolean;
 }): React.JSX.Element {
   return (
     <RuntimeConnectionProvider connection={state}>
-      {chat !== "none" && (
-        <main className="chat-workspace" hidden={chat === "hidden"}>
-          <StatusSurfaceProvider scope="chat">
-            <RuntimeConnectionStatus />
-            <StatusSurface onReturnFocus={() => screen.getByRole("textbox", { name: "Message" }).focus()} />
-            <textarea aria-label="Message" />
-          </StatusSurfaceProvider>
-        </main>
-      )}
+      <main inert={covered ? true : undefined}>
+        {chat !== "none" && <Chat name="Chat" />}
+        {chat === "split" && <Chat name="Second chat" />}
+      </main>
       <RuntimeConnectionFallback />
     </RuntimeConnectionProvider>
   );
+}
+
+const rendering = new Map<Element, IntersectionObserverCallback>();
+
+class RenderingObserver {
+  private readonly targets = new Set<Element>();
+  constructor(private readonly callback: IntersectionObserverCallback) {}
+  observe(target: Element): void {
+    this.targets.add(target);
+    rendering.set(target, this.callback);
+  }
+  disconnect(): void {
+    for (const target of this.targets) rendering.delete(target);
+    this.targets.clear();
+  }
+}
+
+function setRendered(target: Element, rendered: boolean): void {
+  const callback = rendering.get(target);
+  if (!callback) throw new Error("the chat's status surface is not being observed");
+  act(() => callback([{ target, isIntersecting: rendered } as IntersectionObserverEntry], {} as IntersectionObserver));
+}
+
+function chatSurface(name = "Chat"): HTMLElement {
+  return screen.getByRole("region", { name }).querySelector<HTMLElement>("[data-status-surface]")!;
 }
 
 function items(): HTMLElement[] {
@@ -60,9 +96,15 @@ function onlyItem(): HTMLElement {
   return items()[0]!;
 }
 
+beforeEach(() => {
+  vi.stubGlobal("IntersectionObserver", RenderingObserver);
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  rendering.clear();
 });
 
 describe("runtime connection status", () => {
@@ -132,7 +174,7 @@ describe("runtime connection status", () => {
     expect(restart).toHaveFocus();
     view.rerender(<App state={connection({ status: "connecting", runtimeStopped: null, restartRuntime })} />);
     expect(items()).toEqual([]);
-    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
+    expect(screen.getByRole("textbox", { name: "Chat message" })).toHaveFocus();
   });
 
   it("shows the runtime's own message in full, with no Restart, when the app cannot restart the local service", () => {
@@ -151,15 +193,11 @@ describe("runtime connection status", () => {
       .toHaveTextContent(`Local service unavailable. ${blockedMessage}`);
   });
 
-  it("is presented once: by the chat that is on screen, or floating over the app when no chat shows it", async () => {
+  it("is presented once: by the chat that is on screen, or floating over the app when no chat shows it", () => {
     const stopped = connection({ status: "offline", runtimeStopped: { restartable: true, message: restartableMessage } });
     const view = render(<App state={stopped} />);
     expect(onlyItem().closest(".chat-workspace")).not.toBeNull();
     expect(document.querySelector(".status-surface-floating")).toBeNull();
-
-    view.rerender(<App state={stopped} chat="hidden" />);
-    await waitFor(() => expect(document.querySelector(".status-surface-floating .status-item"))
-      .toHaveTextContent("The local service stopped"));
 
     view.rerender(<App state={stopped} chat="none" />);
     expect(onlyItem().closest(".status-surface-floating")).not.toBeNull();
@@ -169,6 +207,71 @@ describe("runtime connection status", () => {
     view.rerender(<App state={stopped} />);
     expect(onlyItem().closest(".chat-workspace")).not.toBeNull();
     expect(document.querySelector(".status-surface-floating")).toBeNull();
+  });
+
+  it("floats over the app while the chat's own surface is not rendered, however it was hidden", () => {
+    const stopped = connection({ status: "offline", runtimeStopped: { restartable: true, message: restartableMessage } });
+    render(<App state={stopped} />);
+    expect(rendering.has(chatSurface())).toBe(true);
+
+    setRendered(chatSurface(), false);
+    expect(document.querySelector(".status-surface-floating .status-item")).toHaveTextContent("The local service stopped");
+    setRendered(chatSurface(), true);
+    expect(document.querySelector(".status-surface-floating")).toBeNull();
+    expect(onlyItem().closest(".chat-workspace")).not.toBeNull();
+  });
+
+  it("floats over the app while something covers the chat and makes it inert", async () => {
+    const stopped = connection({ status: "offline", runtimeStopped: { restartable: true, message: restartableMessage } });
+    const view = render(<App state={stopped} />);
+    view.rerender(<App state={stopped} covered />);
+    await waitFor(() => expect(document.querySelector(".status-surface-floating .status-item"))
+      .toHaveTextContent("The local service stopped"));
+    view.rerender(<App state={stopped} />);
+    await waitFor(() => expect(document.querySelector(".status-surface-floating")).toBeNull());
+  });
+
+  it("knows a chat presents it from the chat's status surface alone, adding nothing to the composer region", () => {
+    render(<App state={connection({ status: "offline", runtimeStopped: { restartable: true, message: restartableMessage } })} />);
+    const region = document.querySelector(".composer-region")!;
+    expect([...region.children]).toEqual([chatSurface()]);
+    expect(document.querySelector("[data-connection-presenter]")).toBeNull();
+  });
+
+  it("shares one restart between every chat on screen", async () => {
+    let finishRestart!: () => void;
+    const restartRuntime = vi.fn(async () => await new Promise<void>((resolve) => { finishRestart = resolve; }));
+    render(<App chat="split" state={connection({
+      status: "offline",
+      runtimeStopped: { restartable: true, message: restartableMessage },
+      restartRuntime,
+    })} />);
+    expect(items()).toHaveLength(2);
+    expect(document.querySelector(".status-surface-floating")).toBeNull();
+    const [first, second] = screen.getAllByRole("button", { name: "Restart" });
+
+    fireEvent.click(first!);
+    for (const button of [first!, second!]) {
+      expect(button).toHaveTextContent("Restarting…");
+      expect(button).toHaveAttribute("aria-disabled", "true");
+    }
+    expect(items().map((item) => item.getAttribute("aria-busy"))).toEqual(["true", "true"]);
+    fireEvent.click(second!);
+    expect(restartRuntime).toHaveBeenCalledOnce();
+
+    await act(async () => { finishRestart(); });
+    for (const button of [first!, second!]) {
+      expect(button).toHaveTextContent("Restart");
+      expect(button).not.toHaveAttribute("aria-disabled");
+    }
+  });
+
+  it("keeps presenting in the pane that is still rendered when the other is not", () => {
+    render(<App chat="split" state={connection({ status: "offline", runtimeStopped: { restartable: true, message: restartableMessage } })} />);
+    setRendered(chatSurface("Second chat"), false);
+    expect(document.querySelector(".status-surface-floating")).toBeNull();
+    setRendered(chatSurface(), false);
+    expect(document.querySelector(".status-surface-floating .status-item")).not.toBeNull();
   });
 });
 

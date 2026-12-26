@@ -17,6 +17,7 @@ interface VisualGroup {
 export const OPEN_GROUP: VisualGroup = { id: "group-invoice-export", name: "Invoice export", members: ["approval", "multi", "yesterday"] };
 export const SETTLED_GROUP: VisualGroup = { id: "group-docs-cleanup", name: "Docs cleanup", members: ["threeDays", "sixDays"] };
 export const SNOOZED_GROUP: VisualGroup = { id: "group-next-sprint", name: "Next sprint", members: ["welcome"] };
+export const SELECTED_CHATS = ["question", "failed", "finished"] as const satisfies readonly VisualChat[];
 const SNOOZED_UNTIL = "2999-01-01T09:00:00.000Z";
 
 export function seedVisualGroups(input: {
@@ -81,6 +82,22 @@ export async function openChatMenu(chat: VisualChat): Promise<Locator> {
   return menu;
 }
 
+export function selectedRows(): Locator {
+  return sidebar().locator(".activity-thread.is-selected");
+}
+
+export async function selectChats(chats: readonly VisualChat[]): Promise<void> {
+  for (const chat of chats) await sidebarRow(chat).click({ modifiers: ["ControlOrMeta"] });
+  await expect(selectedRows()).toHaveCount(chats.length);
+}
+
+export async function openSelectionMenu(chats: readonly [VisualChat, ...VisualChat[]]): Promise<Locator> {
+  await sidebarRow(chats[0]).click({ button: "right" });
+  const menu = sidebar().page().getByRole("menu", { name: `Actions for ${chats.length} chats`, exact: true });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
 export async function middleOf(target: Locator): Promise<{ x: number; y: number }> {
   const box = await target.boundingBox();
   if (!box) throw new Error("The target has no box.");
@@ -95,7 +112,7 @@ export function dragLift(): Locator {
   return sidebar().locator(".work-drag-lift");
 }
 
-export async function dragRowOver(chat: VisualChat, target: Locator): Promise<{ x: number; y: number }> {
+export async function dragRowOver(chat: VisualChat, target: Locator, depth = 1 / 4): Promise<{ x: number; y: number }> {
   const page = sidebar().page();
   const from = await middleOf(sidebarRow(chat));
   await page.mouse.move(from.x, from.y);
@@ -105,7 +122,7 @@ export async function dragRowOver(chat: VisualChat, target: Locator): Promise<{ 
   for (let pass = 0; pass < 2; pass += 1) {
     const box = await target.boundingBox();
     if (!box) throw new Error("The drop target has no box.");
-    const goal = box.y + box.height / 4;
+    const goal = box.y + box.height * depth;
     for (let step = 1; step <= DRAG_STEPS; step += 1) {
       await page.mouse.move(from.x, y + ((goal - y) * step) / DRAG_STEPS);
       await page.waitForTimeout(16);

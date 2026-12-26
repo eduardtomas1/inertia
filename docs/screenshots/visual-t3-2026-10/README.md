@@ -189,10 +189,10 @@ The group spec adds three groups to the seeded chats: Invoice export holds the a
 
 | Surface | What it shows |
 | --- | --- |
-| `groups-expanded` | The group open with its three members, with a chat outside it selected. |
-| `groups-active` | A member selected: the active heading and rail. |
+| `groups-expanded` | The group open with its three members, while a chat outside it is open. |
+| `groups-active` | A member open: the active heading and rail. |
 | `groups-collapsed` | The group closed. Its heading carries a cue while a member needs you. |
-| `groups-collapsed-open-chat` | The group closed while a member is selected, so that member stays listed. |
+| `groups-collapsed-open-chat` | The group closed while a member is open, so that member stays listed. |
 | `groups-heading-hover` | The pointer on the heading, showing the actions button. |
 | `groups-heading-menu` | The group actions menu. |
 | `groups-snooze-menu` | Its Snooze group submenu. |
@@ -206,6 +206,9 @@ The group spec adds three groups to the seeded chats: Invoice export holds the a
 | `groups-undo-notice` | The undo notice after Pin group. |
 | `groups-ungroup-undo` | The undo notice after Ungroup chats, with the chats listed outside a group. |
 | `groups-join-snoozed` | The notice after a chat joins the snoozed group: Joined Next sprint, snoozed. |
+| `groups-selection` | Three chats selected in Needs you and Idle, while another chat is open. |
+| `groups-selection-menu` | The menu for those three chats. Settle and Snooze count two, because the third waits for an answer. |
+| `groups-selection-undo` | The undo notice after the three chats move to a group together: Moved 3 chats to Invoice export. |
 | `groups-palette` | Search everything with the Chat group commands for the open chat. |
 | `groups-header-menu` | The chat header's menu for a member, with the same group items. |
 | `groups-settled` | The Settled list open with the Docs cleanup group in it. |
@@ -236,6 +239,7 @@ The strip at rest without any profile is in every capture that shows the sidebar
 | `settings-search` (0.0.97, light) | Opening Settings, typing a query into its search, opening a match, going back to the same results, then opening a category from the list. |
 | `status-surface` (0.0.97, light and dark) | The Working pill on the running chat, then the approval closing to its pill, opening into its panel and showing its details, then the question panel taking 2 from the keyboard and closing with Escape. |
 | `groups-drag` (0.0.97, light and dark) | Dragging a chat into a group, dragging it to another place in the group, dragging it out again, then collapsing the group. |
+| `groups-selection` (0.0.97, light and dark) | Selecting three chats with Ctrl-click (Cmd-click on macOS), dragging one of them into a group so all three move, then pressing Undo. |
 | `profiles-switch` (0.0.97, light and dark) | Switching from All projects to one seeded profile and then the other with a click, then back to All projects and on to the next profile with the keyboard. The two-finger swipe exists only on macOS and is not recorded. |
 
 ## Identical before captures

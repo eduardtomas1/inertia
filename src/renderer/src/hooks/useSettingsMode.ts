@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import type { AppView } from "../appView";
 import type { SettingsTarget } from "../lib/settingsTarget";
+import { modalIsOpen } from "../utils/modalIsOpen";
 
 const ESCAPE_OWNERS = 'select:open, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .xterm';
 const TEXT_ENTRY = 'textarea, [contenteditable="true"], input:not([type]), input[type="text"], input[type="search"], '
@@ -41,7 +42,7 @@ function holdsUnsavedInput(target: Element): boolean {
 export function settingsEscapeAction(event: KeyboardEvent): "leave" | "release" | null {
   if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return null;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
-  if (document.querySelector('[role="dialog"][aria-modal="true"]')) return null;
+  if (modalIsOpen()) return null;
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return "leave";
   if (target.closest(ESCAPE_OWNERS)) return null;

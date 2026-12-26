@@ -16,6 +16,7 @@ import {
   SETTINGS_SECTIONS,
   type SettingsSectionDefinition,
 } from "./settingsSections";
+import { modalIsOpen } from "../utils/modalIsOpen";
 import { isProjectSettingsRow, type SettingsRowMetadata } from "./settingsRows";
 import "./SettingsView.css";
 
@@ -153,7 +154,7 @@ const SettingsShell = memo(function SettingsShell({
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== "/" || event.defaultPrevented || event.isComposing) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (modalIsOpen()) return;
       const origin = event.target instanceof Element ? event.target : null;
       if (!origin || origin.closest(TYPING)) return;
       if (origin !== document.body && !rootRef.current?.contains(origin)) return;

@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, type C
 import { createPortal } from "react-dom";
 import { SquareMenu } from "lucide-react";
 import { useNativePreviewSuspension } from "../../../hooks/useNativePreviewSuspension";
+import { modalIsOpen } from "../../../utils/modalIsOpen";
 import { IconButton } from "../../ui";
 import { useChatDetailsPlacement, type ChatDetailsPlacementChange } from "./chatDetailsPlacement";
 import { chatDetailsOpen, setChatDetailsOpen, useChatDetailsOpen } from "./chatDetailsState";
@@ -9,7 +10,6 @@ import type { ChatDetailsProps } from "./chatDetailsTypes";
 
 const ChatDetailsCard = lazy(() => import("./ChatDetailsCard"));
 
-const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], dialog[open]';
 const USER_INPUT_EVENTS = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
 
 function onNextUserInput(callback: () => void): () => void {
@@ -91,7 +91,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details, ...card }:
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.repeat || !isChatDetailsShortcut(event, isMac())) return;
       if (event.target instanceof Element && event.target.closest(".xterm")) return;
-      if (document.querySelector(MODAL_SELECTOR)) return;
+      if (modalIsOpen()) return;
       event.preventDefault();
       event.stopPropagation();
       const { open: current, setOpen: update } = toggleRefState.current;
@@ -116,7 +116,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details, ...card }:
     };
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (document.querySelector(MODAL_SELECTOR)) return;
+      if (modalIsOpen()) return;
       const focusInside = cardRef.current?.contains(document.activeElement) ?? false;
       event.preventDefault();
       setChatDetailsOpen(conversationId, "popover", false);

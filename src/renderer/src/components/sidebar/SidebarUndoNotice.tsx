@@ -8,6 +8,7 @@ import {
   conversationGroupChangeSubject,
   type ConversationGroupChange,
 } from "../../utils/conversationGroupChanges";
+import { modalIsOpen } from "../../utils/modalIsOpen";
 import { useSidebarGroupActions } from "./SidebarGroupActions";
 import "./sidebar-undo-notice.css";
 
@@ -155,7 +156,7 @@ export function useSidebarUndo(handlers: SidebarUndoHandlers, { armed, scope, co
       if (event.defaultPrevented || event.altKey || event.shiftKey || event.key.toLowerCase() !== "z") return;
       if (!(event.metaKey || event.ctrlKey) || editableTarget(event.target)) return;
       const ownerDocument = event.target instanceof Node ? event.target.ownerDocument : document;
-      if (ownerDocument?.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (ownerDocument && modalIsOpen(ownerDocument)) return;
       event.preventDefault();
       undo();
     };

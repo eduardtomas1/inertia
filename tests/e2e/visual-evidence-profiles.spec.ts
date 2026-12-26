@@ -5,7 +5,6 @@ import {
   capture,
   captureSurfaces,
   launchVisualEvidence,
-  leaveSettings,
   openChat,
   openCommandPalette,
   openSettings,
@@ -19,9 +18,7 @@ import {
   ALL_PROJECTS,
   askToDeleteProfile,
   BILLING_PROFILE,
-  closeProfileEditor,
   createProfile,
-  deleteProfile,
   editProfile,
   profileChip,
   profileChips,
@@ -59,7 +56,6 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       await expect(groupHeading(OPEN_GROUP, 2)).toBeVisible();
       await expect(sidebarRow("finished")).toHaveCount(0);
       await capture("profiles-active", theme, size);
-      await showProfile(ALL_PROJECTS);
     },
   },
   {
@@ -71,8 +67,6 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       await expect(editor.getByRole("radio", { name: "Teal", exact: true })).toHaveAttribute("aria-checked", "true");
       await expect(editor.getByRole("radio", { checked: true })).toHaveCount(1);
       await capture("profiles-editor", theme, size, { keepFocus: true });
-      await closeProfileEditor(editor);
-      await showProfile(ALL_PROJECTS);
     },
   },
   {
@@ -83,9 +77,6 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       const confirm = await askToDeleteProfile(editor, BILLING_PROFILE.name);
       await expect(confirm.getByText("Delete this profile?", { exact: true })).toBeVisible();
       await capture("profiles-delete-confirmation", theme, size, { keepFocus: true });
-      await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
-      await closeProfileEditor(editor);
-      await showProfile(ALL_PROJECTS);
     },
   },
   {
@@ -95,7 +86,6 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       await createProfile(CROWD[0]);
       await expect(sidebar().getByText(`Double-click ${CROWD[0]} below to choose its projects`, { exact: true })).toBeVisible();
       await capture("profiles-new", theme, size, { keepFocus: true });
-      await deleteProfile(CROWD[0]);
     },
   },
   {
@@ -107,7 +97,6 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       await expect(editor).toBeHidden();
       await expect(sidebar().getByText(`Double-click ${CROWD[0]} below to choose its projects`, { exact: true })).toBeVisible();
       await capture("profiles-empty", theme, size);
-      await deleteProfile(CROWD[0]);
     },
   },
   {
@@ -115,7 +104,6 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
     run: async (theme, size) => {
       await showAllProjects();
       const handle = page.getByRole("separator", { name: "Resize project navigation" });
-      const width = await handle.getAttribute("aria-valuenow") ?? "";
       await handle.focus();
       await handle.press("Home");
       await expect(handle).toHaveAttribute("aria-valuenow", "220");
@@ -127,10 +115,6 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       await expect.poll(() => profileChips().evaluate((chips) => chips.scrollWidth > chips.clientWidth)).toBe(true);
       await expect(profileChip("New profile")).toBeInViewport({ ratio: 1 });
       await capture("profiles-many-narrow", theme, size);
-      for (const name of CROWD) await deleteProfile(name);
-      await handle.focus();
-      await handle.press("Enter");
-      await expect(handle).toHaveAttribute("aria-valuenow", width);
     },
   },
   {
@@ -142,8 +126,6 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       const commands = page.getByRole("listbox", { name: "Search results", exact: true }).getByRole("group", { name: "Profiles", exact: true });
       await expect(commands.getByRole("option")).toHaveCount(4);
       await capture("profiles-palette", theme, size, { keepFocus: true });
-      await page.keyboard.press("Escape");
-      await expect(search).toHaveCount(0);
     },
   },
   {
@@ -158,7 +140,6 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
       await expect(page.locator('[data-setting-id="switch-profile"]')).toBeInViewport();
       await expect(row).toBeInViewport();
       await capture("profiles-keyboard-settings", theme, size);
-      await leaveSettings();
     },
   },
 ];

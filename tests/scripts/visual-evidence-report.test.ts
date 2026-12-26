@@ -114,6 +114,7 @@ describe("visual evidence comparison", () => {
     const summary = evidenceSummary({
       beforeCommit: "c2db1057f",
       afterCommit: "95845166e",
+      pullRequestCommit: "6474de4be",
       comparison: {
         changed: [{ name: "settings-dark", differing: 4200, total: 1_324_800 }, { name: "composer-dark", differing: 3, total: 1_324_800 }],
         unchanged: ["welcome-dark"],
@@ -124,7 +125,7 @@ describe("visual evidence comparison", () => {
       recordings: [{ name: "whats-new", status: "captured" }, { name: "groups-drag", status: "failed" }],
       bundle: { before: { core: 1000 }, after: { core: 990 } },
     });
-    expect(summary).toContain("Before `c2db1057f`, after `95845166e`.");
+    expect(summary).toContain("Built before `c2db1057f` and after `95845166e`, which is pull request commit `6474de4be` merged onto the before commit.");
     expect(summary).toContain("3 pairs compared: 2 differ, 1 match pixel for pixel. 1 captures are new in the after set.");
     expect(summary).toContain("**1 captures failed on the after build.**");
     expect(summary).toContain("| `settings-dark` | 4,200 | 0.32% |");
@@ -157,7 +158,7 @@ describe("visual evidence comparison command", () => {
     const captures = ["same", "changed", "resized"].map((name): EvidenceCapture => ({ name, status: "captured" }));
     for (const side of ["before", "after"]) {
       mkdirSync(join(directory, side));
-      writeFileSync(join(directory, side, "manifest.json"), JSON.stringify({ captures }));
+      writeFileSync(join(directory, side, "manifest.json"), JSON.stringify({ commit: side === "before" ? "aaaaaaa" : "bbbbbbb", captures }));
       const sizes = budgetSnapshot(compareBudgets({ coreJavaScript: side === "before" ? 1024 : 1034 }, { coreJavaScript: 2048 }));
       writeFileSync(join(directory, side, "renderer-bundle.json"), JSON.stringify(sizes));
       paint(side, "same", "#000000");
@@ -173,12 +174,11 @@ describe("visual evidence comparison command", () => {
       "--before", join(directory, "before"),
       "--after", join(directory, "after"),
       "--recordings", join(directory, "recordings"),
-      "--before-commit", "aaaaaaa",
-      "--after-commit", "bbbbbbb",
       "--out", out,
     ], { env: { ...process.env, GITHUB_STEP_SUMMARY: "" }, stdio: "pipe" });
 
     const summary = readFileSync(out, "utf8");
+    expect(summary).toContain("Built before `aaaaaaa` and after `bbbbbbb`. Each pair");
     expect(summary).toContain("3 pairs compared: 2 differ, 1 match pixel for pixel. 0 captures are new in the after set.");
     expect(summary).toContain("| `resized` | size changed | – |");
     expect(summary).toContain("| `changed` | 4 | 25.00% |");

@@ -449,17 +449,22 @@ for a pull request. It is not part of `merge-ready` and no job waits for it.
 - **Trigger:** `pull_request` to `main`, only when the diff touches
   `src/renderer/**`, the harness (`tests/e2e/visual-evidence*.spec.ts`,
   `tests/e2e/support/visual-evidence*.ts`, `scripts/visual-evidence.mjs`, the
-  comparison scripts) or the workflow itself. A newer push cancels the run in
-  progress.
-- **`capture` (before, after):** each side checks out its commit (the pull
-  request's base, and `github.sha`), installs dependencies, runs the steps of
+  comparison scripts) or the workflow itself. Draft pull requests are
+  captured too. A newer push cancels the run in progress.
+- **`capture` (before, after):** the after side builds `github.sha`, the pull
+  request merged onto its base, and the before side builds that merge's first
+  parent, so the two differ by the pull request alone even when `main` has
+  moved since the run was queued. Each side installs dependencies, runs the steps of
   `npm run build:packaged` except the renderer budget gate, and captures under
   the same Xvfb command as the Electron jobs. A build that is over budget is
   still captured; its chunk sizes are recorded and the step adds a warning. The before side first copies the pull request's harness over
   the base checkout and passes `--baseline`, so a surface the base does not
-  have is recorded as absent. The after side also records the scripted flows.
+  have is recorded as absent. The after side also records the scripted flows,
+  with Playwright's recorder restored from a cache keyed on the pinned
+  `browsers.json`. Every capture and every recording launches its own app.
 - **`compare`:** downloads both sets, compares each pair pixel by pixel and
-  writes the job summary: the pairs that differ, the new captures, the
+  writes the job summary: the two commits that were built (read from each
+  set's manifest), the pairs that differ, the new captures, the
   recordings, and each renderer chunk's bytes before and after, read from the
   `renderer-bundle.json` that `scripts/check-renderer-bundle.mjs --json` wrote
   into each set. A side without that file (its build failed a structural bundle

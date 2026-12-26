@@ -15,20 +15,22 @@ The harness is seven Playwright specs that share `tests/e2e/support/visual-evide
 | `tests/e2e/visual-evidence-groups.spec.ts` | Chat groups in the sidebar. |
 | `tests/e2e/visual-evidence-profiles.spec.ts` | Profiles: the strip under the work list, the editor, switching. |
 | `tests/e2e/visual-evidence-status.spec.ts` | What needs you above the composer: approvals, questions, a secret request, usage limits, a problem with the message. |
-| `tests/e2e/visual-evidence-connection.spec.ts` | The stopped local service. It stops the service, so it has an app of its own. |
+| `tests/e2e/visual-evidence-connection.spec.ts` | The stopped local service. Its launch also answers the recovery prompt macOS can show when the service is crashed. |
 | `tests/e2e/visual-evidence-recordings.spec.ts` | Short scripted flows, recorded as video. |
 
-Every capture is its own test, named like its file (`<surface>-<theme>-<width>x<height>`). A capture that fails does not stop the others: Playwright starts a fresh app for the tests after it.
+Every capture is its own test, named like its file (`<surface>-<theme>-<width>x<height>`), and every test launches its own app from the seed and closes it afterwards. So no capture sees what another one opened, scrolled, read or changed, a capture that fails does not affect the others, and `--surfaces` captures the same pixels as the full run. A click, a fill or an expectation that finds nothing fails after 15 seconds and names its locator; a whole surface, launch included, has three minutes. A surface also fails when the renderer logged an error while it ran, unless it declares `breaksTheApp`, as the stopped local service does.
+
+Both builds run the same steps, so a surface without `since` has to find its way on the older build too. Find elements by role and name. Where only a class or attribute will do, check that it exists at the base commit (`git grep <class> <base> -- src/renderer`), or put the step behind `buildHas`.
 
 ### On a pull request
 
-`.github/workflows/visual-evidence.yml` runs on Linux under Xvfb for a pull request that touches the renderer or the harness. It builds the base commit and the pull request, captures both with the pull request's harness, and uploads:
+`.github/workflows/visual-evidence.yml` runs on Linux under Xvfb for a pull request that touches the renderer or the harness. It builds `github.sha`, which is the pull request merged onto its base, and that merge's first parent, so the two builds differ by the pull request alone even when the base branch has moved. It captures both with the pull request's harness and uploads:
 
-- `visual-evidence-before` and `visual-evidence-after`: the PNG files, a `manifest.json` that lists each capture as captured, absent or failed, and the renderer chunk sizes.
-- `visual-evidence-recordings`: one WebM file per flow, recorded on the pull request's build only.
+- `visual-evidence-before` and `visual-evidence-after`: the PNG files, a `manifest.json` that names the commit that was built and lists each capture as captured, absent or failed, and the renderer chunk sizes.
+- `visual-evidence-recordings`: one WebM file per flow and theme, recorded on the pull request's build only.
 - `visual-evidence-comparison`: the job summary as Markdown. It lists the pairs that differ with the number of pixels that changed, the captures that are new, and the renderer chunk sizes before and after.
 
-A capture that fails on either build fails that job; the artifacts and the comparison are still produced. The workflow is not a required check.
+A capture that fails on either build fails that job; the artifacts and the comparison are still produced, and the failed tests' screenshots and accessibility snapshots are kept under `test-results/visual-evidence` and `test-results/visual-evidence-recordings`. The workflow is not a required check. It runs for draft pull requests too, and a newer push cancels the run in progress.
 
 ### By hand
 
@@ -40,11 +42,11 @@ node scripts/visual-evidence.mjs --recordings recordings --replace
 ```
 
 - `--out` is the folder for the PNG files and `manifest.json`. The runner stops if `out/` is missing and asks for `npm run build:bundle`.
-- `--recordings` records the flows instead, one `<flow>.webm` each. It needs Playwright's recorder once: `npx playwright install ffmpeg`.
+- `--recordings` records the flows instead, one `<flow>-<theme>.webm` for each theme the flow lists. It needs Playwright's recorder once: `npx playwright install ffmpeg`.
 - `--replace` deletes the files this run would write; without it the runner refuses to overwrite.
 - `--surfaces a,b` captures only the named surfaces (for example `--surfaces model-chooser,toast`) and leaves the other files alone. A name no spec has is an error.
 - `--appearances light` or `--appearances dark` captures one appearance.
-- The runner sets `INERTIA_VISUAL_EVIDENCE_DIR` or `INERTIA_VISUAL_EVIDENCE_RECORDINGS_DIR` and runs the specs with one worker, each in the Playwright project its first line names (the two that drag with a held pointer button are `primary-display`). Without those variables each spec is one skipped test, so ordinary E2E runs never launch it.
+- The runner sets `INERTIA_VISUAL_EVIDENCE_DIR` or `INERTIA_VISUAL_EVIDENCE_RECORDINGS_DIR` and runs the specs with one worker (`INERTIA_E2E_WORKERS=1`, which also gives expectations the single-instance 15 seconds), each in the Playwright project its first line names (the two that drag with a held pointer button are `primary-display`). Without those variables each spec is one skipped test, so ordinary E2E runs never launch it.
 
 To capture an older commit with the current harness, use a separate worktree of that commit with its own `npm ci`:
 
@@ -58,20 +60,22 @@ A surface or flow that a release adds carries `since: "<version>"`. With `--base
 
 ### Adding a surface or a flow
 
-Add an entry to the `surfaces` list of the spec whose seed it needs, or to `flows` in the recordings spec. A surface opens what it shows, calls `capture(name, theme, size)` once and puts the app back. A family that needs its own seeded data gets its own spec and a `visual-evidence-<family>.ts` support file, and both go in the file list at the top of `scripts/visual-evidence.mjs`. The flows run in list order in one app, so a flow that leaves something behind (the profile flow leaves its profile) goes last.
+Add an entry to the `surfaces` list of the spec whose seed it needs, or to `flows` in the recordings spec. A surface starts from the freshly launched app, opens what it shows and calls `capture(name, theme, size)` once; it does not put anything back, because the app is closed after it. Opening a chat with `openChat` or `openConversation` also scrolls its transcript to the end and keeps it there until the capture; a surface that shows another position says so with `scrollTranscript("top")` or `scrollIntoTranscriptView`. A family that needs its own seeded data gets its own spec and a `visual-evidence-<family>.ts` support file, and both go in the file list at the top of `scripts/visual-evidence.mjs`.
+
+A flow lists the themes it is recorded in. Its `prepare` steps run before the recording starts and its `run` steps are the recording, so keep `run` to the 8 to 15 seconds that show the feature. While a recording runs, Playwright holds every pointer and keyboard action for 700 ms to draw it, so a drag made of many small pointer moves goes inside `glide(...)`, which shortens that to one frame per move.
 
 The selectors for the sidebar's rows and sections (`sidebarRow`, `workingShelf`, `workingShelfToggle`, `settledToggle`) are in `tests/e2e/support/visual-evidence.ts`, so a change to the row markup or to a section's name is made there once.
 
 ## How the captures are made
 
-- One Electron instance per spec, with a fresh profile and temporary data folder. Settled history is written to the runtime store before launch; the running, approval and question turns are written after the runtime starts, so startup recovery does not settle them, and the window then reloads.
-- Codex is a fake app-server that lists two models and reports a five-hour limit at 38% used and a weekly limit at 11% used; Claude is a fake CLI that reports signed out. No real credentials and no network. The pending approval and question are delivered to the renderer as provider events on the runtime socket, the same events a provider sends.
+- One Electron instance per capture and per recording, with a fresh profile and temporary data folder. Settled history is written to the runtime store before launch; the running, approval and question turns are written after the runtime starts, so startup recovery does not settle them, and the window then reloads.
+- Codex is a fake app-server that lists two models and reports a five-hour limit at 38% used that resets two hours after the fixed clock and a weekly limit at 11% used that resets four days after it; Claude is a fake CLI that reports signed out. No real credentials and no network. The pending approval and question are delivered to the renderer as provider events on the runtime socket, the same events a provider sends.
 - The window is 1440×860 and every size is a Playwright-emulated viewport at device scale factor 1: 1440×920 for every surface, plus 760×600 and 1920×1200 for `composer`, `transcript-finished` and `transcript-running`. Every capture is taken in light and in dark.
 - The renderer clock is fixed at 2026-10-03 10:30 UTC, so relative ages, running timers and sidebar day groups do not move between runs. Day groups and clock times follow the capturing machine's time zone.
 - For screenshots `prefers-reduced-motion: reduce` is emulated, so loaders and the sidebar aurora render their static frame. Recordings keep motion on and let the clock run from the same instant, and each flow is recorded from the 1440×860 window with the pointer and clicks drawn in. Each capture waits until fonts are loaded, no finite animation runs, scroll heights, popover boxes and page text are unchanged across two stable windows, and no loading or checking text is shown (provider checks, Git status, diff and file loading, message search). It is taken with animations disabled and the caret hidden.
 - The pointer rests at the top-right edge of the window, outside any control, except on the hover captures; focus is cleared unless the surface is about focus (model chooser, command palette, composer menu, Commit dialog).
 - The model chooser is opened three times before its capture. For it and the composer access menu, the harness alternately resizes the viewport by one pixel and back and closes and reopens the popover with the mouse until it sits where its own recorded placement says, and fails the run if it never does; on main a composer popover can otherwise keep a stale position from one measuring pass. A model chip that still shows a raw model id (while provider models refresh) also counts as unsettled, because the chip row reflows when the label returns.
-- A surface that scrolls the transcript to its top or bottom is scrolled there again just before the capture if a late composer reflow moved it. The pending approval and question are delivered again if a runtime snapshot dropped them.
+- A transcript that is held at its top or bottom is scrolled there again just before the capture if a late composer reflow moved it. The pending approval and question are delivered again if a runtime snapshot dropped them.
 - The terminal capture sets the shell prompt to `$ ` and clears the screen, so no account, host or temporary path is shown. The command palette is captured with the query `export` because its empty state lists project paths under the temporary folder.
 
 ## Seeded data
@@ -164,7 +168,7 @@ The status spec adds three chats to billing-service: Summarize the support backl
 
 | Surface | What it shows |
 | --- | --- |
-| `status-connection` | The local service stopped, with Restart. Before 0.0.97, the banner at the top of the chat. The surface stops the service by crashing it until it is not restarted, captures, and restarts it. |
+| `status-connection` | The local service stopped, with Restart. Before 0.0.97, the banner at the top of the chat. The surface stops the service by crashing it until it is not restarted, captures, and restarts it so its app closes from a running service. It declares `breaksTheApp`, because the stop logs renderer errors. |
 
 The offer of Resume at reset and Snooze until reset needs a subscription account with a reported reset time, which this fixture does not have; `tests/e2e/limit-reset-appearance.spec.ts` attaches those states to its own report.
 
@@ -210,11 +214,11 @@ The strip at rest without any profile is in every capture that shows the sidebar
 
 | Flow | What it records |
 | --- | --- |
-| `whats-new` (0.0.97) | Opening What's new from the command palette and stepping through every page. |
-| `settings-search` (0.0.97) | Typing a query into Settings search, opening a match, then opening a category from the list. |
-| `groups-drag` (0.0.97) | Dragging a chat into a group and out again, then closing and opening the group. |
-| `status-surface` (0.0.97) | The Working pill on the running chat, then the approval closing to its pill, opening into its panel and showing its details, then the question panel taking 2 from the keyboard and closing with Escape. |
-| `profiles-switch` (0.0.97) | Creating a profile, naming it and ticking a project, switching between All projects and the profile with a click, then with the keyboard. The two-finger swipe exists only on macOS and is not recorded. |
+| `whats-new` (0.0.97, light and dark) | Stepping through every page of What's new, which is already open when the recording starts, and closing it with Done. |
+| `settings-search` (0.0.97, light) | Opening Settings, typing a query into its search, opening a match, going back to the same results, then opening a category from the list. |
+| `status-surface` (0.0.97, light and dark) | The Working pill on the running chat, then the approval closing to its pill, opening into its panel and showing its details, then the question panel taking 2 from the keyboard and closing with Escape. |
+| `groups-drag` (0.0.97, light and dark) | Dragging a chat into a group, dragging it to another place in the group, dragging it out again, then collapsing the group. |
+| `profiles-switch` (0.0.97, light and dark) | Switching from All projects to one seeded profile and then the other with a click, then back to All projects and on to the next profile with the keyboard. The two-finger swipe exists only on macOS and is not recorded. |
 
 ## Identical before captures
 

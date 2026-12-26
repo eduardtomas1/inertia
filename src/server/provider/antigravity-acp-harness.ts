@@ -34,6 +34,7 @@ import { AcpInboundUpdates } from "./acp-inbound-settle";
 import { acpPermissionDetail } from "./acp-permission-detail";
 import { AcpPromptFrames } from "./acp-prompt-frames";
 import { AcpSecretRedactor } from "./acp-redaction";
+import { AcpUsageProjection } from "./acp-usage-projection";
 import {
   ACP_WATCHER_QUESTION_DECLINED,
   acpFileMutation,
@@ -55,16 +56,13 @@ import {
   antigravityRawCommand,
   antigravityToolDetailPayload,
   emitAntigravityMetadata,
-  emitAntigravityPromptUsage,
   isAntigravityInertiaMcpRequest,
   isAntigravityUserInputRequest,
   planSteps,
   resolveAntigravityInputOptionId,
   sanitizeAntigravitySessionTitle,
-  tokenCount,
   toolActivityPhase,
   validateAntigravityInitialize,
-  type AntigravityContextUsage,
   type AntigravityInputQuestionData,
 } from "./antigravity-acp-projection";
 import {
@@ -253,10 +251,7 @@ function startAntigravityRun(
   const approvals = new Map<string, PendingApproval>();
   const inputs = new Map<string, PendingInput>();
   const toolActivities = new Map<string, ToolActivity>();
-  const contextUsage: AntigravityContextUsage = {
-    usedTokens: null,
-    maxTokens: null,
-  };
+  const usageProjection = new AcpUsageProjection("Antigravity", emitter);
   const turnEvidence: TurnEvidence = { seen: false };
   const assistantSegment: AssistantSegment = { open: false, afterTool: false };
   const inboundUpdates = new AcpInboundUpdates<acp.PromptResponse>();
@@ -385,7 +380,7 @@ function startAntigravityRun(
           resultText,
           emitter,
           supportsImages,
-          contextUsage,
+          usageProjection,
           toolActivities,
           turnEvidence,
           assistantSegment,
@@ -484,9 +479,7 @@ function startAntigravityRun(
 
   const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
     if (wireError) throw wireError;
-    if (response.usage) {
-      emitAntigravityPromptUsage(response.usage, contextUsage, emitter);
-    }
+    usageProjection.observePromptResponse(response.usage);
     if (
       !cancelRequested
       && response.stopReason === "end_turn"
@@ -982,7 +975,7 @@ function handleAntigravityUpdate(
   resultText: CappedProviderBuffer,
   emitter: ReturnType<typeof createAgentHarnessEmitter>,
   supportsImages: boolean,
-  contextUsage: AntigravityContextUsage,
+  usageProjection: AcpUsageProjection,
   toolActivities: Map<string, ToolActivity>,
   turnEvidence: TurnEvidence,
   assistantSegment: AssistantSegment,
@@ -1156,33 +1149,9 @@ function handleAntigravityUpdate(
       if (safeTitle) emitter.sessionTitle(sessionId, safeTitle);
       return;
     }
-    case "usage_update": {
-      const usedTokens = tokenCount(update.used);
-      const maxTokens = tokenCount(update.size);
-      if (usedTokens === null || maxTokens === null) {
-        throw new Error("Antigravity ACP sent a malformed usage update.");
-      }
-      if (usedTokens > maxTokens) return;
-      contextUsage.usedTokens = usedTokens;
-      contextUsage.maxTokens = maxTokens;
-      emitter.capability("usage-tokens", true);
-      emitter.rich({
-        type: "usage",
-        usage: {
-          usedTokens: contextUsage.usedTokens,
-          totalProcessedTokens: null,
-          totalProcessedScope: "session",
-          maxTokens: contextUsage.maxTokens,
-          inputTokens: null,
-          cachedInputTokens: null,
-          cacheWriteInputTokens: null,
-          outputTokens: null,
-          reasoningOutputTokens: null,
-          compactsAutomatically: null,
-        },
-      });
+    case "usage_update":
+      usageProjection.observeContextWindow(update);
       return;
-    }
     case "compaction_update":
     case "compaction_summary_chunk":
     case "prompt_suggestions_update":

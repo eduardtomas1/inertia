@@ -25,6 +25,11 @@ const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], [role="alertdialog"]
 const NO_RELEASE_PAGES: ReleaseHighlightsStatus["releasePages"] = [];
 const UPDATE_STATES_IN_PROGRESS: ReadonlySet<string> = new Set(["downloading", "downloaded", "installing"]);
 
+function holdsDraft(element: Element | null): boolean {
+  if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) return element.value !== "";
+  return element instanceof HTMLElement && element.isContentEditable && element.textContent !== "";
+}
+
 function subscribeOverlays(onChange: () => void): () => void {
   window.addEventListener(NATIVE_PREVIEW_SUSPENSION_CHANGED, onChange);
   return () => window.removeEventListener(NATIVE_PREVIEW_SUSPENSION_CHANGED, onChange);
@@ -85,20 +90,40 @@ export function WhatsNewHost({
     if (!shouldOpen) return;
     void loadWhatsNew();
     let timer = 0;
+    let pointerHeld = false;
+    let dragging = false;
+    const interrupts = (): boolean => pointerHeld
+      || dragging
+      || holdsDraft(document.activeElement)
+      || document.querySelector(MODAL_SELECTOR) !== null;
     const wait = (): void => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        if (document.querySelector(MODAL_SELECTOR)) wait();
+        if (interrupts()) wait();
         else openWhatsNew();
       }, QUIET_MS);
     };
+    const track = (type: string, update: () => void): (() => void) => {
+      const listener = (): void => {
+        update();
+        wait();
+      };
+      window.addEventListener(type, listener, true);
+      return () => window.removeEventListener(type, listener, true);
+    };
+    const untrack = [
+      track("keydown", () => undefined),
+      track("pointerdown", () => { pointerHeld = true; }),
+      track("pointerup", () => { pointerHeld = false; }),
+      track("pointercancel", () => { pointerHeld = false; }),
+      track("dragstart", () => { dragging = true; }),
+      track("dragend", () => { dragging = false; }),
+      track("drop", () => { dragging = false; }),
+    ];
     wait();
-    window.addEventListener("keydown", wait, true);
-    window.addEventListener("pointerdown", wait, true);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("keydown", wait, true);
-      window.removeEventListener("pointerdown", wait, true);
+      for (const stop of untrack) stop();
     };
   }, [shouldOpen]);
 

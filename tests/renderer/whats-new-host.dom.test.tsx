@@ -76,6 +76,7 @@ function tree(props: React.ComponentProps<typeof WhatsNewHost>): React.JSX.Eleme
   return (
     <>
       <button type="button">Composer</button>
+      <textarea aria-label="Message" />
       <WhatsNewHost {...props} />
     </>
   );
@@ -149,18 +150,18 @@ describe("What’s new host", () => {
     expect(api.getReleaseHighlights).toHaveBeenCalledOnce();
   });
 
-  it("returns focus to where the person was working", async () => {
+  it("returns focus to the empty message box the person was in", async () => {
     bridge();
     await renderHost();
-    const composer = screen.getByRole("button", { name: "Composer" });
-    composer.focus();
+    const message = screen.getByRole("textbox", { name: "Message" });
+    message.focus();
 
     await wait(QUIET_MS);
     expect(screen.getByRole("button", { name: "Take a look" })).toHaveFocus();
     fireEvent.keyDown(dialog()!, { key: "Escape" });
     await wait(0);
 
-    expect(composer).toHaveFocus();
+    expect(message).toHaveFocus();
   });
 
   it("waits again whenever the person types or clicks", async () => {
@@ -171,9 +172,71 @@ describe("What’s new host", () => {
     fireEvent.keyDown(window, { key: "a" });
     await wait(QUIET_MS - 200);
     fireEvent.pointerDown(document.body);
+    fireEvent.pointerUp(document.body);
     await wait(QUIET_MS - 1);
     expect(dialog()).toBeNull();
     await wait(1);
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("never opens over a draft the person has in front of them", async () => {
+    bridge();
+    await renderHost();
+    const message = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+    message.focus();
+    fireEvent.keyDown(message, { key: "h" });
+    message.value = "half a thought";
+
+    await wait(QUIET_MS * 6);
+    expect(dialog()).toBeNull();
+    expect(message).toHaveFocus();
+
+    message.value = "";
+    await wait(QUIET_MS);
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("opens once the person has left a draft for something else", async () => {
+    bridge();
+    await renderHost();
+    const message = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+    message.focus();
+    message.value = "half a thought";
+    await wait(QUIET_MS * 2);
+    expect(dialog()).toBeNull();
+
+    screen.getByRole("button", { name: "Composer" }).focus();
+    await wait(QUIET_MS);
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("never opens while the pointer is held down", async () => {
+    bridge();
+    await renderHost();
+
+    fireEvent.pointerDown(document.body);
+    await wait(QUIET_MS * 6);
+    expect(dialog()).toBeNull();
+
+    fireEvent.pointerUp(document.body);
+    await wait(QUIET_MS - 1);
+    expect(dialog()).toBeNull();
+    await wait(1);
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("never opens in the middle of a drag", async () => {
+    bridge();
+    await renderHost();
+
+    fireEvent.pointerDown(document.body);
+    fireEvent.dragStart(document.body);
+    fireEvent.pointerCancel(document.body);
+    await wait(QUIET_MS * 6);
+    expect(dialog()).toBeNull();
+
+    fireEvent.dragEnd(document.body);
+    await wait(QUIET_MS);
     expect(dialog()).not.toBeNull();
   });
 

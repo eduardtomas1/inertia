@@ -6,7 +6,7 @@ import {
   profileStatusSummary,
   projectStatusRollups,
 } from "../../src/renderer/src/utils/profileStatus";
-import type { SidebarThreadStatus, SidebarThreadView } from "../../src/renderer/src/utils/sidebarModel";
+import { mostUrgentSignal, type SidebarThreadStatus, type SidebarThreadView } from "../../src/renderer/src/utils/sidebarModel";
 import type { Conversation } from "../../src/shared/contracts";
 
 const NOW = new Date(2026, 9, 12, 9).getTime();
@@ -78,15 +78,39 @@ describe("profile status roll-up", () => {
     expect(profileSignal({ approval: 1, input: 1, failed: 1, working: 1, unread: 1 })).toBe("approval");
     expect(profileSignal({ approval: 0, input: 2, failed: 1, working: 1, unread: 1 })).toBe("input");
     expect(profileSignal({ approval: 0, input: 0, failed: 1, working: 1, unread: 1 })).toBe("failed");
-    expect(profileSignal({ approval: 0, input: 0, failed: 0, working: 3, unread: 1 })).toBe("working");
-    expect(profileSignal({ approval: 0, input: 0, failed: 0, working: 0, unread: 1 })).toBe("unread");
+    expect(profileSignal({ approval: 0, input: 0, failed: 0, working: 3, unread: 1 })).toBe("unread");
+    expect(profileSignal({ approval: 0, input: 0, failed: 0, working: 3, unread: 0 })).toBe("working");
     expect(profileSignal({ approval: 0, input: 0, failed: 0, working: 0, unread: 0 })).toBeNull();
+  });
+
+  it.each([
+    ["approval", "1 needs you"],
+    ["input", "1 needs you"],
+    ["failed", "1 failed"],
+    ["limited", "1 failed"],
+    ["completed", "1 finished"],
+    ["working", "1 working"],
+    ["waiting", "1 working"],
+  ] as const)("shows the same first state as a folded group and names it first when a chat is %s", (status, words) => {
+    const order = ["approval", "input", "failed", "limited", "completed", "working", "waiting"] as const;
+    const chats = order.slice(order.indexOf(status)).reverse().map((each) => (
+      thread(each, "studio", each, { needsAttention: each !== "completed", unread: each === "completed" })
+    ));
+    const group = mostUrgentSignal(chats);
+    expect(group).toBe(status === "completed" ? "unread" : status);
+    expect(profileSignal(projectStatusRollups(chats, NOW).get("studio")!)).toBe(
+      group === "limited" ? "failed" : group === "waiting" ? "working" : group,
+    );
+    const alone = projectStatusRollups(chats.filter(({ conversation }) => conversation.id === status), NOW).get("studio")!;
+    expect(profileStatusSummary(alone)).toBe(words);
   });
 
   it("summarises the counts in plain words", () => {
     expect(profileStatusSummary({ approval: 1, input: 1, failed: 1, working: 3, unread: 1 }))
-      .toBe("4 need you · 3 working");
-    expect(profileStatusSummary({ approval: 0, input: 0, failed: 0, working: 0, unread: 1 })).toBe("1 needs you");
+      .toBe("2 need you · 1 failed · 1 finished · 3 working");
+    expect(profileStatusSummary({ approval: 0, input: 1, failed: 0, working: 0, unread: 0 })).toBe("1 needs you");
+    expect(profileStatusSummary({ approval: 0, input: 0, failed: 2, working: 0, unread: 0 })).toBe("2 failed");
+    expect(profileStatusSummary({ approval: 0, input: 0, failed: 0, working: 0, unread: 1 })).toBe("1 finished");
     expect(profileStatusSummary({ approval: 0, input: 0, failed: 0, working: 2, unread: 0 })).toBe("2 working");
     expect(profileStatusSummary({ approval: 0, input: 0, failed: 0, working: 0, unread: 0 })).toBe("");
   });

@@ -37,7 +37,7 @@ export function useSidebarProfileRow({
     sidebarRef,
     scrollerRef,
     streamRef,
-    swipeEnabled: shown && platform === "darwin",
+    swipeEnabled: shown && order.length > 1 && platform === "darwin",
     motionEnabled,
     scopeKey: resolved ? scope.key : null,
     directionOf: (previousKey) => workScopeDirection(order, parseStoredWorkScope(previousKey), scope.selection),

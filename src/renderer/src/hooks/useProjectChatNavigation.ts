@@ -41,6 +41,7 @@ type SelectionCommandQueue = (
 
 export function useProjectChatNavigation({
   project,
+  newChatProject,
   projects,
   busyAction,
   draftConversation,
@@ -52,6 +53,7 @@ export function useProjectChatNavigation({
   setActionError,
 }: {
   project: Project | null;
+  newChatProject: Project | null;
   projects: Project[];
   busyAction: string | null;
   draftConversation: DraftConversationNavigation;
@@ -156,7 +158,7 @@ export function useProjectChatNavigation({
   const openGlobalChat = useCallback((): void => {
     globalChatGenerationRef.current += 1;
     conversationSelectionGenerationRef.current += 1;
-    const targetProject = project ?? projects[0] ?? null;
+    const targetProject = newChatProject ?? projects[0] ?? null;
     clearSplitPanes();
     setView("home");
     setSidebarOpen(false);
@@ -171,7 +173,7 @@ export function useProjectChatNavigation({
     focusNewChatComposer();
   }, [
     conversationSelectionGenerationRef,
-    project,
+    newChatProject,
     projects,
     requestScratch,
     startDraft,

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import type { AppSnapshot } from "@shared/contracts";
 
 import { useStableActions } from "../../hooks/useStableController";
@@ -18,21 +18,21 @@ export const SidebarProfilesContext = createContext<SidebarProfiles | null>(null
 
 export function useSidebarProfiles(): SidebarProfiles {
   const profiles = useContext(SidebarProfilesContext);
-  if (!profiles) throw new Error("Profiles are only available inside SidebarProfilesProvider.");
+  if (!profiles) throw new Error("Profiles are only available inside SidebarProfilesContext.");
   return profiles;
 }
 
-export function SidebarProfilesProvider({
+export function useSidebarProfilesController({
   platform,
   snapshot,
+  openProjectId,
   run,
-  children,
 }: {
   platform: string;
   snapshot: AppSnapshot | null;
+  openProjectId: string | null;
   run: (key: string, command: CommandWithoutId, options?: { passive?: boolean }) => Promise<unknown>;
-  children: ReactNode;
-}): React.JSX.Element {
+}): SidebarProfiles {
   const send = (command: CommandWithoutId): Promise<void> => (
     run(command.type, command, { passive: true }).then(() => undefined)
   );
@@ -53,14 +53,13 @@ export function SidebarProfilesProvider({
       sendQuietly({ type: "project-profile.delete", payload: { profileId } });
     },
   });
-  const workScope = useWorkScope(snapshot, actions.setProject);
+  const workScope = useWorkScope(snapshot, openProjectId, actions.setProject);
   useEffect(() => provideProfileShortcutHandler((shortcut) => (
     shortcut.kind === "step" ? workScope.step(shortcut.step) : workScope.selectAt(shortcut.index)
   )), [workScope]);
   const confirmDelete = snapshot?.settings.confirmDestructiveActions ?? true;
-  const profiles = useMemo(
+  return useMemo(
     () => ({ platform, workScope, actions, confirmDelete }),
     [actions, confirmDelete, platform, workScope],
   );
-  return <SidebarProfilesContext.Provider value={profiles}>{children}</SidebarProfilesContext.Provider>;
 }

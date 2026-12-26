@@ -679,7 +679,7 @@ export function TasksView({
       settings={settings}
       defaultProjectId={retry && shell
         ? defaultTaskProjectId(regularProjects, shell.projectId, null)
-        : defaultTaskProjectId(regularProjects, workScopeProjectId(scope, snapshot.projects, snapshot.activeProjectId), snapshot.activeProjectId, todo.projectId)}
+        : defaultTaskProjectId(regularProjects, workScopeProjectId(scope, regularProjects, snapshot.activeProjectId), snapshot.activeProjectId, todo.projectId)}
       initialSelection={retry ? shell?.modelSelection ?? null : null}
       autoFocusStart={retry}
       disabled={offline}

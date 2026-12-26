@@ -1,10 +1,9 @@
 import { act, render, renderHook } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  SidebarProfilesProvider,
   useSidebarProfiles,
+  useSidebarProfilesController,
 } from "../../src/renderer/src/components/sidebar/SidebarProfiles";
 import { WORK_SCOPE_STORAGE_KEY } from "../../src/renderer/src/hooks/useWorkScope";
 import { profileShortcutHandler } from "../../src/renderer/src/utils/profileShortcuts";
@@ -25,17 +24,17 @@ const snapshot = {
 } as unknown as AppSnapshot;
 
 function mount(run = vi.fn(() => Promise.resolve()), state: AppSnapshot | null = snapshot) {
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <SidebarProfilesProvider platform="darwin" snapshot={state} run={run}>{children}</SidebarProfilesProvider>
-  );
-  return { run, view: renderHook(() => useSidebarProfiles(), { wrapper }) };
+  const view = renderHook(() => useSidebarProfilesController({
+    platform: "darwin", snapshot: state, openProjectId: state?.activeProjectId ?? null, run,
+  }));
+  return { run, view };
 }
 
 beforeEach(() => {
   window.localStorage.removeItem(WORK_SCOPE_STORAGE_KEY);
 });
 
-describe("profiles provided to the sidebar", () => {
+describe("the profiles controller", () => {
   it("resolves the window's scope from the snapshot", () => {
     const { view } = mount();
     expect(view.result.current.platform).toBe("darwin");
@@ -102,7 +101,7 @@ describe("profiles provided to the sidebar", () => {
       useSidebarProfiles();
       return null;
     }
-    expect(() => render(<Reader />)).toThrow("Profiles are only available inside SidebarProfilesProvider.");
+    expect(() => render(<Reader />)).toThrow("Profiles are only available inside SidebarProfilesContext.");
     error.mockRestore();
   });
 });

@@ -201,6 +201,11 @@ test("creates, edits and switches profiles from the sidebar footer", async ({ br
   await expect(companionChat).toBeVisible();
   await expect(fixtureChat).toHaveCount(0);
 
+  await page.keyboard.press("ControlOrMeta+n");
+  await expect(page.getByRole("heading", { name: "What should we build in Companion?", exact: true })).toBeVisible();
+  await expect(chip("Side work")).toHaveAttribute("aria-pressed", "true");
+  await expect(fixtureChat).toHaveCount(0);
+
   if (mac) {
     await sidebar.locator(".project-list").hover();
     await page.mouse.wheel(80, 0);

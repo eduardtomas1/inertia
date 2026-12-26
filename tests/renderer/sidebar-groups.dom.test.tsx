@@ -287,6 +287,44 @@ describe("sidebar chat groups", () => {
     expect(window.localStorage.getItem(GROUP_TOGGLES_STORAGE_KEY)).toBeNull();
   });
 
+  it("opens a group again when the same search is typed a second time", () => {
+    renderGroups([member("first", "Plan the launch", 1), member("second", "Plan the talk", 2)]);
+    const search = searchField();
+    fireEvent.change(search, { target: { value: "plan" } });
+    fireEvent.click(heading("Launch", 2));
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.change(search, { target: { value: "plan" } });
+    expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("starts with open groups when a profile's search widens to all projects, and folding there ends with it", () => {
+    const elsewhere: Project = { ...project, id: "project-docs", name: "Docs", path: "/workspace/docs" };
+    const chats = [
+      member("first", "Plan the launch", 1),
+      member("second", "Plan the talk", 2, LAUNCH, { projectId: elsewhere.id }),
+    ];
+    renderSidebar(chats, undefined, [], {
+      groupActions: groupActions(),
+      projects: [project, elsewhere],
+      projectProfiles: [profile("profile-home", "Home", [project.id])],
+    });
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name: "Home" }));
+    const search = searchField();
+    fireEvent.change(search, { target: { value: "plan" } });
+    fireEvent.click(partHeading("Launch", 1, 2));
+    expect(partHeading("Launch", 1, 2)).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Search all projects" }));
+    expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
+    expect(row("Plan the talk")).toBeVisible();
+
+    fireEvent.click(heading("Launch", 2));
+    expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "false");
+    fireEvent.change(search, { target: { value: "" } });
+    expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
+    expect(window.localStorage.getItem(GROUP_TOGGLES_STORAGE_KEY)).toBeNull();
+  });
+
   it("counts under Needs you only the chats that need you, as the profile's summary does", () => {
     renderSidebar([
       chat("loose", "Loose chat"),
@@ -299,7 +337,7 @@ describe("sidebar chat groups", () => {
     expect(screen.getByRole("heading", { name: "Needs you 2" })).toBeVisible();
     expect(document.querySelectorAll(".work-group-member")).toHaveLength(3);
     expect(within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name: "Home" }))
-      .toHaveAccessibleDescription(/^Home · 2 need you · 1 working/u);
+      .toHaveAccessibleDescription(/^Home · 1 failed · 1 finished · 1 working/u);
   });
 
   it("counts a chat once when the watcher listed under it needs you too, in the list and in the profile's summary", () => {
@@ -317,7 +355,30 @@ describe("sidebar chat groups", () => {
 
     expect(screen.getByRole("heading", { name: "Needs you 2" })).toBeVisible();
     expect(within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name: "Home" }))
-      .toHaveAccessibleDescription(/^Home · 2 need you/u);
+      .toHaveAccessibleDescription(/^Home · 2 failed/u);
+  });
+
+  it.each([
+    { state: "is idle", overrides: {} },
+    { state: "failed", overrides: { status: "failed" as const } },
+    { state: "is working", overrides: { status: "running" as const } },
+  ])("counts one chat that needs you when its watcher asks for approval and it $state itself", ({ overrides }) => {
+    const chats = [
+      chat("watched", "Plan the launch", overrides),
+      chat("watcher", "Watcher", { status: "needs-input", attentionKind: "approval", pendingApproval: true }),
+    ];
+    const projectProfiles = [profile("profile-home", "Home", [project.id])];
+    const view = renderSidebar(chats, undefined, [], { projectProfiles });
+    view.rerenderSnapshot({
+      ...snapshot(chats),
+      projectProfiles,
+      watchers: [watcherLink({ watcherConversationId: "watcher", watchedConversationId: "watched" })],
+    });
+
+    expect(screen.getByRole("heading", { name: "Needs you 1" })).toBeVisible();
+    const home = within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name: "Home" });
+    expect(home).toHaveAccessibleDescription(/^Home · 1 needs you(?! ·)/u);
+    expect(home).toHaveAttribute("data-profile-signal", "approval");
   });
 
   it("lists only the chosen project's chats and says how many of the group that is", () => {

@@ -20,7 +20,7 @@ import {
   sortSidebarThreadViews,
   type SidebarThreadView,
 } from "../../utils/sidebarModel";
-import { listWork, seatWork, type WorkSeats } from "../../utils/sidebarSections";
+import { listWork, seatWork, workArea, type WorkSeats } from "../../utils/sidebarSections";
 import { nestWatcherThreads, withQuietWatchers } from "../../utils/watcherSidebar";
 import { workScopeIncludes, type WorkScope } from "../../utils/workScope";
 import { workProjectLabel, workRepositoryLabel } from "./ActivityThreadRow";
@@ -153,15 +153,22 @@ export function useSidebarSections({
   watchers: AppSnapshot["watchers"];
   now: number;
 }) {
+  const needle = query.trim().toLocaleLowerCase();
+  const matches = useMemo(() => listedViews.filter(({ conversation }) => (
+    matchesWorkSearch(conversation, projectById.get(conversation.projectId), providerLabel(conversation), needle)
+  )), [listedViews, needle, projectById, providerLabel]);
   const nested = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
     const { threads, ...watching } = nestWatcherThreads(
-      listedViews.filter(({ conversation }) => workScopeIncludes(scope, conversation.projectId)
-        && matchesWorkSearch(conversation, projectById.get(conversation.projectId), providerLabel(conversation), needle)),
+      matches.filter(({ conversation }) => workScopeIncludes(scope, conversation.projectId)),
       watchers,
     );
     return { ...watching, threads: sortSidebarThreadViews(threads) };
-  }, [listedViews, projectById, providerLabel, query, scope, watchers]);
+  }, [matches, scope, watchers]);
+  const matchesElsewhere = needle !== "" && matches.some((view) => (
+    !workScopeIncludes(scope, view.conversation.projectId)
+    && view.conversation.archivedAt === null
+    && workArea(view, now) !== null
+  ));
   const resting = useMemo(() => seatWork(nested.threads, now), [nested.threads, now]);
   const [held, setHeld] = useState<HeldSeats | null>(null);
   const listing = `${scope.key}\0${query}`;
@@ -177,5 +184,5 @@ export function useSidebarSections({
     [arranged, nested.threads, now, restingSections, seats],
   );
   const lookalikes = useMemo(() => lookalikeDifferences(arranged), [arranged]);
-  return { nested, restingSections, sections, lookalikes };
+  return { nested, restingSections, sections, lookalikes, matchesElsewhere };
 }

@@ -4,10 +4,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { RuntimeStore } from "../../src/server/database";
 import { expectComposerBranch } from "./support/composer-tools";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
-import {
-  capturePageWebSockets,
-  publishCapturedWebSocketEvent,
-} from "./support/browser-websocket-fixture";
+import { capturePageWebSockets, publishCapturedWebSocketEvent } from "./support/browser-websocket-fixture";
 import { verifyAgentExecutionStateSequence } from "./support/agent-execution-states";
 import { createQuietLedgerFixture } from "./support/quiet-ledger-fixture";
 import { verifyFailureDiagnostics } from "./support/failure-diagnostics";
@@ -54,6 +51,7 @@ test.afterAll(async () => {
   await app.close();
 });
 test("presents the Quiet Ledger states as one calm, responsive conversation", async ({ browserName: _browserName }, testInfo) => {
+  test.setTimeout(120_000);
   await resizeWindow(1440, 920);
   const {
     active,

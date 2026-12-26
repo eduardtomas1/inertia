@@ -1,11 +1,12 @@
-import { lazy, Suspense } from "react";
+import { Clock } from "lucide-react";
 import type { AgentTurn, ModelBackendProfileView, ProviderInfo } from "@shared/contracts";
 import { backendRouteKind } from "../../utils/backendRouteState";
 import { turnFailure, turnFailureGuidance } from "../../utils/turnFailureGuidance";
+import { loadLimitResetStatus } from "../status-surface/loadRequestStatuses";
+import { StatusAction, StatusItem } from "../status-surface/StatusSurface";
+import { useDeferred } from "../status-surface/useDeferred";
 import { TurnFailureNotice } from "./TurnFailureNotice";
 import type { ComposerProps } from "./types";
-
-const LimitResetStatus = lazy(async () => ({ default: (await import("../status-surface/LimitResetStatus")).LimitResetStatus }));
 
 export function ComposerRouteStatus({
   conversation,
@@ -32,6 +33,7 @@ export function ComposerRouteStatus({
   onLimitResetCommand: ComposerProps["onLimitResetCommand"];
   onContinueElsewhere: () => void;
 }): React.JSX.Element | null {
+  const limitControls = useDeferred(loadLimitResetStatus);
   const failureGuidance = turnFailureGuidance(
     turnFailure(latestTurnSummary?.status === "failed" ? latestTurnSummary : latestTurn?.status === "failed" ? latestTurn : null),
     selectedBackendProfile
@@ -59,17 +61,29 @@ export function ComposerRouteStatus({
   }
   if (!onLimitResetCommand || providerHandoffPending) return null;
   if (latestTurn?.status !== "failed" && latestTurnSummary?.status !== "failed") return null;
-  return (
-    <Suspense fallback={null}>
-      <LimitResetStatus
-        conversationId={conversation.id}
-        latestTurnId={latestTurn?.id ?? latestTurnSummary?.id ?? null}
-        snoozedUntil={conversation.snoozedUntil ?? null}
-        disabled={disabled || running}
-        providerState={`${conversationProvider?.canRun ?? false}:${conversationProvider?.metadataState.rateLimits.updatedAt ?? ""}`}
-        onCommand={onLimitResetCommand}
-        onContinueElsewhere={onContinueElsewhere}
+  if (limitControls.state === "loading") return null;
+  if (limitControls.state === "failed") {
+    return (
+      <StatusItem
+        id={`limit:${conversation.id}`}
+        kind="limit"
+        tone="attention"
+        icon={<Clock size={16} />}
+        title="Could not check the usage limit"
+        attributes={{ "data-limit-reset-state": "unloaded" }}
+        actions={<StatusAction emphasis="primary" onClick={limitControls.retry}>Try again</StatusAction>}
       />
-    </Suspense>
+    );
+  }
+  return (
+    <limitControls.value.LimitResetStatus
+      conversationId={conversation.id}
+      latestTurnId={latestTurn?.id ?? latestTurnSummary?.id ?? null}
+      snoozedUntil={conversation.snoozedUntil ?? null}
+      disabled={disabled || running}
+      providerState={`${conversationProvider?.canRun ?? false}:${conversationProvider?.metadataState.rateLimits.updatedAt ?? ""}`}
+      onCommand={onLimitResetCommand}
+      onContinueElsewhere={onContinueElsewhere}
+    />
   );
 }

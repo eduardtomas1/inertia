@@ -35,6 +35,7 @@ import { EMPTY_STREAMING_AGENT_SOURCE } from "../hooks/useStreamingAgentState";
 import { turnEventOwner } from "../utils/terminalTurnProjection";
 import { DuoJudgeNoticeSlot } from "./DuoJudgeNoticeContext";
 import { RuntimeConnectionStatus } from "./RuntimeConnectionStatus";
+import { PendingRequestStatuses } from "./status-surface/PendingRequestStatuses";
 import { QuestionStatusContext, questionStatusRequests } from "./agent-request/questionStatusRequests";
 import { createPendingRequestRevealer } from "../utils/agentInputNavigation";
 import { pendingSecretRequest } from "../utils/response-timeline/secretRequests";
@@ -72,7 +73,6 @@ import "./ChatWorkspace.css";
 import "./TimelineQueue.css";
 
 const SubagentNowLines = lazy(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }));
-const RequestStatuses = lazy(async () => ({ default: (await import("./status-surface/RequestStatuses")).RequestStatuses }));
 const ProviderMaintenanceNotice = lazy(async () => ({ default: (await import("./ProviderMaintenanceNotice")).ProviderMaintenanceNotice }));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
@@ -991,19 +991,17 @@ export function ChatWorkspace({
         <RuntimeConnectionStatus />
         {statusItems}
         {(ownedApprovals.length > 0 || (delegatedApprovals?.length ?? 0) > 0 || visibleInputRequests.length > 0 || pendingSecret !== null) && (
-          <Suspense fallback={null}>
-            <RequestStatuses
-              approvals={ownedApprovals}
-              delegatedApprovals={delegatedApprovals}
-              questions={statusQuestions}
-              waitingInput={pendingInputRequest}
-              secret={pendingSecret}
-              onRespondToApproval={onRespondToApproval}
-              onRespondToInput={onRespondToInput}
-              onReveal={revealPendingRequest}
-              onSecretRequestCommand={onSecretRequestCommand}
-            />
-          </Suspense>
+          <PendingRequestStatuses
+            approvals={ownedApprovals}
+            delegatedApprovals={delegatedApprovals}
+            questions={statusQuestions}
+            waitingInput={pendingInputRequest}
+            secret={pendingSecret}
+            onRespondToApproval={onRespondToApproval}
+            onRespondToInput={onRespondToInput}
+            onReveal={revealPendingRequest}
+            onSecretRequestCommand={onSecretRequestCommand}
+          />
         )}
         {maintenance && <Suspense fallback={null}><ProviderMaintenanceNotice {...maintenance} /></Suspense>}
         <DuoJudgeNoticeSlot conversationId={conversation.id} conversationStatus={conversation.status} />

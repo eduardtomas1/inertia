@@ -568,7 +568,9 @@ describe("naming failing test files on a failed nightly", () => {
     const timedOutJob = { ...unitJob, conclusion: "timed_out",
       steps: [{ name: "Run macOS x64 unit-test shard", conclusion: "cancelled" }] };
     const cancelledJob = { ...electronJob, conclusion: "cancelled" };
-    const listAnnotations = vi.fn(async () => ({ data: [exitCodeAnnotation, vitestAnnotation] }));
+    const listAnnotations = vi.fn(async (parameters: Record<string, unknown>) => ({
+      data: parameters.check_run_id === unitJob.id ? [exitCodeAnnotation, vitestAnnotation] : [],
+    }));
     const { github, rest } = fakeGitHub({
       issueState: "open",
       jobs: [timedOutJob, cancelledJob, mergeReadyWithId],

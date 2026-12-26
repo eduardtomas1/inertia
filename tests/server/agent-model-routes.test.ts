@@ -245,7 +245,7 @@ describe("inertia_list_models", () => {
     expect(MODEL_LIST_TOOL_DEFINITION.description.length).toBeLessThanOrEqual(300);
     const env = await runtime();
     const pack = env.manager.capabilityManifest().packs.find(({ id }) => id === "inertia.orchestration");
-    expect(pack).toMatchObject({ revision: 9 });
+    expect(pack).toMatchObject({ revision: 10 });
     expect(pack?.toolNames).toContain("inertia_list_models");
     const delegate = env.manager.bridgeFor({ conversation: env.source, turn: env.beginTurn() }).definitions
       .find(({ name }) => name === "inertia_delegate_task");

@@ -402,6 +402,7 @@ export type MainWindowTarget =
   | { kind: "conversation"; conversationId: string; asMainChat?: true }
   | { kind: "new-chat"; projectId: string; checkout?: MainWindowNewChatCheckout }
   | { kind: "settings"; page?: SettingsSection }
+  | { kind: "project-settings" }
   | { kind: "provider-setup"; providerId: ProviderId; method?: ProviderAuthMethod }
   | { kind: "backend-setup"; profileId?: string; panel?: "key" | "models" }
   | { kind: "diagnostics"; incidentId?: string; turnId?: string }
@@ -578,6 +579,8 @@ export function parseMainWindowTarget(value: unknown): MainWindowTarget | null {
       if (!exactTargetKeys(value, ["kind"], ["page"])) return null;
       if (!Object.hasOwn(value, "page")) return { kind: "settings" };
       return targetSettingsPage(value.page) ? { kind: "settings", page: value.page } : null;
+    case "project-settings":
+      return exactTargetKeys(value, ["kind"]) ? { kind: "project-settings" } : null;
     case "provider-setup":
       if (!exactTargetKeys(value, ["kind", "providerId"], ["method"]) || !targetProviderId(value.providerId)) return null;
       if (!Object.hasOwn(value, "method")) return { kind: "provider-setup", providerId: value.providerId };

@@ -187,6 +187,15 @@ describe("main-window targets from detached chats", () => {
     expect(performed.reportUnavailable).not.toHaveBeenCalled();
   });
 
+  it("opens the settings of the project the detached chat belongs to", () => {
+    const { actions: performed } = renderTargets(snapshot([conversation(sourceId)]));
+    send({ kind: "project-settings" });
+    expect(performed.openSettings).toHaveBeenCalledExactlyOnceWith({ section: "projects", projectId });
+    send({ kind: "project-settings" }, missingId);
+    expect(performed.openSettings).toHaveBeenCalledOnce();
+    expect(performed.reportUnavailable).toHaveBeenCalledExactlyOnceWith("That project is no longer available.");
+  });
+
   it("ignores stale or foreign ids and says so", () => {
     const { actions: performed } = renderTargets(snapshot([
       conversation(sourceId),

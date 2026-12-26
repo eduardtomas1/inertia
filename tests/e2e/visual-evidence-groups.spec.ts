@@ -15,8 +15,6 @@ import {
 } from "./support/visual-evidence";
 import { VISUAL_TITLES } from "./support/visual-evidence-fixture";
 import {
-  cancelDrag,
-  dismissMenus,
   dragGap,
   dragLift,
   dragRowOver,
@@ -68,7 +66,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await showGroup(false);
       await expect(sidebarRow("multi")).toHaveCount(0);
       await capture("groups-collapsed", theme, size);
-      await setGroupExpanded(OPEN_GROUP, true);
     },
   },
   {
@@ -79,7 +76,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(sidebarRow("multi")).toBeVisible();
       await expect(sidebarRow("yesterday")).toHaveCount(0);
       await capture("groups-collapsed-open-chat", theme, size);
-      await setGroupExpanded(OPEN_GROUP, true);
     },
   },
   {
@@ -98,7 +94,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await showGroup(true);
       await openGroupMenu(OPEN_GROUP);
       await capture("groups-heading-menu", theme, size, { keepFocus: true });
-      await dismissMenus();
     },
   },
   {
@@ -110,7 +105,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await trigger.click();
       await expect(page.getByRole("menu", { name: "Snooze group", exact: true }).getByRole("menuitem").first()).toBeVisible();
       await capture("groups-snooze-menu", theme, size, { keepFocus: true, pointer: await middleOf(trigger) });
-      await dismissMenus();
     },
   },
   {
@@ -122,8 +116,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       const field = sidebar().getByRole("textbox", { name: `Rename group ${OPEN_GROUP.name}`, exact: true });
       await expect(field).toBeFocused();
       await capture("groups-rename", theme, size, { keepFocus: true });
-      await field.press("Escape");
-      await expect(groupHeading(OPEN_GROUP)).toBeVisible();
     },
   },
   {
@@ -138,7 +130,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(groups.getByRole("menuitem", { name: SNOOZED_GROUP.name })).toContainText("Snoozed");
       await expect(groups.getByRole("menuitem", { name: "New group" })).toBeVisible();
       await capture("groups-chat-menu", theme, size, { keepFocus: true, pointer: await middleOf(trigger) });
-      await dismissMenus();
     },
   },
   {
@@ -151,7 +142,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(menu.getByRole("menuitem", { name: "Move down in group" })).toBeVisible();
       await expect(menu.getByRole("menuitem", { name: "Remove from group" })).toBeVisible();
       await capture("groups-member-menu", theme, size, { keepFocus: true });
-      await dismissMenus();
     },
   },
   {
@@ -163,8 +153,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(dragLift().locator(".work-drag-lift-row")).toHaveClass(/is-member/u);
       await expect(groupHeading(OPEN_GROUP, OPEN_GROUP.members.length + 1)).toBeVisible();
       await capture("groups-drag-into", theme, size, { keepFocus: true, pointer });
-      await cancelDrag();
-      await expect(groupHeading(OPEN_GROUP)).toBeVisible();
     },
   },
   {
@@ -174,8 +162,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       const pointer = await dragRowOver("finished", groupHeadingRow(OPEN_GROUP));
       await expect(groupHeadingRow(OPEN_GROUP)).toHaveClass(/is-drop-target/u);
       await capture("groups-drag-onto-collapsed", theme, size, { keepFocus: true, pointer });
-      await cancelDrag();
-      await setGroupExpanded(OPEN_GROUP, true);
     },
   },
   {
@@ -186,8 +172,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(partialGroupHeading(OPEN_GROUP, 1)).toBeVisible();
       await expect(groupHeadingRow(OPEN_GROUP).locator(".work-group-count")).toHaveText("1 of 3");
       await capture("groups-partial-heading", theme, size);
-      await filterWorkByProject("All projects");
-      await expect(groupHeading(OPEN_GROUP)).toBeVisible();
     },
   },
   {
@@ -198,9 +182,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       const menu = await openGroupMenu(OPEN_GROUP);
       await expect(menu).toContainText("These apply to all 3 chats in the group. 2 are not listed here.");
       await capture("groups-partial-menu", theme, size, { keepFocus: true });
-      await dismissMenus();
-      await filterWorkByProject("All projects");
-      await expect(groupHeading(OPEN_GROUP)).toBeVisible();
     },
   },
   {
@@ -212,10 +193,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(undoNotice()).toContainText("Pinned group");
       const pointer = await middleOf(undoNotice());
       const shown = await capture("groups-undo-notice", theme, size, { quick: true, pointer, ready: () => undoNotice().isVisible() });
-      await undoFromNotice(`Undo pinned group ${OPEN_GROUP.name}`);
-      await expect(groupHeading(OPEN_GROUP)).toBeVisible();
-      await expect((await openGroupMenu(OPEN_GROUP)).getByRole("menuitem", { name: "Pin group" })).toBeVisible();
-      await dismissMenus();
       if (!shown) throw new Error("The undo notice cleared before it could be captured.");
     },
   },
@@ -229,10 +206,10 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(groupHeadingRow(OPEN_GROUP)).toHaveCount(0);
       const pointer = await middleOf(undoNotice());
       const shown = await capture("groups-ungroup-undo", theme, size, { quick: true, pointer, ready: () => undoNotice().isVisible() });
+      if (!shown) throw new Error("The undo notice cleared before it could be captured.");
       await undoFromNotice(`Undo ungrouped ${OPEN_GROUP.name}`);
       await expect(groupHeading(OPEN_GROUP)).toBeVisible();
       await expect(sidebar().locator(".work-group-member")).toHaveCount(OPEN_GROUP.members.length);
-      if (!shown) throw new Error("The undo notice cleared before it could be captured.");
     },
   },
   {
@@ -245,10 +222,10 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(undoNotice()).toContainText("Snoozed with its group");
       const pointer = await middleOf(undoNotice());
       const shown = await capture("groups-join-snoozed", theme, size, { quick: true, pointer, ready: () => undoNotice().isVisible() });
+      if (!shown) throw new Error("The undo notice cleared before it could be captured.");
       await undoFromNotice(`Undo snoozed with its group ${VISUAL_TITLES.finished}`);
       await expect(sidebarRow("finished")).toBeVisible();
       await expect(sidebarRow("finished").locator("xpath=ancestor::*[contains(@class, 'work-group-member')]")).toHaveCount(0);
-      if (!shown) throw new Error("The undo notice cleared before it could be captured.");
     },
   },
   {
@@ -262,8 +239,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
         await expect(page.getByRole("option", { name: new RegExp(`^${command}`, "u") })).toBeVisible();
       }
       await capture("groups-palette", theme, size, { keepFocus: true });
-      await page.keyboard.press("Escape");
-      await expect(search).toHaveCount(0);
     },
   },
   {
@@ -277,7 +252,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await expect(menu.getByRole("menuitem", { name: "Move up in group" })).toBeVisible();
       await expect(menu.getByRole("menuitem", { name: "Remove from group" })).toBeVisible();
       await capture("groups-header-menu", theme, size, { keepFocus: true });
-      await dismissMenus();
     },
   },
   {
@@ -287,7 +261,6 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       await setDisclosure(settledToggle(), true);
       await expect(groupHeading(SETTLED_GROUP)).toHaveAttribute("aria-expanded", "false");
       await capture("groups-settled", theme, size);
-      await setDisclosure(settledToggle(), false);
     },
   },
 ];

@@ -227,6 +227,10 @@ test("drags the window from every empty part of the chat top bar", async () => {
 });
 
 test("keeps the top bar draggable above scrolled chats and transcript", async () => {
+  const showMore = page.locator(".sidebar .activity-show-more");
+  await showMore.click();
+  await showMore.click();
+  await expect.poll(() => page.locator(".sidebar .activity-thread").count()).toBeGreaterThanOrEqual(30);
   const underSidebar = await tuckControlsUnderTopBar(page, ".sidebar button:not(.drag-region *)");
   await showTranscript(page);
   const underHeader = await tuckControlsUnderTopBar(page, ".message-scroll button");

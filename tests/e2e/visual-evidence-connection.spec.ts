@@ -8,7 +8,6 @@ import {
   captureSurfaces,
   launchVisualEvidence,
   openChat,
-  scrollTranscript,
   type Surface,
 } from "./support/visual-evidence";
 import { statusState } from "./support/visual-evidence-status";
@@ -36,16 +35,12 @@ async function stopLocalService(): Promise<void> {
   throw new Error(`The local service kept restarting after ${MAX_CRASHES} crashes.`);
 }
 
-function forgetErrorsOfTheDeliberateStop(): void {
-  app.rendererErrors.splice(0);
-}
-
 const surfaces: Surface[] = [
   {
     name: "status-connection",
+    breaksTheApp: true,
     run: async (theme, size) => {
       await openChat("finished");
-      await scrollTranscript("bottom");
       await stopLocalService();
       const notice = statusState(page, "connection");
       await expect(notice).toContainText("The local service stopped", { timeout: 30_000 });
@@ -53,7 +48,6 @@ const surfaces: Surface[] = [
       await notice.getByRole("button", { name: "Restart" }).click();
       await expect(page.locator(".app-shell")).toHaveAttribute("data-connection-status", "online", { timeout: 60_000 });
       await expect(notice).toBeHidden();
-      forgetErrorsOfTheDeliberateStop();
     },
   },
 ];

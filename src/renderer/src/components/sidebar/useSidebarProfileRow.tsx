@@ -14,7 +14,6 @@ export function useSidebarProfileRow({
   sidebarRef,
   scrollerRef,
   streamRef,
-  shelfRef,
   shown,
   conversations,
   threadViews,
@@ -26,7 +25,6 @@ export function useSidebarProfileRow({
   sidebarRef: RefObject<HTMLElement | null>;
   scrollerRef: RefObject<HTMLElement | null>;
   streamRef: RefObject<HTMLElement | null>;
-  shelfRef: RefObject<HTMLElement | null>;
   shown: boolean;
   conversations: readonly Pick<ConversationShell, "id">[];
   threadViews: ReadonlyMap<string, SidebarThreadView>;
@@ -45,8 +43,7 @@ export function useSidebarProfileRow({
     sidebarRef,
     scrollerRef,
     streamRef,
-    shelfRef,
-    swipeEnabled: shown && platform === "darwin",
+      swipeEnabled: shown && platform === "darwin",
     motionEnabled,
     scopeKey: scope.key,
     directionOf: (previousKey) => workScopeDirection(order, parseStoredWorkScope(previousKey), scope.selection),

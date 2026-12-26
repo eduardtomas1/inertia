@@ -135,7 +135,6 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
       ["project-chooser", "Project", ["choose project", "select project", "all projects"]],
       ["project-grouping", "Group projects", ["repository", "folder", "grouping", "logical project grouping", "general"]],
       ["compact-sidebar", "Compact sidebar", ["sidebar", "density", "navigation", "compact project navigation", "general"]],
-      ["working-shelf", "Working section", ["sidebar", "running chats", "working shelf", "dock", "inbox", "general"]],
     ],
     General: [
       ["project-name", "Name", ["rename project", "project name"]],

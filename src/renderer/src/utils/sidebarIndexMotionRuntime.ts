@@ -10,9 +10,11 @@ interface MotionState {
 }
 
 const POSITION_EPSILON = 0.75;
-export const SIDEBAR_INDEX_MOTION_MS = 150;
+export const SIDEBAR_INDEX_MOTION_MS = 200;
 export const SIDEBAR_INDEX_MAX_TRAVEL = 40;
+export const SIDEBAR_INDEX_ARRIVAL_RISE = 6;
 export const SIDEBAR_INDEX_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+export const SIDEBAR_INDEX_SETTLE_EASING = "cubic-bezier(0.25, 1.3, 0.45, 1)";
 const stateByContainer = new WeakMap<HTMLElement, MotionState>();
 const ignoreAnimationCancellation = (): void => undefined;
 
@@ -82,9 +84,12 @@ export function updateSidebarIndexMotion(container: HTMLElement, identities?: Re
       const previous = state.positions.get(identity);
       const next = nextPositions.get(identity);
       if (!previous && next && identities && state.identities && !state.identities.has(identity)) {
-        track(state, identity, row.animate([{ opacity: 0 }, { opacity: 1 }], {
+        track(state, identity, row.animate([
+          { opacity: 0, transform: `translate(0, ${SIDEBAR_INDEX_ARRIVAL_RISE}px)` },
+          { opacity: 1, transform: "translate(0, 0)" },
+        ], {
           duration: SIDEBAR_INDEX_MOTION_MS,
-          easing: SIDEBAR_INDEX_EASING,
+          easing: SIDEBAR_INDEX_SETTLE_EASING,
         }));
         continue;
       }
@@ -107,7 +112,7 @@ export function updateSidebarIndexMotion(container: HTMLElement, identities?: Re
         { opacity: 1, transform: "translate(0, 0)" },
       ], {
         duration: SIDEBAR_INDEX_MOTION_MS,
-        easing: SIDEBAR_INDEX_EASING,
+        easing: SIDEBAR_INDEX_SETTLE_EASING,
       }));
     }
   }

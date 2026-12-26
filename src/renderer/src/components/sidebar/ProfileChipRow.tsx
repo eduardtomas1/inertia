@@ -11,6 +11,7 @@ import {
   type ProjectProfile,
 } from "@shared/project-profiles";
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
+import { failedDialog } from "../surfaceFailure";
 import {
   combineStatusRollups,
   profileSignal,
@@ -250,7 +251,7 @@ export function ProfileChipRow({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const chipRefs = useRef(new Map<string, HTMLButtonElement>());
   const rowRef = useRef<HTMLDivElement>(null);
-  const ProfileEditor = useLoadedSurface(loadProfileEditor, editingId !== null);
+  const ProfileEditor = useLoadedSurface(loadProfileEditor, editingId !== null, failedDialog("The profile editor"));
   const editing = editingId ? profiles.find(({ id }) => id === editingId) : undefined;
 
   useEffect(() => {

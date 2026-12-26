@@ -25,7 +25,6 @@ import {
   OPEN_GROUP,
   openChatMenu,
   openGroupMenu,
-  partialGroupHeading,
   seedVisualGroups,
   setGroupExpanded,
   SETTLED_GROUP,
@@ -168,7 +167,7 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
     run: async (theme, size) => {
       await showGroup(true);
       await filterWorkByProject("docs-site");
-      await expect(partialGroupHeading(OPEN_GROUP, 1)).toBeVisible();
+      await expect(groupHeading(OPEN_GROUP, OPEN_GROUP.members.length, 1)).toBeVisible();
       await expect(groupHeadingRow(OPEN_GROUP).locator(".work-group-count")).toHaveText("1 of 3");
       await capture("groups-partial-heading", theme, size);
     },

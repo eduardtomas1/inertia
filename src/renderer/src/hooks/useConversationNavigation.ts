@@ -17,7 +17,7 @@ const ASSISTANT_CITATION_NAVIGATION_COPY: MessageNavigationCopy = {
 export function useConversationNavigation({
   snapshot, conversation, splitConversation, detachedChats, exitGlobalChat,
   conversationSelectionGenerationRef, splitSelectionTransitionsRef,
-  setSuppressedMainConversationIds, setSecondaryPaneFirst,
+  showInMain, setSecondaryPaneFirst,
   selectConversationCommand, updateSplitConversationId, request, setActionError,
   extraSplitPanes = [],
 }: {
@@ -28,7 +28,7 @@ export function useConversationNavigation({
   exitGlobalChat: (preserveDraft?: boolean) => void;
   conversationSelectionGenerationRef: RefObject<number>;
   splitSelectionTransitionsRef: RefObject<number>;
-  setSuppressedMainConversationIds: Dispatch<SetStateAction<Set<string>>>;
+  showInMain: (conversationId: string) => void;
   setSecondaryPaneFirst: (secondaryFirst: boolean) => void;
   selectConversationCommand: (key: string, conversationId: string, isCurrent?: () => boolean) => Promise<ServerEvent>;
   updateSplitConversationId: (id: string | null, keepPaneOrder?: boolean) => void;
@@ -44,12 +44,7 @@ export function useConversationNavigation({
     const selectionGeneration = ++conversationSelectionGenerationRef.current;
     const commitSelection = (): number => {
       if (preserveDraft) exitGlobalChat(true);
-      setSuppressedMainConversationIds((current) => {
-        if (!current.has(nextConversation.id)) return current;
-        const next = new Set(current);
-        next.delete(nextConversation.id);
-        return next;
-      });
+      showInMain(nextConversation.id);
       return conversationSelectionGenerationRef.current;
     };
     // A pending selection may already have reached the runtime while this
@@ -109,7 +104,7 @@ export function useConversationNavigation({
     conversation,
     conversationSelectionGenerationRef,
     splitSelectionTransitionsRef,
-    setSuppressedMainConversationIds,
+    showInMain,
     setSecondaryPaneFirst,
     exitGlobalChat,
     extraSplitPanes,

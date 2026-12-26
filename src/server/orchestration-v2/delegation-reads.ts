@@ -15,6 +15,7 @@ import {
   type DelegationMailbox,
 } from "../../shared/orchestration-delegation";
 import { isAgentTurnTerminalStatus, type AgentTurnStatus } from "../../shared/turn-lifecycle";
+import { TURN_POST_PROCESSING_FAILED } from "../../shared/turn-post-processing";
 import {
   QUEUE_ITEM_PROJECTION,
   queueItemProjectionSchema,
@@ -78,7 +79,7 @@ const RESULT_CANDIDATES = 64;
 const NOT_ROLLED_BACK = `NOT EXISTS (SELECT 1 FROM orchestration_v2_entities AS rollback
   WHERE rollback.kind = 'rolled-back-turn' AND rollback.id = turn.id)`;
 const NOT_POST_PROCESSING_DIAGNOSTIC = `(CASE WHEN json_valid(activity.detail) THEN json_extract(activity.detail, '$.code') END)
-  IS NOT 'turn-post-processing-failed'`;
+  IS NOT '${TURN_POST_PROCESSING_FAILED}'`;
 const NOT_WATCHER_WAKE = "NOT EXISTS (SELECT 1 FROM watcher_wakes AS wake WHERE wake.watcher_turn_id = turn.id)";
 const BY_END = "ORDER BY turn.completed_at DESC, turn.requested_at DESC, turn.id DESC";
 const TURN_COLUMNS = "turn.id, turn.run_id, turn.conversation_id, turn.status, turn.terminal_reason, turn.terminal_assistant_message_id, turn.requested_at, turn.started_at, turn.executed_model";

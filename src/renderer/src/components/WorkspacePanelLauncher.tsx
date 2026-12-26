@@ -10,6 +10,7 @@ import { Check } from "lucide-react";
 import { surfaceIcons } from "./workspacePanelIcons";
 import { HintButton } from "./HintButton";
 
+import { modalIsOpen } from "../utils/modalIsOpen";
 import { prefetchWorkspaceTool } from "./lazySurfaceLoaders";
 import type { WorkspacePanelTab } from "./workspacePanelTypes";
 import {
@@ -43,7 +44,6 @@ export function unavailableSurfaceNotes(actions: readonly SurfaceAction[]): Unav
 }
 
 const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
-  '[role="dialog"][aria-modal="true"]',
   '[role="menu"]:not([hidden])',
   ".composer-popover",
 ].join(",");
@@ -76,7 +76,7 @@ export function RightPanelLauncher({
     const handler = (event: KeyboardEvent): void => {
       const action = surfaceShortcutActionForKey(shortcutActionsRef.current, event);
       if (!action) return;
-      if (document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return;
+      if (modalIsOpen() || document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return;
       const target = event.target;
       if (target instanceof Element && surfaceShortcutTargetsTypingContext(target)) return;
       event.preventDefault();

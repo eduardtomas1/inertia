@@ -1,5 +1,4 @@
 import {
-  lazy,
   memo,
   Suspense,
   useLayoutEffect,
@@ -11,10 +10,12 @@ import { PanelBottom, PanelRight } from "lucide-react";
 import type { EnvironmentUsageSummary } from "../../utils/environmentSummary";
 import { activeBackgroundTasksLabel } from "../../utils/backgroundTaskRuns";
 import { IconButton } from "../ui";
+import { lazySurface } from "../lazySurface";
+import { failedControl } from "../surfaceFailure";
 
-const HeaderUsageMeter = lazy(async () => ({
+const HeaderUsageMeter = lazySurface(async () => ({
   default: (await import("./HeaderUsageMeter")).HeaderUsageMeter,
-}));
+}), failedControl("The usage meter"));
 
 interface PanelLayoutControlsProps {
   usage: EnvironmentUsageSummary | null;

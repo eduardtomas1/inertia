@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useEffect,
   useLayoutEffect,
@@ -48,10 +47,12 @@ import {
   waitForTerminalRetry,
 } from "./TerminalPanelSupport";
 import { IconButton, LoadingMark } from "./ui";
+import { lazySurface } from "./lazySurface";
+import { failedNotice } from "./surfaceFailure";
 
-const TerminalResumeStatus = lazy(async () => ({
+const TerminalResumeStatus = lazySurface(async () => ({
   default: (await import("./TerminalResumeStatus")).TerminalResumeStatus,
-}));
+}), failedNotice("The resume controls"));
 
 type TerminalSessionProps = TerminalPanelProps & {
   initialTerminalId: string | null;

@@ -1,6 +1,5 @@
 import {
   createContext,
-  lazy,
   Suspense,
   useContext,
   type ReactNode,
@@ -14,10 +13,17 @@ import {
   type CheckoutBranchMenuOpener,
 } from "./checkoutBranchChip";
 import type { CheckoutBranchControlModel } from "./checkoutBranchControlModel";
+import { lazySurface } from "./lazySurface";
+import { SurfaceFailureControl } from "./surfaceFailure";
 
 export type { CheckoutBranchControlModel } from "./checkoutBranchControlModel";
 
-const CheckoutBranchMenuButton = lazy(() => import("./CheckoutBranchMenuButton"));
+const CheckoutBranchMenuButton = lazySurface(() => import("./CheckoutBranchMenuButton"), ({ branch, worktree = false }, retry) => (
+  <>
+    <StaticCheckoutBranch branch={branch} worktree={worktree} />
+    <SurfaceFailureControl name="The branch menu" onRetry={retry} />
+  </>
+));
 
 export const CheckoutBranchControlContext = createContext<CheckoutBranchControlModel | null>(null);
 

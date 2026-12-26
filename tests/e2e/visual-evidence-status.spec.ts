@@ -14,7 +14,8 @@ import {
   type Surface,
 } from "./support/visual-evidence";
 import {
-  dropUnsupportedFile,
+  PASTE_PROBLEM,
+  pasteTooMuchAsText,
   pendingApproval,
   pendingQuestion,
   publishSecondApproval,
@@ -24,7 +25,6 @@ import {
   STATUS_SINCE,
   STATUS_TITLES,
   statusState,
-  UNSUPPORTED_FILE,
 } from "./support/visual-evidence-status";
 
 let page!: Page;
@@ -125,8 +125,8 @@ const surfaces: Surface[] = [
     name: "status-error",
     run: async (theme, size) => {
       await openChat("finished");
-      await dropUnsupportedFile(page);
-      await expect(statusState(page, "error")).toContainText(UNSUPPORTED_FILE);
+      await pasteTooMuchAsText(page);
+      await expect(statusState(page, "error")).toContainText(PASTE_PROBLEM);
       await capture("status-error", theme, size);
     },
   },
@@ -135,10 +135,10 @@ const surfaces: Surface[] = [
     since: STATUS_SINCE,
     run: async (theme, size) => {
       await openChat("finished");
-      await dropUnsupportedFile(page);
+      await pasteTooMuchAsText(page);
       const error = statusState(page, "error");
       await setStatusExpanded(error, true);
-      await expect(error.locator(".status-panel")).toContainText(UNSUPPORTED_FILE);
+      await expect(error.locator(".status-panel")).toContainText(PASTE_PROBLEM);
       await capture("status-error-open", theme, size);
     },
   },

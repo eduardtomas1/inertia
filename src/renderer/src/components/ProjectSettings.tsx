@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { ChevronDown, Folder, Plus, Trash2 } from "lucide-react";
 import type { AppSettings, Conversation, Project, ProviderInfo, ModelBackendDefault, ModelBackendProfileView, ModelSelection } from "@shared/contracts";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
@@ -22,8 +22,10 @@ import { folderName } from "./WorktreeList";
 import { useSettingAction } from "./settings/useSettingAction";
 import { rememberProjectChoice, type SettingsSectionMemory } from "./settings/sectionMemory";
 import "./ProjectSettings.css";
+import { lazySurface } from "./lazySurface";
+import { failedDialog } from "./surfaceFailure";
 
-const CliConversationImportDialog = lazy(async () => ({ default: (await import("./CliConversationImportDialog")).CliConversationImportDialog }));
+const CliConversationImportDialog = lazySurface(async () => ({ default: (await import("./CliConversationImportDialog")).CliConversationImportDialog }), failedDialog("Import chats"));
 
 interface Props {
   initialProjectId?: string;

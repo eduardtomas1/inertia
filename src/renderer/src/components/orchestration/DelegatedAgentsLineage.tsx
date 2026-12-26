@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { ChevronDown, CornerUpLeft, ListChecks, MessageCircleQuestion, Plus, ShieldAlert, Square, Users } from "lucide-react";
 import type { ArchivedDelegatedChild } from "@shared/contracts";
 import type { ConversationDelegation, DelegatedTaskSummary } from "@shared/orchestration-delegation";
@@ -43,6 +43,8 @@ import {
 } from "./delegation-model";
 import { useDelegatedAgentCommands, type DelegatedAgentCommands } from "./useDelegatedAgentCommands";
 import "./delegated-agents.css";
+import { lazySurface } from "../lazySurface";
+import { failedNotice } from "../surfaceFailure";
 
 export interface DelegatedAgentsLineageProps {
   conversationId: string;
@@ -60,7 +62,7 @@ export interface DelegatedAgentsLineageProps {
 
 const NO_ARCHIVED_CHILDREN: readonly ArchivedDelegatedChild[] = [];
 
-const DelegatedTasksManager = lazy(async () => ({ default: (await import("./delegation-panel")).DelegatedTasksManager }));
+const DelegatedTasksManager = lazySurface(async () => ({ default: (await import("./delegation-panel")).DelegatedTasksManager }), failedNotice("Delegated tasks"));
 
 const HOVER_DELAY_MS = 200;
 export const ARCHIVED_AGENT_MAIN_VIEW_REASON = "Archived chats open read-only in the side panel.";

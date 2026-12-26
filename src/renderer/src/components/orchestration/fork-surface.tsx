@@ -1,11 +1,13 @@
-import { createContext, lazy, Suspense, useContext, useMemo, useState } from "react";
+import { createContext, Suspense, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { GitFork } from "lucide-react";
 import type { ForkCommandRunner, ForkSurface } from "./fork-surface-model";
 import "./fork-surface.css";
+import { lazySurface } from "../lazySurface";
+import { failedControl, failedNotice } from "../surfaceFailure";
 
-const HistoryTurnActions = lazy(async () => ({ default: (await import("./history-actions")).HistoryTurnActions }));
-const ForkHistoryView = lazy(async () => ({ default: (await import("./fork-history-view")).ForkHistoryView }));
+const HistoryTurnActions = lazySurface(async () => ({ default: (await import("./history-actions")).HistoryTurnActions }), failedControl("The history actions"));
+const ForkHistoryView = lazySurface(async () => ({ default: (await import("./fork-history-view")).ForkHistoryView }), failedNotice("The fork history"));
 
 export type { ForkCommandRunner } from "./fork-surface-model";
 const Context = createContext<ForkSurface | null>(null);

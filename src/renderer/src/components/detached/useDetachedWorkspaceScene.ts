@@ -7,9 +7,6 @@ import {
   type SetStateAction,
 } from "react";
 import type {
-  AgentApprovalDecision,
-  AgentApprovalRequest,
-  AgentInputRequest,
   AppSettings,
   ChatAttachment,
   Project,
@@ -18,8 +15,10 @@ import type {
   TurnRequestContext,
 } from "@shared/contracts";
 
+import { agentReplyActions } from "../workspace-scene/agentReplyActions";
 import { createWorkspaceSceneModel } from "../workspace-scene/createWorkspaceSceneModel";
 import { createWorkspaceTurnActions } from "../workspace-scene/createWorkspaceTurnActions";
+import { conversationDetailLoading } from "../workspace-scene/sceneConversationState";
 import { useActivityActions, type PreviewWorkspaceRun } from "../../hooks/useActivityActions";
 import { agentWorkflowRouteIdentity, useAgentWorkflows } from "../../hooks/useAgentWorkflows";
 import { useAppRuntimeActions } from "../../hooks/useAppRuntimeActions";
@@ -221,32 +220,7 @@ export function useDetachedWorkspaceScene({
     listProviderCommands: workflow.listProviderCommands,
     setGoal: workflow.setGoal,
     clearGoal: workflow.clearGoal,
-    respondToApproval: async (
-      approval: AgentApprovalRequest,
-      decision: AgentApprovalDecision,
-    ): Promise<void> => {
-      await run("agent.approval.respond", {
-        type: "agent.approval.respond",
-        payload: {
-          conversationId: approval.conversationId,
-          requestId: approval.id,
-          decision,
-        },
-      });
-    },
-    respondToInput: async (
-      input: AgentInputRequest,
-      answers: Record<string, string[]>,
-    ): Promise<void> => {
-      await run("agent.input.respond", {
-        type: "agent.input.respond",
-        payload: {
-          conversationId: input.conversationId,
-          requestId: input.id,
-          answers,
-        },
-      });
-    },
+    ...agentReplyActions(run),
     updateConversation: (
       update: Parameters<typeof runtimeActions.updateConversationById>[1],
     ) => runtimeActions.updateConversationById(conversationId, update),
@@ -294,12 +268,7 @@ export function useDetachedWorkspaceScene({
     project,
     workspaceToolsUnavailable: false,
   });
-  const detailState = projection.detailState?.conversationId === conversationId
-    ? projection.detailState
-    : null;
-  const detailLoading = Boolean(
-    conversation && (!detailState || detailState.state === "loading"),
-  );
+  const detailLoading = conversationDetailLoading(projection.detailState, conversation);
   const openRunPreview = useCallback((activity: PreviewWorkspaceRun) => {
     const url = workspaceRunPreviewUrl(activity);
     if (!url) {

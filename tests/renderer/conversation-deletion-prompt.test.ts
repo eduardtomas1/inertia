@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { conversationDeletionPrompt } from "../../src/renderer/src/components/AppLayout";
+import { conversationDeletionPrompt } from "../../src/renderer/src/utils/conversationDeletionPrompt";
 import type { AppSnapshot } from "../../src/shared/contracts";
 
 const projectId = "11111111-1111-4111-8111-111111111111";

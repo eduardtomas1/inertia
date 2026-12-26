@@ -5,14 +5,10 @@ export const CLAUDE_MODEL_WEEKLY_PREFIX = "Weekly · ";
 const UNNAMED_MODEL = /^model(?:-\d+)?$/u;
 const CLAUDE_FAMILIES = ["fable", "opus", "sonnet", "haiku"];
 
-export type ClaudeModelWeeklyRelation = "applies" | "other-model" | "unknown";
+type ClaudeModelWeeklyRelation = "applies" | "other-model" | "unknown";
 
 export function usageModelSlug(name: string): string {
   return name.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "-").replaceAll(/^-|-$/gu, "");
-}
-
-function isModelWeeklyWindow(id: string): boolean {
-  return id === CLAUDE_MODEL_WEEKLY_LIMIT_ID || id.startsWith(CLAUDE_MODEL_SCOPED_ID_PREFIX);
 }
 
 function modelWeeklyScope(label: string): string | null {
@@ -32,11 +28,4 @@ export function claudeModelScopeRelation(
   if (scope && names.some((name) => name.includes(scope))) return "applies";
   if (!scopeFamily || families.length === 0) return "unknown";
   return families.includes(scopeFamily) ? "applies" : "other-model";
-}
-
-export function claudeModelWeeklyRelation(
-  window: { id: string; label: string },
-  modelNames: readonly (string | null | undefined)[],
-): ClaudeModelWeeklyRelation | null {
-  return isModelWeeklyWindow(window.id) ? claudeModelScopeRelation(window.label, modelNames) : null;
 }

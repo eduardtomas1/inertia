@@ -1,6 +1,5 @@
 import {
   createContext,
-  lazy,
   Suspense,
   useCallback,
   useContext,
@@ -24,13 +23,15 @@ import { IconButton } from "../ui";
 import { useHtmlRenderFrameBridge, useHtmlRenderLinkOpener, useReportedFrameHeight } from "./html-render-bridge";
 import { HtmlRenderRuntimeStatusContext } from "./html-render-runtime";
 import "./HtmlRender.css";
+import { lazySurface } from "../lazySurface";
+import { failedDialog } from "../surfaceFailure";
 
 /** A page that never reports its size is still shown after this delay. */
 export const HTML_RENDER_REVEAL_FALLBACK_MS = 1_500;
 
-const LazyHtmlRenderDialog = lazy(async () => ({
+const LazyHtmlRenderDialog = lazySurface(async () => ({
   default: (await import("./html-render-dialog")).HtmlRenderDialog,
-}));
+}), failedDialog("The page"));
 
 function DeferredHtmlRenderDialog(props: {
   reference: HtmlRenderReference;

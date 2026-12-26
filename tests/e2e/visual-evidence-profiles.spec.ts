@@ -55,7 +55,7 @@ const profileSurfaces: Array<Omit<Surface, "since">> = [
     run: async (theme, size) => {
       await showAllProjects();
       await showProfile(BILLING_PROFILE.name);
-      await expect(groupHeading(OPEN_GROUP, 2)).toBeVisible();
+      await expect(groupHeading(OPEN_GROUP, OPEN_GROUP.members.length, 2)).toBeVisible();
       await expect(sidebarRow("finished")).toHaveCount(0);
       await capture("profiles-active", theme, size);
     },

@@ -1,5 +1,5 @@
 import { useUsageLimitsContext } from "./usage-limits-state";
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, EyeOff, X } from "lucide-react";
 
 import type {
@@ -25,8 +25,10 @@ import { promptCacheStatus } from "../utils/compactOnReturn";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
 import { formatUpdatedAge } from "../utils/quotaAge";
 import { LimitRows } from "./usage/LimitBar";
+import { lazySurface } from "./lazySurface";
+import { failedQuietly } from "./surfaceFailure";
 
-const UsageAccountsHint = lazy(async () => ({ default: (await import("./usage/UsageAccountsHint")).UsageAccountsHint }));
+const UsageAccountsHint = lazySurface(async () => ({ default: (await import("./usage/UsageAccountsHint")).UsageAccountsHint }), failedQuietly);
 
 type UsageIndicatorProps = {
   providerId?: string;

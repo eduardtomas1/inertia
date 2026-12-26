@@ -1,5 +1,6 @@
 import type { AgentActivity } from "@shared/contracts";
 import { commandDisplayText } from "@shared/activity-display";
+import { isTurnPostProcessingFailure } from "@shared/turn-post-processing";
 
 import { activityAttentionSeverity } from "./activity-attention";
 
@@ -328,6 +329,10 @@ export function latestFailureIndex(activities: readonly AgentActivity[]): number
     if (activityAttentionSeverity(activities[index]!) === "failure") return index;
   }
   return -1;
+}
+
+export function turnHeadlineFailure(failures: readonly AgentActivity[]): AgentActivity | undefined {
+  return failures.filter((failure) => !isTurnPostProcessingFailure(failure)).at(-1) ?? failures.at(-1);
 }
 
 export function resolveActivityGroupWindow(

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useContext, useLayoutEffect, useMemo, useState } from "react";
+import { Suspense, useContext, useLayoutEffect, useMemo, useState } from "react";
 import { MessagesSquare, RotateCcw } from "lucide-react";
 import { isOwnConversationContext } from "@shared/conversation-context";
 import clsx from "clsx";
@@ -58,7 +58,7 @@ import {
 } from "./subagentActivityContext";
 import { useFreshRequest } from "./useFreshRequest";
 import { SentMessageAttachmentList } from "../SentMessageAttachmentList";
-import { WorkLog } from "./activity";
+import { WorkLog } from "./WorkLog";
 import { ContextCompactionActivityMarker } from "./ContextCompactionRow";
 import {
   ChangedFilesSummary,
@@ -69,10 +69,12 @@ import type { ResponseTimelineProps } from "./types";
 import type { TurnFoldControl } from "./TurnFold";
 import "./ConversationContextProvenance.css";
 import { TooltipText } from "../TooltipText";
+import { lazySurface } from "../lazySurface";
+import { failedNotice } from "../surfaceFailure";
 
-const SentContextPreview = lazy(async () => ({
+const SentContextPreview = lazySurface(async () => ({
   default: (await import("../composer/ComposerConversationContextCards")).ConversationContextPreviewCard,
-}));
+}), failedNotice("The shared context"));
 
 /** Lets each tool row of this turn find the delegated task it started. */
 export function TurnSubagentActivities({

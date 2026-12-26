@@ -1,10 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import { RuntimeStore } from "../../../src/server/database";
 import { queuedRouteIdentity } from "../../../src/server/persistence/queued-message-repository";
 import type { AgentApprovalRequest } from "../../../src/shared/contracts";
+import { MAX_CHAT_MESSAGE_CHARS } from "../../../src/shared/diff-review";
 import { publishCapturedWebSocketEvent } from "./browser-websocket-fixture";
 import { statusItem, type StatusKind } from "./status-surface";
 import { buildHas } from "./visual-evidence";
@@ -16,6 +16,7 @@ import {
   MINUTE,
   pinTimes,
   SECOND,
+  seededId,
   settleTurn,
   storeDatabase,
   type LiveSeed,
@@ -30,7 +31,7 @@ export const STATUS_TITLES = {
   secret: "Connect the staging VMs",
 } as const;
 
-export const UNSUPPORTED_FILE = "wireframes.sketch";
+export const PASTE_PROBLEM = "so it was not added";
 export const SECOND_APPROVAL_ID = "visual-approval-request-second";
 
 type DualState = Extract<StatusKind, "working" | "limit" | "secret" | "error" | "connection">;
@@ -76,7 +77,7 @@ export function seedStatusHistory(input: StatusSeedInput): void {
     const missedTurn = stopAtUsageLimit(store, missed, "status-missed", "Group the release notes by surface and drop internal-only entries.", 5 * HOUR);
     const resetAt = at(2 * HOUR);
     store.limitResets.save({
-      id: randomUUID(),
+      id: seededId("plan:status-missed"),
       conversationId: missed,
       failedTurnId: missedTurn,
       routeIdentity: queuedRouteIdentity(store.conversation(missed)),
@@ -166,10 +167,14 @@ export async function publishSecondApproval(page: Page, request: AgentApprovalRe
   });
 }
 
-export async function dropUnsupportedFile(page: Page): Promise<void> {
-  await page.locator(".composer").evaluate((element, name) => {
-    const transfer = new DataTransfer();
-    transfer.items.add(new File([new Uint8Array([1, 2, 3, 4])], name, { type: "" }));
-    element.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
-  }, UNSUPPORTED_FILE);
+export async function pasteTooMuchAsText(page: Page): Promise<void> {
+  const input = page.getByRole("textbox", { name: "Message" });
+  await input.focus();
+  await page.keyboard.down("Shift");
+  await input.evaluate((element, length) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "x".repeat(length));
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+  }, MAX_CHAT_MESSAGE_CHARS + 1);
+  await page.keyboard.up("Shift");
 }

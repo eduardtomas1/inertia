@@ -12,6 +12,7 @@ import {
   sortSidebarThreadViews,
   workSignal,
 } from "../../src/renderer/src/utils/sidebarModel";
+import { statusKindIsAmbient } from "../../src/renderer/src/components/status-surface/statusSurfaceModel";
 import { groupWorkThreads } from "../../src/renderer/src/utils/sidebarSections";
 import type { Conversation, WorkspaceRun } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
@@ -502,6 +503,13 @@ describe("status sections", () => {
     expect(needsYou({ ...running, status: "completed", unread: true })).toBe(true);
     expect(needsYou({ ...running, status: "idle", unread: true })).toBe(true);
     expect(needsYou({ ...running, status: "idle" })).toBe(false);
+  });
+
+  it("treats as working only what the status surface above the composer treats as ambient", () => {
+    expect((["working", "waiting"] as const).every(isWorkingSignal)).toBe(true);
+    expect((["approval", "input", "failed", "limited", "unread", null] as const).some(isWorkingSignal)).toBe(false);
+    expect(statusKindIsAmbient("working")).toBe(true);
+    expect((["approval", "question", "limit"] as const).some(statusKindIsAmbient)).toBe(false);
   });
 
   it("names one signal for a chat and the most urgent signal of several", () => {

@@ -4,6 +4,7 @@ import {
   selectConversationWorkspaceRun,
   workspaceRunAttentionView,
 } from "../../../shared/attention";
+import { statusKindIsAmbient, type StatusKind } from "../components/status-surface/statusSurfaceModel";
 import { EN_COLLATOR, compareIsoTextDesc as compareTextDesc } from "./fastCompare";
 
 export type SidebarThreadStatus = "working" | "waiting" | "approval" | "input" | "failed" | "limited" | "completed" | "idle";
@@ -157,8 +158,17 @@ export function workSignal(
   return unread ? "unread" : null;
 }
 
+const SIGNAL_STATUS_KIND: Partial<Record<WorkSignal, StatusKind>> = {
+  approval: "approval",
+  input: "question",
+  limited: "limit",
+  working: "working",
+  waiting: "working",
+};
+
 export function isWorkingSignal(signal: WorkSignal | null): boolean {
-  return signal === "working" || signal === "waiting";
+  const kind = signal === null ? undefined : SIGNAL_STATUS_KIND[signal];
+  return kind !== undefined && statusKindIsAmbient(kind);
 }
 
 export function needsYou(view: Pick<SidebarThreadView, "needsAttention" | "status" | "unread">): boolean {

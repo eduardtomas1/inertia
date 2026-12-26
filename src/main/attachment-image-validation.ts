@@ -1,3 +1,5 @@
+import { crc32 } from "node:zlib";
+
 import type { ImageAttachmentMimeType } from "../shared/attachments.js";
 
 // The per-side cap stays just above the 8000 px per-side image limit that
@@ -83,24 +85,6 @@ class BufferCursor {
       this.skip(length);
     }
   }
-}
-
-const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, value) => {
-  let checksum = value;
-  for (let bit = 0; bit < 8; bit += 1) {
-    checksum = (checksum & 1) === 1
-      ? 0xedb88320 ^ (checksum >>> 1)
-      : checksum >>> 1;
-  }
-  return checksum >>> 0;
-});
-
-function crc32(bytes: Buffer): number {
-  let checksum = 0xffffffff;
-  for (const byte of bytes) {
-    checksum = CRC32_TABLE[(checksum ^ byte) & 0xff]! ^ (checksum >>> 8);
-  }
-  return (checksum ^ 0xffffffff) >>> 0;
 }
 
 function ascii(bytes: Uint8Array): string {

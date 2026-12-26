@@ -966,10 +966,12 @@ Code 2.11 then sends its retry notice and its *Tool approval review
 unavailable* notice as `notice` updates and no longer writes them into the
 answer. Each one becomes an activity row in the turn, such as *Kimi Code
 warning: Model request failed; retrying (attempt 2)*, with Kimi's description
-as the row's detail. A notice needs a known-form severity, a non-empty title
-and a text or absent description; anything else fails the turn as a malformed
-update. A notice does not change the turn's state. Cursor, Grok and
-Antigravity are not offered the capability, and a notice from them is refused.
+as the row's detail. An `error` notice is shown as a failed row, like other
+errors in the timeline; every other severity is information. A notice needs a
+known-form severity, a non-empty title and a text or absent description;
+anything else fails the turn as a malformed update. A notice does not change
+the turn's state. Cursor, Grok and Antigravity are not offered the capability,
+and a notice from them is refused.
 
 ## Antigravity ACP contract
 

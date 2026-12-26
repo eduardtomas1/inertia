@@ -1131,7 +1131,7 @@ function handleKimiUpdate(
     case "token_usage":
       return;
     case "notice":
-      emitter.activity("system", "info", kimiNoticeLabel(update.severity, update.title),
+      emitter.activity("system", update.severity === "error" ? "failed" : "info", kimiNoticeLabel(update.severity, update.title),
         update.description ? { detail: bounded(update.description) } : {});
       return;
     case "subagent_update":

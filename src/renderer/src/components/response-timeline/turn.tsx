@@ -28,7 +28,7 @@ import {
   type LiveTextFollowUps,
 } from "../../utils/response-timeline/execution";
 import { layeredHtmlRenders } from "../../utils/response-timeline/model";
-import { CommentaryRow } from "./activity";
+import { CommentaryRow } from "./agentMessageRows";
 import {
   AgentExecutionLayer,
   FinalAnswerDocument,

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { activeConversationIsVisible } from "../../src/renderer/src/components/AppLayout";
+import { activeConversationIsVisible } from "../../src/renderer/src/utils/activeConversationVisibility";
 import { SidebarHelpButton } from "../../src/renderer/src/components/sidebar/SidebarHelpButton";
 import { ThreadNotifications } from "../../src/renderer/src/hooks/useThreadNotifications";
 import { useHelpGuideOpen } from "../../src/renderer/src/hooks/useHelpGuideOpen";

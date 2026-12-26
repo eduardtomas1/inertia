@@ -6,6 +6,12 @@ export type CommandWithoutId = ClientCommand extends infer Command
     : never
   : never;
 
+export type CommandRunner = (
+  key: string,
+  command: CommandWithoutId,
+  options?: { reportError?: boolean; passive?: boolean },
+) => Promise<ServerEvent>;
+
 export type ResultEvent = Extract<ServerEvent, { type: "request.result" }>;
 
 export function withRequestId(command: CommandWithoutId): ClientCommand {

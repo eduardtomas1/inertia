@@ -58,7 +58,7 @@ import {
 } from "./subagentActivityContext";
 import { useFreshRequest } from "./useFreshRequest";
 import { SentMessageAttachmentList } from "../SentMessageAttachmentList";
-import { WorkLog } from "./activity";
+import { WorkLog } from "./WorkLog";
 import { ContextCompactionActivityMarker } from "./ContextCompactionRow";
 import {
   ChangedFilesSummary,

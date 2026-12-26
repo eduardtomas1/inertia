@@ -1,11 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ComponentProps } from "react";
 import type {
-  AgentApprovalDecision,
-  AgentApprovalRequest,
-  AgentInputRequest,
   AppSettings,
   ChatAttachment,
-  ProviderMaintenanceProviderId,
   ServerEvent,
   SubagentTrace,
   TurnRequestContext,
@@ -16,12 +12,11 @@ import type { WorkspaceMediaPreviewTarget } from "@shared/workspace-media-previe
 
 import type { ChatWorkspace } from "../ChatWorkspace";
 import type { ConversationDetailState } from "../ConversationDetailState";
-import {
-  createWorkspaceSceneModel,
-  type WorkspaceSceneActions,
-  type WorkspaceSceneModelInput,
-} from "../workspace-scene/createWorkspaceSceneModel";
+import { agentReplyActions } from "../workspace-scene/agentReplyActions";
+import type { WorkspaceSceneActions, WorkspaceSceneModelInput } from "../workspace-scene/createWorkspaceSceneModel";
 import { createWorkspaceTurnActions } from "../workspace-scene/createWorkspaceTurnActions";
+import { conversationDetailLoading, conversationMaintenance } from "../workspace-scene/sceneConversationState";
+import { useWorkspaceSceneModel } from "../workspace-scene/useWorkspaceSceneModel";
 import { conversationUpdateCommand } from "../../lib/conversationUpdateCommand";
 import {
   commandRefreshesConversationDetail,
@@ -264,18 +259,7 @@ export function useDelegatedAgentScene(
   const sceneActions = useStableActions<WorkspaceSceneActions>({
     ...actions,
     openConversation: (conversationId: string) => openDelegatedAgent(conversationId, "primary"),
-    respondToApproval: async (approval: AgentApprovalRequest, decision: AgentApprovalDecision) => {
-      await run("agent.approval.respond", {
-        type: "agent.approval.respond",
-        payload: { conversationId: approval.conversationId, requestId: approval.id, decision },
-      });
-    },
-    respondToInput: async (input: AgentInputRequest, answers: Record<string, string[]>) => {
-      await run("agent.input.respond", {
-        type: "agent.input.respond",
-        payload: { conversationId: input.conversationId, requestId: input.id, answers },
-      });
-    },
+    ...agentReplyActions(run),
     setUsageDisplayMode: (usageDisplayMode: AppSettings["usageDisplayMode"]) => {
       void actions.updateSettings({ usageDisplayMode }).catch(() => undefined);
     },
@@ -316,8 +300,7 @@ export function useDelegatedAgentScene(
     project: childProject,
     workspaceToolsUnavailable: false,
   });
-  const maintenanceProvider = child?.providerId as ProviderMaintenanceProviderId | undefined;
-  const model = useMemo(() => createWorkspaceSceneModel({
+  const model = useWorkspaceSceneModel({
     view: "workspace",
     settingsTarget: null,
     settings,
@@ -337,40 +320,13 @@ export function useDelegatedAgentScene(
     appUpdate,
     planSteps,
     workflow,
-    detailLoading: Boolean(
-      projection.detailState?.conversationId !== childConversationId
-      || projection.detailState.state === "loading",
-    ),
-    selectedMaintenanceStatus: maintenanceProvider
-      ? providerMaintenance.statuses.get(maintenanceProvider) ?? null
-      : null,
-    selectedMaintenanceOperation: maintenanceProvider
-      ? providerMaintenance.operations.get(maintenanceProvider) ?? null
-      : null,
+    detailLoading: conversationDetailLoading(projection.detailState, { id: childConversationId }),
+    ...conversationMaintenance(providerMaintenance, child),
     workspaceOptions,
     actions: sceneActions,
     setActionError,
     setLatestContentVisible,
-  }), [
-    activityActions,
-    appUpdate,
-    backendProfileActions,
-    busyAction,
-    childConversationId,
-    childProject,
-    connection,
-    desktopTools,
-    maintenanceProvider,
-    planSteps,
-    projection,
-    providerMaintenance,
-    sceneActions,
-    setActionError,
-    settings,
-    tools,
-    workflow,
-    workspaceOptions,
-  ]);
+  });
   return useMemo((): DelegatedAgentScene => {
     if (model.detailState) {
       const gone = model.detailState.state === "deleted" || (model.detailState.state === "missing" && !child);

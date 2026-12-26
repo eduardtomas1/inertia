@@ -43,7 +43,7 @@ function setup({ palette = false, detached = false, online = true, available = t
       detachedChats: { ready: true, windows: [], conversationIds: new Set(detached ? [affected.id] : []), atLimit: false, focus, open: vi.fn() },
       exitGlobalChat: projectNavigation.exitGlobalChat,
       conversationSelectionGenerationRef: generation, splitSelectionTransitionsRef: transitions,
-      setSuppressedMainConversationIds: vi.fn(), setSecondaryPaneFirst: vi.fn(),
+      showInMain: vi.fn(), setSecondaryPaneFirst: vi.fn(),
       selectConversationCommand: select, updateSplitConversationId: vi.fn(), request: select, setActionError: error,
     });
     useDiagnosticNavigation(

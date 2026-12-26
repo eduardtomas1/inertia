@@ -17,7 +17,7 @@ import {
 import { TooltipText } from "../TooltipText";
 import { PendingSecretForm, type SecretFormBusy } from "./PendingSecretForm";
 import { secretSummary } from "./requestSummaries";
-import { StatusAction, StatusItem } from "./StatusSurface";
+import { StatusAction, StatusItem, useStatusAnswersWait } from "./StatusSurface";
 
 export function SecretStatus({
   message,
@@ -37,6 +37,7 @@ export function SecretStatus({
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState<SecretFormBusy>(null);
   const [error, setError] = useState<string | null>(null);
+  const waiting = useStatusAnswersWait();
   const [settled, setSettled] = useState(0);
   const save = agentSecretSaver();
   if (!onCommand || !save) {
@@ -56,7 +57,7 @@ export function SecretStatus({
     );
   }
   const answer = async (kind: Exclude<SecretFormBusy, null>, operation: () => Promise<unknown>, failure: (error: unknown) => string): Promise<void> => {
-    if (answering.current) return;
+    if (answering.current || waiting) return;
     answering.current = true;
     setBusy(kind);
     setError(null);
@@ -75,7 +76,7 @@ export function SecretStatus({
   };
   const submit = (): void => {
     const secret = draft.current.trim();
-    if (!secret || answering.current) return;
+    if (!secret || answering.current || waiting) return;
     const issue = secretValueIssue(draft.current);
     if (issue) {
       setError(issue);
@@ -104,6 +105,7 @@ export function SecretStatus({
           filled={filled}
           revealed={revealed}
           busy={busy}
+          waiting={waiting}
           error={error}
           onDraftChange={(value) => {
             draft.current = value;

@@ -18,6 +18,7 @@ import type {
   ServerEvent,
 } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
+import { passAnswerWait } from "./support/status-surface";
 import {
   isSecretRequestMessage,
   type SecretRequestCommandRunner,
@@ -338,6 +339,7 @@ describe("secret requests in the chat workspace", () => {
     renderWorkspace((agentTurn) => [secretMessage(agentTurn)]);
     const field = await screen.findByLabelText("Tailscale auth key", { selector: "input" }, { timeout: 5_000 });
     fireEvent.change(field, { target: { value: SECRET } });
+    await passAnswerWait();
     await act(async () => { fireEvent.submit(field.closest("form")!); });
     expect(saveAgentSecret).toHaveBeenCalledWith({
       conversationId: "12121212-1212-4121-8121-121212121212",

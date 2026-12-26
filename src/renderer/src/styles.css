@@ -3510,7 +3510,32 @@ button.header-breadcrumb-project:hover {
   stroke: var(--warning);
 }
 
-.composer-usage[data-context-state="near-limit"] .usage-popover-trigger-value {
+.usage-limit-meter {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.usage-limit-meter-track,
+.usage-limit-meter-value {
+  fill: none;
+  stroke-width: 6;
+}
+
+.usage-limit-meter-track {
+  stroke: color-mix(in srgb, var(--line-strong) 82%, var(--fill));
+}
+
+.usage-limit-meter-value {
+  stroke: color-mix(in srgb, var(--text-muted) 72%, transparent);
+}
+
+.composer-usage[data-quota-low] .usage-limit-meter-value {
+  stroke: var(--warning);
+}
+
+.composer-usage:is([data-context-state="near-limit"], [data-quota-low]) .usage-popover-trigger-value {
   color: var(--warning);
 }
 

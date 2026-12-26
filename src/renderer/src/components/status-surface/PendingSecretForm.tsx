@@ -17,6 +17,7 @@ export function PendingSecretForm({
   filled,
   revealed,
   busy,
+  waiting,
   error,
   onDraftChange,
   onRevealedChange,
@@ -30,6 +31,7 @@ export function PendingSecretForm({
   filled: boolean;
   revealed: boolean;
   busy: SecretFormBusy;
+  waiting: boolean;
   error: string | null;
   onDraftChange: (value: string) => void;
   onRevealedChange: (revealed: boolean) => void;
@@ -72,13 +74,14 @@ export function PendingSecretForm({
     inputRef.current?.focus();
   };
 
-  const unavailable = busy !== null;
+  const answering = busy !== null;
+  const unavailable = answering || waiting;
   return (
     <form
       className="status-secret-form"
       autoComplete="off"
       noValidate
-      aria-busy={unavailable}
+      aria-busy={answering}
       onClick={focusInput}
       onSubmit={(event) => {
         event.preventDefault();
@@ -96,7 +99,7 @@ export function PendingSecretForm({
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
-            readOnly={unavailable}
+            readOnly={answering}
             aria-labelledby={titleId}
             aria-describedby={[`${titleId}-description`, error ? errorId : null, footnoteId].filter(Boolean).join(" ")}
             aria-invalid={error ? true : undefined}
@@ -122,7 +125,7 @@ export function PendingSecretForm({
           className="status-panel-button"
           data-emphasis="quiet"
           aria-disabled={unavailable}
-          onClick={() => { if (!unavailable) onDecline(); }}
+          onClick={onDecline}
         >
           {busy === "declining" ? "Declining…" : "Decline"}
         </button>

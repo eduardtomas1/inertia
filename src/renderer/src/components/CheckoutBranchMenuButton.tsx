@@ -55,19 +55,13 @@ export default function CheckoutBranchMenuButton({
     if (menu !== "branch") return;
     const anchor = triggerRef.current;
     if (!anchor) return;
-    const close = (): void => dismissMenu("context-change");
-    const borrowed = anchor !== triggerRef.current;
-    if (borrowed) anchor.addEventListener("pointerdown", close);
     const hidden = typeof ResizeObserver === "function"
       ? new ResizeObserver(() => {
-          if (anchor.getClientRects().length === 0) close();
+          if (anchor.getClientRects().length === 0) dismissMenu("context-change");
         })
       : null;
     hidden?.observe(anchor);
-    return () => {
-      if (borrowed) anchor.removeEventListener("pointerdown", close);
-      hidden?.disconnect();
-    };
+    return () => hidden?.disconnect();
   }, [dismissMenu, menu]);
   useEffect(() => {
     dismissMenu("context-change");

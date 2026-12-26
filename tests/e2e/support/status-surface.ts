@@ -4,15 +4,17 @@ type StatusScope = Pick<Page, "locator">;
 
 export type StatusKind =
   | "connection"
-  | "error"
   | "approval"
   | "secret"
   | "question"
+  | "error"
   | "limit"
+  | "silent"
   | "route"
   | "notice"
   | "activity"
-  | "working";
+  | "working"
+  | "routine";
 
 export type ApprovalDecision = "approve" | "deny" | "cancel";
 

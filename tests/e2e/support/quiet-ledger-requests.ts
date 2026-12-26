@@ -59,9 +59,11 @@ export async function verifyQuietLedgerQuestion(input: {
   const firstOption = question.getByRole("radio", { name: /Quiet ledger/u });
   await firstOption.focus();
   await expect(firstOption).toBeFocused();
+  await expect(firstOption).toBeEnabled();
   await capture();
   await page.keyboard.press("2");
   await expect(question.getByRole("radio", { name: /Expanded work/u })).toBeChecked();
+  await expect(question.getByRole("radio", { name: /Expanded work/u })).toBeFocused();
   await expect(question.getByRole("radio", { checked: true })).toHaveCount(1);
   await expectEscapeCollapsesToToggle(page, question);
 }

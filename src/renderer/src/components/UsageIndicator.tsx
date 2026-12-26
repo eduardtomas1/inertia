@@ -25,8 +25,12 @@ import { INTERFACE_LOCALE } from "../lib/locale";
 import { promptCacheStatus } from "../utils/compactOnReturn";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
 import { formatUpdatedAge } from "../utils/quotaAge";
+import { clampRemainingPercent, HEADER_METER_LOW_REMAINING_PERCENT } from "../utils/headerUsageMeter";
+import { selectUsageWindows, type UsageWindowLimit } from "../utils/usageWindowSelection";
+import { usageLimitName } from "@shared/usage-window-title";
 import { CONTEXT_NEAR_LIMIT_REMAINING_PERCENT, ContextRing, contextRingState } from "./usage/ContextRing";
 import { LimitRows } from "./usage/LimitBar";
+import { LimitMeter } from "./usage/LimitMeter";
 import { lazySurface } from "./lazySurface";
 import { failedQuietly } from "./surfaceFailure";
 
@@ -43,6 +47,7 @@ type UsageIndicatorProps = {
    * native account limits in memory.
    */
   quotaSource: UsageQuotaSource;
+  modelNames?: readonly string[];
   mode: UsageDisplayMode;
   providerLabel: string;
   contextQuality?: ContextUsageDataQuality;
@@ -51,16 +56,13 @@ type UsageIndicatorProps = {
 };
 
 const PROMPT_CACHE_REFRESH_MS = 30_000;
+const NO_MODEL_NAMES: readonly string[] = [];
 
 const processedScopes = new Set<NonNullable<ThreadUsageSnapshot["totalProcessedScope"]>>([
   "thread",
   "session",
   "run",
 ]);
-
-export function displayPercent(value: number): number | null {
-  return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : null;
-}
 
 function dateLabel(
   value: string | null,
@@ -172,12 +174,17 @@ export function contextTriggerSummary(
   return `Context window ${context.remainingPercent}% remaining${qualifiers.length > 0 ? `, ${qualifiers.join(" and ")}` : ""}.${quotaRefreshing ? " Provider quota refreshing." : ""}`;
 }
 
+function quotaTriggerSummary(limit: UsageWindowLimit, state: ProviderMetadataFieldState): string {
+  return `${usageLimitName(limit)}: ${clampRemainingPercent(limit.remainingPercent)}% left${state.freshness === "stale" ? ", may be out of date" : ""}. `;
+}
+
 export function UsageIndicator({
   providerId,
   usage,
   rateLimits,
   rateLimitState,
   quotaSource,
+  modelNames = NO_MODEL_NAMES,
   mode,
   providerLabel,
   contextQuality = usage ? "current" : "unavailable",
@@ -211,10 +218,8 @@ export function UsageIndicator({
         lastAttemptedAt: null,
         refreshing: false,
       };
-  const tightestQuota = scopedRateLimits.reduce<number | null>((lowest, limit) => {
-    const remaining = displayPercent(limit.remainingPercent);
-    return remaining !== null && (lowest === null || remaining < lowest) ? remaining : lowest;
-  }, null);
+  const { tightest } = selectUsageWindows(scopedRateLimits, modelNames, now);
+  const quotaKnown = scopedRateLimits.some(({ remainingPercent }) => Number.isFinite(remainingPercent));
 
   const closePopover = useCallback((restoreFocus: boolean, unlessFocusMoved = false): void => {
     setOpen(false);
@@ -267,14 +272,16 @@ export function UsageIndicator({
   }, [closePopover, detailsId, open]);
 
   const knownTokens = [usage?.usedTokens, processed?.value].find(validTokenCount);
-  const chipLabel = context.remainingPercent !== null
+  const contextLabel = context.remainingPercent !== null
     ? `${context.remainingPercent}%`
     : knownTokens !== undefined ? `${compactTokenCount(knownTokens)} tokens` : null;
-  if (behavior.surface === "hidden" || (chipLabel === null && !open)) return null;
+  const shownLimit = contextLabel === null ? tightest : null;
+  const limitRemaining = shownLimit && clampRemainingPercent(shownLimit.remainingPercent);
+  if (behavior.surface === "hidden" || (contextLabel === null && !quotaKnown && !open)) return null;
 
   const hasQuota = scopedRateLimits.length > 0;
   const quotaRefreshing = scopedRateLimitState.refreshing;
-  const triggerSummary = contextTriggerSummary(context, quotaRefreshing);
+  const triggerSummary = `${shownLimit ? quotaTriggerSummary(shownLimit, scopedRateLimitState) : ""}${contextTriggerSummary(context, quotaRefreshing)}`;
   const triggerLabel = `${open ? "Close" : "Open"} usage and context. ${triggerSummary}`;
   const ringState = contextRingState(context);
   const cacheStatus = promptCache ? promptCacheStatus(promptCache, now) : null;
@@ -286,6 +293,7 @@ export function UsageIndicator({
       data-mode={mode}
       data-context-quality={context.quality}
       data-context-state={ringState}
+      data-quota-low={(shownLimit && shownLimit.remainingPercent < HEADER_METER_LOW_REMAINING_PERCENT) || undefined}
       data-quota-refreshing={quotaRefreshing ? "true" : undefined}
       data-quota-source={quotaSource}
       data-composer-control="usage"
@@ -306,7 +314,10 @@ export function UsageIndicator({
           }}
         >
           {context.remainingPercent !== null && <ContextRing context={context} quotaRefreshing={quotaRefreshing} />}
-          <span className="usage-popover-trigger-value" aria-hidden="true">{chipLabel ?? "Usage"}</span>
+          {contextLabel === null && <LimitMeter remaining={limitRemaining} />}
+          <span className="usage-popover-trigger-value" aria-hidden="true">
+            {contextLabel ?? (limitRemaining === null ? "Usage" : `${limitRemaining}%`)}
+          </span>
         </TooltipButton>
 
         <div
@@ -402,9 +413,9 @@ export function UsageIndicator({
                     : quotaStateDetail(scopedRateLimitState)}
                 </p>
               )}
-              {open && providerId && tightestQuota !== null && limitsContext && (
+              {open && providerId && tightest && limitsContext && (
                 <Suspense fallback={null}>
-                  <UsageAccountsHint providerId={providerId} remaining={tightestQuota} />
+                  <UsageAccountsHint providerId={providerId} remaining={clampRemainingPercent(tightest.remainingPercent)} />
                 </Suspense>
               )}
               {hasQuota && (

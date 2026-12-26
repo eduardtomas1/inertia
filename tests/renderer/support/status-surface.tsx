@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { waitFor } from "@testing-library/react";
+import { act, render, waitFor, type RenderResult } from "@testing-library/react";
+import { vi } from "vitest";
 
 import {
+  STATUS_ANSWER_WAIT_MS,
   StatusSurface,
   StatusSurfaceProvider,
 } from "../../../src/renderer/src/components/status-surface/StatusSurface";
@@ -98,4 +100,19 @@ export function statusPanelFooter(): HTMLElement {
   const element = statusPanel().querySelector<HTMLElement>(":scope > .status-panel-footer");
   if (!element) throw new Error("status panel has no footer");
   return element;
+}
+
+export function renderAnswerable(ui: React.JSX.Element): RenderResult {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const view = render(ui);
+    act(() => { vi.advanceTimersByTime(STATUS_ANSWER_WAIT_MS); });
+    return view;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+export async function passAnswerWait(): Promise<void> {
+  await act(() => new Promise<void>((resolve) => { setTimeout(resolve, STATUS_ANSWER_WAIT_MS); }));
 }

@@ -394,7 +394,7 @@ describe("draft turn anchoring", () => {
 
     const title = await screen.findByText("codex update available", { selector: ".status-title" });
     const notice = title.closest<HTMLElement>(".status-item")!;
-    expect(notice).toHaveAttribute("data-status-kind", "notice");
+    expect(notice).toHaveAttribute("data-status-kind", "routine");
     expect(notice.closest("[data-status-surface]")!.nextElementSibling).toBe(screen.getByRole("region", { name: "Message composer" }));
     expect(notice.querySelector(".status-detail")).toHaveTextContent("Installed 1.0.0 · Latest 2.0.0");
     fireEvent.click(screen.getByRole("button", { name: "Dismiss codex update notice" }));

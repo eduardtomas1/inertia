@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { childAgentApprovals } from "../../src/renderer/src/components/orchestration/child-agent-approvals";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import { ApprovalRow } from "../../src/renderer/src/components/response-timeline/ApprovalRow";
-import { APPROVAL_DECISION_GUARD_MS, ApprovalStatus } from "../../src/renderer/src/components/status-surface/ApprovalStatus";
+import { ApprovalStatus } from "../../src/renderer/src/components/status-surface/ApprovalStatus";
 import { approvalFacts, approvalReason } from "../../src/renderer/src/components/status-surface/approvalPresentation";
 import { RequestStatuses } from "../../src/renderer/src/components/status-surface/RequestStatuses";
-import { StatusItem } from "../../src/renderer/src/components/status-surface/StatusSurface";
+import { STATUS_ANSWER_WAIT_MS, StatusItem } from "../../src/renderer/src/components/status-surface/StatusSurface";
 import { useConversationProjection } from "../../src/renderer/src/hooks/useConversationProjection";
 import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 import { defaultSettings, type AgentApprovalDecision, type AgentApprovalRequest, type AppSnapshot, type ConversationShell, type ServerEvent } from "../../src/shared/contracts";
@@ -46,7 +46,7 @@ const approval: AgentApprovalRequest = {
 };
 
 function arm(): void {
-  act(() => { vi.advanceTimersByTime(APPROVAL_DECISION_GUARD_MS); });
+  act(() => { vi.advanceTimersByTime(STATUS_ANSWER_WAIT_MS); });
 }
 
 function renderApproval(
@@ -98,8 +98,8 @@ describe("approval status", () => {
     expect(approve).toHaveAttribute("aria-disabled", "true");
     expect(decline).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(approve);
-    fireEvent.keyDown(decline, { key: "Enter", metaKey: true });
-    act(() => { vi.advanceTimersByTime(APPROVAL_DECISION_GUARD_MS - 1); });
+    fireEvent.keyDown(approve, { key: "Enter", metaKey: true });
+    act(() => { vi.advanceTimersByTime(STATUS_ANSWER_WAIT_MS - 1); });
     fireEvent.click(approve);
     expect(onRespond).not.toHaveBeenCalled();
 
@@ -238,8 +238,22 @@ describe("approval status", () => {
     expect(onRespond).not.toHaveBeenCalled();
 
     fireEvent.click(toggle);
-    fireEvent.keyDown(decline, { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(within(panel).getByRole("button", { name: "Approve once" }), { key: "Enter", ctrlKey: true });
     expect(onRespond).toHaveBeenCalledExactlyOnceWith(approval, "approve");
+  });
+
+  it("ignores Ctrl or Cmd+Enter while another decision or its menu has focus", () => {
+    const { panel, onRespond } = renderApproval();
+    arm();
+    const more = within(panel).getByRole("button", { name: "More decisions" });
+    fireEvent.keyDown(within(panel).getByRole("button", { name: "Decline" }), { key: "Enter", metaKey: true });
+    fireEvent.keyDown(more, { key: "Enter", metaKey: true });
+    fireEvent.click(more);
+    const cancel = within(panel).getByRole("menuitem", { name: "Cancel turn" });
+    expect(cancel).toHaveFocus();
+    fireEvent.keyDown(cancel, { key: "Enter", metaKey: true });
+    fireEvent.keyDown(cancel, { key: "Enter", ctrlKey: true });
+    expect(onRespond).not.toHaveBeenCalled();
   });
 
   it("locks its decisions while an answer is in flight", async () => {

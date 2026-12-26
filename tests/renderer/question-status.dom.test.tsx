@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -12,6 +12,7 @@ import { deferred } from "./composer-fixtures";
 import {
   ChatHarness,
   queryStatusItem,
+  renderAnswerable,
   statusAnnouncement,
   statusItem,
   statusPanel,
@@ -51,7 +52,7 @@ function inputRequest(questions: AgentInputQuestion[], overrides: Partial<AgentI
 }
 
 function renderQuestion(request: AgentInputRequest, onRespond: Respond = vi.fn<Respond>(async () => undefined), pointer = false) {
-  render(
+  renderAnswerable(
     <ChatHarness>
       {pointer && <InputRequestRow request={request} />}
       <QuestionStatus request={request} onRespond={onRespond} />
@@ -100,12 +101,14 @@ describe("question status", () => {
     expect(fireEvent.keyDown(textarea(), { key: "2" })).toBe(true);
     answer().focus();
     expect(fireEvent.keyDown(answer(), { key: "2" })).toBe(true);
+    expect(answer()).toHaveFocus();
     expect(radios()[1]).toHaveAttribute("aria-checked", "false");
 
     radios()[0]!.focus();
     expect(fireEvent.keyDown(radios()[0]!, { key: "2" })).toBe(false);
     expect(radios()[1]).toHaveAttribute("aria-checked", "true");
     expect(radios()[1]).toHaveAttribute("tabindex", "0");
+    expect(radios()[1]).toHaveFocus();
     expect(fireEvent.keyDown(radios()[1]!, { key: "9" })).toBe(true);
     expect(fireEvent.keyDown(radios()[1]!, { key: "1", ctrlKey: true })).toBe(true);
     expect(fireEvent.keyDown(radios()[1]!, { key: "1", repeat: true })).toBe(false);
@@ -197,6 +200,18 @@ describe("question status", () => {
     expect(onRespond).toHaveBeenCalledExactlyOnceWith(request, { scope: ["wide"], tone: ["bold"] });
   });
 
+  it("moves the focus to the option a number key chooses, from another option or from Submit", () => {
+    const { radios, submit } = renderQuestion(inputRequest([scopeQuestion()]));
+    radios()[0]!.focus();
+    fireEvent.keyDown(radios()[0]!, { key: "2" });
+    expect(radios().map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    expect(radios()[1]).toHaveFocus();
+    submit().focus();
+    fireEvent.keyDown(submit(), { key: "1" });
+    expect(radios()[0]).toHaveFocus();
+    expect(radios()[0]).toHaveAttribute("aria-checked", "true");
+  });
+
   it("submits with Ctrl or Cmd+Enter from an option once it is answered", async () => {
     const request = inputRequest([scopeQuestion()]);
     const { radios, onRespond } = renderQuestion(request);
@@ -282,7 +297,7 @@ describe("question status", () => {
     function Chat({ pending }: { pending: boolean }): React.JSX.Element {
       return <ChatHarness>{pending && <QuestionStatus request={request} onRespond={onRespond} />}</ChatHarness>;
     }
-    const view = render(<Chat pending />);
+    const view = renderAnswerable(<Chat pending />);
     const submit = within(statusPanel()).getByRole("button", { name: "Submit" });
     await userEvent.click(within(statusPanel()).getByRole("radio", { name: /^Whole renderer/u }));
     submit.focus();
@@ -370,7 +385,7 @@ describe("question status", () => {
 
   it("keeps what was chosen and typed while the person looks at another pending item", async () => {
     const request = inputRequest([scopeQuestion({ isOther: true, allowMultiple: true })]);
-    render(
+    renderAnswerable(
       <ChatHarness>
         <QuestionStatus request={request} onRespond={vi.fn<Respond>(async () => undefined)} />
         <StatusItem id="limit" kind="limit" icon={<i />} title="Usage limit reached" />

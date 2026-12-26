@@ -87,6 +87,7 @@ const surfaces: Surface[] = [
       await ensureLiveRequest("question");
       const question = pendingQuestion(page);
       await setStatusExpanded(question, true);
+      await expect(question.getByRole("radio").first()).toBeEnabled();
       await question.getByRole("radio").first().focus();
       await page.keyboard.press("2");
       await expect(question.getByRole("radio", { name: /Cards/u })).toBeChecked();

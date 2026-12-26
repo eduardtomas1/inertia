@@ -110,7 +110,7 @@ The pill above the composer shows what needs you. These keys work while the keyb
 | Open or close the pill | Enter or Space on the pill |
 | Close the panel, or an open menu in it first | Esc |
 | Go back to the composer | Esc on the closed pill |
-| Approve once | ⌘Enter / Ctrl+Enter in an open approval |
+| Approve once | ⌘Enter / Ctrl+Enter in an open approval, unless another decision or its menu has focus |
 | Choose an answer | 1 to 9 in an open question, outside its text field |
 | Move between answers | ↑ ↓, Home, End |
 | Send the answer, or go to the next question | ⌘Enter / Ctrl+Enter in an open question |

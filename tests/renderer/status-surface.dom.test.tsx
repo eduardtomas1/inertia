@@ -185,7 +185,7 @@ describe("status surface", () => {
     expect(surface()).toHaveAttribute("data-status-active", "limit");
     expect(statusAnnouncements("polite")).toEqual(["Usage limit reached. Resets at 3:00 PM"]);
     expect(within(item()).getByRole("button", { name: "Resume at reset" })).toHaveAttribute("data-emphasis", "primary");
-    expect(within(item()).queryByRole("group", { name: "Pending items" })).toBeNull();
+    expect(within(item()).getByText("Item 1 of 2")).toBeInTheDocument();
     press("limit leaves");
     expect(surface()).toHaveAttribute("data-status-active", "working");
     expect(statusAnnouncements("polite")).toEqual(["Working"]);
@@ -371,7 +371,8 @@ describe("status surface", () => {
 
   it("ends the person's choice when something more urgent arrives afterwards, and says so", async () => {
     const user = userEvent.setup();
-    render(<Arrivals arriving={{ notice: <StatusItem id="notice" kind="notice" icon={<i />} title="Compacted" />, error: <Failure /> }}><Approval /><Limit /></Arrivals>);
+    render(<Arrivals arriving={{ notice: <StatusItem id="notice" kind="notice" icon={<i />} title="Compacted" />, error: <Failure />, approval: <Approval /> }}><Limit /></Arrivals>);
+    press("error arrives");
     await user.click(within(item()).getByRole("button", { name: "Next pending item" }));
     expect(surface()).toHaveAttribute("data-status-active", "limit");
     await user.click(screen.getByRole("textbox", { name: "composer" }));
@@ -381,13 +382,13 @@ describe("status surface", () => {
     expect(surface()).toHaveAttribute("data-status-active", "limit");
     expect(statusAnnouncements("polite")).toContain("Compacted");
 
-    press("error arrives");
-    expect(surface()).toHaveAttribute("data-status-active", "error");
-    expect(within(item()).getByText("Item 1 of 4")).toBeInTheDocument();
-    expect(statusAnnouncements("assertive")).toEqual(["Could not attach file"]);
-
-    press("error leaves");
+    press("approval arrives");
     expect(surface()).toHaveAttribute("data-status-active", "approval");
+    expect(within(item()).getByText("Item 1 of 4")).toBeInTheDocument();
+    expect(statusAnnouncements("polite")).toContain("Approval needed: npm test");
+
+    press("approval leaves");
+    expect(surface()).toHaveAttribute("data-status-active", "error");
   });
 
   it("does not swap the item under the user's focus when something more urgent arrives", async () => {

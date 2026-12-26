@@ -18,7 +18,6 @@ import {
 } from "../../src/renderer/src/utils/usageDisplay";
 import {
   contextTriggerSummary,
-  displayPercent,
   UsageIndicator,
 } from "../../src/renderer/src/components/UsageIndicator";
 import {
@@ -173,6 +172,38 @@ describe("UsageIndicator", () => {
     expect(html).not.toContain('data-context-ring-state="refreshing"');
   });
 
+  const windows = (weekly: number): ProviderRateLimit[] => [
+    { id: "codex:primary", label: "Codex", usedPercent: 38, remainingPercent: 62, windowMinutes: 300, resetsAt: null },
+    { id: "codex:secondary", label: "Codex · secondary", usedPercent: 100 - weekly, remainingPercent: weekly, windowMinutes: 10_080, resetsAt: null },
+  ];
+  const triggerOf = (html: string): string => html.slice(html.indexOf("<button"), html.indexOf("</button>"));
+
+  it("shows the most used-up limit in a chat without context, named as the limit, and gives way to the context", () => {
+    const fresh = triggerOf(render(null, windows(41), freshState, "compact"));
+    expect(fresh).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">41%</span>');
+    expect(fresh).toContain('aria-label="Open usage and context. Weekly limit: 41% left. Context window unavailable."');
+    expect(fresh).not.toContain("usage-context-ring");
+
+    const withContext = triggerOf(render(usage(), windows(41), freshState, "compact"));
+    expect(withContext).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">50%</span>');
+    expect(withContext).not.toContain("limit");
+  });
+
+  it("marks a nearly used-up or outdated limit, and keeps a custom route's chip away from the account's quota", () => {
+    expect(render(null, windows(19), freshState, "compact")).toContain('data-quota-low="true"');
+    expect(render(null, windows(20), freshState, "compact")).not.toContain("data-quota-low");
+    expect(render(null, windows(41), { ...freshState, freshness: "stale" }, "compact")).toContain("Weekly limit: 41% left, may be out of date.");
+    expect(render(null, windows(41), freshState, "compact", { quotaSource: "isolated" })).toBe("");
+    expect(render(null, windows(41), freshState, "hidden")).toBe("");
+  });
+
+  it("keeps the button without a figure while every known window waits for its reset", () => {
+    const due = windows(41).map((limit) => ({ ...limit, resetsAt: "2026-07-22T10:00:00.000Z" }));
+    const trigger = triggerOf(render(null, due, freshState, "compact"));
+    expect(trigger).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">Usage</span>');
+    expect(trigger).toContain('aria-label="Open usage and context. Context window unavailable."');
+  });
+
   it("leaves the footer without a chip until something is known, then shows the figure it has", () => {
     expect(render(null, [], freshState, "compact")).toBe("");
     expect(render(null, [], freshState, "expanded")).toBe("");
@@ -305,9 +336,6 @@ describe("UsageIndicator", () => {
       freshState,
     );
 
-    expect(displayPercent(-30)).toBe(0);
-    expect(displayPercent(130)).toBe(100);
-    expect(displayPercent(Number.NaN)).toBeNull();
     expect(html).toContain('<span class="limit-row-label">Five hour</span>');
     expect(html).toContain('<span class="limit-row-label">Weekly</span>');
     expect(html).toContain("75% left");

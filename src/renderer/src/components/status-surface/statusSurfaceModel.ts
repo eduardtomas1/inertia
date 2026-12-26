@@ -1,14 +1,16 @@
 export const STATUS_KIND_PRIORITY = [
   "connection",
-  "error",
   "approval",
   "secret",
   "question",
+  "error",
   "limit",
+  "silent",
   "route",
   "notice",
   "activity",
   "working",
+  "routine",
 ] as const;
 
 export type StatusKind = (typeof STATUS_KIND_PRIORITY)[number];
@@ -39,7 +41,8 @@ export interface StatusAnnouncement {
   text: string;
 }
 
-const AMBIENT_KINDS: ReadonlySet<StatusKind> = new Set(["activity", "working"]);
+const REQUEST_KINDS: ReadonlySet<StatusKind> = new Set(["approval", "secret", "question"]);
+const AMBIENT_KINDS: ReadonlySet<StatusKind> = new Set(["silent", "activity", "working"]);
 
 const KIND_RANK: ReadonlyMap<StatusKind, number> = new Map(
   STATUS_KIND_PRIORITY.map((kind, rank) => [kind, rank]),
@@ -49,20 +52,32 @@ function rank(entry: StatusEntry): number {
   return KIND_RANK.get(entry.kind) ?? 0;
 }
 
+export function statusKindIsRequest(kind: StatusKind): boolean {
+  return REQUEST_KINDS.has(kind);
+}
+
 export function statusKindIsAmbient(kind: StatusKind): boolean {
   return AMBIENT_KINDS.has(kind);
 }
 
 export function orderStatusEntries(entries: Iterable<StatusEntry>): StatusEntry[] {
   const sorted = [...entries].sort((first, second) => rank(first) - rank(second) || first.sequence - second.sequence);
-  const pending = sorted.filter(({ kind }) => !statusKindIsAmbient(kind));
-  return pending.length > 0 ? pending : sorted.slice(0, 1);
+  return sorted.some(({ kind }) => statusKindIsRequest(kind))
+    ? sorted.filter(({ kind }) => !statusKindIsAmbient(kind))
+    : sorted;
 }
 
 export function statusPinHolds(ordered: readonly StatusEntry[], pin: StatusPin | null): pin is StatusPin {
   const pinned = pin === null ? undefined : ordered.find(({ id }) => id === pin.id);
   if (!pin || !pinned) return false;
   return !ordered.some((entry) => rank(entry) < rank(pinned) && entry.sequence > pin.after);
+}
+
+function focusHolds(ordered: readonly StatusEntry[], id: string | null): id is string {
+  const shown = ordered.find((entry) => entry.id === id);
+  if (!shown) return false;
+  return statusKindIsRequest(shown.kind) || !ordered.some((entry) =>
+    rank(entry) < rank(shown) && (statusKindIsRequest(entry.kind) || entry.kind === "silent"));
 }
 
 export function resolveStatusSurface({
@@ -77,11 +92,9 @@ export function resolveStatusSurface({
   focused: boolean;
 }): StatusSurfaceState {
   const ordered = orderStatusEntries(entries);
-  const present = (id: string | null): id is string =>
-    id !== null && ordered.some((entry) => entry.id === id);
   const activeId = statusPinHolds(ordered, pin)
     ? pin.id
-    : focused && present(previousActiveId)
+    : focused && focusHolds(ordered, previousActiveId)
       ? previousActiveId
       : ordered[0]?.id ?? null;
   return {
@@ -119,7 +132,7 @@ export function statusAnnouncements({
   const spoken: Record<"polite" | "assertive", StatusAnnouncement[]> = { polite: [], assertive: [] };
   const arrived = [...entries].sort((first, second) => first.sequence - second.sequence);
   for (const entry of arrived) {
-    if (statusKindIsAmbient(entry.kind) && entry.id !== state.activeId) continue;
+    if (statusKindIsAmbient(entry.kind) && (entry.id !== state.activeId || entry.id === steppedId)) continue;
     spoken[statusAnnouncementPoliteness(entry.kind)].push({ key: `${entry.id}:${entry.sequence}`, text: entry.announcement });
   }
   const stepped = steppedId !== null && steppedId === state.activeId

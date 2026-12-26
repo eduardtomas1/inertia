@@ -36,7 +36,6 @@ export const loadScheduledTasksView = createSurfaceLoader(async () => ({
 export const loadLibraryView = createSurfaceLoader(async () => ({
   default: (await import("./LibraryView")).LibraryView,
 }));
-export const loadWorkspaceGitActionMenu = createSurfaceLoader(() => import("./WorkspaceGitActionMenu"));
 export const loadWorkspaceTerminal = createSurfaceLoader(async () => ({
   default: (await import("./WorkspaceTerminal")).WorkspaceTerminal,
 }));

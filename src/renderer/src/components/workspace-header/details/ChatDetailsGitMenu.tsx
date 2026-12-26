@@ -6,7 +6,7 @@ import { useGitActionDispatch } from "../useGitActionDispatch";
 import { useChatDetailsLayer } from "./chatDetailsLayer";
 import type { ChatDetailsGitActions } from "./chatDetailsTypes";
 import { lazySurface } from "../../lazySurface";
-import { loadWorkspaceGitActionMenu } from "../../lazySurfaceLoaders";
+import { loadWorkspaceGitActionMenu } from "../gitActionMenuLoader";
 import { failedPopover } from "../../surfaceFailure";
 
 const WorkspaceGitActionMenu = lazySurface(loadWorkspaceGitActionMenu, failedPopover("The Git menu"));

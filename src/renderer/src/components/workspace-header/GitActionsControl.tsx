@@ -19,7 +19,7 @@ import { HeaderMenuGroup } from "./HeaderMenuGroup";
 import type { HeaderControlPresentation } from "./ProjectActionsControl";
 import { useGitActionDispatch } from "./useGitActionDispatch";
 import { lazySurface } from "../lazySurface";
-import { loadWorkspaceGitActionMenu } from "../lazySurfaceLoaders";
+import { loadWorkspaceGitActionMenu } from "./gitActionMenuLoader";
 import { SurfaceFailureMenuItem, SurfaceFailurePopover } from "../surfaceFailure";
 
 const WorkspaceGitActionMenu = lazySurface(loadWorkspaceGitActionMenu, ({ embedded }, retry) => {

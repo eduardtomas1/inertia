@@ -2,7 +2,8 @@ import type { GitStatusSnapshot } from "@shared/contracts";
 
 import { resolveQuickAction, type GitQuickAction } from "../../utils/gitActionsControl";
 import type { HeaderGitActionId } from "../../utils/headerGitActions";
-import { loadCommitDialog, loadWorkspaceGitActionMenu } from "../lazySurfaceLoaders";
+import { loadCommitDialog } from "../lazySurfaceLoaders";
+import { loadWorkspaceGitActionMenu } from "./gitActionMenuLoader";
 
 export interface GitActionHandlers {
   onCommit: () => void;

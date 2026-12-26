@@ -72,7 +72,7 @@ export function SplitDropLayer({
     });
   }, [onDrop, planDrop, stackedOnly, surfaceRef]);
 
-  if (!drag) return null;
+  if (!drag || drag.inList) return null;
   const target = drag.target;
   return createPortal(
     <>

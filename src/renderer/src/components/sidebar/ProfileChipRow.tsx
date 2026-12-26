@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import { Layers, Plus } from "lucide-react";
 
@@ -18,6 +18,7 @@ import {
   type ProfileStatusRollup,
 } from "../../utils/profileStatus";
 import { createSurfaceLoader } from "../../utils/surfaceLoader";
+import { useWhatsNewAction } from "../../utils/whatsNew";
 import {
   ALL_PROJECTS,
   ALL_PROJECTS_LABEL,
@@ -146,7 +147,9 @@ export function ProfileChipRow({
     chipRefs.current.get(scope.key)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [scope.key]);
 
+  const atLimit = profiles.length >= MAX_PROJECT_PROFILES;
   const create = (): void => {
+    if (atLimit || pendingId) return;
     const profileId = crypto.randomUUID();
     setPendingId(profileId);
     actions.create(profileId, {
@@ -155,6 +158,10 @@ export function ProfileChipRow({
       projectIds: scope.project ? [scope.project.id] : [],
     });
   };
+  const latestCreate = useRef(create);
+  useLayoutEffect(() => { latestCreate.current = create; });
+  const createFromShowcase = useCallback(() => latestCreate.current(), []);
+  useWhatsNewAction("new-profile", disabled || atLimit ? null : createFromShowcase);
 
   const moveFocus = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -176,7 +183,6 @@ export function ProfileChipRow({
   };
 
   const announcement = scope.name ? `Showing ${scope.name}` : "Showing all projects";
-  const atLimit = profiles.length >= MAX_PROJECT_PROFILES;
 
   return (
     <>
@@ -247,7 +253,7 @@ export function ProfileChipRow({
           tabIndex={-1}
           onPointerEnter={() => void loadProfileEditor()}
           onFocus={() => void loadProfileEditor()}
-          onClick={() => { if (!atLimit && !pendingId) create(); }}
+          onClick={create}
         >
           <Plus size={14} aria-hidden="true" />
         </TooltipButton>

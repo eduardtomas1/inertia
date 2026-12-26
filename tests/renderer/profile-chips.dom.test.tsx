@@ -11,6 +11,7 @@ import {
 } from "../../src/renderer/src/components/sidebar/ProfileChipRow";
 import type { ProfileActions } from "../../src/renderer/src/components/sidebar/profilePresentation";
 import type { ProfileStatusRollup } from "../../src/renderer/src/utils/profileStatus";
+import { useWhatsNewActionHandler } from "../../src/renderer/src/utils/whatsNew";
 import {
   ALL_PROJECTS,
   resolveWorkScope,
@@ -35,6 +36,11 @@ const stamp = "2026-10-12T07:00:00.000Z";
 
 function rollup(overrides: Partial<ProfileStatusRollup>): ProfileStatusRollup {
   return { approval: 0, input: 0, failed: 0, working: 0, unread: 0, ...overrides };
+}
+
+function ShowcaseAction(): React.JSX.Element | null {
+  const run = useWhatsNewActionHandler("new-profile");
+  return run ? <button type="button" onClick={run}>Showcase new profile</button> : null;
 }
 
 function mount(options: {
@@ -82,6 +88,7 @@ function mount(options: {
             setSelection(next);
           }}
         />
+        <ShowcaseAction />
       </div>
     );
   }
@@ -188,6 +195,27 @@ describe("profile chips", () => {
     expect(add).toHaveAccessibleDescription("Profiles are limited to 24");
     fireEvent.click(add);
     expect(spies.create).not.toHaveBeenCalled();
+  });
+
+  it("gives the release highlights the same action as the add button", async () => {
+    const { spies } = mount();
+    fireEvent.click(screen.getByRole("button", { name: "Showcase new profile" }));
+    expect(spies.create).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/^[0-9a-f-]{36}$/u),
+      { name: "Profile 1", color: "red", projectIds: [] },
+    );
+    expect(await editor("Profile 1")).toBeInTheDocument();
+    expect(pressed()).toEqual(["Profile 1"]);
+  });
+
+  it("withdraws that action at the limit and while the app cannot save changes", () => {
+    const full = mount({
+      profiles: Array.from({ length: MAX_PROJECT_PROFILES }, (_, index) => profile(`id-${index}`, `Profile ${index + 1}`, [], { position: index })),
+    });
+    expect(screen.queryByRole("button", { name: "Showcase new profile" })).toBeNull();
+    full.unmount();
+    mount({ disabled: true });
+    expect(screen.queryByRole("button", { name: "Showcase new profile" })).toBeNull();
   });
 
   it("offers no editing while the app cannot save changes", () => {

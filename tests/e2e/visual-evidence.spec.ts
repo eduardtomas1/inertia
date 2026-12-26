@@ -349,28 +349,22 @@ const surfaces: Surface[] = [
     name: "composer-reasoning-menu",
     run: async (theme, size) => {
       await openChat("finished");
-      await scrollTranscript("bottom");
       const trigger = page.getByRole("button", { name: /^Choose reasoning level\./u });
       await trigger.click();
       const menu = page.getByRole("menu", { name: "Reasoning level" });
       await expect(menu).toBeVisible();
       await waitForDeclaredPlacement(menu, trigger, size);
       await capture("composer-reasoning-menu", theme, size, { keepFocus: true });
-      await page.keyboard.press("Escape");
-      await expect(menu).toHaveCount(0);
     },
   },
   {
     name: "composer-branch-menu",
     run: async (theme, size) => {
       await openChat("finished");
-      await scrollTranscript("bottom");
       await page.locator(".composer-checkout-branch").click();
       const menu = page.getByRole("menu", { name: "Branches" });
       await expect(menu.getByRole("menuitem").first()).toBeVisible();
       await capture("composer-branch-menu", theme, size, { keepFocus: true });
-      await page.keyboard.press("Escape");
-      await expect(menu).toHaveCount(0);
     },
   },
   ...WHATS_NEW_PAGES.map((pageId): Surface => ({

@@ -8,7 +8,6 @@ import {
   captureSurfaces,
   launchVisualEvidence,
   openChat,
-  scrollTranscript,
   type Surface,
 } from "./support/visual-evidence";
 import { statusState } from "./support/visual-evidence-status";
@@ -45,7 +44,6 @@ const surfaces: Surface[] = [
     name: "status-connection",
     run: async (theme, size) => {
       await openChat("finished");
-      await scrollTranscript("bottom");
       await stopLocalService();
       const notice = statusState(page, "connection");
       await expect(notice).toContainText("The local service stopped", { timeout: 30_000 });

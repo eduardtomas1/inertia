@@ -98,7 +98,7 @@ function SidebarView({
   const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } = useDismissibleMenu<string>();
   const projectMenu = menu?.[0] === ":" ? menu.slice(1) : null;
   const conversationMenu = projectMenu || isWorkGroupMenu(menu) ? null : menu;
-  const folds = useSidebarFolds(query);
+  const folds = useSidebarFolds(query, scope.key);
   const groupActions = useSidebarGroupActions();
   const [renamingProject, setRenamingProject] = useState<string | null>(null);
   const threads = useSidebarThreads(snapshot);

@@ -11,7 +11,7 @@ export function SidebarMatchesElsewhere({
   return (
     <div className="sidebar-matches-elsewhere">
       <span role="status">{`More matches outside ${scope.name}`}</span>
-      <button type="button" className="subtle-button" onClick={onSearchAll}>Search all projects</button>
+      <button type="button" className="secondary-button" onClick={onSearchAll}>Search all projects</button>
     </div>
   );
 }

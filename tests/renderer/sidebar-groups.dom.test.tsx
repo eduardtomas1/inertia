@@ -287,6 +287,44 @@ describe("sidebar chat groups", () => {
     expect(window.localStorage.getItem(GROUP_TOGGLES_STORAGE_KEY)).toBeNull();
   });
 
+  it("opens a group again when the same search is typed a second time", () => {
+    renderGroups([member("first", "Plan the launch", 1), member("second", "Plan the talk", 2)]);
+    const search = searchField();
+    fireEvent.change(search, { target: { value: "plan" } });
+    fireEvent.click(heading("Launch", 2));
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.change(search, { target: { value: "plan" } });
+    expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("starts with open groups when a profile's search widens to all projects, and folding there ends with it", () => {
+    const elsewhere: Project = { ...project, id: "project-docs", name: "Docs", path: "/workspace/docs" };
+    const chats = [
+      member("first", "Plan the launch", 1),
+      member("second", "Plan the talk", 2, LAUNCH, { projectId: elsewhere.id }),
+    ];
+    renderSidebar(chats, undefined, [], {
+      groupActions: groupActions(),
+      projects: [project, elsewhere],
+      projectProfiles: [profile("profile-home", "Home", [project.id])],
+    });
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name: "Home" }));
+    const search = searchField();
+    fireEvent.change(search, { target: { value: "plan" } });
+    fireEvent.click(partHeading("Launch", 1, 2));
+    expect(partHeading("Launch", 1, 2)).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Search all projects" }));
+    expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
+    expect(row("Plan the talk")).toBeVisible();
+
+    fireEvent.click(heading("Launch", 2));
+    expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "false");
+    fireEvent.change(search, { target: { value: "" } });
+    expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
+    expect(window.localStorage.getItem(GROUP_TOGGLES_STORAGE_KEY)).toBeNull();
+  });
+
   it("counts under Needs you only the chats that need you, as the profile's summary does", () => {
     renderSidebar([
       chat("loose", "Loose chat"),

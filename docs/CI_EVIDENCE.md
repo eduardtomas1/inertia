@@ -233,6 +233,42 @@ Measured on 2026-12-26 with `npm test -- --maxWorkers=4` on the same machine:
 Electron scenarios seed their databases outside Vitest and are unchanged, as
 are the benchmarks, which use their own configuration.
 
+## Renderer Bundle Budgets
+
+`npm run check:renderer-bundle` (the last step of `npm run build` and
+`npm run build:bundle`) measures every renderer closure in `out/renderer` and
+compares it with a ceiling. `scripts/check-renderer-bundle.mjs` measures the
+closures and enforces which chunks must stay deferred;
+`scripts/renderer-bundle-budgets.mjs` compares, reports and writes ceilings.
+
+- **Ceilings are data.** `scripts/renderer-bundle-budgets.json` holds one whole
+  number of bytes per closure, keys sorted, one per line, so a change touches
+  one line per closure. The reason a ceiling moved belongs in the commit and
+  pull request that moved it, not in the file.
+- **One headroom rule.** A written ceiling is the measured size plus 512 bytes
+  (`CEILING_HEADROOM_BYTES`), for every closure. Five scheduled runs between
+  2026-11-26 and 2026-12-21 measured 58 to 62 closures on Linux x64, Linux
+  ARM64, macOS arm64, macOS x64, Windows x64 and Windows ARM64, and every
+  closure had the same size on all six in every run, so ceilings written on
+  one platform hold on the others. The 512 bytes are margin for a toolchain
+  difference that has not been observed, not room to grow into.
+- **Raising or lowering a ceiling is a command.** After a build,
+  `npm run check:renderer-bundle -- --write` sets every ceiling to the measured
+  size plus the headroom, adds closures that are newly measured and drops
+  those that no longer are. Review and commit the changed lines.
+- **The check reports every closure.** It prints one table with the measured
+  size, ceiling and headroom left of each closure. It fails when a closure is
+  over its ceiling, is measured without a ceiling, or has a ceiling and is no
+  longer measured; it then lists each failing closure with the bytes over and
+  the write command, and appends the failing rows to the GitHub job summary.
+- **Machine-readable sizes.** `npm run check:renderer-bundle -- --json <file>`
+  also writes `{ "measured": {...}, "ceilings": {...} }`, keyed by closure
+  name, whether the check passes or fails.
+
+The files under `docs/pr-evidence/` and `docs/dependency-reviews/` that record
+earlier budget changes describe the previous convention, in which the script
+held each ceiling as a sum of deltas, and are kept as history.
+
 ## Main-Reused Verification (`main-reused`)
 
 Pushes to `main` never trust `github.event.before` blindly. Certification reuse

@@ -140,6 +140,8 @@ Profiles live in a row of round buttons at the bottom of the sidebar, once you h
 
 A small dot on a profile you are not looking at tells you its chats need you, failed, are working or have something unread. Hover the profile for the counts.
 
+A chat group lists only its chats from the profile's projects, and its count matches what is listed.
+
 The chat you have open stays open when you switch. Opening a chat from outside the current profile, for example from search, shows all projects again. Choosing one project from the project list at the top of the sidebar shows only that project, and adds a temporary button for it to the row; **New profile** then starts a profile with that project.
 
 Profiles are saved with your projects, so every window shows the same ones. Each window remembers which profile it is showing.

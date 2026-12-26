@@ -42,7 +42,7 @@ function mount(options: { profiles?: ProjectProfile[]; projects?: Project[]; cha
     projects: options.projects ?? projects,
     projectProfiles: options.profiles ?? profiles,
     profileActions: profileActionSpies(),
-    profileSwipeEnabled: options.swipe ?? false,
+    platform: options.swipe ? "darwin" : "linux",
   });
 }
 
@@ -180,6 +180,23 @@ describe("profiles in the sidebar", () => {
     fireEvent.click(chip("Work"));
     expect(within(row()).queryByRole("button", { name: "Website" })).toBeNull();
     expect(screen.getByRole("button", { name: "Filter work by project" })).toHaveAccessibleDescription("Showing all projects");
+  });
+
+  it("lists only a group's members inside the profile and counts what is listed", () => {
+    const launch = { id: "group-launch", name: "Launch" };
+    mount({ chats: [
+      conversation("studio-plan", "Studio plan", now, { group: { ...launch, order: 0 } }),
+      conversation("studio-build", "Studio build", earlier(1), { group: { ...launch, order: 1 } }),
+      conversation("docs-notes", "Docs notes", earlier(2), { projectId: docs.id, group: { ...launch, order: 2 } }),
+    ] });
+    const heading = (count: string): HTMLElement => screen.getByRole("button", { name: new RegExp(`^Launch, group of ${count}`, "u") });
+    expect(heading("3 chats").querySelector(".work-group-count")).toHaveTextContent(/^3$/u);
+    fireEvent.click(chip("Work"));
+    expect(heading("2 chats").querySelector(".work-group-count")).toHaveTextContent(/^2$/u);
+    expect(titles()).toEqual(["Studio plan", "Studio build"]);
+    fireEvent.click(chip("Writing"));
+    expect(heading("1 chat").querySelector(".work-group-count")).toHaveTextContent(/^1$/u);
+    expect(titles()).toEqual(["Docs notes"]);
   });
 
   it("closes an open row menu when the profile changes", () => {

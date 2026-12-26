@@ -17,6 +17,7 @@ const sendButton = readRendererCss("components/composer/SendButton.css");
 const sendActions = readRendererCss("components/composer/ComposerSendActions.css");
 const queueStyles = readRendererCss("components/composer/RuntimeComposerQueuedActions.css");
 const tasks = readRendererCss("components/TasksView.css");
+const statusRules = parseCssRules(readRendererCss("components/status-surface/StatusSurface.css"));
 const all = [styles, surface, footer, sendButton, sendActions, queueStyles, tasks].join("\n");
 const rules = parseCssRules(all);
 const surfaceRules = parseCssRules(surface);
@@ -69,6 +70,17 @@ describe("glass floating layers", () => {
     expect(sendButton).not.toMatch(/--glass|backdrop-filter/u);
     expect(sendActions).not.toMatch(/--glass|backdrop-filter/u);
     expect(queueStyles).not.toMatch(/--glass|backdrop-filter/u);
+  });
+
+  it("leaves the edge and the fill of the composer to its surface, so the status above sits exactly 8px from it", () => {
+    for (const { context, selectors, declarations } of rules) {
+      if (!selectors.some((selector) => !selector.includes("::") && /(?:^|\s)\.composer(?:[:.[][^\s>]*)?$/u.test(selector))) continue;
+      const painted = [...declarations.keys()].filter((property) => /^(?:border(?!-radius)|outline|background|box-shadow)/u.test(property));
+      expect(painted, `${context} ${selectors.join(", ")}`).toEqual([]);
+    }
+    expect(declarationsFor(rules, ".composer").get("padding")).toBe("0");
+    expect(declarationsFor(rules, ".composer-shell .composer > .composer-surface").get("inset")).toBe("0");
+    expect(declarationsFor(statusRules, ".status-surface-body").get("margin-bottom")).toBe("8px");
   });
 
   it("puts the palette, dialogs, menus, popovers and toasts on glass and keeps tooltips, the composer, the model chooser and the thread menus solid", () => {

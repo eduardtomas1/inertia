@@ -1,13 +1,6 @@
 .composer-shell .composer {
   --composer-drawer-inset: 22px;
   isolation: isolate;
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-.composer-shell .composer:focus-within {
-  border-color: transparent;
-  box-shadow: none;
 }
 .composer-shell .composer > .composer-surface {
   position: absolute;

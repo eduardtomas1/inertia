@@ -476,7 +476,12 @@ function SidebarView({
           renderedItems={renderedItems}
           setSize={listedConversationIds.size}
           empty={items.length === 0 && (
-            <SidebarWorkEmpty searching={Boolean(query)} hasProjects={regularProjects.length > 0} scope={scope} />
+            <SidebarWorkEmpty
+              searching={Boolean(query)}
+              hasProjects={regularProjects.length > 0}
+              scope={scope}
+              onChooseProjects={profileRow.chooseProjects}
+            />
           )}
           rowContext={rowContext}
           watcherLinks={watcherLinks}

@@ -132,12 +132,16 @@ describe("profiles in the sidebar", () => {
     expect(screen.getByRole("button", { name: "Settled 1" })).toBeVisible();
   });
 
-  it("explains an empty profile and a profile with no work", () => {
+  it("offers an empty profile its projects and explains a profile with no work", async () => {
     mount({ chats: chats.filter(({ projectId }) => projectId === studio.id) });
     fireEvent.click(chip("Empty"));
     const emptyState = document.querySelector(".sidebar-empty")!;
-    expect(emptyState).toHaveTextContent(/^Double-click Empty below to choose its projects$/u);
-    expect(emptyState.children).toHaveLength(1);
+    expect(emptyState).toHaveTextContent(/^No projects in Empty/u);
+    fireEvent.click(within(emptyState as HTMLElement).getByRole("button", { name: "Choose projects" }));
+    expect(await screen.findByRole("dialog", { name: /Empty/u })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Choose projects" })).toBeNull();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Choose projects" })).toBeVisible();
     fireEvent.click(chip("Writing"));
     expect(emptyState.isConnected ? emptyState : document.querySelector(".sidebar-empty")).toHaveTextContent(/^No work in Writing$/u);
     expect(screen.queryByRole("button", { name: "Choose projects" })).toBeNull();

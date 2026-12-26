@@ -58,7 +58,7 @@ describe("profile chip styles", () => {
     const chips = block(".sidebar-profile-chips");
     expect(chips).toContain("margin: -4px;");
     expect(chips).toContain("padding: 4px;");
-    expect(chips).toContain("scroll-padding-inline: 4px;");
+    expect(chips).toContain("scroll-padding-inline: 20px;");
   });
 
   it("fades the chips at an edge only while more of them lie beyond it", () => {

@@ -32,7 +32,7 @@
   padding: 4px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scroll-padding-inline: 4px;
+  scroll-padding-inline: 20px;
   scrollbar-width: none;
   mask-image: linear-gradient(
     to right,

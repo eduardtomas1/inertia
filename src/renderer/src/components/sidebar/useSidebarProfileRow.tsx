@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useProfileSwitchMotion } from "../../hooks/useProfileSwitchMotion";
 import { projectStatusRollups } from "../../utils/profileStatus";
@@ -28,7 +28,8 @@ export function useSidebarProfileRow({
   motionEnabled: boolean;
   disabled: boolean;
   onSwitch: () => void;
-}): { pill: ReactNode; row: ReactNode } {
+}): { pill: ReactNode; row: ReactNode; chooseProjects: (() => void) | undefined } {
+  const [editingId, setEditingId] = useState<string | null>(null);
   const { platform, workScope, actions, confirmDelete } = useSidebarProfiles();
   const { resolved, scope, projects, profiles, order, select, step } = workScope;
   const rollups = useMemo(() => projectStatusRollups(threads, now), [now, threads]);
@@ -47,8 +48,10 @@ export function useSidebarProfileRow({
   useLayoutEffect(() => {
     latestSwitch.current();
   }, [scope.key]);
-  if (!shown) return { pill: null, row: null };
+  if (!shown) return { pill: null, row: null, chooseProjects: undefined };
+  const { profile } = scope;
   return {
+    chooseProjects: profile && !disabled && editingId !== profile.id ? () => setEditingId(profile.id) : undefined,
     pill: <ProfileLabelPill scope={scope} resolved={resolved} />,
     row: (
       <ProfileChipRow
@@ -58,9 +61,11 @@ export function useSidebarProfileRow({
         rollups={rollups}
         disabled={disabled}
         confirmDelete={confirmDelete}
+        editingId={editingId}
         shortcutLabel={(index) => profileShortcutLabel(platform, { kind: "index", index })}
         actions={actions}
         onSelect={select}
+        onEditingChange={setEditingId}
       />
     ),
   };

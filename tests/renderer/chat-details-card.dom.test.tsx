@@ -686,6 +686,13 @@ describe("changes and editor rows", () => {
     expect(workspace.querySelectorAll(".chat-details-row")).toHaveLength(1);
     expect([...workspace.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")))
       .toEqual(["Open folder", "Open in VS Code", "Choose editor"]);
+    const row = within(workspace).getByRole("group", { name: "pcetomas" });
+    expect(within(row).getAllByRole("button")).toHaveLength(3);
+    for (const name of ["Open folder", "Open in VS Code", "Choose editor"]) {
+      expect(screen.getAllByRole("button", { name }), name).toHaveLength(1);
+    }
+    const names = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    expect(new Set(names).size).toBe(names.length);
     await user.click(within(workspace).getByRole("button", { name: "Open in VS Code" }));
     expect(onOpenInEditor).toHaveBeenLastCalledWith("vscode");
     const chevron = within(workspace).getByRole("button", { name: "Choose editor" });

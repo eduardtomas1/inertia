@@ -188,12 +188,13 @@ export default function ChatDetailsCard(props: ChatDetailsCardProps): React.JSX.
   const checkoutName = checkoutPath?.split(/[\\/]/u).filter(Boolean).at(-1) ?? checkoutPath ?? "";
   const editor = onOpenInEditor ? openInEditor(props) : null;
   const repository = gitStatus?.isRepository && git ? gitStatus : null;
+  const checkoutLabelId = useId();
   return (
     <div className="chat-details-scroll">
       <section className="chat-details-section chat-details-header" aria-label="Workspace">
-        <div className="chat-details-row is-static">
+        <div className="chat-details-row is-static" role="group" aria-labelledby={checkoutLabelId}>
           <Laptop size={16} className="chat-details-row-icon" aria-hidden="true" />
-          <span className="chat-details-row-label">{checkoutName}</span>
+          <span id={checkoutLabelId} className="chat-details-row-label">{checkoutName}</span>
           <IconButton label="Open folder" className="chat-details-row-action" onClick={onOpenFolder}>
             <Folder size={16} aria-hidden="true" />
           </IconButton>

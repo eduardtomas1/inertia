@@ -2,8 +2,8 @@ import {
   ArrowLeft,
   Check,
   ChevronRight,
+  Ellipsis,
   Play,
-  SlidersHorizontal,
 } from "lucide-react";
 import clsx from "clsx";
 import type { ProjectAction } from "@shared/contracts";
@@ -34,6 +34,7 @@ export interface ComposerMoreMenuProps {
   onUpdateFastMode: (enabled: boolean) => Promise<void>;
   conversationUpdatePending: boolean;
   folded: ReadonlySet<ComposerFoldKey>;
+  tools: { shown: boolean; toggle: () => void } | null;
 }
 
 const FOLDABLE_SECTIONS: readonly Extract<MoreSection, ComposerFoldKey>[] = ["reasoning", "speed"];
@@ -52,6 +53,7 @@ export function ComposerMoreMenu({
   onUpdateFastMode,
   conversationUpdatePending,
   folded,
+  tools,
 }: ComposerMoreMenuProps): React.JSX.Element {
   const {
     menu,
@@ -166,7 +168,7 @@ export function ComposerMoreMenu({
     value: string;
     disabled?: boolean;
   }> = [
-    ...(actions.length > 0
+    ...(actions.length > 0 && !tools?.shown
       ? [{
           section: "actions" as const,
           label: "Actions",
@@ -182,7 +184,6 @@ export function ComposerMoreMenu({
     <div
       className="popover-anchor composer-more-control"
       data-overflow={folded.size > 0 ? "true" : undefined}
-      data-actions={actions.length > 0 ? "true" : undefined}
     >
       <button
         ref={(node) => setMenuTrigger("more", node)}
@@ -203,10 +204,7 @@ export function ComposerMoreMenu({
         onKeyDown={(event) =>
           handleComposerMenuTriggerKeyDown("more", event)}
       >
-        <SlidersHorizontal
-          size={16}
-          aria-hidden="true"
-        />
+        <Ellipsis size={14} aria-hidden="true" />
       </button>
       {menu === "more" && (
         <div
@@ -286,6 +284,24 @@ export function ComposerMoreMenu({
                       <ChevronRight size={14} />
                     </button>
                   ))}
+                  {tools && (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={tools.shown}
+                      onPointerEnter={closeMorePreview}
+                      onFocus={closeMorePreview}
+                      onClick={() => {
+                        dismissMenu("selection");
+                        tools.toggle();
+                      }}
+                    >
+                      <span>
+                        <strong>More tools</strong>
+                      </span>
+                      {tools.shown && <Check className="composer-option-check" size={14} aria-hidden="true" />}
+                    </button>
+                  )}
                 </div>
               </>
             )}

@@ -46,9 +46,12 @@ function optionsContent(options: Element): number {
     if (!folded(chip)) width += SIMULATED_CHIP_WIDTHS[chip.dataset.composerFold as ComposerFoldKey] ?? 0;
   }
   if (options.querySelector(".model-chooser-anchor")) width += SIMULATED_MODEL_WIDTH;
-  const overflow = options.querySelector(".composer-more-control");
-  if (overflow && !folded(overflow)) width += SIMULATED_MORE_WIDTH;
   return width;
+}
+
+function overflowWidth(rail: Element): number {
+  const overflow = rail.querySelector(":scope > .composer-more-control");
+  return overflow && !folded(overflow) ? SIMULATED_MORE_WIDTH : 0;
 }
 
 export interface SimulatedComposerLayout {
@@ -74,12 +77,17 @@ export function simulateComposerLayout(initialWidth: number): SimulatedComposerL
   vi.stubGlobal("ResizeObserver", SimulatedResizeObserver);
   const originalRects = Element.prototype.getClientRects;
   const box = (element: Element): DOMRect | null => {
+    if (element.classList.contains("composer-context-rail")) {
+      const options = element.parentElement?.querySelector(".composer-options");
+      const rail = options?.parentElement;
+      return options && rail ? rect(0, Math.max(0, available - optionsContent(options) - overflowWidth(rail))) : null;
+    }
     const rail = element.closest(".composer-primary-rail");
     if (!rail) return null;
     if (element === rail) return rect(0, available + 200);
     const options = rail.querySelector(":scope > .composer-options");
     if (!options) return null;
-    if (element === options) return rect(0, Math.min(optionsContent(options), available));
+    if (element === options) return rect(0, Math.min(optionsContent(options), available - overflowWidth(rail)));
     if (element.parentElement === options) {
       let left = 0;
       for (const child of options.children) {

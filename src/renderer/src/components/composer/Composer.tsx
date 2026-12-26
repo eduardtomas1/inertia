@@ -45,7 +45,6 @@ import { useRuntimeQueueSummary } from "./runtimeQueueEvents";
 import { resumeRuntimeQueue } from "./runtimeQueueClient";
 import { useQueuedMessageEdit } from "./useQueuedMessageEdit";
 import { useComposerMenus } from "./useComposerMenus";
-import { useTextareaAutosize } from "./useTextareaAutosize";
 import { parseCompactComposerCommand } from "../../utils/composerCommands";
 import { useComposerSnapshots } from "./useComposerSnapshots";
 import { useComposerPreviewAnnotations } from "./useComposerPreviewAnnotations";
@@ -69,7 +68,7 @@ import { clearPersistedComposerDraft, persistComposerDraft, readComposerDraft } 
 import { keepComposerDraftAttachments, takeComposerDraftAttachments } from "../../utils/composerDraftAttachments";
 import { ComposerRouteStatus } from "./ComposerRouteStatus";
 import { ComposerBannerDock } from "./ComposerBannerDock";
-import { AttachmentImportStatus, CompactionStatus, ComposerErrorStatus } from "./ComposerStatusItems";
+import { AttachmentImportStatus, CompactionStatus, ComposerErrorStatus, RouteCheckStatus } from "./ComposerStatusItems";
 import { StatusSurface, StatusSurfaceBoundary } from "../status-surface/StatusSurface";
 import { DEFAULT_COMPACT_ON_RETURN } from "@shared/compact-on-return";
 import { useCompactOnReturn } from "./useCompactOnReturn";
@@ -442,8 +441,6 @@ export const Composer = memo(function Composer({
       mountedRef.current = false;
     };
   }, []);
-
-  useTextareaAutosize(textareaRef, messageText);
 
   const applyMessage = (next: string): void => {
     const previous = draftValueRef.current;
@@ -1057,6 +1054,7 @@ export const Composer = memo(function Composer({
       {conversationUpdateError && <ComposerErrorStatus id="composer-setting" title="Setting not changed" message={conversationUpdateError}
         onDismiss={() => setConversationUpdateError(null)} />}
       {attachmentImporting && <AttachmentImportStatus />}
+      {!routeReadiness.ready && routeReadiness.transient && !disabled && <RouteCheckStatus title={routeReadiness.title} />}
       {compactionNotice && <CompactionStatus notice={compactionNotice} onDismiss={clearCompactNotice} />}
       <StatusSurface onReturnFocus={focusInput} />
       <section
@@ -1096,12 +1094,6 @@ export const Composer = memo(function Composer({
           </Suspense>
         )}
         <div className="composer-entry">
-          <ComposerAttachAction
-            running={running} queues={Boolean(onQueueCommand)} canSteer={steerCapabilities.canSteer}
-            latestHarnessId={latestTurn?.harnessId ?? null} imageInputUnavailableReason={imageInputUnavailableReason}
-            attachmentCount={attachments.length} attachmentDisabled={attachmentActionsDisabled}
-            onChooseAttachments={toolbarActions.chooseAttachments}
-          />
           <ComposerInputZone
             contextCards={<>{agentContextRequestEnabled && (
               <ComposerConversationContextRequestCard request={agentContextRequest} sources={contextSources} onCommand={onConversationContextCommand} onClosed={() => textareaRef.current?.focus()} />
@@ -1111,6 +1103,14 @@ export const Composer = memo(function Composer({
                 <ComposerConversationContextPreview controller={conversationContext} targetConversationId={conversation.id} onCommand={onConversationContextCommand} />
               </>
             )}</>}
+            attachAction={(
+              <ComposerAttachAction
+                running={running} queues={Boolean(onQueueCommand)} canSteer={steerCapabilities.canSteer}
+                latestHarnessId={latestTurn?.harnessId ?? null} imageInputUnavailableReason={imageInputUnavailableReason}
+                attachmentCount={attachments.length} attachmentDisabled={attachmentActionsDisabled}
+                onChooseAttachments={toolbarActions.chooseAttachments}
+              />
+            )}
             routeReadiness={routeReadiness} routeRepairing={routeRepairing}
             disabled={disabled || conversationUpdatePending || queuedEdit.saving}
             onRunRouteRepair={runRouteRepair} promptContext={promptContext} onClearPromptContext={clearPromptContext}

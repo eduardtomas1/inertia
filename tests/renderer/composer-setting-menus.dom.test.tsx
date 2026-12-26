@@ -111,9 +111,11 @@ describe("composer setting menus", () => {
     renderComposer();
     const family = screen.getByRole("group", { name: "Composer settings" });
     const run = screen.getByRole("group", { name: "Run settings" });
+    const mode = screen.getByRole("group", { name: "Work mode settings" });
     expect(family.contains(run)).toBe(false);
-    const chips = [family, run].flatMap((group) => [...group.querySelectorAll<HTMLButtonElement>("button[data-composer-setting]")]);
-    expect(chips.map((chip) => chip.dataset.composerSetting)).toEqual(["reasoning", "access", "mode"]);
+    expect(mode.parentElement).toHaveClass("composer-context-rail");
+    const chips = [mode, family, run].flatMap((group) => [...group.querySelectorAll<HTMLButtonElement>("button[data-composer-setting]")]);
+    expect(chips.map((chip) => chip.dataset.composerSetting)).toEqual(["mode", "reasoning", "access"]);
     const glyphs = { reasoning: "lucide-gauge", access: "lucide-shield", mode: "lucide-code-xml" } as const;
     for (const chip of chips) {
       const setting = chip.dataset.composerSetting as keyof typeof glyphs;
@@ -125,7 +127,7 @@ describe("composer setting menus", () => {
       expect(chip).toHaveAttribute("aria-haspopup", "menu");
       expect(chip).toHaveAttribute("aria-expanded", "false");
     }
-    expect(chips.map((chip) => chip.textContent)).toEqual(["High", "Supervised", "Build"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Build", "High", "Supervised"]);
     expect(family.textContent).not.toContain("·");
     expect(run.textContent).not.toContain("·");
   });
@@ -160,13 +162,13 @@ describe("composer setting menus", () => {
       modelSelection: providerNativeModelSelection({ providerId: "codex", modelId: "agent", reasoningEffort: "xhigh" }),
       reasoningEffort: "xhigh",
     }, { providers: [longestLabelProvider] })} />);
-    const groups = [screen.getByRole("group", { name: "Composer settings" }), screen.getByRole("group", { name: "Run settings" })];
+    const groups = ["Work mode settings", "Composer settings", "Run settings"].map((name) => screen.getByRole("group", { name }));
     const chips = groups.flatMap((group) => [...group.querySelectorAll<HTMLButtonElement>("button[data-composer-setting]")]);
     expect(chips.map((chip) => [chip.dataset.composerSetting, chip.textContent])).toEqual([
+      ["mode", "Build"],
       ["reasoning", "Extra high"],
       ["speed", "Standard"],
       ["access", "Auto-accept edits"],
-      ["mode", "Build"],
     ]);
     for (const chip of chips) {
       expect(chip.querySelector(".composer-setting-icon")).toHaveAttribute("width", "14");
@@ -193,7 +195,6 @@ describe("composer setting menus", () => {
     ].join("\n"));
     expect(declarationsFor(css, ':root[data-interface-scale="large"]').get("--interface-scale")).toBe("large");
     expect(declarationsFor(css, ".composer-setting-family", FOLD).has("display")).toBe(false);
-    expect(declarationsFor(css, '.composer-options > .composer-more-control[data-actions="true"]', FOLD).get("display")).toBe("block");
     expect(declarationsFor(css, '.composer-more-control[data-overflow="true"]').get("display")).toBe("block");
     expect(css.some(({ context }) => context === "@container (max-width: 820px)")).toBe(false);
     const chip = declarationsFor(css, ".composer-shell .composer-chip");

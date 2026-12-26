@@ -10,20 +10,20 @@ const dock = readRendererCss("components/composer/ComposerBannerDock.css");
 const rules = parseCssRules([base, dock, status].join("\n"));
 
 describe("composer banner chrome", () => {
-  it("gives every status action one look: a neutral fill, an ink primary and a quiet text action", () => {
+  it("gives every status action one look: a neutral fill, an accent primary and a quiet text action", () => {
     const action = declarationsFor(rules, ".status-action");
     expect(action.get("border")).toBe("0");
-    expect(action.get("color")).toBe("var(--text-muted)");
+    expect(action.get("color")).toBe("var(--text)");
     expect(action.get("background")).toBe("var(--fill-strong)");
     expect(action.get("height")).toBe("calc(var(--status-row-height) - 6px)");
     expect(action.has("font-size")).toBe(false);
     const primary = declarationsFor(rules, '.status-action[data-emphasis="primary"]');
-    expect([primary.get("color"), primary.get("background")]).toEqual(["var(--ink-fill-text)", "var(--ink-fill)"]);
+    expect([primary.get("color"), primary.get("background")]).toEqual(["var(--accent-fill-text)", "var(--accent-fill)"]);
     expect(declarationsFor(rules, '.status-action[data-emphasis="primary"]:hover:not([aria-disabled="true"])').get("background"))
-      .toBe("var(--ink-fill-hover)");
+      .toBe("var(--accent-fill-hover)");
     expect(declarationsFor(rules, '.status-action[data-emphasis="quiet"]').get("background")).toBe("transparent");
     expect(declarationsFor(rules, '.status-action[aria-disabled="true"]').get("opacity")).toBe("var(--disabled-opacity)");
-    expect(status).not.toMatch(/var\(--accent/u);
+    expect(status).not.toMatch(/var\(--accent(?!-fill)/u);
     const maintenance = declarationsFor(rules, ".provider-maintenance-actions > button:not(.icon-button)");
     expect(maintenance.get("border")).toBe("1px solid var(--line)");
     expect(maintenance.get("background")).toBe("transparent");

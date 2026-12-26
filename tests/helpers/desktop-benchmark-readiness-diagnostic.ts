@@ -178,6 +178,7 @@ export function readBenchmarkComposerAdmission() {
   const input = composer?.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]');
   const send = composer?.querySelector<HTMLButtonElement>('button[data-composer-action-state]');
   const notice = composer?.querySelector<HTMLElement>(".provider-readiness");
+  const checking = composer?.parentElement?.querySelector("[data-route-check]");
   const allowed = (value: string | null | undefined, values: string[]): string | null =>
     value !== undefined && value !== null && values.includes(value) ? value : null;
   const flag = (value: string | null | undefined): boolean | null =>
@@ -194,8 +195,8 @@ export function readBenchmarkComposerAdmission() {
     sendBusy: flag(send?.getAttribute("aria-busy")),
     action: allowed(send?.dataset.composerActionState,
       ["send-disabled", "send-ready", "submitting", "stop-ready", "stop-pending"]),
-    routeBlocked: composer ? Boolean(notice) : null,
-    routeTransient: notice ? flag(notice.dataset.transient) : null,
+    routeBlocked: composer ? Boolean(notice ?? checking) : null,
+    routeTransient: checking ? true : notice ? false : null,
     routeBadge: allowed(notice?.querySelector(".route-readiness-badge")?.textContent?.trim(),
       ["CLI missing", "Checking", "Connection issue", "Disabled", "Key missing", "Probe needed", "Probing", "Sign in", "Unavailable", "Update needed"]),
     routeRepair: allowed(notice?.dataset.routeRepair,

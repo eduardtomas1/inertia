@@ -47,6 +47,17 @@ function shown(element: Element): boolean {
   return element.getClientRects().length > 0;
 }
 
+function spareWidth(group: Element | null): number {
+  if (!(group instanceof HTMLElement) || !shown(group)) return 0;
+  const bounds = group.getBoundingClientRect();
+  const contentRight = Math.max(
+    bounds.left,
+    ...[...group.children].filter(shown).map((child) => child.getBoundingClientRect().right),
+  );
+  const reserved = Number.parseFloat(getComputedStyle(group).minWidth) || 0;
+  return bounds.width - Math.max(contentRight - bounds.left, reserved);
+}
+
 function sameKeys(first: readonly ComposerFoldKey[], second: readonly ComposerFoldKey[]): boolean {
   return first.length === second.length && first.every((key, index) => key === second[index]);
 }
@@ -80,28 +91,18 @@ export function useComposerChipFolding(
     let count = 0;
     while (count < present.length && current.includes(present[count]!)) count += 1;
     const optionsBounds = options.getBoundingClientRect();
-    const railStyle = getComputedStyle(rail);
-    const railGap = Number.parseFloat(railStyle.columnGap) || 0;
-    const following = [...rail.children]
-      .slice([...rail.children].indexOf(options) + 1)
-      .find(shown);
-    const end = following
-      ? following.getBoundingClientRect().left - railGap
-      : rail.getBoundingClientRect().right - (Number.parseFloat(railStyle.paddingRight) || 0);
     const gap = Number.parseFloat(getComputedStyle(options).columnGap) || 0;
-    const overflow = options.querySelector<HTMLElement>(":scope > .composer-more-control");
-    const pinned = overflow
-      ? getComputedStyle(overflow).getPropertyValue("--composer-more-pinned").trim() === "1"
-      : false;
-    const freedWhenUnfolded = overflow && shown(overflow) && !pinned
-      ? overflow.getBoundingClientRect().width + gap
+    const overflow = rail.querySelector<HTMLElement>(":scope > .composer-more-control");
+    const replaced = rail.querySelector<HTMLElement>(":scope > .composer-tools-toggle");
+    const freedWhenUnfolded = overflow && shown(overflow) && !replaced
+      ? overflow.getBoundingClientRect().width + (Number.parseFloat(getComputedStyle(rail).columnGap) || 0)
       : 0;
     const contentRight = Math.max(
       optionsBounds.left,
       ...[...options.children].filter(shown).map((child) => child.getBoundingClientRect().right),
     );
     const spill = contentRight - optionsBounds.right;
-    const slack = end - optionsBounds.right;
+    const slack = spareWidth(rail.previousElementSibling);
     const candidate = spill <= 0.5 && count > 0
       ? chips.find((chip) => foldKey(chip) === present[count - 1])
       : undefined;
@@ -146,6 +147,7 @@ export function useComposerChipFolding(
       if (!resize) return;
       const targets = new Set<Element>([
         rail,
+        ...(rail.previousElementSibling ? [rail.previousElementSibling, ...rail.previousElementSibling.children] : []),
         ...rail.children,
         ...options.querySelectorAll("[data-composer-fold], .model-chooser-anchor"),
       ]);

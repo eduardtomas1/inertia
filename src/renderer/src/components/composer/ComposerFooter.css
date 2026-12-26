@@ -1,36 +1,37 @@
-.composer-shell {
-  --composer-footer-gap: 6px;
-}
-
-.composer-shell .composer {
-  --composer-strip-offset: calc(var(--composer-footer-height) + var(--composer-footer-gap));
-}
-
-.composer-shell:has(.composer-toolbar) {
-  padding-bottom: max(6px, calc(var(--composer-bottom-breathing-room) - var(--composer-footer-height) + 6px));
-}
-
 .composer-shell .composer-toolbar {
   --composer-chip-inset: 6px;
   position: relative;
   z-index: 1;
   display: flex;
   min-width: 0;
-  height: var(--composer-footer-height);
   align-items: center;
-  gap: 8px;
-  margin-top: var(--composer-footer-gap);
-  padding: 0 2px;
+  gap: var(--composer-chip-gap);
+  margin: 0 1px 1px;
+  padding: 4px calc(var(--composer-inline-edge) - var(--composer-chip-inset) - 1px) 4px calc(var(--composer-inline-edge) - var(--composer-chip-inset) - 2px);
+  border-top: 1px solid var(--composer-edge);
+  border-radius: 0 0 calc(var(--composer-radius) - 1px) calc(var(--composer-radius) - 1px);
+  background: var(--composer-shelf);
   font-size: var(--text-sm);
 }
 
-.composer-shell .composer-toolbar > .composer-checkout-context {
-  flex: 1 1 0;
-  min-width: min(96px, 30%);
+.composer-shell .composer-context-rail {
+  display: flex;
+  min-width: 104px;
+  flex: 1 100 auto;
+  align-items: center;
+  gap: var(--composer-chip-gap);
 }
 
-.composer-shell .composer-toolbar .composer-checkout-context > *,
-.composer-shell .composer-toolbar .composer-branch-control {
+.composer-shell .composer-context-rail > .composer-checkout-context {
+  flex: 0 1 auto;
+}
+
+.composer-shell .composer-context-rail > .composer-setting-family {
+  flex: 0 0 auto;
+}
+
+.composer-shell .composer-checkout-context > *,
+.composer-shell .composer-branch-control {
   min-width: 0;
   flex: 0 1 auto;
 }
@@ -39,30 +40,48 @@
   z-index: 1;
   display: flex;
   min-width: 0;
-  height: 100%;
   flex: 0 1 auto;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
-  margin-left: auto;
+  gap: var(--composer-chip-gap);
 }
 
-.composer-shell .composer-toolbar :is(.icon-button, .usage-popover-trigger) {
+.composer-shell .composer-toolbar .icon-button {
   width: var(--composer-footer-height);
   height: var(--composer-footer-height);
   min-height: var(--composer-footer-height);
 }
 
-@container (max-width: 560px) {
-  .composer-shell .composer-toolbar {
-    gap: 4px;
+.composer-shell .composer-primary-rail > :is(.composer-more-control, .composer-tools-toggle) {
+  min-width: var(--composer-footer-height);
+  margin-right: -2px;
+}
+
+@container (max-width: 480px) {
+  .composer-shell .composer-context-rail {
+    min-width: calc(2 * var(--composer-footer-height) + var(--composer-chip-gap));
   }
 
-  .composer-shell .composer-toolbar > .composer-checkout-context {
-    min-width: 28px;
-  }
-
-  .composer-shell .composer-toolbar .composer-mode-control .composer-setting-value {
+  .composer-shell .composer-mode-control .composer-setting-value {
     display: none;
+  }
+}
+
+@container (max-width: 440px) {
+  .composer-shell .selected-model-chip-label {
+    display: none;
+  }
+}
+
+@container (max-width: 360px) {
+  .composer-shell .composer-access-control .composer-setting-value {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .composer-shell .composer-toolbar {
+    border-top-color: CanvasText;
+    background: Canvas;
   }
 }

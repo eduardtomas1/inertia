@@ -43,6 +43,19 @@ export function AttachmentImportStatus(): React.JSX.Element {
   );
 }
 
+export function RouteCheckStatus({ title }: { title: string }): React.JSX.Element {
+  return (
+    <StatusItem
+      id="route-check"
+      kind="route"
+      icon={<LoadingMark size={14} aria-hidden="true" />}
+      title={title}
+      busy
+      attributes={{ "data-route-check": "" }}
+    />
+  );
+}
+
 function CompactionProgress({ message, since }: { message: string; since: string | null }): React.JSX.Element {
   const [shown] = useState(() => new Date().toISOString());
   return (

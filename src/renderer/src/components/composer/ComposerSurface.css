@@ -12,7 +12,7 @@
 .composer-shell .composer > .composer-surface {
   position: absolute;
   z-index: -1;
-  inset: 0 0 var(--composer-strip-offset, 0px);
+  inset: 0;
   pointer-events: none;
   border: 1px solid var(--composer-edge);
   border-radius: var(--composer-radius);
@@ -37,33 +37,43 @@
   }
 }
 .composer-shell .composer-entry {
-  --composer-entry-slot: calc(var(--composer-icon-button-size) + 4px);
+  --composer-entry-slot: 32px;
+  --composer-attach-reach: calc((var(--composer-icon-button-size) + 10px) / 2);
   position: relative;
   z-index: 1;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: end;
-  column-gap: 2px;
-  padding: var(--composer-entry-padding);
+  padding: var(--composer-entry-padding) var(--composer-inline-edge);
+}
+.composer-shell .composer-context-zone {
+  display: grid;
+  min-width: 0;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--composer-zone-gap) + var(--composer-density-spacing-adjustment));
+  padding: 4px 0 8px;
+}
+.composer-shell .composer-context-zone:empty {
+  display: none;
 }
 .composer-shell .composer-input-zone {
-  position: relative;
-  z-index: 1;
-  min-height: var(--composer-entry-slot);
-  align-content: center;
-  padding: 3px 6px;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
+  margin-left: calc(20px - var(--composer-attach-reach));
 }
 .composer-shell .composer textarea {
-  min-height: 1lh;
-  max-height: 200px;
+  min-height: var(--composer-entry-slot);
+  padding-block: calc((var(--composer-entry-slot) - 1lh) / 2);
+  field-sizing: content;
+}
+.composer-shell .composer textarea:placeholder-shown {
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(to left, transparent, #000 20px);
 }
 .composer-shell .composer-options {
   flex: 0 1 auto;
   min-width: 0;
-  gap: 2px;
+  gap: var(--composer-chip-gap);
 }
 .composer-shell .composer-options > *,
 .composer-shell .composer-setting-family > * {
@@ -78,7 +88,7 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 2px;
+  gap: var(--composer-chip-gap);
   margin: 0;
   padding: 0;
   border: 0;
@@ -101,7 +111,7 @@
   height: var(--composer-footer-height);
   min-height: var(--composer-footer-height);
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
   padding: 0 var(--composer-chip-inset);
   border: 0;
@@ -156,20 +166,19 @@
 .composer-shell .selected-model-chip {
   height: var(--composer-footer-height);
   min-height: var(--composer-footer-height);
-  gap: 4px;
+  display: flex;
+  gap: 6px;
   padding: 0 var(--composer-chip-inset);
-  border-color: transparent;
+  border: 0;
   color: var(--text-muted);
   background: transparent;
   font-size: var(--text-sm);
 }
 .composer-shell .selected-model-chip:not(:disabled, [aria-expanded="true"]):hover {
-  border-color: transparent;
   color: var(--text);
   background: var(--fill);
 }
 .composer-shell .selected-model-chip[aria-expanded="true"] {
-  border-color: transparent;
   color: var(--text);
   background: var(--fill-strong);
 }
@@ -177,6 +186,8 @@
   font-weight: 400;
 }
 .composer-shell .selected-model-chip-glyph {
+  width: 14px;
+  height: 14px;
   color: var(--text-muted);
 }
 .composer-shell .selected-model-chip-glyph > :is(.provider-brand-icon, svg) {
@@ -195,12 +206,14 @@
   padding-left: 0;
   border-left: 0;
 }
+.composer-shell .composer-actions:empty {
+  display: none;
+}
 .composer-shell .composer-actions .composer-usage {
   margin-left: 0;
 }
 .composer-shell .composer-actions .usage-popover-trigger {
-  min-width: 0;
-  padding: 0;
+  font-variant-numeric: tabular-nums;
 }
 .composer-shell .composer-tools {
   flex: 0 0 auto;
@@ -211,7 +224,7 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
+  gap: var(--composer-chip-gap);
 }
 .composer-shell .composer-more-tools[hidden] {
   display: none;
@@ -223,10 +236,14 @@
   align-items: center;
 }
 .composer-shell .composer-attach-actions .icon-button {
+  margin-left: calc(var(--composer-attach-reach) - var(--composer-icon-button-size));
   width: var(--composer-icon-button-size);
   height: var(--composer-icon-button-size);
   min-height: var(--composer-icon-button-size);
   border-radius: 50%;
+}
+.composer-shell .composer-attach-actions .icon-button:focus-visible {
+  outline-offset: -2px;
 }
 .composer-shell :is(.composer-tools-toggle, .composer-more-trigger, .composer-attach-actions .icon-button) {
   flex: 0 0 auto;
@@ -242,28 +259,24 @@
 .composer-shell .composer-chip[data-attention="true"] {
   color: var(--warning);
 }
-@container (max-width: 640px) or ((max-width: 720px) and style(--interface-scale: large)) {
-  .composer-shell .composer-primary-rail:not(:has(.prompt-presets-control, .prompt-stash-control)) > :is(.composer-tools-toggle, .composer-more-tools) {
-    display: none;
-  }
-}
 @container (max-width: 320px) {
-  .composer-shell .composer-primary-rail:has(> .composer-tools-toggle[aria-expanded="true"]) > .composer-options {
+  .composer-shell .composer-primary-rail:has(> .composer-more-tools:not([hidden])) > .composer-options {
     display: none;
   }
 }
 .composer-input-actions {
-  --composer-send-size: var(--composer-icon-button-size);
+  --composer-send-size: 32px;
   position: relative;
   z-index: 1;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  gap: 4px;
 }
 .composer-shell .composer-input-actions .icon-button:where(:not(.send-button)) {
-  width: var(--composer-send-size);
-  height: var(--composer-send-size);
-  min-height: var(--composer-send-size);
+  width: var(--composer-icon-button-size);
+  height: var(--composer-icon-button-size);
+  min-height: var(--composer-icon-button-size);
   border-radius: 50%;
   color: var(--text-muted);
 }
@@ -271,65 +284,32 @@
   color: var(--text);
 }
 .composer-shell .composer-input-actions .send-button {
-  position: relative;
+  border-radius: 50%;
   width: var(--composer-send-size);
   height: var(--composer-send-size);
   min-height: var(--composer-send-size);
   flex: 0 0 var(--composer-send-size);
   margin-left: 0;
-  border: 0;
-  border-radius: 50%;
-  color: var(--ink-fill-text);
-  background: var(--ink-fill);
-  opacity: 1;
-  transition:
-    color var(--dur-fast) var(--ease),
-    background var(--dur-fast) var(--ease),
-    scale var(--dur-fast) var(--ease);
 }
-.composer-shell .composer-input-actions .send-button > .composer-send-motion-icon {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
+.composer-shell .composer-input-actions :where(.send-button) {
+  border: 1px solid transparent;
+  color: var(--send-glyph);
+  background: var(--send-core);
 }
-.composer-shell .composer-input-actions .send-button[data-motion-state="sending"] > .composer-send-motion-icon {
-  animation: spin 800ms linear infinite;
+.composer-shell .composer-input-actions :where(.send-button:is(:disabled, [aria-disabled="true"])) {
+  color: var(--send-empty-glyph);
+  background: var(--send-empty);
 }
-.composer-shell .composer-input-actions .send-button:not(:disabled, [aria-disabled="true"], [aria-busy="true"]):hover {
-  background: var(--ink-fill-hover);
-}
-.composer-shell .composer-input-actions .send-button:not(:disabled, [aria-disabled="true"], [aria-busy="true"]):active {
-  scale: 0.94;
-}
-.composer-shell .composer-input-actions .send-button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.composer-shell .composer-input-actions .send-button:is(:disabled, [aria-disabled="true"]):not([data-motion-state="sending"]) {
-  color: var(--text-muted);
-  background: transparent;
-  cursor: default;
-}
-@media (forced-colors: active) {
-  .composer-shell .composer-input-actions .send-button {
-    border: 1px solid ButtonText;
-    color: ButtonText;
-    background: ButtonFace;
-  }
-  .composer-shell .composer-input-actions .send-button:is(:disabled, [aria-disabled="true"]):not([data-motion-state="sending"]) {
-    border-color: GrayText;
-    color: GrayText;
-  }
-  .composer-shell .composer-input-actions .send-button:focus-visible {
-    outline-color: Highlight;
-  }
+.composer-shell .composer-input-actions :where(.send-button.stop-button) {
+  border-color: var(--send-stop-line);
+  color: var(--send-stop-glyph);
+  background: var(--send-stop);
 }
 .composer-handoff-notice {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 7px;
-  padding: 2px 1px;
+  gap: 6px;
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
@@ -340,21 +320,17 @@
 @container (max-width: 480px) {
   .composer-shell .composer {
     --composer-drawer-inset: 12px;
+    --composer-inline-edge: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .composer-shell .composer > .composer-surface {
     transition: none;
   }
-  .composer-shell .composer-chip,
-  .composer-shell .composer-input-actions .send-button {
+  .composer-shell .composer-chip {
     transition: none;
   }
   .composer-shell button.composer-chip:not(:disabled, [aria-haspopup]):active {
     scale: none;
-  }
-  .composer-shell .composer-input-actions .send-button[data-motion-state="sending"] > .composer-send-motion-icon {
-    animation-duration: 2.4s !important;
-    animation-iteration-count: infinite !important;
   }
 }

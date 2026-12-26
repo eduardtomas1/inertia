@@ -132,7 +132,7 @@ export const ComposerMessageActions = memo(function ComposerMessageActions({
   ...sendActions
 }: ComposerMessageActionsProps): React.JSX.Element {
   return (
-    <div className="composer-input-actions capsule-group" role="group" aria-label="Message actions">
+    <div className="composer-input-actions" role="group" aria-label="Message actions">
       <Suspense fallback={null}>
         <SnapshotControl
           conversationId={conversationId}

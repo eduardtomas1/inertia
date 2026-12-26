@@ -98,7 +98,7 @@ function providerInstallReadiness(
   if (provider.installState === "checking") {
     return unavailable(
       "Checking",
-      `Checking ${harness.toLocaleLowerCase("en-US")}`,
+      `Checking ${provider.label}`,
       provider.statusMessage ?? "Checking the local CLI…",
       null,
       true,

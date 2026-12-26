@@ -16,7 +16,7 @@ export const measureComposerRail = async (composer: Locator): Promise<{
     dock.querySelector<HTMLElement>(".composer-options"),
     dock.querySelector<HTMLElement>(".composer-actions"),
     dock.querySelector<HTMLElement>(".composer-tools"),
-  ].flatMap((group) => group ? [group.getBoundingClientRect()] : []);
+  ].flatMap((group) => group && group.getClientRects().length > 0 ? [group.getBoundingClientRect()] : []);
   const toolbarBounds = toolbar?.getBoundingClientRect();
   const attachmentBounds = dock.querySelector<HTMLElement>(
     ".composer-attachments",
@@ -38,7 +38,7 @@ export const measureComposerRail = async (composer: Locator): Promise<{
     ),
     groupsContained: Boolean(
       toolbarBounds
-      && groups.length === 3
+      && groups.length >= 2
       && groups.every((bounds) =>
         bounds.left >= toolbarBounds.left - 1
         && bounds.right <= toolbarBounds.right + 1),

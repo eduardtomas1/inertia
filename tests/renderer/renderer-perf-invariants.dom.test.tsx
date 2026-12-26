@@ -1,5 +1,4 @@
 import { act, cleanup, render, renderHook } from "@testing-library/react";
-import { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -27,7 +26,6 @@ import { sidebarThreadViewMap } from "../../src/renderer/src/utils/sidebarModel"
 import { conversationWorkspaceOptions } from "../../src/renderer/src/components/workspace-scene/conversationWorkspaceOptions";
 import { buildWorkspaceSurfaceSummary } from "../../src/renderer/src/utils/environmentSummary";
 import { useComposerSkillCompletion } from "../../src/renderer/src/components/composer/useComposerSkillCompletion";
-import { useTextareaAutosize } from "../../src/renderer/src/components/composer/useTextareaAutosize";
 import {
   buildResponseTimeline,
   stabilizeResponseTimeline,
@@ -249,7 +247,7 @@ describe("Proposal 2 invariants: sidebar, shell projection, and workspace option
   });
 });
 
-describe("Proposal 3 invariants: composer skill completion and textarea autosize", () => {
+describe("Proposal 3 invariants: composer skill completion", () => {
   it("skips selection state updates when there is no $ trigger in the draft", () => {
     let renders = 0;
     const { result } = renderHook(() => {
@@ -271,62 +269,6 @@ describe("Proposal 3 invariants: composer skill completion and textarea autosize
     });
     expect(renders).toBe(0);
     expect(result.current.skillQuery).toBeNull();
-  });
-
-  it("skips scrollHeight reflows while textarea is clamped at 200px and growing", () => {
-    let scrollHeightReads = 0;
-    let currentScrollHeight = 260;
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollHeight");
-    Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
-      configurable: true,
-      get: () => {
-        scrollHeightReads += 1;
-        return currentScrollHeight;
-      },
-    });
-    try {
-      function Field({ content }: { content: string }): React.JSX.Element {
-        const ref = useRef<HTMLTextAreaElement>(null);
-        useTextareaAutosize(ref, content);
-        return <textarea ref={ref} aria-label="Message" value={content} readOnly />;
-      }
-      const base = "line\n".repeat(15);
-      const view = render(<Field content={base} />);
-      expect(scrollHeightReads).toBe(1);
-
-      view.rerender(<Field content={`${base}a`} />);
-      view.rerender(<Field content={`${base}ab`} />);
-      view.rerender(<Field content={`${base}abc`} />);
-      expect(scrollHeightReads).toBe(1);
-
-      // Equal-length edit that changes wrapping (not a strict append) re-measures.
-      currentScrollHeight = 140;
-      const equalLengthFlat = "x".repeat(`${base}abc`.length);
-      view.rerender(<Field content={equalLengthFlat} />);
-      expect(scrollHeightReads).toBe(2);
-      const textarea = view.getByRole("textbox") as HTMLTextAreaElement;
-      expect(textarea.style.height).toBe("140px");
-      expect(textarea.style.overflowY).toBe("hidden");
-
-      // Exactly 200px with hidden overflow must still re-measure on append so overflow can turn on.
-      currentScrollHeight = 200;
-      view.rerender(<Field content="exact-200" />);
-      expect(scrollHeightReads).toBe(3);
-      expect(textarea.style.overflowY).toBe("hidden");
-      currentScrollHeight = 220;
-      view.rerender(<Field content="exact-200!" />);
-      expect(scrollHeightReads).toBe(4);
-      expect(textarea.style.overflowY).toBe("auto");
-
-      // Shrinking re-measures.
-      currentScrollHeight = 80;
-      view.rerender(<Field content="short" />);
-      expect(scrollHeightReads).toBe(5);
-      expect(textarea.style.height).toBe("80px");
-      expect(textarea.style.overflowY).toBe("hidden");
-    } finally {
-      if (descriptor) Object.defineProperty(HTMLElement.prototype, "scrollHeight", descriptor);
-    }
   });
 });
 

@@ -17,6 +17,7 @@ import {
 import type { ComposerPrimaryActionState } from "../../utils/composerPrimaryAction";
 import type { AgentTurnStatus } from "../../../../shared/turn-lifecycle";
 import "./ComposerSendActions.css";
+import "./SendButton.css";
 import type { QueueCommandRunner, QueuedMessageEdit } from "./runtimeQueueClient";
 
 const playMorphIcon = [

@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 
 import type { SubagentTrace } from "../../../src/shared/contracts";
 import { SubagentElapsed } from "../../../src/renderer/src/components/SubagentElapsed";
-import "../../../src/renderer/src/components/composer/ComposerSurface.css";
+import "../../../src/renderer/src/components/composer/SendButton.css";
 import { useDocumentPresence } from "../../../src/renderer/src/hooks/useDocumentPresence";
 
 export interface NativeMotionCounters { commits: number; frames: number; ticks: number; timers: number }

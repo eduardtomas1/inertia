@@ -93,7 +93,7 @@ afterEach(() => {
 });
 
 describe("composer layout", () => {
-  it("shows the checkout at the start of the footer row, apart from the chips, with everything it showed before", async () => {
+  it("shows the checkout at the start of the footer row, apart from the model chips, with everything it showed before", async () => {
     const base = { showCheckoutContext: true, scratchWorkspace: false, newChatProjectPicker: false, worktreePath: null, repository: true };
     expect(composerCheckoutStrip(base)).toBe("branch");
     expect(composerCheckoutStrip({ ...base, repository: false })).toBe("hidden");
@@ -114,7 +114,8 @@ describe("composer layout", () => {
     const checkout = within(footer).getByRole("group", { name: "Chat checkout context" });
     expect(checkout).toHaveAttribute("data-checkout-context", "branch");
     expect(options.contains(checkout)).toBe(false);
-    expect([...footer.children].map((child) => child.className)).toEqual(["composer-checkout-context", "composer-primary-rail"]);
+    expect([...footer.children].map((child) => child.className)).toEqual(["composer-context-rail", "composer-primary-rail"]);
+    expect(checkout.parentElement).toBe(footer.firstElementChild);
     expect(footer.closest(".composer-entry")).toBeNull();
     expect([...options.children].filter((child) => child.matches('[role="group"]')).map((group) => group.getAttribute("aria-label")))
       .toEqual(["Composer settings", "Run settings"]);
@@ -197,7 +198,7 @@ describe("composer layout", () => {
     expect(picker.compareDocumentPosition(branch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("puts Attach before the message and Send in the capsule after it, with one chip per concern in the footer below", () => {
+  it("puts Attach before the message and Send after it, with branch and mode at the left of the footer and the rest at its right", () => {
     render(<Composer {...composerProps(settingsConversation("two-tiers"), { providers: [settingsProvider] })} />);
     const composer = screen.getByRole("region", { name: "Message composer" });
     const entry = composer.querySelector<HTMLElement>(".composer-entry")!;
@@ -208,18 +209,18 @@ describe("composer layout", () => {
     expect(attach.closest('[role="group"]')).toHaveAttribute("aria-label", "Attach");
     expect(attach.querySelector("svg")).toHaveAttribute("width", "16");
     expect(attach.querySelector("svg")).toHaveClass("lucide-plus");
-    const capsule = within(entry).getByRole("group", { name: "Message actions" });
-    expect(capsule).toHaveClass("composer-input-actions", "capsule-group");
+    const messageActions = within(entry).getByRole("group", { name: "Message actions" });
+    expect(messageActions.className).toBe("composer-input-actions");
     const options = within(footer).getByRole("group", { name: "Model and run settings" });
     const sequence = [
       attach,
       within(entry).getByRole("textbox", { name: "Message" }),
-      within(capsule).getByRole("button", { name: "Send message" }),
+      within(messageActions).getByRole("button", { name: "Send message" }),
+      within(footer.querySelector<HTMLElement>(".composer-context-rail")!).getByRole("button", { name: /^Choose work mode/u }),
       within(options).getByRole("button", { name: /^Choose model/u }),
       within(options).getByRole("button", { name: /^Choose reasoning level/u }),
       within(options).getByRole("button", { name: /^Choose response speed/u }),
       within(options).getByRole("button", { name: /^Choose project access/u }),
-      within(options).getByRole("button", { name: /^Choose work mode/u }),
       within(footer).getByRole("group", { name: "Usage" }),
       within(footer).getByRole("button", { name: "More tools" }),
     ];
@@ -234,16 +235,15 @@ describe("composer layout", () => {
       "Choose reasoning level",
       "Choose response speed",
       "Choose project access",
-      "Choose work mode",
     ]);
     for (const chip of chips) {
       expect(chip.querySelector(".composer-setting-chevron"), chip.getAttribute("aria-label")!).toBeNull();
       expect(chip, chip.getAttribute("aria-label")!).toHaveAttribute("aria-haspopup");
     }
-    expect(footer.querySelectorAll(":scope > *")).toHaveLength(1);
+    expect(footer.querySelectorAll(":scope > *")).toHaveLength(2);
   });
 
-  it("keeps the footer at full strength while a turn runs and draws it under the card with tokens only", () => {
+  it("keeps the footer at full strength while a turn runs and draws it inside the box with tokens only", () => {
     const current = settingsConversation("footer-running");
     const view = render(<Composer {...composerProps(current, { providers: [settingsProvider] })} />);
     const footer = (): HTMLElement => screen.getByRole("group", { name: "Composer controls" });
@@ -257,14 +257,13 @@ describe("composer layout", () => {
     expect(css).not.toMatch(/transition:[^;]*height/u);
     expect(css).not.toContain("mask-image");
     expect(css).not.toMatch(/opacity|data-running/u);
-    expect(css).toMatch(/\.composer-toolbar \{[^}]*height: var\(--composer-footer-height\);/u);
-    expect(css).toMatch(/--composer-strip-offset: calc\(var\(--composer-footer-height\) \+ var\(--composer-footer-gap\)\);/u);
+    expect(css).toMatch(/\.composer-toolbar \{[^}]*border-top: 1px solid var\(--composer-edge\);[^}]*background: var\(--composer-shelf\);/u);
     const surface = readFileSync("src/renderer/src/components/composer/ComposerSurface.css", "utf8");
-    expect(surface).toMatch(/inset: 0 0 var\(--composer-strip-offset, 0px\)/u);
+    expect(surface).toMatch(/\.composer > \.composer-surface \{[^}]*inset: 0;/u);
     expect(surface).toMatch(/\.composer-chip \{[^}]*height: var\(--composer-footer-height\);[^}]*color: var\(--text-muted\);[^}]*font-size: var\(--text-sm\);/u);
   });
 
-  it("keeps Send as an ink disc that focuses the message while the draft is empty, disables it while sending is blocked, and shows Stop while running", () => {
+  it("keeps Send in place at rest, where it focuses the message while the draft is empty, disables it while sending is blocked, and shows Stop while running", () => {
     const sent: string[] = [];
     const current = settingsConversation("send-at-rest");
     const view = render(<Composer {...composerProps(current, {

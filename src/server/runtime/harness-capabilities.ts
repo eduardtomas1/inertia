@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import type {
   AgentTurn,
   Conversation,
@@ -12,6 +10,7 @@ import type {
 } from "../provider/contracts";
 import type { HiddenProviderInstruction } from "./turns/request-context";
 import type { ThreadToolRegistrations } from "./thread-tool-registrations";
+import { canonicalJson, hostToolDigest } from "./host-tool-digest";
 
 const MAX_CAPABILITY_PACKS = 16;
 const MAX_CAPABILITY_TOOLS = 72;
@@ -190,15 +189,6 @@ export interface HarnessCapabilityManifest {
 
 function utf8Bytes(value: string): number {
   return Buffer.byteLength(value, "utf8");
-}
-
-function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  return `{${Object.entries(value as Record<string, unknown>)
-    .sort(([left], [right]) => left.localeCompare(right, "en"))
-    .map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`)
-    .join(",")}}`;
 }
 
 function immutableInputSchema(
@@ -490,13 +480,11 @@ export class HarnessCapabilityRegistry {
     }));
     this.#packDigests = new Map(digestInput.map((input) => [
       input.id,
-      createHash("sha256").update(canonicalJson(input), "utf8").digest("hex"),
+      hostToolDigest(input),
     ]));
     this.#manifest = Object.freeze({
       schemaVersion: 1,
-      definitionDigest: createHash("sha256")
-        .update(canonicalJson(digestInput), "utf8")
-        .digest("hex"),
+      definitionDigest: hostToolDigest(digestInput),
       packs: Object.freeze(packsManifest),
     });
   }

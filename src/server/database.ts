@@ -51,7 +51,7 @@ import { BackendProfileRepository } from "./persistence/backend-profile-reposito
 import { AgentThreadManagementRepository } from "./persistence/agent-thread-management-repository";
 import { ObservedChildRepository } from "./persistence/observed-child-repository";
 import { AgentWorkflowRepository, type NativeAgentGoalMergeResult } from "./persistence/agent-workflow-repository";
-import { ConversationRepository } from "./persistence/conversation-repository";
+import { ConversationRepository, type SettledConversationState } from "./persistence/conversation-repository";
 import { ConversationGroupRepository } from "./persistence/conversation-group-repository";
 import { ConversationContextPacketRepository } from "./persistence/conversation-context-packet-repository";
 import { ConversationWorktreeRepository } from "./persistence/conversation-worktree-repository";
@@ -888,6 +888,10 @@ export class RuntimeStore {
 
   settleConversation(conversationId: string, settled: boolean): Conversation {
     return this.conversationRepository.settle(conversationId, settled);
+  }
+
+  restoreSettledConversations(states: readonly SettledConversationState[]): void {
+    this.conversationRepository.restoreSettled(states);
   }
 
   archiveConversation(conversationId: string, archived: boolean): void {

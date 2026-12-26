@@ -88,6 +88,7 @@ export function createConversationCommandHandler(
     "conversation.unarchive",
     "conversation.settle",
     "conversation.unsettle",
+    "conversation.settled.restore",
     "conversation.delete",
     "conversation.mark-unread",
     "conversation.regenerate-title",
@@ -429,6 +430,14 @@ export function createConversationCommandHandler(
           command.payload.conversationId,
           false,
         );
+        return "mutation";
+      case "conversation.settled.restore":
+        dependencies.store.restoreSettledConversations(command.payload.conversations.filter(
+          ({ conversationId, settledAt }) => settledAt === null || (
+            !dependencies.providerTerminalResumes.isActive(conversationId)
+            && !dependencies.store.hasActiveWorkspaceRunForConversation(conversationId)
+          ),
+        ));
         return "mutation";
       case "conversation.settle":
         if (dependencies.providerTerminalResumes.isActive(command.payload.conversationId)) {

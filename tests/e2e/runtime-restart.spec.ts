@@ -62,6 +62,16 @@ test("restarts a stopped local service from the banner and runs a chat again", {
     await expect(statusTitle(banner)).toHaveText("The local service stopped", { timeout: 30_000 });
     await expect(banner).toHaveAttribute("data-status-tone", "danger");
     await expect(page.locator(".app-shell")).not.toHaveAttribute("data-connection-status", "online");
+    const shownNotices = page.locator('.status-item[data-status-kind="connection"]').filter({ visible: true });
+    await expect(shownNotices).toHaveCount(1);
+    await expect(page.getByRole("region", { name: "Status", exact: true })).toHaveCount(1);
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page.getByRole("main", { name: "Settings", exact: true })).toBeVisible();
+    await expect(shownNotices).toHaveCount(1);
+    await expect(shownNotices).toContainText("The local service stopped");
+    await page.getByRole("button", { name: "Close settings", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Message composer" })).toBeVisible();
+    await expect(shownNotices).toHaveCount(1);
     await banner.getByRole("button", { name: "Restart" }).click();
     await expect(page.locator(".app-shell")).toHaveAttribute("data-connection-status", "online", { timeout: 60_000 });
     await expect(banner).toBeHidden();

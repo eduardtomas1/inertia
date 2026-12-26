@@ -1,8 +1,9 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Columns2, Search, SquarePen, X } from "lucide-react";
 import type { Project } from "@shared/contracts";
 import { loadMultiSpawnDialog } from "../lazySurfaceLoaders";
 import type { ProjectAppearanceUpdate } from "../ProjectCustomizePanel";
+import { TooltipButton } from "../TooltipButton";
 import { IconButton } from "../ui";
 import { ProjectScopePicker } from "./ProjectScopePicker";
 
@@ -123,7 +124,6 @@ export function SidebarHeader({
   onUpdateProjectAppearance?: ProjectAppearanceUpdate;
   onOpenProjectSettings?: (project: Project) => void;
 }): React.JSX.Element {
-  const newChatShortcutId = useId();
   const searching = search !== null;
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const refocusToggleRef = useRef(false);
@@ -152,10 +152,11 @@ export function SidebarHeader({
           <SidebarSearchField query={search} onQueryChange={onSearchChange} onClose={closeSearch} />
         ) : (
           <>
-            <button
-              type="button"
+            <TooltipButton
               className="sidebar-primary-action"
-              aria-describedby={newChatShortcut ? newChatShortcutId : undefined}
+              aria-label="New chat"
+              tooltip="New chat"
+              shortcut={newChatShortcut}
               aria-haspopup={projects.length !== 1 ? "dialog" : undefined}
               disabled={!online}
               onClick={(event) => {
@@ -170,8 +171,7 @@ export function SidebarHeader({
             >
               <SquarePen size={16} aria-hidden="true" />
               <span>New chat</span>
-              {newChatShortcut && <kbd id={newChatShortcutId} aria-hidden="true">{newChatShortcut}</kbd>}
-            </button>
+            </TooltipButton>
             <IconButton
               ref={searchToggleRef}
               label="Search"

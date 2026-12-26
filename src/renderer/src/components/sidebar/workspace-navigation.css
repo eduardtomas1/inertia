@@ -5,48 +5,38 @@
 }
 .sidebar-primary-action {
   display: flex;
+  overflow: clip;
   min-width: 0;
   height: 28px;
   flex: 1;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 0 10px;
+  gap: 0 8px;
+  padding: 0 4px 0 10px;
   border-radius: var(--radius-xs);
   color: var(--text);
   background: transparent;
   font-size: var(--text-sm);
   text-align: left;
+  white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease-fade);
 }
 .sidebar-primary-action > svg {
+  height: 100%;
   flex: 0 0 auto;
   color: var(--text-muted);
 }
-.sidebar-primary-action > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sidebar-primary-action > kbd {
-  margin-left: auto;
-  color: var(--text-faint);
-  font: inherit;
-  font-size: var(--text-xs);
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease-fade);
-}
 .sidebar-primary-action:not(:disabled):hover {
   background: var(--sidebar-row-hover);
-}
-.sidebar-primary-action:is(:hover, :focus-visible) > kbd {
-  opacity: 1;
 }
 .sidebar-primary-row > .icon-button,
 .sidebar-project-scope > .icon-button,
 .search-clear {
   width: 28px;
   height: 28px;
+}
+.sidebar.is-narrow .sidebar-project-scope > .icon-button {
+  display: none;
 }
 .sidebar-primary-row > .icon-button:not(:disabled):hover {
   color: var(--text);

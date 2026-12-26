@@ -38,31 +38,30 @@ export interface ReleaseShowcase extends ReleaseShowcaseContent {
 
 const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
   "0.0.97": {
-    headline: "Groups, profiles and a calmer workspace",
-    summary: "The sidebar sorts chats by what they need, groups keep related chats together, and profiles switch between sets of projects.",
+    headline: "Chat groups, profiles and a new sidebar",
+    summary: "Chats that need you come first, related chats stay together, and a profile shows one set of projects at a time.",
     highlights: [
       {
         id: "sidebar",
         icon: PanelLeft,
         title: "A sidebar sorted by what needs you",
-        body: "The sidebar lists open chats in three sections: Needs you, Idle and Working. A chat moves between them as its state changes.",
+        body: "Open chats are listed under Needs you, Idle and Working, in that order. A chat outside a group moves as its state changes.",
         points: [
-          "A dot marks a chat that needs you or is working. An idle chat has none.",
-          "When a chat waits on an approval or a question, the command or question shows under its title.",
-          "Snoozed and settled chats sit in folded sections at the end.",
-          "Search opens from an icon in the header.",
+          "Needs you holds chats that wait for an answer, hit a problem or have something new to read.",
+          "A waiting chat shows its command or question under the title.",
+          "Search is now an icon in the header.",
         ],
         visual: SidebarVignette,
       },
       {
         id: "groups",
         icon: ListTree,
-        title: "Chat groups",
-        body: "Keep chats from different projects together under one heading in the sidebar. Drag a chat in or out, and fold the group when it can wait.",
+        title: "Chat groups across projects",
+        body: "Keep related chats under one heading, even from different projects. Drag a chat in or out, and fold the group when it can wait.",
         points: [
-          "A group moves to Needs you when one of its chats needs you.",
-          "Rename, pin, snooze, settle or ungroup from the heading’s menu.",
-          "Agents can put a chat in a group too.",
+          "A group stays in Idle, even while its chats work, until one of them needs you.",
+          "Pin, snooze or settle the whole group from its menu, with one Undo.",
+          "Agents can group chats too.",
         ],
         visual: GroupsVignette,
         action: "create-group",
@@ -70,11 +69,12 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
       {
         id: "profiles",
         icon: UsersRound,
-        title: "Profiles",
-        body: "A profile is a named, coloured set of projects. Choose one at the bottom of the sidebar and the list shows only chats from those projects.",
+        title: "Profiles for sets of projects",
+        body: "Save projects that belong together as a profile. Choose it at the bottom of the sidebar to see only their chats.",
         points: [
+          "Tasks and Schedules follow the profile you choose.",
+          "A dot on another profile means a chat there needs you or is working.",
           "Switch with a click, a keyboard shortcut, or a two-finger swipe on macOS.",
-          "A dot on a profile marks a chat there that is working, waiting for you, failed or unread.",
         ],
         visual: ProfilesVignette,
         action: "new-profile",
@@ -96,9 +96,9 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
         id: "environment",
         icon: Gauge,
         title: "Limits at a glance",
-        body: "Chat details now shows what is left of the usage limits that apply to the chat’s model and how full the context is, under the branch and its changes.",
+        body: "Chat details now shows what is left of the usage limits for the chat’s model, and how full its context is.",
         points: [
-          "The Context row has a button to compact the chat’s history.",
+          "Where the provider supports it, a button in the Context row compacts the chat’s history.",
           "When a usage limit stops a chat, the pill offers to resume at reset or continue with another model.",
         ],
         visual: EnvironmentVignette,
@@ -106,10 +106,10 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
       {
         id: "settings",
         icon: SlidersHorizontal,
-        title: "Settings as a page",
-        body: "Settings is now a page with one list of categories. Each category shows its current value, so you can see how things are set before opening anything.",
+        title: "Settings in one searchable list",
+        body: "Settings opens on a list of categories with their current values, so you can check how things are set without opening them.",
         points: [
-          "Press / to search settings from any category.",
+          "Press / to search from any category, and Escape to step back.",
           "Search keeps what you typed while you move around Settings.",
         ],
         visual: SettingsVignette,
@@ -117,8 +117,9 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
       },
     ],
     also: [
-      "Key and model problems on API-key routes appear in the status pill.",
-      "Updated dependencies.",
+      "A long chat returns to the message you were reading after you visit Settings, Tasks, Schedules or the Library.",
+      "Inertia uses much less processor time while an answer streams, which helps most when several chats run at once.",
+      "Every provider connection was checked against that provider’s current version.",
     ],
   },
 };

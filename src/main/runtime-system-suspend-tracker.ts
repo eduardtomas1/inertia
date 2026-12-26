@@ -5,6 +5,7 @@ import {
   readSecureAtomicStateStrict,
   writeSecureAtomicState,
 } from "./secure-atomic-state.js";
+import { plainObject } from "../node/plain-object.js";
 
 const MAX_PENDING_INTERVALS = 64;
 const MAX_STATE_BYTES = 32 * 1024;
@@ -39,10 +40,6 @@ function normalizedTimestamp(value: string, label: string): string {
   const milliseconds = Date.parse(value);
   if (!Number.isFinite(milliseconds)) throw new Error(`${label} is invalid.`);
   return new Date(milliseconds).toISOString();
-}
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function canonicalTimestamp(value: unknown): value is string {

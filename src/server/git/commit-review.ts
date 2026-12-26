@@ -14,7 +14,7 @@ import {
   type GitPathInspectionOptions,
 } from "./paths";
 import { resolvedRepositoryStatus } from "./status";
-import { runGit, runGitInspection } from "./runner";
+import { runGit, runGitInspection, stripTerminalEol } from "./runner";
 import {
   GitError,
   type GitRepositoryStatus,
@@ -25,10 +25,6 @@ const NUL = Buffer.from([0]);
 
 function tempIndexArguments(args: readonly string[]): string[] {
   return ["--no-pager", "-c", "core.fsmonitor=false", ...args];
-}
-
-function stripTerminalEol(value: string): string {
-  return value.replace(/(?:\r\n|\n)$/u, "");
 }
 
 interface CanonicalReviewFile {

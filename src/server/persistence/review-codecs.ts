@@ -7,20 +7,12 @@ import {
   parsePersistedReviewSummaryJson,
   upgradeLegacyPersistedReviewSummary,
 } from "../review-summary";
+import { parseJsonArray } from "./codecs";
 import type {
   DiffReviewNoteRow,
   DiffReviewStateRow,
   DiffReviewSummaryRow,
 } from "./rows";
-
-function parseJsonArray(value: string): unknown[] {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
 
 let malformedReviewSummaryWarningEmitted = false;
 

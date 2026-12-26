@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import {
   runGitInspection,
+  stripTerminalEol,
   withPreparedGitRefReservation,
 } from "./runner";
 import { headCommit } from "./status";
@@ -61,10 +62,6 @@ interface CommitRecoveryHooks {
   beforeStageUnlink?: () => void | Promise<void>;
   beforeReservationUnlink?: () => void;
   beforeJournalUnlink?: () => void;
-}
-
-function stripTerminalEol(value: string): string {
-  return value.replace(/(?:\r\n|\n)$/u, "");
 }
 
 async function headState(root: string): Promise<HeadState> {

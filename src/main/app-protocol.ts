@@ -1,4 +1,4 @@
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { app, net, protocol, type Protocol } from "electron";
@@ -25,15 +25,10 @@ import {
 import type { RuntimeSupervisor } from "./runtime-supervisor.js";
 import { resolveWorkspaceImagePreviewResponse } from "./workspace-image-preview.js";
 import { resolveWorkspaceMediaPreviewResponse } from "./workspace-media-preview.js";
+import { isContained } from "../node/path-containment.js";
 
 const APP_SCHEME = "inertia";
 export const APP_HOST = "bundle";
-
-function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child === ""
-    || (child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child));
-}
 
 /** `<scheme>://render/<renderId>`; a fragment never reaches the handler in practice and is ignored. */
 function parseHtmlRenderUrl(url: URL): string | null {

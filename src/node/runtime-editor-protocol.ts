@@ -1,5 +1,6 @@
 import { isPreferredEditor, type PreferredEditor } from "../shared/editors";
 import { UUID_PATTERN } from "../shared/request-identifiers";
+import { plainObject } from "./plain-object";
 
 export interface RuntimeEditorContextQuery {
   type: "runtime.editor-context";
@@ -26,10 +27,6 @@ export type RuntimeEditorContextEvent =
     };
 
 const MAX_PATH_LENGTH = 4_096;
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function validPath(value: unknown): value is string {
   return typeof value === "string"

@@ -5,6 +5,7 @@ import {
   writeSecureAtomicState,
 } from "./secure-atomic-state.js";
 import { restoreReachableWindowBounds } from "./window-bounds.js";
+import { plainObject } from "../node/plain-object.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -46,10 +47,6 @@ interface DetachedChatWindowStateEntry {
 interface DetachedChatWindowStateSnapshot {
   version: 1;
   windows: DetachedChatWindowStateEntry[];
-}
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function integer(value: unknown): value is number {

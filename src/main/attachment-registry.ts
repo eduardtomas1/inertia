@@ -50,7 +50,6 @@ import {
   MAX_SESSION_ATTACHMENT_BYTES,
   MAX_SESSION_ATTACHMENT_RECORDS,
   TEMPORARY_ATTACHMENT_STORAGE_FULL,
-  isContained,
   sameIdentity,
   securePrivateDirectory,
   temporaryStorageWriteError,
@@ -58,6 +57,7 @@ import {
   waitForReleaseRetry,
   type AttachmentStorageReservation,
 } from "./attachment-storage-session.js";
+import { isContained } from "../node/path-containment.js";
 
 export {
   createAttachmentStorageSession,

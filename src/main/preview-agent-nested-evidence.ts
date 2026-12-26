@@ -1,3 +1,5 @@
+import { plainObject } from "../node/plain-object";
+
 export type AgentPageNestedEvidence = "clear" | "sensitive" | "unreadable";
 
 const MAX_NESTED_EVIDENCE_NODES = 4_000;
@@ -118,10 +120,6 @@ export function agentPageNestedEvidenceScript(privacyRuntime: string): string {
       passwords: state.passwordValues.size > 0,
     };
   })()`;
-}
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function agentPageNestedEvidenceVerdict(

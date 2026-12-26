@@ -1,4 +1,5 @@
 import { SECRET_REQUEST_STORAGES, type SecretRequestStorage } from "../shared/agent-secrets.js";
+import { plainObject } from "./plain-object.js";
 
 export interface RuntimeAgentSecretDeliverCommand {
   type: "runtime.agent-secret-deliver";
@@ -29,10 +30,6 @@ export type RuntimeAgentSecretEvent =
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/u;
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 const MAX_IDENTITY_LENGTH = 128;
 

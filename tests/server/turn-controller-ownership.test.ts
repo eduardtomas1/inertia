@@ -1,8 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanupTurnControllerTestDirectories, createTurnControllerTestRuntime, flushTurnControllerTestPromises, turnControllerTestIdentity } from "../support/turn-controller-runtime";
-import { stopOwnedManagedTurn } from "../../src/server/runtime/managed-turn-ownership";
-import type { RuntimeStore } from "../../src/server/database";
-import type { TurnController } from "../../src/server/runtime/turns/turn-controller";
+import { stopManagedTurnForAgent } from "../../src/server/runtime/managed-turn-ownership";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 
 afterEach(cleanupTurnControllerTestDirectories);
@@ -69,11 +67,27 @@ it("rejects cancellation with a stale run or turn owner", async () => {
 });
 
 it("does not report a stopped managed turn while its unfinished turn still owns the provider run", async () => {
-  const owner = { turnId: "old-turn", runId: "old-run" };
-  const agentTurn = () => ({ status: "running" });
-  const store = { providerRunOwnership: { forConversation: () => [owner] }, agentTurn } as unknown as RuntimeStore;
-  const turns = { cancelOwned: () => true, waitForProviderCleanup: async () => undefined, activeIdentity: () => null } as unknown as TurnController;
-  await expect(stopOwnedManagedTurn(store, turns, "chat", owner)).rejects.toThrow("cleanup was not confirmed");
-  const replacement = { providerRunOwnership: { forConversation: () => [{ turnId: "new-turn", runId: "new-run" }] }, agentTurn } as unknown as RuntimeStore;
-  await expect(stopOwnedManagedTurn(replacement, turns, "chat", owner)).resolves.toBeUndefined();
+  const runtime = await createTurnControllerTestRuntime();
+  runtime.provider.deferOwnedStop();
+  const queued = runtime.controller.queue({ conversationId: runtime.conversationId, content: "Keep this turn running." });
+  runtime.controller.start(queued.turn.id);
+  const owner = { turnId: queued.turn.id, runId: queued.turn.runId };
+  const cleanupWait = vi.spyOn(runtime.controller, "waitForProviderCleanup").mockResolvedValue(undefined as never);
+  await expect(stopManagedTurnForAgent(runtime.store, runtime.controller, runtime.conversationId, owner, "operation-1"))
+    .rejects.toThrow("cleanup was not confirmed");
+  expect(runtime.store.providerRunOwnership.forConversation(runtime.conversationId))
+    .toEqual([expect.objectContaining(owner)]);
+  cleanupWait.mockRestore();
+  runtime.provider.resolveOwnedStop();
+  runtime.provider.resolve({ status: "cancelled" });
+  await runtime.controller.waitForProviderCleanup([runtime.conversationId]);
+  expect(runtime.store.agentTurn(owner.turnId).status).toBe("cancelled");
+  const replacement = runtime.controller.queue({ conversationId: runtime.conversationId, content: "Replacement turn." });
+  runtime.controller.start(replacement.turn.id);
+  await flushTurnControllerTestPromises();
+  await expect(stopManagedTurnForAgent(runtime.store, runtime.controller, runtime.conversationId, owner, "operation-1"))
+    .resolves.toBe("stopped");
+  expect(runtime.controller.activeIdentity(runtime.conversationId))
+    .toEqual({ turnId: replacement.turn.id, runId: replacement.turn.runId });
+  runtime.store.close();
 });

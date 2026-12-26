@@ -1,8 +1,9 @@
 import { relative, resolve, sep } from "node:path";
 
 import type { RuntimeSecureFileBroker, SecureFileRootCapability } from "../secure-files";
-import { isContained, validatedPaths } from "./paths";
+import { validatedPaths } from "./paths";
 import { GitError } from "./types";
+import { isContained } from "../../node/path-containment";
 
 /** Retained project/conversation authority, separate from the containing Git root. */
 export interface ReversalWorkspaceScope {

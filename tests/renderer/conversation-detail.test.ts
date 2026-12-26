@@ -18,7 +18,7 @@ import {
 } from "../../src/renderer/src/utils/conversationDetail";
 import { mergeConversationHistory } from "../../src/renderer/src/utils/conversationHistory";
 import { mergeProjectionPlans } from "../../src/renderer/src/utils/terminalTurnProjection";
-import { delegationTaskRows } from "../../src/renderer/src/components/orchestration/delegation-model";
+import { delegationTaskRows } from "../../src/renderer/src/components/orchestration/delegation-task-rows";
 import { PARENT_ID, finished, parentDelegation, summary, taskId } from "./delegation-fixtures";
 
 const conversation: Conversation = {

@@ -6,7 +6,6 @@ import {
   canRunDelegatedCommand,
   childStatusLabel,
   delegatedCommandSucceeded,
-  delegationTaskRows,
   failureText,
   isDeliverable,
   isUndelivered,
@@ -18,6 +17,7 @@ import {
   type DelegationCommand,
   type DelegationSurface,
 } from "./delegation-model";
+import { delegationTaskRows } from "./delegation-task-rows";
 import "./delegation-panel.css";
 
 const QUIET = { reportError: false } as const;

@@ -1,6 +1,6 @@
 import type { AgentApprovalRequest } from "@shared/contracts";
 import type { ConversationDelegation, DelegatedTaskSummary } from "@shared/orchestration-delegation";
-import { delegationTaskRows } from "./delegation-model";
+import { delegationTaskRows } from "./delegation-task-rows";
 
 export interface ChildAgentApproval {
   request: AgentApprovalRequest;

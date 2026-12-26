@@ -3,6 +3,7 @@ import type { ConversationDelegation, DelegatedTaskSummary } from "@shared/orche
 import type { ObservedChildThread, ObservedChildUsage } from "@shared/observed-child-thread";
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
 import { agentRequestProviderName } from "../../utils/agentInput";
+import { delegationTaskRows } from "./delegation-task-rows";
 
 export type DelegationCommand = Extract<CommandWithoutId, {
   type: "delegation.task.cancel" | "delegation.delivery.dismiss" | "delegation.delivery.send" | "delegation.wake.set"
@@ -106,16 +107,6 @@ export function wakeAdjustable(task: Pick<DelegatedTaskSummary, "completionWake"
 export function routeLabel(route: DelegatedTaskSummary["route"]): string {
   const model = route.modelId === "provider-default" ? null : route.modelId;
   return [agentRequestProviderName(route.providerId), model, route.reasoningEffort].filter(Boolean).join(" · ");
-}
-
-export function delegationTaskRows(delegation: ConversationDelegation | undefined): DelegatedTaskSummary[] {
-  const byId = new Map<string, DelegatedTaskSummary>();
-  for (const task of delegation?.asParent?.tasks ?? []) {
-    const known = byId.get(task.taskId);
-    if (!known || known.updatedAt.localeCompare(task.updatedAt, "en") <= 0) byId.set(task.taskId, task);
-  }
-  return [...byId.values()].sort((left, right) => right.createdAt.localeCompare(left.createdAt, "en")
-    || left.taskId.localeCompare(right.taskId, "en"));
 }
 
 const NO_TURN_TASKS: readonly DelegatedTaskSummary[] = [];

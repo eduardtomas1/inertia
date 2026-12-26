@@ -13,6 +13,7 @@ const idle = {
   queueBlocked: false,
   hasHistory: false,
   skillsAvailable: false,
+  questionWaiting: false,
 };
 
 describe("composer placeholder", () => {
@@ -40,6 +41,14 @@ describe("composer placeholder", () => {
       .toBe("Follow up. / commands");
     expect(composerPlaceholder({ ...idle, running: true, stopsBeforeSending: true, queueBlocked: true, hasHistory: true }))
       .toBe("Follow up. / commands");
+  });
+
+  it("says where a waiting question is answered and what Enter does here instead", () => {
+    const hint = "Answer the question above · Enter sends a message";
+    expect(composerPlaceholder({ ...idle, questionWaiting: true, running: true, hasHistory: true })).toBe(hint);
+    expect(composerPlaceholder({ ...idle, questionWaiting: true, running: true, stopsBeforeSending: true })).toBe(hint);
+    expect(composerPlaceholder({ ...idle, questionWaiting: true, running: true, queueBlocked: true })).toBe(hint);
+    expect(composerPlaceholder({ ...idle, questionWaiting: true, disabled: true, hasHistory: true })).toBe("Follow up.");
   });
 
   it("falls back to the bare prompt while the composer is disabled, whatever else is true", () => {

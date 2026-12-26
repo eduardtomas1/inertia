@@ -1007,6 +1007,7 @@ export function ChatWorkspace({
           onConversationContextCommand={onConversationContextCommand}
           onQueueCommand={onQueueCommand}
           hasPendingQuestionOrApproval={ownedApprovals.length > 0 || ownedInputRequests.length > 0 || pendingSecret !== null}
+          questionWaiting={statusQuestions.length > 0}
           onLimitResetCommand={onLimitResetCommand}
           previewContextUrl={previewContextUrl}
           providerIdentityLabels={providerIdentityLabels}

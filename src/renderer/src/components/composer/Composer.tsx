@@ -156,7 +156,8 @@ export const Composer = memo(function Composer({
   onStop,
   onClearPromptContext,
   hasPendingQuestionOrApproval = false,
-}: ComposerProps & { hasPendingQuestionOrApproval?: boolean }): React.JSX.Element {
+  questionWaiting = false,
+}: ComposerProps & { hasPendingQuestionOrApproval?: boolean; questionWaiting?: boolean }): React.JSX.Element {
   const latestKnownTurn = latestTurnSummary ?? latestTurn;
   const [message, setMessage] = useState(
     () => readComposerDraft(conversation.id),
@@ -1126,7 +1127,7 @@ export const Composer = memo(function Composer({
             editingQueued={queuedEdit.isEditing} onSaveEdit={queuedEdit.save} onCancelEdit={queuedEdit.cancel}
             canResume={primaryAction === "resume-ready"} onResume={resumeAndKeepFocus}
             running={running}
-            placeholder={composerPlaceholder({ disabled, running, queueBlocked, hasHistory: hasVisibleHistory || latestKnownTurn !== null, skillsAvailable: Boolean(skillsCapability?.available),
+            placeholder={composerPlaceholder({ disabled, running, queueBlocked, questionWaiting, hasHistory: hasVisibleHistory || latestKnownTurn !== null, skillsAvailable: Boolean(skillsCapability?.available),
               stopsBeforeSending: running && Boolean(onQueueCommand) && !steerCapabilities.canSteer && steerCapabilities.canInterrupt })}
             submissionPending={submissionPending}
             followUpPending={followUpPending}

@@ -82,8 +82,9 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
         id: "environment",
         icon: Gauge,
         title: "Limits at a glance",
-        body: "Chat details now shows what is left of your usage limits and how full the context is, under the branch and its changes.",
+        body: "Chat details now shows what is left of the usage limits that apply to the chat’s model and how full the context is, under the branch and its changes.",
         points: [
+          "The Context row has a button to compact the chat’s history.",
           "When a usage limit stops a chat, the pill offers to resume at reset or continue with another model.",
         ],
         visual: EnvironmentVignette,
@@ -92,9 +93,10 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
         id: "settings",
         icon: SlidersHorizontal,
         title: "Settings as a page",
-        body: "Settings is now a page with one list of categories. Appearance, Notifications and Keyboard show their current choice in the list.",
+        body: "Settings is now a page with one list of categories. Each category shows its current value, so you can see how things are set before opening anything.",
         points: [
           "Press / to search settings from any category.",
+          "Search keeps what you typed while you move around Settings.",
         ],
         visual: SettingsVignette,
         action: "open-settings",

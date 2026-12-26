@@ -384,9 +384,11 @@ describe("Visual evidence workflow contract", () => {
   const captureSteps = evidenceWorkflow.jobs.capture?.steps ?? [];
   const run = (name: string) => captureSteps.find((step) => step.name === name);
 
-  it("runs only for pull requests that can change pixels, cancels superseded runs and stays out of merge-ready", () => {
+  it("runs only for pull requests that can change pixels, drafts included, cancels superseded runs and stays out of merge-ready", () => {
     expect(Object.keys(evidenceWorkflow.on)).toEqual(["pull_request"]);
     expect(evidenceWorkflow.on.pull_request!.branches).toEqual(["main"]);
+    expect(evidenceWorkflow.on.pull_request!.types).toBeUndefined();
+    expect(evidenceWorkflow.jobs.capture?.if).toBeUndefined();
     const paths = evidenceWorkflow.on.pull_request!.paths as string[];
     expect(paths).toContain("src/renderer/**");
     expect(paths).toContain(".github/workflows/visual-evidence.yml");
@@ -411,13 +413,13 @@ describe("Visual evidence workflow contract", () => {
         { side: "after", baseline: "" },
       ],
     });
-    const harness = run("Check out the pull request's harness");
-    expect(harness?.if).toBe("matrix.side == 'before'");
     const [merge, base] = captureSteps;
     expect(merge?.with).toMatchObject({ ref: "${{ github.sha }}", "fetch-depth": 2 });
     expect(merge?.if).toBeUndefined();
     expect(base?.if).toBe("matrix.side == 'before'");
     expect(base?.run).toBe("git checkout --detach HEAD^1");
+    const harness = run("Check out the pull request's harness");
+    expect(harness?.if).toBe("matrix.side == 'before'");
     expect(harness?.with).toMatchObject({ ref: "${{ github.sha }}", path: "head-harness" });
     const install = run("Capture the base with the pull request's harness");
     expect(install?.if).toBe("matrix.side == 'before'");
@@ -426,6 +428,21 @@ describe("Visual evidence workflow contract", () => {
     const record = run("Record the flows under Xvfb");
     expect(record?.if).toContain("matrix.side == 'after'");
     expect(record?.run).toContain("node scripts/visual-evidence.mjs --recordings visual-evidence-recordings");
+  });
+
+  it("downloads the recorder only when its cache misses", () => {
+    const restore = run("Restore the recorder Playwright records video with");
+    expect(restore?.id).toBe("recorder");
+    expect(restore?.uses).toMatch(/^actions\/cache@[0-9a-f]{40}$/u);
+    expect(restore?.with).toEqual({
+      path: "~/.cache/ms-playwright",
+      key: "playwright-recorder-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/playwright-core/browsers.json') }}",
+    });
+    const install = run("Install the recorder Playwright records video with");
+    expect(install?.run).toBe("npm exec -- playwright install ffmpeg");
+    expect(install?.if).toContain("steps.recorder.outputs.cache-hit != 'true'");
+    expect(captureSteps.indexOf(restore!)).toBeLessThan(captureSteps.indexOf(install!));
+    expect(captureSteps.indexOf(install!)).toBeLessThan(captureSteps.indexOf(run("Record the flows under Xvfb")!));
   });
 
   it("builds what build:packaged builds, without the renderer budget gate, and still records the chunk sizes", () => {
@@ -466,14 +483,14 @@ describe("Visual evidence workflow contract", () => {
       "--before evidence/visual-evidence-before",
       "--after evidence/visual-evidence-after",
       "--recordings evidence/visual-evidence-recordings",
+      '--pull-request-commit "$PULL_REQUEST_COMMIT"',
     ]) expect(summarize).toContain(argument);
+    expect(compareSteps.find((step) => step.run === summarize)?.env).toEqual({
+      PULL_REQUEST_COMMIT: "${{ github.event.pull_request.head.sha }}",
+    });
     const summary = source("scripts/ci/visual-evidence-report.mjs");
     for (const artifact of ["visual-evidence-before", "visual-evidence-after", "visual-evidence-recordings"]) {
       expect(summary).toContain(artifact);
     }
   });
 });
-      '--pull-request-commit "$PULL_REQUEST_COMMIT"',
-    expect(compareSteps.find((step) => step.run === summarize)?.env).toEqual({
-      PULL_REQUEST_COMMIT: "${{ github.event.pull_request.head.sha }}",
-    });

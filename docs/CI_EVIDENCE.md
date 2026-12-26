@@ -443,7 +443,9 @@ for a pull request. It is not part of `merge-ready` and no job waits for it.
   the same Xvfb command as the Electron jobs. A build that is over budget is
   still captured; its chunk sizes are recorded and the step adds a warning. The before side first copies the pull request's harness over
   the base checkout and passes `--baseline`, so a surface the base does not
-  have is recorded as absent. The after side also records the scripted flows.
+  have is recorded as absent. The after side also records the scripted flows,
+  with Playwright's recorder restored from a cache keyed on the pinned
+  `browsers.json`. Every capture and every recording launches its own app.
 - **`compare`:** downloads both sets, compares each pair pixel by pixel and
   writes the job summary: the two commits that were built (read from each
   set's manifest), the pairs that differ, the new captures, the

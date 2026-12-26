@@ -1,17 +1,27 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 
 import { SettingsView } from "../../src/renderer/src/components/SettingsView";
+import type { SettingsTarget } from "../../src/renderer/src/lib/settingsTarget";
 import { defaultSettings } from "../../src/shared/contracts";
 import type { PrivateConnectStateView } from "../../src/shared/private-connect/protocol";
+import { openSettingsCategory } from "./settings-view-fixtures";
+
+let openTarget!: (target: SettingsTarget) => void;
+
+function Routed({ target: initial = null, ...props }: ComponentProps<typeof SettingsView>): React.JSX.Element {
+  const [target, setTarget] = useState(initial);
+  openTarget = setTarget;
+  return <SettingsView {...props} target={target} onNavigate={setTarget} />;
+}
 
 afterEach(() => {
   Reflect.deleteProperty(window, "inertia");
 });
 
 describe("Settings external section targets", () => {
-  it("responds to each new target while preserving ordinary local navigation", async () => {
+  it("shows each target it is given and keeps the open category while other props change", async () => {
     const state: PrivateConnectStateView = {
       available: true,
       enabled: false,
@@ -126,16 +136,14 @@ describe("Settings external section targets", () => {
       onSetBackendDefault: vi.fn(async () => undefined),
       onClearBackendDefault: vi.fn(async () => undefined),
     };
-    const view = render(<SettingsView {...props} />);
-    expect(screen.getByRole("main", { name: "Settings" })).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Agents" }))
-      .toHaveAttribute("aria-current", "page");
+    const view = render(<Routed {...props} />);
+    expect(screen.getByRole("heading", { level: 2, name: "Agents" })).toHaveFocus();
     expect(screen.getByRole("heading", { level: 2, name: "Agents" }))
       .toHaveClass("settings-page-title");
+    expect(screen.queryByRole("navigation", { name: "Settings sections" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
-    expect(screen.getByRole("button", { name: "Chats" }))
-      .toHaveAttribute("aria-current", "page");
+    openSettingsCategory("Chats");
+    expect(screen.getByRole("heading", { level: 2, name: "Chats" })).toHaveFocus();
     expect(screen.getByRole("heading", { level: 2, name: "Chats" }))
       .toHaveClass("settings-page-title");
     const answerScrollSwitch = screen.getByRole("switch", {
@@ -144,12 +152,11 @@ describe("Settings external section targets", () => {
     expect(answerScrollSwitch).toBeChecked();
     fireEvent.click(answerScrollSwitch);
     expect(onUpdate).toHaveBeenCalledWith({ autoScrollToFinalAnswer: false });
-    view.rerender(<SettingsView {...props} disabled />);
-    expect(screen.getByRole("button", { name: "Chats" }))
-      .toHaveAttribute("aria-current", "page");
+    view.rerender(<Routed {...props} disabled />);
+    expect(screen.getByRole("heading", { level: 2, name: "Chats" })).toBeInTheDocument();
 
-    const connectionsTarget = { section: "devices" as const };
-    view.rerender(<SettingsView {...props} target={connectionsTarget} />);
+    view.rerender(<Routed {...props} />);
+    act(() => openTarget({ section: "devices" }));
     expect(screen.getByRole("heading", {
       level: 2,
       name: "Devices & integrations",
@@ -179,21 +186,18 @@ describe("Settings external section targets", () => {
       }),
     ));
 
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
-    view.rerender(<SettingsView {...props} target={connectionsTarget} disabled />);
-    expect(screen.getByRole("button", { name: "Chats" }))
-      .toHaveAttribute("aria-current", "page");
+    openSettingsCategory("Chats");
+    view.rerender(<Routed {...props} disabled />);
+    expect(screen.getByRole("heading", { level: 2, name: "Chats" })).toBeInTheDocument();
 
-    view.rerender(<SettingsView
-      {...props}
-      target={{ section: "devices" }}
-    />);
+    view.rerender(<Routed {...props} />);
+    act(() => openTarget({ section: "devices" }));
     expect(await screen.findByLabelText("Access Phone")).toBeVisible();
 
     expect(getAppHealth).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Help" }));
+    openSettingsCategory("Help");
     await waitFor(() => expect(getAppHealth).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "Data" }));
+    openSettingsCategory("Data");
     await waitFor(() => expect(getAppHealth).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(/^Database 5\.0 MiB · Browser cache unavailable/u)).toBeVisible();
     expect(screen.getByText("Full local database backup")).toBeVisible();

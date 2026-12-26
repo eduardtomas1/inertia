@@ -393,9 +393,11 @@ describe("detached chat leaf controls", () => {
       { wrapper: FixedSidebarProfiles },
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Earlier 1" }));
     const marker = screen.getByLabelText("Open in a separate chat window");
-    expect(marker.closest(".activity-thread")).toHaveClass("is-detached");
+    const row = marker.closest(".activity-thread");
+    expect(row).toHaveClass("is-detached");
+    expect(row).toHaveAttribute("data-work-section", "idle");
+    expect(marker.closest(".activity-thread-topline")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Filter work by project" }));
     fireEvent.click(screen.getByRole("button", {
       name: "Project actions for Inertia",

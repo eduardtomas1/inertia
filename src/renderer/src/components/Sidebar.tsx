@@ -16,6 +16,7 @@ import { useSnoozeClock } from "../hooks/useSnoozeClock";
 import { focusModalOnAnimationFrame, trapModalFocus } from "../utils/modalFocus";
 import { listedThreadViews } from "../utils/sidebarListing";
 import type { SidebarWorkSectionId } from "../utils/sidebarModel";
+import { windowWaitingRequests } from "../utils/waitingRequests";
 import { ALL_PROJECTS } from "../utils/workScope";
 import type { ActivityRowContext } from "./sidebar/ActivityThreadRow";
 import { ProjectActionsMenu } from "./sidebar/ProjectActionsMenu";
@@ -347,6 +348,7 @@ function SidebarView({
     providerLabel: threads.providerLabel,
     lookalikes,
     delegatedRequests: threads.delegatedRequests,
+    waiting: windowWaitingRequests,
     detachedConversationIds,
     splitConversationIds,
     runs: snapshot?.runs ?? [],

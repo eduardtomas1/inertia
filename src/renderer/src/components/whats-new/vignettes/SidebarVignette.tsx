@@ -13,15 +13,23 @@ const HANDBOOK = vignetteProject("Handbook", "violet");
 const MOBILE = vignetteProject("Mobile app", "green");
 const PROJECTS = [STOREFRONT, HANDBOOK, MOBILE];
 
-function list(redirect: SidebarThreadStatus, phoneDone: boolean): { items: VignetteWorkItem[]; context: ActivityRowContext } {
+function list(redirectStatus: SidebarThreadStatus, phoneDone: boolean): { items: VignetteWorkItem[]; context: ActivityRowContext } {
+  const redirect = vignetteChat("Fix the sign-in redirect", STOREFRONT, redirectStatus, 2);
+  const pricing = vignetteChat("Draft the pricing page", HANDBOOK, "input", 18);
   const phone = vignetteChat("Test on a phone", MOBILE, phoneDone ? "idle" : "working", 1);
   const chats: SidebarThreadView[] = [
-    vignetteChat("Fix the sign-in redirect", STOREFRONT, redirect, 2),
-    vignetteChat("Draft the pricing page", HANDBOOK, "idle", 18),
+    redirect,
+    pricing,
     vignetteChat("Tidy the changelog", HANDBOOK, "idle", 190),
     phoneDone ? { ...phone, unread: true } : phone,
   ];
-  return { items: vignetteWorkItems(chats), context: vignetteRowContext(chats, PROJECTS) };
+  return {
+    items: vignetteWorkItems(chats),
+    context: vignetteRowContext(chats, PROJECTS, [
+      [redirect, "git push origin fix/sign-in-redirect"],
+      [pricing, "Which plan should the page lead with?"],
+    ]),
+  };
 }
 
 const LISTS: Record<SidebarScene, ReturnType<typeof list>> = {
@@ -30,6 +38,8 @@ const LISTS: Record<SidebarScene, ReturnType<typeof list>> = {
   resumed: list("working", false),
   finished: list("working", true),
 };
+
+export const SIDEBAR_STILL_LIST = LISTS.asks;
 
 export const SIDEBAR_TIMELINE: VignetteTimeline<SidebarScene> = {
   scenes: [

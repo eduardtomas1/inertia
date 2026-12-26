@@ -4,7 +4,7 @@ A watcher is a second agent that sits beside a chat and follows its work as it h
 
 ## Add a watcher
 
-1. Open the chat's actions and choose **Add a watcher…**. The same item is in the chat header and on the chat's row in the **Work** tab. You can also search for **Add a watcher** with ⌘K (Ctrl+K elsewhere).
+1. Open the chat's actions and choose **Add a watcher…**. The same item is in the chat header and on the chat's row in the sidebar. You can also search for **Add a watcher** with ⌘K (Ctrl+K elsewhere).
 2. Choose a [preset](#presets): **Reviewer**, **Scope guard** or **Explainer**.
 3. Choose a model route. Every agent can be a [watcher](#which-agents-can-be-watchers). A route that isn't ready can't be chosen, and the dialog says why. Choosing a favorite also applies the access, mode and speed saved with it.
 4. Under **Access**, choose **Read-only**, **Supervised**, **Auto-accept edits** or **Full access**. **Read-only** is the default, and the dialog says how the chosen agent keeps a watcher read-only. See [Access](#access).
@@ -19,13 +19,13 @@ A watcher is a second agent that sits beside a chat and follows its work as it h
 13. Optionally open **Budgets** and change them. See [Budgets and cost](#budgets-and-cost).
 14. Choose **Add watcher**.
 
-The watcher is its own chat, named **Watcher · *preset* · *chat title***. It works in the same checkout and branch as the chat it watches, and Inertia doesn't rename it. In the **Work** tab it is nested under its chat.
+The watcher is its own chat, named **Watcher · *preset* · *chat title***. It works in the same checkout and branch as the chat it watches, and Inertia doesn't rename it. In the sidebar it is nested under its chat.
 
 A chat has at most one watcher, and Inertia keeps up to eight active watchers at a time. A watcher can't watch another watcher, an archived chat or a chat without a project.
 
 ## The watcher dock
 
-The watcher opens in a dock beside the chat. When the dock is collapsed, a slim handle with the watcher's icon stays at the chat's edge; choose it (**Open watcher**) to open the dock again. The handle and the watcher's row in the **Work** tab show how many findings are new, such as **2 new**, when findings arrived while the dock wasn't in view. **Open watcher** in the chat's actions or in ⌘K (Ctrl+K elsewhere) also opens the dock. The dock appears only in the main window; a chat open in its own window has no dock.
+The watcher opens in a dock beside the chat. When the dock is collapsed, a slim handle with the watcher's icon stays at the chat's edge; choose it (**Open watcher**) to open the dock again. The handle and the watcher's row in the sidebar show how many findings are new, such as **2 new**, when findings arrived while the dock wasn't in view. **Open watcher** in the chat's actions or in ⌘K (Ctrl+K elsewhere) also opens the dock. The dock appears only in the main window; a chat open in its own window has no dock.
 
 The bar at the top of the dock has two lines: the title of the chat it watches, and one line with the watcher's agent, its preset and what it is doing, for example **Codex · Reviewer · Watching**. While a check runs, that line says what the watcher is doing, such as reading a file, and how long the check has run. Between checks it reads **Watching**, or **Sends findings automatically** with automatic sending on, and while the watcher is paused it reads **Paused**.
 
@@ -165,7 +165,7 @@ On a device paired with [Private Connect](../PRIVATE_CONNECT.md), a watcher is v
 ## Stop, detach and delete
 
 - **Pause** stops new checks and keeps the watcher attached. **Resume** continues.
-- **Stop watching…** asks you to confirm, stops any running check and detaches the watcher. It becomes an ordinary chat in the **Work** tab, and a read-only watcher's mode and access are no longer locked.
+- **Stop watching…** asks you to confirm, stops any running check and detaches the watcher. It becomes an ordinary chat in the sidebar, and a read-only watcher's mode and access are no longer locked.
 - **Archiving the main chat** pauses the watcher and stops a running check, and **Resume** is refused until you unarchive the chat.
 - **Archiving the watcher chat** pauses the watcher and stops a running check too, and **Resume** is refused until you unarchive the watcher chat.
 - **Deleting the main chat** detaches its watcher. If the main chat owned an isolated worktree, the detached watcher keeps it.

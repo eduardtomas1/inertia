@@ -342,6 +342,16 @@ describe("composer layout", () => {
     expect(footer).not.toHaveAttribute("data-measuring");
   });
 
+  it("gives up a label as soon as the row is a fraction of a pixel too narrow", async () => {
+    layout = simulateComposerLayout(SIMULATED_FOOTER_WIDTH);
+    renderWithBranch("label-fraction");
+    await screen.findByRole("button", { name: /^Choose model/u });
+
+    expect(compactSteps()).toEqual([]);
+    layout.setAvailableWidth(SIMULATED_FOOTER_WIDTH - 0.25);
+    expect(compactSteps()).toEqual(["mode"]);
+  });
+
   it("only turns labels into icons when the tools open", async () => {
     layout = simulateComposerLayout(SIMULATED_FOOTER_WIDTH);
     const current = settingsConversation("labels-tools");

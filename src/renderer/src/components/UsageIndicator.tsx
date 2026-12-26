@@ -180,7 +180,7 @@ export function contextTriggerSummary(
   return `Context window ${context.remainingPercent}% remaining${qualifiers.length > 0 ? `, ${qualifiers.join(" and ")}` : ""}.${quotaRefreshing ? " Provider quota refreshing." : ""}`;
 }
 
-function ContextRing({
+export function ContextRing({
   context,
   quotaRefreshing,
 }: {

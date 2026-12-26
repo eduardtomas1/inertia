@@ -2,6 +2,8 @@ import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "
 
 export const COMPOSER_LABEL_STEPS = ["mode", "access", "effort", "model", "branch", "model-icon"] as const;
 
+const LAYOUT_ROUNDING = 1 / 32;
+
 export type ComposerLabelStep = (typeof COMPOSER_LABEL_STEPS)[number];
 
 function overflows(toolbar: HTMLElement): boolean {
@@ -12,7 +14,7 @@ function overflows(toolbar: HTMLElement): boolean {
   const last = toolbar.dataset.rows === undefined
     ? toolbar.lastElementChild
     : toolbar.querySelector(".composer-primary-rail");
-  return last!.getBoundingClientRect().right > end + 0.5;
+  return last!.getBoundingClientRect().right > end + LAYOUT_ROUNDING;
 }
 
 function stepsForOneRow(toolbar: HTMLElement): number {

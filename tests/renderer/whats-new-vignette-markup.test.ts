@@ -26,7 +26,7 @@ describe("markup the tour vignettes write by hand", () => {
   it("uses only classes the composer still uses", () => {
     const product = [
       sources("composer", /\.tsx$/u),
-      sources(".", /^(?:Composer|SelectedModelChip|CheckoutBranchControl|ModelChooser).*\.tsx$/u),
+      sources(".", /^(?:Composer|SelectedModelChip|CheckoutBranchControl|ModelChooser|UsageIndicator).*\.tsx$/u),
     ].join("\n");
     const classes = handWrittenClasses("ComposerVignette.tsx");
 

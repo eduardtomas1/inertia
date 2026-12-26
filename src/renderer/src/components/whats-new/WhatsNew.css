@@ -112,7 +112,6 @@
   display: grid;
   width: min(100%, 340px);
   margin-top: 10px;
-  text-align: left;
 }
 
 .whats-new-contents > li {
@@ -132,6 +131,7 @@
   color: var(--text);
   background: transparent;
   font-size: var(--text-sm);
+  text-align: start;
   transition: background-color var(--dur-fast) var(--ease-fade);
 }
 

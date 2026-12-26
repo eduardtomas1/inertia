@@ -49,7 +49,7 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
         points: [
           "Needs you holds chats that wait for an answer, hit a problem or have something new to read.",
           "A waiting chat shows its command or question under the title.",
-          "Search is now an icon in the header.",
+          "New chat and Search have their own rows at the top.",
         ],
         visual: SidebarVignette,
       },
@@ -119,7 +119,7 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
     also: [
       "A long chat returns to the message you were reading after you visit Settings, Tasks, Schedules or the Library.",
       "Inertia uses much less processor time while an answer streams, which helps most when several chats run at once.",
-      "Every provider connection was checked against that provider’s current version.",
+      "Codex, Claude Code, Kimi Code, Pi and OpenCode were checked against their current versions.",
     ],
   },
 };

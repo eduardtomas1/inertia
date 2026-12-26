@@ -58,15 +58,32 @@ and Settings, a one-time tour of what changed, and current provider support.
   Ctrl+Alt+Left and Right on Windows, Alt+Left and Right on Linux.
 - The project or profile you were showing comes back after a restart.
 
+### Composer
+
+- The message box keeps branch, mode, model, reasoning, access and context in
+  one quiet row along its lower edge. When space is short, labels become icons
+  in a fixed order, the model name stays longest, and no control disappears.
+- Prompt presets, scratch prompts and project actions sit behind "…".
+- Menus open from their button and stay inside their chat, also in narrow split
+  panes and with Reduce Motion on.
+- A status pill above the message box shows what the chat is doing and what it
+  needs: approvals, questions, secrets, usage limits, connection trouble and
+  notices. It grows into a panel when you have something to answer.
+- A pending question no longer takes the Enter key from the message you are
+  writing. Answer it in the status pill, with the keys 1 to 9 if you like.
+
 ### Chats
 
 - The chat details card is denser: its controls sit inline, and session, weekly
-  and context usage are always visible as three small meters.
+  and context usage are always visible. All three show what is left, and Claude's
+  separate weekly limit for apps is named as such.
 - The list of panels you can open shows only the ones that can open right now.
 - A run that fails is reported once, as a short block in the conversation.
 - A long chat returns to the message you were reading after you visit Settings,
   Tasks, Schedules or the Library.
 - A keyboard shortcut pressed while a dialog is closing is no longer lost.
+- When part of the window cannot load, it says so where it would have been and
+  offers Retry, and the rest of the chat keeps working.
 - Chats use much less processor time while an answer streams, which helps most
   when several chats run at once or on slower computers.
 - Chats with many delegated tasks stay responsive as the chat grows.

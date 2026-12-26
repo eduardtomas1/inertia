@@ -230,7 +230,7 @@ describe("profiles vignette", () => {
     expect(pressed()).toEqual(["All projects"]);
     expect(titles()).toHaveLength(4);
     expect(sections()).toEqual(["Needs you", "Idle", "Working"]);
-    expect(container.querySelector('[data-profile-chip="profile:whats-new:Work"]')).toHaveAttribute("data-profile-signal", "approval");
+    expect(container.querySelector('[data-profile-chip="profile:whats-new:Product"]')).toHaveAttribute("data-profile-signal", "approval");
     expect(waitingOn(container)).toEqual(["git push origin fix/sign-in-redirect"]);
 
     advanceTo(PROFILES_TIMELINE, "writing");
@@ -240,7 +240,7 @@ describe("profiles vignette", () => {
     expect(container.querySelector(".profile-label-pill")).toHaveTextContent("Writing");
 
     advanceTo(PROFILES_TIMELINE, "work", "writing");
-    expect(pressed()).toEqual(["Work"]);
+    expect(pressed()).toEqual(["Product"]);
     expect(titles()).toEqual(["Fix the sign-in redirect", "Test on a phone"]);
   });
 });
@@ -253,6 +253,8 @@ describe("composer vignette", () => {
     expect(item()).toBeNull();
     expect(container.querySelector(".send-button")).not.toHaveClass("stop-button");
     expect(texts(container, ".composer-setting-value")).toEqual(["Build", "High", "Supervised"]);
+    expect(texts(container, ".usage-popover-trigger-value")).toEqual(["66%"]);
+    expect(container.querySelector(".composer-input-actions > .send-button .composer-send-motion-icon")).toBeInTheDocument();
 
     advanceTo(COMPOSER_TIMELINE, "working");
     expect(item()).toHaveAttribute("data-status-kind", "working");

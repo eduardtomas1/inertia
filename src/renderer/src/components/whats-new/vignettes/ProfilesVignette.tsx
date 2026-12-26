@@ -34,7 +34,7 @@ function profile(name: string, color: ProjectProfile["color"], position: number,
   return { id: `whats-new:${name}`, name, color, position, projectIds, createdAt, updatedAt: createdAt };
 }
 
-const WORK = profile("Work", "blue", 0, [STOREFRONT.id, MOBILE.id]);
+const WORK = profile("Product", "blue", 0, [STOREFRONT.id, MOBILE.id]);
 const WRITING = profile("Writing", "violet", 1, [HANDBOOK.id]);
 const PROFILES = [WORK, WRITING];
 

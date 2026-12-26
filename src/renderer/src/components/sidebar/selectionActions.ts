@@ -1,6 +1,10 @@
 import type { Conversation } from "@shared/contracts";
 import { conversationGroupNameFromTitle, type ConversationGroup } from "@shared/conversation-groups";
-import type { ConversationSelectionChange, ConversationSelectionResult } from "@shared/conversation-selection";
+import type {
+  ConversationSelectionAnchor,
+  ConversationSelectionChange,
+  ConversationSelectionResult,
+} from "@shared/conversation-selection";
 
 import { chatCount } from "../../utils/sidebarSelection";
 import { sameInstant } from "../../utils/snoozeTimes";
@@ -58,7 +62,7 @@ export async function changeSelection(
     conversation,
     holds: (latest) => {
       const byId = new Map(latest.map((chat) => [chat.id, chat]));
-      return changed.every(({ id }) => {
+      return changed.some(({ id }) => {
         const chat = byId.get(id);
         return chat !== undefined && holds(chat, change);
       });
@@ -76,12 +80,12 @@ export function moveSelection(
   actions: SidebarGroupActions,
   conversations: readonly Conversation[],
   group: ConversationGroup | null,
-  beforeConversationId: string | null = null,
+  anchor: ConversationSelectionAnchor | null = null,
 ): Promise<void> {
   return changeSelection(actions, conversations, {
     kind: "group",
     group: group && { id: group.id, name: group.name },
-    beforeConversationId,
+    anchor,
   });
 }
 
@@ -103,7 +107,11 @@ export function stepSelection(
   if (!group || moving.length !== selected.size) return;
   const others = members.filter(({ id }) => !selected.has(id));
   const edge = members.indexOf(moving.at(offset < 0 ? 0 : -1)!);
-  const place = members.slice(0, edge).filter(({ id }) => !selected.has(id)).length + offset;
-  if (place < 0 || place > others.length) return;
-  void moveSelection(actions, moving, group, others[place]?.id ?? null).catch(() => undefined);
+  const above = members.slice(0, edge).filter(({ id }) => !selected.has(id)).length;
+  const neighbour = others[offset < 0 ? above - 1 : above];
+  if (!neighbour) return;
+  void moveSelection(actions, moving, group, {
+    conversationId: neighbour.id,
+    side: offset < 0 ? "before" : "after",
+  }).catch(() => undefined);
 }

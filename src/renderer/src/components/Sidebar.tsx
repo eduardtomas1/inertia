@@ -181,7 +181,9 @@ function SidebarView({
       const [conversation, ...others] = dragged;
       if (!groupActions || !conversation) return;
       await (others.length > 0
-        ? moveSelection(groupActions, dragged, group, beforeConversationId)
+        ? moveSelection(groupActions, dragged, group, beforeConversationId === null
+          ? null
+          : { conversationId: beforeConversationId, side: "before" })
         : groupActions.set(conversation, group, group ? { beforeConversationId } : undefined));
     },
   });

@@ -239,8 +239,8 @@ describe("selecting chats with the keyboard", () => {
     fireEvent.keyDown(row("three"), { key: "ArrowUp", altKey: true });
     await act(async () => undefined);
     expect(changes(sent)).toEqual([
-      [["two", "three"], { kind: "group", group: LAUNCH, beforeConversationId: "one" }],
-      [["two", "three"], { kind: "group", group: LAUNCH, beforeConversationId: null }],
+      [["two", "three"], { kind: "group", group: LAUNCH, anchor: { conversationId: "one", side: "before" } }],
+      [["two", "three"], { kind: "group", group: LAUNCH, anchor: { conversationId: "four", side: "after" } }],
     ]);
   });
 });
@@ -290,6 +290,18 @@ describe("acting on a selection", () => {
     }]);
   });
 
+  it("keeps the undo while any of the chats still holds the change", async () => {
+    const { show } = renderSelection(LOOSE);
+    pick("a", "b");
+    await choose("a", "Settle 2 chats");
+    const settled = (...ids: string[]) => LOOSE.map((item) => (ids.includes(item.id) ? { ...item, settledAt: STAMP } : item));
+    show(settled("a", "b"));
+    show(settled("b"));
+    expect(within(notice()).getByRole("button", { name: "Undo settled 2 chats" })).toBeVisible();
+    show(settled());
+    expect(notice()).toHaveAttribute("data-visible", "false");
+  });
+
   it("pins, snoozes, groups and ungroups with the count in the wording", async () => {
     const { sent } = renderSelection([member("in", 1, { pinnedAt: STAMP }), ...LOOSE]);
     pick("in", "a", "b");
@@ -299,8 +311,8 @@ describe("acting on a selection", () => {
     await choose("a", /^Tomorrow/u, "Snooze 3 chats");
     expect(changes(sent)).toEqual([
       [["a", "b"], { kind: "pin", pinned: true }],
-      [["in", "a", "b"], { kind: "group", group: LAUNCH, beforeConversationId: null }],
-      [["in"], { kind: "group", group: null, beforeConversationId: null }],
+      [["in", "a", "b"], { kind: "group", group: LAUNCH, anchor: null }],
+      [["in"], { kind: "group", group: null, anchor: null }],
       [["in", "a", "b"], { kind: "snooze", until: expect.any(String) }],
     ]);
   });
@@ -373,7 +385,7 @@ describe("dragging a selection", () => {
     expect(document.querySelector(".work-drag-lift")).toHaveTextContent("And 1 more");
     expect(listed()).toEqual(["first", "a", "gap", "second", "b", "d", "e"]);
     await release(SECOND_TOP + 4);
-    expect(changes(sent)).toEqual([[["a", "c"], { kind: "group", group: LAUNCH, beforeConversationId: "second" }]]);
+    expect(changes(sent)).toEqual([[["a", "c"], { kind: "group", group: LAUNCH, anchor: { conversationId: "second", side: "before" } }]]);
     expect(selected()).toEqual(["a", "c"]);
   });
 
@@ -386,7 +398,7 @@ describe("dragging a selection", () => {
     expect(sent).toEqual([]);
     lift("first", FIRST_TOP + 20, LOOSE_TOP + 2 * WORK_ROW_HEIGHT);
     await release(LOOSE_TOP + 2 * WORK_ROW_HEIGHT);
-    expect(changes(sent)).toEqual([[["first", "second"], { kind: "group", group: null, beforeConversationId: null }]]);
+    expect(changes(sent)).toEqual([[["first", "second"], { kind: "group", group: null, anchor: null }]]);
   });
 
   it("keeps the whole selection where it is and says why when one chat cannot move", async () => {

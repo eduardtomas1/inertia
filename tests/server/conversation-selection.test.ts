@@ -127,18 +127,36 @@ describe("changing several chats together", () => {
     for (const conversationId of ids.slice(0, 3)) store.conversationGroups.set({ conversationId, group: RELEASE });
     store.conversationGroups.set({ conversationId: ids[3]!, group: LATER });
     const before = ids.map(place);
-    const join: ConversationSelectionChange = { kind: "group", group: RELEASE, beforeConversationId: ids[1]! };
+    const join: ConversationSelectionChange = { kind: "group", group: RELEASE, anchor: { conversationId: ids[1]!, side: "before" } };
     const joined = change([ids[5]!, ids[3]!, ids[2]!], join);
     expect(order(RELEASE.id)).toEqual([ids[0], ids[5], ids[3], ids[2], ids[1]]);
     expect(order(LATER.id)).toEqual([]);
     undo(join, joined);
     expect(ids.map(place)).toEqual(before);
 
-    const leave: ConversationSelectionChange = { kind: "group", group: null, beforeConversationId: null };
+    const leave: ConversationSelectionChange = { kind: "group", group: null, anchor: null };
     const left = change(ids, leave);
     expect(left.previous.map(({ conversationId }) => conversationId)).toEqual(ids.slice(0, 4));
     undo(leave, left);
     expect(ids.map(place)).toEqual(before);
+  });
+
+  it("places chats right after a listed neighbour, ahead of members the list leaves out", async () => {
+    const { store, ids, place, order, change, undo } = await fixture(5);
+    for (const conversationId of ids) store.conversationGroups.set({ conversationId, group: RELEASE });
+    const before = ids.map(place);
+    const after = (conversationId: string): ConversationSelectionChange => (
+      { kind: "group", group: RELEASE, anchor: { conversationId, side: "after" } }
+    );
+    const moved = change([ids[0]!, ids[1]!], after(ids[2]!));
+    expect(order(RELEASE.id)).toEqual([ids[2], ids[0], ids[1], ids[3], ids[4]]);
+    undo(after(ids[2]!), moved);
+    expect(ids.map(place)).toEqual(before);
+    change([ids[0]!, ids[3]!], after(ids[2]!));
+    expect(order(RELEASE.id)).toEqual([ids[1], ids[2], ids[0], ids[3], ids[4]]);
+    change([ids[0]!], after(ids[4]!));
+    change([ids[1]!], after(randomUUID()));
+    expect(order(RELEASE.id)).toEqual([ids[2], ids[3], ids[4], ids[0], ids[1]]);
   });
 
   it("puts neighbours back too when making room renumbered them", async () => {
@@ -148,7 +166,7 @@ describe("changing several chats together", () => {
     store.conversationGroups.putBack(first, { ...RELEASE, order: 1 });
     store.conversationGroups.putBack(second, { ...RELEASE, order: 1 + Number.EPSILON });
     const before = ids.map(place);
-    const join: ConversationSelectionChange = { kind: "group", group: RELEASE, beforeConversationId: second };
+    const join: ConversationSelectionChange = { kind: "group", group: RELEASE, anchor: { conversationId: second, side: "before" } };
     const joined = change([ids[2]!, ids[3]!], join);
     expect(order(RELEASE.id)).toEqual([first, ids[2], ids[3], second]);
     undo(join, joined);
@@ -163,7 +181,7 @@ describe("changing several chats together", () => {
     store.updateConversation(ids[3]!, { status: "running" });
     store.updateConversation(ids[4]!, { snoozedUntil: TOMORROW });
     const before = ids.map(place);
-    const join: ConversationSelectionChange = { kind: "group", group: RELEASE, beforeConversationId: null };
+    const join: ConversationSelectionChange = { kind: "group", group: RELEASE, anchor: null };
     const joined = change(ids.slice(2), join);
     expect(joined.snoozedWithGroup).toBe(NEXT_WEEK);
     expect(ids.map((id) => place(id).snoozedUntil)).toEqual([TOMORROW, NEXT_WEEK, NEXT_WEEK, null, NEXT_WEEK]);
@@ -193,14 +211,14 @@ describe("changing several chats together", () => {
         },
       },
     }, "2026-12-01T09:00:00.000Z");
-    expect(() => change([ids[1]!, watcher.id], { kind: "group", group: RELEASE, beforeConversationId: null }))
+    expect(() => change([ids[1]!, watcher.id], { kind: "group", group: RELEASE, anchor: null }))
       .toThrow("A watcher stays with the chat it watches.");
     expect(place(ids[1]!).group).toBeNull();
   });
 
   it("leaves alone, on undo, chats that were moved, archived or deleted since", async () => {
     const { store, ids, place, change, undo } = await fixture(4);
-    const join: ConversationSelectionChange = { kind: "group", group: RELEASE, beforeConversationId: null };
+    const join: ConversationSelectionChange = { kind: "group", group: RELEASE, anchor: null };
     const joined = change(ids, join);
     store.conversationGroups.set({ conversationId: ids[1]!, group: LATER });
     store.archiveConversation(ids[2]!, true);
@@ -225,7 +243,7 @@ describe("the selection commands", () => {
     }
     expect(() => command("conversation.selection.change", {
       conversationIds: [first, second],
-      change: { kind: "group", group: RELEASE, beforeConversationId: second },
+      change: { kind: "group", group: RELEASE, anchor: { conversationId: second, side: "before" } },
     })).toThrow();
     expect(() => command("conversation.selection.restore", { change: pin, snoozedWithGroup: null, previous: [] })).toThrow();
   });

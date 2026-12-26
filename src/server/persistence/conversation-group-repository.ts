@@ -9,6 +9,7 @@ import {
   type ConversationGroupRoster,
   type ConversationGroupSnooze,
 } from "../../shared/conversation-groups";
+import type { ConversationSelectionAnchor } from "../../shared/conversation-selection";
 import { requireRow } from "./required-row";
 import type { ConversationRow } from "./rows";
 import { cachedStatement } from "./statement-cache";
@@ -85,7 +86,7 @@ export class ConversationGroupRepository {
   moveAll(
     conversationIds: readonly string[],
     requested: ConversationGroup | null,
-    beforeConversationId: string | null,
+    anchor: ConversationSelectionAnchor | null,
     now = new Date().toISOString(),
   ): { changed: string[]; snoozedWithGroup: string | null } {
     return this.database.transaction(() => {
@@ -98,6 +99,7 @@ export class ConversationGroupRepository {
       const group = this.stored(conversationGroupSchema.parse(requested));
       for (const { id } of rows) this.refuseWatcher(id);
       const wakeTime = this.wakeTime(group.id, null, now);
+      const beforeConversationId = this.anchoredPlace(group.id, conversationIds, anchor);
       const changed = new Set(rows.flatMap(({ id }) => this.place(id, group, beforeConversationId)));
       const snoozed = wakeTime === null
         ? []
@@ -299,6 +301,18 @@ export class ConversationGroupRepository {
       UPDATE conversations SET group_id = NULL, group_name = NULL, group_order = NULL WHERE id = ?
     `);
     for (const id of conversationIds) clear.run(id);
+  }
+
+  private anchoredPlace(
+    groupId: string,
+    movingIds: readonly string[],
+    anchor: ConversationSelectionAnchor | null,
+  ): string | null {
+    if (anchor === null || anchor.side === "before") return anchor?.conversationId ?? null;
+    const moving = new Set(movingIds);
+    const staying = this.members(groupId).filter(({ id }) => !moving.has(id));
+    const index = staying.findIndex(({ id }) => id === anchor.conversationId);
+    return index < 0 ? null : staying[index + 1]?.id ?? null;
   }
 
   private place(conversationId: string, group: ConversationGroup, beforeConversationId: string | null): string[] {

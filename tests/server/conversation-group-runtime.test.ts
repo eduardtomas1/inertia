@@ -174,7 +174,7 @@ it("changes several chats in one request, refuses the whole request, and puts th
 
   for (const change of [
     { kind: "settle", settled: true },
-    { kind: "group", group, beforeConversationId: null },
+    { kind: "group", group, anchor: null },
   ] as const) {
     const changed = await request({ type: "conversation.selection.change", payload: { conversationIds: [loose, grouped], change } });
     if (changed.type !== "request.result" || changed.result.kind !== "conversation.selection.changed") throw new Error("Missing result");

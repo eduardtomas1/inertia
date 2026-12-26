@@ -62,7 +62,7 @@ export class ConversationSelectionRepository {
       if (change.kind === "group") {
         const selected = new Set(conversationIds);
         const neighbours = this.members(change.group?.id ?? null).filter(({ id }) => !selected.has(id));
-        const { changed, snoozedWithGroup } = this.groups.moveAll(conversationIds, change.group, change.beforeConversationId, now);
+        const { changed, snoozedWithGroup } = this.groups.moveAll(conversationIds, change.group, change.anchor, now);
         const moved = new Set(changed);
         return { previous: [...rows, ...neighbours].filter(({ id }) => moved.has(id)).map(placeOf), snoozedWithGroup };
       }

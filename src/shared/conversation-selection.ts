@@ -10,6 +10,11 @@ export const CONVERSATION_SELECTION_MAX = 5_000;
 
 const instantSchema = z.string().datetime({ offset: true });
 
+const conversationSelectionAnchorSchema = z.strictObject({
+  conversationId: z.string().uuid(),
+  side: z.enum(["before", "after"]),
+});
+
 export const conversationSelectionChangeSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("pin"), pinned: z.boolean() }),
   z.strictObject({ kind: z.literal("settle"), settled: z.boolean() }),
@@ -17,7 +22,7 @@ export const conversationSelectionChangeSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("group"),
     group: conversationGroupSchema.nullable(),
-    beforeConversationId: z.string().uuid().nullable(),
+    anchor: conversationSelectionAnchorSchema.nullable(),
   }),
 ]);
 
@@ -50,9 +55,9 @@ export const conversationSelectionChangePayloadSchema = z.strictObject({
   change: conversationSelectionChangeSchema,
 }).refine(
   ({ conversationIds, change }) => change.kind !== "group"
-    || change.beforeConversationId === null
-    || !conversationIds.includes(change.beforeConversationId),
-  "Chats cannot be placed before one of themselves.",
+    || change.anchor === null
+    || !conversationIds.includes(change.anchor.conversationId),
+  "Chats cannot be placed next to one of themselves.",
 );
 
 export const conversationSelectionRestorePayloadSchema = z.strictObject({
@@ -68,6 +73,7 @@ export const conversationSelectionResultSchema = z.strictObject({
   previous: conversationPlacesSchema,
 });
 
+export type ConversationSelectionAnchor = z.infer<typeof conversationSelectionAnchorSchema>;
 export type ConversationSelectionChange = z.infer<typeof conversationSelectionChangeSchema>;
 export type ConversationPlace = z.infer<typeof conversationPlaceSchema>;
 export type ConversationSelectionRestore = z.infer<typeof conversationSelectionRestorePayloadSchema>;

@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ClientCommand } from "../../src/shared/contracts";
 import { clientCommandSchema } from "../../src/shared/contracts";
-import type { RuntimeStore } from "../../src/server/database";
 import { conversationFromRow } from "../../src/server/persistence/codecs";
 import {
   ConversationGroupConflictError,
@@ -18,10 +17,7 @@ import { CURRENT_DATABASE_SCHEMA_VERSION } from "../../src/server/persistence/mi
 import { CONVERSATION_GROUPS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-groups";
 import { migrateRuntimeDatabase } from "../../src/server/persistence/migrations/runtime-catalog";
 import type { ConversationRow } from "../../src/server/persistence/rows";
-import {
-  createConversationCommandHandler,
-  type ConversationCommandDependencies,
-} from "../../src/server/runtime/commands/conversation-commands";
+import { createConversationGroupCommandHandler } from "../../src/server/runtime/commands/conversation-group-commands";
 import { RuntimeRequestError } from "../../src/server/runtime-errors";
 
 const directories: string[] = [];
@@ -361,16 +357,9 @@ describe("conversation group commands", () => {
   const conversationId = "11111111-1111-4111-8111-111111111111";
 
   function handlerFor(conversationGroups: Partial<ConversationGroupRepository>) {
-    const dependencies = {
-      store: {
-        conversationGroups,
-        orphanedSubagentIds: vi.fn(() => []),
-      } as unknown as RuntimeStore,
-      providerTerminalResumes: { isActive: vi.fn(() => false) },
-      broadcastSnapshot: vi.fn(),
-      send: vi.fn(),
-    } as unknown as ConversationCommandDependencies;
-    return createConversationCommandHandler(dependencies);
+    return createConversationGroupCommandHandler({
+      store: { conversationGroups: conversationGroups as ConversationGroupRepository },
+    });
   }
 
   function command(type: string, payload: unknown): ClientCommand {

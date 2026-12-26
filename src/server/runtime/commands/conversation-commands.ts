@@ -58,7 +58,6 @@ import type {
 } from "../conversation-context-request-coordinator";
 import type { ConversationRollbackResult } from "../../../shared/orchestration-history";
 import { MergeBackError } from "../../orchestration-v2/merge-back-repository";
-import { ConversationGroupConflictError } from "../../persistence/conversation-group-repository";
 import { OrchestrationConflict, type CommandSource, type JsonValue } from "../../orchestration-v2/types";
 import type { OrchestrationDomainEvent } from "../../../shared/orchestration-v2";
 import { commandRejection } from "./command-rejection";
@@ -652,9 +651,6 @@ export function createConversationCommandHandler(
     "conversation.delete",
     "conversation.mark-unread",
     "conversation.regenerate-title",
-    "conversation.group.set",
-    "conversation.group.rename",
-    "conversation.group.dissolve",
   ], async (socket, command) => {
     switch (command.type) {
       case "conversation.fork": {
@@ -712,20 +708,6 @@ export function createConversationCommandHandler(
       }
       case "conversation.mark-unread":
         dependencies.store.markConversationUnread(command.payload.conversationId);
-        return "mutation";
-      case "conversation.group.set":
-        try {
-          dependencies.store.conversationGroups.set(command.payload);
-        } catch (error) {
-          if (error instanceof ConversationGroupConflictError) throw new RuntimeRequestError(error.message);
-          throw error;
-        }
-        return "mutation";
-      case "conversation.group.rename":
-        dependencies.store.conversationGroups.rename(command.payload.groupId, command.payload.name);
-        return "mutation";
-      case "conversation.group.dissolve":
-        dependencies.store.conversationGroups.dissolve(command.payload.groupId);
         return "mutation";
       case "conversation.regenerate-title":
         if (dependencies.store.hasActiveWorkspaceRunForConversation(command.payload.conversationId)) {

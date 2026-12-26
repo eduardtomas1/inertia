@@ -357,7 +357,11 @@ function SidebarView({
     renaming: rowActions.renaming,
     preview,
     renameForm: rowActions.renameForm,
-    conversationActions: (conversation) => rowActions.actionsMenu(conversation, !nestedWatcherIds.has(conversation.id)),
+    conversationActions: (conversation) => rowActions.actionsMenu(
+      conversation,
+      !nestedWatcherIds.has(conversation.id),
+      groupHeadings.siblings(conversation),
+    ),
     setMenuTrigger,
     openMenu: rowActions.openMenu,
     activate: (conversation: Conversation) => {

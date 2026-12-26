@@ -92,6 +92,7 @@ interface ConversationActionsMenuProps {
   anchor?: { x: number; y: number };
   initialSubmenu?: "snooze";
   grouping?: boolean;
+  groupSiblings?: readonly Pick<Conversation, "id">[];
   projectPath?: string;
   onMarkUnread?: () => void;
   onRegenerateTitle?: () => void;
@@ -125,6 +126,7 @@ export function ConversationActionsMenu({
   anchor,
   initialSubmenu,
   grouping = true,
+  groupSiblings,
   projectPath,
   onMarkUnread,
   onRegenerateTitle,
@@ -157,7 +159,7 @@ export function ConversationActionsMenu({
   const [copyError, setCopyError] = useState<string | null>(null);
   const [submenu, setSubmenu] = useState<"snooze" | "copy" | "group" | null>(initialSubmenu ?? null);
   const [presets] = useState(() => threadSnoozePresets(new Date()));
-  const groupMenu = useConversationGroupMenu(grouping ? conversation : null);
+  const groupMenu = useConversationGroupMenu(grouping ? conversation : null, runs, groupSiblings);
   const setMenuRef = useCallback((node: HTMLDivElement | null) => {
     menuRef.current = node;
     onSetPopover(node);

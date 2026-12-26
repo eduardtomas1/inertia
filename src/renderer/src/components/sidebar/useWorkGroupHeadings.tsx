@@ -43,6 +43,7 @@ interface WorkGroupHeadingsInput {
 interface WorkGroupHeadings {
   heading: (item: GroupItem) => React.JSX.Element;
   member: (member: WorkGroupMember, tail: boolean, row: React.JSX.Element) => React.JSX.Element;
+  siblings: (conversation: Conversation) => readonly Conversation[] | undefined;
 }
 
 export function isWorkGroupMenu(menu: string | null): boolean {
@@ -75,6 +76,14 @@ export function useWorkGroupHeadings({
   const [newGroupId, setNewGroupId] = useState<string | null>(null);
   const refocusRef = useRef<string | null>(null);
   const blocks = useMemo(() => items.flatMap((item) => (item.kind === "group" ? [item.block] : [])), [items]);
+  const siblings = useMemo(() => {
+    const listed = new Map<string, readonly Conversation[]>();
+    for (const { members } of blocks) {
+      const conversations = members.map(({ conversation }) => conversation);
+      for (const { id } of conversations) listed.set(id, conversations);
+    }
+    return listed;
+  }, [blocks]);
   const totals = useMemo(() => {
     const counts = new Map<string, number>();
     const count = (groupId: string | undefined, step: number): void => {
@@ -202,7 +211,7 @@ export function useWorkGroupHeadings({
     if (step === null || !moving) return;
     event.preventDefault();
     event.stopPropagation();
-    actions.move(moving, step);
+    actions.move(moving, step, siblings.get(moving.id));
   };
   const holdsActive = (block: SidebarGroupBlock): boolean => activeConversationId !== null
     && block.members.some(({ conversation }) => conversation.id === activeConversationId);
@@ -244,5 +253,6 @@ export function useWorkGroupHeadings({
         {row}
       </div>
     ),
+    siblings: (conversation) => siblings.get(conversation.id),
   };
 }

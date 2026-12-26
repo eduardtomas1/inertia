@@ -128,19 +128,48 @@ describe("moving a chat inside its group", () => {
   const second = member("second", 3);
   const third = member("third", 4);
   const conversations = [first, done, second, third, chat("loose")];
+  const move = (
+    conversation: Conversation,
+    step: -1 | 1,
+    among?: readonly Conversation[],
+    all: readonly Conversation[] = conversations,
+  ) => conversationGroupMove({ conversations: all, runs: [], conversation, step, now: NOW, among });
 
   it("moves past the neighbour listed beside it, skipping chats listed elsewhere", () => {
-    expect(conversationGroupMove(conversations, second, -1, NOW)).toEqual({ beforeConversationId: "first" });
-    expect(conversationGroupMove(conversations, first, 1, NOW)).toEqual({ beforeConversationId: "third" });
-    expect(conversationGroupMove(conversations, second, 1, NOW)).toEqual({ beforeConversationId: null });
+    expect(move(second, -1)).toEqual({ beforeConversationId: "first" });
+    expect(move(first, 1)).toEqual({ beforeConversationId: "third" });
+    expect(move(second, 1)).toEqual({ beforeConversationId: null });
   });
 
   it("has nowhere to go at either end, alone in its section, or outside a group", () => {
-    expect(conversationGroupMove(conversations, first, -1, NOW)).toBeNull();
-    expect(conversationGroupMove(conversations, third, 1, NOW)).toBeNull();
-    expect(conversationGroupMove(conversations, done, -1, NOW)).toBeNull();
-    expect(conversationGroupMove(conversations, done, 1, NOW)).toBeNull();
-    expect(conversationGroupMove(conversations, chat("loose"), 1, NOW)).toBeNull();
+    expect(move(first, -1)).toBeNull();
+    expect(move(third, 1)).toBeNull();
+    expect(move(done, -1)).toBeNull();
+    expect(move(done, 1)).toBeNull();
+    expect(move(chat("loose"), 1)).toBeNull();
+  });
+
+  it("counts a snoozed chat that needs an answer and a settled chat that is working among the open chats", () => {
+    const asleep = member("asleep", 2, { snoozedUntil: LATER });
+    const asking = member("asking", 3, { snoozedUntil: LATER, status: "needs-input" });
+    const busy = member("busy", 4, { settledAt: STAMP, status: "running" });
+    const all = [first, asleep, asking, busy, member("last", 5)];
+
+    expect(move(asking, -1, undefined, all)).toEqual({ beforeConversationId: "first" });
+    expect(move(asking, 1, undefined, all)).toEqual({ beforeConversationId: "last" });
+    expect(move(busy, 1, undefined, all)).toEqual({ beforeConversationId: null });
+    expect(move(asleep, -1, undefined, all)).toBeNull();
+    expect(move(asleep, 1, undefined, all)).toBeNull();
+  });
+
+  it("steps among the chats a list shows when it shows only some of the group", () => {
+    const shown = [first, third];
+
+    expect(move(third, -1, shown)).toEqual({ beforeConversationId: "first" });
+    expect(move(first, 1, shown)).toEqual({ beforeConversationId: null });
+    expect(move(first, -1, shown)).toBeNull();
+    expect(move(third, 1, shown)).toBeNull();
+    expect(move(second, 1, shown)).toBeNull();
   });
 });
 

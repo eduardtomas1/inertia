@@ -30,7 +30,7 @@ export interface SidebarGroupActions {
   start: (conversation: Conversation) => void;
   rename: (group: ConversationGroup, name: string) => void;
   createChat: (project: Project, group: ConversationGroup) => void;
-  move: (conversation: Conversation, step: -1 | 1) => void;
+  move: (conversation: Conversation, step: -1 | 1, among?: readonly Pick<Conversation, "id">[]) => void;
   pin: (group: ConversationGroup, pinned: boolean) => void;
   settle: (group: ConversationGroup) => void;
   reopen: (group: ConversationGroup) => void;
@@ -156,8 +156,8 @@ export function SidebarGroupActionsProvider({
     createChat: (project, group) => {
       createConversation(project, { kind: "defaults" }, { group: label(group) });
     },
-    move: (conversation, step) => {
-      const placement = conversationGroupMove(conversations, conversation, step, Date.now());
+    move: (conversation, step, among) => {
+      const placement = conversationGroupMove({ conversations, runs, conversation, step, now: Date.now(), among });
       if (placement && conversation.group) {
         void write(conversation, label(conversation.group), placement).catch(() => undefined);
       }

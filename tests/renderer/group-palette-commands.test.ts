@@ -89,7 +89,7 @@ describe("chat group commands in the palette", () => {
     expect(actions.set).toHaveBeenCalledExactlyOnceWith(first, null);
     run("group:up");
     run("group:down");
-    expect(actions.move.mock.calls).toEqual([[first, 1]]);
+    expect(actions.move.mock.calls).toEqual([[first, 1, undefined]]);
     run("group:pin");
     expect(actions.pin).toHaveBeenCalledExactlyOnceWith(first.group, true);
     run("group:settle");

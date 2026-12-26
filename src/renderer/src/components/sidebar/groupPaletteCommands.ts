@@ -20,7 +20,7 @@ export function groupPaletteCommands(
   now: number,
 ): PaletteWorkspaceCommand[] {
   if (conversation.archivedAt !== null || !isListedConversation(conversation)) return [];
-  const menu = conversationGroupMenu(actions, conversations, conversation, now);
+  const menu = conversationGroupMenu({ actions, conversations, runs, conversation, now });
   const group = conversation.group;
   const commands: PaletteWorkspaceCommand[] = [
     ...menu.groups.map((choice): PaletteWorkspaceCommand => ({

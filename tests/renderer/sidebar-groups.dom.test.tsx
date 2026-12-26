@@ -640,6 +640,26 @@ describe("chat menu group actions", () => {
     expect(row("Loose chat")).not.toHaveAttribute("aria-keyshortcuts");
   });
 
+  it("moves a chat among the chats the list shows when a search hides part of its group", () => {
+    const { actions } = renderGroups([
+      member("first", "Plan the launch", 1),
+      member("second", "Write the announcement", 2),
+      member("third", "Plan the page", 3),
+    ]);
+    fireEvent.change(openSearch(), { target: { value: "plan" } });
+    expect(partHeading("Launch", 2, 3)).toBeVisible();
+
+    fireEvent.keyDown(row("Plan the page"), { key: "ArrowUp", altKey: true });
+    fireEvent.contextMenu(row("Plan the launch"));
+    expect(screen.getByRole("menuitem", { name: "Move up in group" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move down in group" }));
+
+    expect(actions.move.mock.calls.map(([target, step, among]) => [target.id, step, among?.map(({ id }) => id)])).toEqual([
+      ["third", -1, ["first", "third"]],
+      ["first", 1, ["first", "third"]],
+    ]);
+  });
+
   it("offers no group actions without the group commands", () => {
     renderSidebar([member("first", "Plan the launch", 1), chat("loose", "Loose chat")]);
 

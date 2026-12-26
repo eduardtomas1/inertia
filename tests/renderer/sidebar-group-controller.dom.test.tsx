@@ -416,7 +416,7 @@ describe("group items in a chat's actions menu, in the sidebar and the chat head
         {children}
       </SidebarGroupActionsProvider>
     );
-    return { sent, menu: renderHook(() => useConversationGroupMenu(current), { wrapper }).result.current };
+    return { sent, menu: renderHook(() => useConversationGroupMenu(current, []), { wrapper }).result.current };
   }
 
   it("offers the same joins, moves and removal as the sidebar and sends the same commands", () => {
@@ -450,6 +450,6 @@ describe("group items in a chat's actions menu, in the sidebar and the chat head
   });
 
   it("offers nothing outside the provider", () => {
-    expect(renderHook(() => useConversationGroupMenu(chat("loose", "Loose chat"))).result.current).toBeUndefined();
+    expect(renderHook(() => useConversationGroupMenu(chat("loose", "Loose chat"), [])).result.current).toBeUndefined();
   });
 });

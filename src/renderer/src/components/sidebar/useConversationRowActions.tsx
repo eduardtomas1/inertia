@@ -60,7 +60,11 @@ export function useConversationRowActions({
   setMenuAnchor: (anchor: MenuAnchor) => void;
   openMenu: (conversation: Conversation, anchor: MenuAnchor, submenu?: "snooze") => void;
   renameForm: (conversation: Conversation) => ReactNode;
-  actionsMenu: (conversation: Conversation, grouping: boolean) => ReactNode;
+  actionsMenu: (
+    conversation: Conversation,
+    grouping: boolean,
+    groupSiblings: readonly Pick<Conversation, "id">[] | undefined,
+  ) => ReactNode;
 } {
   const ConversationActionsMenu = useLoadedSurface(loadThreadActions, conversationMenu !== null);
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | undefined>();
@@ -130,7 +134,7 @@ export function useConversationRowActions({
         />
       </form>
     ),
-    actionsMenu: (conversation, grouping) => {
+    actionsMenu: (conversation, grouping, groupSiblings) => {
       if (!ConversationActionsMenu) return null;
       const project = projectById.get(conversation.projectId);
       const { onMarkConversationUnread, onOpenProjectSettings, onRegenerateConversationTitle } = handlers;
@@ -138,6 +142,7 @@ export function useConversationRowActions({
         <ConversationActionsMenu
           anchor={menuAnchor}
           grouping={grouping}
+          groupSiblings={groupSiblings}
           initialSubmenu={initialSubmenu}
           projectPath={project?.path}
           onMarkUnread={onMarkConversationUnread ? () => onMarkConversationUnread(conversation) : undefined}

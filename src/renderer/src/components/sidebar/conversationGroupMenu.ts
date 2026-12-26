@@ -1,5 +1,5 @@
 import { useContext, useMemo } from "react";
-import type { Conversation } from "@shared/contracts";
+import type { Conversation, WorkspaceRun } from "@shared/contracts";
 import type { ConversationGroup } from "@shared/conversation-groups";
 import { isListedConversation } from "@shared/conversation-listing";
 
@@ -40,17 +40,30 @@ export function conversationGroupChoices(
     }));
 }
 
-export function conversationGroupMenu(
-  actions: SidebarGroupActions,
-  conversations: readonly Conversation[],
-  conversation: Conversation,
-  now: number,
-): ConversationGroupMenu {
+export interface ConversationGroupMenuInput {
+  actions: SidebarGroupActions;
+  conversations: readonly Conversation[];
+  runs: readonly WorkspaceRun[];
+  conversation: Conversation;
+  now: number;
+  among?: readonly Pick<Conversation, "id">[] | undefined;
+}
+
+export function conversationGroupMenu({
+  actions,
+  conversations,
+  runs,
+  conversation,
+  now,
+  among,
+}: ConversationGroupMenuInput): ConversationGroupMenu {
   const join = (group: ConversationGroup | null): void => {
     void actions.set(conversation, group).catch(() => undefined);
   };
   const mover = (step: -1 | 1): (() => void) | undefined => (
-    conversationGroupMove(conversations, conversation, step, now) ? () => actions.move(conversation, step) : undefined
+    conversationGroupMove({ conversations, runs, conversation, step, now, among })
+      ? () => actions.move(conversation, step, among)
+      : undefined
   );
   return {
     groups: conversationGroupChoices(conversations, conversation, now),
@@ -62,7 +75,11 @@ export function conversationGroupMenu(
   };
 }
 
-export function useConversationGroupMenu(conversation: Conversation | null): ConversationGroupMenu | undefined {
+export function useConversationGroupMenu(
+  conversation: Conversation | null,
+  runs: readonly WorkspaceRun[],
+  among?: readonly Pick<Conversation, "id">[],
+): ConversationGroupMenu | undefined {
   const actions = useSidebarGroupActions();
   const conversations = useContext(SidebarGroupConversationsContext);
   return useMemo(() => (
@@ -71,7 +88,7 @@ export function useConversationGroupMenu(conversation: Conversation | null): Con
     && conversation.archivedAt === null
     && isListedConversation(conversation)
     && conversations.some(({ id }) => id === conversation.id)
-      ? conversationGroupMenu(actions, conversations, conversation, Date.now())
+      ? conversationGroupMenu({ actions, conversations, runs, conversation, now: Date.now(), among })
       : undefined
-  ), [actions, conversation, conversations]);
+  ), [actions, among, conversation, conversations, runs]);
 }

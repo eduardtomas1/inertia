@@ -3,6 +3,8 @@ import type { ConversationGroup } from "@shared/conversation-groups";
 import { canOrganizeThread } from "@shared/thread-organization";
 
 import { EN_COLLATOR } from "./fastCompare";
+import { sidebarThreadView } from "./sidebarModel";
+import { workArea } from "./sidebarSections";
 
 type MemberState = Pick<Conversation, "id" | "archivedAt" | "settledAt" | "snoozedUntil" | "pinnedAt" | "group">;
 
@@ -64,25 +66,32 @@ export function conversationGroupPlan(
   };
 }
 
-function listingBucket(conversation: Conversation, now: number): "archived" | "settled" | "snoozed" | "open" {
-  if (conversation.archivedAt !== null) return "archived";
-  if (conversation.settledAt !== null) return "settled";
-  return snoozedAt(conversation, now) ? "snoozed" : "open";
+export interface ConversationGroupMoveInput {
+  conversations: readonly Conversation[];
+  runs: readonly WorkspaceRun[];
+  conversation: Conversation;
+  step: -1 | 1;
+  now: number;
+  among?: readonly Pick<Conversation, "id">[] | undefined;
 }
 
-export function conversationGroupMove(
-  conversations: readonly Conversation[],
-  conversation: Conversation,
-  step: -1 | 1,
-  now: number,
-): { beforeConversationId: string | null } | null {
+export function conversationGroupMove({
+  conversations,
+  runs,
+  conversation,
+  step,
+  now,
+  among,
+}: ConversationGroupMoveInput): { beforeConversationId: string | null } | null {
   const group = conversation.group;
   if (!group) return null;
   const members = conversationGroupMembers(conversations, group.id);
-  const bucket = listingBucket(conversation, now);
-  const siblings = members.filter((member) => listingBucket(member, now) === bucket);
-  const neighbour = siblings[siblings.findIndex(({ id }) => id === conversation.id) + step];
-  if (!siblings.some(({ id }) => id === conversation.id) || !neighbour) return null;
+  const area = (member: Conversation): ReturnType<typeof workArea> => workArea(sidebarThreadView(member, null, runs), now);
+  const siblings = among
+    ?? members.filter((member) => member.archivedAt === null && area(member) === area(conversation));
+  const index = siblings.findIndex(({ id }) => id === conversation.id);
+  const neighbour = index < 0 ? undefined : siblings[index + step];
+  if (!neighbour) return null;
   if (step < 0) return { beforeConversationId: neighbour.id };
   const others = members.filter(({ id }) => id !== conversation.id);
   return { beforeConversationId: others[others.findIndex(({ id }) => id === neighbour.id) + 1]?.id ?? null };

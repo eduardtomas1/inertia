@@ -1,10 +1,10 @@
 // @inertia-e2e-resource isolated
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { mkdir, rm } from "node:fs/promises";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { rm } from "node:fs/promises";
 import { delimiter } from "node:path";
 
 import type { AppFixture } from "./support/app-fixture";
-import { setAppearanceInPlace, updateSettingsInPlace } from "./support/appearance";
+import { updateSettingsInPlace } from "./support/appearance";
 import { closeWorkspaceTools, ensureWorkspaceTools, openTerminalDock } from "./support/workspace-tools";
 import { VISUAL_TITLES, type VisualSeed } from "./support/visual-evidence-fixture";
 import {
@@ -15,34 +15,32 @@ import {
   type StructureHistory,
 } from "./support/visual-evidence-structure-fixture";
 import {
-  attachVisualFailure,
+  buildHas,
   capture,
-  closeVisualEvidence,
+  captureSurfaces,
   composerInput,
   ensureLiveRequest,
-  evidenceDirectory,
   launchVisualEvidence,
+  leaveSettings,
   openChat,
   openConversation,
   openPanel,
-  releaseTranscriptEdge,
+  openSettings,
   resetTerminalPrompt,
   scrollIntoTranscriptView,
   scrollTranscript,
-  selectedSurfaces,
+  setDisclosure,
   settingsSettled,
   settle,
-  setViewport,
+  settledToggle,
   sidebar,
   sidebarRow,
   sidebarRowTitled,
-  surfacesSelected,
-  THEMES,
   transcript,
   waitForDeclaredPlacement,
-  WIDE,
-  type Size,
-  type Theme,
+  workingShelf,
+  workingShelfToggle,
+  type Surface,
 } from "./support/visual-evidence";
 import { openSettingsCategory } from "./support/settings-navigation";
 import {
@@ -53,8 +51,6 @@ import {
   statusItem,
   statusTitle,
 } from "./support/status-surface";
-
-test.skip(!evidenceDirectory, "Set INERTIA_VISUAL_EVIDENCE_DIR to capture the visual evidence set.");
 
 let app!: AppFixture;
 let page!: Page;
@@ -68,19 +64,6 @@ function turn(id: string): Locator {
 
 function runContext(): Locator {
   return page.getByRole("group", { name: "Composer controls" });
-}
-
-function workingShelfToggle(): Locator {
-  return page.locator(".sidebar-working-shelf").getByRole("button", { name: /^Working \d+$/u });
-}
-
-function settledToggle(): Locator {
-  return sidebar().getByRole("button", { name: /^Settled\s*\d+$/u });
-}
-
-async function setDisclosure(toggle: Locator, expanded: boolean): Promise<void> {
-  if (await toggle.getAttribute("aria-expanded") !== String(expanded)) await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", String(expanded));
 }
 
 async function openNewChat(): Promise<Locator> {
@@ -109,6 +92,10 @@ async function openChatDetails(): Promise<Locator> {
   const card = page.locator(".chat-details-card");
   await expect(card).toBeVisible();
   await expect(card.locator("[data-chat-details-changes]")).toBeVisible();
+  if (buildHas("0.0.97")) {
+    await expect(card.locator('[data-chat-details-meter="limit"]')).toHaveCount(2);
+    await expect(card.locator('[data-chat-details-meter="context"]')).toBeVisible();
+  }
   return card;
 }
 
@@ -116,6 +103,19 @@ async function closeChatDetails(): Promise<void> {
   const toggle = page.getByRole("button", { name: "Toggle chat details" });
   if (await toggle.getAttribute("aria-pressed") === "true") await toggle.click();
   await expect(page.locator(".chat-details-card")).toHaveCount(0);
+}
+
+async function emptyPanel(): Promise<Locator> {
+  await openChat("finished");
+  const panel = await ensureWorkspaceTools(page);
+  const closers = panel.locator("[data-tab-close]");
+  for (let count = await closers.count(); count > 0; count = await closers.count()) {
+    await closers.first().click();
+    await expect(closers).toHaveCount(count - 1);
+  }
+  const emptied = await ensureWorkspaceTools(page);
+  await expect(emptied.getByRole("group", { name: "Open a surface" })).toBeVisible();
+  return emptied;
 }
 
 async function changesPanel(): Promise<{ panel: Locator; layout: Locator }> {
@@ -132,20 +132,13 @@ function toolsResizeHandle(): Locator {
 }
 
 async function openAppearanceSettings(): Promise<void> {
-  if (!await page.getByRole("main", { name: "Settings" }).isVisible().catch(() => false)) {
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-  }
+  await openSettings();
   await openSettingsCategory(page, "Appearance");
   await settingsSettled();
 }
 
 function appearanceResetTrigger(): Locator {
   return page.locator(".settings-page-header").getByRole("button", { name: "Restore appearance defaults" });
-}
-
-async function leaveSettings(): Promise<void> {
-  await page.getByRole("button", { name: "Workspace", exact: true }).click();
-  await expect(page.getByRole("main", { name: "Settings" })).toHaveCount(0);
 }
 
 async function openDestination(name: string | RegExp): Promise<void> {
@@ -165,19 +158,7 @@ async function reopenSettled(title: string): Promise<void> {
   if (await toggle.count()) await setDisclosure(toggle, false);
 }
 
-async function recover(): Promise<void> {
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => undefined);
-  for (let attempt = 0; attempt < 3; attempt += 1) await page.keyboard.press("Escape").catch(() => undefined);
-  await page.mouse.move(WIDE.width - 1, 0).catch(() => undefined);
-  if (await page.getByRole("main", { name: "Settings" }).isVisible().catch(() => false)) await leaveSettings().catch(() => undefined);
-  await openChat("finished").catch(() => undefined);
-  await closeChatDetails().catch(() => undefined);
-  await closeWorkspaceTools(page).catch(() => undefined);
-}
-
-type SurfaceCapture = (theme: Theme, size: Size) => Promise<void>;
-
-const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
+const surfaces: Surface[] = [
   {
     name: "chat-empty-hero",
     run: async (theme, size) => {
@@ -368,6 +349,22 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
       await openChat("finished");
       await openChatDetails();
       await capture("shell-details-card", theme, size);
+      await closeChatDetails();
+    },
+  },
+  {
+    name: "shell-details-git-menu",
+    since: "0.0.97",
+    run: async (theme, size) => {
+      await openChat("finished");
+      const card = await openChatDetails();
+      await card.getByRole("button", { name: "More Git actions" }).click();
+      const menu = page.getByRole("menu", { name: "Git actions" });
+      await expect(menu.getByRole("menuitem").first()).toBeVisible();
+      await capture("shell-details-git-menu", theme, size, { keepFocus: true });
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await closeChatDetails();
     },
   },
   {
@@ -385,17 +382,17 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
     },
   },
   {
+    name: "shell-panel-launcher",
+    run: async (theme, size) => {
+      await emptyPanel();
+      await capture("shell-panel-launcher", theme, size);
+      await closeWorkspaceTools(page);
+    },
+  },
+  {
     name: "shell-panel-empty-add-menu",
     run: async (theme, size) => {
-      await openChat("finished");
-      let panel = await ensureWorkspaceTools(page);
-      const closers = panel.locator("[data-tab-close]");
-      for (let count = await closers.count(); count > 0; count = await closers.count()) {
-        await closers.first().click();
-        await expect(closers).toHaveCount(count - 1);
-      }
-      panel = await ensureWorkspaceTools(page);
-      await expect(panel.getByRole("group", { name: "Open a surface" })).toBeVisible();
+      const panel = await emptyPanel();
       const add = panel.getByRole("button", { name: "Add panel surface" });
       await add.click();
       const menu = page.getByRole("menu", { name: "Add panel surface" });
@@ -541,7 +538,7 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
     run: async (theme, size) => {
       await openChat("finished");
       await setDisclosure(workingShelfToggle(), true);
-      const shelf = page.locator(".sidebar-working-shelf");
+      const shelf = workingShelf();
       await expect(shelf.getByRole("button", { name: new RegExp(`^${STRUCTURE_TITLES.parent}, .*Waiting`, "u") })).toBeVisible();
       await expect(shelf.getByRole("button", { name: new RegExp(`^${STRUCTURE_TITLES.secondRunning}, `, "u") })).toBeVisible();
       await capture("sidebar-working-shelf", theme, size);
@@ -596,48 +593,24 @@ const surfaces: Array<{ name: string; run: SurfaceCapture }> = [
   },
 ];
 
-const runnable = surfaces.filter(({ name }) => selectedSurfaces.size === 0 || selectedSurfaces.has(name));
-
-test.beforeAll(async () => {
-  test.skip(!surfacesSelected(surfaces.map(({ name }) => name)), "No structure surface is selected.");
-  test.setTimeout(300_000);
-  editorsDirectory = await prepareFakeEditors();
-  ({ app, page, seed } = await launchVisualEvidence({
-    name: "visual-evidence-structure",
-    additionalEnvironment: { PATH: `${editorsDirectory}${delimiter}${process.env.PATH ?? ""}` },
-    seedHistory: (input) => {
-      structure = seedStructureHistory(input);
-    },
-    seedLive: (input) => seedStructureLive(input, structure),
-  }));
-  await updateSettingsInPlace(app, { confirmDestructiveActions: true });
-});
-
-test.afterAll(async () => {
-  await closeVisualEvidence();
-  if (editorsDirectory) await rm(editorsDirectory, { recursive: true, force: true });
-});
-
-test("captures the structure evidence set", async ({ browserName: _browserName }, testInfo) => {
-  test.setTimeout(2_400_000);
-  await mkdir(evidenceDirectory!, { recursive: true });
-  const failures: string[] = [];
-  for (const surface of runnable) {
-    for (const theme of THEMES) {
-      await test.step(`${surface.name} ${theme}`, async () => {
-        try {
-          releaseTranscriptEdge();
-          await setAppearanceInPlace(app, theme);
-          await setViewport(WIDE);
-          await surface.run(theme, WIDE);
-        } catch (error) {
-          failures.push(`${surface.name} ${theme}: ${(error instanceof Error ? error.message : String(error)).split("\n")[0]}`);
-          await attachVisualFailure(testInfo, `${surface.name}-${theme}-failure`);
-          await recover();
-        }
-      });
-    }
-  }
-  expect(failures).toEqual([]);
-  expect(app.rendererErrors).toEqual([]);
+captureSurfaces({
+  title: "captures the structure evidence set",
+  surfaces,
+  launch: async () => {
+    editorsDirectory = await prepareFakeEditors();
+    const evidence = await launchVisualEvidence({
+      name: "visual-evidence-structure",
+      additionalEnvironment: { PATH: `${editorsDirectory}${delimiter}${process.env.PATH ?? ""}` },
+      seedHistory: (input) => {
+        structure = seedStructureHistory(input);
+      },
+      seedLive: (input) => seedStructureLive(input, structure),
+    });
+    ({ app, page, seed } = evidence);
+    await updateSettingsInPlace(app, { confirmDestructiveActions: true });
+    return evidence;
+  },
+  close: async () => {
+    if (editorsDirectory) await rm(editorsDirectory, { recursive: true, force: true });
+  },
 });

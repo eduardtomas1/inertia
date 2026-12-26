@@ -1,40 +1,33 @@
 // @inertia-e2e-resource isolated
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import type { AppFixture } from "./support/app-fixture";
-import { setAppearanceInPlace } from "./support/appearance";
 import { openTerminalDock, closeWorkspaceTools } from "./support/workspace-tools";
 import type { VisualSeed } from "./support/visual-evidence-fixture";
 import {
-  attachVisualFailure,
+  buildHas,
   capture,
-  closeVisualEvidence,
+  captureSurfaces,
   composerInput,
   ensureLiveRequest,
-  evidenceDirectory,
-  EXTRA_SIZES,
   launchVisualEvidence,
+  leaveSettings,
   openChat,
+  openCommandPalette,
   openPanel,
+  openSettings,
   publishLiveRequests,
   releaseTranscriptEdge,
   resetTerminalPrompt,
   scrollTranscript,
-  selectedSurfaces,
   settingsSettled,
   settle,
-  setViewport,
-  THEMES,
   waitForDeclaredPlacement,
-  WIDE,
-  type Size,
-  type Theme,
+  type Surface,
 } from "./support/visual-evidence";
-import { openSettingsCategory } from "./support/settings-navigation";
+import { openSettingsCategory, showSettingsList } from "./support/settings-navigation";
 import { approvalStatus, decideApproval } from "./support/status-surface";
-
-test.skip(!evidenceDirectory, "Set INERTIA_VISUAL_EVIDENCE_DIR to capture the visual evidence set.");
+import { openWhatsNew, WHATS_NEW_PAGES, WHATS_NEW_SINCE, showWhatsNewPage } from "./support/visual-evidence-whats-new";
 
 let app!: AppFixture;
 let page!: Page;
@@ -44,12 +37,22 @@ function finishedTurn(): Locator {
   return page.locator(`[data-turn-id="${seed.turns.finished.id}"]`);
 }
 
-type SurfaceCapture = (theme: Theme, size: Size) => Promise<void>;
+async function searchSettings(query: string): Promise<Locator> {
+  await openSettings();
+  await showSettingsList(page);
+  const field = page.getByRole("combobox", { name: "Search settings" });
+  await field.fill(query);
+  return field;
+}
 
-const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture }> = [
+async function leaveSettingsSearch(field: Locator): Promise<void> {
+  await field.fill("");
+  await leaveSettings();
+}
+
+const surfaces: Surface[] = [
   {
     name: "welcome",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("welcome");
       await capture("welcome", theme, size);
@@ -57,7 +60,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "sidebar",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("multi");
       const earlier = page.getByRole("button", { name: /^Earlier/u });
@@ -87,7 +89,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "transcript-finished-expanded",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("finished");
       await scrollTranscript("bottom");
@@ -109,7 +110,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "transcript-finished-hover",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("finished");
       await scrollTranscript("bottom");
@@ -123,7 +123,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "transcript-user-hover",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("finished");
       const request = finishedTurn().getByRole("article", { name: "Your request" });
@@ -137,7 +136,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "transcript-multi",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("multi");
       await scrollTranscript("top");
@@ -146,16 +144,17 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "transcript-failed",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("failed");
+      if (buildHas("0.0.97")) {
+        await expect(page.locator(".turn-settled-summary .turn-failure-heading > strong")).toBeVisible();
+      }
       await scrollTranscript("bottom");
       await capture("transcript-failed", theme, size);
     },
   },
   {
     name: "transcript-handoff",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("handoff");
       await scrollTranscript("bottom");
@@ -164,7 +163,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "transcript-approval",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("approval");
       await ensureLiveRequest("approval");
@@ -174,7 +172,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "transcript-question",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("question");
       await ensureLiveRequest("question");
@@ -193,7 +190,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "composer-filled",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("finished");
       await app.electronApp.evaluate(({ dialog }, path) => {
@@ -212,7 +208,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "composer-queued",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("running");
       await composerInput().fill("When this lands, also check the timeline at 760 wide.");
@@ -227,7 +222,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "model-chooser",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("finished");
       const trigger = page.getByRole("button", { name: /^Choose model\./u });
@@ -249,12 +243,9 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "command-palette",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("finished");
-      await page.keyboard.press("Control+K");
-      const search = page.getByRole("combobox", { name: "Search commands, projects, chats, and messages" });
-      await expect(search).toBeFocused();
+      const search = await openCommandPalette();
       await search.fill("export");
       await expect(page.getByRole("option").first()).toBeVisible();
       await capture("command-palette", theme, size, { keepFocus: true });
@@ -264,7 +255,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "panel-changes",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("finished");
       const panel = await openPanel("Changes");
@@ -279,7 +269,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "panel-files",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("finished");
       const panel = await openPanel("Files");
@@ -293,7 +282,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "panel-terminal",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("finished");
       const dock = await openTerminalDock(page);
@@ -305,29 +293,61 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
     },
   },
   {
-    name: "settings-appearance",
-    sizes: "wide",
+    name: "settings",
     run: async (theme, size) => {
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await openSettings();
+      await showSettingsList(page);
+      const sections = page.getByRole("navigation", { name: "Settings sections" });
+      if (buildHas("0.0.97")) {
+        await expect(sections.locator(".settings-index-summary").first()).toBeVisible();
+      } else {
+        await sections.getByRole("button").first().click();
+        await settingsSettled();
+      }
+      await capture("settings", theme, size);
+      await leaveSettings();
+    },
+  },
+  {
+    name: "settings-appearance",
+    run: async (theme, size) => {
+      await openSettings();
       await openSettingsCategory(page, "Appearance");
       await settingsSettled();
       await capture("settings-appearance", theme, size);
+      await leaveSettings();
     },
   },
   {
     name: "settings-chats",
-    sizes: "wide",
     run: async (theme, size) => {
+      await openSettings();
       await openSettingsCategory(page, "Chats");
       await settingsSettled();
       await capture("settings-chats", theme, size);
-      await page.getByRole("button", { name: "Workspace", exact: true }).click();
-      await expect(page.getByRole("main", { name: "Settings" })).toHaveCount(0);
+      await leaveSettings();
+    },
+  },
+  {
+    name: "settings-search",
+    run: async (theme, size) => {
+      const field = await searchSettings("theme");
+      await expect(page.getByRole("listbox", { name: "Matching settings" }).getByRole("option").first()).toBeVisible();
+      await capture("settings-search", theme, size, { keepFocus: true });
+      await leaveSettingsSearch(field);
+    },
+  },
+  {
+    name: "settings-search-empty",
+    run: async (theme, size) => {
+      const field = await searchSettings("zzzz");
+      await expect(page.getByText("No settings match", { exact: true })).toBeVisible();
+      await capture("settings-search-empty", theme, size, { keepFocus: true });
+      await leaveSettingsSearch(field);
     },
   },
   {
     name: "background-tasks",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("running");
       await openPanel("Background tasks");
@@ -338,7 +358,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "toast",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("approval");
       const card = approvalStatus(page);
@@ -355,7 +374,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "dialog-commit",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("finished");
       await scrollTranscript("bottom");
@@ -370,7 +388,6 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
   },
   {
     name: "composer-menu",
-    sizes: "wide",
     run: async (theme, size) => {
       await openChat("finished");
       await scrollTranscript("bottom");
@@ -384,39 +401,26 @@ const surfaces: Array<{ name: string; sizes: "wide" | "all"; run: SurfaceCapture
       await expect(menu).toHaveCount(0);
     },
   },
+  ...WHATS_NEW_PAGES.map((pageId): Surface => ({
+    name: `whats-new-${pageId}`,
+    since: WHATS_NEW_SINCE,
+    run: async (theme, size) => {
+      await openChat("finished");
+      const dialog = await openWhatsNew();
+      await showWhatsNewPage(dialog, pageId);
+      await capture(`whats-new-${pageId}`, theme, size, { keepFocus: true });
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    },
+  })),
 ];
 
-test.beforeAll(async () => {
-  const unknown = [...selectedSurfaces].filter((name) => !surfaces.some((surface) => surface.name === name));
-  expect(unknown, "Unknown surfaces in INERTIA_VISUAL_EVIDENCE_SURFACES").toEqual([]);
-  test.setTimeout(300_000);
-  ({ app, page, seed } = await launchVisualEvidence({ name: "visual-evidence" }));
-});
-
-test.afterEach(async ({ browserName: _browserName }, testInfo) => {
-  if (testInfo.status === testInfo.expectedStatus) return;
-  await attachVisualFailure(testInfo);
-});
-
-test.afterAll(async () => {
-  await closeVisualEvidence();
-});
-
-test("captures the visual evidence set", async () => {
-  test.setTimeout(1_800_000);
-  await mkdir(evidenceDirectory!, { recursive: true });
-  for (const theme of THEMES) {
-    await setAppearanceInPlace(app, theme);
-    for (const surface of surfaces.filter(({ name }) => selectedSurfaces.size === 0 || selectedSurfaces.has(name))) {
-      for (const size of surface.sizes === "all" ? [WIDE, ...EXTRA_SIZES] : [WIDE]) {
-        await test.step(`${surface.name} ${theme} ${size.width}x${size.height}`, async () => {
-          releaseTranscriptEdge();
-          await setViewport(size);
-          await surface.run(theme, size);
-        });
-      }
-    }
-  }
-  await setViewport(WIDE);
-  expect(app.rendererErrors).toEqual([]);
+captureSurfaces({
+  title: "captures the visual evidence set",
+  surfaces,
+  launch: async () => {
+    const evidence = await launchVisualEvidence({ name: "visual-evidence" });
+    ({ app, page, seed } = evidence);
+    return evidence;
+  },
 });

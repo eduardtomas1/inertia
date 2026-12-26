@@ -92,7 +92,12 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     return;
   }
   if (message.method === "account/rateLimits/read") {
-    send({ id: message.id, result: { rateLimits: null, rateLimitsByLimitId: null } });
+    const now = Math.floor(Date.now() / 1000);
+    send({ id: message.id, result: { rateLimits: {
+      limitId: "codex",
+      primary: { usedPercent: 38, windowDurationMins: 300, resetsAt: now + 2 * 60 * 60 },
+      secondary: { usedPercent: 11, windowDurationMins: 10080, resetsAt: now + 4 * 24 * 60 * 60 }
+    }, rateLimitsByLimitId: null } });
     return;
   }
   if (message.id !== undefined) {
@@ -389,6 +394,20 @@ export function seedVisualHistory(input: {
       { path: "src/export/invoices.ts", insertions: 12, deletions: 9 },
       { path: "tests/export/schema.test.ts", insertions: 88, deletions: 0, status: "A" },
     ]);
+    store.upsertUsage({
+      conversationId: conversations.finished,
+      turnId: finished.turn.id,
+      usedTokens: 92_480,
+      totalProcessedTokens: 418_300,
+      totalProcessedScope: "session",
+      maxTokens: 272_000,
+      inputTokens: 78_900,
+      cachedInputTokens: 52_600,
+      cacheWriteInputTokens: null,
+      outputTokens: 13_580,
+      reasoningOutputTokens: 3_240,
+      compactsAutomatically: null,
+    });
 
     const claudeTurn = beginTurn(store, {
       id: "handoff-claude",

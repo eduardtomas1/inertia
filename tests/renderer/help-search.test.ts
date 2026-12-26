@@ -141,6 +141,26 @@ describe("help search", () => {
     expect(searchHelp("no project", macLabel).hits.map(({ entry }) => entry.name))
       .toEqual(["Chats without a project"]);
   });
+
+  it.each([
+    ["group", "work", "Chat groups"],
+    ["groups", "work", "Chat groups"],
+    ["profile", "work", "Profiles"],
+    ["select", "work", "Select several chats"],
+    ["select chats", "work", "Select several chats"],
+  ])("finds %s first in the page about following work", (query, topic, name) => {
+    const [first] = searchHelp(query, macLabel).hits;
+    expect([first?.topic.id, first?.entry.name]).toEqual([topic, name]);
+  });
+
+  it("finds the keys for selecting, grouping and profiles", () => {
+    const keys = (query: string): string[] => searchHelp(query, macLabel).hits
+      .filter(({ topic }) => topic.id === "keys")
+      .map(({ entry }) => entry.name);
+    expect(keys("selects")).toEqual(["Chats and transcript"]);
+    expect(keys("group")).toEqual(["Chats and transcript"]);
+    expect(keys("profile")).toEqual(["Profiles"]);
+  });
 });
 
 describe("help search highlighting", () => {

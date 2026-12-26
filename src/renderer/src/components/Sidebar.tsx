@@ -192,7 +192,7 @@ function SidebarView({
     providerLabel: threads.providerLabel,
     scope,
     query,
-    groupPreview: groupDrag.preview,
+    groupPreview: groupDrag.arrangement,
     dragging: groupDrag.active,
     watchers: snapshot?.watchers,
     now: snoozeNow,
@@ -200,6 +200,7 @@ function SidebarView({
   const searchActive = Boolean(query.trim());
   const {
     items,
+    layout,
     restingLayout,
     totalSize,
     virtualized,
@@ -250,8 +251,8 @@ function SidebarView({
       groupDrag.cancel();
     },
   });
-  const { setRestingLayout } = groupDrag;
-  useLayoutEffect(() => setRestingLayout(restingLayout), [restingLayout, setRestingLayout]);
+  const { setLayouts } = groupDrag;
+  useLayoutEffect(() => setLayouts(restingLayout, layout), [layout, restingLayout, setLayouts]);
   const organize = useSidebarOrganize({
     handlers: {
       onSettleConversation,

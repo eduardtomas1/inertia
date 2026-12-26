@@ -2,13 +2,12 @@ import type { ConversationGroup } from "@shared/conversation-groups";
 
 import { isOpenWorkSection, type SidebarGroupBlock, type SidebarGroupPreview } from "./sidebarGroups";
 
-export interface GroupDropRow {
-  kind: "heading" | "member" | "other";
+export interface GroupDropArea {
+  group: ConversationGroup;
+  expanded: boolean;
   start: number;
-  size: number;
-  group?: ConversationGroup;
-  conversationId?: string;
-  expanded?: boolean;
+  end: number;
+  members: { conversationId: string; start: number; end: number }[];
 }
 
 export type GroupDropTarget =
@@ -23,65 +22,43 @@ interface DropSourceItem {
   conversation?: { id: string };
 }
 
-export function groupDropRows(
+export function groupDropAreas(
   items: readonly DropSourceItem[],
   offsets: readonly number[],
   sizeOf: (index: number) => number,
-): GroupDropRow[] {
-  const rows: GroupDropRow[] = [];
+): GroupDropArea[] {
+  const areas: GroupDropArea[] = [];
   items.forEach((item, index) => {
     const start = offsets[index] ?? 0;
-    const size = sizeOf(index);
+    const end = start + sizeOf(index);
     if (item.kind === "group" && item.block && isOpenWorkSection(item.block.sectionId)) {
-      rows.push({ kind: "heading", start, size, group: item.block.group, expanded: item.expanded === true });
+      areas.push({ group: item.block.group, expanded: item.expanded === true, start, end, members: [] });
       return;
     }
-    const block = item.member?.block;
-    if (block && isOpenWorkSection(block.sectionId) && item.conversation) {
-      const previous = rows.at(-1);
-      if (item.kind === "watcher" && previous?.kind === "member") {
-        previous.size += size;
-        return;
-      }
-      rows.push({ kind: "member", start, size, group: block.group, conversationId: item.conversation.id });
-      return;
-    }
-    rows.push({ kind: "other", start, size });
+    const area = areas.at(-1);
+    if (!item.conversation || !area || item.member?.block.group.id !== area.group.id || !isOpenWorkSection(item.member.block.sectionId)) return;
+    area.end = end;
+    const last = area.members.at(-1);
+    if (item.kind === "watcher" && last) last.end = end;
+    else area.members.push({ conversationId: item.conversation.id, start, end });
   });
-  return rows;
+  return areas;
 }
 
 export function planGroupDrop(
-  rows: readonly GroupDropRow[],
+  drawn: readonly GroupDropArea[],
+  resting: readonly GroupDropArea[],
   y: number,
   dragged: ReadonlySet<string>,
 ): GroupDropTarget {
-  let heading: GroupDropRow | null = null;
-  let members: GroupDropRow[] = [];
-  let end = 0;
-  const hit = (): GroupDropTarget | null => {
-    if (!heading?.group || y < heading.start || y >= end) return null;
-    const { expanded, group } = heading;
-    if (!expanded) return { kind: "join", group, beforeConversationId: null, folded: true };
-    const others = members.filter(({ conversationId }) => !dragged.has(conversationId!));
-    const index = y < heading.start + heading.size
-      ? 0
-      : others.filter(({ start, size }) => start + size / 2 < y).length;
-    return { kind: "join", group, beforeConversationId: others[index]?.conversationId ?? null, folded: false };
-  };
-  for (const row of rows) {
-    if (row.kind === "member" && heading?.group && row.group?.id === heading.group.id) {
-      members.push(row);
-      end = row.start + row.size;
-      continue;
-    }
-    const target = hit();
-    if (target) return target;
-    heading = row.kind === "heading" ? row : null;
-    members = [];
-    end = row.start + row.size;
-  }
-  return hit() ?? { kind: "outside" };
+  const area = drawn.find(({ start, end }) => y >= start && y < end);
+  if (!area) return { kind: "outside" };
+  const { group, expanded } = area;
+  if (!expanded) return { kind: "join", group, beforeConversationId: null, folded: true };
+  const next = resting
+    .find((candidate) => candidate.group.id === group.id)
+    ?.members.find((member) => !dragged.has(member.conversationId) && (member.start + member.end) / 2 >= y);
+  return { kind: "join", group, beforeConversationId: next?.conversationId ?? null, folded: false };
 }
 
 export function groupDropPreview(

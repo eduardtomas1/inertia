@@ -13,9 +13,10 @@ import {
   historyRunOptions,
   type GitHistoryOptions,
 } from "./log";
-import { isContained, literalPathspecs, validatedPaths } from "./paths";
+import { literalPathspecs, validatedPaths } from "./paths";
 import { runGitInspection } from "./runner";
 import { GitError } from "./types";
+import { isContained } from "../../node/path-containment";
 
 /** Blame reads the working-tree file to count lines; larger files are not blamed. */
 const GIT_BLAME_MAX_FILE_BYTES = 16 * 1024 * 1024;

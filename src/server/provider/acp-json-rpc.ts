@@ -44,7 +44,14 @@ function validContentBlock(value: unknown): boolean {
   }
 }
 
-function validSessionUpdate(update: Record<string, unknown> & { sessionUpdate: string }): boolean {
+export interface AcpNegotiatedSessionUpdates {
+  readonly notices?: boolean;
+}
+
+function validSessionUpdate(
+  update: Record<string, unknown> & { sessionUpdate: string },
+  negotiated: AcpNegotiatedSessionUpdates,
+): boolean {
   switch (update.sessionUpdate) {
     case "user_message_chunk":
     case "agent_message_chunk":
@@ -114,6 +121,14 @@ function validSessionUpdate(update: Record<string, unknown> & { sessionUpdate: s
           || Boolean(record(update._meta))
         );
     case "notice":
+      return negotiated.notices === true
+        && validProtocolIdentifier(update.severity)
+        && nonEmptyString(update.title)
+        && (
+          update.description === undefined
+          || update.description === null
+          || typeof update.description === "string"
+        );
     case "subagent_update":
     case "session_message":
     case "session_message_chunk":
@@ -123,7 +138,10 @@ function validSessionUpdate(update: Record<string, unknown> & { sessionUpdate: s
   }
 }
 
-export function parseAcpSessionNotification(value: unknown): {
+export function parseAcpSessionNotification(
+  value: unknown,
+  negotiated: AcpNegotiatedSessionUpdates = {},
+): {
   sessionId: string;
   update: Record<string, unknown> & { sessionUpdate: string };
 } {
@@ -139,7 +157,7 @@ export function parseAcpSessionNotification(value: unknown): {
     throw new Error("ACP sent a malformed session update envelope.");
   }
   const typedUpdate = update as Record<string, unknown> & { sessionUpdate: string };
-  if (!validSessionUpdate(typedUpdate)) {
+  if (!validSessionUpdate(typedUpdate, negotiated)) {
     throw new Error("ACP sent a malformed session update envelope.");
   }
   return {

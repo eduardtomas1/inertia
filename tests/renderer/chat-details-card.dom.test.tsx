@@ -540,8 +540,10 @@ describe("version control section", () => {
     expect(within(section).queryByRole("button", { name: "Pull request" })).toBeNull();
     await user.click(branch);
     expect(onRefreshBranches).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
     view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus(), onRefreshBranches })} />);
-    const upToDate = within(section).getByRole("button", { name: "Branch feat/previous-agents" });
+    await user.click(await toggleButton());
+    const upToDate = await screen.findByRole("button", { name: "Branch feat/previous-agents" });
     expect(upToDate.querySelector(".chat-details-row-trailing")).toBeNull();
     expect(upToDate).toHaveAccessibleDescription("Up to date with last fetch · Switch or create a branch");
   });
@@ -591,6 +593,13 @@ describe("version control section", () => {
     expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
 
     await user.click(more);
+    await waitFor(() => expect(within(screen.getByRole("menu", { name: "Git actions" })).getByRole("menuitem", { name: "Commit" })).toHaveFocus());
+    await user.keyboard("{Tab}");
+    expect(screen.queryByRole("menu", { name: "Git actions" })).toBeNull();
+    expect(more).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+
+    await user.click(more);
     await user.click(within(await screen.findByRole("menu", { name: "Git actions" })).getByRole("menuitem", { name: "Pull request" }));
     expect(onOpenPullRequest).toHaveBeenCalledOnce();
     expect(screen.queryByRole("menu", { name: "Git actions" })).toBeNull();
@@ -623,6 +632,8 @@ describe("version control section", () => {
     expect(detached.querySelector(".chat-details-row-trailing")).toBeNull();
     await user.click(within(section).getByRole("button", { name: "Create branch" }));
     expect(onRefreshBranches).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog", { name: "Chat details" })).toBeNull();
+    await user.click(await toggleButton());
     view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus({ isRepository: false }) })} />);
     expect(screen.queryByRole("region", { name: "Version control" })).toBeNull();
     expect(screen.getByRole("region", { name: "Workspace" })).toBeInTheDocument();
@@ -675,6 +686,13 @@ describe("changes and editor rows", () => {
     expect(workspace.querySelectorAll(".chat-details-row")).toHaveLength(1);
     expect([...workspace.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")))
       .toEqual(["Open folder", "Open in VS Code", "Choose editor"]);
+    const row = within(workspace).getByRole("group", { name: "pcetomas" });
+    expect(within(row).getAllByRole("button")).toHaveLength(3);
+    for (const name of ["Open folder", "Open in VS Code", "Choose editor"]) {
+      expect(screen.getAllByRole("button", { name }), name).toHaveLength(1);
+    }
+    const names = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    expect(new Set(names).size).toBe(names.length);
     await user.click(within(workspace).getByRole("button", { name: "Open in VS Code" }));
     expect(onOpenInEditor).toHaveBeenLastCalledWith("vscode");
     const chevron = within(workspace).getByRole("button", { name: "Choose editor" });
@@ -692,6 +710,10 @@ describe("changes and editor rows", () => {
     expect(screen.queryByRole("menu", { name: "Open in editor" })).toBeNull();
     expect(chevron).toHaveFocus();
     expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+    await user.click(chevron);
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(screen.queryByRole("menu", { name: "Open in editor" })).toBeNull();
+    expect(chevron).toHaveFocus();
     await user.click(chevron);
     await user.click(within(screen.getByRole("menu", { name: "Open in editor" })).getByRole("menuitemradio", { name: "Zed" }));
     expect(onOpenInEditor).toHaveBeenLastCalledWith("zed");
@@ -713,12 +735,14 @@ const METER_NOW = Date.parse("2026-09-09T12:00:00.000Z");
 
 function usageSummary(overrides: {
   limits?: EnvironmentUsageSummary["quota"]["limits"];
+  modelNames?: readonly string[];
   quota?: Partial<EnvironmentUsageSummary["quota"]>;
   context?: Partial<EnvironmentUsageSummary["context"]>;
 } = {}): EnvironmentUsageSummary {
   return {
     providerId: "codex",
     providerLabel: "Codex",
+    modelNames: overrides.modelNames ?? ["gpt-5.2-codex"],
     context: {
       quality: "current", remainingPercent: 84, valueLabel: "84%", accessibleLabel: "Context 84% remaining",
       updatedAt: "2026-09-09T11:59:00.000Z", ...overrides.context,
@@ -813,15 +837,14 @@ describe("ambient usage meters", () => {
     expect(chatDetailsMetersModel(usageSummary({ quota: { source: "isolated" }, context: { quality: "unavailable", remainingPercent: null } }), METER_NOW)).toBeNull();
   });
 
-  it("renders the low, reset and stale states and shows the first and last of several limits", async () => {
+  it("renders the low, reset and stale states", async () => {
     const user = userEvent.setup();
     render(<WorkspaceHeader {...props({
       onOpenUsage: vi.fn(),
       usage: usageSummary({
         limits: [
-          { id: "weekly", label: "Weekly", remainingPercent: 4, windowMinutes: 10_080, resetsAt: "2026-09-09T11:00:00.000Z" },
-          { id: "daily", label: "Daily", remainingPercent: 50, windowMinutes: 1_440, resetsAt: null },
-          { id: "session", label: "Session", remainingPercent: 12, windowMinutes: 300, resetsAt: "2026-09-09T14:05:00.000Z" },
+          { id: "codex:secondary", label: "Codex usage · secondary", remainingPercent: 4, windowMinutes: 10_080, resetsAt: "2026-09-09T11:00:00.000Z" },
+          { id: "codex:primary", label: "Codex usage", remainingPercent: 12, windowMinutes: 300, resetsAt: "2026-09-09T14:05:00.000Z" },
         ],
         context: { quality: "stale", remainingPercent: 9 },
       }),
@@ -841,6 +864,40 @@ describe("ambient usage meters", () => {
     expect(context).toHaveAccessibleDescription("From the previous turn");
   });
 
+  it("keeps a nearly exhausted Weekly limit in view on an account with several weekly windows", async () => {
+    const user = userEvent.setup();
+    const week = { windowMinutes: 10_080, resetsAt: "2026-09-12T12:00:00.000Z" };
+    const claude = (modelNames: readonly string[], apps = 95) => usageSummary({
+      modelNames,
+      limits: [
+        { id: "claude:five_hour", label: "Session", remainingPercent: 80, windowMinutes: 300, resetsAt: "2026-09-09T14:05:00.000Z" },
+        { id: "claude:seven_day", label: "Weekly", remainingPercent: 5, ...week },
+        { id: "claude:seven_day_oauth_apps", label: "Weekly · Apps", remainingPercent: apps, ...week },
+        { id: "claude:seven_day_opus", label: "Weekly · Opus", remainingPercent: 60, ...week },
+        { id: "claude:seven_day_sonnet", label: "Weekly · Sonnet", remainingPercent: 90, ...week },
+      ],
+      context: { quality: "unavailable", remainingPercent: null },
+    });
+    const header = (usage: EnvironmentUsageSummary) => <WorkspaceHeader {...props({ usage, onOpenUsage: vi.fn() })} />;
+    const view = render(header(claude(["claude-haiku-4-5"])));
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    const rows = () => within(meters).getAllByRole("button");
+    expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual(["Session: 80% left", "Weekly: 5% left"]);
+    expect(rows()[1]).toHaveAttribute("data-low", "true");
+    expect(rows()[0]).not.toHaveAttribute("data-low");
+
+    view.rerender(header(claude(["claude-sonnet-4-5", "sonnet"])));
+    expect(rows().map((row) => row.getAttribute("aria-label")))
+      .toEqual(["Session: 80% left", "Weekly: 5% left", "Weekly · Sonnet: 90% left"]);
+    expect(rows()[2]!.querySelector(".lucide-calendar-days")).not.toBeNull();
+
+    view.rerender(header(claude(["claude-opus-4-5"], 2)));
+    expect(rows().map((row) => row.getAttribute("aria-label")))
+      .toEqual(["Session: 80% left", "Weekly: 5% left", "Weekly · Apps: 2% left", "Weekly · Opus: 60% left"]);
+    expect(rows()[2]).toHaveAttribute("data-low", "true");
+  });
+
   it("animates only meters that arrive after the card opened, and never under reduced motion", async () => {
     const user = userEvent.setup();
     const header = (usage: EnvironmentUsageSummary | null) => <WorkspaceHeader {...props({ usage, onOpenUsage: vi.fn() })} />;
@@ -853,7 +910,79 @@ describe("ambient usage meters", () => {
     const arrived = [...card.querySelectorAll("[data-chat-details-meter]")].map((row) => row.hasAttribute("data-arrived"));
     expect(arrived).toEqual([true, true, false]);
     const css = rendererCss("components/workspace-header/details/ChatDetailsCard.css");
-    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.chat-details-meter\[data-arrived\] \{\s*animation: chat-details-meter-arrive var\(--dur\) var\(--ease-out-soft\) both;/u);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*:is\(\.chat-details-meter, \.chat-details-row-group\)\[data-arrived\] \{\s*animation: chat-details-meter-arrive var\(--dur\) var\(--ease-out-soft\) both;/u);
+  });
+
+  it("offers no compact action where the chat cannot be compacted", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props({ usage: usageSummary(), onOpenUsage: vi.fn(), contextCompaction: null })} />);
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    expect(within(meters).getByRole("button", { name: "Context: 16% used" })).toBeInTheDocument();
+    expect(within(meters).queryByRole("button", { name: /compact/iu })).toBeNull();
+  });
+
+  it("compacts from the end of the Context row, shows progress, then reports the result", async () => {
+    const user = userEvent.setup();
+    const onOpenUsage = vi.fn();
+    let finish: (result: { message: string }) => void = () => undefined;
+    const run = vi.fn(() => new Promise<{ message: string }>((resolve) => { finish = resolve; }));
+    render(<WorkspaceHeader {...props({ usage: usageSummary(), onOpenUsage, contextCompaction: { state: "ready", reason: null, run } })} />);
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    const compact = within(meters).getByRole("button", { name: "Compact context" });
+    expect(compact.previousElementSibling).toBe(within(meters).getByRole("button", { name: "Context: 16% used" }));
+    expect(compact.querySelector(".lucide-minimize2, .lucide-minimize-2")).not.toBeNull();
+    expect(compact).not.toHaveAttribute("aria-disabled");
+    await user.click(compact);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(onOpenUsage).not.toHaveBeenCalled();
+    const working = within(meters).getByRole("button", { name: "Compacting context" });
+    expect(working).toBe(compact);
+    expect(working).toHaveAttribute("aria-disabled", "true");
+    expect(working).toHaveAttribute("aria-busy", "true");
+    expect(working.querySelector(".loading-mark")).not.toBeNull();
+    await user.click(working);
+    expect(run).toHaveBeenCalledTimes(1);
+    await act(async () => { finish({ message: "Context compacted." }); });
+    expect(within(meters).getByRole("status")).toHaveTextContent("Context compacted.");
+    expect(within(meters).getByRole("button", { name: "Compact context" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("reports a failed compaction beside the meter and lets the user try again", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn()
+      .mockRejectedValueOnce(new Error("The provider could not compact this chat."))
+      .mockResolvedValueOnce({ message: "Context compacted." });
+    render(<WorkspaceHeader {...props({ usage: usageSummary(), onOpenUsage: vi.fn(), contextCompaction: { state: "ready", reason: null, run } })} />);
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    await user.click(within(meters).getByRole("button", { name: "Compact context" }));
+    expect(await within(meters).findByRole("alert")).toHaveTextContent("The provider could not compact this chat.");
+    await user.click(within(meters).getByRole("button", { name: "Compact context" }));
+    expect(await within(meters).findByRole("status")).toHaveTextContent("Context compacted.");
+    expect(within(meters).queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the compact action in place but unavailable while a turn runs or a compaction started elsewhere is in progress", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn();
+    const header = (contextCompaction: HeaderProps["contextCompaction"]) =>
+      <WorkspaceHeader {...props({ usage: usageSummary(), onOpenUsage: vi.fn(), contextCompaction })} />;
+    const view = render(header({ state: "blocked", reason: "Wait for the current provider turn to finish.", run }));
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    const blocked = within(meters).getByRole("button", { name: "Compact context" });
+    expect(blocked).toHaveAttribute("aria-disabled", "true");
+    expect(blocked).toHaveAccessibleDescription("Wait for the current provider turn to finish.");
+    await user.click(blocked);
+    view.rerender(header({ state: "compacting", reason: null, run }));
+    const working = within(meters).getByRole("button", { name: "Compacting context" });
+    expect(working).toHaveAttribute("aria-busy", "true");
+    await user.click(working);
+    expect(run).not.toHaveBeenCalled();
+    view.rerender(header({ state: "ready", reason: null, run }));
+    expect(within(meters).getByRole("button", { name: "Compact context" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("uses the compact control height for rows, the full one for meters, and system colours in forced colours", () => {

@@ -8,10 +8,11 @@ import { CheckpointError, createCheckpoint, deleteCheckpoint } from "../checkpoi
 import type { RuntimeStore } from "../database";
 import { captureGitArtifactState, compareGitSnapshots, listIndexedGitPaths } from "../git/artifacts";
 import { MAX_DIFF_FILES } from "../git/constants";
-import { canonicalDirectoryPath, isContained, repositoryRoot, validatedEntryPaths } from "../git/paths";
+import { canonicalDirectoryPath, repositoryRoot, validatedEntryPaths } from "../git/paths";
 import { GitError } from "../git/types";
 import { restoreConversationCheckpoint } from "./checkpoint-restoration";
 import { claimCheckoutForRestore, type CheckoutRestoreActivity } from "./checkout-restore-fence";
+import { isContained } from "../../node/path-containment";
 
 export type RestoreConversationCheckpoint = typeof restoreConversationCheckpoint;
 

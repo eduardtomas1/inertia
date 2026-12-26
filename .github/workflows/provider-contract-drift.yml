@@ -104,9 +104,11 @@ jobs:
           printf 'cursor_agent=%s\n' "$cursor_agent" >> "$GITHUB_OUTPUT"
 
       # Also downloads the latest Antigravity release (Google's manifest and
-      # SHA-512), Grok Build unified build (x.ai's public feed and SHA-256) and
-      # Pi (npm, no install scripts), and runs them only in the isolated,
-      # credential-free environment: version, help and secret-free RPC shapes.
+      # SHA-512), Grok Build unified build (x.ai's public feed and SHA-256),
+      # Pi (npm, no install scripts) and OpenCode 2 (npm), and runs them only
+      # in the isolated, credential-free environment: version, help,
+      # secret-free RPC shapes and, for OpenCode 2, the product's own
+      # server-start and plugin isolation proof.
       - name: Probe latest SDK types, runtime surfaces, and official CLI help
         id: latest_probe
         if: steps.locked_install.outcome == 'success'
@@ -167,6 +169,7 @@ jobs:
                 "@anthropic-ai/claude-code",
                 "@moonshot-ai/kimi-code",
                 "opencode-ai",
+                "@opencode/cli",
                 "@earendil-works/pi-coding-agent",
                 "antigravity-cli",
                 "grok-build-cli",

@@ -215,6 +215,10 @@ export function boundedInteger(
   return Math.min(value, maximum);
 }
 
+export function stripTerminalEol(value: string): string {
+  return value.replace(/(?:\r\n|\n)$/u, "");
+}
+
 export function utf8Prefix(buffer: Buffer, maxBytes: number): string {
   if (buffer.length <= maxBytes) return buffer.toString("utf8");
   let end = maxBytes;

@@ -1,3 +1,5 @@
+import { plainObject } from "./plain-object";
+
 export interface RuntimeDatabaseStartupRecoveryReport {
   checkedAt: string;
   outcome: "healthy" | "first-launch" | "restored" | "created-empty";
@@ -7,10 +9,6 @@ export interface RuntimeDatabaseStartupRecoveryReport {
   preservedDatabaseFamilyMembers: number;
   invalidBackupsSkipped: number;
   unsupportedBackupsSkipped: number;
-}
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function parseRuntimeDatabaseStartupRecovery(

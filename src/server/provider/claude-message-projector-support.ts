@@ -354,6 +354,16 @@ export interface ClaudeUsageLimitWait {
   resetsAt: string | null;
 }
 
+export function projectClaudeUsageLimitWait(
+  emitter: AgentHarnessEmitter,
+  wait: ClaudeUsageLimitWait,
+): void {
+  if (!wait.limit || !wait.resetsAt) return;
+  projectClaudeRateLimitEvent(emitter, {
+    rate_limit_info: { rateLimitType: wait.limit, utilization: 1, resetsAt: wait.resetsAt },
+  });
+}
+
 export function claudeUsageLimitWait(message: SDKMessage): ClaudeUsageLimitWait | null {
   if (message.type !== "system" || message.subtype !== "api_retry") return null;
   const reported: unknown = message.usage_limit;

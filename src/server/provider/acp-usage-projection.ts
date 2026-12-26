@@ -30,14 +30,17 @@ function tokenCount(value: unknown): number | null {
     : null;
 }
 
-function tokenTotals(value: Record<string, unknown>): AcpTokenTotals {
+function reportedTotals(value: unknown): AcpTokenTotals | null {
+  const reported = record(value);
+  const totalTokens = tokenCount(reported?.totalTokens);
+  if (!reported || totalTokens === null) return null;
   return {
-    totalTokens: tokenCount(value.totalTokens),
-    inputTokens: tokenCount(value.inputTokens),
-    cachedReadTokens: tokenCount(value.cachedReadTokens),
-    cachedWriteTokens: tokenCount(value.cachedWriteTokens),
-    outputTokens: tokenCount(value.outputTokens),
-    thoughtTokens: tokenCount(value.thoughtTokens),
+    totalTokens,
+    inputTokens: tokenCount(reported.inputTokens),
+    cachedReadTokens: tokenCount(reported.cachedReadTokens),
+    cachedWriteTokens: tokenCount(reported.cachedWriteTokens),
+    outputTokens: tokenCount(reported.outputTokens),
+    thoughtTokens: tokenCount(reported.thoughtTokens),
   };
 }
 
@@ -68,9 +71,9 @@ export class AcpUsageProjection {
   }
 
   observePromptResponse(usage: unknown): void {
-    const reported = record(usage);
-    if (!reported || this.sessionTotalsReported) return;
-    this.sessionTotals = tokenTotals(reported);
+    const totals = this.sessionTotalsReported ? null : reportedTotals(usage);
+    if (!totals) return;
+    this.sessionTotals = totals;
     this.emit();
   }
 
@@ -80,15 +83,16 @@ export class AcpUsageProjection {
       this.sessionTotalsReported = true;
       return true;
     }
-    const reported = record(cumulativeUsage);
-    if (!reported || tokenCount(reported.totalTokens) === null) return false;
-    this.sessionTotals = tokenTotals(reported);
+    const totals = reportedTotals(cumulativeUsage);
+    if (!totals) return false;
+    this.sessionTotals = totals;
     this.sessionTotalsReported = true;
     return true;
   }
 
   private emit(): void {
     const totals = this.sessionTotals;
+    if (this.usedTokens === null && totals.totalTokens === null) return;
     this.emitter.capability("usage-tokens", true);
     this.emitter.rich({
       type: "usage",

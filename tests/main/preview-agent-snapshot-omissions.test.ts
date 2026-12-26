@@ -2,7 +2,8 @@ import { runInNewContext } from "node:vm";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { semanticPageSnapshot, serializeAgentPageSnapshot } from "../../src/main/preview-agent-page";
+import { semanticPageSnapshot } from "../../src/main/preview-agent-page";
+import { serializeAgentPageSnapshot } from "../../src/main/preview-agent-snapshot-serialization";
 import { MAX_AGENT_BROWSER_TEXT_BYTES } from "../../src/shared/agent-browser";
 
 interface Snapshot {

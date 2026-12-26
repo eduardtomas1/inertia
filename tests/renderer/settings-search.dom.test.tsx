@@ -111,9 +111,47 @@ describe("Settings search", () => {
     await waitFor(() => expect(screen.getByRole("switch", { name: "Wrap long diff lines" })).toHaveFocus());
     expect(screen.getByRole("heading", { level: 2, name: "Chats" })).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Search settings" })).not.toBeInTheDocument();
+  });
+
+  it("returns to the same results after opening one, with the opened result still chosen", async () => {
+    render(<RoutedSettingsView {...settingsViewProps()} />);
+    const field = type("wrap");
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Wrap long diff lines" })).toHaveFocus());
     showSettingsIndex();
+    expect(searchField()).toHaveValue("wrap");
+    expect(searchField()).toHaveFocus();
+    expect(screen.queryByRole("navigation", { name: "Settings sections" })).not.toBeInTheDocument();
+    expect(within(results()).getByRole("option", { name: "Wrap long diff lines" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(searchField(), { key: "ArrowUp" });
+    fireEvent.keyDown(searchField(), { key: "Enter" });
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Wrap code by default" })).toHaveFocus());
+    showSettingsIndex();
+    expect(within(results()).getByRole("option", { name: "Wrap code by default" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(searchField(), { key: "Escape" });
     expect(searchField()).toHaveValue("");
-    expect(settingsCategoryRow("Chats")).toHaveFocus();
+    expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeInTheDocument();
+  });
+
+  it("keeps the query through a category opened from the list and selects it when / starts a new search", () => {
+    render(<RoutedSettingsView {...settingsViewProps()} />);
+    type("wrap");
+    fireEvent.click(within(results()).getByRole("option", { name: "Wrap code by default" }));
+    fireEvent.keyDown(screen.getByRole("heading", { level: 2, name: "Chats" }), { key: "/" });
+    const field = searchField() as HTMLInputElement;
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("wrap");
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 4]);
+  });
+
+  it("starts with an empty search the next time Settings is opened", () => {
+    const view = render(<RoutedSettingsView {...settingsViewProps()} />);
+    type("wrap");
+    view.unmount();
+    render(<RoutedSettingsView {...settingsViewProps()} />);
+    expect(searchField()).toHaveValue("");
+    expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeInTheDocument();
   });
 
   it("opens a row with a click, and one inside a closed disclosure", async () => {
@@ -189,6 +227,22 @@ describe("Settings search", () => {
     fireEvent.keyDown(type("pin to top"), { key: "Enter" });
     await waitFor(() => expect(screen.getByRole("switch", { name: "Pin to top of project lists" })).toHaveFocus());
     expect(screen.getByRole("button", { name: "Choose project" })).toHaveTextContent("Website");
+  });
+
+  it("opens a project row for a project that still exists when the remembered one was removed", async () => {
+    const withProjects = (projects: Project[]) => <RoutedSettingsView {...settingsViewProps({
+      target: { section: "projects" },
+      projects,
+      onReportCommand: vi.fn(async () => ({ type: "request.ok" as const, requestId: "search" })),
+    })} />;
+    const view = render(withProjects([studio, website]));
+    await chooseProject("Website");
+    showSettingsIndex();
+    view.rerender(withProjects([studio]));
+    fireEvent.keyDown(type("pin to top"), { key: "Enter" });
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Pin to top of project lists" })).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Choose project" })).toHaveTextContent("Studio");
+    expect(screen.queryByText("This project is no longer available. Choose another project.")).not.toBeInTheDocument();
   });
 
   it("opens the all-projects rows after a project was chosen in the picker", async () => {

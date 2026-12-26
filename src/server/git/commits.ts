@@ -26,6 +26,7 @@ import {
 import {
   runGit,
   runGitInspection,
+  stripTerminalEol,
   withPreparedGitRefReservation,
   withPreparedGitRefUpdate,
 } from "./runner";
@@ -86,10 +87,6 @@ const COMMIT_POLICY_HOOKS = [
 interface CommitHeadState {
   head: string | null;
   headRef: string | null;
-}
-
-function stripTerminalEol(value: string): string {
-  return value.replace(/(?:\r\n|\n)$/u, "");
 }
 
 function syncDirectorySync(path: string): void {

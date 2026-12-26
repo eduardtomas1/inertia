@@ -9,7 +9,6 @@ import {
   FIXED_FAILURE_MESSAGES,
   MAX_TIMEOUT_MS,
   normalizeProbeError,
-  plainObject,
   throwIfAborted,
   type BackendCompatibilityProbeDependencies,
   type HttpBackendProtocol,
@@ -22,6 +21,7 @@ import {
   scrubHeaders,
   validateBackendEndpointNetworkPolicy,
 } from "./http";
+import { plainObject } from "../../../../node/plain-object";
 
 const DEFAULT_DISCOVERY_TIMEOUT_MS = 15_000;
 const MAX_DISCOVERY_RESPONSE_BYTES = 4 * 1024 * 1024;

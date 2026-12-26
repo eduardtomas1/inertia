@@ -1,9 +1,10 @@
 import { lstat, readlink, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
-import { isContained, mayBeInsideGitRepository, repositoryRoot } from "./paths";
+import { mayBeInsideGitRepository, repositoryRoot } from "./paths";
 import { runGitInspection } from "./runner";
 import { GitError, isGitProcessTreeTerminationFailure } from "./types";
+import { isContained } from "../../node/path-containment";
 
 export const MAX_CHECKOUT_FINGERPRINT_PATHS = 2_000;
 const MAX_CHECKOUT_FINGERPRINT_BYTES = 64 * 1024 * 1024;

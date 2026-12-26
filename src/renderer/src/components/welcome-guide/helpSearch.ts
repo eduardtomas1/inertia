@@ -1,5 +1,6 @@
 import type { AppShortcutAction } from "@shared/keybindings";
 
+import { foldSearchText, SEARCH_WORD_SOURCE, searchWords } from "../../utils/searchText";
 import { HELP_TOPICS, type HelpEntry, type HelpTopic } from "./helpTopics";
 
 export const HELP_SEARCH_LIMIT = 30;
@@ -32,14 +33,10 @@ interface IndexedHelpEntry extends HelpSearchHit {
   detail: readonly string[];
 }
 
-function fold(text: string): string {
-  return text.normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase();
-}
+const WORD = new RegExp(SEARCH_WORD_SOURCE, "gu");
 
 export function helpSearchWords(text: string): string[] {
-  return fold(text.replaceAll("⌘", " cmd command "))
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word.length > 0);
+  return searchWords(text.replaceAll("⌘", " cmd command "));
 }
 
 export function indexHelpTopics(topics: readonly HelpTopic[]): readonly IndexedHelpEntry[] {
@@ -106,8 +103,8 @@ export function highlightHelpText(text: string, words: readonly string[]): HelpT
     else parts.push({ text: value, match });
   };
   let offset = 0;
-  for (const found of text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
-    const word = fold(found[0]);
+  for (const found of text.matchAll(WORD)) {
+    const word = foldSearchText(found[0]);
     if (!words.some((prefix) => word.startsWith(prefix))) continue;
     push(text.slice(offset, found.index), false);
     push(found[0], true);

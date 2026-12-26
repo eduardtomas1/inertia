@@ -610,6 +610,7 @@ export function WorkspaceHeader({
               onOpenPullRequest,
               onPushAndCreatePullRequest: onPushAndCreatePullRequest ?? onPush,
               onOpenHistory: onOpenGitHistory,
+              onRefreshStatus: onRefreshGitStatus,
             } : undefined}
             onOpenChanges={showGit && filesAvailable ? onOpenChanges : undefined}
             usage={usage && onOpenUsage ? { summary: usage, onOpen: onOpenUsage, compaction: contextCompaction } : null}
@@ -619,8 +620,8 @@ export function WorkspaceHeader({
       {menu === "title" && ConversationActionsMenu && conversation && conversationMenu && (
         <ConversationActionsMenu
           {...conversationMenu}
-          {...(titleAnchor ? { anchor: titleAnchor } : {})}
           onProjectSettings={withoutProject ? undefined : conversationMenu.onProjectSettings}
+          {...(titleAnchor ? { anchor: titleAnchor } : {})}
           activity={false}
           conversation={conversation}
           thread={sidebarThreadView(conversation, conversationMenu.activeConversationId)}

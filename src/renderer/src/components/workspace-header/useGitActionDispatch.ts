@@ -2,7 +2,7 @@ import type { GitStatusSnapshot } from "@shared/contracts";
 
 import { resolveQuickAction, type GitQuickAction } from "../../utils/gitActionsControl";
 import type { HeaderGitActionId } from "../../utils/headerGitActions";
-import { loadCommitDialog } from "../lazySurfaceLoaders";
+import { loadCommitDialog, loadWorkspaceGitActionMenu } from "../lazySurfaceLoaders";
 
 export interface GitActionHandlers {
   onCommit: () => void;
@@ -12,6 +12,7 @@ export interface GitActionHandlers {
   onOpenPullRequest: () => void;
   onPushAndCreatePullRequest: () => void;
   onOpenBranches: () => void;
+  onRefreshStatus?: (() => void) | undefined;
 }
 
 export type GitActionOrigin = "menu" | "quick-action";
@@ -21,6 +22,8 @@ interface GitActionDispatch {
   runAction: (action: HeaderGitActionId) => void;
   runQuickAction: () => void;
   preloadQuickAction: () => void;
+  preloadMenu: () => void;
+  onMenuOpen: () => void;
 }
 
 export function useGitActionDispatch(
@@ -52,5 +55,7 @@ export function useGitActionDispatch(
     preloadQuickAction: () => {
       if (quickAction.kind === "commit") void loadCommitDialog();
     },
+    preloadMenu: () => void loadWorkspaceGitActionMenu(),
+    onMenuOpen: () => handlers.onRefreshStatus?.(),
   };
 }

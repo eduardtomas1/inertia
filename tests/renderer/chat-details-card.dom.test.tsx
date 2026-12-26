@@ -548,6 +548,23 @@ describe("version control section", () => {
     expect(upToDate).toHaveAccessibleDescription("Up to date with last fetch · Switch or create a branch");
   });
 
+  it("reads the Git status again each time More Git actions opens", async () => {
+    const user = userEvent.setup();
+    const onRefreshGitStatus = vi.fn();
+    render(<WorkspaceHeader {...props({ gitStatus: gitStatus(), onRefreshGitStatus })} />);
+    await user.click(await toggleButton());
+    const section = await screen.findByRole("region", { name: "Version control" });
+    const more = within(section).getByRole("button", { name: "More Git actions" });
+    expect(onRefreshGitStatus).not.toHaveBeenCalled();
+    await user.click(more);
+    expect(onRefreshGitStatus).toHaveBeenCalledOnce();
+    await user.click(more);
+    expect(screen.queryByRole("menu", { name: "Git actions" })).toBeNull();
+    expect(onRefreshGitStatus).toHaveBeenCalledOnce();
+    await user.click(more);
+    expect(onRefreshGitStatus).toHaveBeenCalledTimes(2);
+  });
+
   it("puts the next Git step and the Git menu on the branch row", async () => {
     const user = userEvent.setup();
     const onCommit = vi.fn();
@@ -922,6 +939,21 @@ describe("ambient usage meters", () => {
     expect(within(meters).queryByRole("button", { name: /compact/iu })).toBeNull();
   });
 
+  it("ends the compaction under StrictMode's double mount", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn().mockResolvedValue({ message: "Context compacted." });
+    render(
+      <StrictMode>
+        <WorkspaceHeader {...props({ usage: usageSummary(), onOpenUsage: vi.fn(), contextCompaction: { state: "ready", reason: null, run } })} />
+      </StrictMode>,
+    );
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    await user.click(within(meters).getByRole("button", { name: "Compact context" }));
+    expect(await within(meters).findByRole("status")).toHaveTextContent("Context compacted.");
+    expect(within(meters).getByRole("button", { name: "Compact context" })).not.toHaveAttribute("aria-busy");
+  });
+
   it("compacts from the end of the Context row, shows progress, then reports the result", async () => {
     const user = userEvent.setup();
     const onOpenUsage = vi.fn();
@@ -939,21 +971,6 @@ describe("ambient usage meters", () => {
     expect(onOpenUsage).not.toHaveBeenCalled();
     const working = within(meters).getByRole("button", { name: "Compacting context" });
     expect(working).toBe(compact);
-  it("ends the compaction under StrictMode's double mount", async () => {
-    const user = userEvent.setup();
-    const run = vi.fn().mockResolvedValue({ message: "Context compacted." });
-    render(
-      <StrictMode>
-        <WorkspaceHeader {...props({ usage: usageSummary(), onOpenUsage: vi.fn(), contextCompaction: { state: "ready", reason: null, run } })} />
-      </StrictMode>,
-    );
-    await user.click(await toggleButton());
-    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
-    await user.click(within(meters).getByRole("button", { name: "Compact context" }));
-    expect(await within(meters).findByRole("status")).toHaveTextContent("Context compacted.");
-    expect(within(meters).getByRole("button", { name: "Compact context" })).not.toHaveAttribute("aria-busy");
-  });
-
     expect(working).toHaveAttribute("aria-disabled", "true");
     expect(working).toHaveAttribute("aria-busy", "true");
     expect(working.querySelector(".loading-mark")).not.toBeNull();

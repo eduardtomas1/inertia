@@ -86,10 +86,10 @@ export function GitActionsControl({
   const anchorRef = useRef<HTMLDivElement>(null);
   const dismissOnFocusOut = useCallback(() => dismissMenu("context-change"), [dismissMenu]);
   useFocusOutDismiss(anchorRef, menu !== null && presentation === "toolbar", dismissOnFocusOut);
-  const { quickAction, runAction, runQuickAction, preloadQuickAction } = useGitActionDispatch(
+  const { quickAction, runAction, runQuickAction, preloadQuickAction, preloadMenu, onMenuOpen } = useGitActionDispatch(
     status,
     busy,
-    { onCommit, onPush, onPull, onFetch, onOpenPullRequest, onPushAndCreatePullRequest, onOpenBranches },
+    { onCommit, onPush, onPull, onFetch, onOpenPullRequest, onPushAndCreatePullRequest, onOpenBranches, onRefreshStatus },
     (origin) => {
       if (origin === "menu" && menu) dismissMenu("selection");
       onRequestMenuClose?.();
@@ -203,10 +203,10 @@ export function GitActionsControl({
           aria-expanded={menu === "git"}
           aria-haspopup="menu"
           aria-controls="workspace-header-git-menu"
-          onFocus={() => void loadWorkspaceGitActionMenu()}
-          onPointerEnter={() => void loadWorkspaceGitActionMenu()}
+          onFocus={preloadMenu}
+          onPointerEnter={preloadMenu}
           onClick={() => {
-            if (menu !== "git") onRefreshStatus?.();
+            if (menu !== "git") onMenuOpen();
             toggleMenu("git");
           }}
         >

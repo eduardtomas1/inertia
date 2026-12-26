@@ -6,7 +6,7 @@ import { delimiter } from "node:path";
 import type { AppFixture } from "./support/app-fixture";
 import { updateSettingsInPlace } from "./support/appearance";
 import { ensureWorkspaceTools, openTerminalDock } from "./support/workspace-tools";
-import { VISUAL_TITLES, type VisualSeed } from "./support/visual-evidence-fixture";
+import { seededTurnId, VISUAL_TITLES, type VisualSeed } from "./support/visual-evidence-fixture";
 import {
   prepareFakeEditors,
   seedStructureHistory,
@@ -51,8 +51,8 @@ let seed!: VisualSeed;
 let structure!: StructureHistory;
 let editorsDirectory: string | null = null;
 
-function turn(id: string): Locator {
-  return page.locator(`[data-turn-id="${id}"]`);
+function turn(name: string): Locator {
+  return page.locator(`[data-turn-id="${seededTurnId(name)}"]`);
 }
 
 function runContext(): Locator {
@@ -223,7 +223,7 @@ const surfaces: Surface[] = [
     name: "chat-answer-footer-hover",
     run: async (theme, size) => {
       await openChat("multi");
-      const middle = turn("visual-multi-2");
+      const middle = turn("multi-2");
       await scrollIntoTranscriptView(middle);
       const answer = middle.locator('[data-turn-layer="final-answer"]');
       const pointer = await pointerOver(await answer.count() ? answer : middle);
@@ -237,7 +237,7 @@ const surfaces: Surface[] = [
     name: "chat-edit-from-here",
     run: async (theme, size) => {
       await openChat("multi");
-      const latest = turn("visual-multi-3");
+      const latest = turn("multi-3");
       await scrollIntoTranscriptView(latest);
       const edit = latest.getByRole("button", { name: /^Edit from here \(Turn \d+\)$/u });
       await expect(edit).not.toHaveAttribute("aria-disabled", "true");

@@ -9034,7 +9034,6 @@ button.sent-attachment-open:hover {
   gap: 7px;
   margin-inline: 0;
   padding: 0;
-  border-bottom: 1px solid var(--line-soft);
   border-radius: 0;
   color: var(--text-muted);
   box-sizing: border-box;
@@ -9083,7 +9082,6 @@ button.sent-attachment-open:hover {
   min-height: var(--ledger-row);
   align-items: center;
   gap: 8px;
-  border-bottom: 1px solid var(--transcript-rule);
   color: var(--text-muted);
   font-size: var(--text-sm);
   font-weight: 400;
@@ -9158,12 +9156,12 @@ button.sent-attachment-open:hover {
   color: var(--status-failed);
 }
 
-.turn-fold-failure > .turn-settled-summary:has(.turn-failure-reason) {
+.turn-work-log.is-settled .turn-settled-summary:has(.turn-failure-reason) {
   align-items: flex-start;
   padding-block: 5px;
 }
 
-.turn-fold-failure > .turn-settled-summary:has(.turn-failure-reason) > :is(svg, small) {
+.turn-work-log.is-settled .turn-settled-summary:has(.turn-failure-reason) > :is(svg, small) {
   margin-top: 2px;
 }
 

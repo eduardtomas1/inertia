@@ -514,12 +514,15 @@ describe("finished-turn fold", () => {
     const failureHeading = recoveredTurn.querySelector<HTMLElement>(".turn-fold-failure .turn-failure-heading")!;
     expect(within(failureHeading).getByText("Failed")).toBeVisible();
     expect(within(failureHeading).getByText("Provider stream dropped")).toHaveClass("turn-failure-reason");
+    expect(recoveredTurn.textContent?.match(/Provider stream dropped/gu)).toHaveLength(1);
     expect(recoveredTurn.querySelector("[data-activity-group='activity-group:attention:turn-recovered']"))
       .not.toBeNull();
 
     const failedTurn = document.querySelector<HTMLElement>("[data-turn-id='turn-failed']")!;
     expect(failedTurn.querySelector(".turn-fold-toggle")).toBeNull();
-    expect(failedTurn.querySelector(".turn-settled-summary")).toHaveTextContent("Failed after 1m 2s");
+    const failedHeading = failedTurn.querySelector<HTMLElement>(".turn-settled-summary .turn-failure-heading")!;
+    expect(failedHeading.querySelector("strong")).toHaveTextContent("Failed after 1m 2s");
+    expect(failedHeading.querySelector(".turn-failure-reason")).toBeNull();
 
     const waitingTurn = document.querySelector<HTMLElement>("[data-turn-id='turn-waiting']")!;
     expect(waitingTurn.querySelector(".turn-fold-toggle")).toBeNull();
@@ -655,14 +658,23 @@ describe("finished-turn fold", () => {
 
     for (const selector of [".turn-working-state", ".turn-fold-row"]) {
       expect(cssBlock(selector)).toContain("min-height: var(--ledger-row)");
-      expect(cssBlock(selector)).toContain("border-bottom: 1px solid var(--transcript-rule)");
     }
+    expect(cssBlock(".turn-working-state")).toContain("border-bottom: 1px solid var(--transcript-rule)");
+    expect(cssBlock(".turn-fold-row")).not.toContain("border");
     expect(cssBlock(".response-turn.is-settling .turn-execution-rail.is-settled"))
       .toContain("animation: quiet-ledger-settle-in var(--dur) var(--ease) both");
     const keyframes = css.slice(css.indexOf("@keyframes quiet-ledger-settle-in"));
     expect(keyframes.slice(0, keyframes.indexOf("}\n}"))).not.toContain("transform");
     const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
     expect(reduced).toContain(".response-turn.is-settling .turn-execution-rail.is-settled");
+  });
+
+  it("gives every failure summary the same two-line block with no rule under it", () => {
+    expect(cssBlock(".turn-work-log.is-settled .turn-settled-summary")).not.toContain("border-bottom");
+    expect(cssBlock(".turn-work-log.is-settled .turn-settled-summary:has(.turn-failure-reason)"))
+      .toContain("align-items: flex-start");
+    expect(cssBlock(".turn-failure-heading > strong")).toContain("color: var(--status-failed)");
+    expect(css).not.toContain(".turn-fold-failure > .turn-settled-summary:has(");
   });
 
   it("styles the fold row as quiet chrome with a rotating chevron and a revealed time", () => {

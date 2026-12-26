@@ -305,6 +305,7 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
       await expect(successfulTurn.getByRole("button", { name: "Worked for 42s" }))
         .toHaveAttribute("aria-expanded", "false");
       await expect(successfulTurn.getByText("Worked for 42s", { exact: true })).toHaveCount(1);
+      await expect(successfulTurn.locator(".turn-fold-row")).toHaveCSS("border-bottom-width", "0px");
     }
     const successfulGeometry = await Promise.all(
       [completedTurn, detailedTurn, kimiTurn].map((successfulTurn) =>
@@ -478,9 +479,13 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     const failedTurn = page.locator(`[data-turn-id="${failed.turn.id}"]`);
     await revealTurn(failedTurn, failed.turn.id);
     const failedSummary = failedTurn.locator(".turn-settled-summary");
-    await expect(failedSummary).toContainText(
-      "Failed after 42s · The provider connection closed before verification completed.",
+    await expect(failedSummary.locator(".turn-failure-heading > strong")).toHaveText("Failed after 42s");
+    await expect(failedSummary.locator(".turn-failure-reason")).toHaveText(
+      "The provider connection closed before verification completed.",
     );
+    await expect(failedTurn.getByText("The provider connection closed before verification completed.", { exact: true }))
+      .toHaveCount(1);
+    await expect(failedSummary).toHaveCSS("border-bottom-width", "0px");
     await expect(failedSummary).toContainText("Details");
     await expect(failedTurn.locator(".agent-activity.is-failed")).toHaveCount(0);
     await expect(failedTurn.locator("[data-turn-failure-diagnostics]")).toHaveCount(0);

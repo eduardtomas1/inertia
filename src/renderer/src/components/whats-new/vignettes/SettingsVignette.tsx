@@ -12,7 +12,7 @@ const QUERY = "sound";
 
 type SettingsScene = "list" | `type-${number}` | "results" | "clear";
 
-export const SETTINGS_INDEX_GROUPS: readonly (readonly (readonly [icon: LucideIcon, label: string, summary: string | null])[])[] = [
+export const SETTINGS_INDEX_GROUPS: readonly (readonly (readonly [icon: LucideIcon, label: string, summary: string])[])[] = [
   [
     [Palette, "Appearance", "System · Inertia"],
     [MessagesSquare, "Chats", "Local model"],
@@ -21,7 +21,7 @@ export const SETTINGS_INDEX_GROUPS: readonly (readonly (readonly [icon: LucideIc
   ],
   [
     [Plug, "Agents", "2 providers ready"],
-    [Users, "Custom agents", null],
+    [Users, "Custom agents", "No custom agents"],
   ],
   [
     [FolderOpen, "Projects", "3 projects"],
@@ -52,9 +52,9 @@ export function SettingsVignette({ playing }: VignetteProps): React.JSX.Element 
     <VignetteStage name="settings" scene={scene}>
       <div className="settings-index">
         <SettingsSearch
-          query={query}
+          search={{ query, activeId: null }}
           sections={SETTINGS_SECTION_ROWS}
-          onQueryChange={nothing}
+          onSearchChange={nothing}
           onChoose={nothing}
           onLeaveDown={nothing}
         />

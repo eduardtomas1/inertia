@@ -11,7 +11,10 @@ import {
   SETTINGS_TIMELINE,
   SettingsVignette,
 } from "../../src/renderer/src/components/whats-new/vignettes/SettingsVignette";
+import type { SettingsSummaryContext } from "../../src/renderer/src/components/settings/settingsSummaries";
 import { SETTINGS_SECTION_GROUPS } from "../../src/renderer/src/components/settingsSections";
+import { COLOR_THEME_OPTIONS } from "../../src/renderer/src/utils/colorThemes";
+import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
 import type { Vignette } from "../../src/renderer/src/components/whats-new/vignettes/vignetteProps";
 
 const VIGNETTES: ReadonlyArray<readonly [name: string, Vignette, VignetteTimeline<string>]> = [
@@ -231,6 +234,7 @@ describe("environment vignette", () => {
     advanceTo(ENVIRONMENT_TIMELINE, "late", "early");
     expect(meters()).toEqual(["Session: 62% left", "Weekly: 89% left", "Context: 58% used"]);
     expect(container.querySelector<HTMLElement>(".chat-details-meter-bar > i")!.style.getPropertyValue("--meter-value")).toBe("58%");
+    expect(container.querySelector("[data-chat-details-compact]")).toHaveAccessibleName("Compact context");
   });
 });
 
@@ -259,5 +263,28 @@ describe("settings vignette", () => {
     const shown = SETTINGS_INDEX_GROUPS.map((group) => group.map(([icon, label]) => [icon, label]));
 
     expect(shown).toEqual(real.slice(0, shown.length));
+  });
+
+  it("words each value as the Settings page words it", () => {
+    const context = {
+      settings: {
+        theme: "system",
+        colorTheme: COLOR_THEME_OPTIONS[0]!.id,
+        desktopNotifications: true,
+        notifyOnlyInBackground: false,
+        completionSound: { enabled: true },
+        keybindings: DEFAULT_APP_KEYBINDINGS,
+      },
+      customAgents: [],
+      regularProjects: [{}, {}, {}],
+    } as unknown as SettingsSummaryContext;
+    const shown = new Map(SETTINGS_INDEX_GROUPS.flat().map(([, label, summary]) => [label, summary]));
+
+    for (const label of ["Appearance", "Notifications", "Keyboard", "Custom agents", "Projects"]) {
+      const definition = SETTINGS_SECTION_GROUPS.flat().find((section) => section.label === label)!;
+      expect(shown.get(label), label).toBe(definition.summary(context));
+    }
+    expect(shown.get("Agents")).toMatch(/^\d+ providers ready$/u);
+    expect(shown.get("Chats")).not.toBe("");
   });
 });

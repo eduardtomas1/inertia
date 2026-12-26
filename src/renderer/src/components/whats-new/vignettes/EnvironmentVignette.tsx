@@ -1,5 +1,6 @@
 import { Ellipsis, FileDiff, Folder, GitBranch, GitCommitHorizontal, Laptop, Plus } from "lucide-react";
 
+import type { ContextCompactionControl } from "../../../utils/contextCompactionControl";
 import type { EnvironmentUsageSummary } from "../../../utils/environmentSummary";
 import { IconButton } from "../../ui";
 import { ChatDetailsMeters } from "../../workspace-header/details/ChatDetailsMeters";
@@ -14,11 +15,13 @@ const HOUR_MS = 3_600_000;
 const SESSION_RESET = new Date(Date.now() + 3 * HOUR_MS).toISOString();
 const WEEKLY_RESET = new Date(Date.now() + 96 * HOUR_MS).toISOString();
 const nothing = (): void => undefined;
+const COMPACTION: ContextCompactionControl = { state: "ready", reason: null, run: () => Promise.resolve({ message: "" }) };
 
 function usage(sessionLeft: number, weeklyLeft: number, contextLeft: number): EnvironmentUsageSummary {
   return {
     providerId: null,
     providerLabel: "Usage",
+    modelNames: [],
     context: { quality: "current", remainingPercent: contextLeft, valueLabel: "", accessibleLabel: "", updatedAt: null },
     quota: {
       freshness: "current",
@@ -88,7 +91,7 @@ export function EnvironmentVignette({ playing }: VignetteProps): React.JSX.Eleme
               <span className="chat-details-row-label">Add action</span>
             </button>
           </div>
-          <ChatDetailsMeters usage={summary && { summary, onOpen: nothing }} />
+          <ChatDetailsMeters usage={summary && { summary, onOpen: nothing, compaction: COMPACTION }} />
         </div>
       </div>
     </VignetteStage>

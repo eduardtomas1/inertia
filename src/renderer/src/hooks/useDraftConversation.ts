@@ -29,6 +29,7 @@ import { projectNameFromPath } from "../lib/format";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import type { ConversationContextCommandRunner } from "../components/conversation-context/types";
 import { runtimeCommandDelivery } from "../utils/connectionMessages";
+import { useStableActions } from "./useStableController";
 import { withWorkOpening } from "../utils/workOpenings";
 import { persistComposerDraft } from "../utils/composerDraftPersistence";
 import {
@@ -765,6 +766,16 @@ export function useDraftConversation({
     }
   };
 
+  const actions = useStableActions({
+    start,
+    changeProject,
+    importProject,
+    chooseModel,
+    sendFromComposer,
+    updateConversation,
+    runConversationContextCommand,
+  });
+
   const draftConversation = draft?.conversation;
   const materializedConversationId = draft?.materialized?.conversationId;
   const workspaceConversation = useMemo(
@@ -791,14 +802,8 @@ export function useDraftConversation({
       draft && !(workspaceConversation?.worktreePath ?? draft.conversation.worktreePath)
         && (draft.payload.useWorktree || snapshot?.projects.some((project) => project.id === draft.conversation.projectId && project.workspaceKind === "scratch")),
     ),
-    start,
-    changeProject,
-    importProject,
+    ...actions,
     clear,
     discard,
-    chooseModel,
-    sendFromComposer,
-    updateConversation,
-    runConversationContextCommand,
   };
 }

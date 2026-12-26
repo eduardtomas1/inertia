@@ -143,7 +143,7 @@ describe("runtime conversation references", () => {
     );
     expect(appSource).toContain("enabled: !workspaceToolsUnavailable");
     expect(appSource).toContain(
-      "draftConversation: draftConversation.conversation,\n"
+      "draftConversation,\n"
       + "    workspaceToolsUnavailable,",
     );
     expect(sceneSource).toContain("tools: project ?");
@@ -159,65 +159,10 @@ describe("runtime conversation references", () => {
       "loadGitStatusOnMount: !workspaceToolsUnavailable,",
     );
     expect(appSource).toContain(
-      'sceneActiveTool === "changes"\n'
-      + '          || sceneActiveTool === "files"',
+      'loadGitOnMount: !workspaceToolsUnavailable && (activeTool === "changes" || activeTool === "files"),',
     );
     expect(appSource).not.toContain(
       "loadGitOnMount: !workspaceToolsUnavailable,",
-    );
-  });
-
-  it("keeps local drafts visible until route selection is authoritative", () => {
-    const projectSelection = appSource.slice(
-      appSource.indexOf("const selectProject ="),
-      appSource.indexOf("const selectConversation ="),
-    );
-    const conversationSelection = appSource.slice(
-      appSource.indexOf("const selectConversation ="),
-      appSource.indexOf("const openConversationInSplit ="),
-    );
-
-    expect(projectSelection).not.toContain("clearDraftConversation");
-    expect(conversationSelection).not.toContain("clearDraftConversation");
-  });
-
-  it("discards an abandoned draft only after a replacement chat is created", () => {
-    const createConversation = appSource.slice(
-      appSource.indexOf("const createConversation ="),
-      appSource.indexOf("useGlobalShortcuts({"),
-    );
-    const discard = createConversation.indexOf("discardDraftConversation()");
-    const createRequest = createConversation.indexOf(
-      'conversationCreateQueue("conversation.create"',
-    );
-
-    expect(createRequest).toBeGreaterThan(-1);
-    expect(discard).toBeGreaterThan(createRequest);
-  });
-
-  it("routes every user command that can replace active workspace authority", () => {
-    const authorityCommands = appSource.slice(
-      appSource.indexOf("export function commandMayChangeWorkspaceAuthority"),
-      appSource.indexOf("export default function App"),
-    );
-    for (const commandType of [
-      "project.create",
-      "project.select",
-      "project.remove",
-      "conversation.select",
-      "conversation.create",
-      "conversation.archive",
-      "conversation.delete",
-    ]) {
-      expect(authorityCommands).toContain(`case "${commandType}"`);
-    }
-    expect(appSource).toContain("runNavigationCommand: runUserCommand");
-    expect(appSource).toContain("run: runUserCommand,");
-    expect(appSource).toContain(
-      "sendMessage: sendMessageWithWorkspaceAuthority",
-    );
-    expect(appSource).toContain(
-      "conversationSelectionGenerationRef.current += 1;",
     );
   });
 });

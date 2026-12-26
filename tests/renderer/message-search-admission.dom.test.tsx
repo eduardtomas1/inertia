@@ -52,7 +52,7 @@ function fixture(holdSearchSelection = false) {
       },
       exitGlobalChat: () => { generation.current += 1; },
       conversationSelectionGenerationRef: generation, splitSelectionTransitionsRef: transitions,
-      setSuppressedMainConversationIds: vi.fn(), setSecondaryPaneFirst: vi.fn(),
+      showInMain: vi.fn(), setSecondaryPaneFirst: vi.fn(),
       selectConversationCommand: (key, id, isCurrent) => queue(key, {
         type: "conversation.select", payload: { conversationId: id },
       }, isCurrent),

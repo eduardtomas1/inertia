@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   useAnchoredDetailsToggle,
-} from "../../src/renderer/src/components/response-timeline/activity";
+} from "../../src/renderer/src/components/response-timeline/useAnchoredDetailsToggle";
 
 function AnchoredDetails({ before, after }: {
   before: () => void;

@@ -5,7 +5,7 @@ import {
   watcherTriggerText,
 } from "../../utils/watcherCopy";
 import { watcherCheckTitle } from "../../utils/watcherLinks";
-import { useAnchoredDetailsToggle } from "./activity";
+import { useAnchoredDetailsToggle } from "./useAnchoredDetailsToggle";
 import "./WatcherRows.css";
 
 export function WatcherWakeRequest({

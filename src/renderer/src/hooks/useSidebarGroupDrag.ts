@@ -18,10 +18,10 @@ import {
   type GroupDropRow,
 } from "../utils/sidebarGroupDrop";
 import { isOpenWorkSection, type SidebarGroupPreview } from "../utils/sidebarGroups";
-import { SIDEBAR_INDEX_MOTION_MS } from "../utils/sidebarIndexMotionRuntime";
 import type { WorkIndexItem } from "./useSidebarWorkIndex";
 
 const PENDING_WRITE_GRACE_MS = 1_500;
+const SETTLE_MS = 150;
 const SETTLE_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 export interface SidebarGroupDragLayout {
@@ -285,7 +285,7 @@ export function useSidebarGroupDrag({
     const animation = node.animate([
       { transform: node.style.transform },
       { transform: `translate3d(${slot.left - origin.left}px, ${slot.top - origin.top}px, 0)` },
-    ], { duration: SIDEBAR_INDEX_MOTION_MS, easing: SETTLE_EASING, fill: "forwards" });
+    ], { duration: SETTLE_MS, easing: SETTLE_EASING, fill: "forwards" });
     animation.addEventListener("finish", finish, { once: true });
     animation.addEventListener("cancel", finish, { once: true });
     return () => {

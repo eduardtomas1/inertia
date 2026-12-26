@@ -70,7 +70,11 @@ and Settings, a one-time tour of what changed, and current provider support.
   panes and with Reduce Motion on.
 - A status pill above the message box shows what the chat is doing and what it
   needs: approvals, questions, secrets, usage limits, connection trouble and
-  notices. It grows into a panel when you have something to answer.
+  notices. It grows into a panel when you have something to answer. Requests
+  always come first, and their buttons wait a moment, so a double click cannot
+  answer the next one by accident.
+- A new chat shows what is left of your most used-up limit until it has context
+  of its own.
 - A pending question no longer takes the Enter key from the message you are
   writing. Answer it in the status pill, with the keys 1 to 9 if you like.
 

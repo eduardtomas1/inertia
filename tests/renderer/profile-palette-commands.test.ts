@@ -41,8 +41,8 @@ describe("profile commands in the palette", () => {
   it("runs the matching switch", () => {
     const { list, select, step } = commands(ALL_PROJECTS, [work, personal], "linux");
     expect(list.map(({ label, shortcut }) => [label, shortcut])).toEqual([
-      ["Next profile", "Ctrl+Alt+→"],
-      ["Previous profile", "Ctrl+Alt+←"],
+      ["Next profile", "Alt+→"],
+      ["Previous profile", "Alt+←"],
       ["Switch to Work", "Alt+2"],
       ["Switch to Personal", "Alt+3"],
     ]);

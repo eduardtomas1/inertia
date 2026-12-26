@@ -35,7 +35,11 @@ export function matchProfileShortcut(event: ProfileShortcutEvent, platform: stri
     return held ? { kind: "index", index: Number(digit[1]) - 1 } : null;
   }
   if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return null;
-  const held = event.altKey && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+  const held = event.altKey && (
+    mac ? event.metaKey && !event.ctrlKey
+      : platform === "win32" ? event.ctrlKey && !event.metaKey
+        : !event.ctrlKey && !event.metaKey
+  );
   return held ? { kind: "step", step: event.key === "ArrowRight" ? 1 : -1 } : null;
 }
 
@@ -43,7 +47,7 @@ export function profileShortcutLabel(platform: string, shortcut: ProfileShortcut
   const mac = platform === "darwin";
   if (shortcut.kind === "step") {
     const arrow = shortcut.step > 0 ? "→" : "←";
-    return mac ? `⌘⌥${arrow}` : `Ctrl+Alt+${arrow}`;
+    return mac ? `⌘⌥${arrow}` : platform === "win32" ? `Ctrl+Alt+${arrow}` : `Alt+${arrow}`;
   }
   if (shortcut.index >= PROFILE_SHORTCUT_SLOTS) return undefined;
   return `${mac ? "⌃" : "Alt+"}${shortcut.index + 1}`;

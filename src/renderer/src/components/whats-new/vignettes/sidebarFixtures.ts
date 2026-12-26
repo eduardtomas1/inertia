@@ -96,7 +96,7 @@ export function vignetteRowContext(
     snoozeNow: VIGNETTE_NOW,
     conversationMenu: null,
     renaming: null,
-    previewedConversationId: null,
+    preview: {},
     renameForm: () => null,
     conversationActions: () => null,
     actions: NO_ROW_ACTIONS,

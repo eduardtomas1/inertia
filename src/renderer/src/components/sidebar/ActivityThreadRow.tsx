@@ -25,7 +25,6 @@ import { IconButton } from "../ui";
 import { ProjectMark } from "./ProjectMark";
 import { SidebarConversationMarks } from "./SidebarConversationMarks";
 import { SidebarSubagentBadge, subagentsRunningLabel } from "./SidebarSubagentBadge";
-import { threadPreviewId } from "./useThreadPreview";
 import { WorkRowTime as LiveWorkRowTime, WorkStatusDot as LiveWorkStatusDot } from "./WorkStatusDot";
 
 const WorkStatusDot = memo(LiveWorkStatusDot);
@@ -108,7 +107,7 @@ export interface ActivityRowContext {
   snoozeNow: number;
   conversationMenu: string | null;
   renaming: string | null;
-  previewedConversationId: string | null;
+  preview: { conversationId?: string; describedId?: string };
   renameForm: (conversation: Conversation) => ReactNode;
   conversationActions: (conversation: Conversation) => ReactNode;
   actions: ThreadRowActions;
@@ -127,7 +126,7 @@ interface ThreadRowProps {
   isDetached: boolean;
   isSplit: boolean;
   isSnoozed: boolean;
-  isPreviewed: boolean;
+  describedBy: string | undefined;
   canOrganize: boolean;
   splitDrag: boolean;
   listDrag: boolean;
@@ -193,7 +192,7 @@ export function ActivityThreadRow({
       isDetached={isDetached}
       isSplit={context.splitConversationIds.has(id)}
       isSnoozed={Boolean(snoozedUntil && Date.parse(snoozedUntil) > context.snoozeNow)}
-      isPreviewed={context.previewedConversationId === id}
+      describedBy={context.preview.conversationId === id ? context.preview.describedId : undefined}
       canOrganize={canOrganizeThread(conversation, context.runs)}
       splitDrag={inWorkspace && !isDetached}
       listDrag={context.listDrag}
@@ -224,7 +223,7 @@ const ThreadRow = memo(function ThreadRow({
   isDetached,
   isSplit,
   isSnoozed,
-  isPreviewed,
+  describedBy,
   canOrganize,
   splitDrag,
   listDrag,
@@ -320,7 +319,7 @@ const ThreadRow = memo(function ThreadRow({
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           aria-controls={menuOpen ? `conversation-actions-${conversation.id}` : undefined}
-          aria-describedby={isPreviewed ? threadPreviewId(conversation.id) : undefined}
+          aria-describedby={describedBy}
           onPointerEnter={(event) => actions.enterPreview(conversation.id, event.currentTarget)}
           onPointerLeave={actions.leavePreview}
           onFocus={(event) => actions.enterPreview(conversation.id, event.currentTarget)}

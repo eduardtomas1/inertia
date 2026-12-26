@@ -377,7 +377,7 @@ function SidebarView({
     snoozeNow,
     conversationMenu,
     renaming: rowActions.renaming,
-    previewedConversationId: preview.conversationId,
+    preview,
     renameForm: rowActions.renameForm,
     conversationActions: (conversation) => rowActions.actionsMenu(
       conversation,

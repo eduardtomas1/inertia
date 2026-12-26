@@ -12,9 +12,8 @@ import {
 } from "../../hooks/useSidebarWorkIndex";
 import type { SidebarGroupDrag } from "../../hooks/useSidebarGroupDrag";
 import type { SidebarWorkSectionId } from "../../utils/sidebarModel";
-import { startChatDrag } from "../../utils/chatDrag";
 import { LoadingMark } from "../ui";
-import { ActivityThreadRow, type ActivityRowContext } from "./ActivityThreadRow";
+import { ActivityThreadRow, delegatedRequestIds, type ActivityRowContext } from "./ActivityThreadRow";
 import { WatcherWorkRow } from "./WatcherWorkRow";
 import { WorkSectionHeading, WorkShowMore } from "./WorkIndexSection";
 
@@ -65,7 +64,7 @@ export function SidebarWorkList({
   onToggleSection: (sectionId: SidebarWorkSectionId) => void;
 }): React.JSX.Element {
   const rowHeight = compact ? WORK_ROW_COMPACT_HEIGHT : WORK_ROW_HEIGHT;
-  const { view, threadViewsById, conversationMenu, preview } = rowContext;
+  const { view, threadViewsById, conversationMenu } = rowContext;
   const lifted = drag.liftedConversationId
     ? threadViewsById.get(drag.liftedConversationId)?.conversation
     : undefined;
@@ -82,22 +81,14 @@ export function SidebarWorkList({
         active={rowContext.highlightedConversationId === watcher.id && view === "workspace"}
         model={threadViewsById.get(watcher.id)}
         waiting={rowContext.waiting}
-        menu={{
-          open: menuOpen,
-          actions: menuOpen ? rowContext.conversationActions(watcher) : null,
-          renameForm: rowContext.renaming === watcher.id ? rowContext.renameForm(watcher) : null,
-          triggerRef: (node) => rowContext.setMenuTrigger(watcher.id, node),
-          onOpen: (anchor) => {
-            preview.close();
-            rowContext.openMenu(watcher, anchor);
-          },
-          onPointerDown: view === "workspace"
-            && !rowContext.detachedConversationIds.has(watcher.id)
-            && watcher.archivedAt === null
-            ? (event) => startChatDrag(event, { conversationId: watcher.id, title: watcher.title }, preview.close)
-            : undefined,
-        }}
-        onActivate={rowContext.activate}
+        delegated={delegatedRequestIds(rowContext, watcher.id)}
+        draggable={view === "workspace"
+          && !rowContext.detachedConversationIds.has(watcher.id)
+          && watcher.archivedAt === null}
+        menuOpen={menuOpen}
+        menu={menuOpen ? rowContext.conversationActions(watcher) : null}
+        renameForm={rowContext.renaming === watcher.id ? rowContext.renameForm(watcher) : null}
+        actions={rowContext.actions}
       />
     );
   };

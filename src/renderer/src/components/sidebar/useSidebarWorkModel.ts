@@ -9,7 +9,6 @@ import {
 } from "../../utils/sidebarGroups";
 import {
   createSidebarListingSelectors,
-  delegatedRequestsByConversation,
   listedThreadViews,
   sidebarHighlightedConversationId,
   withDelegatedAttention,
@@ -79,8 +78,8 @@ export function useSidebarThreads(snapshot: AppSnapshot | null) {
     [allConversations, archivedLineage, listing],
   );
   const delegatedRequests = useMemo(
-    () => delegatedRequestsByConversation(allConversations, archivedLineage),
-    [allConversations, archivedLineage],
+    () => listing.requests(allConversations, archivedLineage),
+    [allConversations, archivedLineage, listing],
   );
   const { pending: runningSubagents, working: workingSubagents } = useMemo(
     () => listing.subagents(allConversations, archivedLineage),

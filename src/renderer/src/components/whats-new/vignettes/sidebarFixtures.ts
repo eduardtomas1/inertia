@@ -11,6 +11,16 @@ export const SIDEBAR_INSET = 8;
 export type VignetteAsk = readonly [chat: SidebarThreadView, text: string];
 
 const nothing = (): void => undefined;
+const NO_ROW_ACTIONS: ActivityRowContext["actions"] = {
+  activate: nothing,
+  closePreview: nothing,
+  enterPreview: nothing,
+  leavePreview: nothing,
+  openMenu: nothing,
+  reopen: nothing,
+  setMenuTrigger: nothing,
+  settle: nothing,
+};
 
 export function vignetteProject(name: string, color: ProjectColorName): Project {
   return {
@@ -86,14 +96,10 @@ export function vignetteRowContext(
     snoozeNow: VIGNETTE_NOW,
     conversationMenu: null,
     renaming: null,
-    preview: { conversationId: null, enter: nothing, leave: nothing, close: nothing } as unknown as ActivityRowContext["preview"],
+    previewedConversationId: null,
     renameForm: () => null,
     conversationActions: () => null,
-    setMenuTrigger: nothing,
-    openMenu: nothing,
-    activate: nothing,
-    settle: nothing,
-    reopen: nothing,
+    actions: NO_ROW_ACTIONS,
     listDrag: false,
   };
 }

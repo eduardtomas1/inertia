@@ -133,9 +133,21 @@ function sameItems<Item>(left: readonly Item[], right: readonly Item[]): boolean
   return left.length === right.length && left.every((item, index) => item === right[index]);
 }
 
+function reuseLists(
+  previous: ReadonlyMap<string, readonly string[]>,
+  next: ReadonlyMap<string, readonly string[]>,
+): ReadonlyMap<string, readonly string[]> {
+  const reused = new Map([...next].map(([id, items]) => {
+    const before = previous.get(id);
+    return [id, before && sameItems(before, items) ? before : items] as const;
+  }));
+  return sameEntries(previous, reused) ? previous : reused;
+}
+
 export function createSidebarListingSelectors<Shell extends ListingShell & Pick<ConversationShell, "status">>() {
   let listed: readonly Shell[] = [];
   let attention = EMPTY_ATTENTION;
+  let requests = NO_DELEGATED_REQUESTS;
   let pending = NO_RUNNING_SUBAGENTS;
   let working = NO_RUNNING_SUBAGENTS;
   return {
@@ -161,6 +173,13 @@ export function createSidebarListingSelectors<Shell extends ListingShell & Pick<
       const next = delegatedAttentionByConversation(conversations, archived);
       if (!sameEntries(attention, next)) attention = next;
       return attention;
+    },
+    requests(
+      conversations: readonly Shell[],
+      archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
+    ): ReadonlyMap<string, readonly string[]> {
+      requests = reuseLists(requests, delegatedRequestsByConversation(conversations, archived));
+      return requests;
     },
   };
 }

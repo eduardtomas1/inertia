@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Profiler } from "react";
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ActivityThreadRow } from "../../src/renderer/src/components/sidebar/ActivityThreadRow";
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
@@ -11,7 +12,6 @@ import {
 import { sidebarTasksLabel, tasksNeedingYou } from "../../src/renderer/src/components/sidebar/sidebarTaskCount";
 import { currentChatDrag } from "../../src/renderer/src/utils/chatDrag";
 import type {
-  Conversation,
   ConversationShell,
   Project,
   ServerEvent,
@@ -153,15 +153,14 @@ describe("compact Work sidebar", () => {
     const context = {
       ...vignetteRowContext([asking, other], [studio]),
       waiting: requests,
-      providerLabel: (conversation: Conversation) => {
-        rendered.push(conversation.id);
-        return "";
-      },
     };
     const view = render(
       <>
-        <ActivityThreadRow conversation={asking.conversation} position={1} setSize={2} sectionId="needs-you" context={context} />
-        <ActivityThreadRow conversation={other.conversation} position={2} setSize={2} sectionId="needs-you" context={context} />
+        {[asking, other].map(({ conversation }, index) => (
+          <Profiler key={conversation.id} id={conversation.id} onRender={(id) => rendered.push(id)}>
+            <ActivityThreadRow conversation={conversation} position={index + 1} setSize={2} sectionId="needs-you" context={context} />
+          </Profiler>
+        ))}
       </>,
     );
     const contextTexts = (): string[] => [...view.container.querySelectorAll(".activity-thread-context-text")]

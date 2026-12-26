@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import type { Conversation, Project } from "@shared/contracts";
+import type { Project } from "@shared/contracts";
 import type { AppView } from "../appView";
 import { useDismissibleMenu } from "../hooks/useDismissibleMenu";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -13,11 +13,12 @@ import {
   useSidebarWorkIndex,
 } from "../hooks/useSidebarWorkIndex";
 import { useSnoozeClock } from "../hooks/useSnoozeClock";
+import { useStableActions } from "../hooks/useStableController";
 import { focusModalOnAnimationFrame, trapModalFocus } from "../utils/modalFocus";
 import type { SidebarWorkSectionId } from "../utils/sidebarModel";
 import { windowWaitingRequests } from "../utils/waitingRequests";
 import { ALL_PROJECTS } from "../utils/workScope";
-import type { ActivityRowContext } from "./sidebar/ActivityThreadRow";
+import type { ActivityRowContext, ThreadRowActions } from "./sidebar/ActivityThreadRow";
 import { ProjectActionsMenu } from "./sidebar/ProjectActionsMenu";
 import { SidebarAurora } from "./sidebar/SidebarAurora";
 import { sidebarAuroraActivity } from "./sidebar/sidebarAuroraActivity";
@@ -335,6 +336,20 @@ function SidebarView({
     () => new Set([...nested.watchersByParent.values()].map(({ conversation }) => conversation.id)),
     [nested.watchersByParent],
   );
+  const threadRowActions = useStableActions<ThreadRowActions>({
+    activate: (conversation) => {
+      onViewChange("workspace");
+      onSelectConversation(conversation);
+      onClose();
+    },
+    closePreview: preview.close,
+    enterPreview: preview.enter,
+    leavePreview: preview.leave,
+    openMenu: rowActions.openMenu,
+    reopen: organize.reopen,
+    setMenuTrigger,
+    settle: organize.settle,
+  });
   const rowContext: ActivityRowContext = {
     view,
     highlightedConversationId,
@@ -354,22 +369,14 @@ function SidebarView({
     snoozeNow,
     conversationMenu,
     renaming: rowActions.renaming,
-    preview,
+    previewedConversationId: preview.conversationId,
     renameForm: rowActions.renameForm,
     conversationActions: (conversation) => rowActions.actionsMenu(
       conversation,
       !nestedWatcherIds.has(conversation.id),
       groupHeadings.siblings(conversation),
     ),
-    setMenuTrigger,
-    openMenu: rowActions.openMenu,
-    activate: (conversation: Conversation) => {
-      onViewChange("workspace");
-      onSelectConversation(conversation);
-      onClose();
-    },
-    settle: organize.settle,
-    reopen: organize.reopen,
+    actions: threadRowActions,
     listDrag: Boolean(groupActions),
   };
   const menuProject = projectMenu ? projectById.get(projectMenu) : undefined;

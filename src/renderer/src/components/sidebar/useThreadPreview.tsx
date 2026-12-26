@@ -6,6 +6,10 @@ import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspensi
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
 import { ProjectIcon, ProjectName } from "../ProjectIcon";
 
+export function threadPreviewId(conversationId: string): string {
+  return `thread-preview-${conversationId}`;
+}
+
 function ThreadPreview({ conversation, project, anchor, onEnter, onLeave }: {
   conversation: Conversation; project?: Project; anchor: HTMLElement;
   onEnter: () => void; onLeave: () => void;
@@ -19,7 +23,7 @@ function ThreadPreview({ conversation, project, anchor, onEnter, onLeave }: {
     node.style.left = `${Math.max(8, Math.min(rect.right + 4, window.innerWidth - node.offsetWidth - 8))}px`;
     node.style.top = `${Math.max(8, Math.min(rect.top, window.innerHeight - node.offsetHeight - 8))}px`;
   }, [anchor]);
-  return createPortal(<div ref={surface} role="tooltip" id={`thread-preview-${conversation.id}`}
+  return createPortal(<div ref={surface} role="tooltip" id={threadPreviewId(conversation.id)}
     className="thread-hover-preview" onPointerEnter={onEnter} onPointerLeave={onLeave}>
     <strong>{conversation.title}</strong>
     <span>{project ? <ProjectIcon project={project} size={14} /> : <FolderGit2 size={14} />}<ProjectName project={project}>{project?.name ?? "Project unavailable"}</ProjectName></span>
@@ -77,8 +81,7 @@ export function useThreadPreview(conversations: readonly Conversation[], project
   }, [visible]);
   return {
     enter, leave, close,
-    describedId: conversation ? `thread-preview-${conversation.id}` : undefined,
-    conversationId: conversation?.id,
+    conversationId: conversation?.id ?? null,
     preview: conversation && target ? <ThreadPreview key={conversation.id} conversation={conversation}
       project={projects.find(({ id }) => id === conversation.projectId)} anchor={target.anchor}
       onEnter={clearTimer} onLeave={leave} /> : null,

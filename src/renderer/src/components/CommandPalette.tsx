@@ -38,7 +38,7 @@ import { openWhatsNew } from "../utils/whatsNew";
 import type { PaletteWorkspaceCommand, PaletteWorkspaceIcon } from "../utils/paletteWorkspaceCommands";
 import { profilePaletteCommands } from "../utils/profilePaletteCommands";
 import { groupPaletteCommands } from "./sidebar/groupPaletteCommands";
-import { useSidebarGroupActions } from "./sidebar/SidebarGroupActions";
+import { SidebarGroupConversationsContext, useSidebarGroupActions } from "./sidebar/SidebarGroupActions";
 import { SidebarProfilesContext } from "./sidebar/SidebarProfiles";
 import { surfaceIcons } from "./workspacePanelIcons";
 import { IconButton } from "./ui";
@@ -229,9 +229,10 @@ export const CommandPalette = memo(function CommandPalette({ open, initialView =
   }, [conversations, newThreadShortcut, onAddProject, onNewThread, onNewThreadWithoutProject, onOpenSettings, onOpenTasks, onOpenLibrary, onAddTask, onSelectConversation, onSelectProject, projects, watcherSurface]);
   const profiles = useContext(SidebarProfilesContext);
   const groupActions = useSidebarGroupActions();
+  const groupConversations = useContext(SidebarGroupConversationsContext);
   const contextItems = useMemo<PaletteItem[]>(() => [
     ...workspaceCommands,
-    ...(groupActions && groupChat ? groupPaletteCommands(groupActions, conversations, runs, groupChat, Date.now()) : []),
+    ...(groupActions && groupChat ? groupPaletteCommands(groupActions, groupConversations, runs, groupChat, Date.now()) : []),
     ...(profiles ? profilePaletteCommands(profiles.platform, profiles.workScope) : []),
   ].map((command) => ({
     id: `chat-${command.id}`,
@@ -243,7 +244,7 @@ export const CommandPalette = memo(function CommandPalette({ open, initialView =
     shortcut: command.shortcut,
     disabledReason: command.disabledReason,
     run: command.run,
-  })), [conversations, groupActions, groupChat, profiles, runs, workspaceCommands]);
+  })), [groupActions, groupChat, groupConversations, profiles, runs, workspaceCommands]);
   const settingsItems = useMemo<PaletteItem[]>(() => {
     const regular = projects.filter((project) => project.workspaceKind !== "scratch");
     const projectId = (regular.find(({ id }) => id === currentProjectId) ?? regular[0])?.id;

@@ -334,8 +334,10 @@ which defaults to the calling chat and otherwise names a top-level chat of the
 same project. Passing a group's `id` from the list joins that group and keeps
 its current name; passing a new id with a short topic name starts a group.
 `group: null` takes the chat out. A chat that is already in a different group
-is refused until it has been taken out, and sub-agent and delegated chats
-cannot be grouped. The call returns `{ conversationId, group, changed }`.
+is refused until it has been taken out. Sub-agent and delegated chats cannot be
+grouped, and neither can a watcher until it stops watching, because the sidebar
+lists it under the chat it watches. The call returns
+`{ conversationId, group, changed }`.
 
 The tool changes nothing but the sidebar label, so it does not go through the
 approval gate that guards sends, stops and archives, and it does not use that

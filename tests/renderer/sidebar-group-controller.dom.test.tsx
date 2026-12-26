@@ -11,15 +11,18 @@ import {
 import { loadGroupActions, loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import type { ConversationShell, ServerEvent, WorkspaceRun } from "../../src/shared/contracts";
-import type { ConversationGroupSnooze } from "../../src/shared/conversation-groups";
+import type { WatcherLinkView } from "../../src/shared/watcher";
+import type { ConversationGroupRoster, ConversationGroupSnooze } from "../../src/shared/conversation-groups";
 import {
   conversation,
+  openSearch,
   project,
   renderSidebar,
   runningRun,
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
   snapshot,
 } from "./sidebar-work-fixtures";
+import { link } from "./watcher-fixtures";
 
 const LAUNCH = { id: "group-launch", name: "Launch" };
 const AUTH = { id: "group-auth", name: "Auth" };
@@ -41,8 +44,11 @@ function member(
   return chat(id, title, { group: { ...group, order }, ...overrides });
 }
 
-function changed(snoozed: ConversationGroupSnooze | null = null): ServerEvent {
-  return { type: "request.result", requestId: "request", result: { kind: "conversation.group.changed", snoozed } };
+function changed(
+  snoozed: ConversationGroupSnooze | null = null,
+  previous: ConversationGroupRoster | null = null,
+): ServerEvent {
+  return { type: "request.result", requestId: "request", result: { kind: "conversation.group.changed", snoozed, previous } };
 }
 
 function renderController(
@@ -100,7 +106,7 @@ afterEach(() => {
 });
 
 describe("whole-group actions", () => {
-  const first = member("first", "Plan the launch", 1);
+  const first = member("first", "Plan the launch", 1, { markedUnreadAt: STAMP, lastViewedAt: STAMP });
   const asleep = member("asleep", "Book the venue", 2, { snoozedUntil: LATER });
   const working = member("working", "Write the announcement", 3, { status: "running" });
   const done = member("done", "Draft the page", 4, { settledAt: STAMP });
@@ -123,8 +129,12 @@ describe("whole-group actions", () => {
     undo("Undo settled group Launch");
 
     expect(payloads(view.take())).toEqual([
-      ["conversation.unsettle", { conversationId: "first" }],
-      ["conversation.unsettle", { conversationId: "asleep" }],
+      ["conversation.settled.restore", {
+        conversations: [
+          { conversationId: "first", settledAt: null, markedUnreadAt: STAMP, lastViewedAt: STAMP },
+          { conversationId: "asleep", settledAt: null, markedUnreadAt: null, lastViewedAt: asleep.lastViewedAt },
+        ],
+      }],
     ]);
     expect(notice()).toBeEmptyDOMElement();
   });
@@ -137,7 +147,13 @@ describe("whole-group actions", () => {
     expect(notice()).toHaveTextContent("Reopened group");
 
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-    expect(payloads(view.take())).toEqual([["conversation.settle", { conversationId: "done" }]]);
+    expect(payloads(view.take())).toEqual([
+      ["conversation.settled.restore", {
+        conversations: [
+          { conversationId: "done", settledAt: STAMP, markedUnreadAt: null, lastViewedAt: done.lastViewedAt },
+        ],
+      }],
+    ]);
   });
 
   it("snoozes the group and gives each chat back the snooze it had", () => {
@@ -198,21 +214,45 @@ describe("whole-group actions", () => {
     ]);
   });
 
-  it("ungroups the chats and puts them back in their order on undo", async () => {
-    const view = renderController(everyone);
+  it("ungroups the chats and puts back exactly what the runtime took apart, archived chats included", async () => {
+    const previous = { group: LAUNCH, members: everyone.map(({ id, group }) => ({ conversationId: id, order: group!.order })) };
+    const view = renderController(everyone, {
+      reply: (command) => Promise.resolve(changed(null, command.type === "conversation.group.dissolve" ? previous : null)),
+    });
 
     chooseGroupAction("Launch", "Ungroup chats");
 
     expect(payloads(view.take())).toEqual([["conversation.group.dissolve", { groupId: LAUNCH.id }]]);
-    expect(notice()).toHaveTextContent("Ungrouped");
+    expect(notice()).toBeEmptyDOMElement();
+    await waitFor(() => expect(notice()).toHaveTextContent("Ungrouped"));
 
     undo("Undo ungrouped Launch");
 
-    await waitFor(() => expect(view.sent).toHaveLength(5));
-    expect(payloads(view.take())).toEqual(everyone.map(({ id }) => [
-      "conversation.group.set",
-      { conversationId: id, group: LAUNCH, expectedGroupId: null },
-    ]));
+    expect(payloads(view.take())).toEqual([["conversation.group.restore", { previous, leavingGroupId: null }]]);
+  });
+
+  it("keeps the undo of an ungroup while any of its chats is still ungrouped", async () => {
+    const previous = { group: LAUNCH, members: [{ conversationId: "first", order: 1 }, { conversationId: "asleep", order: 2 }] };
+    const view = renderController([first, asleep], { reply: () => Promise.resolve(changed(null, previous)) });
+    const loose = { ...first, group: null };
+
+    chooseGroupAction("Launch", "Ungroup chats");
+    await waitFor(() => expect(notice()).toHaveTextContent("Ungrouped"));
+    view.rerenderSnapshot(snapshot([loose, { ...asleep, group: null }]));
+    view.rerenderSnapshot(snapshot([loose, { ...asleep, group: { ...AUTH, order: 1 } }]));
+    expect(notice()).toHaveTextContent("Ungrouped");
+
+    view.rerenderSnapshot(snapshot([{ ...first, group: { ...AUTH, order: 2 } }, { ...asleep, group: { ...AUTH, order: 1 } }]));
+    expect(notice()).toBeEmptyDOMElement();
+  });
+
+  it("offers no undo when the group could not be taken apart", async () => {
+    renderController(everyone, { reply: () => Promise.reject(new Error("offline")) });
+
+    chooseGroupAction("Launch", "Ungroup chats");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    expect(notice()).toBeEmptyDOMElement();
   });
 
   it("drops the undo once the chats have changed again", () => {
@@ -260,11 +300,11 @@ describe("joining a snoozed group", () => {
 
   it("returns a chat to its place in the group it came from", async () => {
     const mover = member("loose", "Fix the login", 1);
-    const next = member("next", "Plan the launch", 2);
-    const view = renderController([mover, next, asleep], {
-      reply: (command) => Promise.resolve(changed(
-        command.type === "conversation.group.set" && command.payload.group?.id === AUTH.id ? snoozed : null,
-      )),
+    const previous = { group: LAUNCH, members: [{ conversationId: "loose", order: 1.5 }] };
+    const view = renderController([mover, member("next", "Plan the launch", 2), asleep], {
+      reply: (command) => Promise.resolve(
+        command.type === "conversation.group.set" ? changed(snoozed, previous) : changed(),
+      ),
     });
 
     await join(view, "Fix the login", "Move to group");
@@ -272,12 +312,7 @@ describe("joining a snoozed group", () => {
 
     await waitFor(() => expect(view.sent).toHaveLength(2));
     expect(payloads(view.take())).toEqual([
-      ["conversation.group.set", {
-        conversationId: "loose",
-        group: LAUNCH,
-        expectedGroupId: AUTH.id,
-        beforeConversationId: "next",
-      }],
+      ["conversation.group.restore", { previous, leavingGroupId: AUTH.id }],
       ["conversation.update", { conversationId: "loose", snoozedUntil: null }],
     ]);
   });
@@ -346,10 +381,14 @@ describe("starting, renaming and reordering", () => {
   it("reports a rename that snoozed the group's only chat with the group it joined", async () => {
     const solo = member("solo", "Fix the login", 1, {}, { id: "group-solo", name: "Sign-in" });
     const asleep = member("asleep", "Rotate the keys", 1, { snoozedUntil: LATER }, AUTH);
+    const previous = {
+      group: { id: "group-solo", name: "Sign-in" },
+      members: [{ conversationId: "solo", order: 1 }, { conversationId: "stored", order: 2 }],
+    };
     const view = renderController([solo, asleep], {
-      reply: (command) => Promise.resolve(changed(command.type === "conversation.group.rename"
-        ? { conversationId: "solo", groupId: AUTH.id, until: LATER }
-        : null)),
+      reply: (command) => Promise.resolve(command.type === "conversation.group.rename"
+        ? changed({ conversationId: "solo", groupId: AUTH.id, until: LATER }, previous)
+        : changed()),
     });
 
     chooseGroupAction("Sign-in", "Rename group");
@@ -363,33 +402,50 @@ describe("starting, renaming and reordering", () => {
     undo("Undo snoozed with its group Fix the login");
     await waitFor(() => expect(view.sent).toHaveLength(2));
     expect(payloads(view.take())).toEqual([
-      ["conversation.group.set", {
-        conversationId: "solo",
-        group: { id: "group-solo", name: "Sign-in" },
-        expectedGroupId: AUTH.id,
-        beforeConversationId: null,
-      }],
+      ["conversation.group.restore", { previous, leavingGroupId: AUTH.id }],
       ["conversation.update", { conversationId: "solo", snoozedUntil: null }],
     ]);
   });
 
-  it("moves a chat one place with Alt and an arrow key, and from its menu", () => {
+  it("asks for one place per press, so quick repeats add up before the list has caught up", () => {
     const first = member("first", "Plan the launch", 1);
     const second = member("second", "Write the announcement", 2);
     const third = member("third", "Draft the page", 3);
+    const amongConversationIds = ["first", "second", "third"];
     const view = renderController([first, second, third]);
 
-    fireEvent.keyDown(row("Write the announcement"), { key: "ArrowUp", altKey: true });
-    fireEvent.keyDown(row("Write the announcement"), { key: "ArrowDown", altKey: true });
-    fireEvent.keyDown(row("Plan the launch"), { key: "ArrowUp", altKey: true });
+    fireEvent.keyDown(row("Draft the page"), { key: "ArrowUp", altKey: true });
+    fireEvent.keyDown(row("Draft the page"), { key: "ArrowUp", altKey: true });
+    fireEvent.keyDown(row("Draft the page"), { key: "ArrowDown", altKey: true });
     fireEvent.contextMenu(row("Plan the launch"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Move down in group" }));
 
     expect(payloads(view.take())).toEqual([
-      ["conversation.group.set", { conversationId: "second", group: LAUNCH, expectedGroupId: LAUNCH.id, beforeConversationId: "first" }],
-      ["conversation.group.set", { conversationId: "second", group: LAUNCH, expectedGroupId: LAUNCH.id, beforeConversationId: null }],
-      ["conversation.group.set", { conversationId: "first", group: LAUNCH, expectedGroupId: LAUNCH.id, beforeConversationId: "third" }],
+      ["conversation.group.move", { conversationId: "third", offset: -1, amongConversationIds }],
+      ["conversation.group.move", { conversationId: "third", offset: -1, amongConversationIds }],
+      ["conversation.group.move", { conversationId: "third", offset: 1, amongConversationIds }],
+      ["conversation.group.move", { conversationId: "first", offset: 1, amongConversationIds }],
     ]);
+  });
+
+  it("names only the listed chats when a search hides part of the group", () => {
+    const view = renderController([
+      member("first", "Plan the launch", 1),
+      member("second", "Write the announcement", 2),
+      member("third", "Plan the page", 3),
+      member("fourth", "Plan the talk", 4),
+    ]);
+    fireEvent.change(openSearch(), { target: { value: "plan" } });
+
+    fireEvent.keyDown(row("Plan the talk"), { key: "ArrowUp", altKey: true });
+    fireEvent.keyDown(row("Plan the talk"), { key: "ArrowUp", altKey: true });
+
+    const move = ["conversation.group.move", {
+      conversationId: "fourth",
+      offset: -1,
+      amongConversationIds: ["first", "third", "fourth"],
+    }];
+    expect(payloads(view.take())).toEqual([move, move]);
   });
 
   it("starts a chat in the group with the group's label", () => {
@@ -402,11 +458,11 @@ describe("starting, renaming and reordering", () => {
 });
 
 describe("group items in a chat's actions menu, in the sidebar and the chat header", () => {
-  function menuFor(conversations: ConversationShell[], current: ConversationShell) {
+  function menuFor(conversations: ConversationShell[], current: ConversationShell, watchers: WatcherLinkView[] = []) {
     const sent: CommandWithoutId[] = [];
     const wrapper = ({ children }: { children: ReactNode }): React.JSX.Element => (
       <SidebarGroupActionsProvider
-        snapshot={snapshot(conversations)}
+        snapshot={{ ...snapshot(conversations), watchers }}
         run={(_key, command) => {
           sent.push(command);
           return Promise.resolve(changed());
@@ -434,7 +490,7 @@ describe("group items in a chat's actions menu, in the sidebar and the chat head
     });
 
     expect(payloads(sent)).toEqual([
-      ["conversation.group.set", { conversationId: "first", group: LAUNCH, expectedGroupId: LAUNCH.id, beforeConversationId: null }],
+      ["conversation.group.move", { conversationId: "first", offset: 1, amongConversationIds: ["first", "second"] }],
       ["conversation.group.set", { conversationId: "first", group: null, expectedGroupId: LAUNCH.id }],
       ["conversation.group.set", { conversationId: "first", group: AUTH, expectedGroupId: LAUNCH.id }],
     ]);
@@ -447,6 +503,15 @@ describe("group items in a chat's actions menu, in the sidebar and the chat head
     expect(menuFor([stored], stored).menu).toBeUndefined();
     expect(menuFor([child], child).menu).toBeUndefined();
     expect(menuFor([stored], chat("draft", "Draft")).menu).toBeUndefined();
+  });
+
+  it("offers nothing for a watcher until it stops watching, wherever the menu is opened", () => {
+    const watcher = chat("watcher", "Reviewer");
+    const watching = link({ watcherConversationId: "watcher", watchedConversationId: "first", status: "watching" });
+
+    expect(menuFor([member("first", "Plan the launch", 1), watcher], watcher, [watching]).menu).toBeUndefined();
+    expect(menuFor([member("first", "Plan the launch", 1), watcher], watcher, [{ ...watching, status: "detached" }]).menu?.groups)
+      .toEqual([{ ...LAUNCH, snoozed: false }]);
   });
 
   it("offers nothing outside the provider", () => {

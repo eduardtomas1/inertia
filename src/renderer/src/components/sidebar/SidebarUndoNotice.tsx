@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Conversation } from "@shared/contracts";
 
-import {
-  conversationGroupChangeHolds,
-  conversationGroupChangeLabel,
-  conversationGroupChangeMembers,
-  conversationGroupChangeSubject,
-  type ConversationGroupChange,
-} from "../../utils/conversationGroupChanges";
-import { useSidebarGroupActions } from "./SidebarGroupActions";
+import { sameInstant, stillAhead } from "../../utils/snoozeTimes";
+import { useSidebarGroupActions, type GroupChatState, type SidebarGroupUndo } from "./SidebarGroupActions";
 import "./sidebar-undo-notice.css";
 
 export const SIDEBAR_UNDO_TIMEOUT_MS = 6_000;
@@ -19,17 +13,12 @@ type SidebarChatUndoAction =
 
 export type SidebarUndoAction =
   | SidebarChatUndoAction
-  | { kind: "group"; conversation: Conversation; change: ConversationGroupChange };
-
-type UndoConversationState = Pick<
-  Conversation,
-  "id" | "settledAt" | "archivedAt" | "snoozedUntil" | "pinnedAt" | "group"
->;
+  | ({ kind: "group" } & SidebarGroupUndo);
 
 export interface SidebarUndoOptions {
   armed: boolean;
   scope: string;
-  conversations: readonly UndoConversationState[];
+  conversations: readonly GroupChatState[];
 }
 
 export interface SidebarUndoHandlers {
@@ -47,32 +36,27 @@ const NOTICE_LABELS: Record<SidebarChatUndoAction["kind"], string> = {
 };
 
 function noticeLabel(action: SidebarUndoAction): string {
-  return action.kind === "group" ? conversationGroupChangeLabel(action.change) : NOTICE_LABELS[action.kind];
+  return action.kind === "group" ? action.label : NOTICE_LABELS[action.kind];
 }
 
 function noticeSubject(action: SidebarUndoAction): string {
-  return action.kind === "group" ? conversationGroupChangeSubject(action.change) : action.conversation.title;
+  return action.kind === "group" ? action.subject : action.conversation.title;
 }
 
 function undoShortcutLabel(): string {
   return typeof navigator !== "undefined" && navigator.platform.includes("Mac") ? "⌘Z" : "Ctrl+Z";
 }
 
-function sameInstant(left: string | null | undefined, right: string | null): boolean {
-  if (!left || !right) return !left && !right;
-  return Date.parse(left) === Date.parse(right);
-}
-
-export function sidebarUndoActionHolds(action: SidebarChatUndoAction, conversation: UndoConversationState | undefined): boolean {
+export function sidebarUndoActionHolds(action: SidebarChatUndoAction, conversation: GroupChatState | undefined): boolean {
   if (action.kind === "archive") return !conversation || conversation.archivedAt !== null;
   if (!conversation || conversation.archivedAt !== null) return false;
   if (action.kind === "snooze") return sameInstant(conversation.snoozedUntil, action.until);
   return action.kind === "settle" ? conversation.settledAt !== null : conversation.settledAt === null;
 }
 
-function undoActionHolds(action: SidebarUndoAction, conversations: readonly UndoConversationState[]): boolean {
+function undoActionHolds(action: SidebarUndoAction, conversations: readonly GroupChatState[]): boolean {
   return action.kind === "group"
-    ? conversationGroupChangeHolds(action.change, conversations)
+    ? action.holds(conversations)
     : sidebarUndoActionHolds(action, conversations.find(({ id }) => id === action.conversation.id));
 }
 
@@ -107,7 +91,7 @@ export function useSidebarUndo(handlers: SidebarUndoHandlers, { armed, scope, co
   const record = useCallback((next: SidebarUndoAction) => {
     if (next.kind === "archive" && !handlersRef.current.unarchive) return;
     actionRef.current = next;
-    appliedRef.current = false;
+    appliedRef.current = undoActionHolds(next, conversationsRef.current);
     setAction(next);
   }, []);
   const undo = useCallback(() => {
@@ -118,18 +102,14 @@ export function useSidebarUndo(handlers: SidebarUndoHandlers, { armed, scope, co
     if (applied && !undoActionHolds(current, conversationsRef.current)) return;
     const { conversation } = current;
     const target = handlersRef.current;
-    if (current.kind === "group") groupActions?.revert(current.change);
+    if (current.kind === "group") current.revert();
     else if (current.kind === "settle") target.reopen(conversation);
     else if (current.kind === "reopen") target.settle(conversation);
     else if (current.kind === "archive") target.unarchive?.(conversation);
-    else if (current.kind === "snooze") {
-      const previous = current.previousSnoozedUntil;
-      target.snooze(conversation, previous && Date.parse(previous) > Date.now() ? previous : null);
-    }
-  }, [clear, groupActions]);
+    else if (current.kind === "snooze") target.snooze(conversation, stillAhead(current.previousSnoozedUntil));
+  }, [clear]);
   useEffect(() => groupActions?.subscribe((event) => {
-    const conversation = event.kind === "changed" ? conversationGroupChangeMembers(event.change)[0] : undefined;
-    if (event.kind === "changed" && conversation) record({ kind: "group", conversation, change: event.change });
+    if (event.kind === "changed") record({ kind: "group", ...event.undo });
   }), [groupActions, record]);
   useEffect(() => {
     conversationsRef.current = conversations;

@@ -454,12 +454,22 @@ function SidebarView({
           totalSize={totalSize}
           renderedItems={renderedItems}
           setSize={listedConversationIds.size}
-          empty={items.length === 0 && (
+          empty={items.length === 0 && !matchesElsewhere && (
             <SidebarWorkEmpty
               searching={Boolean(query)}
               hasProjects={regularProjects.length > 0}
               scope={scope}
               onChooseProjects={profileRow.chooseProjects}
+            />
+          )}
+          trailing={matchesElsewhere && (
+            <SidebarMatchesElsewhere
+              scope={scope}
+              matchesHere={items.length > 0}
+              onSearchAll={() => {
+                workScope.select(ALL_PROJECTS);
+                sidebarRef.current?.querySelector<HTMLElement>("[data-sidebar-focus-fallback]")?.focus({ preventScroll: true });
+              }}
             />
           )}
           rowContext={rowContext}
@@ -475,15 +485,6 @@ function SidebarView({
             folds.toggleSection(sectionId);
           }}
         />
-        {matchesElsewhere && (
-          <SidebarMatchesElsewhere
-            scope={scope}
-            onSearchAll={() => {
-              workScope.select(ALL_PROJECTS);
-              sidebarRef.current?.querySelector<HTMLElement>("[data-sidebar-focus-fallback]")?.focus({ preventScroll: true });
-            }}
-          />
-        )}
         <SidebarFooter
           view={view}
           tasksNeedYou={tasksNeedYou}

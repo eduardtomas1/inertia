@@ -294,11 +294,15 @@ describe("profiles in the sidebar", () => {
 
     fireEvent.change(search, { target: { value: "l" } });
     expect(titles()).toEqual(["Docs outline", "Loose idea"]);
-    expect(screen.getByText("More matches outside Writing")).toBeVisible();
+    const more = screen.getByText("More matches outside Writing");
+    expect(more).toBeVisible();
+    expect(screen.getByRole("list", { name: "Work" })).toContainElement(more);
+    expect(screen.getAllByRole("listitem").at(-1)!.compareDocumentPosition(more)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     fireEvent.change(search, { target: { value: "launch" } });
     expect(titles()).toEqual([]);
-    expect(screen.getByText("No matching work")).toBeVisible();
+    expect(screen.getByText("Matches only outside Writing")).toBeVisible();
+    expect(screen.queryByText("No matching work")).toBeNull();
     searchAll()!.focus();
     fireEvent.click(searchAll()!);
     expect(active()).toBe("All projects");

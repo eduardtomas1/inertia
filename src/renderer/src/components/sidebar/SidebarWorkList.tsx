@@ -34,6 +34,7 @@ export function SidebarWorkList({
   renderedItems,
   setSize,
   empty,
+  trailing,
   rowContext,
   watcherLinks,
   groups,
@@ -53,6 +54,7 @@ export function SidebarWorkList({
   renderedItems: readonly { item: WorkIndexItem; index: number; start: number | undefined }[];
   setSize: number;
   empty: ReactNode;
+  trailing: ReactNode;
   rowContext: ActivityRowContext;
   watcherLinks: readonly WatcherLinkView[] | undefined;
   groups: WorkListGroups;
@@ -164,6 +166,7 @@ export function SidebarWorkList({
             )))}
           </div>
         )}
+        {loaded && trailing}
       </div>
       {lifted && (
         <div ref={drag.liftRef} className="work-drag-lift" aria-hidden="true" inert>

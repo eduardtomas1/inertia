@@ -406,7 +406,7 @@ test.describe("watcher on the fake Codex route", () => {
     expect(app.rendererErrors).toEqual([]);
   });
 
-  test("nests the watcher under its chat in the Work tab", async ({ browserName: _browserName }, info) => {
+  test("nests the watcher under its chat in the sidebar", async ({ browserName: _browserName }, info) => {
     const row = sidebar().locator(".activity-thread.is-watcher");
     await expect(row).toHaveCount(1);
     await expect(row.getByRole("button")).toHaveAccessibleName(

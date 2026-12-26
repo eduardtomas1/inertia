@@ -25,7 +25,7 @@ import {
 
 const views = (ids: string[]) => ids.map((id) => sidebarThreadView(shell(id, `Chat ${id.slice(0, 4)}`), null));
 
-describe("watcher nesting in the Work tab", () => {
+describe("watcher nesting in the sidebar", () => {
   it("moves an attached watcher under the chat it watches", () => {
     const nested = nestWatcherThreads(views([WATCHED_ID, WATCHER_ID, OTHER_WATCHED_ID]), [link()]);
     expect(nested.threads.map(({ conversation }) => conversation.id)).toEqual([WATCHED_ID, OTHER_WATCHED_ID]);

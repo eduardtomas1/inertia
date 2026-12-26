@@ -107,9 +107,9 @@ export function ChatDetailsMeters({ usage }: { usage: ChatDetailsUsage | null | 
             <Gauge size={16} className="chat-details-row-icon" aria-hidden="true" />
             <span className="chat-details-row-label">Context</span>
             <span className="chat-details-meter-bar" aria-hidden="true">
-              <i style={{ "--meter-value": `${model.context.usedPercent}%` } as CSSProperties} />
+              <i style={{ "--meter-value": `${model.context.remainingPercent}%` } as CSSProperties} />
             </span>
-            <span className="chat-details-meter-value" aria-hidden="true">{model.context.usedPercent}% used</span>
+            <span className="chat-details-meter-value" aria-hidden="true"><b>{model.context.remainingPercent}%</b> left</span>
           </HintButton>
           {usage.compaction && <CompactContextButton control={usage.compaction} onOutcome={setOutcome} />}
         </div>

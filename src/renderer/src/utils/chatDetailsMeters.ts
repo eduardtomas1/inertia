@@ -22,7 +22,7 @@ export interface ChatDetailsLimitMeter {
 }
 
 export interface ChatDetailsContextMeter {
-  usedPercent: number;
+  remainingPercent: number;
   stale: boolean;
   low: boolean;
   accessibleLabel: string;
@@ -42,14 +42,13 @@ function freshnessNote(freshness: EnvironmentUsageSummary["quota"]["freshness"])
 
 function contextMeter(context: EnvironmentUsageSummary["context"]): ChatDetailsContextMeter | null {
   if (context.quality === "unavailable" || context.remainingPercent === null) return null;
-  const remaining = clampRemainingPercent(context.remainingPercent);
-  const usedPercent = 100 - remaining;
+  const remainingPercent = clampRemainingPercent(context.remainingPercent);
   const stale = context.quality === "stale";
   return {
-    usedPercent,
+    remainingPercent,
     stale,
-    low: remaining < HEADER_METER_LOW_REMAINING_PERCENT,
-    accessibleLabel: `Context: ${usedPercent}% used${stale ? ", from the previous turn" : ""}`,
+    low: remainingPercent < HEADER_METER_LOW_REMAINING_PERCENT,
+    accessibleLabel: `Context: ${remainingPercent}% left${stale ? ", from the previous turn" : ""}`,
   };
 }
 

@@ -281,11 +281,11 @@ describe("environment vignette", () => {
     expect(meters()).toEqual([]);
 
     advanceTo(ENVIRONMENT_TIMELINE, "early");
-    expect(meters()).toEqual(["Session: 94% left", "Weekly: 97% left", "Context: 9% used"]);
+    expect(meters()).toEqual(["Session: 94% left", "Weekly: 97% left", "Context: 91% left"]);
 
     advanceTo(ENVIRONMENT_TIMELINE, "late", "early");
-    expect(meters()).toEqual(["Session: 62% left", "Weekly: 89% left", "Context: 58% used"]);
-    expect(container.querySelector<HTMLElement>(".chat-details-meter-bar > i")!.style.getPropertyValue("--meter-value")).toBe("58%");
+    expect(meters()).toEqual(["Session: 62% left", "Weekly: 89% left", "Context: 42% left"]);
+    expect(container.querySelector<HTMLElement>(".chat-details-meter-bar > i")!.style.getPropertyValue("--meter-value")).toBe("42%");
     expect(container.querySelector("[data-chat-details-compact]")).toHaveAccessibleName("Compact context");
   });
 });

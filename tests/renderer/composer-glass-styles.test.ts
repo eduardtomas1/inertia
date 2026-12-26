@@ -352,13 +352,29 @@ describe("composer send and stop", () => {
     expect(styles).not.toMatch(/^\.(?:send|stop)-button/mu);
   });
 
+  it("turns the loader glyph while a message is being sent, slower under reduced motion, and animates nothing else on the send", () => {
+    const SENDING_GLYPH = `${SEND}[data-motion-state="sending"] > .composer-send-motion-icon`;
+    const animated = [...surfaceRules, ...sendRules].filter((rule) =>
+      rule.selectors.some((selector) => selector.includes(".send-button"))
+      && [...rule.declarations.keys()].some((property) => property.startsWith("animation")));
+    expect(animated.map(({ context, selectors }) => [context, selectors.join()])).toEqual([
+      ["", SENDING_GLYPH],
+      ["@media (prefers-reduced-motion: reduce)", SENDING_GLYPH],
+    ]);
+    expect(Object.fromEntries(animated[0]!.declarations)).toEqual({ animation: "spin 800ms linear infinite" });
+    expect(Object.fromEntries(animated[1]!.declarations)).toEqual({
+      "animation-duration": "2.4s !important",
+      "animation-iteration-count": "infinite !important",
+    });
+    expect(styles).toMatch(/@keyframes spin \{\s*to \{ transform: rotate\(360deg\); \}\s*\}/u);
+  });
+
   it("paints the send from theme text and surface colours only, with no gradient, glow, pseudo-element or send colour token", () => {
     expect(all).not.toMatch(/--send-(?!button)[\w-]+/u);
     for (const rule of [...surfaceRules, ...sendRules]) {
       if (!rule.selectors.some((selector) => selector.includes(".send-button"))) continue;
       expect(rule.selectors.join(), "no optical layers").not.toMatch(/::(?:before|after)/u);
       expect(rule.declarations.has("box-shadow"), rule.selectors.join()).toBe(false);
-      expect(rule.declarations.has("animation"), rule.selectors.join()).toBe(false);
       for (const value of rule.declarations.values()) {
         expect(value, rule.selectors.join()).not.toMatch(/gradient|#[\da-f]{3,8}\b|rgb\(|--accent/iu);
       }

@@ -294,6 +294,9 @@
   height: 16px;
   flex: 0 0 auto;
 }
+.composer-shell .composer-input-actions .send-button[data-motion-state="sending"] > .composer-send-motion-icon {
+  animation: spin 800ms linear infinite;
+}
 .composer-shell .composer-input-actions .send-button:not(:disabled, [aria-disabled="true"], [aria-busy="true"]):hover {
   background: var(--ink-fill-hover);
 }
@@ -351,5 +354,9 @@
   }
   .composer-shell button.composer-chip:not(:disabled, [aria-haspopup]):active {
     scale: none;
+  }
+  .composer-shell .composer-input-actions .send-button[data-motion-state="sending"] > .composer-send-motion-icon {
+    animation-duration: 2.4s !important;
+    animation-iteration-count: infinite !important;
   }
 }

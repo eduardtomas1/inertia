@@ -145,6 +145,10 @@ async function centre(locator: Locator, block: ScrollLogicalPosition = "center")
   await locator.evaluate((element, position) => element.scrollIntoView({ block: position }), block);
 }
 
+function waitingRow(target: Page): Locator {
+  return target.locator(".activity-thread [data-waiting-on]");
+}
+
 async function toLatest(target: Page): Promise<void> {
   const jump = target.locator(".timeline-follow-controls").getByRole("button", { name: "Jump to latest" });
   if (await jump.isVisible()) await jump.click();
@@ -310,6 +314,7 @@ test("asks for a secret in a private card and hands the agent only a file path",
   await expect(pointer).toContainText("Asking for a secret");
   await expect(pointer.getByRole("button", { name: "Answer below" })).toBeVisible();
   await expect(statusItem(target, "working")).toHaveCount(0);
+  await expect(waitingRow(target)).toHaveText(SECRET_TITLE);
 
   const thread = (await secretProviderEvents(app.workspaceDirectory)).find((event) => event.event === "thread");
   expect(thread?.tools).toContain("inertia_request_secret");
@@ -441,6 +446,7 @@ test("answers the request from a detached chat window", async () => {
   const turn = await send(popup, "Connect the simulator VM to the tailnet too.");
   const card = await expectPendingCard(popup);
   await expect(card).not.toHaveAttribute("data-secret-request-mode", "read-only");
+  await expect(waitingRow(target)).toHaveText(SECRET_TITLE);
   await capture(popup, "07-detached-window-card.png");
 
   await card.locator('input[name="agent-secret"]').fill(SECRET);
@@ -451,6 +457,7 @@ test("answers the request from a detached chat window", async () => {
   expect(await readFile(file, "utf8")).toBe(SECRET);
   const row = cardIn(turn);
   await expect(row).toHaveAttribute("data-secret-request-state", "saved");
+  await expect(waitingRow(target)).toHaveCount(0);
   await expect(turn.getByText(SECRET_SAVED_REPLY)).toBeVisible({ timeout: 30_000 });
   expect(await popup.evaluate(() => document.documentElement.outerHTML)).not.toContain(SECRET);
   await settledChanges(popup, turn);

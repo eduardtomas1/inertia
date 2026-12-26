@@ -381,22 +381,25 @@ did not depend on what the event carried:
   path. A delegated task update for a chat whose folder was removed mid-run is
   now recorded like every other provider event instead of failing.
 
-CPU per event on the same Mac (Apple M5 Pro, Node 22.23.2), two runs of each
-revision in one session, three for the last:
+CPU per event on the same Mac (Apple M5 Pro, Node 22.23.2): three runs of each
+revision, interleaved revision by revision in one session, shown as median
+(lowest to highest):
 
 | Revision | Text delta | Command output delta | Delegated task update |
 | --- | ---: | ---: | ---: |
-| V0.0.96 | 134.5 / 180.6 µs | 27.7 / 37.5 µs | 300.2 / 374.6 µs |
-| Prepared statements reused | 65.4 / 79.4 µs | 28.8 / 31.7 µs | 224.4 / 234.9 µs |
-| Delegated task lookups scoped to the turn | 64.6 / 57.7 µs | 29.9 / 25.6 µs | 140.0 / 122.7 µs |
-| Settled acknowledgements skipped | 12.9 / 12.8 / 17.2 µs | 28.3 / 30.8 / 34.3 µs | 136.8 / 123.1 / 122.4 µs |
+| V0.0.96 | 133.1 µs (131.5 to 189.2) | 27.3 µs (27.0 to 41.9) | 270.8 µs (244.8 to 397.2) |
+| Prepared statements reused | 60.4 µs (57.0 to 73.3) | 28.3 µs (24.8 to 30.8) | 227.6 µs (218.5 to 282.9) |
+| Delegated task lookups scoped to the turn | 66.1 µs (56.0 to 99.8) | 28.9 µs (26.1 to 42.6) | 144.1 µs (113.1 to 298.9) |
+| Settled acknowledgements skipped | 12.4 µs (11.7 to 13.2) | 29.2 µs (26.2 to 30.0) | 142.0 µs (140.2 to 155.4) |
 
-The Mac was shared with other work, so a single run moves by up to a factor of
-two under load; compare runs of one session only. Command output deltas were
-already batched by the 2026-10-05 change and did not move. This is runtime CPU,
-not visible latency: text is still shown at the 12 ms first and 64 ms sustained
-cadence, so the gain is headroom when several chats stream at once and on
-slower machines. The desktop benchmark was not run for this pass.
+From V0.0.96 to the last row a text delta costs 90.7% less runtime CPU and a
+delegated task update 47.6% less, by the medians. The Mac was shared with
+other work, so a single run moves by up to a factor of two under load;
+compare runs of one session only. Command output deltas were already batched
+by the 2026-10-05 change and did not move. This is runtime CPU, not visible
+latency: text is still shown at the 12 ms first and 64 ms sustained cadence,
+so the gain is headroom when several chats stream at once and on slower
+machines. The desktop benchmark was not run for this pass.
 
 Measured and left alone: opening the store takes about 11 ms warm and starting
 the runtime without providers about 38 ms, so startup is not bound by the

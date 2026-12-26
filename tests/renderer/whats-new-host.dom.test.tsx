@@ -420,45 +420,6 @@ describe("What’s new host", () => {
     expect(screen.queryByRole("button", { name: "Read the full release notes" })).toBeNull();
   });
 
-  it("lets the palette shortcut through as soon as it has been dismissed", async () => {
-    bridge(null);
-    vi.stubGlobal("matchMedia", vi.fn(() => ({
-      matches: false,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })));
-    const setPaletteOpen = vi.fn();
-    const uninstall = installGlobalShortcuts(window, {
-      current: {
-        keybindings: DEFAULT_APP_KEYBINDINGS,
-        createConversation: vi.fn(),
-        mobileNavigation: false,
-        suspended: false,
-        toggleTerminal: vi.fn(),
-        openSurfaceChooser: vi.fn(),
-        setPaletteOpen,
-        setSidebarCollapsed: vi.fn(),
-        setSidebarOpen: vi.fn(),
-        toggleSettings: vi.fn(),
-        openTasks: vi.fn(),
-      },
-    });
-    await renderHost();
-    const palette = { key: DEFAULT_APP_KEYBINDINGS.search, ctrlKey: true };
-
-    act(() => { openWhatsNew(); });
-    fireEvent.keyDown(document.activeElement!, palette);
-    fireEvent.keyUp(document.activeElement!, palette);
-    expect(setPaletteOpen).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
-    expect(document.querySelector('.dialog-presence.is-closing [role="dialog"]')).not.toBeNull();
-    fireEvent.keyDown(document.activeElement!, palette);
-
-    expect(setPaletteOpen).toHaveBeenCalledExactlyOnceWith(true);
-    uninstall();
-  });
-
   it("loads the dialog only when it is needed and appears when the chunk arrives", async () => {
     bridge(null);
     chunk.loaded = null;
@@ -492,6 +453,98 @@ describe("What’s new host", () => {
     expect(whatsNewIsOpen()).toBe(false);
     expect(props.onLoadError).toHaveBeenCalledExactlyOnceWith("What’s new could not be loaded. Try again.");
     expect(api.acknowledgeReleaseHighlights).not.toHaveBeenCalled();
+  });
+});
+
+describe("leaving What’s new", () => {
+  const palette = { key: DEFAULT_APP_KEYBINDINGS.search, ctrlKey: true };
+  const lastPage = release.highlights.length + 1;
+  const settingsPage = release.highlights.findIndex(({ action }) => action === "open-settings") + 1;
+  const pages = [["the first page", 0], ["a middle page", settingsPage], ["the last page", lastPage]] as const;
+  const exits = [
+    ["Escape", () => { fireEvent.keyDown(document.activeElement!, { key: "Escape" }); }],
+    ["Skip or Close", () => { fireEvent.click(screen.getByRole("button", { name: /^(?:Skip|Close)$/u })); }],
+    ["Done", () => { fireEvent.click(screen.getByRole("button", { name: "Done" })); }],
+    ["Open Settings", () => { fireEvent.click(screen.getByRole("button", { name: "Open Settings" })); }],
+  ] as const;
+  let setPaletteOpen = vi.fn();
+  let uninstall = (): void => undefined;
+
+  async function openOn(page: number, reducedMotion: boolean): Promise<void> {
+    bridge(null);
+    vi.stubGlobal("matchMedia", vi.fn(() => ({
+      matches: reducedMotion,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
+    await renderHost();
+    screen.getByRole("textbox", { name: "Message" }).focus();
+    act(() => { openWhatsNew(); });
+    for (let step = 0; step < page; step += 1) {
+      fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+      await wait(400);
+    }
+    expect(screen.getByRole("status")).toHaveTextContent(`${page + 1} of ${lastPage + 1}`);
+  }
+
+  beforeEach(() => {
+    setPaletteOpen = vi.fn();
+    uninstall = installGlobalShortcuts(window, {
+      current: {
+        keybindings: DEFAULT_APP_KEYBINDINGS,
+        createConversation: vi.fn(),
+        mobileNavigation: false,
+        suspended: false,
+        toggleTerminal: vi.fn(),
+        openSurfaceChooser: vi.fn(),
+        setPaletteOpen,
+        setSidebarCollapsed: vi.fn(),
+        setSidebarOpen: vi.fn(),
+        toggleSettings: vi.fn(),
+        openTasks: vi.fn(),
+      },
+    });
+  });
+
+  afterEach(() => {
+    uninstall();
+  });
+
+  for (const reducedMotion of [true, false]) {
+    for (const [pageName, page] of pages) {
+      for (const [exitName, leave] of exits) {
+        if (exitName === "Done" && page !== lastPage) continue;
+        if (exitName === "Open Settings" && page !== settingsPage) continue;
+        it(`by ${exitName} from ${pageName}, ${reducedMotion ? "without" : "with"} motion, hands the keyboard straight back`, async () => {
+          await openOn(page, reducedMotion);
+          fireEvent.keyDown(document.activeElement!, palette);
+          fireEvent.keyUp(document.activeElement!, palette);
+          expect(setPaletteOpen).not.toHaveBeenCalled();
+
+          leave();
+
+          expect(document.querySelectorAll(".dialog-presence.is-closing")).toHaveLength(reducedMotion ? 0 : 1);
+          if (exitName !== "Open Settings") expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
+          fireEvent.keyDown(document.activeElement!, palette);
+          expect(setPaletteOpen).toHaveBeenCalledExactlyOnceWith(true);
+          await wait(120);
+          expect(document.querySelector('[role="dialog"], [aria-modal], [inert], .dialog-presence')).toBeNull();
+          expect(nativePreviewSuspended()).toBe(false);
+        });
+      }
+    }
+  }
+
+  it("stays open when the person clicks outside it", async () => {
+    await openOn(settingsPage, true);
+    const backdrop = document.querySelector(".whats-new-backdrop")!;
+
+    fireEvent.pointerDown(backdrop);
+    fireEvent.mouseDown(backdrop);
+    fireEvent.click(backdrop);
+
+    expect(dialog()).not.toBeNull();
+    expect(whatsNewIsOpen()).toBe(true);
   });
 });
 

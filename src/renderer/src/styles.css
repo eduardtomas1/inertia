@@ -515,7 +515,8 @@ button:disabled,
   .screenshot-edit input,
   .setting-input,
   .setting-select,
-  .sidebar-project-rename input
+  .sidebar-project-rename input,
+  .work-group-rename input
 ):focus,
 :is(
   .file-search-wrap,

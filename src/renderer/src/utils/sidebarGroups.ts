@@ -115,7 +115,7 @@ export function listedGroups(conversations: readonly Conversation[]): SidebarLis
     groups.set(group.id, listed);
   }
   return [...groups.values()].sort((left, right) => (
-    left.name.localeCompare(right.name, undefined, { sensitivity: "base", numeric: true })
+    left.name.localeCompare(right.name, "en", { sensitivity: "base", numeric: true })
     || EN_COLLATOR.compare(left.id, right.id)
   ));
 }

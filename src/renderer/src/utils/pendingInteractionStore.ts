@@ -24,7 +24,7 @@ export class PendingInteractionStore implements PendingInteractionSource {
     const pending = this.pendingApprovals.size + this.pendingInputs.size;
     const replaced = this.record(event);
     if (replaced || pending !== this.pendingApprovals.size + this.pendingInputs.size) {
-      for (const listener of [...this.listeners]) listener();
+      for (const listener of this.listeners) listener();
     }
   }
 

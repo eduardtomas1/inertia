@@ -117,7 +117,7 @@ export function WorkStatusDot({
     <span className="work-status-mark" data-work-status="working">
       {usesOrbs(indicator) ? (
         <WorkingOrb
-          size={12}
+          size={14}
           syncKey={workingOrbSyncKey(conversationId)}
           {...resolveOrbMotion(indicator, orbMotionForPhase(livePhase ?? (latestTurn
             ? activeAgentPhase({

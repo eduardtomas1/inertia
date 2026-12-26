@@ -277,7 +277,7 @@ export function ActivityThreadRow({
               )}
               {showsBranch && (
                 <span className="activity-thread-branch">
-                  <GitBranch size={12} aria-hidden="true" />
+                  <GitBranch size={14} aria-hidden="true" />
                   <span>{branchLabel}</span>
                 </span>
               )}

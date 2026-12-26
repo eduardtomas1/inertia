@@ -45,7 +45,7 @@ let windowStore: PendingInteractionStore | null = null;
 const windowListeners = new Set<() => void>();
 
 function notifyWindowListeners(): void {
-  for (const listener of [...windowListeners]) listener();
+  for (const listener of windowListeners) listener();
 }
 
 export function provideWindowPendingInteractions(store: PendingInteractionStore): () => void {

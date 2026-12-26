@@ -1,6 +1,6 @@
 // @inertia-e2e-resource isolated
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { finished } from "node:stream/promises";
 
 import { createPackage } from "@electron/asar";
 import { expect, test } from "@playwright/test";
-import { transformWithEsbuild } from "vite";
+import { build } from "esbuild";
 
 const roots: string[] = [];
 const require = createRequire(import.meta.url);
@@ -36,11 +36,11 @@ test.describe("singleton metadata in Electron ASAR files", () => {
     invalidPrefix.writeUInt32LE(1_073_741_820, 8);
     invalidPrefix.writeUInt32LE(1_073_741_816, 12);
     await writeFile(join(root, "invalid-header.asar"), invalidPrefix);
-    const production = new URL("../../src/main/linux-singleton-metadata.ts", import.meta.url);
-    const transpiled = await transformWithEsbuild(await readFile(production, "utf8"), production.pathname, {
-      loader: "ts", format: "cjs", target: "node22",
+    await build({
+      absWorkingDir: process.cwd(),
+      entryPoints: ["src/main/linux-singleton-metadata.ts"],
+      outfile: join(root, "reader.cjs"), bundle: true, platform: "node", format: "cjs", target: "node22",
     });
-    await writeFile(join(root, "reader.cjs"), transpiled.code);
     await writeFile(join(root, "check.cjs"), `
 const { app } = require("electron");
 const fs = require("node:fs");

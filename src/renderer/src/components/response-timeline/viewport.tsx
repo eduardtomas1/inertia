@@ -415,7 +415,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     : null;
   const exactLayoutRef = useRef(exactLayout);
   exactLayoutRef.current = exactLayout;
-  const [virtualizer, measureVirtualRow] = useViewportSyncedVirtualizer({
+  const [virtualizer, measureVirtualRow, remeasureRows] = useViewportSyncedVirtualizer({
     count: timeline.length,
     enabled: virtualized,
     getScrollElement: () => props.scrollElementRef?.current ?? null,
@@ -774,7 +774,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
       ? -1
       : timeline.findIndex((item) => item.id === rowId);
     layoutAnchorActive.current = true;
-    if (virtualized && !keepMeasurements) virtualizer.measure();
+    if (virtualized && !keepMeasurements) remeasureRows();
 
     let cancelled = false;
     let attempts = 0;
@@ -852,9 +852,11 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
         && previous.responseDensity === estimateLayout.responseDensity
       )
     ) return;
-    restoreLayoutAnchorRef.current();
+    remeasureRows();
+    restoreLayoutAnchorRef.current(true);
   }, [
     estimateLayout,
+    remeasureRows,
     virtualized,
   ]);
   useLayoutEffect(() => () => {

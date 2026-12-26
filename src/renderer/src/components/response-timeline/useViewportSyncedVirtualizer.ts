@@ -22,10 +22,14 @@ export function virtualWindowCoversViewport(
 
 export function useViewportSyncedVirtualizer<
   TScrollElement extends Element,
-  TItemElement extends Element,
+  TItemElement extends HTMLElement,
 >(
   options: Omit<Parameters<typeof useVirtualizer<TScrollElement, TItemElement>>[0], "onChange" | "useFlushSync" | "rangeExtractor">,
-): readonly [ReactVirtualizer<TScrollElement, TItemElement>, (node: TItemElement | null) => void] {
+): readonly [
+  ReactVirtualizer<TScrollElement, TItemElement>,
+  (node: TItemElement | null) => void,
+  () => void,
+] {
   const [, renderSynchronously] = useReducer((count: number) => count + 1, 0);
   const rendered = useRef<RenderedVirtualWindow | null>(null);
   const measuring = useRef(false);
@@ -74,5 +78,16 @@ export function useViewportSyncedVirtualizer<
       measuring.current = false;
     }
   }, [virtualizer]);
-  return [virtualizer, measureElement] as const;
+  const remeasure = useCallback((): void => {
+    measuring.current = true;
+    try {
+      virtualizer.measure();
+      for (const node of virtualizer.elementsCache.values()) {
+        if (node.isConnected) virtualizer.resizeItem(virtualizer.indexFromElement(node), node.offsetHeight);
+      }
+    } finally {
+      measuring.current = false;
+    }
+  }, [virtualizer]);
+  return [virtualizer, measureElement, remeasure] as const;
 }

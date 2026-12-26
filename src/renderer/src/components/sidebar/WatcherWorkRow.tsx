@@ -115,10 +115,9 @@ export const WatcherWorkRow = memo(function WatcherWorkRow({
             {unseen && <span className="watcher-work-row-new">{unseen}</span>}
             {state && <span className="watcher-work-row-state">{state}</span>}
           </span>
-          {waitingOn && (
+          {asks && (
             <span className="activity-thread-context">
-              <span className="activity-thread-mark" aria-hidden="true" />
-              <span className="activity-thread-context-text" data-waiting-on="">{waitingOn}</span>
+              <span className="activity-thread-context-text" data-waiting-on="">{waitingOn ?? statusLabel}</span>
             </span>
           )}
         </button>

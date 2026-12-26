@@ -136,6 +136,7 @@
 
 .activity-thread-context {
   height: 16px;
+  padding-left: calc(var(--thread-mark-slot) + 6px);
   color: var(--text-muted);
   font-size: var(--text-xs);
   line-height: 16px;
@@ -167,7 +168,7 @@
   font-weight: 400;
 }
 
-.activity-thread.is-receded:is(:hover, :focus-within, .has-open-menu) .activity-thread-title {
+.activity-thread.is-receded:is(:hover, :has(:focus-visible), .has-open-menu) .activity-thread-title {
   color: var(--text);
 }
 
@@ -271,10 +272,6 @@
     visibility 0s linear var(--dur-fast);
 }
 
-.activity-thread.is-single-line .thread-inline-actions {
-  bottom: calc((var(--thread-row-height) - 24px) / 2);
-}
-
 .thread-inline-actions .icon-button {
   width: 24px;
   height: 24px;
@@ -304,7 +301,7 @@
 }
 
 .activity-thread:hover .thread-inline-actions,
-.activity-thread:focus-within .thread-inline-actions,
+.activity-thread:has(:focus-visible) .thread-inline-actions,
 .activity-thread.has-open-menu .thread-inline-actions {
   visibility: visible;
   opacity: 1;
@@ -313,8 +310,7 @@
     visibility 0s linear 0s;
 }
 
-.activity-thread.has-thread-inline-actions:is(:hover, :focus-within, .has-open-menu) .activity-thread-context,
-.activity-thread.has-thread-inline-actions.is-single-line:is(:hover, :focus-within, .has-open-menu) .activity-thread-topline {
+.activity-thread.has-thread-inline-actions:is(:hover, :has(:focus-visible), .has-open-menu) .activity-thread-context {
   -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
   mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
 }
@@ -395,8 +391,7 @@
     opacity: 1;
   }
 
-  .activity-thread.has-thread-inline-actions .activity-thread-context,
-  .activity-thread.has-thread-inline-actions.is-single-line .activity-thread-topline {
+  .activity-thread.has-thread-inline-actions .activity-thread-context {
     -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
     mask-image: linear-gradient(to right, black calc(100% - var(--thread-actions-width) - 12px), transparent calc(100% - var(--thread-actions-width)));
   }
@@ -539,7 +534,7 @@
 }
 
 .watcher-work-row > .activity-thread-context {
-  padding-left: 14px;
+  padding-left: 34px;
 }
 
 .watcher-work-row-line {

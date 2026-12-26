@@ -119,7 +119,7 @@ export function VignetteWorkList({
               rename={null}
               setMenuTrigger={nothing}
               onToggle={nothing}
-              onOpenMenu={undefined}
+              onOpenMenu={nothing}
             />
           );
         }

@@ -180,14 +180,14 @@ describe("sidebar group placement", () => {
     const block = (conversations: Conversation[]): SidebarGroupBlock["differs"] => (
       (listed(views(conversations))[0] as { block: SidebarGroupBlock }).block.differs
     );
-    expect(block([member("a", IOS, 1), member("b", IOS, 2)])).toEqual({ project: false, branch: false, provider: false });
+    expect(block([member("a", IOS, 1), member("b", IOS, 2)])).toEqual({ branch: false, provider: false });
     expect(block([member("a", IOS, 1, { branch: "main" }), member("b", IOS, 2, { branch: "fix" })]))
-      .toEqual({ project: false, branch: true, provider: false });
+      .toEqual({ branch: true, provider: false });
     expect(block([member("a", IOS, 1), member("b", IOS, 2, { worktreePath: "/tmp/w" })]))
-      .toEqual({ project: false, branch: true, provider: false });
+      .toEqual({ branch: true, provider: false });
     expect(block([member("a", IOS, 1), member("b", IOS, 2, { projectId: "other", providerId: "claude" })]))
-      .toEqual({ project: true, branch: false, provider: true });
-    expect(block([member("solo", IOS, 1, { branch: "main" })])).toEqual({ project: false, branch: false, provider: false });
+      .toEqual({ branch: false, provider: true });
+    expect(block([member("solo", IOS, 1, { branch: "main" })])).toEqual({ branch: false, provider: false });
   });
 
   it("keys a heading by area so its collapse state survives a move between status sections", () => {
@@ -540,7 +540,7 @@ describe("sidebar group drop planning", () => {
       group,
       sectionId,
       members: [],
-      differs: { project: false, branch: false, provider: false },
+      differs: { branch: false, provider: false },
     });
     const open = block("idle", IOS);
     const parked = block("done", WEB);

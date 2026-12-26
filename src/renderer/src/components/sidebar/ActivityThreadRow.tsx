@@ -67,15 +67,7 @@ export function workRepositoryLabel(project: Project | undefined): string | null
     : null;
 }
 
-const ROW_SHOWS_PROJECT: SidebarGroupDifferences = { project: true, branch: false, provider: false };
-
-function rowDifferences(
-  member: SidebarGroupDifferences | undefined,
-  lookalike: Pick<SidebarGroupDifferences, "branch" | "provider"> | undefined,
-): SidebarGroupDifferences {
-  if (member) return member;
-  return lookalike ? { project: true, ...lookalike } : ROW_SHOWS_PROJECT;
-}
+const ALIKE: SidebarGroupDifferences = { branch: false, provider: false };
 
 export interface ThreadRowActions {
   activate: (conversation: Conversation) => void;
@@ -96,7 +88,7 @@ export interface ActivityRowContext {
   threadViewsById: ReadonlyMap<string, SidebarThreadView>;
   projectById: ReadonlyMap<string, Project>;
   providerLabel: (conversation: Conversation) => string;
-  lookalikes: ReadonlyMap<string, Pick<SidebarGroupDifferences, "branch" | "provider">>;
+  lookalikes: ReadonlyMap<string, SidebarGroupDifferences>;
   delegatedRequests: ReadonlyMap<string, readonly string[]>;
   waiting: WaitingRequests;
   detachedConversationIds: ReadonlySet<string>;
@@ -130,7 +122,6 @@ interface ThreadRowProps {
   canOrganize: boolean;
   splitDrag: boolean;
   listDrag: boolean;
-  showsProject: boolean;
   showsBranch: boolean;
   showsProvider: boolean;
   watcherLabel: string | null;
@@ -178,7 +169,7 @@ export function ActivityThreadRow({
   const inWorkspace = context.view === "workspace";
   const isDetached = context.detachedConversationIds.has(id);
   const menuOpen = context.conversationMenu === id;
-  const shows = rowDifferences(memberDifferences, context.lookalikes.get(id));
+  const shows = memberDifferences ?? context.lookalikes.get(id) ?? ALIKE;
   return (
     <ThreadRow
       conversation={conversation}
@@ -196,7 +187,6 @@ export function ActivityThreadRow({
       canOrganize={canOrganizeThread(conversation, context.runs)}
       splitDrag={inWorkspace && !isDetached}
       listDrag={context.listDrag(id)}
-      showsProject={shows.project}
       showsBranch={shows.branch}
       showsProvider={shows.provider}
       watcherLabel={watcherRowLabel(context.topLevelWatchers.get(id), context.conversations)}
@@ -227,7 +217,6 @@ const ThreadRow = memo(function ThreadRow({
   canOrganize,
   splitDrag,
   listDrag,
-  showsProject,
   showsBranch: branchDiffers,
   showsProvider,
   watcherLabel,
@@ -252,9 +241,7 @@ const ThreadRow = memo(function ThreadRow({
   );
   const branchLabel = conversation.branch ?? (conversation.worktreePath ? "Worktree" : null);
   const projectText = chatFolder ? "Chat folder" : projectLabel;
-  const contextText = waitingOn ?? (showsProject ? projectText : null);
   const showsBranch = branchDiffers && branchLabel !== null;
-  const twoLines = contextText !== null || showsProvider || showsBranch;
   const completedUnread = model.status === "idle" && unread && !conversation.markedUnreadAt;
   const statusWord = completedUnread
     ? statusLabels.completed
@@ -287,7 +274,6 @@ const ThreadRow = memo(function ThreadRow({
         `status-${model.status}`,
         isActive && "is-active",
         receded && "is-receded",
-        !twoLines && "is-single-line",
         isDetached && "is-detached",
         isSplit && "is-split",
         unread && "is-unread",
@@ -354,29 +340,25 @@ const ThreadRow = memo(function ThreadRow({
             <SidebarSubagentBadge count={subagentCount} />
             <WorkRowTime updatedAt={conversation.updatedAt} workingSince={workingSince} />
           </span>
-          {twoLines && (
-            <span className="activity-thread-context">
-              <span className="activity-thread-mark" aria-hidden="true">
-                {contextText !== null && showsProject && (
-                  chatFolder ? <Folder size={14} /> : <ProjectMark project={project} size={14} />
-                )}
-              </span>
-              {contextText !== null && (waitingOn === null && !chatFolder
-                ? <ProjectName project={project} className="activity-thread-context-text">{projectText}</ProjectName>
-                : <span className="activity-thread-context-text" data-waiting-on={waitingOn === null ? undefined : ""}>{contextText}</span>)}
-              {showsProvider && (
-                <span className="activity-thread-provider" aria-hidden="true">
-                  <ProviderBrandIcon providerId={conversation.providerId} size={12} />
-                </span>
-              )}
-              {showsBranch && (
-                <span className="activity-thread-branch">
-                  <GitBranch size={14} aria-hidden="true" />
-                  <span>{branchLabel}</span>
-                </span>
-              )}
+          <span className="activity-thread-context">
+            <span className="activity-thread-mark" aria-hidden="true">
+              {chatFolder ? <Folder size={14} /> : <ProjectMark project={project} size={14} />}
             </span>
-          )}
+            {waitingOn === null && !chatFolder
+              ? <ProjectName project={project} className="activity-thread-context-text">{projectText}</ProjectName>
+              : <span className="activity-thread-context-text" data-waiting-on={waitingOn === null ? undefined : ""}>{waitingOn ?? projectText}</span>}
+            {showsProvider && (
+              <span className="activity-thread-provider" aria-hidden="true">
+                <ProviderBrandIcon providerId={conversation.providerId} size={12} />
+              </span>
+            )}
+            {showsBranch && (
+              <span className="activity-thread-branch">
+                <GitBranch size={14} aria-hidden="true" />
+                <span>{branchLabel}</span>
+              </span>
+            )}
+          </span>
         </button>
       )}
       {canOrganize && (

@@ -60,7 +60,7 @@ function timeline(turns: AgentTurn[], allMessages: ChatMessage[], value: Convers
       projectRoot="/workspace" projectId="project-delegation" conversationId={PARENT_ID} streamingText="" streamingReasoning=""
       streamingChannel={null} approvals={[]} inputRequests={[]} showTimestamps={false} showThinking defaultCodeWrap={false}
       autoCollapseWorkLog showChangedFileSummaries={false} checkpointRestoreDisabled
-      onRespondToApproval={async () => undefined} onRespondToInput={async () => undefined} onRevertCheckpoint={() => undefined}
+      onRespondToInput={async () => undefined} onRevertCheckpoint={() => undefined}
       onOpenTurnDiff={() => undefined} onCompareTurnArtifacts={() => undefined} onOpenTurnFile={() => undefined}
       onStop={() => undefined} />
   </DelegationSurfaceProvider>);

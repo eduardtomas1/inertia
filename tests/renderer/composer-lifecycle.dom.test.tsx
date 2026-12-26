@@ -48,6 +48,7 @@ import { COMPOSER_ACTION_STALE_FALLBACK_MS } from "../../src/renderer/src/utils/
 import { composerProps, conversation, deferred, openComposerTools, provider } from "./composer-fixtures";
 import { WatcherContext } from "../../src/renderer/src/components/watcher/watcherContext";
 import { WATCHER_ID, link, surfaceModel } from "./watcher-fixtures";
+import { findStatusError, queryStatusError, statusError } from "./support/status-surface";
 
 function attachment(id: string): ChatAttachment {
   return {
@@ -457,25 +458,26 @@ describe("composer asynchronous ownership", () => {
     })).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: "Keep every control reachable" } });
-    const attach = within(toolbar).getByRole("button", {
+    const attach = within(within(composer).getByRole("group", { name: "Attach" })).getByRole("button", {
       name: "Attach images, documents, or spreadsheets",
     });
     const presets = await within(toolbar).findByRole("button", {
       name: "Prompt presets",
     });
-    const send = within(toolbar).getByRole("button", { name: "Send message" });
+    const send = within(within(composer).getByRole("group", { name: "Message actions" }))
+      .getByRole("button", { name: "Send message" });
     const model = within(toolbar).getByRole("button", { name: /^Choose model\./u });
     const usage = within(toolbar).getByRole("group", { name: "Usage" });
     const precedes = (first: Element, second: Element): boolean =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(precedes(attach, input)).toBe(true);
+    expect(precedes(input, send)).toBe(true);
+    expect(precedes(send, toolbar)).toBe(true);
     expect(precedes(model, usage)).toBe(true);
     expect(precedes(usage, presets)).toBe(true);
-    expect(precedes(presets, attach)).toBe(true);
-    expect(precedes(attach, send)).toBe(true);
     attach.focus();
     await userEvent.setup().tab();
-    expect(attach).not.toHaveFocus();
-    expect(toolbar.contains(document.activeElement)).toBe(true);
+    expect(input).toHaveFocus();
     expect(presets).not.toHaveAttribute("tabindex", "-1");
     expect(attach).not.toHaveAttribute("tabindex", "-1");
     expect(send).not.toHaveAttribute("tabindex", "-1");
@@ -501,7 +503,7 @@ describe("composer asynchronous ownership", () => {
       "remember exactly how retrieval works",
     );
     expect(onSend).not.toHaveBeenCalled();
-    expect(screen.getByText("Compacting context…")).toBeVisible();
+    expect(screen.getByText("Compacting context…", { selector: ".status-title" })).toBeVisible();
     expect(input).toHaveAttribute("readonly");
 
     operation.resolve({
@@ -509,7 +511,7 @@ describe("composer asynchronous ownership", () => {
       instructionForwarded: true,
     });
     await waitFor(() => expect(input).toHaveValue(""));
-    expect(screen.getByText("Context compacted with the focus instruction."))
+    expect(screen.getByText("Context compacted with the focus instruction.", { selector: ".status-detail" }))
       .toBeVisible();
   });
 
@@ -529,7 +531,7 @@ describe("composer asynchronous ownership", () => {
     fireEvent.change(input, { target: { value: "/compact keep the plan" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    await waitFor(() => expect(screen.getByRole("alert"))
+    await waitFor(() => expect(statusError())
       .toHaveTextContent(KIMI_EXPLICIT_COMPACTION_UNAVAILABLE_REASON));
     expect(onCompact).not.toHaveBeenCalled();
     expect(input).toHaveValue("/compact keep the plan");
@@ -547,7 +549,7 @@ describe("composer asynchronous ownership", () => {
     const firstInput = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(firstInput, { target: { value: "/compact" } });
     fireEvent.keyDown(firstInput, { key: "Enter" });
-    expect(screen.getByText("Compacting context…")).toBeVisible();
+    expect(screen.getByText("Compacting context…", { selector: ".status-title" })).toBeVisible();
 
     window.localStorage.setItem(
       `inertia:draft:${second.id}`,
@@ -571,7 +573,7 @@ describe("composer asynchronous ownership", () => {
       .toHaveValue(""));
     expect(screen.queryByText("Compacting context…"))
       .not.toBeInTheDocument();
-    expect(screen.getByText("First chat context compacted.")).toBeVisible();
+    expect(screen.getByText("First chat context compacted.", { selector: ".status-detail" })).toBeVisible();
   });
 
   it("does not start a second compaction after returning to a pending owner", async () => {
@@ -603,7 +605,7 @@ describe("composer asynchronous ownership", () => {
       message: "Original compaction completed.",
       instructionForwarded: false,
     }));
-    await waitFor(() => expect(screen.getByText("Original compaction completed."))
+    await waitFor(() => expect(screen.getByText("Original compaction completed.", { selector: ".status-detail" }))
       .toBeVisible());
     expect(screen.getByLabelText("Message")).toHaveValue("");
   });
@@ -641,7 +643,7 @@ describe("composer asynchronous ownership", () => {
     view.rerender(<RuntimeComposer owner={first} />);
     expect(screen.queryByText("Compacting context…"))
       .not.toBeInTheDocument();
-    expect(screen.getByText("First chat failed")).toBeVisible();
+    expect(screen.getByText("First chat failed", { selector: ".status-detail" })).toBeVisible();
   });
 
   it("runs the uniquely matched partial compact command without sending it", async () => {
@@ -678,7 +680,7 @@ describe("composer asynchronous ownership", () => {
 
     expect(onCompact).not.toHaveBeenCalled();
     expect(input).toHaveValue("/compact");
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(statusError()).toHaveTextContent(
       "Remove attachments or context",
     );
   });
@@ -711,7 +713,7 @@ describe("composer asynchronous ownership", () => {
     expect(input).toHaveValue(
       "/compact preserve the retrieval implementation",
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(statusError()).toHaveTextContent(
       "Wait for the current provider turn",
     );
   });
@@ -885,7 +887,7 @@ describe("composer asynchronous ownership", () => {
 
     expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await findStatusError()).toHaveTextContent(
       "Follow-ups while the agent is working support images only.",
     );
     expect(onSend).not.toHaveBeenCalled();
@@ -923,7 +925,7 @@ describe("composer asynchronous ownership", () => {
     expect(input).toHaveAttribute("placeholder", "Follow up. / commands");
     expect(fireEvent.keyDown(input, { key: "Tab" })).toBe(true);
 
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(queryStatusError()).toBeNull();
     expect(onSend).not.toHaveBeenCalled();
     expect(input.value).toBe("Read this spec next.");
     expect(screen.getByRole("button", { name: "Remove attachment spec.pdf" })).toBeVisible();
@@ -1237,7 +1239,7 @@ describe("composer asynchronous ownership", () => {
     await act(async () => update.reject(new Error("Reasoning update rejected")));
     expect(screen.getByRole("menu", { name: "Reasoning level" }))
       .toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(statusError()).toHaveTextContent(
       "Reasoning update rejected",
     );
   });
@@ -1633,7 +1635,7 @@ describe("composer asynchronous ownership", () => {
 
     await act(async () => update.reject(new Error("Access update rejected")));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await findStatusError()).toHaveTextContent(
       "Access update rejected",
     );
     expect(screen.getByRole("menuitemradio", {
@@ -1923,7 +1925,7 @@ describe("composer asynchronous ownership", () => {
     }
     await waitFor(() => expect(commit).toHaveBeenCalledExactlyOnceWith(["profit", "loss"]));
     expect(screen.getAllByRole("button", { name: "Preview attachment report.txt" })).toHaveLength(2);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(queryStatusError()).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Compare both reports." } });
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), { key: "Enter" });
     await waitFor(() => expect(onSend).toHaveBeenCalledWith("Compare both reports.", reports, undefined));
@@ -1948,14 +1950,14 @@ describe("composer asynchronous ownership", () => {
     fireEvent.click(picker);
     await waitFor(() => expect(cancel).toHaveBeenCalledOnce());
     expect(commit).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("up to 100 files");
+    expect(statusError()).toHaveTextContent("up to 100 files");
     expect(screen.queryByText("too-large.png")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Remove attachment first.png" }));
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(queryStatusError()).not.toBeInTheDocument();
     const files = Array.from({ length: 100 }, (_, index) => new File(["image"], `${index}.png`, { type: "image/png" }));
     fireEvent.drop(screen.getByLabelText("Message composer"), { dataTransfer: { files, types: ["Files"] } });
     await waitFor(() => expect(importFiles).toHaveBeenCalledWith(files.slice(0, 93)));
-    expect(screen.getByRole("alert")).toHaveTextContent("Some files were not attached.");
+    expect(statusError()).toHaveTextContent("Some files were not attached.");
   });
 
   it.each([

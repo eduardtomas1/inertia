@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { ComposerErrorStatus } from "./ComposerStatusItems";
 import type {
   AgentConversationContextRequest,
   ConversationContextPacketSummary,
@@ -341,9 +342,12 @@ export function ComposerConversationContextStrip({
         </Suspense>
       ) : controller.referencing ? <p role="status">Adding chat reference…</p> : null}
       {controller.error && (
-        <p className="composer-limit-warning" role="alert">
-          {controller.error}
-        </p>
+        <ComposerErrorStatus
+          id="composer-reference"
+          title="Chat not referenced"
+          message={controller.error}
+          onDismiss={controller.dismissError}
+        />
       )}
     </>
   );

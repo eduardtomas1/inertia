@@ -149,7 +149,6 @@ function renderFailure(
       autoCollapseWorkLog
       showChangedFileSummaries={false}
       checkpointRestoreDisabled
-      onRespondToApproval={async () => undefined}
       onRespondToInput={async () => undefined}
       onRevertCheckpoint={() => undefined}
       onOpenTurnDiff={() => undefined}

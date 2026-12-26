@@ -303,7 +303,6 @@ describe("authoritative response timeline", () => {
       autoCollapseWorkLog: true,
       showChangedFileSummaries: false,
       checkpointRestoreDisabled: false,
-      onRespondToApproval: async () => undefined,
       onRespondToInput: async () => undefined,
       onRevertCheckpoint: () => undefined,
       onOpenTurnDiff: () => undefined,
@@ -528,7 +527,6 @@ describe("authoritative response timeline", () => {
       autoCollapseWorkLog: true,
       showChangedFileSummaries: true,
       checkpointRestoreDisabled: false,
-      onRespondToApproval: async () => undefined,
       onRespondToInput: async () => undefined,
       onRevertCheckpoint: () => undefined,
       onOpenTurnDiff: () => undefined,
@@ -613,7 +611,6 @@ describe("authoritative response timeline", () => {
       autoCollapseWorkLog: true,
       showChangedFileSummaries: false,
       checkpointRestoreDisabled: true,
-      onRespondToApproval: async () => undefined,
       onRespondToInput: async () => undefined,
       onRevertCheckpoint: () => undefined,
       onOpenTurnDiff: () => undefined,
@@ -625,10 +622,9 @@ describe("authoritative response timeline", () => {
     expect(html).toContain("turn-execution-rail is-live");
     expect(html).toContain("Codex · Codex App Server is running a command");
     expect(html.match(/Codex · Codex App Server is running a command/g))
-      .toHaveLength(2);
-    expect(html).toContain('<strong class="visually-hidden">Codex · Codex App Server is running a command</strong>');
+      .toHaveLength(1);
     expect(html).toMatch(/<p class="turn-working-live-line" aria-hidden="true" data-live-phase="command"><span>Codex · Codex App Server is running a command<\/span>/u);
-    expect(html).toContain('<span class="turn-working-heading" aria-hidden="true">Working for</span>');
+    expect(html).not.toContain("Working for");
     expect(html).toContain('data-active-work-region=""');
     expect(html).toContain('data-active-work-state="running"');
     expect(html).toContain('data-active-agent-phase="command"');
@@ -699,7 +695,6 @@ describe("authoritative response timeline", () => {
         autoCollapseWorkLog: true,
         showChangedFileSummaries: true,
         checkpointRestoreDisabled: false,
-        onRespondToApproval: async () => undefined,
         onRespondToInput: async () => undefined,
         onRevertCheckpoint: () => undefined,
         onOpenTurnDiff: () => undefined,
@@ -846,7 +841,6 @@ describe("authoritative response timeline", () => {
       autoCollapseWorkLog: true,
       showChangedFileSummaries: true,
       checkpointRestoreDisabled: false,
-      onRespondToApproval: async () => undefined,
       onRespondToInput: async () => undefined,
       onRevertCheckpoint: () => undefined,
       onOpenTurnDiff: () => undefined,
@@ -933,7 +927,6 @@ describe("authoritative response timeline", () => {
       autoCollapseWorkLog: true,
       showChangedFileSummaries: true,
       checkpointRestoreDisabled: false,
-      onRespondToApproval: async () => undefined,
       onRespondToInput: async () => undefined,
       onRevertCheckpoint: () => undefined,
       onOpenTurnDiff: () => undefined,
@@ -1005,7 +998,6 @@ describe("authoritative response timeline", () => {
       autoCollapseWorkLog: true,
       showChangedFileSummaries: false,
       checkpointRestoreDisabled: false,
-      onRespondToApproval: async () => undefined,
       onRespondToInput: async () => undefined,
       onRevertCheckpoint: () => undefined,
       onOpenTurnDiff: () => undefined,
@@ -1073,7 +1065,6 @@ describe("authoritative response timeline", () => {
       autoCollapseWorkLog: true,
       showChangedFileSummaries: true,
       checkpointRestoreDisabled: false,
-      onRespondToApproval: async () => undefined,
       onRespondToInput: async () => undefined,
       onRevertCheckpoint: () => undefined,
       onOpenTurnDiff: () => undefined,

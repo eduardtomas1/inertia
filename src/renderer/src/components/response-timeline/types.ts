@@ -4,7 +4,6 @@ import type { ContextCompactionTrigger } from "@shared/context-compaction";
 import type { RefObject } from "react";
 import type {
   AgentActivity,
-  AgentApprovalDecision,
   AgentApprovalRequest,
   AgentInputRequest,
   AgentPlan,
@@ -75,10 +74,6 @@ export interface ResponseTimelineProps {
   onTurnAnchorCancelled?: (turnId: string) => void;
   onFinalAnswerAutoScroll?: (event: FinalAnswerAutoScrollEvent) => void;
   onReaderNavigationIntent?: () => void;
-  onRespondToApproval: (
-    request: AgentApprovalRequest,
-    decision: AgentApprovalDecision,
-  ) => Promise<void>;
   onRespondToInput: (
     request: AgentInputRequest,
     answers: Record<string, string[]>,

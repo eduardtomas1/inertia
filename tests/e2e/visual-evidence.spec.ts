@@ -26,6 +26,8 @@ import {
   type Surface,
 } from "./support/visual-evidence";
 import { openSettingsCategory, showSettingsList } from "./support/settings-navigation";
+import { decideApproval } from "./support/status-surface";
+import { pendingApproval, STATUS_SINCE } from "./support/visual-evidence-status";
 import { openWhatsNew, WHATS_NEW_PAGES, WHATS_NEW_SINCE, showWhatsNewPage } from "./support/visual-evidence-whats-new";
 
 let app!: AppFixture;
@@ -359,9 +361,10 @@ const surfaces: Surface[] = [
     name: "toast",
     run: async (theme, size) => {
       await openChat("approval");
-      const card = page.locator('[data-agent-request-state="approval"]');
+      const card = pendingApproval(page);
       await ensureLiveRequest("approval");
-      await card.getByRole("button", { name: "Approve once" }).click();
+      if (buildHas(STATUS_SINCE)) await decideApproval(card, "approve");
+      else await card.getByRole("button", { name: "Approve once" }).click();
       const toast = page.locator(".status-overlay-stack [role='alert']").first();
       await expect(toast).toBeVisible();
       await capture("toast", theme, size);
@@ -396,6 +399,34 @@ const surfaces: Surface[] = [
       await expect(menu).toBeVisible();
       await waitForDeclaredPlacement(menu, trigger, size);
       await capture("composer-menu", theme, size, { keepFocus: true });
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+    },
+  },
+  {
+    name: "composer-reasoning-menu",
+    run: async (theme, size) => {
+      await openChat("finished");
+      await scrollTranscript("bottom");
+      const trigger = page.getByRole("button", { name: /^Choose reasoning level\./u });
+      await trigger.click();
+      const menu = page.getByRole("menu", { name: "Reasoning level" });
+      await expect(menu).toBeVisible();
+      await waitForDeclaredPlacement(menu, trigger, size);
+      await capture("composer-reasoning-menu", theme, size, { keepFocus: true });
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+    },
+  },
+  {
+    name: "composer-branch-menu",
+    run: async (theme, size) => {
+      await openChat("finished");
+      await scrollTranscript("bottom");
+      await page.locator(".composer-checkout-branch").click();
+      const menu = page.getByRole("menu", { name: "Branches" });
+      await expect(menu.getByRole("menuitem").first()).toBeVisible();
+      await capture("composer-branch-menu", theme, size, { keepFocus: true });
       await page.keyboard.press("Escape");
       await expect(menu).toHaveCount(0);
     },

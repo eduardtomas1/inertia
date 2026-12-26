@@ -6,8 +6,9 @@ import { ConversationSplitView } from "../../src/renderer/src/components/Convers
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
 import { WorkspaceHeader } from "../../src/renderer/src/components/WorkspaceHeader";
 import { preserveDetachedDraftBeforeUnload } from "../../src/renderer/src/DetachedChatApp";
-import { DetachedContextHandoffNotice } from "../../src/renderer/src/components/detached/detachedContextRequests";
+import { DetachedContextHandoffStatus } from "../../src/renderer/src/components/detached/detachedContextRequests";
 import { DetachedChromeFallback } from "../../src/renderer/src/components/detached/DetachedWindowChrome";
+import { StatusHarness, statusAnnouncement, statusItem } from "./support/status-surface";
 import {
   defaultSettings,
   type AppSnapshot,
@@ -116,12 +117,13 @@ describe("detached chat leaf controls", () => {
 
   it("offers a dock-only handoff when the agent requests another chat", () => {
     const onReturnToMain = vi.fn();
-    render(<DetachedContextHandoffNotice onReturnToMain={onReturnToMain} />);
+    render(<StatusHarness><DetachedContextHandoffStatus onReturnToMain={onReturnToMain} /></StatusHarness>);
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Agent requested chat context",
-    );
-    expect(screen.getByRole("status")).toHaveTextContent("Review this request in the main window.");
+    const item = statusItem();
+    expect(item).toHaveAttribute("data-status-kind", "question");
+    expect(item).toHaveAccessibleName("Agent requested chat context");
+    expect(item.querySelector(".status-detail")).toHaveTextContent("Review this request in the main window.");
+    expect(statusAnnouncement()).toBe("Agent requested chat context. Review this request in the main window.");
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Return to main" }));
     expect(onReturnToMain).toHaveBeenCalledOnce();

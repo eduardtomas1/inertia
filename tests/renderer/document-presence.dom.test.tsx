@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useDocumentPresence } from "../../src/renderer/src/hooks/useDocumentPresence";
-import { LiveElapsed } from "../../src/renderer/src/components/response-timeline/activity";
+import { LiveElapsed } from "../../src/renderer/src/components/LiveElapsed";
 
 function PresenceHarness({ onRender }: { onRender: () => void }) {
   onRender();

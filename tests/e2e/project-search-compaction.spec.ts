@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture } from "./support/app-fixture";
 import { closeWorkspaceTools } from "./support/workspace-tools";
+import { statusItem, statusTitle } from "./support/status-surface";
 
 test("uses the command palette surface for project search and keeps keyboard focus inside", async () => {
   const app = await createAppFixture({ name: "project-search", initialState: "conversation" });
@@ -69,8 +70,10 @@ test("shows animated provider compaction and honors reduced motion", async ({ br
     store.close();
     await app.resizeWindow(1100, 760);
     await app.page.reload();
-    const status = app.page.locator('[data-active-agent-phase="compacting"] .turn-working-status');
-    await expect(status).toHaveText("Compacting context…");
+    await expect(app.page.locator('[data-active-agent-phase="compacting"]')).toBeVisible();
+    const status = statusItem(app.page, "working");
+    await expect(statusTitle(status)).toHaveText("Compacting context");
+    await expect(status).toHaveAttribute("data-working-phase", "compacting");
     await closeWorkspaceTools(app.page);
     await expect(app.page.locator(".workspace-panel")).toBeHidden();
     const icon = status.locator(".context-compaction-icon > g");

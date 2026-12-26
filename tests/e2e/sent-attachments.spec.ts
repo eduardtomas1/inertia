@@ -9,6 +9,7 @@ import {
 } from "./support/app-fixture";
 import { closeWorkspaceTools } from "./support/workspace-tools";
 import { observePendingAttachment } from "./support/pending-attachment-observation";
+import { statusItem, statusTitle } from "./support/status-surface";
 
 let app!: AppFixture;
 let electronApp!: AppFixture["electronApp"];
@@ -85,7 +86,7 @@ test("previews, validates, removes, and cleans up secure composer attachments", 
   await page.getByRole("button", {
     name: "Attach images, documents, or spreadsheets",
   }).click();
-  const importStatus = page.locator(".composer").getByRole("status");
+  const importStatus = statusTitle(statusItem(page, "activity"));
   await expect(importStatus).toBeVisible();
   await expect(importStatus).toHaveText("Adding attachments…");
   const mainHeartbeatStarted = Date.now();

@@ -4,6 +4,7 @@ const MARKER = "<!-- inertia-nightly-lifecycle-certification -->";
 const RUNNER_CAPACITY_MARKER = "<!-- inertia-nightly-runner-capacity -->";
 const CONCLUSION = /^[a-z_]{1,32}$/u;
 const FAILED_CONCLUSIONS = ["failure", "cancelled", "timed_out", "action_required"];
+const ANNOTATED_CONCLUSIONS = ["failure", "timed_out"];
 const MERGE_READY_JOB = "merge-ready";
 const MAX_MERGE_READY_FAILURES = 64;
 const MAX_ANNOTATED_JOBS = 20;
@@ -104,7 +105,8 @@ async function bounded(request, timeoutMs, timeoutMessage) {
 
 async function failingTestLines({ github, context, jobs, timeoutMs }) {
   const failed = jobs
-    .filter((job) => job?.conclusion === "failure" && job.name !== MERGE_READY_JOB && Number.isSafeInteger(job.id))
+    .filter((job) => ANNOTATED_CONCLUSIONS.includes(job?.conclusion) && job.name !== MERGE_READY_JOB
+      && Number.isSafeInteger(job.id))
     .slice(0, MAX_ANNOTATED_JOBS);
   const lines = await Promise.all(failed.map(async (job) => {
     try {

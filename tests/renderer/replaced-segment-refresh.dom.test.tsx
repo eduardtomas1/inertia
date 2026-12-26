@@ -54,7 +54,7 @@ function Transcript({ connection }: { connection: Awaited<ReturnType<typeof conn
       checkpoints={projection.checkpoints} projectRoot="/workspace" projectId="project"
       conversationId={connection.runtime.conversationId} approvals={[]} inputRequests={[]} showTimestamps={false}
       showThinking={false} defaultCodeWrap={false} autoCollapseWorkLog={false} showChangedFileSummaries={false}
-      checkpointRestoreDisabled={false} onRespondToApproval={respond} onRespondToInput={respond} onRevertCheckpoint={noop}
+      checkpointRestoreDisabled={false} onRespondToInput={respond} onRevertCheckpoint={noop}
       onOpenTurnDiff={noop} onCompareTurnArtifacts={noop} onOpenTurnFile={noop} onStop={noop} />
   );
 }

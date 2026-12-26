@@ -4,6 +4,7 @@ import type { SecretRequestReference } from "@shared/agent-secrets";
 import {
   SECRET_REQUEST_LABEL,
   secretRequestAnnouncement,
+  secretRequestAnswerable,
   secretRequestElementId,
   secretRequestStatusText,
   secretRevokeFailure,
@@ -12,7 +13,6 @@ import {
 } from "../../utils/response-timeline/secretRequests";
 import { SecretRequestContext } from "./secretRequestContext";
 import { RequestPointerRow } from "../agent-request/RequestPointerRow";
-import { secretRequestAnswerable } from "../status-surface/SecretStatus";
 import "./SecretRequestCard.css";
 
 function useMinuteClock(active: boolean): number {

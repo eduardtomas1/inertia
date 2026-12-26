@@ -15,7 +15,7 @@ import { STATUS_AUTOFOCUS_ATTRIBUTE, StatusItem } from "./StatusSurface";
 
 export const APPROVAL_DECISION_GUARD_MS = 400;
 
-type RespondToApproval = (request: AgentApprovalRequest, decision: AgentApprovalDecision) => Promise<void>;
+export type RespondToApproval = (request: AgentApprovalRequest, decision: AgentApprovalDecision) => Promise<void>;
 type Decide = (decision: AgentApprovalDecision) => void;
 
 const DECISION_LABEL: Record<AgentApprovalDecision, string> = {

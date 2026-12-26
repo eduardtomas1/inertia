@@ -35,10 +35,6 @@ import { EMPTY_STREAMING_AGENT_SOURCE } from "../hooks/useStreamingAgentState";
 import { turnEventOwner } from "../utils/terminalTurnProjection";
 import { DuoJudgeNoticeSlot } from "./DuoJudgeNoticeContext";
 import { RuntimeConnectionStatus } from "./RuntimeConnectionStatus";
-import { ApprovalStatuses } from "./status-surface/ApprovalStatus";
-import { PendingInputStatus } from "./status-surface/PendingInputStatus";
-import { QuestionStatus } from "./status-surface/QuestionStatus";
-import { SecretStatus } from "./status-surface/SecretStatus";
 import { QuestionStatusContext, questionStatusRequests } from "./agent-request/questionStatusRequests";
 import { createPendingRequestRevealer } from "../utils/agentInputNavigation";
 import { pendingSecretRequest } from "../utils/response-timeline/secretRequests";
@@ -76,6 +72,7 @@ import "./ChatWorkspace.css";
 import "./TimelineQueue.css";
 
 const SubagentNowLines = lazy(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }));
+const RequestStatuses = lazy(async () => ({ default: (await import("./status-surface/RequestStatuses")).RequestStatuses }));
 const ProviderMaintenanceNotice = lazy(async () => ({ default: (await import("./ProviderMaintenanceNotice")).ProviderMaintenanceNotice }));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
@@ -397,6 +394,7 @@ export function ChatWorkspace({
   const ownedCheckpoints = useMemo(() => recordsOwnedByConversation(checkpoints, conversationId), [checkpoints, conversationId]);
   const ownedTurnGitArtifacts = useMemo(() => recordsOwnedByConversation(turnGitArtifacts, conversationId), [conversationId, turnGitArtifacts]);
   const ownedApprovals = useMemo(() => recordsOwnedByConversation(approvals, conversationId), [approvals, conversationId]);
+  const delegatedApprovals = delegation?.asParent ? allApprovals : undefined;
   const ownedInputRequests = useMemo(() => recordsOwnedByConversation(inputRequests, conversationId), [conversationId, inputRequests]);
   const agentContextRequest = [...ownedInputRequests].reverse().find(
     (request) => request.conversationContextRequest !== undefined,
@@ -992,10 +990,21 @@ export function ChatWorkspace({
         )}
         <RuntimeConnectionStatus />
         {statusItems}
-        <ApprovalStatuses owned={ownedApprovals} all={delegation?.asParent ? allApprovals : undefined} onRespond={onRespondToApproval} />
-        {statusQuestions.map((request) => <QuestionStatus key={request.id} request={request} onRespond={onRespondToInput} />)}
-        {pendingInputRequest && <PendingInputStatus request={pendingInputRequest} onReveal={revealPendingRequest} />}
-        {pendingSecret && <SecretStatus message={pendingSecret} onCommand={onSecretRequestCommand} />}
+        {(ownedApprovals.length > 0 || (delegatedApprovals?.length ?? 0) > 0 || visibleInputRequests.length > 0 || pendingSecret !== null) && (
+          <Suspense fallback={null}>
+            <RequestStatuses
+              approvals={ownedApprovals}
+              delegatedApprovals={delegatedApprovals}
+              questions={statusQuestions}
+              waitingInput={pendingInputRequest}
+              secret={pendingSecret}
+              onRespondToApproval={onRespondToApproval}
+              onRespondToInput={onRespondToInput}
+              onRevealInput={revealPendingRequest}
+              onSecretRequestCommand={onSecretRequestCommand}
+            />
+          </Suspense>
+        )}
         {maintenance && <Suspense fallback={null}><ProviderMaintenanceNotice {...maintenance} /></Suspense>}
         <DuoJudgeNoticeSlot conversationId={conversation.id} conversationStatus={conversation.status} />
         {readOnlyBar ? <><StatusSurface />{readOnlyBar}</> : <Composer

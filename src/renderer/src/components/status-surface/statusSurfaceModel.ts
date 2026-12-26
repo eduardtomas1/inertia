@@ -42,8 +42,7 @@ export function statusKindIsAmbient(kind: StatusKind): boolean {
 export function orderStatusEntries(entries: Iterable<StatusEntry>): StatusEntry[] {
   const sorted = [...entries].sort((first, second) =>
     (KIND_RANK.get(first.kind) ?? 0) - (KIND_RANK.get(second.kind) ?? 0)
-    || first.sequence - second.sequence
-    || first.id.localeCompare(second.id));
+    || first.sequence - second.sequence);
   const pending = sorted.filter(({ kind }) => !statusKindIsAmbient(kind));
   return pending.length > 0 ? pending : sorted.slice(0, 1);
 }

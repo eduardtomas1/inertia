@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Lock } from "lucide-react";
 import {
+  agentSecretSaver,
   SECRET_REQUEST_LABEL,
   SECRET_REQUEST_READ_ONLY,
   secretStatusId,
@@ -9,15 +10,6 @@ import {
 } from "../../utils/response-timeline/secretRequests";
 import { PendingSecretForm } from "./PendingSecretForm";
 import { StatusItem } from "./StatusSurface";
-
-function bridgeSave(): typeof window.inertia.saveAgentSecret | null {
-  const save = (window as Partial<Window>).inertia?.saveAgentSecret;
-  return typeof save === "function" ? save : null;
-}
-
-export function secretRequestAnswerable(onCommand: SecretRequestCommandRunner | undefined): boolean {
-  return Boolean(onCommand) && bridgeSave() !== null;
-}
 
 export function SecretStatus({
   message,
@@ -28,7 +20,7 @@ export function SecretStatus({
 }): React.JSX.Element {
   const reference = message.secretRequest;
   const titleId = useId();
-  const save = bridgeSave();
+  const save = agentSecretSaver();
   const attributes = { "data-secret-request-status": reference.requestId } as const;
   if (!onCommand || !save) {
     return (

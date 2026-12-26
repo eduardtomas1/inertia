@@ -1444,9 +1444,12 @@ describe("draft turn anchoring", () => {
       />,
     );
 
-    const item = document.querySelector<HTMLElement>("[data-status-surface] .status-item")!;
+    const item = await waitFor(() => {
+      const shown = document.querySelector<HTMLElement>("[data-status-surface] .status-item");
+      expect(shown).toHaveAttribute("data-agent-request-id", "question-1");
+      return shown!;
+    });
     expect(item).toHaveAttribute("data-status-kind", "question");
-    expect(item).toHaveAttribute("data-agent-request-id", "question-1");
     expect(item).toHaveAttribute("data-status-form", "panel");
     expect(within(item).getByRole("textbox", { name: "Your answer" })).toBeVisible();
     expect(screen.queryByText("Agent needs your answer")).toBeNull();
@@ -1478,8 +1481,11 @@ describe("draft turn anchoring", () => {
       />,
     );
 
-    const item = document.querySelector<HTMLElement>("[data-status-surface] .status-item")!;
-    expect(item).toHaveAttribute("data-agent-request-id", "active");
+    const item = await waitFor(() => {
+      const shown = document.querySelector<HTMLElement>("[data-status-surface] .status-item");
+      expect(shown).toHaveAttribute("data-agent-request-id", "active");
+      return shown!;
+    });
     expect(within(item).getByRole("group", { name: "Pending items" })).toHaveTextContent("Item 1 of 2");
     fireEvent.click(within(item).getByRole("button", { name: "Next pending item" }));
     const waiting = document.querySelector<HTMLElement>("[data-status-surface] .status-item")!;

@@ -38,6 +38,15 @@ export function pendingSecretRequest(messages: readonly ChatMessage[]): SecretRe
   return null;
 }
 
+export function agentSecretSaver(): typeof window.inertia.saveAgentSecret | null {
+  const save = (window as Partial<Window>).inertia?.saveAgentSecret;
+  return typeof save === "function" ? save : null;
+}
+
+export function secretRequestAnswerable(onCommand: SecretRequestCommandRunner | undefined): boolean {
+  return Boolean(onCommand) && agentSecretSaver() !== null;
+}
+
 export function secretStatusId(requestId: string): string {
   return `secret:${requestId}`;
 }

@@ -31,13 +31,13 @@ describe("status surface model", () => {
     ]);
   });
 
-  it("orders by kind first, then by arrival, then by id", () => {
+  it("orders by kind first, then by arrival", () => {
     const ordered = orderStatusEntries([
       entry("limit", "limit", 1),
       entry("question", "question", 2),
       entry("approval-late", "approval", 9),
       entry("approval-early", "approval", 3),
-      entry("b", "notice", 4),
+      entry("b", "notice", 5),
       entry("a", "notice", 4),
       entry("connection", "connection", 10),
     ]);

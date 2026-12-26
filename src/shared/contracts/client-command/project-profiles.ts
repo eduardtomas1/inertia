@@ -1,18 +1,16 @@
 import { z } from "zod";
 
 import {
-  MAX_PROJECT_PROFILES,
   projectProfileColorSchema,
   projectProfileNameSchema,
   projectProfileProjectIdsSchema,
 } from "../../project-profiles";
 import { requestBase } from "./common";
 
-const profileIdsSchema = z.array(z.string().uuid()).max(MAX_PROJECT_PROFILES)
-  .refine(
-    (values) => new Set(values).size === values.length,
-    "Profile order cannot contain duplicate identities.",
-  );
+const projectMembershipPayload = z.object({
+  profileId: z.string().uuid(),
+  projectId: z.string().uuid(),
+}).strict();
 
 export const projectProfileCommandSchemas = [
   z.object({
@@ -32,11 +30,8 @@ export const projectProfileCommandSchemas = [
       profileId: z.string().uuid(),
       name: projectProfileNameSchema.optional(),
       color: projectProfileColorSchema.optional(),
-      projectIds: projectProfileProjectIdsSchema.optional(),
     }).strict().refine(
-      ({ name, color, projectIds }) => (
-        name !== undefined || color !== undefined || projectIds !== undefined
-      ),
+      ({ name, color }) => name !== undefined || color !== undefined,
       "A profile update must change at least one field.",
     ),
   }).strict(),
@@ -47,7 +42,20 @@ export const projectProfileCommandSchemas = [
   }).strict(),
   z.object({
     ...requestBase,
-    type: z.literal("project-profile.reorder"),
-    payload: z.object({ profileIds: profileIdsSchema }).strict(),
+    type: z.literal("project-profile.project.add"),
+    payload: projectMembershipPayload,
+  }).strict(),
+  z.object({
+    ...requestBase,
+    type: z.literal("project-profile.project.remove"),
+    payload: projectMembershipPayload,
+  }).strict(),
+  z.object({
+    ...requestBase,
+    type: z.literal("project-profile.move"),
+    payload: z.object({
+      profileId: z.string().uuid(),
+      offset: z.union([z.literal(-1), z.literal(1)]),
+    }).strict(),
   }).strict(),
 ] as const;

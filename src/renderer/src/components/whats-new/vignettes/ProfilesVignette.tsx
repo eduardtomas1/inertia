@@ -81,7 +81,7 @@ export function ProfilesVignette({ playing }: VignetteProps): React.JSX.Element 
     <VignetteStage name="profiles" scene={scene}>
       <div className="vg-sidebar">
         <VignetteWorkList key={scope.key} items={vignetteWorkItems(shown)} context={CONTEXT} playing={playing} />
-        <ProfileLabelPill scope={scope} />
+        <ProfileLabelPill scope={scope} resolved />
         <div className="vg-sidebar-footer">
           <ProfileChips scope={scope} profiles={PROFILES} rollups={ROLLUPS} disabled={false} onSelect={nothing} />
           <VignettePointer {...pointer} />

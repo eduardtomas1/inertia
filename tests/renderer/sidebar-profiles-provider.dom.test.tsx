@@ -21,11 +21,12 @@ const snapshot = {
   conversations: [],
   activeProjectId: "site",
   activeConversationId: null,
+  settings: { confirmDestructiveActions: true },
 } as unknown as AppSnapshot;
 
-function mount(run = vi.fn(() => Promise.resolve())) {
+function mount(run = vi.fn(() => Promise.resolve()), state: AppSnapshot | null = snapshot) {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <SidebarProfilesProvider platform="darwin" snapshot={snapshot} run={run}>{children}</SidebarProfilesProvider>
+    <SidebarProfilesProvider platform="darwin" snapshot={state} run={run}>{children}</SidebarProfilesProvider>
   );
   return { run, view: renderHook(() => useSidebarProfiles(), { wrapper }) };
 }
@@ -50,21 +51,38 @@ describe("profiles provided to the sidebar", () => {
   it("sends each profile change as a quiet runtime command", () => {
     const { run, view } = mount();
     const draft = { name: "Client", color: "green" as const, projectIds: ["studio"] };
-    view.result.current.actions.create("new", draft);
+    void view.result.current.actions.create("new", draft);
     view.result.current.actions.update("work", { name: "Office" });
-    view.result.current.actions.reorder(["personal", "work"]);
+    void view.result.current.actions.setProject("work", "site", true);
+    void view.result.current.actions.setProject("work", "studio", false);
+    view.result.current.actions.move("work", 1);
     view.result.current.actions.remove("work");
     expect(run.mock.calls).toEqual([
       ["project-profile.create", { type: "project-profile.create", payload: { profileId: "new", ...draft } }, { passive: true }],
       ["project-profile.update", { type: "project-profile.update", payload: { profileId: "work", name: "Office" } }, { passive: true }],
-      ["project-profile.reorder", { type: "project-profile.reorder", payload: { profileIds: ["personal", "work"] } }, { passive: true }],
+      ["project-profile.project.add", { type: "project-profile.project.add", payload: { profileId: "work", projectId: "site" } }, { passive: true }],
+      ["project-profile.project.remove", { type: "project-profile.project.remove", payload: { profileId: "work", projectId: "studio" } }, { passive: true }],
+      ["project-profile.move", { type: "project-profile.move", payload: { profileId: "work", offset: 1 } }, { passive: true }],
       ["project-profile.delete", { type: "project-profile.delete", payload: { profileId: "work" } }, { passive: true }],
     ]);
   });
 
-  it("leaves a refused change to the runtime's own error notice", () => {
-    const { view } = mount(vi.fn(() => Promise.reject(new Error("Profiles are limited to 24."))));
+  it("tells the caller when a create or a project change is refused, and leaves the rest to the runtime's notice", async () => {
+    const refused = new Error("Profiles are limited to 24.");
+    const { view } = mount(vi.fn(() => Promise.reject(refused)));
+    await expect(view.result.current.actions.create("new", { name: "Client", color: "green", projectIds: [] })).rejects.toBe(refused);
+    await expect(view.result.current.actions.setProject("work", "site", true)).rejects.toBe(refused);
+    expect(() => view.result.current.actions.update("work", { name: "Office" })).not.toThrow();
+    expect(() => view.result.current.actions.move("work", -1)).not.toThrow();
     expect(() => view.result.current.actions.remove("work")).not.toThrow();
+    await act(async () => { await Promise.resolve(); });
+  });
+
+  it("asks before deleting unless the user turned confirmations off", () => {
+    expect(mount().view.result.current.confirmDelete).toBe(true);
+    const relaxed = { ...snapshot, settings: { confirmDestructiveActions: false } } as unknown as AppSnapshot;
+    expect(mount(undefined, relaxed).view.result.current.confirmDelete).toBe(false);
+    expect(mount(undefined, null).view.result.current.confirmDelete).toBe(true);
   });
 
   it("answers the profile shortcuts while it is mounted", () => {

@@ -54,20 +54,23 @@ function ScopeAvatar({ scope }: { scope: Pick<WorkScope, "profile" | "project"> 
   );
 }
 
-export function ProfileLabelPill({ scope }: { scope: WorkScope }): React.JSX.Element | null {
+export function ProfileLabelPill({ scope, resolved }: { scope: WorkScope; resolved: boolean }): React.JSX.Element | null {
   const [pill, setPill] = useState<{ key: string; leaving: boolean } | null>(null);
-  const shownKey = useRef(scope.key);
+  const key = resolved ? scope.key : null;
+  const shownKey = useRef(key);
   useEffect(() => {
-    if (shownKey.current === scope.key) return;
-    shownKey.current = scope.key;
-    setPill({ key: scope.key, leaving: false });
-    const leave = window.setTimeout(() => setPill({ key: scope.key, leaving: true }), PROFILE_PILL_HOLD_MS);
+    const previousKey = shownKey.current;
+    if (previousKey === key) return;
+    shownKey.current = key;
+    if (previousKey === null || key === null) return;
+    setPill({ key, leaving: false });
+    const leave = window.setTimeout(() => setPill({ key, leaving: true }), PROFILE_PILL_HOLD_MS);
     const remove = window.setTimeout(() => setPill(null), PROFILE_PILL_HOLD_MS + PROFILE_PILL_EXIT_MS);
     return () => {
       window.clearTimeout(leave);
       window.clearTimeout(remove);
     };
-  }, [scope.key]);
+  }, [key]);
   if (!pill) return null;
   return (
     <div className={clsx("profile-label-pill", pill.leaving && "is-leaving")} key={pill.key} aria-hidden="true">
@@ -142,55 +145,63 @@ export function ProfileChips({
       className="sidebar-profile-row"
       role="toolbar"
       aria-label="Profiles"
-      data-profile-swipe-exempt=""
       onKeyDown={onKeyDown}
     >
-      {chips.map((chip, index) => {
-        const active = chip.key === scope.key;
-        const signal = !active && chip.rollup ? profileSignal(chip.rollup) : null;
-        const summary = chip.rollup ? profileStatusSummary(chip.rollup) : "";
-        const profile = disabled || !onEdit ? null : chip.profile;
-        const edit = profile ? (): void => onEdit?.(profile) : undefined;
-        const tooltip = active && edit
-          ? `${chip.name} · ${EDIT_HINT}`
-          : chip.project
-            ? `${chip.name} · Only this project`
-            : summary ? `${chip.name} · ${summary}` : chip.name;
-        return (
-          <TooltipButton
-            key={chip.key}
-            ref={(node) => setChip?.(chip.key, node)}
-            type="button"
-            className={clsx("profile-chip", chip.profile && "has-project-tint", active && "is-active")}
-            style={chip.profile ? profileTintStyle(chip.profile.color) : undefined}
-            tooltip={tooltip}
-            shortcut={shortcutLabel?.(index)}
-            aria-label={chip.name}
-            aria-pressed={active}
-            aria-haspopup={edit ? "dialog" : undefined}
-            aria-expanded={edit ? editingId === chip.profile?.id : undefined}
-            tabIndex={active ? 0 : -1}
-            data-profile-chip={chip.key}
-            data-profile-signal={signal ?? undefined}
-            onClick={() => { if (!active) onSelect(chip.selection); }}
-            onDoubleClick={edit}
-            onContextMenu={edit && ((event) => {
-              event.preventDefault();
-              edit();
-            })}
-            onKeyDown={edit && ((event) => {
-              if (event.key !== "F2") return;
-              event.preventDefault();
-              edit();
-            })}
-          >
-            {chip.profile
-              ? <span aria-hidden="true">{projectProfileInitial(chip.profile.name)}</span>
-              : chip.project ? <ProjectMark project={chip.project} size={16} /> : <Layers size={14} aria-hidden="true" />}
-            {signal && <span className="profile-chip-dot" aria-hidden="true" />}
-          </TooltipButton>
-        );
-      })}
+      <div
+        className="sidebar-profile-chips"
+        data-profile-swipe-exempt=""
+        onWheel={(event) => {
+          if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY;
+        }}
+      >
+        {chips.map((chip, index) => {
+          const active = chip.key === scope.key;
+          const signal = !active && chip.rollup ? profileSignal(chip.rollup) : null;
+          const summary = chip.rollup ? profileStatusSummary(chip.rollup) : "";
+          const profile = disabled || !onEdit ? null : chip.profile;
+          const edit = profile ? (): void => onEdit?.(profile) : undefined;
+          const tooltip = active && edit
+            ? `${chip.name} · ${EDIT_HINT}`
+            : chip.project
+              ? `${chip.name} · Only this project`
+              : summary ? `${chip.name} · ${summary}` : chip.name;
+          return (
+            <TooltipButton
+              key={chip.key}
+              ref={(node) => setChip?.(chip.key, node)}
+              type="button"
+              className={clsx("profile-chip", chip.profile && "has-project-tint", active && "is-active")}
+              style={chip.profile ? profileTintStyle(chip.profile.color) : undefined}
+              tooltip={tooltip}
+              shortcut={shortcutLabel?.(index)}
+              aria-label={chip.name}
+              aria-pressed={active}
+              aria-haspopup={edit ? "dialog" : undefined}
+              aria-expanded={edit ? editingId === chip.profile?.id : undefined}
+              tabIndex={active ? 0 : -1}
+              data-profile-chip={chip.key}
+              data-profile-signal={signal ?? undefined}
+              onClick={() => { if (!active) onSelect(chip.selection); }}
+              onDoubleClick={edit}
+              onContextMenu={edit && ((event) => {
+                event.preventDefault();
+                edit();
+              })}
+              onKeyDown={edit && ((event) => {
+                if (event.key !== "F2" && event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+                event.preventDefault();
+                event.stopPropagation();
+                edit();
+              })}
+            >
+              {chip.profile
+                ? <span aria-hidden="true">{projectProfileInitial(chip.profile.name)}</span>
+                : chip.project ? <ProjectMark project={chip.project} size={16} /> : <Layers size={14} aria-hidden="true" />}
+              {signal && <span className="profile-chip-dot" aria-hidden="true" />}
+            </TooltipButton>
+          );
+        })}
+      </div>
       <TooltipButton
         type="button"
         className="profile-chip profile-chip-add"
@@ -217,6 +228,7 @@ export function ProfileChipRow({
   projects,
   rollups,
   disabled,
+  confirmDelete,
   shortcutLabel,
   actions,
   onSelect,
@@ -226,6 +238,7 @@ export function ProfileChipRow({
   projects: readonly Project[];
   rollups: ReadonlyMap<string, ProfileStatusRollup>;
   disabled: boolean;
+  confirmDelete: boolean;
   shortcutLabel?: (index: number) => string | undefined;
   actions: ProfileActions;
   onSelect: (selection: WorkScopeSelection) => void;
@@ -261,6 +274,8 @@ export function ProfileChipRow({
       name: nextProjectProfileName(profiles),
       color: nextProjectProfileColor(profiles),
       projectIds: scope.project ? [scope.project.id] : [],
+    }).catch(() => {
+      setPendingId((pending) => (pending === profileId ? null : pending));
     });
   };
   const latestCreate = useRef(create);
@@ -279,6 +294,14 @@ export function ProfileChipRow({
       : event.key === "End" ? buttons.length - 1
         : (index + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length;
     buttons[next]?.focus();
+  };
+
+  const removeEditing = (): void => {
+    if (!editing) return;
+    actions.remove(editing.id);
+    setEditingId(null);
+    onSelect(ALL_PROJECTS);
+    chipRefs.current.get(workScopeKey(ALL_PROJECTS))?.focus({ preventScroll: true });
   };
 
   return (
@@ -312,7 +335,9 @@ export function ProfileChipRow({
           projects={projects}
           trigger={chipRefs.current.get(workScopeKey({ kind: "profile", profileId: editing.id })) ?? null}
           actions={actions}
+          confirmDelete={confirmDelete}
           onClose={() => setEditingId(null)}
+          onDelete={removeEditing}
         />
       )}
     </>

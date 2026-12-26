@@ -219,7 +219,7 @@ async function exerciseServer(
   const credentials = ownedOpenCodeCredentials(environment);
   const version2 = expectedVersion.replace(/^v/u, "").startsWith("2.");
   const serverEnvironment = version2
-    ? pure ? openCode2Environment(environment, environment.OPENCODE_CONFIG_DIR!, credentials.password)
+    ? pure ? openCode2Environment(environment, environment.OPENCODE_CONFIG_DIR!, credentials.password, expectedVersion)
       : { ...environment, OPENCODE_PASSWORD: credentials.password }
     : ownedOpenCodeEnvironment(environment, credentials);
   let started: Awaited<ReturnType<typeof startOwnedOpenCodeServer>>;

@@ -19,10 +19,10 @@ describe("composer banner chrome", () => {
     expect(action.has("font-size")).toBe(false);
     const primary = declarationsFor(rules, '.status-action[data-emphasis="primary"]');
     expect([primary.get("color"), primary.get("background")]).toEqual(["var(--ink-fill-text)", "var(--ink-fill)"]);
-    expect(declarationsFor(rules, '.status-action[data-emphasis="primary"]:hover:not(:disabled, [aria-disabled="true"])').get("background"))
+    expect(declarationsFor(rules, '.status-action[data-emphasis="primary"]:hover:not([aria-disabled="true"])').get("background"))
       .toBe("var(--ink-fill-hover)");
     expect(declarationsFor(rules, '.status-action[data-emphasis="quiet"]').get("background")).toBe("transparent");
-    expect(declarationsFor(rules, '.status-action:is(:disabled, [aria-disabled="true"])').get("opacity")).toBe("var(--disabled-opacity)");
+    expect(declarationsFor(rules, '.status-action[aria-disabled="true"]').get("opacity")).toBe("var(--disabled-opacity)");
     expect(status).not.toMatch(/var\(--accent/u);
     const maintenance = declarationsFor(rules, ".provider-maintenance-actions > button:not(.icon-button)");
     expect(maintenance.get("border")).toBe("1px solid var(--line)");

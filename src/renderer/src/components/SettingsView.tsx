@@ -186,7 +186,7 @@ const SettingsShell = memo(function SettingsShell({
     memory,
   };
   return (
-    <main ref={rootRef} className="settings-view" aria-label="Settings" tabIndex={-1}>
+    <main ref={rootRef} className="settings-view" aria-label="Settings">
       {definition ? (
         <SettingsPage
           key={definition.id}

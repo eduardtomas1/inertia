@@ -344,7 +344,7 @@ describe("composer control chips", () => {
     expect(declarationsFor(surfaceRules, '.composer-shell :is(.composer-setting-family, .composer-checkout-context):not(:has(> :not([data-folded="true"])))').get("display"))
       .toBe("none");
     expect(declarationsFor(surfaceRules, ".composer-shell .composer-options > *").get("flex")).toBe("0 0 auto");
-    expect(declarationsFor(surfaceRules, '.composer-shell .composer-options[data-fold-exhausted="true"] > :is(.model-chooser-anchor, .composer-checkout-context)').get("flex-shrink"))
+    expect(declarationsFor(surfaceRules, '.composer-shell .composer-options[data-fold-exhausted="true"] > .model-chooser-anchor').get("flex-shrink"))
       .toBe("1");
   });
 });

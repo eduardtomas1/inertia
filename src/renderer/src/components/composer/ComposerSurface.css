@@ -66,12 +66,10 @@
   gap: 2px;
 }
 .composer-shell .composer-options > *,
-.composer-shell .composer-setting-family > *,
-.composer-shell .composer-checkout-context > * {
+.composer-shell .composer-setting-family > * {
   flex: 0 0 auto;
 }
-.composer-shell .composer-options[data-fold-exhausted="true"] > :is(.model-chooser-anchor, .composer-checkout-context),
-.composer-shell .composer-options[data-fold-exhausted="true"] .composer-checkout-context > * {
+.composer-shell .composer-options[data-fold-exhausted="true"] > .model-chooser-anchor {
   min-width: 0;
   flex-shrink: 1;
 }

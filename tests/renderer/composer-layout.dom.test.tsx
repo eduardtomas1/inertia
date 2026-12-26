@@ -122,7 +122,7 @@ describe("composer layout", () => {
     expect(branch).toHaveTextContent(/^main$/u);
     expect(branch).toHaveAttribute("title", "main");
     expect(branch).toHaveClass("composer-chip");
-    expect(branch.querySelector(".composer-setting-icon")).toHaveAttribute("width", "16");
+    expect(branch.querySelector(".composer-setting-icon")).toHaveAttribute("width", "14");
     expect(branch.querySelector(".composer-setting-icon")).toHaveClass("lucide-git-branch");
     expect(branch.querySelector(".composer-setting-chevron")).toBeNull();
     fireEvent.click(branch);

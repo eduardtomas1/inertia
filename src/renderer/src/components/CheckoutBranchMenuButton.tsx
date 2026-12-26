@@ -166,7 +166,7 @@ export default function CheckoutBranchMenuButton({
           toggleMenu("branch");
         }}
       >
-        <Icon className="composer-setting-icon" size={16} aria-hidden="true" />
+        <Icon className="composer-setting-icon" size={14} aria-hidden="true" />
         <code translate="no">{chip.text}</code>
       </button>
       {menu === "branch" && position && createPortal(

@@ -8,6 +8,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { writeNodeFlagExecutable } from "../helpers/portable-provider-fixture";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const metadataOnlyCodex = `
 if (process.argv[2] === "--help") {
@@ -248,10 +249,9 @@ test("shows Antigravity readiness, model choice, and a streamed turn from a fake
 
   const openAntigravitySettings = async (theme: "Light" | "Dark"): Promise<void> => {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const general = page.getByRole("button", { name: "Appearance", exact: true });
-    if (await general.isVisible()) await general.click();
+    await openSettingsCategory(page, "Appearance");
     await page.getByRole("radio", { name: theme }).click();
-    await page.getByRole("button", { name: "Agents", exact: true }).click();
+    await openSettingsCategory(page, "Agents");
     const antigravity = page.getByRole("button", { name: "Configure Antigravity" });
     await antigravity.click();
     await expect(page.locator(".provider-settings-editor-header"))

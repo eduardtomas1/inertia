@@ -9,6 +9,7 @@ import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { fixtureProcessExists } from "../helpers/executable-process";
 import { writeNodeFlagExecutable } from "../helpers/portable-provider-fixture";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 interface WireEvent {
   kind: "launch" | "login" | "rpc";
@@ -188,7 +189,7 @@ test("connects Kimi through a native login-only PTY then admits fresh ACP turns 
   });
   activeFixture = { app, wirePath };
   await app.page.getByRole("button", { name: "Settings", exact: true }).click();
-  await app.page.getByRole("button", { name: "Agents", exact: true }).click();
+  await openSettingsCategory(app.page, "Agents");
   const kimi = app.page.getByRole("button", { name: "Configure Kimi Code" });
   await expect(kimi).toContainText("Sign in required", { timeout: 20_000 });
   await kimi.click();

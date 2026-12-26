@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { join, resolve } from "node:path";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 import type { SidebarUpdateFixture } from "./support/sidebar-update-fixture";
 
 type FixtureGlobal = typeof globalThis & { sidebarUpdateFixture: SidebarUpdateFixture };
@@ -54,6 +55,7 @@ test("an update several releases ahead stacks their notes under the newest", asy
   };
   for (const theme of ["dark", "light"] as const) {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     await page.getByRole("radio", { name: theme === "dark" ? "Dark" : "Light", exact: true }).click();
     await page.getByRole("button", { name: "Workspace", exact: true }).click();
     await button.hover();

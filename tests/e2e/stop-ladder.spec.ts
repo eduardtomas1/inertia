@@ -12,6 +12,7 @@ import {
   lifecycleCodexAppServer,
   lifecycleTurnProcess,
 } from "./support/lifecycle-provider-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const UNCONFIRMED_NOTE = "The provider process could not be confirmed stopped; it may still be running.";
 
@@ -85,7 +86,7 @@ test("releases a chat whose provider tree cannot be confirmed stopped within the
     await expect.poll(() => executableProcessExists(provider.pid), { timeout: 30_000 }).toBe(false);
 
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Help", exact: true }).click();
+    await openSettingsCategory(page, "Help");
     await expect(page.getByRole("heading", { name: "Diagnostics", exact: true, level: 3 })).toBeVisible();
     await page.getByRole("searchbox", { name: "Search diagnostics" }).fill("provider.cleanup-unconfirmed");
     await expect(page.locator(".diagnostics-event-row")

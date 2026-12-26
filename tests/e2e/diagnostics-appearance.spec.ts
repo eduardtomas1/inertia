@@ -7,6 +7,7 @@ import { RuntimeDiagnostics } from "../../src/main/runtime-diagnostics";
 import type { DiagnosticIncident } from "../../src/shared/application-diagnostics";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const MINUTE = 60_000;
 const SEEDED_AT = Math.floor(Date.now() / MINUTE) * MINUTE - 90 * MINUTE;
@@ -63,20 +64,18 @@ async function expectLayoutHolds(app: AppFixture): Promise<void> {
   const gutters = await app.page.locator(".settings-content").evaluate((element) => {
     const box = element.getBoundingClientRect();
     const style = getComputedStyle(element);
-    const content = { top: box.top, left: box.left + parseFloat(style.paddingLeft), right: box.right - parseFloat(style.paddingRight) };
+    const content = { left: box.left + parseFloat(style.paddingLeft), right: box.right - parseFloat(style.paddingRight) };
     const view = element.closest(".settings-view")!.getBoundingClientRect();
-    const navigation = document.querySelector(".settings-navigation")!.getBoundingClientRect();
-    const besideNavigation = navigation.bottom > content.top + 1;
-    return {
-      minimum: besideNavigation ? 20 : 14,
-      left: content.left - (besideNavigation ? navigation.right : view.left),
-      right: view.right - content.right,
-    };
+    return { left: content.left - view.left, right: view.right - content.right, width: content.right - content.left };
   });
-  expect(gutters.left).toBeGreaterThanOrEqual(gutters.minimum);
-  expect(gutters.right).toBeGreaterThanOrEqual(gutters.minimum);
+  expect(gutters.left).toBeGreaterThanOrEqual(16);
+  expect(gutters.right).toBeGreaterThanOrEqual(16);
+  expect(gutters.width).toBeLessThanOrEqual(640.5);
   const layout = await app.page.locator(".diagnostics").evaluate((root) => {
-    const content = root.closest(".settings-content")!.getBoundingClientRect();
+    const scroller = root.closest(".settings-content")!;
+    const box = scroller.getBoundingClientRect();
+    const padding = getComputedStyle(scroller);
+    const content = { left: box.left + parseFloat(padding.paddingLeft), right: box.right - parseFloat(padding.paddingRight) };
     const bounds = root.getBoundingClientRect();
     const rows = [...root.querySelectorAll<HTMLElement>(".diagnostics-event-row")];
     const titles = [...root.querySelectorAll<HTMLElement>(".diagnostics-event-copy strong")];
@@ -136,7 +135,7 @@ async function openDiagnostics(page: Page): Promise<void> {
   if (!await page.getByRole("main", { name: "Settings", exact: true }).isVisible()) {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
   }
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Help", exact: true }).click();
+  await openSettingsCategory(page, "Help");
   await expect(page.getByRole("heading", { name: "Diagnostics", exact: true, level: 3 })).toBeVisible();
   await expect(page.getByText("A scheduled database backup failed", { exact: true })).toBeVisible();
 }
@@ -209,7 +208,7 @@ test("reads recent events plainly across themes and window sizes", async ({ brow
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
 
-  await page.getByRole("button", { name: "Data", exact: true }).click();
+  await openSettingsCategory(page, "Data");
   await page.getByRole("heading", { name: "Storage", exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByText("Local storage", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy support summary", exact: true })).toHaveCount(0);
@@ -225,7 +224,7 @@ test("reads recent events plainly across themes and window sizes", async ({ brow
   await setAppearanceInPlace(app, "dark");
   await app.resizeWindow(1440, 920);
 
-  await page.getByRole("button", { name: "Chats", exact: true }).click();
+  await openSettingsCategory(page, "Chats");
   await page.getByRole("heading", { name: "Transcript", exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("switch", { name: "Message timestamps" })).toBeVisible();
   await capture(page, info, "settings-switches-dark-wide");
@@ -300,8 +299,8 @@ test("turns capture off, keeps the always-on events and clears history", async (
     await page.evaluate(async () => {
       await Promise.allSettled(Array.from({ length: 130 }, () => window.inertia.queryDiagnostics({ limit: 1 })));
     });
-    await page.getByRole("button", { name: "Data", exact: true }).click();
-    await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Help", exact: true }).click();
+    await openSettingsCategory(page, "Data");
+    await openSettingsCategory(page, "Help");
     await expect(page.getByText("Diagnostics could not be read.", { exact: true })).toBeVisible();
   }).toPass({ timeout: 45_000 });
   await expect(page.getByRole("alert")).toHaveCount(0);

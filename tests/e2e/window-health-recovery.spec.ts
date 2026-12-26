@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 let app!: AppFixture;
 let page!: AppFixture["page"];
@@ -91,7 +92,7 @@ test("renders partial health failures without hiding healthy metrics", async ({
   });
   try {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("button", { name: "Data", exact: true }).click();
+    await openSettingsCategory(page, "Data");
     const storage = page.getByRole("region", { name: "Storage", exact: true });
     const warning = storage.getByRole("status").filter({ hasText: "Partial health data:" });
     await expect(warning).toBeVisible();

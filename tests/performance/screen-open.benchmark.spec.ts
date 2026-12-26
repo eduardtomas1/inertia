@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { createAppFixture, type AppFixture } from "../e2e/support/app-fixture";
+import { seedContextUsage } from "../e2e/support/context-usage";
 import { settingsCategory, showSettingsList } from "../e2e/support/settings-navigation";
 import { rightPanelToggle } from "../e2e/support/workspace-tools";
 import {
@@ -438,6 +439,7 @@ for (let run = 1; run <= (PROFILE ? 1 : RUNS); run += 1) {
       ...(GIT_TRACE ? { additionalEnvironment: { GIT_CONFIG_GLOBAL: gitConfigPath } } : {}),
       beforeLaunch: ({ testDirectory, workspaceDirectory }) => {
         seedScreenOpenFixture(testDirectory, workspaceDirectory);
+        seedContextUsage(testDirectory, workspaceDirectory);
       },
     });
     let profiler: ScreenOpenProfiler | null = null;

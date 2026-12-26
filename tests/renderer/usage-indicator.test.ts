@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { threadUsage as usage } from "../helpers/usage-limits";
 import type {
   ProviderMetadataFieldState,
   ProviderRateLimit,
@@ -30,25 +31,6 @@ const freshState: ProviderMetadataFieldState = {
   lastAttemptedAt: "2026-07-22T10:00:00.000Z",
   refreshing: false,
 };
-
-function usage(update: Partial<ThreadUsageSnapshot> = {}): ThreadUsageSnapshot {
-  return {
-    conversationId: "conversation",
-    turnId: null,
-    usedTokens: 50,
-    totalProcessedTokens: 500,
-    totalProcessedScope: "thread",
-    maxTokens: 100,
-    inputTokens: 40,
-    cachedInputTokens: 10,
-    cacheWriteInputTokens: null,
-    outputTokens: 10,
-    reasoningOutputTokens: 2,
-    compactsAutomatically: null,
-    updatedAt: "2026-07-22T10:00:00.000Z",
-    ...update,
-  };
-}
 
 function render(
   snapshot: ThreadUsageSnapshot | null,
@@ -111,7 +93,7 @@ describe("UsageIndicator", () => {
     expect(compact).toContain('aria-label="Open usage and context. Context window 50% remaining."');
     expect(compact).toContain('class="usage-context-ring-value"');
     expect(compact).toContain('stroke-dasharray="50 50"');
-    expect(compact).not.toContain("usage-trigger-value");
+    expect(compact).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">50%</span>');
     expect(compact).not.toContain("spinner");
     expect(controls).toBeTruthy();
     expect(compact).toContain(`id="${controls}"`);
@@ -120,8 +102,7 @@ describe("UsageIndicator", () => {
 
     expect(expanded).toContain('data-mode="expanded"');
     expect(expanded).toContain('class="usage-context-ring-value"');
-    expect(expanded).not.toContain("usage-trigger-value");
-    expect(expanded).not.toContain(">50%</span>");
+    expect(expanded).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">50%</span>');
     expect(render(usage(), [], freshState, "hidden")).toBe("");
   });
 
@@ -171,7 +152,7 @@ describe("UsageIndicator", () => {
 
   it("keeps provider quota refresh separate from unavailable context", () => {
     const html = render(
-      null,
+      usage({ usedTokens: null, maxTokens: null }),
       [],
       {
         ...freshState,
@@ -185,37 +166,18 @@ describe("UsageIndicator", () => {
 
     expect(html).toContain('data-context-state="unavailable"');
     expect(html).toContain('data-quota-refreshing="true"');
-    expect(html).toContain("usage-quota-refresh-indicator");
     expect(html).not.toContain('title="Context window');
     expect(html).toContain('aria-label="Open usage and context. Context window unavailable. Provider quota refreshing."');
     expect(html).not.toContain('data-context-ring-state="refreshing"');
   });
 
-  it("draws the trigger without context data as a plain 16px ring in the icon stroke instead of a dashed placeholder", () => {
-    const html = render(null, [], freshState, "compact");
-    expect(html).toContain('data-context-ring-state="unavailable"');
-    expect(html).not.toContain("usage-context-ring-label");
-    expect(html).not.toContain("—");
-    expect(render(null, [], freshState, "expanded")).not.toContain("usage-trigger-value");
-
-    const css = readFileSync(
-      new URL("../../src/renderer/src/styles.css", import.meta.url),
-      "utf8",
-    ).replace(/\r\n?/gu, "\n");
-    expect(css).toContain([
-      ".usage-popover-trigger .usage-context-ring.is-unavailable {",
-      "  width: 16px;",
-      "  height: 16px;",
-      "}",
-    ].join("\n"));
-    expect(css).toContain([
-      ".usage-popover-trigger .usage-context-ring.is-unavailable .usage-context-ring-track {",
-      "  stroke: currentcolor;",
-      "  stroke-width: 1.75;",
-      "  vector-effect: none;",
-      "}",
-    ].join("\n"));
-    expect(css).not.toMatch(/\.usage-context-ring\.is-unavailable \.usage-context-ring-track \{[^}]*stroke-dasharray/u);
+  it("leaves the footer without a chip until something is known, then shows the figure it has", () => {
+    expect(render(null, [], freshState, "compact")).toBe("");
+    expect(render(null, [], freshState, "expanded")).toBe("");
+    const tokens = render(usage({ maxTokens: null }), [], freshState, "compact");
+    const trigger = tokens.slice(tokens.indexOf("<button"), tokens.indexOf("</button>"));
+    expect(trigger).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">50 tokens</span>');
+    expect(trigger).not.toContain("usage-context-ring");
   });
 
   it("removes the context ring transition for reduced motion", () => {
@@ -472,7 +434,7 @@ describe("UsageIndicator", () => {
 
   it("preserves the selected route identity as text without exposing unavailable fields", () => {
     const html = render(
-      null,
+      usage({ usedTokens: null, maxTokens: null }),
       [],
       {
         freshness: "unavailable",

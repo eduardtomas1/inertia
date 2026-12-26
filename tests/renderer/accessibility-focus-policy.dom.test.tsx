@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ModelChooser } from "../../src/renderer/src/components/ModelChooser";
+import { threadUsage } from "../helpers/usage-limits";
 import { UsageIndicator } from "../../src/renderer/src/components/UsageIndicator";
 import type { ComposerModelRoute } from "../../src/renderer/src/utils/modelChooserRoutes";
 import {
@@ -53,7 +54,7 @@ function chooserRoute(): ComposerModelRoute {
 
 function renderUsage() {
   return render(<>
-    <UsageIndicator usage={null} rateLimits={[]}
+    <UsageIndicator usage={threadUsage()} rateLimits={[]}
       rateLimitState={{ freshness: "unavailable", provenance: null,
         updatedAt: null, lastAttemptedAt: null, refreshing: false }}
       quotaSource="selected-route" mode="expanded" providerLabel="Codex"

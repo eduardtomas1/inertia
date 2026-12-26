@@ -1,12 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { threadUsage } from "../helpers/usage-limits";
 import { UsageIndicator } from "../../src/renderer/src/components/UsageIndicator";
 import * as placement from "../../src/renderer/src/utils/composerPopoverPlacement";
 
 afterEach(() => vi.restoreAllMocks());
 
 function usage() {
-  return render(<UsageIndicator usage={null} rateLimits={[]}
+  return render(<UsageIndicator usage={threadUsage()} rateLimits={[]}
     rateLimitState={{ freshness: "unavailable", provenance: null,
       updatedAt: null, lastAttemptedAt: null, refreshing: false }}
     quotaSource="selected-route" mode="expanded" providerLabel="Codex"

@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { UsageIndicator } from "../../src/renderer/src/components/UsageIndicator";
 import { UsageLimitsProvider } from "../../src/renderer/src/components/usage-limits-context";
 import { useUsageLimitsContext } from "../../src/renderer/src/components/usage-limits-state";
-import { usageAccount } from "../helpers/usage-limits";
+import { threadUsage, usageAccount } from "../helpers/usage-limits";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import type { ServerEvent } from "../../src/shared/contracts";
 afterEach(() => vi.restoreAllMocks());
@@ -22,7 +22,7 @@ it("accepts Escape at the first committed frame of a cold and a warm Usage popup
     // Deliver the same immediate keyboard action as the native Linux failure.
     focusedAtCommit.push(dialog.contains(document.activeElement));
     document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  }}><UsageLimitsProvider request={request} status="online"><UsageIndicator usage={null} rateLimits={[]} rateLimitState={{ freshness: "unavailable", provenance: null, updatedAt: null, lastAttemptedAt: null, refreshing: false }} quotaSource="selected-route" mode="expanded" providerLabel="Codex" onModeChange={() => undefined} /></UsageLimitsProvider></Profiler>);
+  }}><UsageLimitsProvider request={request} status="online"><UsageIndicator usage={threadUsage()} rateLimits={[]} rateLimitState={{ freshness: "unavailable", provenance: null, updatedAt: null, lastAttemptedAt: null, refreshing: false }} quotaSource="selected-route" mode="expanded" providerLabel="Codex" onModeChange={() => undefined} /></UsageLimitsProvider></Profiler>);
   const trigger = screen.getByRole("button", { name: /Open usage and context/ });
   for (let index = 0; index < 2; index += 1) {
     trigger.focus(); fireEvent.click(trigger);
@@ -39,7 +39,7 @@ it("keeps keyboard focus inside the Usage popup after the shortcut's next animat
   const frames: FrameRequestCallback[] = [];
   vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => { frames.push(callback); return frames.length; });
   const request = async (): Promise<ServerEvent> => ({ type: "request.result", requestId: "request", result: { kind: "usage.limits", snapshot: { accounts: [], sources: [], checkedAt: null } } });
-  render(<UsageLimitsProvider request={request} status="online"><UsageIndicator usage={null} rateLimits={[]} rateLimitState={{ freshness: "unavailable", provenance: null, updatedAt: null, lastAttemptedAt: null, refreshing: false }} quotaSource="selected-route" mode="expanded" providerLabel="Codex" onModeChange={() => undefined} /></UsageLimitsProvider>);
+  render(<UsageLimitsProvider request={request} status="online"><UsageIndicator usage={threadUsage()} rateLimits={[]} rateLimitState={{ freshness: "unavailable", provenance: null, updatedAt: null, lastAttemptedAt: null, refreshing: false }} quotaSource="selected-route" mode="expanded" providerLabel="Codex" onModeChange={() => undefined} /></UsageLimitsProvider>);
   const trigger = screen.getByRole("button", { name: /Open usage and context/ });
   trigger.focus(); fireEvent.click(trigger);
   const shortcut = screen.getByRole("button", { name: "All provider limits" });
@@ -116,7 +116,7 @@ it("opens the Usage popup with its Limits tab on the first commit once the idle 
     void prefetchFrequentSurfaces();
     await vi.dynamicImportSettled();
   });
-  render(<UsageLimitsProvider request={request} status="online"><UsageIndicator usage={null} rateLimits={[]} rateLimitState={{ freshness: "unavailable", provenance: null, updatedAt: null, lastAttemptedAt: null, refreshing: false }} quotaSource="selected-route" mode="expanded" providerLabel="Codex" onModeChange={() => undefined} /></UsageLimitsProvider>);
+  render(<UsageLimitsProvider request={request} status="online"><UsageIndicator usage={threadUsage()} rateLimits={[]} rateLimitState={{ freshness: "unavailable", provenance: null, updatedAt: null, lastAttemptedAt: null, refreshing: false }} quotaSource="selected-route" mode="expanded" providerLabel="Codex" onModeChange={() => undefined} /></UsageLimitsProvider>);
   fireEvent.click(screen.getByRole("button", { name: /Open usage and context/ }));
 
   act(() => { fireEvent.click(screen.getByRole("button", { name: "All provider limits" })); });
@@ -128,7 +128,7 @@ it("opens the Usage popup with its Limits tab on the first commit once the idle 
 
 function HideableUsage() {
   const [mode, setMode] = useState<"expanded" | "hidden">("expanded");
-  return <div className="composer"><div data-composer-zone="input"><textarea aria-label="Message" /></div><UsageIndicator usage={null} rateLimits={[]} rateLimitState={{ freshness: "unavailable", provenance: null, updatedAt: null, lastAttemptedAt: null, refreshing: false }} quotaSource="selected-route" mode={mode} providerLabel="Codex" onModeChange={(next) => setMode(next as "expanded" | "hidden")} /></div>;
+  return <div className="composer"><div data-composer-zone="input"><textarea aria-label="Message" /></div><UsageIndicator usage={threadUsage()} rateLimits={[]} rateLimitState={{ freshness: "unavailable", provenance: null, updatedAt: null, lastAttemptedAt: null, refreshing: false }} quotaSource="selected-route" mode={mode} providerLabel="Codex" onModeChange={(next) => setMode(next as "expanded" | "hidden")} /></div>;
 }
 it("moves focus to the message box when Hide usage removes the usage control", () => {
   render(<HideableUsage />);

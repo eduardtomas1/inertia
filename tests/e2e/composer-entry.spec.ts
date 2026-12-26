@@ -52,7 +52,6 @@ test("new draft has a painted, clickable composer and can reference a chat", asy
     await testInfo.attach(`Empty new-chat composer (${theme})`, { body: empty, contentType: "image/png" });
     await expectPaintedComposer(page, empty);
     const zone = page.locator(".composer-input-zone");
-    // Click beside the text, not a scripted focus or textarea.fill().
     await zone.click({ position: { x: 6, y: 8 } });
     await expect(editor).toBeFocused();
     await page.keyboard.type("Review @Architecture");

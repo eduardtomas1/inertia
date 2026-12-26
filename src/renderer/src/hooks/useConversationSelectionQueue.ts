@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 import type { AppSnapshot, ServerEvent } from "@shared/contracts";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
+import { withWorkOpening, type WorkOpening } from "../utils/workOpenings";
 
 type RuntimeRunner = (
   key: string,
@@ -26,6 +27,16 @@ export function useAsyncOperationQueue(): <Result>(
 type AsyncOperationQueue = <Result>(
   operation: () => Promise<Result>,
 ) => Promise<Result>;
+
+function workOpeningOf(command: CommandWithoutId): WorkOpening | null {
+  switch (command.type) {
+    case "conversation.select": return `conversation:${command.payload.conversationId}`;
+    case "conversation.create": return `project:${command.payload.projectId}`;
+    case "project.select": return `project:${command.payload.projectId}`;
+    case "project.create": return "new-project";
+    default: return null;
+  }
+}
 
 type AuthoritativeSelectionCommand = Extract<
   CommandWithoutId,
@@ -124,9 +135,9 @@ export function useWorkspaceAuthorityCommandQueue(
 ): (key: string, command: CommandWithoutId, isCurrent?: () => boolean) => Promise<ServerEvent> {
   const select = useAuthoritativeSelectionQueue(run, snapshot, enqueue);
   return useCallback((key: string, command: CommandWithoutId, isCurrent?: () => boolean) =>
-    command.type.endsWith(".select")
+    withWorkOpening(workOpeningOf(command), () => command.type.endsWith(".select")
       ? select(key, command as AuthoritativeSelectionCommand, isCurrent)
-      : enqueue(() => run(key, command)), [enqueue, run, select]);
+      : enqueue(() => run(key, command))), [enqueue, run, select]);
 }
 
 type AuthoritativeConversationCreate = {
@@ -176,7 +187,7 @@ export function useAuthoritativeConversationCreateQueue(
     if (command.type !== "conversation.create" || command.payload.activate === false) {
       return Promise.reject(new Error("Conversation creation must activate its new chat."));
     }
-    return enqueue(async () => {
+    return withWorkOpening(workOpeningOf(command), () => enqueue(async () => {
       let resolveAuthoritative!: () => void;
       const authoritative = new Promise<void>((resolve) => {
         resolveAuthoritative = resolve;
@@ -198,6 +209,6 @@ export function useAuthoritativeConversationCreateQueue(
       } finally {
         if (pendingRef.current === pending) pendingRef.current = null;
       }
-    });
+    }));
   }, [enqueue]);
 }

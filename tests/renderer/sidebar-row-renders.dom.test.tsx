@@ -1,8 +1,8 @@
-import { cleanup } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { applyConversationShellEvent } from "../../src/renderer/src/utils/runtimeSnapshotProjection";
-import type { AppSnapshot, ConversationShell } from "../../src/shared/contracts";
+import type { AppSnapshot } from "../../src/shared/contracts";
 import { conversation, project, renderSidebar, runningRun, snapshot } from "./sidebar-work-fixtures";
 import { WATCHED_ID, WATCHER_ID, link } from "./watcher-fixtures";
 
@@ -36,16 +36,17 @@ describe("sidebar row renders", () => {
       conversation(WATCHED_ID, "Watched chat", START),
       conversation(WATCHER_ID, "Watcher · Reviewer · Watched chat", START, { status: "needs-input", attentionKind: "approval", pendingApproval: true }),
       conversation("child", "Delegated work", START, {
-        delegatedFrom: { conversationId: QUIET[5]!, turnId: "turn-1", requestId: "request-1", kind: "new-conversation", relationship: "subagent" },
+        delegatedFrom: { parentConversationId: QUIET[5]! },
         status: "needs-input",
         pendingApproval: true,
-      } as Partial<ConversationShell>),
+      }),
     ];
     const runs = chats.slice(0, STREAMING.length).map(runningRun);
     let current: AppSnapshot = { ...snapshot(chats, runs), watchers: [link({ projectId: project.id })] };
     const view = renderSidebar(chats, vi.fn(), runs);
     view.rerenderSnapshot(current);
     expect([...rowRenders.keys()].sort()).toEqual([...STREAMING, ...QUIET, WATCHED_ID, WATCHER_ID].sort());
+    expect(screen.getByRole("button", { name: /^Chat quiet-6,.*Approval/u })).toBeVisible();
     rowRenders.clear();
 
     for (let step = 1; step <= ROUNDS; step += 1) {

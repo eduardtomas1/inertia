@@ -8,7 +8,7 @@ import { focusNewChatComposer } from "../utils/focusNewChatComposer";
 import { deliverNewChatDraft, newChatDraftTarget, pendingNewChatDraft, type PendingNewChatDraft } from "../utils/newChatDraft";
 import type { WorkspaceAuthority } from "./useWorkspaceAuthority";
 
-export type CreateConversation = (
+type CreateConversation = (
   targetProject?: Project | null,
   location?: NewConversationLocation,
   options?: { draft?: string; group?: ConversationGroup },

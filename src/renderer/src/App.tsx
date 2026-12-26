@@ -127,10 +127,10 @@ export default function App(): React.JSX.Element {
   const project = useMemo(() => activeWorkspaceProject(snapshot), [snapshot]);
   const conversationProjection = useStableController(
     useConversationProjection({
-      snapshot,
-      status,
+      snapshot: connection.snapshot,
+      status: connection.status,
       request,
-      subscribe,
+      subscribe: connection.subscribe,
       autoOpenPlan: settings.autoOpenPlan,
       onOpenPlan: (conversationId) => {
         if (conversationId === snapshot?.activeConversationId) {

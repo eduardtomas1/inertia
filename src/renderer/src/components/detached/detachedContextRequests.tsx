@@ -61,6 +61,8 @@ export function DetachedContextHandoffStatus({
       detail="Review this request in the main window."
       attributes={{ "data-detached-context-handoff": "" }}
       actions={<StatusAction emphasis="primary" onClick={onReturnToMain}>Return to main</StatusAction>}
-    />
+    >
+      <p className="status-panel-text">Review this request in the main window.</p>
+    </StatusItem>
   );
 }

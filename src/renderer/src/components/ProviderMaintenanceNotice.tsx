@@ -253,14 +253,20 @@ export function ProviderMaintenanceNotice({
         busy={activeOperation}
         attributes={{ "data-provider-maintenance": status.providerId }}
         actions={action && (
-          <StatusAction emphasis={activeOperation ? "quiet" : "primary"} disabled={disabled} onClick={action.onClick}>
+          <StatusAction
+            emphasis={activeOperation ? "quiet" : "primary"}
+            aria-disabled={disabled || undefined}
+            onClick={disabled ? undefined : action.onClick}
+          >
             {action.label}
           </StatusAction>
         )}
         dismiss={dismissible && !activeOperation
           ? { label: `Dismiss ${providerLabel} update notice`, onDismiss: dismiss }
           : undefined}
-      />
+      >
+        {detail ? <p className="status-panel-text">{detail}</p> : null}
+      </StatusItem>
     );
   }
 

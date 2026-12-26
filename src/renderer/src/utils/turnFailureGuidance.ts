@@ -75,10 +75,10 @@ export function turnFailureGuidance(
     return {
       title: "Add credits to continue",
       detail: official === "anthropic"
-        ? `Top up ${route.displayName} in the Anthropic Console.`
+        ? `${route.displayName} is out of credits. Add them in the Anthropic Console.`
         : official === "openai"
-          ? `Top up ${route.displayName} at platform.openai.com.`
-          : `Top up ${route.displayName} with its provider.`,
+          ? `${route.displayName} is out of credits. Add them at platform.openai.com.`
+          : `${route.displayName} is out of credits. Add them with its provider.`,
       action: null,
     };
   }

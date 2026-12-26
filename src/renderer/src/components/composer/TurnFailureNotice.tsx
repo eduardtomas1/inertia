@@ -31,6 +31,8 @@ export function TurnFailureNotice({
           {action.label}
         </StatusAction>
       )}
-    />
+    >
+      <p className="status-panel-text">{guidance.detail}</p>
+    </StatusItem>
   );
 }

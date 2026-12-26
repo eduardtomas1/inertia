@@ -12,9 +12,11 @@ import { ArrowLeft, ArrowRight, ChevronRight, ExternalLink } from "lucide-react"
 import { captureModalFocus, trapModalFocus } from "../../utils/modalFocus";
 import { whatsNewOffers, type WhatsNewOffer, type WhatsNewWorkspace } from "./actions";
 import { RELEASE_SHOWCASES, type ReleaseHighlight, type ReleaseShowcase } from "./releases";
+import type { Vignette } from "./vignettes/vignetteProps";
 import "./WhatsNew.css";
 
 const PANEL_EXIT_MS = 220;
+const IN_VIEW_RATIO = 0.98;
 
 export interface WhatsNewProps {
   initialVersion?: string | null;
@@ -56,6 +58,24 @@ function HighlightAction({ offer, onRun }: { offer: WhatsNewOffer; onRun: (run: 
       <span>{offer.label}</span>
       <ArrowRight size={14} aria-hidden="true" />
     </button>
+  );
+}
+
+function HighlightVisual({ visual: Visual, shown }: { visual: Vignette; shown: boolean }): React.JSX.Element {
+  const frame = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    if (!frame.current || typeof IntersectionObserver !== "function") return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry!.intersectionRatio >= IN_VIEW_RATIO), {
+      threshold: IN_VIEW_RATIO,
+    });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={frame} className="whats-new-visual">
+      <Visual playing={shown && inView} />
+    </div>
   );
 }
 
@@ -205,9 +225,7 @@ export function WhatsNew({
             onAction(run);
           }} />}
         </div>
-        <div className="whats-new-visual">
-          <highlight.visual playing={shown} />
-        </div>
+        <HighlightVisual visual={highlight.visual} shown={shown} />
       </div>
     );
   };

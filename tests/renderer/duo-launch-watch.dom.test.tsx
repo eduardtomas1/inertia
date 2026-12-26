@@ -22,6 +22,7 @@ import {
   type Project,
   type ServerEvent,
 } from "../../src/shared/contracts";
+import { StatusHarness } from "./support/status-surface";
 
 const now = "2026-10-21T10:00:00.000Z";
 const projectIds = [
@@ -189,10 +190,12 @@ function setup({
           onCopyRecoveryReport={vi.fn(async () => undefined)}
         />
         {slotConversationId && (
-          <DuoJudgeNoticeSlot
-            conversationId={slotConversationId}
-            conversationStatus="idle"
-          />
+          <StatusHarness>
+            <DuoJudgeNoticeSlot
+              conversationId={slotConversationId}
+              conversationStatus="idle"
+            />
+          </StatusHarness>
         )}
       </DuoJudgeNoticeContext.Provider>
     );

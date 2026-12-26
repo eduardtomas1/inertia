@@ -29,7 +29,6 @@ import type { AttachmentPickerMode } from "@shared/desktop";
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
 import type { ComposerAttachmentImportLease } from "../../utils/composerAttachments";
 import type { ChatGoalControlProps } from "../ChatGoalControl";
-import type { ComposerQuestion } from "./useComposerQuestion";
 import type { ProviderTerminalResumeOption } from "../providerResumeOptions";
 import type {
   ConversationContextCommandRunner,
@@ -38,7 +37,6 @@ import type {
 
 export interface ComposerProps {
   conversation: Conversation & { compaction?: ConversationCompactionState };
-  question?: ComposerQuestion | null;
   checkoutBranch?: string | null;
   showCheckoutContext?: boolean;
   scratchWorkspace?: boolean;

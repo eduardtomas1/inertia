@@ -269,7 +269,7 @@ describe("omitted history turns", () => {
       checkpoints={[]} projectRoot="/workspace" projectId="project" conversationId="chat" streamingText=""
       streamingReasoning="" approvals={[]} inputRequests={[]} showTimestamps={false} showThinking={false}
       defaultCodeWrap={false} autoCollapseWorkLog showChangedFileSummaries={false} checkpointRestoreDisabled
-      omittedTurnIds={["large-turn"]} onRespondToApproval={async () => undefined}
+      omittedTurnIds={["large-turn"]}
       onRespondToInput={async () => undefined} onRevertCheckpoint={() => undefined} onOpenTurnDiff={() => undefined}
       onCompareTurnArtifacts={() => undefined} onOpenTurnFile={() => undefined} onStop={() => undefined} />);
     const section = screen.getByRole("region", { name: "Turn 1" });
@@ -323,7 +323,7 @@ describe("older history prepend restoration", () => {
             showTimestamps={false} showThinking={false} defaultCodeWrap={false} autoCollapseWorkLog
             showChangedFileSummaries={false} checkpointRestoreDisabled followsLatest={followsLatest}
             scrollElementRef={scrollElementRef} timelineElementRef={timelineElementRef}
-            onRespondToApproval={async () => undefined} onRespondToInput={async () => undefined}
+            onRespondToInput={async () => undefined}
             onRevertCheckpoint={() => undefined} onOpenTurnDiff={() => undefined}
             onCompareTurnArtifacts={() => undefined} onOpenTurnFile={() => undefined} onStop={() => undefined} />
         </div>
@@ -376,7 +376,7 @@ describe("older history prepend restoration", () => {
             showTimestamps={false} showThinking={false} defaultCodeWrap={false} autoCollapseWorkLog
             showChangedFileSummaries={false} checkpointRestoreDisabled followsLatest={false}
             scrollElementRef={scrollElementRef} timelineElementRef={timelineElementRef}
-            onRespondToApproval={async () => undefined} onRespondToInput={async () => undefined}
+            onRespondToInput={async () => undefined}
             onRevertCheckpoint={() => undefined} onOpenTurnDiff={() => undefined}
             onCompareTurnArtifacts={() => undefined} onOpenTurnFile={() => undefined} onStop={() => undefined} />
         </div>

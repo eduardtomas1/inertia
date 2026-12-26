@@ -30,7 +30,7 @@ import "./detached-chat-workbench.css";
 import { AppLayout } from "./components/AppLayout";
 import { SidebarGroupActionsProvider } from "./components/sidebar/SidebarGroupActions";
 import { SidebarProfilesProvider } from "./components/sidebar/SidebarProfiles";
-import { connectionToastError } from "./components/RuntimeConnectionBanner";
+import { connectionToastError, RuntimeConnectionProvider } from "./components/RuntimeConnectionStatus";
 import { DialogPresence } from "./components/DialogPresence";
 import { LoadingMark } from "./components/ui";
 import { useInertiaConnection } from "./hooks/useInertiaConnection";
@@ -1200,6 +1200,7 @@ export default function App(): React.JSX.Element {
       onOpenProviderSetup={openProviderSetup} onOpenBackendSetup={openBackendSetup} />
     <SidebarGroupActionsProvider run={run} createConversation={createConversation}>
     <SidebarProfilesProvider platform={platform} snapshot={connection.snapshot} run={run}>
+    <RuntimeConnectionProvider connection={connection}>
     <AppLayout
       platform={platform} documentActive={documentActive} documentVisible={documentVisible}
       settings={settings} connection={connection} appUpdate={appUpdate} updateEverything={updateEverything}
@@ -1231,6 +1232,7 @@ export default function App(): React.JSX.Element {
       providerAuth={layoutProviderAuth}
       actions={layoutActions}
     />
+    </RuntimeConnectionProvider>
     </SidebarProfilesProvider>
     </SidebarGroupActionsProvider>
     </WatcherContext.Provider>

@@ -6,7 +6,7 @@ A pair is the same file name in both folders: `before/<surface>-<theme>-<width>x
 
 ## Producing a set
 
-The harness is five Playwright specs that share `tests/e2e/support/visual-evidence.ts`:
+The harness is seven Playwright specs that share `tests/e2e/support/visual-evidence.ts`:
 
 | Spec | What it captures |
 | --- | --- |
@@ -14,6 +14,8 @@ The harness is five Playwright specs that share `tests/e2e/support/visual-eviden
 | `tests/e2e/visual-evidence-structure.spec.ts` | Chat and shell structure: chat details, panel launcher, Changes layouts, terminal tabs, empty states, sidebar shelf. |
 | `tests/e2e/visual-evidence-groups.spec.ts` | Chat groups in the sidebar. |
 | `tests/e2e/visual-evidence-profiles.spec.ts` | Profiles: the strip under the work list, the editor, switching. |
+| `tests/e2e/visual-evidence-status.spec.ts` | What needs you above the composer: approvals, questions, a secret request, usage limits, a problem with the message. |
+| `tests/e2e/visual-evidence-connection.spec.ts` | The stopped local service. It stops the service, so it has an app of its own. |
 | `tests/e2e/visual-evidence-recordings.spec.ts` | Short scripted flows, recorded as video. |
 
 Every capture is its own test, named like its file (`<surface>-<theme>-<width>x<height>`). A capture that fails does not stop the others: Playwright starts a fresh app for the tests after it.
@@ -92,13 +94,13 @@ Three projects: Inertia (the fixture Git workspace on `main`, with uncommitted e
 
 ## Surfaces
 
-Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1440x920.png`; the three marked with sizes also have `-760x600` and `-1920x1200` files in both themes. The main set is 84 files, the structure set 68, the group set 26 and the profile set 16. The sets below this section were captured before the surfaces marked 0.0.97 existed.
+Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1440x920.png`; the four marked with sizes also have `-760x600` and `-1920x1200` files in both themes. The main set is 88 files, the structure set 68, the group set 26, the profile set 16, the status set 24 and the connection set 2. The sets below this section were captured before the surfaces marked 0.0.97 existed.
 
 | Surface | What it shows |
 | --- | --- |
 | `welcome` | The empty New chat in Inertia. |
 | `sidebar` | The work list with every state above and the Earlier fold, with the three-turn chat open. |
-| `transcript-running` (all sizes) | The running turn: header with elapsed time and Stop, interim prose, activity groups, thinking strip, subagents. |
+| `transcript-running` (all sizes) | The running turn: interim prose, activity groups, thinking strip, subagents, and Stop in the composer. From 0.0.97 the Working pill with the elapsed time sits above the composer; before, a header in the turn carried it. |
 | `transcript-finished` (all sizes) | The finished turn scrolled to the end of its answer. |
 | `transcript-finished-expanded` | The same chat with its turn fold opened and scrolled to the fold row when the build has one; on main, which has no fold, it matches `transcript-finished`. |
 | `transcript-finished-hover` | The pointer on the end of the finished answer, for hover-only footers. |
@@ -106,12 +108,14 @@ Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1
 | `transcript-multi` | Three turns in one chat, scrolled to the top. |
 | `transcript-failed` | The failed turn. |
 | `transcript-handoff` | The Claude to Codex handoff divider between two turns. |
-| `transcript-approval` | The pending command approval. |
-| `transcript-question` | The pending question with two options. |
-| `composer` (all sizes) | The empty composer under the finished chat. |
+| `transcript-approval` | The pending command approval. From 0.0.97 it is the open panel above the composer with Decline and Approve once, and the turn keeps a row that points to it; before, a card in the turn. |
+| `transcript-question` | The pending question with two options. From 0.0.97 it is the open panel above the composer with numbered options and no option chosen; before, a drawer in the composer. |
+| `composer` (all sizes) | The empty composer under the finished chat. From 0.0.97 it is an input row over a footer with the branch on the left and one chip each for model, reasoning, access and work mode on the right. |
 | `composer-filled` | Text and a PDF attachment in that composer. |
 | `composer-queued` | A follow-up queued with Tab on the running chat. |
 | `composer-menu` | The composer's project access menu open from the finished chat, showing the popover and the open chip. |
+| `composer-reasoning-menu` | The reasoning level menu open from its chip. |
+| `composer-branch-menu` | The Branches menu open from the branch chip. |
 | `model-chooser` | The model chooser open from the finished chat. |
 | `command-palette` | The command palette searching `export`. |
 | `dialog-commit` | The Commit dialog open over the finished chat. |
@@ -136,6 +140,33 @@ Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1
 | `shell-details-card` | The chat details card of the finished chat. From 0.0.97 it must show the Session and Weekly meters from the fake provider's limits and the Context meter from the seeded usage. |
 | `shell-details-git-menu` (0.0.97) | The card's Git menu, opened from More Git actions. |
 | `shell-panel-launcher` | The workspace panel with every tab closed, showing Open a surface. |
+
+In the structure set, `chat-run-context` and `chat-run-context-mode-menu` show the composer's controls (the footer from 0.0.97, the strip under the composer before), `chat-working-header` the Working pill (the turn's header before), `chat-question-drawer` the question panel with a typed answer (the composer drawer before) and `chat-approval-row` the row the turn keeps for a pending approval (the approval card before).
+
+### Status set
+
+The status spec adds three chats to billing-service: Summarize the support backlog stopped at a usage limit with no reset time, Tidy the release notes stopped at a usage limit and missed its scheduled resume, and Connect the staging VMs waits for a secret the agent asked for. Every state is reached on both builds, so a pair shows where it moved: from 0.0.97 one pill above the composer carries it and opens into a panel; before, each had a place of its own.
+
+| Surface | What it shows |
+| --- | --- |
+| `status-approval-collapsed` (0.0.97) | The pending approval closed to its pill. |
+| `status-approval-details` (all sizes) | The approval with its details open: what the command reads, and Cancel turn. Before 0.0.97, the approval card with its details open. |
+| `status-pending-stepper` | Two approvals waiting in one chat: the pill shows one with 1/2 and arrows to step. Before 0.0.97, two cards in the turn. |
+| `status-question-collapsed` (0.0.97) | The pending question closed to its pill. |
+| `status-question-choice` (0.0.97) | The question panel after pressing 2: the second option chosen, with focus on the options. |
+| `status-secret` | The secret request: the private field, Save securely and Decline. Before 0.0.97, the card in the turn and the notice above the composer. |
+| `status-limit` | Usage limit reached with Continue with another model. Before 0.0.97, the row inside the composer. |
+| `status-limit-missed` | Resume missed, with its reason, Resume now and Cancel resume. |
+| `status-error` | A file of a type Inertia does not attach was dropped on the composer: the problem as a pill. Before 0.0.97, a line inside the composer. |
+| `status-error-open` (0.0.97) | The same problem opened to its full text. |
+
+### Connection set
+
+| Surface | What it shows |
+| --- | --- |
+| `status-connection` | The local service stopped, with Restart. Before 0.0.97, the banner at the top of the chat. The surface stops the service by crashing it until it is not restarted, captures, and restarts it. |
+
+The offer of Resume at reset and Snooze until reset needs a subscription account with a reported reset time, which this fixture does not have; `tests/e2e/limit-reset-appearance.spec.ts` attaches those states to its own report.
 
 ### Group set (0.0.97)
 
@@ -181,6 +212,7 @@ The strip at rest without any profile is in every capture that shows the sidebar
 | `whats-new` (0.0.97) | Opening What's new from the command palette and stepping through every page. |
 | `settings-search` (0.0.97) | Typing a query into Settings search, opening a match, then opening a category from the list. |
 | `groups-drag` (0.0.97) | Dragging a chat into a group and out again, then closing and opening the group. |
+| `status-surface` (0.0.97) | The Working pill on the running chat, then the approval closing to its pill, opening into its panel and showing its details, then the question panel taking 2 from the keyboard and closing with Escape. |
 | `profiles-switch` (0.0.97) | Creating a profile, naming it and ticking a project, switching between All projects and the profile with a click, then with the keyboard. The two-finger swipe exists only on macOS and is not recorded. |
 
 ## Identical before captures

@@ -52,8 +52,6 @@ describe("Minimal Workstream active pixel signal", () => {
 
     expect(reducedPixelRule).toContain("animation: none");
     expect(reducedPixelRule).toContain("opacity: .15");
-    expect(reducedMotion).toContain(".turn-working-status .turn-working-copy strong");
-    expect(reducedMotion).toContain("background: none");
     expect(reducedMotion).toContain(
       '.agent-pixel-loader[data-animated="true"][data-phase="thinking"] > span:nth-child(5)',
     );
@@ -80,7 +78,6 @@ describe("Minimal Workstream active pixel signal", () => {
       '.agent-pixel-loader[data-animated="true"] > span',
       ".turn-reasoning-step.is-active::before",
       ".loading-mark",
-      ".composer-shell .composer-input-actions .send-button::before",
     ]) {
       expect(hiddenRules).toContain(selector);
     }

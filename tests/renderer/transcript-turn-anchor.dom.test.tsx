@@ -165,7 +165,6 @@ describe("accepted turn viewport anchoring", () => {
             timelineElementRef={timelineElementRef}
             onTurnAnchorSettled={onTurnAnchorSettled}
             onTurnAnchorCancelled={onTurnAnchorCancelled}
-            onRespondToApproval={async () => undefined}
             onRespondToInput={async () => undefined}
             onRevertCheckpoint={() => undefined}
             onOpenTurnDiff={() => undefined}
@@ -712,7 +711,6 @@ describe("completed answer positioning", () => {
             timelineElementRef={timelineElementRef}
             onFinalAnswerAutoScroll={onFinalAnswerAutoScroll}
             onReaderNavigationIntent={onReaderNavigationIntent}
-            onRespondToApproval={async () => undefined}
             onRespondToInput={async () => undefined}
             onRevertCheckpoint={() => undefined}
             onOpenTurnDiff={() => undefined}
@@ -827,7 +825,6 @@ describe("completed answer positioning", () => {
             scrollElementRef={scrollElementRef}
             timelineElementRef={timelineElementRef}
             onFinalAnswerAutoScroll={onFinalAnswerAutoScroll}
-            onRespondToApproval={async () => undefined}
             onRespondToInput={async () => undefined}
             onRevertCheckpoint={() => undefined}
             onOpenTurnDiff={() => undefined}
@@ -1661,7 +1658,6 @@ describe("timeline keyboard navigation", () => {
             turnAnchorId={null}
             scrollElementRef={scrollElementRef}
             timelineElementRef={timelineElementRef}
-            onRespondToApproval={async () => undefined}
             onRespondToInput={async () => undefined}
             onRevertCheckpoint={() => undefined}
             onOpenTurnDiff={() => undefined}

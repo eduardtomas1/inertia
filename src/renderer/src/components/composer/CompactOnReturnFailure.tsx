@@ -1,4 +1,5 @@
 import { CircleAlert } from "lucide-react";
+import { StatusAction, StatusItem } from "../status-surface/StatusSurface";
 
 export function CompactOnReturnFailure({
   message,
@@ -12,17 +13,20 @@ export function CompactOnReturnFailure({
   onTryAgain: () => void;
 }): React.JSX.Element {
   return (
-    <div className="composer-compact-failure" role="alert">
-      <CircleAlert size={14} aria-hidden="true" />
-      <span>{message}</span>
-      <span className="composer-compact-failure-actions">
-        <button type="button" className="composer-compact-failure-action" disabled={disabled} onClick={onSendWithoutCompacting}>
-          Send without compacting
-        </button>
-        <button type="button" className="composer-compact-failure-action" disabled={disabled} onClick={onTryAgain}>
-          Try again
-        </button>
-      </span>
-    </div>
+    <StatusItem
+      id="compact-on-return-failure"
+      kind="error"
+      tone="danger"
+      icon={<CircleAlert size={16} />}
+      title="Could not compact"
+      detail={message}
+      attributes={{ "data-compact-failure": "" }}
+      actions={(
+        <>
+          <StatusAction disabled={disabled} onClick={onTryAgain}>Try again</StatusAction>
+          <StatusAction emphasis="primary" disabled={disabled} onClick={onSendWithoutCompacting}>Send without compacting</StatusAction>
+        </>
+      )}
+    />
   );
 }

@@ -613,7 +613,7 @@ export async function expectRestingComposerAnatomy(dock: Locator, branch: string
     entryCentersAligned: true,
     footerHeight: 26,
     footer: ["checkout", "controls"],
-    footerGaps: [2],
+    footerGaps: [4],
     footerButtons: [26, 26],
     footerCentersAligned: true,
     attachSize: 28,

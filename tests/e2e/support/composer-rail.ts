@@ -7,7 +7,6 @@ export const measureComposerRail = async (composer: Locator): Promise<{
   toolbarFits: boolean;
   groupsContained: boolean;
   groupGaps: number[];
-  railGap: number;
   attachmentBeforeMessage: boolean | null;
 }> => composer.evaluate((dock) => {
   const toolbar = dock.querySelector<HTMLElement>(".composer-toolbar");
@@ -46,7 +45,6 @@ export const measureComposerRail = async (composer: Locator): Promise<{
     ),
     groupGaps: groups.slice(1).map((bounds, index) =>
       bounds.left - groups[index]!.right),
-    railGap: Number.parseFloat(getComputedStyle(dock.querySelector(".composer-primary-rail")!).columnGap),
     attachmentBeforeMessage: attachmentBounds && textareaBounds
       ? attachmentBounds.bottom <= textareaBounds.top
       : null,

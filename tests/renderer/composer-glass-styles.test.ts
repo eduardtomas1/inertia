@@ -307,7 +307,7 @@ describe("composer control chips", () => {
     expect([slot.get("width"), slot.get("height"), slot.get("border-radius"), slot.get("color")])
       .toEqual(["var(--composer-send-size)", "var(--composer-send-size)", "50%", "var(--text-muted)"]);
     const rail = declarationsFor(footerRules, ".composer-shell .composer-primary-rail");
-    expect([rail.get("gap"), rail.get("margin-left"), rail.get("justify-content")]).toEqual(["2px", "auto", "flex-end"]);
+    expect([rail.get("gap"), rail.get("margin-left"), rail.get("justify-content")]).toEqual(["4px", "auto", "flex-end"]);
     const footerButton = declarationsFor(footerRules, ".composer-shell .composer-toolbar :is(.icon-button, .usage-popover-trigger)");
     expect([footerButton.get("width"), footerButton.get("height")])
       .toEqual(["var(--composer-footer-height)", "var(--composer-footer-height)"]);

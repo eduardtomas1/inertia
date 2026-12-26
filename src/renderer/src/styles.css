@@ -3574,10 +3574,6 @@ button.header-breadcrumb-project:hover {
 }
 
 @container (max-width: 480px) {
-  .composer-primary-rail {
-    gap: 3px;
-  }
-
   .composer-tools,
   .composer-options,
   .composer-actions {

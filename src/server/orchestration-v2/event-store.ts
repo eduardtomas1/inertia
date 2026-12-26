@@ -136,6 +136,12 @@ export class OrchestrationEventStore {
     return row.revision;
   }
 
+  headEventId(threadId: string): string | null {
+    const row = cachedStatement(this.database, `SELECT id FROM orchestration_v2_events
+      WHERE thread_id = ? ORDER BY revision DESC LIMIT 1`).get(threadId) as { id: string } | undefined;
+    return row?.id ?? null;
+  }
+
   projection(kind: string, id: string): Projection | null {
     const row = cachedStatement(this.database, `SELECT * FROM orchestration_v2_entities
       WHERE kind = ? AND id = ?`).get(kind, id) as ProjectionRow | undefined;

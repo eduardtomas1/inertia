@@ -79,6 +79,18 @@ describe("visual CSS contracts", () => {
     expect(index).not.toMatch(/\.activity-thread-(?:context-text|branch|title)[^{]*\{[^}]*flex-shrink: 0/u);
   });
 
+  it("keeps a dialog's own heading and button rules off the real components in its demonstrations", () => {
+    const tour = css("components/whats-new/WhatsNew.css");
+    const guide = css("components/welcome-guide/WelcomeGuide.css");
+    expect(block(tour, ".whats-new h2:not(:where(.vg-stage *))")).toContain("font-size: var(--text-xl);");
+    expect(block(tour, ".whats-new button:not(:where(.vg-stage *))")).toContain("font: inherit;");
+    expect(block(guide, ".welcome-guide h2:not(:where(.welcome-demo *))")).toContain("font-size: var(--text-xl);");
+    expect(block(guide, ".welcome-guide button:not(:where(.welcome-demo *))")).toContain("font: inherit;");
+    for (const sheet of [tour, guide]) {
+      expect(sheet).not.toMatch(/^\.(?:whats-new|welcome-guide) (?:h[1-6]|button|svg|span|div) \{/mu);
+    }
+  });
+
   it("wraps the sidebar footer instead of pushing buttons past the sidebar", () => {
     const footer = block(css("components/sidebar/workspace-navigation.css"), ".sidebar-footer");
     expect(footer).toContain("flex-wrap: wrap;");

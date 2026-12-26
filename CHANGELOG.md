@@ -2,7 +2,7 @@
 
 The useful changes in each Inertia release, in plain language.
 
-## 0.0.97 — 2026-12-26
+## 0.0.97 — 2026-12-27
 
 A sidebar sorted by what needs you, chat groups, profiles, a calmer message box
 and Settings, a one-time tour of what changed, and current provider support.

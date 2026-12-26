@@ -527,9 +527,9 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
 
     await openComposerTools(composer);
     await resizeWindow(744, 800);
-    const compactMore = composer.getByRole("button", {
-      name: "More composer options",
-    });
+    const footerControls = composer.getByRole("group", { name: "Composer controls" });
+    const settingControls = [/^Choose work mode/u, /^Choose model/u, /^Choose reasoning level/u, /^Choose project access/u]
+      .map((name) => footerControls.getByRole("button", { name }));
     await expect(composer.getByRole("group", { name: "Run settings", exact: true }))
       .toBeVisible();
     const compactRailGeometry = await measureComposerRail(composer);
@@ -561,9 +561,7 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
     const workspacePanel = page.locator(".workspace-panel");
     await closeWorkspaceTools(page);
     await expect(workspacePanel).toBeHidden();
-    await expect.poll(async () =>
-      await composer.locator('[data-composer-fold][data-folded="true"]').count() > 0
-        === await compactMore.isVisible()).toBe(true);
+    for (const control of settingControls) await expect(control).toBeVisible();
     const constrainedRailGeometry = await measureComposerRail(composer);
     expect(constrainedRailGeometry.dockWidth).toBeLessThanOrEqual(constrainedRailGeometry.columnWidth + 0.5);
     expect(constrainedRailGeometry.dockWidth)
@@ -606,7 +604,7 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
     expect(expandedRailGeometry.groupsContained).toBe(true);
     expect(Math.min(...expandedRailGeometry.groupGaps)).toBeGreaterThanOrEqual(4);
     expect(expandedRailGeometry.attachmentBeforeMessage).toBe(true);
-    await expect(compactMore).toBeHidden();
+    for (const control of settingControls) await expect(control).toBeVisible();
     await expect(composer.getByRole("group", { name: "Run settings", exact: true }))
       .toBeVisible();
     await expectNoViewportOverflow();

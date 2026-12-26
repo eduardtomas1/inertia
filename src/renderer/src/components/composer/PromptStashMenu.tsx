@@ -42,7 +42,7 @@ export function PromptStashMenu({
     setMenuTrigger,
     setMenuPopover,
     handleComposerMenuTriggerKeyDown,
-    handleMoreMenuNavigation,
+    handleNestedMenuNavigation,
   } = menuController;
   const label = COMPOSER_LABELS.scratchPrompts;
   const focusLegacy = useRef(false);
@@ -81,7 +81,7 @@ export function PromptStashMenu({
           className="composer-popover prompt-stash-popover"
           role="menu"
           aria-label={label}
-          onKeyDown={handleMoreMenuNavigation}
+          onKeyDown={handleNestedMenuNavigation}
         >
           <button
             type="button"

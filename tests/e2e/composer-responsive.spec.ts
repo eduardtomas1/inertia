@@ -11,9 +11,10 @@ import { attachRuntimeConnectionEvidence, createRuntimeConnectionEvidence } from
 import {
   createComposerResponsiveHelpers,
   exerciseComposerQueue,
+  expectEveryComposerControl,
   expectGlassLayer,
   expectHoverBackground,
-  expectLongestChipsFoldAtLarge,
+  expectLongestLabelsShortenAtLarge,
   expectRoundSendHover,
   expectSettingChips,
   expectRestingComposerAnatomy,
@@ -556,7 +557,6 @@ test("keeps the composer as one cohesive dock across themes and responsive split
       .toBeVisible();
     await expect(splitDock.getByRole("group", { name: "Composer controls" })).toBeVisible();
     await expect(splitDock.getByRole("button", { name: /^Choose work mode/u })).toBeVisible();
-    await expect(splitDock.locator(".composer-run-settings [data-composer-fold]")).toHaveCount(0);
     const splitFits = await splitDock.evaluate((element) => {
       const toolbarElement = element.querySelector<HTMLElement>(".composer-toolbar");
       return element.scrollWidth <= element.clientWidth + 1
@@ -567,8 +567,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     });
     expect(splitFits).toBe(true);
     await splitDock.evaluate((element) => { element.style.maxWidth = "280px"; });
-    await expect(splitDock.getByRole("button", { name: "More composer options" })).toBeHidden();
-    await expect(splitDock.getByRole("group", { name: "Composer settings" })).toBeHidden();
+    await expectEveryComposerControl(splitDock);
     expect(await splitDock.getByRole("textbox", { name: "Message" }).evaluate(
       (element) => getComputedStyle(element).overflowY,
     )).toBe("hidden");
@@ -734,19 +733,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
       .toBeVisible();
     await expect(narrowDock.getByRole("button", { name: "Send message" }))
       .toBeVisible();
-    const narrowMore = narrowDock.locator(".composer-more-control");
-    if (await narrowMore.isVisible()) {
-      await expect(narrowMore.getByRole("button", {
-        name: "More composer options",
-      })).toBeVisible();
-    } else {
-      await expect(narrowDock.getByRole("button", {
-        name: "Choose project access",
-      })).toBeVisible();
-      await expect(narrowDock.getByRole("button", {
-        name: "Choose work mode",
-      })).toBeVisible();
-    }
+    await expectEveryComposerControl(narrowDock);
     await expectNoViewportOverflow();
     expect(await narrowDock.evaluate((element) =>
       element.scrollWidth <= element.clientWidth + 1)).toBe(true);
@@ -767,7 +754,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
   expect(rendererErrors).toEqual([]);
 });
 
-test("folds the longest chips into More in order at Large scale and never clips or wraps them", async ({ browserName: _browserName }, testInfo) => {
+test("gives up the longest labels in order at Large scale and never hides, clips or wraps a control", async ({ browserName: _browserName }, testInfo) => {
   const databasePath = join(testDirectory, "data", "inertia.sqlite");
   const { originalProject, restore } = loadComposerResponsiveFixture(databasePath, workspaceDirectory);
   const helpers = createComposerResponsiveHelpers({ databasePath, workspaceDirectory, projectId: originalProject.id, page, testInfo });
@@ -777,7 +764,7 @@ test("folds the longest chips into More in order at Large scale and never clips 
     await recycleRuntimeAndWait(app);
     await resizeWindow(1440, 920);
     await closeChatDetails(page);
-    await expectLongestChipsFoldAtLarge(page, resizeWindow, helpers);
+    await expectLongestLabelsShortenAtLarge(page, resizeWindow, helpers);
   } finally {
     restoreLabels();
     restore();

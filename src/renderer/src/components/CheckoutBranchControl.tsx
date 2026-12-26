@@ -57,12 +57,10 @@ export function CheckoutBranchSlot({
   branch,
   worktree = false,
   menuRef,
-  fallbackAnchor,
 }: {
   branch: string;
   worktree?: boolean;
   menuRef?: RefObject<CheckoutBranchMenuOpener | null>;
-  fallbackAnchor?: () => HTMLButtonElement | null;
 }): React.JSX.Element {
   const model = useContext(CheckoutBranchControlContext);
   const gitStatus = model?.gitStatus ?? null;
@@ -75,7 +73,6 @@ export function CheckoutBranchSlot({
         gitStatus={gitStatus}
         worktree={worktree}
         menuRef={menuRef}
-        fallbackAnchor={fallbackAnchor}
       />
     </Suspense>
   );

@@ -279,8 +279,7 @@ test("keeps every composer utility popover inside both split panes", async (
     root.dataset.composerUnpositionedVisible = "false";
     const inspect = (): void => {
       for (const element of document.querySelectorAll<HTMLElement>(
-        ".composer .popover-anchor > .composer-popover, "
-          + ".composer .composer-more-layer",
+        ".composer .popover-anchor > .composer-popover",
       )) {
         if (
           element.dataset.composerPopoverPositioned !== "true"
@@ -347,77 +346,33 @@ test("keeps every composer utility popover inside both split panes", async (
   await expect(toolsToggle).toHaveAttribute("aria-expanded", "true");
   await toolsToggle.click();
   await expect(toolsToggle).toHaveAttribute("aria-expanded", "false");
-  const reasoningFolded = () => Promise.all([primary, secondary].map((pane) => pane.locator('[data-composer-fold="reasoning"]')
-    .evaluate((element) => element.dataset.folded === "true")));
-  for (const width of [300, 280, 260, 240, 220]) {
-    await squeezeComposers(`${width}px`);
-    if (await expect.poll(reasoningFolded, { timeout: 2_000 }).toEqual([true, true]).then(() => true, () => false)) break;
-  }
-  for (const pane of [primary, secondary]) {
-    await expect(pane.locator('[data-composer-fold="reasoning"]')).toHaveAttribute("data-folded", "true");
-  }
-  const primaryMore = primary.getByRole("button", {
-    name: "More composer options",
-  });
-  await primaryMore.focus();
-  await primaryMore.press("ArrowDown");
-  const primaryRoot = primary.getByRole("menu", {
-    name: "More composer options",
-  });
-  const primaryRootSurface = primary.locator(".composer-more-popover");
-  await expect(primaryRoot).toBeVisible();
-  await expectContained(primaryRoot);
-  await expect(primaryRoot.getByRole("menuitem", { name: /^(Access|Mode|Branch)\b/u })).toHaveCount(0);
-  const primaryReasoningItem = primaryRoot.getByRole("menuitem", {
-    name: /^Reasoning\b/u,
-  });
-  await expect(primaryReasoningItem).toBeEnabled();
-  await primaryReasoningItem.focus();
-  await primaryReasoningItem.press("ArrowRight");
-  const primaryReasoningMenu = primary.getByRole("menu", {
-    name: "Reasoning options",
-    exact: true,
-  });
-  await expect(primaryReasoningMenu).toBeVisible();
-  await expect(primaryReasoningMenu.getByRole("menuitemradio").first()).toBeFocused();
-  await expectContained(primaryRootSurface);
-  await expectContained(primaryReasoningMenu);
+  await squeezeComposers("260px");
+  const openReasoning = async (pane: Locator): Promise<{ trigger: Locator; menu: Locator }> => {
+    await expect(pane.locator(".composer-toolbar")).toHaveAttribute("data-compact", /^mode access effort/u);
+    const trigger = pane.getByRole("button", { name: /^Choose reasoning level/u });
+    await expect(trigger).toBeVisible();
+    await trigger.focus();
+    await trigger.press("ArrowDown");
+    const menu = pane.getByRole("menu", { name: "Reasoning level" });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitemradio").first()).toBeFocused();
+    await expectContained(menu);
+    return { trigger, menu };
+  };
+  const primaryReasoning = await openReasoning(primary);
   await capture(testInfo, "pr-221-popover-left-reasoning");
   await page.keyboard.press("Escape");
-  await expect(primaryMore).toBeFocused();
+  await expect(primaryReasoning.trigger).toBeFocused();
   await separator.focus();
   await separator.press("End");
   await expect(separator).toHaveAttribute("aria-valuenow", "70");
 
-  const secondaryMore = secondary.getByRole("button", {
-    name: "More composer options",
-  });
-  await secondaryMore.focus();
-  await secondaryMore.press("ArrowDown");
-  const secondaryRoot = secondary.getByRole("menu", {
-    name: "More composer options",
-  });
-  const secondaryRootSurface = secondary.locator(".composer-more-popover");
-  const reasoningItem = secondaryRoot.getByRole("menuitem", {
-    name: /^Reasoning\b/u,
-  });
-  await expect(reasoningItem).toBeVisible();
-  await reasoningItem.focus();
-  await reasoningItem.press("ArrowRight");
-  const reasoningMenu = secondary.getByRole("menu", {
-    name: "Reasoning options",
-    exact: true,
-  });
-  await expect(reasoningMenu).toBeVisible();
-  await expect(reasoningMenu.getByRole("menuitemradio").first()).toBeFocused();
-  await expectContained(secondaryRootSurface);
-  await expectContained(reasoningMenu);
+  const secondaryReasoning = await openReasoning(secondary);
   await app.resizeWindow(1_840, 680);
-  await expectContained(secondaryRootSurface);
-  await expectContained(reasoningMenu);
+  await expectContained(secondaryReasoning.menu);
   await capture(testInfo, "pr-221-popover-right-reasoning");
   await page.keyboard.press("Escape");
-  await expect(secondaryMore).toBeFocused();
+  await expect(secondaryReasoning.trigger).toBeFocused();
   await squeezeComposers(null);
   await openComposerTools(page);
 

@@ -6,8 +6,6 @@ export type DismissibleMenuAction<Menu extends string> =
   | { type: "selection" }
   | { type: "context-change" };
 
-export type HorizontalSubmenuSide = "left" | "right";
-
 export const OUTSIDE_POINTER_FOCUS_TARGET_SELECTOR = [
   "button:not(:disabled)",
   "a[href]",

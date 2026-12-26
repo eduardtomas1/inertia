@@ -157,15 +157,6 @@ describe("composer shell", () => {
     expect(window.localStorage.getItem("inertia:composer-tools:v1")).toBe("closed");
   });
 
-  it("keeps the open tray at its full width and lets it take the options' place only when both cannot fit", () => {
-    const css = readSourceText("src/renderer/src/components/composer/ComposerSurface.css");
-    const tray = css.slice(css.indexOf(".composer-shell .composer-more-tools {"), css.indexOf("}", css.indexOf(".composer-shell .composer-more-tools {")));
-    expect(tray).toContain("flex: 0 0 auto;");
-    expect(tray).not.toContain("min-width: 0");
-    expect(css).toContain(".composer-shell .composer-options {\n  flex: 0 1 auto;\n  min-width: 0;\n  gap: var(--composer-chip-gap);\n}");
-    expect(css).toContain('@container (max-width: 320px) {\n  .composer-shell .composer-primary-rail:has(> .composer-more-tools:not([hidden])) > .composer-options {\n    display: none;\n  }');
-  });
-
   it("offers no More tools toggle when the composer has no extra tools", () => {
     render(<Composer {...composerProps(conversation("no-tools-chat"), { promptPresetsEnabled: false, promptStashEnabled: false })} />);
     expect(screen.queryByRole("button", { name: "More tools" })).toBeNull();
@@ -189,9 +180,7 @@ describe("composer shell", () => {
     const tray = screen.getByRole("group", { name: "Usage" }).nextElementSibling;
     expect(tray).toHaveClass("composer-more-tools");
     expect(tray).not.toBeVisible();
-    expect(tray?.nextElementSibling).toHaveClass("composer-more-control");
-    expect(tray?.nextElementSibling).not.toHaveAttribute("data-overflow");
-    expect(tray?.nextElementSibling?.nextElementSibling ?? null).toBeNull();
+    expect(tray?.nextElementSibling ?? null).toBeNull();
     style.remove();
   });
 

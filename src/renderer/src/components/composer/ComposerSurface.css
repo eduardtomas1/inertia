@@ -71,17 +71,13 @@
   mask-image: linear-gradient(to left, transparent, #000 20px);
 }
 .composer-shell .composer-options {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
   gap: var(--composer-chip-gap);
 }
 .composer-shell .composer-options > *,
 .composer-shell .composer-setting-family > * {
   flex: 0 0 auto;
-}
-.composer-shell .composer-options[data-fold-exhausted="true"] > .model-chooser-anchor {
-  min-width: 0;
-  flex-shrink: 1;
 }
 .composer-shell .composer-setting-family,
 .composer-shell .composer-checkout-context {
@@ -100,8 +96,7 @@
   min-width: 0;
   align-items: center;
 }
-.composer-shell [data-composer-fold][data-folded="true"],
-.composer-shell :is(.composer-setting-family, .composer-checkout-context):not(:has(> :not([data-folded="true"]))) {
+.composer-shell .composer-checkout-context:empty {
   display: none;
 }
 .composer-shell .composer-chip {
@@ -220,6 +215,9 @@
   padding-left: 0;
   border-left: 0;
 }
+.composer-shell .composer-tools > .popover-anchor {
+  display: flex;
+}
 .composer-shell .composer-more-tools {
   display: flex;
   flex: 0 0 auto;
@@ -245,24 +243,19 @@
 .composer-shell .composer-attach-actions .icon-button:focus-visible {
   outline-offset: -2px;
 }
-.composer-shell :is(.composer-tools-toggle, .composer-more-trigger, .composer-attach-actions .icon-button) {
+.composer-shell :is(.composer-tools-toggle, .composer-attach-actions .icon-button) {
   flex: 0 0 auto;
   color: var(--text-muted);
 }
-.composer-shell :is(.composer-tools-toggle, .composer-more-trigger, .composer-attach-actions .icon-button):not(:disabled):hover {
+.composer-shell :is(.composer-tools-toggle, .composer-attach-actions .icon-button):not(:disabled):hover {
   color: var(--text);
 }
-.composer-shell :is(.composer-tools-toggle, .composer-more-trigger)[aria-expanded="true"] {
+.composer-shell .composer-tools-toggle[aria-expanded="true"] {
   color: var(--text);
   background: var(--fill-strong);
 }
 .composer-shell .composer-chip[data-attention="true"] {
   color: var(--warning);
-}
-@container (max-width: 320px) {
-  .composer-shell .composer-primary-rail:has(> .composer-more-tools:not([hidden])) > .composer-options {
-    display: none;
-  }
 }
 .composer-input-actions {
   --composer-send-size: 32px;

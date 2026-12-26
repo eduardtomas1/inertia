@@ -30,19 +30,14 @@ export default function CheckoutBranchMenuButton({
   gitStatus,
   worktree = false,
   menuRef,
-  fallbackAnchor,
 }: {
   branch: string;
   model: CheckoutBranchControlModel;
   gitStatus: GitStatusSnapshot;
   worktree?: boolean;
   menuRef?: RefObject<CheckoutBranchMenuOpener | null>;
-  fallbackAnchor?: () => HTMLButtonElement | null;
 }): React.JSX.Element {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const anchorRef = useRef<HTMLButtonElement | null>(null);
-  const fallbackAnchorRef = useRef(fallbackAnchor);
-  fallbackAnchorRef.current = fallbackAnchor;
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } =
     useDismissibleMenu<"branch">();
@@ -52,7 +47,7 @@ export default function CheckoutBranchMenuButton({
     const handleFocusIn = (event: FocusEvent): void => {
       const target = event.target;
       if (!(target instanceof Node)) return;
-      if (triggerRef.current?.contains(target) || anchorRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
+      if (triggerRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
       dismissMenu("context-change");
     };
     document.addEventListener("focusin", handleFocusIn);
@@ -60,7 +55,7 @@ export default function CheckoutBranchMenuButton({
   }, [dismissMenu, menu]);
   useEffect(() => {
     if (menu !== "branch") return;
-    const anchor = anchorRef.current;
+    const anchor = triggerRef.current;
     if (!anchor) return;
     const close = (): void => dismissMenu("context-change");
     const borrowed = anchor !== triggerRef.current;
@@ -93,15 +88,11 @@ export default function CheckoutBranchMenuButton({
   const open = useCallback((): boolean => {
     const trigger = triggerRef.current;
     if (!trigger?.isConnected) return false;
-    const anchor = trigger.getClientRects().length > 0 ? trigger : fallbackAnchorRef.current?.() ?? null;
-    if (!anchor) return false;
-    anchorRef.current = anchor;
-    setMenuTrigger("branch", anchor);
     refreshBranchesRef.current();
     if (menu !== "branch") toggleMenu("branch");
-    anchor.focus({ preventScroll: true });
+    trigger.focus({ preventScroll: true });
     return true;
-  }, [menu, setMenuTrigger, toggleMenu]);
+  }, [menu, toggleMenu]);
 
   useEffect(() => {
     if (!model.respondsToHeaderRequests) return;
@@ -122,7 +113,7 @@ export default function CheckoutBranchMenuButton({
       return;
     }
     const place = (): void => {
-      const bounds = (anchorRef.current ?? triggerRef.current)?.getBoundingClientRect();
+      const bounds = triggerRef.current?.getBoundingClientRect();
       if (!bounds) return;
       const width = Math.min(380, window.innerWidth - 24);
       setPosition({
@@ -147,9 +138,7 @@ export default function CheckoutBranchMenuButton({
       <button
         ref={(node) => {
           triggerRef.current = node;
-          if (!node) return;
-          if (!anchorRef.current?.isConnected) anchorRef.current = node;
-          setMenuTrigger("branch", anchorRef.current);
+          setMenuTrigger("branch", node);
         }}
         type="button"
         className={`composer-checkout-branch checkout-branch-button composer-chip${detached ? " is-detached" : ""}`}
@@ -160,9 +149,7 @@ export default function CheckoutBranchMenuButton({
         aria-haspopup="menu"
         aria-expanded={menu === "branch"}
         aria-controls="workspace-header-branch-menu"
-        onClick={(event) => {
-          anchorRef.current = event.currentTarget;
-          setMenuTrigger("branch", event.currentTarget);
+        onClick={() => {
           if (menu !== "branch") refreshBranchesRef.current();
           toggleMenu("branch");
         }}

@@ -1,6 +1,5 @@
-import { memo, Suspense, useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { memo, Suspense, useCallback, useContext, useId, useMemo, useRef } from "react";
 import {
-  ChevronDown,
   Ellipsis,
   Play,
   Wrench,
@@ -42,12 +41,13 @@ import {
 import { ComposerCheckoutContext } from "./ComposerCheckoutContext";
 import "./ComposerFooter.css";
 import type { ComposerMenuController } from "./useComposerMenus";
-import { useComposerChipFolding } from "./useComposerChipFolding";
+import { useComposerLabelRoom } from "./useComposerLabelRoom";
 import type { NewChatProjectPicker, PromptPresetCommandRunner } from "./types";
 import type { PromptStashEntry } from "../../utils/promptStash";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
+import { TooltipButton } from "../TooltipButton";
 import { lazySurface } from "../lazySurface";
-import { failedControl, SurfaceFailureControl } from "../surfaceFailure";
+import { failedControl } from "../surfaceFailure";
 import { failedComposerSurface } from "./composerSurfaceFailure";
 
 const PromptStashMenu = lazySurface(async () => ({
@@ -59,13 +59,6 @@ const PromptPresetMenu = lazySurface(async () => ({
 const ComposerSkillsMenu = lazySurface(async () => ({
   default: (await import("./ComposerSkillsMenu")).ComposerSkillsMenu,
 }), failedComposerSurface("Skills", ({ completion }) => typeof completion === "string"));
-const ComposerMoreMenu = lazySurface(async () => ({
-  default: (await import("./ComposerMoreMenu")).ComposerMoreMenu,
-}), ({ folded }, retry) => (
-  <span className="composer-more-control" data-overflow={folded.size > 0}>
-    <SurfaceFailureControl name="More options" onRetry={retry} />
-  </span>
-));
 
 const COMPOSER_TOOL_MENUS: ReadonlySet<string> = new Set(["presets", "stash", "action"]);
 
@@ -161,7 +154,6 @@ export interface ComposerToolbarProps {
   latestTurn: AgentTurn | null;
   onUsageDisplayModeChange: (mode: UsageDisplayMode) => void;
   promptCache?: Pick<PromptCacheFacts, "lastRequestStartedAt" | "lifetimeMs" | "source"> | null;
-  onFocusInput?: () => void;
 }
 
 export const ComposerToolbar = memo(function ComposerToolbar({
@@ -218,7 +210,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   latestTurn,
   onUsageDisplayModeChange,
   promptCache = null,
-  onFocusInput,
 }: ComposerToolbarProps): React.JSX.Element {
   const visibleCheckoutBranch = composerCheckoutBranch(
     conversation,
@@ -248,14 +239,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   const branchMenuRef = useRef<CheckoutBranchMenuOpener | null>(null);
   const showBranch = checkoutStrip !== "hidden" && !scratchWorkspace && visibleCheckoutBranch !== null;
   const worktree = Boolean(conversation.worktreePath);
-  const { folded, exhausted } = useComposerChipFolding(railRef);
-  const overflowing = folded.size > 0;
-  const moreTrigger = useCallback(
-    (): HTMLButtonElement | null =>
-      [...railRef.current?.querySelectorAll<HTMLButtonElement>(".composer-more-trigger, .composer-tools-toggle") ?? []]
-        .find((trigger) => trigger.getClientRects().length > 0) ?? null,
-    [],
-  );
   const modelChooserConfiguration = useMemo(() => ({
     accessMode: conversation.accessMode,
     interactionMode: conversation.interactionMode,
@@ -264,20 +247,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   const handleModelChooserOpenChange = useCallback((open: boolean) => {
     if (open) dismissMenu("context-change");
   }, [dismissMenu]);
-  useEffect(() => {
-    const more = moreTrigger();
-    const active = document.activeElement;
-    const focusHidden = active instanceof HTMLElement
-      && Boolean(railRef.current?.contains(active))
-      && active.getClientRects().length === 0;
-    if ((menu === "reasoning" || menu === "speed") && folded.has(menu)) dismissMenu("context-change");
-    const closesMore = menu === "more" && !overflowing;
-    if (closesMore) dismissMenu("context-change");
-    if (focusHidden || (closesMore && active === document.body)) {
-      if (more) more.focus({ preventScroll: true });
-      else onFocusInput?.();
-    }
-  }, [dismissMenu, folded, menu, moreTrigger, onFocusInput, overflowing]);
   const settingsProps = {
     selectedModel,
     selectedReasoning,
@@ -301,6 +270,17 @@ export const ComposerToolbar = memo(function ComposerToolbar({
     if (!next && menu !== null && COMPOSER_TOOL_MENUS.has(menu)) dismissMenu("context-change");
     setComposerToolsOpen(next);
   };
+  const compact = useComposerLabelRoom(railRef, [
+    reasoningLabel,
+    selectedFastMode,
+    conversation.accessMode,
+    conversation.interactionMode,
+    selectedModelRoute?.key,
+    checkoutStrip,
+    showBranch ? visibleCheckoutBranch : null,
+    toolsVisible,
+    actions.length,
+  ].join("\n"));
   return (
       <div
         className="composer-toolbar"
@@ -314,16 +294,14 @@ export const ComposerToolbar = memo(function ComposerToolbar({
             branch={showBranch ? visibleCheckoutBranch : null}
             worktree={worktree}
             branchMenuRef={branchMenuRef}
-            fallbackAnchor={moreTrigger}
           />
-          <ComposerSettings {...settingsProps} part="mode" />
+          <ComposerSettings {...settingsProps} compact={compact} part="mode" />
         </div>
         <div ref={railRef} className="composer-primary-rail">
           <div
             className="composer-options"
             role="group"
             aria-label="Model and run settings"
-            data-fold-exhausted={exhausted ? "true" : undefined}
           >
             <ModelChooser
               routes={modelRoutes}
@@ -334,8 +312,8 @@ export const ComposerToolbar = memo(function ComposerToolbar({
               onOpenChange={handleModelChooserOpenChange}
               onSelect={onChooseModelRoute}
             />
-            <ComposerSettings {...settingsProps} part="model" folded={folded} />
-            <ComposerSettings {...settingsProps} part="access" />
+            <ComposerSettings {...settingsProps} compact={compact} part="model" />
+            <ComposerSettings {...settingsProps} compact={compact} part="access" />
           </div>
           <Suspense fallback={null}>
             <ComposerSkillsMenu
@@ -429,14 +407,16 @@ export const ComposerToolbar = memo(function ComposerToolbar({
           )}
           {actions.length > 0 ? (
             <div className="popover-anchor composer-action-control">
-              <button
+              <TooltipButton
                 ref={(node) => setMenuTrigger("action", node)}
                 type="button"
                 className={clsx(
-                  "composer-pill",
+                  "composer-pill composer-setting-trigger composer-chip",
                   menu === "action" && "is-active",
                 )}
                 aria-label="Open project actions"
+                tooltip={compact.has("mode") ? "Project actions" : ""}
+                describeTooltip={false}
                 aria-haspopup="menu"
                 aria-controls={menuId("action")}
                 aria-expanded={menu === "action"}
@@ -444,10 +424,9 @@ export const ComposerToolbar = memo(function ComposerToolbar({
                 onKeyDown={(event) =>
                   handleComposerMenuTriggerKeyDown("action", event)}
               >
-                <Wrench size={14} />
-                <span>Actions</span>
-                <ChevronDown size={14} />
-              </button>
+                <Wrench className="composer-setting-icon" size={14} />
+                <span className="composer-setting-value">Actions</span>
+              </TooltipButton>
               {menu === "action" && (
                 <div
                   ref={(node) => setMenuPopover("action", node)}
@@ -480,29 +459,10 @@ export const ComposerToolbar = memo(function ComposerToolbar({
           ) : null}
           </div>
           </div>
-          <Suspense fallback={<span className="composer-more-control" data-overflow={overflowing} />}>
-            <ComposerMoreMenu
-              actions={actions}
-              selectedModel={selectedModel}
-              selectedReasoning={selectedReasoning}
-              reasoningLabel={reasoningLabel}
-              selectedFastMode={selectedFastMode}
-              disabled={disabled}
-              running={running}
-              menuController={menuController}
-              onRunAction={onRunAction}
-              onUpdateReasoningEffort={onUpdateReasoningEffort}
-              onUpdateFastMode={onUpdateFastMode}
-              conversationUpdatePending={conversationUpdatePending}
-              folded={folded}
-              tools={hasTools ? { shown: toolsVisible, toggle: toggleTools } : null}
-            />
-          </Suspense>
           {hasTools && (
             <IconButton
               label="More tools"
               className="composer-tools-toggle"
-              hidden={overflowing}
               aria-expanded={toolsVisible}
               aria-controls={toolsId}
               onClick={toggleTools}

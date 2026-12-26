@@ -6,7 +6,6 @@ import {
 } from "../../src/renderer/src/utils/dismissibleMenu";
 import {
   calculateComposerPopoverPlacement,
-  calculateComposerSubmenuSide,
   unscaledPopoverRect,
 } from "../../src/renderer/src/utils/composerPopoverPlacement";
 
@@ -33,24 +32,6 @@ describe("Composer popover state", () => {
   it("switches directly between menus and toggles the active trigger", () => {
     expect(transition("provider", { type: "toggle", menu: "mode" })).toBe("mode");
     expect(transition("mode", { type: "toggle", menu: "mode" })).toBeNull();
-  });
-
-  it("keeps nested submenus inside the active pane instead of the global viewport", () => {
-    expect(calculateComposerSubmenuSide({
-      popover: { left: 350, right: 574 },
-      boundary: { left: 0, right: 600 },
-      requiredSpace: 288,
-    })).toBe("left");
-    expect(calculateComposerSubmenuSide({
-      popover: { left: 610, right: 834 },
-      boundary: { left: 600, right: 1_180 },
-      requiredSpace: 288,
-    })).toBe("right");
-    expect(calculateComposerSubmenuSide({
-      popover: { left: 170, right: 394 },
-      boundary: { left: 150, right: 430 },
-      requiredSpace: 288,
-    })).toBeNull();
   });
 
   it("flips and clamps top-level menus at all four split-pane edges", () => {

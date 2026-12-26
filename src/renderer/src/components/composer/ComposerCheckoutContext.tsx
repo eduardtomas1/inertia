@@ -10,14 +10,12 @@ export function ComposerCheckoutContext({
   branch,
   worktree,
   branchMenuRef,
-  fallbackAnchor,
 }: {
   checkoutStrip: "hidden" | "branch" | "context";
   newChatProjectPicker?: NewChatProjectPicker;
   branch: string | null;
   worktree: boolean;
   branchMenuRef: RefObject<CheckoutBranchMenuOpener | null>;
-  fallbackAnchor: () => HTMLButtonElement | null;
 }): React.JSX.Element | null {
   if (checkoutStrip === "hidden") return null;
   return (
@@ -34,7 +32,6 @@ export function ComposerCheckoutContext({
             branch={branch}
             worktree={worktree}
             menuRef={branchMenuRef}
-            fallbackAnchor={fallbackAnchor}
           />
         </div>
       )}

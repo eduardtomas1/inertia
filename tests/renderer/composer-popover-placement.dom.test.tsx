@@ -1,11 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  useComposerMenus,
-} from "../../src/renderer/src/components/composer/useComposerMenus";
 import {
   focusComposerPopoverEdge,
   observeComposerPopover,
@@ -123,28 +119,7 @@ describe("composer popover DOM placement", () => {
     expect(document.activeElement).toBe(document.querySelectorAll("#menu button")[edge === "first" ? 0 : 1]);
   });
 
-  it("preserves focus already moved into a sibling submenu", () => {
-    document.body.innerHTML = `<div class="composer">
-      <button id="trigger">More options</button>
-      <div class="composer-more-layer" data-composer-popover-positioned="true">
-        <div id="menu"><button>Reasoning</button><button>Response speed</button></div>
-        <div data-more-submenu><button id="fast">Fast</button></div>
-      </div>
-    </div>`;
-    const frames: FrameRequestCallback[] = [];
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      frames.push(callback);
-      return frames.length;
-    });
-    document.getElementById("trigger")!.focus();
-    focusComposerPopoverEdge("menu", "first");
-    const fast = document.getElementById("fast")!;
-    fast.focus();
-    frames.shift()!(0);
-    expect(document.activeElement).toBe(fast);
-  });
-
-  it("keeps only outer composer surfaces hidden until placement completes", () => {
+  it("keeps a composer popover hidden until placement completes", () => {
     expect(visibilityRulesStart).toBeGreaterThanOrEqual(0);
     expect(visibilityRulesEnd).toBeGreaterThan(visibilityRulesStart);
     const style = document.createElement("style");
@@ -154,34 +129,16 @@ describe("composer popover DOM placement", () => {
       <div class="composer">
         <div class="popover-anchor">
           <div class="composer-popover prompt-stash-popover"></div>
-          <div class="composer-more-layer">
-            <div class="composer-popover composer-more-popover"></div>
-            <div class="composer-popover composer-more-submenu"></div>
-          </div>
         </div>
       </div>
     `;
     const topLevel = document.querySelector<HTMLElement>(
       ".prompt-stash-popover",
     )!;
-    const layer = document.querySelector<HTMLElement>(
-      ".composer-more-layer",
-    )!;
-    const moreRoot = document.querySelector<HTMLElement>(
-      ".composer-more-popover",
-    )!;
-    const submenu = document.querySelector<HTMLElement>(
-      ".composer-more-submenu",
-    )!;
 
     expect(getComputedStyle(topLevel).visibility).toBe("hidden");
-    expect(getComputedStyle(layer).visibility).toBe("hidden");
     topLevel.dataset.composerPopoverPositioned = "true";
-    layer.dataset.composerPopoverPositioned = "true";
     expect(getComputedStyle(topLevel).visibility).toBe("visible");
-    expect(getComputedStyle(layer).visibility).toBe("visible");
-    expect(getComputedStyle(moreRoot).visibility).toBe("visible");
-    expect(getComputedStyle(submenu).visibility).toBe("visible");
   });
 
   it("moves and narrows a scratch menu that would otherwise cross its pane", () => {
@@ -297,7 +254,7 @@ describe("composer popover DOM placement", () => {
       scrollHeight: { configurable: true, value: 160 },
     });
 
-    const stop = observeComposerPopover(trigger, popover, () => undefined);
+    const stop = observeComposerPopover(trigger, popover);
     const placed = popover.style.translate;
     popover.style.translate = "0.5px 0.5px";
     popover.querySelector("span")!.dispatchEvent(new Event("animationend", { bubbles: true }));
@@ -306,80 +263,4 @@ describe("composer popover DOM placement", () => {
     expect(popover.style.translate).toBe(placed);
     stop();
   });
-
-  it("keeps an explicitly opened section through later hover and pointer leave", () => {
-    vi.useFakeTimers();
-    const { result } = renderHook(() => useComposerMenus());
-    const layer = document.createElement("div");
-    const popover = document.createElement("div");
-    layer.dataset.composerSubmenuSide = "right";
-    layer.append(popover);
-    result.current.morePopoverRef.current = popover;
-
-    act(() => result.current.openMoreSection("speed"));
-    expect(result.current.moreSection).toBe("speed");
-
-    act(() => {
-      result.current.closeMorePreview();
-      vi.advanceTimersByTime(180);
-    });
-    expect(result.current.moreSection).toBe("speed");
-
-    act(() => result.current.previewMoreSection("reasoning"));
-    act(() => {
-      vi.advanceTimersByTime(140);
-    });
-    expect(result.current.moreSection).toBe("speed");
-
-    act(() => {
-      result.current.closeMorePreview();
-      vi.advanceTimersByTime(180);
-    });
-    expect(result.current.moreSection).toBe("speed");
-
-    act(() => result.current.returnToMoreRoot());
-    expect(result.current.moreSection).toBeNull();
-  });
-
-  it("does not let an admitted hover dismissal override a later explicit open", () => {
-    vi.useFakeTimers();
-    const { result } = renderHook(() => useComposerMenus());
-    const layer = document.createElement("div");
-    const popover = document.createElement("div");
-    layer.dataset.composerSubmenuSide = "right";
-    layer.append(popover);
-    result.current.morePopoverRef.current = popover;
-
-    act(() => result.current.closeMorePreview());
-    vi.spyOn(window, "clearTimeout").mockImplementation(() => undefined);
-    act(() => result.current.openMoreSection("speed"));
-    act(() => {
-      vi.advanceTimersByTime(180);
-    });
-
-    expect(result.current.moreSection).toBe("speed");
-  });
-
-  it("dismisses a hover-only section after the pointer leaves", () => {
-    vi.useFakeTimers();
-    const { result } = renderHook(() => useComposerMenus());
-    const layer = document.createElement("div");
-    const popover = document.createElement("div");
-    layer.dataset.composerSubmenuSide = "right";
-    layer.append(popover);
-    result.current.morePopoverRef.current = popover;
-
-    act(() => result.current.previewMoreSection("reasoning"));
-    act(() => {
-      vi.advanceTimersByTime(140);
-    });
-    expect(result.current.moreSection).toBe("reasoning");
-
-    act(() => {
-      result.current.closeMorePreview();
-      vi.advanceTimersByTime(180);
-    });
-    expect(result.current.moreSection).toBeNull();
-  });
-
 });

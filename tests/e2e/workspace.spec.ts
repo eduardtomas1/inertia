@@ -113,10 +113,9 @@ test("filters Work by project and manages chat history", async () => {
   expect(rendererErrors).toEqual([]);
 });
 
-test("collapses composer settings without displacing send and right-aligns user turns", async () => {
+test("shortens composer settings without displacing send and right-aligns user turns", async () => {
   await resizeWindow(900, 600);
   const composer = page.locator(".composer");
-  const more = page.getByRole("button", { name: "More composer options" });
   const send = page.getByRole("button", { name: "Send message" });
   const modelTrigger = page.getByRole("button", { name: /^Choose model\./u });
   await expect(send).toBeVisible();
@@ -141,7 +140,6 @@ test("collapses composer settings without displacing send and right-aligns user 
   await composer.evaluate((element) => {
     element.style.maxWidth = "340px";
   });
-  await expect(page.locator('.composer-primary-rail [data-composer-fold="reasoning"]')).toHaveCount(0);
   const strip = page.getByRole("group", { name: "Composer controls" });
   await expect(strip.getByRole("button", { name: /^Choose work mode\./u })).toBeVisible();
   await expect(strip.getByRole("button", { name: /^Choose project access\./u })).toBeVisible();
@@ -150,13 +148,6 @@ test("collapses composer settings without displacing send and right-aligns user 
   const narrowBounds = await composer.boundingBox();
   expect((narrowSendBounds?.x ?? 0) + (narrowSendBounds?.width ?? 0))
     .toBeLessThanOrEqual((narrowBounds?.x ?? 0) + (narrowBounds?.width ?? 0));
-  if (await more.isVisible()) {
-    await more.click();
-    const compactOptions = page.getByRole("menu", { name: "More composer options" });
-    await expect(compactOptions).toBeVisible();
-    await expect(compactOptions.getByRole("menuitem", { name: /^(Backend|Model|Mode|Access)\b/u })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-  }
   await composer.evaluate((element) => {
     element.style.removeProperty("max-width");
   });

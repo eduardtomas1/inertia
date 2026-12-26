@@ -638,7 +638,6 @@ test("keeps every ordinary New chat entry point isolated from the viewed chat", 
     .getByRole("button", { name: /^Checkout context differs/u });
   await expect(narrowContextTrigger).toBeVisible();
   await expect(narrowContextTrigger).toHaveAttribute("data-attention", "true");
-  await expect(page.getByRole("button", { name: /^More composer options, /u })).toHaveCount(0);
   await closeWorkspaceTools(page);
   const contextTrigger = page.getByRole("button", { name: /^Checkout context differs/u });
   await expect(contextTrigger).toBeVisible();

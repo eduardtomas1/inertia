@@ -1204,7 +1204,7 @@ export const Composer = memo(function Composer({
           menuController={menuController} selectedProvider={selectedProvider} selectedBackendProfile={selectedBackendProfile}
           selectedIdentityLabel={selectedIdentityLabel} usage={usage} usageDisplayMode={usageDisplayMode}
           latestTurn={latestTurn} onUsageDisplayModeChange={onUsageDisplayModeChange}
-          promptCache={compactOnReturn.promptCache} onFocusInput={focusInput}
+          promptCache={compactOnReturn.promptCache}
         />
       </section>
     </div>

@@ -1,6 +1,7 @@
 import { Window } from "happy-dom";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { COMPOSER_LABEL_STEPS } from "../../src/renderer/src/components/composer/useComposerLabelRoom";
 import { createCascade } from "./css-cascade";
 import { declarationsFor, parseCssRules, readRendererCss } from "./css-rules";
 
@@ -147,7 +148,6 @@ describe("glass floating layers", () => {
     const frames = keyframeProperties();
     const hosts = [
       "composer",
-      "composer-more-layer",
       "composer-shell",
       "dialog-backdrop",
       "dialog-presence",
@@ -314,18 +314,20 @@ describe("composer control chips", () => {
     expect(all).not.toMatch(/capsule-group|--ink-fill/u);
   });
 
-  it("groups the footer into a left and a right rail that end with the send and drop labels as the box narrows", () => {
+  it("groups the footer into a left and a right rail that end with the send and hides labels, never controls, as the box narrows", () => {
     const left = declarationsFor(footerRules, ".composer-shell .composer-context-rail");
     const right = declarationsFor(footerRules, ".composer-shell .composer-primary-rail");
     expect([left.get("display"), left.get("flex"), right.get("display"), right.get("justify-content")])
-      .toEqual(["flex", "1 100 auto", "flex", "flex-end"]);
+      .toEqual(["flex", "0 1 auto", "flex", "flex-end"]);
     const button = declarationsFor(footerRules, ".composer-shell .composer-toolbar .icon-button");
     expect([button.get("width"), button.get("height")]).toEqual(["var(--composer-footer-height)", "var(--composer-footer-height)"]);
-    const hidden = (selector: string, width: number) =>
-      declarationsFor(footerRules, `.composer-shell ${selector}`, `@container (max-width: ${width}px)`).get("display");
-    expect(hidden(".composer-mode-control .composer-setting-value", 480)).toBe("none");
-    expect(hidden(".selected-model-chip-label", 440)).toBe("none");
-    expect(hidden(".composer-access-control .composer-setting-value", 360)).toBe("none");
+    const steps = footerRules.flatMap(({ selectors }) => selectors).join("\n");
+    for (const step of COMPOSER_LABEL_STEPS) expect(steps, step).toContain(`[data-compact~="${step}"]`);
+    expect(footerRules.filter(({ declarations }) => declarations.get("display") === "none" || declarations.has("visibility"))).toEqual([]);
+    const labels = footerRules.find(({ selectors, declarations }) =>
+      declarations.has("clip-path") && selectors.some((selector) => selector.includes('[data-compact~="model-icon"]')))!;
+    expect([labels.declarations.get("position"), labels.declarations.get("width"), labels.declarations.get("clip-path")])
+      .toEqual(["absolute", "1px", "inset(50%)"]);
   });
 
   it("draws the usage chip as a 14px ring beside its figure", () => {
@@ -335,15 +337,6 @@ describe("composer control chips", () => {
     expect(declarationsFor(surfaceRules, ".composer-shell .composer-actions .usage-popover-trigger").get("font-variant-numeric"))
       .toBe("tabular-nums");
     expect(all).not.toContain("usage-context-ring-label");
-  });
-
-  it("hides folded chips and any chip group left empty by folding", () => {
-    expect(declarationsFor(surfaceRules, '.composer-shell [data-composer-fold][data-folded="true"]').get("display")).toBe("none");
-    expect(declarationsFor(surfaceRules, '.composer-shell :is(.composer-setting-family, .composer-checkout-context):not(:has(> :not([data-folded="true"])))').get("display"))
-      .toBe("none");
-    expect(declarationsFor(surfaceRules, ".composer-shell .composer-options > *").get("flex")).toBe("0 0 auto");
-    expect(declarationsFor(surfaceRules, '.composer-shell .composer-options[data-fold-exhausted="true"] > .model-chooser-anchor').get("flex-shrink"))
-      .toBe("1");
   });
 });
 

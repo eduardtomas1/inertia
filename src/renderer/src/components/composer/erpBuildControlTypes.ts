@@ -5,6 +5,7 @@ import type { ComposerMenuController } from "./useComposerMenus";
 export interface ComposerErpBuildControlProps {
   conversation: Pick<Conversation, "id" | "providerId" | "modelSelection" | "accessMode" | "interactionMode">;
   disabled: boolean;
+  compact: boolean;
   menuController: Pick<
     ComposerMenuController,
     | "menu"

@@ -1,5 +1,5 @@
 import { accessModeUnavailableReason, effectiveAccessMode } from "@shared/access-modes";
-import { Check, CodeXml, Gauge, ListChecks, Shield, Zap } from "lucide-react";
+import { Check, CodeXml, Eye, Gauge, ListChecks, Shield, Zap } from "lucide-react";
 import clsx from "clsx";
 import type {
   Conversation,
@@ -10,10 +10,11 @@ import {
   menuId,
   RESPONSE_SPEED_LABEL,
 } from "./config";
+import { TooltipButton } from "../TooltipButton";
 import { ComposerResponseSpeedOptions } from "./ComposerResponseSpeedOptions";
 import { useWatcherRunLock, WATCHER_RUN_LOCK_LABEL } from "../watcher/watcherContext";
 import type { ComposerMenuController } from "./useComposerMenus";
-import type { ComposerFoldKey } from "./useComposerChipFolding";
+import type { ComposerLabelStep } from "./useComposerLabelRoom";
 import { ComposerErpBuildControl } from "./ComposerErpBuildControl";
 
 export interface ComposerSettingsModel {
@@ -57,11 +58,11 @@ interface ComposerSettingsProps {
     >>,
   ) => Promise<void>;
   conversationUpdatePending: boolean;
-  folded?: ReadonlySet<ComposerFoldKey>;
+  compact?: ReadonlySet<ComposerLabelStep>;
   part: ComposerSettingsPart;
 }
 
-const NOTHING_FOLDED: ReadonlySet<ComposerFoldKey> = new Set();
+const NOTHING_COMPACT: ReadonlySet<ComposerLabelStep> = new Set();
 
 export function ComposerSettings({
   selectedModel,
@@ -76,7 +77,7 @@ export function ComposerSettings({
   onUpdateFastMode,
   onUpdateConversation,
   conversationUpdatePending,
-  folded = NOTHING_FOLDED,
+  compact = NOTHING_COMPACT,
   part,
 }: ComposerSettingsProps): React.JSX.Element | null {
   const {
@@ -98,11 +99,6 @@ export function ComposerSettings({
     ? "Fast"
     : "Standard";
   const runLocked = useWatcherRunLock(conversation.id);
-  const fold = (key: ComposerFoldKey) => ({
-    "data-composer-fold": key,
-    "data-folded": folded.has(key) ? "true" : undefined,
-  });
-
   if (part === "access" && runLocked) return null;
   return (
     <div
@@ -111,8 +107,8 @@ export function ComposerSettings({
       aria-label={PART_LABEL[part]}
     >
       {part === "model" && selectedModel && selectedModel.reasoningOptions.length > 0 && (
-        <div className="popover-anchor composer-setting-control composer-reasoning-control" {...fold("reasoning")}>
-          <button
+        <div className="popover-anchor composer-setting-control composer-reasoning-control">
+          <TooltipButton
             ref={(node) => setMenuTrigger("reasoning", node)}
             type="button"
             className={clsx(
@@ -124,6 +120,8 @@ export function ComposerSettings({
             aria-controls={menuId("reasoning")}
             aria-expanded={menu === "reasoning"}
             disabled={disabled || conversationUpdatePending}
+            tooltip={compact.has("effort") ? `Reasoning: ${reasoningLabel}` : ""}
+            describeTooltip={false}
             data-composer-setting="reasoning"
             onClick={() => toggleMenu("reasoning")}
             onKeyDown={(event) => handleComposerMenuTriggerKeyDown("reasoning", event)}
@@ -134,7 +132,7 @@ export function ComposerSettings({
               aria-hidden="true"
             />
             <span className="composer-setting-value">{reasoningLabel}</span>
-          </button>
+          </TooltipButton>
           {menu === "reasoning" && (
             <div
               ref={(node) => setMenuPopover("reasoning", node)}
@@ -174,8 +172,8 @@ export function ComposerSettings({
         </div>
       )}
       {part === "model" && showResponseSpeed && (
-        <div className="popover-anchor composer-setting-control composer-speed-control" {...fold("speed")}>
-          <button
+        <div className="popover-anchor composer-setting-control composer-speed-control">
+          <TooltipButton
             ref={(node) => setMenuTrigger("speed", node)}
             type="button"
             className={clsx(
@@ -187,13 +185,15 @@ export function ComposerSettings({
             aria-controls={menuId("speed")}
             aria-expanded={menu === "speed"}
             disabled={disabled || conversationUpdatePending}
+            tooltip={compact.has("effort") ? `${RESPONSE_SPEED_LABEL}: ${responseSpeedLabel}` : ""}
+            describeTooltip={false}
             data-composer-setting="speed"
             onClick={() => toggleMenu("speed")}
             onKeyDown={(event) => handleComposerMenuTriggerKeyDown("speed", event)}
           >
             <Zap className="composer-setting-icon" size={14} aria-hidden="true" />
             <span className="composer-setting-value">{responseSpeedLabel}</span>
-          </button>
+          </TooltipButton>
           {menu === "speed" && (
             <div
               ref={(node) => setMenuPopover("speed", node)}
@@ -215,14 +215,16 @@ export function ComposerSettings({
         </div>
       )}
       {part === "mode" && runLocked && (
-        <span className="composer-pill composer-chip composer-run-lock" data-composer-setting="run-lock">
-          {WATCHER_RUN_LOCK_LABEL}
+        <span className="composer-pill composer-chip composer-run-lock" data-composer-setting="run-lock"
+          title={compact.has("mode") ? WATCHER_RUN_LOCK_LABEL : undefined}>
+          <Eye className="composer-setting-icon" size={14} aria-hidden="true" />
+          <span className="composer-setting-value">{WATCHER_RUN_LOCK_LABEL}</span>
         </span>
       )}
       {part === "access" && (
         <>
           <div className="popover-anchor composer-setting-control access-control composer-access-control">
-            <button
+            <TooltipButton
               ref={(node) => setMenuTrigger("access", node)}
               type="button"
               className={clsx(
@@ -234,6 +236,8 @@ export function ComposerSettings({
               aria-controls={menuId("access")}
               aria-expanded={menu === "access"}
               disabled={disabled || conversationUpdatePending}
+              tooltip={compact.has("access") ? `Access: ${access.label}` : ""}
+              describeTooltip={false}
               data-composer-setting="access"
               onClick={() => toggleMenu("access")}
               onKeyDown={(event) =>
@@ -241,7 +245,7 @@ export function ComposerSettings({
             >
               <Shield className="composer-setting-icon" size={14} aria-hidden="true" />
               <span className="composer-setting-value">{access.label}</span>
-            </button>
+            </TooltipButton>
             {menu === "access" && (
               <div
                 ref={(node) => setMenuPopover("access", node)}
@@ -280,6 +284,7 @@ export function ComposerSettings({
           </div>
           <ComposerErpBuildControl
             conversation={conversation}
+            compact={compact.has("access")}
             disabled={disabled}
             menuController={menuController}
           />
@@ -287,7 +292,7 @@ export function ComposerSettings({
       )}
       {part === "mode" && !runLocked && (
         <div className="popover-anchor composer-setting-control composer-mode-control">
-          <button
+          <TooltipButton
             ref={(node) => setMenuTrigger("mode", node)}
             type="button"
             className={clsx(
@@ -301,6 +306,8 @@ export function ComposerSettings({
             aria-controls={menuId("mode")}
             aria-expanded={menu === "mode"}
             disabled={disabled || conversationUpdatePending}
+            tooltip={compact.has("mode") ? `Work mode: ${conversation.interactionMode === "build" ? "Build" : "Plan"}` : ""}
+            describeTooltip={false}
             data-composer-setting="mode"
             onClick={() => toggleMenu("mode")}
             onKeyDown={(event) =>
@@ -312,7 +319,7 @@ export function ComposerSettings({
             <span className="composer-setting-value">
               {conversation.interactionMode === "build" ? "Build" : "Plan"}
             </span>
-          </button>
+          </TooltipButton>
           {menu === "mode" && (
             <div
               ref={(node) => setMenuPopover("mode", node)}

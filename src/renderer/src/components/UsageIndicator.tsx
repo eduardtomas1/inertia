@@ -286,7 +286,7 @@ export function UsageIndicator({
     let active = true;
     let stop: (() => void) | undefined;
     void import("../utils/composerPopoverPlacement").then(({ observeComposerPopover }) => {
-      if (active) stop = observeComposerPopover(triggerRef.current!, popover, () => undefined);
+      if (active) stop = observeComposerPopover(triggerRef.current!, popover);
     });
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target;

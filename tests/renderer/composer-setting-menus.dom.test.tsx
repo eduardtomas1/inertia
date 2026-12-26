@@ -8,7 +8,7 @@ import { composerProps, conversation, routedProvider } from "./composer-fixtures
 import { ComposerResponseSpeedOptions } from "../../src/renderer/src/components/composer/ComposerResponseSpeedOptions";
 import { declarationsFor, parseCssRules } from "./css-rules";
 import { readSourceText } from "../helpers/source-text";
-import { simulateComposerLayout, type SimulatedComposerLayout } from "./composer-fold-layout";
+import { compactSteps, simulateComposerLayout, type SimulatedComposerLayout } from "./composer-label-layout";
 
 const reasoningProvider: ProviderInfo = {
   ...routedProvider,
@@ -43,8 +43,6 @@ const longestLabelProvider: ProviderInfo = {
     fastMode: { providerValue: "priority", label: "Fast", description: "Faster replies", isDefault: false },
   }],
 };
-
-const FOLD = "@container (max-width: 640px) or ((max-width: 720px) and style(--interface-scale: large))";
 
 let layout: SimulatedComposerLayout | null = null;
 
@@ -175,27 +173,17 @@ describe("composer setting menus", () => {
       expect(chip.querySelector(".composer-setting-value")?.childNodes).toHaveLength(1);
     }
 
-    expect(document.querySelectorAll('[data-folded="true"]')).toHaveLength(0);
-    expect((await screen.findByRole("button", { name: "More composer options", hidden: true })).parentElement)
-      .not.toHaveAttribute("data-overflow");
+    expect(compactSteps()).toEqual([]);
 
     layout.setAvailableWidth(200);
-    fireEvent.click(await screen.findByRole("button", { name: "More composer options" }));
-    const more = screen.getByRole("menu", { name: "More composer options" });
-    expect(within(more).getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
-      "ReasoningExtra high",
-      "Response speedStandard",
-    ]);
-    expect(screen.getByRole("button", { name: /^Choose project access/u })).toHaveTextContent("Auto-accept edits");
-    expect(screen.getByRole("button", { name: /^Choose work mode/u })).toHaveTextContent("Build");
+    expect(compactSteps()).toContain("effort");
+    expect(chips.map((chip) => chip.isConnected && chip.textContent)).toEqual(["Build", "Extra high", "Standard", "Auto-accept edits"]);
 
     const css = parseCssRules([
       readSourceText("src/renderer/src/styles.css"),
       readSourceText("src/renderer/src/components/composer/ComposerSurface.css"),
     ].join("\n"));
     expect(declarationsFor(css, ':root[data-interface-scale="large"]').get("--interface-scale")).toBe("large");
-    expect(declarationsFor(css, ".composer-setting-family", FOLD).has("display")).toBe(false);
-    expect(declarationsFor(css, '.composer-more-control[data-overflow="true"]').get("display")).toBe("block");
     expect(css.some(({ context }) => context === "@container (max-width: 820px)")).toBe(false);
     const chip = declarationsFor(css, ".composer-shell .composer-chip");
     expect([chip.get("max-width"), chip.get("padding")]).toEqual(["none", "0 var(--composer-chip-inset)"]);
@@ -257,20 +245,6 @@ describe("composer setting menus", () => {
     expect(standard.querySelector("small")).toBeNull();
     expect(screen.getByRole("menuitemradio", { name: /Fast/u })).toHaveTextContent("Faster replies");
     expectCheckOnChosenRowOnly(container);
-  });
-
-  it("keeps the More menu to rows and a back header, with a check on the chosen row", async () => {
-    layout = simulateComposerLayout(150);
-    renderComposer();
-    fireEvent.click(await screen.findByRole("button", { name: "More composer options" }));
-    const root = screen.getByRole("menu", { name: "More composer options" });
-    expectQuietMenu(root);
-    expect(within(root).queryByRole("menuitem", { name: /^(Mode|Access)/u })).toBeNull();
-    fireEvent.click(within(root).getByRole("menuitem", { name: /^Reasoning/u }));
-    const reasoning = screen.getByRole("menu", { name: "Reasoning options" });
-    expectQuietMenu(reasoning);
-    expect(reasoning).not.toHaveTextContent("Composer options");
-    expectCheckOnChosenRowOnly(reasoning);
   });
 
   it("opens the More tools tray to its options only, without a Chat tools label", async () => {

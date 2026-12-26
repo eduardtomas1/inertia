@@ -16,20 +16,17 @@
 
 .composer-shell .composer-context-rail {
   display: flex;
-  min-width: 104px;
-  flex: 1 100 auto;
+  min-width: 0;
+  flex: 0 1 auto;
   align-items: center;
   gap: var(--composer-chip-gap);
-}
-
-.composer-shell .composer-context-rail > .composer-checkout-context {
-  flex: 0 1 auto;
 }
 
 .composer-shell .composer-context-rail > .composer-setting-family {
   flex: 0 0 auto;
 }
 
+.composer-shell .composer-context-rail > .composer-checkout-context,
 .composer-shell .composer-checkout-context > *,
 .composer-shell .composer-branch-control {
   min-width: 0;
@@ -40,10 +37,11 @@
   z-index: 1;
   display: flex;
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: flex-end;
   gap: var(--composer-chip-gap);
+  margin-left: auto;
 }
 
 .composer-shell .composer-toolbar .icon-button {
@@ -52,31 +50,68 @@
   min-height: var(--composer-footer-height);
 }
 
-.composer-shell .composer-primary-rail > :is(.composer-more-control, .composer-tools-toggle) {
+.composer-shell .composer-primary-rail > .composer-tools-toggle {
   min-width: var(--composer-footer-height);
   margin-right: -2px;
 }
 
-@container (max-width: 480px) {
-  .composer-shell .composer-context-rail {
-    min-width: calc(2 * var(--composer-footer-height) + var(--composer-chip-gap));
-  }
-
-  .composer-shell .composer-mode-control .composer-setting-value {
-    display: none;
-  }
+.composer-shell .composer-toolbar,
+.composer-shell .composer-toolbar :is(.composer-context-rail, .composer-primary-rail, .composer-options, .model-chooser-anchor, .composer-chip > :is(span, code), .selected-model-chip-label) {
+  transition-property: none;
 }
 
-@container (max-width: 440px) {
-  .composer-shell .selected-model-chip-label {
-    display: none;
-  }
+.composer-shell .composer-toolbar[data-measuring] > * {
+  flex-shrink: 0;
+  margin-left: 0;
 }
 
-@container (max-width: 360px) {
-  .composer-shell .composer-access-control .composer-setting-value {
-    display: none;
-  }
+.composer-shell .composer-toolbar:is([data-measuring], [data-compact~="model"]) .composer-checkout-context .composer-chip > :is(span, code) {
+  max-width: 4.5em;
+}
+
+.composer-shell .composer-toolbar[data-compact~="model"] > .composer-context-rail {
+  flex-shrink: 0;
+}
+
+.composer-shell .composer-toolbar[data-compact~="model"]:not([data-measuring]) > .composer-primary-rail,
+.composer-shell .composer-toolbar[data-compact~="model"] .composer-options,
+.composer-shell .composer-toolbar[data-compact~="model"] .model-chooser-anchor {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.composer-shell .composer-toolbar[data-measuring][data-compact~="model"] .selected-model-chip-label {
+  max-width: 5em;
+}
+
+.composer-shell .composer-toolbar[data-measuring][data-compact~="branch"] .selected-model-chip-label {
+  max-width: 3em;
+}
+
+.composer-shell .composer-toolbar[data-compact~="mode"] :is(.composer-mode-control .composer-setting-value, .composer-run-lock .composer-setting-value, .composer-action-control .composer-setting-value),
+.composer-shell .composer-toolbar[data-compact~="access"] :is(.composer-access-control, .composer-erp-build-control) .composer-setting-value,
+.composer-shell .composer-toolbar[data-compact~="effort"] :is(.composer-reasoning-control, .composer-speed-control) .composer-setting-value,
+.composer-shell .composer-toolbar[data-compact~="model-icon"] .selected-model-chip-label,
+.composer-shell .composer-toolbar[data-compact~="branch"] .composer-checkout-context .composer-chip > :is(span, code) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.composer-shell .composer-toolbar[data-compact~="rows"]:not([data-measuring]) {
+  flex-wrap: wrap;
+}
+
+.composer-shell .composer-toolbar[data-compact~="rows"]:not([data-measuring]) :is(.composer-context-rail, .composer-primary-rail, .composer-options, .composer-more-tools:not([hidden]), .composer-tools) {
+  display: contents;
+}
+
+.composer-shell .composer-toolbar[data-compact~="rows"]:not([data-measuring]) .composer-tools-toggle {
+  margin-left: auto;
 }
 
 @media (forced-colors: active) {

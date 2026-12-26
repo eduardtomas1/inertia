@@ -486,3 +486,94 @@ describe("sidebar index motion inside a scaled list", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("sidebar index motion while rows are still moving", () => {
+  const ROW = 30;
+  let container: HTMLElement;
+  let glides: Map<string, number>;
+  let entrances: Map<string, number>;
+  let animate: ReturnType<typeof installAnimateStub>;
+
+  const rowOf = (id: string): HTMLElement => container.querySelector<HTMLElement>(`[data-sidebar-motion-id="${id}"]`)!;
+  const itemOf = (row: Element): Element => row.closest("[data-item]")!;
+  const show = (...ids: string[]): void => {
+    for (const id of ids) container.append(itemOf(rowOf(id)));
+  };
+  const started = (): [string | undefined, unknown][] => animate.mock.contexts.map((row, index) => [
+    (row as HTMLElement).dataset.sidebarMotionId,
+    (animate.mock.calls[index]![0] as Keyframe[])[0]!.transform,
+  ]);
+
+  beforeEach(() => {
+    glides = new Map();
+    entrances = new Map();
+    container = document.createElement("div");
+    container.innerHTML = ["a", "b", "c"]
+      .map((id) => `<div data-item="${id}"><div><div data-sidebar-motion-id="${id}"></div></div></div>`)
+      .join("");
+    document.body.append(container);
+    vi.stubGlobal("DOMMatrixReadOnly", class {
+      readonly a = 1;
+      readonly e = 0;
+      readonly f: number;
+      constructor(transform: string) { this.f = Number(/, (-?[\d.]+)\)$/u.exec(transform)?.[1] ?? 0); }
+    });
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
+      const { sidebarMotionId, item } = (element as HTMLElement).dataset;
+      const glide = glides.get(sidebarMotionId ?? "");
+      const entrance = entrances.get(item ?? "");
+      return {
+        transform: glide === undefined ? "none" : `matrix(1, 0, 0, 1, 0, ${glide})`,
+        translate: entrance === undefined ? "none" : `0px ${entrance}px`,
+      } as CSSStyleDeclaration;
+    });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function getBounds(this: HTMLElement) {
+      const id = this.dataset.sidebarMotionId;
+      const top = id === undefined
+        ? 0
+        : [...container.children].indexOf(itemOf(this)) * ROW + (glides.get(id) ?? 0) + (entrances.get(id) ?? 0);
+      return new DOMRect(0, top, 240, ROW);
+    });
+    animate = installAnimateStub();
+    updateSidebarIndexMotion(container);
+  });
+
+  afterEach(() => {
+    cancelSidebarIndexMotion(container);
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves a glide alone when the list changes but its row keeps its place", () => {
+    show("b", "a", "c");
+    updateSidebarIndexMotion(container);
+    expect(started()).toEqual([["b", "translate(0px, 30px)"], ["a", "translate(0px, -30px)"]]);
+    const running = animate.mock.results.map(({ value }) => value as Animation);
+
+    glides.set("a", -12).set("b", 12);
+    updateSidebarIndexMotion(container);
+    glides.clear();
+    updateSidebarIndexMotion(container);
+    expect(animate).toHaveBeenCalledTimes(2);
+    for (const { cancel } of running) expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it("turns a row back from where it is seen when its place changes during a glide", () => {
+    show("b", "a", "c");
+    updateSidebarIndexMotion(container);
+    animate.mockClear();
+
+    glides.set("a", -12).set("b", 12);
+    show("a", "b", "c");
+    updateSidebarIndexMotion(container);
+    expect(started()).toEqual([["a", "translate(0px, 18px)"], ["b", "translate(0px, -18px)"]]);
+  });
+
+  it("does not take the launch entrance of a row for a change of place", () => {
+    entrances.set("a", 1.5).set("b", 4).set("c", 4);
+    updateSidebarIndexMotion(container);
+    entrances.clear();
+    updateSidebarIndexMotion(container);
+    expect(animate).not.toHaveBeenCalled();
+  });
+});

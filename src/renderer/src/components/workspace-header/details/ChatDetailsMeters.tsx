@@ -22,7 +22,10 @@ function CompactContextButton({ control, onOutcome }: {
 }): React.JSX.Element {
   const [pending, setPending] = useState(false);
   const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const compacting = pending || control.state === "compacting";
   const unavailable = compacting || control.state === "blocked";
   const compact = (): void => {

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLayoutEffect, type ComponentProps } from "react";
+import { StrictMode, useLayoutEffect, type ComponentProps } from "react";
 import type { ArchivedDelegatedChild, GitStatusSnapshot } from "../../src/shared/contracts";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -939,6 +939,21 @@ describe("ambient usage meters", () => {
     expect(onOpenUsage).not.toHaveBeenCalled();
     const working = within(meters).getByRole("button", { name: "Compacting context" });
     expect(working).toBe(compact);
+  it("ends the compaction under StrictMode's double mount", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn().mockResolvedValue({ message: "Context compacted." });
+    render(
+      <StrictMode>
+        <WorkspaceHeader {...props({ usage: usageSummary(), onOpenUsage: vi.fn(), contextCompaction: { state: "ready", reason: null, run } })} />
+      </StrictMode>,
+    );
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    await user.click(within(meters).getByRole("button", { name: "Compact context" }));
+    expect(await within(meters).findByRole("status")).toHaveTextContent("Context compacted.");
+    expect(within(meters).getByRole("button", { name: "Compact context" })).not.toHaveAttribute("aria-busy");
+  });
+
     expect(working).toHaveAttribute("aria-disabled", "true");
     expect(working).toHaveAttribute("aria-busy", "true");
     expect(working.querySelector(".loading-mark")).not.toBeNull();

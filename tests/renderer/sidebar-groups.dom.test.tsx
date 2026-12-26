@@ -1222,6 +1222,36 @@ describe("sidebar group drag", () => {
     await settled();
   });
 
+  it("lists no group of the previous profile or search while a drop is being saved", async () => {
+    const elsewhere: Project = { ...project, id: "project-site", name: "Site" };
+    const actions = groupActions();
+    actions.set.mockReturnValue(new Promise<void>(() => undefined));
+    renderSidebar([first, second, loose, chat("site-chat", "Site chat", { projectId: elsewhere.id })], undefined, [], {
+      groupActions: actions,
+      projects: [project, elsewhere],
+      projectProfiles: [profile("site", "Site work", [elsewhere.id])],
+      profileActions: profileActionSpies(),
+    });
+    vi.spyOn(document.querySelector<HTMLElement>(".project-list")!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 276, 600));
+    const profiles = within(screen.getByRole("toolbar", { name: "Profiles" }));
+
+    press(row("Loose chat"), LOOSE_TOP + 20);
+    moveTo(FIRST_TOP + 10);
+    release(FIRST_TOP + 10);
+    await settled();
+    expect(setCalls(actions)).toEqual([["loose", LAUNCH, { beforeConversationId: "first" }]]);
+    expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:first", "thread:second", "thread:site-chat"]);
+
+    fireEvent.click(profiles.getByRole("button", { name: "Site work" }));
+    expect(entries()).toEqual(["thread:site-chat"]);
+
+    fireEvent.click(profiles.getByRole("button", { name: "All projects" }));
+    expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:first", "thread:second", "thread:site-chat"]);
+
+    fireEvent.change(openSearch(), { target: { value: "Site chat" } });
+    expect(entries()).toEqual(["thread:site-chat"]);
+  });
+
   it("shows no hover card and no row hover actions while a chat is dragged", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderDragList();

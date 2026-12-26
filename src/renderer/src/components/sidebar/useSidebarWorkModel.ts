@@ -25,6 +25,11 @@ import { nestWatcherThreads, withQuietWatchers } from "../../utils/watcherSideba
 import { workScopeIncludes, type WorkScope } from "../../utils/workScope";
 import { workProjectLabel, workRepositoryLabel } from "./ActivityThreadRow";
 
+interface HeldSeats {
+  listing: string;
+  seats: WorkSeats;
+}
+
 const EMPTY_CONVERSATIONS: readonly ConversationShell[] = [];
 const EMPTY_ARCHIVED_LINEAGE: readonly ArchivedLineageShell[] = [];
 const EMPTY_PROJECTS: readonly Project[] = [];
@@ -154,10 +159,13 @@ export function useSidebarSections({
   }, [conversations, projectById, providerLabel, query, scope, threadViewsById]);
   const nested = useMemo(() => nestWatcherThreads(threads, watchers), [threads, watchers]);
   const resting = useMemo(() => seatWork(nested.threads, now), [nested.threads, now]);
-  const [held, setHeld] = useState<WorkSeats | null>(null);
-  const holding = dragging || groupPreview !== null;
-  if (holding !== (held !== null)) setHeld(holding ? resting : null);
-  const seats = held ?? resting;
+  const [held, setHeld] = useState<HeldSeats | null>(null);
+  const listing = `${scope.key}\0${query}`;
+  const holding = dragging || groupPreview !== null
+    ? held?.listing === listing ? held : { listing, seats: resting }
+    : null;
+  if (holding !== held) setHeld(holding);
+  const seats = holding?.seats ?? resting;
   const arranged = useMemo(() => applyGroupPreview(nested.threads, groupPreview), [groupPreview, nested.threads]);
   const restingSections = useMemo(() => listWork(seats, nested.threads, now), [nested.threads, now, seats]);
   const sections = useMemo(

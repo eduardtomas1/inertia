@@ -121,7 +121,7 @@ interface WorkIndexRows {
   expandedSections: ReadonlySet<SidebarWorkSectionId>;
   foldedInSearch: ReadonlySet<string>;
   groupToggles: ReadonlySet<string>;
-  movingConversationId: string | null;
+  movingConversationIds: ReadonlySet<string>;
   pages: WorkPages;
   searchActive: boolean;
   watchersByParent?: ReadonlyMap<string, SidebarThreadView>;
@@ -140,7 +140,7 @@ function workIndexItems(
     expandedSections,
     foldedInSearch,
     groupToggles,
-    movingConversationId,
+    movingConversationIds,
     pages,
     searchActive,
     watchersByParent,
@@ -151,7 +151,7 @@ function workIndexItems(
   const groupCounts = groupMemberCounts(countedSections);
   let threadPosition = 0;
   const held = (conversationId: string | undefined): boolean => conversationId !== undefined
-    && (conversationId === activeConversationId || conversationId === movingConversationId);
+    && (conversationId === activeConversationId || movingConversationIds.has(conversationId));
   const holdsPlace = (entry: SidebarSectionEntry): boolean => entryThreads(entry).some(({ conversation }) => (
     held(conversation.id) || held(watchersByParent?.get(conversation.id)?.conversation.id)
   ));
@@ -257,13 +257,12 @@ function workIndexLayout(items: readonly WorkIndexItem[], compact: boolean): Wor
   return { items, offsets, sizeOf, totalSize };
 }
 
-interface SidebarWorkIndexOptions extends Omit<WorkIndexRows, "movingConversationId"> {
+interface SidebarWorkIndexOptions extends Omit<WorkIndexRows, "movingConversationIds"> {
   compact: boolean;
   drag: {
     held: boolean;
     liftedConversationId: string | null;
-    movingConversationId: string | null;
-    overFolded: boolean;
+    movingConversationIds: ReadonlySet<string>;
   };
   enabled: boolean;
   motionEnabled: boolean;
@@ -276,7 +275,7 @@ interface SidebarWorkIndexOptions extends Omit<WorkIndexRows, "movingConversatio
 export function useSidebarWorkIndex({
   activeConversationId,
   compact,
-  drag: { held, liftedConversationId, movingConversationId, overFolded },
+  drag: { held, liftedConversationId, movingConversationIds },
   pages,
   enabled,
   expandedSections,
@@ -296,7 +295,7 @@ export function useSidebarWorkIndex({
     expandedSections,
     foldedInSearch,
     groupToggles,
-    movingConversationId,
+    movingConversationIds,
     pages,
     searchActive,
     watchersByParent,
@@ -305,7 +304,7 @@ export function useSidebarWorkIndex({
     expandedSections,
     foldedInSearch,
     groupToggles,
-    movingConversationId,
+    movingConversationIds,
     pages,
     searchActive,
     watchersByParent,
@@ -319,12 +318,12 @@ export function useSidebarWorkIndex({
   const layout = useMemo(() => {
     if (liftedConversationId === null && sections === restingSections) return restingLayout;
     return workIndexLayout(workIndexItems(rows, {
-      sections: overFolded ? restingSections : sections,
+      sections,
       restingSections,
       countedSections: held ? restingSections : sections,
       liftedConversationId,
     }), compact);
-  }, [compact, held, liftedConversationId, overFolded, restingLayout, restingSections, rows, sections]);
+  }, [compact, held, liftedConversationId, restingLayout, restingSections, rows, sections]);
   const { items, offsets, sizeOf: estimateSize, totalSize } = layout;
   const {
     focusOrder,
@@ -489,6 +488,7 @@ export function useSidebarWorkIndex({
 
   return {
     items,
+    layout,
     restingLayout,
     totalSize,
     virtualized,

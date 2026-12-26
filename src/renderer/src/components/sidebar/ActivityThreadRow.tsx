@@ -9,6 +9,7 @@ import { INTERFACE_LOCALE } from "../../lib/locale";
 import { startChatDrag } from "../../utils/chatDrag";
 import type { SidebarGroupDifferences } from "../../utils/sidebarGroups";
 import type { PendingInteractionSource } from "../../utils/pendingInteractionStore";
+import { chatCount, type SelectionModifiers } from "../../utils/sidebarSelection";
 import { useWaitingText } from "../../utils/waitingRequests";
 import {
   asksYou,
@@ -71,7 +72,7 @@ export function workRepositoryLabel(project: Project | undefined): string | null
 const ALIKE: SidebarGroupDifferences = { branch: false, provider: false };
 
 export interface ThreadRowActions {
-  activate: (conversation: Conversation) => void;
+  activate: (conversation: Conversation, modifiers: SelectionModifiers) => void;
   closePreview: () => void;
   enterPreview: (conversationId: string, anchor: HTMLElement) => void;
   leavePreview: () => void;
@@ -79,6 +80,7 @@ export interface ThreadRowActions {
   reopen: (conversation: Conversation) => void;
   setMenuTrigger: (id: string, node: HTMLButtonElement | null) => void;
   settle: (conversation: Conversation) => void;
+  startDrag: (conversation: Conversation) => void;
 }
 
 export interface ActivityRowContext {
@@ -105,6 +107,8 @@ export interface ActivityRowContext {
   conversationActions: (conversation: Conversation) => ReactNode;
   actions: ThreadRowActions;
   listDrag: (conversationId: string) => boolean;
+  selectable: boolean;
+  selectedIds: ReadonlySet<string>;
 }
 
 interface ThreadRowProps {
@@ -130,6 +134,9 @@ interface ThreadRowProps {
   waiting: PendingInteractionSource;
   delegated: readonly string[];
   menuOpen: boolean;
+  selectable: boolean;
+  selectedCount: number;
+  dragNote: string | undefined;
   menu: ReactNode;
   renameForm: ReactNode;
   actions: ThreadRowActions;
@@ -157,6 +164,7 @@ export function ActivityThreadRow({
   setSize,
   sectionId,
   memberDifferences,
+  dragNote,
   context,
 }: {
   conversation: Conversation;
@@ -164,6 +172,7 @@ export function ActivityThreadRow({
   setSize: number;
   sectionId: SidebarWorkSectionId;
   memberDifferences?: SidebarGroupDifferences;
+  dragNote?: string | undefined;
   context: ActivityRowContext;
 }): React.JSX.Element {
   const { id, snoozedUntil } = conversation;
@@ -195,6 +204,9 @@ export function ActivityThreadRow({
       waiting={context.waiting}
       delegated={delegatedRequestIds(context, id)}
       menuOpen={menuOpen}
+      selectable={context.selectable}
+      selectedCount={context.selectedIds.has(id) ? context.selectedIds.size : 0}
+      dragNote={dragNote}
       menu={menuOpen ? context.conversationActions(conversation) : null}
       renameForm={context.renaming === id ? context.renameForm(conversation) : null}
       actions={context.actions}
@@ -225,6 +237,9 @@ const ThreadRow = memo(function ThreadRow({
   waiting,
   delegated,
   menuOpen,
+  selectable,
+  selectedCount,
+  dragNote,
   menu,
   renameForm,
   actions,
@@ -247,8 +262,11 @@ const ThreadRow = memo(function ThreadRow({
   const statusWord = completedUnread
     ? statusLabels.completed
     : model.status === "completed" && !unread ? "Completed" : statusLabels[model.status];
+  const together = selectedCount > 1;
+  const reorders = Boolean(conversation.group) && listDrag;
   const accessibleContext = [
     conversation.title,
+    selectedCount > 0 ? "Selected" : null,
     watcherLabel,
     providerLabel,
     projectLabel,
@@ -279,7 +297,8 @@ const ThreadRow = memo(function ThreadRow({
         isSplit && "is-split",
         unread && "is-unread",
         menuOpen && "has-open-menu",
-        canOrganize && "has-thread-inline-actions",
+        selectedCount > 0 && "is-selected",
+        canOrganize && !together && "has-thread-inline-actions",
       )}
       role="listitem"
       aria-posinset={position}
@@ -301,8 +320,8 @@ const ThreadRow = memo(function ThreadRow({
           data-work-focus-id={`thread:${conversation.id}`}
           aria-current={isActive ? "page" : undefined}
           aria-label={accessibleContext}
-          aria-description={`${workingSince ? `Working since ${new Date(workingSince).toLocaleString(INTERFACE_LOCALE)}. ` : ""}Right-click or press Shift+F10 for thread actions.${conversation.group && listDrag ? " Alt+Up or Alt+Down moves it within its group." : ""}`}
-          aria-keyshortcuts={conversation.group && listDrag ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+          aria-description={`${workingSince ? `Working since ${new Date(workingSince).toLocaleString(INTERFACE_LOCALE)}. ` : ""}Right-click or press Shift+F10 for ${together ? `actions on ${chatCount(selectedCount)}` : "thread actions"}.${reorders && !together ? " Alt+Up or Alt+Down moves it within its group." : ""}${selectable ? ` Shift+Space ${selectedCount > 0 ? "deselects" : "selects"} it.` : ""}`}
+          aria-keyshortcuts={[...(reorders ? ["Alt+ArrowUp", "Alt+ArrowDown"] : []), ...(selectable ? ["Shift+Space"] : [])].join(" ") || undefined}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           aria-controls={menuOpen ? `conversation-actions-${conversation.id}` : undefined}
@@ -311,11 +330,16 @@ const ThreadRow = memo(function ThreadRow({
           onPointerLeave={actions.leavePreview}
           onFocus={(event) => actions.enterPreview(conversation.id, event.currentTarget)}
           onBlur={actions.leavePreview}
-          onPointerDown={conversation.archivedAt === null && (splitDrag || listDrag)
+          onPointerDown={conversation.archivedAt === null && (splitDrag || listDrag || together)
             ? (event) => startChatDrag(
                 event,
-                { conversationId: conversation.id, title: conversation.title, split: splitDrag, list: listDrag },
-                actions.closePreview,
+                {
+                  conversationId: conversation.id,
+                  title: together ? chatCount(selectedCount) : conversation.title,
+                  split: splitDrag && !together,
+                  list: listDrag || together,
+                },
+                () => actions.startDrag(conversation),
               )
             : undefined}
           onKeyDown={(event) => {
@@ -325,7 +349,7 @@ const ThreadRow = memo(function ThreadRow({
             const bounds = event.currentTarget.getBoundingClientRect();
             openMenuAt({ x: bounds.right, y: bounds.top });
           }}
-          onClick={() => actions.activate(conversation)}
+          onClick={(event) => actions.activate(conversation, event)}
         >
           <span className="activity-thread-topline">
             <span className="activity-thread-dot" aria-hidden="true">
@@ -345,15 +369,15 @@ const ThreadRow = memo(function ThreadRow({
             <span className="activity-thread-mark" aria-hidden="true">
               {chatFolder ? <Folder size={14} /> : <ProjectMark project={project} size={14} />}
             </span>
-            {waitingOn === null && !chatFolder
+            {dragNote !== undefined ? <span className="activity-thread-context-text">{dragNote}</span> : waitingOn === null && !chatFolder
               ? <ProjectName project={project} className="activity-thread-context-text">{projectText}</ProjectName>
               : <span className="activity-thread-context-text" data-waiting-on={waitingOn === null ? undefined : ""}>{waitingOn ?? projectText}</span>}
-            {showsProvider && (
+            {showsProvider && dragNote === undefined && (
               <span className="activity-thread-provider" aria-hidden="true">
                 <ProviderBrandIcon providerId={conversation.providerId} size={12} />
               </span>
             )}
-            {showsBranch && (
+            {showsBranch && dragNote === undefined && (
               <span className="activity-thread-branch">
                 <GitBranch size={14} aria-hidden="true" />
                 <span>{branchLabel}</span>
@@ -362,7 +386,7 @@ const ThreadRow = memo(function ThreadRow({
           </span>
         </button>
       )}
-      {canOrganize && (
+      {canOrganize && !together && (
         <div className="thread-inline-actions" data-work-focus-owner={`thread-actions:${conversation.id}`}>
           <IconButton
             label="Snooze thread"

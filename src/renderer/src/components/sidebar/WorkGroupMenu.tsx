@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { CircleCheck, Clock, History, Pencil, Pin, RotateCcw, SquarePen, Ungroup } from "lucide-react";
 import type { Conversation, Project, WorkspaceRun } from "@shared/contracts";
 
 import { threadSnoozePresets } from "../../../../shared/thread-organization";
+import { useFloatingMenu, type FloatingMenuAnchor } from "../../hooks/useFloatingMenu";
 import { conversationGroupMembers, conversationGroupPlan } from "../../utils/conversationGroupPlan";
 import { navigateMenuItems } from "../../utils/menuKeyboard";
 import type { SidebarGroupBlock } from "../../utils/sidebarGroups";
@@ -37,7 +38,7 @@ export function WorkGroupMenu({
   onDismiss,
   onSetPopover,
 }: {
-  anchor: { x: number; y: number } | undefined;
+  anchor: FloatingMenuAnchor | undefined;
   block: SidebarGroupBlock;
   conversations: readonly Conversation[];
   projects: readonly Project[];
@@ -49,7 +50,6 @@ export function WorkGroupMenu({
   onDismiss: (reason: DismissReason) => void;
   onSetPopover: (node: HTMLDivElement | null) => void;
 }): React.JSX.Element {
-  const menuRef = useRef<HTMLDivElement>(null);
   const [submenu, setSubmenu] = useState<"new-chat" | "snooze" | null>(null);
   const [presets] = useState(() => threadSnoozePresets(new Date()));
   const { group } = block;
@@ -60,35 +60,7 @@ export function WorkGroupMenu({
   const projects = [...new Set(plan.members.map(({ projectId }) => projectId))]
     .flatMap((projectId) => allProjects.filter(({ id }) => id === projectId));
   const whole = wholeGroupActions(actions, group);
-  const setMenuRef = useCallback((node: HTMLDivElement | null) => {
-    menuRef.current = node;
-    onSetPopover(node);
-  }, [onSetPopover]);
-
-  useLayoutEffect(() => {
-    const menu = menuRef.current;
-    if (!menu) return;
-    const position = (): void => {
-      const x = anchor?.x ?? 8;
-      const y = anchor?.y ?? 8;
-      menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8))}px`;
-      menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - menu.offsetHeight - 8))}px`;
-    };
-    position();
-    window.addEventListener("resize", position);
-    menu.querySelector<HTMLButtonElement>('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true });
-    return () => window.removeEventListener("resize", position);
-  }, [anchor]);
-
-  useEffect(() => {
-    const dismissAfterFocusLeaves = (event: FocusEvent): void => {
-      const target = event.target;
-      if (target instanceof Node && !menuRef.current?.contains(target)) onDismiss("context-change");
-    };
-    document.addEventListener("focusin", dismissAfterFocusLeaves);
-    return () => document.removeEventListener("focusin", dismissAfterFocusLeaves);
-  }, [onDismiss]);
-
+  const setMenuRef = useFloatingMenu({ anchor, onDismiss, onSetPopover });
   const scopeNote = groupScopeNote(plan.members.length, block.members.length);
   const select = (run: () => void, restoreFocus = true) => (): void => {
     onDismiss(restoreFocus ? "selection" : "context-change");

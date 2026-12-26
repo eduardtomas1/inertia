@@ -15,13 +15,17 @@ import {
 } from "./support/visual-evidence";
 import type { VisualChat } from "./support/visual-evidence-fixture";
 import {
+  dragLift,
   dragRowOver,
   dropRow,
   groupHeading,
   GROUPS_SINCE,
   OPEN_GROUP,
   seedVisualGroups,
+  selectChats,
+  SELECTED_CHATS,
   setGroupExpanded,
+  undoNotice,
 } from "./support/visual-evidence-groups";
 import {
   ALL_PROJECTS,
@@ -157,6 +161,33 @@ const flows: Flow[] = [
       await expect(groupHeading(OPEN_GROUP, members)).toBeVisible();
       await beat();
       await setGroupExpanded(OPEN_GROUP, false);
+    },
+  },
+  {
+    name: "groups-selection",
+    since: GROUPS_SINCE,
+    themes: ["light", "dark"],
+    prepare: async () => {
+      await openChat("handoff");
+      await setGroupExpanded(OPEN_GROUP, true);
+    },
+    run: async () => {
+      const members = OPEN_GROUP.members.length;
+      await selectChats(SELECTED_CHATS);
+      await beat();
+      await sidebarRow("failed").hover();
+      await glide(async () => {
+        await dragRowOver("failed", sidebarRow("approval"), 3 / 4);
+        await expect(dragLift()).toContainText(`And ${SELECTED_CHATS.length - 1} more`);
+        await beat();
+        await dropRow();
+      });
+      await expect(groupHeading(OPEN_GROUP, members + SELECTED_CHATS.length)).toBeVisible();
+      await expect(undoNotice()).toContainText(`Moved ${SELECTED_CHATS.length} chats to ${OPEN_GROUP.name}`);
+      await beat();
+      await undoNotice().getByRole("button").click();
+      await expect(groupHeading(OPEN_GROUP, members)).toBeVisible();
+      await expect(undoNotice()).toHaveCount(0);
     },
   },
   {

@@ -11,6 +11,7 @@ import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspensi
 import { isOpenWorkSection, type SidebarGroupBlock } from "../../utils/sidebarGroups";
 import { mostUrgentSignal } from "../../utils/sidebarModel";
 import { useSidebarRequest, type SidebarRequest } from "../../utils/sidebarRequests";
+import { stepSelection } from "./selectionActions";
 import type { SidebarGroupActions } from "./SidebarGroupActions";
 import { loadGroupActions } from "./threadActionLoader";
 import { WorkGroupHeading } from "./WorkGroupHeading";
@@ -36,7 +37,8 @@ interface WorkGroupHeadingsInput {
   items: readonly WorkIndexItem[];
   renderedItems: readonly { item: WorkIndexItem }[];
   activeConversationId: string | null;
-  drag: Pick<SidebarGroupDrag, "held" | "liftedConversationId" | "preview">;
+  selectedIds: ReadonlySet<string>;
+  drag: Pick<SidebarGroupDrag, "held" | "liftedConversationId" | "movingConversationIds" | "preview">;
   focusWorkIdentity: (identity: string) => void;
   toggleGroup: (key: string) => void;
   revealGroupOf: (conversationId: string) => boolean;
@@ -69,6 +71,7 @@ export function useWorkGroupHeadings({
   items,
   renderedItems,
   activeConversationId,
+  selectedIds,
   drag,
   focusWorkIdentity,
   toggleGroup,
@@ -97,10 +100,13 @@ export function useWorkGroupHeadings({
     for (const { archivedAt, group } of conversations) {
       if (archivedAt === null) count(group?.id, 1);
     }
-    const moving = !drag.held && drag.preview && conversations.find(({ id }) => id === drag.preview?.conversationId);
-    if (moving) {
-      count(moving.group?.id, -1);
-      count(drag.preview?.group?.id, 1);
+    if (drag.held || !drag.preview) return counts;
+    const { conversationIds, group: target } = drag.preview;
+    const moving = new Set(conversationIds);
+    for (const { id, group } of conversations) {
+      if (!moving.has(id)) continue;
+      count(group?.id, -1);
+      count(target?.id, 1);
     }
     return counts;
   }, [conversations, drag.held, drag.preview]);
@@ -210,9 +216,11 @@ export function useWorkGroupHeadings({
     if (step === null || !moving) return;
     event.preventDefault();
     event.stopPropagation();
-    actions.move(moving, step, block.members.map(({ conversation }) => conversation));
+    const members = block.members.map(({ conversation }) => conversation);
+    if (selectedIds.size > 1 && selectedIds.has(moving.id)) stepSelection(actions, members, selectedIds, step);
+    else actions.move(moving, step, members);
   };
-  const heldActive = drag.held && activeConversationId !== null && drag.liftedConversationId === activeConversationId
+  const heldActive = drag.held && activeConversationId !== null && drag.movingConversationIds.has(activeConversationId)
     ? conversations.find(({ id }) => id === activeConversationId)
     : undefined;
   const holdsActive = (block: SidebarGroupBlock): boolean => (heldActive

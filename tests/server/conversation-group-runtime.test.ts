@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 
 import type { ClientCommand, Conversation, ServerEvent } from "../../src/shared/contracts";
+import { parseServerEvent } from "../../src/shared/contracts/server-event-schema";
 import { connectRuntime } from "../support/runtime-event-queue";
 import { SecureFileTestBroker } from "../support/secure-file-test-broker";
 import { startTestRuntime } from "../support/test-runtime";
@@ -156,4 +157,37 @@ it("undoes ungrouping and settling a whole group exactly, unread mark and archiv
     ]),
   );
   expect(state(await current())).toEqual(state(before));
+});
+
+it("changes several chats in one request, refuses the whole request, and puts them all back", async () => {
+  const { request, create, current } = await start();
+  const group = { id: "release", name: "Release" };
+  const grouped = await create("Grouped", group);
+  const loose = await create("Loose");
+  const archived = await create("Archived");
+  await request({ type: "conversation.mark-unread", payload: { conversationId: loose } });
+  await request({ type: "conversation.archive", payload: { conversationId: archived } });
+  const before = await current();
+  const places = (conversations: readonly Conversation[]) => Object.fromEntries(
+    conversations.map(({ updatedAt: _updatedAt, ...conversation }) => [conversation.id, conversation]),
+  );
+
+  for (const change of [
+    { kind: "settle", settled: true },
+    { kind: "group", group, beforeConversationId: null },
+  ] as const) {
+    const changed = await request({ type: "conversation.selection.change", payload: { conversationIds: [loose, grouped], change } });
+    if (changed.type !== "request.result" || changed.result.kind !== "conversation.selection.changed") throw new Error("Missing result");
+    expect(changed.result.previous.map(({ conversationId }) => conversationId)).toEqual([loose, grouped]);
+    expect(parseServerEvent(changed)).toEqual(changed);
+    const { kind: _kind, ...restore } = changed.result;
+    await request({ type: "conversation.selection.restore", payload: restore });
+    expect(places(await current())).toEqual(places(before));
+  }
+
+  await expect(request({
+    type: "conversation.selection.change",
+    payload: { conversationIds: [loose, archived], change: { kind: "settle", settled: true } },
+  })).rejects.toThrow();
+  expect(places(await current())).toEqual(places(before));
 });

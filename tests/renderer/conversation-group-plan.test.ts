@@ -106,12 +106,12 @@ describe("the groups a chat can join", () => {
       member("woken", 1, { snoozedUntil: STAMP }, { id: "group-woken", name: "Woken" }),
     ];
 
-    expect(conversationGroupChoices(conversations, loose, NOW)).toEqual([
+    expect(conversationGroupChoices(conversations, undefined, NOW)).toEqual([
       { ...AUTH, snoozed: true },
       { ...LAUNCH, snoozed: false },
       { id: "group-woken", name: "Woken", snoozed: false },
     ]);
-    expect(conversationGroupChoices(conversations, conversations[1]!, NOW).map(({ id }) => id))
+    expect(conversationGroupChoices(conversations, LAUNCH.id, NOW).map(({ id }) => id))
       .toEqual([AUTH.id, "group-woken"]);
   });
 });

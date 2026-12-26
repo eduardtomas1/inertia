@@ -105,6 +105,14 @@
   box-shadow: var(--sidebar-row-ring);
 }
 
+.activity-thread.is-selected {
+  background: var(--sidebar-row-selected);
+}
+
+.activity-thread.is-active.is-selected {
+  background: linear-gradient(var(--sidebar-row-selected) 0 0), var(--sidebar-row-active);
+}
+
 .activity-thread-select {
   display: flex;
   overflow: hidden;
@@ -471,11 +479,22 @@
     forced-color-adjust: auto;
   }
 
+  .activity-thread.is-selected {
+    border-color: Highlight;
+    outline: 1px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  .activity-thread.is-active.is-selected,
   .activity-thread.is-active {
     border-color: Highlight;
     color: HighlightText;
     background: Highlight;
     box-shadow: none;
+  }
+
+  .activity-thread.is-active .activity-thread-select {
+    forced-color-adjust: none;
   }
 
   .activity-thread.is-active :is(
@@ -489,9 +508,18 @@
     .conversation-pin,
     .conversation-detached-mark,
     .conversation-split-mark,
+    .thread-watcher-mark,
+    .watcher-work-row-line,
+    .watcher-work-row-title,
+    .watcher-work-row-new,
+    .watcher-work-row-state,
     .work-status-mark
   ) {
     color: HighlightText;
+  }
+
+  .activity-thread.is-active.is-selected {
+    outline-color: HighlightText;
   }
 
   .activity-thread.is-receded .activity-thread-title {

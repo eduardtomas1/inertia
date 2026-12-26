@@ -6,18 +6,21 @@ import { useDismissibleMenu } from "../hooks/useDismissibleMenu";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { useSidebarGroupDrag } from "../hooks/useSidebarGroupDrag";
+import { useSidebarSelection } from "../hooks/useSidebarSelection";
 import { useSidebarWorkIndex } from "../hooks/useSidebarWorkIndex";
 import { useSnoozeClock } from "../hooks/useSnoozeClock";
 import { useStableActions } from "../hooks/useStableController";
 import { attachedWatcherIds } from "../utils/attachedWatchers";
 import { focusModalOnAnimationFrame, trapModalFocus } from "../utils/modalFocus";
 import { useSidebarChatReveal } from "../utils/sidebarRequests";
+import { selectionDropRefusal, selectionGesture } from "../utils/sidebarSelection";
 import { windowWaitingRequests } from "../utils/waitingRequests";
 import { ALL_PROJECTS, workScopeIncludes } from "../utils/workScope";
 import type { ActivityRowContext, ThreadRowActions } from "./sidebar/ActivityThreadRow";
 import { ProjectActionsMenu } from "./sidebar/ProjectActionsMenu";
 import { SidebarAurora } from "./sidebar/SidebarAurora";
 import { sidebarAuroraActivity } from "./sidebar/sidebarAuroraActivity";
+import { moveSelection } from "./sidebar/selectionActions";
 import { EMPTY_DETACHED_CONVERSATION_IDS } from "./sidebar/SidebarConversationMarks";
 import { SidebarFooter } from "./sidebar/SidebarFooter";
 import { useSidebarGroupActions } from "./sidebar/SidebarGroupActions";
@@ -33,6 +36,7 @@ import { useSidebarFolds } from "./sidebar/useSidebarFolds";
 import { useSidebarOrganize } from "./sidebar/useSidebarOrganize";
 import { useSidebarProfileRow } from "./sidebar/useSidebarProfileRow";
 import { useSidebarSections, useSidebarThreads } from "./sidebar/useSidebarWorkModel";
+import { useSidebarSelectionMenu } from "./sidebar/useSidebarSelectionMenu";
 import { useThreadPreview } from "./sidebar/useThreadPreview";
 import { useWorkFocusRetention } from "./sidebar/useWorkFocusRetention";
 import { isWorkGroupMenu, useWorkGroupHeadings } from "./sidebar/useWorkGroupHeadings";
@@ -91,7 +95,7 @@ function SidebarView({
   appUpdate,
   updateEverything,
 }: SidebarProps): React.JSX.Element {
-  const { workScope } = useSidebarProfiles();
+  const { platform, workScope } = useSidebarProfiles();
   const { scope } = workScope;
   const online = connectionStatus === "online";
   const [query, setQuery] = useState("");
@@ -160,6 +164,9 @@ function SidebarView({
     projectIds: scope.projectIds,
     now: Date.now(),
   }), [allConversations, scope.projectIds, snapshot?.todos, threads.taskThreadViewsById]);
+  const watcherLinks = snapshot?.watchers;
+  const attachedWatchers = useMemo(() => attachedWatcherIds(watcherLinks), [watcherLinks]);
+  const watching = (conversationId: string): boolean => attachedWatchers.has(conversationId);
   const groupDrag = useSidebarGroupDrag({
     enabled: Boolean(groupActions) && online,
     canStart: () => !streamRef.current?.getAnimations?.().length,
@@ -168,11 +175,15 @@ function SidebarView({
     navigationRef,
     streamRef,
     conversation: (conversationId) => threadViewsById.get(conversationId)?.conversation,
-    commit: (conversation, target) => groupActions?.set(
-      conversation,
-      target.group,
-      target.group ? { beforeConversationId: target.beforeConversationId } : undefined,
-    ) ?? Promise.resolve(),
+    carried: (conversationId) => selection.carried(conversationId),
+    refusal: (items, conversationIds) => selectionDropRefusal(items, conversationIds, { online, watching }),
+    commit: async (dragged, { group, beforeConversationId }) => {
+      const [conversation, ...others] = dragged;
+      if (!groupActions || !conversation) return;
+      await (others.length > 0
+        ? moveSelection(groupActions, dragged, group, beforeConversationId)
+        : groupActions.set(conversation, group, group ? { beforeConversationId } : undefined));
+    },
   });
   const preview = useThreadPreview(conversations, threads.projects, Boolean(menu) || groupDrag.active);
   const { nested, restingSections, sections, lookalikes, matchesElsewhere } = useSidebarSections({
@@ -181,7 +192,7 @@ function SidebarView({
     providerLabel: threads.providerLabel,
     scope,
     query,
-    groupPreview: groupDrag.preview,
+    groupPreview: groupDrag.arrangement,
     dragging: groupDrag.active,
     watchers: snapshot?.watchers,
     now: snoozeNow,
@@ -189,6 +200,7 @@ function SidebarView({
   const searchActive = Boolean(query.trim());
   const {
     items,
+    layout,
     restingLayout,
     totalSize,
     virtualized,
@@ -218,6 +230,13 @@ function SidebarView({
     streamRef,
     watchersByParent: nested.watchersByParent,
   });
+  const selection = useSidebarSelection({
+    enabled: Boolean(groupActions),
+    scope: scope.key,
+    items,
+    openConversationId: highlightedConversationId,
+    focusIdentity,
+  });
   const profileRow = useSidebarProfileRow({
     sidebarRef,
     scrollerRef: navigationRef,
@@ -232,8 +251,8 @@ function SidebarView({
       groupDrag.cancel();
     },
   });
-  const { setRestingLayout } = groupDrag;
-  useLayoutEffect(() => setRestingLayout(restingLayout), [restingLayout, setRestingLayout]);
+  const { setLayouts } = groupDrag;
+  useLayoutEffect(() => setLayouts(restingLayout, layout), [layout, restingLayout, setLayouts]);
   const organize = useSidebarOrganize({
     handlers: {
       onSettleConversation,
@@ -279,6 +298,19 @@ function SidebarView({
     renderedConversationIds,
     focusIdentity,
   });
+  const selectionMenu = useSidebarSelectionMenu({
+    selection,
+    actions: groupActions,
+    conversationMenu,
+    menuAnchor: rowActions.menuAnchor,
+    conversations,
+    threadViewsById,
+    runs: snapshot?.runs ?? [],
+    now: snoozeNow,
+    watching,
+    dismissMenu,
+    setMenuPopover,
+  });
   const groupHeadings = useWorkGroupHeadings({
     actions: groupActions,
     online,
@@ -300,6 +332,7 @@ function SidebarView({
     items,
     renderedItems,
     activeConversationId: view === "workspace" ? highlightedConversationId : null,
+    selectedIds: selection.ids,
     drag: groupDrag,
     focusWorkIdentity: focusIdentity,
     toggleGroup: folds.toggleGroup,
@@ -321,7 +354,14 @@ function SidebarView({
     onClose();
   };
   const threadRowActions = useStableActions<ThreadRowActions>({
-    activate: (conversation) => {
+    activate: (conversation, modifiers) => {
+      const gesture = groupActions ? selectionGesture(modifiers, platform) : null;
+      if (gesture) {
+        preview.close();
+        if (gesture !== "ignore") selection.select(conversation.id, gesture);
+        return;
+      }
+      selection.clear();
       onViewChange("workspace");
       onSelectConversation(conversation);
       onClose();
@@ -329,13 +369,18 @@ function SidebarView({
     closePreview: preview.close,
     enterPreview: preview.enter,
     leavePreview: preview.leave,
-    openMenu: rowActions.openMenu,
+    openMenu: (conversation, anchor, submenu) => {
+      if (!selection.ids.has(conversation.id)) selection.clear();
+      rowActions.openMenu(conversation, anchor, submenu);
+    },
     reopen: organize.reopen,
     setMenuTrigger,
     settle: organize.settle,
+    startDrag: (conversation) => {
+      preview.close();
+      if (!selection.ids.has(conversation.id)) selection.clear();
+    },
   });
-  const watcherLinks = snapshot?.watchers;
-  const attachedWatchers = useMemo(() => attachedWatcherIds(watcherLinks), [watcherLinks]);
   const rowContext: ActivityRowContext = {
     view,
     highlightedConversationId,
@@ -357,9 +402,11 @@ function SidebarView({
     renaming: rowActions.renaming,
     preview,
     renameForm: rowActions.renameForm,
-    conversationActions: (conversation) => rowActions.actionsMenu(conversation, groupHeadings.siblings(conversation)),
+    conversationActions: (conversation) => (selectionMenu.open ? selectionMenu.menu() : rowActions.actionsMenu(conversation, groupHeadings.siblings(conversation))),
     actions: threadRowActions,
-    listDrag: (conversationId) => Boolean(groupActions) && !attachedWatchers.has(conversationId),
+    listDrag: (conversationId) => Boolean(groupActions) && !watching(conversationId),
+    selectable: Boolean(groupActions),
+    selectedIds: selection.ids,
   };
   const menuProject = projectMenu ? projectById.get(projectMenu) : undefined;
 
@@ -476,7 +523,10 @@ function SidebarView({
           watcherLinks={watcherLinks}
           groups={groupHeadings}
           drag={groupDrag}
-          onKeyDown={focus.onNavigationKeyDown}
+          announcement={selection.announcement}
+          onKeyDown={(event) => {
+            if (!selection.onKeyDown(event)) focus.onNavigationKeyDown(event);
+          }}
           onScroll={updateViewport}
           onRetainFocus={retainFocusedItem}
           onShowMore={folds.showMore}

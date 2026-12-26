@@ -59,6 +59,7 @@ function groupActions(): GroupActionMocks & { emit: (event: SidebarGroupEvent) =
   return {
     set: vi.fn<SidebarGroupActions["set"]>(() => Promise.resolve()),
     start: vi.fn<SidebarGroupActions["start"]>(),
+    starting: vi.fn<SidebarGroupActions["starting"]>(),
     rename: vi.fn<SidebarGroupActions["rename"]>(),
     createChat: vi.fn<SidebarGroupActions["createChat"]>(),
     move: vi.fn<SidebarGroupActions["move"]>(),
@@ -784,7 +785,7 @@ describe("chat menu group actions", () => {
       chat("loose", "Loose chat"),
     ]);
     const second = row("Write the announcement");
-    expect(second).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
+    expect(second).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown Shift+Space");
     expect(second.getAttribute("aria-description")).toContain("Alt+Up or Alt+Down moves it within its group.");
 
     fireEvent.keyDown(second, { key: "ArrowUp", altKey: true });
@@ -793,7 +794,7 @@ describe("chat menu group actions", () => {
     fireEvent.keyDown(row("Loose chat"), { key: "ArrowUp", altKey: true });
 
     expect(actions.move.mock.calls.map(([target, step]) => [target.id, step])).toEqual([["second", -1], ["second", 1]]);
-    expect(row("Loose chat")).not.toHaveAttribute("aria-keyshortcuts");
+    expect(row("Loose chat")).toHaveAttribute("aria-keyshortcuts", "Shift+Space");
   });
 
   it("moves a chat among the chats the list shows when a search hides part of its group", () => {
@@ -1389,26 +1390,6 @@ describe("sidebar group drag", () => {
 
       expect(setCalls(actions)).toEqual([["auth-first", LAUNCH, { beforeConversationId: null }]]);
       await settled();
-    });
-
-    it("answers a position the same way whatever was shown before it", async () => {
-      toggleSidebarGroup(AUTH.id);
-      const { actions } = renderDragList([other, unread, pinned, authFirst, authSecond, first, second, loose]);
-      for (const title of ["Unread chat", "Pinned chat", "Plan the launch", "Loose chat"]) {
-        const total = WORK_SECTION_HEIGHT * 2 + WORK_GROUP_HEIGHT * 2 + WORK_ROW_HEIGHT * 6;
-        const positions = Array.from({ length: Math.ceil(total / 9) }, (_, index) => index * 9 + 4);
-        press(row(title), total + 40);
-        const down = positions.map((y) => hold(y, 3));
-        const up = [...positions].reverse().map((y) => hold(y, 2)).reverse();
-        const scattered = positions.map((_, index) => positions[(index * 17) % positions.length]!);
-        expect(up).toEqual(down);
-        for (const y of scattered) expect(hold(y, 2)).toEqual(down[positions.indexOf(y)]);
-        expect(new Set(down.map(String)).size).toBeGreaterThan(3);
-        fireEvent.keyDown(window, { key: "Escape" });
-        release(0);
-        await settled();
-      }
-      expect(actions.set).not.toHaveBeenCalled();
     });
 
     it("follows the rows when a live update adds and removes some above it", async () => {

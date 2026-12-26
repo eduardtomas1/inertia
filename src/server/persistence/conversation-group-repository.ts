@@ -5,6 +5,7 @@ import {
   conversationGroupSchema,
   sameConversationGroupName,
   type ConversationGroup,
+  type ConversationGroupMembership,
   type ConversationGroupRoster,
   type ConversationGroupSnooze,
 } from "../../shared/conversation-groups";
@@ -79,6 +80,40 @@ export class ConversationGroupRepository {
       this.refuseWatcher(current.id);
       return this.move(current, this.stored(group), input.beforeConversationId ?? null, input.now);
     })();
+  }
+
+  moveAll(
+    conversationIds: readonly string[],
+    requested: ConversationGroup | null,
+    beforeConversationId: string | null,
+    now = new Date().toISOString(),
+  ): { changed: string[]; snoozedWithGroup: string | null } {
+    return this.database.transaction(() => {
+      const rows = conversationIds.map((id) => this.shareable(id));
+      if (requested === null) {
+        const changed = rows.filter(({ group_id }) => group_id).map(({ id }) => id);
+        this.clear(changed);
+        return { changed, snoozedWithGroup: null };
+      }
+      const group = this.stored(conversationGroupSchema.parse(requested));
+      for (const { id } of rows) this.refuseWatcher(id);
+      const wakeTime = this.wakeTime(group.id, null, now);
+      const changed = new Set(rows.flatMap(({ id }) => this.place(id, group, beforeConversationId)));
+      const snoozed = wakeTime === null
+        ? []
+        : rows.filter((row) => row.group_id !== group.id && this.snoozeJoining(row, wakeTime));
+      return { changed: [...changed], snoozedWithGroup: snoozed.length > 0 ? wakeTime : null };
+    })();
+  }
+
+  putBack(conversationId: string, membership: ConversationGroupMembership | null): void {
+    if (membership === null) {
+      this.clear([conversationId]);
+      return;
+    }
+    const { id, name } = this.stored(conversationGroupSchema.parse({ id: membership.id, name: membership.name }));
+    cachedStatement(this.database, "UPDATE conversations SET group_id = ?, group_name = ?, group_order = ? WHERE id = ?")
+      .run(id, name, membership.order, conversationId);
   }
 
   find(groupId: string): ConversationGroup | null {
@@ -203,7 +238,8 @@ export class ConversationGroupRepository {
     now = new Date().toISOString(),
   ): ConversationGroupWrite {
     const changed = this.place(current.id, group, beforeConversationId);
-    const until = current.group_id === group.id ? null : this.snoozeWithGroup(current, group.id, now);
+    const wakeTime = current.group_id === group.id ? null : this.wakeTime(group.id, current.id, now);
+    const until = wakeTime !== null && this.snoozeJoining(current, wakeTime) ? wakeTime : null;
     return {
       changed,
       snoozed: until === null ? null : { conversationId: current.id, groupId: group.id, until },
@@ -284,24 +320,27 @@ export class ConversationGroupRepository {
     return ordered;
   }
 
-  private snoozeWithGroup(joining: ConversationRow, groupId: string, now: string): string | null {
+  private wakeTime(groupId: string, exceptId: string | null, now: string): string | null {
+    const open = cachedStatement(this.database, `
+      SELECT snoozed_until FROM conversations
+      WHERE group_id = ? AND id IS NOT ? AND archived_at IS NULL AND settled_at IS NULL
+    `).pluck().all(groupId, exceptId) as (string | null)[];
+    const nowTime = Date.parse(now);
+    const wakeTimes = open.map((value) => (value === null ? Number.NaN : Date.parse(value)));
+    if (wakeTimes.length === 0 || !wakeTimes.every((time) => time > nowTime)) return null;
+    return open[wakeTimes.indexOf(Math.max(...wakeTimes))]!;
+  }
+
+  private snoozeJoining(joining: ConversationRow, until: string): boolean {
     if (
       joining.archived_at !== null
       || joining.settled_at !== null
       || joining.status === "running"
       || joining.status === "needs-input"
-    ) return null;
-    const open = cachedStatement(this.database, `
-      SELECT snoozed_until FROM conversations
-      WHERE group_id = ? AND id <> ? AND archived_at IS NULL AND settled_at IS NULL
-    `).pluck().all(groupId, joining.id) as (string | null)[];
-    const nowTime = Date.parse(now);
-    const wakeTimes = open.map((value) => (value === null ? Number.NaN : Date.parse(value)));
-    if (wakeTimes.length === 0 || !wakeTimes.every((time) => time > nowTime)) return null;
-    const latest = open[wakeTimes.indexOf(Math.max(...wakeTimes))]!;
-    if (joining.snoozed_until === latest) return null;
+      || joining.snoozed_until === until
+    ) return false;
     cachedStatement(this.database, "UPDATE conversations SET snoozed_until = ? WHERE id = ?")
-      .run(latest, joining.id);
-    return latest;
+      .run(until, joining.id);
+    return true;
   }
 }

@@ -100,7 +100,7 @@ export const WatcherWorkRow = memo(function WatcherWorkRow({
             const bounds = event.currentTarget.getBoundingClientRect();
             openMenuAt({ x: bounds.right, y: bounds.top });
           }}
-          onClick={() => actions.activate(conversation)}
+          onClick={(event) => actions.activate(conversation, event)}
         >
           <span className="watcher-work-row-line">
             <span className="watcher-work-row-branch" aria-hidden="true" />

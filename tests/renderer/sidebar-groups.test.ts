@@ -4,11 +4,11 @@ import { toggledGroupKeys } from "../../src/renderer/src/components/sidebar/side
 import { writeLanded } from "../../src/renderer/src/hooks/useSidebarGroupDrag";
 import {
   autoscrollSpeed,
+  groupDropAreas,
   groupDropPreview,
-  groupDropRows,
   planGroupDrop,
   sameGroupPreview,
-  type GroupDropRow,
+  type GroupDropArea,
 } from "../../src/renderer/src/utils/sidebarGroupDrop";
 import {
   applyGroupPreview,
@@ -291,36 +291,38 @@ describe("sidebar group preview", () => {
   const order = (preview: SidebarGroupPreview) => outline(entriesOf(previewed(threads, preview), "idle"));
 
   it("places a joining chat before the named member or at the end", () => {
-    expect(order({ conversationId: "loose", group: IOS, beforeConversationId: "b" })).toEqual(["iOS release[a,loose,b,c]"]);
-    expect(order({ conversationId: "loose", group: IOS, beforeConversationId: null })).toEqual(["iOS release[a,b,c,loose]"]);
-    expect(order({ conversationId: "loose", group: IOS, beforeConversationId: "missing" })).toEqual(["iOS release[a,b,c,loose]"]);
+    expect(order({ conversationIds: ["loose"], group: IOS, beforeConversationId: "b" })).toEqual(["iOS release[a,loose,b,c]"]);
+    expect(order({ conversationIds: ["loose"], group: IOS, beforeConversationId: null })).toEqual(["iOS release[a,b,c,loose]"]);
+    expect(order({ conversationIds: ["loose", "c"], group: IOS, beforeConversationId: "b" })).toEqual(["iOS release[a,loose,c,b]"]);
+    expect(order({ conversationIds: ["c", "loose", "a"], group: null, beforeConversationId: null })).toEqual(["iOS release[b]", "a", "c", "loose"]);
+    expect(order({ conversationIds: ["loose"], group: IOS, beforeConversationId: "missing" })).toEqual(["iOS release[a,b,c,loose]"]);
   });
 
   it("moves a member inside its group", () => {
-    expect(order({ conversationId: "c", group: IOS, beforeConversationId: "a" })).toEqual(["iOS release[c,a,b]", "loose"]);
-    expect(order({ conversationId: "a", group: IOS, beforeConversationId: null })).toEqual(["iOS release[b,c,a]", "loose"]);
+    expect(order({ conversationIds: ["c"], group: IOS, beforeConversationId: "a" })).toEqual(["iOS release[c,a,b]", "loose"]);
+    expect(order({ conversationIds: ["a"], group: IOS, beforeConversationId: null })).toEqual(["iOS release[b,c,a]", "loose"]);
   });
 
   it("takes a member out to its own place among the loose chats", () => {
-    expect(order({ conversationId: "b", group: null, beforeConversationId: null })).toEqual(["iOS release[a,c]", "b", "loose"]);
+    expect(order({ conversationIds: ["b"], group: null, beforeConversationId: null })).toEqual(["iOS release[a,c]", "b", "loose"]);
   });
 
   it("keeps the heading of a group whose only member is dragged out, so the chat can go back in", () => {
     const solo = views([member("only", WEB, 1), chat("loose")]);
-    expect(outline(entriesOf(previewed(solo, { conversationId: "only", group: null, beforeConversationId: null }), "idle")))
+    expect(outline(entriesOf(previewed(solo, { conversationIds: ["only"], group: null, beforeConversationId: null }), "idle")))
       .toEqual(["Web[]", "loose", "only"]);
-    expect(outline(entriesOf(previewed(solo, { conversationId: "only", group: WEB, beforeConversationId: null }), "idle")))
+    expect(outline(entriesOf(previewed(solo, { conversationIds: ["only"], group: WEB, beforeConversationId: null }), "idle")))
       .toEqual(["Web[only]", "loose"]);
   });
 
   it("leaves a chat loose when the previewed group has no place in the list", () => {
-    expect(order({ conversationId: "loose", group: WEB, beforeConversationId: null })).toEqual(["iOS release[a,b,c]", "loose"]);
+    expect(order({ conversationIds: ["loose"], group: WEB, beforeConversationId: null })).toEqual(["iOS release[a,b,c]", "loose"]);
   });
 
   it("returns the same threads without a preview or for an unknown chat", () => {
     expect(applyGroupPreview(threads, null)).toBe(threads);
-    expect(applyGroupPreview(threads, { conversationId: "missing", group: IOS, beforeConversationId: null })).toBe(threads);
-    expect(applyGroupPreview(threads, { conversationId: "loose", group: null, beforeConversationId: null })).toBe(threads);
+    expect(applyGroupPreview(threads, { conversationIds: ["missing"], group: IOS, beforeConversationId: null })).toBe(threads);
+    expect(applyGroupPreview(threads, { conversationIds: ["loose"], group: null, beforeConversationId: null })).toBe(threads);
   });
 });
 
@@ -329,9 +331,9 @@ describe("group placement during a drag", () => {
   const headings = (sections: readonly SidebarWorkSection[]): string[] => sections.flatMap(({ id, entries }) => entries
     .filter((entry) => entry.kind === "group")
     .map((entry) => `${id}:${(entry as { block: SidebarGroupBlock }).block.group.name}`));
-  const out = (conversationId: string): SidebarGroupPreview => ({ conversationId, group: null, beforeConversationId: null });
+  const out = (conversationId: string): SidebarGroupPreview => ({ conversationIds: [conversationId], group: null, beforeConversationId: null });
   const into = (conversationId: string, group: { id: string; name: string }, beforeConversationId: string | null = null): SidebarGroupPreview => (
-    { conversationId, group, beforeConversationId }
+    { conversationIds: [conversationId], group, beforeConversationId }
   );
 
   it("keeps two groups in their resting order whichever group a chat is dragged over", () => {
@@ -488,15 +490,18 @@ describe("sidebar group collapse state", () => {
 });
 
 describe("sidebar group drop planning", () => {
-  const rows: GroupDropRow[] = [
-    { kind: "heading", start: 0, size: 32, group: IOS, expanded: true },
-    { kind: "member", start: 32, size: 58, group: IOS, conversationId: "a" },
-    { kind: "member", start: 90, size: 58, group: IOS, conversationId: "b" },
-    { kind: "member", start: 148, size: 58, group: IOS, conversationId: "c" },
-    { kind: "heading", start: 206, size: 32, group: WEB, expanded: false },
-    { kind: "other", start: 238, size: 58 },
-    { kind: "other", start: 296, size: 58 },
-  ];
+  const area = (group: { id: string; name: string }, start: number, ids: string[], expanded = true): GroupDropArea => ({
+    group,
+    expanded,
+    start,
+    end: start + 32 + ids.length * 58,
+    members: ids.map((conversationId, index) => ({
+      conversationId,
+      start: start + 32 + index * 58,
+      end: start + 90 + index * 58,
+    })),
+  });
+  const resting = [area(IOS, 0, ["a", "b", "c"]), area(WEB, 206, [], false)];
   const join = (group: { id: string; name: string }, beforeConversationId: string | null, folded = false) => ({
     kind: "join",
     group,
@@ -505,39 +510,60 @@ describe("sidebar group drop planning", () => {
   });
 
   it("joins at the slot the pointer is over", () => {
-    expect(planGroupDrop(rows, 10, "x")).toEqual(join(IOS, "a"));
-    expect(planGroupDrop(rows, 40, "x")).toEqual(join(IOS, "a"));
-    expect(planGroupDrop(rows, 70, "x")).toEqual(join(IOS, "b"));
-    expect(planGroupDrop(rows, 130, "x")).toEqual(join(IOS, "c"));
-    expect(planGroupDrop(rows, 200, "x")).toEqual(join(IOS, null));
+    const at = (y: number) => planGroupDrop(resting, resting, y, new Set(["x"]));
+    expect(at(0)).toEqual(join(IOS, "a"));
+    expect(at(40)).toEqual(join(IOS, "a"));
+    expect(at(70)).toEqual(join(IOS, "b"));
+    expect(at(130)).toEqual(join(IOS, "c"));
+    expect(at(205)).toEqual(join(IOS, null));
   });
 
-  it("appends to a collapsed group from its heading", () => {
-    expect(planGroupDrop(rows, 220, "x")).toEqual(join(WEB, null, true));
+  it("holds the pointer in a group over the rows added to it", () => {
+    const enlarged = [area(IOS, 0, ["a", "b", "c", "x", "y", "z"]), area(WEB, 380, [], false)];
+    const dragged = new Set(["x", "y", "z"]);
+    for (const y of [206, 237, 300, 379]) expect(planGroupDrop(enlarged, resting, y, dragged)).toEqual(join(IOS, null));
+    expect(planGroupDrop(enlarged, resting, 380, dragged)).toEqual(join(WEB, null, true));
+    expect(planGroupDrop(enlarged, resting, 412, dragged)).toEqual({ kind: "outside" });
+    expect(planGroupDrop(resting, resting, 300, dragged)).toEqual({ kind: "outside" });
   });
 
-  it("appends to a collapsed group below the active chat it still lists", () => {
-    const folded: GroupDropRow[] = [
-      { kind: "heading", start: 0, size: 32, group: WEB, expanded: false },
-      { kind: "member", start: 32, size: 46, group: WEB, conversationId: "active" },
-    ];
-    for (const y of [10, 40, 70]) expect(planGroupDrop(folded, y, "x")).toEqual(join(WEB, null, true));
+  it("chooses the slot from the resting rows wherever the added rows are drawn", () => {
+    const early = [area(IOS, 0, ["x", "y", "a", "b", "c"])];
+    const late = [area(IOS, 0, ["a", "b", "c", "x", "y"])];
+    const dragged = new Set(["x", "y"]);
+    for (const y of [10, 70, 130, 200, 300]) {
+      expect(planGroupDrop(early, resting, y, dragged)).toEqual(planGroupDrop(late, resting, y, dragged));
+    }
+  });
+
+  it("follows a group that is drawn lower or shorter once its chats have left another place", () => {
+    const left = [area(IOS, 0, ["a"]), area(WEB, 90, [], false)];
+    const dragged = new Set(["b", "c"]);
+    expect(planGroupDrop(left, resting, 89, dragged)).toEqual(join(IOS, null));
+    expect(planGroupDrop(left, resting, 100, dragged)).toEqual(join(WEB, null, true));
+    expect(planGroupDrop(left, resting, 150, dragged)).toEqual({ kind: "outside" });
+  });
+
+  it("appends to a collapsed group, also below the active chat it still lists", () => {
+    const folded = [area(WEB, 0, ["active"], false)];
+    for (const y of [10, 40, 89]) expect(planGroupDrop(folded, folded, y, new Set(["x"]))).toEqual(join(WEB, null, true));
   });
 
   it("reports the area outside every group", () => {
-    expect(planGroupDrop(rows, 250, "x")).toEqual({ kind: "outside" });
-    expect(planGroupDrop(rows, 1_000, "x")).toEqual({ kind: "outside" });
-    expect(planGroupDrop([], 10, "x")).toEqual({ kind: "outside" });
+    for (const y of [-1, 238, 1_000]) expect(planGroupDrop(resting, resting, y, new Set(["x"]))).toEqual({ kind: "outside" });
+    expect(planGroupDrop([], [], 10, new Set(["x"]))).toEqual({ kind: "outside" });
   });
 
   it("keeps the plan while the pointer rests on the dragged chat's own gap", () => {
-    for (const y of [91, 119, 147]) expect(planGroupDrop(rows, y, "b")).toEqual(join(IOS, "c"));
-    expect(planGroupDrop(rows, 60, "b")).toEqual(join(IOS, "a"));
-    expect(planGroupDrop(rows, 62, "b")).toEqual(join(IOS, "c"));
-    expect(planGroupDrop(rows, 190, "b")).toEqual(join(IOS, null));
+    const at = (y: number, ...ids: string[]) => planGroupDrop(resting, resting, y, new Set(ids));
+    for (const y of [91, 119, 147]) expect(at(y, "b")).toEqual(join(IOS, "c"));
+    expect(at(60, "b")).toEqual(join(IOS, "a"));
+    expect(at(62, "b")).toEqual(join(IOS, "c"));
+    expect(at(91, "b", "c")).toEqual(join(IOS, null));
+    expect(at(190, "b")).toEqual(join(IOS, null));
   });
 
-  it("builds drop rows from open groups only and folds a watcher into its member", () => {
+  it("measures open groups only and counts a watcher with its member", () => {
     const block = (sectionId: SidebarGroupBlock["sectionId"], group: { id: string; name: string }): SidebarGroupBlock => ({
       key: groupBlockKey(sectionId, group.id),
       group,
@@ -546,42 +572,54 @@ describe("sidebar group drop planning", () => {
       differs: { branch: false, provider: false },
     });
     const open = block("idle", IOS);
+    const folded = block("idle", WEB);
     const parked = block("done", WEB);
     const items = [
+      { kind: "section" },
       { kind: "group", block: open, expanded: true },
       { kind: "thread", conversation: { id: "a" }, member: { block: open } },
       { kind: "watcher", conversation: { id: "a-watcher" }, member: { block: open } },
+      { kind: "thread", conversation: { id: "b" }, member: { block: open } },
       { kind: "thread", conversation: { id: "loose" } },
+      { kind: "group", block: folded, expanded: false },
       { kind: "section" },
       { kind: "group", block: parked, expanded: true },
       { kind: "thread", conversation: { id: "s" }, member: { block: parked } },
     ];
-    const sizes = [32, 58, 36, 58, 36, 32, 58];
+    const sizes = [34, 32, 58, 36, 58, 58, 32, 34, 32, 58];
     const offsets = sizes.map((_, index) => sizes.slice(0, index).reduce((total, size) => total + size, 0));
-    expect(groupDropRows(items, offsets, (index) => sizes[index]!)).toEqual([
-      { kind: "heading", start: 0, size: 32, group: IOS, expanded: true },
-      { kind: "member", start: 32, size: 94, group: IOS, conversationId: "a" },
-      { kind: "other", start: 126, size: 58 },
-      { kind: "other", start: 184, size: 36 },
-      { kind: "other", start: 220, size: 32 },
-      { kind: "other", start: 252, size: 58 },
+    expect(groupDropAreas(items, offsets, (index) => sizes[index]!)).toEqual([
+      {
+        group: IOS,
+        expanded: true,
+        start: 34,
+        end: 218,
+        members: [
+          { conversationId: "a", start: 66, end: 160 },
+          { conversationId: "b", start: 160, end: 218 },
+        ],
+      },
+      { group: WEB, expanded: false, start: 276, end: 308, members: [] },
     ]);
   });
 
   it("turns a drop target into the change it would make", () => {
-    expect(groupDropPreview({ kind: "join", group: IOS, beforeConversationId: "a", folded: false }, { id: "x" }))
-      .toEqual({ conversationId: "x", group: IOS, beforeConversationId: "a" });
-    expect(groupDropPreview({ kind: "outside" }, { id: "x", group: IOS }))
-      .toEqual({ conversationId: "x", group: null, beforeConversationId: null });
-    expect(groupDropPreview({ kind: "outside" }, { id: "x" })).toBeNull();
-    expect(groupDropPreview({ kind: "outside" }, { id: "x", group: null })).toBeNull();
+    expect(groupDropPreview({ kind: "join", group: IOS, beforeConversationId: "a", folded: false }, [{ id: "x" }]))
+      .toEqual({ conversationIds: ["x"], group: IOS, beforeConversationId: "a" });
+    expect(groupDropPreview({ kind: "outside" }, [{ id: "x", group: IOS }]))
+      .toEqual({ conversationIds: ["x"], group: null, beforeConversationId: null });
+    expect(groupDropPreview({ kind: "outside" }, [{ id: "x" }])).toBeNull();
+    expect(groupDropPreview({ kind: "outside" }, [{ id: "x" }, { id: "y", group: IOS }]))
+      .toEqual({ conversationIds: ["x", "y"], group: null, beforeConversationId: null });
+    expect(groupDropPreview({ kind: "outside" }, [{ id: "x", group: null }])).toBeNull();
   });
 
   it("compares previews by chat, group and slot", () => {
-    const preview = { conversationId: "x", group: IOS, beforeConversationId: "a" };
+    const preview = { conversationIds: ["x"], group: IOS, beforeConversationId: "a" };
     expect(sameGroupPreview(preview, { ...preview, group: { ...IOS } })).toBe(true);
     expect(sameGroupPreview(preview, { ...preview, beforeConversationId: null })).toBe(false);
     expect(sameGroupPreview(preview, { ...preview, group: null })).toBe(false);
+    expect(sameGroupPreview(preview, { ...preview, conversationIds: ["x", "y"] })).toBe(false);
     expect(sameGroupPreview(preview, null)).toBe(false);
     expect(sameGroupPreview(null, null)).toBe(true);
   });
@@ -597,16 +635,28 @@ describe("sidebar group drop planning", () => {
   });
 
   it("holds the dropped position until the stored group shows the change", () => {
-    const joined = { conversationId: "x", preview: { conversationId: "x", group: IOS, beforeConversationId: null }, orderAtDrop: null };
-    expect(writeLanded(joined, chat("x"))).toBe(false);
-    expect(writeLanded(joined, member("x", WEB, 1))).toBe(false);
-    expect(writeLanded(joined, member("x", IOS, 4))).toBe(true);
-    expect(writeLanded(joined, undefined)).toBe(true);
-    const moved = { ...joined, orderAtDrop: 2 };
-    expect(writeLanded(moved, member("x", IOS, 2))).toBe(false);
-    expect(writeLanded(moved, member("x", IOS, 0.5))).toBe(true);
-    const left = { conversationId: "x", preview: { conversationId: "x", group: null, beforeConversationId: null }, orderAtDrop: null };
-    expect(writeLanded(left, member("x", IOS, 2))).toBe(false);
-    expect(writeLanded(left, chat("x"))).toBe(true);
+    const landed = (pending: Parameters<typeof writeLanded>[0], ...chats: Conversation[]) => (
+      writeLanded(pending, (id) => chats.find((candidate) => candidate.id === id))
+    );
+    const pending = (group: typeof IOS | null, orders: [string, number | null][]) => ({
+      preview: { conversationIds: orders.map(([id]) => id), group, beforeConversationId: null },
+      ordersAtDrop: new Map(orders),
+    });
+    const joined = pending(IOS, [["x", null]]);
+    expect(landed(joined, chat("x"))).toBe(false);
+    expect(landed(joined, member("x", WEB, 1))).toBe(false);
+    expect(landed(joined, member("x", IOS, 4))).toBe(true);
+    expect(landed(joined)).toBe(true);
+    const moved = pending(IOS, [["x", 2]]);
+    expect(landed(moved, member("x", IOS, 2))).toBe(false);
+    expect(landed(moved, member("x", IOS, 0.5))).toBe(true);
+    const left = pending(null, [["x", null]]);
+    expect(landed(left, member("x", IOS, 2))).toBe(false);
+    expect(landed(left, chat("x"))).toBe(true);
+
+    const several = pending(IOS, [["x", 2], ["y", null]]);
+    expect(landed(several, member("x", IOS, 2), chat("y"))).toBe(false);
+    expect(landed(several, member("x", IOS, 2), member("y", IOS, 3))).toBe(true);
+    expect(landed(several, member("x", IOS, 5))).toBe(true);
   });
 });

@@ -60,7 +60,7 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
         body: "Keep related chats under one heading, even from different projects. Drag a chat in or out, and fold the group when it can wait.",
         points: [
           "A group stays in Idle, even while its chats work, until one of them needs you.",
-          "Pin, snooze or settle the whole group from its menu, with one Undo.",
+          "Shift-click to select several chats. Pin, snooze or settle them, or a whole group, with one Undo.",
           "Agents can group chats too.",
         ],
         visual: GroupsVignette,

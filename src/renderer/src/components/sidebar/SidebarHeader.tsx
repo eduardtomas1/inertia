@@ -6,7 +6,7 @@ import type { ProjectAppearanceUpdate } from "../ProjectCustomizePanel";
 import { IconButton } from "../ui";
 import { ProjectScopePicker } from "./ProjectScopePicker";
 
-export function SidebarSearchField({ query, onQueryChange, onClose }: {
+function SidebarSearchField({ query, onQueryChange, onClose }: {
   query: string;
   onQueryChange: (query: string) => void;
   onClose: (refocus: boolean) => void;

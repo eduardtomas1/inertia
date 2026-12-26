@@ -29,7 +29,7 @@ const EMPTY_CONVERSATIONS: readonly ConversationShell[] = [];
 const EMPTY_ARCHIVED_LINEAGE: readonly ArchivedLineageShell[] = [];
 const EMPTY_PROJECTS: readonly Project[] = [];
 
-export function matchesWorkSearch(
+function matchesWorkSearch(
   conversation: Conversation,
   project: Project | undefined,
   providerLabel: string,

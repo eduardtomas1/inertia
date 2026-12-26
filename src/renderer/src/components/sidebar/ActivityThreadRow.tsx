@@ -69,7 +69,7 @@ export function workRepositoryLabel(project: Project | undefined): string | null
 
 const ROW_SHOWS_PROJECT: SidebarGroupDifferences = { project: true, branch: false, provider: false };
 
-export function rowDifferences(
+function rowDifferences(
   member: SidebarGroupDifferences | undefined,
   lookalike: Pick<SidebarGroupDifferences, "branch" | "provider"> | undefined,
 ): SidebarGroupDifferences {

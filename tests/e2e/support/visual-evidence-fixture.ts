@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { join } from "node:path";
@@ -212,7 +213,7 @@ export function beginTurn(store: RuntimeStore, seed: TurnSeed) {
   const { turn } = store.beginAgentTurn({
     id: `visual-${seed.id}`,
     conversationId: seed.conversationId,
-    runId: `visual-${seed.id}-run`,
+    runId: randomUUID(),
     content: seed.prompt,
     providerId,
     modelSelection,

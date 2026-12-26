@@ -34,7 +34,7 @@ import {
 } from "../../utils/responseTimeline";
 import { InputRequestCard } from "../AgentRequestCard";
 import { InputRequestRow } from "../agent-request/InputRequestRow";
-import { QuestionDrawerContext } from "../agent-request/questionDrawer";
+import { QuestionStatusContext } from "../agent-request/questionStatusRequests";
 import { ApprovalRow } from "./ApprovalRow";
 import "./TurnLane.css";
 import "./TurnLiveHeader.css";
@@ -348,11 +348,11 @@ export function AgentExecutionLayer({
     tasks: delegatedTasks,
     foldable: groupInFold,
   }), [delegatedTasks, groupInFold, subagentCalls]);
-  const questionsInComposer = useContext(QuestionDrawerContext);
+  const questionsInStatus = useContext(QuestionStatusContext);
   const requestRows = turn.approvals.length + turn.inputRequests.length > 0 ? (
     <>
       {turn.approvals.map((request) => <ApprovalRow key={request.id} request={request} />)}
-      {turn.inputRequests.map((request) => questionsInComposer.has(request.id)
+      {turn.inputRequests.map((request) => questionsInStatus.has(request.id)
         ? <InputRequestRow key={request.id} request={request} />
         : <InputRequestCard key={request.id} request={request} onRespond={props.onRespondToInput} />)}
     </>

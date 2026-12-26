@@ -36,7 +36,7 @@ export function AttachmentImportStatus(): React.JSX.Element {
       id="attachments-importing"
       kind="activity"
       icon={<LoadingMark size={14} aria-hidden="true" />}
-      title="Adding attachments"
+      title="Adding attachments…"
       busy
     />
   );

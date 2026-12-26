@@ -4,26 +4,31 @@ import { describe, expect, it } from "vitest";
 
 import { declarationsFor, parseCssRules, readRendererCss } from "./css-rules";
 
-const banner = readRendererCss("components/composer/LimitResetBanner.css");
+const status = readRendererCss("components/status-surface/StatusSurface.css");
 const base = readRendererCss("styles.css");
 const dock = readRendererCss("components/composer/ComposerBannerDock.css");
-const rules = parseCssRules([base, dock, banner].join("\n"));
+const rules = parseCssRules([base, dock, status].join("\n"));
 
 describe("composer banner chrome", () => {
-  it("gives every banner action the same quiet secondary look", () => {
-    const limit = declarationsFor(rules, ".limit-reset-action.secondary-button");
+  it("gives every status action one look: a neutral fill, an ink primary and a quiet text action", () => {
+    const action = declarationsFor(rules, ".status-action");
+    expect(action.get("border")).toBe("0");
+    expect(action.get("color")).toBe("var(--text-muted)");
+    expect(action.get("background")).toBe("var(--fill-strong)");
+    expect(action.get("height")).toBe("calc(var(--status-row-height) - 6px)");
+    expect(action.has("font-size")).toBe(false);
+    const primary = declarationsFor(rules, '.status-action[data-emphasis="primary"]');
+    expect([primary.get("color"), primary.get("background")]).toEqual(["var(--ink-fill-text)", "var(--ink-fill)"]);
+    expect(declarationsFor(rules, '.status-action[data-emphasis="primary"]:hover:not(:disabled, [aria-disabled="true"])').get("background"))
+      .toBe("var(--ink-fill-hover)");
+    expect(declarationsFor(rules, '.status-action[data-emphasis="quiet"]').get("background")).toBe("transparent");
+    expect(declarationsFor(rules, '.status-action:is(:disabled, [aria-disabled="true"])').get("opacity")).toBe("var(--disabled-opacity)");
+    expect(status).not.toMatch(/var\(--accent/u);
     const maintenance = declarationsFor(rules, ".provider-maintenance-actions > button:not(.icon-button)");
-    for (const action of [limit, maintenance]) {
-      expect(action.get("border")).toBe("1px solid var(--line)");
-      expect(action.get("background")).toBe("transparent");
-    }
-    expect(limit.get("font-size")).toBe("var(--text-sm)");
-    expect(limit.get("min-height")).toBe("calc(var(--control-height-small) - 4px)");
+    expect(maintenance.get("border")).toBe("1px solid var(--line)");
+    expect(maintenance.get("background")).toBe("transparent");
     expect(maintenance.get("font-size")).toBe("var(--text-xs)");
     expect(maintenance.get("min-height")).toBe("24px");
-    expect(declarationsFor(rules, '.limit-reset-action.secondary-button:hover:not([aria-disabled="true"])').get("background"))
-      .toBe("var(--fill)");
-    expect(banner).toContain("transform: scale(0.97)");
   });
 
   it("keeps maintenance and quota notices off the accent with readable sizes", () => {
@@ -36,12 +41,13 @@ describe("composer banner chrome", () => {
     expect(declarationsFor(rules, ".provider-quota-notice strong").get("font-weight")).toBe("500");
   });
 
-  it("outlines the banner dock, and every banner in it, with the composer's soft line", () => {
+  it("outlines the goal dock with the composer's soft line and keeps every notice out of it", () => {
     const shell = declarationsFor(rules, ".composer-banner-dock");
     expect(shell.get("border")).toBe("1px solid var(--line-soft)");
     expect(shell.get("border-bottom")).toBe("0");
     expect(shell.get("margin")).toBe("0 var(--composer-drawer-inset)");
-    expect(declarationsFor(rules, ".limit-reset").has("border")).toBe(false);
+    expect(dock).not.toMatch(/pending-input-notice|limit-reset|composer-banner-slot|is-detached/u);
+    expect(base).not.toMatch(/\.pending-input-notice|\.limit-reset|\.composer-limit-warning|\.composer-route-control-error/u);
   });
 
   it("keeps quota notices in the shared toast stack without a fixed fallback or dead palette selectors", () => {

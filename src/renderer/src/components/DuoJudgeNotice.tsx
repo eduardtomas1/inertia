@@ -146,14 +146,14 @@ export function DuoJudgeNotice({
         if (action === "dismiss") return null;
         if (action === "retry") {
           return (
-            <StatusAction key={action} emphasis="primary" disabled={busy} onClick={onRetry}>
+            <StatusAction key={action} emphasis="primary" aria-disabled={busy || undefined} onClick={busy ? undefined : onRetry}>
               {pendingAction === "retry" ? "Retrying…" : "Retry"}
             </StatusAction>
           );
         }
         if (action === "cancel") {
           return (
-            <StatusAction key={action} emphasis="quiet" disabled={busy} onClick={onCancel}>
+            <StatusAction key={action} emphasis="quiet" aria-disabled={busy || undefined} onClick={busy ? undefined : onCancel}>
               {pendingAction === "cancel" ? "Cancelling…" : "Cancel judge"}
             </StatusAction>
           );
@@ -162,7 +162,7 @@ export function DuoJudgeNotice({
           <StatusAction
             key={action}
             emphasis={action === "read" ? "primary" : "secondary"}
-            disabled={!judgeConversationId}
+            aria-disabled={!judgeConversationId || undefined}
             onClick={() => {
               if (!judgeConversationId) return;
               if (action === "read") onReadVerdict(judgeConversationId);
@@ -173,6 +173,8 @@ export function DuoJudgeNotice({
           </StatusAction>
         );
       }) : undefined}
-    />
+    >
+      {copy.detail ? <p className="status-panel-text">{copy.detail}</p> : undefined}
+    </StatusItem>
   );
 }

@@ -154,8 +154,8 @@ export function ApprovalStatus({
         "data-agent-request-id": request.id,
         "data-child-conversation-id": source ? request.conversationId : undefined,
       }}
-      onKeyDown={(event) => {
-        if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+      onKeyDown={(event, expanded) => {
+        if (!expanded || event.defaultPrevented || event.nativeEvent.isComposing) return;
         if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
         event.preventDefault();
         decideRef.current?.("approve");

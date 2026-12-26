@@ -39,7 +39,7 @@ import { ApprovalStatuses } from "./status-surface/ApprovalStatus";
 import { PendingInputStatus } from "./status-surface/PendingInputStatus";
 import { QuestionStatus } from "./status-surface/QuestionStatus";
 import { SecretStatus } from "./status-surface/SecretStatus";
-import { QuestionDrawerContext, questionDrawerRequests } from "./agent-request/questionDrawer";
+import { QuestionStatusContext, questionStatusRequests } from "./agent-request/questionStatusRequests";
 import { createPendingRequestRevealer } from "../utils/agentInputNavigation";
 import { pendingSecretRequest } from "../utils/response-timeline/secretRequests";
 import {
@@ -407,9 +407,9 @@ export function ChatWorkspace({
   const timelineLatestTurnSummary = useMemo(() => latestTurnSummary && conversationId
     ? { conversationId, turn: latestTurnSummary }
     : null, [conversationId, latestTurnSummary]);
-  const drawerRequests = useMemo(() => readOnlyBar ? [] : questionDrawerRequests(visibleInputRequests), [readOnlyBar, visibleInputRequests]);
-  const drawerRequestIds = useMemo<ReadonlySet<string>>(() => new Set(drawerRequests.map(({ id }) => id)), [drawerRequests]);
-  const pendingInputRequest = visibleInputRequests.filter(({ id }) => !drawerRequestIds.has(id)).at(-1) ?? null;
+  const statusQuestions = useMemo(() => readOnlyBar ? [] : questionStatusRequests(visibleInputRequests), [readOnlyBar, visibleInputRequests]);
+  const statusQuestionIds = useMemo<ReadonlySet<string>>(() => new Set(statusQuestions.map(({ id }) => id)), [statusQuestions]);
+  const pendingInputRequest = visibleInputRequests.filter(({ id }) => !statusQuestionIds.has(id)).at(-1) ?? null;
   const pendingSecret = useMemo(() => pendingSecretRequest(ownedMessages), [ownedMessages]);
   useNativePreviewSuspension(approvals.length > 0 || inputRequests.length > 0 || pendingSecret !== null);
   const contentSignal = `${ownedTurns.length}:${ownedTurns.at(-1)?.updatedAt ?? ""}:${ownedMessages.length}:${ownedMessages.at(-1)?.content.length ?? 0}:${ownedActivities.length}:${ownedSubagents.length}:${ownedSubagents.at(-1)?.updatedAt ?? ""}:${ownedPlans.length}:${ownedCheckpoints.length}:${ownedTurnGitArtifacts.length}:${ownedTurnGitArtifacts.at(-1)?.status ?? ""}:${ownedTurnGitArtifacts.at(-1)?.capturedAt ?? ""}:${ownedApprovals.length}:${ownedInputRequests.length}:${pendingSecret?.secretRequest.requestId ?? ""}`;
@@ -908,7 +908,7 @@ export function ChatWorkspace({
           )}
           {detailLoading && <LoadingMark label="Loading conversation" />}
           {isEmptyThread && <EmptyThreadHero project={project} picker={newChatProjectPicker} />}
-          <QuestionDrawerContext.Provider value={drawerRequestIds}>
+          <QuestionStatusContext.Provider value={statusQuestionIds}>
           <Suspense fallback={<LoadingMark label="Loading conversation" />}>
             {ResponseTimeline ? <StreamingResponseTimeline
               ResponseTimeline={ResponseTimeline}
@@ -972,7 +972,7 @@ export function ChatWorkspace({
               onOpenSurface={onOpenSurface}
             /> : <LoadingMark label="Loading conversation" />}
           </Suspense>
-          </QuestionDrawerContext.Provider>
+          </QuestionStatusContext.Provider>
           {delegation?.asParent?.tasks.some(({ status }) => status === "running") && <Suspense fallback={null}><SubagentNowLines parentWorking={conversation.status === "running"} parentAwaitingUser={conversation.status === "needs-input"} /></Suspense>}
           {!isEmptyThread && <div ref={setTimelineQueueHost} className="timeline-queue-slot" />}
         </div>
@@ -993,7 +993,7 @@ export function ChatWorkspace({
         <RuntimeConnectionStatus />
         {statusItems}
         <ApprovalStatuses owned={ownedApprovals} all={delegation?.asParent ? allApprovals : undefined} onRespond={onRespondToApproval} />
-        {drawerRequests.map((request) => <QuestionStatus key={request.id} request={request} onRespond={onRespondToInput} />)}
+        {statusQuestions.map((request) => <QuestionStatus key={request.id} request={request} onRespond={onRespondToInput} />)}
         {pendingInputRequest && <PendingInputStatus request={pendingInputRequest} onReveal={revealPendingRequest} />}
         {pendingSecret && <SecretStatus message={pendingSecret} onCommand={onSecretRequestCommand} />}
         {maintenance && <Suspense fallback={null}><ProviderMaintenanceNotice {...maintenance} /></Suspense>}

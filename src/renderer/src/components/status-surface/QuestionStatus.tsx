@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, MessageCircleQuestion } from "lucide-react";
 import type { AgentInputRequest } from "@shared/contracts";
 import { inputRequestTitle } from "../../utils/agentInput";
-import { questionStatusId } from "../agent-request/questionDrawer";
+import { questionStatusId } from "../agent-request/questionStatusRequests";
 import { STATUS_AUTOFOCUS_ATTRIBUTE, StatusItem } from "./StatusSurface";
 import { useQuestionStatus, type QuestionStatusController, type RespondToQuestion } from "./useQuestionStatus";
 
@@ -34,7 +34,7 @@ function QuestionPanel({
   const focusIndex = Math.max(0, question.options.findIndex(({ id }) => selected.includes(id)));
   const hasOptions = question.options.length > 0;
   const shownIndex = useRef(index);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (shownIndex.current === index) return;
     shownIndex.current = index;
     const active = document.activeElement;

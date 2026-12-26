@@ -76,8 +76,11 @@ describe("status surface", () => {
 
   it("announces the active item once and keeps the timer out of the live region", () => {
     render(<StatusSurfaceProvider><Working /><StatusSurface /></StatusSurfaceProvider>);
-    expect(screen.getByRole("status")).toHaveTextContent(/^Working$/);
-    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+    expect(surface().querySelector('[aria-live="polite"]')).toHaveTextContent(/^Working$/);
+    expect(surface().querySelector('[aria-live="assertive"]')).toBeEmptyDOMElement();
+    expect(surface().querySelectorAll("[aria-live]")).toHaveLength(2);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("announces errors assertively", () => {
@@ -87,8 +90,8 @@ describe("status surface", () => {
         <StatusSurface />
       </StatusSurfaceProvider>,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Could not attach file. The file is too large.");
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(surface().querySelector('[aria-live="assertive"]')).toHaveTextContent("Could not attach file. The file is too large.");
+    expect(surface().querySelector('[aria-live="polite"]')).toBeEmptyDOMElement();
   });
 
   it("replaces working with whatever needs the user and returns to it afterwards", () => {

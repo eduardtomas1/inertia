@@ -75,18 +75,33 @@ function RuntimeConnectionItem({ notice }: { notice: RuntimeConnectionNotice }):
     setRestarting(true);
     void restartRuntime().finally(() => setRestarting(false));
   };
+  if (!runtimeStopped.restartable) {
+    return (
+      <StatusItem
+        id="runtime-connection"
+        kind="connection"
+        tone="danger"
+        icon={<Unplug size={16} />}
+        title="Local service unavailable"
+        announcement={`Local service unavailable. ${runtimeStopped.message}`}
+        defaultExpanded
+        attributes={attributes}
+      >
+        <p className="status-panel-text">{runtimeStopped.message}</p>
+      </StatusItem>
+    );
+  }
   return (
     <StatusItem
       id="runtime-connection"
       kind="connection"
       tone="danger"
       icon={<Unplug size={16} />}
-      title={runtimeStopped.restartable ? "The local service stopped" : "Local service unavailable"}
-      detail={runtimeStopped.restartable ? undefined : runtimeStopped.message}
+      title="The local service stopped"
       busy={restarting}
       attributes={attributes}
-      actions={runtimeStopped.restartable && (
-        <StatusAction emphasis="primary" disabled={restarting} onClick={restart}>
+      actions={(
+        <StatusAction emphasis="primary" aria-disabled={restarting || undefined} onClick={restart}>
           {restarting ? "Restarting…" : "Restart"}
         </StatusAction>
       )}

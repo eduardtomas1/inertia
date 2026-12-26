@@ -35,6 +35,7 @@ interface StatusSurfaceController {
   total: number;
   step: (direction: 1 | -1) => void;
   reveal: (id: string) => boolean;
+  keepFocus: (item: HTMLElement | null) => void;
   isExpanded: (id: string, fallback: boolean) => boolean;
   setExpanded: (id: string, expanded: boolean) => void;
   returnFocus: () => void;
@@ -118,6 +119,14 @@ export function StatusSurfaceProvider({ children }: { children: ReactNode }): Re
     });
     return focusStatusTarget(hostRef.current);
   }, [setExpanded]);
+  const keepFocus = useCallback((item: HTMLElement | null): void => {
+    if (!locked.current || !item) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    const target = item.querySelector<HTMLElement>(".status-actions button")
+      ?? item.querySelector<HTMLElement>(".status-toggle, .status-row button");
+    target?.focus({ preventScroll: true });
+  }, []);
   const isExpanded = useCallback(
     (id: string, fallback: boolean): boolean => expansion.get(id) ?? fallback,
     [expansion],
@@ -155,11 +164,12 @@ export function StatusSurfaceProvider({ children }: { children: ReactNode }): Re
     total: state.total,
     step,
     reveal,
+    keepFocus,
     isExpanded,
     setExpanded,
     returnFocus,
     setReturnFocus,
-  }), [active?.announcement, active?.kind, host, isExpanded, remove, returnFocus, reveal, setExpanded, setReturnFocus, state.activeId, state.position, state.total, step, upsert]);
+  }), [active?.announcement, active?.kind, host, isExpanded, keepFocus, remove, returnFocus, reveal, setExpanded, setReturnFocus, state.activeId, state.position, state.total, step, upsert]);
 
   return <StatusSurfaceContext.Provider value={controller}>{children}</StatusSurfaceContext.Provider>;
 }
@@ -195,10 +205,10 @@ export function StatusSurface({ onReturnFocus }: { onReturnFocus?: () => void })
       data-status-surface=""
       data-status-active={controller.activeKind ?? undefined}
     >
-      <span className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+      <span className="visually-hidden" aria-live="polite" aria-atomic="true">
         {assertive ? "" : controller.announcement}
       </span>
-      <span className="visually-hidden" role="alert" aria-live="assertive" aria-atomic="true">
+      <span className="visually-hidden" aria-live="assertive" aria-atomic="true">
         {assertive ? controller.announcement : ""}
       </span>
       <div className="status-surface-body" ref={controller.setHost} />
@@ -278,6 +288,10 @@ export function StatusItem({
     upsert?.({ id, kind, announcement: spoken });
   }, [id, kind, spoken, upsert]);
   useLayoutEffect(() => () => remove?.(id), [id, remove]);
+  const keepFocus = controller?.keepFocus;
+  useLayoutEffect(() => {
+    keepFocus?.(itemRef.current);
+  });
 
   if (!controller || controller.activeId !== id || !controller.host) return null;
   const hasPanel = children !== undefined && children !== null && children !== false;

@@ -181,7 +181,7 @@ export function LimitResetStatus({ conversationId, latestTurnId, snoozedUntil, d
       )}
       announcement={`${title}. ${timing}`}
       busy={busy}
-      defaultExpanded={Boolean(message)}
+      defaultExpanded={Boolean(message || note)}
       attributes={{ "data-limit-reset-state": state }}
       actions={(
         <>

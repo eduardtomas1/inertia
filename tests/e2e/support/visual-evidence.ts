@@ -46,7 +46,8 @@ export const EXTRA_SIZES: readonly Size[] = [{ width: 760, height: 600 }, { widt
 const ABSENT_ANNOTATION = "visual-evidence-absent";
 const LAUNCH_TIMEOUT_MS = 300_000;
 const SURFACE_TIMEOUT_MS = 180_000;
-const FLOW_TIMEOUT_MS = 240_000;
+const ACTION_TIMEOUT_MS = 15_000;
+const FLOW_TIMEOUT_MS = 120_000;
 const FLOW_BEAT_MS = 900;
 
 export interface VisualEvidence {
@@ -232,6 +233,7 @@ export async function launchVisualEvidence(options: {
       inputRequest: live.inputRequest,
     },
   };
+  app.page.setDefaultTimeout(ACTION_TIMEOUT_MS);
   await app.resizeWindow(WINDOW.width, WINDOW.height);
   await capturePageWebSockets(app.page);
   if (options.motion) {

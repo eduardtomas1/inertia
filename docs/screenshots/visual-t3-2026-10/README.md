@@ -26,7 +26,7 @@ Every capture is its own test, named like its file (`<surface>-<theme>-<width>x<
 - `visual-evidence-recordings`: one WebM file per flow and theme, recorded on the pull request's build only.
 - `visual-evidence-comparison`: the job summary as Markdown. It lists the pairs that differ with the number of pixels that changed, the captures that are new, and the renderer chunk sizes before and after.
 
-A capture that fails on either build fails that job; the artifacts and the comparison are still produced. The workflow is not a required check.
+A capture that fails on either build fails that job; the artifacts and the comparison are still produced, and the failed tests' screenshots and accessibility snapshots are kept under `test-results/visual-evidence` and `test-results/visual-evidence-recordings`. The workflow is not a required check. It runs for draft pull requests too, and a newer push cancels the run in progress.
 
 ### By hand
 
@@ -42,7 +42,7 @@ node scripts/visual-evidence.mjs --recordings recordings --replace
 - `--replace` deletes the files this run would write; without it the runner refuses to overwrite.
 - `--surfaces a,b` captures only the named surfaces (for example `--surfaces model-chooser,toast`) and leaves the other files alone. A name no spec has is an error.
 - `--appearances light` or `--appearances dark` captures one appearance.
-- The runner sets `INERTIA_VISUAL_EVIDENCE_DIR` or `INERTIA_VISUAL_EVIDENCE_RECORDINGS_DIR` and runs the specs with one worker, each in the Playwright project its first line names (the two that drag with a held pointer button are `primary-display`). Without those variables each spec is one skipped test, so ordinary E2E runs never launch it.
+- The runner sets `INERTIA_VISUAL_EVIDENCE_DIR` or `INERTIA_VISUAL_EVIDENCE_RECORDINGS_DIR` and runs the specs with one worker (`INERTIA_E2E_WORKERS=1`, which also gives expectations the single-instance 15 seconds), each in the Playwright project its first line names (the two that drag with a held pointer button are `primary-display`). Without those variables each spec is one skipped test, so ordinary E2E runs never launch it.
 
 To capture an older commit with the current harness, use a separate worktree of that commit with its own `npm ci`:
 

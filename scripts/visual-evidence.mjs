@@ -126,11 +126,13 @@ const reporters = process.env.GITHUB_ACTIONS === "true" ? "line,github,json" : "
 const playwrightExit = await new Promise((resolveExit, rejectExit) => {
   const child = spawn(process.execPath, [
     playwrightCli, "test", ...(recording ? recordingSpecs : stillSpecs),
-    "--workers", "1", "--reporter", reporters,
+    "--reporter", reporters,
+    "--output", join("test-results", recording ? "visual-evidence-recordings" : "visual-evidence"),
   ], {
     cwd: repositoryRoot,
     env: {
       ...process.env,
+      INERTIA_E2E_WORKERS: "1",
       PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath,
       INERTIA_VISUAL_EVIDENCE_DIR: recording ? "" : outDirectory,
       INERTIA_VISUAL_EVIDENCE_RECORDINGS_DIR: recording ? outDirectory : "",

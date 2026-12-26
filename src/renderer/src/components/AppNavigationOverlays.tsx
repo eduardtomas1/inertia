@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from "react";
+
 import type {
   AppSnapshot,
   Conversation,
@@ -5,6 +7,7 @@ import type {
 } from "@shared/contracts";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
+import { useStableActions } from "../hooks/useStableController";
 import { loadCommandPalette } from "./lazySurfaceLoaders";
 import { LoadingMark } from "./ui";
 import type { CommandPaletteView } from "./CommandPalette";
@@ -12,8 +15,30 @@ import type { MessageSearchHit } from "@shared/message-search";
 import type { MessageSearchCommand } from "../hooks/useMessageSearch";
 import type { SettingsTarget } from "../lib/settingsTarget";
 import type { PaletteWorkspaceCommand } from "../utils/paletteWorkspaceCommands";
-import { profilePaletteCommands } from "../utils/profilePaletteCommands";
-import { useSidebarProfiles } from "./sidebar/SidebarProfiles";
+import { structurallyEqual } from "../utils/structuralEquality";
+
+const NO_PROJECTS: Project[] = [];
+const NO_CONVERSATIONS: Conversation[] = [];
+const NO_COMMANDS: readonly PaletteWorkspaceCommand[] = [];
+
+function commandShapes(commands: readonly PaletteWorkspaceCommand[]): Omit<PaletteWorkspaceCommand, "run">[] {
+  return commands.map(({ run: _run, ...shape }) => shape);
+}
+
+function useStableWorkspaceCommands(commands: readonly PaletteWorkspaceCommand[]): readonly PaletteWorkspaceCommand[] {
+  const latest = useRef(commands);
+  useLayoutEffect(() => {
+    latest.current = commands;
+  });
+  const stable = useRef(NO_COMMANDS);
+  if (!structurallyEqual(commandShapes(stable.current), commandShapes(commands))) {
+    stable.current = commands.map((command) => ({
+      ...command,
+      run: () => latest.current.find(({ id }) => id === command.id)?.run(),
+    }));
+  }
+  return stable.current;
+}
 
 function PaletteLoadingShell(): React.JSX.Element {
   return (
@@ -74,10 +99,31 @@ export function AppNavigationOverlays({
   // palette's lazy chunk to mount would briefly place untrusted native content
   // above the trusted command-palette surface.
   useNativePreviewSuspension(paletteOpen);
-  const projects = snapshot?.projects ?? [];
-  const conversations = snapshot?.conversations ?? [];
+  const projects = snapshot?.projects ?? NO_PROJECTS;
+  const conversations = snapshot?.conversations ?? NO_CONVERSATIONS;
   const CommandPalette = useLoadedSurface(loadCommandPalette, paletteOpen);
-  const profiles = useSidebarProfiles();
+  const commands = useStableWorkspaceCommands(workspaceCommands ?? NO_COMMANDS);
+  const actions = useStableActions({
+    close: () => setPaletteOpen(false),
+    sendCommand,
+    selectMessage,
+    selectProject: (project: Project) => {
+      selectProject(project);
+      setWorkspaceView();
+    },
+    selectConversation: (conversation: Conversation) => {
+      setWorkspaceView();
+      selectConversation(conversation);
+    },
+    newThread: createConversation,
+    newThreadIn: createConversationIn,
+    newThreadWithoutProject: openNoProjectChat,
+    addProject: () => void importProject(),
+    openSettings,
+    openTasks,
+    openLibrary: () => openLibrary?.(),
+    addTask,
+  });
   return (
     <>
       {paletteOpen && (
@@ -89,26 +135,20 @@ export function AppNavigationOverlays({
             projects={projects}
             conversations={conversations}
             newThreadShortcut={newThreadShortcut}
-            onClose={() => setPaletteOpen(false)}
-            sendCommand={sendCommand}
-            onSelectMessage={selectMessage}
-            onSelectProject={(project) => {
-              selectProject(project);
-              setWorkspaceView();
-            }}
-            onSelectConversation={(conversation) => {
-              setWorkspaceView();
-              selectConversation(conversation);
-            }}
-            onNewThread={createConversation}
-            onNewThreadIn={createConversationIn}
-            onNewThreadWithoutProject={openNoProjectChat}
-            onAddProject={() => void importProject()}
-            onOpenSettings={openSettings}
-            onOpenTasks={openTasks}
-            onOpenLibrary={openLibrary}
-            onAddTask={addTask}
-            workspaceCommands={[...(workspaceCommands ?? []), ...profilePaletteCommands(profiles.platform, profiles.workScope)]}
+            onClose={actions.close}
+            sendCommand={actions.sendCommand}
+            onSelectMessage={actions.selectMessage}
+            onSelectProject={actions.selectProject}
+            onSelectConversation={actions.selectConversation}
+            onNewThread={actions.newThread}
+            onNewThreadIn={actions.newThreadIn}
+            onNewThreadWithoutProject={actions.newThreadWithoutProject}
+            onAddProject={actions.addProject}
+            onOpenSettings={actions.openSettings}
+            onOpenTasks={actions.openTasks}
+            onOpenLibrary={openLibrary && actions.openLibrary}
+            onAddTask={actions.addTask}
+            workspaceCommands={commands}
           />
         ) : <PaletteLoadingShell />
       )}

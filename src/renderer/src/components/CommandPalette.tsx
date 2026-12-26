@@ -22,7 +22,7 @@ import {
   SquarePen,
   X,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { Conversation, ConversationShell, Project } from "@shared/contracts";
 import { isListedConversation } from "@shared/conversation-listing";
@@ -35,6 +35,8 @@ import { captureModalFocus, trapModalFocus } from "../utils/modalFocus";
 import { openHelpGuide } from "../utils/helpGuide";
 import { openWhatsNew } from "../utils/whatsNew";
 import type { PaletteWorkspaceCommand, PaletteWorkspaceIcon } from "../utils/paletteWorkspaceCommands";
+import { profilePaletteCommands } from "../utils/profilePaletteCommands";
+import { SidebarProfilesContext } from "./sidebar/SidebarProfiles";
 import { surfaceIcons } from "./workspacePanelIcons";
 import { IconButton } from "./ui";
 import { ProjectIcon } from "./ProjectIcon";
@@ -171,7 +173,7 @@ function searchItems(items: PaletteItem[], settings: PaletteItem[], query: strin
   return [...filterItems([...items, ...contextual], query), ...filterItems(settings, query, true, wordMatches)].sort(byGroup);
 }
 
-export function CommandPalette({ open, initialView = "search", currentProjectId, projects, conversations, newThreadShortcut, onClose, onSelectProject, onSelectConversation, sendCommand, onSelectMessage, onNewThread, onNewThreadIn, onNewThreadWithoutProject, onAddProject, onOpenSettings, onOpenTasks, onOpenLibrary, onAddTask, workspaceCommands = EMPTY_WORKSPACE_COMMANDS }: CommandPaletteProps): React.JSX.Element | null {
+export const CommandPalette = memo(function CommandPalette({ open, initialView = "search", currentProjectId, projects, conversations, newThreadShortcut, onClose, onSelectProject, onSelectConversation, sendCommand, onSelectMessage, onNewThread, onNewThreadIn, onNewThreadWithoutProject, onAddProject, onOpenSettings, onOpenTasks, onOpenLibrary, onAddTask, workspaceCommands = EMPTY_WORKSPACE_COMMANDS }: CommandPaletteProps): React.JSX.Element | null {
   const [view, setView] = useState(initialView);
   const choosingProject = view === "new-chat";
   const [query, setQuery] = useState("");
@@ -218,7 +220,11 @@ export function CommandPalette({ open, initialView = "search", currentProjectId,
     const threadItems: PaletteItem[] = conversations.filter((thread) => thread.archivedAt === null && isListedConversation(thread)).map((thread) => ({ id: `thread:${thread.id}`, group: "Threads", label: thread.title, detail: projectNames.get(thread.projectId) ?? "Thread", icon: <MessageSquare size={14} />, run: () => onSelectConversation(thread) }));
     return [...actions, ...projectItems, ...threadItems];
   }, [conversations, newThreadShortcut, onAddProject, onNewThread, onNewThreadWithoutProject, onOpenSettings, onOpenTasks, onOpenLibrary, onAddTask, onSelectConversation, onSelectProject, projects, watcherSurface]);
-  const contextItems = useMemo<PaletteItem[]>(() => workspaceCommands.map((command) => ({
+  const profiles = useContext(SidebarProfilesContext);
+  const contextItems = useMemo<PaletteItem[]>(() => [
+    ...workspaceCommands,
+    ...(profiles ? profilePaletteCommands(profiles.platform, profiles.workScope) : []),
+  ].map((command) => ({
     id: `chat-${command.id}`,
     group: command.group,
     label: command.label,
@@ -228,7 +234,7 @@ export function CommandPalette({ open, initialView = "search", currentProjectId,
     shortcut: command.shortcut,
     disabledReason: command.disabledReason,
     run: command.run,
-  })), [workspaceCommands]);
+  })), [profiles, workspaceCommands]);
   const settingsItems = useMemo<PaletteItem[]>(() => {
     const regular = projects.filter((project) => project.workspaceKind !== "scratch");
     const projectId = (regular.find(({ id }) => id === currentProjectId) ?? regular[0])?.id;
@@ -407,4 +413,4 @@ export function CommandPalette({ open, initialView = "search", currentProjectId,
       </section>
     </div>
   );
-}
+});

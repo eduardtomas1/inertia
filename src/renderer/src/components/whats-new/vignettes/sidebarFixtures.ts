@@ -20,6 +20,7 @@ const NO_ROW_ACTIONS: ActivityRowContext["actions"] = {
   reopen: nothing,
   setMenuTrigger: nothing,
   settle: nothing,
+  startDrag: nothing,
 };
 
 export function vignetteProject(name: string, color: ProjectColorName): Project {
@@ -101,5 +102,7 @@ export function vignetteRowContext(
     conversationActions: () => null,
     actions: NO_ROW_ACTIONS,
     listDrag: () => false,
+    selectable: false,
+    selectedIds: new Set(),
   };
 }

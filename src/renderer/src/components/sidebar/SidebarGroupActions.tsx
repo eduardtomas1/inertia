@@ -37,6 +37,7 @@ export interface SidebarGroupActions {
     placement?: { beforeConversationId: string | null },
   ) => Promise<void>;
   start: (conversation: Conversation) => void;
+  starting: (groupId: string, conversationId: string, work: Promise<unknown>) => void;
   rename: (group: ConversationGroup, name: string) => void;
   createChat: (project: Project, group: ConversationGroup) => void;
   move: (conversation: Conversation, offset: -1 | 1, among: readonly Pick<Conversation, "id">[]) => void;
@@ -142,18 +143,21 @@ export function SidebarGroupActionsProvider({
     });
   };
 
+  const starting: SidebarGroupActions["starting"] = (groupId, conversationId, work) => {
+    emit({ kind: "started", groupId, conversationId });
+    void work.catch(() => emit({ kind: "start-failed", groupId }));
+  };
+
   const actions = useStableActions<SidebarGroupActions>({
     set: async (conversation, group, placement) => {
       offerUndo(await place(conversation, group, placement), [conversation]);
     },
     start: (conversation) => {
       const group = { id: crypto.randomUUID(), name: conversationGroupNameFromTitle(conversation.title) };
-      emit({ kind: "started", groupId: group.id, conversationId: conversation.id });
-      void place(conversation, group).then(
-        (response) => offerUndo(response, [conversation], true),
-        () => emit({ kind: "start-failed", groupId: group.id }),
-      );
+      starting(group.id, conversation.id, place(conversation, group)
+        .then((response) => offerUndo(response, [conversation], true)));
     },
+    starting,
     rename: ({ id: groupId }, name) => {
       const members = conversations.filter(({ archivedAt, group }) => archivedAt === null && group?.id === groupId);
       quietly(send({ type: "conversation.group.rename", payload: { groupId, name } })

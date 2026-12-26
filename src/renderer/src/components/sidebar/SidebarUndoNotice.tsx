@@ -41,7 +41,7 @@ function noticeLabel(action: SidebarUndoAction): string {
 
 function undoLabel(action: SidebarUndoAction): string {
   const label = noticeLabel(action);
-  return `Undo ${label.charAt(0).toLocaleLowerCase()}${label.slice(1)} ${noticeSubject(action)}`;
+  return `Undo ${label.charAt(0).toLocaleLowerCase()}${label.slice(1)} ${noticeSubject(action)}`.trimEnd();
 }
 
 function noticeSubject(action: SidebarUndoAction): string {

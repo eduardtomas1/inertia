@@ -250,6 +250,7 @@ export type ServerEvent =
         | { kind: "project.created"; projectId: string }
         | { kind: "conversation.created"; conversationId: string }
         | import("../conversation-groups").ConversationGroupChangeResult
+        | import("../conversation-selection").ConversationSelectionResult
         | import("../orchestration-forks").ForkHistoryResult
         | import("../orchestration-history").ConversationRollbackResult
         | import("../orchestration-merge-back").MergeBackResult

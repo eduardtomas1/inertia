@@ -54,7 +54,7 @@ export function groupDropRows(
 export function planGroupDrop(
   rows: readonly GroupDropRow[],
   y: number,
-  draggedConversationId: string,
+  dragged: ReadonlySet<string>,
 ): GroupDropTarget {
   let heading: GroupDropRow | null = null;
   let members: GroupDropRow[] = [];
@@ -63,7 +63,7 @@ export function planGroupDrop(
     if (!heading?.group || y < heading.start || y >= end) return null;
     const { expanded, group } = heading;
     if (!expanded) return { kind: "join", group, beforeConversationId: null, folded: true };
-    const others = members.filter(({ conversationId }) => conversationId !== draggedConversationId);
+    const others = members.filter(({ conversationId }) => !dragged.has(conversationId!));
     const index = y < heading.start + heading.size
       ? 0
       : others.filter(({ start, size }) => start + size / 2 < y).length;
@@ -86,17 +86,19 @@ export function planGroupDrop(
 
 export function groupDropPreview(
   target: GroupDropTarget,
-  dragged: { id: string; group?: ConversationGroup | null },
+  dragged: readonly { id: string; group?: ConversationGroup | null }[],
 ): SidebarGroupPreview | null {
+  const conversationIds = dragged.map(({ id }) => id);
   if (target.kind === "join") {
-    return { conversationId: dragged.id, group: target.group, beforeConversationId: target.beforeConversationId };
+    return { conversationIds, group: target.group, beforeConversationId: target.beforeConversationId };
   }
-  return dragged.group ? { conversationId: dragged.id, group: null, beforeConversationId: null } : null;
+  return dragged.some(({ group }) => group) ? { conversationIds, group: null, beforeConversationId: null } : null;
 }
 
 export function sameGroupPreview(left: SidebarGroupPreview | null, right: SidebarGroupPreview | null): boolean {
   if (left === null || right === null) return left === right;
-  return left.conversationId === right.conversationId
+  return left.conversationIds.length === right.conversationIds.length
+    && left.conversationIds.every((id, index) => id === right.conversationIds[index])
     && (left.group?.id ?? null) === (right.group?.id ?? null)
     && left.beforeConversationId === right.beforeConversationId;
 }

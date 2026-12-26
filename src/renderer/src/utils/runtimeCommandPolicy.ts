@@ -181,6 +181,8 @@ const RUNTIME_COMMAND_POLICIES = {
   "conversation.messages.search.cancel": shortRetrySafe,
   "conversation.message.reveal": shortRetrySafe,
   "conversation.select": shortMutation,
+  "conversation.selection.change": shortMutation,
+  "conversation.selection.restore": shortMutation,
   "conversation.settle": shortMutation,
   "conversation.settled.restore": shortMutation,
   "conversation.unarchive": shortMutation,

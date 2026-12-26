@@ -53,6 +53,7 @@ import { ObservedChildRepository } from "./persistence/observed-child-repository
 import { AgentWorkflowRepository, type NativeAgentGoalMergeResult } from "./persistence/agent-workflow-repository";
 import { ConversationRepository, type SettledConversationState } from "./persistence/conversation-repository";
 import { ConversationGroupRepository } from "./persistence/conversation-group-repository";
+import { ConversationSelectionRepository } from "./persistence/conversation-selection-repository";
 import { ConversationContextPacketRepository } from "./persistence/conversation-context-packet-repository";
 import { ConversationWorktreeRepository } from "./persistence/conversation-worktree-repository";
 import {
@@ -156,6 +157,7 @@ export class RuntimeStore {
   readonly sentToUser: SentToUserRepository;
   readonly erpBuildPolicies = new ConversationErpBuildPolicyRepository(() => this.database);
   readonly conversationGroups: ConversationGroupRepository;
+  readonly conversationSelection: ConversationSelectionRepository;
   readonly codexThreadToolPacks = new CodexThreadToolPackRepository(() => this.database); readonly idleCompactionCandidates = new IdleCompactionCandidateRepository(() => this.database);
   readonly watcherLinks: WatcherLinkRepository;
   readonly turnLedgerRepository: TurnLedgerRepository;
@@ -248,6 +250,7 @@ export class RuntimeStore {
         ),
     });
     this.conversationGroups = new ConversationGroupRepository(this.database);
+    this.conversationSelection = new ConversationSelectionRepository(this.database, this.conversationRepository, this.conversationGroups);
     this.watcherLinks = new WatcherLinkRepository({ database: this.database, conversations: this.conversationRepository, turnReads: () => this.contextPackets.turnReads });
     this.conversationWorktrees = new ConversationWorktreeRepository(
       this.database,

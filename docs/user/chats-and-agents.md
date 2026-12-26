@@ -128,6 +128,16 @@ Right-click a chat in the sidebar, or focus it and press Shift+F10 or the Menu k
 - **Archive** it with **Archive thread**.
 - **Open it in a new window** or **add it to split view**. See [Working side by side](working-side-by-side.md).
 
+## Select several chats
+
+Select chats in the sidebar to act on them together. ⌘-click a chat on macOS, or Ctrl-click it on Windows and Linux, to add it to the selection or take it out. Shift-click takes every chat between the last one you picked and this one, in the order shown. With the keyboard, press Shift+Space on a chat to select it, and Shift+↑ or Shift+↓ to take in the chats above or below it.
+
+Right-click any selected chat, or press Shift+F10 or the Menu key on it, for actions on the whole selection: **Pin**, **Settle**, **Reopen**, **Snooze**, **Add to group** and **Remove from group**. Each says how many chats it changes, such as **Settle 4 chats**. A chat that is working or waiting for you is not settled or snoozed, so that number can be lower than the number selected. An action changes all of its chats or none of them, and one **Undo** (⌘Z, or Ctrl+Z on Windows and Linux) puts them all back.
+
+Drag any selected chat to move the whole selection into a group, within it, or out of it. When one of the chats cannot be moved, such as a watcher or a snoozed or settled chat, the row you drag says so and nothing moves.
+
+Choose a chat without a key held, or press Escape, to clear the selection. Chats that leave the list leave the selection, and changing the profile or project clears it.
+
 ## Chat groups
 
 A group keeps related chats together in the sidebar under one heading. The heading shows the group's name and how many chats it holds; choose it to fold the group away or open it again. A folded group still shows a dot when one of its chats needs you, failed, has something unread or is working, in that order. Searching the sidebar finds chats by their group's name too, and opens the groups it finds; folding one then lasts for that search.

@@ -47,7 +47,10 @@ Turn on Window snapshots in **Settings → Devices & integrations**, and choose 
 | Action | Keys |
 |---|---|
 | Move between chats in the Work list | ↑ ↓, Home, End |
-| Open a chat's actions | Shift+F10 or the Menu key |
+| Open a chat's actions, or the selected chats' actions | Shift+F10 or the Menu key |
+| Select a chat, or take it out of the selection | Shift+Space, or ⌘-click on macOS and Ctrl-click on Windows and Linux |
+| Select a range of chats | Shift+↑ and Shift+↓, or Shift-click |
+| Clear the selection | Escape |
 | Open a chat group's actions | Shift+F10 or the Menu key on its heading |
 | Move a chat up or down inside its group | ⌥↑ and ⌥↓ on macOS, Alt+↑ and Alt+↓ on Windows and Linux |
 | Undo the last settle, snooze, reopen, archive or group action | ⌘Z on macOS, Ctrl+Z on Windows and Linux, while its notice shows |

@@ -1364,7 +1364,7 @@ describe("draft turn anchoring", () => {
     expect(screen.queryByText("Agent needs your answer")).toBeNull();
   });
 
-  it("keeps secret questions and questions queued behind the active one out of the drawer, with the notice beside the composer", async () => {
+  it("keeps secret questions and queued questions out of the drawer and shows the waiting ones in arrival order", async () => {
     const question = (id: string, isSecret: boolean): AgentInputRequest => ({
       id,
       providerId: "codex",
@@ -1390,17 +1390,17 @@ describe("draft turn anchoring", () => {
       />,
     );
 
-    const item = await waitFor(() => {
+    const waiting = await waitFor(() => {
       const shown = document.querySelector<HTMLElement>("[data-status-surface] .status-item");
-      expect(shown).toHaveAttribute("data-agent-request-id", "active");
+      expect(shown).toHaveAttribute("data-agent-request-state", "pending-input");
       return shown!;
     });
-    expect(within(item).getByRole("group", { name: "Pending items" })).toHaveTextContent("Item 1 of 2");
-    fireEvent.click(within(item).getByRole("button", { name: "Next pending item" }));
-    const waiting = document.querySelector<HTMLElement>("[data-status-surface] .status-item")!;
-    expect(waiting).toHaveAttribute("data-agent-request-state", "pending-input");
     expect(waiting).toHaveAccessibleName("Agent needs your answer");
     expect(within(waiting).getByRole("button", { name: "Answer" })).toBeVisible();
+    expect(within(waiting).getByRole("group", { name: "Pending items" })).toHaveTextContent("Item 1 of 2");
+    fireEvent.click(within(waiting).getByRole("button", { name: "Next pending item" }));
+    await waitFor(() => expect(document.querySelector("[data-status-surface] .status-item"))
+      .toHaveAttribute("data-agent-request-id", "active"));
   });
 
   it("projects the accepted turn after the draft becomes server-owned", async () => {

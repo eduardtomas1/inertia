@@ -44,6 +44,7 @@ describe("completion sound choices", () => {
 
 describe("project appearance controls", () => {
   const controls = "../../src/renderer/src/components/ProjectAppearanceControls.css";
+  const swatches = "../../src/renderer/src/components/ColorSwatchGroup.css";
   const panel = "../../src/renderer/src/components/ProjectCustomizePanel.css";
   const projectSettings = "../../src/renderer/src/components/ProjectSettings.css";
 
@@ -58,8 +59,8 @@ describe("project appearance controls", () => {
   });
 
   it("keeps swatches still on hover and dims them with the shared opacity", () => {
-    expect(source(controls)).not.toMatch(/scale\(1\.08\)|opacity: \.5/u);
-    expect(rule(controls, ".project-swatch:disabled")).toContain("opacity: var(--disabled-opacity);");
+    expect(source(controls) + source(swatches)).not.toMatch(/scale\(1\.08\)|opacity: \.5/u);
+    expect(rule(swatches, ".project-swatch:disabled")).toContain("opacity: var(--disabled-opacity);");
     expect(rule(controls, ".project-color-well")).toContain("height: var(--control-height-small);");
   });
 

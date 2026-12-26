@@ -64,11 +64,20 @@ const digit = (value: number, modifiers: Omit<Chord, "key" | "code">): Chord => 
 });
 
 describe("profile shortcut chords", () => {
-  it("steps with Command-Option-Arrow on macOS and Control-Alt-Arrow elsewhere", () => {
+  it("steps with Command-Option-Arrow on macOS, Control-Alt-Arrow on Windows and Alt-Arrow on Linux", () => {
     expect(match({ key: "ArrowRight", metaKey: true, altKey: true }, "darwin")).toEqual({ kind: "step", step: 1 });
     expect(match({ key: "ArrowLeft", metaKey: true, altKey: true }, "darwin")).toEqual({ kind: "step", step: -1 });
     expect(match({ key: "ArrowRight", ctrlKey: true, altKey: true }, "win32")).toEqual({ kind: "step", step: 1 });
-    expect(match({ key: "ArrowLeft", ctrlKey: true, altKey: true }, "linux")).toEqual({ kind: "step", step: -1 });
+    expect(match({ key: "ArrowLeft", ctrlKey: true, altKey: true }, "win32")).toEqual({ kind: "step", step: -1 });
+    expect(match({ key: "ArrowRight", altKey: true }, "linux")).toEqual({ kind: "step", step: 1 });
+    expect(match({ key: "ArrowLeft", altKey: true }, "linux")).toEqual({ kind: "step", step: -1 });
+  });
+
+  it("leaves the workspace-switching chord to the Linux desktop", () => {
+    expect(match({ key: "ArrowRight", ctrlKey: true, altKey: true }, "linux")).toBeNull();
+    expect(match({ key: "ArrowLeft", ctrlKey: true, altKey: true }, "linux")).toBeNull();
+    expect(match({ key: "ArrowLeft", metaKey: true, altKey: true }, "linux")).toBeNull();
+    expect(match({ key: "ArrowLeft", altKey: true, shiftKey: true }, "linux")).toBeNull();
   });
 
   it("jumps with Control-digit on macOS and Alt-digit elsewhere", () => {
@@ -103,7 +112,10 @@ describe("profile shortcut chords", () => {
   it("labels each chord for its platform", () => {
     expect(profileShortcutLabel("darwin", { kind: "step", step: 1 })).toBe("⌘⌥→");
     expect(profileShortcutLabel("darwin", { kind: "step", step: -1 })).toBe("⌘⌥←");
-    expect(profileShortcutLabel("linux", { kind: "step", step: 1 })).toBe("Ctrl+Alt+→");
+    expect(profileShortcutLabel("win32", { kind: "step", step: 1 })).toBe("Ctrl+Alt+→");
+    expect(profileShortcutLabel("win32", { kind: "step", step: -1 })).toBe("Ctrl+Alt+←");
+    expect(profileShortcutLabel("linux", { kind: "step", step: 1 })).toBe("Alt+→");
+    expect(profileShortcutLabel("linux", { kind: "step", step: -1 })).toBe("Alt+←");
     expect(profileShortcutLabel("darwin", { kind: "index", index: 0 })).toBe("⌃1");
     expect(profileShortcutLabel("win32", { kind: "index", index: 8 })).toBe("Alt+9");
     expect(profileShortcutLabel("win32", { kind: "index", index: 9 })).toBeUndefined();
@@ -151,6 +163,15 @@ describe("profile shortcuts in the app window", () => {
     const up = press({ key: "ArrowRight" }, "keyup");
     expect(selectProfile).toHaveBeenCalledExactlyOnceWith({ kind: "step", step: 1 });
     expect([down, held, up].every((event) => event.defaultPrevented && event.cancelBubble)).toBe(true);
+    dispose();
+  });
+
+  it("steps on Linux with Alt and an arrow, and leaves the terminal its own Alt keys", () => {
+    const { dispose, press, selectProfile } = install("linux");
+    expect(press({ key: "ArrowRight", altKey: true }).defaultPrevented).toBe(true);
+    expect(selectProfile).toHaveBeenCalledExactlyOnceWith({ kind: "step", step: 1 });
+    expect(press({ key: "ArrowRight", ctrlKey: true, altKey: true }).defaultPrevented).toBe(false);
+    expect(selectProfile).toHaveBeenCalledOnce();
     dispose();
   });
 

@@ -237,7 +237,6 @@ function Transcript({ connection }: { connection: ReturnType<typeof harness> }):
       autoCollapseWorkLog={false}
       showChangedFileSummaries={false}
       checkpointRestoreDisabled={false}
-      onRespondToApproval={respond}
       onRespondToInput={respond}
       onRevertCheckpoint={noop}
       onOpenTurnDiff={noop}

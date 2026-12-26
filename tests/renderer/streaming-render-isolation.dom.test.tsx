@@ -371,7 +371,7 @@ describe("streamed agent text", () => {
       vi.advanceTimersByTime(20);
     });
     expect({ commits: counter.commits, ...counting.renders }).toEqual({
-      commits: 2,
+      commits: 3,
       App: 0,
       AppLayout: 0,
       Sidebar: 0,

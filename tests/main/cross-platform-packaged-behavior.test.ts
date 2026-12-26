@@ -92,7 +92,7 @@ describe("cross-platform packaged behavior contract", () => {
     const closedEnd = main.indexOf("\n  });", closedStart);
     const closedHandler = main.slice(closedStart, closedEnd);
     expect(closedStart).toBeGreaterThanOrEqual(0);
-    expect(closedHandler).not.toContain("disposeImportedAttachments");
+    expect(closedHandler).not.toContain("temporaryAttachments.dispose");
 
     const releaseCoordination = await source(
       "src/main/attachment-release-coordination.ts",
@@ -104,16 +104,16 @@ describe("cross-platform packaged behavior contract", () => {
       releaseFunction.indexOf("releaseFromRenderer"),
     );
 
-    const cleanupStart = main.indexOf("function runPrivilegedCleanup()");
+    const cleanupStart = main.indexOf("function createPrivilegedCleanupOwners()");
     const cleanupEnd = main.indexOf("\nasync function bootstrap(", cleanupStart);
     const cleanupHandler = main.slice(cleanupStart, cleanupEnd);
     expect(cleanupStart).toBeGreaterThanOrEqual(0);
     expect(cleanupHandler).toContain("new RetryablePrivilegedCleanup({");
-    expect(cleanupHandler).toContain(
-      'runtime: supervisorToStop && { stop: () => testCleanupOwners.observe("runtime", () => supervisorToStop.stop()) }',
+    expect(cleanupHandler).toMatch(
+      /runtime: supervisorToStop && \{\s*stop: \(\) => testCleanupOwners\.observe\("runtime", \(\) => supervisorToStop\.stop\(\)\),\s*\}/u,
     );
-    expect(cleanupHandler).toContain(
-      'disposeTemporaryAttachments: () => testCleanupOwners.observe("temporaryAttachments", disposeImportedAttachments)',
+    expect(cleanupHandler).toMatch(
+      /disposeTemporaryAttachments: \(\) => testCleanupOwners\.observe\(\s*"temporaryAttachments",\s*\(\) => temporaryAttachments\.dispose\(\),\s*\)/u,
     );
     expect(cleanupHandler).toContain(
       "Retaining temporary attachments because runtime process exit was not confirmed",
@@ -144,20 +144,16 @@ describe("cross-platform packaged behavior contract", () => {
     expect(main.indexOf('recordPackageSmokeStage("app-exit")')).toBeLessThan(
       main.indexOf("process.exit(0)"),
     );
-    expect(main.indexOf("windowToClose.destroy()")).toBeLessThan(
-      main.indexOf('recordPackageSmokeStage("app-exit")'),
-    );
+    const exitStart = privilegedShutdown.indexOf("export function finishPrivilegedExit");
+    const exitHandler = privilegedShutdown.slice(exitStart, privilegedShutdown.indexOf("\n}\n", exitStart));
+    expect(exitHandler.indexOf("window.destroy()")).toBeGreaterThanOrEqual(0);
+    expect(exitHandler.indexOf("window.destroy()")).toBeLessThan(exitHandler.indexOf("options.recordExit()"));
+    expect(exitHandler.indexOf("options.recordExit()")).toBeLessThan(exitHandler.indexOf("options.exit()"));
     expect(main.split("app.exit(0)")).toHaveLength(2);
     expect(main).toContain(".then((detached) => detached ? null : resolveDesktopRuntimeProcessSafetyAssets())");
     expect(main).toContain(".then((safetyAssets) => !safetyAssets ? app.exit(0) : startApplicationWithUpdateHandoff({");
     expect(main.split("resolveDesktopRuntimeProcessSafetyAssets()")).toHaveLength(2);
-    expect(main).toContain("attachmentReservation = orphanReservation");
-    expect(main).toContain(
-      "reservedRecords: attachmentReservation.records",
-    );
-    expect(main).toContain(
-      "reservedBytes: attachmentReservation.bytes",
-    );
+    expect(main).toContain("temporaryAttachments.adopt(attachmentStorage)");
   });
 
   it("hides native previews when the renderer reloads or exits and destroys them with the window", async () => {

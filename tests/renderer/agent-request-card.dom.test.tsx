@@ -3,8 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { InputRequestCard } from "../../src/renderer/src/components/AgentRequestCard";
-import { ApprovalRow } from "../../src/renderer/src/components/response-timeline/ApprovalRow";
-import type { AgentApprovalRequest, AgentInputRequest } from "../../src/shared/contracts";
+import type { AgentInputRequest } from "../../src/shared/contracts";
 
 const request: AgentInputRequest = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -100,22 +99,7 @@ describe("InputRequestCard question pager", () => {
   });
 });
 
-const approval: AgentApprovalRequest = {
-  id: "55555555-5555-4555-8555-555555555555",
-  providerId: "codex",
-  conversationId: request.conversationId,
-  runId: request.runId,
-  turnId: request.turnId,
-  kind: "command",
-  title: "Approve command",
-  detail: null,
-  command: "npm test",
-  cwd: null,
-  reason: null,
-  networkScope: null,
-  permissionRoots: [],
-  availableDecisions: ["cancel", "deny", "approve"],
-};
+const single: AgentInputRequest = { ...request, questions: [request.questions[0]!] };
 
 function Workspace({ card, composer = true }: { card: React.ReactNode; composer?: boolean }): React.JSX.Element {
   return (
@@ -127,19 +111,9 @@ function Workspace({ card, composer = true }: { card: React.ReactNode; composer?
 }
 
 describe("request focus after an answer", () => {
-  it("moves focus to the composer once an approval is answered and the card leaves", async () => {
-    const user = userEvent.setup();
-    const view = render(<Workspace card={<ApprovalRow request={approval} onRespond={vi.fn(async () => undefined)} />} />);
-
-    await user.click(screen.getByRole("button", { name: "Approve once" }));
-    view.rerender(<Workspace card={null} />);
-
-    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
-  });
-
   it("moves focus to the composer once a question is answered", async () => {
     const user = userEvent.setup();
-    render(<Workspace card={<InputRequestCard request={{ ...request, questions: [request.questions[0]!] }} onRespond={vi.fn(async () => undefined)} />} />);
+    render(<Workspace card={<InputRequestCard request={single} onRespond={vi.fn(async () => undefined)} />} />);
 
     await user.click(screen.getByRole("radio", { name: /Broad/u }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -149,9 +123,10 @@ describe("request focus after an answer", () => {
 
   it("falls back to the turn when the chat has no composer", async () => {
     const user = userEvent.setup();
-    render(<Workspace composer={false} card={<ApprovalRow request={approval} onRespond={vi.fn(async () => undefined)} />} />);
+    render(<Workspace composer={false} card={<InputRequestCard request={single} onRespond={vi.fn(async () => undefined)} />} />);
 
-    await user.click(screen.getByRole("button", { name: "Deny" }));
+    await user.click(screen.getByRole("radio", { name: /Broad/u }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(screen.getByRole("region", { name: "Turn 1" })).toHaveFocus();
   });
@@ -162,12 +137,13 @@ describe("request focus after an answer", () => {
     const onRespond = vi.fn(() => new Promise<void>((resolve) => { accept = resolve; }));
     render(
       <>
-        <Workspace card={<ApprovalRow request={approval} onRespond={onRespond} />} />
+        <Workspace card={<InputRequestCard request={single} onRespond={onRespond} />} />
         <button type="button">Open settings</button>
       </>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Approve once" }));
+    await user.click(screen.getByRole("radio", { name: /Broad/u }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
     screen.getByRole("button", { name: "Open settings" }).focus();
     await act(async () => accept());
 
@@ -176,17 +152,18 @@ describe("request focus after an answer", () => {
 });
 
 describe("request answer failures", () => {
-  it("keeps focus on the approval row and handles the failure when an answer is refused", async () => {
+  it("keeps the question answerable when an answer is refused", async () => {
     const user = userEvent.setup();
     const onRespond = vi.fn(async () => { throw new Error("The request already ended."); });
-    render(<ApprovalRow request={approval} onRespond={onRespond} />);
-    const approve = screen.getByRole("button", { name: "Approve once" });
+    render(<Workspace card={<InputRequestCard request={single} onRespond={onRespond} />} />);
 
-    await user.click(approve);
+    await user.click(screen.getByRole("radio", { name: /Broad/u }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
     await act(async () => { await Promise.resolve(); });
 
     expect(onRespond).toHaveBeenCalledOnce();
-    expect(approve).toBeEnabled();
-    expect(approve).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: /Broad/u })).toBeChecked();
+    expect(screen.getByRole("textbox", { name: "Message" })).not.toHaveFocus();
   });
 });

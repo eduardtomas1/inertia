@@ -111,7 +111,6 @@ const messages: ChatMessage[] = [
   },
 ];
 const empty: never[] = [];
-const respondToApproval = async (): Promise<void> => undefined;
 const respondToInput = async (): Promise<void> => undefined;
 const noop = (): void => undefined;
 
@@ -152,7 +151,6 @@ function Harness({
         autoCollapseWorkLog
         showChangedFileSummaries={false}
         checkpointRestoreDisabled
-        onRespondToApproval={respondToApproval}
         onRespondToInput={respondToInput}
         onRevertCheckpoint={noop}
         onOpenTurnDiff={noop}

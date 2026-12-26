@@ -9,6 +9,7 @@ import Database from "better-sqlite3";
 import { RuntimeStore } from "../../src/server/database";
 import { clientCommandSchema } from "../../src/shared/contracts";
 import { expectComposerEndsAtDock } from "./support/layout-assertions";
+import { statusItem } from "./support/status-surface";
 import {
   createAppFixture,
   type AppFixture,
@@ -295,17 +296,17 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
       const style = getComputedStyle(button);
       return {
         background: style.backgroundColor,
-        boxShadow: style.boxShadow,
+        glyph: style.color,
         filter: style.filter,
         opacity: style.opacity,
-        fieldOpacity: getComputedStyle(button, "::before").opacity,
+        field: getComputedStyle(button, "::before").content,
       };
     });
-    expect(disabledStyle.background).toBe(await crownPaint("--send-empty"));
-    expect(disabledStyle.boxShadow).toContain("inset");
+    expect(disabledStyle.background).toBe("rgba(0, 0, 0, 0)");
+    expect(disabledStyle.glyph).toBe(await crownPaint("--text-muted"));
     expect(disabledStyle.filter).toBe("none");
     expect(disabledStyle.opacity).toBe("1");
-    expect(disabledStyle.fieldOpacity).toBe("0");
+    expect(disabledStyle.field).toBe("none");
 
     await textbox.fill("First line");
     await textbox.press("Shift+Enter");
@@ -325,16 +326,18 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
         height: bounds.height,
         borderRadius: style.borderRadius,
         background: style.backgroundColor,
+        glyph: style.color,
         filter: style.filter,
-        field: getComputedStyle(button, "::before").backgroundImage,
+        field: getComputedStyle(button, "::before").content,
       };
     });
-    expect(readyGeometry.width).toBeCloseTo(32, 3);
-    expect(readyGeometry.height).toBeCloseTo(32, 3);
+    expect(readyGeometry.width).toBeCloseTo(28, 3);
+    expect(readyGeometry.height).toBeCloseTo(28, 3);
     expect(readyGeometry.borderRadius).toBe("50%");
     await expect(readySend).not.toHaveAttribute("aria-disabled", "true");
-    expect(readyGeometry.background).toBe(await crownPaint("--send-core"));
-    expect(readyGeometry.field).toContain("conic-gradient");
+    expect(readyGeometry.background).toBe(await crownPaint("--ink-fill"));
+    expect(readyGeometry.glyph).toBe(await crownPaint("--ink-fill-text"));
+    expect(readyGeometry.field).toBe("none");
     expect(readyGeometry.filter).toBe("none");
     await expect(textbox).toBeFocused();
     await capture("composer-send-ready-light-compact-1440x920");
@@ -438,14 +441,13 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
         borderRadius: style.borderRadius,
         color: style.color,
         background: style.backgroundColor,
-        boxShadow: style.boxShadow,
-        field: getComputedStyle(button, "::before").display,
+        field: getComputedStyle(button, "::before").content,
       };
     });
     const stopPaint = await runningComposer.evaluate((element) => {
       const probe = document.createElement("span");
-      probe.style.backgroundColor = "var(--send-stop)";
-      probe.style.color = "var(--send-stop-glyph)";
+      probe.style.backgroundColor = "var(--ink-fill)";
+      probe.style.color = "var(--ink-fill-text)";
       element.append(probe);
       const style = getComputedStyle(probe);
       const paint = { background: style.backgroundColor, color: style.color };
@@ -459,7 +461,6 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
     expect(stopGeometry.width).toBeCloseTo(32, 3);
     expect(stopGeometry.borderRadius).toBe("50%");
     expect([stopGeometry.background, stopGeometry.color]).toEqual([stopPaint.background, stopPaint.color]);
-    expect(stopGeometry.boxShadow).toContain("inset");
     expect(stopGeometry.field).toBe("none");
     await expectNoViewportOverflow();
     await capture("composer-stop-dark-large-split-1180x720");
@@ -485,6 +486,7 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
     await expect.poll(() => acknowledgements.some((payload) =>
       payload.includes(`"requestId":"${stopCommand.requestId}"`))).toBe(true);
     await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(statusItem(page, "error")).toHaveCount(0);
     await expect(stop).toBeEnabled();
     await expect(stop).toHaveAttribute(
       "data-composer-action-state",
@@ -628,7 +630,7 @@ test("keeps every ordinary New chat entry point isolated from the viewed chat", 
     workspaceDirectory,
   );
   await ensureWorkspaceTools(page);
-  const narrowContextTrigger = page.getByRole("group", { name: "Run context" })
+  const narrowContextTrigger = page.getByRole("group", { name: "Composer controls" })
     .getByRole("button", { name: /^Checkout context differs/u });
   await expect(narrowContextTrigger).toBeVisible();
   await expect(narrowContextTrigger).toHaveAttribute("data-attention", "true");

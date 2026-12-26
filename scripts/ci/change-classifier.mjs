@@ -105,7 +105,7 @@ function isRendererPath(path) {
   return path.startsWith("src/renderer/")
     || path.startsWith("tests/renderer/")
     || path === "scripts/check-renderer-bundle.mjs"
-    || path.startsWith("scripts/renderer-bundle-imports.")
+    || path.startsWith("scripts/renderer-bundle-")
     || path.startsWith("scripts/color-")
     || path.startsWith("scripts/generate-color-themes.")
     || path.startsWith("source-assets/");

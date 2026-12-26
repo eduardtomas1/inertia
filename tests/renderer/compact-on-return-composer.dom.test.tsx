@@ -15,6 +15,7 @@ import type {
 } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { composerProps, conversation, deferred, provider } from "./composer-fixtures";
+import { findStatusError, queryStatusError, statusItem } from "./support/status-surface";
 
 const conversationId = "55555555-5555-4555-8555-555555555555";
 const freshCatalog = {
@@ -348,7 +349,7 @@ describe("compact on return composer offer", () => {
     await waitFor(() => expect(onCompactAndSend).toHaveBeenCalledWith("Continue the migration", [], undefined));
     expect(onSend).not.toHaveBeenCalled();
     expect(textbox()).toHaveValue("Continue the migration");
-    expect(screen.getByRole("status")).toHaveTextContent("Compacting before sending…");
+    expect(statusItem()).toHaveTextContent("Compacting before sending…");
     expect(screen.getByRole("button", { name: "Compacting before sending" })).toHaveAttribute("aria-busy", "true");
 
     await act(async () => { pending.resolve(sent()); await pending.promise; });
@@ -377,7 +378,7 @@ describe("compact on return composer offer", () => {
     render(<Composer {...props({ conversation: shell })} />);
     type("Queued thought");
 
-    expect(screen.getByRole("status")).toHaveTextContent("Compacting before sending…");
+    expect(statusItem()).toHaveTextContent("Compacting before sending…");
     expect(screen.queryByRole("button", { name: "Compact and send" })).toBeNull();
     expect(screen.getByRole("button", { name: "Compacting before sending" })).toBeDisabled();
     expect(textbox()).not.toHaveAttribute("readonly");
@@ -397,7 +398,7 @@ describe("compact on return composer offer", () => {
     type("Keep this draft");
     fireEvent.click(await primary("Compact and send"));
 
-    const alert = await screen.findByRole("alert");
+    const alert = await findStatusError();
     expect(alert).toHaveTextContent("Claude could not summarize this chat. Nothing was sent.");
     expect(textbox()).toHaveValue("Keep this draft");
     expect(within(alert).getByRole("button", { name: "Send without compacting" })).toBeEnabled();
@@ -407,7 +408,7 @@ describe("compact on return composer offer", () => {
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(onCompactAndSend).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(textbox()).toHaveValue(""));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(queryStatusError()).toBeNull();
     expect(onSend).not.toHaveBeenCalled();
   });
 
@@ -419,7 +420,7 @@ describe("compact on return composer offer", () => {
     type("Keep this one too");
     fireEvent.click(await primary("Compact and send"));
 
-    const alert = await screen.findByRole("alert");
+    const alert = await findStatusError();
     expect(alert).toHaveTextContent("The model backend changed.");
     expect(textbox()).toHaveValue("Keep this one too");
     fireEvent.click(within(alert).getByRole("button", { name: "Send without compacting" }));

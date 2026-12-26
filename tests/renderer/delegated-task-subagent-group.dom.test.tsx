@@ -216,7 +216,6 @@ describe("delegated tasks in a whole turn", () => {
           showChangedFileSummaries={false}
           checkpointRestoreDisabled
           subagents={subagents}
-          onRespondToApproval={async () => undefined}
           onRespondToInput={async () => undefined}
           onRevertCheckpoint={() => undefined}
           onOpenTurnDiff={() => undefined}

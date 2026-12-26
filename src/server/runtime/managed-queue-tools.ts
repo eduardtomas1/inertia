@@ -74,8 +74,6 @@ export const managedQueueSchema = z.object({
   }
 });
 
-export type ManagedQueueInput = z.infer<typeof managedQueueSchema>;
-
 export const MANAGED_QUEUE_TOOL_DEFINITION: ProviderHostToolDefinition = {
   name: MANAGED_QUEUE_TOOL_NAME,
   description: `Inspect or manage the durable queue of a chat this chat created. \`action\`: list (read-only), read (read-only, up to ${MAX_QUEUE_READ_CHARS.toLocaleString("en")} chars), edit (replace text; attachments stay), cancel, reorder (before \`beforeItemId\`, or null for end), promote_to_steer (steer a running turn now).`,

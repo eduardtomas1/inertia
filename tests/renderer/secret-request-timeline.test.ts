@@ -15,7 +15,6 @@ import {
   type ResponseTurn,
 } from "../../src/renderer/src/utils/responseTimeline";
 import {
-  estimateSecretRequestHeight,
   isSecretRequestMessage,
   pendingSecretRequest,
   secretRequestAnnouncement,
@@ -245,7 +244,7 @@ describe("secret requests in the response timeline model", () => {
     expect(answerTailCommentary(settledBefore)).toEqual([tail]);
   });
 
-  it("reserves a pending card's height and a single 36 px row once settled", () => {
+  it("reserves one quiet row for a secret request, whether it is pending or settled", () => {
     const options = { availableWidth: 900 };
     const [plain] = timeline([], "running");
     const [pending] = timeline([secret(5)], "running");
@@ -255,12 +254,10 @@ describe("secret requests in the response timeline model", () => {
     const settledSize = estimateTimelineRowSize(settled!, options);
     expect(settledSize).toBeGreaterThan(base);
     expect(settledSize - base).toBeLessThanOrEqual(44);
-    expect(pendingSize - settledSize).toBeGreaterThanOrEqual(120);
-    expect(estimateSecretRequestHeight(reference({ description: "x".repeat(400) }), 80))
-      .toBeGreaterThan(estimateSecretRequestHeight(reference(), 80));
+    expect(pendingSize).toBe(settledSize);
   });
 
-  it("finds the latest pending request for the composer notice", () => {
+  it("finds the latest pending request for the status surface", () => {
     const pending = secret(6) as SecretRequestMessage;
     expect(pendingSecretRequest([secret(5, saved), pending])).toBe(pending);
     expect(pendingSecretRequest([secret(5, saved)])).toBeNull();

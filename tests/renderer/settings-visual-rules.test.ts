@@ -149,19 +149,16 @@ describe("agent secrets", () => {
     expect(source(data)).not.toMatch(/var\(--accent/u);
   });
 
-  it("gives the pending card one accent edge, a quiet outline and no glow", () => {
+  it("keeps the transcript row quiet: a soft outline once settled, none while it points at the panel, no accent and no glow", () => {
     expect(rule(card, ".secret-request-card")).toContain("border: 1px solid var(--line-soft);");
-    expect(rule(card, ".secret-request-card.is-pending::after")).toContain("background: linear-gradient(to right, var(--accent) 2px, transparent 2px);");
-    const accents = source(card).replace(/@media \(forced-colors: active\)[\s\S]*$/u, "").match(/var\(--accent\)/gu) ?? [];
-    expect(accents).toHaveLength(2);
-    expect(rule(card, ".secret-request-field:focus-within")).toContain("border-color: var(--accent);");
-    expect(source(card)).not.toMatch(/box-shadow|outline: 2px|font-size:\s*\d+px|#[0-9a-f]{3,8}\b/iu);
+    expect(rule(card, ".secret-request-card.is-pointer")).toContain("border: 0;");
+    expect(source(card)).not.toMatch(/var\(--accent\)|box-shadow|outline: 2px|font-size:\s*\d+px|#[0-9a-f]{3,8}\b/iu);
+    expect(source(card)).not.toMatch(/secret-request-(?:field|form|description|actions)/u);
   });
 
-  it("keeps settled rows one control tall and handles reduced motion and forced colours", () => {
+  it("keeps settled rows one control tall and stills the revoke action for reduced motion", () => {
     expect(rule(card, ".secret-request-card.is-settled")).toContain("height: calc(var(--ui-control-height) + 4px);");
     expect(source(card)).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?transition: none;/u);
-    expect(source(card)).toMatch(/@media \(forced-colors: active\) \{[\s\S]*?Highlight 2px/u);
   });
 });
 

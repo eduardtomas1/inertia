@@ -116,7 +116,7 @@ function comparePaths(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-function changedFiles(status: GitRepositoryStatus): ChangedFile[] {
+export function changedFiles(status: GitRepositoryStatus): ChangedFile[] {
   return status.files.map((file) => ({
     path: file.path,
     status: file.status,

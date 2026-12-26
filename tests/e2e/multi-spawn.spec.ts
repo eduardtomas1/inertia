@@ -328,7 +328,7 @@ test("launches two truthful routes and locks a bounded third-model judge", async
   await expect(secondaryAnswers).toContainText(
     "Multi-spawn source response from Companion.",
   );
-  const comparingNotices = split.locator(".duo-judge-notice")
+  const comparingNotices = split.locator("[data-duo-judge-notice]")
     .filter({ hasText: "Judge is comparing both chats" });
   await expect(comparingNotices).toHaveCount(2);
   await expect(comparingNotices.first().getByRole("button", { name: "Open judge" }))
@@ -352,7 +352,7 @@ test("launches two truthful routes and locks a bounded third-model judge", async
   );
   const judgeRow = sidebar.locator("button.activity-thread-select")
     .filter({ hasText: "Independent judge" });
-  const verdictNotices = split.locator(".duo-judge-notice")
+  const verdictNotices = split.locator("[data-duo-judge-notice]")
     .filter({ hasText: "Verdict is in" });
   await expect(verdictNotices).toHaveCount(2);
   await expect(split).toBeVisible();

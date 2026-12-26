@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto"; import type { UtilityProcess } from "electron";
+import { randomUUID } from "node:crypto";
+import type { UtilityProcess } from "electron";
 import { RuntimeIncidentObserver, isRuntimeIncidentMessage } from "./runtime-incident-observer.js";
 import type { PrivateConnectRuntimeAuthorization, PrivateConnectRuntimeRequest,
   PrivateConnectRuntimeResponse } from "../shared/private-connect/runtime-contract";
@@ -42,7 +43,8 @@ import {
   recordRuntimeRestartRequested, recordRuntimeShutdownFailure, recoverUnconfirmedRuntimeCleanup, runtimeRecordAcceptsBrokerRequests, shouldRecoverUnconfirmedWindowsTree,
 } from "./runtime-supervisor-process-record.js";
 import { runtimeSupervisorRecoveryWaitMs } from "../node/runtime-shutdown-deadline.js";
-import type { RuntimeProcessContainmentAdmission } from "./runtime-process-containment-admission.js"; import { RuntimeSupervisorRecoveryAdmission } from "./runtime-supervisor-recovery-admission.js";
+import type { RuntimeProcessContainmentAdmission } from "./runtime-process-containment-admission.js";
+import { RuntimeSupervisorRecoveryAdmission } from "./runtime-supervisor-recovery-admission.js";
 import { createRuntimeProcessContainmentAdmission,
   createRuntimeSupervisorProcessSafety } from "./runtime-supervisor-process-safety.js";
 import type {

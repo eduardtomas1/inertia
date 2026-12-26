@@ -11,6 +11,7 @@ import { writeNodeFlagExecutable } from "../helpers/portable-provider-fixture";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
 import { expectComposerEndsAtDock } from "./support/layout-assertions";
+import { setStatusExpanded, statusItem } from "./support/status-surface";
 import { focusAppWindow } from "./support/window-focus";
 
 const HOUR = 3_600_000;
@@ -84,7 +85,7 @@ async function showChat(app: AppFixture, chat: Seed["offer"]): Promise<Locator> 
 }
 
 function limitRow(page: Page): Locator {
-  return page.getByRole("region", { name: "Message composer" }).getByRole("group", { name: "Usage limit" });
+  return statusItem(page, "limit");
 }
 
 async function capture(page: Page, info: TestInfo, name: string): Promise<void> {
@@ -99,24 +100,22 @@ async function expectLayoutHolds(app: AppFixture, row: Locator): Promise<void> {
   const composer = app.page.getByRole("region", { name: "Message composer" });
   await expectComposerEndsAtDock(composer);
   const measure = () => row.evaluate((element) => {
-    const bounds = element.getBoundingClientRect();
-    const dock = element.closest(".composer")!.getBoundingClientRect();
-    const frame = element.closest(".composer")!.querySelector(":scope > .composer-surface")!.getBoundingClientRect();
+    const pill = element.closest(".status-surface-body")!.getBoundingClientRect();
+    const frame = element.closest(".composer-shell")!.querySelector(":scope > .composer > .composer-surface")!.getBoundingClientRect();
     const buttons = [...element.querySelectorAll("button")];
     return {
-      inside: bounds.left >= dock.left - 0.5 && bounds.right <= dock.right + 0.5 && bounds.top >= dock.top,
-      attached: Math.abs(bounds.bottom - frame.top) <= 1,
-      narrower: bounds.left > frame.left + 4 && bounds.right < frame.right - 4,
+      within: pill.left >= frame.left - 0.5 && pill.right <= frame.right + 0.5,
+      centred: Math.abs((pill.left + pill.right) / 2 - (frame.left + frame.right) / 2) <= 1,
+      gap: Math.round(frame.top - pill.bottom),
       overflow: element.scrollWidth - element.clientWidth,
       nested: buttons.filter((button) => button.parentElement?.closest("button")).length,
       clipped: buttons.filter((button) => button.scrollWidth > button.clientWidth + 1).length,
     };
   });
-  await expect.poll(async () => (await measure()).attached).toBe(true);
+  await expect.poll(async () => (await measure()).gap).toBe(8);
   const layout = await measure();
-  expect(layout.inside).toBe(true);
-  expect(layout.attached).toBe(true);
-  expect(layout.narrower).toBe(true);
+  expect(layout.within).toBe(true);
+  expect(layout.centred).toBe(true);
   expect(layout.overflow).toBeLessThanOrEqual(1);
   expect(layout.nested).toBe(0);
   expect(layout.clipped).toBe(0);
@@ -246,7 +245,7 @@ async function attachFailure(info: TestInfo): Promise<void> {
     .catch(() => undefined);
 }
 
-test("offers, schedules and snoozes from a row inside the composer dock", async ({ browserName: _browserName }, info) => {
+test("offers, schedules and snoozes from the status pill above the composer", async ({ browserName: _browserName }, info) => {
   test.setTimeout(150_000);
   try {
     await app.resizeWindow(1440, 920);
@@ -258,10 +257,15 @@ test("offers, schedules and snoozes from a row inside the composer dock", async 
     await expect(resume).toBeEnabled();
     await expect(resume).not.toHaveAttribute("aria-disabled", "true");
     await expect(snooze).toBeVisible();
-    const continueElsewhere = row.getByRole("button", { name: "Continue with another model", exact: true });
-    await expect(continueElsewhere).toBeEnabled();
+    await expect(row).toHaveAttribute("data-status-form", "pill");
+    await expect(row).toHaveAttribute("data-status-tone", "attention");
     await expect(row.getByRole("alert")).toHaveCount(0);
     await captureSizes(row, info, "limit-reset-offer");
+    const continueElsewhere = row.getByRole("button", { name: "Continue with another model", exact: true });
+    await setStatusExpanded(row, true);
+    await expect(continueElsewhere).toBeEnabled();
+    await captureSizes(row, info, "limit-reset-offer-open");
+    await setStatusExpanded(row, false);
 
     writeFileSync(statePath, JSON.stringify({ resetsAt: MOVED_RESET }));
     await resume.focus();
@@ -307,7 +311,7 @@ test("offers, schedules and snoozes from a row inside the composer dock", async 
   }
 });
 
-test("explains a blocked resume inside the composer dock", async ({ browserName: _browserName }, info) => {
+test("explains a blocked resume in the status surface", async ({ browserName: _browserName }, info) => {
   try {
     await app.resizeWindow(1440, 920);
     const row = await showChat(app, seed.blocked);
@@ -323,7 +327,7 @@ test("explains a blocked resume inside the composer dock", async ({ browserName:
   }
 });
 
-test("offers Resume now for a missed resume inside the composer dock", async ({ browserName: _browserName }, info) => {
+test("offers Resume now for a missed resume in the status surface", async ({ browserName: _browserName }, info) => {
   try {
     await app.resizeWindow(1440, 920);
     const row = await showChat(app, seed.missed);

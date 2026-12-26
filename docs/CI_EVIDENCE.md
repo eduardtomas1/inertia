@@ -13,6 +13,7 @@ planning, cache isolation, and security invariants.
 - Superseded `pull_request` and `push` runs cancel their predecessors via workflow-level `concurrency`.
 - **Release (`.github/workflows/release-platforms.yml`)** is a separate, non-cancellable tag owner with queued per-channel publication (`queue: max`, `cancel-in-progress: false`), validated by `npm run check:workflow-concurrency`.
 - **Provider drift (`.github/workflows/provider-contract-drift.yml`)** runs weekly and on manual dispatch outside required merge checks, without repository secrets. See [Provider drift canary](#provider-drift-canary).
+- **Visual evidence (`.github/workflows/visual-evidence.yml`)** runs for pull requests that touch the renderer or the capture harness, outside required merge checks. See [Visual evidence](#visual-evidence).
 
 ## Change Classification Tiers
 
@@ -232,6 +233,43 @@ Measured on 2026-12-26 with `npm test -- --maxWorkers=4` on the same machine:
 Electron scenarios seed their databases outside Vitest and are unchanged, as
 are the benchmarks, which use their own configuration.
 
+## Renderer Bundle Budgets
+
+`npm run check:renderer-bundle` (the last step of `npm run build` and
+`npm run build:bundle`) measures every renderer closure in `out/renderer` and
+compares it with a ceiling. `scripts/check-renderer-bundle.mjs` measures the
+closures and enforces which chunks must stay deferred;
+`scripts/renderer-bundle-budgets.mjs` compares, reports and writes ceilings.
+
+- **Ceilings are data.** `scripts/renderer-bundle-budgets.json` holds one whole
+  number of bytes per closure, keys sorted, one per line, so a change touches
+  one line per closure. The reason a ceiling moved belongs in the commit and
+  pull request that moved it, not in the file.
+- **One headroom rule.** A written ceiling is the measured size plus 512 bytes
+  (`CEILING_HEADROOM_BYTES`), for every closure. Five scheduled runs between
+  2026-11-26 and 2026-12-21 measured 58 to 62 closures on Linux x64, Linux
+  ARM64, macOS arm64, macOS x64, Windows x64 and Windows ARM64, and every
+  closure had the same size on all six in every run, so ceilings written on
+  one platform hold on the others. The 512 bytes are margin for a toolchain
+  difference that has not been observed, not room to grow into.
+- **Raising or lowering a ceiling is a command.** After a build,
+  `npm run check:renderer-bundle -- --write` sets every ceiling to the measured
+  size plus the headroom, adds closures that are newly measured and drops
+  those that no longer are. Review and commit the changed lines.
+- **The check reports every closure.** It prints one table with the measured
+  size, ceiling and headroom left of each closure. It fails when a closure is
+  over its ceiling, is measured without a ceiling, or has a ceiling and is no
+  longer measured; it then lists each failing closure with the bytes over and
+  the write command, and appends the failing rows to the GitHub job summary.
+- **Machine-readable sizes.** `npm run check:renderer-bundle -- --json <file>`
+  also writes `{ "measured": {...}, "ceilings": {...} }`, keyed by closure
+  name, whether the check passes or fails. The visual evidence workflow
+  compares the `measured` sizes of a pull request's base and head.
+
+The files under `docs/pr-evidence/` and `docs/dependency-reviews/` that record
+earlier budget changes describe the previous convention, in which the script
+held each ceiling as a sum of deltas, and are kept as history.
+
 ## Main-Reused Verification (`main-reused`)
 
 Pushes to `main` never trust `github.event.before` blindly. Certification reuse
@@ -386,6 +424,38 @@ OpenCode 1.x isolation proof
 (`src/server/provider/opencode-pure-isolation.ts`) uses the same layout. Its
 OpenCode 2.x proof writes a global plugin into a separate config folder, so it
 keeps that folder.
+
+## Visual evidence
+
+`.github/workflows/visual-evidence.yml` produces before and after screenshots
+for a pull request. It is not part of `merge-ready` and no job waits for it.
+
+- **Trigger:** `pull_request` to `main`, only when the diff touches
+  `src/renderer/**`, the harness (`tests/e2e/visual-evidence*.spec.ts`,
+  `tests/e2e/support/visual-evidence*.ts`, `scripts/visual-evidence.mjs`, the
+  comparison scripts) or the workflow itself. A newer push cancels the run in
+  progress.
+- **`capture` (before, after):** each side checks out its commit (the pull
+  request's base, and `github.sha`), installs dependencies, runs the steps of
+  `npm run build:packaged` except the renderer budget gate, and captures under
+  the same Xvfb command as the Electron jobs. A build that is over budget is
+  still captured; its chunk sizes are recorded and the step adds a warning. The before side first copies the pull request's harness over
+  the base checkout and passes `--baseline`, so a surface the base does not
+  have is recorded as absent. The after side also records the scripted flows.
+- **`compare`:** downloads both sets, compares each pair pixel by pixel and
+  writes the job summary: the pairs that differ, the new captures, the
+  recordings, and each renderer chunk's bytes before and after, read from the
+  `renderer-bundle.json` that `scripts/check-renderer-bundle.mjs --json` wrote
+  into each set. A side without that file (its build failed a structural bundle
+  rule, or its commit predates the JSON output) is named instead of compared.
+- **Artifacts (14 days):** `visual-evidence-before`, `visual-evidence-after`,
+  `visual-evidence-recordings`, `visual-evidence-comparison`. On failure also
+  `ci-test-results-visual-evidence-<side>` and
+  `ci-xvfb-log-visual-evidence-<side>` (7 days).
+- **Permissions:** `contents: read`, no secrets, actions pinned by SHA.
+
+The surfaces, the seeded data and the local commands are in
+[`docs/screenshots/visual-t3-2026-10/README.md`](screenshots/visual-t3-2026-10/README.md).
 
 ## Cache Isolation
 

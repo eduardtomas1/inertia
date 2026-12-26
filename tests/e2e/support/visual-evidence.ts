@@ -1,9 +1,11 @@
-import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import type { ColorThemeId } from "../../../src/shared/contracts";
 import { createAppFixture, type AppFixture } from "./app-fixture";
-import { updateSettingsInPlace } from "./appearance";
+import { setAppearanceInPlace, updateSettingsInPlace } from "./appearance";
 import { capturePageWebSockets, publishCapturedWebSocketEvent } from "./browser-websocket-fixture";
 import { waitForStableSample } from "./stable-sample";
 import { closeWorkspaceTools, ensureWorkspaceTools, selectWorkspaceTool } from "./workspace-tools";
@@ -19,11 +21,16 @@ import {
   type VisualSeed,
 } from "./visual-evidence-fixture";
 
-export const evidenceDirectory = process.env.INERTIA_VISUAL_EVIDENCE_DIR
+const evidenceDirectory = process.env.INERTIA_VISUAL_EVIDENCE_DIR
   ? resolve(process.env.INERTIA_VISUAL_EVIDENCE_DIR)
   : null;
+const recordingsDirectory = process.env.INERTIA_VISUAL_EVIDENCE_RECORDINGS_DIR
+  ? resolve(process.env.INERTIA_VISUAL_EVIDENCE_RECORDINGS_DIR)
+  : null;
+const baseline = process.env.INERTIA_VISUAL_EVIDENCE_BASELINE === "1";
+const buildVersion = (JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { version: string }).version;
 
-export const selectedSurfaces = new Set((process.env.INERTIA_VISUAL_EVIDENCE_SURFACES ?? "")
+const selectedSurfaces = new Set((process.env.INERTIA_VISUAL_EVIDENCE_SURFACES ?? "")
   .split(",").map((name) => name.trim()).filter(Boolean));
 export const WINDOW = { width: 1440, height: 860 } as const;
 const ALL_THEMES = ["light", "dark"] as const;
@@ -36,14 +43,140 @@ export interface Size { width: number; height: number }
 export const WIDE: Size = { width: 1440, height: 920 };
 export const EXTRA_SIZES: readonly Size[] = [{ width: 760, height: 600 }, { width: 1920, height: 1200 }];
 
-export function surfacesSelected(names: readonly string[]): boolean {
-  return selectedSurfaces.size === 0 || names.some((name) => selectedSurfaces.has(name));
-}
+const ABSENT_ANNOTATION = "visual-evidence-absent";
+const LAUNCH_TIMEOUT_MS = 300_000;
+const SURFACE_TIMEOUT_MS = 180_000;
+const FLOW_TIMEOUT_MS = 240_000;
+const FLOW_BEAT_MS = 900;
 
 export interface VisualEvidence {
   app: AppFixture;
   page: Page;
   seed: VisualSeed;
+}
+
+export interface Surface {
+  name: string;
+  sizes?: "wide" | "all";
+  since?: string;
+  run: (theme: Theme, size: Size) => Promise<void>;
+}
+
+export interface Flow {
+  name: string;
+  since?: string;
+  run: () => Promise<void>;
+}
+
+interface EvidenceApp {
+  launch: () => Promise<VisualEvidence>;
+  close?: () => Promise<void>;
+}
+
+function compareVersions(left: string, right: string): number {
+  const parts = (version: string): number[] => version.split(".").map(Number);
+  const [leftParts, rightParts] = [parts(left), parts(right)];
+  for (let index = 0; index < Math.max(leftParts.length, rightParts.length); index += 1) {
+    const difference = (leftParts[index] ?? 0) - (rightParts[index] ?? 0);
+    if (difference !== 0) return Math.sign(difference);
+  }
+  return 0;
+}
+
+export function buildHas(since: string): boolean {
+  return !baseline || compareVersions(buildVersion, since) >= 0;
+}
+
+function captureName(surface: string, theme: Theme, size: Size): string {
+  return `${surface}-${theme}-${size.width}x${size.height}`;
+}
+
+function declare(name: string, since: string | undefined, body: () => Promise<void>): void {
+  if (since && !buildHas(since)) test.skip(name, { annotation: { type: ABSENT_ANNOTATION, description: since } }, body);
+  else test(name, body);
+}
+
+function holdEvidenceApp(app: EvidenceApp): void {
+  test.beforeAll(async () => {
+    test.setTimeout(LAUNCH_TIMEOUT_MS);
+    await app.launch();
+  });
+  test.afterEach(async () => {
+    const info = test.info();
+    if (info.status !== info.expectedStatus) await attachVisualFailure(info);
+  });
+  test.afterAll(async () => {
+    await closeVisualEvidence();
+    await app.close?.();
+  });
+}
+
+function running(): VisualEvidence {
+  if (!active) throw new Error("The visual evidence app is not running.");
+  return active;
+}
+
+export function captureSurfaces(options: EvidenceApp & { title: string; surfaces: readonly Surface[] }): void {
+  if (!evidenceDirectory) {
+    test(options.title, () => {
+      test.skip(true, "Set INERTIA_VISUAL_EVIDENCE_DIR to capture the visual evidence set.");
+    });
+    return;
+  }
+  const directory = evidenceDirectory;
+  test.describe.configure({ timeout: SURFACE_TIMEOUT_MS });
+  holdEvidenceApp(options);
+  for (const theme of THEMES) {
+    for (const surface of options.surfaces.filter(({ name }) => selectedSurfaces.size === 0 || selectedSurfaces.has(name))) {
+      for (const size of surface.sizes === "all" ? [WIDE, ...EXTRA_SIZES] : [WIDE]) {
+        const name = captureName(surface.name, theme, size);
+        declare(name, surface.since, async () => {
+          const { app } = running();
+          await mkdir(directory, { recursive: true });
+          releaseTranscriptEdge();
+          await setAppearanceInPlace(app, theme);
+          await setViewport(size);
+          await surface.run(theme, size);
+          expect(captured.has(name), `${surface.name} wrote no capture named ${name}.`).toBe(true);
+          expect(app.rendererErrors).toEqual([]);
+        });
+      }
+    }
+  }
+}
+
+export function recordFlows(options: EvidenceApp & { title: string; flows: readonly Flow[] }): void {
+  if (!recordingsDirectory) {
+    test(options.title, () => {
+      test.skip(true, "Set INERTIA_VISUAL_EVIDENCE_RECORDINGS_DIR to record the visual evidence flows.");
+    });
+    return;
+  }
+  const directory = recordingsDirectory;
+  test.describe.configure({ timeout: FLOW_TIMEOUT_MS });
+  holdEvidenceApp(options);
+  for (const flow of options.flows) {
+    declare(flow.name, flow.since, async () => {
+      const { app, page: flowPage } = running();
+      await mkdir(directory, { recursive: true });
+      await setViewport(WINDOW);
+      await flowPage.mouse.move(WINDOW.width / 2, WINDOW.height / 2);
+      await flowPage.screencast.showActions({ duration: 700, style: { title: "display: none" } });
+      await flowPage.screencast.start({ path: join(directory, `${flow.name}.webm`), size: WINDOW });
+      try {
+        await beat();
+        await flow.run();
+        await beat();
+      } finally {
+        await flowPage.screencast.stop();
+      }
+      expect(app.rendererErrors).toEqual([]);
+    });
+  }
+}
+
+export async function beat(count = 1): Promise<void> {
+  await page().waitForTimeout(FLOW_BEAT_MS * count);
 }
 
 interface SeedInput {
@@ -58,12 +191,12 @@ const captured = new Set<string>();
 let pinnedEdge: "top" | "bottom" | null = null;
 
 function page(): Page {
-  if (!active) throw new Error("The visual evidence app is not running.");
-  return active.page;
+  return running().page;
 }
 
 export async function launchVisualEvidence(options: {
   name: string;
+  motion?: boolean;
   additionalEnvironment?: Record<string, string>;
   seedHistory?: (input: SeedInput) => void;
   seedLive?: (input: SeedInput) => void;
@@ -101,8 +234,12 @@ export async function launchVisualEvidence(options: {
   };
   await app.resizeWindow(WINDOW.width, WINDOW.height);
   await capturePageWebSockets(app.page);
-  await app.page.emulateMedia({ reducedMotion: "reduce" });
-  await app.page.clock.setFixedTime(VISUAL_FIXED_NOW);
+  if (options.motion) {
+    await app.page.clock.setSystemTime(VISUAL_FIXED_NOW);
+  } else {
+    await app.page.emulateMedia({ reducedMotion: "reduce" });
+    await app.page.clock.setFixedTime(VISUAL_FIXED_NOW);
+  }
   await app.page.reload();
   await expect(composerInput()).toBeVisible();
   await expect(heading(VISUAL_TITLES.finished)).toBeVisible();
@@ -195,7 +332,7 @@ export interface CaptureOptions {
 
 export async function capture(surface: string, theme: Theme, size: Size, options: CaptureOptions = {}): Promise<boolean> {
   if (!evidenceDirectory) throw new Error("Set INERTIA_VISUAL_EVIDENCE_DIR to capture the visual evidence set.");
-  const name = `${surface}-${theme}-${size.width}x${size.height}`;
+  const name = captureName(surface, theme, size);
   if (captured.has(name)) throw new Error(`${name} was captured twice.`);
   const pointer = options.pointer ?? { x: Math.min(size.width, WINDOW.width) - 1, y: 0 };
   await page().mouse.move(pointer.x, pointer.y);
@@ -255,16 +392,37 @@ export function sidebarRow(chat: VisualChat): Locator {
   return sidebarRowTitled(VISUAL_TITLES[chat]);
 }
 
-export async function expandWorkingShelf(): Promise<void> {
-  const toggle = page().locator(".sidebar-working-shelf").getByRole("button", { name: /^Working \d+$/u });
-  if (await toggle.count() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+export function workingShelf(): Locator {
+  return page().locator(".sidebar-working-shelf");
+}
+
+export function workingShelfToggle(): Locator {
+  return workingShelf().getByRole("button", { name: /^Working \d+$/u });
+}
+
+export function settledToggle(): Locator {
+  return sidebar().getByRole("button", { name: /^Settled\s*\d+$/u });
+}
+
+export async function setDisclosure(toggle: Locator, expanded: boolean): Promise<void> {
+  if (await toggle.getAttribute("aria-expanded") !== String(expanded)) await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", String(expanded));
+}
+
+async function expandWorkingShelf(): Promise<void> {
+  const toggle = workingShelfToggle();
+  if (await toggle.count()) await setDisclosure(toggle, true);
 }
 
 export async function openConversation(title: string): Promise<void> {
   if (!await heading(title).isVisible().catch(() => false)) {
+    const viewport = page().viewportSize();
+    const narrow = viewport !== null && !await sidebar().isVisible();
+    if (narrow) await setViewport(WIDE);
     await expandWorkingShelf();
     await sidebarRowTitled(title).click();
     await expect(heading(title)).toBeVisible();
+    if (narrow) await setViewport(viewport);
   }
   await expect(composerInput()).toBeVisible();
 }
@@ -374,6 +532,29 @@ export async function waitForDeclaredPlacement(popover: Locator, trigger: Locato
     await settle();
   }
   if (!await consistent()) throw new Error("The popover did not settle where its recorded placement says.");
+}
+
+function settingsView(): Locator {
+  return page().getByRole("main", { name: "Settings" });
+}
+
+export async function openSettings(): Promise<void> {
+  if (!await settingsView().isVisible().catch(() => false)) {
+    await page().getByRole("button", { name: "Settings", exact: true }).click();
+  }
+  await expect(settingsView()).toBeVisible();
+}
+
+export async function leaveSettings(): Promise<void> {
+  await page().getByRole("button", { name: "Workspace", exact: true }).click();
+  await expect(settingsView()).toHaveCount(0);
+}
+
+export async function openCommandPalette(): Promise<Locator> {
+  await page().keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
+  const search = page().getByRole("combobox", { name: "Search commands, projects, chats, and messages" });
+  await expect(search).toBeFocused();
+  return search;
 }
 
 export async function settingsSettled(): Promise<void> {

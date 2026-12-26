@@ -14,11 +14,11 @@ import {
   conversationSubagentLineageMigration,
 } from "../../src/server/persistence/migrations/conversation-subagent-lineage";
 import { PrivateConnectRuntimeGateway } from "../../src/server/private-connect/runtime-gateway";
+import { createConversationCommandHandler } from "../../src/server/runtime/commands/conversation-commands";
 import {
-  createConversationCommandHandler,
   orphanSweepFor,
   sweepOrphanedSubagents,
-} from "../../src/server/runtime/commands/conversation-commands";
+} from "../../src/server/runtime/commands/conversation-deletion";
 import { MascotStatusPublisher } from "../../src/server/runtime/mascot-status";
 import { ProviderTerminalResumeRegistry } from "../../src/server/provider/terminal-resume";
 import { isListedConversation } from "../../src/shared/conversation-listing";
@@ -335,20 +335,13 @@ describe("WS-A atomic subagent lineage, deletion, recovery and visibility", () =
     const removed = await sweepOrphanedSubagents({
       store,
       conversationAttachments: { release: vi.fn(async () => undefined) } as never,
-      providers: {} as never,
-      backendProfileController: {} as never,
       workspaceRuns: {} as never,
       providerTerminalResumes: new ProviderTerminalResumeRegistry(),
       runtimeSync: { broadcast: vi.fn() } as never,
-      deletedConversationIds: new Set(),
-      dataDirectory: dir,
       rememberDeletedConversation,
       forgetRemoteTranscript: vi.fn(),
-      broadcastSnapshot: vi.fn(),
-      publicError: (error) => String(error),
-      send: vi.fn(),
       agentSecrets: { revokeForConversation },
-      watchers: { onConversationArchived: vi.fn(), beforeConversationDelete },
+      watchers: { beforeConversationDelete },
       onConversationDeleted,
     });
     expect(removed).toBe(2);

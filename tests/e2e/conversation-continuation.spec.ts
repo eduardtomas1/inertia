@@ -7,6 +7,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { providerNativeBackendProfile, providerNativeModelSelection } from "../../src/shared/model-routing";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
+import { statusItem } from "./support/status-surface";
 import { focusAppWindow } from "./support/window-focus";
 
 const TITLE = "Fix the release parser";
@@ -125,7 +126,7 @@ test("continues a usage-limited Claude chat on Codex in place with its earlier m
   await expect(page.getByRole("heading", { name: TITLE, level: 1 })).toBeVisible();
 
   const composer = page.getByRole("region", { name: "Message composer" });
-  const row = composer.getByRole("group", { name: "Usage limit" });
+  const row = statusItem(page, "limit");
   const continueElsewhere = row.getByRole("button", { name: "Continue with another model", exact: true });
   await expect(row.getByText("Usage limit reached", { exact: true })).toBeVisible();
   await expect(continueElsewhere).toBeEnabled();

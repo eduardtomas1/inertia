@@ -42,16 +42,15 @@ export async function expectComposerEndsAtDock(composer: Locator): Promise<void>
     const shellStyle = shell ? getComputedStyle(shell) : null;
     return {
       dockEndsShell: shell?.lastElementChild === dock,
-      preDockGoalOnly: preDockChildren.length <= 1
-        && preDockChildren.every((element) =>
-          element.classList.contains("chat-goal-control")),
+      preDockStatusOnly: preDockChildren.length === 1
+        && preDockChildren[0]!.classList.contains("status-surface"),
       directShellOnly: region?.children.length === 1
         && region.firstElementChild === shell
         && region.lastElementChild === shell,
       regionChildren: [...(region?.children ?? [])].map((element) =>
         `${element.tagName.toLowerCase()}.${[...element.classList].join(".")}${element.getAttribute("aria-label") ? `[${element.getAttribute("aria-label")}]` : ""}`),
       bottomPadding: Number.parseFloat(shellStyle?.paddingBottom ?? "NaN"),
-      contextStrip: Boolean(dock.querySelector(".composer-context-strip")),
+      footer: Boolean(dock.querySelector(":scope > .composer-toolbar")),
       bottomGap: shellBounds ? shellBounds.bottom - dockBounds.bottom : Number.NaN,
       detachedContextRows: region?.querySelectorAll(
         ":scope > .provider-readiness, :scope > .composer-usage, :scope > .composer-footer, :scope > .composer-note",
@@ -60,9 +59,9 @@ export async function expectComposerEndsAtDock(composer: Locator): Promise<void>
   });
 
   expect(layout.dockEndsShell).toBe(true);
-  expect(layout.preDockGoalOnly).toBe(true);
+  expect(layout.preDockStatusOnly).toBe(true);
   expect(layout.directShellOnly, `composer region children: ${layout.regionChildren.join(", ")}`).toBe(true);
-  expect(layout.bottomPadding).toBeGreaterThanOrEqual(layout.contextStrip ? 6 : 8);
+  expect(layout.bottomPadding).toBeGreaterThanOrEqual(layout.footer ? 6 : 8);
   expect(layout.bottomPadding).toBeLessThanOrEqual(22);
   expect(Math.abs(layout.bottomGap - layout.bottomPadding)).toBeLessThanOrEqual(1);
   expect(layout.detachedContextRows).toBe(0);

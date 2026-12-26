@@ -1,10 +1,10 @@
 // @inertia-e2e-resource primary-display
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import {
   beat,
+  glide,
   launchVisualEvidence,
-  leaveSettings,
   openChat,
   openSettings,
   recordFlows,
@@ -12,8 +12,8 @@ import {
   sidebarRow,
   type Flow,
 } from "./support/visual-evidence";
+import type { VisualChat } from "./support/visual-evidence-fixture";
 import {
-  dragGap,
   dragRowOver,
   dropRow,
   groupHeading,
@@ -24,32 +24,54 @@ import {
 } from "./support/visual-evidence-groups";
 import {
   ALL_PROJECTS,
-  closeProfileEditor,
-  createProfile,
+  BILLING_PROFILE,
+  expectProfileShown,
   NEXT_PROFILE_KEYS,
-  profileChip,
-  profileEditor,
   PROFILES_SINCE,
+  seedVisualProfiles,
   SHOW_ALL_PROJECTS_KEYS,
   showProfile,
+  WRITING_PROFILE,
 } from "./support/visual-evidence-profiles";
 import { openSettingsCategory, showSettingsList } from "./support/settings-navigation";
-import { expectWhatsNewPage, openWhatsNew, WHATS_NEW_PAGES, WHATS_NEW_SINCE } from "./support/visual-evidence-whats-new";
+import {
+  expectWhatsNewPage,
+  openWhatsNew,
+  WHATS_NEW_PAGES,
+  WHATS_NEW_SINCE,
+  whatsNewDialog,
+} from "./support/visual-evidence-whats-new";
 
 let page!: Page;
+
+async function dragAndDrop(chat: VisualChat, target: Locator): Promise<void> {
+  await sidebarRow(chat).hover();
+  await glide(async () => {
+    await dragRowOver(chat, target);
+    await dropRow();
+  });
+}
+
+async function rowIsBelow(chat: VisualChat, other: VisualChat): Promise<boolean> {
+  const [box, otherBox] = [await sidebarRow(chat).boundingBox(), await sidebarRow(other).boundingBox()];
+  return box !== null && otherBox !== null && box.y > otherBox.y;
+}
 
 const flows: Flow[] = [
   {
     name: "whats-new",
     since: WHATS_NEW_SINCE,
-    run: async () => {
+    themes: ["light", "dark"],
+    prepare: async () => {
       await openChat("finished");
-      const dialog = await openWhatsNew();
-      await beat(2);
+      await openWhatsNew(page);
+    },
+    run: async () => {
+      const dialog = whatsNewDialog(page);
       for (const pageId of WHATS_NEW_PAGES.slice(1)) {
         await dialog.getByRole("button", { name: /^(?:Take a look|Next)$/u }).click();
         await expectWhatsNewPage(dialog, pageId);
-        await beat(2);
+        await beat();
       }
       await dialog.getByRole("button", { name: "Done", exact: true }).click();
       await expect(dialog).toHaveCount(0);
@@ -58,81 +80,65 @@ const flows: Flow[] = [
   {
     name: "settings-search",
     since: "0.0.97",
-    run: async () => {
+    themes: ["light"],
+    prepare: async () => {
       await openChat("finished");
+    },
+    run: async () => {
       await openSettings();
       await showSettingsList(page);
       await beat();
-      const field = page.getByRole("combobox", { name: "Search settings" });
-      await field.pressSequentially("theme", { delay: 110 });
+      await page.getByRole("combobox", { name: "Search settings" }).pressSequentially("theme", { delay: 110 });
       const matches = page.getByRole("listbox", { name: "Matching settings" }).getByRole("option");
       await expect(matches.first()).toBeVisible();
-      await beat(2);
+      await beat();
       await matches.first().click();
       await settingsSettled();
-      await beat(2);
+      await beat();
       await openSettingsCategory(page, "Chats");
       await settingsSettled();
-      await beat(2);
-      await leaveSettings();
     },
   },
   {
     name: "groups-drag",
     since: GROUPS_SINCE,
-    run: async () => {
-      const members = OPEN_GROUP.members.length;
+    themes: ["light", "dark"],
+    prepare: async () => {
       await openChat("handoff");
       await setGroupExpanded(OPEN_GROUP, true);
-      await beat();
-      await dragRowOver("finished", sidebarRow("multi"));
-      await expect(dragGap()).toHaveCount(1);
-      await beat();
-      await dropRow();
+    },
+    run: async () => {
+      const members = OPEN_GROUP.members.length;
+      await dragAndDrop("finished", sidebarRow("multi"));
       await expect(groupHeading(OPEN_GROUP, members + 1)).toBeVisible();
-      await beat(2);
-      await dragRowOver("finished", sidebarRow("failed"));
+      await beat();
+      await dragAndDrop("finished", sidebarRow("yesterday"));
+      await expect.poll(() => rowIsBelow("finished", "multi")).toBe(true);
+      await beat();
+      await dragAndDrop("finished", sidebarRow("failed"));
       await expect(groupHeading(OPEN_GROUP, members)).toBeVisible();
       await beat();
-      await dropRow();
-      await expect(groupHeading(OPEN_GROUP, members)).toBeVisible();
-      await beat(2);
       await setGroupExpanded(OPEN_GROUP, false);
-      await beat(2);
-      await setGroupExpanded(OPEN_GROUP, true);
     },
   },
   {
     name: "profiles-switch",
     since: PROFILES_SINCE,
-    run: async () => {
-      const name = "Side work";
-      await openChat("finished");
-      const created = await createProfile("Profile 1");
-      await beat();
-      const field = created.getByRole("textbox", { name: "Name", exact: true });
-      await field.pressSequentially(name, { delay: 110 });
-      await field.press("Enter");
-      const editor = profileEditor(name);
-      await expect(editor).toBeVisible();
-      await beat();
-      await editor.getByRole("checkbox", { name: "billing-service", exact: true }).click();
-      await expect(sidebarRow("failed")).toBeVisible();
-      await beat(2);
-      await closeProfileEditor(editor);
-      await beat();
+    themes: ["light", "dark"],
+    prepare: async () => {
       await showProfile(ALL_PROJECTS);
+      await openChat("finished");
+    },
+    run: async () => {
+      await showProfile(BILLING_PROFILE.name);
       await beat();
-      await showProfile(name);
+      await showProfile(WRITING_PROFILE.name);
       await beat();
       await page.keyboard.press(SHOW_ALL_PROJECTS_KEYS);
-      await expect(profileChip(ALL_PROJECTS)).toHaveAttribute("aria-pressed", "true");
-      await beat(2);
+      await expectProfileShown(ALL_PROJECTS);
+      await beat();
       await page.keyboard.press(NEXT_PROFILE_KEYS);
-      await expect(profileChip(name)).toHaveAttribute("aria-pressed", "true");
-      await beat(2);
-      await page.keyboard.press(SHOW_ALL_PROJECTS_KEYS);
-      await expect(profileChip(ALL_PROJECTS)).toHaveAttribute("aria-pressed", "true");
+      await expectProfileShown(BILLING_PROFILE.name);
     },
   },
 ];
@@ -141,7 +147,14 @@ recordFlows({
   title: "records the visual evidence flows",
   flows,
   launch: async () => {
-    const evidence = await launchVisualEvidence({ name: "visual-evidence-recordings", motion: true, seedHistory: seedVisualGroups });
+    const evidence = await launchVisualEvidence({
+      name: "visual-evidence-recordings",
+      motion: true,
+      seedHistory: (input) => {
+        seedVisualGroups(input);
+        seedVisualProfiles(input);
+      },
+    });
     ({ page } = evidence);
     return evidence;
   },

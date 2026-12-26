@@ -40,7 +40,7 @@ node scripts/visual-evidence.mjs --recordings recordings --replace
 ```
 
 - `--out` is the folder for the PNG files and `manifest.json`. The runner stops if `out/` is missing and asks for `npm run build:bundle`.
-- `--recordings` records the flows instead, one `<flow>.webm` each. It needs Playwright's recorder once: `npx playwright install ffmpeg`.
+- `--recordings` records the flows instead, one `<flow>-<theme>.webm` for each theme the flow lists. It needs Playwright's recorder once: `npx playwright install ffmpeg`.
 - `--replace` deletes the files this run would write; without it the runner refuses to overwrite.
 - `--surfaces a,b` captures only the named surfaces (for example `--surfaces model-chooser,toast`) and leaves the other files alone. A name no spec has is an error.
 - `--appearances light` or `--appearances dark` captures one appearance.
@@ -58,7 +58,9 @@ A surface or flow that a release adds carries `since: "<version>"`. With `--base
 
 ### Adding a surface or a flow
 
-Add an entry to the `surfaces` list of the spec whose seed it needs, or to `flows` in the recordings spec. A surface opens what it shows, calls `capture(name, theme, size)` once and puts the app back. A family that needs its own seeded data gets its own spec and a `visual-evidence-<family>.ts` support file, and both go in the file list at the top of `scripts/visual-evidence.mjs`. The flows run in list order in one app, so a flow that leaves something behind (the profile flow leaves its profile) goes last.
+Add an entry to the `surfaces` list of the spec whose seed it needs, or to `flows` in the recordings spec. A surface starts from the freshly launched app, opens what it shows and calls `capture(name, theme, size)` once; it does not put anything back, because the app is closed after it. Opening a chat with `openChat` or `openConversation` also scrolls its transcript to the end and keeps it there until the capture; a surface that shows another position says so with `scrollTranscript("top")` or `scrollIntoTranscriptView`. A family that needs its own seeded data gets its own spec and a `visual-evidence-<family>.ts` support file, and both go in the file list at the top of `scripts/visual-evidence.mjs`.
+
+A flow lists the themes it is recorded in. Its `prepare` steps run before the recording starts and its `run` steps are the recording, so keep `run` to the 8 to 15 seconds that show the feature. While a recording runs, Playwright holds every pointer and keyboard action for 700 ms to draw it, so a drag made of many small pointer moves goes inside `glide(...)`, which shortens that to one frame per move.
 
 The selectors for the sidebar's rows and sections (`sidebarRow`, `workingShelf`, `workingShelfToggle`, `settledToggle`) are in `tests/e2e/support/visual-evidence.ts`, so a change to the row markup or to a section's name is made there once.
 
@@ -180,10 +182,10 @@ The strip at rest without any profile is in every capture that shows the sidebar
 
 | Flow | What it records |
 | --- | --- |
-| `whats-new` (0.0.97) | Opening What's new from the command palette and stepping through every page. |
-| `settings-search` (0.0.97) | Typing a query into Settings search, opening a match, then opening a category from the list. |
-| `groups-drag` (0.0.97) | Dragging a chat into a group and out again, then closing and opening the group. |
-| `profiles-switch` (0.0.97) | Creating a profile, naming it and ticking a project, switching between All projects and the profile with a click, then with the keyboard. The two-finger swipe exists only on macOS and is not recorded. |
+| `whats-new` (0.0.97, light and dark) | Stepping through every page of What's new, which is already open when the recording starts, and closing it with Done. |
+| `settings-search` (0.0.97, light) | Opening Settings, typing a query into its search, opening a match, then opening a category from the list. |
+| `groups-drag` (0.0.97, light and dark) | Dragging a chat into a group, dragging it to another place in the group, dragging it out again, then collapsing the group. |
+| `profiles-switch` (0.0.97, light and dark) | Switching from All projects to one seeded profile and then the other with a click, then back to All projects and on to the next profile with the keyboard. The two-finger swipe exists only on macOS and is not recorded. |
 
 ## Identical before captures
 

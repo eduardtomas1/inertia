@@ -347,7 +347,7 @@ const surfaces: Surface[] = [
     since: WHATS_NEW_SINCE,
     run: async (theme, size) => {
       await openChat("finished");
-      const dialog = await openWhatsNew();
+      const dialog = await openWhatsNew(page);
       await showWhatsNewPage(dialog, pageId);
       await capture(`whats-new-${pageId}`, theme, size, { keepFocus: true });
     },

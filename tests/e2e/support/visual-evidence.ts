@@ -48,6 +48,8 @@ const SURFACE_TIMEOUT_MS = 180_000;
 const ACTION_TIMEOUT_MS = 15_000;
 const FLOW_TIMEOUT_MS = 120_000;
 const FLOW_BEAT_MS = 900;
+const FLOW_ACTION_MS = 700;
+const FLOW_GLIDE_MS = 16;
 
 export interface VisualEvidence {
   app: AppFixture;
@@ -65,6 +67,8 @@ export interface Surface {
 export interface Flow {
   name: string;
   since?: string;
+  themes: readonly Theme[];
+  prepare?: () => Promise<void>;
   run: () => Promise<void>;
 }
 
@@ -152,27 +156,45 @@ export function recordFlows(options: EvidenceApp & { title: string; flows: reado
   test.describe.configure({ timeout: FLOW_TIMEOUT_MS });
   freshAppPerTest(options);
   for (const flow of options.flows) {
-    declare(flow.name, flow.since, async () => {
-      const { app, page: flowPage } = running();
-      await mkdir(directory, { recursive: true });
-      await setViewport(WINDOW);
-      await flowPage.mouse.move(WINDOW.width / 2, WINDOW.height / 2);
-      await flowPage.screencast.showActions({ duration: 700, style: { title: "display: none" } });
-      await flowPage.screencast.start({ path: join(directory, `${flow.name}.webm`), size: WINDOW });
-      try {
-        await beat();
-        await flow.run();
-        await beat();
-      } finally {
-        await flowPage.screencast.stop();
-      }
-      expect(app.rendererErrors).toEqual([]);
-    });
+    for (const theme of flow.themes.filter((candidate) => THEMES.includes(candidate))) {
+      const name = `${flow.name}-${theme}`;
+      declare(name, flow.since, async () => {
+        const { app, page: flowPage } = running();
+        await mkdir(directory, { recursive: true });
+        await setAppearanceInPlace(app, theme);
+        await setViewport(WINDOW);
+        await flow.prepare?.();
+        await flowPage.mouse.move(WINDOW.width / 2, WINDOW.height / 2);
+        await showPointerActions(FLOW_ACTION_MS);
+        await flowPage.screencast.start({ path: join(directory, `${name}.webm`), size: WINDOW });
+        try {
+          await beat();
+          await flow.run();
+          await beat();
+        } finally {
+          await flowPage.screencast.stop();
+        }
+        expect(app.rendererErrors).toEqual([]);
+      });
+    }
   }
 }
 
-export async function beat(count = 1): Promise<void> {
-  await page().waitForTimeout(FLOW_BEAT_MS * count);
+async function showPointerActions(duration: number): Promise<void> {
+  await page().screencast.showActions({ duration, style: { title: "display: none" } });
+}
+
+export async function beat(): Promise<void> {
+  await page().waitForTimeout(FLOW_BEAT_MS);
+}
+
+export async function glide<Result>(steps: () => Promise<Result>): Promise<Result> {
+  await showPointerActions(FLOW_GLIDE_MS);
+  try {
+    return await steps();
+  } finally {
+    await showPointerActions(FLOW_ACTION_MS);
+  }
 }
 
 interface SeedInput {
@@ -538,11 +560,6 @@ export async function openSettings(): Promise<void> {
     await page().getByRole("button", { name: "Settings", exact: true }).click();
   }
   await expect(settingsView()).toBeVisible();
-}
-
-export async function leaveSettings(): Promise<void> {
-  await page().getByRole("button", { name: "Workspace", exact: true }).click();
-  await expect(settingsView()).toHaveCount(0);
 }
 
 export async function openCommandPalette(): Promise<Locator> {

@@ -85,8 +85,9 @@ describe("profile status roll-up", () => {
 
   it("summarises the counts in plain words", () => {
     expect(profileStatusSummary({ approval: 1, input: 1, failed: 1, working: 3, unread: 1 }))
-      .toBe("2 need you · 1 failed · 3 working · 1 unread");
-    expect(profileStatusSummary({ approval: 1, input: 0, failed: 0, working: 0, unread: 0 })).toBe("1 needs you");
+      .toBe("4 need you · 3 working");
+    expect(profileStatusSummary({ approval: 0, input: 0, failed: 0, working: 0, unread: 1 })).toBe("1 needs you");
+    expect(profileStatusSummary({ approval: 0, input: 0, failed: 0, working: 2, unread: 0 })).toBe("2 working");
     expect(profileStatusSummary({ approval: 0, input: 0, failed: 0, working: 0, unread: 0 })).toBe("");
   });
 });

@@ -140,7 +140,7 @@ Profiles live in a row of round buttons at the bottom of the sidebar, once you h
 - **Delete** removes the profile without touching its projects or chats. It asks first while **Confirm destructive actions** is on in Settings, Chats.
 - A project can be in several profiles, or in none. A project you add while a profile is showing joins that profile. Removing a project takes it out of every profile.
 
-A small dot on a profile you are not looking at tells you its chats need you, failed, are working or have something unread. Hover the profile for the counts.
+A small dot on a profile you are not looking at tells you that some of its chats need you or are working. Hover the profile for how many of each.
 
 A chat group lists only its chats from the profile's projects, and its count matches what is listed.
 

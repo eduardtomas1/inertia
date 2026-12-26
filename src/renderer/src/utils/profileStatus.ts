@@ -62,11 +62,9 @@ export function profileSignal(rollup: ProfileStatusRollup): ProfileSignal | null
 }
 
 export function profileStatusSummary(rollup: ProfileStatusRollup): string {
-  const needYou = rollup.approval + rollup.input;
+  const needYou = rollup.approval + rollup.input + rollup.failed + rollup.unread;
   return [
     needYou > 0 ? `${needYou} ${needYou === 1 ? "needs" : "need"} you` : null,
-    rollup.failed > 0 ? `${rollup.failed} failed` : null,
     rollup.working > 0 ? `${rollup.working} working` : null,
-    rollup.unread > 0 ? `${rollup.unread} unread` : null,
   ].filter((part): part is string => part !== null).join(" · ");
 }

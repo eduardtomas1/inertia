@@ -5,6 +5,7 @@ import type { AppFixture } from "./support/app-fixture";
 import { openTerminalDock, closeWorkspaceTools } from "./support/workspace-tools";
 import type { VisualSeed } from "./support/visual-evidence-fixture";
 import {
+  arrangeSidebar,
   buildHas,
   capture,
   captureSurfaces,
@@ -63,10 +64,7 @@ const surfaces: Surface[] = [
     name: "sidebar",
     run: async (theme, size) => {
       await openChat("multi");
-      const earlier = page.getByRole("button", { name: /^Earlier/u });
-      if (await earlier.count() && await earlier.first().getAttribute("aria-expanded") === "false") {
-        await earlier.first().click();
-      }
+      await arrangeSidebar();
       await capture("sidebar", theme, size);
     },
   },

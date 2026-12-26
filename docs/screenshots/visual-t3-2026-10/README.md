@@ -11,7 +11,7 @@ The harness is seven Playwright specs that share `tests/e2e/support/visual-evide
 | Spec | What it captures |
 | --- | --- |
 | `tests/e2e/visual-evidence.spec.ts` | The main set: transcript, composer, panels, Settings, What's new. |
-| `tests/e2e/visual-evidence-structure.spec.ts` | Chat and shell structure: chat details, panel launcher, Changes layouts, terminal tabs, empty states, sidebar shelf. |
+| `tests/e2e/visual-evidence-structure.spec.ts` | Chat and shell structure: chat details, panel launcher, Changes layouts, terminal tabs, empty states, the sidebar's sections and rows. |
 | `tests/e2e/visual-evidence-groups.spec.ts` | Chat groups in the sidebar. |
 | `tests/e2e/visual-evidence-profiles.spec.ts` | Profiles: the strip under the work list, the editor, switching. |
 | `tests/e2e/visual-evidence-status.spec.ts` | What needs you above the composer: approvals, questions, a secret request, usage limits, a problem with the message. |
@@ -60,18 +60,18 @@ A surface or flow that a release adds carries `since: "<version>"`. With `--base
 
 Add an entry to the `surfaces` list of the spec whose seed it needs, or to `flows` in the recordings spec. A surface opens what it shows, calls `capture(name, theme, size)` once and puts the app back. A family that needs its own seeded data gets its own spec and a `visual-evidence-<family>.ts` support file, and both go in the file list at the top of `scripts/visual-evidence.mjs`. The flows run in list order in one app, so a flow that leaves something behind (the profile flow leaves its profile) goes last.
 
-The selectors for the sidebar's rows and sections (`sidebarRow`, `workingShelf`, `workingShelfToggle`, `settledToggle`) are in `tests/e2e/support/visual-evidence.ts`, so a change to the row markup or to a section's name is made there once.
+The selectors for the sidebar's rows and sections (`sidebarRow`, `sidebarSectionRows`, `workingRows`, `settledToggle`) are in `tests/e2e/support/visual-evidence.ts`, so a change to the row markup or to a section's name is made there once. A surface that is about the sidebar starts with `arrangeSidebar()`, which sets every fold (Snoozed, Settled, and on a build before 0.0.97 the Working shelf and Earlier) and scrolls the list to its top, so no sidebar capture depends on what the surface before it left open. `openConversation` folds the old Working shelf again after it opened it to reach a row.
 
 ## How the captures are made
 
 - One Electron instance per spec, with a fresh profile and temporary data folder. Settled history is written to the runtime store before launch; the running, approval and question turns are written after the runtime starts, so startup recovery does not settle them, and the window then reloads.
 - Codex is a fake app-server that lists two models and reports a five-hour limit at 38% used and a weekly limit at 11% used; Claude is a fake CLI that reports signed out. No real credentials and no network. The pending approval and question are delivered to the renderer as provider events on the runtime socket, the same events a provider sends.
 - The window is 1440×860 and every size is a Playwright-emulated viewport at device scale factor 1: 1440×920 for every surface, plus 760×600 and 1920×1200 for `composer`, `transcript-finished` and `transcript-running`. Every capture is taken in light and in dark.
-- The renderer clock is fixed at 2026-10-03 10:30 UTC, so relative ages, running timers and sidebar day groups do not move between runs. Day groups and clock times follow the capturing machine's time zone.
+- The renderer clock is fixed at 2026-10-03 10:30 UTC, so relative ages and running timers do not move between runs. Clock times, and on a build before 0.0.97 the sidebar's day groups, follow the capturing machine's time zone.
 - For screenshots `prefers-reduced-motion: reduce` is emulated, so loaders and the sidebar aurora render their static frame. Recordings keep motion on and let the clock run from the same instant, and each flow is recorded from the 1440×860 window with the pointer and clicks drawn in. Each capture waits until fonts are loaded, no finite animation runs, scroll heights, popover boxes and page text are unchanged across two stable windows, and no loading or checking text is shown (provider checks, Git status, diff and file loading, message search). It is taken with animations disabled and the caret hidden.
 - The pointer rests at the top-right edge of the window, outside any control, except on the hover captures; focus is cleared unless the surface is about focus (model chooser, command palette, composer menu, Commit dialog).
 - The model chooser is opened three times before its capture. For it and the composer access menu, the harness alternately resizes the viewport by one pixel and back and closes and reopens the popover with the mouse until it sits where its own recorded placement says, and fails the run if it never does; on main a composer popover can otherwise keep a stale position from one measuring pass. A model chip that still shows a raw model id (while provider models refresh) also counts as unsettled, because the chip row reflows when the label returns.
-- A surface that scrolls the transcript to its top or bottom is scrolled there again just before the capture if a late composer reflow moved it. The pending approval and question are delivered again if a runtime snapshot dropped them.
+- A surface that scrolls the transcript to its top or bottom is scrolled there again just before the capture if a late composer reflow moved it. The pending approval and question are delivered again if a runtime snapshot dropped them. From 0.0.97 their sidebar rows show the pending command and the question on the second line, so the harness also delivers them again before any surface whose sidebar rows lost that line.
 - The terminal capture sets the shell prompt to `$ ` and clears the screen, so no account, host or temporary path is shown. The command palette is captured with the query `export` because its empty state lists project paths under the temporary folder.
 
 ## Seeded data
@@ -92,14 +92,16 @@ Three projects: Inertia (the fixture Git workspace on `main`, with uncommitted e
 | Write the theming guide | docs-site | Finished 3 days ago (Earlier) |
 | Audit image alt text | docs-site | Finished 6 days ago (Earlier) |
 
+From 0.0.97 the sidebar lists these by status: the approval and the question under Needs you, the running chat under Working, and the rest under Idle whatever their age. Before, they were listed by day with the two oldest behind the Earlier fold and the running chat in the Working shelf.
+
 ## Surfaces
 
-Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1440x920.png`; the four marked with sizes also have `-760x600` and `-1920x1200` files in both themes. The main set is 88 files, the structure set 68, the group set 26, the profile set 16, the status set 24 and the connection set 2. The sets below this section were captured before the surfaces marked 0.0.97 existed.
+Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1440x920.png`; the four marked with sizes also have `-760x600` and `-1920x1200` files in both themes. The main set is 88 files, the structure set 76, the group set 26, the profile set 16, the status set 24 and the connection set 2. The sets below this section were captured before the surfaces marked 0.0.97 existed.
 
 | Surface | What it shows |
 | --- | --- |
 | `welcome` | The empty New chat in Inertia. |
-| `sidebar` | The work list with every state above and the Earlier fold, with the three-turn chat open. |
+| `sidebar` | The work list at rest with the three-turn chat open. From 0.0.97: Needs you, Idle and Working listed inline, two-line rows with a status dot, and one header row with search behind its icon. Before: day groups with the Earlier fold open, the Working shelf closed and the search field in a row of its own. |
 | `transcript-running` (all sizes) | The running turn: interim prose, activity groups, thinking strip, subagents, and Stop in the composer. From 0.0.97 the Working pill with the elapsed time sits above the composer; before, a header in the turn carried it. |
 | `transcript-finished` (all sizes) | The finished turn scrolled to the end of its answer. |
 | `transcript-finished-expanded` | The same chat with its turn fold opened and scrolled to the fold row when the build has one; on main, which has no fold, it matches `transcript-finished`. |
@@ -133,13 +135,21 @@ Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1
 
 ### Structure set
 
-`chat-empty-hero`, `chat-empty-hero-switcher`, `chat-run-context`, `chat-run-context-mode-menu`, `chat-working-header`, `chat-question-drawer`, `chat-approval-row`, `chat-answer-footer-hover`, `chat-edit-from-here`, `chat-changed-files-open`, `chat-changed-files-collapsed`, `chat-failure-row`, `chat-stopped`, `chat-queued-bubbles`, `shell-details-editor-menu`, `shell-panel-empty-add-menu`, `shell-changes-stacked`, `shell-changes-two-pane`, `shell-changes-review-menu`, `shell-terminal-single`, `shell-terminal-tabs`, `settings-section-bar`, `settings-appearance-reset-confirm`, `empty-tasks`, `empty-schedules`, `empty-library-search`, `shell-header-collapsed`, `sidebar-working-shelf`, `sidebar-row-hover`, `sidebar-settled-open`, `sidebar-undo-notice`, and:
+`chat-empty-hero`, `chat-empty-hero-switcher`, `chat-run-context`, `chat-run-context-mode-menu`, `chat-working-header`, `chat-question-drawer`, `chat-approval-row`, `chat-answer-footer-hover`, `chat-edit-from-here`, `chat-changed-files-open`, `chat-changed-files-collapsed`, `chat-failure-row`, `chat-stopped`, `chat-queued-bubbles`, `shell-details-editor-menu`, `shell-panel-empty-add-menu`, `shell-changes-stacked`, `shell-changes-two-pane`, `shell-changes-review-menu`, `shell-terminal-single`, `shell-terminal-tabs`, `settings-section-bar`, `settings-appearance-reset-confirm`, `empty-tasks`, `empty-schedules`, `empty-library-search`, `shell-header-collapsed`, `sidebar-row-hover`, `sidebar-undo-notice`, and:
 
 | Surface | What it shows |
 | --- | --- |
 | `shell-details-card` | The chat details card of the finished chat. From 0.0.97 it must show the Session and Weekly meters from the fake provider's limits and the Context meter from the seeded usage. |
 | `shell-details-git-menu` (0.0.97) | The card's Git menu, opened from More Git actions. |
 | `shell-panel-launcher` | The workspace panel with every tab closed, showing Open a surface. |
+| `sidebar-working-shelf` | The chats that are working. From 0.0.97 the Working section, listed inline after Idle and scrolled into view, with a chat waiting on its helper and a second running chat. Before, the Working shelf opened. |
+| `sidebar-needs-you` (0.0.97) | The Needs you section: the approval row with its pending command on the second line, the question row with its question, and a finished chat marked unread with its dot. |
+| `sidebar-settled-open` | The Settled fold opened. |
+| `sidebar-snoozed-open` | The Snoozed fold opened. |
+| `sidebar-compact` | The work list with Compact sidebar turned on: 40-pixel rows from 0.0.97, 50 before. |
+| `sidebar-search` | The sidebar searching `invoice`. From 0.0.97 the field replaces New chat, Search and New duo in the one header row; before, it had a row of its own. |
+
+The structure spec adds chats of its own to the seeded list, among them Split the billing service test suite (waiting on a helper), Draft the v2 changelog (running), Retire the legacy sitemap (settled) and Review the CDN cache rules (snoozed), so the Working section and both folds have something to show.
 
 In the structure set, `chat-run-context` and `chat-run-context-mode-menu` show the composer's controls (the footer from 0.0.97, the strip under the composer before), `chat-working-header` the Working pill (the turn's header before), `chat-question-drawer` the question panel with a typed answer (the composer drawer before) and `chat-approval-row` the row the turn keeps for a pending approval (the approval card before).
 

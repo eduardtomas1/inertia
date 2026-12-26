@@ -563,6 +563,7 @@ export async function openSettings(): Promise<void> {
 }
 
 export async function openCommandPalette(): Promise<Locator> {
+  await expect(page().locator('[role="dialog"][aria-modal="true"]')).toHaveCount(0);
   await page().keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
   const search = page().getByRole("combobox", { name: "Search commands, projects, chats, and messages" });
   await expect(search).toBeFocused();

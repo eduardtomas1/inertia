@@ -31,18 +31,17 @@ export interface EvidenceComparison {
 export type BundleMeasurements = Record<string, number>;
 
 export function captureManifest(report: { suites?: EvidenceReportSuite[] }): EvidenceCapture[];
-export function parseBundleMeasurements(text: string): BundleMeasurements;
 export function differingPixels(before: ArrayLike<number>, after: ArrayLike<number>): number;
 export function compareCaptures(input: {
   before: readonly EvidenceCapture[];
   after: readonly EvidenceCapture[];
   difference: (name: string) => Promise<CaptureDifference>;
 }): Promise<EvidenceComparison>;
-export function bundleTable(before: BundleMeasurements, after: BundleMeasurements): string[];
+export function bundleTable(before: BundleMeasurements | null, after: BundleMeasurements | null): string[];
 export function evidenceSummary(input: {
   beforeCommit: string;
   afterCommit: string;
   comparison: EvidenceComparison;
   recordings: readonly EvidenceCapture[];
-  bundle: { before: BundleMeasurements; after: BundleMeasurements };
+  bundle: { before: BundleMeasurements | null; after: BundleMeasurements | null };
 }): string;

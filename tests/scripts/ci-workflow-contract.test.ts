@@ -436,7 +436,7 @@ describe("Visual evidence workflow contract", () => {
     const build = run("Build the application bundle without the budget gate");
     expect(build?.run?.trim().split("\n").map((line) => line.trim())).toEqual(["set -euo pipefail", ...expected]);
     const sizes = run("Record the renderer chunk sizes");
-    expect(sizes?.run).toContain("node scripts/check-renderer-bundle.mjs > visual-evidence/renderer-bundle.txt 2>&1");
+    expect(sizes?.run).toContain("node scripts/check-renderer-bundle.mjs --json visual-evidence/renderer-bundle.json");
     expect(sizes?.run).toContain("|| echo");
     expect(captureSteps.indexOf(build!)).toBeLessThan(captureSteps.indexOf(sizes!));
   });

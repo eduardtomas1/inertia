@@ -4,7 +4,6 @@ import { useProfileSwitchMotion } from "../../hooks/useProfileSwitchMotion";
 import { projectStatusRollups } from "../../utils/profileStatus";
 import { profileShortcutLabel } from "../../utils/profileShortcuts";
 import type { SidebarThreadView } from "../../utils/sidebarModel";
-import { nestWatcherThreads } from "../../utils/watcherSidebar";
 import { parseStoredWorkScope, workScopeDirection } from "../../utils/workScope";
 import { ProfileChipRow, ProfileLabelPill } from "./ProfileChipRow";
 import { useSidebarProfiles } from "./SidebarProfiles";

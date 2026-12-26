@@ -126,7 +126,7 @@ export function useWorkGroupHeadings({
     setDraft(block.group.name);
     setRenaming(block.key);
     focusWorkIdentity(`group:${block.key}`);
-  });
+  }, [blocks, conversations, focusWorkIdentity, hidden, naming, revealGroupOf]);
   useLayoutEffect(() => {
     const key = refocusRef.current;
     if (renaming || !key) return;

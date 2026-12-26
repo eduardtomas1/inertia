@@ -6,7 +6,8 @@ import { useLoadedSurface } from "../../hooks/useLoadedSurface";
 import { createSurfaceLoader } from "../../utils/surfaceLoader";
 import { watcherClockTime, watcherDeliveryText, watcherDetailClause } from "../../utils/watcherCopy";
 import { WatcherDeliverButton } from "./WatcherDeliverButton";
-import { WatcherErrorBoundary } from "./WatcherErrorBoundary";
+import { SurfaceBoundary } from "../SurfaceBoundary";
+import { failedToBoundary } from "../surfaceFailure";
 
 const loadFindingMarkdown = createSurfaceLoader(async () => ({
   default: (await import("../ResponseMarkdown")).ResponseMarkdown,
@@ -67,7 +68,7 @@ function FindingMarkdown({ finding, projectRoot, projectId, conversationId }: {
   projectId: string;
   conversationId: string;
 }): React.JSX.Element {
-  const Markdown = useLoadedSurface(loadFindingMarkdown, true);
+  const Markdown = useLoadedSurface(loadFindingMarkdown, true, failedToBoundary);
   return Markdown ? (
     <Markdown
       content={finding}
@@ -126,14 +127,14 @@ export function WatcherFindingCard({
       <h3 id={titleId} className="watcher-finding-title">{title}</h3>
       {body && (
         <div className="watcher-finding-body">
-          <WatcherErrorBoundary fallback={<p className="watcher-finding-plain">{body}</p>}>
+          <SurfaceBoundary failure={() => <p className="watcher-finding-plain">{body}</p>}>
             <FindingMarkdown
               finding={body}
               projectRoot={projectRoot}
               projectId={projectId}
               conversationId={watchedConversationId}
             />
-          </WatcherErrorBoundary>
+          </SurfaceBoundary>
         </div>
       )}
       <p className="watcher-finding-meta">

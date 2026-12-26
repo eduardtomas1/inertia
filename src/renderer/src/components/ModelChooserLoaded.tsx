@@ -1,7 +1,6 @@
 import { Search } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  lazy,
   Suspense,
   memo,
   useCallback,
@@ -53,10 +52,12 @@ import {
   isSidebarNavigationKey,
   nextSelectableNavigationIndex,
 } from "../utils/sidebarModel";
+import { lazySurface } from "./lazySurface";
+import { failedControl, failedNotice } from "./surfaceFailure";
 
-const CursorSdkModels = lazy(async () => ({
+const CursorSdkModels = lazySurface(async () => ({
   default: (await import("./cursor-sdk/CursorSdkModels")).CursorSdkModels,
-}));
+}), failedNotice("Cursor SDK models"));
 
 export type ModelChooserNavigationKey =
   | "ArrowDown"
@@ -249,7 +250,7 @@ export function ModelChooser({
   const stopWatchingFocusRef = useRef<(() => void) | null>(null);
   const activeRouteKeyRef = useRef<string | null>(null);
   const activeSelectionContextRef = useRef<string | null>(null);
-  const ModelSourceRail = useLoadedSurface(loadModelSourceRail, open);
+  const ModelSourceRail = useLoadedSurface(loadModelSourceRail, open, failedControl("Model sources"));
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState<ModelSourceFilter>({
     kind: "all",

@@ -1,6 +1,4 @@
 import {
-  Component,
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -73,17 +71,18 @@ import { rememberedExpandedFolders, rememberExpandedFolders } from "../utils/fil
 import { useStableActions } from "../hooks/useStableController";
 import { buildFileTreeGitIndex, type FileTreeGitState } from "../utils/fileTreeGit";
 import { directoryChain, freshWorkspaceDirectoryPages, visibleDirectoryEntries } from "../utils/workspaceDirectoryPages";
+import { lazySurface } from "./lazySurface";
+import { failedNotice, type SurfaceFailure } from "./surfaceFailure";
 export { freshWorkspaceDirectoryPages, type DirectoryPage } from "../utils/workspaceDirectoryPages";
 
 type ResponseMarkdownComponent =
   typeof import("./ResponseMarkdown")["ResponseMarkdown"];
-type ResponseMarkdownLoader = (attempt: number) => Promise<{
+type ResponseMarkdownLoader = () => Promise<{
   ResponseMarkdown: ResponseMarkdownComponent;
 }>;
 
-const loadResponseMarkdown: ResponseMarkdownLoader = (_attempt) =>
-  import("./ResponseMarkdown");
-const FilesPanelMediaPreview = lazy(() => import("./media/FilesPanelMediaPreview"));
+const loadResponseMarkdown: ResponseMarkdownLoader = () => import("./ResponseMarkdown");
+const FilesPanelMediaPreview = lazySurface(() => import("./media/FilesPanelMediaPreview"), failedNotice("The preview"));
 const FILE_PREVIEW_CLASS = "file-preview";
 const FILE_ENTRY_CLASS = "file-entry";
 const FILE_PANEL_ERROR_CLASS = "file-panel-error";
@@ -94,57 +93,41 @@ const PANEL_LOADING_CLASS = "panel-loading";
 const PANEL_EMPTY_CLASS = "panel-empty";
 const PANEL_NOTICE_CLASS = "panel-notice";
 
-class MarkdownPreviewErrorBoundary extends Component<{
-  children: ReactNode;
-  fallback: ReactNode;
-}, { failed: boolean }> {
-  state = { failed: false };
+type MarkdownPreviewProps = ComponentProps<ResponseMarkdownComponent> & { onShowSource: () => void };
 
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
-  }
-
-  render(): ReactNode {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
+const markdownPreviewFailed: SurfaceFailure<MarkdownPreviewProps> = ({ onShowSource }, retry) => (
+  <div className={`${FILE_PREVIEW_CLASS}-markdown-failure`} role="alert">
+    <CircleAlert size={16} aria-hidden="true" />
+    <strong>Preview failed</strong>
+    <div>
+      <button type="button" onClick={retry}>
+        <RefreshCw size={14} aria-hidden="true" />
+        Retry
+      </button>
+      <button type="button" onClick={onShowSource}>
+        <Code2 size={14} aria-hidden="true" />
+        Source
+      </button>
+    </div>
+  </div>
+);
 
 export function MarkdownPreviewSurface({
   loader = loadResponseMarkdown,
   loadingFallback,
-  onShowSource,
-  ...markdownProps
-}: ComponentProps<ResponseMarkdownComponent> & {
+  ...previewProps
+}: MarkdownPreviewProps & {
   loader?: ResponseMarkdownLoader;
   loadingFallback: ReactNode;
-  onShowSource: () => void;
 }): React.JSX.Element {
-  const [attempt, setAttempt] = useState(0);
-  const Renderer = useMemo(() => lazy(async () => ({
-    default: (await loader(attempt)).ResponseMarkdown,
-  })), [attempt, loader]);
-  const failure = (
-    <div className={`${FILE_PREVIEW_CLASS}-markdown-failure`} role="alert">
-      <CircleAlert size={16} aria-hidden="true" />
-      <strong>Preview failed</strong>
-      <div>
-        <button type="button" onClick={() => setAttempt((value) => value + 1)}>
-          <RefreshCw size={14} aria-hidden="true" />
-          Retry
-        </button>
-        <button type="button" onClick={onShowSource}>
-          <Code2 size={14} aria-hidden="true" />
-          Source
-        </button>
-      </div>
-    </div>
-  );
+  const Preview = useMemo(() => lazySurface<MarkdownPreviewProps>(async () => {
+    const { ResponseMarkdown } = await loader();
+    return { default: ({ onShowSource: _onShowSource, ...markdownProps }) => <ResponseMarkdown {...markdownProps} /> };
+  }, markdownPreviewFailed), [loader]);
   return (
-    <MarkdownPreviewErrorBoundary key={attempt} fallback={failure}>
-      <Suspense fallback={loadingFallback}>
-        <Renderer {...markdownProps} />
-      </Suspense>
-    </MarkdownPreviewErrorBoundary>
+    <Suspense fallback={loadingFallback}>
+      <Preview {...previewProps} />
+    </Suspense>
   );
 }
 

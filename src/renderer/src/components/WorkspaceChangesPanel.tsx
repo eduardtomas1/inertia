@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CloudDownload,
   CloudUpload,
@@ -51,11 +51,13 @@ import {
   type MergeDialogRequest,
 } from "./RepositoryScopeActions";
 import { TooltipText } from "./TooltipText";
+import { lazySurface } from "./lazySurface";
+import { failedControl } from "./surfaceFailure";
 
-const PreMergeConfidenceLauncher = lazy(async () => {
+const PreMergeConfidenceLauncher = lazySurface(async () => {
   const module = await import("./PreMergeConfidenceLauncher");
   return { default: module.PreMergeConfidenceLauncher };
-});
+}, failedControl("The pre-merge check"));
 
 type ForwardedChangesProps = Omit<
   ChangesPanelProps,

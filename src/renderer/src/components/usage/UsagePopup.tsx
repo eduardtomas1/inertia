@@ -3,6 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { USAGE_RANGE_DAYS, type UsageRangeDays } from "@shared/contracts/usage-dashboard";
 
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
+import { failedNotice } from "../surfaceFailure";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
 import { resultEvent } from "../../lib/runtimeCommands";
 import { DialogShell } from "../DialogShell";
@@ -56,8 +57,8 @@ export function UsagePopup({ requestedTab, requestRevision, returnFocusTo, onClo
   const [busy, setBusy] = useState(false);
   const { tab, days } = preferences;
   const showingLimits = tab === "limits";
-  const UsageLimitsPanel = useLoadedSurface(loadUsageLimitsPanel, showingLimits);
-  const UsageOverview = useLoadedSurface(loadUsageOverview, !showingLimits);
+  const UsageLimitsPanel = useLoadedSurface(loadUsageLimitsPanel, showingLimits, failedNotice("Limits"));
+  const UsageOverview = useLoadedSurface(loadUsageOverview, !showingLimits, failedNotice("Usage"));
   useNativePreviewSuspension(true);
   useLayoutEffect(() => {
     const previous = returnFocusTo ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);

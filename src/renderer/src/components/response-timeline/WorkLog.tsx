@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Brain, ChevronDown, ChevronRight, Clock } from "lucide-react";
 import { PlanDetail } from "./PlanDetail";
 import { LiveElapsed } from "../LiveElapsed";
@@ -19,6 +19,7 @@ import {
   withLiveCommentary,
   type TurnWorkStreamEntry,
 } from "../../utils/response-timeline/execution";
+import { turnHeadlineFailure } from "../../utils/response-timeline/activity-summary";
 import { layeredHtmlRenders } from "../../utils/response-timeline/model";
 import { ContextCompactionActivityMarker } from "./ContextCompactionRow";
 import { stabilizeTurnExecutionStream } from "./execution-stream";
@@ -45,8 +46,10 @@ import { TurnFoldRow, type TurnFoldControl } from "./TurnFold";
 import { ActivityGroup, activityTitleConveysSeverity } from "./activity";
 import { CommentaryRow, FollowUpRow, type MarkdownRoutingProps } from "./agentMessageRows";
 import { useAnchoredDetailsToggle } from "./useAnchoredDetailsToggle";
+import { lazySurface } from "../lazySurface";
+import { failedNotice } from "../surfaceFailure";
 
-const FailureDiagnostics = lazy(() => import("./failurePanel"));
+const FailureDiagnostics = lazySurface(() => import("./failurePanel"), failedNotice("The error details"));
 
 function ExecutionStream({
   entries,
@@ -464,11 +467,11 @@ export function WorkLog({
   const failureRow = status === "failed"
     || status === "limited"
     || failureDiagnostics.length > 0;
-  const latestFailure = failureDiagnostics.at(-1);
+  const headlineFailure = turnHeadlineFailure(failureDiagnostics);
   if (fold) {
     const foldId = `turn-fold-${turn.id}`;
-    const failureReason = latestFailure && !activityTitleConveysSeverity(latestFailure.title, "failure") ? latestFailure.title : null;
-    const failureTitle = latestFailure ? failureReason ? "Failed" : latestFailure.title : null;
+    const failureReason = headlineFailure && !activityTitleConveysSeverity(headlineFailure.title, "failure") ? headlineFailure.title : null;
+    const failureTitle = headlineFailure ? failureReason ? "Failed" : headlineFailure.title : null;
     const staticFold = needsStaticFoldRow(turn, fold.visible);
     if (!fold.visible && !staticFold && !failureTitle && !attentionGroup && exchange.length === 0) return null;
     return (
@@ -549,8 +552,8 @@ export function WorkLog({
   const summaryContent = status === "failed"
     ? (
         <FailureSummary
-          title={latestFailure ? workStatusLabel(turn) : workSummaryLabel(turn)}
-          reason={latestFailure?.title ?? null}
+          title={headlineFailure ? workStatusLabel(turn) : workSummaryLabel(turn)}
+          reason={headlineFailure?.title ?? null}
           expandable={hasFoldableDetails}
         />
       )
@@ -558,8 +561,8 @@ export function WorkLog({
         <>
           {status === "limited" && <Clock size={14} aria-hidden="true" />}
           <span>
-            {latestFailure
-              ? `${workStatusLabel(turn)} · ${latestFailure.title}`
+            {headlineFailure
+              ? `${workStatusLabel(turn)} · ${headlineFailure.title}`
               : workSummaryLabel(turn)}
           </span>
           {failureRow && hasFoldableDetails && <small>Details</small>}

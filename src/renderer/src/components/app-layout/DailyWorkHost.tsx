@@ -1,6 +1,7 @@
 import type { Conversation, ServerEvent } from "@shared/contracts";
 
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
+import { failedDialog } from "../surfaceFailure";
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
 import { openLineageAware } from "../../utils/openLineageAware";
 import { DialogPresence } from "../DialogPresence";
@@ -16,7 +17,7 @@ export function DailyWorkHost({ open, connection, request, selectConversation, o
   onOpened: () => void;
 }): React.JSX.Element {
   const { snapshot, status } = connection;
-  const DailyWorkDialog = useLoadedSurface(loadDailyWorkDialog, open);
+  const DailyWorkDialog = useLoadedSurface(loadDailyWorkDialog, open, failedDialog("Daily work"));
   return (
     <DialogPresence open={open}>
       {DailyWorkDialog && (

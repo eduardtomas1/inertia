@@ -9,6 +9,7 @@ import { ProjectIcon, ProjectName } from "./ProjectIcon";
 import type { ProjectAppearanceUpdate } from "./ProjectCustomizePanel";
 import { loadProjectCustomizePanel } from "./projectCustomizeLoader";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
+import { failedNotice } from "./surfaceFailure";
 import "./ProjectSearchDialog.css";
 
 function pinnedFirst<T extends { preferences?: Project["preferences"] }>(projects: readonly T[]): T[] {
@@ -36,7 +37,7 @@ export function ProjectSearchDialog({ projects, selectedId, includeAll = false, 
   const [customizingId, setCustomizingId] = useState<string | null>(null);
   const returnFocusId = useRef<string | null>(null);
   const customizing = customizingId && onCustomize ? projects.find((project) => project.id === customizingId) : undefined;
-  const ProjectCustomizePanel = useLoadedSurface(loadProjectCustomizePanel, Boolean(customizing && onCustomize));
+  const ProjectCustomizePanel = useLoadedSurface(loadProjectCustomizePanel, Boolean(customizing && onCustomize), failedNotice("The project’s look"));
   const [activeId, setActiveId] = useState<string | null | undefined>(selectedId);
   const input = useRef<HTMLInputElement>(null);
   const surface = useRef<HTMLDivElement>(null);

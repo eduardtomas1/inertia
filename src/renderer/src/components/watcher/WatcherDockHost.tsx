@@ -5,7 +5,8 @@ import { subscribeWatcherDock, useWatcherDock, watcherDockFocusToken } from "../
 import type { WatcherDockProps } from "./WatcherDock";
 import { WatcherDockHandle } from "./WatcherDockHandle";
 import { useWatcherSurface } from "./watcherContext";
-import { WatcherErrorBoundary } from "./WatcherErrorBoundary";
+import { SurfaceBoundary } from "../SurfaceBoundary";
+import { failedToBoundary } from "../surfaceFailure";
 import { loadWatcherDock } from "./watcherLoaders";
 
 export function WatcherDockHost({ watchedId }: { watchedId: string | null }): React.JSX.Element | null {
@@ -34,19 +35,19 @@ export function WatcherDockHost({ watchedId }: { watchedId: string | null }): Re
     <>
       {!dock.open && handle(activated)}
       {activated && (
-        <WatcherErrorBoundary
+        <SurfaceBoundary
           key={watchedId}
-          fallback={dock.open ? handle(false) : null}
+          failure={() => dock.open ? handle(false) : null}
           resetKey={`${dock.motion}:${focusToken}`}
         >
           <LoadedWatcherDock watchedId={watchedId} link={link} surface={surface} dock={dock} />
-        </WatcherErrorBoundary>
+        </SurfaceBoundary>
       )}
     </>
   );
 }
 
 function LoadedWatcherDock(props: WatcherDockProps): React.JSX.Element | null {
-  const WatcherDock = useLoadedSurface(loadWatcherDock, true);
+  const WatcherDock = useLoadedSurface(loadWatcherDock, true, failedToBoundary);
   return WatcherDock ? <WatcherDock {...props} /> : null;
 }

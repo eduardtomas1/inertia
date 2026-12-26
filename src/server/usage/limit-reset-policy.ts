@@ -1,7 +1,7 @@
 import type { AgentTurn, Conversation } from "../../shared/contracts";
 import { providerNativeBackendProfile } from "../../shared/model-routing";
 import type { UsageAccount } from "../../shared/provider-usage-limits";
-import { claudeModelWeeklyRelation } from "../../shared/claude-model-weekly-windows";
+import { usageWindowReach, type UsageWindowReach } from "../../shared/usage-window-reach";
 import type { NativeUsageAccount } from "./subscription-io";
 
 export function sameReportedReset(left: string, right: string): boolean {
@@ -23,21 +23,24 @@ export function resumeAccountIdentity(account: NativeUsageAccount): string | nul
   return account.credentialFingerprint ?? account.identityKey ?? null;
 }
 type ResetQuota = { kind: "unknown" } | { kind: "available" } | { kind: "exhausted"; resetsAt: string };
+function resumeWindowReach(
+  providerId: UsageAccount["providerId"],
+  window: UsageAccount["windows"][number],
+  model: string,
+  alias: string | null,
+): UsageWindowReach {
+  if (providerId === "claude") return usageWindowReach(window, [model, alias]);
+  const accountWide = providerId === "codex"
+    ? window.id === "codex:primary" || window.id === "codex:secondary"
+    : providerId === "opencode" && model.startsWith("opencode-go/") && /^opencode:go_(rolling|weekly|monthly)$/u.test(window.id);
+  return accountWide ? "account" : "unconfirmed";
+}
 export function resetQuota(account: UsageAccount, model: string, now = Date.now(), alias: string | null = null): ResetQuota {
   const updatedAt = Date.parse(account.updatedAt ?? "");
   if (account.status !== "ready" || !Number.isFinite(updatedAt) || updatedAt > now || now - updatedAt > 180_000) return { kind: "unknown" };
-  const relevant = account.windows.filter((window) => {
-    if (account.providerId === "codex") return window.id === "codex:primary" || window.id === "codex:secondary";
-    if (account.providerId === "opencode") return model.startsWith("opencode-go/") && /^opencode:go_(rolling|weekly|monthly)$/u.test(window.id);
-    if (account.providerId !== "claude") return false;
-    if (["claude:five_hour", "claude:seven_day", "claude:seven_day_oauth_apps"].includes(window.id)) return true;
-    return (window.id === "claude:seven_day_opus" && model.includes("opus"))
-      || (window.id === "claude:seven_day_sonnet" && model.includes("sonnet"))
-      || claudeModelWeeklyRelation(window, [model, alias]) === "applies";
-  });
-  const unrelated = new Set(["claude:seven_day_opus", "claude:seven_day_sonnet"]);
-  if (account.windows.some((window) => window.remainingPercent === 0 && !relevant.includes(window)
-    && !unrelated.has(window.id) && claudeModelWeeklyRelation(window, [model, alias]) !== "other-model")) return { kind: "unknown" };
+  const windows = account.windows.map((window) => ({ window, reach: resumeWindowReach(account.providerId, window, model, alias) }));
+  if (windows.some(({ window, reach }) => window.remainingPercent === 0 && reach === "unconfirmed")) return { kind: "unknown" };
+  const relevant = windows.filter(({ reach }) => reach === "account" || reach === "model").map(({ window }) => window);
   if (!relevant.length || relevant.some(({ remainingPercent }) => remainingPercent === null
     || !Number.isFinite(remainingPercent) || remainingPercent < 0 || remainingPercent > 100)) return { kind: "unknown" };
   const exhausted = relevant.filter((window) => window.remainingPercent === 0);

@@ -3,8 +3,8 @@ import type { AppSnapshot, ServerEvent } from "@shared/contracts";
 
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import { isReopenClosedTabChord, reopenClosedPanelTab, type ConversationPresence } from "../utils/closedPanelTabs";
+import { modalIsOpen } from "../utils/modalIsOpen";
 
-const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"]';
 const NO_DETACHED_CHATS: ReadonlySet<string> = new Set();
 
 async function readConversationPresence(
@@ -34,7 +34,7 @@ export function useReopenClosedPanelTab(
       if (event.defaultPrevented || !isReopenClosedTabChord(event, platform)) return;
       if (event.ctrlKey && event.target instanceof Element && event.target.closest(".xterm")) return;
       const { snapshot: current, request: send, navigate: go, enabled: active, detachedConversationIds: detached } = latest.current;
-      if (!active || document.querySelector(MODAL_SELECTOR)) return;
+      if (!active || modalIsOpen()) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.repeat) return;

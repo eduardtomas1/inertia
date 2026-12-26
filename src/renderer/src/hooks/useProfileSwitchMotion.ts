@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
+import { modalIsOpen } from "../utils/modalIsOpen";
 import {
   IDLE_PROFILE_SWIPE,
   PROFILE_SWIPE_IDLE_MS,
@@ -19,7 +20,6 @@ function loadRuntime(): void {
 }
 
 const HORIZONTAL_SCROLLER = "[data-profile-swipe-exempt]";
-const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], dialog[open]';
 
 function scrollsSideways(target: EventTarget | null): boolean {
   const scroller = target instanceof Element ? target.closest<HTMLElement>(HORIZONTAL_SCROLLER) : null;
@@ -73,7 +73,7 @@ export function useProfileSwitchMotion({
     };
     const onWheel = (event: WheelEvent): void => {
       if (event.ctrlKey || event.shiftKey || event.deltaMode !== 0 || scrollsSideways(event.target)) return;
-      if (sidebar.ownerDocument.querySelector(MODAL_SELECTOR)) return;
+      if (modalIsOpen(sidebar.ownerDocument)) return;
       const step = advanceProfileSwipe(state, { deltaX: event.deltaX, deltaY: event.deltaY, time: event.timeStamp });
       state = step.state;
       window.clearTimeout(lapse);

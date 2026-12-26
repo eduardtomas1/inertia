@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import type { Project } from "@shared/contracts";
 import type { AssistantCitation } from "@shared/assistant-citations";
 import type { MessageSearchHit, MessageSearchTarget } from "@shared/message-search";
@@ -76,10 +76,12 @@ import { draftWorkspaceToolsUnavailableReason } from "./utils/draftWorkspaceAvai
 import { openPanelSurfaceChooser, panelShortcutOrigin } from "./utils/globalShortcuts";
 import { runningTurnPlanMode } from "./utils/planFromText";
 import { forgetWorkspaceBoundLastTool } from "./utils/workspaceStartup";
+import { lazySurface } from "./components/lazySurface";
+import { failedDialog } from "./components/surfaceFailure";
 
 const DETACHED_CHAT_TOOLS_REASON = "Unavailable while this chat is detached.";
 const NO_PROJECTS: Project[] = [];
-const AddProjectDialog = lazy(async () => ({ default: (await import("./components/AddProjectDialog")).AddProjectDialog }));
+const AddProjectDialog = lazySurface(async () => ({ default: (await import("./components/AddProjectDialog")).AddProjectDialog }), failedDialog("Add project"));
 
 export default function App(): React.JSX.Element {
   const connection = useStableController(useInertiaConnection());

@@ -638,11 +638,25 @@ describe("reported quota windows", () => {
   });
   it("does not apply another Claude model's quota or guess an unknown model window", () => {
     const input = usage(); input.providerId = "claude";
-    input.windows = [{ ...input.windows[0]!, id: "claude:five_hour", remainingPercent: 40 }, { ...input.windows[0]!, id: "claude:seven_day_opus" }];
+    input.windows = [{ ...input.windows[0]!, id: "claude:five_hour", remainingPercent: 40 }, { ...input.windows[0]!, id: "claude:seven_day_opus", label: "Weekly · Opus" }];
     expect(resetQuota(input, "claude-sonnet-4-6")).toEqual({ kind: "available" });
     expect(resetQuota(input, "claude-opus-4-6").kind).toBe("exhausted");
     input.windows.push({ ...input.windows[0]!, id: "claude:model_0", remainingPercent: 0 });
     expect(resetQuota(input, "claude-sonnet-4-6")).toEqual({ kind: "unknown" });
+  });
+  it("applies the Claude limits the usage panel applies, and does not guess about the others", () => {
+    const input = usage(); input.providerId = "claude";
+    const week = { ...input.windows[0]!, id: "claude:seven_day", label: "Weekly", remainingPercent: 40 };
+    const apps = { ...input.windows[0]!, id: "claude:seven_day_oauth_apps", label: "Weekly · Apps", remainingPercent: 0 };
+    input.windows = [week, apps];
+    expect(resetQuota(input, "claude-opus-4-6")).toEqual({ kind: "unknown" });
+    input.windows = [week, { ...apps, remainingPercent: null }];
+    expect(resetQuota(input, "claude-opus-4-6")).toEqual({ kind: "available" });
+    input.windows = [{ ...week, remainingPercent: 0 }, { ...apps, remainingPercent: 40 }];
+    expect(resetQuota(input, "claude-opus-4-6")).toEqual({ kind: "exhausted", resetsAt: week.resetsAt });
+    input.windows = [week, { ...apps, id: "claude:seven_day_opus", label: "Weekly · Opus" }];
+    expect(resetQuota(input, "default")).toEqual({ kind: "unknown" });
+    expect(resetQuota(input, "default", Date.now(), "Opus 5.5").kind).toBe("exhausted");
   });
   it.each([NaN, Infinity, -Infinity, -1, 101])("never authorizes a resume from invalid remaining quota: %s", (remainingPercent) => {
     const input = usage(); input.windows[0]!.remainingPercent = remainingPercent;

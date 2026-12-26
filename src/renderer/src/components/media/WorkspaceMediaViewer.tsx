@@ -1,7 +1,6 @@
 import clsx from "clsx";
 import { Check, CircleAlert, Copy, ExternalLink, Music, RotateCw } from "lucide-react";
 import {
-  lazy,
   startTransition,
   Suspense,
   useCallback,
@@ -35,10 +34,12 @@ import { pdfCanvasLayout } from "../../utils/pdfCanvasLayout";
 import { ZoomableAttachmentImage } from "../ZoomableAttachmentImage";
 import { LoadingMark } from "../ui";
 import "./WorkspaceMediaPreview.css";
+import { lazySurface } from "../lazySurface";
+import { failedNotice } from "../surfaceFailure";
 
-const PdfAttachmentPreview = lazy(async () => ({
+const PdfAttachmentPreview = lazySurface(async () => ({
   default: (await import("../PdfAttachmentPreview")).PdfAttachmentPreview,
-}));
+}), failedNotice("The PDF preview"));
 
 interface WorkspaceMediaViewerProps {
   readonly target: WorkspaceMediaPreviewTarget;

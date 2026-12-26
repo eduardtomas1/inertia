@@ -6,6 +6,7 @@ import type {
   RuntimeLifecycleDiagnosticSnapshot,
 } from "@shared/contracts";
 import { useLoadedSurface } from "../../../hooks/useLoadedSurface";
+import { failedNotice } from "../../surfaceFailure";
 import type { DiagnosticSelection } from "../../../lib/settingsTarget";
 import { SURFACE_HELP, setSurfaceHelpShown, useSurfaceHelpShown, type SurfaceHelpId } from "../../../utils/surfaceHelp";
 import { openWelcomeGuide } from "../../../utils/welcomeGuide";
@@ -54,8 +55,8 @@ export function HelpSettings({
   onCopyRuntimeDiagnosticReport,
   ...appUpdate
 }: HelpSettingsProps): React.JSX.Element {
-  const IssueReportSettings = useLoadedSurface(loadIssueReportSettings, true);
-  const DiagnosticsSettings = useLoadedSurface(loadDiagnosticsSettings, true);
+  const IssueReportSettings = useLoadedSurface(loadIssueReportSettings, true, failedNotice("Problem reports"));
+  const DiagnosticsSettings = useLoadedSurface(loadDiagnosticsSettings, true, failedNotice("Diagnostics"));
   const [reportSeed, setReportSeed] = useState<IssueReportSeed | null>(null);
   if (!IssueReportSettings || !DiagnosticsSettings) return <SettingsSectionFallback />;
   return (

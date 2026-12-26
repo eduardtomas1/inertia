@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import type { Conversation, Project } from "@shared/contracts";
 
 import type { CommitDialogProps } from "../CommitDialog";
@@ -6,12 +6,14 @@ import { loadCommitDialog } from "../lazySurfaceLoaders";
 import { LoadingMark } from "../ui";
 import type { AppLayoutActions, RepositoryState } from "./types";
 import type { GitDialogsController } from "./useGitDialogs";
+import { lazySurface } from "../lazySurface";
+import { failedDialog } from "../surfaceFailure";
 
-const RootCommitDialog = lazy(async () => ({
+const RootCommitDialog = lazySurface(async () => ({
   default: (await loadCommitDialog()).RootCommitDialog,
-}));
-const PullRequestDialog = lazy(() => import("../PullRequestDialog"));
-const GitHistoryPanel = lazy(() => import("../GitHistoryPanel"));
+}), failedDialog("The commit review"));
+const PullRequestDialog = lazySurface(() => import("../PullRequestDialog"), failedDialog("The pull request form"));
+const GitHistoryPanel = lazySurface(() => import("../GitHistoryPanel"), failedDialog("Git history"));
 
 export function GitDialogs({
   dialogs,

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
 import type {
   AppSettings,
   Conversation,
@@ -23,12 +23,14 @@ import { PanelLayoutControls } from "../workspace-header/PanelLayoutControls";
 import { DetachedWindowActions, type DetachedWindowActionsProps } from "./DetachedWindowChrome";
 import { newChatTarget } from "./detachedTargets";
 import type { DetachedHandoff } from "./useDetachedHandoff";
+import { lazySurface } from "../lazySurface";
+import { failedDialog } from "../surfaceFailure";
 
-const RootCommitDialog = lazy(async () => ({
+const RootCommitDialog = lazySurface(async () => ({
   default: (await loadCommitDialog()).RootCommitDialog,
-}));
-const PullRequestDialog = lazy(() => import("../PullRequestDialog"));
-const GitHistoryPanel = lazy(() => import("../GitHistoryPanel"));
+}), failedDialog("The commit review"));
+const PullRequestDialog = lazySurface(() => import("../PullRequestDialog"), failedDialog("The pull request form"));
+const GitHistoryPanel = lazySurface(() => import("../GitHistoryPanel"), failedDialog("Git history"));
 
 const NO_SPLITS: ReadonlySet<string> = new Set();
 const NO_RUNS: readonly WorkspaceRun[] = [];

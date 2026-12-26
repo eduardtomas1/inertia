@@ -195,7 +195,7 @@ describe("screens preloaded at idle", () => {
     expect(document.querySelector(".daily-work-dialog")).not.toBeNull();
   });
 
-  it("still reports a screen whose code cannot load", async () => {
+  it("reports a screen whose code cannot load in its own place", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       vi.doMock("../../src/renderer/src/components/TasksView", () => {
@@ -210,8 +210,10 @@ describe("screens preloaded at idle", () => {
         await vi.dynamicImportSettled();
       });
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("This window could not finish loading.");
-      expect(screen.getByRole("button", { name: "Reload window" })).toBeEnabled();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Tasks could not be loaded.");
+      expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Reload window" })).toBeNull();
+      expect(tasks).toBeInTheDocument();
     } finally {
       error.mockRestore();
     }

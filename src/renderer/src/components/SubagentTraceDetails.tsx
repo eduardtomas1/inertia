@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useState } from "react";
+import { Suspense, useId, useState } from "react";
 import type {
   AgentTurn,
   SubagentTrace,
@@ -8,8 +8,10 @@ import {
   subagentRouteLabel,
 } from "../utils/subagentDisclosure";
 import type { ObservedChildCommandRunner } from "./orchestration/delegation-model";
+import { lazySurface } from "./lazySurface";
+import { failedNotice } from "./surfaceFailure";
 
-const ObservedChildView = lazy(async () => ({ default: (await import("./orchestration/observed-child-view")).ObservedChildView }));
+const ObservedChildView = lazySurface(async () => ({ default: (await import("./orchestration/observed-child-view")).ObservedChildView }), failedNotice("The agent’s activity"));
 
 interface SubagentTraceDetailsProps {
   id: string;

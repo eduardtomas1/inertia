@@ -1,11 +1,13 @@
-import { lazy, Suspense, useContext, useRef, useState } from "react";
+import { Suspense, useContext, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { CursorSdkContext } from "./CursorSdkContext";
 import "./CursorSdkAccount.css";
+import { lazySurface } from "../lazySurface";
+import { failedNotice } from "../surfaceFailure";
 
-const CursorSdkAccount = lazy(async () => ({
+const CursorSdkAccount = lazySurface(async () => ({
   default: (await import("./CursorSdkAccount")).CursorSdkAccount,
-}));
+}), failedNotice("Cursor SDK settings"));
 
 export function CursorSdkEntry() {
   const transport = useContext(CursorSdkContext);

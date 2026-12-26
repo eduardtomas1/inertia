@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { AppSnapshot, Conversation, Project } from "@shared/contracts";
 
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
+import { failedFloatingMenu } from "../surfaceFailure";
 import { sidebarThreadView, type SidebarThreadView } from "../../utils/sidebarModel";
 import type { SidebarProps } from "./SidebarProps";
 import { loadThreadActions } from "./threadActionLoader";
@@ -65,7 +66,7 @@ export function useConversationRowActions({
     groupSiblings: readonly Pick<Conversation, "id">[] | undefined,
   ) => ReactNode;
 } {
-  const ConversationActionsMenu = useLoadedSurface(loadThreadActions, conversationMenu !== null);
+  const ConversationActionsMenu = useLoadedSurface(loadThreadActions, conversationMenu !== null, failedFloatingMenu("The chat menu"));
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | undefined>();
   const [initialSubmenu, setInitialSubmenu] = useState<"snooze" | undefined>();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -145,7 +146,7 @@ export function useConversationRowActions({
           projectPath={project?.path}
           onMarkUnread={onMarkConversationUnread ? () => onMarkConversationUnread(conversation) : undefined}
           onRegenerateTitle={onRegenerateConversationTitle ? () => onRegenerateConversationTitle(conversation) : undefined}
-          onProjectSettings={onOpenProjectSettings && project ? () => onOpenProjectSettings(project) : undefined}
+          onProjectSettings={onOpenProjectSettings && project && project.workspaceKind !== "scratch" ? () => onOpenProjectSettings(project) : undefined}
           activeConversationId={snapshot?.activeConversationId ?? null}
           activity
           conversation={conversation}

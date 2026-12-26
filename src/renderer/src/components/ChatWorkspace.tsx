@@ -1,7 +1,6 @@
 import { readTranscriptPosition, forgetTranscriptPosition } from "../utils/transcriptPosition";
 import { useOlderHistoryNearTop } from "../hooks/useOlderHistoryNearTop";
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -70,10 +69,12 @@ import { AssistantCitationNavigationContext, useAssistantCitationOpener } from "
 import type { ChatWorkspaceProps } from "./chatWorkspaceProps";
 import "./ChatWorkspace.css";
 import "./TimelineQueue.css";
+import { lazySurface } from "./lazySurface";
+import { failedNotice, failedQuietly } from "./surfaceFailure";
 
-const SubagentNowLines = lazy(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }));
-const RequestStatuses = lazy(async () => ({ default: (await import("./status-surface/RequestStatuses")).RequestStatuses }));
-const ProviderMaintenanceNotice = lazy(async () => ({ default: (await import("./ProviderMaintenanceNotice")).ProviderMaintenanceNotice }));
+const SubagentNowLines = lazySurface(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }), failedQuietly);
+const RequestStatuses = lazySurface(async () => ({ default: (await import("./status-surface/RequestStatuses")).RequestStatuses }), failedNotice("A waiting request"));
+const ProviderMaintenanceNotice = lazySurface(async () => ({ default: (await import("./ProviderMaintenanceNotice")).ProviderMaintenanceNotice }), failedNotice("The provider update notice"));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
 const EMPTY_CONTEXT_PACKETS: readonly ConversationContextPacketSummary[] = [];
@@ -198,7 +199,7 @@ export function ChatWorkspace({
   onLatestContentVisibilityChange,
   readOnlyBar, statusItems, sidePanel = false, delegatedAgentOpener = null, lineage = null,
 }: ChatWorkspaceProps): React.JSX.Element {
-  const ResponseTimeline = useLoadedSurface(loadResponseTimeline, Boolean(project && conversation));
+  const ResponseTimeline = useLoadedSurface(loadResponseTimeline, Boolean(project && conversation), failedNotice("The conversation"));
   const Root = embedded ? "section" : "main";
   const selectedReasoningEffort = conversation?.modelSelection.reasoningEffort
     ?.trim().toLowerCase() ?? "";

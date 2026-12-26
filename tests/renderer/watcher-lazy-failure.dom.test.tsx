@@ -7,7 +7,7 @@ import { WatcherAttachHost } from "../../src/renderer/src/components/watcher/Wat
 import { WatcherDockHost } from "../../src/renderer/src/components/watcher/WatcherDockHost";
 import { WatcherFindingCard } from "../../src/renderer/src/components/watcher/WatcherFindingCard";
 import { WatcherContext } from "../../src/renderer/src/components/watcher/watcherContext";
-import { WatcherErrorBoundary } from "../../src/renderer/src/components/watcher/WatcherErrorBoundary";
+import { SurfaceBoundary } from "../../src/renderer/src/components/SurfaceBoundary";
 import { resetWatcherDockStore, setWatcherDockOpen } from "../../src/renderer/src/hooks/useWatcherDock";
 import { WATCHED_ID, finding, surfaceModel } from "./watcher-fixtures";
 
@@ -94,6 +94,7 @@ describe("watcher chunks that fail to load", () => {
     await settle();
     expect(screen.queryByText("Window failed")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Message" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "The watcher setup could not be loaded" })).toBeInTheDocument();
   });
 
   it("shows a finding as plain text when the Markdown chunk fails", async () => {
@@ -130,12 +131,12 @@ describe("watcher chunks that fail to load", () => {
       if (broken) throw new Error("chunk failed");
       return <p>Loaded</p>;
     }
-    const view = render(<WatcherErrorBoundary fallback={null} resetKey={1}><Surface /></WatcherErrorBoundary>);
+    const view = render(<SurfaceBoundary failure={() => null} resetKey={1}><Surface /></SurfaceBoundary>);
     expect(screen.queryByText("Loaded")).not.toBeInTheDocument();
     broken = false;
-    view.rerender(<WatcherErrorBoundary fallback={null} resetKey={1}><Surface /></WatcherErrorBoundary>);
+    view.rerender(<SurfaceBoundary failure={() => null} resetKey={1}><Surface /></SurfaceBoundary>);
     expect(screen.queryByText("Loaded")).not.toBeInTheDocument();
-    view.rerender(<WatcherErrorBoundary fallback={null} resetKey={2}><Surface /></WatcherErrorBoundary>);
+    view.rerender(<SurfaceBoundary failure={() => null} resetKey={2}><Surface /></SurfaceBoundary>);
     expect(screen.getByText("Loaded")).toBeInTheDocument();
   });
 });

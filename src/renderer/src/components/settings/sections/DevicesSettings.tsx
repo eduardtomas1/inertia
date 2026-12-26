@@ -1,5 +1,6 @@
 import type { AppSettings, Project } from "@shared/contracts";
 import { useLoadedSurface } from "../../../hooks/useLoadedSurface";
+import { failedNotice } from "../../surfaceFailure";
 import {
   loadConnectionsAndDevicesSettings,
   loadDiscordSettings,
@@ -24,9 +25,9 @@ export function DevicesSettings({
   repositoryUrl: string;
   onUpdate: (settings: Partial<AppSettings>) => Promise<void>;
 }): React.JSX.Element {
-  const PrivateConnect = useLoadedSurface(loadConnectionsAndDevicesSettings, true);
-  const Snapshots = useLoadedSurface(loadSnapshotSettings, true);
-  const Discord = useLoadedSurface(loadDiscordSettings, true);
+  const PrivateConnect = useLoadedSurface(loadConnectionsAndDevicesSettings, true, failedNotice("Connected devices"));
+  const Snapshots = useLoadedSurface(loadSnapshotSettings, true, failedNotice("Snapshots"));
+  const Discord = useLoadedSurface(loadDiscordSettings, true, failedNotice("Discord"));
   if (!PrivateConnect || !Snapshots || !Discord) return <SettingsSectionFallback />;
   return (
     <>

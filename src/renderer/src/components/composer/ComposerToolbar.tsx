@@ -33,6 +33,7 @@ import { setComposerToolsOpen, useComposerToolsOpen } from "../../hooks/useCompo
 import { ModelChooser } from "../ModelChooser";
 import { IconButton } from "../ui";
 import { UsageIndicator } from "../UsageIndicator";
+import { chatUsageModelNames } from "../../utils/usageWindowSelection";
 import { menuId } from "./config";
 import {
   ComposerSettings,
@@ -348,6 +349,7 @@ export const ComposerToolbar = memo(function ComposerToolbar({
                 conversation.modelSelection,
                 selectedBackendProfile,
               )}
+              modelNames={chatUsageModelNames(conversation.modelSelection, selectedProvider)}
               mode={usageDisplayMode}
               providerLabel={selectedIdentityLabel}
               contextQuality={contextUsageQualityForTurn(

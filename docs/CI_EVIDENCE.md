@@ -108,9 +108,10 @@ and file, under "Failing test files". The reporter reads the annotations of
 each failed job (at most 20 jobs, 10 files per job) and copies only a
 repository test path matching `tests/**.test.ts(x)` or `tests/**.spec.ts`,
 taken from the annotation title or path. No message, test title or runner path
-is copied. The lookup uses the public annotation endpoint with the job's
-existing token and no added permission, is bounded to 15 seconds per job, and
-on any error the report is posted without that section. The tracked issue
+is copied. Reading annotations needs `checks: read`, the only permission the
+job holds besides `actions: read`, `contents: read` and `issues: write`, so the
+lookup does not depend on the repository being public. It is bounded to 15
+seconds per job, and on any error the report is posted without that section. The tracked issue
 therefore records which test failed on which night, so a recurring flake is
 visible in one thread without opening logs.
 

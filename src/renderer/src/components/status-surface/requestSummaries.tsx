@@ -1,0 +1,92 @@
+import { useMemo } from "react";
+import { Lock, MessageCircleQuestion, ShieldAlert } from "lucide-react";
+import type { AgentApprovalRequest, AgentInputQuestion, AgentInputRequest } from "@shared/contracts";
+import { inputRequestTitle } from "../../utils/agentInput";
+import {
+  SECRET_REQUEST_LABEL,
+  SECRET_REQUEST_READ_ONLY,
+  secretStatusId,
+  type SecretRequestMessage,
+} from "../../utils/response-timeline/secretRequests";
+import { questionStatusId } from "../agent-request/questionStatusRequests";
+import { childAgentApprovals } from "../orchestration/child-agent-approvals";
+import { useDelegationSurface } from "../orchestration/delegation-surface";
+import { approvalStatusId, approvalSubject } from "./approvalPresentation";
+import type { StatusItemProps } from "./StatusSurface";
+
+export type RequestSummary = Pick<StatusItemProps, "id" | "kind" | "tone" | "icon" | "title" | "detail" | "announcement" | "attributes">;
+
+export interface ApprovalEntry {
+  key: string;
+  request: AgentApprovalRequest;
+  source: string | null;
+}
+
+export function useApprovalEntries(
+  owned: readonly AgentApprovalRequest[],
+  all: readonly AgentApprovalRequest[] | undefined,
+): ApprovalEntry[] {
+  const delegation = useDelegationSurface()?.delegation;
+  return useMemo(() => [
+    ...owned.map((request) => ({ key: request.id, request, source: null })),
+    ...childAgentApprovals(all ?? [], delegation).map(({ request, title }) => ({
+      key: `${request.conversationId}\u0000${request.id}`,
+      request,
+      source: title,
+    })),
+  ], [all, delegation, owned]);
+}
+
+export function approvalSummary(request: AgentApprovalRequest, source: string | null): RequestSummary {
+  const subject = approvalSubject(request);
+  const title = source ? "Subagent approval needed" : "Approval needed";
+  return {
+    id: approvalStatusId(request.id),
+    kind: "approval",
+    tone: "attention",
+    icon: <ShieldAlert size={16} />,
+    title,
+    detail: subject,
+    announcement: source ? `${title} from ${source}: ${subject}` : `${title}: ${subject}`,
+    attributes: {
+      "data-agent-request-kind": request.kind,
+      "data-agent-request-state": "approval",
+      "data-agent-request-id": request.id,
+      "data-child-conversation-id": source ? request.conversationId : undefined,
+    },
+  };
+}
+
+export function questionSummary(request: AgentInputRequest, question: AgentInputQuestion): RequestSummary {
+  return {
+    id: questionStatusId(request.id),
+    kind: "question",
+    tone: "attention",
+    icon: <MessageCircleQuestion size={16} />,
+    title: question.header.trim() || "Question",
+    detail: question.question,
+    announcement: `${inputRequestTitle(request.providerId)}: ${question.question}`,
+    attributes: {
+      "data-agent-request-kind": "input",
+      "data-agent-request-state": "question",
+      "data-agent-request-id": request.id,
+    },
+  };
+}
+
+export function secretSummary(message: SecretRequestMessage, answerable: boolean): RequestSummary {
+  const { requestId, title } = message.secretRequest;
+  return {
+    id: secretStatusId(requestId),
+    kind: "secret",
+    tone: "attention",
+    icon: <Lock size={16} />,
+    title: "Secret needed",
+    detail: answerable ? title : SECRET_REQUEST_READ_ONLY,
+    announcement: answerable ? `${SECRET_REQUEST_LABEL}: ${title}` : `Secret needed. ${SECRET_REQUEST_READ_ONLY}`,
+    attributes: {
+      "data-secret-request-status": requestId,
+      "data-secret-request-mode": answerable ? undefined : "read-only",
+    },
+  };
+}

@@ -25,9 +25,7 @@ export function ComposerErrorStatus({
       announcement={`${title}. ${message}`}
       dismiss={onDismiss && { label: "Dismiss", onDismiss }}
       attributes={{ "data-composer-error": id }}
-    >
-      <p className="status-panel-text">{message}</p>
-    </StatusItem>
+    />
   );
 }
 
@@ -74,8 +72,6 @@ export function CompactionStatus({
       detail={notice.message}
       dismiss={{ label: "Dismiss", onDismiss }}
       attributes={{ "data-compaction": "success" }}
-    >
-      <p className="status-panel-text">{notice.message}</p>
-    </StatusItem>
+    />
   );
 }

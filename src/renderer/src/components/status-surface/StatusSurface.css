@@ -39,9 +39,10 @@
 }
 
 .status-panel {
+  display: flex;
   min-width: 0;
   max-height: min(52vh, 420px);
-  overflow: auto;
+  flex-direction: column;
   padding: 14px 14px 10px;
   transform-origin: 50% 100%;
   animation: status-panel-in var(--dur) var(--ease);
@@ -49,6 +50,28 @@
 
 .status-panel[hidden] {
   display: none;
+}
+
+.status-panel-body {
+  min-width: 0;
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.status-panel-footer {
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.status-panel-body > :last-child,
+.status-panel-body > :last-child > :nth-last-child(1 of :not([hidden])) {
+  margin-bottom: 0;
+}
+
+.status-panel-body + .status-panel-footer {
+  padding-top: 10px;
 }
 
 .status-item[data-status-form="panel"] > .status-row {
@@ -159,7 +182,7 @@
   transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
 
-.status-action:hover:not(:disabled, [aria-disabled="true"]) {
+.status-action:hover:not([aria-disabled="true"]) {
   color: var(--text);
 }
 
@@ -168,7 +191,7 @@
   background: var(--ink-fill);
 }
 
-.status-action[data-emphasis="primary"]:hover:not(:disabled, [aria-disabled="true"]) {
+.status-action[data-emphasis="primary"]:hover:not([aria-disabled="true"]) {
   color: var(--ink-fill-text);
   background: var(--ink-fill-hover);
 }
@@ -178,7 +201,7 @@
   font-weight: 400;
 }
 
-.status-action:is(:disabled, [aria-disabled="true"]) {
+.status-action[aria-disabled="true"] {
   opacity: var(--disabled-opacity);
   cursor: default;
 }
@@ -197,9 +220,14 @@
   transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
 
-.status-icon-action:hover:not(:disabled) {
+.status-icon-action:hover:not([aria-disabled="true"]) {
   color: var(--text);
   background: var(--fill-strong);
+}
+
+.status-icon-action[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+  cursor: default;
 }
 
 .status-stepper {
@@ -289,11 +317,11 @@
   transition: background var(--dur-fast) var(--ease);
 }
 
-.status-panel-button:hover:not(:disabled, [aria-disabled="true"]) {
+.status-panel-button:hover:not([aria-disabled="true"]) {
   background: color-mix(in srgb, var(--text) 12%, transparent);
 }
 
-.status-panel-button:is(:disabled, [aria-disabled="true"]) {
+.status-panel-button[aria-disabled="true"] {
   opacity: var(--disabled-opacity);
   cursor: default;
 }
@@ -318,7 +346,7 @@
   background: var(--ink-fill);
 }
 
-.status-panel-button[data-emphasis="primary"]:hover:not(:disabled, [aria-disabled="true"]) {
+.status-panel-button[data-emphasis="primary"]:hover:not([aria-disabled="true"]) {
   background: var(--ink-fill-hover);
 }
 
@@ -409,7 +437,8 @@
 
   .status-action,
   .status-icon-action,
-  .status-panel-button {
+  .status-panel-button,
+  .status-question-option {
     transition: none;
   }
 }
@@ -443,6 +472,17 @@
 
   :is(.status-summary, .status-action, .status-icon-action, .status-panel-button):focus-visible {
     outline-color: Highlight;
+  }
+
+  .status-question-option[aria-checked="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .status-question-option[aria-checked="true"] .status-question-key {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
   }
 }
 
@@ -495,7 +535,7 @@
 }
 
 .status-approval-details {
-  margin-bottom: 12px;
+  margin-top: 10px;
 }
 
 .status-approval-details[hidden] {
@@ -511,7 +551,6 @@
   min-width: 0;
   flex-direction: column;
   gap: 2px;
-  margin-bottom: 10px;
 }
 
 .status-question-option {
@@ -530,7 +569,7 @@
   transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.status-question-option:hover:not(:disabled) {
+.status-question-option:hover:not([aria-disabled="true"]) {
   color: var(--text);
   background: var(--fill);
 }
@@ -545,7 +584,7 @@
   outline-offset: -2px;
 }
 
-.status-question-option:disabled {
+.status-question-option[aria-disabled="true"] {
   cursor: default;
 }
 
@@ -606,23 +645,4 @@
 
 .status-secret-form > .status-panel-actions > .status-panel-button {
   flex: 0 0 auto;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .status-question-option {
-    transition: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .status-question-option[aria-checked="true"] {
-    outline: 1px solid Highlight;
-    outline-offset: -1px;
-  }
-
-  .status-question-option[aria-checked="true"] .status-question-key {
-    forced-color-adjust: none;
-    color: HighlightText;
-    background: Highlight;
-  }
 }

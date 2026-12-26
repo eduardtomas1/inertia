@@ -1,9 +1,8 @@
 import { useId, useLayoutEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, MessageCircleQuestion } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { AgentInputRequest } from "@shared/contracts";
-import { inputRequestTitle } from "../../utils/agentInput";
-import { questionStatusId } from "../agent-request/questionStatusRequests";
-import { STATUS_AUTOFOCUS_ATTRIBUTE, StatusItem } from "./StatusSurface";
+import { questionSummary } from "./requestSummaries";
+import { focusStatusElement, STATUS_AUTOFOCUS_ATTRIBUTE, StatusItem } from "./StatusSurface";
 import { useQuestionStatus, type QuestionStatusController, type RespondToQuestion } from "./useQuestionStatus";
 
 function moveOptionFocus(event: React.KeyboardEvent<HTMLElement>): void {
@@ -17,43 +16,42 @@ function moveOptionFocus(event: React.KeyboardEvent<HTMLElement>): void {
     : null;
   if (next === null || options.length === 0) return;
   event.preventDefault();
-  options[next]?.focus();
+  focusStatusElement(options[next]);
 }
 
-function QuestionPanel({
-  request,
+function QuestionBody({
   controller,
+  questionId,
 }: {
-  request: AgentInputRequest;
   controller: QuestionStatusController;
+  questionId: string;
 }): React.JSX.Element {
   const { question, index, total, selected, busy } = controller;
   const baseId = useId();
-  const questionId = `${baseId}-question`;
-  const panelRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const pagerRef = useRef<HTMLSpanElement>(null);
   const focusIndex = Math.max(0, question.options.findIndex(({ id }) => selected.includes(id)));
-  const hasOptions = question.options.length > 0;
   const shownIndex = useRef(index);
   useLayoutEffect(() => {
     if (shownIndex.current === index) return;
     shownIndex.current = index;
+    const item = bodyRef.current?.closest(".status-item");
     const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
-    panelRef.current
-      ?.querySelector<HTMLElement>(`[${STATUS_AUTOFOCUS_ATTRIBUTE}]:not(:disabled)`)
-      ?.focus({ preventScroll: true });
+    const elsewhere = active !== null && active !== document.body && active.isConnected && !item?.contains(active);
+    if (elsewhere || pagerRef.current?.contains(active)) return;
+    focusStatusElement(item?.querySelector<HTMLElement>(`[${STATUS_AUTOFOCUS_ATTRIBUTE}]`));
   }, [index]);
   return (
-    <div ref={panelRef} className="status-question">
+    <div ref={bodyRef} className="status-question">
       <div className="status-panel-heading">
         <p id={questionId} className="status-panel-title">{question.question}</p>
         {total > 1 && (
-          <span className="status-stepper" role="group" aria-label="Question navigation">
+          <span ref={pagerRef} className="status-stepper" role="group" aria-label="Question navigation">
             <button
               type="button"
               className="status-icon-action"
               aria-label="Previous question"
-              disabled={busy || index === 0}
+              aria-disabled={busy || index === 0}
               onClick={() => controller.goTo(index - 1)}
             >
               <ChevronLeft size={14} aria-hidden="true" />
@@ -66,7 +64,7 @@ function QuestionPanel({
               type="button"
               className="status-icon-action"
               aria-label="Next question"
-              disabled={busy || index === total - 1 || !controller.canAdvance}
+              aria-disabled={busy || index === total - 1 || !controller.canAdvance}
               onClick={() => controller.goTo(index + 1)}
             >
               <ChevronRight size={14} aria-hidden="true" />
@@ -74,7 +72,7 @@ function QuestionPanel({
           </span>
         )}
       </div>
-      {hasOptions && (
+      {question.options.length > 0 && (
         <div
           className="status-question-options"
           role={question.allowMultiple ? "group" : "radiogroup"}
@@ -87,14 +85,14 @@ function QuestionPanel({
             return (
               <button
                 type="button"
-                key={option.id}
+                key={`${question.id}\u0000${option.id}`}
                 className="status-question-option"
                 role={question.allowMultiple ? "checkbox" : "radio"}
                 aria-checked={checked}
                 aria-describedby={descriptionId}
                 aria-keyshortcuts={optionIndex < 9 ? String(optionIndex + 1) : undefined}
+                aria-disabled={busy}
                 tabIndex={optionIndex === focusIndex ? 0 : -1}
-                disabled={busy}
                 data-question-option={option.id}
                 {...(optionIndex === focusIndex ? { [STATUS_AUTOFOCUS_ATTRIBUTE]: "" } : {})}
                 onClick={() => controller.choose(option.id)}
@@ -113,6 +111,21 @@ function QuestionPanel({
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+function QuestionAnswer({
+  request,
+  controller,
+}: {
+  request: AgentInputRequest;
+  controller: QuestionStatusController;
+}): React.JSX.Element {
+  const { question, busy } = controller;
+  const hasOptions = question.options.length > 0;
+  return (
+    <>
       <form
         className="status-panel-actions"
         aria-busy={busy}
@@ -141,7 +154,7 @@ function QuestionPanel({
           className="status-panel-button"
           data-emphasis="primary"
           aria-busy={busy || undefined}
-          disabled={busy || !controller.canAdvance}
+          aria-disabled={busy || !controller.canAdvance}
         >
           {controller.actionLabel}
         </button>
@@ -149,38 +162,25 @@ function QuestionPanel({
       {request.autoResolutionMs !== null && (
         <p className="status-panel-footnote">May resolve automatically if left unanswered</p>
       )}
-    </div>
+    </>
   );
 }
 
 export function QuestionStatus({
   request,
   onRespond,
-  disabled = false,
 }: {
   request: AgentInputRequest;
   onRespond: RespondToQuestion;
-  disabled?: boolean;
 }): React.JSX.Element | null {
-  const controller = useQuestionStatus({ request, onRespond, disabled });
+  const controller = useQuestionStatus({ request, onRespond });
+  const questionId = useId();
   if (!controller) return null;
-  const { question } = controller;
   return (
     <StatusItem
-      id={questionStatusId(request.id)}
-      kind="question"
-      tone="attention"
-      icon={<MessageCircleQuestion size={16} />}
-      title={question.header.trim() || "Question"}
-      detail={question.question}
-      announcement={`${inputRequestTitle(request.providerId)}: ${question.question}`}
+      {...questionSummary(request, controller.question)}
       defaultExpanded
       busy={controller.busy}
-      attributes={{
-        "data-agent-request-kind": "input",
-        "data-agent-request-state": "question",
-        "data-agent-request-id": request.id,
-      }}
       onKeyDown={(event, expanded) => {
         if (!expanded) return;
         if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.defaultPrevented) {
@@ -190,8 +190,9 @@ export function QuestionStatus({
         }
         controller.chooseFromKey(event);
       }}
+      footer={<QuestionAnswer request={request} controller={controller} />}
     >
-      <QuestionPanel request={request} controller={controller} />
+      <QuestionBody controller={controller} questionId={questionId} />
     </StatusItem>
   );
 }

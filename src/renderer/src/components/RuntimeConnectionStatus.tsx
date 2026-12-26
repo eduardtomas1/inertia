@@ -164,7 +164,7 @@ export function RuntimeConnectionFallback(): React.JSX.Element | null {
   }, [notice]);
   if (!notice?.visible || presented) return null;
   return (
-    <StatusSurfaceProvider>
+    <StatusSurfaceProvider scope="app">
       <RuntimeConnectionItem notice={notice} />
       <div className="status-surface-floating">
         <StatusSurface />

@@ -179,9 +179,10 @@ export function LimitResetStatus({ conversationId, latestTurnId, snoozedUntil, d
           <time dateTime={resetsAt}>{timing}</time>
         </TooltipText>
       )}
-      announcement={`${title}. ${timing}`}
+      announcement={[title, timing, message, note].filter(Boolean).join(". ")}
       busy={busy}
       defaultExpanded={Boolean(message || note)}
+      expandOn={error}
       attributes={{ "data-limit-reset-state": state }}
       actions={(
         <>
@@ -218,12 +219,12 @@ export function LimitResetStatus({ conversationId, latestTurnId, snoozedUntil, d
           )}
         </>
       )}
+      footer={!pending && continueElsewhere ? <div className="status-panel-actions">{continueElsewhere}</div> : null}
     >
-      {message || note || (!pending && continueElsewhere) ? (
+      {message || note ? (
         <>
           {message && <p className="status-panel-text" role={error ? "alert" : "status"}>{message}</p>}
           {note && <p className="status-panel-text" id={reasonId}>{note}</p>}
-          {!pending && continueElsewhere && <div className="status-panel-actions">{continueElsewhere}</div>}
         </>
       ) : null}
     </StatusItem>

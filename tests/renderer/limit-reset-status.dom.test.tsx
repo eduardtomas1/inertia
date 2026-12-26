@@ -6,7 +6,15 @@ import type { LimitResetCommandRunner } from "../../src/renderer/src/components/
 import { LimitResetStatus } from "../../src/renderer/src/components/status-surface/LimitResetStatus";
 import type { LimitResetResult } from "../../src/shared/limit-reset";
 import { parseCssRules } from "./css-rules";
-import { StatusHarness, queryStatusItem, statusAnnouncement, statusItem, statusPanel } from "./support/status-surface";
+import {
+  StatusHarness,
+  queryStatusItem,
+  statusAnnouncement,
+  statusItem,
+  statusPanel,
+  statusPanelBody,
+  statusPanelFooter,
+} from "./support/status-surface";
 
 const conversationId = "11111111-1111-4111-8111-111111111111";
 const failedTurnId = "22222222-2222-4222-8222-222222222222";
@@ -286,6 +294,22 @@ describe("quota reset account reads", () => {
     expect(resume).toHaveAccessibleDescription(reason);
     expect(screen.getByText(reason)).toBeVisible();
     expect(resume).not.toHaveAttribute("title");
+  });
+  it("opens again to show a rejected action after the person folded it, and announces the reason", async () => {
+    const reason = "The reported limit changed. Check the new reset time and try again.";
+    const run = vi.fn<LimitResetCommandRunner>().mockResolvedValue(result()).mockResolvedValueOnce(result()).mockRejectedValueOnce(new Error(reason));
+    render(status(run, conversationId, "ready", { onContinueElsewhere: () => undefined }));
+    const resume = await screen.findByRole("button", { name: "Resume at reset" });
+    const toggle = statusItem().querySelector<HTMLElement>(".status-toggle")!;
+    fireEvent.click(toggle);
+    expect(within(statusPanelFooter()).getByRole("button", { name: "Continue with another model" })).toBeVisible();
+    fireEvent.click(toggle);
+    expect(statusItem()).toHaveAttribute("data-status-form", "pill");
+
+    fireEvent.click(resume);
+    await waitFor(() => expect(statusItem()).toHaveAttribute("data-status-form", "panel"));
+    expect(within(statusPanelBody()).getByRole("alert")).toHaveTextContent(reason);
+    expect(statusAnnouncement()).toMatch(new RegExp(`^Usage limit reached\\. Resets .+\\. ${reason.replaceAll(".", "\\.")}$`, "u"));
   });
   it("shows the current limit after a rejected action", async () => {
     const moved = new Date(Date.parse(resetsAt) + 3_600_000).toISOString();

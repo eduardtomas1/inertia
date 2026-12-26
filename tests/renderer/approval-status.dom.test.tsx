@@ -4,17 +4,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { childAgentApprovals } from "../../src/renderer/src/components/orchestration/child-agent-approvals";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import { ApprovalRow } from "../../src/renderer/src/components/response-timeline/ApprovalRow";
-import {
-  APPROVAL_DECISION_GUARD_MS,
-  ApprovalStatus,
-  ApprovalStatuses,
-} from "../../src/renderer/src/components/status-surface/ApprovalStatus";
-import { approvalDetail, approvalDetailRows } from "../../src/renderer/src/components/status-surface/approvalPresentation";
+import { APPROVAL_DECISION_GUARD_MS, ApprovalStatus } from "../../src/renderer/src/components/status-surface/ApprovalStatus";
+import { approvalDetail, approvalGrantRows } from "../../src/renderer/src/components/status-surface/approvalPresentation";
+import { RequestStatuses } from "../../src/renderer/src/components/status-surface/RequestStatuses";
+import { StatusItem } from "../../src/renderer/src/components/status-surface/StatusSurface";
 import { useConversationProjection } from "../../src/renderer/src/hooks/useConversationProjection";
 import { defaultSettings, type AgentApprovalDecision, type AgentApprovalRequest, type AppSnapshot, type ServerEvent } from "../../src/shared/contracts";
 import type { DelegatedTaskSummary } from "../../src/shared/orchestration-delegation";
 import { PARENT_ID, childId, finished, parentDelegation, summary } from "./delegation-fixtures";
-import { ChatHarness, StatusHarness, queryStatusItem, statusAnnouncement, statusItem, statusPanel } from "./support/status-surface";
+import {
+  ChatHarness,
+  StatusHarness,
+  queryStatusItem,
+  statusAnnouncement,
+  statusAnnouncements,
+  statusItem,
+  statusPanel,
+  statusPanelBody,
+  statusPanelFooter,
+} from "./support/status-surface";
 
 type Respond = (request: AgentApprovalRequest, decision: AgentApprovalDecision) => Promise<void>;
 
@@ -118,7 +126,30 @@ describe("approval status", () => {
     expect(approvalDetail(approval)).toBe("Runs the focused renderer suite.");
   });
 
-  it("keeps every detail and Cancel turn one click away behind the details toggle", async () => {
+  it("shows the requested access and network before anything can be approved, with no extra click", () => {
+    const { panel } = renderApproval();
+    const more = within(panel).getByRole("button", { name: "Show approval details" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    const facts = statusPanelBody().querySelector(".status-approval > .status-panel-facts")!;
+    expect(facts).toBeVisible();
+    expect([...facts.children].map((cell) => cell.textContent)).toEqual([
+      "Requested access",
+      "read: /workspace/inertia/src",
+      "Network",
+      "HTTPS · registry.npmjs.org",
+    ]);
+    expect(within(panel).getByRole("button", { name: "Approve once" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("keeps the decisions in the panel's footer, outside the part that scrolls with a long command", () => {
+    renderApproval({ ...approval, command: Array.from({ length: 80 }, (_, line) => `step-${line}`).join(" && \\\n") });
+    expect(within(statusPanelBody()).getByLabelText("Command awaiting approval")).toBeInTheDocument();
+    expect(within(statusPanelBody()).queryByRole("button", { name: /Approve once|Decline|approval details/u })).toBeNull();
+    expect(within(statusPanelFooter()).getAllByRole("button").map((button) => button.textContent || button.getAttribute("aria-label")))
+      .toEqual(["Show approval details", "Decline", "Approve once"]);
+  });
+
+  it("keeps the rest of the details and Cancel turn one click away behind the details toggle", async () => {
     const { panel, onRespond } = renderApproval();
     arm();
     const more = within(panel).getByRole("button", { name: "Show approval details" });
@@ -133,11 +164,32 @@ describe("approval status", () => {
     expect(within(details).getByText("Command · Approve command")).toBeVisible();
     expect(within(details).getByText("Runs the focused renderer suite.")).toBeVisible();
     expect(within(details).getByText("/workspace/inertia")).toBeVisible();
-    expect(within(details).getByText("HTTPS · registry.npmjs.org")).toBeVisible();
-    expect(within(details).getByText("read: /workspace/inertia/src")).toBeVisible();
 
     await act(async () => { fireEvent.click(within(details).getByRole("button", { name: "Cancel turn" })); });
     expect(onRespond).toHaveBeenLastCalledWith(approval, "cancel");
+  });
+
+  it("closes one level per Escape: the details, then the panel, then back to the composer", () => {
+    const onReturnFocus = vi.fn();
+    const { item, panel } = renderApproval(approval, vi.fn<Respond>(async () => undefined), onReturnFocus);
+    const more = within(panel).getByRole("button", { name: "Show approval details" });
+    fireEvent.click(more);
+    const cancel = within(panel).getByRole("button", { name: "Cancel turn" });
+    cancel.focus();
+
+    fireEvent.keyDown(cancel, { key: "Escape" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(more).toHaveFocus();
+    expect(item).toHaveAttribute("data-status-form", "panel");
+
+    fireEvent.keyDown(more, { key: "Escape" });
+    const toggle = within(item).getByRole("button", { name: /Approval needed/u });
+    expect(item).toHaveAttribute("data-status-form", "pill");
+    expect(toggle).toHaveFocus();
+    expect(onReturnFocus).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(toggle, { key: "Escape" });
+    expect(onReturnFocus).toHaveBeenCalledOnce();
   });
 
   it("collapses to the pill with Escape, keeps focus on its toggle, and hands focus back to the composer on a second Escape", () => {
@@ -225,13 +277,75 @@ describe("approval status", () => {
     expect(panel.querySelector(".status-approval")).not.toHaveAttribute("aria-describedby");
   });
 
-  it("lists location, network and requested access as labelled facts", () => {
-    expect(approvalDetailRows(approval)).toEqual([
-      ["Location", "/workspace/inertia"],
-      ["Network", "HTTPS · registry.npmjs.org"],
+  it("lists what approving would grant as labelled facts", () => {
+    expect(approvalGrantRows(approval)).toEqual([
       ["Requested access", "read: /workspace/inertia/src"],
+      ["Network", "HTTPS · registry.npmjs.org"],
     ]);
-    expect(approvalDetailRows({ ...approval, cwd: null, networkScope: null, permissionRoots: [] })).toEqual([]);
+    expect(approvalGrantRows({
+      ...approval,
+      permissionRoots: [{ access: "read", path: "/a" }, { access: "write", path: "/b" }],
+      networkScope: null,
+    })).toEqual([["Requested access", "read: /a · write: /b"]]);
+    expect(approvalGrantRows({ ...approval, networkScope: null, permissionRoots: [] })).toEqual([]);
+  });
+});
+
+describe("an approval that is not the item being shown", () => {
+  function Pending({ onRespond }: { onRespond: Respond }): React.JSX.Element {
+    return (
+      <StatusHarness>
+        <ApprovalStatus request={approval} onRespond={onRespond} />
+        <StatusItem id="limit" kind="limit" icon={<i />} title="Usage limit reached" />
+      </StatusHarness>
+    );
+  }
+
+  function step(): void {
+    fireEvent.click(within(statusItem()).getByRole("button", { name: "Next pending item" }));
+  }
+
+  it("keeps an answer in flight while the person looks at another item, and never sends a second one", async () => {
+    let settle: () => void = () => undefined;
+    const onRespond = vi.fn<Respond>(() => new Promise<void>((resolve) => { settle = resolve; }));
+    render(<Pending onRespond={onRespond} />);
+    arm();
+    fireEvent.click(within(statusPanel()).getByRole("button", { name: "Approve once" }));
+    expect(onRespond).toHaveBeenCalledOnce();
+
+    step();
+    expect(statusItem()).toHaveAccessibleName("Usage limit reached");
+    step();
+    arm();
+    expect(statusItem()).toHaveAttribute("aria-busy", "true");
+    const approve = within(statusPanel()).getByRole("button", { name: "Approve once" });
+    expect(approve).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(approve);
+    fireEvent.click(within(statusPanel()).getByRole("button", { name: "Decline" }));
+    fireEvent.keyDown(approve, { key: "Enter", metaKey: true });
+    expect(onRespond).toHaveBeenCalledOnce();
+
+    await act(async () => settle());
+    expect(statusItem()).not.toHaveAttribute("aria-busy");
+    expect(approve).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("holds the decisions again each time the approval comes back into view, and keeps its details open", () => {
+    const onRespond = vi.fn<Respond>(async () => undefined);
+    render(<Pending onRespond={onRespond} />);
+    arm();
+    fireEvent.click(within(statusPanel()).getByRole("button", { name: "Show approval details" }));
+
+    step();
+    step();
+    const approve = within(statusPanel()).getByRole("button", { name: "Approve once" });
+    expect(within(statusPanel()).getByRole("button", { name: "Hide approval details" })).toHaveAttribute("aria-expanded", "true");
+    expect(approve).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(approve);
+    expect(onRespond).not.toHaveBeenCalled();
+    arm();
+    fireEvent.click(approve);
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(approval, "approve");
   });
 });
 
@@ -333,7 +447,18 @@ function renderStatuses(
   return render(
     <DelegationSurfaceProvider conversationId={PARENT_ID} delegation={parentDelegation(tasks)} conversations={undefined}
       run={undefined} openConversation={undefined}>
-      <StatusHarness><ApprovalStatuses owned={owned} all={all} onRespond={onRespond} /></StatusHarness>
+      <StatusHarness>
+        <RequestStatuses
+          approvals={owned}
+          delegatedApprovals={all}
+          questions={[]}
+          waitingInput={null}
+          secret={null}
+          onRespondToApproval={onRespond}
+          onRespondToInput={async () => undefined}
+          onReveal={() => undefined}
+        />
+      </StatusHarness>
     </DelegationSurfaceProvider>,
   );
 }
@@ -376,7 +501,12 @@ describe("subagent approvals", () => {
     expect(statusItem()).toHaveAttribute("data-child-conversation-id", childId(1));
     expect(statusPanel().querySelector(".status-panel-note")).toHaveTextContent("from Child chat 1");
     expect(within(statusPanel()).getByLabelText("Command awaiting approval")).toHaveTextContent("npm test -- --run");
-    expect(statusAnnouncement()).toBe("Subagent approval needed from Child chat 1: npm test -- --run");
+    expect(statusAnnouncements()).toEqual([
+      "Approval needed: git status",
+      "Subagent approval needed from Child chat 1: npm test -- --run",
+      "Subagent approval needed from Child chat 2: Write the build output",
+      "Item 2 of 3. Subagent approval needed from Child chat 1: npm test -- --run",
+    ]);
     expect(within(statusPanel()).getAllByRole("button", { hidden: true }).map((button) => button.textContent || button.getAttribute("aria-label")))
       .toEqual(["Cancel turn", "Show approval details", "Decline", "Approve once"]);
 
@@ -385,6 +515,18 @@ describe("subagent approvals", () => {
     expect(within(statusPanel()).queryByLabelText("Command awaiting approval")).toBeNull();
     expect(within(statusPanel()).getByText("Write the build output")).toBeVisible();
     expect(within(statusPanel()).queryByRole("button", { name: "Cancel turn", hidden: true })).toBeNull();
+  });
+
+  it("shows what a subagent's approval would grant before it can be approved", () => {
+    const request = childApproval(childId(1), {
+      permissionRoots: [{ access: "write", path: "/workspace/inertia/out" }],
+      networkScope: { protocol: "https", host: "example.com" },
+    });
+    renderStatuses([summary(1)], [], [request]);
+    expect(within(statusPanel()).getByRole("button", { name: "Show approval details" })).toHaveAttribute("aria-expanded", "false");
+    const facts = statusPanelBody().querySelector(".status-approval > .status-panel-facts")!;
+    expect(facts).toBeVisible();
+    expect(facts).toHaveTextContent("Requested accesswrite: /workspace/inertia/outNetworkHTTPS · example.com");
   });
 
   it("answers the subagent's own request and can be retried when the answer fails", async () => {

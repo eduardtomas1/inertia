@@ -69,11 +69,9 @@ function withCustomAnswers(
 export function useQuestionStatus({
   request,
   onRespond,
-  disabled,
 }: {
   request: AgentInputRequest;
   onRespond: RespondToQuestion;
-  disabled: boolean;
 }): QuestionStatusController | null {
   const [stored, setStored] = useState<QuestionState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,6 +93,7 @@ export function useQuestionStatus({
   const goTo = (next: number): void => {
     if (busyRef.current) return;
     const target = Math.max(0, Math.min(next, lastIndex));
+    if (target > index && !activeComplete) return;
     if (target !== index) update({ index: target });
   };
   const setCustomAnswer = (value: string): void => {
@@ -102,7 +101,7 @@ export function useQuestionStatus({
     update({ custom: { ...state.custom, [question.id]: value } });
   };
   const choose = (optionId: string): void => {
-    if (!question || disabled || busyRef.current) return;
+    if (!question || busyRef.current) return;
     const checked = question.allowMultiple ? !selected.includes(optionId) : true;
     const answers = selectQuestionOption(state.answers, question, optionId, checked);
     if (question.allowMultiple) {
@@ -113,7 +112,7 @@ export function useQuestionStatus({
     update({ answers, custom, index: isLast ? index : index + 1 });
   };
   const submit = async (): Promise<void> => {
-    if (busyRef.current || disabled || !activeComplete) return;
+    if (busyRef.current || !activeComplete) return;
     if (!isLast) {
       goTo(index + 1);
       return;
@@ -136,7 +135,7 @@ export function useQuestionStatus({
     }
   };
   const chooseFromKey = (event: React.KeyboardEvent<HTMLElement>): void => {
-    if (!question || busyRef.current || disabled) return;
+    if (!question || busyRef.current) return;
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
     if (!/^[1-9]$/u.test(event.key)) return;
     const option = question.options[Number(event.key) - 1];

@@ -851,7 +851,7 @@ export function ChatWorkspace({
     <DelegationSurfaceProvider conversationId={conversation.id} delegation={delegation}
       conversations={conversations} run={onDelegationCommand} openConversation={onOpenConversation}>
     <AssistantCitationNavigationContext.Provider value={openAssistantCitation}>
-    <StatusSurfaceProvider>
+    <StatusSurfaceProvider scope={conversation.id}>
     <Root
       className={clsx(
         "chat-workspace",
@@ -1000,7 +1000,7 @@ export function ChatWorkspace({
               secret={pendingSecret}
               onRespondToApproval={onRespondToApproval}
               onRespondToInput={onRespondToInput}
-              onRevealInput={revealPendingRequest}
+              onReveal={revealPendingRequest}
               onSecretRequestCommand={onSecretRequestCommand}
             />
           </Suspense>

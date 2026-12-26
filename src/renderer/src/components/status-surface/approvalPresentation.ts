@@ -19,11 +19,10 @@ export function approvalSubject(request: AgentApprovalRequest): string {
   return request.command?.trim() || request.title;
 }
 
-export function approvalDetailRows(request: AgentApprovalRequest): Array<[string, string]> {
+export function approvalGrantRows(request: AgentApprovalRequest): Array<[string, string]> {
   return ([
-    ["Location", request.cwd],
-    ["Network", request.networkScope && `${request.networkScope.protocol.toUpperCase()} · ${request.networkScope.host}`],
     ["Requested access", request.permissionRoots.length > 0 && request.permissionRoots.map(({ access, path }) => `${access}: ${path}`).join(" · ")],
+    ["Network", request.networkScope && `${request.networkScope.protocol.toUpperCase()} · ${request.networkScope.host}`],
   ] as Array<[string, string | null | false]>).filter((row): row is [string, string] => Boolean(row[1]));
 }
 

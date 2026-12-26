@@ -455,8 +455,13 @@ describe("secret requests in the chat workspace", () => {
     const item = document.querySelector("[data-secret-request-status]")!;
     expect(item).toHaveAttribute("data-secret-request-mode", "read-only");
     expect(item).toHaveAttribute("data-status-form", "pill");
-    expect(item).toHaveTextContent("Secret neededWaiting for your answer in the main window");
-    expect(item.querySelector("input, button")).toBeNull();
+    expect(item.querySelector(".status-row")).toHaveTextContent("Secret neededWaiting for your answer in the main windowView request");
+    expect(item.querySelector("input")).toBeNull();
+
+    const reveal = vi.spyOn(Element.prototype, "scrollIntoView");
+    fireEvent.click(within(item as HTMLElement).getByRole("button", { name: "View request" }));
+    expect(reveal).toHaveBeenCalled();
+    expect(card).toHaveFocus();
   });
 
   it("retries virtualized reveals up to 12 frames in one loop and cancels on re-click or cleanup", () => {

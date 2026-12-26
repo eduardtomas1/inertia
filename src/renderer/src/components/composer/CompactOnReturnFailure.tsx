@@ -23,8 +23,14 @@ export function CompactOnReturnFailure({
       attributes={{ "data-compact-failure": "" }}
       actions={(
         <>
-          <StatusAction disabled={disabled} onClick={onTryAgain}>Try again</StatusAction>
-          <StatusAction emphasis="primary" disabled={disabled} onClick={onSendWithoutCompacting}>Send without compacting</StatusAction>
+          <StatusAction aria-disabled={disabled || undefined} onClick={() => { if (!disabled) onTryAgain(); }}>Try again</StatusAction>
+          <StatusAction
+            emphasis="primary"
+            aria-disabled={disabled || undefined}
+            onClick={() => { if (!disabled) onSendWithoutCompacting(); }}
+          >
+            Send without compacting
+          </StatusAction>
         </>
       )}
     />

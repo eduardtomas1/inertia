@@ -39,7 +39,7 @@ function App({
     <RuntimeConnectionProvider connection={state}>
       {chat !== "none" && (
         <main className="chat-workspace" hidden={chat === "hidden"}>
-          <StatusSurfaceProvider>
+          <StatusSurfaceProvider scope="chat">
             <RuntimeConnectionStatus />
             <StatusSurface onReturnFocus={() => screen.getByRole("textbox", { name: "Message" }).focus()} />
             <textarea aria-label="Message" />

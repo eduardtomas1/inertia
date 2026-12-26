@@ -1043,7 +1043,7 @@ export const Composer = memo(function Composer({
   const attachmentActionsDisabled = disabled || sending || submitting || attachmentImporting;
   const compactionNotice = compactOnReturn.notice(compactNotice);
   return (
-    <StatusSurfaceBoundary>
+    <StatusSurfaceBoundary scope={conversation.id}>
     <div className="composer-shell">
       <ComposerRouteStatus conversation={conversation} latestTurn={latestTurn} latestTurnSummary={latestTurnSummary}
         selectedBackendProfile={selectedBackendProfile} conversationProvider={conversationProvider}

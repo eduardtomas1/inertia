@@ -27,7 +27,7 @@ const goal = {
 
 function Workspace({ notice }: { notice: string | null }): React.JSX.Element {
   return (
-    <StatusSurfaceProvider>
+    <StatusSurfaceProvider scope={current.id}>
       {notice && <StatusItem id="notice" kind="notice" icon={<i />} title={notice} />}
       <Composer {...composerProps(current, { goal })} />
     </StatusSurfaceProvider>
@@ -45,6 +45,7 @@ describe("composer banner dock", () => {
     expect(within(surface).getByText("Agent needs your answer", { selector: ".status-title" })).toBeVisible();
     const dock = composer.querySelector<HTMLElement>(":scope > [data-composer-banner-dock]")!;
     expect(dock).toBe(composer.firstElementChild);
+    expect(dock.nextElementSibling).toHaveClass("composer-queue-slot");
     expect(within(dock).queryByText("Agent needs your answer")).toBeNull();
     expect(composer.querySelector(":scope > .composer-surface")).not.toBeNull();
 

@@ -1,10 +1,17 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { ActivityThreadRow } from "../../src/renderer/src/components/sidebar/ActivityThreadRow";
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
+import {
+  vignetteChat,
+  vignetteProject,
+  vignetteRowContext,
+} from "../../src/renderer/src/components/whats-new/vignettes/sidebarFixtures";
 
 import { sidebarTasksLabel, tasksNeedingYou } from "../../src/renderer/src/components/sidebar/sidebarTaskCount";
 import { currentChatDrag } from "../../src/renderer/src/utils/chatDrag";
 import type {
+  Conversation,
   ConversationShell,
   Project,
   ServerEvent,
@@ -134,6 +141,45 @@ describe("compact Work sidebar", () => {
     } finally {
       withdraw();
     }
+  });
+
+  it("re-renders only the row a pending request belongs to, from the requests its list supplies", () => {
+    const studio = vignetteProject("Studio", "blue");
+    const asking = vignetteChat("Run the migration on staging", studio, "approval", 1);
+    const other = vignetteChat("Pick a database", studio, "input", 2);
+    const requests = new PendingInteractionStore();
+    const rendered: string[] = [];
+    const context = {
+      ...vignetteRowContext([asking, other], [studio]),
+      waiting: requests,
+      providerLabel: (conversation: Conversation) => {
+        rendered.push(conversation.id);
+        return "";
+      },
+    };
+    const view = render(
+      <>
+        <ActivityThreadRow conversation={asking.conversation} position={1} setSize={2} sectionId="needs-you" context={context} />
+        <ActivityThreadRow conversation={other.conversation} position={2} setSize={2} sectionId="needs-you" context={context} />
+      </>,
+    );
+    const contextTexts = (): string[] => [...view.container.querySelectorAll(".activity-thread-context-text")]
+      .map((node) => node.textContent ?? "");
+    expect(contextTexts()).toEqual(["Studio", "Studio"]);
+    rendered.length = 0;
+
+    act(() => {
+      requests.apply({ type: "agent.approval.requested", request: { id: "approval-1", conversationId: asking.conversation.id, title: "Run a command", command: "npm run migrate" } } as ServerEvent);
+    });
+    expect(contextTexts()).toEqual(["npm run migrate", "Studio"]);
+    expect(rendered).toEqual([asking.conversation.id]);
+    rendered.length = 0;
+
+    act(() => {
+      requests.apply({ type: "agent.input.requested", request: { id: "input-1", conversationId: other.conversation.id, questions: [{ question: "Postgres or SQLite?" }] } } as ServerEvent);
+    });
+    expect(contextTexts()).toEqual(["npm run migrate", "Postgres or SQLite?"]);
+    expect(rendered).toEqual([other.conversation.id]);
   });
 
   it("navigates to a chat without a project beyond the virtualized viewport", () => {

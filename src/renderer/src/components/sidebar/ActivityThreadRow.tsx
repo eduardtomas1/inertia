@@ -8,7 +8,7 @@ import type { AppView } from "../../appView";
 import { INTERFACE_LOCALE } from "../../lib/locale";
 import { startChatDrag } from "../../utils/chatDrag";
 import type { SidebarGroupDifferences } from "../../utils/sidebarGroups";
-import { useWaitingText } from "../../utils/waitingRequests";
+import { useWaitingText, type WaitingRequests } from "../../utils/waitingRequests";
 import {
   needsYou,
   sidebarThreadView,
@@ -87,6 +87,7 @@ export interface ActivityRowContext {
   providerLabel: (conversation: Conversation) => string;
   lookalikes: ReadonlyMap<string, Pick<SidebarGroupDifferences, "branch" | "provider">>;
   delegatedRequests: ReadonlyMap<string, readonly string[]>;
+  waiting: WaitingRequests;
   detachedConversationIds: ReadonlySet<string>;
   splitConversationIds: ReadonlySet<string>;
   runs: readonly WorkspaceRun[];
@@ -147,7 +148,11 @@ export function ActivityThreadRow({
   const receded = !isActive && !needsYou(model);
   const asksYou = model.status === "approval" || model.status === "input";
   const delegated = context.delegatedRequests.get(conversation.id) ?? OWN_REQUESTS;
-  const waitingOn = useWaitingText(delegated.length > 0 ? [conversation.id, ...delegated] : [conversation.id], asksYou);
+  const waitingOn = useWaitingText(
+    context.waiting,
+    delegated.length > 0 ? [conversation.id, ...delegated] : [conversation.id],
+    asksYou,
+  );
   const shows = rowDifferences(memberDifferences, context.lookalikes.get(conversation.id));
   const branchLabel = conversation.branch ?? (conversation.worktreePath ? "Worktree" : null);
   const projectText = chatFolder ? "Chat folder" : projectLabel;

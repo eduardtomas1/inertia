@@ -1,11 +1,14 @@
-import type { Conversation, Project, WorkspaceRun } from "@shared/contracts";
+import type { AgentApprovalRequest, AgentInputRequest, Conversation, Project, WorkspaceRun } from "@shared/contracts";
 import type { ProjectColorName } from "@shared/project-colors";
 
 import type { SidebarThreadStatus, SidebarThreadView } from "../../../utils/sidebarModel";
+import type { WaitingRequests } from "../../../utils/waitingRequests";
 import type { ActivityRowContext } from "../../sidebar/ActivityThreadRow";
 
 export const VIGNETTE_NOW = Date.now();
 export const SIDEBAR_INSET = 8;
+
+export type VignetteAsk = readonly [chat: SidebarThreadView, text: string];
 
 const nothing = (): void => undefined;
 
@@ -49,9 +52,20 @@ export function vignetteChat(
   };
 }
 
+function vignetteWaiting(asks: readonly VignetteAsk[]): WaitingRequests {
+  const approvals = asks
+    .filter(([chat]) => chat.status === "approval")
+    .map(([chat, command]) => ({ conversationId: chat.conversation.id, command }) as AgentApprovalRequest);
+  const inputs = asks
+    .filter(([chat]) => chat.status === "input")
+    .map(([chat, question]) => ({ conversationId: chat.conversation.id, questions: [{ question }] }) as AgentInputRequest);
+  return { subscribe: () => nothing, approvals: () => approvals, inputs: () => inputs };
+}
+
 export function vignetteRowContext(
   chats: readonly SidebarThreadView[],
   projects: readonly Project[],
+  asks: readonly VignetteAsk[] = [],
 ): ActivityRowContext {
   return {
     view: "workspace",
@@ -63,6 +77,7 @@ export function vignetteRowContext(
     providerLabel: () => "",
     lookalikes: new Map(),
     delegatedRequests: new Map(),
+    waiting: vignetteWaiting(asks),
     detachedConversationIds: new Set(),
     splitConversationIds: new Set(),
     runs: [],

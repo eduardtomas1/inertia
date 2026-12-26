@@ -9,6 +9,7 @@ import {
   type AttachmentImportFileOperation,
   type AttachmentImportValidationReceipt,
 } from "./attachment-import-file.js";
+import { plainObject } from "../node/plain-object.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -133,10 +134,6 @@ export function attachmentImportFailureError(
     : new AttachmentImportValidationError(event.code);
 }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isSimpleFailureCode(value: unknown): value is SimpleAttachmentImportFailureCode {
   return typeof value === "string"
     && SIMPLE_FAILURE_CODES.has(value as SimpleAttachmentImportFailureCode);
@@ -145,7 +142,7 @@ function isSimpleFailureCode(value: unknown): value is SimpleAttachmentImportFai
 export function parseAttachmentImportWorkerRequest(
   value: unknown,
 ): AttachmentImportWorkerRequest | null {
-  if (!record(value)) return null;
+  if (!plainObject(value)) return null;
   if (
     value.type === "attachment-import.result-ack"
     && Object.keys(value).length === 2
@@ -176,7 +173,7 @@ export function parseAttachmentImportWorkerEvent(
   value: unknown,
 ): AttachmentImportWorkerEvent | null {
   if (
-    !record(value)
+    !plainObject(value)
     || value.type !== "attachment-import.result"
     || typeof value.operationId !== "string"
     || !UUID_PATTERN.test(value.operationId)
@@ -219,7 +216,7 @@ export function parseAttachmentImportExtractWorkerEvent(
   value: unknown,
 ): AttachmentImportExtractWorkerEvent | null {
   if (
-    !record(value)
+    !plainObject(value)
     || value.type !== "attachment-import.extract-result"
     || typeof value.operationId !== "string"
     || !UUID_PATTERN.test(value.operationId)

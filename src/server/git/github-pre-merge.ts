@@ -18,6 +18,7 @@ import { inspectGitRemoteRouting } from "./remote-routing";
 import { runGitInspection, settleGitInspections } from "./runner";
 import { getRepositoryStatus } from "./status";
 import { GitError, isGitProcessTreeTerminationFailure, type GitRepositoryStatus } from "./types";
+import { plainObject } from "../../node/plain-object";
 
 const MAX_GITHUB_OUTPUT_BYTES = 1024 * 1024;
 const MAX_LOCAL_FILES = 100;
@@ -65,10 +66,6 @@ interface ReviewThreadResult {
   updatedAt: string;
   threads: GitPreMergeReviewThread[];
   truncated: boolean;
-}
-
-function record(value: unknown): value is UnknownRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function text(value: unknown, fallback = ""): string {
@@ -174,7 +171,7 @@ function checkState(value: UnknownRecord): GitPreMergeEvidenceState | null {
   return !status && ["EXPECTED", "PENDING"].includes(lifecycle) ? "pending" : null;
 }
 export function parseGitHubCheck(value: unknown, repositoryBaseUrl: string): GitPreMergeCheck | null {
-  if (!record(value)) return null;
+  if (!plainObject(value)) return null;
   const name = text(value.name || value.context).trim();
   if (!name) return null;
   const state = checkState(value); if (!state) return null;
@@ -197,7 +194,7 @@ export function parseGitHubCheck(value: unknown, repositoryBaseUrl: string): Git
   };
 }
 function parseFile(value: unknown): GitPreMergeFile | null {
-  if (!record(value)) return null;
+  if (!plainObject(value)) return null;
   const path = safePath(value.path);
   if (
     !path
@@ -216,7 +213,7 @@ function parsePullRequest(
   value: unknown,
   repositoryBaseUrl: string,
 ): PullRequestDetails | null {
-  if (!record(value)) return null;
+  if (!plainObject(value)) return null;
   const number = integer(value.number);
   const url = verifiedGitHubPullRequestUrl(text(value.url), repositoryBaseUrl, number);
   const head = text(value.headRefOid).toLowerCase();
@@ -323,11 +320,11 @@ function parseAssociatedPullRequests(
 
   const matches: PullRequestDiscovery[] = [];
   for (const value of parsed) {
-    if (!record(value) || !record(value.head) || !record(value.base)) {
+    if (!plainObject(value) || !plainObject(value.head) || !plainObject(value.base)) {
       throw new GitError("operation-failed", "GitHub returned incomplete pull request discovery evidence.");
     }
-    const headRepository = record(value.head.repo) ? value.head.repo : null;
-    const baseRepository = record(value.base.repo) ? value.base.repo : null;
+    const headRepository = plainObject(value.head.repo) ? value.head.repo : null;
+    const baseRepository = plainObject(value.base.repo) ? value.base.repo : null;
     if (!headRepository || !baseRepository) {
       throw new GitError("operation-failed", "GitHub returned incomplete pull request discovery evidence.");
     }
@@ -386,24 +383,24 @@ function parseReviewThreads(
   } catch {
     throw new GitError("operation-failed", "GitHub returned malformed review evidence.");
   }
-  if (!record(parsed)
+  if (!plainObject(parsed)
     || (parsed.errors !== undefined && (!Array.isArray(parsed.errors) || parsed.errors.length > 0))
-    || !record(parsed.data) || !record(parsed.data.repository)
+    || !plainObject(parsed.data) || !plainObject(parsed.data.repository)
   ) {
     throw new GitError("operation-failed", "GitHub returned malformed review evidence.");
   }
   const pullRequest = parsed.data.repository.pullRequest;
-  if (!record(pullRequest) || integer(pullRequest.number) !== expectedNumber) {
+  if (!plainObject(pullRequest) || integer(pullRequest.number) !== expectedNumber) {
     throw new GitError("operation-failed", "GitHub returned review evidence for a different pull request.");
   }
   const head = text(pullRequest.headRefOid).toLowerCase();
-  if (!/^[0-9a-f]{40,64}$/u.test(head) || !record(pullRequest.reviewThreads)) {
+  if (!/^[0-9a-f]{40,64}$/u.test(head) || !plainObject(pullRequest.reviewThreads)) {
     throw new GitError("operation-failed", "GitHub returned incomplete review evidence.");
   }
   const pageInfo = pullRequest.reviewThreads.pageInfo;
   if (
     !Array.isArray(pullRequest.reviewThreads.nodes)
-    || !record(pageInfo)
+    || !plainObject(pageInfo)
     || typeof pageInfo.hasNextPage !== "boolean"
   ) {
     throw new GitError("operation-failed", "GitHub returned incomplete review evidence.");
@@ -421,7 +418,7 @@ function parseReviewThreads(
       continue;
     }
     if (
-      !record(node)
+      !plainObject(node)
       || typeof node.isResolved !== "boolean"
       || typeof node.isOutdated !== "boolean"
     ) {
@@ -430,8 +427,8 @@ function parseReviewThreads(
     }
     if (node.isResolved) continue;
     const path = safePath(node.path);
-    const comments = record(node.comments) && Array.isArray(node.comments.nodes)
-      ? node.comments.nodes.filter(record)
+    const comments = plainObject(node.comments) && Array.isArray(node.comments.nodes)
+      ? node.comments.nodes.filter(plainObject)
       : [];
     const first = comments[0];
     if (!path || !first) {
@@ -439,11 +436,11 @@ function parseReviewThreads(
       continue;
     }
     const codexComment = comments.find((comment) => {
-      const author = record(comment.author) ? text(comment.author.login) : "";
+      const author = plainObject(comment.author) ? text(comment.author.login) : "";
       return author.toLowerCase().includes("codex");
     });
     const source = codexComment ?? first;
-    const author = record(source.author)
+    const author = plainObject(source.author)
       ? text(source.author.login, "Unknown reviewer")
       : "Unknown reviewer";
     const body = boundedText(text(source.body).trim(), MAX_REVIEW_BODY_CHARS).value;

@@ -26,6 +26,7 @@ import {
   agentPageNestedEvidenceVerdict,
   type AgentPageNestedEvidence,
 } from "./preview-agent-nested-evidence.js";
+import { plainObject } from "../node/plain-object.js";
 
 // Electron's context-isolated preload world. This is the only world that owns
 // credential identity; the untrusted page cannot read or mutate its state.
@@ -60,10 +61,6 @@ export interface PreviewAgentTarget {
   label?: string;
   x?: number;
   y?: number;
-}
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function boundedString(value: unknown, maximum: number): string {

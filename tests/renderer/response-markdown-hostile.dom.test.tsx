@@ -160,6 +160,20 @@ describe("hostile provider markdown", () => {
     expect(container.textContent).toContain("[link](javascript:x)");
   });
 
+  it("renders html that holds two unpaired low surrogates", () => {
+    const pair = "\uDC00\uDC00";
+    const container = renderMarkdown(
+      `<div a${pair}="1">attribute</div>\n\n<div><x${pair}>element</x${pair}></div>\n\nafter`,
+    );
+    expect(container.textContent).toContain("attribute");
+    expect(container.textContent).toContain("element");
+    expect(container.textContent).toContain("after");
+    for (const element of container.querySelectorAll("*")) {
+      expect(element.tagName).not.toContain(pair);
+      for (const attribute of element.attributes) expect(attribute.name).not.toContain(pair);
+    }
+  });
+
   it("never calls a privileged bridge method while rendering", () => {
     const bridge = inertiaBridge();
     renderMarkdown(

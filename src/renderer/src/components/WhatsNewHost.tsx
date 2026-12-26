@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import type { AppSnapshot } from "@shared/contracts";
 import type { AppUpdateStatus } from "@shared/desktop";
 import type { ReleaseHighlightsStatus } from "@shared/release-highlights";
 
@@ -13,7 +14,6 @@ import {
   closeWhatsNew,
   openWhatsNew,
   subscribeWhatsNew,
-  useWhatsNewAction,
   whatsNewIsOpen,
   whatsNewShouldOpen,
 } from "../utils/whatsNew";
@@ -32,11 +32,13 @@ function subscribeOverlays(onChange: () => void): () => void {
 
 export function WhatsNewHost({
   workspaceReady,
+  snapshot,
   appUpdateStatus,
   onOpenSettings,
   onLoadError,
 }: {
   workspaceReady: boolean;
+  snapshot: AppSnapshot | null;
   appUpdateStatus: AppUpdateStatus | null;
   onOpenSettings: () => void;
   onLoadError: (message: string) => void;
@@ -58,7 +60,6 @@ export function WhatsNewHost({
   }
 
   useNativePreviewSuspension(useDialogPresence(open));
-  useWhatsNewAction("open-settings", onOpenSettings);
 
   useEffect(() => {
     const read = window.inertia?.getReleaseHighlights;
@@ -135,6 +136,7 @@ export function WhatsNewHost({
           initialVersion={session.version}
           productName={(status ?? appUpdateStatus)?.channel === "canary" ? "Inertia Canary" : "Inertia"}
           releasePages={status?.releasePages ?? NO_RELEASE_PAGES}
+          workspace={{ snapshot, online: workspaceReady, onOpenSettings }}
           onClose={close}
           onAction={(run) => {
             close();

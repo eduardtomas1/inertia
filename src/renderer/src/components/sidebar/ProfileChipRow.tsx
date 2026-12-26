@@ -18,7 +18,7 @@ import {
   type ProfileStatusRollup,
 } from "../../utils/profileStatus";
 import { createSurfaceLoader } from "../../utils/surfaceLoader";
-import { useWhatsNewAction } from "../../utils/whatsNew";
+import { useSidebarRequest } from "../../utils/sidebarRequests";
 import {
   ALL_PROJECTS,
   ALL_PROJECTS_LABEL,
@@ -160,8 +160,8 @@ export function ProfileChipRow({
   };
   const latestCreate = useRef(create);
   useLayoutEffect(() => { latestCreate.current = create; });
-  const createFromShowcase = useCallback(() => latestCreate.current(), []);
-  useWhatsNewAction("new-profile", disabled || atLimit ? null : createFromShowcase);
+  const createOnRequest = useCallback(() => latestCreate.current(), []);
+  useSidebarRequest("new-profile", disabled || atLimit ? null : createOnRequest);
 
   const moveFocus = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;

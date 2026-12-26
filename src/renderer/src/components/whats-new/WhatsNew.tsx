@@ -10,13 +10,8 @@ import {
 import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 
 import { captureModalFocus, trapModalFocus } from "../../utils/modalFocus";
-import { useWhatsNewActionHandler } from "../../utils/whatsNew";
-import {
-  RELEASE_SHOWCASES,
-  type ReleaseHighlight,
-  type ReleaseHighlightAction,
-  type ReleaseShowcase,
-} from "./releases";
+import { whatsNewOffers, type WhatsNewOffer, type WhatsNewWorkspace } from "./actions";
+import { RELEASE_SHOWCASES, type ReleaseHighlight, type ReleaseShowcase } from "./releases";
 import "./WhatsNew.css";
 
 const PANEL_EXIT_MS = 220;
@@ -26,6 +21,7 @@ export interface WhatsNewProps {
   productName: string;
   releasePages: readonly { version: string; url: string }[];
   releases?: readonly ReleaseShowcase[];
+  workspace: WhatsNewWorkspace;
   onClose: () => void;
   onAction: (run: () => void) => void;
   onOpenPage: (url: string) => void;
@@ -53,18 +49,11 @@ function order(index: number): CSSProperties {
   return { "--i": index } as CSSProperties;
 }
 
-function HighlightAction({
-  action,
-  onAction,
-}: {
-  action: ReleaseHighlightAction;
-  onAction: (run: () => void) => void;
-}): React.JSX.Element | null {
-  const run = useWhatsNewActionHandler(action.id);
-  if (!run) return null;
+function HighlightAction({ offer, onRun }: { offer: WhatsNewOffer; onRun: (run: () => void) => void }): React.JSX.Element {
+  if ("unavailable" in offer) return <p className="whats-new-unavailable">{offer.unavailable}</p>;
   return (
-    <button type="button" className="secondary-button whats-new-action" onClick={() => onAction(run)}>
-      {action.label}
+    <button type="button" className="secondary-button whats-new-action" onClick={() => onRun(offer.run)}>
+      <span>{offer.label}</span>
       <ArrowRight size={14} aria-hidden="true" />
     </button>
   );
@@ -75,6 +64,7 @@ export function WhatsNew({
   productName,
   releasePages,
   releases = RELEASE_SHOWCASES,
+  workspace,
   onClose,
   onAction,
   onOpenPage,
@@ -96,6 +86,7 @@ export function WhatsNew({
   const current = panels[index]!;
   const releasePage = releasePages.find(({ version }) => version === release.version)?.url;
   const otherReleases = releases.filter(({ version }) => version !== release.version);
+  const offers = whatsNewOffers(workspace, Date.now());
 
   useLayoutEffect(() => {
     let restore: (() => void) | null = captureModalFocus();
@@ -209,7 +200,7 @@ export function WhatsNew({
               {highlight.points.map((point, pointIndex) => <li key={point} style={order(pointIndex)}>{point}</li>)}
             </ul>
           )}
-          {highlight.action && <HighlightAction action={highlight.action} onAction={(run) => {
+          {highlight.action && <HighlightAction offer={offers[highlight.action]} onRun={(run) => {
             restoreFocus.current = () => undefined;
             onAction(run);
           }} />}

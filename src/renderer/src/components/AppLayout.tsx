@@ -41,6 +41,7 @@ import type { SplitDropZone } from "../utils/splitConversation";
 import type { SplitDropPlan, SplitPaneOwner } from "../utils/splitLayout";
 import { rootGitMutationScope } from "../utils/workspaceGit";
 import { paletteWorkspaceCommands } from "../utils/paletteWorkspaceCommands";
+import { useSidebarReveal } from "../utils/sidebarRequests";
 import { useSidebarProfiles } from "./sidebar/SidebarProfiles";
 import { requestHeaderBranchMenu } from "../utils/checkoutBranchMenu";
 import { AppNavigationOverlays } from "./AppNavigationOverlays";
@@ -380,6 +381,7 @@ export const AppLayout = memo(function AppLayout({
     workspaceBodyStyle,
     sidebar: sidebarLayout,
   } = workspaceLayout;
+  useSidebarReveal(mobileNavigation, setSidebarOpen, setSidebarCollapsed);
   const shellStyle = platform === "darwin"
     ? {
         ...appShellStyle,
@@ -1231,7 +1233,7 @@ export const AppLayout = memo(function AppLayout({
         onLeave={() => setSidebarOpen(false)}
         onLoadError={setActionError}
       />
-      <WhatsNewHost workspaceReady={connection.status === "online" && connection.snapshot !== null}
+      <WhatsNewHost workspaceReady={connection.status === "online" && connection.snapshot !== null} snapshot={connection.snapshot}
         appUpdateStatus={appUpdate.status} onOpenSettings={actions.openSettings} onLoadError={setActionError} />
     </div>
     </EditorPreferenceContext.Provider>

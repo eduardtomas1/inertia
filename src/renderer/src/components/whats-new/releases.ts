@@ -5,7 +5,7 @@ import {
   type ReleaseHighlightVersion,
 } from "@shared/release-highlights";
 
-import type { WhatsNewActionId } from "../../utils/whatsNew";
+import type { WhatsNewActionId } from "./actions";
 import { ComposerVignette } from "./vignettes/ComposerVignette";
 import { EnvironmentVignette } from "./vignettes/EnvironmentVignette";
 import { GroupsVignette } from "./vignettes/GroupsVignette";
@@ -14,11 +14,6 @@ import { SettingsVignette } from "./vignettes/SettingsVignette";
 import type { Vignette } from "./vignettes/vignetteProps";
 import "./vignettes/Vignettes.css";
 
-export interface ReleaseHighlightAction {
-  id: WhatsNewActionId;
-  label: string;
-}
-
 export interface ReleaseHighlight {
   id: string;
   icon: LucideIcon;
@@ -26,7 +21,7 @@ export interface ReleaseHighlight {
   body: string;
   points: readonly string[];
   visual: Vignette;
-  action?: ReleaseHighlightAction;
+  action?: WhatsNewActionId;
 }
 
 interface ReleaseShowcaseContent {
@@ -56,7 +51,7 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
           "Agents can organize chats into groups too.",
         ],
         visual: GroupsVignette,
-        action: { id: "create-group", label: "Create a group" },
+        action: "create-group",
       },
       {
         id: "profiles",
@@ -68,7 +63,7 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
           "A dot on a profile means something in it needs you.",
         ],
         visual: ProfilesVignette,
-        action: { id: "new-profile", label: "New profile" },
+        action: "new-profile",
       },
       {
         id: "composer",
@@ -102,7 +97,7 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
           "Search covers every setting.",
         ],
         visual: SettingsVignette,
-        action: { id: "open-settings", label: "Open Settings" },
+        action: "open-settings",
       },
     ],
     also: [

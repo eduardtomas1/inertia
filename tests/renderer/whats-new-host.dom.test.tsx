@@ -64,6 +64,7 @@ function bridge(pendingVersion: ReleaseHighlightVersion | null = version) {
 function hostProps(overrides: Partial<React.ComponentProps<typeof WhatsNewHost>> = {}) {
   return {
     workspaceReady: true,
+    snapshot: null,
     appUpdateStatus: null,
     onOpenSettings: vi.fn(),
     onLoadError: vi.fn(),
@@ -311,10 +312,10 @@ describe("What’s new host", () => {
     const api = bridge();
     const { props } = await renderHost();
     await wait(QUIET_MS);
-    const settings = release.highlights.find(({ action }) => action?.id === "open-settings")!;
+    const settings = release.highlights.find(({ action }) => action === "open-settings")!;
 
     fireEvent.click(within(screen.getByRole("list", { name: "In this release" })).getByRole("button", { name: settings.title }));
-    fireEvent.click(screen.getByRole("button", { name: settings.action!.label }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
     await wait(0);
 
     expect(props.onOpenSettings).toHaveBeenCalledExactlyOnceWith();

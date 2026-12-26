@@ -14,6 +14,7 @@ import {
   type ServerEvent,
 } from "../../src/shared/contracts";
 import { profile } from "./work-scope-fixtures";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const harness = vi.hoisted(() => ({ useConnection: null as unknown }));
 
@@ -115,7 +116,7 @@ async function openApp(initial: AppSnapshot, scope: string | null) {
   const connection = {
     runtimeGeneration: "new-chat-project", status: "online", error: null, runtimeStopped: null,
     restartRuntime: async () => undefined, databaseRecoveryNotice: null, dismissDatabaseRecoveryNotice: () => undefined,
-    clearError: () => undefined, sendCommand, subscribe: () => () => undefined,
+    clearError: () => undefined, sendCommand, subscribe: () => () => undefined, pendingInteractions: new PendingInteractionStore(),
   } satisfies Omit<InertiaConnection, "snapshot">;
   const subscribe = (listener: () => void) => {
     listeners.add(listener);

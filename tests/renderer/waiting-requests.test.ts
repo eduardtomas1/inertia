@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentApprovalRequest, AgentInputRequest, ChatMessage } from "../../src/shared/contracts";
 import { approvalSummary, secretSummary } from "../../src/renderer/src/components/status-surface/requestSummaries";
 import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
-import type { SecretRequestMessage } from "../../src/renderer/src/utils/response-timeline/secretRequests";
+import { SECRET_REQUEST_LABEL, type SecretRequestMessage } from "../../src/renderer/src/utils/response-timeline/secretRequests";
 import {
   approvalSubject,
   approvalWaitingText,
@@ -37,13 +37,13 @@ describe("waiting request text", () => {
     expect(approvalWaitingText({ command: "", title: "" })).toBeNull();
   });
 
-  it("names an approval the same way in the sidebar row and in the status surface", () => {
+  it("names an approval the same way in the sidebar row and in the status announcement", () => {
     for (const request of [
       approval(PARENT, { command: "npm run build", title: "Run a command" }),
       approval(PARENT, { command: "  ", title: "Edit package.json" }),
       approval(PARENT, { title: "Grant network access" }),
     ]) {
-      expect(approvalSummary(request, null).detail).toBe(approvalSubject(request));
+      expect(approvalSummary(request, null).announcement).toBe(`Approval needed: ${approvalSubject(request)}`);
       expect(approvalWaitingText(request)).toBe(approvalSubject(request));
     }
   });
@@ -83,9 +83,9 @@ describe("waiting request text", () => {
     expect(waitingText(store, ["none"])).toBeNull();
   });
 
-  it("names a secret the same way in the sidebar row and in the status surface", () => {
+  it("names a secret the same way in the sidebar row and in the status announcement", () => {
     const message = secret(PARENT, "Deploy token");
-    expect(secretWaitingText(message)).toBe(secretSummary(message, true).detail);
+    expect(secretSummary(message, true).announcement).toBe(`${SECRET_REQUEST_LABEL}: ${secretWaitingText(message)}`);
     expect(secretWaitingText(message)).toBe("Deploy token");
   });
 });

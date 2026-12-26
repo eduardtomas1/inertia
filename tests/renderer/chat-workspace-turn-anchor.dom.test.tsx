@@ -1395,7 +1395,7 @@ describe("draft turn anchoring", () => {
       expect(shown).toHaveAttribute("data-agent-request-state", "pending-input");
       return shown!;
     });
-    expect(waiting).toHaveAccessibleName("Agent needs your answer");
+    expect(waiting).toHaveAccessibleName("Question waiting");
     expect(within(waiting).getByRole("button", { name: "Answer" })).toBeVisible();
     expect(within(waiting).getByRole("group", { name: "Pending items" })).toHaveTextContent("Item 1 of 2");
     fireEvent.click(within(waiting).getByRole("button", { name: "Next pending item" }));

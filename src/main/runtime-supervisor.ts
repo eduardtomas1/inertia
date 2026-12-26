@@ -693,6 +693,9 @@ export class RuntimeSupervisor {
         this.phase = "stopping";
       }
       this.rejectTestRecycle(record, event.message, true);
+      // The worker normally exits after reporting startup failure, but its
+      // partial cleanup can itself stall. Preserve a bounded grace window so
+      // one wedged generation cannot leave the supervisor starting forever.
       this.startupTimer.schedule(() => {
         if (this.current !== record || record.ready) return;
         this.forceTerminate(record.child);

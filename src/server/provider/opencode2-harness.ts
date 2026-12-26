@@ -147,7 +147,7 @@ export function startOpenCode2Run(options: AgentHarnessStartOptions, dependencie
         if (!data || (data.sessionID ?? form?.sessionID) !== sessionId) return;
         const directory = plainObjectOrNull(event.location)?.directory;
         if (directory !== undefined && directory !== input.cwd) throw new Error("OpenCode 2 event changed workspace.");
-        if (["session.moved", "session.deleted", "session.reverted", "session.forked"].includes(String(event.type))) throw new Error("OpenCode 2 session changed while active.");
+        if (["session.moved", "session.deleted", "session.forked"].includes(String(event.type))) throw new Error("OpenCode 2 session changed while active.");
         if (event.type === "session.inbox.enqueued" || event.type === "session.inbox.delivered") {
           if (typeof data.inboxID !== "string" || !ownedInputs.has(data.inboxID)) throw new Error("OpenCode 2 session received unrelated input.");
           if (event.type === "session.inbox.delivered") ownedInputs.set(data.inboxID, true);

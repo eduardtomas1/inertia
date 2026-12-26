@@ -209,17 +209,16 @@ or *none*.
     (`provider-version-floors.test.ts`,
     `opencode2-native-conversation.test.ts`).
 
-15. **OpenCode 2 revert events (open, not changed).** A run stops with
-    *OpenCode 2 session changed while active.* when its session is moved,
-    deleted, forked or reverted. The revert check looks for an event named
+15. **OpenCode 2 revert events (open).** A run stops with *OpenCode 2 session
+    changed while active.* when its session is moved, deleted or forked. It
+    does not stop on a revert. The check used to list an event named
     `session.reverted`, which neither the 2.0.28 nor the 2.6.7 binary
-    contains: both name their revert events `session.revert.staged`,
-    `session.revert.committed` and `session.revert.cleared`. So that part of
-    the guard has never matched; it is not a change between the two releases.
-    A session with a staged revert is still refused when a run starts. The
-    guard is left as it is: which of the three events an ordinary turn emits
-    can only be seen in a signed-in run, and stopping on the wrong one would
-    fail every OpenCode 2 turn.
+    contains, so it never matched and has been removed. Both releases name
+    their revert events `session.revert.staged`, `session.revert.committed`
+    and `session.revert.cleared`. A session with a staged revert is still
+    refused when a run starts. Before a run can stop on a revert, a signed-in
+    run has to show which of the three events an ordinary turn emits: stopping
+    on the wrong one would fail every OpenCode 2 turn.
 
 ## Models and prices
 

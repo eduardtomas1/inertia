@@ -143,15 +143,12 @@ export function WorkGroupMenu({
         disabled={plan.snooze.length === 0 && plan.unsnooze.length === 0}
         open={submenu === "snooze"} onOpenChange={toggleSubmenu("snooze")}>
         {plan.unsnooze.length > 0 && (
-          <button type="button" role="menuitem" tabIndex={-1} onClick={select(() => whole.snooze(null))}>
+          <button type="button" role="menuitem" tabIndex={-1} onClick={select(whole.wake)}>
             <History size={14} />Unsnooze
           </button>
         )}
         {plan.snooze.length > 0 && presets.map((preset) => (
-          <button type="button" role="menuitem" tabIndex={-1} key={preset.id} onClick={select(() => {
-            const current = threadSnoozePresets(new Date()).find(({ id }) => id === preset.id);
-            if (current) whole.snooze(current.until);
-          })}>
+          <button type="button" role="menuitem" tabIndex={-1} key={preset.id} onClick={select(() => whole.snooze(preset.id))}>
             {preset.label}
           </button>
         ))}

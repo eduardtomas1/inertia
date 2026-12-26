@@ -6,7 +6,7 @@ import { isPreferredEditor } from "../editor-ids";
 import { isDatabaseStorageResult } from "../database-storage";
 import { authoritativeRunState } from "./run-state-schema";
 import { conversationHistoryCursorSchema } from "../conversation-history";
-import { conversationGroupRosterSchema, isConversationGroupMembership } from "../conversation-groups";
+import { conversationGroupRosterSchema, conversationGroupSchema, isConversationGroupMembership } from "../conversation-groups";
 import { isConversationAttachmentGallery } from "../conversation-attachment-gallery";
 import { usageResultValidators } from "./usage-results-schema";
 import { backgroundTasksResult } from "./background-tasks-schema";
@@ -1086,7 +1086,9 @@ const REQUEST_RESULT_VALIDATORS = {
   "conversation.created": (value) => stringField(value, "conversationId"),
   "conversation.group.changed": (value) => (
     value.snoozed === null || recordWithStrings(value.snoozed, "conversationId", "groupId", "until")
-  ) && (value.previous === null || conversationGroupRosterSchema.safeParse(value.previous).success),
+  )
+    && (value.previous === null || conversationGroupRosterSchema.safeParse(value.previous).success)
+    && (value.current === null || conversationGroupSchema.safeParse(value.current).success),
   "conversation.fork.history": (value) => forkHistoryResultSchema.safeParse(value).success,
   "conversation.rollback": (value) => conversationRollbackResultSchema.safeParse(value).success,
   "conversation.merge-back": (value) => mergeBackResultSchema.safeParse(value).success,

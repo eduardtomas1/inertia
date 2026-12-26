@@ -381,6 +381,7 @@ describe("detached chat leaf controls", () => {
         onArchiveConversation={noOp}
         onSettleConversation={noOp}
         onRestoreConversation={noOp}
+        onRestoreSettledState={noOp}
         onDeleteConversation={noOp}
         onAcknowledgeRun={noOp}
         onDismissRun={noOp}

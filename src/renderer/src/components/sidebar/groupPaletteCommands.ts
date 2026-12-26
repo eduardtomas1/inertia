@@ -1,8 +1,10 @@
 import type { Conversation, WorkspaceRun } from "@shared/contracts";
 import { isListedConversation } from "@shared/conversation-listing";
+import { threadSnoozePresets } from "@shared/thread-organization";
 
 import { conversationGroupMembers, conversationGroupPlan } from "../../utils/conversationGroupPlan";
 import type { PaletteWorkspaceCommand } from "../../utils/paletteWorkspaceCommands";
+import { requestInSidebar } from "../../utils/sidebarRequests";
 import { conversationGroupMenu } from "./conversationGroupMenu";
 import type { SidebarGroupActions } from "./SidebarGroupActions";
 import { wholeGroupActions } from "./wholeGroupActions";
@@ -73,6 +75,27 @@ export function groupPaletteCommands(
   if (plan.reopen.length > 0) {
     commands.push({ ...BASE, id: "group:reopen", label: "Reopen group", detail, run: whole.reopen });
   }
-  commands.push({ ...BASE, id: "group:ungroup", label: "Ungroup chats", detail, run: whole.ungroup });
+  commands.push(
+    {
+      ...BASE,
+      id: "group:rename",
+      label: "Rename group",
+      detail,
+      run: () => requestInSidebar({ kind: "rename-group", conversationId: conversation.id, currentGroupId: group.id }),
+    },
+    { ...BASE, id: "group:ungroup", label: "Ungroup chats", detail, run: whole.ungroup },
+  );
+  if (plan.unsnooze.length > 0) {
+    commands.push({ ...BASE, id: "group:wake", label: "Wake group", detail, keywords: `${BASE.keywords} unsnooze`, run: whole.wake });
+  }
+  if (plan.snooze.length > 0) {
+    commands.push(...threadSnoozePresets(new Date(now)).map(({ id, label }): PaletteWorkspaceCommand => ({
+      ...BASE,
+      id: `group:snooze:${id}`,
+      label: `Snooze group: ${label}`,
+      detail,
+      run: () => whole.snooze(id),
+    })));
+  }
   return commands;
 }

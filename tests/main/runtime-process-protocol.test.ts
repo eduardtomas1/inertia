@@ -938,6 +938,12 @@ describe("runtime process protocol", () => {
       summary: null,
       exportSummary: { includeAttachments: true, attachments: 3, missingAttachments: 1 },
     });
+    const withSkippedProfiles = { ...imported, summary: { ...imported.summary, skippedProfiles: 2 } };
+    expect(parseRuntimeWorkerEvent(withSkippedProfiles)).toEqual(withSkippedProfiles);
+    expect(parseRuntimeWorkerEvent({
+      ...imported,
+      summary: { ...imported.summary, skippedProfiles: "2" },
+    })).toBeNull();
     expect(parseRuntimeWorkerEvent({
       ...imported,
       operation: "export",

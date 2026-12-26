@@ -132,6 +132,7 @@ function renderSidebar(conversations: ConversationShell[], activeConversationId:
     onSnoozeConversation: vi.fn(),
     onArchiveConversation: vi.fn(),
     onSettleConversation: vi.fn(),
+    onRestoreSettledState: vi.fn(),
     onRestoreConversation: vi.fn(),
     onDeleteConversation: vi.fn(),
     onAcknowledgeRun: vi.fn(),

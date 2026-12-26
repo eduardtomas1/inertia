@@ -1,9 +1,13 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type {
-  SidebarGroupActions,
-  SidebarGroupEvent,
+import { CommandPalette } from "../../src/renderer/src/components/CommandPalette";
+import {
+  SidebarGroupActionsContext,
+  SidebarGroupConversationsContext,
+  type SidebarGroupActions,
+  type SidebarGroupEvent,
 } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import {
   GROUP_TOGGLES_STORAGE_KEY,
@@ -255,6 +259,65 @@ describe("sidebar chat groups", () => {
     expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
     expect(row("Write the announcement")).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Loose chat,/u })).toBeNull();
+  });
+
+  it("folds a group for the current search only and saves nothing", () => {
+    renderGroups([
+      chat("loose", "Loose chat"),
+      member("first", "Plan the launch", 1),
+      member("second", "Plan the talk", 2),
+    ]);
+    const search = searchField();
+    fireEvent.change(search, { target: { value: "plan" } });
+
+    fireEvent.click(heading("Launch", 2));
+
+    expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /^Plan the talk,/u })).toBeNull();
+    expect(window.localStorage.getItem(GROUP_TOGGLES_STORAGE_KEY)).toBeNull();
+    fireEvent.click(heading("Launch", 2));
+    expect(row("Plan the talk")).toBeVisible();
+
+    fireEvent.click(heading("Launch", 2));
+    fireEvent.change(search, { target: { value: "talk" } });
+    expect(row("Plan the talk")).toBeVisible();
+
+    fireEvent.change(search, { target: { value: "" } });
+    expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
+    expect(window.localStorage.getItem(GROUP_TOGGLES_STORAGE_KEY)).toBeNull();
+  });
+
+  it("counts under Needs you only the chats that need you, as the profile's summary does", () => {
+    renderSidebar([
+      chat("loose", "Loose chat"),
+      member("failed", "Plan the launch", 1, LAUNCH, { status: "failed" }),
+      member("idle", "Write the announcement", 2),
+      member("busy", "Draft the page", 3, LAUNCH, { status: "running" }),
+      chat("unread", "Check the links", { markedUnreadAt: NOW.toISOString() }),
+    ], undefined, [], { projectProfiles: [profile("profile-home", "Home", [project.id])] });
+
+    expect(screen.getByRole("heading", { name: "Needs you 2" })).toBeVisible();
+    expect(document.querySelectorAll(".work-group-member")).toHaveLength(3);
+    expect(within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name: "Home" }))
+      .toHaveAccessibleDescription(/^Home · 2 need you · 1 working/u);
+  });
+
+  it("counts a chat once when the watcher listed under it needs you too, in the list and in the profile's summary", () => {
+    const chats = [
+      chat("loose", "Loose chat"),
+      chat("failed", "Plan the launch", { status: "failed" }),
+      chat("watcher", "Watcher", { status: "failed" }),
+    ];
+    const view = renderSidebar(chats, undefined, [], { projectProfiles: [profile("profile-home", "Home", [project.id])] });
+    view.rerenderSnapshot({
+      ...snapshot(chats),
+      projectProfiles: [profile("profile-home", "Home", [project.id])],
+      watchers: [watcherLink({ watcherConversationId: "watcher", watchedConversationId: "loose" })],
+    });
+
+    expect(screen.getByRole("heading", { name: "Needs you 2" })).toBeVisible();
+    expect(within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name: "Home" }))
+      .toHaveAccessibleDescription(/^Home · 2 need you/u);
   });
 
   it("lists only the chosen project's chats and says how many of the group that is", () => {
@@ -711,7 +774,7 @@ describe("a request to start a group from outside the sidebar", () => {
   it("starts a group from the named chat", () => {
     const { actions } = renderGroups([chat("other", "Other chat"), chat("open", "Fix the login redirect")]);
 
-    act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
+    act(() => requestInSidebar({ kind: "create-group", conversationId: "open", currentGroupId: null }));
 
     expect(started(actions)).toEqual(["open"]);
   });
@@ -743,7 +806,7 @@ describe("a request to start a group from outside the sidebar", () => {
       fireEvent.change(searchField(), { target: { value: "other" } });
       expect(screen.queryByRole("button", { name: /^Fix the login redirect,/u })).toBeNull();
 
-      act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
+      act(() => requestInSidebar({ kind: "create-group", conversationId: "open", currentGroupId: null }));
 
       expect(started(actions)).toEqual(["open"]);
       expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");
@@ -763,7 +826,7 @@ describe("a request to start a group from outside the sidebar", () => {
       fireEvent.click(chip("Home"));
       fireEvent.change(searchField(), { target: { value: "nothing like it" } });
 
-      act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
+      act(() => requestInSidebar({ kind: "create-group", conversationId: "open", currentGroupId: null }));
 
       expect(started(actions)).toEqual(["open"]);
       expect(chip("Home")).toHaveAttribute("aria-pressed", "true");
@@ -776,7 +839,7 @@ describe("a request to start a group from outside the sidebar", () => {
       fireEvent.click(chip("Away"));
       rerenderSnapshot(current, true);
 
-      act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
+      act(() => requestInSidebar({ kind: "create-group", conversationId: "open", currentGroupId: null }));
       expect(started(actions)).toEqual([]);
       rerenderSnapshot(current);
 
@@ -789,7 +852,7 @@ describe("a request to start a group from outside the sidebar", () => {
       fireEvent.click(chip("Away"));
       fireEvent.change(searchField(), { target: { value: "other" } });
 
-      act(() => requestInSidebar({ kind: "create-group", conversationId: "missing" }));
+      act(() => requestInSidebar({ kind: "create-group", conversationId: "missing", currentGroupId: null }));
 
       expect(started(actions)).toEqual([]);
       expect(chip("Away")).toHaveAttribute("aria-pressed", "true");
@@ -803,15 +866,75 @@ describe("a request to start a group from outside the sidebar", () => {
       chat("loose", "Loose chat"),
     ]);
 
-    act(() => requestInSidebar({ kind: "create-group", conversationId: "first" }));
-    act(() => requestInSidebar({ kind: "create-group", conversationId: "missing" }));
+    act(() => requestInSidebar({ kind: "create-group", conversationId: "first", currentGroupId: null }));
+    act(() => requestInSidebar({ kind: "create-group", conversationId: "first", currentGroupId: AUTH.id }));
+    act(() => requestInSidebar({ kind: "rename-group", conversationId: "first", currentGroupId: AUTH.id }));
+    act(() => requestInSidebar({ kind: "create-group", conversationId: "missing", currentGroupId: null }));
 
     expect(started(actions)).toEqual([]);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("opens the name of a group in view, in a section that was folded", () => {
+    const settledAt = NOW.toISOString();
+    renderGroups([
+      chat("loose", "Loose chat"),
+      member("open", "Plan the launch", 1),
+      member("done", "Draft the page", 2, LAUNCH, { settledAt }),
+    ]);
+    fireEvent.change(searchField(), { target: { value: "loose" } });
+
+    act(() => requestInSidebar({ kind: "rename-group", conversationId: "done", currentGroupId: LAUNCH.id }));
+
+    const input = screen.getByRole("textbox", { name: "Rename group Launch" });
+    expect(input).toHaveFocus();
+    expect(input.closest("[data-work-section]")).toHaveAttribute("data-work-section", "done");
+    expect(searchField()).toHaveValue("");
+  });
+
+  it("keeps the focus in the name when the command palette closes after Rename group", () => {
+    const chats = [member("first", "Plan the launch", 1), chat("loose", "Loose chat")];
+    const { actions } = renderGroups(chats);
+    const loose = row("Loose chat");
+    loose.focus();
+    function Palette(): React.JSX.Element {
+      const [open, setOpen] = useState(true);
+      return (
+        <SidebarGroupActionsContext.Provider value={actions}>
+          <SidebarGroupConversationsContext.Provider value={chats}>
+            <CommandPalette
+              open={open}
+              currentProjectId={project.id}
+              projects={[project]}
+              conversations={chats}
+              newThreadShortcut="⌘N"
+              onClose={() => setOpen(false)}
+              onSelectProject={vi.fn()}
+              onSelectConversation={vi.fn()}
+              onNewThread={vi.fn()}
+              onNewThreadIn={vi.fn()}
+              onAddProject={vi.fn()}
+              onOpenSettings={vi.fn()}
+              groupChat={chats[0]}
+            />
+          </SidebarGroupConversationsContext.Provider>
+        </SidebarGroupActionsContext.Provider>
+      );
+    }
+    render(<Palette />);
+    const search = screen.getByRole("combobox");
+    expect(search).toHaveFocus();
+
+    fireEvent.change(search, { target: { value: "rename group" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+
+    expect(screen.queryByRole("dialog", { name: "Search Inertia" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Rename group Launch" })).toHaveFocus();
   });
 
   it("waits for a sidebar that has the group commands, then runs once", () => {
     const withoutCommands = renderSidebar([chat("loose", "Loose chat")]);
-    act(() => requestInSidebar({ kind: "create-group", conversationId: "loose" }));
+    act(() => requestInSidebar({ kind: "create-group", conversationId: "loose", currentGroupId: null }));
     withoutCommands.unmount();
 
     const { actions, rerenderSnapshot } = renderGroups([chat("loose", "Loose chat")]);
@@ -823,7 +946,7 @@ describe("a request to start a group from outside the sidebar", () => {
 
   it("drops a request that no sidebar took in time", () => {
     const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
-    act(() => requestInSidebar({ kind: "create-group", conversationId: "loose" }));
+    act(() => requestInSidebar({ kind: "create-group", conversationId: "loose", currentGroupId: null }));
     now.mockReturnValue(1_000 + SIDEBAR_REQUEST_LIFETIME_MS + 1);
 
     const { actions } = renderGroups([chat("loose", "Loose chat")]);

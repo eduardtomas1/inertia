@@ -10,9 +10,8 @@ import { failedFloatingMenu } from "../surfaceFailure";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
 import { isOpenWorkSection, type SidebarGroupBlock } from "../../utils/sidebarGroups";
 import { mostUrgentSignal } from "../../utils/sidebarModel";
-import { useSidebarRequest } from "../../utils/sidebarRequests";
+import { useSidebarRequest, type SidebarRequest } from "../../utils/sidebarRequests";
 import type { SidebarGroupActions } from "./SidebarGroupActions";
-import { toggleSidebarGroup } from "./sidebarGroupToggles";
 import { loadGroupActions } from "./threadActionLoader";
 import { WorkGroupHeading } from "./WorkGroupHeading";
 
@@ -39,6 +38,8 @@ interface WorkGroupHeadingsInput {
   activeConversationId: string | null;
   drag: Pick<SidebarGroupDrag, "held" | "liftedConversationId" | "preview">;
   focusWorkIdentity: (identity: string) => void;
+  toggleGroup: (key: string) => void;
+  revealGroupOf: (conversationId: string) => boolean;
 }
 
 interface WorkGroupHeadings {
@@ -70,12 +71,14 @@ export function useWorkGroupHeadings({
   activeConversationId,
   drag,
   focusWorkIdentity,
+  toggleGroup,
+  revealGroupOf,
 }: WorkGroupHeadingsInput): WorkGroupHeadings {
   const openKey = menu !== null && isWorkGroupMenu(menu) ? menu.slice(GROUP_MENU_PREFIX.length) : null;
   const GroupActionsMenu = useLoadedSurface(loadGroupActions, openKey !== null, failedFloatingMenu("The group menu"));
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
-  const [starting, setStarting] = useState<{ groupId: string; conversationId: string } | null>(null);
+  const [naming, setNaming] = useState<{ groupId: string; conversationId: string } | null>(null);
   const refocusRef = useRef<string | null>(null);
   const blocks = useMemo(() => items.flatMap((item) => (item.kind === "group" ? [item.block] : [])), [items]);
   const siblings = useMemo(() => {
@@ -103,8 +106,8 @@ export function useWorkGroupHeadings({
   }, [conversations, drag.held, drag.preview]);
   useNativePreviewSuspension(openKey !== null);
   useEffect(() => actions?.subscribe((event) => {
-    if (event.kind === "started") setStarting({ groupId: event.groupId, conversationId: event.conversationId });
-    if (event.kind === "start-failed") setStarting((current) => (current?.groupId === event.groupId ? null : current));
+    if (event.kind === "started") setNaming({ groupId: event.groupId, conversationId: event.conversationId });
+    if (event.kind === "start-failed") setNaming((current) => (current?.groupId === event.groupId ? null : current));
   }), [actions]);
 
   useLayoutEffect(() => {
@@ -113,16 +116,17 @@ export function useWorkGroupHeadings({
     if (renaming && !rendered(renaming)) setRenaming(null);
   }, [dismissMenu, openKey, renaming, renderedItems]);
   useLayoutEffect(() => {
-    if (!starting) return;
-    const started = conversations.find(({ id }) => id === starting.conversationId);
-    if (started && started.group?.id !== starting.groupId) return;
-    setStarting(null);
-    const block = blocks.find(({ group }) => group.id === starting.groupId);
+    if (!naming) return;
+    const named = conversations.find(({ id }) => id === naming.conversationId);
+    if (named && named.group?.id !== naming.groupId) return;
+    const block = blocks.find(({ members }) => members.some(({ conversation }) => conversation.id === naming.conversationId));
+    if (!block && !hidden && revealGroupOf(naming.conversationId)) return;
+    setNaming(null);
     if (!block || hidden) return;
     setDraft(block.group.name);
     setRenaming(block.key);
     focusWorkIdentity(`group:${block.key}`);
-  }, [blocks, conversations, focusWorkIdentity, hidden, starting]);
+  }, [blocks, conversations, focusWorkIdentity, hidden, naming, revealGroupOf]);
   useLayoutEffect(() => {
     const key = refocusRef.current;
     if (renaming || !key) return;
@@ -130,15 +134,18 @@ export function useWorkGroupHeadings({
     focusWorkIdentity(`group:${key}`);
   }, [focusWorkIdentity, renaming]);
 
-  const startRequested = useRef<(conversationId: string) => void>(() => undefined);
-  startRequested.current = (conversationId) => {
+  const groupRequested = useRef<(request: Extract<SidebarRequest, { conversationId: string }>) => void>(() => undefined);
+  groupRequested.current = ({ kind, conversationId, currentGroupId }) => {
     const conversation = conversations.find(({ id }) => id === conversationId);
-    if (conversation && !conversation.group) actions?.start(conversation);
+    if (!conversation || (conversation.group?.id ?? null) !== currentGroupId) return;
+    if (kind === "create-group") actions?.start(conversation);
+    else setNaming({ groupId: currentGroupId, conversationId });
   };
-  const canStart = Boolean(actions) && online;
-  useSidebarRequest("create-group", useMemo(() => (
-    canStart ? ({ conversationId }) => startRequested.current(conversationId) : null
-  ), [canStart]));
+  const takeGroupRequest = useMemo<typeof groupRequested.current | null>(() => (
+    actions && online ? (request) => groupRequested.current(request) : null
+  ), [actions, online]);
+  useSidebarRequest("create-group", takeGroupRequest);
+  useSidebarRequest("rename-group", takeGroupRequest);
   const endRename = (block: SidebarGroupBlock, save: boolean, refocus: boolean): void => {
     const name = conversationGroupName(draft);
     if (save && name && name !== block.group.name) actions?.rename(block.group, name);
@@ -230,7 +237,7 @@ export function useWorkGroupHeadings({
           setMenuTrigger={(node) => setMenuTrigger(menuKey, node)}
           onToggle={() => {
             dismissMenu("context-change");
-            toggleSidebarGroup(block.key);
+            toggleGroup(block.key);
           }}
           onOpenMenu={actions ? (anchor) => openMenu(menuKey, anchor) : undefined}
         />

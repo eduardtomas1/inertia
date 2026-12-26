@@ -201,6 +201,7 @@ export function renderSidebar(
     onArchiveConversation: vi.fn(),
     onSettleConversation: vi.fn(),
     onRestoreConversation: vi.fn(),
+    onRestoreSettledState: vi.fn(),
     onUnarchiveConversation: vi.fn(),
     onDeleteConversation: vi.fn(),
     onAcknowledgeRun: vi.fn(),

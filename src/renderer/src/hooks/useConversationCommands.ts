@@ -3,6 +3,7 @@ import type { AppSnapshot, Conversation } from "@shared/contracts";
 import { forgetCalledAgent } from "../components/composer/calledAgentStorage";
 import type { CommandRunner, CommandWithoutId } from "../lib/runtimeCommands";
 import { conversationDeletionPrompt } from "../utils/conversationDeletionPrompt";
+import { settledRestoreCommand } from "../utils/settledRestore";
 import { useStableActions } from "./useStableController";
 
 type ConversationUpdate = Omit<
@@ -58,6 +59,7 @@ export function useConversationCommands({ run, snapshot, confirmDestructiveActio
       send({ type: "conversation.mark-unread", payload: { conversationId: id } }),
     onRegenerateConversationTitle: ({ id }: Conversation) =>
       send({ type: "conversation.regenerate-title", payload: { conversationId: id } }),
+    onRestoreSettledState: (conversation: Conversation) => send(settledRestoreCommand([conversation])),
     onUnarchiveConversation: ({ id }: Conversation) =>
       send({ type: "conversation.unarchive", payload: { conversationId: id } }),
   });

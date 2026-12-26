@@ -120,7 +120,7 @@ describe("workspace header chat actions", () => {
           return Promise.resolve({
             type: "request.result",
             requestId: "request",
-            result: { kind: "conversation.group.changed", snoozed: null, previous: null },
+            result: { kind: "conversation.group.changed", snoozed: null, previous: null, current: null },
           });
         }}
         createConversation={noop}

@@ -4,6 +4,7 @@ import type { ConversationGroup } from "@shared/conversation-groups";
 import { isListedConversation } from "@shared/conversation-listing";
 
 import { conversationsListedWith } from "../../utils/conversationGroupPlan";
+import { requestInSidebar } from "../../utils/sidebarRequests";
 import { listedGroups } from "../../utils/sidebarGroups";
 import {
   SidebarGroupConversationsContext,
@@ -70,7 +71,11 @@ export function conversationGroupMenu({
   return {
     groups: conversationGroupChoices(conversations, conversation, now),
     onJoin: ({ id, name }) => join({ id, name }),
-    onNew: () => actions.start(conversation),
+    onNew: () => requestInSidebar({
+      kind: "create-group",
+      conversationId: conversation.id,
+      currentGroupId: conversation.group?.id ?? null,
+    }),
     onLeave: () => join(null),
     onMoveUp: mover(-1),
     onMoveDown: mover(1),

@@ -134,22 +134,26 @@ it("undoes ungrouping and settling a whole group exactly, unread mark and archiv
   for (const conversationId of [unread, last]) {
     await request({ type: "conversation.settle", payload: { conversationId } });
   }
-  expect((await current()).every(({ settledAt }) => settledAt !== null)).toBe(true);
+  expect((await current()).every(({ settledAt, snoozedUntil }) => settledAt !== null && !snoozedUntil)).toBe(true);
   await request({
     type: "conversation.settled.restore",
     payload: {
       conversations: before
         .filter(({ group: member }) => member?.id === group.id)
-        .map(({ id, settledAt, markedUnreadAt, lastViewedAt }) => ({
+        .map(({ id, settledAt, markedUnreadAt, lastViewedAt, snoozedUntil }) => ({
           conversationId: id,
           settledAt,
           markedUnreadAt: markedUnreadAt ?? null,
           lastViewedAt,
+          snoozedUntil: snoozedUntil ?? null,
         })),
     },
   });
   const state = (conversations: readonly Conversation[]) => Object.fromEntries(
-    conversations.map(({ id, settledAt, markedUnreadAt, lastViewedAt }) => [id, { settledAt, markedUnreadAt, lastViewedAt }]),
+    conversations.map(({ id, settledAt, markedUnreadAt, lastViewedAt, snoozedUntil }) => [
+      id,
+      { settledAt, markedUnreadAt, lastViewedAt, snoozedUntil },
+    ]),
   );
   expect(state(await current())).toEqual(state(before));
 });

@@ -214,7 +214,7 @@ const groupSurfaces: Array<Omit<Surface, "since">> = [
       const menu = await openChatMenu("finished");
       await menu.getByRole("menuitem", { name: "Add to group" }).click();
       await page.getByRole("menu", { name: "Add to group", exact: true }).getByRole("menuitem", { name: SNOOZED_GROUP.name }).click();
-      await expect(undoNotice()).toContainText("Snoozed with its group");
+      await expect(undoNotice()).toContainText(`Joined ${SNOOZED_GROUP.name}, snoozed`);
       const pointer = await middleOf(undoNotice());
       const shown = await capture("groups-join-snoozed", theme, size, { quick: true, pointer, ready: () => undoNotice().isVisible() });
       if (!shown) throw new Error("The undo notice cleared before it could be captured.");

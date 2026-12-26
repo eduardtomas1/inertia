@@ -52,6 +52,7 @@ export interface SidebarProps {
   onArchiveConversation: (conversation: Conversation) => void;
   onSettleConversation: (conversation: Conversation) => void;
   onRestoreConversation: (conversation: Conversation) => void;
+  onRestoreSettledState: (conversation: Conversation) => void;
   onUnarchiveConversation?: (conversation: Conversation) => void;
   onDeleteConversation: (conversation: Conversation) => void;
   onAcknowledgeRun: (run: WorkspaceRun) => void;

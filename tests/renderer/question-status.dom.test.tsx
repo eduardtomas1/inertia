@@ -101,12 +101,14 @@ describe("question status", () => {
     expect(fireEvent.keyDown(textarea(), { key: "2" })).toBe(true);
     answer().focus();
     expect(fireEvent.keyDown(answer(), { key: "2" })).toBe(true);
+    expect(answer()).toHaveFocus();
     expect(radios()[1]).toHaveAttribute("aria-checked", "false");
 
     radios()[0]!.focus();
     expect(fireEvent.keyDown(radios()[0]!, { key: "2" })).toBe(false);
     expect(radios()[1]).toHaveAttribute("aria-checked", "true");
     expect(radios()[1]).toHaveAttribute("tabindex", "0");
+    expect(radios()[1]).toHaveFocus();
     expect(fireEvent.keyDown(radios()[1]!, { key: "9" })).toBe(true);
     expect(fireEvent.keyDown(radios()[1]!, { key: "1", ctrlKey: true })).toBe(true);
     expect(fireEvent.keyDown(radios()[1]!, { key: "1", repeat: true })).toBe(false);
@@ -196,6 +198,18 @@ describe("question status", () => {
     expect(within(statusPanel()).getByRole("radio", { name: /^Bold/u })).toHaveAttribute("aria-checked", "true");
     await userEvent.click(submit());
     expect(onRespond).toHaveBeenCalledExactlyOnceWith(request, { scope: ["wide"], tone: ["bold"] });
+  });
+
+  it("moves the focus to the option a number key chooses, from another option or from Submit", () => {
+    const { radios, submit } = renderQuestion(inputRequest([scopeQuestion()]));
+    radios()[0]!.focus();
+    fireEvent.keyDown(radios()[0]!, { key: "2" });
+    expect(radios().map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    expect(radios()[1]).toHaveFocus();
+    submit().focus();
+    fireEvent.keyDown(submit(), { key: "1" });
+    expect(radios()[0]).toHaveFocus();
+    expect(radios()[0]).toHaveAttribute("aria-checked", "true");
   });
 
   it("submits with Ctrl or Cmd+Enter from an option once it is answered", async () => {

@@ -9,7 +9,7 @@ import {
   selectQuestionOption,
   type AgentQuestionAnswers,
 } from "../agent-request/useAgentQuestionState";
-import { useStatusAnswersWait } from "./StatusSurface";
+import { focusStatusElement, useStatusAnswersWait } from "./StatusSurface";
 
 export type RespondToQuestion = (request: AgentInputRequest, answers: Record<string, string[]>) => Promise<void>;
 
@@ -144,7 +144,9 @@ export function useQuestionStatus({
     const option = question.options[Number(event.key) - 1];
     if (!option || !questionDigitTarget(event.target)) return;
     event.preventDefault();
-    if (!event.repeat) choose(option.id);
+    if (event.repeat || waiting) return;
+    focusStatusElement(event.currentTarget.querySelectorAll<HTMLElement>("[data-question-option]")[Number(event.key) - 1]);
+    choose(option.id);
   };
 
   if (!question) return null;

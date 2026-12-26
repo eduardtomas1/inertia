@@ -63,6 +63,7 @@ export async function verifyQuietLedgerQuestion(input: {
   await capture();
   await page.keyboard.press("2");
   await expect(question.getByRole("radio", { name: /Expanded work/u })).toBeChecked();
+  await expect(question.getByRole("radio", { name: /Expanded work/u })).toBeFocused();
   await expect(question.getByRole("radio", { checked: true })).toHaveCount(1);
   await expectEscapeCollapsesToToggle(page, question);
 }

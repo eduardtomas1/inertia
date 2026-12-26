@@ -406,7 +406,10 @@ export const AppLayout = memo(function AppLayout({
   );
   const sidebarActions = useStableActions({
     close: () => setSidebarOpen(false),
-    viewChange: setView,
+    viewChange: (next: AppView) => {
+      if (next === "settings") actions.openSettings();
+      else setView(next);
+    },
     openHome: actions.openGlobalChat,
     importProject: () => void actions.importProject(),
     selectProject: actions.selectProject,
@@ -900,7 +903,7 @@ export const AppLayout = memo(function AppLayout({
               if (mobileNavigation) setSidebarOpen(true);
               else setSidebarCollapsed((collapsed) => !collapsed);
             }}
-            onOpenSettings={() => setView("settings")}
+            onOpenSettings={() => actions.openSettings()}
             onCloseSettings={actions.closeSettings}
             {...(project ? {
               onCreateConversationInProject: () => actions.createConversation(project),

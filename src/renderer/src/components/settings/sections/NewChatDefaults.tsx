@@ -44,6 +44,25 @@ function routeLabel(route: Pick<ComposerModelRoute, "modelId" | "displayName" | 
   return route.modelId === "provider-default" ? `${route.providerLabel} default` : route.displayName;
 }
 
+type NewChatRouteInput = Pick<NewChatDefaultsProps, "settings" | "providers" | "backendProfiles" | "backendDefaults">;
+
+function newChatRoutes({ settings, providers, backendProfiles, backendDefaults }: NewChatRouteInput): {
+  effective: ReturnType<typeof effectiveNewChatDefault>;
+  routes: ComposerModelRoute[];
+  effectiveKey: string;
+  effectiveRoute: ComposerModelRoute | undefined;
+} {
+  const effective = effectiveNewChatDefault({ providers, backendProfiles, backendDefaults }, settings);
+  const routes = buildComposerModelRoutes(providers, backendProfiles, effective.selection, settings.providerIdentityLabels);
+  const effectiveKey = modelRouteIdentityKey(effective.selection);
+  return { effective, routes, effectiveKey, effectiveRoute: routes.find(({ key }) => key === effectiveKey) };
+}
+
+export function newChatModelLabel(input: NewChatRouteInput): string | null {
+  const { effectiveRoute } = newChatRoutes(input);
+  return effectiveRoute ? routeLabel(effectiveRoute) : null;
+}
+
 function isNativeRoute(route: Pick<ComposerModelRoute, "providerId" | "backendProfileId">): boolean {
   return route.providerId !== null && route.backendProfileId === providerNativeBackendProfile(route.providerId).id;
 }
@@ -78,10 +97,7 @@ export function NewChatDefaults({
   onSetDefaultModel,
   onSetBackendDefault,
 }: NewChatDefaultsProps): React.JSX.Element {
-  const effective = effectiveNewChatDefault({ providers, backendProfiles, backendDefaults }, settings);
-  const routes = buildComposerModelRoutes(providers, backendProfiles, effective.selection, settings.providerIdentityLabels);
-  const effectiveKey = modelRouteIdentityKey(effective.selection);
-  const effectiveRoute = routes.find(({ key }) => key === effectiveKey);
+  const { effective, routes, effectiveKey, effectiveRoute } = newChatRoutes({ settings, providers, backendProfiles, backendDefaults });
   const modelOptions: SettingOption<string>[] = [
     ...(effectiveRoute ? [] : [{ value: effectiveKey, label: `${effective.selection.alias ?? effective.selection.modelId} (unavailable)`, disabled: true }]),
     ...routes.map((route) => ({

@@ -163,12 +163,14 @@ describe("main-window targets from detached chats", () => {
 
   it("opens settings pages, provider sign-in, model backends, diagnostics and usage limits", () => {
     const { actions: performed } = renderTargets(snapshot([conversation(sourceId)]));
+    send({ kind: "settings" });
     send({ kind: "settings", page: "keyboard" });
     send({ kind: "backend-setup" });
     send({ kind: "diagnostics" });
     send({ kind: "diagnostics", turnId });
     send({ kind: "diagnostics", incidentId });
     expect(performed.openSettings.mock.calls).toEqual([
+      [],
       [{ section: "keyboard" }],
       [{ section: "agents", anchor: "model-backends" }],
       [{ section: "help", anchor: "diagnostics-incidents" }],

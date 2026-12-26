@@ -15,7 +15,7 @@ export interface MainWindowTargetActions {
   activateConversation: (conversation: Conversation) => void;
   activateMainChat: (conversation: Conversation) => void;
   createConversation: (project: Project, location: NewConversationLocation) => void;
-  openSettings: (target: SettingsTarget) => void;
+  openSettings: (target?: SettingsTarget) => void;
   connectProvider: (providerId: ProviderId, method: ProviderAuthMethod) => void;
   openBackendSetup: (profileId: string, panel?: SettingsProfilePanel) => void;
   openUsageLimits: () => void;
@@ -62,7 +62,7 @@ export function performMainWindowTarget(
       return actions.createConversation(project, location);
     }
     case "settings":
-      return actions.openSettings({ section: target.page });
+      return target.page ? actions.openSettings({ section: target.page }) : actions.openSettings();
     case "provider-setup":
       if (!snapshot.providers.some(({ id }) => id === target.providerId)) {
         return actions.reportUnavailable("That agent is no longer available.");

@@ -24,18 +24,18 @@ export interface ApprovalEntry {
 }
 
 export function useApprovalEntries(
-  owned: readonly AgentApprovalRequest[],
-  all: readonly AgentApprovalRequest[] | undefined,
+  approvals: readonly AgentApprovalRequest[],
+  conversationId: string,
 ): ApprovalEntry[] {
   const delegation = useDelegationSurface()?.delegation;
-  return useMemo(() => [
-    ...owned.map((request) => ({ key: request.id, request, source: null })),
-    ...childAgentApprovals(all ?? [], delegation).map(({ request, title }) => ({
-      key: `${request.conversationId}\u0000${request.id}`,
-      request,
-      source: title,
-    })),
-  ], [all, delegation, owned]);
+  return useMemo(() => {
+    const delegated = new Map(childAgentApprovals(approvals, delegation).map(({ request, title }) => [request, title]));
+    return approvals.flatMap((request): ApprovalEntry[] => {
+      if (request.conversationId === conversationId) return [{ key: request.id, request, source: null }];
+      const source = delegated.get(request);
+      return source === undefined ? [] : [{ key: `${request.conversationId}\u0000${request.id}`, request, source }];
+    });
+  }, [approvals, conversationId, delegation]);
 }
 
 export function approvalSummary(request: AgentApprovalRequest, source: string | null): RequestSummary {

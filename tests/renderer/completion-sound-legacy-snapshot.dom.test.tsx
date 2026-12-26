@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultSettings, type ServerEvent } from "../../src/shared/contracts";
 import { parseServerEvent } from "../../src/shared/contracts/server-event-schema";
 import type { InertiaConnection } from "../../src/renderer/src/hooks/useInertiaConnection";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const harness = vi.hoisted(() => ({ connection: null as unknown }));
 
@@ -92,6 +93,7 @@ beforeEach(() => {
     clearError: () => undefined,
     sendCommand: async () => await new Promise<ServerEvent>(() => undefined),
     subscribe: () => () => undefined,
+    pendingInteractions: new PendingInteractionStore(),
   } satisfies InertiaConnection;
   Object.defineProperty(window, "inertia", {
     configurable: true,

@@ -58,7 +58,7 @@ export interface InertiaConnection {
   clearError: () => void;
   sendCommand: (command: ClientCommand) => Promise<ServerEvent>;
   subscribe: (listener: EventListener) => () => void;
-  pendingInteractions?: PendingInteractionSource;
+  pendingInteractions: PendingInteractionSource;
 }
 
 export function useInertiaConnection(

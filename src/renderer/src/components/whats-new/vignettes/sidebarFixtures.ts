@@ -2,7 +2,7 @@ import type { AgentApprovalRequest, AgentInputRequest, Conversation, Project, Wo
 import type { ProjectColorName } from "@shared/project-colors";
 
 import type { SidebarThreadStatus, SidebarThreadView } from "../../../utils/sidebarModel";
-import type { WaitingRequests } from "../../../utils/waitingRequests";
+import type { PendingInteractionSource } from "../../../utils/pendingInteractionStore";
 import type { ActivityRowContext } from "../../sidebar/ActivityThreadRow";
 
 export const VIGNETTE_NOW = Date.now();
@@ -52,14 +52,14 @@ export function vignetteChat(
   };
 }
 
-function vignetteWaiting(asks: readonly VignetteAsk[]): WaitingRequests {
+function vignetteWaiting(asks: readonly VignetteAsk[]): PendingInteractionSource {
   const approvals = asks
     .filter(([chat]) => chat.status === "approval")
     .map(([chat, command]) => ({ conversationId: chat.conversation.id, command }) as AgentApprovalRequest);
   const inputs = asks
     .filter(([chat]) => chat.status === "input")
     .map(([chat, question]) => ({ conversationId: chat.conversation.id, questions: [{ question }] }) as AgentInputRequest);
-  return { subscribe: () => nothing, approvals: () => approvals, inputs: () => inputs };
+  return { subscribe: () => nothing, approvals: () => approvals, inputs: () => inputs, secrets: () => [] };
 }
 
 export function vignetteRowContext(

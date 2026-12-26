@@ -13,6 +13,7 @@ import {
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import type { DelegatedAgentPaneProps } from "../../src/renderer/src/components/delegated-agents/delegatedAgentPaneTypes";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 export const projectId = "99999999-9999-4999-8999-999999999999";
 export const parentId = "11111111-1111-4111-8111-111111111111";
@@ -167,7 +168,11 @@ export function setupPane(child: Partial<ConversationShell> = {}, options: {
   };
   const hostTools = { openTurnDiff: vi.fn(), compareTurnArtifacts: vi.fn(), openTurnFile: vi.fn() };
   const listeners = new Set<(event: ServerEvent) => void>();
+  const pendingInteractions = new PendingInteractionStore();
+  for (const request of options.pending?.approvals ?? []) pendingInteractions.apply({ type: "agent.approval.requested", request });
+  for (const request of options.pending?.inputs ?? []) pendingInteractions.apply({ type: "agent.input.requested", request });
   const emit = (event: ServerEvent): void => {
+    pendingInteractions.apply(event);
     for (const listener of Array.from(listeners)) listener(event);
   };
   const openDelegatedAgent = vi.fn((_conversationId: string, _intent: string) => true);
@@ -190,9 +195,7 @@ export function setupPane(child: Partial<ConversationShell> = {}, options: {
           return () => { listeners.delete(listener); };
         },
         sendCommand,
-        ...(options.pending ? {
-          pendingInteractions: { approvals: () => options.pending!.approvals, inputs: () => options.pending!.inputs },
-        } : {}),
+        pendingInteractions,
       },
       providerMaintenance: { statuses: new Map(), operations: new Map(), refresh: vi.fn(), update: vi.fn(), cancel: vi.fn() },
       backendProfileActions: { probeBackendProfile: vi.fn() },

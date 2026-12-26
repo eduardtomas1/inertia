@@ -18,7 +18,11 @@ import type {
   ServerEvent,
 } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import type { SecretRequestCommandRunner } from "../../src/renderer/src/utils/response-timeline/secretRequests";
+import {
+  isSecretRequestMessage,
+  type SecretRequestCommandRunner,
+  type SecretRequestMessage,
+} from "../../src/renderer/src/utils/response-timeline/secretRequests";
 
 const nativePreviewSuspension = vi.fn();
 
@@ -253,6 +257,10 @@ function secretMessage(agentTurn: AgentTurn, update: Partial<SecretRequestRefere
   };
 }
 
+function waitingSecret(messages: readonly ChatMessage[]): SecretRequestMessage | null {
+  return messages.filter(isSecretRequestMessage).find(({ secretRequest }) => secretRequest.status === "pending") ?? null;
+}
+
 function requestMessage(agentTurn: AgentTurn): ChatMessage {
   return {
     id: agentTurn.userMessageId,
@@ -278,6 +286,7 @@ function renderWorkspace(messages: (agentTurn: AgentTurn) => ChatMessage[]) {
       latestTurnSummary={latestTurnSummary(runningTurn, "running")}
       turns={[runningTurn]}
       messages={[requestMessage(runningTurn), ...messages(runningTurn)]}
+      secretRequest={waitingSecret(messages(runningTurn))}
       onSecretRequestCommand={onSecretRequestCommand}
     />,
   );
@@ -385,6 +394,7 @@ describe("secret requests in the chat workspace", () => {
         latestTurnSummary={latestTurnSummary(runningTurn, "running")}
         turns={[runningTurn]}
         messages={[requestMessage(runningTurn), ...messages]}
+        secretRequest={waitingSecret(messages)}
         streaming={streaming}
         onSecretRequestCommand={onSecretRequestCommand}
       />

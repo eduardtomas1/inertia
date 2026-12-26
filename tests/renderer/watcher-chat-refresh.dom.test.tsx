@@ -7,6 +7,7 @@ import { useConversationProjection } from "../../src/renderer/src/hooks/useConve
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import { taskTurn } from "./background-task-fixtures";
 import { PROJECT_ID, WATCHER_ID, project, shell, wakeId } from "./watcher-fixtures";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const watcherChat = shell(WATCHER_ID, "Watcher · Reviewer · Refactor parser", { status: "running" });
 
@@ -25,7 +26,9 @@ const snapshot: AppSnapshot = {
 describe("an open watcher chat", () => {
   it("takes a check's wake summary from a detail invalidated while its turn runs", async () => {
     const listeners = new Set<(event: ServerEvent) => void>();
+    const pendingInteractions = new PendingInteractionStore();
     const emit = (event: ServerEvent): void => act(() => {
+      pendingInteractions.apply(event);
       for (const listener of listeners) listener(event);
     });
     const turn = taskTurn({ id: "watcher-check-turn", conversationId: WATCHER_ID, status: "running", completedAt: null });
@@ -74,6 +77,7 @@ describe("an open watcher chat", () => {
         snapshot,
         status: "online",
         request,
+        pendingInteractions,
         subscribe: (listener) => {
           listeners.add(listener);
           return () => listeners.delete(listener);

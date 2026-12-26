@@ -20,6 +20,7 @@ import {
 import { useConversationProjection } from "../../src/renderer/src/hooks/useConversationProjection";
 import { RUNTIME_QUEUE_CHANGED } from "../../src/renderer/src/components/composer/runtimeQueueEvents";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const primaryId = "11111111-1111-4111-8111-111111111111";
 const secondaryId = "22222222-2222-4222-8222-222222222222";
@@ -159,14 +160,17 @@ function inputRequest(conversationId: string): AgentInputRequest {
 
 function createEventSource() {
   const listeners = new Set<(event: ServerEvent) => void>();
+  const pendingInteractions = new PendingInteractionStore();
   const subscribe = vi.fn((listener: (event: ServerEvent) => void) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
   });
   return {
     subscribe,
+    pendingInteractions,
     emit(event: ServerEvent) {
       act(() => {
+        pendingInteractions.apply(event);
         for (const listener of listeners) listener(event);
       });
     },
@@ -194,6 +198,7 @@ function renderProjection(
       status: "offline",
       request,
       subscribe: source.subscribe,
+      pendingInteractions: source.pendingInteractions,
       targetConversationId: props.targetConversationId,
       enabled: props.enabled,
       autoOpenPlan: false,
@@ -250,6 +255,7 @@ describe("useConversationProjection delegated task reconciliation", () => {
       status: "online",
       request,
       subscribe: source.subscribe,
+      pendingInteractions: source.pendingInteractions,
       enabled: true,
       autoOpenPlan: false,
       onOpenPlan: vi.fn(),
@@ -310,6 +316,7 @@ describe("useConversationProjection pending interactions", () => {
           status: "offline",
           request,
           subscribe: source.subscribe,
+          pendingInteractions: source.pendingInteractions,
           enabled: true,
           autoOpenPlan: false,
           onOpenPlan: vi.fn(),
@@ -343,6 +350,7 @@ describe("useConversationProjection pending interactions", () => {
         status: "online",
         request,
         subscribe: source.subscribe,
+        pendingInteractions: source.pendingInteractions,
         enabled: true,
         autoOpenPlan: false,
         onOpenPlan: vi.fn(),
@@ -400,6 +408,7 @@ describe("useConversationProjection pending interactions", () => {
           status: "online",
           request,
           subscribe: source.subscribe,
+          pendingInteractions: source.pendingInteractions,
           enabled: true,
           autoOpenPlan: false,
           onOpenPlan: vi.fn(),
@@ -447,6 +456,7 @@ describe("useConversationProjection pending interactions", () => {
         status: "online",
         request,
         subscribe: source.subscribe,
+        pendingInteractions: source.pendingInteractions,
         enabled: true,
         missingDetailRetryDelaysMs: [1, 1],
         autoOpenPlan: false,
@@ -503,6 +513,7 @@ describe("useConversationProjection pending interactions", () => {
       status: "online",
       request,
       subscribe: source.subscribe,
+      pendingInteractions: source.pendingInteractions,
       enabled: true,
       autoOpenPlan: false,
       onOpenPlan: vi.fn(),
@@ -592,6 +603,7 @@ describe("useConversationProjection pending interactions", () => {
           status: "online",
           request,
           subscribe: source.subscribe,
+          pendingInteractions: source.pendingInteractions,
           enabled: true,
           autoOpenPlan: false,
           onOpenPlan: vi.fn(),
@@ -711,6 +723,7 @@ describe("useConversationProjection pending interactions", () => {
           status,
           request,
           subscribe: source.subscribe,
+          pendingInteractions: source.pendingInteractions,
           enabled: true,
           autoOpenPlan: false,
           onOpenPlan: vi.fn(),
@@ -841,6 +854,7 @@ describe("useConversationProjection pending interactions", () => {
           status,
           request,
           subscribe: source.subscribe,
+          pendingInteractions: source.pendingInteractions,
           enabled: true,
           autoOpenPlan: false,
           onOpenPlan: vi.fn(),
@@ -955,6 +969,7 @@ describe("useConversationProjection pending interactions", () => {
       status: "online",
       request,
       subscribe: source.subscribe,
+      pendingInteractions: source.pendingInteractions,
       enabled: true,
       autoOpenPlan: false,
       onOpenPlan: vi.fn(),
@@ -1119,6 +1134,7 @@ describe("useConversationProjection pending interactions", () => {
       status: "online",
       request,
       subscribe: source.subscribe,
+      pendingInteractions: source.pendingInteractions,
       enabled: true,
       autoOpenPlan: false,
       onOpenPlan: vi.fn(),
@@ -1221,6 +1237,7 @@ describe("useConversationProjection pending interactions", () => {
           status,
           request,
           subscribe: source.subscribe,
+          pendingInteractions: source.pendingInteractions,
           enabled: true,
           autoOpenPlan: true,
           onOpenPlan,
@@ -1432,6 +1449,7 @@ describe("useConversationProjection pending interactions", () => {
             status: "online",
             request,
             subscribe: source.subscribe,
+            pendingInteractions: source.pendingInteractions,
             enabled: true,
             autoOpenPlan: false,
             onOpenPlan: vi.fn(),
@@ -1486,10 +1504,10 @@ describe("useConversationProjection pending interactions", () => {
       expect(hook.result.current.turns.find(({ id }) => id === turn.id)?.status)
         .toBe("running");
       expect(hook.result.current.conversation?.status).toBe("running");
-      expect(hook.result.current.pendingApprovals.map(({ id }) => id).sort())
-        .toEqual(["current-turn-approval", "stale-turn-approval"]);
-      expect(hook.result.current.pendingInputs.map(({ id }) => id).sort())
-        .toEqual(["current-turn-input", "stale-turn-input"]);
+      expect(hook.result.current.pendingApprovals.map(({ id }) => id))
+        .toEqual(["current-turn-approval"]);
+      expect(hook.result.current.pendingInputs.map(({ id }) => id))
+        .toEqual(["current-turn-input"]);
       expect(onTerminal).not.toHaveBeenCalled();
       source.emit(scenario.event);
 
@@ -1512,10 +1530,8 @@ describe("useConversationProjection pending interactions", () => {
         ?.terminalAssistantMessageId).toBe(
         scenario.exactTerminalAssistantMessageId,
       );
-      expect(hook.result.current.pendingApprovals.map(({ id }) => id))
-        .toEqual(["stale-turn-approval"]);
-      expect(hook.result.current.pendingInputs.map(({ id }) => id))
-        .toEqual(["stale-turn-input"]);
+      expect(hook.result.current.pendingApprovals).toEqual([]);
+      expect(hook.result.current.pendingInputs).toEqual([]);
       expect(hook.result.current.conversation).toMatchObject({
         id: primaryId,
         status: scenario.exactConversationStatus,
@@ -1631,6 +1647,7 @@ describe("useConversationProjection pending interactions", () => {
       status: "online",
       request,
       subscribe: source.subscribe,
+      pendingInteractions: source.pendingInteractions,
       enabled: true,
       autoOpenPlan: false,
       onOpenPlan: vi.fn(),
@@ -1737,6 +1754,7 @@ describe("useConversationProjection pending interactions", () => {
       status: "online",
       request,
       subscribe: source.subscribe,
+      pendingInteractions: source.pendingInteractions,
       enabled: true,
       autoOpenPlan: false,
       onOpenPlan: vi.fn(),
@@ -1809,6 +1827,7 @@ describe("useConversationProjection pending interactions", () => {
       status: "online",
       request,
       subscribe: source.subscribe,
+      pendingInteractions: source.pendingInteractions,
       enabled: true,
       autoOpenPlan: false,
       onOpenPlan: vi.fn(),
@@ -1938,6 +1957,7 @@ describe("useConversationProjection pending interactions", () => {
       status: "online",
       request,
       subscribe: source.subscribe,
+      pendingInteractions: source.pendingInteractions,
       enabled: true,
       autoOpenPlan: false,
       onOpenPlan: vi.fn(),
@@ -2013,7 +2033,7 @@ describe("useConversationProjection pending interactions", () => {
         }
       : { type: "request.ok", requestId: crypto.randomUUID() });
     const hook = renderHook(() => useConversationProjection({
-      snapshot, status: "online", request, subscribe: source.subscribe, enabled: true,
+      snapshot, status: "online", request, subscribe: source.subscribe, pendingInteractions: source.pendingInteractions, enabled: true,
       autoOpenPlan: false, onOpenPlan: vi.fn(), onTerminal: vi.fn(),
     }));
     await waitFor(() => expect(hook.result.current.detail).not.toBeNull());
@@ -2182,6 +2202,7 @@ describe("useConversationProjection pending interactions", () => {
       status: "online",
       request,
       subscribe: source.subscribe,
+      pendingInteractions: source.pendingInteractions,
       enabled: true,
       autoOpenPlan: false,
       onOpenPlan: vi.fn(),
@@ -2225,6 +2246,7 @@ describe("useConversationProjection pending interactions", () => {
         status: "offline",
         request,
         subscribe: source.subscribe,
+        pendingInteractions: source.pendingInteractions,
         enabled: true,
         autoOpenPlan,
         onOpenPlan,
@@ -2272,6 +2294,7 @@ describe("useConversationProjection pending interactions", () => {
         status: "offline",
         request,
         subscribe: source.subscribe,
+        pendingInteractions: source.pendingInteractions,
         targetConversationId: props.targetConversationId,
         subscriptionOwner: owner,
         enabled: props.enabled,
@@ -2441,6 +2464,10 @@ describe("useConversationProjection pending interactions", () => {
       protocolVersion: 1,
       snapshot,
     });
+    source.emit({
+      type: "runtime.sync.completed",
+      sync: { runtimeGeneration: "reconnected", latestSequence: 0 },
+    });
     expect(hook.result.current.pendingApprovals).toEqual([]);
     expect(hook.result.current.pendingInputs).toEqual([]);
 
@@ -2478,7 +2505,7 @@ describe("useConversationProjection pending interactions", () => {
           goals: [], checkpoints: [], reviewSummaries: [], reviewStates: [], reviewNotes: [], history: { older } } } });
     });
     const hook = renderHook(({ status }: { status: "online" | "offline" }) => useConversationProjection({ snapshot, status, request,
-      subscribe: source.subscribe, enabled: true, autoOpenPlan: false, onOpenPlan: vi.fn(), onTerminal: vi.fn() }),
+      subscribe: source.subscribe, pendingInteractions: source.pendingInteractions, enabled: true, autoOpenPlan: false, onOpenPlan: vi.fn(), onTerminal: vi.fn() }),
     { initialProps: { status: "online" as "online" | "offline" } });
     const olderLoads = () => detailLoads.filter(({ history }) => history).length;
     const reconnect = () => {

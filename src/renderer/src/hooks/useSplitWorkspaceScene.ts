@@ -190,6 +190,7 @@ export function useSplitWorkspaceScene({
     status: connection.status,
     request,
     subscribe: connection.subscribe,
+    pendingInteractions: connection.pendingInteractions,
     targetConversationId: splitConversation?.id ?? null,
     subscriptionOwner: owner,
     enabled: Boolean(splitConversation),

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AgentApprovalRequest, AgentInputRequest } from "../../src/shared/contracts";
 import { approvalSummary } from "../../src/renderer/src/components/status-surface/requestSummaries";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 import {
   approvalSubject,
   approvalWaitingText,
@@ -53,17 +54,21 @@ describe("waiting request text", () => {
     expect(long?.endsWith("…")).toBe(true);
   });
 
-  it("answers for the listed chat first, then its delegated children, approvals before questions", () => {
-    const source = {
-      approvals: () => [approval(CHILD, { command: "rm -rf dist" }), approval("other", { command: "ignored" })],
-      inputs: () => [input(PARENT, [{ question: "Ship it?" }])],
-    };
-    expect(waitingText(source, [PARENT, CHILD])).toBe("rm -rf dist");
-    expect(waitingText(source, [PARENT])).toBe("Ship it?");
-    expect(waitingText(source, ["none"])).toBeNull();
-    expect(waitingText({
-      approvals: () => [approval(CHILD, { command: "child" }), approval(PARENT, { command: "parent" })],
-      inputs: () => [],
-    }, [PARENT, CHILD])).toBe("parent");
+  it("names the request the surface shows first: approvals in arrival order, then the chat's own question", () => {
+    const store = new PendingInteractionStore();
+    const family = [PARENT, CHILD];
+    const ask = (request: AgentApprovalRequest) => store.apply({ type: "agent.approval.requested", request });
+    store.apply({ type: "agent.input.requested", request: input(CHILD, [{ question: "Which port?" }]) });
+    expect(waitingText(store, family)).toBe("Which port?");
+    store.apply({ type: "agent.input.requested", request: input(PARENT, [{ question: "Ship it?" }]) });
+    expect(waitingText(store, family)).toBe("Ship it?");
+    ask(approval("other", { command: "ignored" }));
+    ask(approval(CHILD, { command: "rm -rf dist" }));
+    ask(approval(PARENT, { command: "npm publish" }));
+    expect(waitingText(store, family)).toBe("rm -rf dist");
+    ask(approval(CHILD, { command: "rm -rf dist" }));
+    expect(waitingText(store, family)).toBe("rm -rf dist");
+    expect(waitingText(store, [PARENT])).toBe("npm publish");
+    expect(waitingText(store, ["none"])).toBeNull();
   });
 });

@@ -16,7 +16,6 @@ import {
 } from "../../src/renderer/src/utils/responseTimeline";
 import {
   isSecretRequestMessage,
-  pendingSecretRequest,
   secretRequestAnnouncement,
   secretRequestExpiry,
   secretRequestSavedAgo,
@@ -255,12 +254,6 @@ describe("secret requests in the response timeline model", () => {
     expect(settledSize).toBeGreaterThan(base);
     expect(settledSize - base).toBeLessThanOrEqual(44);
     expect(pendingSize).toBe(settledSize);
-  });
-
-  it("finds the latest pending request for the status surface", () => {
-    const pending = secret(6) as SecretRequestMessage;
-    expect(pendingSecretRequest([secret(5, saved), pending])).toBe(pending);
-    expect(pendingSecretRequest([secret(5, saved)])).toBeNull();
   });
 });
 

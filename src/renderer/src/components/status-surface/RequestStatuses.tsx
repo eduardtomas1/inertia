@@ -8,10 +8,10 @@ import { SecretStatus } from "./SecretStatus";
 import type { RespondToQuestion } from "./useQuestionStatus";
 
 export interface RequestStatusesProps {
+  conversationId: string;
   approvals: readonly AgentApprovalRequest[];
-  delegatedApprovals: readonly AgentApprovalRequest[] | undefined;
   questions: readonly AgentInputRequest[];
-  waitingInput: AgentInputRequest | null;
+  surfaceQuestionIds: ReadonlySet<string>;
   secret: SecretRequestMessage | null;
   onRespondToApproval: RespondToApproval;
   onRespondToInput: RespondToQuestion;
@@ -20,10 +20,10 @@ export interface RequestStatusesProps {
 }
 
 export function RequestStatuses({
+  conversationId,
   approvals,
-  delegatedApprovals,
   questions,
-  waitingInput,
+  surfaceQuestionIds,
   secret,
   onRespondToApproval,
   onRespondToInput,
@@ -32,11 +32,12 @@ export function RequestStatuses({
 }: RequestStatusesProps): React.JSX.Element {
   return (
     <>
-      {useApprovalEntries(approvals, delegatedApprovals).map(({ key, request, source }) => (
+      {useApprovalEntries(approvals, conversationId).map(({ key, request, source }) => (
         <ApprovalStatus key={key} request={request} source={source} onRespond={onRespondToApproval} />
       ))}
-      {questions.map((request) => <QuestionStatus key={request.id} request={request} onRespond={onRespondToInput} />)}
-      {waitingInput && <PendingInputStatus request={waitingInput} onReveal={onReveal} />}
+      {questions.map((request) => surfaceQuestionIds.has(request.id)
+        ? <QuestionStatus key={request.id} request={request} onRespond={onRespondToInput} />
+        : <PendingInputStatus key={request.id} request={request} onReveal={onReveal} />)}
       {secret && (
         <SecretStatus
           key={secret.secretRequest.requestId}

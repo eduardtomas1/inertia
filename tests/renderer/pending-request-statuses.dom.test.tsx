@@ -95,10 +95,10 @@ async function mount(update: Partial<RequestStatusesProps> = {}) {
     return null;
   }
   const props: RequestStatusesProps = {
+    conversationId: CONVERSATION_ID,
     approvals: [approval],
-    delegatedApprovals: undefined,
     questions: [question],
-    waitingInput: null,
+    surfaceQuestionIds: new Set([question.id]),
     secret,
     onRespondToApproval: vi.fn(async () => undefined),
     onRespondToInput: vi.fn(async () => undefined),
@@ -165,6 +165,15 @@ describe("pending requests while their controls load", () => {
     expect(item()).toHaveAttribute("data-secret-request-status", secret.secretRequest.requestId);
     fireEvent.click(within(item()).getByRole("button", { name: "Next pending item" }));
     expect(item()).toHaveAttribute("data-agent-request-id", "question-1");
+  });
+
+  it("lists questions in the order they arrived, whichever of them is answered on the surface", async () => {
+    loader.requests = () => new Promise(() => undefined);
+    const earlier = { ...question, id: "question-earlier" };
+    await mount({ approvals: [], secret: null, questions: [earlier, question] });
+    expect(item()).toHaveAccessibleName("Agent needs your answer");
+    fireEvent.click(within(item()).getByRole("button", { name: "Next pending item" }));
+    expect(item()).toHaveAttribute("data-agent-request-id", question.id);
   });
 
   it("lets the transcript's row open the request while the controls are still loading", async () => {

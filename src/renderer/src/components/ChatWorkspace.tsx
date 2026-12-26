@@ -38,7 +38,6 @@ import { PendingRequestStatuses } from "./status-surface/PendingRequestStatuses"
 import { QuestionStatusContext } from "./agent-request/questionStatusRequests";
 import { questionStatusRequests } from "../utils/response-timeline/questionStatus";
 import { createPendingRequestRevealer } from "../utils/agentInputNavigation";
-import { pendingSecretRequest } from "../utils/response-timeline/secretRequests";
 import {
   initialTranscriptNavigation,
   isTranscriptReaderNavigationKey,
@@ -119,7 +118,7 @@ export function ChatWorkspace({
   agentContextRequestEnabled = conversationContextHandoffEnabled,
   goal,
   approvals,
-  allApprovals,
+  secretRequest = null,
   inputRequests,
   providers,
   backendProfiles,
@@ -370,7 +369,6 @@ export function ChatWorkspace({
   const ownedCheckpoints = useMemo(() => recordsOwnedByConversation(checkpoints, conversationId), [checkpoints, conversationId]);
   const ownedTurnGitArtifacts = useMemo(() => recordsOwnedByConversation(turnGitArtifacts, conversationId), [conversationId, turnGitArtifacts]);
   const ownedApprovals = useMemo(() => recordsOwnedByConversation(approvals, conversationId), [approvals, conversationId]);
-  const delegatedApprovals = delegation?.asParent ? allApprovals : undefined;
   const ownedInputRequests = useMemo(() => recordsOwnedByConversation(inputRequests, conversationId), [conversationId, inputRequests]);
   const agentContextRequest = [...ownedInputRequests].reverse().find(
     (request) => request.conversationContextRequest !== undefined,
@@ -383,9 +381,10 @@ export function ChatWorkspace({
     : null, [conversationId, latestTurnSummary]);
   const statusQuestions = useMemo(() => readOnlyBar ? [] : questionStatusRequests(visibleInputRequests), [readOnlyBar, visibleInputRequests]);
   const statusQuestionIds = useMemo<ReadonlySet<string>>(() => new Set(statusQuestions.map(({ id }) => id)), [statusQuestions]);
-  const pendingInputRequest = visibleInputRequests.filter(({ id }) => !statusQuestionIds.has(id)).at(-1) ?? null;
-  const pendingSecret = useMemo(() => pendingSecretRequest(ownedMessages), [ownedMessages]);
-  useNativePreviewSuspension(approvals.length > 0 || inputRequests.length > 0 || pendingSecret !== null);
+  const transcriptQuestionId = visibleInputRequests.find(({ id }) => !statusQuestionIds.has(id))?.id;
+  const surfaceQuestions = visibleInputRequests.filter(({ id }) => statusQuestionIds.has(id) || id === transcriptQuestionId);
+  const pendingSecret = secretRequest?.conversationId === conversationId ? secretRequest : null;
+  useNativePreviewSuspension(ownedApprovals.length > 0 || inputRequests.length > 0 || pendingSecret !== null);
   const contentSignal = `${ownedTurns.length}:${ownedTurns.at(-1)?.updatedAt ?? ""}:${ownedMessages.length}:${ownedMessages.at(-1)?.content.length ?? 0}:${ownedActivities.length}:${ownedSubagents.length}:${ownedSubagents.at(-1)?.updatedAt ?? ""}:${ownedPlans.length}:${ownedCheckpoints.length}:${ownedTurnGitArtifacts.length}:${ownedTurnGitArtifacts.at(-1)?.status ?? ""}:${ownedTurnGitArtifacts.at(-1)?.capturedAt ?? ""}:${ownedApprovals.length}:${ownedInputRequests.length}:${pendingSecret?.secretRequest.requestId ?? ""}`;
 
   const clearReaderIntent = useCallback((): void => {
@@ -964,12 +963,12 @@ export function ChatWorkspace({
         )}
         <RuntimeConnectionStatus />
         {statusItems}
-        {(ownedApprovals.length > 0 || (delegatedApprovals?.length ?? 0) > 0 || visibleInputRequests.length > 0 || pendingSecret !== null) && (
+        {(approvals.length > 0 || surfaceQuestions.length > 0 || pendingSecret !== null) && (
           <PendingRequestStatuses
-            approvals={ownedApprovals}
-            delegatedApprovals={delegatedApprovals}
-            questions={statusQuestions}
-            waitingInput={pendingInputRequest}
+            conversationId={conversation.id}
+            approvals={approvals}
+            questions={surfaceQuestions}
+            surfaceQuestionIds={statusQuestionIds}
             secret={pendingSecret}
             onRespondToApproval={onRespondToApproval}
             onRespondToInput={onRespondToInput}

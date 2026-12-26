@@ -9,7 +9,8 @@ import { approvalDetail, approvalGrantRows } from "../../src/renderer/src/compon
 import { RequestStatuses } from "../../src/renderer/src/components/status-surface/RequestStatuses";
 import { StatusItem } from "../../src/renderer/src/components/status-surface/StatusSurface";
 import { useConversationProjection } from "../../src/renderer/src/hooks/useConversationProjection";
-import { defaultSettings, type AgentApprovalDecision, type AgentApprovalRequest, type AppSnapshot, type ServerEvent } from "../../src/shared/contracts";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
+import { defaultSettings, type AgentApprovalDecision, type AgentApprovalRequest, type AppSnapshot, type ConversationShell, type ServerEvent } from "../../src/shared/contracts";
 import type { DelegatedTaskSummary } from "../../src/shared/orchestration-delegation";
 import { PARENT_ID, childId, finished, parentDelegation, summary } from "./delegation-fixtures";
 import {
@@ -440,8 +441,7 @@ function childApproval(conversationId: string, overrides: Partial<AgentApprovalR
 
 function renderStatuses(
   tasks: DelegatedTaskSummary[],
-  owned: AgentApprovalRequest[],
-  all: AgentApprovalRequest[],
+  approvals: AgentApprovalRequest[],
   onRespond: Respond = vi.fn<Respond>().mockResolvedValue(undefined),
 ) {
   return render(
@@ -449,10 +449,10 @@ function renderStatuses(
       run={undefined} openConversation={undefined}>
       <StatusHarness>
         <RequestStatuses
-          approvals={owned}
-          delegatedApprovals={all}
+          conversationId={PARENT_ID}
+          approvals={approvals}
           questions={[]}
-          waitingInput={null}
+          surfaceQuestionIds={new Set()}
           secret={null}
           onRespondToApproval={onRespond}
           onRespondToInput={async () => undefined}
@@ -481,15 +481,15 @@ describe("subagent approvals", () => {
   });
 
   it("shows nothing when neither the chat nor a subagent is waiting for approval", () => {
-    renderStatuses([summary(1)], [], [childApproval("99999999-9999-4999-8999-999999999999")]);
+    renderStatuses([summary(1)], [childApproval("99999999-9999-4999-8999-999999999999")]);
     expect(queryStatusItem()).toBeNull();
   });
 
-  it("presents each waiting subagent in the same surface, named by its chat, after the chat's own approval", () => {
+  it("presents each waiting subagent in the same surface, named by its chat, in the order the requests arrived", () => {
     const own = childApproval(PARENT_ID, { id: "request-own", command: "git status" });
     const first = childApproval(childId(1));
     const second = childApproval(childId(2), { id: "request-two", title: "Write the build output", command: null, availableDecisions: ["deny", "approve"] });
-    renderStatuses([summary(1), summary(2)], [own], [own, first, second]);
+    renderStatuses([summary(1), summary(2)], [own, first, second]);
 
     expect(statusItem()).toHaveAccessibleName("Approval needed");
     expect(statusItem()).toHaveAttribute("data-agent-request-id", "request-own");
@@ -522,7 +522,7 @@ describe("subagent approvals", () => {
       permissionRoots: [{ access: "write", path: "/workspace/inertia/out" }],
       networkScope: { protocol: "https", host: "example.com" },
     });
-    renderStatuses([summary(1)], [], [request]);
+    renderStatuses([summary(1)], [request]);
     expect(within(statusPanel()).getByRole("button", { name: "Show approval details" })).toHaveAttribute("aria-expanded", "false");
     const facts = statusPanelBody().querySelector(".status-approval > .status-panel-facts")!;
     expect(facts).toBeVisible();
@@ -532,7 +532,7 @@ describe("subagent approvals", () => {
   it("answers the subagent's own request and can be retried when the answer fails", async () => {
     const onRespond = vi.fn<Respond>().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined);
     const request = childApproval(childId(1));
-    renderStatuses([summary(1)], [], [request], onRespond);
+    renderStatuses([summary(1)], [request], onRespond);
     arm();
     const decline = within(statusPanel()).getByRole("button", { name: "Decline" });
     await act(async () => { fireEvent.click(decline); });
@@ -544,25 +544,39 @@ describe("subagent approvals", () => {
 });
 
 describe("the parent chat's projection", () => {
-  it("keeps the open chat's approvals to itself while handing every pending approval to the surface", () => {
-    const listeners = new Set<(event: ServerEvent) => void>();
-    const emit = (event: ServerEvent) => act(() => { for (const listener of listeners) listener(event); });
-    const snapshot: AppSnapshot = { projects: [], conversations: [], providers: [], backendProfiles: [], backendDefaults: [],
+  it("hands the surface the chat's own approvals and its subagents' in arrival order, and nobody else's", async () => {
+    const pendingInteractions = new PendingInteractionStore();
+    const emit = (event: ServerEvent) => act(() => { pendingInteractions.apply(event); });
+    const parent = { id: PARENT_ID, projectId: "project-1", status: "running", latestTurn: null, archivedAt: null } as unknown as ConversationShell;
+    const snapshot: AppSnapshot = { projects: [], conversations: [parent], providers: [], backendProfiles: [], backendDefaults: [],
       runs: [], activeProjectId: null, activeConversationId: null, settings: { ...defaultSettings } };
+    const detail = { conversation: parent, agentTurns: [], turnGitArtifacts: [], messages: [], activities: [], subagents: [],
+      reasonings: [], usage: [], plans: [], goals: [], checkpoints: [], reviewSummaries: [], reviewStates: [], reviewNotes: [],
+      delegation: parentDelegation([summary(1)]) };
     const options = {
-      snapshot, status: "offline" as const, request: vi.fn().mockResolvedValue({ type: "request.ok", requestId: "ok" }),
+      snapshot, status: "online" as const, pendingInteractions, subscribe: () => () => undefined,
+      request: vi.fn(async (command: { type: string }) => (command.type === "conversation.detail.load"
+        ? { type: "request.result", requestId: "detail", result: { kind: "conversation.detail", conversationId: PARENT_ID, state: "ready", detail } }
+        : { type: "request.ok", requestId: "ok" }) as unknown as ServerEvent),
       targetConversationId: PARENT_ID, enabled: true, autoOpenPlan: false, onOpenPlan: vi.fn(), onTerminal: vi.fn(),
-      subscribe: (listener: (event: ServerEvent) => void) => { listeners.add(listener); return () => listeners.delete(listener); },
     };
-    const hook = renderHook(() => useConversationProjection(options));
+    let renders = 0;
+    const hook = renderHook(() => { renders += 1; return useConversationProjection(options); });
+    await act(async () => undefined);
+    expect(hook.result.current.detail?.delegation).toBeDefined();
     const child = childApproval(childId(1));
-    const other = childApproval(childId(2), { id: "request-other" });
+    const own = childApproval(PARENT_ID, { id: "request-own" });
     emit({ type: "agent.approval.requested", request: child });
-    emit({ type: "agent.approval.requested", request: other });
-    expect(hook.result.current.pendingApprovals).toEqual([]);
-    expect(hook.result.current.allPendingApprovals).toEqual([child, other]);
+    emit({ type: "agent.approval.requested", request: own });
+    expect(hook.result.current.pendingApprovals).toEqual([child, own]);
+
+    const settled = renders;
+    emit({ type: "agent.approval.requested", request: childApproval(childId(2), { id: "request-other" }) });
+    expect(renders).toBe(settled);
+    expect(hook.result.current.pendingApprovals).toEqual([child, own]);
+
     emit({ type: "agent.approval.resolved", conversationId: child.conversationId, runId: child.runId, turnId: child.turnId,
       requestId: child.id, decision: "approve" });
-    expect(hook.result.current.allPendingApprovals).toEqual([other]);
+    expect(hook.result.current.pendingApprovals).toEqual([own]);
   });
 });

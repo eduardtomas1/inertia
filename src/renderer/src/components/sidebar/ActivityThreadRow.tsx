@@ -8,7 +8,8 @@ import type { AppView } from "../../appView";
 import { INTERFACE_LOCALE } from "../../lib/locale";
 import { startChatDrag } from "../../utils/chatDrag";
 import type { SidebarGroupDifferences } from "../../utils/sidebarGroups";
-import { useWaitingText, type WaitingRequests } from "../../utils/waitingRequests";
+import type { PendingInteractionSource } from "../../utils/pendingInteractionStore";
+import { useWaitingText } from "../../utils/waitingRequests";
 import {
   needsYou,
   sidebarThreadView,
@@ -87,7 +88,7 @@ export interface ActivityRowContext {
   providerLabel: (conversation: Conversation) => string;
   lookalikes: ReadonlyMap<string, Pick<SidebarGroupDifferences, "branch" | "provider">>;
   delegatedRequests: ReadonlyMap<string, readonly string[]>;
-  waiting: WaitingRequests;
+  waiting: PendingInteractionSource;
   detachedConversationIds: ReadonlySet<string>;
   splitConversationIds: ReadonlySet<string>;
   runs: readonly WorkspaceRun[];

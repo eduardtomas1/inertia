@@ -22,10 +22,10 @@ function RequestPill({ summary, retry }: { summary: RequestSummary; retry: (() =
 }
 
 function RequestPills({
+  conversationId,
   approvals,
-  delegatedApprovals,
   questions,
-  waitingInput,
+  surfaceQuestionIds,
   secret,
   onReveal,
   onSecretRequestCommand,
@@ -33,13 +33,12 @@ function RequestPills({
 }: RequestStatusesProps & { retry: (() => void) | null }): React.JSX.Element {
   return (
     <>
-      {useApprovalEntries(approvals, delegatedApprovals).map(({ key, request, source }) => (
+      {useApprovalEntries(approvals, conversationId).map(({ key, request, source }) => (
         <RequestPill key={key} summary={approvalSummary(request, source)} retry={retry} />
       ))}
-      {questions.map((request) => request.questions[0] && (
-        <RequestPill key={request.id} summary={questionSummary(request, request.questions[0])} retry={retry} />
-      ))}
-      {waitingInput && <PendingInputStatus request={waitingInput} onReveal={onReveal} />}
+      {questions.map((request) => surfaceQuestionIds.has(request.id) && request.questions[0]
+        ? <RequestPill key={request.id} summary={questionSummary(request, request.questions[0])} retry={retry} />
+        : <PendingInputStatus key={request.id} request={request} onReveal={onReveal} />)}
       {secret && <RequestPill summary={secretSummary(secret, secretRequestAnswerable(onSecretRequestCommand))} retry={retry} />}
     </>
   );

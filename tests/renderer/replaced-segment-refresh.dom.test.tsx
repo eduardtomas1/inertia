@@ -10,6 +10,7 @@ import {
   cleanupTurnControllerTestDirectories, createTurnControllerTestRuntime, turnControllerTestIdentity,
   type TurnControllerTestRuntime,
 } from "../support/turn-controller-runtime";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 afterEach(async () => { cleanup(); await cleanupTurnControllerTestDirectories(); });
 
@@ -38,13 +39,13 @@ async function connected() {
     }
   });
   const emit = (event: Record<string, unknown>) => act(() => { runtime.provider.emit({ ...identity, ...event } as never); });
-  return { runtime, request, subscribe, flush, emit };
+  return { runtime, request, subscribe, pendingInteractions: new PendingInteractionStore(), flush, emit };
 }
 
 function Transcript({ connection }: { connection: Awaited<ReturnType<typeof connected>> }): React.JSX.Element {
   const snapshot = { ...connection.runtime.store.shellSnapshot(), activeConversationId: connection.runtime.conversationId };
   const projection = useConversationProjection({ snapshot, status: "online", request: connection.request,
-    subscribe: connection.subscribe, enabled: true, autoOpenPlan: false, onOpenPlan: () => undefined, onTerminal: () => undefined });
+    subscribe: connection.subscribe, pendingInteractions: connection.pendingInteractions, enabled: true, autoOpenPlan: false, onOpenPlan: () => undefined, onTerminal: () => undefined });
   const noop = (): void => undefined;
   const respond = async (): Promise<void> => undefined;
   return (

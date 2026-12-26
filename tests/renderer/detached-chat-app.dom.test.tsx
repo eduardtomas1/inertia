@@ -17,6 +17,7 @@ import {
 } from "../../src/renderer/src/lib/newConversation";
 import type { InertiaConnection } from "../../src/renderer/src/hooks/useInertiaConnection";
 import { taskTurn } from "./background-task-fixtures";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const counting = vi.hoisted(() => ({ composerRenders: 0 }));
 const harness = vi.hoisted(() => ({ connection: null as unknown }));
@@ -113,6 +114,7 @@ const sendCommand: InertiaConnection["sendCommand"] = async (command) => {
   return await new Promise<ServerEvent>(() => undefined);
 };
 const subscribe: InertiaConnection["subscribe"] = () => () => undefined;
+let pendingInteractions = new PendingInteractionStore();
 const clearError = (): void => undefined;
 
 function connectionFor(nextSnapshot: AppSnapshot | null): InertiaConnection {
@@ -128,12 +130,14 @@ function connectionFor(nextSnapshot: AppSnapshot | null): InertiaConnection {
     clearError,
     sendCommand,
     subscribe,
+    pendingInteractions,
   };
 }
 
 beforeEach(() => {
   counting.composerRenders = 0;
   harnessDetail.current = null;
+  pendingInteractions = new PendingInteractionStore();
   harness.connection = connectionFor(snapshot);
   Object.defineProperty(window, "inertia", {
     configurable: true,
@@ -222,6 +226,7 @@ function liveConnection(): {
     commands,
     emit: (event) => {
       act(() => {
+        pendingInteractions.apply(event);
         for (const listener of listeners) listener(event as Parameters<ConnectionListener>[0]);
       });
     },

@@ -264,15 +264,6 @@ export function compareSubagentTraces(
     || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
 }
 
-export function recordsForConversation<T extends { conversationId: string }>(
-  records: readonly T[],
-  conversationId: string | null | undefined,
-): T[] {
-  return conversationId
-    ? records.filter((record) => record.conversationId === conversationId)
-    : [];
-}
-
 export function projectionUsage(
   conversationId: string | null,
   live: Record<string, ThreadUsageSnapshot>,

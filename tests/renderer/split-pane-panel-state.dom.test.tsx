@@ -11,6 +11,7 @@ import type { InertiaConnection } from "../../src/renderer/src/hooks/useInertiaC
 import { useSplitPaneScenes } from "../../src/renderer/src/hooks/useSplitPaneScenes";
 import type { SplitPanes } from "../../src/renderer/src/hooks/useSplitPanes";
 import { composerProps } from "./composer-fixtures";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const now = "2026-09-15T10:00:00.000Z";
 const project: Project = {
@@ -53,6 +54,7 @@ const connection: InertiaConnection = {
   clearError: () => undefined,
   sendCommand: pendingCommand,
   subscribe: () => () => undefined,
+  pendingInteractions: new PendingInteractionStore(),
 };
 const shared = {
   snapshotProjects: [project], settings: defaultSettings, connection,

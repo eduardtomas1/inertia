@@ -188,16 +188,36 @@ describe.each(["cursor", "kimi", "grok", "antigravity"] as const)("%s ACP drift 
 
   it.each([
     { usage: "350" }, { usage: [350] }, { usage: { totalTokens: -1 } }, { usage: { totalTokens: 2 ** 53 } },
-  ])("reports no token total for a malformed prompt response usage and completes the turn", async (reported) => {
+  ])("reports no usage for a malformed prompt response usage and completes the turn", async (reported) => {
     const { start } = fixture(providerId, undefined, undefined, undefined, false, { stopReason: "end_turn", ...reported });
-    const totals: Array<number | null> = [];
+    const usageEvents: unknown[] = [];
     const result = await start({ onEvent: (event) => {
       if (event.type === "extension" && "event" in event && event.event.type === "usage") {
-        totals.push(event.event.usage.totalProcessedTokens);
+        usageEvents.push(event.event.usage);
       }
     } }).result;
     expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
-    expect(totals.every((total) => total === null)).toBe(true);
+    expect(usageEvents).toEqual([]);
+  });
+
+  it("keeps the context window when the prompt response usage is malformed", async () => {
+    const { start } = fixture(
+      providerId,
+      undefined,
+      { sessionUpdate: "usage_update", used: 10, size: 1000 },
+      undefined,
+      false,
+      { stopReason: "end_turn", usage: { totalTokens: -1 } },
+    );
+    const usageEvents: Array<{ usedTokens: number | null; maxTokens: number | null; totalProcessedTokens: number | null }> = [];
+    const result = await start({ onEvent: (event) => {
+      if (event.type === "extension" && "event" in event && event.event.type === "usage") {
+        const { usedTokens, maxTokens, totalProcessedTokens } = event.event.usage;
+        usageEvents.push({ usedTokens, maxTokens, totalProcessedTokens });
+      }
+    } }).result;
+    expect(result).toMatchObject({ status: "completed", text: "Done", cleanupConfirmed: true });
+    expect(usageEvents).toEqual([{ usedTokens: 10, maxTokens: 1000, totalProcessedTokens: null }]);
   });
 
   it("ignores a session update kind newer than the pinned ACP schema", async () => {

@@ -1100,6 +1100,16 @@ const measurements = {
   deferredPdfJavaScript: deferredPdfJavaScriptBytes,
   deferredPdfWorker: deferredPdfWorkerBytes,
 };
+console.log(
+  [
+    "Renderer bundle measurements:",
+    ...Object.entries(measurements).map(
+      ([name, bytes]) =>
+        `  ${name}: ${formatBytes(bytes)} / ${formatBytes(budgets[name])}`,
+    ),
+  ].join("\n"),
+);
+
 const failures = Object.entries(measurements)
   .filter(([name, bytes]) => bytes > budgets[name])
   .map(
@@ -1111,12 +1121,4 @@ if (failures.length > 0) {
   throw new Error(`Renderer bundle budgets failed:\n${failures.join("\n")}`);
 }
 
-console.log(
-  [
-    "Renderer bundle budgets passed:",
-    ...Object.entries(measurements).map(
-      ([name, bytes]) =>
-        `  ${name}: ${formatBytes(bytes)} / ${formatBytes(budgets[name])}`,
-    ),
-  ].join("\n"),
-);
+console.log("Renderer bundle budgets passed.");

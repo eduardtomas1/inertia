@@ -189,7 +189,7 @@ export function WorkspaceHeader({
   onOpenFiles,
   onOpenChanges,
   onOpenInEditor,
-  onAddAction,
+  onAddAction: onAddProjectAction,
   onRefreshBranches,
   onSwitchBranch,
   onCreateBranch,
@@ -335,7 +335,9 @@ export function WorkspaceHeader({
   });
   useEffect(() => onHeaderBranchMenuRequest(() => branchRequestRef.current()), []);
   const showProjectCrumb = view === "workspace" && project !== null && conversation !== null;
-  const newChatInProjectLabel = project?.workspaceKind === "scratch" ? "New chat without a project" : `New chat in ${project?.name}`;
+  const withoutProject = project?.workspaceKind === "scratch";
+  const onAddAction = withoutProject ? undefined : onAddProjectAction;
+  const newChatInProjectLabel = withoutProject ? "New chat without a project" : `New chat in ${project?.name}`;
   const titleMenuAvailable = view === "workspace"
     && conversation !== null
     && isServerConversation
@@ -618,6 +620,7 @@ export function WorkspaceHeader({
         <ConversationActionsMenu
           {...conversationMenu}
           {...(titleAnchor ? { anchor: titleAnchor } : {})}
+          onProjectSettings={withoutProject ? undefined : conversationMenu.onProjectSettings}
           activity={false}
           conversation={conversation}
           thread={sidebarThreadView(conversation, conversationMenu.activeConversationId)}

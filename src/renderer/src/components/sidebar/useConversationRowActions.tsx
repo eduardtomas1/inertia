@@ -148,7 +148,7 @@ export function useConversationRowActions({
           projectPath={project?.path}
           onMarkUnread={onMarkConversationUnread ? () => onMarkConversationUnread(conversation) : undefined}
           onRegenerateTitle={onRegenerateConversationTitle ? () => onRegenerateConversationTitle(conversation) : undefined}
-          onProjectSettings={onOpenProjectSettings && project ? () => onOpenProjectSettings(project) : undefined}
+          onProjectSettings={onOpenProjectSettings && project && project.workspaceKind !== "scratch" ? () => onOpenProjectSettings(project) : undefined}
           activeConversationId={snapshot?.activeConversationId ?? null}
           activity
           conversation={conversation}

@@ -20,6 +20,7 @@ import {
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { TooltipButton } from "./TooltipButton";
 import { outsidePointerShouldRestoreFocus } from "../utils/dismissibleMenu";
+import { followComposerPopover } from "../utils/followComposerPopover";
 import { INTERFACE_LOCALE } from "../lib/locale";
 import { promptCacheStatus } from "../utils/compactOnReturn";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
@@ -283,11 +284,7 @@ export function UsageIndicator({
   useLayoutEffect(() => {
     if (!open) return;
     const popover = document.getElementById(detailsId)!;
-    let active = true;
-    let stop: (() => void) | undefined;
-    void import("../utils/composerPopoverPlacement").then(({ observeComposerPopover }) => {
-      if (active) stop = observeComposerPopover(triggerRef.current!, popover);
-    });
+    const stopFollowing = followComposerPopover(triggerRef.current!, popover);
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target;
       if (target instanceof Node && !anchorRef.current?.contains(target)) {
@@ -303,8 +300,7 @@ export function UsageIndicator({
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
-      active = false;
-      stop?.();
+      stopFollowing();
       popover.removeAttribute("data-composer-popover-positioned");
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);

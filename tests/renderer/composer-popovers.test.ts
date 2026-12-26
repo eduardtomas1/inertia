@@ -77,6 +77,36 @@ describe("Composer popover state", () => {
     }
   });
 
+  it.each([
+    { edge: "left", trigger: { left: 56, right: 82 }, width: 340, expected: { left: 56, maxWidth: 256, horizontal: "start" } },
+    { edge: "right", trigger: { left: 233, right: 293 }, width: 320, expected: { left: 8, maxWidth: 285, horizontal: "end" } },
+    { edge: "left of the middle", trigger: { left: 113, right: 139 }, width: 340, expected: { left: 78, maxWidth: 234, horizontal: "clamped" } },
+    { edge: "right of the middle", trigger: { left: 173, right: 199 }, width: 340, expected: { left: 8, maxWidth: 234, horizontal: "clamped" } },
+  ])("narrows a menu before moving it off a trigger at the $edge of a narrow chat", ({ trigger, width, expected }) => {
+    for (const offset of [0, 640]) {
+      const placement = calculateComposerPopoverPlacement({
+        trigger: { top: 480, bottom: 506, left: trigger.left + offset, right: trigger.right + offset },
+        boundary: { top: 0, right: 320 + offset, bottom: 560, left: offset },
+        popover: { width, height: 200 },
+        minimumWidth: 234,
+      });
+      expect(placement).toMatchObject({ ...expected, left: expected.left + offset, vertical: "above" });
+      expect(placement.left).toBeGreaterThanOrEqual(offset + 8);
+      expect(placement.left + placement.maxWidth).toBeLessThanOrEqual(offset + 312);
+    }
+  });
+
+  it("keeps a menu that fits at its own width and beside its trigger", () => {
+    for (const [left, horizontal, start] of [[93, "start", 93], [515, "end", 221]] as const) {
+      expect(calculateComposerPopoverPlacement({
+        trigger: { top: 480, bottom: 506, left, right: left + 26 },
+        boundary: { top: 0, right: 720, bottom: 560, left: 0 },
+        popover: { width: 320, height: 200 },
+        minimumWidth: 234,
+      })).toMatchObject({ left: start, horizontal });
+    }
+  });
+
   it("flips below when needed and constrains tall menus to internal scrolling", () => {
     const boundary = { top: 0, right: 500, bottom: 400, left: 0 };
     const below = calculateComposerPopoverPlacement({

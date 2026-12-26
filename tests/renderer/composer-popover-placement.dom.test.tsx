@@ -264,6 +264,25 @@ describe("composer popover DOM placement", () => {
     }
   });
 
+  it.each([
+    { side: "left", left: 56, vertical: "above", top: 480, origin: "13px 100%" },
+    { side: "right", left: 560, vertical: "above", top: 480, origin: "267px 100%" },
+    { side: "left", left: 56, vertical: "below", top: 20, origin: "13px 0%" },
+  ])("opens $vertical a trigger on the $side with its motion growing from that trigger", ({ left, top, vertical, origin }) => {
+    document.body.innerHTML = `<div class="chat-workspace"><button>Mode</button><div id="menu"></div></div>`;
+    const workspace = document.querySelector<HTMLElement>(".chat-workspace")!;
+    const trigger = document.querySelector<HTMLButtonElement>("button")!;
+    const popover = document.getElementById("menu")!;
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(720);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(560);
+    vi.spyOn(workspace, "getBoundingClientRect").mockReturnValue(rect({ top: 0, left: 0, right: 720, bottom: 560 }));
+    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(rect({ top, left, right: left + 26, bottom: top + 26 }));
+    vi.spyOn(popover, "getBoundingClientRect").mockReturnValue(rect({ top: 0, left: 0, right: 280, bottom: 100 }));
+
+    expect(positionComposerPopover(trigger, popover).vertical).toBe(vertical);
+    expect(popover.style.transformOrigin).toBe(origin);
+  });
+
   it("places the popover again when its own entrance animation ends", () => {
     document.body.innerHTML = `<div class="chat-workspace"><button>Model</button><div class="composer-popover"><span></span></div></div>`;
     const workspace = document.querySelector<HTMLElement>(".chat-workspace")!;

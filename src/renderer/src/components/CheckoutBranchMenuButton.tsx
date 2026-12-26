@@ -4,8 +4,6 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
-  type CSSProperties,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
@@ -16,6 +14,7 @@ import { useDismissibleMenu } from "../hooks/useDismissibleMenu";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { conversationContextMismatch } from "../lib/newConversation";
 import { onCheckoutBranchMenuRequest } from "../utils/checkoutBranchMenu";
+import { followComposerPopover } from "../utils/followComposerPopover";
 import { checkoutBranchChip, ISOLATED_WORKTREE, type CheckoutBranchMenuOpener } from "./checkoutBranchChip";
 import type { CheckoutBranchControlModel } from "./checkoutBranchControlModel";
 import "./CheckoutBranchControl.css";
@@ -38,7 +37,6 @@ export default function CheckoutBranchMenuButton({
   menuRef?: RefObject<CheckoutBranchMenuOpener | null>;
 }): React.JSX.Element {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const [position, setPosition] = useState<CSSProperties | null>(null);
   const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } =
     useDismissibleMenu<"branch">();
   const popoverRef = useRef<HTMLDivElement | null>(null);
@@ -108,22 +106,10 @@ export default function CheckoutBranchMenuButton({
   }, [menuRef, open]);
 
   useLayoutEffect(() => {
-    if (menu !== "branch") {
-      setPosition(null);
-      return;
-    }
-    const place = (): void => {
-      const bounds = triggerRef.current?.getBoundingClientRect();
-      if (!bounds) return;
-      const width = Math.min(380, window.innerWidth - 24);
-      setPosition({
-        left: `${Math.max(12, Math.min(bounds.right - width, window.innerWidth - width - 12))}px`,
-        bottom: `${Math.max(12, window.innerHeight - bounds.top + 4)}px`,
-      });
-    };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    const trigger = triggerRef.current;
+    const popover = popoverRef.current;
+    if (menu !== "branch" || !trigger || !popover) return;
+    return followComposerPopover(trigger, popover);
   }, [menu]);
 
   const label = detached
@@ -157,14 +143,13 @@ export default function CheckoutBranchMenuButton({
         <Icon className="composer-setting-icon" size={14} aria-hidden="true" />
         <code translate="no">{chip.text}</code>
       </button>
-      {menu === "branch" && position && createPortal(
+      {menu === "branch" && createPortal(
         <div
           ref={(node) => {
             popoverRef.current = node;
             setMenuPopover("branch", node);
           }}
           className="checkout-branch-portal"
-          style={position}
         >
           <Suspense fallback={<div className="header-popover" role="status">Loading branches…</div>}>
             <WorkspaceBranchMenu

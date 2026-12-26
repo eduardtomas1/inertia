@@ -47,6 +47,7 @@ import {
   type ModelShortcutPlatform,
 } from "../utils/modelShortcuts";
 import { outsidePointerShouldRestoreFocus } from "../utils/dismissibleMenu";
+import { followComposerPopover } from "../utils/followComposerPopover";
 import type { SelectedModelChipRoute } from "../utils/selectedModelChip";
 import {
   isSidebarNavigationKey,
@@ -588,15 +589,13 @@ export function ModelChooser({
     const trigger = triggerRef.current;
     const popover = document.getElementById(dialogId);
     if (!open || !trigger || !popover) return;
-    let active = true;
-    let stop: (() => void) | undefined;
-    void import("../utils/composerPopoverPlacement").then(({ observeComposerPopover }) => {
-      if (!active) return;
-      stop = observeComposerPopover(trigger, popover, "below");
-      searchRef.current?.focus();
-      searchRef.current?.select();
+    return followComposerPopover(trigger, popover, {
+      preferredVertical: "below",
+      onPlaced: () => {
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      },
     });
-    return () => { active = false; stop?.(); };
   }, [dialogId, open, triggerRef]);
 
   useLayoutEffect(() => {

@@ -12,6 +12,7 @@ import {
   PROMPT_STASH_CHANGED_EVENT,
   promptStashStorageKey,
 } from "../../src/renderer/src/utils/promptStash";
+import { expectComposerMenusInsideChat } from "./support/composer-menus";
 import { openComposerTools } from "./support/composer-tools";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 
@@ -375,6 +376,17 @@ test("keeps every composer utility popover inside both split panes", async (
   await expect(secondaryReasoning.trigger).toBeFocused();
   await squeezeComposers(null);
   await openComposerTools(page);
+
+  await app.resizeWindow(1_180, 720);
+  for (const reducedMotion of ["reduce", "no-preference"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    for (const [pane, key] of [[primary, "Home"], [secondary, "End"]] as const) {
+      await separator.focus();
+      await separator.press(key);
+      await expectComposerMenusInsideChat(pane);
+    }
+  }
+  await page.emulateMedia({ reducedMotion: null });
 
   await app.resizeWindow(1_180, 640);
   await separator.focus();

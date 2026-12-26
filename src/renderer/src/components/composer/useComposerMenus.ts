@@ -7,6 +7,7 @@ import {
 import { useDismissibleMenu } from "../../hooks/useDismissibleMenu";
 import { menuId } from "./config";
 import type { ComposerMenu } from "./types";
+import { followComposerPopover } from "../../utils/followComposerPopover";
 import { navigateMenuItems } from "../../utils/menuKeyboard";
 
 export interface ComposerMenuController {
@@ -61,16 +62,7 @@ export function useComposerMenus(): ComposerMenuController {
     const popover = menuPopoverRef.current;
     const trigger = menuTriggerRefs.current.get(menu);
     if (!trigger || !popover) return;
-    let active = true;
-    let stopObserving: (() => void) | null = null;
-    void import("../../utils/composerPopoverPlacement").then((module) => {
-      if (!active) return;
-      stopObserving = module.observeComposerPopover(trigger, popover);
-    });
-    return () => {
-      active = false;
-      stopObserving?.();
-    };
+    return followComposerPopover(trigger, popover);
   }, [menu]);
 
   const handleNestedMenuNavigation = useCallback((

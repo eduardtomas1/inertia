@@ -3771,7 +3771,6 @@ button.header-breadcrumb-project:hover {
 
 @media (prefers-reduced-motion: no-preference) {
   .usage-popover:not([hidden]) {
-    transform-origin: bottom right;
     animation: usage-popover-enter var(--dur) var(--ease) backwards;
   }
 }
@@ -10132,6 +10131,7 @@ button.sent-attachment-open:hover {
   bottom: calc(100% + var(--popover-offset));
   display: grid;
   width: var(--model-chooser-width);
+  min-width: 300px;
   height: auto;
   max-height: calc(100dvh - 178px);
   min-height: 0;

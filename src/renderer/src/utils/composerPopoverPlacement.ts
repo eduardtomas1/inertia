@@ -24,6 +24,7 @@ export interface ComposerPopoverPlacement {
 
 const DEFAULT_GAP = 4;
 const DEFAULT_PADDING = 8;
+const MINIMUM_WIDTH_EM = 18;
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(Math.max(value, minimum), Math.max(minimum, maximum));
@@ -61,6 +62,7 @@ export function calculateComposerPopoverPlacement({
   preferredVertical = "above",
   gap = DEFAULT_GAP,
   padding = DEFAULT_PADDING,
+  minimumWidth = 0,
 }: {
   trigger: PopoverRect;
   boundary: PopoverRect;
@@ -68,35 +70,24 @@ export function calculateComposerPopoverPlacement({
   preferredVertical?: PopoverVerticalPlacement;
   gap?: number;
   padding?: number;
+  minimumWidth?: number;
 }): ComposerPopoverPlacement {
   const safe = insetPopoverRect(boundary, padding);
   const maxWidth = Math.max(1, safe.right - safe.left);
-  const width = Math.min(Math.max(1, popover.width), maxWidth);
-  const startLeft = trigger.left;
-  const endLeft = trigger.right - width;
-  const startFits = startLeft >= safe.left && startLeft + width <= safe.right;
-  const endFits = endLeft >= safe.left && endLeft + width <= safe.right;
-  const preferEnd = (trigger.left + trigger.right) / 2
-    > (safe.left + safe.right) / 2;
-
-  let horizontal: PopoverHorizontalPlacement;
-  let left: number;
-  if (preferEnd && endFits) {
-    horizontal = "end";
-    left = endLeft;
-  } else if (!preferEnd && startFits) {
-    horizontal = "start";
-    left = startLeft;
-  } else if (startFits) {
-    horizontal = "start";
-    left = startLeft;
-  } else if (endFits) {
-    horizontal = "end";
-    left = endLeft;
-  } else {
-    horizontal = "clamped";
-    left = clamp(preferEnd ? endLeft : startLeft, safe.left, safe.right - width);
-  }
+  const startRoom = safe.right - trigger.left;
+  const endRoom = trigger.right - safe.left;
+  const alignEnd = endRoom > startRoom;
+  const alignedWidth = clamp(
+    alignEnd ? endRoom : startRoom,
+    Math.min(minimumWidth, maxWidth),
+    maxWidth,
+  );
+  const width = Math.min(Math.max(1, popover.width), alignedWidth);
+  const aligned = alignEnd ? trigger.right - width : trigger.left;
+  const left = clamp(aligned, safe.left, safe.right - width);
+  const horizontal: PopoverHorizontalPlacement = left !== aligned
+    ? "clamped"
+    : alignEnd ? "end" : "start";
 
   // A popover below starts on the whole pixel nearest the gap. Measure the
   // space below from that edge: measured from a fractional trigger edge, a
@@ -127,7 +118,7 @@ export function calculateComposerPopoverPlacement({
   return {
     top: clamp(Math.round(top), safe.top, Math.floor(safe.bottom - height)),
     left: clamp(Math.round(left), safe.left, Math.floor(safe.right - width)),
-    maxWidth,
+    maxWidth: alignedWidth,
     maxHeight,
     vertical,
     horizontal,
@@ -211,11 +202,16 @@ export function positionComposerPopover(
   }
 
   const boundary = composerPopoverBoundary(trigger);
+  const minimumWidth = Math.max(
+    MINIMUM_WIDTH_EM * (Number.parseFloat(getComputedStyle(trigger).fontSize) || 0),
+    Number.parseFloat(getComputedStyle(popover).minWidth) || 0,
+  );
   const initialBounds = layoutRect(popover);
   const horizontal = calculateComposerPopoverPlacement({
     trigger: trigger.getBoundingClientRect(),
     boundary,
     popover: initialBounds,
+    minimumWidth,
   });
   const constrainedWidth = Math.min(initialBounds.width, horizontal.maxWidth);
   popover.style.maxWidth = `${horizontal.maxWidth}px`;
@@ -231,6 +227,7 @@ export function positionComposerPopover(
     trigger: trigger.getBoundingClientRect(),
     boundary,
     preferredVertical,
+    minimumWidth,
     popover: {
       width: widthConstrainedBounds.width,
       height: naturalHeight,
@@ -238,6 +235,13 @@ export function positionComposerPopover(
   });
   popover.style.maxHeight = `${placement.maxHeight}px`;
   popover.style.overflowY = "auto";
+  const triggerBounds = trigger.getBoundingClientRect();
+  const originX = clamp(
+    (triggerBounds.left + triggerBounds.right) / 2 - placement.left,
+    0,
+    widthConstrainedBounds.width,
+  );
+  popover.style.transformOrigin = `${originX}px ${placement.vertical === "above" ? "100%" : "0%"}`;
 
   const positionedBounds = layoutRect(popover);
   popover.style.translate = `${placement.left - positionedBounds.left}px ${

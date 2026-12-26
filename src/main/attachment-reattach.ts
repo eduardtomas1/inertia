@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open, realpath, type FileHandle } from "node:fs/promises";
-import { basename, isAbsolute, relative, sep } from "node:path";
+import { basename } from "node:path";
 
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 
@@ -18,6 +18,7 @@ import {
 import { attachmentImportDocumentFromEvent, type RendererAttachmentImportCoordinator } from "./attachment-import-ipc.js";
 import type { AttachmentImportWriter, AttachmentRegistry } from "./attachment-registry.js";
 import { ATTACHMENT_COPY_CHUNK_BYTES, privacySafeAttachmentImportError } from "./attachment-selection-import.js";
+import { isStrictlyInside } from "../node/path-containment.js";
 
 export const REATTACH_MISSING_ERROR =
   "This file is no longer stored. Attach the original file again.";
@@ -42,11 +43,6 @@ const REATTACH_INVALID_ERROR = "Invalid attachment.";
 interface RetainedAttachmentSource {
   readonly directory: string;
   resolve(id: string, signal?: AbortSignal): Promise<ConversationAttachmentPreview | null>;
-}
-
-function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child !== "" && child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child);
 }
 
 function errorCode(error: unknown): string | null {
@@ -125,7 +121,7 @@ export async function importRetainedAttachment(
     const canonicalRoot = await realpath(store.directory);
     info = await lstat(source.path, { bigint: true });
     canonicalPath = await realpath(source.path);
-    if (!isContained(canonicalRoot, canonicalPath)) throw new Error(REATTACH_CHANGED_ERROR);
+    if (!isStrictlyInside(canonicalRoot, canonicalPath)) throw new Error(REATTACH_CHANGED_ERROR);
   } catch (error) {
     if (errorCode(error) === "ENOENT") throw new Error(REATTACH_MISSING_ERROR);
     throw new Error(REATTACH_CHANGED_ERROR);

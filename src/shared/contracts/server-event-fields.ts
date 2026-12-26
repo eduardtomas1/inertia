@@ -1,9 +1,8 @@
+import { plainObject } from "../plain-object";
+
 /** Field checks shared by the renderer's server-event validators. */
 export type UnknownRecord = Record<string, unknown>;
 
-export function record(value: unknown): value is UnknownRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 export function stringField(value: UnknownRecord, key: string): boolean {
   return typeof value[key] === "string";
 }
@@ -41,7 +40,7 @@ export function oneOf(value: UnknownRecord, key: string, options: readonly strin
   return typeof value[key] === "string" && options.includes(value[key] as string);
 }
 export function recordWithStrings(value: unknown, ...keys: string[]): value is UnknownRecord {
-  return record(value) && keys.every((key) => stringField(value, key));
+  return plainObject(value) && keys.every((key) => stringField(value, key));
 }
 export function arrayOf(value: unknown, validate: (entry: unknown) => boolean): boolean {
   return Array.isArray(value) && value.every(validate);

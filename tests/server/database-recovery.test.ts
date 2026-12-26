@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import Database from "better-sqlite3";
 import { removeProjectSettingsFromLegacyFixture } from "../support/legacy-project-settings-schema";
@@ -28,6 +28,15 @@ import { CURRENT_DATABASE_SCHEMA_VERSION } from "../../src/server/persistence/mi
 import { migrateRuntimeDatabase } from "../../src/server/persistence/migrations/runtime-catalog";
 
 const directories: string[] = [];
+
+const serverSourceRoot = resolve("src/server");
+const indexesNamedByQueries = [...new Set(
+  readdirSync(serverSourceRoot, { recursive: true, encoding: "utf8" })
+    .filter((path) => path.endsWith(".ts"))
+    .flatMap((path) => [
+      ...readFileSync(join(serverSourceRoot, path), "utf8").matchAll(/\bINDEXED\s+BY\s+([^\s,;)`"']+)/giu),
+    ].map(([, name]) => name!)),
+)].sort();
 
 function temporaryDirectory(): string {
   const directory = mkdtempSync(join(tmpdir(), "inertia-database-recovery-"));
@@ -2105,6 +2114,12 @@ describe("database backup and startup recovery", () => {
         database.exec("DROP INDEX system_suspend_intervals_range_idx");
       },
     },
+    ...indexesNamedByQueries.map((name) => ({
+      label: `the ${name} index a query names`,
+      mutate: (database: Database.Database) => {
+        database.exec(`DROP INDEX ${name}`);
+      },
+    })),
   ])("skips a current-schema backup missing $label", async ({ mutate }) => {
     const directory = temporaryDirectory();
     const databasePath = join(directory, "inertia.sqlite");
@@ -2133,6 +2148,11 @@ describe("database backup and startup recovery", () => {
     expect(recovered.conversationDetail(conversationId)?.messages
       .map(({ content }) => content)).toEqual(["coherent schema"]);
     recovered.close();
+  });
+
+  it("finds the indexes that queries name", () => {
+    expect(indexesNamedByQueries).toContain("messages_created_id_idx");
+    expect(indexesNamedByQueries).toContain("message_search_documents_unindexed_idx");
   });
 
   it("skips a current-schema backup with an unreceiptable provider ownership row", async () => {

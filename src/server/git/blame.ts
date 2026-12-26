@@ -16,7 +16,7 @@ import {
 import { literalPathspecs, validatedPaths } from "./paths";
 import { runGitInspection } from "./runner";
 import { GitError } from "./types";
-import { isContained } from "../../node/path-containment";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 /** Blame reads the working-tree file to count lines; larger files are not blamed. */
 const GIT_BLAME_MAX_FILE_BYTES = 16 * 1024 * 1024;
@@ -164,7 +164,7 @@ export async function blameGitFile(
   const resolved = await realpath(absolute).catch(() => {
     throw new GitError("not-found", "The file no longer exists.");
   });
-  if (!isContained(canonicalRoot, resolved)) {
+  if (!isInsideOrEqual(canonicalRoot, resolved)) {
     throw new GitError("invalid-input", "A selected file resolves outside the repository.");
   }
 

@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { mayBeInsideGitRepository, repositoryRoot } from "./paths";
 import { runGitInspection } from "./runner";
 import { GitError, isGitProcessTreeTerminationFailure } from "./types";
-import { isContained } from "../../node/path-containment";
+import { isStrictlyInside } from "../../node/path-containment";
 
 export const MAX_CHECKOUT_FINGERPRINT_PATHS = 2_000;
 const MAX_CHECKOUT_FINGERPRINT_BYTES = 64 * 1024 * 1024;
@@ -100,7 +100,7 @@ async function submodulePaths(root: string, options: CheckoutFingerprintOptions)
     const path = record.slice(record.indexOf("\n") + 1);
     if (!record.includes("\n") || path.length === 0) continue;
     const absolute = resolve(root, path);
-    if (absolute !== root && isContained(root, absolute)) paths.add(path.replace(/\/+$/u, ""));
+    if (isStrictlyInside(root, absolute)) paths.add(path.replace(/\/+$/u, ""));
   }
   if (paths.size > MAX_SUBMODULES) throw new FingerprintLimit(`More than ${MAX_SUBMODULES} submodules.`);
   return [...paths];
@@ -116,7 +116,7 @@ async function addSubmoduleEntries(
     const absolute = join(root, path);
     if (!await lstat(join(absolute, ".git")).catch(() => null)) continue;
     const canonical = await realpath(absolute).catch(() => null);
-    if (canonical === null || canonical === root || !isContained(root, canonical)) continue;
+    if (canonical === null || !isStrictlyInside(root, canonical)) continue;
     const submodule = await captureRepository(canonical, options, false, hashed);
     if (submodule.state === "truncated") throw new FingerprintLimit(submodule.reason);
     const own = entries.get(path) ?? "clean";

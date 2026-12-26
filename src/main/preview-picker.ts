@@ -25,7 +25,7 @@ import { withheldEvidenceMessage } from "./preview-agent-messages.js";
 import { agentPageEvidencePrivacy } from "./preview-agent-page.js";
 import { agentPageScreenshotPrivacy } from "./preview-agent-screenshot.js";
 import { startPreviewPickerInPage, stopPreviewPickerInPage } from "./preview-picker-script.js";
-import { plainObject } from "../node/plain-object.js";
+import { plainObject } from "../shared/plain-object.js";
 
 const PREVIEW_PARTITION_PATTERN = /^inertia(?:-canary)?-preview-/u;
 const MAX_SCREENSHOT_RESIZE_ATTEMPTS = 4;

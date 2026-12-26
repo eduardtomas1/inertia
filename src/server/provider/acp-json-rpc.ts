@@ -1,8 +1,4 @@
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
-}
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 function nonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
@@ -19,7 +15,7 @@ function finiteNumber(value: unknown): value is number {
 }
 
 function validPlanEntry(value: unknown): boolean {
-  const entry = record(value);
+  const entry = plainObjectOrNull(value);
   return Boolean(entry
     && typeof entry.content === "string"
     && ["high", "medium", "low"].includes(String(entry.priority))
@@ -27,7 +23,7 @@ function validPlanEntry(value: unknown): boolean {
 }
 
 function validContentBlock(value: unknown): boolean {
-  const content = record(value);
+  const content = plainObjectOrNull(value);
   if (!content || !nonEmptyString(content.type)) return false;
   switch (content.type) {
     case "text":
@@ -38,7 +34,7 @@ function validContentBlock(value: unknown): boolean {
     case "resource_link":
       return nonEmptyString(content.uri) && nonEmptyString(content.name);
     case "resource":
-      return Boolean(record(content.resource));
+      return Boolean(plainObjectOrNull(content.resource));
     default:
       return false;
   }
@@ -64,7 +60,7 @@ function validSessionUpdate(
     case "plan":
       return Array.isArray(update.entries) && update.entries.every(validPlanEntry);
     case "plan_update": {
-      const plan = record(update.plan);
+      const plan = plainObjectOrNull(update.plan);
       if (!plan || !nonEmptyString(plan.planId) || !nonEmptyString(plan.type)) return false;
       if (plan.type === "items") return Array.isArray(plan.entries) && plan.entries.every(validPlanEntry);
       if (plan.type === "file") return nonEmptyString(plan.uri);
@@ -74,7 +70,7 @@ function validSessionUpdate(
       return nonEmptyString(update.planId);
     case "available_commands_update":
       return Array.isArray(update.availableCommands) && update.availableCommands.every((value) => {
-        const command = record(value);
+        const command = plainObjectOrNull(value);
         return Boolean(command
           && nonEmptyString(command.name)
           && typeof command.description === "string");
@@ -109,7 +105,7 @@ function validSessionUpdate(
         && (
           update._meta === undefined
           || update._meta === null
-          || Boolean(record(update._meta))
+          || Boolean(plainObjectOrNull(update._meta))
         );
     }
     case "compaction_summary_chunk":
@@ -118,7 +114,7 @@ function validSessionUpdate(
         && (
           update._meta === undefined
           || update._meta === null
-          || Boolean(record(update._meta))
+          || Boolean(plainObjectOrNull(update._meta))
         );
     case "notice":
       return negotiated.notices === true
@@ -145,8 +141,8 @@ export function parseAcpSessionNotification(
   sessionId: string;
   update: Record<string, unknown> & { sessionUpdate: string };
 } {
-  const params = record(value);
-  const update = record(params?.update);
+  const params = plainObjectOrNull(value);
+  const update = plainObjectOrNull(params?.update);
   if (
     !params
     || !validProtocolIdentifier(params.sessionId)
@@ -167,7 +163,7 @@ export function parseAcpSessionNotification(
 }
 
 export function validAcpJsonRpcEnvelope(value: unknown): boolean {
-  const envelope = record(value);
+  const envelope = plainObjectOrNull(value);
   if (!envelope || envelope.jsonrpc !== "2.0") return false;
   const owns = (key: string): boolean => Object.prototype.hasOwnProperty.call(envelope, key);
   const validId = (id: unknown): boolean => id === null
@@ -182,7 +178,7 @@ export function validAcpJsonRpcEnvelope(value: unknown): boolean {
   const hasError = owns("error");
   if (hasResult === hasError) return false;
   if (!hasError) return true;
-  const error = record(envelope.error);
+  const error = plainObjectOrNull(envelope.error);
   return Boolean(error
     && typeof error.code === "number" && Number.isInteger(error.code)
     && typeof error.message === "string");

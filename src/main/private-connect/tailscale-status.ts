@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 
 import { z } from "zod";
+import { plainObjectOrNull } from "../../shared/plain-object.js";
 
 const hostName = z.string().trim().min(1).max(253);
 
@@ -29,7 +30,7 @@ export function parseTailscaleStatus(value: unknown): TailscaleStatus {
   }
   const record = value as Record<string, unknown>;
   const backendState = normalizeBackendState(record.BackendState);
-  const self = objectValue(record.Self);
+  const self = plainObjectOrNull(record.Self);
   const dnsName = normalizeDnsName(self?.DNSName ?? record.DNSName);
   const addresses = normalizeAddresses(self?.TailscaleIPs ?? record.TailscaleIPs);
   const tailnetLabel = normalizeTailnetLabel(
@@ -131,12 +132,6 @@ function normalizeAddresses(value: unknown): string[] {
   return [...new Set(value.filter((candidate): candidate is string =>
     typeof candidate === "string" && isIP(candidate.trim()) !== 0,
   ).map((candidate) => candidate.trim()))].slice(0, 8);
-}
-
-function objectValue(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
 }
 
 function firstString(...values: unknown[]): string | null {

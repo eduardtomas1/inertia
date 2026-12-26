@@ -15,12 +15,7 @@ import { CLAUDE_ISOLATED_SKILL_SETTINGS } from "./claude-skill-plugin";
 import { claudeModelScopedWindows, claudeRateLimitWindow } from "./claude-rate-limit-windows";
 import { providerSlashCommands } from "./provider-slash-commands";
 import { clampProviderPercent, providerTimestamp } from "./usage-values";
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
-}
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 function claudeModels(
   models: Awaited<ReturnType<Query["supportedModels"]>>,
@@ -73,9 +68,9 @@ export async function emitClaudeModelMetadata(
 const CLAUDE_ENDED_WINDOW_GRACE_MS = 60_000;
 
 export function parseClaudeRateLimits(value: unknown, now = Date.now()): ProviderRateLimit[] {
-  const response = objectValue(value);
+  const response = plainObjectOrNull(value);
   if (response?.rate_limits_available !== true) return [];
-  const limits = objectValue(response.rate_limits);
+  const limits = plainObjectOrNull(response.rate_limits);
   if (!limits) return [];
   const windows: Array<{ id: string; label: string; minutes: number | null; value: unknown }> = [
     "five_hour",
@@ -93,7 +88,7 @@ export function parseClaudeRateLimits(value: unknown, now = Date.now()): Provide
     windows.push({ ...scoped, minutes: 10_080 });
   }
   return windows.flatMap((window) => {
-    const current = objectValue(window.value);
+    const current = plainObjectOrNull(window.value);
     const utilization = clampProviderPercent(current?.utilization);
     if (utilization === null) return [];
     const resetsAt = providerTimestamp(current?.resets_at);
@@ -117,7 +112,7 @@ export function parseClaudeRateLimits(value: unknown, now = Date.now()): Provide
 export function claudeRateLimitReadResult(
   value: unknown,
 ): { rateLimits: ProviderRateLimit[]; rateLimitsUnavailable?: true } {
-  return objectValue(value)?.rate_limits_available === false
+  return plainObjectOrNull(value)?.rate_limits_available === false
     ? { rateLimits: [], rateLimitsUnavailable: true }
     : { rateLimits: parseClaudeRateLimits(value) };
 }

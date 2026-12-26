@@ -1,15 +1,15 @@
-import { objectValue } from "./protocol";
 import type { CodexUsageSnapshot } from "./types";
 import { PROMPT_CACHE_LIFETIMES_MS, type PromptCacheFacts } from "../../shared/compact-on-return";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 function nonNegativeNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 export function parseCodexTokenUsage(value: unknown): CodexUsageSnapshot | undefined {
-  const usage = objectValue(value);
-  const last = objectValue(usage?.last);
-  const total = objectValue(usage?.total);
+  const usage = plainObjectOrNull(value);
+  const last = plainObjectOrNull(usage?.last);
+  const total = plainObjectOrNull(usage?.total);
   const usedTokens = nonNegativeNumber(last?.totalTokens);
   const totalProcessedTokens = nonNegativeNumber(total?.totalTokens);
   const maxTokens = nonNegativeNumber(usage?.modelContextWindow);

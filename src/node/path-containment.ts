@@ -1,7 +1,16 @@
-import { isAbsolute, relative, sep } from "node:path";
+import * as hostPaths from "node:path";
 
-export function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child === ""
-    || (child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child));
+type PathRules = Pick<typeof hostPaths, "isAbsolute" | "relative" | "sep">;
+
+function staysBelow(child: string, paths: PathRules): boolean {
+  return child !== ".." && !child.startsWith(`..${paths.sep}`) && !paths.isAbsolute(child);
+}
+
+export function isInsideOrEqual(root: string, target: string, paths: PathRules = hostPaths): boolean {
+  return staysBelow(paths.relative(root, target), paths);
+}
+
+export function isStrictlyInside(root: string, target: string, paths: PathRules = hostPaths): boolean {
+  const child = paths.relative(root, target);
+  return child !== "" && staysBelow(child, paths);
 }

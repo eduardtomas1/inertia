@@ -94,7 +94,7 @@ export function createTurnRuntime(
     broadcastSnapshot,
     isExternalTurn: (turnId) => backendProfileController.isExternalSelection(store.agentTurn(turnId).modelSelection),
     canRun: (providerId) => boot.providerInfo.some(({ id, canRun }) => id === providerId && canRun),
-    activeProviderIds: () => new Set(boot.turns.activeConversationIds().flatMap((conversationId) => {
+    activeProviderIds: () => new Set((boot.turns?.activeConversationIds() ?? []).flatMap((conversationId) => {
       try { return [store.conversation(conversationId).providerId]; } catch { return []; }
     })),
     track: trackDatabaseWrite,

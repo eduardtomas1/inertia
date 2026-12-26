@@ -3,6 +3,7 @@ import type { Query, SDKControlGetContextUsageResponse } from "@anthropic-ai/cla
 import type { ProviderRateLimit, ThreadUsageSnapshot } from "../../shared/contracts";
 import { claudeRateLimitWindow } from "./claude-rate-limit-windows";
 import { providerTimestamp } from "./usage-values";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export type ClaudeUsageSnapshot = Omit<
   ThreadUsageSnapshot,
@@ -22,12 +23,6 @@ interface ClaudeUsageParseOptions {
 }
 
 const MAX_TOKEN_COUNT = 1_000_000_000_000;
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
-}
 
 function tokenCount(value: unknown, allowZero = true): number | null {
   return typeof value === "number"
@@ -56,13 +51,13 @@ interface UsageBreakdown {
 }
 
 function usageBreakdown(value: unknown): UsageBreakdown {
-  const usage = objectValue(value);
+  const usage = plainObjectOrNull(value);
   const uncachedInputTokens = tokenCount(usage?.input_tokens);
   const cachedInputTokens = tokenCount(usage?.cache_read_input_tokens);
   const cacheWriteInputTokens = tokenCount(usage?.cache_creation_input_tokens);
   const outputTokens = tokenCount(usage?.output_tokens);
   const reasoningOutputTokens = tokenCount(
-    objectValue(usage?.output_tokens_details)?.thinking_tokens,
+    plainObjectOrNull(usage?.output_tokens_details)?.thinking_tokens,
   );
   const totalInputTokens = sumKnown([
     uncachedInputTokens,
@@ -85,9 +80,9 @@ function usageBreakdown(value: unknown): UsageBreakdown {
 }
 
 function modelUsageBreakdown(value: unknown): UsageBreakdown | null {
-  const entries = Object.values(objectValue(value) ?? {})
-    .map(objectValue)
-    .filter((entry): entry is Record<string, unknown> => entry !== undefined);
+  const entries = Object.values(plainObjectOrNull(value) ?? {})
+    .map(plainObjectOrNull)
+    .filter((entry): entry is Record<string, unknown> => entry !== null);
   const total = (key: string): number | null =>
     sumKnown(entries.map((entry) => tokenCount(entry[key])));
   const breakdown = usageBreakdown({
@@ -101,10 +96,10 @@ function modelUsageBreakdown(value: unknown): UsageBreakdown | null {
 }
 
 function lastMessageIteration(value: unknown): Record<string, unknown> | undefined {
-  const usage = objectValue(value);
+  const usage = plainObjectOrNull(value);
   const iterations = Array.isArray(usage?.iterations) ? usage.iterations : [];
   for (let index = iterations.length - 1; index >= 0; index -= 1) {
-    const iteration = objectValue(iterations[index]);
+    const iteration = plainObjectOrNull(iterations[index]);
     if (
       iteration
       && (iteration.type === undefined
@@ -119,12 +114,12 @@ function contextWindowFromModelUsage(
   value: unknown,
   selectedModelId: string | null | undefined,
 ): number | null {
-  const modelUsage = objectValue(value);
+  const modelUsage = plainObjectOrNull(value);
   if (!modelUsage) return null;
 
   if (selectedModelId) {
     const exact = tokenCount(
-      objectValue(modelUsage[selectedModelId])?.contextWindow,
+      plainObjectOrNull(modelUsage[selectedModelId])?.contextWindow,
       false,
     );
     if (exact !== null) return exact;
@@ -132,7 +127,7 @@ function contextWindowFromModelUsage(
 
   const windows = [...new Set(
     Object.values(modelUsage)
-      .map((entry) => tokenCount(objectValue(entry)?.contextWindow, false))
+      .map((entry) => tokenCount(plainObjectOrNull(entry)?.contextWindow, false))
       .filter((entry): entry is number => entry !== null),
   )];
   // Several model windows can include subagents or fallbacks. Without an exact
@@ -153,9 +148,9 @@ export function parseClaudeUsage(
   value: unknown,
   options: ClaudeUsageParseOptions = {},
 ): ClaudeUsageSnapshot | null {
-  const result = objectValue(value) ?? {};
-  const resultUsage = objectValue(result.usage);
-  const contextUsage = objectValue(options.contextUsage);
+  const result = plainObjectOrNull(value) ?? {};
+  const resultUsage = plainObjectOrNull(result.usage);
+  const contextUsage = plainObjectOrNull(options.contextUsage);
   const mainLoop = usageBreakdown(resultUsage);
   const modelTotals = modelUsageBreakdown(result.modelUsage);
   const aggregate = modelTotals ?? mainLoop;
@@ -187,7 +182,7 @@ export function parseClaudeUsage(
   const compactsAutomatically = typeof contextUsage?.isAutoCompactEnabled === "boolean"
     ? contextUsage.isAutoCompactEnabled
     : null;
-  const hasAggregateUsage = resultUsage !== undefined || modelTotals !== null;
+  const hasAggregateUsage = resultUsage !== null || modelTotals !== null;
   const inputTokens = hasAggregateUsage
     ? aggregate.inputTokens
     : contextApiUsage.inputTokens;
@@ -325,17 +320,17 @@ function liveRateLimit(type: unknown, fraction: unknown, resetsAt: unknown): Pro
 
 /** Sparse account-limit update emitted by native Claude Code sessions. */
 export function parseClaudeRateLimitEvent(value: unknown): ProviderRateLimit | null {
-  const info = objectValue(objectValue(value)?.rate_limit_info);
+  const info = plainObjectOrNull(plainObjectOrNull(value)?.rate_limit_info);
   return liveRateLimit(info?.rateLimitType, info?.utilization, info?.resetsAt);
 }
 
 /** Every window in a native rate-limit event, including Claude Code's unified windows. */
 export function parseClaudeRateLimitEvents(value: unknown): ProviderRateLimit[] {
-  const info = objectValue(objectValue(value)?.rate_limit_info);
-  const windows = objectValue(info?.unifiedWindows);
+  const info = plainObjectOrNull(plainObjectOrNull(value)?.rate_limit_info);
+  const windows = plainObjectOrNull(info?.unifiedWindows);
   const unified = windows
     ? Object.entries(windows).flatMap(([type, window]) => {
-      const entry = objectValue(window);
+      const entry = plainObjectOrNull(window);
       const limit = liveRateLimit(type, entry?.utilization, entry?.resetsAt);
       return limit ? [limit] : [];
     })

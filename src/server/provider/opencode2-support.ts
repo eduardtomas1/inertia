@@ -1,30 +1,30 @@
 import type { ProviderModel } from "../../shared/contracts";
-import { objectValue } from "../codex/protocol";
 import { isOwnAttachmentPath } from "./attachment-read-grant";
 import type { AgentHarnessStartOptions } from "./agent-harness";
 import type { ProviderUsageEvent } from "./contracts";
 import { openCode2Data } from "./opencode2-history";
 import { imageMediaType, MAX_PROVIDER_REQUEST_IMAGE_COUNT, readBoundedProviderImage } from "./provider-image-read";
 import { clipCodeUnits } from "../../shared/code-units";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export function openCode2Models(value: unknown, defaultModel?: unknown): ProviderModel[] {
-  const models = openCode2Data(value); const selected = objectValue(defaultModel);
+  const models = openCode2Data(value); const selected = plainObjectOrNull(defaultModel);
   if (!Array.isArray(models) || models.length > 2000) throw new Error("Invalid OpenCode 2 model catalog.");
   const seen = new Set<string>();
   return models.flatMap((raw): ProviderModel[] => {
-    const model = objectValue(raw);
+    const model = plainObjectOrNull(raw);
     if (!model || typeof model.providerID !== "string" || model.providerID.includes("/") || !safeId(model.providerID)
       || !safeId(model.id) || !Array.isArray(model.variants) || model.variants.length > 64) throw new Error("Invalid OpenCode 2 model identity.");
     const id = `${model.providerID}/${model.id}`;
     if (id.length > 512 || seen.has(id)) throw new Error("Invalid OpenCode 2 model identity."); seen.add(id);
     const variants = model.variants.map((rawVariant) => {
-      const variant = objectValue(rawVariant); if (!safeId(variant?.id)) throw new Error("Invalid OpenCode 2 model variant.");
+      const variant = plainObjectOrNull(rawVariant); if (!safeId(variant?.id)) throw new Error("Invalid OpenCode 2 model variant.");
       return { value: variant.id, label: variant.id, description: "Model variant" };
     });
     if (model.enabled !== true) return [];
     return [{ id, label: typeof model.name === "string" ? clipCodeUnits(model.name, 200) : id, description: `OpenCode 2 · ${model.providerID}`,
       isDefault: selected?.providerID === model.providerID && selected.id === model.id,
-      inputModalities: Array.isArray(objectValue(model.capabilities)?.input) && (objectValue(model.capabilities)!.input as unknown[]).includes("image") ? ["text", "image"] : ["text"],
+      inputModalities: Array.isArray(plainObjectOrNull(model.capabilities)?.input) && (plainObjectOrNull(model.capabilities)!.input as unknown[]).includes("image") ? ["text", "image"] : ["text"],
       reasoningOptions: variants, defaultReasoningEffort: "", reasoningObserved: true }];
   });
 }
@@ -75,7 +75,7 @@ export async function openCode2Images(paths: readonly string[], roots: readonly 
 
 function count(value: unknown): number | null { return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null; }
 export function openCode2Usage(raw: unknown, contextWindow?: number, session = false): ProviderUsageEvent["usage"] {
-  const tokens = objectValue(raw); const cache = objectValue(tokens?.cache);
+  const tokens = plainObjectOrNull(raw); const cache = plainObjectOrNull(tokens?.cache);
   const input = count(tokens?.input); const output = count(tokens?.output); const reasoning = count(tokens?.reasoning);
   const read = count(cache?.read); const write = count(cache?.write);
   const known = [input, output, reasoning, read, write].every((value) => value !== null);

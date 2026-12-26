@@ -4,7 +4,8 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 
 import { claudeResultUserMessageIds } from "./claude-follow-up-correlation";
-import { claudeCommandLifecycleMessage, claudeObjectValue } from "./claude-message-projector-support";
+import { claudeCommandLifecycleMessage } from "./claude-message-projector-support";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export type ClaudeDelegateCompletion =
   | { kind: "result"; result: SDKResultMessage }
@@ -238,7 +239,7 @@ export function isClaudeQueuedCompletionAck(result: SDKResultMessage): boolean {
 }
 
 export function isClaudeNotificationResult(result: SDKResultMessage): boolean {
-  return claudeObjectValue(
+  return plainObjectOrNull(
     (result as { origin?: unknown }).origin,
   )?.kind === "task-notification";
 }

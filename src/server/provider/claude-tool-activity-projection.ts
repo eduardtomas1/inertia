@@ -7,10 +7,10 @@ import {
   boundedClaudeLabel as boundedLabel,
   BoundedStringSet,
   claudeDetailLines as detailLines,
-  claudeObjectValue as objectValue,
   claudePlanSteps as planSteps,
   MAX_CLAUDE_TRACKED_MESSAGE_IDS as MAX_TRACKED_MESSAGE_IDS,
 } from "./claude-message-projector-support";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 interface ClaudeToolActivity {
   kind: "command" | "tool";
@@ -50,7 +50,7 @@ export class ClaudeToolActivityProjection {
   start(item: Record<string, unknown>): void {
     const activityId = boundedIdentifier(item.id);
     const name = boundedLabel(item.name, "Tool");
-    const input = objectValue(item.input);
+    const input = plainObjectOrNull(item.input);
     if (
       name === "ExitPlanMode"
       && (!activityId || !this.projectedPlans.has(activityId))

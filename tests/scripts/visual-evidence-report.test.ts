@@ -12,9 +12,9 @@ import {
   compareCaptures,
   differingPixels,
   evidenceSummary,
-  parseBundleMeasurements,
   type EvidenceCapture,
 } from "../../scripts/ci/visual-evidence-report.mjs";
+import { budgetSnapshot, compareBudgets } from "../../scripts/renderer-bundle-budgets.mjs";
 
 const test = (title: string, status: string, annotations: Array<{ type: string; description?: string }> = []) => ({
   title,
@@ -62,19 +62,6 @@ describe("visual evidence manifest", () => {
 });
 
 describe("visual evidence comparison", () => {
-  it("reads the measured bytes from a passing and from a failing bundle check", () => {
-    expect(parseBundleMeasurements([
-      "Renderer bundle measurements:",
-      "  coreJavaScript: 2974.5 KiB (3045908 bytes) / 2974.8 KiB (3046169 bytes)",
-      "  morphiconsJavaScript: 20.2 KiB (20732 bytes) / 20.2 KiB (20732 bytes)",
-      "  transcriptJavaScript: 784.0 KiB (802844 bytes) / 783.9 KiB (802700 bytes)",
-      "Error: Renderer bundle budgets failed:",
-      "transcriptJavaScript: 784.0 KiB (802844 bytes) exceeds 783.9 KiB (802700 bytes)",
-    ].join("\n"))).toEqual({ coreJavaScript: 3045908, morphiconsJavaScript: 20732, transcriptJavaScript: 802844 });
-    expect(parseBundleMeasurements("deferredChatDetailsJavaScript: 39.7 KiB (40689 bytes) exceeds 35.3 KiB (36119 bytes)"))
-      .toEqual({ deferredChatDetailsJavaScript: 40689 });
-  });
-
   it("counts the pixels that differ in any channel", () => {
     const before = [0, 0, 0, 255, 10, 20, 30, 255, 1, 2, 3, 255];
     const after = [0, 0, 0, 255, 10, 21, 30, 255, 1, 2, 3, 254];
@@ -121,6 +108,9 @@ describe("visual evidence comparison", () => {
       "| `gone` | 5 | – | removed |",
       "| `fresh` | – | 7 | new |",
     ]);
+    expect(bundleTable(null, { core: 1250 })).toEqual(["The before build recorded no chunk sizes, so they are not compared."]);
+    expect(bundleTable({ core: 1000 }, null)).toEqual(["The after build recorded no chunk sizes, so they are not compared."]);
+    expect(bundleTable(null, null)).toEqual(["The before and after builds recorded no chunk sizes, so they are not compared."]);
     const summary = evidenceSummary({
       beforeCommit: "c2db1057f",
       afterCommit: "95845166e",
@@ -168,7 +158,8 @@ describe("visual evidence comparison command", () => {
     for (const side of ["before", "after"]) {
       mkdirSync(join(directory, side));
       writeFileSync(join(directory, side, "manifest.json"), JSON.stringify({ captures }));
-      writeFileSync(join(directory, side, "renderer-bundle.txt"), `  coreJavaScript: 1.0 KiB (${side === "before" ? 1024 : 1034} bytes) / 2.0 KiB (2048 bytes)\n`);
+      const sizes = budgetSnapshot(compareBudgets({ coreJavaScript: side === "before" ? 1024 : 1034 }, { coreJavaScript: 2048 }));
+      writeFileSync(join(directory, side, "renderer-bundle.json"), JSON.stringify(sizes));
       paint(side, "same", "#000000");
     }
     paint("before", "changed", "#000000");

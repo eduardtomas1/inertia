@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 
-import { compareCaptures, differingPixels, evidenceSummary, parseBundleMeasurements } from "./visual-evidence-report.mjs";
+import { compareCaptures, differingPixels, evidenceSummary } from "./visual-evidence-report.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -30,8 +30,8 @@ async function manifest(directory) {
 }
 
 async function measurements(directory) {
-  const path = join(directory, "renderer-bundle.txt");
-  return existsSync(path) ? parseBundleMeasurements(await readFile(path, "utf8")) : {};
+  const path = join(directory, "renderer-bundle.json");
+  return existsSync(path) ? JSON.parse(await readFile(path, "utf8")).measured : null;
 }
 
 async function pixels(bytes) {

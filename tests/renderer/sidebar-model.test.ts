@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  belongsInWorkingShelf,
-  groupWorkThreads,
   hasUnreadCompletion,
-  isWorkingLikeStatus,
+  isWorkingSignal,
+  mostUrgentSignal,
+  needsYou,
   nextSidebarNavigationIndex,
   sidebarThreadView,
   sidebarThreadViewMap,
   sortActivityThreads,
   sortSidebarThreadViews,
+  workSignal,
 } from "../../src/renderer/src/utils/sidebarModel";
+import { statusKindIsAmbient } from "../../src/renderer/src/components/status-surface/statusSurfaceModel";
+import { groupWorkThreads } from "../../src/renderer/src/utils/sidebarSections";
 import type { Conversation, WorkspaceRun } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 
@@ -119,11 +122,11 @@ describe("work-first chat model", () => {
       id,
       threads: threads.map(({ conversation: entry }) => entry.id),
     }))).toEqual([
-      { id: "recent", threads: ["approval", "input", "failed", "working", "completed", "idle"] },
-      { id: "yesterday", threads: [] },
-      { id: "earlier", threads: [] },
-      { id: "done", threads: [] },
+      { id: "needs-you", threads: ["approval", "input", "failed", "completed"] },
+      { id: "idle", threads: ["idle"] },
+      { id: "working", threads: ["working"] },
       { id: "snoozed", threads: [] },
+      { id: "done", threads: [] },
     ]);
   });
 
@@ -281,7 +284,7 @@ describe("work-first chat model", () => {
     ))).toEqual(["beta", "gamma", "alpha"]);
   });
 
-  it("groups calm work by local day while keeping stale urgent work visible", () => {
+  it("lists calm work under Idle by recency whatever its age and keeps stale running work under Working", () => {
     const now = new Date(2026, 7, 11, 12).getTime();
     const entries = [
       conversation({
@@ -317,11 +320,11 @@ describe("work-first chat model", () => {
       id: section.id,
       threads: section.threads.map(({ conversation: entry }) => entry.id),
     }))).toEqual([
-      { id: "recent", threads: ["stale-running", "today"] },
-      { id: "yesterday", threads: ["yesterday"] },
-      { id: "earlier", threads: ["earlier"] },
-      { id: "done", threads: ["done"] },
+      { id: "needs-you", threads: [] },
+      { id: "idle", threads: ["today", "yesterday", "earlier"] },
+      { id: "working", threads: ["stale-running"] },
       { id: "snoozed", threads: [] },
+      { id: "done", threads: ["done"] },
     ]);
   });
 
@@ -360,11 +363,11 @@ describe("work-first chat model", () => {
       id: section.id,
       threads: section.threads.map(({ conversation: entry }) => entry.id),
     }))).toEqual([
-      { id: "recent", threads: ["approval", "working"] },
-      { id: "yesterday", threads: [] },
-      { id: "earlier", threads: [] },
-      { id: "done", threads: [] },
+      { id: "needs-you", threads: ["approval"] },
+      { id: "idle", threads: [] },
+      { id: "working", threads: ["working"] },
       { id: "snoozed", threads: ["idle", "dismissed", "done"] },
+      { id: "done", threads: [] },
     ]);
     expect(groupWorkThreads(
       sortActivityThreads(entries, null, runs),
@@ -439,11 +442,11 @@ describe("work-first chat model", () => {
       id,
       threads: sectionThreads.map(({ conversation: entry }) => entry.id),
     }))).toEqual([
-      { id: "recent", threads: ["failed", "working", "acknowledged", "completed"] },
-      { id: "yesterday", threads: [] },
-      { id: "earlier", threads: [] },
-      { id: "done", threads: [] },
+      { id: "needs-you", threads: ["failed", "completed"] },
+      { id: "idle", threads: ["acknowledged"] },
+      { id: "working", threads: ["working"] },
       { id: "snoozed", threads: [] },
+      { id: "done", threads: [] },
     ]);
   });
 
@@ -456,62 +459,111 @@ describe("work-first chat model", () => {
   });
 });
 
-describe("working shelf grouping", () => {
+describe("status sections", () => {
   const now = new Date(2026, 7, 11, 12).getTime();
+  const today = new Date(2026, 7, 11, 11).toISOString();
   const sectionIds = (sections: ReturnType<typeof groupWorkThreads>) => sections.map((section) => ({
     id: section.id,
     label: section.label,
     threads: section.threads.map(({ conversation: entry }) => entry.id),
   }));
 
-  it("treats only working-priority statuses as working-like", () => {
-    expect((["approval", "input", "working", "failed", "limited", "completed", "idle"] as const)
-      .filter(isWorkingLikeStatus)).toEqual(["working"]);
-  });
-
-  it("docks running work in a trailing Working section and keeps everything else in the inbox", () => {
-    const today = new Date(2026, 7, 11, 11).toISOString();
+  it("lists what waits on you first, then idle chats, then running work, with snoozed and settled chats last", () => {
     const entries = [
       conversation({ id: "running", projectId: "p", status: "running", updatedAt: today }),
       conversation({ id: "settled-running", projectId: "p", status: "running", settledAt: today, updatedAt: today }),
       conversation({ id: "snoozed-running", projectId: "p", status: "running", snoozedUntil: new Date(2026, 7, 12).toISOString(), updatedAt: today }),
       conversation({ id: "input", projectId: "p", status: "needs-input", attentionKind: "input", updatedAt: today }),
       conversation({ id: "completed", projectId: "p", status: "completed", completedAt: today, updatedAt: today }),
+      conversation({ id: "read", projectId: "p", updatedAt: today }),
+      conversation({ id: "snoozed", projectId: "p", snoozedUntil: new Date(2026, 7, 12).toISOString(), updatedAt: today }),
       conversation({ id: "settled", projectId: "p", settledAt: today, updatedAt: today }),
     ];
-    const sorted = sortActivityThreads(entries, null);
-    expect(sectionIds(groupWorkThreads(sorted, now, new Set(), { workingShelf: true }))).toEqual([
-      { id: "recent", label: "Recent", threads: ["input", "completed"] },
-      { id: "yesterday", label: "Yesterday", threads: [] },
-      { id: "earlier", label: "Earlier", threads: [] },
-      { id: "done", label: "Settled", threads: ["settled"] },
-      { id: "snoozed", label: "Snoozed", threads: [] },
+    const sections = groupWorkThreads(sortActivityThreads(entries, null), now);
+    expect(sectionIds(sections)).toEqual([
+      { id: "needs-you", label: "Needs you", threads: ["input", "completed"] },
+      { id: "idle", label: "Idle", threads: ["read"] },
       { id: "working", label: "Working", threads: ["running", "snoozed-running", "settled-running"] },
+      { id: "snoozed", label: "Snoozed", threads: ["snoozed"] },
+      { id: "done", label: "Settled", threads: ["settled"] },
     ]);
-    expect(groupWorkThreads(sorted, now).map(({ id }) => id)).not.toContain("working");
-    expect(groupWorkThreads(sorted, now, new Set(), { workingShelf: true })
-      .flatMap(({ threads }) => threads)).toHaveLength(entries.length);
+    expect(sections.flatMap(({ threads }) => threads)).toHaveLength(entries.length);
   });
 
-  it("keeps running work that needs you, or that a run hides, out of the shelf", () => {
+  it("counts a chat as needing you when it asks, fails or finished unread, and never while it only works", () => {
     const running = sidebarThreadView(conversation({ id: "running", projectId: "p", status: "running" }), null);
-    expect(belongsInWorkingShelf(running)).toBe(true);
-    expect(belongsInWorkingShelf({ ...running, needsAttention: true })).toBe(false);
-    expect(belongsInWorkingShelf({ ...running, hidden: true })).toBe(false);
-    expect(belongsInWorkingShelf({ ...running, status: "completed" })).toBe(false);
-    expect(belongsInWorkingShelf({ ...running, status: "input" })).toBe(false);
+    expect(needsYou(running)).toBe(false);
+    expect(needsYou({ ...running, unread: true })).toBe(false);
+    expect(needsYou({ ...running, status: "waiting" })).toBe(false);
+    expect(needsYou({ ...running, status: "approval", needsAttention: true })).toBe(true);
+    expect(needsYou({ ...running, status: "input", needsAttention: true })).toBe(true);
+    expect(needsYou({ ...running, status: "failed", needsAttention: true })).toBe(true);
+    expect(needsYou({ ...running, status: "limited", needsAttention: true })).toBe(true);
+    expect(needsYou({ ...running, status: "failed" })).toBe(false);
+    expect(needsYou({ ...running, status: "completed", unread: true })).toBe(true);
+    expect(needsYou({ ...running, status: "idle", unread: true })).toBe(true);
+    expect(needsYou({ ...running, status: "idle" })).toBe(false);
   });
 
-  it("shelves scratch chats that are running instead of listing them under No project", () => {
-    const today = new Date(2026, 7, 11, 11).toISOString();
+  it("treats as working only what the status surface above the composer treats as ambient", () => {
+    expect((["working", "waiting"] as const).every(isWorkingSignal)).toBe(true);
+    expect((["approval", "input", "failed", "limited", "unread", null] as const).some(isWorkingSignal)).toBe(false);
+    expect(statusKindIsAmbient("working")).toBe(true);
+    expect((["approval", "question", "limit"] as const).some(statusKindIsAmbient)).toBe(false);
+  });
+
+  it("names one signal for a chat and the most urgent signal of several", () => {
+    const idle = sidebarThreadView(conversation({ id: "idle", projectId: "p" }), null);
+    const signals = (["approval", "input", "failed", "limited", "working", "waiting"] as const)
+      .map((status) => ({ ...idle, status, needsAttention: true }));
+    expect(signals.map(workSignal)).toEqual(["approval", "input", "failed", "limited", "working", "waiting"]);
+    expect(workSignal({ ...idle, status: "failed" })).toBeNull();
+    expect(workSignal({ ...idle, status: "failed", unread: true })).toBe("unread");
+    expect(workSignal({ ...idle, status: "completed", unread: true })).toBe("unread");
+    expect(workSignal(idle)).toBeNull();
+    expect(isWorkingSignal("working")).toBe(true);
+    expect(isWorkingSignal("waiting")).toBe(true);
+    expect(isWorkingSignal("unread")).toBe(false);
+    expect(isWorkingSignal(null)).toBe(false);
+    expect(mostUrgentSignal([])).toBeNull();
+    expect(mostUrgentSignal([idle])).toBeNull();
+    for (let index = 0; index < signals.length; index += 1) {
+      expect(mostUrgentSignal([{ ...idle, unread: true }, ...signals.slice(index).reverse()])).toBe(signals[index]!.status);
+    }
+    expect(mostUrgentSignal([idle, { ...idle, unread: true }])).toBe("unread");
+  });
+
+  it("lists chats without a project by status like every other chat", () => {
     const entries = [
       conversation({ id: "scratch-running", projectId: "scratch", status: "running", updatedAt: today }),
       conversation({ id: "scratch-idle", projectId: "scratch", updatedAt: today }),
       conversation({ id: "project-idle", projectId: "p", updatedAt: today }),
     ];
-    const sections = groupWorkThreads(sortActivityThreads(entries, null), now, new Set(["scratch"]), { workingShelf: true });
-    expect(sections.find(({ id }) => id === "no-project")?.threads.map(({ conversation: entry }) => entry.id)).toEqual(["scratch-idle"]);
-    expect(sections.at(-1)?.threads.map(({ conversation: entry }) => entry.id)).toEqual(["scratch-running"]);
+    expect(sectionIds(groupWorkThreads(sortActivityThreads(entries, null), now))
+      .filter(({ threads }) => threads.length > 0)
+      .map(({ id, threads }) => ({ id, threads }))).toEqual([
+      { id: "idle", threads: ["project-idle", "scratch-idle"] },
+      { id: "working", threads: ["scratch-running"] },
+    ]);
+  });
+
+  it("keeps a group together under Needs you while a member needs you and under Idle otherwise, never under Working", () => {
+    const group = { id: "g", name: "Release" };
+    const member = (id: string, order: number, overrides: Partial<Conversation> = {}): Conversation => (
+      conversation({ id, projectId: "p", group: { ...group, order }, updatedAt: today, ...overrides })
+    );
+    const working = [member("g-running", 1, { status: "running" }), member("g-idle", 2)];
+    expect(sectionIds(groupWorkThreads(sortActivityThreads(working, null), now))
+      .filter(({ threads }) => threads.length > 0)
+      .map(({ id, threads }) => ({ id, threads }))).toEqual([
+      { id: "idle", threads: ["g-running", "g-idle"] },
+    ]);
+    const asking = [...working, member("g-input", 3, { status: "needs-input", attentionKind: "input" })];
+    expect(sectionIds(groupWorkThreads(sortActivityThreads(asking, null), now))
+      .filter(({ threads }) => threads.length > 0)
+      .map(({ id, threads }) => ({ id, threads }))).toEqual([
+      { id: "needs-you", threads: ["g-running", "g-idle", "g-input"] },
+    ]);
   });
 });
 

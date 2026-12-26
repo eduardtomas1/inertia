@@ -12,10 +12,10 @@ import type { SidebarGroupDrag } from "../../hooks/useSidebarGroupDrag";
 import type { WorkGroupMember, WorkIndexItem } from "../../hooks/useSidebarWorkIndex";
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
 import {
-  groupUrgentStatus,
   listedGroups,
   type SidebarGroupBlock,
 } from "../../utils/sidebarGroups";
+import { mostUrgentSignal } from "../../utils/sidebarModel";
 import { useSidebarRequest } from "../../utils/sidebarRequests";
 import type { ConversationGroupMenu } from "../ConversationActionsMenu";
 import type { SidebarGroupActions } from "./SidebarGroupActions";
@@ -215,7 +215,7 @@ export function useWorkGroupHeadings({
           expanded={expanded}
           active={holdsActive(block)}
           dropTarget={!expanded && drag.liftedConversationId !== null && drag.preview?.group?.id === block.group.id}
-          urgentStatus={groupUrgentStatus(block.members)}
+          urgentStatus={mostUrgentSignal(block.members)}
           menuOpen={openKey === block.key}
           menu={openKey === block.key ? actionsMenu(block) : null}
           rename={renaming === block.key ? renameForm(block) : null}
@@ -235,9 +235,6 @@ export function useWorkGroupHeadings({
           member.last && "is-last",
           tail && "is-tail",
           holdsActive(member.block) && "is-active-group",
-          !member.block.differs.project && "hides-project",
-          !member.block.differs.branch && "hides-branch",
-          !member.block.differs.provider && "hides-provider",
         )}
         role="presentation"
       >

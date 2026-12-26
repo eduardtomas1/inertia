@@ -148,12 +148,12 @@ describe("sidebar index position motion", () => {
       { opacity: 1, transform: "translate(0, 0)" },
     ]);
     expect(animate.mock.calls[0]?.[1]).toMatchObject({
-      duration: 150,
-      easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      duration: 200,
+      easing: "cubic-bezier(0.25, 1.3, 0.45, 1)",
     });
   });
 
-  it("keeps short moves at their real distance and fades rows that newly join the list", async () => {
+  it("keeps short moves at their real distance and lets rows that newly join the list fade and rise into place", async () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
       .mockImplementation(function getBounds(this: HTMLElement) {
         const top = this.hasAttribute("data-sidebar-motion-id")
@@ -175,8 +175,11 @@ describe("sidebar index position motion", () => {
       (row as HTMLElement).dataset.sidebarMotionId,
       animate.mock.calls[index],
     ]));
-    expect(byIdentity.get("thread:gamma")?.[0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
-    expect(byIdentity.get("thread:gamma")?.[1]).toMatchObject({ duration: 150 });
+    expect(byIdentity.get("thread:gamma")?.[0]).toEqual([
+      { opacity: 0, transform: "translate(0, 6px)" },
+      { opacity: 1, transform: "translate(0, 0)" },
+    ]);
+    expect(byIdentity.get("thread:gamma")?.[1]).toMatchObject({ duration: 200, easing: "cubic-bezier(0.25, 1.3, 0.45, 1)" });
     expect(byIdentity.get("thread:alpha")?.[0]).toEqual([
       { opacity: 0.86, transform: "translate(0px, -30px)" },
       { opacity: 1, transform: "translate(0, 0)" },

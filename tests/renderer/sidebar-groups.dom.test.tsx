@@ -7,16 +7,23 @@ import {
   toggleSidebarGroup,
 } from "../../src/renderer/src/components/sidebar/sidebarGroupToggles";
 import { loadGroupActions, loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
+import {
+  WORK_GROUP_HEIGHT,
+  WORK_ROW_HEIGHT,
+  WORK_SECTION_HEIGHT,
+} from "../../src/renderer/src/hooks/useSidebarWorkIndex";
 import { currentChatDrag } from "../../src/renderer/src/utils/chatDrag";
 import { requestInSidebar, SIDEBAR_REQUEST_LIFETIME_MS } from "../../src/renderer/src/utils/sidebarRequests";
 import type { ConversationShell, Project } from "../../src/shared/contracts";
 import {
   conversation,
+  openSearch,
   project,
   renderSidebar,
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
   snapshot,
 } from "./sidebar-work-fixtures";
+import { profile, profileActionSpies } from "./work-scope-fixtures";
 
 const LAUNCH = { id: "group-launch", name: "Launch" };
 const AUTH = { id: "group-auth", name: "Auth" };
@@ -109,14 +116,31 @@ describe("sidebar chat groups", () => {
   });
 
   it("shows on member rows only what differs between the members", () => {
+    const docs: Project = { ...project, id: "project-docs", name: "Docs", path: "/workspace/docs" };
     renderGroups([
       member("first", "Plan the launch", 1, LAUNCH, { branch: "launch/plan" }),
       member("second", "Write the announcement", 2, LAUNCH, { branch: "launch/copy" }),
-    ]);
+      member("third", "Rotate the keys", 1, AUTH),
+      member("fourth", "Update the guide", 2, AUTH, { projectId: docs.id, providerId: "claude" }),
+      member("fifth", "Tidy the board", 1, { id: "group-board", name: "Board" }),
+      member("sixth", "Archive the notes", 2, { id: "group-board", name: "Board" }),
+    ], [project, docs]);
 
-    const wrapper = row("Plan the launch").closest(".work-group-member")!;
-    expect(wrapper).toHaveClass("hides-project", "hides-provider");
-    expect(wrapper).not.toHaveClass("hides-branch");
+    const branched = row("Plan the launch");
+    expect(branched.querySelector(".activity-thread-branch")).toHaveTextContent(/^launch\/plan$/u);
+    expect(branched.querySelector(".activity-thread-context-text")).toBeNull();
+    expect(branched.querySelector(".activity-thread-provider")).toBeNull();
+
+    const mixed = row("Update the guide");
+    expect(mixed.querySelector(".activity-thread-context-text")).toHaveTextContent(/^Docs$/u);
+    expect(mixed.querySelector(".activity-thread-provider")).not.toBeNull();
+    expect(mixed.querySelector(".activity-thread-branch")).toBeNull();
+    expect(row("Rotate the keys").querySelector(".activity-thread-context-text")).toHaveTextContent(/^Studio$/u);
+
+    const alike = row("Tidy the board");
+    expect(alike.closest(".activity-thread")).toHaveClass("is-single-line");
+    expect(alike.querySelector(".activity-thread-context")).toBeNull();
+    expect(alike).toHaveAccessibleName(/, Studio,/u);
   });
 
   it("remembers a collapsed group and keeps the open chat visible inside it", () => {
@@ -177,7 +201,7 @@ describe("sidebar chat groups", () => {
       member("done-b", "Check the links", 3, LAUNCH, { settledAt }),
     ]);
 
-    expect(heading("Launch", 1).closest("[data-work-section]")).toHaveAttribute("data-work-section", "recent");
+    expect(heading("Launch", 1).closest("[data-work-section]")).toHaveAttribute("data-work-section", "idle");
 
     fireEvent.click(screen.getByRole("button", { name: "Settled 2" }));
 
@@ -200,7 +224,7 @@ describe("sidebar chat groups", () => {
     ]);
     fireEvent.click(heading("Launch", 2));
 
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "launch" } });
+    fireEvent.change(openSearch(), { target: { value: "launch" } });
 
     expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
     expect(row("Write the announcement")).toBeVisible();
@@ -544,10 +568,10 @@ describe("sidebar group drag", () => {
   const second = member("second", "Write the announcement", 2);
   const loose = chat("loose", "Loose chat");
   const other = chat("other", "Other chat");
-  const HEADING_TOP = 0;
-  const FIRST_TOP = HEADING_TOP + 32;
-  const SECOND_TOP = FIRST_TOP + 58;
-  const LOOSE_TOP = SECOND_TOP + 58;
+  const HEADING_TOP = WORK_SECTION_HEIGHT;
+  const FIRST_TOP = HEADING_TOP + WORK_GROUP_HEIGHT;
+  const SECOND_TOP = FIRST_TOP + WORK_ROW_HEIGHT;
+  const LOOSE_TOP = SECOND_TOP + WORK_ROW_HEIGHT;
 
   function renderDragList(conversations = [first, second, loose, other]) {
     const view = renderGroups(conversations);
@@ -611,11 +635,11 @@ describe("sidebar group drag", () => {
     const { actions } = renderDragList();
 
     press(row("Plan the launch"), FIRST_TOP + 20);
-    moveTo(SECOND_TOP + 50);
+    moveTo(SECOND_TOP + WORK_ROW_HEIGHT - 8);
 
     expect(entries()).toEqual(["group:group-launch", "thread:second", "gap", "thread:loose", "thread:other"]);
 
-    release(SECOND_TOP + 50);
+    release(SECOND_TOP + WORK_ROW_HEIGHT - 8);
 
     expect(setCalls(actions)).toEqual([["first", LAUNCH, { beforeConversationId: null }]]);
     await settled();
@@ -683,7 +707,7 @@ describe("sidebar group drag", () => {
     const { actions } = renderDragList();
     fireEvent.click(heading("Launch", 2));
 
-    press(row("Loose chat"), HEADING_TOP + 32 + 20);
+    press(row("Loose chat"), HEADING_TOP + WORK_GROUP_HEIGHT + 20);
     moveTo(HEADING_TOP + 10);
 
     expect(document.querySelector(".work-group-heading")).toHaveClass("is-drop-target");
@@ -738,6 +762,123 @@ describe("sidebar group drag", () => {
       "thread:loose",
       "thread:other",
     ]));
+  });
+
+  it("keeps the heading of a group while its only member is dragged out, so the chat can go back in", async () => {
+    const solo = member("solo", "Only member", 1);
+    const { actions } = renderDragList([solo, loose, other]);
+    expect(entries()).toEqual(["group:group-launch", "thread:solo", "thread:loose", "thread:other"]);
+
+    press(row("Only member"), FIRST_TOP + 20);
+    moveTo(FIRST_TOP + WORK_ROW_HEIGHT * 2 + 30);
+
+    expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:other", "gap"]);
+    expect(screen.getByRole("button", { name: /^Launch, group of 0 chats/u })).toBeVisible();
+    expect(document.querySelector(".work-drag-lift-row")).not.toHaveClass("is-member");
+
+    moveTo(HEADING_TOP + 10);
+
+    expect(entries()).toEqual(["group:group-launch", "gap", "thread:loose", "thread:other"]);
+    expect(document.querySelector(".work-drag-lift-row")).toHaveClass("is-member");
+
+    release(HEADING_TOP + 10);
+
+    await settled();
+    expect(actions.set).not.toHaveBeenCalled();
+    expect(entries()).toEqual(["group:group-launch", "thread:solo", "thread:loose", "thread:other"]);
+    expect(heading("Launch", 1)).toBeVisible();
+  });
+
+  it("keeps two groups where they rest while a chat is dragged between them", async () => {
+    const authFirst = member("auth-first", "Rotate the keys", 1, AUTH);
+    const authSecond = member("auth-second", "Review the scopes", 2, AUTH);
+    const { actions } = renderDragList([first, second, authFirst, authSecond, loose]);
+    const resting = ["group:group-auth", "thread:auth-first", "thread:auth-second", "group:group-launch", "thread:first", "thread:second", "thread:loose"];
+    expect(entries()).toEqual(resting);
+    const authTop = HEADING_TOP;
+    const launchTop = authTop + WORK_GROUP_HEIGHT + WORK_ROW_HEIGHT * 2;
+    const headings = (): string[] => entries().filter((id) => id.startsWith("group:"));
+
+    press(row("Rotate the keys"), authTop + WORK_GROUP_HEIGHT + 20);
+    for (const y of [launchTop + 10, launchTop + WORK_GROUP_HEIGHT + 10, launchTop + WORK_GROUP_HEIGHT + WORK_ROW_HEIGHT + 30, authTop + 10, launchTop + 10]) {
+      moveTo(y);
+      expect(headings()).toEqual(["group:group-auth", "group:group-launch"]);
+    }
+    expect(entries()).toEqual(["group:group-auth", "thread:auth-second", "group:group-launch", "gap", "thread:first", "thread:second", "thread:loose"]);
+
+    release(launchTop + 10);
+
+    expect(setCalls(actions)).toEqual([["auth-first", LAUNCH, { beforeConversationId: "first" }]]);
+    await settled();
+  });
+
+  it("shows no hover card and no row hover actions while a chat is dragged", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderDragList();
+    const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
+    fireEvent.pointerEnter(row("Other chat"));
+    act(() => { vi.advanceTimersByTime(2_000); });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Other chat");
+    expect(sidebar).not.toHaveClass("is-chat-dragging");
+
+    press(row("Loose chat"), LOOSE_TOP + 20);
+    moveTo(SECOND_TOP + 10);
+
+    expect(sidebar).toHaveClass("is-chat-dragging");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.pointerEnter(row("Other chat"));
+    fireEvent.pointerEnter(row("Plan the launch"));
+    act(() => { vi.advanceTimersByTime(5_000); });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    release(SECOND_TOP + 10);
+    await settled();
+
+    expect(sidebar).not.toHaveClass("is-chat-dragging");
+    fireEvent.pointerEnter(row("Other chat"));
+    act(() => { vi.advanceTimersByTime(2_000); });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Other chat");
+    vi.useRealTimers();
+  });
+
+  it("cancels the drag when the profile changes and writes nothing", async () => {
+    const actions = groupActions();
+    renderSidebar([first, second, loose, other], undefined, [], {
+      groupActions: actions,
+      projectProfiles: [profile("work", "Work", [project.id])],
+      profileActions: profileActionSpies(),
+    });
+    vi.spyOn(document.querySelector<HTMLElement>(".project-list")!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 276, 600));
+
+    press(row("Loose chat"), LOOSE_TOP + 20);
+    moveTo(FIRST_TOP + 10);
+    expect(document.querySelector(".work-drag-lift")).not.toBeNull();
+
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Profiles" })).getByRole("button", { name: "Work" }));
+
+    expect(document.querySelector(".work-drag-lift")).toBeNull();
+    expect(document.querySelector("[data-work-drag-gap]")).toBeNull();
+    expect(currentChatDrag()).toBeNull();
+    expect(entries()).toEqual(["group:group-launch", "thread:first", "thread:second", "thread:loose", "thread:other"]);
+
+    release(FIRST_TOP + 10);
+
+    expect(actions.set).not.toHaveBeenCalled();
+  });
+
+  it("does not start a list drag while the list is still animating into place", () => {
+    renderDragList();
+    const stream = document.querySelector<HTMLElement>(".activity-thread-stream")!;
+    Object.defineProperty(stream, "getAnimations", { configurable: true, value: () => [{} as Animation] });
+
+    press(row("Loose chat"), LOOSE_TOP + 20);
+    moveTo(FIRST_TOP + 10);
+
+    expect(currentChatDrag()).toMatchObject({ conversationId: "loose", inList: false });
+    expect(document.querySelector(".work-drag-lift")).toBeNull();
+    expect(document.querySelector("[data-work-drag-gap]")).toBeNull();
+    release(FIRST_TOP + 10);
   });
 
   it("does not start a list drag when no open group is listed", () => {

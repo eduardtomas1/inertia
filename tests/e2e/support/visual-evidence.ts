@@ -137,6 +137,7 @@ export function captureSurfaces(options: EvidenceApp & { title: string; surfaces
           await mkdir(directory, { recursive: true });
           await setAppearanceInPlace(app, theme);
           await setViewport(size);
+          await keepWaitingRows();
           await surface.run(theme, size);
           expect(captured.has(name), `${surface.name} wrote no capture named ${name}.`).toBe(true);
           if (!surface.breaksTheApp) expect(app.rendererErrors).toEqual([]);
@@ -413,16 +414,20 @@ export function sidebarRow(chat: VisualChat): Locator {
   return sidebarRowTitled(VISUAL_TITLES[chat]);
 }
 
-export function workingShelf(): Locator {
-  return page().locator(".sidebar-working-shelf");
+export const SIDEBAR_SINCE = "0.0.97";
+
+export type SidebarSection = "needs-you" | "idle" | "working" | "snoozed" | "done";
+
+export function sidebarSectionRows(section: SidebarSection): Locator {
+  return sidebar().locator(`.activity-thread[data-work-section="${section}"]`);
 }
 
-export function workingShelfToggle(): Locator {
-  return workingShelf().getByRole("button", { name: /^Working \d+$/u });
+export function workingRows(): Locator {
+  return buildHas(SIDEBAR_SINCE) ? sidebarSectionRows("working") : page().locator(".sidebar-working-shelf .activity-thread");
 }
 
-export function settledToggle(): Locator {
-  return sidebar().getByRole("button", { name: /^Settled\s*\d+$/u });
+function sidebarFold(name: "Working" | "Earlier" | "Snoozed" | "Settled"): Locator {
+  return sidebar().getByRole("button", { name: new RegExp(`^${name}\\s*\\d+$`, "u") });
 }
 
 export async function setDisclosure(toggle: Locator, expanded: boolean): Promise<void> {
@@ -430,9 +435,28 @@ export async function setDisclosure(toggle: Locator, expanded: boolean): Promise
   await expect(toggle).toHaveAttribute("aria-expanded", String(expanded));
 }
 
-async function expandWorkingShelf(): Promise<void> {
-  const toggle = workingShelfToggle();
-  if (await toggle.count()) await setDisclosure(toggle, true);
+export interface SidebarFolds {
+  working?: boolean;
+  snoozed?: boolean;
+  settled?: boolean;
+}
+
+export async function arrangeSidebar({ working = false, snoozed = false, settled = false }: SidebarFolds = {}): Promise<void> {
+  for (const [name, expanded] of [["Working", working], ["Earlier", true], ["Snoozed", snoozed], ["Settled", settled]] as const) {
+    const fold = sidebarFold(name);
+    if (await fold.count()) await setDisclosure(fold, expanded);
+  }
+  await sidebar().locator(".project-list").evaluate((list) => { list.scrollTop = 0; });
+}
+
+async function keepWaitingRows(): Promise<void> {
+  if (!buildHas(SIDEBAR_SINCE)) return;
+  const silent = sidebar()
+    .locator(".activity-thread:is(.status-approval, .status-input):not(:has([data-waiting-on]))")
+    .filter({ hasText: new RegExp(`${escapePattern(VISUAL_TITLES.approval)}|${escapePattern(VISUAL_TITLES.question)}`, "u") });
+  if (await silent.count() === 0) return;
+  await publishLiveRequests();
+  await expect(silent).toHaveCount(0);
 }
 
 export async function openConversation(title: string): Promise<void> {
@@ -440,9 +464,12 @@ export async function openConversation(title: string): Promise<void> {
     const viewport = page().viewportSize();
     const narrow = viewport !== null && !await sidebar().isVisible();
     if (narrow) await setViewport(WIDE);
-    await expandWorkingShelf();
+    const shelf = sidebarFold("Working");
+    const folded = await shelf.count() > 0 && await shelf.getAttribute("aria-expanded") === "false";
+    if (folded) await setDisclosure(shelf, true);
     await sidebarRowTitled(title).click();
     await expect(heading(title)).toBeVisible();
+    if (folded) await setDisclosure(shelf, false);
     if (narrow) await setViewport(viewport);
   }
   await expect(composerInput()).toBeVisible();

@@ -15,7 +15,6 @@ vi.mock("../../src/renderer/src/utils/sidebarModel", async (importOriginal) => {
 
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
-import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
 import type { AppSnapshot, ArchivedDelegatedChild, ConversationShell, Project, WorkspaceRun } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
@@ -26,7 +25,6 @@ beforeAll(async () => { await loadThreadActions(); });
 afterEach(() => {
   vi.useRealTimers();
   window.localStorage.removeItem("inertia:sidebar:work-sections:v1");
-  setWorkingShelfEnabled(true);
 });
 
 const NOW = new Date(2026, 10, 29, 12);
@@ -34,7 +32,6 @@ const NOW = new Date(2026, 10, 29, 12);
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  setWorkingShelfEnabled(false);
 });
 
 const project: Project = {
@@ -208,6 +205,7 @@ describe("delegated children in the sidebar", () => {
       shell("parent", "Coordinate the release"),
       shell("child", "Investigate the cache needle", { ...under("parent"), branch: "needle-branch" }),
     ]);
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "needle" } });
     expect(rowTitles()).toEqual([]);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Coordinate" } });
@@ -336,21 +334,20 @@ describe("delegated children in the sidebar", () => {
     view.rerenderSnapshot([parent, plain, shell("child", "Delegated child", { ...under("parent"), status: "running" })], null);
     const row = screen.getByRole("button", { name: /^Coordinate the release,/u });
     expect(row).toHaveAccessibleName(/, Waiting, 1 subagent running/u);
-    expect(row.closest("[data-work-section]")).toHaveAttribute("data-work-section", "recent");
+    expect(row.closest("[data-work-section]")).toHaveAttribute("data-work-section", "working");
     view.rerenderSnapshot([parent, plain, shell("child", "Delegated child", { ...under("parent"), status: "completed" })], null);
     expect(rowTitles()).toEqual(["Plain chat"]);
   });
 
-  it("files a waiting parent in the Working shelf when the shelf is on", () => {
-    setWorkingShelfEnabled(true);
+  it("lists a waiting parent under Working", () => {
     const parent = shell("parent", "Coordinate the release", { status: "completed" });
     const plain = shell("plain", "Plain chat");
     renderSidebar([parent, plain, shell("child", "Delegated child", { ...under("parent"), status: "running" })]);
-    const shelf = document.querySelector<HTMLElement>(".sidebar-working-shelf")!;
-    expect(within(shelf).getByRole("button", { name: /^Working\b/u })).toBeVisible();
-    fireEvent.click(within(shelf).getByRole("button", { name: /^Working\b/u }));
-    expect(within(shelf).getByRole("button", { name: /^Coordinate the release,/u }))
-      .toHaveAccessibleName(/, Waiting, 1 subagent running/u);
+    const row = screen.getByRole("button", { name: /^Coordinate the release,/u });
+    expect(row).toHaveAccessibleName(/, Waiting, 1 subagent running/u);
+    expect(row.closest("[data-work-section]")).toHaveAttribute("data-work-section", "working");
+    expect(row.querySelector('.activity-thread-dot [data-work-status="waiting"]')).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "Working 1" })).toBeVisible();
     expect(rowTitles().sort()).toEqual(["Coordinate the release", "Plain chat"]);
   });
 
@@ -364,7 +361,7 @@ describe("delegated children in the sidebar", () => {
     view.rerenderSnapshot([parent, plain, { ...child, pendingApproval: true }], null);
     expect(rowTitles()).toEqual(["Coordinate the release", "Plain chat"]);
     expect(screen.getByRole("button", { name: /^Coordinate the release,/u }).closest("[data-work-section]"))
-      .toHaveAttribute("data-work-section", "recent");
+      .toHaveAttribute("data-work-section", "needs-you");
     expect(screen.queryByRole("button", { name: /^Settled/u })).toBeNull();
     expect(document.querySelector("[data-activity]")).toHaveAttribute("data-activity", "attention");
   });

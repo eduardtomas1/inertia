@@ -136,14 +136,14 @@ async function expectDestinationsInSidebarFooter(tasks: Locator): Promise<void> 
   const row = await tasks.boundingBox();
   const schedules = await footer.getByRole("button", { name: "Schedules", exact: true }).boundingBox();
   const library = await footer.getByRole("button", { name: "Library", exact: true }).boundingBox();
-  const search = await sidebar.locator(".sidebar-search-wrap").boundingBox();
+  const header = await sidebar.locator(".sidebar-primary-row").boundingBox();
   await expect(footer.locator(".sidebar-destination-tasks")).toHaveCount(1);
   await expect(sidebar.locator(".sidebar-project-navigation").getByRole("button", { name: /^Tasks\b/u })).toHaveCount(0);
   for (const box of [row!, schedules!, library!]) {
     expectWithinPixel(box.height, settings!.height);
     expectWithinPixel(box.width, settings!.width);
     expectWithinPixel(box.y, settings!.y);
-    expect(box.y).toBeGreaterThan(search!.y + search!.height);
+    expect(box.y).toBeGreaterThan(header!.y + header!.height);
   }
   expectWithinPixel(row!.x, settings!.x + settings!.width + 2);
   expectWithinPixel(schedules!.x, row!.x + row!.width + 2);

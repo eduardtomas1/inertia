@@ -1,7 +1,7 @@
 import type { WatcherLinkView } from "@shared/watcher";
 import type { SidebarThreadView } from "./sidebarModel";
 
-interface NestedWatcherThreads {
+export interface NestedWatcherThreads {
   threads: SidebarThreadView[];
   watchersByParent: ReadonlyMap<string, SidebarThreadView>;
   topLevelWatchers: ReadonlyMap<string, WatcherLinkView>;
@@ -38,4 +38,29 @@ export function nestWatcherThreads(
     else threads.push(view);
   }
   return { threads, watchersByParent, topLevelWatchers };
+}
+
+const quietViews = new WeakMap<SidebarThreadView, SidebarThreadView>();
+
+function quietView(view: SidebarThreadView): SidebarThreadView {
+  const cached = quietViews.get(view);
+  if (cached) return cached;
+  const quiet = { ...view, unread: false };
+  quietViews.set(view, quiet);
+  return quiet;
+}
+
+export function withQuietWatchers(
+  views: ReadonlyMap<string, SidebarThreadView>,
+  links: readonly WatcherLinkView[] | undefined,
+): ReadonlyMap<string, SidebarThreadView> {
+  let next: Map<string, SidebarThreadView> | undefined;
+  for (const link of links ?? []) {
+    if (link.status === "detached") continue;
+    const view = views.get(link.watcherConversationId);
+    if (!view?.unread || view.conversation.markedUnreadAt) continue;
+    next ??= new Map(views);
+    next.set(link.watcherConversationId, quietView(view));
+  }
+  return next ?? views;
 }

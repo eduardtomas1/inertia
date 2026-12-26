@@ -7,7 +7,6 @@ import {
   createAppFixture,
   type AppFixture,
 } from "./support/app-fixture";
-import { expandWorkingShelf } from "./support/working-shelf";
 import { FIXTURE_PROCESS_TOKEN_SOURCE } from "./support/fixture-process-token";
 
 const sourceAnswerGate = "multi-spawn-source-answer-ready";
@@ -294,7 +293,6 @@ test("launches two truthful routes and locks a bounded third-model judge", async
       { exact: true },
     ),
   ).toHaveCount(2);
-  await expandWorkingShelf(page);
   await expect(
     sidebar.locator("button.activity-thread-select")
       .filter({ hasText: "Lifecycle review" }),

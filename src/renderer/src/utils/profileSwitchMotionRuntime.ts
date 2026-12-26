@@ -13,7 +13,6 @@ export const PROFILE_DEAL_IN_MS = 260;
 export interface ProfileMotionTargets {
   scroller: HTMLElement;
   stream: HTMLElement | null;
-  shelf: HTMLElement | null;
 }
 
 const animations = new WeakMap<HTMLElement, Animation>();
@@ -52,57 +51,45 @@ function clearInline(element: HTMLElement | null): void {
 }
 
 export function followProfileSwipe(targets: ProfileMotionTargets, progress: number): void {
-  const { stream, shelf } = targets;
-  const opacity = String(1 - PROFILE_SWIPE_FADE * Math.abs(progress));
-  if (stream) {
-    stop(stream);
-    if (!stream.style.willChange) {
-      stream.style.willChange = "transform, opacity";
-      anchorToViewport(targets);
-    }
-    stream.style.transform = swipeTransform(progress);
-    stream.style.opacity = opacity;
+  const { stream } = targets;
+  if (!stream) return;
+  stop(stream);
+  if (!stream.style.willChange) {
+    stream.style.willChange = "transform, opacity";
+    anchorToViewport(targets);
   }
-  if (shelf) {
-    stop(shelf);
-    shelf.style.opacity = opacity;
-  }
+  stream.style.transform = swipeTransform(progress);
+  stream.style.opacity = String(1 - PROFILE_SWIPE_FADE * Math.abs(progress));
 }
 
-export function releaseProfileSwipe({ stream, shelf }: ProfileMotionTargets): void {
-  for (const element of [stream, shelf]) {
-    if (!element || (!element.style.transform && !element.style.opacity)) continue;
-    const from: Keyframe = { opacity: element.style.opacity || "1", transform: element.style.transform || "none" };
-    clearInline(element);
-    animate(element, [from, { opacity: 1, transform: "none" }], PROFILE_SWIPE_RELEASE_MS);
-  }
+export function releaseProfileSwipe({ stream }: ProfileMotionTargets): void {
+  if (!stream || (!stream.style.transform && !stream.style.opacity)) return;
+  const from: Keyframe = { opacity: stream.style.opacity || "1", transform: stream.style.transform || "none" };
+  clearInline(stream);
+  animate(stream, [from, { opacity: 1, transform: "none" }], PROFILE_SWIPE_RELEASE_MS);
 }
 
-export function settleProfileSwitch({ stream, shelf }: ProfileMotionTargets): void {
-  for (const element of [stream, shelf]) {
-    if (!element) continue;
-    stop(element);
-    clearInline(element);
-  }
+export function settleProfileSwitch({ stream }: ProfileMotionTargets): void {
+  if (!stream) return;
+  stop(stream);
+  clearInline(stream);
 }
 
 export function dealInProfile(targets: ProfileMotionTargets, direction: WorkScopeDirection): void {
   settleProfileSwitch(targets);
-  const { stream, shelf } = targets;
+  const { stream } = targets;
+  if (!stream) return;
   const offset = direction === "forward" ? PROFILE_DEAL_IN_TRAVEL : -PROFILE_DEAL_IN_TRAVEL;
-  if (stream) {
-    cancelSidebarIndexMotion(stream);
-    anchorToViewport(targets);
-    animate(stream, [
-      { opacity: PROFILE_DEAL_IN_OPACITY, transform: `translate3d(${offset}px, 0, 0) scale(${PROFILE_DEAL_IN_SCALE})` },
-      { opacity: 1, transform: "none" },
-    ], PROFILE_DEAL_IN_MS);
-    const animation = animations.get(stream);
-    const restoreOrigin = (): void => {
-      if (animations.get(stream) === animation) stream.style.transformOrigin = "";
-    };
-    animation?.addEventListener("finish", restoreOrigin, { once: true });
-    animation?.addEventListener("cancel", restoreOrigin, { once: true });
-  }
-  if (shelf) animate(shelf, [{ opacity: PROFILE_DEAL_IN_OPACITY }, { opacity: 1 }], PROFILE_DEAL_IN_MS);
+  cancelSidebarIndexMotion(stream);
+  anchorToViewport(targets);
+  animate(stream, [
+    { opacity: PROFILE_DEAL_IN_OPACITY, transform: `translate3d(${offset}px, 0, 0) scale(${PROFILE_DEAL_IN_SCALE})` },
+    { opacity: 1, transform: "none" },
+  ], PROFILE_DEAL_IN_MS);
+  const animation = animations.get(stream);
+  const restoreOrigin = (): void => {
+    if (animations.get(stream) === animation) stream.style.transformOrigin = "";
+  };
+  animation?.addEventListener("finish", restoreOrigin, { once: true });
+  animation?.addEventListener("cancel", restoreOrigin, { once: true });
 }

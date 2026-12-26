@@ -52,22 +52,47 @@ export function sidebarHighlightedConversationId(
   return liveListedAncestor(activeConversationId, lineageById(conversations, archived));
 }
 
-export function delegatedAttentionByConversation(
+function eachDelegatedAttention(
   conversations: readonly ListingShell[],
-  archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
-): ReadonlyMap<string, DelegatedAttention> {
+  archived: readonly ArchivedLineageShell[],
+  visit: (targetId: string, child: ListingShell, attention: DelegatedAttention) => void,
+): void {
   let byId: ReadonlyMap<string, LineageShell> | undefined;
-  let flagged: Map<string, DelegatedAttention> | undefined;
   for (const conversation of conversations) {
     const attention = childAttention(conversation);
     if (attention === null) continue;
     byId ??= lineageById(conversations, archived);
     const target = liveListedAncestor(conversation.id, byId);
-    if (target === null) continue;
+    if (target !== null) visit(target, conversation, attention);
+  }
+}
+
+export function delegatedAttentionByConversation(
+  conversations: readonly ListingShell[],
+  archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
+): ReadonlyMap<string, DelegatedAttention> {
+  let flagged: Map<string, DelegatedAttention> | undefined;
+  eachDelegatedAttention(conversations, archived, (target, _child, attention) => {
     flagged ??= new Map();
     if (flagged.get(target) !== "approval") flagged.set(target, attention);
-  }
+  });
   return flagged ?? EMPTY_ATTENTION;
+}
+
+const NO_DELEGATED_REQUESTS: ReadonlyMap<string, readonly string[]> = new Map();
+
+export function delegatedRequestsByConversation(
+  conversations: readonly ListingShell[],
+  archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
+): ReadonlyMap<string, readonly string[]> {
+  let sources: Map<string, string[]> | undefined;
+  eachDelegatedAttention(conversations, archived, (target, child) => {
+    sources ??= new Map();
+    const children = sources.get(target);
+    if (children) children.push(child.id);
+    else sources.set(target, [child.id]);
+  });
+  return sources ?? NO_DELEGATED_REQUESTS;
 }
 
 const NO_RUNNING_SUBAGENTS: ReadonlyMap<string, number> = new Map();

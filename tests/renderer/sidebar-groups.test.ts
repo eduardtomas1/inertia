@@ -180,14 +180,14 @@ describe("sidebar group placement", () => {
     const block = (conversations: Conversation[]): SidebarGroupBlock["differs"] => (
       (listed(views(conversations))[0] as { block: SidebarGroupBlock }).block.differs
     );
-    expect(block([member("a", IOS, 1), member("b", IOS, 2)])).toEqual({ project: false, branch: false, provider: false });
+    expect(block([member("a", IOS, 1), member("b", IOS, 2)])).toEqual({ branch: false, provider: false });
     expect(block([member("a", IOS, 1, { branch: "main" }), member("b", IOS, 2, { branch: "fix" })]))
-      .toEqual({ project: false, branch: true, provider: false });
+      .toEqual({ branch: true, provider: false });
     expect(block([member("a", IOS, 1), member("b", IOS, 2, { worktreePath: "/tmp/w" })]))
-      .toEqual({ project: false, branch: true, provider: false });
+      .toEqual({ branch: true, provider: false });
     expect(block([member("a", IOS, 1), member("b", IOS, 2, { projectId: "other", providerId: "claude" })]))
-      .toEqual({ project: true, branch: false, provider: true });
-    expect(block([member("solo", IOS, 1, { branch: "main" })])).toEqual({ project: false, branch: false, provider: false });
+      .toEqual({ branch: false, provider: true });
+    expect(block([member("solo", IOS, 1, { branch: "main" })])).toEqual({ branch: false, provider: false });
   });
 
   it("keys a heading by area so its collapse state survives a move between status sections", () => {
@@ -494,7 +494,12 @@ describe("sidebar group drop planning", () => {
     { kind: "other", start: 238, size: 58 },
     { kind: "other", start: 296, size: 58 },
   ];
-  const join = (group: { id: string; name: string }, beforeConversationId: string | null) => ({ kind: "join", group, beforeConversationId });
+  const join = (group: { id: string; name: string }, beforeConversationId: string | null, folded = false) => ({
+    kind: "join",
+    group,
+    beforeConversationId,
+    folded,
+  });
 
   it("joins at the slot the pointer is over", () => {
     expect(planGroupDrop(rows, 10, "x")).toEqual(join(IOS, "a"));
@@ -505,7 +510,15 @@ describe("sidebar group drop planning", () => {
   });
 
   it("appends to a collapsed group from its heading", () => {
-    expect(planGroupDrop(rows, 220, "x")).toEqual(join(WEB, null));
+    expect(planGroupDrop(rows, 220, "x")).toEqual(join(WEB, null, true));
+  });
+
+  it("appends to a collapsed group below the active chat it still lists", () => {
+    const folded: GroupDropRow[] = [
+      { kind: "heading", start: 0, size: 32, group: WEB, expanded: false },
+      { kind: "member", start: 32, size: 46, group: WEB, conversationId: "active" },
+    ];
+    for (const y of [10, 40, 70]) expect(planGroupDrop(folded, y, "x")).toEqual(join(WEB, null, true));
   });
 
   it("reports the area outside every group", () => {
@@ -527,7 +540,7 @@ describe("sidebar group drop planning", () => {
       group,
       sectionId,
       members: [],
-      differs: { project: false, branch: false, provider: false },
+      differs: { branch: false, provider: false },
     });
     const open = block("idle", IOS);
     const parked = block("done", WEB);
@@ -553,7 +566,7 @@ describe("sidebar group drop planning", () => {
   });
 
   it("turns a drop target into the change it would make", () => {
-    expect(groupDropPreview({ kind: "join", group: IOS, beforeConversationId: "a" }, { id: "x" }))
+    expect(groupDropPreview({ kind: "join", group: IOS, beforeConversationId: "a", folded: false }, { id: "x" }))
       .toEqual({ conversationId: "x", group: IOS, beforeConversationId: "a" });
     expect(groupDropPreview({ kind: "outside" }, { id: "x", group: IOS }))
       .toEqual({ conversationId: "x", group: null, beforeConversationId: null });

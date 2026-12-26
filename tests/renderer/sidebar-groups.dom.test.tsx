@@ -21,12 +21,13 @@ import { requestInSidebar, SIDEBAR_REQUEST_LIFETIME_MS } from "../../src/rendere
 import type { ConversationShell, Project } from "../../src/shared/contracts";
 import {
   conversation,
-  openSearch,
+  searchField,
   project,
   renderSidebar,
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
   snapshot,
 } from "./sidebar-work-fixtures";
+import { link as watcherLink } from "./watcher-fixtures";
 import { profile, profileActionSpies } from "./work-scope-fixtures";
 
 const LAUNCH = { id: "group-launch", name: "Launch" };
@@ -140,7 +141,7 @@ describe("sidebar chat groups", () => {
     expect(row("Loose chat").closest(".work-group-member")).toBeNull();
   });
 
-  it("shows on member rows only what differs between the members", () => {
+  it("names the project on every member row and adds the branch or provider only when they differ", () => {
     const docs: Project = { ...project, id: "project-docs", name: "Docs", path: "/workspace/docs" };
     renderGroups([
       member("first", "Plan the launch", 1, LAUNCH, { branch: "launch/plan" }),
@@ -153,7 +154,7 @@ describe("sidebar chat groups", () => {
 
     const branched = row("Plan the launch");
     expect(branched.querySelector(".activity-thread-branch")).toHaveTextContent(/^launch\/plan$/u);
-    expect(branched.querySelector(".activity-thread-context-text")).toBeNull();
+    expect(branched.querySelector(".activity-thread-context-text")).toHaveTextContent(/^Studio$/u);
     expect(branched.querySelector(".activity-thread-provider")).toBeNull();
 
     const mixed = row("Update the guide");
@@ -163,8 +164,8 @@ describe("sidebar chat groups", () => {
     expect(row("Rotate the keys").querySelector(".activity-thread-context-text")).toHaveTextContent(/^Studio$/u);
 
     const alike = row("Tidy the board");
-    expect(alike.closest(".activity-thread")).toHaveClass("is-single-line");
-    expect(alike.querySelector(".activity-thread-context")).toBeNull();
+    expect(alike.querySelector(".activity-thread-context")).toHaveTextContent(/Studio$/u);
+    expect(alike.querySelector(".activity-thread-branch, .activity-thread-provider")).toBeNull();
     expect(alike).toHaveAccessibleName(/, Studio,/u);
   });
 
@@ -249,7 +250,7 @@ describe("sidebar chat groups", () => {
     ]);
     fireEvent.click(heading("Launch", 2));
 
-    fireEvent.change(openSearch(), { target: { value: "launch" } });
+    fireEvent.change(searchField(), { target: { value: "launch" } });
 
     expect(heading("Launch", 2)).toHaveAttribute("aria-expanded", "true");
     expect(row("Write the announcement")).toBeVisible();
@@ -561,7 +562,7 @@ describe("chat menu group actions", () => {
     const created = { id: "group-new", name: "Fix the login redirect" };
     const grouped = snapshot([{ ...loose, group: { ...created, order: 1 } }, other]);
     const { actions, rerenderSnapshot } = renderGroups([loose, other]);
-    const search = openSearch();
+    const search = searchField();
     fireEvent.change(search, { target: { value: "other" } });
 
     actions.emit({ kind: "started", groupId: created.id, conversationId: "loose" });
@@ -677,7 +678,7 @@ describe("chat menu group actions", () => {
       member("second", "Write the announcement", 2),
       member("third", "Plan the page", 3),
     ]);
-    fireEvent.change(openSearch(), { target: { value: "plan" } });
+    fireEvent.change(searchField(), { target: { value: "plan" } });
     expect(partHeading("Launch", 2, 3)).toBeVisible();
 
     fireEvent.keyDown(row("Plan the page"), { key: "ArrowUp", altKey: true });
@@ -739,14 +740,14 @@ describe("a request to start a group from outside the sidebar", () => {
     it("shows all projects and clears the search before the group starts, and names it in view", () => {
       const { actions, rerenderSnapshot } = renderFiltered();
       fireEvent.click(chip("Away"));
-      fireEvent.change(openSearch(), { target: { value: "other" } });
+      fireEvent.change(searchField(), { target: { value: "other" } });
       expect(screen.queryByRole("button", { name: /^Fix the login redirect,/u })).toBeNull();
 
       act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
 
       expect(started(actions)).toEqual(["open"]);
       expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");
-      expect(screen.queryByRole("searchbox")).toBeNull();
+      expect(searchField()).toHaveValue("");
       expect(row("Fix the login redirect")).toBeVisible();
 
       actions.emit({ kind: "started", groupId: LAUNCH.id, conversationId: "open" });
@@ -760,7 +761,7 @@ describe("a request to start a group from outside the sidebar", () => {
     it("keeps a profile that already holds the chat", () => {
       const { actions } = renderFiltered();
       fireEvent.click(chip("Home"));
-      fireEvent.change(openSearch(), { target: { value: "nothing like it" } });
+      fireEvent.change(searchField(), { target: { value: "nothing like it" } });
 
       act(() => requestInSidebar({ kind: "create-group", conversationId: "open" }));
 
@@ -786,7 +787,7 @@ describe("a request to start a group from outside the sidebar", () => {
     it("leaves the profile and the search alone when the chat is gone", () => {
       const { actions } = renderFiltered();
       fireEvent.click(chip("Away"));
-      fireEvent.change(openSearch(), { target: { value: "other" } });
+      fireEvent.change(searchField(), { target: { value: "other" } });
 
       act(() => requestInSidebar({ kind: "create-group", conversationId: "missing" }));
 
@@ -888,7 +889,7 @@ describe("sidebar group drag", () => {
     expect(lift).toHaveAttribute("aria-hidden", "true");
     expect(lift).toHaveTextContent("Loose chat");
     expect(lift.querySelector(".work-drag-lift-row")).toHaveClass("is-member");
-    expect(heading("Launch", 3)).toBeVisible();
+    expect(heading("Launch", 2)).toBeVisible();
 
     moveTo(FIRST_TOP + 10);
     expect(entries()).toEqual(["group:group-launch", "gap", "thread:first", "thread:second", "thread:other"]);
@@ -896,6 +897,7 @@ describe("sidebar group drag", () => {
     release(FIRST_TOP + 10);
 
     expect(setCalls(actions)).toEqual([["loose", LAUNCH, { beforeConversationId: "first" }]]);
+    expect(heading("Launch", 3)).toBeVisible();
     await settled();
     expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:first", "thread:second", "thread:other"]);
   });
@@ -920,13 +922,18 @@ describe("sidebar group drag", () => {
     press(row("Plan the launch"), FIRST_TOP + 20);
     moveTo(LOOSE_TOP + 80);
 
-    expect(heading("Launch", 1)).toBeVisible();
+    expect(heading("Launch", 2)).toBeVisible();
+    expect(document.querySelector(".work-group-heading")).toHaveClass("is-active");
+    expect(row("Write the announcement").closest(".work-group-member")).toHaveClass("is-active-group");
     expect(document.querySelector("[data-work-drag-gap]")!.closest(".work-group-member")).toBeNull();
     expect(document.querySelector(".work-drag-lift-row")).not.toHaveClass("is-member");
 
     release(LOOSE_TOP + 80);
 
     expect(setCalls(actions)).toEqual([["first", null, undefined]]);
+    expect(heading("Launch", 1)).toBeVisible();
+    expect(document.querySelector(".work-group-heading")).not.toHaveClass("is-active");
+    expect(row("Write the announcement").closest(".work-group-member")).not.toHaveClass("is-active-group");
     await settled();
   });
 
@@ -1045,7 +1052,7 @@ describe("sidebar group drag", () => {
     moveTo(FIRST_TOP + WORK_ROW_HEIGHT * 2 + 30);
 
     expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:other", "gap"]);
-    expect(screen.getByRole("button", { name: /^Launch, group of 0 chats/u })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Launch, group of 1 chat$/u })).toBeVisible();
     expect(document.querySelector(".work-drag-lift-row")).not.toHaveClass("is-member");
 
     moveTo(HEADING_TOP + 10);
@@ -1082,6 +1089,292 @@ describe("sidebar group drag", () => {
 
     expect(setCalls(actions)).toEqual([["auth-first", LAUNCH, { beforeConversationId: "first" }]]);
     await settled();
+  });
+
+  describe("with the pointer held still", () => {
+    const unread = chat("unread", "Unread chat", { markedUnreadAt: NOW.toISOString() });
+    const pinned = chat("pinned", "Pinned chat", { pinnedAt: NOW.toISOString() });
+    const authFirst = member("auth-first", "Rotate the keys", 1, AUTH);
+    const authSecond = member("auth-second", "Review the scopes", 2, AUTH);
+
+    function shown(): string[] {
+      return [
+        ...listOrder().map((id) => (id === "gap" ? `gap in ${gapGroup()}` : id)),
+        ...[...document.querySelectorAll(".work-group-heading.is-drop-target [data-work-focus-id]")]
+          .map((node) => `drop on ${(node as HTMLElement).dataset.workFocusId}`),
+        ...sectionLabels(),
+      ];
+    }
+
+    function gapGroup(): string {
+      return document.querySelector("[data-work-drag-gap]")!.closest(".work-group-member") ? "a group" : "the list";
+    }
+
+    function sectionLabels(): string[] {
+      return [...document.querySelectorAll<HTMLElement>("[data-work-section-heading]")]
+        .map((node) => node.dataset.workSectionHeading!);
+    }
+
+    function hold(y: number, times = 6): string[] {
+      moveTo(y);
+      const first = shown();
+      for (let index = 1; index < times; index += 1) {
+        moveTo(y);
+        expect(shown()).toEqual(first);
+      }
+      return first;
+    }
+
+    it("saves to the collapsed group under the pointer when the section above empties", async () => {
+      toggleSidebarGroup(AUTH.id);
+      const { actions } = renderDragList([other, unread, authFirst, authSecond, first, second]);
+      const authTop = WORK_SECTION_HEIGHT * 2 + WORK_ROW_HEIGHT;
+      const resting = ["group:group-auth", "group:group-launch", "thread:first", "thread:second", "thread:other"];
+      expect(listOrder()).toEqual(["thread:unread", ...resting]);
+
+      press(row("Unread chat"), WORK_SECTION_HEIGHT + 20);
+      expect(hold(authTop + 16)).toEqual(["gap in the list", ...resting, "drop on group:group-auth", "needs-you", "idle"]);
+      expect(heading("Auth", 2)).toBeVisible();
+      expect(document.querySelector('[data-work-section-heading="needs-you"] .work-thread-section-count')).toHaveTextContent(/^1$/u);
+      release(authTop + 16);
+      expect(heading("Auth", 3)).toBeVisible();
+
+      expect(setCalls(actions)).toEqual([["unread", AUTH, { beforeConversationId: null }]]);
+      await settled();
+      expect(listOrder()).toEqual(resting);
+    });
+
+    it("saves at the end of an open group when the section above empties", async () => {
+      const { actions } = renderDragList([unread, first, second]);
+      const lastBottom = WORK_SECTION_HEIGHT * 2 + WORK_ROW_HEIGHT * 3 + WORK_GROUP_HEIGHT;
+
+      press(row("Unread chat"), WORK_SECTION_HEIGHT + 20);
+      expect(hold(lastBottom - 6)).toEqual([
+        "group:group-launch",
+        "thread:first",
+        "thread:second",
+        "gap in a group",
+        "needs-you",
+        "idle",
+      ]);
+      release(lastBottom - 6);
+
+      expect(setCalls(actions)).toEqual([["unread", LAUNCH, { beforeConversationId: null }]]);
+      await settled();
+    });
+
+    it("keeps a pinned chat's place while it is over a collapsed group below", async () => {
+      toggleSidebarGroup(LAUNCH.id);
+      const { actions } = renderDragList([other, first, second, pinned]);
+      expect(listOrder()).toEqual(["thread:pinned", "group:group-launch", "thread:other"]);
+      const launchTop = WORK_SECTION_HEIGHT + WORK_ROW_HEIGHT;
+
+      press(row("Pinned chat"), WORK_SECTION_HEIGHT + 20);
+      expect(hold(launchTop + 24)).toEqual([
+        "gap in the list",
+        "group:group-launch",
+        "thread:other",
+        "drop on group:group-launch",
+        "idle",
+      ]);
+      release(launchTop + 24);
+
+      expect(setCalls(actions)).toEqual([["pinned", LAUNCH, { beforeConversationId: null }]]);
+      await settled();
+    });
+
+    it("keeps the place in its own group while a member is over a collapsed group below", async () => {
+      toggleSidebarGroup(LAUNCH.id);
+      const { actions } = renderDragList([authFirst, authSecond, first, second]);
+      const launchTop = WORK_SECTION_HEIGHT + WORK_GROUP_HEIGHT + WORK_ROW_HEIGHT * 2;
+
+      press(row("Rotate the keys"), WORK_SECTION_HEIGHT + WORK_GROUP_HEIGHT + 20);
+      expect(hold(launchTop + 24)).toEqual([
+        "group:group-auth",
+        "gap in a group",
+        "thread:auth-second",
+        "group:group-launch",
+        "drop on group:group-launch",
+        "idle",
+      ]);
+      expect(heading("Auth", 2)).toBeVisible();
+      expect(heading("Launch", 2)).toBeVisible();
+      release(launchTop + 24);
+      expect(heading("Auth", 1)).toBeVisible();
+      expect(heading("Launch", 3)).toBeVisible();
+
+      expect(setCalls(actions)).toEqual([["auth-first", LAUNCH, { beforeConversationId: null }]]);
+      await settled();
+    });
+
+    it("answers a position the same way whatever was shown before it", async () => {
+      toggleSidebarGroup(AUTH.id);
+      const { actions } = renderDragList([other, unread, pinned, authFirst, authSecond, first, second, loose]);
+      for (const title of ["Unread chat", "Pinned chat", "Plan the launch", "Loose chat"]) {
+        const total = WORK_SECTION_HEIGHT * 2 + WORK_GROUP_HEIGHT * 2 + WORK_ROW_HEIGHT * 6;
+        const positions = Array.from({ length: Math.ceil(total / 9) }, (_, index) => index * 9 + 4);
+        press(row(title), total + 40);
+        const down = positions.map((y) => hold(y, 3));
+        const up = [...positions].reverse().map((y) => hold(y, 2)).reverse();
+        const scattered = positions.map((_, index) => positions[(index * 17) % positions.length]!);
+        expect(up).toEqual(down);
+        for (const y of scattered) expect(hold(y, 2)).toEqual(down[positions.indexOf(y)]);
+        expect(new Set(down.map(String)).size).toBeGreaterThan(3);
+        fireEvent.keyDown(window, { key: "Escape" });
+        release(0);
+        await settled();
+      }
+      expect(actions.set).not.toHaveBeenCalled();
+    });
+
+    it("follows the rows when a live update adds and removes some above it", async () => {
+      const { actions, rerenderSnapshot } = renderDragList([unread, first, second, loose]);
+      const firstTop = WORK_SECTION_HEIGHT * 2 + WORK_ROW_HEIGHT + WORK_GROUP_HEIGHT;
+      const late = chat("late", "Late chat", { markedUnreadAt: NOW.toISOString() });
+
+      press(row("Loose chat"), firstTop + WORK_ROW_HEIGHT * 2 + 20);
+      expect(hold(firstTop + WORK_ROW_HEIGHT + 10)).toContain("gap in a group");
+      expect(entries()).toEqual(["thread:unread", "group:group-launch", "thread:first", "gap", "thread:second"]);
+
+      rerenderSnapshot(snapshot([unread, late, first, second, loose]));
+      expect(entries()).toEqual(["thread:late", "thread:unread", "group:group-launch", "gap", "thread:first", "thread:second"]);
+      hold(firstTop + WORK_ROW_HEIGHT + 10);
+
+      rerenderSnapshot(snapshot([first, second, loose]));
+      expect(sectionLabels()).toEqual(["idle"]);
+      hold(firstTop - WORK_ROW_HEIGHT - WORK_SECTION_HEIGHT + 10);
+      expect(entries()).toEqual(["group:group-launch", "gap", "thread:first", "thread:second"]);
+      release(firstTop - WORK_ROW_HEIGHT - WORK_SECTION_HEIGHT + 10);
+
+      expect(setCalls(actions)).toEqual([["loose", LAUNCH, { beforeConversationId: "first" }]]);
+      await settled();
+    });
+
+    it("plans from the scrolled position while the list scrolls under the pointer", async () => {
+      const { actions } = renderDragList([unread, first, second, loose, other]);
+      const list = document.querySelector<HTMLElement>(".project-list")!;
+      const stream = document.querySelector<HTMLElement>(".activity-thread-stream")!;
+      vi.mocked(list.getBoundingClientRect).mockReturnValue(new DOMRect(0, 0, 276, 120));
+      vi.spyOn(stream, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, -list.scrollTop, 276, 400));
+      let scrollTop = 0;
+      Object.defineProperty(list, "scrollTop", {
+        configurable: true,
+        get: () => scrollTop,
+        set: (value: number) => { scrollTop = Math.max(0, Math.min(value, 100)); },
+      });
+
+      press(row("Unread chat"), WORK_SECTION_HEIGHT + 20);
+      moveTo(110);
+      expect(shown()[0]).toBe("gap in the list");
+      await waitFor(() => expect(scrollTop).toBe(100));
+      expect(shown()).toEqual([
+        "group:group-launch",
+        "thread:first",
+        "gap in a group",
+        "thread:second",
+        "thread:loose",
+        "thread:other",
+        "needs-you",
+        "idle",
+      ]);
+      hold(110);
+      release(110);
+
+      expect(setCalls(actions)).toEqual([["unread", LAUNCH, { beforeConversationId: "second" }]]);
+      await settled();
+    });
+  });
+
+  it("shows the gap of a chat that lands past the listed page", async () => {
+    const minutesAgo = (minutes: number): string => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+    const recent = Array.from({ length: 12 }, (_, index) => chat(`recent-${index}`, `Recent chat ${index}`, { updatedAt: minutesAgo(index) }));
+    const oldest = member("oldest", "Oldest chat", 1, LAUNCH, { updatedAt: minutesAgo(600) });
+    const { actions } = renderDragList([...recent, oldest]);
+    expect(entries().at(-1)).toBe("show-more:idle");
+    const outside = FIRST_TOP + WORK_ROW_HEIGHT * 3;
+
+    press(row("Oldest chat"), FIRST_TOP + 20);
+    moveTo(outside);
+
+    expect(entries().slice(-2)).toEqual(["gap", "show-more:idle"]);
+    release(outside);
+    expect(setCalls(actions)).toEqual([["oldest", null, undefined]]);
+    await settled();
+    expect(entries().slice(-2)).toEqual(["thread:oldest", "show-more:idle"]);
+  });
+
+  it("drags a watcher listed on its own to split view only, until it stops watching", async () => {
+    const watcher = chat("watcher", "Watcher · Reviewer · Shelved chat");
+    const chats = [other, first, second, watcher];
+    const watching = watcherLink({ projectId: project.id, watchedConversationId: "shelved", watcherConversationId: "watcher" });
+    const { actions, rerenderSnapshot } = renderDragList(chats);
+    rerenderSnapshot({ ...snapshot(chats), watchers: [watching] });
+    const watcherRow = row("Watcher · Reviewer · Shelved chat");
+    expect(watcherRow.querySelector(".thread-watcher-mark")).not.toBeNull();
+
+    press(watcherRow, 400);
+    moveTo(FIRST_TOP + 10);
+    expect(currentChatDrag()).toMatchObject({ conversationId: "watcher", inList: false });
+    expect(document.querySelector(".work-drag-lift")).toBeNull();
+    expect(document.querySelector("[data-work-drag-gap]")).toBeNull();
+    release(FIRST_TOP + 10);
+    expect(actions.set).not.toHaveBeenCalled();
+
+    rerenderSnapshot({ ...snapshot(chats), watchers: [{ ...watching, status: "detached", detachedReason: "user", watchedConversationId: null }] });
+    press(row("Watcher · Reviewer · Shelved chat"), 400);
+    moveTo(FIRST_TOP + 10);
+    expect(document.querySelector(".work-drag-lift")).not.toBeNull();
+    release(FIRST_TOP + 10);
+    expect(setCalls(actions)).toEqual([["watcher", LAUNCH, { beforeConversationId: "first" }]]);
+    await settled();
+  });
+
+  it("keeps a chat's watcher under its gap", async () => {
+    const watcher = chat("watcher", "Watcher · Reviewer · Loose chat");
+    const { rerenderSnapshot } = renderDragList([first, second, loose, watcher, other]);
+    rerenderSnapshot({
+      ...snapshot([first, second, loose, watcher, other]),
+      watchers: [watcherLink({ projectId: project.id, watchedConversationId: "loose", watcherConversationId: "watcher" })],
+    });
+
+    press(row("Loose chat"), LOOSE_TOP + 20);
+    moveTo(LOOSE_TOP + 40);
+    expect(entries()).toEqual(["group:group-launch", "thread:first", "thread:second", "gap", "watcher:watcher", "thread:other"]);
+    moveTo(FIRST_TOP + 10);
+    expect(entries()).toEqual(["group:group-launch", "gap", "watcher:watcher", "thread:first", "thread:second", "thread:other"]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    release(FIRST_TOP + 10);
+    await settled();
+  });
+
+  it("lists no group of the previous profile or search while a drop is being saved", async () => {
+    const elsewhere: Project = { ...project, id: "project-site", name: "Site" };
+    const actions = groupActions();
+    actions.set.mockReturnValue(new Promise<void>(() => undefined));
+    renderSidebar([first, second, loose, chat("site-chat", "Site chat", { projectId: elsewhere.id })], undefined, [], {
+      groupActions: actions,
+      projects: [project, elsewhere],
+      projectProfiles: [profile("site", "Site work", [elsewhere.id])],
+      profileActions: profileActionSpies(),
+    });
+    vi.spyOn(document.querySelector<HTMLElement>(".project-list")!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 276, 600));
+    const profiles = within(screen.getByRole("toolbar", { name: "Profiles" }));
+
+    press(row("Loose chat"), LOOSE_TOP + 20);
+    moveTo(FIRST_TOP + 10);
+    release(FIRST_TOP + 10);
+    await settled();
+    expect(setCalls(actions)).toEqual([["loose", LAUNCH, { beforeConversationId: "first" }]]);
+    expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:first", "thread:second", "thread:site-chat"]);
+
+    fireEvent.click(profiles.getByRole("button", { name: "Site work" }));
+    expect(entries()).toEqual(["thread:site-chat"]);
+
+    fireEvent.click(profiles.getByRole("button", { name: "All projects" }));
+    expect(entries()).toEqual(["group:group-launch", "thread:loose", "thread:first", "thread:second", "thread:site-chat"]);
+
+    fireEvent.change(searchField(), { target: { value: "Site chat" } });
+    expect(entries()).toEqual(["thread:site-chat"]);
   });
 
   it("shows no hover card and no row hover actions while a chat is dragged", async () => {

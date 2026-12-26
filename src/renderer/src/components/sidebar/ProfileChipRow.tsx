@@ -230,9 +230,11 @@ export function ProfileChipRow({
   rollups,
   disabled,
   confirmDelete,
+  editingId,
   shortcutLabel,
   actions,
   onSelect,
+  onEditingChange,
 }: {
   scope: WorkScope;
   profiles: readonly ProjectProfile[];
@@ -240,11 +242,12 @@ export function ProfileChipRow({
   rollups: ReadonlyMap<string, ProfileStatusRollup>;
   disabled: boolean;
   confirmDelete: boolean;
+  editingId: string | null;
   shortcutLabel?: (index: number) => string | undefined;
   actions: ProfileActions;
   onSelect: (selection: WorkScopeSelection) => void;
+  onEditingChange: (profileId: string | null) => void;
 }): React.JSX.Element {
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const chipRefs = useRef(new Map<string, HTMLButtonElement>());
   const rowRef = useRef<HTMLDivElement>(null);
@@ -255,14 +258,14 @@ export function ProfileChipRow({
     if (!pendingId || !profiles.some(({ id }) => id === pendingId)) return;
     setPendingId(null);
     onSelect({ kind: "profile", profileId: pendingId });
-    setEditingId(pendingId);
-  }, [onSelect, pendingId, profiles]);
+    onEditingChange(pendingId);
+  }, [onEditingChange, onSelect, pendingId, profiles]);
 
   useEffect(() => { setPendingId(null); }, [scope.key]);
 
   useEffect(() => {
-    if (editingId && scope.profile?.id !== editingId) setEditingId(null);
-  }, [editingId, scope.profile?.id]);
+    if (editingId && scope.profile?.id !== editingId) onEditingChange(null);
+  }, [editingId, onEditingChange, scope.profile?.id]);
 
   useLayoutEffect(() => {
     chipRefs.current.get(scope.key)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -302,7 +305,7 @@ export function ProfileChipRow({
   const removeEditing = (): void => {
     if (!editing) return;
     actions.remove(editing.id);
-    setEditingId(null);
+    onEditingChange(null);
     onSelect(ALL_PROJECTS);
     chipRefs.current.get(workScopeKey(ALL_PROJECTS))?.focus({ preventScroll: true });
   };
@@ -324,7 +327,7 @@ export function ProfileChipRow({
         onSelect={onSelect}
         onEdit={(profile) => {
           onSelect({ kind: "profile", profileId: profile.id });
-          setEditingId(profile.id);
+          onEditingChange(profile.id);
         }}
         onCreate={create}
         onPrepareCreate={() => void loadProfileEditor()}
@@ -339,7 +342,7 @@ export function ProfileChipRow({
           trigger={chipRefs.current.get(workScopeKey({ kind: "profile", profileId: editing.id })) ?? null}
           actions={actions}
           confirmDelete={confirmDelete}
-          onClose={() => setEditingId(null)}
+          onClose={() => onEditingChange(null)}
           onDelete={removeEditing}
         />
       )}

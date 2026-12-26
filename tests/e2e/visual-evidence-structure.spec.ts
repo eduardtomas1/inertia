@@ -536,7 +536,6 @@ const surfaces: Surface[] = [
     run: async (theme, size) => {
       await openChat("finished");
       await arrangeSidebar();
-      if (buildHas(SIDEBAR_SINCE)) await sidebar().getByRole("button", { name: "Search", exact: true }).click();
       const field = sidebar().getByRole("searchbox", { name: "Search projects and conversations" });
       await field.fill("invoice");
       await expect(sidebarRow("question")).toBeVisible();

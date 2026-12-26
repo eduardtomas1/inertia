@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import clsx from "clsx";
-import { ChevronRight, Ellipsis } from "lucide-react";
+import { ChevronRight, Ellipsis, ListTree } from "lucide-react";
 
 import type { SidebarGroupBlock } from "../../utils/sidebarGroups";
 import type { WorkSignal } from "../../utils/sidebarModel";
@@ -28,6 +28,7 @@ function groupSizeLabel(listed: number, total: number): string {
 
 export function WorkGroupHeading({
   block,
+  listed,
   total,
   expanded,
   active,
@@ -41,6 +42,7 @@ export function WorkGroupHeading({
   onOpenMenu,
 }: {
   block: SidebarGroupBlock;
+  listed: number;
   total: number;
   expanded: boolean;
   active: boolean;
@@ -54,7 +56,6 @@ export function WorkGroupHeading({
   onOpenMenu: ((anchor: { x: number; y: number }) => void) | undefined;
 }): React.JSX.Element {
   const { name } = block.group;
-  const listed = block.members.length;
   const size = Math.max(total, listed);
   const cue = expanded ? null : urgentStatus;
   const label = [
@@ -97,7 +98,8 @@ export function WorkGroupHeading({
             onOpenMenu({ x: bounds.right, y: bounds.bottom });
           }}
         >
-          <ChevronRight size={14} aria-hidden="true" />
+          <ChevronRight size={14} className="work-group-chevron" aria-hidden="true" />
+          <ListTree size={14} className="work-group-tree" aria-hidden="true" />
           <span className="work-group-name">{name}</span>
           {cue && (
             <span className="work-group-cue" data-status={cue} aria-hidden="true">

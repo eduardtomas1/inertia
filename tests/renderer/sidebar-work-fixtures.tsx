@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { Profiler, useMemo } from "react";
 import { vi } from "vitest";
 
@@ -267,8 +267,7 @@ export function renderSidebar(
   };
 }
 
-export function openSearch(): HTMLElement {
-  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+export function searchField(): HTMLElement {
   return screen.getByRole("searchbox", { name: "Search projects and conversations" });
 }
 

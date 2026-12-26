@@ -95,6 +95,26 @@ test("keeps two-line Work sidebar geometry", async ({
       ".activity-thread-topline",
       ".activity-thread-context",
     ].map((selector) => element.querySelector(selector)?.getBoundingClientRect().height ?? 0));
+    const newChat = sidebar.getByRole("button", { name: "New chat", exact: true });
+    const addProject = sidebar.getByRole("button", { name: "Add project", exact: true });
+    const expectWholeNewChatLabel = async (): Promise<void> => {
+      const originalScale = await app.page.evaluate(() => document.documentElement.dataset.interfaceScale ?? "default");
+      for (const scale of ["compact", "default", "comfortable", "large", originalScale]) {
+        await app.page.evaluate((value) => { document.documentElement.dataset.interfaceScale = value; }, scale);
+        await expect.poll(() => newChat.evaluate((element) => {
+          const settled = element.getAnimations({ subtree: true }).length === 0;
+          const bounds = element.getBoundingClientRect();
+          const label = document.createRange();
+          label.selectNodeContents(element.querySelector("span")!);
+          const text = label.getBoundingClientRect();
+          return settled && text.width > 0 && text.left >= bounds.left && text.right <= bounds.right
+            && text.top >= bounds.top && text.bottom <= bounds.bottom;
+        }), { message: `New chat reads in full at ${scale} scale` }).toBe(true);
+      }
+    };
+    await expect(app.page.getByRole("separator", { name: "Resize project navigation" })).toHaveAttribute("aria-valuenow", "276");
+    await expectWholeNewChatLabel();
+    await expect(addProject).toBeVisible();
     expect(await rowHeight()).toBeCloseTo(44, 0);
     expect(await lineHeights()).toEqual([20, 16]);
     await expect(row.locator(".activity-thread-time")).toBeVisible();
@@ -149,6 +169,8 @@ test("keeps two-line Work sidebar geometry", async ({
     expect(await row.evaluate((element) => (
       element.closest(".sidebar")?.getBoundingClientRect().width
     ))).toBe(220);
+    await expectWholeNewChatLabel();
+    await expect(addProject).toBeVisible();
     expect(await rowHeight()).toBeCloseTo(44, 0);
     expect(await lineHeights()).toEqual([20, 16]);
     expect(await row.locator(".activity-thread-context-text").evaluate((element) => (

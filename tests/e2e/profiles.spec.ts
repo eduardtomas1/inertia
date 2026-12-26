@@ -109,7 +109,8 @@ test("creates, edits and switches profiles from the sidebar footer", async ({ br
   await expect(firstEditor).toBeVisible();
   await expect(firstEditor).toHaveAttribute("aria-modal", "true");
   await expect(chip("Profile 1")).toHaveAttribute("aria-pressed", "true");
-  await expect(sidebar.getByText("Double-click Profile 1 below to choose its projects", { exact: true })).toBeVisible();
+  await expect(sidebar.getByText("No projects in Profile 1", { exact: true })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "Choose projects", exact: true })).toHaveCount(0);
   await expect(fixtureChat).toHaveCount(0);
   await expect(companionChat).toHaveCount(0);
   const name = firstEditor.getByRole("textbox", { name: "Profile name", exact: true });

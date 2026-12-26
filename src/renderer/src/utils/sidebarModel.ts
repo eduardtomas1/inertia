@@ -171,6 +171,10 @@ export function isWorkingSignal(signal: WorkSignal | null): boolean {
   return kind !== undefined && statusKindIsAmbient(kind);
 }
 
+export function asksYou({ status }: Pick<SidebarThreadView, "status">): boolean {
+  return status === "approval" || status === "input";
+}
+
 export function needsYou(view: Pick<SidebarThreadView, "needsAttention" | "status" | "unread">): boolean {
   const signal = workSignal(view);
   return signal !== null && !isWorkingSignal(signal);

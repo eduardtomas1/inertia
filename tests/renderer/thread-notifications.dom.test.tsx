@@ -3,7 +3,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ThreadNotifications } from "../../src/renderer/src/hooks/useThreadNotifications";
-import { activateNotificationConversation } from "../../src/renderer/src/components/AppLayout";
+import { activateNotificationConversation } from "../../src/renderer/src/utils/notificationActivation";
 import type { AppSnapshot, Conversation } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { link } from "./watcher-fixtures";

@@ -274,7 +274,7 @@ describe("closed panel tabs", () => {
       exitGlobalChat: vi.fn(),
       conversationSelectionGenerationRef: { current: 0 },
       splitSelectionTransitionsRef: { current: 0 },
-      setSuppressedMainConversationIds: vi.fn(),
+      showInMain: vi.fn(),
       setSecondaryPaneFirst: vi.fn(),
       selectConversationCommand: select,
       updateSplitConversationId: vi.fn(),

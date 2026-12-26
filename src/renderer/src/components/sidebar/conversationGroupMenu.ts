@@ -40,7 +40,7 @@ export function conversationGroupChoices(
     }));
 }
 
-export interface ConversationGroupMenuInput {
+interface ConversationGroupMenuInput {
   actions: SidebarGroupActions;
   conversations: readonly Conversation[];
   runs: readonly WorkspaceRun[];

@@ -66,7 +66,7 @@ export function conversationGroupPlan(
   };
 }
 
-export interface ConversationGroupMoveInput {
+interface ConversationGroupMoveInput {
   conversations: readonly Conversation[];
   runs: readonly WorkspaceRun[];
   conversation: Conversation;

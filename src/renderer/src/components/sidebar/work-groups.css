@@ -118,6 +118,7 @@
   --work-group-elbow: 14px;
   --work-group-rail-color: color-mix(in srgb, var(--text) 16%, var(--surface));
   position: relative;
+  isolation: isolate;
   min-width: 0;
   padding-left: 20px;
 }
@@ -133,6 +134,7 @@
 .work-group-member::before,
 .work-group-member::after {
   position: absolute;
+  z-index: -1;
   top: -2px;
   left: var(--work-group-rail);
   content: "";

@@ -11,6 +11,7 @@ export interface SidebarProfiles {
   platform: string;
   workScope: WorkScopeController;
   actions: ProfileActions;
+  confirmDelete: boolean;
 }
 
 export const SidebarProfilesContext = createContext<SidebarProfiles | null>(null);
@@ -32,27 +33,36 @@ export function SidebarProfilesProvider({
   run: (key: string, command: CommandWithoutId, options?: { passive?: boolean }) => Promise<unknown>;
   children: ReactNode;
 }): React.JSX.Element {
-  const workScope = useWorkScope(snapshot);
-  const send = (command: CommandWithoutId): void => {
-    void run(command.type, command, { passive: true }).catch(() => undefined);
+  const send = (command: CommandWithoutId): Promise<void> => (
+    run(command.type, command, { passive: true }).then(() => undefined)
+  );
+  const sendQuietly = (command: CommandWithoutId): void => {
+    void send(command).catch(() => undefined);
   };
   const actions = useStableActions<ProfileActions>({
-    create: (profileId, draft) => {
-      send({ type: "project-profile.create", payload: { profileId, ...draft } });
-    },
+    create: (profileId, draft) => send({ type: "project-profile.create", payload: { profileId, ...draft } }),
     update: (profileId, update) => {
-      send({ type: "project-profile.update", payload: { profileId, ...update } });
+      sendQuietly({ type: "project-profile.update", payload: { profileId, ...update } });
+    },
+    setProject: (profileId, projectId, included) => send({
+      type: included ? "project-profile.project.add" : "project-profile.project.remove",
+      payload: { profileId, projectId },
+    }),
+    move: (profileId, offset) => {
+      sendQuietly({ type: "project-profile.move", payload: { profileId, offset } });
     },
     remove: (profileId) => {
-      send({ type: "project-profile.delete", payload: { profileId } });
-    },
-    reorder: (profileIds) => {
-      send({ type: "project-profile.reorder", payload: { profileIds: [...profileIds] } });
+      sendQuietly({ type: "project-profile.delete", payload: { profileId } });
     },
   });
+  const workScope = useWorkScope(snapshot);
   useEffect(() => provideProfileShortcutHandler((shortcut) => (
     shortcut.kind === "step" ? workScope.step(shortcut.step) : workScope.selectAt(shortcut.index)
   )), [workScope]);
-  const profiles = useMemo(() => ({ platform, workScope, actions }), [actions, platform, workScope]);
+  const confirmDelete = snapshot?.settings.confirmDestructiveActions ?? true;
+  const profiles = useMemo(
+    () => ({ platform, workScope, actions, confirmDelete }),
+    [actions, confirmDelete, platform, workScope],
+  );
   return <SidebarProfilesContext.Provider value={profiles}>{children}</SidebarProfilesContext.Provider>;
 }

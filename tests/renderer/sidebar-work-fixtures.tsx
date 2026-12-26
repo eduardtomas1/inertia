@@ -22,7 +22,13 @@ import { defaultSettings } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import type { ProjectProfile } from "../../src/shared/project-profiles";
 
-const NO_PROFILE_ACTIONS: ProfileActions = { create: vi.fn(), update: vi.fn(), remove: vi.fn(), reorder: vi.fn() };
+const NO_PROFILE_ACTIONS: ProfileActions = {
+  create: vi.fn(() => Promise.resolve()),
+  update: vi.fn(),
+  setProject: vi.fn(() => Promise.resolve()),
+  move: vi.fn(),
+  remove: vi.fn(),
+};
 
 export const SIDEBAR_WORK_SECTIONS_STORAGE_KEY = "inertia:sidebar:work-sections:v1";
 
@@ -127,7 +133,11 @@ export function ScopedSidebar({
   ...props
 }: SidebarProps & { collapsed?: boolean; platform?: string; profileActions?: ProfileActions }) {
   const workScope = useWorkScope(props.snapshot);
-  const profiles = useMemo(() => ({ platform, workScope, actions: profileActions }), [platform, profileActions, workScope]);
+  const confirmDelete = props.snapshot?.settings.confirmDestructiveActions ?? true;
+  const profiles = useMemo(
+    () => ({ platform, workScope, actions: profileActions, confirmDelete }),
+    [confirmDelete, platform, profileActions, workScope],
+  );
   return (
     <SidebarProfilesContext.Provider value={profiles}>
       {collapsed ? null : <Sidebar {...props} />}

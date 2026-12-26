@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from
 import type { ConversationShell } from "@shared/contracts";
 
 import { useProfileSwitchMotion } from "../../hooks/useProfileSwitchMotion";
+import { cancelChatDrag } from "../../utils/chatDrag";
 import { projectStatusRollups } from "../../utils/profileStatus";
 import { profileShortcutLabel } from "../../utils/profileShortcuts";
 import { listedThreadViews } from "../../utils/sidebarListing";
@@ -35,8 +36,8 @@ export function useSidebarProfileRow({
   disabled: boolean;
   onSwitch: () => void;
 }): { pill: ReactNode; row: ReactNode } {
-  const { platform, workScope, actions } = useSidebarProfiles();
-  const { scope, projects, profiles, order, select, step } = workScope;
+  const { platform, workScope, actions, confirmDelete } = useSidebarProfiles();
+  const { resolved, scope, projects, profiles, order, select, step } = workScope;
   const rollups = useMemo(
     () => projectStatusRollups(listedThreadViews(conversations, threadViews), now),
     [conversations, now, threadViews],
@@ -48,16 +49,19 @@ export function useSidebarProfileRow({
     shelfRef,
     swipeEnabled: shown && platform === "darwin",
     motionEnabled,
-    scopeKey: scope.key,
+    scopeKey: resolved ? scope.key : null,
     directionOf: (previousKey) => workScopeDirection(order, parseStoredWorkScope(previousKey), scope.selection),
     onStep: step,
   });
   const latestSwitch = useRef(onSwitch);
   useLayoutEffect(() => { latestSwitch.current = onSwitch; });
-  useLayoutEffect(() => { latestSwitch.current(); }, [scope.key]);
+  useLayoutEffect(() => {
+    cancelChatDrag();
+    latestSwitch.current();
+  }, [scope.key]);
   if (!shown) return { pill: null, row: null };
   return {
-    pill: <ProfileLabelPill scope={scope} />,
+    pill: <ProfileLabelPill scope={scope} resolved={resolved} />,
     row: (
       <ProfileChipRow
         scope={scope}
@@ -65,6 +69,7 @@ export function useSidebarProfileRow({
         projects={projects}
         rollups={rollups}
         disabled={disabled}
+        confirmDelete={confirmDelete}
         shortcutLabel={(index) => profileShortcutLabel(platform, { kind: "index", index })}
         actions={actions}
         onSelect={select}

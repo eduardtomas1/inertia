@@ -37,6 +37,7 @@ function storeSelection(selection: WorkScopeSelection): void {
 }
 
 export interface WorkScopeController {
+  resolved: boolean;
   scope: WorkScope;
   projects: readonly Project[];
   profiles: readonly ProjectProfile[];
@@ -82,7 +83,9 @@ export function useWorkScope(snapshot: AppSnapshot | null): WorkScopeController 
 
   const order = useMemo(() => workScopeOrder(profiles, scope), [profiles, scope]);
   const currentProjectId = workScopeProjectId(scope, projects, snapshot?.activeProjectId ?? null);
+  const resolved = snapshot !== null;
   return useMemo(() => ({
+    resolved,
     scope,
     projects,
     profiles,
@@ -101,5 +104,5 @@ export function useWorkScope(snapshot: AppSnapshot | null): WorkScopeController 
       select(next);
       return true;
     },
-  }), [currentProjectId, order, profiles, projects, scope, select]);
+  }), [currentProjectId, order, profiles, projects, resolved, scope, select]);
 }

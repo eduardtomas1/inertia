@@ -29,6 +29,7 @@ type WorkspaceGitActionMenuProps = {
   busy: boolean;
   notice?: string | null;
   embedded?: boolean;
+  id?: string;
   onAction: (action: HeaderGitActionId) => void;
   onOpenBranches?: () => void;
   onOpenHistory?: () => void;
@@ -41,6 +42,7 @@ export default function WorkspaceGitActionMenu({
   busy,
   notice = null,
   embedded = false,
+  id = "workspace-header-git-menu",
   onAction,
   onOpenBranches,
   onOpenHistory,
@@ -109,7 +111,7 @@ export default function WorkspaceGitActionMenu({
     <div
       ref={menuRef}
       className="header-popover git-action-popover"
-      id="workspace-header-git-menu"
+      id={id}
       role="menu"
       aria-label="Git actions"
       onKeyDown={navigateMenuItems}

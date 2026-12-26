@@ -103,6 +103,17 @@ Any other failure is reported exactly as before. Starved jobs are listed in
 their own section, not as failing invariants. `merge-ready`'s verdict is
 unchanged for every event: the output only exposes its existing failure lines.
 
+A failed night's report also names the failing test files, one line per job
+and file, under "Failing test files". The reporter reads the annotations of
+each failed job (at most 20 jobs, 10 files per job) and copies only a
+repository test path matching `tests/**.test.ts(x)` or `tests/**.spec.ts`,
+taken from the annotation title or path. No message, test title or runner path
+is copied. The lookup uses the public annotation endpoint with the job's
+existing token and no added permission, is bounded to 15 seconds per job, and
+on any error the report is posted without that section. The tracked issue
+therefore records which test failed on which night, so a recurring flake is
+visible in one thread without opening logs.
+
 Measured on the scheduled runs from 2026-11-24 to 2026-12-10:
 
 - **Starvation hits macOS arm64 (`macos-15`) only.** GitHub annotates those
@@ -131,6 +142,46 @@ Measured on the scheduled runs from 2026-11-24 to 2026-12-10:
 - **The audit failures are fixed.** The Linux x64 "Audit all dependencies"
   failures of 2026-12-05 to 2026-12-09 were the tar advisories. v0.0.92
   records them as reviewed exceptions, and the step passed on 2026-12-10.
+
+## Failure Signal and Diagnostics
+
+- **Every test runner annotates its failures on the run.** Vitest adds its
+  `github-actions` reporter on GitHub Actions by default, which annotates each
+  failed test and writes the failed tests to the job summary. The Windows
+  shards pass explicit reporters for their duration evidence, so
+  `windows-test-shards.mjs` adds `github-actions` itself on GitHub Actions.
+  Playwright runs `line` plus `github` on GitHub Actions and `line` alone
+  elsewhere. Before 2026-12-26 a failed Windows shard or Electron job carried
+  only "Process completed with exit code 1" (for example jobs 154214822781
+  and 153505351345), and the failing test had to be found in the log.
+- **Scheduled runs keep failure diagnostics for 30 days, pull requests for
+  7.** A nightly failure is examined when it recurs, not the day it happens.
+  The trace of the `delegation-wake.spec.ts` failure of 2026-12-17 had expired
+  by 2026-12-24, before the cause was found, while that run's 14-day
+  screenshots and performance evidence were still downloadable. The `test`,
+  `electron` and `windows-unit` jobs set the retention from the event.
+- **Time bounds follow the measured runner, not the fastest one.** On hosted
+  Windows and on the Intel macOS runner (`macos-15-intel`) the default Vitest
+  test bound is 30 seconds, elsewhere 15. Intel ran the same files 2 to 4
+  times slower than Apple silicon (per-file median 1.7 to 3.9, p90 3.4 to
+  5.0) and 1.4 times slower from one night to the next. An Electron scenario
+  that walks many states declares its own bound with `test.setTimeout`
+  instead of relying on the 45-second project default.
+- **No retry.** Playwright retries stay at zero and a failed nightly is never
+  rerun automatically. A test that fails once is reported once.
+
+Measured on the scheduled runs from 2026-11-27 to 2026-12-25 (28 runs: 22
+failed, 4 passed, 2 cancelled), by distinct cause:
+
+| Cause | Nights | Outcome |
+| --- | --- | --- |
+| Advisory published against a locked dependency | 12-05 to 12-09 (tar), 12-15 and 12-16 (semver), 12-22 to 12-25 (hono, parse5) | Reviewed or updated each time; hono 4.13.28 and parse5 8.1.1 on 2026-12-26 |
+| macOS arm64 jobs never acquired a runner | Among others 12-10, 12-14 and 12-22 to 12-25 | GitHub capacity; classified as runner-starved above |
+| A unit test over the 15-second default on the Intel macOS runner | 12-16, 12-17, 12-18 | Each test fixed at its cause; the Intel default is now 30 seconds |
+| A long display-sensitive scenario over the 45-second default | 12-12, 12-16 | Both scenarios declare 120 seconds |
+| Runner network failure (checkout, Electron download, artifact upload) | 12-17, 12-20 | GitHub infrastructure; not retried |
+| Tests already fixed in #797, #801 and #825 | 12-01, 12-03, 12-12, 12-13 | Fixed before this review |
+| Single occurrences not reproduced (Windows font-scan stall, `delegation-wake`, desktop benchmark, fixture close) | 11-27, 11-28, 12-17 | Diagnostics had expired; see the retention change above |
 
 ## Main-Reused Verification (`main-reused`)
 

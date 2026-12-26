@@ -12,6 +12,8 @@ import {
 } from "../../src/renderer/src/components/workspace-header/details/chatDetailsState";
 import { resolveChatDetailsMode } from "../../src/renderer/src/components/workspace-header/details/chatDetailsPlacement";
 import { isChatDetailsShortcut } from "../../src/renderer/src/components/workspace-header/details/ChatDetails";
+import type { EnvironmentUsageSummary } from "../../src/renderer/src/utils/environmentSummary";
+import { chatDetailsMetersModel } from "../../src/renderer/src/utils/chatDetailsMeters";
 import { conversation } from "./composer-fixtures";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -158,7 +160,7 @@ describe("chat details toggle", () => {
     expect(within(workspace).getByText("pcetomas")).toBeVisible();
     await user.click(within(workspace).getByRole("button", { name: "Open folder" }));
     await user.click(within(workspace).getByRole("button", { name: "Open in VS Code" }));
-    await user.click(within(workspace).getByRole("button", { name: "Add project action" }));
+    await user.click(within(card).getByRole("button", { name: "Add action" }));
     expect(onOpenFolder).toHaveBeenCalledOnce();
     expect(onOpenInEditor).toHaveBeenCalledExactlyOnceWith("vscode");
     expect(onAddAction).toHaveBeenCalledOnce();
@@ -527,40 +529,100 @@ function gitStatus(overrides: Partial<GitStatusSnapshot> = {}): GitStatusSnapsho
 }
 
 describe("version control section", () => {
-  it("shows the branch with its sync state and reuses the branch menu and the pull request action", async () => {
+  it("shows the branch with its sync state and reuses the branch menu", async () => {
     const user = userEvent.setup();
     const onRefreshBranches = vi.fn();
-    const onOpenPullRequest = vi.fn();
-    const view = render(<WorkspaceHeader {...props({ gitStatus: gitStatus({ ahead: 2, behind: 1 }), onRefreshBranches, onOpenPullRequest })} />);
+    const view = render(<WorkspaceHeader {...props({ gitStatus: gitStatus({ ahead: 2, behind: 1 }), onRefreshBranches })} />);
     await user.click(await toggleButton());
     const section = await screen.findByRole("region", { name: "Version control" });
     const branch = within(section).getByRole("button", { name: "Branch feat/previous-agents" });
     expect(branch).toHaveTextContent("↑2 ↓1");
-    const pullRequest = within(section).getByRole("button", { name: "Pull request" });
-    expect(pullRequest).toHaveAttribute("aria-disabled", "true");
-    expect(pullRequest).toHaveAccessibleDescription("Reconcile this diverged branch before creating a pull request.");
-    await user.click(pullRequest);
-    expect(onOpenPullRequest).not.toHaveBeenCalled();
+    expect(within(section).queryByRole("button", { name: "Pull request" })).toBeNull();
     await user.click(branch);
     expect(onRefreshBranches).toHaveBeenCalledOnce();
-    view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus(), onRefreshBranches, onOpenPullRequest })} />);
+    view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus(), onRefreshBranches })} />);
     const upToDate = within(section).getByRole("button", { name: "Branch feat/previous-agents" });
     expect(upToDate.querySelector(".chat-details-row-trailing")).toBeNull();
     expect(upToDate).toHaveAccessibleDescription("Up to date with last fetch · Switch or create a branch");
-    await user.click(within(section).getByRole("button", { name: "Pull request" }));
-    expect(onOpenPullRequest).toHaveBeenCalledOnce();
   });
 
-  it("names a detached head, hides the pull request row without a supported forge and leaves non-repositories out", async () => {
+  it("puts the next Git step and the Git menu on the branch row", async () => {
     const user = userEvent.setup();
-    const view = render(<WorkspaceHeader {...props({ gitStatus: gitStatus({ branch: null, upstream: null,
+    const onCommit = vi.fn();
+    const onPull = vi.fn();
+    const onOpenPullRequest = vi.fn();
+    const onFetch = vi.fn();
+    const files: GitStatusSnapshot["files"] = [
+      { path: "src/a.ts", status: "M", insertions: 1, deletions: 0, untracked: false, staged: false, unstaged: true, indexStatus: ".", worktreeStatus: "M" },
+    ];
+    const header = (status: GitStatusSnapshot, busy = false) =>
+      <WorkspaceHeader {...props({ gitStatus: status, busy, onCommit, onPull, onOpenPullRequest, onFetch })} />;
+    const view = render(header(gitStatus({ files, insertions: 1 })));
+    await user.click(await toggleButton());
+    const section = await screen.findByRole("region", { name: "Version control" });
+    const row = section.querySelector(".chat-details-row-group")!;
+    expect([...row.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")))
+      .toEqual(["Branch feat/previous-agents", "Commit", "More Git actions"]);
+    await user.click(within(section).getByRole("button", { name: "Commit" }));
+    expect(onCommit).toHaveBeenCalledOnce();
+
+    view.rerender(header(gitStatus({ behind: 3 })));
+    await user.click(within(section).getByRole("button", { name: "Pull" }));
+    expect(onPull).toHaveBeenCalledOnce();
+
+    view.rerender(header(gitStatus()));
+    const idle = within(section).getByRole("button", { name: "Commit" });
+    expect(idle).toHaveAttribute("aria-disabled", "true");
+    expect(idle).toHaveAccessibleDescription("Branch is up to date. Nothing to commit or push.");
+    await user.click(idle);
+    expect(onCommit).toHaveBeenCalledOnce();
+
+    const more = within(section).getByRole("button", { name: "More Git actions" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(more);
+    const menu = await screen.findByRole("menu", { name: "Git actions" });
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(more).toHaveAttribute("aria-controls", menu.id);
+    expect(menu.closest("[data-chat-details-layer]")).not.toBeNull();
+    await waitFor(() => expect(within(menu).getByRole("menuitem", { name: "Commit" })).toHaveFocus());
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu", { name: "Git actions" })).toBeNull();
+    expect(more).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+
+    await user.click(more);
+    await user.click(within(await screen.findByRole("menu", { name: "Git actions" })).getByRole("menuitem", { name: "Pull request" }));
+    expect(onOpenPullRequest).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu", { name: "Git actions" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
+
+    await user.click(more);
+    await user.click(within(await screen.findByRole("menu", { name: "Git actions" })).getByRole("menuitem", { name: "Fetch" }));
+    expect(onFetch).toHaveBeenCalledOnce();
+
+    view.rerender(header(gitStatus({ ahead: 2, behind: 1 })));
+    await user.click(more);
+    const diverged = within(await screen.findByRole("menu", { name: "Git actions" })).getByRole("menuitem", { name: "Pull request" });
+    expect(diverged).toHaveAttribute("aria-disabled", "true");
+    expect(diverged).toHaveAccessibleDescription("Reconcile this diverged branch before creating a pull request.");
+    await user.click(diverged);
+    expect(onOpenPullRequest).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Branch feat/previous-agents" }));
+    expect(screen.queryByRole("menu", { name: "Git actions" })).toBeNull();
+  });
+
+  it("names a detached head, offers to create a branch and leaves non-repositories out", async () => {
+    const user = userEvent.setup();
+    const onRefreshBranches = vi.fn();
+    const view = render(<WorkspaceHeader {...props({ onRefreshBranches, gitStatus: gitStatus({ branch: null, upstream: null,
       pullRequest: { available: false, remoteName: "origin", forge: null, unavailableReason: "unsupported-forge" } }) })} />);
     await user.click(await toggleButton());
     const section = await screen.findByRole("region", { name: "Version control" });
     const detached = within(section).getByRole("button", { name: "Branch Detached HEAD" });
     expect(detached.querySelector(".chat-details-row-label")).toHaveTextContent("Detached HEAD");
     expect(detached.querySelector(".chat-details-row-trailing")).toBeNull();
-    expect(within(section).queryByRole("button", { name: "Pull request" })).toBeNull();
+    await user.click(within(section).getByRole("button", { name: "Create branch" }));
+    expect(onRefreshBranches).toHaveBeenCalledOnce();
     view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus({ isRepository: false }) })} />);
     expect(screen.queryByRole("region", { name: "Version control" })).toBeNull();
     expect(screen.getByRole("region", { name: "Workspace" })).toBeInTheDocument();
@@ -578,27 +640,29 @@ describe("changes and editor rows", () => {
     const view = render(<WorkspaceHeader {...props({ gitStatus: gitStatus({ files, insertions: 18, deletions: 3 }), onOpenChanges })} />);
     await user.click(await toggleButton());
     const section = await screen.findByRole("region", { name: "Version control" });
-    const rows = section.querySelectorAll(":scope > .chat-details-row, :scope > .chat-details-split");
     const changes = within(section).getByRole("button", { name: "Changes, 2 files uncommitted, 18 added, 3 removed" });
-    expect(rows[rows.length - 1]).toBe(changes);
+    expect(section.lastElementChild).toBe(changes);
     expect(changes).toHaveAttribute("data-chat-details-changes", "Uncommitted");
+    expect(changes.querySelector(".chat-details-row-label")).toHaveTextContent(/^Changes$/u);
     expect(changes.querySelector(".stat-additions")).toHaveTextContent("+18");
     expect(changes.querySelector(".stat-deletions")).toHaveTextContent("−3");
     await user.click(changes);
     expect(onOpenChanges).toHaveBeenCalledOnce();
 
     view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus(), onOpenChanges })} />);
-    expect(within(section).getByRole("button", { name: "Changes, working tree clean, 0 added, 0 removed" }))
-      .toHaveAttribute("data-chat-details-changes", "Clean");
+    const clean = within(section).getByRole("button", { name: "Changes, working tree clean, 0 added, 0 removed" });
+    expect(clean).toHaveAttribute("data-chat-details-changes", "Clean");
+    expect(clean.querySelector(".chat-details-row-label")).toHaveTextContent(/^Changes$/u);
     view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus({ files, truncated: true }), onOpenChanges })} />);
-    expect(within(section).getByRole("button", { name: /^Changes, at least 2 files changed/u }))
-      .toHaveAttribute("data-chat-details-changes", "Partial");
+    const partial = within(section).getByRole("button", { name: /^Changes, at least 2 files changed/u });
+    expect(partial).toHaveAttribute("data-chat-details-changes", "Partial");
+    expect(partial.querySelector(".chat-details-row-state")).toHaveTextContent("Partial");
     view.rerender(<WorkspaceHeader {...props({ gitStatus: gitStatus({ files }), onOpenChanges, filesAvailable: false })} />);
     expect(within(section).queryByRole("button", { name: /^Changes/u })).toBeNull();
     expect(within(section).getByRole("group", { name: /^Changes, 2 files uncommitted/u })).toBeInTheDocument();
   });
 
-  it("splits Open in into the preferred editor and a chevron menu of the detected editors", async () => {
+  it("keeps Open in on the workspace row as the preferred editor and a chevron menu of the detected editors", async () => {
     const user = userEvent.setup();
     const onOpenInEditor = vi.fn();
     render(<WorkspaceHeader {...props({
@@ -608,6 +672,9 @@ describe("changes and editor rows", () => {
     })} />);
     await user.click(await toggleButton());
     const workspace = await screen.findByRole("region", { name: "Workspace" });
+    expect(workspace.querySelectorAll(".chat-details-row")).toHaveLength(1);
+    expect([...workspace.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")))
+      .toEqual(["Open folder", "Open in VS Code", "Choose editor"]);
     await user.click(within(workspace).getByRole("button", { name: "Open in VS Code" }));
     expect(onOpenInEditor).toHaveBeenLastCalledWith("vscode");
     const chevron = within(workspace).getByRole("button", { name: "Choose editor" });
@@ -632,13 +699,172 @@ describe("changes and editor rows", () => {
     expect(screen.getByRole("dialog", { name: "Chat details" })).toBeInTheDocument();
   });
 
-  it("keeps a single editor as one plain row without a chevron", async () => {
+  it("keeps a single editor as one control without a chevron", async () => {
     const user = userEvent.setup();
     render(<WorkspaceHeader {...props({ preferredEditor: "vscode", onOpenInEditor: vi.fn() })} />);
     await user.click(await toggleButton());
     const workspace = await screen.findByRole("region", { name: "Workspace" });
     expect(within(workspace).getByRole("button", { name: "Open in VS Code" })).toBeInTheDocument();
     expect(within(workspace).queryByRole("button", { name: "Choose editor" })).toBeNull();
+  });
+});
+
+const METER_NOW = Date.parse("2026-09-09T12:00:00.000Z");
+
+function usageSummary(overrides: {
+  limits?: EnvironmentUsageSummary["quota"]["limits"];
+  quota?: Partial<EnvironmentUsageSummary["quota"]>;
+  context?: Partial<EnvironmentUsageSummary["context"]>;
+} = {}): EnvironmentUsageSummary {
+  return {
+    providerId: "codex",
+    providerLabel: "Codex",
+    context: {
+      quality: "current", remainingPercent: 84, valueLabel: "84%", accessibleLabel: "Context 84% remaining",
+      updatedAt: "2026-09-09T11:59:00.000Z", ...overrides.context,
+    },
+    quota: {
+      freshness: "current", source: "selected-route", updatedAt: "2026-09-09T11:59:00.000Z",
+      limits: overrides.limits ?? [
+        { id: "codex:primary", label: "Primary", remainingPercent: 62, windowMinutes: 300, resetsAt: "2026-09-09T14:05:00.000Z" },
+        { id: "codex:secondary", label: "Primary · secondary", remainingPercent: 39, windowMinutes: 10_080, resetsAt: "2026-09-12T12:00:00.000Z" },
+      ],
+      ...overrides.quota,
+    },
+  };
+}
+
+describe("ambient usage meters", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(METER_NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("ends the card with the session limit, the weekly limit and the context in use, each opening Usage", async () => {
+    const user = userEvent.setup();
+    const onOpenUsage = vi.fn();
+    render(<WorkspaceHeader {...props({ gitStatus: gitStatus(), usage: usageSummary(), onOpenUsage })} />);
+    await user.click(await toggleButton());
+    const card = screen.getByRole("dialog", { name: "Chat details" });
+    const meters = await within(card).findByRole("region", { name: "Usage · Codex" });
+    expect(meters.previousElementSibling?.querySelector('[aria-label="Version control"]')).not.toBeNull();
+    const rows = within(meters).getAllByRole("button");
+    expect(rows.map((row) => row.getAttribute("aria-label")))
+      .toEqual(["Session: 62% left", "Weekly: 39% left", "Context: 16% used"]);
+    expect(rows.map((row) => row.querySelector(".chat-details-meter-value")!.textContent))
+      .toEqual(["62% left", "39% left", "16% used"]);
+    expect(rows[0]).toHaveAccessibleDescription("Resets in 2h 5m");
+    expect(rows[1]).toHaveAccessibleDescription("Resets in 3d 0h");
+    expect(rows[0]!.querySelector(".lucide-clock")).not.toBeNull();
+    expect(rows[1]!.querySelector(".lucide-calendar-days")).not.toBeNull();
+    expect(rows[2]!.querySelector<HTMLElement>(".chat-details-meter-bar > i")!.style.getPropertyValue("--meter-value")).toBe("16%");
+    expect(meters.querySelector("[data-low], [data-reset-due], [data-stale], [data-arrived]")).toBeNull();
+    for (const row of rows) await user.click(row);
+    expect(onOpenUsage).toHaveBeenCalledTimes(3);
+  });
+
+  it("shows only what the chat's provider reports and no section when it reports nothing", async () => {
+    const user = userEvent.setup();
+    const onOpenUsage = vi.fn();
+    const header = (usage: EnvironmentUsageSummary | null) => <WorkspaceHeader {...props({ usage, onOpenUsage })} />;
+    const view = render(header(null));
+    await user.click(await toggleButton());
+    const card = screen.getByRole("dialog", { name: "Chat details" });
+    await within(card).findByRole("region", { name: "Workspace" });
+    const labels = () => [...card.querySelectorAll("[data-chat-details-meter]")].map((row) => row.getAttribute("aria-label"));
+    expect(card.querySelector(".chat-details-meters")).toBeNull();
+
+    view.rerender(header(usageSummary({ quota: { source: "api-key", freshness: "unavailable" } })));
+    expect(labels()).toEqual(["Context: 16% used"]);
+
+    view.rerender(header(usageSummary({ context: { quality: "unavailable", remainingPercent: null } })));
+    expect(labels()).toEqual(["Session: 62% left", "Weekly: 39% left"]);
+
+    view.rerender(header(usageSummary({ limits: [], context: { quality: "unavailable", remainingPercent: null } })));
+    expect(card.querySelector(".chat-details-meters")).toBeNull();
+
+    view.rerender(header(usageSummary({
+      limits: [{ id: "claude:five-hour", label: "5-hour limit", remainingPercent: 71, windowMinutes: 300, resetsAt: null }],
+      context: { quality: "unavailable", remainingPercent: null },
+    })));
+    expect(labels()).toEqual(["5-hour limit: 71% left"]);
+    expect(card.querySelector("[data-chat-details-meter]")).toHaveAccessibleDescription("Reset time unavailable");
+  });
+
+  it("marks a low limit, a reset that is due, stale readings and a nearly full context", () => {
+    const model = chatDetailsMetersModel(usageSummary({
+      limits: [
+        { id: "codex:primary", label: "Primary", remainingPercent: 12, windowMinutes: 300, resetsAt: "2026-09-09T14:05:00.000Z" },
+        { id: "codex:secondary", label: "Primary · secondary", remainingPercent: 4, windowMinutes: 10_080, resetsAt: "2026-09-09T11:00:00.000Z" },
+      ],
+      quota: { freshness: "stale" },
+      context: { quality: "stale", remainingPercent: 9 },
+    }), METER_NOW)!;
+    expect(model.limits.map(({ low, resetDue, accessibleLabel, hint, span }) => ({ low, resetDue, accessibleLabel, hint, span }))).toEqual([
+      { low: true, resetDue: false, accessibleLabel: "Session: 12% left", hint: "May be out of date · Resets in 2h 5m", span: "hours" },
+      { low: false, resetDue: true, accessibleLabel: "Weekly: reset due, updating", hint: "May be out of date · Reset due · updating", span: "days" },
+    ]);
+    expect(model.context).toEqual({ usedPercent: 91, stale: true, low: true, accessibleLabel: "Context: 91% used, from the previous turn" });
+    expect(chatDetailsMetersModel(null, METER_NOW)).toBeNull();
+    expect(chatDetailsMetersModel(usageSummary({ quota: { source: "isolated" }, context: { quality: "unavailable", remainingPercent: null } }), METER_NOW)).toBeNull();
+  });
+
+  it("renders the low, reset and stale states and shows the first and last of several limits", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceHeader {...props({
+      onOpenUsage: vi.fn(),
+      usage: usageSummary({
+        limits: [
+          { id: "weekly", label: "Weekly", remainingPercent: 4, windowMinutes: 10_080, resetsAt: "2026-09-09T11:00:00.000Z" },
+          { id: "daily", label: "Daily", remainingPercent: 50, windowMinutes: 1_440, resetsAt: null },
+          { id: "session", label: "Session", remainingPercent: 12, windowMinutes: 300, resetsAt: "2026-09-09T14:05:00.000Z" },
+        ],
+        context: { quality: "stale", remainingPercent: 9 },
+      }),
+    })} />);
+    await user.click(await toggleButton());
+    const meters = await screen.findByRole("region", { name: "Usage · Codex" });
+    const [session, weekly, context] = within(meters).getAllByRole("button");
+    expect(within(meters).getAllByRole("button")).toHaveLength(3);
+    expect(session).toHaveAccessibleName("Session: 12% left");
+    expect(session).toHaveAttribute("data-low", "true");
+    expect(weekly).toHaveAccessibleName("Weekly: reset due, updating");
+    expect(weekly).toHaveAttribute("data-reset-due", "true");
+    expect(weekly).not.toHaveAttribute("data-low");
+    expect(weekly!.querySelector(".chat-details-meter-value")).toHaveTextContent(/^Reset$/u);
+    expect(context).toHaveAttribute("data-stale", "true");
+    expect(context).toHaveAttribute("data-low", "true");
+    expect(context).toHaveAccessibleDescription("From the previous turn");
+  });
+
+  it("animates only meters that arrive after the card opened, and never under reduced motion", async () => {
+    const user = userEvent.setup();
+    const header = (usage: EnvironmentUsageSummary | null) => <WorkspaceHeader {...props({ usage, onOpenUsage: vi.fn() })} />;
+    const view = render(header(usageSummary({ limits: [], quota: { source: "isolated" } })));
+    await user.click(await toggleButton());
+    const card = screen.getByRole("dialog", { name: "Chat details" });
+    await waitFor(() => expect(card.querySelectorAll("[data-chat-details-meter]")).toHaveLength(1));
+    expect(card.querySelector("[data-arrived]")).toBeNull();
+    view.rerender(header(usageSummary()));
+    const arrived = [...card.querySelectorAll("[data-chat-details-meter]")].map((row) => row.hasAttribute("data-arrived"));
+    expect(arrived).toEqual([true, true, false]);
+    const css = rendererCss("components/workspace-header/details/ChatDetailsCard.css");
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.chat-details-meter\[data-arrived\] \{\s*animation: chat-details-meter-arrive var\(--dur\) var\(--ease-out-soft\) both;/u);
+  });
+
+  it("uses the compact control height for rows, the full one for meters, and system colours in forced colours", () => {
+    const css = rendererCss("components/workspace-header/details/ChatDetailsCard.css");
+    expect(css).toMatch(/\.chat-details-row \{[^}]*height: var\(--control-height-small\);/u);
+    expect(css).toMatch(/\.chat-details-row\.chat-details-meter \{\s*height: var\(--ui-control-height\);/u);
+    expect(css).toMatch(/\.chat-details-row-action \{[^}]*width: var\(--control-height-small\);[^}]*height: var\(--control-height-small\);/u);
+    expect(css).not.toContain("chat-details-split");
+    const forced = css.slice(css.indexOf("@media (forced-colors: active) {\n  .chat-details-row-stat"));
+    expect(forced).toContain(".chat-details-meter-bar {\n    border: 1px solid CanvasText;");
+    expect(forced).toContain("background: Highlight;");
   });
 });
 

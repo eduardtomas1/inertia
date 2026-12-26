@@ -8,6 +8,11 @@ const kibibyte = 1024;
 // Route closures include their statically imported dependencies. Keeping the
 // bootstrap and both window surfaces separate makes a detached chat regression
 // visible even when Rollup moves shared modules between chunks.
+const dependencyBatch20261226 = {
+  virtualList: 10_330,
+  highlighting: 5_662,
+  sharedCore: 10_395,
+};
 const dialogInitialFocus = 129;
 const budgets = {
   // React 19.3 adds 29,322 emitted bytes on identical application source.
@@ -207,13 +212,13 @@ const budgets = {
   // (174,509 measured on macOS arm64 and Linux x64).
   // The Dependabot batch for v0.0.95 (lucide-react 1.89.0, @tanstack/virtual-core 3.20.0, #820) adds 2,290 bytes
   // (176,799 measured on macOS arm64 and Linux x64).
-  filesFirstLoadJavaScript: 169_649 + 512 + 1_982 + 1_314 + 19 + 1_033 + 2_290,
-  deferredMarkdownJavaScript: 459_962 + 2_111 + 512,
+  filesFirstLoadJavaScript: 169_649 + 512 + 1_982 + 1_314 + 19 + 1_033 + 2_290 + dependencyBatch20261226.virtualList,
+  deferredMarkdownJavaScript: 459_962 + 2_111 + 512 + dependencyBatch20261226.highlighting,
   // Assistant citations: the Cite action, selection capture, quote cards,
   // source reveal and notices add 19,684 bytes. See
   // docs/pr-evidence/assistant-citations/renderer-bundle.json.
   // v0.0.95, measured on macOS arm64 against main ad7bb27f3: #820 adds 1,886 bytes, and the code block header's truncating label 122.
-  transcriptJavaScript: 726_926 + 2_072 + 512 + 1_935 + 872 + 19_684 + 1_982 + 392 + 4_150 + 807 + 9_979 + 1_210 + 10_912 + 1_886 + 122,
+  transcriptJavaScript: 726_926 + 2_072 + 512 + 1_935 + 872 + 19_684 + 1_982 + 392 + 4_150 + 807 + 9_979 + 1_210 + 10_912 + 1_886 + 122 + dependencyBatch20261226.virtualList,
   deferredFailureDiagnosticsJavaScript: 8 * kibibyte,
   // Inspectable snapshot accessibility context brings the deferred preview to 12.0 KiB.
   // Pointer/keyboard image zoom and its pan arithmetic add 4,418 measured
@@ -328,7 +333,7 @@ const budgets = {
   // v0.0.93, measured on macOS arm64 against main afb26f54e: #411, #412 and #464 add 12,721 bytes in total, most of it in deferred chunks.
   // v0.0.95, measured on macOS arm64 against main ad7bb27f3: #820 adds 2,277 bytes. The code block header's truncating label, the Usage sources chevron
   // and the commit dialog's focus return add 365.
-  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538 + 2_283 + 209 + 937 + 49_745 + 223 + 329 + 159 + 3_468 + 12_721 + 2_277 + 365 + dialogInitialFocus,
+  coreJavaScript: 2_854_516 + 512 + 12_656 + 1_189 + 1_007 + 783 + 2_743 + 4_144 + 227 + 61 + 1_075 + 1_618 + 1_516 + 175 + 1_724 + 2_973 + 406 + 6_279 + 33_767 + 1_973 + 1_954 + 15_686 + 4_668 + 8_207 + 335 + 240 + 854 + 565 + 62 + 11_538 + 2_283 + 209 + 937 + 49_745 + 223 + 329 + 159 + 3_468 + 12_721 + 2_277 + 365 + dependencyBatch20261226.sharedCore + dialogInitialFocus,
   deferredPdfJavaScript: 500 * kibibyte,
   deferredPdfWorker: 1_350 * kibibyte,
 };

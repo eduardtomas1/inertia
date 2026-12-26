@@ -1,11 +1,17 @@
 import type { AppSettings, ColorThemeId } from "@shared/contracts";
 import { DEFAULT_APP_KEYBINDINGS, type AppShortcutAction } from "@shared/keybindings";
+import type { PrivateConnectStateView } from "@shared/private-connect/protocol";
+import { INERTIA_VERSION } from "@shared/version";
 import { COLOR_THEME_OPTIONS } from "../../utils/colorThemes";
 import { providerAccountState } from "../../utils/backendSettingsModel";
 import { newChatModelLabel } from "./sections/NewChatDefaults";
 import type { SettingsSectionContext } from "./settingsTypes";
 
-export type SettingsSummary = (context: SettingsSectionContext) => string | null;
+export interface SettingsSummaryContext extends SettingsSectionContext {
+  privateConnect: { state: PrivateConnectStateView | null; error: string | null };
+}
+
+export type SettingsSummary = (context: SettingsSummaryContext) => string;
 
 const APPEARANCE_MODES: Record<AppSettings["theme"], string> = {
   system: "System",
@@ -48,24 +54,33 @@ export const keyboardSummary: SettingsSummary = ({ settings }) => {
 };
 
 export const agentsSummary: SettingsSummary = ({ providers }) => {
-  if (providers.length === 0) return null;
   const ready = providers.filter((provider) => providerAccountState(provider, undefined).tone === "ready").length;
   return ready === 0 ? "No provider ready" : `${counted(ready, "provider", "providers")} ready`;
 };
 
 export const customAgentsSummary: SettingsSummary = ({ customAgents }) =>
-  customAgents?.length ? counted(customAgents.length, "agent", "agents") : null;
+  customAgents?.length ? counted(customAgents.length, "agent", "agents") : "No custom agents";
 
 export const projectsSummary: SettingsSummary = ({ regularProjects }) =>
-  regularProjects.length > 0 ? counted(regularProjects.length, "project", "projects") : null;
+  regularProjects.length > 0 ? counted(regularProjects.length, "project", "projects") : "No projects";
+
+export const devicesSummary: SettingsSummary = ({ privateConnect: { state, error } }) => {
+  if (!state) return error ? "Private Connect unavailable" : "Checking Private Connect…";
+  if (!state.available) return "Private Connect unavailable";
+  if (!state.enabled || state.status === "off") return "Private Connect off";
+  if (state.status === "error") return "Private Connect needs attention";
+  if (state.status === "starting") return "Private Connect starting…";
+  const now = Date.now();
+  const paired = state.devices.filter((device) => device.revokedAt === null && Date.parse(device.expiresAt) > now).length;
+  return `Private Connect on · ${paired === 0 ? "No devices" : counted(paired, "device", "devices")}`;
+};
 
 export const dataSummary: SettingsSummary = ({ archivedCount }) =>
-  archivedCount ? counted(archivedCount, "archived chat", "archived chats") : null;
+  archivedCount ? counted(archivedCount, "archived chat", "archived chats") : "No archived chats";
 
 export const helpSummary: SettingsSummary = ({ appUpdateStatus }) => {
-  if (!appUpdateStatus) return null;
-  const { state, latestVersion, currentVersion } = appUpdateStatus;
+  const { state, latestVersion } = appUpdateStatus ?? {};
   if (latestVersion && state === "downloaded") return `Update ${latestVersion} ready to install`;
   if (latestVersion && (state === "available" || state === "downloading")) return `Update ${latestVersion} available`;
-  return `Version ${currentVersion}`;
+  return `Version ${appUpdateStatus?.currentVersion ?? INERTIA_VERSION}`;
 };

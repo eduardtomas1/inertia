@@ -134,6 +134,28 @@ describe("Cursor SDK production harness", () => {
     expect(await f.start().result).toMatchObject({ status: "failed", cleanupConfirmed: true });
     expect(f.close).toHaveBeenCalledOnce();
   });
+  it("shows a run that waits for background work and lets it finish", async () => {
+    const f = await fixture(async (input, handle) => {
+      const event = (message: Record<string, unknown>) => handle("event", { authority: input.authority, message: { agent_id: "native-session", run_id: "native-run", ...message } });
+      await event({ type: "status", status: "RUNNING" });
+      await event({ type: "status", status: "WAITING_FOR_BACKGROUND_WORK" });
+      await event({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "Done" }] } });
+      await event({ type: "status", status: "FINISHED" });
+      return { agentId: "native-session", id: "native-run", status: "finished" };
+    });
+    expect(await f.start().result).toMatchObject({ status: "completed", text: "Done" });
+    expect(f.events.filter((event) => event.type === "activity")).toEqual([
+      expect.objectContaining({ kind: "system", phase: "info", label: "Cursor is waiting for background work" }),
+    ]);
+  });
+  it("rejects a run status the bundled SDK does not declare", async () => {
+    const f = await fixture(async (input, handle) => {
+      await handle("event", { authority: input.authority, message: { type: "status", agent_id: "native-session", run_id: "native-run", status: "PAUSED" } });
+      return { agentId: "native-session", id: "native-run", status: "finished" };
+    });
+    expect(await f.start().result).toMatchObject({ status: "failed" });
+    expect(f.events.some((event) => event.type === "activity")).toBe(false);
+  });
   it("rejects malformed output", async () => {
     const f = await fixture(async (input, handle) => {
       await handle("event", { authority: input.authority, message: { type: "assistant", agent_id: "native", run_id: "run", message: "invalid" } });

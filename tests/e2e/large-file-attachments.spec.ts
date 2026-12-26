@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
 import { expectComposerEndsAtDock } from "./support/layout-assertions";
+import { statusItem, statusTitle } from "./support/status-surface";
 
 const FIXED_NOW = Date.parse("2026-09-30T16:20:00.000Z");
 const LONG_LOG_NAME = "2026-09-30-production-incident-timeline-and-remediation-notes-final.log";
@@ -218,7 +219,7 @@ test("composer holds mixed files, a folded paste, an upload in flight and a reje
     await dropFiles(page, [{ name: "telemetry-export.parquet", type: "", bytes: [80, 65, 82, 49, 0, 0, 80, 65, 82, 49] }]);
     const pending = attachments.getByRole("listitem").filter({ hasText: "telemetry-export.parquet" });
     await expect(pending).toHaveAttribute("data-attachment-pending", "true");
-    await expect(composer(page).getByRole("status").filter({ hasText: "Adding attachments…" })).toBeVisible();
+    await expect(statusTitle(statusItem(page, "activity"))).toHaveText("Adding attachments…");
     await pending.evaluate((element) => element.scrollIntoView({ block: "nearest" }));
     await expectComposerLayoutHolds(app);
     await capture(page, info, "composer-upload-pending-dark-wide");

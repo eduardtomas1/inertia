@@ -1,4 +1,5 @@
 import type { SettingsSection } from "../../lib/settingsTarget";
+import { foldSearchText, SEARCH_WORD_SOURCE, searchWords } from "../../utils/searchText";
 import type { SettingsRowMetadata, SettingsSectionRows } from "../settingsRows";
 
 export type SettingsMatchRange = readonly [start: number, end: number];
@@ -20,35 +21,27 @@ const KEYWORD_WEIGHT = 4;
 const GROUP_WEIGHT = 2;
 const SECTION_WEIGHT = 1;
 const WHOLE_WORD_BONUS = 2;
-const WORD = /[\p{L}\p{N}]+/gu;
-
-function normalizeSearchText(value: string): string {
-  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
-
-function words(value: string): string[] {
-  return normalizeSearchText(value).match(WORD) ?? [];
-}
+const WORD = new RegExp(SEARCH_WORD_SOURCE, "gu");
 
 function prefixes(fieldWords: readonly string[], token: string): boolean {
   return fieldWords.some((word) => word.startsWith(token));
 }
 
 function settingsQueryTokens(query: string): string[] {
-  return [...new Set(words(query))];
+  return [...new Set(searchWords(query))];
 }
 
 function titleRanges(title: string, tokens: readonly string[]): SettingsMatchRange[] {
   const ranges: SettingsMatchRange[] = [];
   for (const match of title.matchAll(WORD)) {
-    const word = normalizeSearchText(match[0]);
+    const word = foldSearchText(match[0]);
     const length = Math.max(0, ...tokens.filter((token) => word.startsWith(token)).map((token) => token.length));
     if (length === 0) continue;
     let consumed = 0;
     let end = 0;
     for (const character of match[0]) {
       if (consumed >= length) break;
-      consumed += normalizeSearchText(character).length;
+      consumed += foldSearchText(character).length;
       end += character.length;
     }
     ranges.push([match.index, match.index + end]);
@@ -57,10 +50,10 @@ function titleRanges(title: string, tokens: readonly string[]): SettingsMatchRan
 }
 
 function scoreRow(row: SettingsRowMetadata, sectionLabel: string, tokens: readonly string[]): number {
-  const title = words(row.title);
-  const keywords = row.keywords.flatMap(words);
-  const group = words(row.group);
-  const section = words(sectionLabel);
+  const title = searchWords(row.title);
+  const keywords = row.keywords.flatMap(searchWords);
+  const group = searchWords(row.group);
+  const section = searchWords(sectionLabel);
   let score = 0;
   for (const token of tokens) {
     const weight = prefixes(title, token) ? TITLE_WEIGHT
@@ -70,7 +63,7 @@ function scoreRow(row: SettingsRowMetadata, sectionLabel: string, tokens: readon
     if (weight === 0) return 0;
     score += weight === TITLE_WEIGHT && title.includes(token) ? weight + WHOLE_WORD_BONUS : weight;
   }
-  return normalizeSearchText(row.title).startsWith(tokens.join(" ")) ? score + 1 : score;
+  return foldSearchText(row.title).startsWith(tokens.join(" ")) ? score + 1 : score;
 }
 
 export function searchSettings(query: string, sections: readonly SettingsSectionRows[]): SettingsSearchGroup[] {

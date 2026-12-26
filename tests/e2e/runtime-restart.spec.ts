@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 
 import { createAppFixture, type AppFixture, type RuntimeTestSnapshot } from "./support/app-fixture";
 import { closeElectronAfterTest } from "./support/electron-failure-evidence";
+import { statusItem, statusTitle } from "./support/status-surface";
 import {
   declineNativeRecoverySheet,
   LIFECYCLE_PROVIDER_DONE,
@@ -57,8 +58,9 @@ test("restarts a stopped local service from the banner and runs a chat again", {
     await declineNativeRecoverySheet(app);
     const crashes = await crashUntilStopped(app);
     test.info().annotations.push({ type: "crashes-until-stopped", description: String(crashes) });
-    const banner = page.locator(".runtime-connection-banner");
-    await expect(banner).toContainText("The local service stopped.", { timeout: 30_000 });
+    const banner = statusItem(page, "connection");
+    await expect(statusTitle(banner)).toHaveText("The local service stopped", { timeout: 30_000 });
+    await expect(banner).toHaveAttribute("data-status-tone", "danger");
     await expect(page.locator(".app-shell")).not.toHaveAttribute("data-connection-status", "online");
     await banner.getByRole("button", { name: "Restart" }).click();
     await expect(page.locator(".app-shell")).toHaveAttribute("data-connection-status", "online", { timeout: 60_000 });

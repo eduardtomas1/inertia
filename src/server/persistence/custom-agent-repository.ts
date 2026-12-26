@@ -12,6 +12,7 @@ import {
   type CustomAgent,
   type CustomAgentDraft,
 } from "../../shared/custom-agents";
+import { parseJson } from "./codecs";
 
 interface CustomAgentRow {
   id: string;
@@ -51,14 +52,6 @@ const AGENT_COLUMNS = `
   id, name, handle, description, icon_json, accent, blocks_json, skills_json,
   position, revision, created_at, updated_at
 `;
-
-function parseJson(value: string): unknown {
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return undefined;
-  }
-}
 
 function agentFromRow(row: CustomAgentRow): CustomAgent | null {
   const parsed = customAgentSchema.safeParse({

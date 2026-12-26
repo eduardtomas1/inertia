@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type Ref } from "react";
+import { useEffect, useMemo, type Ref } from "react";
 import clsx from "clsx";
 import { Search } from "lucide-react";
 
@@ -7,6 +7,13 @@ import { searchSettings, type SettingsMatchRange } from "./settingsMatcher";
 import "./SettingsSearch.css";
 
 const RESULTS_ID = "settings-search-results";
+
+export interface SettingsSearchState {
+  query: string;
+  activeId: string | null;
+}
+
+export const EMPTY_SETTINGS_SEARCH: SettingsSearchState = { query: "", activeId: null };
 
 function optionId(row: SettingsRowMetadata): string {
   return `settings-search-${row.id}`;
@@ -23,21 +30,24 @@ function MarkedTitle({ title, ranges }: { title: string; ranges: readonly Settin
 }
 
 export function SettingsSearch({
-  query,
+  search,
   sections,
   inputRef,
-  onQueryChange,
+  onSearchChange,
   onChoose,
   onLeaveDown,
 }: {
-  query: string;
+  search: SettingsSearchState;
   sections: readonly SettingsSectionRows[];
   inputRef?: Ref<HTMLInputElement>;
-  onQueryChange: (query: string) => void;
+  onSearchChange: (search: SettingsSearchState) => void;
   onChoose: (row: SettingsRowMetadata) => void;
   onLeaveDown: () => void;
 }): React.JSX.Element {
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const { query, activeId } = search;
+  const setActiveId = (id: string): void => {
+    if (id !== activeId) onSearchChange({ query, activeId: id });
+  };
   const groups = useMemo(() => searchSettings(query, sections), [query, sections]);
   const rows = useMemo(() => groups.flatMap(({ results }) => results.map(({ row }) => row)), [groups]);
   const searching = query.trim() !== "";
@@ -47,13 +57,10 @@ export function SettingsSearch({
   useEffect(() => {
     if (active) document.getElementById(optionId(active))?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
-  const changeQuery = (next: string): void => {
-    setActiveId(null);
-    onQueryChange(next);
-  };
+  const changeQuery = (next: string): void => onSearchChange({ query: next, activeId: null });
   const choose = (row: SettingsRowMetadata | undefined): void => {
     if (!row) return;
-    setActiveId(null);
+    setActiveId(row.id);
     onChoose(row);
   };
   const move = (step: number): void => {

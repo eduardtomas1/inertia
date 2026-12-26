@@ -28,6 +28,7 @@ import {
   SecureAtomicStateReadError,
   writeSecureAtomicState,
 } from "./secure-atomic-state.js";
+import { plainObject } from "../node/plain-object.js";
 
 const STORE_VERSION = 1;
 export const MAX_PENDING_DETACHED_CHAT_DRAFTS = 16;
@@ -79,10 +80,6 @@ type ReadCandidate =
       state: "damaged" | "unavailable";
       reason: DetachedChatDraftStoreDiagnosticReason;
     };
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function parseStrictSnapshot(
   value: unknown,

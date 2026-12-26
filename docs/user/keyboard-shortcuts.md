@@ -95,6 +95,20 @@ Changes, Files, Browser and Terminal are available after the chat's first messag
 | Save an in-place queued message edit | Enter, while editing a queued message |
 | Cancel an in-place queued message edit | Esc, while editing a queued message (with no suggestion menu open) |
 
+## Above the composer
+
+The pill above the composer shows what needs you. These keys work while the keyboard focus is in it.
+
+| Action | Keys |
+|---|---|
+| Open or close the pill | Enter or Space on the pill |
+| Close the open panel | Esc |
+| Go back to the composer | Esc on the closed pill |
+| Approve once | ⌘Enter / Ctrl+Enter in an open approval |
+| Choose an answer | 1 to 9 in an open question, outside its text field |
+| Move between answers | ↑ ↓, Home, End |
+| Send the answer, or go to the next question | ⌘Enter / Ctrl+Enter in an open question |
+
 Type these in the composer:
 
 | Type | What it does |

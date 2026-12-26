@@ -736,7 +736,7 @@ describe("composer detachment ownership", () => {
     expect(window.sessionStorage.getItem(composerMediaQueueKey(current.id))).toBeNull();
     fireEvent.change(textbox, { target: { value: "D stays in the composer" } });
     fireEvent.keyDown(textbox, { key: "Tab" });
-    expect(await screen.findByRole("alert")).toHaveTextContent("Queue is full.");
+    expect(await screen.findByText("Queue is full.", { selector: ".status-detail" })).toBeVisible();
     expect(textbox).toHaveValue("D stays in the composer");
 
     const enqueued = onQueueCommand.mock.calls
@@ -867,7 +867,7 @@ describe("composer detachment ownership", () => {
         },
       });
     }
-    await screen.findByText("Adding attachments…");
+    await screen.findByText("Adding attachments…", { selector: ".status-title" });
 
     expect(prepareComposerDetachment(current.id)).toEqual({
       status: "blocked",

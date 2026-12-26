@@ -20,8 +20,9 @@ import {
   agentPageEvidencePrivacy, agentPageInnerSize, agentPageInputRefusal, agentPageRefHasFocus,
   installAgentPagePrivacyGuard,
   locateAgentPageRef, semanticPageSnapshot, setAgentPageInputGuard, showAgentPageCursor, waitForAgentPagePresentedFrame,
-  type AgentPageEvidencePrivacy, type AgentPageNotInspected, type PreviewAgentTarget,
+  type AgentPageEvidencePrivacy, type PreviewAgentTarget,
 } from "./preview-agent-page.js";
+import type { AgentPageNotInspected } from "./preview-agent-snapshot-serialization.js";
 import { sendAgentPageInput } from "./preview-agent-control.js";
 import { agentDialogDetail, armAgentPageDialogs, takeAgentPageDialogs, takeAgentPageUnloadPrompts } from "./preview-agent-dialogs.js";
 import { navigationFailureMessage, withheldEvidenceMessage } from "./preview-agent-messages.js";

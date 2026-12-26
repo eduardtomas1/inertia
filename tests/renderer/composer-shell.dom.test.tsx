@@ -92,9 +92,9 @@ describe("composer shell", () => {
     const controls = screen.getByRole("group", { name: "Composer controls" });
     const toggle = within(controls).getByRole("button", { name: "More tools" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(within(controls).getByRole("button", { name: /^Attach/u })).toBeVisible();
+    expect(within(screen.getByRole("group", { name: "Attach" })).getByRole("button", { name: /^Attach/u })).toBeVisible();
     expect(within(controls).getByRole("button", { name: /^Choose model/u })).toBeVisible();
-    expect(within(controls).getByRole("button", { name: "Send message" })).toBeVisible();
+    expect(within(screen.getByRole("group", { name: "Message actions" })).getByRole("button", { name: "Send message" })).toBeVisible();
     const tray = document.getElementById(toggle.getAttribute("aria-controls")!)!;
     expect(tray).not.toBeVisible();
     expect(within(tray).getByRole("group", { name: "Add context", hidden: true })).toBeInTheDocument();
@@ -161,7 +161,7 @@ describe("composer shell", () => {
     const tray = css.slice(css.indexOf(".composer-shell .composer-more-tools {"), css.indexOf("}", css.indexOf(".composer-shell .composer-more-tools {")));
     expect(tray).toContain("flex: 0 0 auto;");
     expect(tray).not.toContain("min-width: 0");
-    expect(css).toContain(".composer-shell .composer-options {\n  flex: 0 1 auto;\n  min-width: 0;\n  gap: 4px;\n}");
+    expect(css).toContain(".composer-shell .composer-options {\n  flex: 0 1 auto;\n  min-width: 0;\n  gap: 2px;\n}");
     expect(css).toContain('@container (max-width: 320px) {\n  .composer-shell .composer-primary-rail:has(> .composer-tools-toggle[aria-expanded="true"]) > .composer-options {\n    display: none;\n  }');
     expect(css).toContain(".composer-shell .composer-primary-rail:not(:has(.prompt-presets-control, .prompt-stash-control)) > :is(.composer-tools-toggle, .composer-more-tools) {\n    display: none;\n  }");
   });
@@ -172,25 +172,23 @@ describe("composer shell", () => {
     expect(screen.getByRole("button", { name: "Send message" })).toBeVisible();
   });
 
-  it("starts the right cluster at the usage ring with or without More tools", () => {
+  it("pushes the footer controls right as one cluster that ends at the usage ring and More tools", () => {
     const style = document.createElement("style");
-    style.textContent = readSourceText("src/renderer/src/components/composer/ComposerSurface.css");
+    style.textContent = readSourceText("src/renderer/src/components/composer/ComposerFooter.css");
     document.head.append(style);
     const view = render(<Composer {...composerProps(conversation("ring-with-tools"))} />);
-    const marginLeft = (name: string) => getComputedStyle(
-      name === "Usage" ? screen.getByRole("group", { name }) : screen.getByRole("button", { name }),
-    ).marginLeft;
-    expect(marginLeft("Usage")).toBe("auto");
-    expect(marginLeft("More tools")).not.toBe("auto");
     const usage = screen.getByRole("group", { name: "Usage" });
+    expect(usage.parentElement).toHaveClass("composer-primary-rail");
+    expect(getComputedStyle(usage.parentElement!).marginLeft).toBe("auto");
     expect(usage.nextElementSibling).toBe(screen.getByRole("button", { name: "More tools" }));
     view.unmount();
 
     render(<Composer {...composerProps(conversation("ring-without-tools"), { promptPresetsEnabled: false, promptStashEnabled: false })} />);
     expect(screen.queryByRole("button", { name: "More tools" })).toBeNull();
-    expect(marginLeft("Usage")).toBe("auto");
-    expect(screen.getByRole("group", { name: "Usage" }).nextElementSibling?.nextElementSibling)
-      .toBe(screen.getByRole("group", { name: "Attach" }));
+    const tray = screen.getByRole("group", { name: "Usage" }).nextElementSibling;
+    expect(tray).toHaveClass("composer-more-tools");
+    expect(tray).not.toBeVisible();
+    expect(tray?.nextElementSibling).toBeNull();
     style.remove();
   });
 
@@ -223,8 +221,7 @@ describe("composer shell", () => {
     const queue = await screen.findByRole("list", { name: "Queued messages" }, { timeout: 5_000 });
     const composer = screen.getByRole("region", { name: "Message composer" });
     expect(queue.closest(".composer-queue-slot")?.parentElement).toBe(composer);
-    expect(composer.firstElementChild).toHaveAttribute("data-composer-banner-dock");
-    expect(composer.firstElementChild?.nextElementSibling).toHaveClass("composer-queue-slot");
+    expect(composer.firstElementChild).toHaveClass("composer-queue-slot");
     const row = within(queue).getByRole("listitem");
     expect(row.firstElementChild?.tagName.toLowerCase()).toBe("svg");
     expect(row.firstElementChild).toHaveAttribute("aria-hidden", "true");

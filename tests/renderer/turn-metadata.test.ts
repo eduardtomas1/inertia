@@ -155,7 +155,6 @@ function renderTimeline(turn: AgentTurn, showTimestamps = false): string {
     autoCollapseWorkLog: true,
     showChangedFileSummaries: false,
     checkpointRestoreDisabled: false,
-    onRespondToApproval: async () => undefined,
     onRespondToInput: async () => undefined,
     onRevertCheckpoint: () => undefined,
     onOpenTurnDiff: () => undefined,

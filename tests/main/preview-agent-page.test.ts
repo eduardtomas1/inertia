@@ -12,9 +12,9 @@ import {
   installAgentPagePrivacyGuard,
   locateAgentPageRef,
   semanticPageSnapshot,
-  serializeAgentPageSnapshot,
   setAgentPageInputGuard,
 } from "../../src/main/preview-agent-page";
+import { serializeAgentPageSnapshot } from "../../src/main/preview-agent-snapshot-serialization";
 import { MAX_AGENT_BROWSER_TEXT_BYTES } from "../../src/shared/agent-browser";
 import { installPreviewAgentShadowBoundarySignal } from "../../src/shared/preview-agent-privacy-guard";
 import {

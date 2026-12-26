@@ -10,10 +10,11 @@ import type {
 import type { LimitResetResult } from "../../src/shared/limit-reset";
 import { providerNativeModelSelection, versionedContinuationIdentityForSelection } from "../../src/shared/model-routing";
 import { Composer } from "../../src/renderer/src/components/Composer";
-import { LimitResetBanner } from "../../src/renderer/src/components/composer/LimitResetBanner";
 import type { LimitResetCommandRunner } from "../../src/renderer/src/components/composer/limitResetClient";
 import type { ComposerProps } from "../../src/renderer/src/components/composer/types";
+import { LimitResetStatus } from "../../src/renderer/src/components/status-surface/LimitResetStatus";
 import { composerProps, conversation, provider } from "./composer-fixtures";
+import { StatusHarness, statusItem } from "./support/status-surface";
 
 const conversationId = "44444444-4444-4444-8444-444444444444";
 const failedTurnId = "22222222-2222-4222-8222-222222222222";
@@ -114,7 +115,7 @@ describe("continuing a chat with another model", () => {
     const onLimitResetCommand = vi.fn<LimitResetCommandRunner>(async () => limited());
     const props = composerProps(current, { providers, latestTurnSummary: failedTurn(current), onLimitResetCommand });
     const view = render(<Composer {...props} />);
-    expect(await screen.findByRole("group", { name: "Usage limit" })).toBeInTheDocument();
+    expect(await screen.findByText("Usage limit reached", { selector: ".status-title" })).toBeInTheDocument();
 
     const switched = chat({
       providerId: "claude",
@@ -126,11 +127,11 @@ describe("continuing a chat with another model", () => {
     expect(await screen.findByText(
       "Next message starts a new Claude session with this chat's earlier messages as context.",
     )).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Usage limit" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Usage limit reached", { selector: ".status-title" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Continue with another model" })).not.toBeInTheDocument();
 
     view.rerender(<Composer {...props} />);
-    expect(await screen.findByRole("group", { name: "Usage limit" })).toBeInTheDocument();
+    expect(await screen.findByText("Usage limit reached", { selector: ".status-title" })).toBeInTheDocument();
   });
 
   it("switches in place when the row's chooser picks a model of the same provider", async () => {
@@ -171,19 +172,30 @@ describe("the usage-limited row's continuation", () => {
   const offer = { failedTurnId, resetsAt, canResume: true, unavailableReason: null };
   const plan = (state: "waiting" | "missed") => ({ id: "33333333-3333-4333-8333-333333333333", conversationId, failedTurnId, resetsAt, state, error: null });
   const row = (result: LimitResetResult, onContinueElsewhere = vi.fn()) => {
-    render(<LimitResetBanner conversationId={conversationId} latestTurnId={failedTurnId} snoozedUntil={null}
-      disabled={false} providerState="ready" onCommand={vi.fn<LimitResetCommandRunner>(async () => result)}
-      onContinueElsewhere={onContinueElsewhere} />);
+    render(
+      <StatusHarness>
+        <LimitResetStatus conversationId={conversationId} latestTurnId={failedTurnId} snoozedUntil={null}
+          disabled={false} providerState="ready" onCommand={vi.fn<LimitResetCommandRunner>(async () => result)}
+          onContinueElsewhere={onContinueElsewhere} />
+      </StatusHarness>,
+    );
     return onContinueElsewhere;
   };
 
   it.each([
-    ["no reset time is known", limited()],
-    ["a reset time is offered", limited({ offer })],
-    ["the resume was missed", limited({ offer, plan: plan("missed") })],
-  ])("offers it when %s and keeps it reachable by keyboard", async (_label, result) => {
+    ["no reset time is known", limited(), "pill"],
+    ["a reset time is offered", limited({ offer }), "behind the pill"],
+    ["the resume was missed", limited({ offer, plan: plan("missed") }), "panel"],
+  ] as const)("offers it when %s and keeps it reachable by keyboard", async (_label, result, place) => {
     const onContinueElsewhere = row(result);
-    const action = await screen.findByRole("button", { name: "Continue with another model" });
+    await waitFor(() => expect(statusItem()).toHaveAttribute("data-status-kind", "limit"));
+    if (place === "behind the pill") {
+      const toggle = statusItem().querySelector<HTMLElement>(".status-toggle")!;
+      toggle.focus();
+      fireEvent.click(toggle);
+    }
+    expect(statusItem()).toHaveAttribute("data-status-form", place === "pill" ? "pill" : "panel");
+    const action = screen.getByRole("button", { name: "Continue with another model" });
     action.focus();
     expect(action).toHaveFocus();
     fireEvent.click(action);

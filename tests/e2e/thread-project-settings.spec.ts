@@ -125,7 +125,7 @@ test("edits project defaults without running actions, shows all settings, and pe
   await expect(page.locator(".project-icon-controls img.project-custom-icon")).toHaveAttribute("src", /^data:image\/png;base64,/u);
   await capture(info, "project-image-icon-light");
   await page.getByRole("combobox", { name: "Agent browser access", exact: true }).selectOption("false");
-  await page.getByRole("button", { name: "Add action", exact: true }).click();
+  await page.getByRole("main", { name: "Settings", exact: true }).getByRole("button", { name: "Add action", exact: true }).click();
   await page.getByRole("form", { name: "New action" }).getByLabel("Name", { exact: true }).fill("Check workspace");
   await page.getByLabel("Executable", { exact: true }).fill("node");
   await page.getByLabel("Arguments (one per line)", { exact: true }).fill("--version");

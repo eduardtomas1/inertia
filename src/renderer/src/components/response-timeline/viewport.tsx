@@ -39,7 +39,7 @@ import {
   type BuildResponseTimelineInput,
   type ResponseTimelineItem,
 } from "../../utils/responseTimeline";
-import { LiveElapsed } from "./activity";
+import { LiveElapsed } from "../LiveElapsed";
 import { ContextCompactionRow, PendingContextCompaction } from "./ContextCompactionRow";
 import { ProviderHandoffRow } from "./ProviderHandoffRow";
 import { WatcherNoteRow } from "./WatcherNoteRow";

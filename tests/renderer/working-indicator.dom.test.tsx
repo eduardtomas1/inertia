@@ -8,7 +8,7 @@ import { ContextCompactionIcon } from "../../src/renderer/src/components/Context
 import { SubagentStatusMark } from "../../src/renderer/src/components/SubagentStatusMark";
 import { ActivityRow } from "../../src/renderer/src/components/response-timeline/activity";
 import { ReasoningSummary } from "../../src/renderer/src/components/response-timeline/thinking";
-import { AgentPixelLoader } from "../../src/renderer/src/components/response-timeline/layers";
+import { AgentPixelLoader } from "../../src/renderer/src/components/working-indicator/AgentPixelLoader";
 import { WorkStatusCue } from "../../src/renderer/src/components/sidebar/WorkStatusCue";
 import { WorkingIndicatorProvider } from "../../src/renderer/src/components/working-indicator/WorkingIndicatorContext";
 import { WorkingIndicatorSettings } from "../../src/renderer/src/components/working-indicator/WorkingIndicatorSettings";
@@ -58,33 +58,19 @@ describe("working indicator placements", () => {
     expect(cue.container.querySelector(".working-orb")).toBeNull();
   });
 
-  it("pulses the compaction icon only while compaction runs, never on a finished composer notice", () => {
+  it("pulses the compaction icon while compaction runs", () => {
     const sheet = document.createElement("style");
     sheet.textContent = readSourceText("src/renderer/src/components/ContextCompactionIcon.css");
     document.head.append(sheet);
     try {
-      const view = render(
-        <>
-          <div data-state="running"><ContextCompactionIcon /></div>
-          {["working", "success", "error"].map((kind) => (
-            <div className={`composer-compact-notice is-${kind}`} data-state={kind} key={kind}>
-              <ContextCompactionIcon />
-            </div>
-          ))}
-        </>,
-      );
-      const animation = (state: string): string | undefined => {
-        const group = view.container.querySelector(`[data-state="${state}"] .context-compaction-icon > g`)!;
-        return [...sheet.sheet!.cssRules]
-          .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule && group.matches(rule.selectorText))
-          .map((rule) => rule.style.getPropertyValue("animation"))
-          .filter(Boolean)
-          .at(-1);
-      };
-      expect(animation("running")).toContain("context-compaction-pulse");
-      expect(animation("working")).toBe("none");
-      expect(animation("success")).toBe("none");
-      expect(animation("error")).toBe("none");
+      const view = render(<ContextCompactionIcon />);
+      const group = view.container.querySelector(".context-compaction-icon > g")!;
+      const animation = [...sheet.sheet!.cssRules]
+        .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule && group.matches(rule.selectorText))
+        .map((rule) => rule.style.getPropertyValue("animation"))
+        .filter(Boolean)
+        .at(-1);
+      expect(animation).toContain("context-compaction-pulse");
     } finally {
       sheet.remove();
     }

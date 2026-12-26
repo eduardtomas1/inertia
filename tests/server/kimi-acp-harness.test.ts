@@ -520,7 +520,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
         params: {
           clientCapabilities: {
             plan: {},
-            session: { compaction: {} },
+            session: { compaction: {}, notices: {} },
           },
         },
       });

@@ -6,6 +6,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { mascotChatsProviderFixture } from "./support/mascot-chats-provider-fixture";
 import { focusAppWindow } from "./support/window-focus";
+import { approvalStatus, decideApproval } from "./support/status-surface";
 
 const TITLES = {
   A: "Refactor the desktop mascot status feed so several running agents can be followed at a glance",
@@ -134,8 +135,8 @@ test("mascot follows three provider chats by priority, lists the others and spea
 
     await overlay.getByRole("button", { name: /Review approval/u }).click();
     await expect(app.page.getByRole("heading", { name: TITLES.B, level: 1 })).toBeVisible();
-    const approval = app.page.getByRole("group", { name: "Approve command" });
-    await approval.getByRole("button", { name: "Approve once", exact: true }).click();
+    const approval = approvalStatus(app.page);
+    await decideApproval(approval, "approve");
     await expect(approval).toHaveCount(0);
     await select("C");
     await gate("B-3");

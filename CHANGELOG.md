@@ -53,20 +53,26 @@ Settings, a one-time tour of what changed, and current provider support.
 ### Agents and providers
 
 - Token totals from Cursor, Kimi Code, Grok and Antigravity are kept again, and
-  include subagent use when the provider reports a session total.
-- When Claude is waiting for an account usage limit to reset, Inertia says so,
-  shows when the limit resets, and treats the turn as usage-limited.
+  include subagent use when the provider reports a session total. A malformed
+  total no longer replaces the usage already saved for a chat.
+- When Claude is waiting for an account usage limit to reset, Inertia says so
+  and shows when the limit resets. It waits when the reset is within 12
+  minutes and otherwise ends the turn as usage-limited straight away.
+- Kimi Code's retry and approval-review notices appear as activity in the
+  turn and no longer inside the answer.
+- A Cursor run that waits for background work says so.
 - OpenCode 2.2.3 and newer receive the plugin restriction in the form they now
   read.
-- New API keys start on the current Claude and OpenAI models, and cost
-  estimates know the newest models.
-- Reviewed against Codex App Server 0.180.0, Claude Code 2.1.357, Kimi Code
-  2.11.0, OpenCode 2.6.7 and Pi 1.12.0.
+- New API keys start on the current model at the price they had: Claude Fable
+  5.2, Opus 5.6, Sonnet 5.6 and Haiku 5.5, and GPT-6.2 Sol, with GPT-6.3 Astra
+  to choose. Cost estimates know the newest models.
+- Checked without signing in: Codex App Server 0.180.0, Claude Code 2.1.357,
+  Kimi Code 2.11.0, Pi 1.12.0 and OpenCode 2.6.7.
 
 ### Dependencies
 
 - Electron 45.8.2, Claude Agent SDK 0.3.357, Anthropic SDK 1.25.0, Cursor SDK
-  1.6.1 and Agent Client Protocol SDK 2.16.0.
+  1.7.0 and Agent Client Protocol SDK 2.16.0.
 - TanStack Virtual 3.15.4, highlight.js 11.13.0, Lucide 1.96.0, ws 8.23.4,
   xa11y 0.16.4 and Inter 5.3.2.
 - hono 4.13.28 and parse5 8.1.1, which fix security advisories in the

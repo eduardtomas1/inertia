@@ -14,7 +14,7 @@ import {
   expectGlassLayer,
   expectHoverBackground,
   expectLongestChipsFoldAtLarge,
-  expectRoundSendLiftsOnHover,
+  expectRoundSendHover,
   expectSettingChips,
   expectRestingComposerAnatomy,
   expectSolidComposerSurface,
@@ -240,8 +240,8 @@ test("keeps the composer as one cohesive dock across themes and responsive split
         shellOrder: [...(element.parentElement?.children ?? [])].map((child) =>
           child === element
             ? "dock"
-            : child.classList.contains("chat-goal-control")
-              ? "goal"
+            : child.classList.contains("status-surface")
+              ? "status"
               : "unexpected"),
         readinessOutside: document.querySelectorAll(
           ".composer-shell > .provider-readiness",
@@ -257,9 +257,9 @@ test("keeps the composer as one cohesive dock across themes and responsive split
           ? toolbarElement.scrollWidth <= toolbarElement.clientWidth + 1
           : false,
         zoneOrder: [...element.children].flatMap((child) =>
-          child.classList.contains("composer-input-zone")
-            ? ["input"]
-            : child.classList.contains("composer-toolbar") ? ["controls"] : []),
+          child.classList.contains("composer-entry")
+            ? ["entry"]
+            : child.classList.contains("composer-toolbar") ? ["footer"] : []),
         inputPaddingInline: inputStyle?.paddingInline,
         inputPaddingBlock: inputStyle?.paddingBlock,
         toolbarBorderTop: toolbarStyle?.borderTopWidth,
@@ -268,7 +268,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
           ":scope > .composer-primary-rail > .composer-options, :scope > .composer-primary-rail > .composer-tools, :scope > .composer-primary-rail > .composer-actions",
         ) ?? [])].map((group) => group.className.replace("composer-", "")),
         checkoutText: toolbarElement
-          ?.querySelector<HTMLElement>(".composer-context-strip > .composer-checkout-context")
+          ?.querySelector<HTMLElement>(":scope > .composer-checkout-context")
           ?.innerText ?? "",
         checkoutStrips: element.querySelectorAll(".composer-checkout-strip").length,
         textareaBorder: textareaStyle?.borderTopWidth,
@@ -287,15 +287,15 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     expect(wideGeometry.surfaceImage).toBe("none");
     await expectSolidComposerSurface(dock);
     expect(wideGeometry.inputBackground).toBe("rgba(0, 0, 0, 0)");
-    expect(wideGeometry.shellOrder).toEqual(["dock"]);
+    expect(wideGeometry.shellOrder).toEqual(["status", "dock"]);
     expect(wideGeometry.readinessOutside).toBe(0);
     expect(wideGeometry.permanentFooter).toBe(0);
     expect(wideGeometry.detachedUsage).toBe(0);
     expect(wideGeometry.dockFits).toBe(true);
     expect(wideGeometry.toolbarFits).toBe(true);
-    expect(wideGeometry.zoneOrder).toEqual(["input", "controls"]);
-    expect(wideGeometry.inputPaddingInline).toBe("16px");
-    expect(wideGeometry.inputPaddingBlock).toBe("16px 8px");
+    expect(wideGeometry.zoneOrder).toEqual(["entry", "footer"]);
+    expect(wideGeometry.inputPaddingInline).toBe("6px");
+    expect(wideGeometry.inputPaddingBlock).toBe("3px");
     expect(wideGeometry.toolbarBorderTop).toBe("0px");
     expect(wideGeometry.toolbarBackground).toBe("rgba(0, 0, 0, 0)");
     expect(wideGeometry.toolbarGroups).toEqual(["options", "actions"]);
@@ -307,14 +307,14 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     expect(wideGeometry.controlHeightDelta).toBeLessThanOrEqual(1);
     expect(wideGeometry.optionMarkers.filter((marker) => marker !== "reasoning"))
       .toEqual([
+      "branch",
       "model",
-      "usage",
       "access",
       "mode",
-      "branch",
+      "usage",
     ]);
     if (wideGeometry.optionMarkers.includes("reasoning")) {
-      expect(wideGeometry.optionMarkers.indexOf("reasoning")).toBe(1);
+      expect(wideGeometry.optionMarkers.indexOf("reasoning")).toBe(2);
     }
     await expectRestingComposerAnatomy(dock, expectedCheckoutLabel);
     await expectHoverBackground(page, model);
@@ -331,7 +331,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     const settingFamily = dock.getByRole("group", {
       name: "Composer settings",
     });
-    const runSettings = dock.getByRole("group", { name: "Run context" }).getByRole("group", { name: "Run settings", exact: true });
+    const runSettings = dock.getByRole("group", { name: "Composer controls" }).getByRole("group", { name: "Run settings", exact: true });
     const accessTrigger = dock.locator('[data-composer-setting="access"]');
     const modeTrigger = dock.locator('[data-composer-setting="mode"]');
     const reasoningTrigger = dock.locator(
@@ -339,7 +339,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     );
     await expect(runSettings).toBeVisible();
     expect(await runSettings.locator("button[data-composer-setting]").evaluateAll((controls) => controls.map((control) => control.getAttribute("data-composer-setting")))).toEqual(["access", "mode"]);
-    await expectSettingChips(runSettings, { gap: "2px", ink: "var(--text-muted)" });
+    await expectSettingChips(runSettings);
     if (await settingFamily.locator("button[data-composer-setting]").count() > 0) await expectSettingChips(settingFamily);
     else await expect(settingFamily).toBeHidden();
     const accessIdleBackground = await expectHoverBackground(page, accessTrigger);
@@ -472,7 +472,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     )).toHaveCount(0);
     await textbox.fill("Summarize the attached document.");
     await expect(dock.getByRole("button", { name: "Send message" })).toBeEnabled();
-    await expectRoundSendLiftsOnHover(page, dock.getByRole("button", { name: "Send message" }));
+    await expectRoundSendHover(page, dock.getByRole("button", { name: "Send message" }));
     await textbox.fill("");
     await expectComposerEndsAtDock(dock);
     const attachmentGeometry = await attachmentList.evaluate((list) => {
@@ -551,9 +551,9 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     await expect(splitDock.getByRole("region", { name: "Usage and context" })).toBeVisible();
     await expect(splitDock.getByRole("button", { name: "Send message" }))
       .toBeVisible();
-    await expect(splitDock.getByRole("group", { name: "Run context" })).toBeVisible();
+    await expect(splitDock.getByRole("group", { name: "Composer controls" })).toBeVisible();
     await expect(splitDock.getByRole("button", { name: /^Choose work mode/u })).toBeVisible();
-    await expect(splitDock.locator(".composer-context-strip [data-composer-fold]")).toHaveCount(0);
+    await expect(splitDock.locator(".composer-run-settings [data-composer-fold]")).toHaveCount(0);
     const splitFits = await splitDock.evaluate((element) => {
       const toolbarElement = element.querySelector<HTMLElement>(".composer-toolbar");
       return element.scrollWidth <= element.clientWidth + 1

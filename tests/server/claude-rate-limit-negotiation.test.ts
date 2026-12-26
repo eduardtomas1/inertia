@@ -104,4 +104,65 @@ describe("Claude rate-limit negotiation", () => {
     expect(claude.rateLimitRejected).toBe(false);
     expect(calls).toEqual([]);
   });
+
+  function usageLimitRetry(usageLimit: unknown): SDKMessage {
+    return {
+      type: "system",
+      subtype: "api_retry",
+      attempt: 1,
+      max_retries: 10,
+      retry_delay_ms: 500,
+      error_status: 429,
+      error: "rate_limit",
+      usage_limit: usageLimit,
+      uuid: "44444444-4444-4444-8444-444444444444",
+      session_id: "33333333-3333-4333-8333-333333333333",
+    } as unknown as SDKMessage;
+  }
+
+  function reportedLimits(usesNativeAnthropic: boolean, usageLimit: unknown): unknown[] {
+    const reported: unknown[] = [];
+    const emitter = {
+      capability: () => undefined,
+      status: () => undefined,
+      activity: () => undefined,
+      rich: (event: { type: string; metadata?: { rateLimits?: unknown[] } }) => {
+        if (event.type === "metadata") reported.push(...(event.metadata?.rateLimits ?? []));
+      },
+    } as unknown as AgentHarnessEmitter;
+    new ClaudeMessageProjector({
+      emitter,
+      text: {} as never,
+      usesNativeAnthropic,
+      usage: new ClaudeUsageLedger(false),
+      contextUsage: () => null,
+      acceptContextUsage: () => undefined,
+      refreshContextUsage: () => undefined,
+    }).observe(usageLimitRetry(usageLimit), false);
+    return reported;
+  }
+
+  it("reports the limit a retry waits for as used up until its reset, without a rate-limit event", () => {
+    expect(reportedLimits(true, { rate_limit_type: "five_hour", resets_at: 1_893_456_000 })).toEqual([
+      expect.objectContaining({
+        id: "claude:five_hour",
+        usedPercent: 100,
+        remainingPercent: 0,
+        resetsAt: "2030-01-01T00:00:00.000Z",
+      }),
+    ]);
+  });
+
+  it.each([
+    ["no limit name", { resets_at: 1_893_456_000 }],
+    ["a malformed limit name", { rate_limit_type: "five hour", resets_at: 1_893_456_000 }],
+    ["no reset time", { rate_limit_type: "five_hour" }],
+    ["a malformed reset time", { rate_limit_type: "five_hour", resets_at: "soon" }],
+  ])("reports no limit for a usage limit wait with %s", (_name, usageLimit) => {
+    expect(reportedLimits(true, usageLimit)).toEqual([]);
+  });
+
+  it("reports no limit from a usage limit wait on an API key route", () => {
+    expect(reportedLimits(false, { rate_limit_type: "five_hour", resets_at: 1_893_456_000 })).toEqual([]);
+  });
 });

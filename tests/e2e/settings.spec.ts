@@ -14,6 +14,7 @@ import { createLinuxSecretService, type LinuxSecretService } from "./support/lin
 import { openTerminalDock } from "./support/workspace-tools";
 import { expectBorderlessSettingsRows, expectCardSettingsSections } from "./support/settings-assertions";
 import { expectContextRingFitsItsNumber } from "./support/usage-ring";
+import { openSettingsCategory, settingsCategory } from "./support/settings-navigation";
 
 let app!: AppFixture;
 let electronApp!: AppFixture["electronApp"];
@@ -66,9 +67,9 @@ test("navigates settings, changes theme, and returns to chat", async () => {
   });
   await sidebarSettings.focus();
   await sidebarSettings.press("Enter");
-  await expect(page.getByRole("main", { name: "Settings" })).toBeFocused();
-  await expect(page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }))
-    .toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("combobox", { name: "Search settings" })).toBeFocused();
+  await expect(settingsCategory(page, "Appearance")).toHaveAccessibleName(/^Appearance, \S/u);
+  await openSettingsCategory(page, "Appearance");
   await expectCardSettingsSections(page.getByRole("main", { name: "Settings" }));
   await page.getByRole("radio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -88,13 +89,11 @@ test("navigates settings, changes theme, and returns to chat", async () => {
   await page.getByRole("radiogroup", { name: "Interface scale" }).getByRole("radio", { name: "Comfortable" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-interface-scale", "comfortable");
   await page.getByRole("radiogroup", { name: "Text density" }).getByRole("radio", { name: "Comfortable" }).click();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Chats", exact: true }).click();
+  await openSettingsCategory(page, "Chats");
   await expectBorderlessSettingsRows(page.getByRole("main", { name: "Settings" }));
   await page.getByRole("switch", { name: "Wrap code by default" }).click();
   await expect(page.getByRole("switch", { name: "Wrap code by default" })).toHaveAttribute("aria-checked", "true");
-  const providers = page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Agents", exact: true });
-  await providers.click();
-  await expect(providers).toHaveAttribute("aria-current", "page");
+  await openSettingsCategory(page, "Agents");
   await expect(page.getByRole("heading", { level: 3, name: "Providers" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 3, name: "Accounts and API keys" })).toBeVisible();
 
@@ -121,16 +120,14 @@ function globalBackendDefaults(): number {
 test("manages accounts and API keys across the responsive theme and scale matrix", async ({ browserName: _browserName }, testInfo) => {
   const section = page.getByRole("region", { name: "Accounts and API keys" });
   const openBackends = async (): Promise<void> => {
-    const backends = page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Agents", exact: true });
-    await backends.click();
-    await expect(backends).toHaveAttribute("aria-current", "page");
+    await openSettingsCategory(page, "Agents");
     await expect(section).toBeVisible();
   };
   const setAppearance = async (
     theme: "Light" | "Dark" | "System",
     scale: "Compact" | "Default" | "Large",
   ): Promise<void> => {
-    await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     await page.getByRole("radio", { name: theme, exact: true }).click();
     await page.getByRole("radiogroup", { name: "Interface scale" })
       .getByRole("radio", { name: scale, exact: true })
@@ -268,7 +265,7 @@ test("manages accounts and API keys across the responsive theme and scale matrix
   const results = row.getByRole("list", { name: `Test results for ${longName}` });
   await expect(results.getByRole("listitem").first()).not.toHaveText(/Testing…/u);
   await expect(results.getByRole("listitem").nth(1)).toContainText("Failed:");
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Chats", exact: true }).click();
+  await openSettingsCategory(page, "Chats");
   const globalDefault = page.getByRole("combobox", {
     name: "Model",
     exact: true,
@@ -308,8 +305,7 @@ test("manages accounts and API keys across the responsive theme and scale matrix
 
 test("keeps runtime support and application update checks explicit in settings", async () => {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Data", exact: true }).click();
-  await expect(page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Data", exact: true })).toHaveAttribute("aria-current", "page");
+  await openSettingsCategory(page, "Data");
   await expect(page.getByRole("heading", { name: "Storage", exact: true })).toBeVisible();
   await expect(page.getByText(/· Every 1 hour · 5 copies, 512 MiB in total$/u)).toBeVisible();
   await expect(page.getByText(/^Database .+ · Browser cache .+ · Temporary attachments .+ · Measured .+$/u)).toBeVisible();
@@ -360,7 +356,7 @@ test("keeps runtime support and application update checks explicit in settings",
     "Imported 0 projects, 0 conversations, and 0 messages under new identities with supervised access.",
     { exact: true },
   )).toBeVisible();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Help", exact: true }).click();
+  await openSettingsCategory(page, "Help");
   await expect(page.getByRole("heading", { level: 3, name: "Diagnostics", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Copy support summary" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Support summary copied" })).toBeVisible();
@@ -561,7 +557,7 @@ test("persists composer usage modes without losing the followed transcript", asy
   }).toBe("hidden");
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Chats", exact: true }).click();
+  await openSettingsCategory(page, "Chats");
   const usageModes = page.getByRole("radiogroup", { name: "Usage display" });
   await expect(usageModes.getByRole("radio", { name: "Hidden" })).toHaveAttribute("aria-checked", "true");
   await expect(usageModes.getByRole("radio", { name: "Expanded" })).toHaveCount(0);
@@ -638,7 +634,7 @@ test("applies every interface scale live and remains usable at common Linux disp
   await ensureTerminalTools();
   const terminalFontSize = await page.locator("aside.terminal-panel").first().getAttribute("data-terminal-font-size");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
+  await openSettingsCategory(page, "Appearance");
   const scaleGroup = page.getByRole("radiogroup", { name: "Interface scale" });
   const expected = [
     ["Compact", "compact", "13.5px", "30px"],

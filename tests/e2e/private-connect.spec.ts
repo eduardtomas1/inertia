@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 let app!: AppFixture;
 let page!: AppFixture["page"];
@@ -20,10 +21,7 @@ test.afterAll(async () => {
 
 test("wires the packaged Private Connect state through the desktop settings boundary", async () => {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", {
-    name: "Devices & integrations",
-    exact: true,
-  }).click();
+  await openSettingsCategory(page, "Devices & integrations");
 
   await expect(page.getByRole("heading", {
     name: "Inertia Private Connect",

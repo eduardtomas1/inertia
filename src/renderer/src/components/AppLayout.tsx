@@ -58,9 +58,9 @@ import { TaskCreatedNotice } from "./tasks/TaskCreatedNotice";
 import { TaskCreationContext, useTaskCreationController } from "./tasks/taskCreation";
 import { WelcomeGuideHost } from "./WelcomeGuideHost";
 import { HelpGuideHost } from "./HelpGuideHost";
+import { WhatsNewHost } from "./WhatsNewHost";
 import { useHelpGuideOpen } from "../hooks/useHelpGuideOpen";
 import type { SettingsSection, SettingsTarget } from "../lib/settingsTarget";
-import { openWelcomeGuide } from "../utils/welcomeGuide";
 import { WorkspaceHeader, type HeaderConversationMenu } from "./WorkspaceHeader";
 import { PanelLayoutControls } from "./workspace-header/PanelLayoutControls";
 import {
@@ -406,7 +406,10 @@ export const AppLayout = memo(function AppLayout({
   );
   const sidebarActions = useStableActions({
     close: () => setSidebarOpen(false),
-    viewChange: setView,
+    viewChange: (next: AppView) => {
+      if (next === "settings") actions.openSettings();
+      else setView(next);
+    },
     openHome: actions.openGlobalChat,
     importProject: () => void actions.importProject(),
     selectProject: actions.selectProject,
@@ -877,6 +880,8 @@ export const AppLayout = memo(function AppLayout({
             conversation={headerConversation}
             isServerConversation={isServerConversation}
             details={scene.chatDetails}
+            usage={headerTools?.usage.usage ?? null}
+            onOpenUsage={() => scenePanel.openSurface("usage")}
             view={view}
             sidebarCollapsed={sidebarCollapsed}
             sidebarShortcut={formatAppShortcutLabel(platform, settings.keybindings["toggle-sidebar"])}
@@ -900,7 +905,7 @@ export const AppLayout = memo(function AppLayout({
               if (mobileNavigation) setSidebarOpen(true);
               else setSidebarCollapsed((collapsed) => !collapsed);
             }}
-            onOpenSettings={() => setView("settings")}
+            onOpenSettings={() => actions.openSettings()}
             onCloseSettings={actions.closeSettings}
             {...(project ? {
               onCreateConversationInProject: () => actions.createConversation(project),
@@ -1229,7 +1234,6 @@ export const AppLayout = memo(function AppLayout({
           "daily-work": () => setDailyWorkOpen(true),
           tasks: tasksActions.open,
           library: libraryActions.open,
-          "welcome-guide": openWelcomeGuide,
         }}
         projects={connection.snapshot?.projects ?? []}
         currentProjectId={paletteCurrentProjectId(connection.snapshot, projectScopeId)}
@@ -1237,6 +1241,8 @@ export const AppLayout = memo(function AppLayout({
         onLeave={() => setSidebarOpen(false)}
         onLoadError={setActionError}
       />
+      <WhatsNewHost workspaceReady={connection.status === "online" && connection.snapshot !== null}
+        appUpdateStatus={appUpdate.status} onOpenSettings={actions.openSettings} onLoadError={setActionError} />
     </div>
     </EditorPreferenceContext.Provider>
   );

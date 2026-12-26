@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
+import { openSettingsCategory, settingsCategory, settingsCategoryTitle, showSettingsList } from "./support/settings-navigation";
 
 const evidenceDirectory = process.env.INERTIA_SETTINGS_EVIDENCE_DIR
   ? resolve(process.env.INERTIA_SETTINGS_EVIDENCE_DIR)
@@ -164,13 +165,12 @@ let app!: AppFixture;
 let page!: Page;
 const capturedNames = new Set<string>();
 
-function settingsNavigation(label: string): Locator {
-  return page.getByRole("navigation", { name: "Settings sections" })
-    .getByRole("button", { name: label, exact: true });
-}
-
 function settingsContent(): Locator {
   return page.locator(".settings-content");
+}
+
+function settingsScroller(): Locator {
+  return page.locator(".settings-index, .settings-content");
 }
 
 function sectionLabel(id: string): string {
@@ -190,9 +190,9 @@ async function capture(name: string, options: { keepFocus?: boolean; target?: Pa
 }
 
 async function waitForSettledSection(): Promise<void> {
-  await expect(settingsContent().locator("[aria-busy='true']")).toHaveCount(0);
-  await expect(settingsContent()).not.toContainText(/Loading .*…/u);
-  await expect.poll(() => settingsContent().evaluate((element) => new Promise<boolean>((resolve) => {
+  await expect(settingsScroller().locator("[aria-busy='true']")).toHaveCount(0);
+  await expect(settingsScroller()).not.toContainText(/Loading .*…/u);
+  await expect.poll(() => settingsScroller().evaluate((element) => new Promise<boolean>((resolve) => {
     const height = element.scrollHeight;
     requestAnimationFrame(() => requestAnimationFrame(() => resolve(element.scrollHeight === height
       && document.getAnimations().every((animation) => animation.playState !== "running"
@@ -202,8 +202,7 @@ async function waitForSettledSection(): Promise<void> {
 }
 
 async function openSection(label: string): Promise<void> {
-  await settingsNavigation(label).click();
-  await expect(settingsNavigation(label)).toHaveAttribute("aria-current", "page");
+  await openSettingsCategory(page, label);
   await settingsContent().evaluate((element) => { element.scrollTop = 0; });
   await waitForSettledSection();
 }
@@ -409,8 +408,17 @@ async function captureSavedState(viewport: Viewport): Promise<void> {
   await scrollContentTo(0);
 }
 
+async function captureList(viewport: Viewport): Promise<void> {
+  await showSettingsList(page);
+  await waitForSettledSection();
+  await capture(evidenceName("list", "default", viewport)(null));
+  await page.getByRole("combobox", { name: "Search settings" }).press("ArrowDown");
+  await expect(settingsCategory(page, sectionLabel("appearance"))).toBeFocused();
+  await capture(evidenceName("list", "row-focused", viewport)(null), { keepFocus: true });
+}
+
 async function captureSearchStates(viewport: Viewport): Promise<void> {
-  await openSection(sectionLabel("appearance"));
+  await showSettingsList(page);
   const search = page.getByRole("combobox", { name: "Search settings" });
   await search.click();
   await page.keyboard.type("sound");
@@ -426,6 +434,7 @@ async function captureSearchStates(viewport: Viewport): Promise<void> {
   await expect(page.locator(".settings-content :focus")).toHaveCount(1);
   await page.waitForTimeout(300);
   await capture(evidenceName("search", "opened", viewport)(null), { keepFocus: true });
+  await showSettingsList(page);
   await search.click();
   await search.fill("zzzz");
   await expect(page.getByText("No settings match")).toBeVisible();
@@ -435,6 +444,7 @@ async function captureSearchStates(viewport: Viewport): Promise<void> {
 }
 
 async function captureNarrowSearch(viewport: Viewport): Promise<void> {
+  await showSettingsList(page);
   const search = page.getByRole("combobox", { name: "Search settings" });
   await search.click();
   await page.keyboard.type("theme");
@@ -571,6 +581,7 @@ async function captureSections(viewport: Viewport): Promise<void> {
 async function captureViewport(viewport: Viewport): Promise<void> {
   await setAppearanceInPlace(app, viewport.theme);
   await app.resizeWindow(viewport.width, viewport.height);
+  await captureList(viewport);
   if (viewport.coverage === "every-state") await captureEveryState(viewport);
   else await captureSections(viewport);
 }
@@ -598,7 +609,7 @@ async function captureEntryAndExit(viewport: Viewport): Promise<void> {
   await capture(evidenceName("entry", "palette-theme", viewport)(null), { keepFocus: true });
   await page.keyboard.press("Enter");
   await expect(settings).toBeVisible();
-  await expect(settingsNavigation(sectionLabel("appearance"))).toHaveAttribute("aria-current", "page");
+  await expect(settingsCategoryTitle(page, sectionLabel("appearance"))).toBeVisible();
   await waitForSettledSection();
   await capture(evidenceName("entry", "palette-theme-opened", viewport)(null), { keepFocus: true });
   await page.getByRole("button", { name: "Close settings" }).click();
@@ -613,7 +624,10 @@ async function captureEntryAndExit(viewport: Viewport): Promise<void> {
   await capture(evidenceName("entry", "opened", viewport)(null), { keepFocus: true });
 
   await openSection(sectionLabel("keyboard"));
-  await settingsNavigation(sectionLabel("keyboard")).focus();
+  await capture(evidenceName("entry", "category-opened", viewport)(null), { keepFocus: true });
+  await page.keyboard.press("Escape");
+  await expect(settingsCategory(page, sectionLabel("keyboard"))).toBeFocused();
+  await capture(evidenceName("exit", "back-to-list", viewport)(null), { keepFocus: true });
   await page.keyboard.press("Escape");
   await expect(settings).toHaveCount(0);
   await page.waitForTimeout(300);
@@ -687,9 +701,9 @@ test("keeps Settings inside a 760x600 window", async () => {
   await app.resizeWindow(1440, 920);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("main", { name: "Settings" })).toBeVisible();
-  await settingsNavigation("Appearance").click();
-  await expect(settingsNavigation("Appearance")).toHaveAttribute("aria-current", "page");
   await app.resizeWindow(760, 600);
+  await app.expectNoViewportOverflow();
+  await expect(page.getByRole("navigation", { name: "Settings sections" }).getByRole("button")).toHaveCount(SECTIONS.length);
   const titleEdges = new Map<string, number>();
   for (const { label } of SECTIONS) {
     await openSection(label);
@@ -749,10 +763,7 @@ test("captures the new-chat fallback for an unavailable default provider", async
     await setAppearanceInPlace(fallback, viewport.theme);
     await fallback.resizeWindow(viewport.width, viewport.height);
     await fallback.page.getByRole("button", { name: "Settings", exact: true }).click();
-    const chats = fallback.page.getByRole("navigation", { name: "Settings sections" })
-      .getByRole("button", { name: "Chats", exact: true });
-    await chats.click();
-    await expect(chats).toHaveAttribute("aria-current", "page");
+    await openSettingsCategory(fallback.page, "Chats");
     await expect(fallback.page.locator("[data-setting-id='new-chat-model']"))
       .toContainText("Claude is not available, so new chats use Codex.", { timeout: 30_000 });
     await capture(evidenceName("chats", "new-chats-fallback", viewport)(null), { target: fallback.page });

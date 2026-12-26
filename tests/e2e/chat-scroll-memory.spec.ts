@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture } from "./support/app-fixture";
 import { loadSeededConversationTurns } from "./support/conversation-history";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 for (const turnCount of [4, 80]) {
 test(`returns to the same historical row after navigating through an empty chat (${turnCount} turns)`, async () => {
@@ -72,6 +73,20 @@ test(`returns to the same historical row after navigating through an empty chat 
     await expect(page.getByRole("heading", { name: "Scroll history A", level: 1 })).toBeVisible();
     await expect.poll(async () => (await position()).id).toBe(before.id);
     await expect.poll(async () => Math.abs((await position()).offset - before.offset)).toBeLessThan(3);
+
+    const message = page.getByRole("textbox", { name: "Message" });
+    await message.fill("Draft kept across Settings");
+    const reading = await position();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await openSettingsCategory(page, "Chats");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("main", { name: "Settings", exact: true })).toHaveCount(0);
+    await expect(message).toHaveValue("Draft kept across Settings");
+    await expect.poll(async () => (await position()).id).toBe(reading.id);
+    await expect.poll(async () => Math.abs((await position()).offset - reading.offset)).toBeLessThan(3);
+    await message.fill("");
     await page.getByRole("button", { name: "Jump to latest" }).click();
     await expect.poll(() => transcript.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight)).toBeLessThan(120);
     expect(app.rendererErrors).toEqual([]);

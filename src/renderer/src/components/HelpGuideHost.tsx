@@ -5,10 +5,14 @@ import type { Project } from "@shared/contracts";
 import { useHelpGuideOpen } from "../hooks/useHelpGuideOpen";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { closeHelpGuide, settleHelpGuideRequest } from "../utils/helpGuide";
+import { openWelcomeGuide } from "../utils/welcomeGuide";
+import { openWhatsNew } from "../utils/whatsNew";
 import { DialogPresence, useDialogPresence } from "./DialogPresence";
 import { loadWelcomeGuide } from "./lazySurfaceLoaders";
 import type { SettingsTarget } from "../lib/settingsTarget";
 import type { HelpCommand } from "./welcome-guide/helpTopics";
+
+const TOUR_COMMANDS = { "welcome-guide": openWelcomeGuide, "whats-new": openWhatsNew } as const;
 
 export function HelpGuideHost({
   shortcutLabel,
@@ -20,7 +24,7 @@ export function HelpGuideHost({
   onLoadError,
 }: {
   shortcutLabel: (action: AppShortcutAction) => string;
-  commands: Record<HelpCommand, () => void>;
+  commands: Record<Exclude<HelpCommand, keyof typeof TOUR_COMMANDS>, () => void>;
   projects: readonly Pick<Project, "id" | "workspaceKind">[];
   currentProjectId: string | null;
   onOpenSettings: (target: SettingsTarget) => void;
@@ -65,7 +69,7 @@ export function HelpGuideHost({
           onClose={closeHelpGuide}
           onCommand={(command) => {
             onLeave();
-            commands[command]();
+            ({ ...commands, ...TOUR_COMMANDS })[command]();
           }}
           onOpenSettings={(target) => {
             onLeave();

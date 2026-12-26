@@ -10,6 +10,7 @@ import {
 } from "./support/browser-websocket-fixture";
 import { elapseObservationWindow, waitForStableSample } from "./support/stable-sample";
 import { createWorkingIndicatorFixture } from "./support/working-indicator-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 let app!: AppFixture;
 let page!: Page;
@@ -49,7 +50,7 @@ async function canvasSignature(orb: Locator): Promise<string> {
 
 async function openAppearanceSettings(): Promise<void> {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await openSettingsCategory(page, "Appearance");
   await page.locator(".working-indicator-settings").scrollIntoViewIfNeeded();
 }
 

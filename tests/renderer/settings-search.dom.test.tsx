@@ -1,10 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SettingsView } from "../../src/renderer/src/components/SettingsView";
 import type { Project } from "../../src/shared/contracts";
 import { defaultProjectPreferences } from "../../src/shared/project-preferences";
-import { settingsViewProps } from "./settings-view-fixtures";
+import { openSettingsCategory, RoutedSettingsView, settingsCategoryRow, settingsViewProps, showSettingsIndex } from "./settings-view-fixtures";
 
 function project(id: string, name: string): Project {
   return {
@@ -61,8 +60,29 @@ afterEach(() => {
 });
 
 describe("Settings search", () => {
+  it("shows a slash hint until something is typed and moves between the field and the categories with the arrow keys", () => {
+    render(<RoutedSettingsView {...settingsViewProps()} />);
+    const field = searchField();
+    expect(field.parentElement!.querySelector("kbd")).toHaveTextContent("/");
+    expect(field).toHaveAttribute("aria-keyshortcuts", "/");
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    expect(settingsCategoryRow("Appearance")).toHaveFocus();
+    fireEvent.keyDown(settingsCategoryRow("Appearance"), { key: "ArrowDown" });
+    expect(settingsCategoryRow("Chats")).toHaveFocus();
+    fireEvent.keyDown(settingsCategoryRow("Chats"), { key: "End" });
+    expect(settingsCategoryRow("Help")).toHaveFocus();
+    fireEvent.keyDown(settingsCategoryRow("Help"), { key: "ArrowDown" });
+    expect(settingsCategoryRow("Help")).toHaveFocus();
+    fireEvent.keyDown(settingsCategoryRow("Help"), { key: "Home" });
+    expect(settingsCategoryRow("Appearance")).toHaveFocus();
+    fireEvent.keyDown(settingsCategoryRow("Appearance"), { key: "ArrowUp" });
+    expect(field).toHaveFocus();
+    type("wrap");
+    expect(field.parentElement!.querySelector("kbd")).toBeNull();
+  });
+
   it("replaces the section list with matches grouped by section and highlights the matching words", () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps()} />);
     expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeInTheDocument();
     const field = type("wrap");
     expect(screen.queryByRole("navigation", { name: "Settings sections" })).not.toBeInTheDocument();
@@ -75,7 +95,7 @@ describe("Settings search", () => {
   });
 
   it("moves through results with the arrow keys and opens the chosen row with Enter", async () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps()} />);
     const field = type("wrap");
     const [code, diff] = within(results()).getAllByRole("option");
     expect(field).toHaveAttribute("aria-activedescendant", code!.id);
@@ -90,17 +110,20 @@ describe("Settings search", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     await waitFor(() => expect(screen.getByRole("switch", { name: "Wrap long diff lines" })).toHaveFocus());
     expect(screen.getByRole("heading", { level: 2, name: "Chats" })).toBeInTheDocument();
-    expect(field).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Chats" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("combobox", { name: "Search settings" })).not.toBeInTheDocument();
+    showSettingsIndex();
+    expect(searchField()).toHaveValue("");
+    expect(settingsCategoryRow("Chats")).toHaveFocus();
   });
 
-  it("opens a row in the current section and one inside a closed disclosure with a click", async () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" } })} />);
+  it("opens a row with a click, and one inside a closed disclosure", async () => {
+    render(<RoutedSettingsView {...settingsViewProps()} />);
     type("density");
     fireEvent.click(within(results()).getByRole("option", { name: "Text density" }));
     await waitFor(() => expect(within(screen.getByRole("radiogroup", { name: "Text density" })).getAllByRole("radio")
       .some((radio) => radio === document.activeElement)).toBe(true));
 
+    showSettingsIndex();
     type("animate tool");
     fireEvent.click(within(results()).getByRole("option", { name: "Animate tool and step activity" }));
     const row = document.querySelector<HTMLElement>('[data-setting-id="working-indicator-activity"]')!;
@@ -109,7 +132,7 @@ describe("Settings search", () => {
   });
 
   it("clears the query on the first Escape and leaves the second Escape to Settings", () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps()} />);
     const field = type("theme");
     expect(fireEvent.keyDown(field, { key: "Escape" })).toBe(false);
     expect(field).toHaveValue("");
@@ -118,7 +141,7 @@ describe("Settings search", () => {
   });
 
   it("shows one plain line when nothing matches", () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps()} />);
     const field = type("zzzz");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     expect(screen.getByText("No settings match")).toHaveAttribute("role", "status");
@@ -128,12 +151,13 @@ describe("Settings search", () => {
   });
 
   it("opens project rows for the first project and names it in the project picker", async () => {
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "projects" },
       projects: [studio, website],
       onReportCommand: vi.fn(async () => ({ type: "request.ok" as const, requestId: "search" })),
     })} />);
     expect(await screen.findByRole("button", { name: "Choose project" })).toHaveTextContent("All projects");
+    showSettingsIndex();
     const field = type("pin to top");
     fireEvent.keyDown(field, { key: "Enter" });
     await waitFor(() => expect(screen.getByRole("switch", { name: "Pin to top of project lists" })).toHaveFocus());
@@ -141,12 +165,13 @@ describe("Settings search", () => {
   });
 
   it("keeps the project the settings were opened for", async () => {
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "projects", projectId: website.id },
       projects: [studio, website],
       onReportCommand: vi.fn(async () => ({ type: "request.ok" as const, requestId: "search" })),
     })} />);
     expect(await screen.findByRole("button", { name: "Choose project" })).toHaveTextContent("Website");
+    showSettingsIndex();
     const field = type("colour shows");
     fireEvent.keyDown(field, { key: "Enter" });
     await waitFor(() => expect(document.querySelector('[data-setting-id="project-colour-emphasis"]')!.contains(document.activeElement)).toBe(true));
@@ -154,43 +179,45 @@ describe("Settings search", () => {
   });
 
   it("keeps the project chosen in the picker when a project row is found", async () => {
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "projects" },
       projects: [studio, website],
       onReportCommand: vi.fn(async () => ({ type: "request.ok" as const, requestId: "search" })),
     })} />);
     await chooseProject("Website");
+    showSettingsIndex();
     fireEvent.keyDown(type("pin to top"), { key: "Enter" });
     await waitFor(() => expect(screen.getByRole("switch", { name: "Pin to top of project lists" })).toHaveFocus());
     expect(screen.getByRole("button", { name: "Choose project" })).toHaveTextContent("Website");
   });
 
   it("opens the all-projects rows after a project was chosen in the picker", async () => {
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "projects" },
       projects: [studio, website],
       onReportCommand: vi.fn(async () => ({ type: "request.ok" as const, requestId: "search" })),
     })} />);
     await chooseProject("Website");
+    showSettingsIndex();
     fireEvent.keyDown(type("compact sidebar"), { key: "Enter" });
     await waitFor(() => expect(screen.getByRole("switch", { name: "Compact sidebar" })).toHaveFocus());
     expect(screen.getByRole("button", { name: "Choose project" })).toHaveTextContent("All projects");
   });
 
   it("remembers the chosen project when Projects is opened again from the section list", async () => {
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "projects" },
       projects: [studio, website],
       onReportCommand: vi.fn(async () => ({ type: "request.ok" as const, requestId: "search" })),
     })} />);
     await chooseProject("Website");
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
-    fireEvent.click(screen.getByRole("button", { name: "Projects" }));
+    openSettingsCategory("Chats");
+    openSettingsCategory("Projects");
     expect(await screen.findByRole("button", { name: "Choose project" })).toHaveTextContent("Website");
   });
 
   it("leaves out project rows when there are no projects", () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps()} />);
     type("pin to top");
     expect(screen.getByText("No settings match")).toBeInTheDocument();
     type("compact sidebar");

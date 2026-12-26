@@ -7,6 +7,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import type { AppSnapshot, ServerEvent } from "../../src/shared/contracts";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { expectBackendSetupFinished } from "./support/backend-accounts-endpoint";
+import { openSettingsCategory } from "./support/settings-navigation";
 import { createLinuxSecretService, type LinuxSecretService } from "./support/linux-secret-service";
 
 const evidenceDirectory = join(process.cwd(), "docs", "pr-evidence", "backend-accounts");
@@ -50,8 +51,7 @@ async function openSettingsSection(name: "Agents" | "Appearance"): Promise<void>
   if (!await page.getByRole("main", { name: "Settings", exact: true }).isVisible()) {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
   }
-  await page.getByRole("navigation", { name: "Settings sections" })
-    .getByRole("button", { name, exact: true }).click();
+  await openSettingsCategory(page, name);
 }
 
 async function setTheme(theme: "Light" | "Dark"): Promise<void> {

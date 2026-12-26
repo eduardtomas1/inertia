@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { assertCursorSdkDistributionLocation } from "../../src/server/provider/cursor-sdk-installation";
+import { CURSOR_SDK_VERSION } from "../../src/shared/cursor-sdk-auth";
 
 type Manifest = {
   dependencies: Record<string, string>;
@@ -17,7 +18,7 @@ const sdkOnlyScopes = ["@cursor", "@bufbuild", "@connectrpc", "@statsig"];
 describe("Cursor SDK packaging boundary", () => {
   it("keeps the exact SDK a development dependency that packaged builds never contain", () => {
     const manifest = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as Manifest;
-    expect(manifest.devDependencies["@cursor/sdk"]).toBe("1.5.7");
+    expect(manifest.devDependencies["@cursor/sdk"]).toBe(CURSOR_SDK_VERSION);
     expect(Object.keys(manifest.dependencies).filter((name) => sdkOnlyScopes.some((scope) => name.startsWith(`${scope}/`)))).toEqual([]);
     expect(manifest.build.electronFuses.runAsNode).toBe(false);
     for (const pattern of manifest.build.asarUnpack) {

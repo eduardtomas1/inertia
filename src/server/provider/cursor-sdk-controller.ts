@@ -2,6 +2,7 @@ import { inspectCursorSdkInstallation, type CursorSdkInstallation } from "./curs
 import { CURSOR_SDK_SECRET_REFERENCE } from "../../node/runtime-credential-protocol";
 import { cursorSdkModels, cursorSdkLogin, cursorSdkStatus, type CursorSdkConfiguration, type CursorSdkStatus } from "./cursor-sdk-service";
 import { isProcessTreeTerminationUnconfirmed, ProcessTreeTerminationError } from "../process-lifecycle";
+import { CURSOR_SDK_VERSION } from "../../shared/cursor-sdk-auth";
 
 export class CursorSdkController {
   private cursorSdkLoginPending = false;
@@ -22,7 +23,7 @@ export class CursorSdkController {
     this.sdkCredentialGeneration = credentials?.credentialGeneration ?? null;
     let before: CursorSdkInstallation;
     try { before = inspectCursorSdkInstallation(this.environment(), this.sdkCredentialGeneration); }
-    catch { return { available: false, hasCredential: credentials?.hasSecret ?? false, sdkVersion: "1.5.7", message: "Cursor SDK runtime or platform assets are unavailable." }; }
+    catch { return { available: false, hasCredential: credentials?.hasSecret ?? false, sdkVersion: CURSOR_SDK_VERSION, message: "Cursor SDK runtime or platform assets are unavailable." }; }
     const status = await cursorSdkStatus(this.cursorSdk, this.environment(), signal);
     if (status.available) {
       const after = inspectCursorSdkInstallation(this.environment(), this.sdkCredentialGeneration);

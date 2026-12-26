@@ -80,7 +80,7 @@ import { compactOnReturnChatState } from "../../utils/compactOnReturn";
 import { WORKSPACE_BOUND_SURFACES } from "../../utils/rightPanelSurfaces";
 import { requestGitBlame } from "../../utils/gitHistoryCommands";
 import type { SecretRequestCommandRunner } from "../../utils/response-timeline/secretRequests";
-import type { SettingsSection, SettingsTarget } from "../../lib/settingsTarget";
+import type { SettingsTarget } from "../../lib/settingsTarget";
 
 type Connection = ReturnType<typeof useInertiaConnection>;
 const EMPTY_LIST: never[] = [];
@@ -354,8 +354,7 @@ export interface WorkspaceSceneActions {
 export interface WorkspaceSceneModelInput {
   view: "workspace" | "settings";
   settingsTarget: SettingsTarget | null;
-  settingsSection?: SettingsSection;
-  onSettingsSectionChange?: (section: SettingsSection) => void;
+  onSettingsNavigate?: (target: SettingsTarget | null) => void;
   settings: AppSettings;
   busyAction: string | null;
   project: Project | null;
@@ -418,8 +417,7 @@ export function runtimeConversationReference(
 export function createWorkspaceSceneModel({
   view,
   settingsTarget,
-  settingsSection,
-  onSettingsSectionChange,
+  onSettingsNavigate,
   settings,
   busyAction,
   project,
@@ -641,8 +639,7 @@ export function createWorkspaceSceneModel({
     view,
     settings: {
       target: settingsTarget,
-      initialSection: settingsSection,
-      onSectionChange: onSettingsSectionChange,
+      onNavigate: onSettingsNavigate,
       settings,
       disabled: connection.status !== "online",
       providers: connection.snapshot?.providers ?? [],

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isCursorSdkLoginUrl } from "../cursor-sdk-auth";
+import { CURSOR_SDK_VERSION, isCursorSdkLoginUrl } from "../cursor-sdk-auth";
 import { cursorSdkModelSchema, cursorSdkModelIdsUnique, MAX_CURSOR_SDK_MODELS } from "../cursor-sdk-models";
 
 const loginEventBase = {
@@ -11,7 +11,7 @@ export const cursorSdkStatusResultSchema = z.strictObject({
   kind: z.literal("provider.cursor-sdk.status"),
   available: z.boolean(),
   hasCredential: z.boolean(),
-  sdkVersion: z.literal("1.5.7"),
+  sdkVersion: z.literal(CURSOR_SDK_VERSION),
 });
 
 export const cursorSdkModelsResultSchema = z.strictObject({

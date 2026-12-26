@@ -221,7 +221,7 @@ export default function DetachedChatApp({
     createConversation: () => {
       if (projectId) openInMain(newChatTarget(projectId));
     },
-    openSettings: () => openInMain({ kind: "settings", page: "appearance" }),
+    openSettings: () => openInMain({ kind: "settings" }),
     closeWindow,
   });
   const setTerminalToggle = useCallback((toggle: (() => void) | null) => {

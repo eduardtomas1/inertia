@@ -7,6 +7,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { writeNodeFlagExecutable } from "../helpers/portable-provider-fixture";
 import { createAppFixture } from "./support/app-fixture";
 import { openLocalProjectFromDialog } from "./support/add-project";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const provider = `
 const fs = require("node:fs");
@@ -90,7 +91,7 @@ test("starts without a project, runs in separate folders, and restores after res
     await expect(page.getByText("A calm weekend:", { exact: false }).first()).toBeVisible();
     expect(JSON.parse(await readFile(join(second.worktree_path, "scratch-proof.json"), "utf8"))).toEqual({ processCwd: await realpath(second.worktree_path), requestedCwd: second.worktree_path });
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     await page.getByRole("radio", { name: "Dark", exact: true }).click();
     await page.getByRole("button", { name: "Workspace", exact: true }).click();
     await app.expectNoViewportOverflow();

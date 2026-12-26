@@ -230,6 +230,20 @@ describe("CI trigger, planner, and merge-ready wiring", () => {
     expect(String(reportStep?.with?.script)).not.toContain("${{");
   });
 
+  it("keeps a scheduled run's failure diagnostics for thirty days and a pull request's for seven", () => {
+    const kept = ["test", "electron", "windows-unit"].flatMap((jobId) =>
+      (ciWorkflow.jobs[jobId]!.steps ?? [])
+        .filter((step) => step.uses?.startsWith("actions/upload-artifact@") && step.if?.startsWith("failure()"))
+        .map((step) => [jobId, step.name, step.with?.["retention-days"]]));
+    expect(kept).toEqual([
+      ["test", "Keep failure diagnostics", "${{ github.event_name == 'schedule' && 30 || 7 }}"],
+      ["test", "Keep Xvfb server log", "${{ github.event_name == 'schedule' && 30 || 7 }}"],
+      ["electron", "Keep failure diagnostics", "${{ github.event_name == 'schedule' && 30 || 7 }}"],
+      ["electron", "Keep Xvfb server log", "${{ github.event_name == 'schedule' && 30 || 7 }}"],
+      ["windows-unit", "Keep Windows shard evidence", "${{ github.event_name == 'schedule' && 30 || 7 }}"],
+    ]);
+  });
+
   it("binds every CI checkout to github.sha and matches emitted plan outputs 1-to-1 with workflow jobs", () => {
     for (const [jobId, job] of Object.entries(ciWorkflow.jobs)) {
       for (const step of job.steps ?? []) {

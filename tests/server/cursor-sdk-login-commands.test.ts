@@ -4,6 +4,7 @@ import type WebSocket from "ws";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCursorSdkLoginCommandHandler } from "../../src/server/runtime/commands/cursor-sdk-login-commands";
 import type { ServerEvent } from "../../src/shared/contracts";
+import { CURSOR_SDK_VERSION } from "../../src/shared/cursor-sdk-auth";
 
 function client(): WebSocket {
   return Object.assign(new EventEmitter(), { readyState: 1 }) as WebSocket;
@@ -24,7 +25,7 @@ function runtime() {
   });
   const dependencies = {
     enabled: true, signal: lifetime.signal, login,
-    status: vi.fn(async (_signal: AbortSignal) => ({ available: true, hasCredential: false, sdkVersion: "1.5.7" as const })),
+    status: vi.fn(async (_signal: AbortSignal) => ({ available: true, hasCredential: false, sdkVersion: CURSOR_SDK_VERSION })),
     models: vi.fn(async (_signal: AbortSignal) => [{ id: "fixture-model", displayName: "Fixture model" }]),
     track: <T>(operation: () => Promise<T>) => operation(),
     send: (socket: WebSocket, event: ServerEvent) => { events.push({ socket, event }); },
@@ -100,13 +101,13 @@ describe("Cursor SDK login command ownership", () => {
     const secondCheck = run.handle(second, secondRequest);
     await flush();
     await expect(run.handle(first, start())).rejects.toThrow("availability check");
-    finish({ available: true, hasCredential: true, sdkVersion: "1.5.7", apiKey: "fixture-private-value",
+    finish({ available: true, hasCredential: true, sdkVersion: CURSOR_SDK_VERSION, apiKey: "fixture-private-value",
       message: "fixture-private-error" } as Awaited<ReturnType<typeof run.dependencies.status>>);
     await Promise.all([firstCheck, secondCheck]);
     expect(run.dependencies.status).toHaveBeenCalledTimes(1);
     expect(run.events.map(({ event }) => event)).toEqual([firstRequest, secondRequest].map(({ requestId }) => ({
       type: "request.result", requestId,
-      result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: "1.5.7" },
+      result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: CURSOR_SDK_VERSION },
     })));
     expect(run.events.map(({ socket }) => socket)).toEqual([first, second]);
   });
@@ -134,7 +135,7 @@ describe("Cursor SDK login command ownership", () => {
     const models = { type: "provider.cursor-sdk.models" as const, requestId: randomUUID() };
     await expect(run.handle(socket, models)).rejects.toThrow("availability check");
     expect(run.dependencies.models).not.toHaveBeenCalled();
-    finish({ available: true, hasCredential: true, sdkVersion: "1.5.7" });
+    finish({ available: true, hasCredential: true, sdkVersion: CURSOR_SDK_VERSION });
     await status;
     run.dependencies.models.mockResolvedValue([{ id: "catalogue-id", displayName: "Catalogue model",
       apiKey: "fixture-private-value" } as { id: string; displayName: string }]);

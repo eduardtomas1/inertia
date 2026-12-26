@@ -63,4 +63,28 @@ describe("attachment preview dialog", () => {
     window.removeEventListener(NATIVE_PREVIEW_OVERLAY_OPENED, opened);
     window.removeEventListener(NATIVE_PREVIEW_OVERLAY_CLOSED, closed);
   });
+
+  it("leaves focus on the image when it moved there before the first frame", async () => {
+    const user = userEvent.setup();
+    const frames: FrameRequestCallback[] = [];
+    const requestFrame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((frame) => {
+      frames.push(frame);
+      return frames.length;
+    });
+    try {
+      render(<ComposerAttachmentList attachments={[image]} onRemove={vi.fn()} />);
+      await user.click(screen.getByRole("button", { name: "Preview attachment preview.png" }));
+      await screen.findByRole("dialog", { name: "preview.png" }, { timeout: 10_000 });
+      const stage = screen.getByRole("group", { name: "Zoomable preview of preview.png" });
+      stage.focus();
+
+      for (const frame of frames.splice(0)) frame(performance.now());
+
+      expect(stage).toHaveFocus();
+      await user.keyboard("+");
+      expect(screen.getByLabelText("Zoom level")).toHaveTextContent("150%");
+    } finally {
+      requestFrame.mockRestore();
+    }
+  });
 });

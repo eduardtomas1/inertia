@@ -206,9 +206,12 @@ describe("turn failure diagnostics", () => {
     renderFailure();
 
     const summary = await failureSummary();
-    expect(summary).toHaveTextContent(
-      "Failed after 10s · The provider connection closed before the turn completed.Details",
-    );
+    const heading = summary.querySelector<HTMLElement>(".turn-failure-heading")!;
+    expect(heading.querySelector("strong")).toHaveTextContent(/^Failed after 10s$/u);
+    expect(heading.querySelector(".turn-failure-reason"))
+      .toHaveTextContent(/^The provider connection closed before the turn completed\.$/u);
+    expect(summary).toHaveTextContent(/Details$/u);
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(summary).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Run failed")).toBeNull();
     expect(document.querySelector("[data-turn-failure-diagnostics]")).toBeNull();

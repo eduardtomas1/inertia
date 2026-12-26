@@ -25,6 +25,7 @@ import { ProviderInstallationLeaseCoordinator } from
 import type { TurnProviderRuntime } from "../../src/server/runtime/turns/turn-controller-types";
 import { nativeProviderRunInput } from "./model-route-fixture";
 import { backendProbeTestAuthority } from "../helpers/backend-probe-authority";
+import { CURSOR_SDK_VERSION } from "../../src/shared/cursor-sdk-auth";
 
 const PRODUCTION_HARNESSES = createDefaultAgentHarnessRegistry()
   .list()
@@ -150,13 +151,13 @@ function controlledManager(
   if (route.harnessId === "cursor-sdk") {
     const installation = () => {
       const identity = providerInstallationIdentity({ providerId: "cursor", executable: "/synthetic/node", installationRootIdentity: null,
-        packageIdentity: "@cursor/sdk", version: "1.5.7", directFileIdentity: String(sdkRevision), replacementBoundaryIdentity: "sdk-fixture" });
+        packageIdentity: "@cursor/sdk", version: CURSOR_SDK_VERSION, directFileIdentity: String(sdkRevision), replacementBoundaryIdentity: "sdk-fixture" });
       return { node: "/synthetic/node", fingerprint: identity.fingerprint, identity,
-        evidence: { executable: "/synthetic/node", version: "1.5.7", harnessId: "cursor-sdk" as const,
+        evidence: { executable: "/synthetic/node", version: CURSOR_SDK_VERSION, harnessId: "cursor-sdk" as const,
           manifestDigest: providerCapabilityManifest("cursor-sdk")!.digest, installationFingerprint: identity.fingerprint } };
     };
     vi.spyOn(cursorSdkInstallation, "inspectCursorSdkInstallation").mockImplementation(installation);
-    vi.spyOn(cursorSdkService, "cursorSdkStatus").mockResolvedValue({ available: true, hasCredential: true, sdkVersion: "1.5.7" });
+    vi.spyOn(cursorSdkService, "cursorSdkStatus").mockResolvedValue({ available: true, hasCredential: true, sdkVersion: CURSOR_SDK_VERSION });
     vi.spyOn(cursorSdkService, "cursorSdkModels").mockResolvedValue([{ id: "provider-default", displayName: "Controlled fixture model" }]);
     if (!attestInstallation) vi.spyOn(CursorSdkController.prototype, "currentInstallation").mockImplementation(installation);
     additionalOptions = { ...additionalOptions, cursorSdk: { stateRoot: "/synthetic/state", credentials: {

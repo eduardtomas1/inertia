@@ -307,7 +307,7 @@ async function captureProjectStates(viewport: Viewport): Promise<void> {
   await capture(evidenceName("projects", "advanced", viewport)(null));
   await advanced.click();
 
-  const addAction = page.getByRole("button", { name: "Add action" });
+  const addAction = settingsContent().getByRole("button", { name: "Add action" });
   await addAction.click();
   const actionForm = page.locator(".project-action-form");
   await expect(actionForm).toBeVisible();

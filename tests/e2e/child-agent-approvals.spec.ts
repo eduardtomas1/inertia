@@ -14,7 +14,7 @@ import {
   approvalStatus,
   decideApproval,
   setMoreDecisionsOpen,
-  statusPanel,
+  statusFact,
   statusSurface,
   statusTitle,
 } from "./support/status-surface";
@@ -192,7 +192,7 @@ function pendingItems(page: Page): Locator {
 async function expectApprovalFrom(page: Page, key: keyof typeof TASKS): Promise<void> {
   await expect(statusTitle(approval(page))).toHaveText("Subagent approval needed");
   await expect(approval(page)).toHaveAttribute("data-status-form", "panel");
-  await expect(statusPanel(approval(page))).toContainText(`from ${TASKS[key].title}`);
+  await expect(statusFact(approval(page), "Subagent")).toHaveText(TASKS[key].title);
   await expect(approval(page).getByLabel("Command awaiting approval")).toHaveText(TASKS[key].command);
 }
 

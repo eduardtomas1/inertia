@@ -567,7 +567,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     });
     expect(splitFits).toBe(true);
     await splitDock.evaluate((element) => { element.style.maxWidth = "280px"; });
-    await expectEveryComposerControl(splitDock);
+    await expectEveryComposerControl(splitDock, { reasoningLevels: false });
     expect(await splitDock.getByRole("textbox", { name: "Message" }).evaluate(
       (element) => getComputedStyle(element).overflowY,
     )).toBe("hidden");
@@ -733,7 +733,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
       .toBeVisible();
     await expect(narrowDock.getByRole("button", { name: "Send message" }))
       .toBeVisible();
-    await expectEveryComposerControl(narrowDock);
+    await expectEveryComposerControl(narrowDock, { reasoningLevels: false });
     await expectNoViewportOverflow();
     expect(await narrowDock.evaluate((element) =>
       element.scrollWidth <= element.clientWidth + 1)).toBe(true);

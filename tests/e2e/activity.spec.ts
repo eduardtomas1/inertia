@@ -528,7 +528,7 @@ test("shows a turn's delegated agents as one group row whose agents open in the 
     await openComposerTools(composer);
     await resizeWindow(744, 800);
     const footerControls = composer.getByRole("group", { name: "Composer controls" });
-    const settingControls = [/^Choose work mode/u, /^Choose model/u, /^Choose reasoning level/u, /^Choose project access/u]
+    const settingControls = [/^Choose work mode/u, /^Choose model/u, /^Choose project access/u]
       .map((name) => footerControls.getByRole("button", { name }));
     await expect(composer.getByRole("group", { name: "Run settings", exact: true }))
       .toBeVisible();

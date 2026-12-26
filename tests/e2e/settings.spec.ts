@@ -9,6 +9,7 @@ import {
   expectComposerEndsAtDock,
 } from "./support/layout-assertions";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { seedContextUsage } from "./support/context-usage";
 import { expectBackendSetupFinished } from "./support/backend-accounts-endpoint";
 import { createLinuxSecretService, type LinuxSecretService } from "./support/linux-secret-service";
 import { openTerminalDock } from "./support/workspace-tools";
@@ -34,6 +35,7 @@ test.beforeAll(async () => {
     name: "settings",
     initialState: "conversation",
     seedAssistantCodeBlock: true,
+    beforeLaunch: ({ testDirectory: directory, workspaceDirectory: workspace }) => seedContextUsage(directory, workspace),
     ...(secretService
       ? { additionalEnvironment: secretService.environment, electronMainEntry: secretService.electronMainEntry }
       : {}),
@@ -452,7 +454,7 @@ test("persists composer usage modes without losing the followed transcript", asy
   await page.mouse.move(1, 1);
   await expect(page.locator('[role="tooltip"]')).toHaveCount(0);
   await expect(compactTrigger).toHaveAttribute("aria-expanded", "false");
-  expect(await compact.evaluate((region) => region.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect.poll(() => compact.evaluate((region) => region.getAnimations({ subtree: true }).length)).toBe(0);
   await expectUsageChip(compactTrigger, "15%");
   const contextRingScreenshot = testInfo.outputPath(
     "context-ring-near-limit-1440x920.png",

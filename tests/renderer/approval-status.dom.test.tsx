@@ -11,7 +11,7 @@ import { STATUS_ANSWER_WAIT_MS, StatusItem } from "../../src/renderer/src/compon
 import { useConversationProjection } from "../../src/renderer/src/hooks/useConversationProjection";
 import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 import { defaultSettings, type AgentApprovalDecision, type AgentApprovalRequest, type AppSnapshot, type ConversationShell, type ServerEvent } from "../../src/shared/contracts";
-import { RUNNING_COMMAND_INPUT_TITLE } from "../../src/shared/approval-titles";
+import { COMMAND_APPROVAL_TITLE, RUNNING_COMMAND_INPUT_TITLE } from "../../src/shared/approval-titles";
 import type { DelegatedTaskSummary } from "../../src/shared/orchestration-delegation";
 import { PARENT_ID, childId, finished, parentDelegation, summary } from "./delegation-fixtures";
 import {
@@ -310,9 +310,35 @@ describe("approval status", () => {
     expect(approvalFacts({ ...approval, cwd: null, detail: approval.command, networkScope: null, permissionRoots: [] }, null)).toEqual([]);
   });
 
+  it("shows the title of a command when it says more than the command, the reason and the other facts", () => {
+    const { panel } = renderApproval({ ...approval, title: "Approve the focused renderer verification" });
+    expect(within(panel).getAllByText("Approve the focused renderer verification")).toHaveLength(1);
+    const action = (title: string, change: Partial<AgentApprovalRequest> = {}, source: string | null = null): string | undefined =>
+      approvalFacts({ ...approval, title, ...change }, source).find(([label]) => label === "Action")?.[1];
+    expect(action("Run the migration verification")).toBe("Run the migration verification");
+    expect(action("Run npm test -- approval-status before the release")).toBe("Run npm test -- approval-status before the release");
+    for (const title of [
+      COMMAND_APPROVAL_TITLE,
+      "Run a command",
+      "Claude wants to use Bash",
+      "Claude wants to run a shell command",
+      "Grok requested permission",
+      "npm test -- approval-status",
+      "Run: npm test -- approval-status",
+      "Claude wants to run `npm test -- approval-status`",
+      "Claude wants to run npm test -- app…",
+      "Verify the approval panel",
+      "Runs the focused renderer suite.",
+      " ",
+    ]) expect(action(title), title).toBeUndefined();
+    expect(action("Fix the parser", {}, "Fix the parser")).toBeUndefined();
+    expect(action("Edit src/index.ts", { command: null })).toBeUndefined();
+  });
+
   it("says when approving would type into a command that already runs", () => {
     const facts = approvalFacts({ ...approval, title: RUNNING_COMMAND_INPUT_TITLE }, null);
     expect(facts[0]).toEqual(["Action", RUNNING_COMMAND_INPUT_TITLE]);
+    expect(approvalFacts({ ...approval, title: RUNNING_COMMAND_INPUT_TITLE, command: "input" }, null)[0]).toEqual(["Action", RUNNING_COMMAND_INPUT_TITLE]);
   });
 });
 

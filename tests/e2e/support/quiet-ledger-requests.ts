@@ -4,6 +4,7 @@ import {
   approvalDecision,
   approvalStatus,
   statusAnnouncement,
+  statusFact,
   statusItem,
   statusSurface,
 } from "./status-surface";
@@ -27,7 +28,7 @@ export async function verifyQuietLedgerApproval(input: {
   await expect(approval).toBeVisible();
   await expect(approval).toHaveAttribute("data-status-form", "panel");
   await expect(statusSurface(page).getByRole("group", { name: "Pending items" })).toContainText("1/2");
-  await expect(approval).toContainText("Approve the focused renderer verification");
+  await expect(statusFact(approval, "Action")).toHaveText("Approve the focused renderer verification");
   await expect(approval.getByLabel("Command awaiting approval")).toBeVisible();
   await expect(approvalDecision(approval, "deny")).toHaveText("Decline");
   const approveOnce = approvalDecision(approval, "approve");

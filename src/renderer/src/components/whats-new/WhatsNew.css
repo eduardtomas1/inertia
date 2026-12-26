@@ -18,7 +18,7 @@
   animation: whats-new-in var(--dur-slow) var(--ease-out-soft) both;
 }
 
-.whats-new button {
+.whats-new button:not(:where(.vg-stage *)) {
   font: inherit;
   cursor: pointer;
 }
@@ -63,7 +63,7 @@
 .whats-new[data-direction="forward"] .whats-new-panel { --whats-new-shift: 18px; }
 .whats-new[data-direction="back"] .whats-new-panel { --whats-new-shift: -18px; }
 
-.whats-new h2 {
+.whats-new h2:not(:where(.vg-stage *)) {
   margin: 0;
   font-size: var(--text-xl);
   font-weight: 600;

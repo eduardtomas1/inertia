@@ -65,7 +65,7 @@ describe("agent input answers", () => {
     expect(inputRequestTitle("future-provider")).toBe("The agent needs your input");
   });
 
-  it("renders an inline approval row with the command visible, inline decisions and every detail one click away", () => {
+  it("leaves a quiet pointer row in the transcript that names the approval and sends the reader to the status surface", () => {
     const approval: AgentApprovalRequest = {
       id: "55555555-5555-4555-8555-555555555555",
       providerId: "cursor",
@@ -85,41 +85,26 @@ describe("agent input answers", () => {
       ],
       availableDecisions: ["cancel", "deny", "approve"],
     };
-    const html = renderToStaticMarkup(createElement(ApprovalRow, {
-      request: approval,
-      onRespond: vi.fn(),
-    }));
+    const html = renderToStaticMarkup(createElement(ApprovalRow, { request: approval }));
 
-    expect(html).toContain('class="approval-row"');
+    expect(html).toContain('class="request-pointer-row"');
     expect(html).toContain('role="group"');
     expect(html).toContain('aria-label="Approve command"');
-    expect(html).toMatch(/aria-describedby="[^"]+-reason"/u);
-    expect(html).toContain('aria-busy="false"');
     expect(html).toContain('data-agent-request-kind="command"');
-    expect(html).toContain('data-agent-request-state="approval"');
+    expect(html).toContain('data-agent-request-state="approval-row"');
     expect(html).not.toContain('class="agent-request-card');
-    expect(html).toMatch(/<svg[^>]*class="[^"]*lucide-terminal[^"]*approval-row-icon"/u);
-    expect(html).toContain("Command approval: ");
-    expect(html).toContain('aria-label="Command awaiting approval">npm test -- agent-request-card</code>');
-    expect(html).toContain("Verify the interaction.");
-    expect(html).toContain("Waiting for approval");
-    expect(html.indexOf('data-agent-request-decision="approve"')).toBeLessThan(html.indexOf('data-agent-request-decision="deny"'));
-    expect(html).toContain(">Approve once</button>");
-    expect(html).toContain(">Deny</button>");
-    expect(html).toMatch(/aria-expanded="false"[^>]*aria-label="Show approval details"/u);
-    expect(html).toMatch(/class="approval-row-details" hidden="">/u);
-    expect(html).toContain("Command · Approve command");
-    expect(html).toContain("Run the focused renderer test.");
-    expect(html).toContain("/workspace/inertia");
-    expect(html).toContain("HTTPS · api.example.test");
-    expect(html).toContain("read: /workspace/inertia/src");
-    expect(html).toContain("write: /workspace/inertia/tests");
-    expect(html).toContain('data-agent-request-decision="cancel"');
-    expect(html).toContain(">Cancel turn</button>");
-    expect(html).not.toContain('aria-live="polite"');
+    expect(html).toMatch(/<span class="request-pointer-row-icon" aria-hidden="true"><svg[^>]*class="[^"]*lucide-terminal/u);
+    expect(html).toContain("<span>Command approval</span>");
+    expect(html).toContain('<span class="request-pointer-row-summary">npm test -- agent-request-card</span>');
+    expect(html).toContain('class="request-pointer-row-action">Review below</button>');
+    expect(html.match(/<button/gu)).toHaveLength(1);
+    expect(html).not.toContain("data-agent-request-decision");
+    expect(html).not.toContain("Approve once");
+    expect(html).not.toContain("/workspace/inertia");
+    expect(html).not.toContain("aria-live");
   });
 
-  it("offers only the decisions the provider allows and names non-command requests by their title", () => {
+  it("names a non-command approval by its title and offers no decision in the transcript", () => {
     const approval: AgentApprovalRequest = {
       id: "66666666-6666-4666-8666-666666666666",
       providerId: "codex",
@@ -136,14 +121,13 @@ describe("agent input answers", () => {
       permissionRoots: [],
       availableDecisions: ["approve"],
     };
-    const html = renderToStaticMarkup(createElement(ApprovalRow, { request: approval, onRespond: vi.fn() }));
+    const html = renderToStaticMarkup(createElement(ApprovalRow, { request: approval }));
 
-    expect(html).toContain("File change approval: ");
-    expect(html).toContain('<span class="approval-row-title">Edit src/index.ts</span>');
-    expect(html).toContain(">Approve once</button>");
-    expect(html).not.toContain(">Deny</button>");
-    expect(html).not.toContain("approval-row-details");
-    expect(html).not.toContain("aria-describedby");
+    expect(html).toContain("<span>File change approval</span>");
+    expect(html).toMatch(/<svg[^>]*class="[^"]*lucide-file-pen/u);
+    expect(html).toContain('<span class="request-pointer-row-summary">Edit src/index.ts</span>');
+    expect(html).toContain(">Review below</button>");
+    expect(html).not.toContain("data-agent-request-decision");
   });
 
   it("keeps question groups keyboard-native and secret answers masked and labelled", () => {
@@ -234,45 +218,22 @@ describe("agent input answers", () => {
     expect(css).not.toContain(".agent-request-details");
   });
 
-  it("draws the approval row as a light inline work row: no card fill, tokens only, a calm status and quiet text actions", () => {
-    const rules = parseCssRules(readRendererCss("components/response-timeline/ApprovalRow.css"));
-    const row = declarationsFor(rules, ".approval-row");
-    expect(row.get("max-width")).toBe("var(--chat-lane)");
+  it("draws the pointer row as a light inline work row: no card fill, tokens only and one quiet text action", () => {
+    const css = readRendererCss("components/agent-request/RequestPointerRow.css");
+    const rules = parseCssRules(css);
+    const row = declarationsFor(rules, ".request-pointer-row");
+    expect([row.get("max-width"), row.get("min-height"), row.get("color")]).toEqual(["var(--chat-lane)", "var(--ledger-row)", "var(--text-muted)"]);
     expect(row.has("background")).toBe(false);
     expect(row.has("border")).toBe(false);
-    expect(declarationsFor(rules, ".approval-row-status").get("color")).toBe("var(--status-approval)");
-    const action = declarationsFor(rules, ".approval-row-action");
-    expect(action.get("background")).toBe("transparent");
-    expect(action.get("border")).toBe("0");
-    expect(declarationsFor(rules, ".approval-row-action:focus-visible").get("outline")).toBe("2px solid var(--focus-ring)");
-    expect(action.get("min-height")).toBe("22px");
-    expect(action.get("position")).toBe("relative");
-    expect(declarationsFor(rules, ".approval-row-action::after").get("inset")).toBe("-2px 0");
-    expect(declarationsFor(rules, ".approval-row-action.is-more").get("width")).toBe("22px");
-    expect(declarationsFor(rules, ".approval-row-action.is-more::after").get("inset")).toBe("-2px");
-    const answer = parseCssRules(readRendererCss("components/agent-request/InputRequestRow.css"));
-    expect(declarationsFor(answer, ".input-request-row-action").get("position")).toBe("relative");
-    expect(declarationsFor(answer, ".input-request-row-action::after").get("inset")).toBe("-2px 0");
-    const drawer = parseCssRules(readRendererCss("components/composer/ComposerQuestionDrawer.css"));
-    expect(declarationsFor(drawer, ".composer-question-page").get("width")).toBe("24px");
-    expect(declarationsFor(drawer, ".composer-question-page::after").get("inset")).toBe("-1px");
-    expect(declarationsFor(rules, ".approval-row-details:not([hidden])").get("display")).toBe("flex");
-    const css = readRendererCss("components/response-timeline/ApprovalRow.css");
-    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/iu);
+    expect(declarationsFor(rules, ".request-pointer-row-icon").get("color")).toBe("var(--text-muted)");
+    const action = declarationsFor(rules, ".request-pointer-row-action");
+    expect([action.get("background"), action.get("border"), action.get("min-height"), action.get("position")])
+      .toEqual(["transparent", "0", "22px", "relative"]);
+    expect(declarationsFor(rules, ".request-pointer-row-action::after").get("inset")).toBe("-2px 0");
+    expect(declarationsFor(rules, ".request-pointer-row-action:focus-visible").get("outline")).toBe("2px solid var(--focus-ring)");
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(|--status-(?:approval|input)|--warning|--danger/iu);
     expect(css).not.toMatch(/transition:[^;]*\b(?:height|max-height)\b/u);
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
     expect(css).toContain("@media (forced-colors: active)");
-  });
-
-  it("keeps the pending-input notice quiet with a plain secondary action", () => {
-    const rules = parseCssRules(readRendererCss("components/composer/ComposerBannerDock.css"));
-    const notice = declarationsFor(rules, ".pending-input-notice");
-    expect(notice.get("color")).toBe("var(--text-muted)");
-    expect(notice.get("border")).toBe("1px solid var(--line)");
-    const action = declarationsFor(rules, ".pending-input-notice button");
-    expect(action.get("font-weight")).toBe("500");
-    expect(action.get("border")).toBe("1px solid var(--line)");
-    expect(action.get("background")).toBe("transparent");
-    expect(declarationsFor(rules, ".pending-input-notice button:active").get("background")).toBe("var(--fill-strong)");
   });
 });

@@ -397,6 +397,7 @@ export interface AppSnapshot {
   /** Present on authoritative snapshots; optional only for legacy fixtures. */
   promptPresets?: PromptPreset[];
   customAgents?: import("../custom-agents").CustomAgent[];
+  projectProfiles?: import("../project-profiles").ProjectProfile[];
   todos?: Todo[];
   library?: LibrarySnapshot;
   watchers?: WatcherLinkView[];

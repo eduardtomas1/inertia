@@ -46,7 +46,7 @@ export function createRuntimeAdmission(
       void boot.refreshProviderInfo(undefined, true).then(async () => {
         // Remote version advisories are best-effort UI data and own no
         // shutdown resources.
-        if (!boot.closed) await boot.providerMaintenance.refresh(PROVIDER_IDS, false);
+        if (!boot.closed) await boot.providerMaintenance?.refresh(PROVIDER_IDS, false);
       }).catch(() => {
         if (boot.closed) return;
         boot.providerInfo = boot.providerInfo.map((provider) => ({
@@ -66,11 +66,11 @@ export function createRuntimeAdmission(
     isClosed: () => boot.closed,
     activeRuntimeCommands: () => boot.activeRuntimeCommands,
     databaseRecoveryActive: () => recoveryImportAdmission.isActive(),
-    agentWorkActive: (ignoringTurns = false) => (!ignoringTurns && boot.turns.activeConversationIds().length > 0)
-      || boot.isolatedRuns.activeCount() > 0
+    agentWorkActive: (ignoringTurns = false) => (!ignoringTurns && boot.turns?.activeConversationIds().length !== 0)
+      || boot.isolatedRuns?.activeCount() !== 0
       || boot.store.hasRecordedActiveWorkspaceRun(ignoringTurns),
     terminalActivity: () => boot.terminals.hasUpdateBlockingActivity(),
-    providerMaintenanceActive: () => boot.providerMaintenance.hasBlockingAuthority(),
+    providerMaintenanceActive: () => boot.providerMaintenance?.hasBlockingAuthority() ?? true,
     providerRefreshActive: () => boot.activeProviderRefreshes > 0,
     artifactReconciliationActive: () => postReady.artifactReconciliationActive,
     holdTerminalAdmission: () => boot.terminals.holdForUpdatePreparation(),

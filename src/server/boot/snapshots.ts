@@ -99,8 +99,8 @@ export function createRuntimeSnapshots(
     const parents = new Map(snapshot.conversations.map((conversation) => [conversation.id, subagentParentId(conversation)]));
     const pendingFlags = rolledUpPendingFlags(pendingApprovals.values(), pendingInputs, boot.agentThreads?.secrets.pendingConversationIds() ?? [],
       store.appSettings().delegationAutomaticWakes, (conversationId) => parents.get(conversationId) ?? null);
-    const maintenanceOperations = boot.providerMaintenance.activeOperations();
-    const providerMaintenanceStates = boot.providerMaintenance.diagnosticStates();
+    const maintenanceOperations = boot.providerMaintenance?.activeOperations() ?? [];
+    const providerMaintenanceStates = boot.providerMaintenance?.diagnosticStates() ?? [];
     const providerRunOwnership = store.providerRunOwnership.all();
     const conversations = snapshot.conversations.map((conversation) => ({
       ...(boot.turns?.withProviderActivity(conversation) ?? conversation),

@@ -32,9 +32,9 @@ function setup({
     actions: { listJobsForWorkflowRun: vi.fn(async () => ({})), reRunWorkflowFailedJobs: vi.fn(async () => ({})) },
     checks: { listAnnotations: vi.fn(async () => ({ data: annotations })) },
     repos: {
-      getCommit: vi.fn(async ({ ref }: { ref: string }) => {
-        if (!/^refs\/(?:heads|tags)\//u.test(ref)) {
-          throw Object.assign(new Error(`No commit found for SHA: ${ref}`), { status: 422 });
+      getCommit: vi.fn(async ({ ref }: Record<string, unknown>) => {
+        if (!/^refs\/(?:heads|tags)\//u.test(String(ref))) {
+          throw Object.assign(new Error(`No commit found for SHA: ${String(ref)}`), { status: 422 });
         }
         return { data: { sha: commit } };
       }),

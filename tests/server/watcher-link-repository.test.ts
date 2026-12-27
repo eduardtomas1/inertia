@@ -17,9 +17,8 @@ import {
   providerNativeHarnessId,
   providerNativeModelSelection,
 } from "../../src/shared/model-routing";
+import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
 import {
-  DEFAULT_WATCHER_BUDGETS,
-  DEFAULT_WATCHER_SHARING,
   MAX_ACTIVE_WATCHERS,
   MAX_WATCHER_LINKS_SERIALIZED_BYTES,
   MAX_WATCHER_PAUSE_DETAIL_CHARS,

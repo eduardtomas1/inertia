@@ -31,6 +31,7 @@
 
 .composer-banner-dock .chat-goal-control {
   border: 0;
+  border-radius: inherit;
   background: transparent;
 }
 

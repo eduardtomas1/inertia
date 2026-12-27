@@ -12,8 +12,9 @@ planning, cache isolation, and security invariants.
   - No `merge_group` trigger is configured.
 - Superseded `pull_request` and `push` runs cancel their predecessors via workflow-level `concurrency`.
 - **Release (`.github/workflows/release-platforms.yml`)** is a separate, non-cancellable tag owner with queued per-channel publication (`queue: max`, `cancel-in-progress: false`), validated by `npm run check:workflow-concurrency`.
+- **Runner recovery (`.github/workflows/rerun-unacquired.yml`)** asks again for machines GitHub never supplied to a CI or Release run. See [Runner recovery](#runner-recovery).
 - **Provider drift (`.github/workflows/provider-contract-drift.yml`)** runs weekly and on manual dispatch outside required merge checks, without repository secrets. See [Provider drift canary](#provider-drift-canary).
-- **Visual evidence (`.github/workflows/visual-evidence.yml`)** runs for pull requests that touch the renderer or the capture harness, outside required merge checks. See [Visual evidence](#visual-evidence).
+- **Visual evidence (`.github/workflows/visual-evidence.yml`)** runs when a pull request is given the `visual evidence` label, outside required merge checks. See [Visual evidence](#visual-evidence).
 
 ## Change Classification Tiers
 
@@ -30,8 +31,8 @@ comparisons fail open to full native evidence. Mixed changes take the union.
 | `provider` | Provider adapters and harnesses | `gate`, canonical Linux coverage (`pr-linux-core`), Linux/Windows/macOS lifecycle sentinels, portable conformance (`npm run test:portable`), and Windows native Codex checks. |
 | `cad` | CAD bridge sources, sync script, and CAD tests | `gate`, `cad-sketchup`, `cad-autocad`, canonical Linux coverage (`pr-linux-core`), and Linux/Windows/macOS lifecycle sentinels. |
 | `os_packaging` | OS-specific packaging/installer assets | `gate`, `node-22-minimum`, canonical Linux coverage (`pr-linux-core` when Linux is not in the selected matrix), and both architectures of the affected OS. |
-| `primary` | Shared lifecycle, runtime, migrations, contracts, E2E helpers, benchmarks, or unmodeled `src/`/`tests/` files | `gate`, `node-22-minimum`, and primary targets (Linux x64, Windows x64, macOS arm64). |
-| `native` | Workflows, CI scripts, dependency graphs, native/ABI, updater, guardian, or unknown root changes | `gate`, `node-22-minimum`, and all six native targets (Linux x64/ARM64, Windows x64/ARM64, macOS arm64/x64); `.github/workflows/ci.yml` edits also run `cad-sketchup` and `cad-autocad`. |
+| `primary` | Shared lifecycle, runtime, migrations, contracts, E2E helpers, benchmarks, or unmodeled `src/`/`tests/` files | `gate`, `node-22-minimum`, primary targets (Linux x64, Windows x64, macOS arm64), and the Linux x64 desktop benchmark. |
+| `native` | Workflows, CI scripts, dependency graphs, native/ABI, updater, guardian, or unknown root changes | `gate`, `node-22-minimum`, all six native targets (Linux x64/ARM64, Windows x64/ARM64, macOS arm64/x64), and the Linux x64 desktop benchmark; `.github/workflows/ci.yml` edits also run `cad-sketchup` and `cad-autocad`. |
 
 **Version-only `package*.json` diffing:** When both head `package.json` and
 `package-lock.json` declare the exact same valid SemVer version (including
@@ -48,12 +49,12 @@ classify
         ├─► cad-sketchup / cad-autocad (CAD tier, ci.yml edits, and nightly)
         ├─► PR sentinels               (narrow renderer / provider / cad / os_packaging tiers)
         ├─► test (matrix)              (packaging, units/portable, fuses, guardian, smoke;
+        │                               macOS arm64 runs its whole unit suite here, on one Mac;
         │                               non-primary PR targets also run runtime-recovery E2E)
         ├─► electron (matrix)          (display-sensitive + isolated projects; isolated shard
         │                               and worker counts come from scripts/ci/platforms.json;
         │                               the last isolated shard also runs runtime-recovery)
         ├─► windows-unit ×4            (duration-balanced LPT shards, single-worker)
-        ├─► macos-arm64-unit ×2        (sharded macOS arm64 unit runs)
         └─► macos-x64-unit ×2          (sharded macOS x64 unit runs whenever macOS x64 is planned)
               └─► merge-ready          (if: !cancelled(); fail-closed needs.*.result gate)
                     └─► report-nightly (nightly certification summary)
@@ -124,13 +125,16 @@ Measured on the scheduled runs from 2026-11-24 to 2026-12-10:
   jobs. Only 2026-12-10 (run 48616517812) overlapped a release (v0.0.92). The
   other five starved nights (2026-11-24, 12-01, 12-07, 12-08, 12-09) ran with
   no release in progress, so the Release workflow is not the cause.
-- **No retry and no shared concurrency group.** A concurrency group shared
-  with `release-platforms.yml` would only delay one workflow behind the other,
-  and contention with releases is not the cause. GitHub already retries
-  acquisition before giving up. An automatic rerun would need `actions: write`
-  for a scheduled job and a second `workflow_run` workflow. Re-run the failed
-  jobs by hand when a starved night matters, for example before a release
-  that reuses nightly evidence.
+- **Fewer Macs per run.** The account may run five Macs at once. A primary-tier
+  pull request asks for three, a native-tier one for six and a nightly for
+  nine, so one run and a release can overlap without waiting on each other for
+  long.
+- **No shared concurrency group.** A concurrency group shared with
+  `release-platforms.yml` would only delay one workflow behind the other, and
+  contention with releases is not the cause.
+- **Nightlies are not rerun.** Runner recovery leaves scheduled runs alone.
+  Re-run the failed jobs by hand when a starved night matters, for example
+  before a release that reuses nightly evidence.
 - **The schedule fires late, and GitHub causes it.** The cron is `17 3 * * *`
   (03:17 UTC). Of the 16 runs created in those 17 days, 14 were created 8.5
   to 18 hours late (11:56 to 21:25 UTC). The other two were created at 02:33
@@ -339,7 +343,7 @@ and macOS arm64, so the release runs the macOS x64, Linux ARM64 and Windows
 ARM64 checks itself. A native-tier pull request runs units on all six targets
 but Electron only on the primary three; the nightly runs both on all six. No CI
 run covers the full Windows ARM64 unit shards. A release tagged
-on a commit that has passed its nightly is the fastest. With all 32 checks,
+on a commit that has passed its nightly is the fastest. With all 30 checks,
 macOS jobs also queue for the account's limit of five macOS runners.
 
 The rehearsal ran the release's own quality, planner, unit and Electron jobs from
@@ -441,31 +445,50 @@ version and model routes and plugin isolation. It sends no prompt, so turns,
 permissions and events of a new OpenCode 2 release are still not exercised
 anywhere without a signed-in run.
 
+## Runner recovery
+
+GitHub cancels a job when no machine picks it up, and that used to leave a pull
+request or a release failed although nothing had been tested.
+`.github/workflows/rerun-unacquired.yml` runs after every CI and Release run
+and, through `scripts/ci/runner-acquisition.mjs`, reruns the failed jobs only
+when all of these hold:
+
+1. The run came from a pull request or a push, not from the schedule.
+2. Every failed job except `merge-ready` was cancelled with no runner and no
+   step, and GitHub annotated it as not acquired by a hosted runner.
+3. The run is still current: the pull request is open at that commit, or the
+   branch or tag still points at it.
+4. The run has had fewer than four attempts.
+
+One job that ran and failed stops the recovery, so a real failure is never
+retried. The workflow runs the default branch's script with `actions: write` and
+read access to checks, contents and pull requests.
+
 ## Visual evidence
 
 `.github/workflows/visual-evidence.yml` produces before and after screenshots
 for a pull request. It is not part of `merge-ready` and no job waits for it.
 
-- **Trigger:** `pull_request` to `main`, only when the diff touches
-  `src/renderer/**`, the harness (`tests/e2e/visual-evidence*.spec.ts`,
-  `tests/e2e/support/visual-evidence*.ts`, `scripts/visual-evidence.mjs`, the
-  comparison scripts) or the workflow itself. Draft pull requests are
-  captured too. A newer push cancels the run in progress.
-- **`capture` (before, after):** the after side builds `github.sha`, the pull
+- **Trigger:** the `visual evidence` label on a pull request to `main`, drafts
+  included. Pushes do not capture again; remove the label and add it back for a
+  new set. Adding it while a capture runs cancels that run.
+- **`build` (before, after):** the after side builds `github.sha`, the pull
   request merged onto its base, and the before side builds that merge's first
   parent, so the two differ by the pull request alone even when `main` has
-  moved since the run was queued. Each side installs dependencies, runs the steps of
-  `npm run build:packaged` except the renderer budget gate, and captures under
-  the same Xvfb command as the Electron jobs. A build that is over budget is
-  still captured; its chunk sizes are recorded and the step adds a warning. The before side first copies the pull request's harness over
-  the base checkout and passes `--baseline`, so a surface the base does not
-  have is recorded as absent. Each side is split over four runners with
-  Playwright's `--shard`, and a ninth records the scripted flows of the after
-  side, with Playwright's recorder restored from a cache keyed on the pinned
-  `browsers.json`. Every capture and every recording launches its own app from
-  the same seed, so which runner takes a capture does not change what it shows.
-  A capture costs about 7.5 seconds: the whole after set took 27 minutes on one
-  runner and takes about 8 on four, after some 2.5 minutes of setup on each.
+  moved since the run was queued. Each side runs the steps of
+  `npm run build:packaged` except the renderer budget gate, once, and hands the
+  result to every capture as `build-<side>`. A build that is over budget is still
+  captured; its chunk sizes are recorded and the step adds a warning. The before
+  side first copies the pull request's harness over the base checkout.
+- **`capture`:** unpacks its side's build and captures under the same Xvfb
+  command as the Electron jobs. The before side passes `--baseline`, so a surface
+  the base does not have is recorded as absent. Each side is split over four
+  runners with Playwright's `--shard`, and a ninth records the scripted flows of
+  the after side, with Playwright's recorder restored from a cache keyed on the
+  pinned `browsers.json`. Every capture and every recording launches its own app
+  from the same seed, so which runner takes a capture does not change what it
+  shows. A capture costs about 7.5 seconds: a whole set takes 27 minutes on one
+  runner and about 8 on four.
 - **`compare`:** joins the shares of each side into one set
   (`scripts/ci/join-visual-evidence.mjs`, which fails and names the share when
   one did not finish; re-running the failed jobs completes the set), compares
@@ -475,7 +498,7 @@ for a pull request. It is not part of `merge-ready` and no job waits for it.
   `renderer-bundle.json` that `scripts/check-renderer-bundle.mjs --json` wrote
   into each set. A side without that file (its build failed a structural bundle
   rule, or its commit predates the JSON output) is named instead of compared.
-- **Artifacts (14 days):** `visual-evidence-before`, `visual-evidence-after`,
+- **Artifacts (14 days, builds 1 day):** `visual-evidence-before`, `visual-evidence-after`,
   `visual-evidence-recordings`, `visual-evidence-comparison`, and each runner's
   share as `visual-evidence-part-<side>-<n>`. On failure also
   `ci-test-results-visual-evidence-<side>-<part>` and

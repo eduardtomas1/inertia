@@ -3,7 +3,7 @@ import WebSocket from "ws";
 import type { ConversationAttachmentStore } from "../../../node/conversation-attachment-store";
 import type { ServerEvent } from "../../../shared/contracts";
 import { sourceLanguageForFile } from "../../../shared/source-language";
-import { applyProjectAppearance } from "../../../shared/project-preferences";
+import { applyProjectAppearance } from "../../../shared/project-preference-defaults";
 import {
   hasNativeProviderTerminalSession,
   isProviderTerminalSessionId,

@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import { clientCommandSchema } from "../../src/shared/contracts/client-command";
 import {
   boundTodoText,
-  compareTodoBasics,
   MAX_TODO_NOTE_CHARS,
   MAX_TODO_TITLE_CHARS,
-  MAX_TODOS,
   todoDraftFromMessage,
   todoDraftFromPlanStep,
+} from "../../src/shared/todo-drafts";
+import {
+  compareTodoBasics,
+  MAX_TODOS,
   todoDraftSchema,
   todoDueDateSchema,
   todoDueTimeSchema,

@@ -1,10 +1,7 @@
 import { z } from "zod";
 
-import {
-  GIT_COMMIT_SHA_PATTERN,
-  GIT_HISTORY_LIMITS,
-  GIT_LOG_CURSOR_PATTERN,
-} from "../git-history";
+import { GIT_HISTORY_LIMITS } from "../git-history-limits";
+import { GIT_COMMIT_SHA_PATTERN, GIT_LOG_CURSOR_PATTERN } from "../git-history";
 
 import {
   diffReviewSelectionSchema,

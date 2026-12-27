@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { defineConfig } from "electron-vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { pureDeclarations } from "./scripts/pure-declarations.mjs";
 import { lifecycleBuildMetadataFromEnvironment } from
   "./src/shared/lifecycle-build-metadata";
 
@@ -149,7 +150,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve("src/renderer"),
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), pureDeclarations(resolve("src/shared"))],
     resolve: {
       alias: {
         "@": resolve("src/renderer/src"),

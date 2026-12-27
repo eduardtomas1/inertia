@@ -16,6 +16,7 @@ export function CompactOnReturnFailure({
     <StatusItem
       id="compact-on-return-failure"
       kind="error"
+      takesOver
       tone="danger"
       icon={<CircleAlert size={16} />}
       title="Could not compact"

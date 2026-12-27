@@ -68,13 +68,12 @@ export const RELEASE_UNIT_CHECKS = Object.freeze([
     timeoutMinutes: 60,
     ciJobs: [`macOS x64 unit tests (${shard})`],
   })),
-  ...shards(2).map((shard) => unitCheck("macos-arm64", {
+  unitCheck("macos-arm64", {
     label: "macOS arm64",
-    shard,
-    command: `npm test -- --maxWorkers=2 --shard=${shard}`,
-    timeoutMinutes: 45,
-    ciJobs: [`macOS arm64 unit tests (${shard})`],
-  })),
+    command: "npm test -- --maxWorkers=2",
+    timeoutMinutes: 60,
+    ciJobs: ["macOS arm64"],
+  }),
   unitCheck("linux-x64", { label: "Linux x64", command: "npm test", timeoutMinutes: 40, ciJobs: ["Linux x64"] }),
   unitCheck("linux-arm64", { label: "Linux ARM64", command: "npm test", timeoutMinutes: 40, ciJobs: ["Linux ARM64"] }),
 ]);

@@ -9,7 +9,7 @@ import {
   type SecretRequestMessage,
 } from "../../utils/response-timeline/secretRequests";
 import { questionStatusId } from "../../utils/response-timeline/questionStatus";
-import { approvalSubject } from "../../utils/waitingRequests";
+import { approvalSubject, approvalWaitingText, oneLine, secretWaitingText } from "../../utils/waitingRequests";
 import { childAgentApprovals } from "../orchestration/child-agent-approvals";
 import { useDelegationSurface } from "../orchestration/delegation-surface";
 import { approvalStatusId } from "./approvalPresentation";
@@ -50,6 +50,7 @@ export function approvalSummary(request: AgentApprovalRequest, source: string | 
     tone: "approval",
     icon: <ShieldAlert size={16} />,
     title,
+    detail: approvalWaitingText(request) ?? undefined,
     defaultExpanded: true,
     announcement: source ? `${title} from ${source}: ${subject}` : `${title}: ${subject}`,
     attributes: {
@@ -68,6 +69,7 @@ export function questionSummary(request: AgentInputRequest, question: AgentInput
     tone: "input",
     icon: <MessageCircleQuestion size={16} />,
     title: QUESTION_WAITING,
+    detail: oneLine(question.question) ?? oneLine(question.header) ?? undefined,
     defaultExpanded: true,
     announcement: `${inputRequestTitle(request.providerId)}: ${question.question}`,
     attributes: {
@@ -86,7 +88,7 @@ export function secretSummary(message: SecretRequestMessage, answerable: boolean
     tone: "input",
     icon: <Lock size={16} />,
     title: SECRET_WAITING,
-    detail: answerable ? undefined : SECRET_REQUEST_READ_ONLY,
+    detail: answerable ? secretWaitingText(message) ?? undefined : SECRET_REQUEST_READ_ONLY,
     defaultExpanded: answerable,
     announcement: answerable ? `${SECRET_REQUEST_LABEL}: ${title}` : `${SECRET_WAITING}. ${SECRET_REQUEST_READ_ONLY}`,
     attributes: {

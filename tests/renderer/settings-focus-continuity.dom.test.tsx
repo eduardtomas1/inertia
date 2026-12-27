@@ -14,7 +14,7 @@ import { KeyboardSettings } from "../../src/renderer/src/components/settings/sec
 import { defaultSettings, type Conversation, type Project, type ServerEvent } from "../../src/shared/contracts";
 import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
 import { emptyMascotStatus, type MascotSettingsBridge, type MascotSnapshot } from "../../src/shared/mascot";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import type { SnapshotState } from "../../src/shared/snapshots";
 import { conversation, deferred, provider } from "./composer-fixtures";
 import { archivedLoader } from "./archived-chats-fixtures";

@@ -1,0 +1,41 @@
+name: Rerun jobs without a runner
+
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rerun-unacquired-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    name: Request missing machines again
+    if: >-
+      github.event.workflow_run.conclusion != 'success'
+      && github.event.workflow_run.event != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Rerun only the jobs GitHub never started
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { rerunUnacquiredJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/runner-acquisition.mjs`);
+            core.info(await rerunUnacquiredJobs({ github, context, core }));

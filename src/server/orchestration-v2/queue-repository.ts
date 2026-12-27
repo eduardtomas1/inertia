@@ -35,7 +35,7 @@ import {
   type QueueStateProjection,
   type SupersededTurnProjection,
 } from "../../shared/orchestration-queue";
-import { QUEUED_ROUTE_CHANGED_ERROR } from "../../shared/queued-messages";
+import { QUEUED_ROUTE_CHANGED_ERROR } from "../../shared/queued-message-errors";
 import {
   delegatedCompletionFromJson,
   parseStoredAttachments,

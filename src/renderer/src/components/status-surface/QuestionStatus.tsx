@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { ArrowRight, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 import type { AgentInputRequest } from "@shared/contracts";
+import { MAX_AGENT_INPUT_ANSWER_CHARS } from "@shared/agent-input-limits";
 import { LoadingMark } from "../ui";
 import "../composer/SendButton.css";
 import { questionSummary } from "./requestSummaries";
@@ -34,6 +35,8 @@ function QuestionBody({
   const pagerRef = useRef<HTMLSpanElement>(null);
   const focusIndex = Math.max(0, question.options.findIndex(({ id }) => selected.includes(id)));
   const shownIndex = useRef(index);
+  const clickedQuestion = useRef<string | null>(null);
+  const header = question.header.trim();
   useLayoutEffect(() => {
     if (shownIndex.current === index) return;
     shownIndex.current = index;
@@ -46,7 +49,10 @@ function QuestionBody({
   return (
     <div ref={bodyRef} className="status-question">
       <div className="status-panel-heading">
-        <p id={questionId} className="status-panel-title">{question.question}</p>
+        <div className="status-question-copy">
+          {header && header !== question.question.trim() && <p className="status-question-header">{header}</p>}
+          <p id={questionId} className="status-panel-title">{question.question}</p>
+        </div>
         {total > 1 && (
           <span ref={pagerRef} className="status-stepper" role="group" aria-label="Question navigation">
             <button
@@ -97,7 +103,15 @@ function QuestionBody({
                 tabIndex={optionIndex === focusIndex ? 0 : -1}
                 data-question-option={option.id}
                 {...(optionIndex === focusIndex ? { [STATUS_AUTOFOCUS_ATTRIBUTE]: "" } : {})}
-                onClick={() => controller.choose(option.id)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                  if (event.repeat || controller.confirm(option.id)) event.preventDefault();
+                }}
+                onClick={(event) => {
+                  if (event.detail > 1 && clickedQuestion.current !== question.id) return;
+                  clickedQuestion.current = question.id;
+                  controller.choose(option.id);
+                }}
               >
                 <span className="status-question-mark" aria-hidden="true" />
                 <span className="status-question-option-copy">
@@ -138,10 +152,11 @@ function QuestionAnswer({
         }}
       >
         {controller.customAllowed ? (
-          <label className="status-panel-field">
+          <label className="status-panel-field" data-multiline="">
             <span className="visually-hidden">Your answer</span>
-            <input
-              type="text"
+            <textarea
+              rows={1}
+              maxLength={MAX_AGENT_INPUT_ANSWER_CHARS}
               value={controller.customAnswer}
               placeholder={hasOptions ? "Or type an answer" : "Type your answer"}
               autoComplete="off"
@@ -149,6 +164,11 @@ function QuestionAnswer({
               data-question-answer=""
               {...(hasOptions ? {} : { [STATUS_AUTOFOCUS_ATTRIBUTE]: "" })}
               onChange={(event) => controller.setCustomAnswer(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.shiftKey || event.altKey || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                if (!event.repeat) void controller.submit();
+              }}
             />
           </label>
         ) : <span className="status-panel-spacer" />}

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { AccessMode, AgentTurn, Conversation, RuntimeMutationEvent } from "../../shared/contracts";
 import { COMMAND_ONLY_STEER_REFUSED, isCommandOnlyPrompt, supportsActiveParentFollowUp } from "../../shared/follow-up-steer";
 import {
+  MAX_QUEUED_CONTENT_CHARS,
   MAX_QUEUED_USER_AND_AGENT_ITEMS,
   queueAgentCommandId,
   queueContentCharCount,
@@ -48,8 +49,6 @@ import { sameTurnOwner, type TurnOwnerIdentity } from "./turns/turn-ownership";
 
 /** Maximum queued user + agent items per managed chat (Phase 5 Decision 4.1). */
 export const MAX_QUEUED_USER_MESSAGES = MAX_QUEUED_USER_AND_AGENT_ITEMS;
-/** The queued-message store keeps at most this many characters per message. */
-const MAX_QUEUED_CONTENT_CHARS = 20_000;
 
 export const STEER_IDLE = "The managed chat has no running turn to steer; send with mode auto or queue.";
 export const RESTART_IDLE = "The managed chat has no running turn to restart; send with mode auto.";

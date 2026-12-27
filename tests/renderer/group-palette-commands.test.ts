@@ -33,6 +33,10 @@ function member(id: string, order: number, overrides: Partial<Conversation> = {}
   return chat(id, { group: { ...group, order }, ...overrides });
 }
 
+function selectionChange(conversationIds: string[], change: unknown): unknown {
+  return { type: "conversation.selection.change", payload: { conversationIds, change } };
+}
+
 function palette(conversations: Conversation[], current: Conversation, runs: WorkspaceRun[] = []) {
   const actions = {
     set: vi.fn<SidebarGroupActions["set"]>(() => Promise.resolve()),
@@ -102,15 +106,11 @@ describe("chat group commands in the palette", () => {
       .toEqual([["first", 1, ["first", "second"]]]);
     const sent = (): unknown[] => actions.send.mock.calls.splice(0).map(([command]) => command);
     run("group:pin");
-    expect(sent()).toEqual(["first", "second", "done"].map((conversationId) => (
-      { type: "conversation.update", payload: { conversationId, pinned: true } }
-    )));
+    expect(sent()).toEqual([selectionChange(["first", "second", "done"], { kind: "pin", pinned: true })]);
     run("group:settle");
-    expect(sent()).toEqual(["first", "second"].map((conversationId) => (
-      { type: "conversation.settle", payload: { conversationId } }
-    )));
+    expect(sent()).toEqual([selectionChange(["first", "second"], { kind: "settle", settled: true })]);
     run("group:reopen");
-    expect(sent()).toEqual([{ type: "conversation.unsettle", payload: { conversationId: "done" } }]);
+    expect(sent()).toEqual([selectionChange(["done"], { kind: "settle", settled: false })]);
     run("group:ungroup");
     expect(sent()).toEqual([{ type: "conversation.group.dissolve", payload: { groupId: LAUNCH.id } }]);
   });
@@ -130,14 +130,12 @@ describe("chat group commands in the palette", () => {
     expect(snoozes[0]).toMatchObject({ label: expect.stringMatching(/^Snooze group: In 1 hour \(/u), detail: "Launch, 4 chats" });
 
     run("group:snooze:next-week");
-    const snoozedUntil = expect.stringMatching(/^\d{4}-/u);
-    expect(sent()).toEqual(["first", "asleep"].map((conversationId) => (
-      { type: "conversation.update", payload: { conversationId, snoozedUntil } }
-    )));
-    expect(actions.offerUndo).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ label: "Snoozed group" }));
+    expect(sent()).toEqual([
+      selectionChange(["first", "asleep"], { kind: "snooze", until: expect.stringMatching(/^\d{4}-/u) }),
+    ]);
 
     run("group:wake");
-    expect(sent()).toEqual([{ type: "conversation.update", payload: { conversationId: "asleep", snoozedUntil: null } }]);
+    expect(sent()).toEqual([selectionChange(["asleep"], { kind: "snooze", until: null })]);
   });
 
   it("offers to wake a group only while one of its chats is snoozed", () => {

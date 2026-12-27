@@ -1113,6 +1113,33 @@ describe("draft turn anchoring", () => {
     }
   });
 
+  it.each([
+    { name: "rests a live turn on its latest content", status: "running" as const, follows: true },
+    { name: "leaves a finished turn at its request", status: "completed" as const, follows: false },
+  ])("$name once its anchor settles", async ({ status, follows }) => {
+    const activeConversation = conversation(`conversation-anchor-settled-${status}`);
+    const turn = agentTurn(activeConversation, status);
+    const acceptance: TranscriptMessageSendAcceptance = {
+      kind: "message.accepted",
+      conversationId: activeConversation.id,
+      turnId: turn.id,
+      userMessageId: turn.userMessageId,
+      disposition: "new-turn",
+    };
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo;
+    render(<ChatWorkspace {...workspaceProps(activeConversation, async () => acceptance)} turns={[turn]} />);
+    await screen.findByTestId("turn-anchor-projection");
+    fireEvent.click(screen.getByRole("button", { name: "Send materialized draft" }));
+    await waitFor(() => expect(screen.getByTestId("turn-anchor-projection")).toHaveTextContent(turn.id));
+    Object.defineProperty(screen.getByLabelText("Thread transcript"), "scrollHeight", { configurable: true, value: 500 });
+    scrollTo.mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: "Settle projected turn anchor" }));
+
+    expect(scrollTo.mock.calls).toEqual(follows ? [[{ top: 500, behavior: "auto" }]] : []);
+  });
+
   it("yields a followed turn to explicit response timeline navigation", async () => {
     const activeConversation = conversation("conversation-followed-timeline-navigation");
     const acceptance: TranscriptMessageSendAcceptance = {

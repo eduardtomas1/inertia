@@ -1,5 +1,6 @@
 import { readAttachment } from "../node/read-attachment.js";
-import { snapshotSourceSchema, type SnapshotSource } from "../shared/snapshots.js";
+import { snapshotSourceSchema } from "../shared/snapshot-schemas.js";
+import type { SnapshotSource } from "../shared/snapshots.js";
 import { previewAnnotationSchema, type PreviewAnnotation } from "../shared/preview-annotation.js";
 import { randomUUID } from "node:crypto";
 import { constants, type BigIntStats } from "node:fs";

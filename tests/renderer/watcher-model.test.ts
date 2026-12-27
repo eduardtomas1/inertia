@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { AppSnapshot, ConversationShell } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
-import { MAX_ACTIVE_WATCHERS as SHARED_MAX_ACTIVE_WATCHERS, WATCHER_PRESET_LABELS } from "../../src/shared/watcher";
+import { WATCHER_PRESET_LABELS } from "../../src/shared/watcher-policy";
+import { MAX_ACTIVE_WATCHERS as SHARED_MAX_ACTIVE_WATCHERS } from "../../src/shared/watcher";
 import { projectStatusRollups } from "../../src/renderer/src/utils/profileStatus";
 import {
   sidebarThreadView,

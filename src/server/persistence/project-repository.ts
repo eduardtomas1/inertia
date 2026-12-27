@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 
 import type { Project } from "../../shared/contracts";
-import { defaultProjectPreferences, projectPreferencesSchema } from "../../shared/project-preferences";
+import { defaultProjectPreferences } from "../../shared/project-preference-defaults";
+import { projectPreferencesSchema } from "../../shared/project-preferences";
 import { WorkspacePathAuthority } from "../workspace-path-authority";
 import { projectFromRow } from "./codecs";
 import type { PersistenceContext } from "./context";

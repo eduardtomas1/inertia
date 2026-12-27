@@ -1,12 +1,12 @@
 import {
   createContext,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
   useId,
   useLayoutEffect,
   useMemo,
-  useReducer,
   useRef,
   useState,
   type ReactNode,
@@ -27,24 +27,27 @@ import {
 } from "./statusSurfaceModel";
 import "./StatusSurface.css";
 
-interface StatusSurfaceController {
-  upsert: (entry: Omit<StatusEntry, "sequence">) => void;
+interface StatusSurfaceActions {
+  upsert: (entry: Omit<StatusEntry, "sequence">, takesOver: boolean) => void;
   remove: (id: string) => void;
-  host: HTMLElement | null;
   setHost: (host: HTMLElement | null) => void;
+  step: (direction: 1 | -1) => void;
+  reveal: (id: string) => boolean;
+  settleFocus: () => void;
+  setExpanded: (id: string, expanded: boolean) => void;
+  returnFocus: () => void;
+  setReturnFocus: (returnFocus: (() => void) | null) => void;
+}
+
+interface ShownStatus {
+  host: HTMLElement | null;
   activeId: string | null;
   activeKind: StatusKind | null;
   announcements: Record<"polite" | "assertive", StatusAnnouncement[]>;
   position: number;
   total: number;
-  step: (direction: 1 | -1) => void;
-  reveal: (id: string) => boolean;
-  settleFocus: () => void;
-  isExpanded: (id: string, fallback: boolean) => boolean;
-  setExpanded: (id: string, expanded: boolean) => void;
+  expansion: ReadonlyMap<string, boolean>;
   answersWait: boolean;
-  returnFocus: () => void;
-  setReturnFocus: (returnFocus: (() => void) | null) => void;
 }
 
 interface SurfaceView {
@@ -54,7 +57,8 @@ interface SurfaceView {
   expansion: ReadonlyMap<string, boolean>;
 }
 
-const StatusSurfaceContext = createContext<StatusSurfaceController | null>(null);
+const StatusSurfaceActionsContext = createContext<StatusSurfaceActions | null>(null);
+const ShownStatusContext = createContext<ShownStatus | null>(null);
 
 export const STATUS_AUTOFOCUS_ATTRIBUTE = "data-status-autofocus";
 export const STATUS_ANSWER_WAIT_MS = 400;
@@ -116,37 +120,37 @@ export function StatusSurfaceProvider({ scope, children }: { scope: string; chil
   const shown = useRef<{ scope: string; id: string | null }>({ scope, id: null });
   const held = useRef<{ element: HTMLElement; itemId: string | null } | null>(null);
   const returnFocusRef = useRef<(() => void) | null>(null);
-  const [version, bump] = useReducer((current: number) => current + 1, 0);
+  const [entries, setEntries] = useState<readonly StatusEntry[]>([]);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [stored, setStored] = useState<SurfaceView>(() => emptyView(scope));
   const fresh = useMemo(() => emptyView(scope), [scope]);
   const view = stored.scope === scope ? stored : fresh;
 
-  const upsert = useCallback((entry: Omit<StatusEntry, "sequence">): void => {
-    const present = registry.current.get(entry.id);
-    if (present && present.kind === entry.kind && present.announcement === entry.announcement) return;
-    const previous = present ?? replaced.current.get(entry.id);
-    const sequence = previous?.kind === entry.kind ? previous.sequence : ++arrivals.current;
-    registry.current.set(entry.id, { ...entry, sequence });
-    bump();
-  }, []);
+  const publish = useCallback((): void => setEntries([...registry.current.values()]), []);
   const remove = useCallback((id: string): void => {
     const entry = registry.current.get(id);
     if (!entry) return;
     registry.current.delete(id);
     replaced.current.set(id, entry);
-    bump();
-  }, []);
+    publish();
+  }, [publish]);
 
   const state = resolveStatusSurface({
-    entries: registry.current.values(),
+    entries,
     previousActiveId: shown.current.scope === scope ? shown.current.id : null,
     pin: view.pin,
     focused: Boolean(host?.contains(document.activeElement)),
   });
   const active = state.ordered.find(({ id }) => id === state.activeId) ?? null;
-  const spoken = JSON.stringify(statusAnnouncements({ entries: registry.current.values(), state, steppedId: view.steppedId }));
-  const announcements = useMemo(() => JSON.parse(spoken) as Record<"polite" | "assertive", StatusAnnouncement[]>, [spoken]);
+  const { activeId, position, total } = state;
+  const announcements = useMemo(
+    () => statusAnnouncements({
+      entries,
+      state: { activeId, position, total },
+      steppedId: view.steppedId,
+    }),
+    [entries, activeId, position, total, view.steppedId],
+  );
   const answersWait = useAnswerWait(host && active && statusKindIsRequest(active.kind) ? `${scope}\u0000${active.id}` : null);
   shown.current = { scope, id: state.activeId };
   const stateRef = useRef(state);
@@ -162,17 +166,38 @@ export function StatusSurfaceProvider({ scope, children }: { scope: string; chil
     });
   }, [fresh, scope]);
 
+  const upsert = useCallback((entry: Omit<StatusEntry, "sequence">, takesOver: boolean): void => {
+    const present = registry.current.get(entry.id);
+    if (present && present.kind === entry.kind && present.announcement === entry.announcement) return;
+    const previous = present ?? replaced.current.get(entry.id);
+    const sequence = previous?.kind === entry.kind ? previous.sequence : ++arrivals.current;
+    registry.current.set(entry.id, { ...entry, sequence });
+    const shownEntry = registry.current.get(stateRef.current.activeId ?? "");
+    if (
+      takesOver
+      && shownEntry
+      && statusKindIsRequest(shownEntry.kind)
+      && !hostRef.current?.contains(document.activeElement)
+    ) update((current) => ({ ...current, pin: { id: entry.id, after: arrivals.current }, steppedId: null }));
+    if (present?.kind === entry.kind) startTransition(publish);
+    else publish();
+  }, [publish, update]);
+
   const settleFocus = useCallback((): void => {
     const lost = held.current;
-    if (!lost) return;
+    const { activeId } = stateRef.current;
+    if (!lost || (activeId !== null && !registry.current.has(activeId))) return;
     const focused = document.activeElement;
     if (hostRef.current?.contains(focused)) return;
     held.current = null;
     const nowhere = !focused || focused === document.body || !focused.isConnected;
     if (!nowhere || lost.element.isConnected) return;
-    const landed = lost.itemId === stateRef.current.activeId
+    const next = registry.current.get(activeId ?? "");
+    const landed = lost.itemId === activeId
       ? focusRowTarget(hostRef.current)
-      : lost.itemId !== null && registry.current.has(lost.itemId) && focusToggle(hostRef.current);
+      : lost.itemId !== null && registry.current.has(lost.itemId)
+        ? focusToggle(hostRef.current)
+        : next !== undefined && statusKindIsRequest(next.kind) && focusSafeTarget(hostRef.current);
     if (!landed) returnFocusRef.current?.();
   }, []);
 
@@ -192,7 +217,7 @@ export function StatusSurfaceProvider({ scope, children }: { scope: string; chil
       return { ...current, pin, steppedId, expansion };
     });
     settleFocus();
-  }, [version, view, host, settleFocus, update]);
+  }, [entries, view, host, settleFocus, update]);
 
   const step = useCallback((direction: 1 | -1): void => {
     const next = stepStatusSurface(stateRef.current, direction);
@@ -219,10 +244,6 @@ export function StatusSurfaceProvider({ scope, children }: { scope: string; chil
     })));
     return focusSafeTarget(hostRef.current);
   }, [update]);
-  const isExpanded = useCallback(
-    (id: string, fallback: boolean): boolean => view.expansion.get(id) ?? fallback,
-    [view.expansion],
-  );
   const returnFocus = useCallback((): void => returnFocusRef.current?.(), []);
   const setReturnFocus = useCallback((next: (() => void) | null): void => {
     returnFocusRef.current = next;
@@ -235,7 +256,7 @@ export function StatusSurfaceProvider({ scope, children }: { scope: string; chil
     const leave = (event: FocusEvent): void => {
       if (event.relatedTarget instanceof Node && host.contains(event.relatedTarget)) return;
       if (host.contains(document.activeElement)) return;
-      bump();
+      publish();
     };
     host.addEventListener("focusin", hold);
     host.addEventListener("focusout", leave);
@@ -244,59 +265,74 @@ export function StatusSurfaceProvider({ scope, children }: { scope: string; chil
       host.removeEventListener("focusin", hold);
       host.removeEventListener("focusout", leave);
     };
-  }, [host]);
+  }, [host, publish]);
 
-  const controller = useMemo<StatusSurfaceController>(() => ({
+  const actions = useMemo<StatusSurfaceActions>(() => ({
     upsert,
     remove,
-    host,
     setHost,
-    activeId: state.activeId,
-    activeKind: active?.kind ?? null,
-    announcements,
-    position: state.position,
-    total: state.total,
     step,
     reveal,
     settleFocus,
-    isExpanded,
     setExpanded,
-    answersWait,
     returnFocus,
     setReturnFocus,
-  }), [active?.kind, announcements, answersWait, host, isExpanded, remove, returnFocus, reveal, setExpanded, setReturnFocus, settleFocus, state.activeId, state.position, state.total, step, upsert]);
+  }), [remove, returnFocus, reveal, setExpanded, setReturnFocus, settleFocus, step, upsert]);
+  const activeKind = active?.kind ?? null;
+  const { expansion } = view;
+  const current = useMemo<ShownStatus>(() => ({
+    host,
+    activeId,
+    activeKind,
+    announcements,
+    position,
+    total,
+    expansion,
+    answersWait,
+  }), [activeId, activeKind, announcements, answersWait, expansion, host, position, total]);
 
-  return <StatusSurfaceContext.Provider value={controller}>{children}</StatusSurfaceContext.Provider>;
+  return (
+    <StatusSurfaceActionsContext.Provider value={actions}>
+      <ShownStatusContext.Provider value={current}>{children}</ShownStatusContext.Provider>
+    </StatusSurfaceActionsContext.Provider>
+  );
 }
 
-function useStatusSurface(): StatusSurfaceController {
-  const controller = useContext(StatusSurfaceContext);
-  if (!controller) throw new Error("A status item needs a status surface around it.");
-  return controller;
+function required<Value>(value: Value | null): Value {
+  if (value === null) throw new Error("A status item needs a status surface around it.");
+  return value;
+}
+
+function useStatusSurfaceActions(): StatusSurfaceActions {
+  return required(useContext(StatusSurfaceActionsContext));
+}
+
+function useShownStatus(): ShownStatus {
+  return required(useContext(ShownStatusContext));
 }
 
 export function StatusSurfaceBoundary({ scope, children }: { scope: string; children: ReactNode }): React.JSX.Element {
-  return useContext(StatusSurfaceContext)
+  return useContext(StatusSurfaceActionsContext)
     ? <>{children}</>
     : <StatusSurfaceProvider scope={scope}>{children}</StatusSurfaceProvider>;
 }
 
 export function useStatusAnswersWait(): boolean {
-  return useStatusSurface().answersWait;
+  return useShownStatus().answersWait;
 }
 
 export function useStatusReveal(): (id: string) => boolean {
-  const controller = useContext(StatusSurfaceContext);
-  return useCallback((id: string) => controller?.reveal(id) ?? false, [controller]);
+  const actions = useContext(StatusSurfaceActionsContext);
+  return useCallback((id: string) => actions?.reveal(id) ?? false, [actions]);
 }
 
 export function useStatusSurfaceFrame(): HTMLElement | null {
-  return useContext(StatusSurfaceContext)?.host?.parentElement ?? null;
+  return useContext(ShownStatusContext)?.host?.parentElement ?? null;
 }
 
 export function StatusSurface({ onReturnFocus }: { onReturnFocus?: () => void }): React.JSX.Element {
-  const controller = useStatusSurface();
-  const { setReturnFocus } = controller;
+  const { setHost, setReturnFocus } = useStatusSurfaceActions();
+  const { activeKind, announcements } = useShownStatus();
   useEffect(() => {
     setReturnFocus(onReturnFocus ?? null);
     return () => setReturnFocus(null);
@@ -304,22 +340,24 @@ export function StatusSurface({ onReturnFocus }: { onReturnFocus?: () => void })
   return (
     <div
       className="status-surface"
-      role={controller.activeKind ? "region" : undefined}
-      aria-label={controller.activeKind ? "Status" : undefined}
+      role={activeKind ? "region" : undefined}
+      aria-label={activeKind ? "Status" : undefined}
       data-status-surface=""
-      data-status-active={controller.activeKind ?? undefined}
+      data-status-active={activeKind ?? undefined}
     >
       {(["polite", "assertive"] as const).map((politeness) => (
         <div key={politeness} className="visually-hidden" aria-live={politeness} aria-relevant="additions text">
-          {controller.announcements[politeness].map(({ key, text }) => <p key={key} aria-atomic="true">{text}</p>)}
+          {announcements[politeness].map(({ key, text }) => <p key={key} aria-atomic="true">{text}</p>)}
         </div>
       ))}
-      <div className="status-surface-body" ref={controller.setHost} />
+      <div className="status-surface-body" ref={setHost} />
     </div>
   );
 }
 
-function StatusStepper({ controller }: { controller: StatusSurfaceController }): React.JSX.Element {
+function StatusStepper(): React.JSX.Element {
+  const { step } = useStatusSurfaceActions();
+  const { position, total } = useShownStatus();
   return (
     <span className="status-stepper" role="group" aria-label="Pending items">
       <button
@@ -327,20 +365,20 @@ function StatusStepper({ controller }: { controller: StatusSurfaceController }):
         className="status-icon-action"
         data-status-step="previous"
         aria-label="Previous pending item"
-        onClick={() => controller.step(-1)}
+        onClick={() => step(-1)}
       >
         <ChevronLeft size={14} aria-hidden="true" />
       </button>
       <span className="status-stepper-count">
-        <span className="visually-hidden">{`Item ${controller.position} of ${controller.total}`}</span>
-        <span aria-hidden="true">{controller.position}/{controller.total}</span>
+        <span className="visually-hidden">{`Item ${position} of ${total}`}</span>
+        <span aria-hidden="true">{position}/{total}</span>
       </span>
       <button
         type="button"
         className="status-icon-action"
         data-status-step="next"
         aria-label="Next pending item"
-        onClick={() => controller.step(1)}
+        onClick={() => step(1)}
       >
         <ChevronRight size={14} aria-hidden="true" />
       </button>
@@ -351,6 +389,7 @@ function StatusStepper({ controller }: { controller: StatusSurfaceController }):
 export interface StatusItemProps {
   id: string;
   kind: StatusKind;
+  takesOver?: boolean;
   tone?: StatusTone;
   icon: ReactNode;
   title: string;
@@ -374,6 +413,7 @@ function present(content: ReactNode): boolean {
 export function StatusItem({
   id,
   kind,
+  takesOver = false,
   tone = "neutral",
   icon,
   title,
@@ -389,14 +429,14 @@ export function StatusItem({
   onKeyDown,
   attributes,
 }: StatusItemProps): React.JSX.Element | null {
-  const controller = useStatusSurface();
+  const { upsert, remove, settleFocus, setExpanded, returnFocus } = useStatusSurfaceActions();
+  const { activeId, expansion, host, total } = useShownStatus();
   const baseId = useId();
   const itemRef = useRef<HTMLDivElement>(null);
   const spoken = announcement ?? (typeof detail === "string" ? `${title}. ${detail}` : title);
-  const { upsert, remove, settleFocus, setExpanded } = controller;
   useLayoutEffect(() => {
-    upsert({ id, kind, announcement: spoken });
-  }, [id, kind, spoken, upsert]);
+    upsert({ id, kind, announcement: spoken }, takesOver);
+  }, [id, kind, spoken, takesOver, upsert]);
   useLayoutEffect(() => () => remove(id), [id, remove]);
   useLayoutEffect(() => {
     if (expandOn !== null) setExpanded(id, true);
@@ -405,14 +445,14 @@ export function StatusItem({
     settleFocus();
   });
 
-  if (controller.activeId !== id || !controller.host) return null;
+  if (activeId !== id || !host) return null;
   const body = present(children)
     ? children
     : typeof detail === "string" && detail.trim() !== ""
       ? <p className="status-panel-text">{detail}</p>
       : null;
   const hasPanel = body !== null || present(footer);
-  const expanded = hasPanel && controller.isExpanded(id, defaultExpanded);
+  const expanded = hasPanel && (expansion.get(id) ?? defaultExpanded);
   const panelId = `${baseId}-panel`;
   const titleId = `${baseId}-title`;
   const toggle = (): void => {
@@ -444,7 +484,7 @@ export function StatusItem({
         if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
         if (!expanded) {
-          controller.returnFocus();
+          returnFocus();
           return;
         }
         flushSync(() => setExpanded(id, false));
@@ -477,9 +517,9 @@ export function StatusItem({
           </button>
         ) : <span className="status-summary">{summary}</span>}
         {actions && !expanded && <span className="status-actions">{actions}</span>}
-        {(controller.total > 1 || dismiss) && (
+        {(total > 1 || dismiss) && (
           <span className="status-trail">
-            {controller.total > 1 && <StatusStepper controller={controller} />}
+            {total > 1 && <StatusStepper />}
             {dismiss && (
               <button type="button" className="status-icon-action" aria-label={dismiss.label} onClick={dismiss.onDismiss}>
                 <X size={14} aria-hidden="true" />
@@ -489,7 +529,7 @@ export function StatusItem({
         )}
       </div>
     </div>,
-    controller.host,
+    host,
   );
 }
 

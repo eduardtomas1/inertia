@@ -74,6 +74,10 @@ current provider support.
   only.
 - A pending question no longer takes the Enter key from the message you are
   writing. Answer it in the status pill, with the keys 1 to 9 if you like.
+  Your own answer can run over several lines, and Enter on the option you chose
+  sends it.
+- A closed request still shows its command or question in the pill, and an error
+  about your message appears even while a request waits.
 - The message box's menus open from their button with Reduce Motion on, and the
   branch menu stays inside its own chat in a split view.
 
@@ -89,6 +93,10 @@ current provider support.
 - A keyboard shortcut pressed while a dialog is closing is no longer lost.
 - When part of the window cannot load, it says so where it would have been and
   offers Retry, and the rest of the chat keeps working.
+- Inertia loads less code when it starts and when a chat opens than it did in
+  0.0.96.
+- The first words of an answer appear sooner, and Settings and the terminal open
+  faster.
 - Chats use much less processor time while an answer streams, which helps most
   when several chats run at once or on slower computers.
 - Chats with many delegated tasks stay responsive as the chat grows.

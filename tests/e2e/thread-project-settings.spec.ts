@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { RuntimeStore } from "../../src/server/database";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { openComposerTools } from "./support/composer-tools";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { openSettingsCategory } from "./support/settings-navigation";

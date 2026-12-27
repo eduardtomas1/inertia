@@ -1,8 +1,5 @@
-import {
-  WATCHER_PRESET_LABELS,
-  watcherNoteAttributionSchema,
-  type WatcherNoteAttribution,
-} from "../../../shared/watcher";
+import { WATCHER_PRESET_LABELS } from "../../../shared/watcher-policy";
+import { watcherNoteAttributionSchema, type WatcherNoteAttribution } from "../../../shared/watcher";
 import { INTERNAL_PROVIDER_INSTRUCTIONS_HEADER } from "../../internal-provider-instructions";
 import { PROVIDER_INFO } from "../../provider/catalog";
 

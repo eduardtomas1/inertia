@@ -42,7 +42,14 @@ export function useSidebarSelection({ enabled, scope, items, openConversationId,
     if (stored.scope !== scope) return { ...stored, ids: NONE, kept: NONE, anchor: null };
     const listed = new Set(order);
     const ids = [...stored.ids].filter((id) => listed.has(id));
-    return ids.length === stored.ids.size ? stored : { ...stored, ids: new Set(ids) };
+    const anchor = stored.anchor !== null && listed.has(stored.anchor) ? stored.anchor : ids.at(-1) ?? null;
+    if (ids.length === stored.ids.size && anchor === stored.anchor) return stored;
+    return {
+      ...stored,
+      ids: new Set(ids),
+      kept: new Set([...stored.kept].filter((id) => listed.has(id))),
+      anchor,
+    };
   }, [order, scope, stored]);
   if (state !== stored) setStored(state);
   const { ids, kept, anchor } = state;

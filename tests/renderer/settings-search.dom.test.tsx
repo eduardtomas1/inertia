@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Project } from "../../src/shared/contracts";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { openSettingsCategory, RoutedSettingsView, settingsCategoryRow, settingsViewProps, showSettingsIndex } from "./settings-view-fixtures";
 
 function project(id: string, name: string): Project {
@@ -176,6 +176,18 @@ describe("Settings search", () => {
     expect(field).toHaveValue("");
     expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeInTheDocument();
     expect(fireEvent.keyDown(field, { key: "Escape" })).toBe(true);
+  });
+
+  it("keeps its results apart from another Settings view on the page", () => {
+    const views = [render(<RoutedSettingsView {...settingsViewProps()} />), render(<RoutedSettingsView {...settingsViewProps()} />)];
+    const fields = views.map(({ container }) => within(container).getByRole("combobox", { name: "Search settings" }));
+    for (const field of fields) fireEvent.change(field, { target: { value: "wrap" } });
+    views.forEach(({ container }, index) => {
+      const list = within(container).getByRole("listbox", { name: "Matching settings" });
+      expect(document.getElementById(fields[index]!.getAttribute("aria-controls")!)).toBe(list);
+      const chosen = within(list).getByRole("option", { selected: true });
+      expect(document.getElementById(fields[index]!.getAttribute("aria-activedescendant")!)).toBe(chosen);
+    });
   });
 
   it("shows one plain line when nothing matches", () => {

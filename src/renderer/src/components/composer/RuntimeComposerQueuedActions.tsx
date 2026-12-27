@@ -6,7 +6,8 @@ import { CornerDownRight, Paperclip, PencilLine, Play, Trash2 } from "lucide-rea
 import { chatAttachmentKind } from "@shared/attachments";
 import type { ProviderInfo } from "@shared/contracts";
 import type { QueueHoldReason } from "@shared/orchestration-queue";
-import { QUEUED_ROUTE_CHANGED_ERROR, type MessageQueueResult, type QueuedMessage } from "@shared/queued-messages";
+import { QUEUED_ROUTE_CHANGED_ERROR } from "@shared/queued-message-errors";
+import type { MessageQueueResult, QueuedMessage } from "@shared/queued-messages";
 import { isAgentTurnTerminalStatus, type AgentTurnStatus } from "@shared/turn-lifecycle";
 import {
   getPendingQueueIntents,
@@ -78,7 +79,6 @@ function resolveQueueEntrySendMode({
   turnTerminal,
   canSteer,
   canInterrupt,
-  providerSwitchWaitsForTurn,
 }: {
   entry: QueuedMessage;
   front: boolean;
@@ -86,7 +86,6 @@ function resolveQueueEntrySendMode({
   turnTerminal: boolean;
   canSteer?: boolean;
   canInterrupt?: boolean;
-  providerSwitchWaitsForTurn?: boolean;
 }): QueueEntrySendMode {
   if (!front) return "none";
   const delegated = Boolean(entry.delegatedCompletion);
@@ -95,7 +94,6 @@ function resolveQueueEntrySendMode({
     return !running && turnTerminal ? "send-now" : "none";
   }
   if (!running) return "send-now";
-  if (providerSwitchWaitsForTurn) return "queue";
   if (canSteer === false) {
     return canInterrupt === false ? "none" : "stop-and-send";
   }
@@ -120,7 +118,6 @@ interface RuntimeComposerQueuedActionsProps {
   running?: boolean;
   canSteer?: boolean;
   canInterrupt?: boolean;
-  providerSwitchWaitsForTurn?: boolean;
   hasPendingQuestionOrApproval?: boolean;
   resuming?: boolean;
   onResume?: () => Promise<unknown>;
@@ -140,7 +137,6 @@ export function RuntimeComposerQueuedActions({
   running = false,
   canSteer,
   canInterrupt,
-  providerSwitchWaitsForTurn = false,
   hasPendingQuestionOrApproval = false,
   resuming = false,
   onResume,
@@ -490,7 +486,6 @@ export function RuntimeComposerQueuedActions({
           turnTerminal,
           canSteer,
           canInterrupt,
-          providerSwitchWaitsForTurn,
         });
         const sendWaitsForTurn = running && documents && sendMode === "send-now";
         const editReason = editBlocked && editable ? editBlocked : null;

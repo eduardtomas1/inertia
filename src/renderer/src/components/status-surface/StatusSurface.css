@@ -76,7 +76,7 @@
 
 .status-item[data-status-form="panel"] > .status-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
   margin: 0 10px;
   padding: 0;
   border-top: 1px solid var(--line-soft);
@@ -156,13 +156,17 @@
 }
 
 .status-title {
-  flex: 0 0 auto;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
   font-weight: 500;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .status-detail {
   min-width: 0;
+  flex: 0 1000 auto;
   overflow: hidden;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -457,6 +461,16 @@
   background: var(--fill-strong);
 }
 
+.status-panel-field[data-multiline] {
+  height: auto;
+  min-height: var(--ui-control-height);
+  padding-block: calc((var(--ui-control-height) - 2px - 1lh) / 2);
+}
+
+.status-panel-actions:has(> .status-panel-field[data-multiline]) {
+  align-items: flex-end;
+}
+
 .status-panel-field:focus-within {
   border-color: var(--line-strong);
 }
@@ -465,7 +479,7 @@
   border-color: var(--danger);
 }
 
-.status-panel-field > input {
+.status-panel-field > :is(input, textarea) {
   min-width: 0;
   flex: 1 1 auto;
   padding: 0;
@@ -476,7 +490,14 @@
   font: inherit;
 }
 
-.status-panel-field > input::placeholder {
+.status-panel-field > textarea {
+  max-height: 6lh;
+  overflow-y: auto;
+  resize: none;
+  field-sizing: content;
+}
+
+.status-panel-field > :is(input, textarea)::placeholder {
   color: var(--text-muted);
 }
 
@@ -546,6 +567,16 @@
 
 .status-panel-spacer {
   flex: 1 1 auto;
+}
+
+.status-question-copy {
+  min-width: 0;
+}
+
+.status-question-header {
+  margin: 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
 .status-question-options {
@@ -690,9 +721,19 @@
     outline-color: Highlight;
   }
 
+  .status-panel-field:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
   .status-question-option[aria-checked="true"] {
     outline: 1px solid Highlight;
     outline-offset: -1px;
+  }
+
+  .status-question-option:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
   }
 
   .status-question-option[aria-checked="true"] > .status-question-mark::before {

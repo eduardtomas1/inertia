@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { PROJECT_COLOR_EMPHASES, PROJECT_COLOR_NAMES } from "./project-colors";
+import {
+  MAX_PROJECT_ICON_DATA_LENGTH,
+  PROJECT_ICON_NAMES,
+  PROJECT_ICON_SIZE,
+} from "./project-icons";
 
-export const PROJECT_ICON_NAMES = ["folder", "code", "database", "globe", "terminal", "layers", "box", "sparkles"] as const;
-export const PROJECT_ICON_SIZE = 64;
-export const MAX_PROJECT_ICON_DATA_LENGTH = 131_072;
 function boundedPng(value: string): boolean {
   try {
     const header = atob(value.slice("data:image/png;base64,".length, "data:image/png;base64,".length + 44));
@@ -34,7 +36,7 @@ const appearanceFields = {
   colorEmphasis: z.enum(PROJECT_COLOR_EMPHASES).default("icon"),
   pinned: z.boolean().default(false),
 };
-const recoverableFields = {
+export const recoverableFields = {
   ...appearanceFields,
   defaultAccessMode: z.enum(["supervised", "auto-edit", "full"]).nullable().default(null),
 };
@@ -71,25 +73,3 @@ export const projectPreferencesSchema = z.strictObject({
   .refine((value) => new Set(value.actions.map(({ id }) => id)).size === value.actions.length, "Project actions must have distinct identities.");
 
 export type ProjectPreferences = z.infer<typeof projectPreferencesSchema>;
-
-export function defaultProjectPreferences(): ProjectPreferences {
-  return { workspace: null, defaultAccessMode: null, autoPull: false, browserAccess: null, cadAccess: null, icon: null, actions: [], claudeMaxBudgetUsd: null, color: null, colorEmphasis: "icon", pinned: false };
-}
-
-export function applyProjectAppearance(preferences: ProjectPreferences | undefined, appearance: ProjectAppearancePatch): ProjectPreferences {
-  return { ...(preferences ?? defaultProjectPreferences()), ...appearance };
-}
-
-/** Corrupt or older preferences must never block opening a project. */
-export function parseProjectPreferences(value: unknown): ProjectPreferences {
-  try {
-    if (typeof value === "string" && value.length > 192 * 1024) return defaultProjectPreferences();
-    const input = typeof value === "string" ? JSON.parse(value) : value;
-    const result = projectPreferencesSchema.safeParse(input);
-    if (result.success) return result.data;
-    if (!input || typeof input !== "object" || Array.isArray(input)) return defaultProjectPreferences();
-    const salvaged = projectPreferencesSchema.safeParse(Object.fromEntries(Object.entries(input as Record<string, unknown>)
-      .filter(([key, field]) => !(key in recoverableFields) || recoverableFields[key as keyof typeof recoverableFields].safeParse(field).success)));
-    return salvaged.success ? salvaged.data : defaultProjectPreferences();
-  } catch { return defaultProjectPreferences(); }
-}

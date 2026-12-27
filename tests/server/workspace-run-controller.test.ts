@@ -10,7 +10,7 @@ import {
 } from "../../src/node/windows-current-directory-search";
 import { GitError } from "../../src/server/git/types";
 import { RuntimeStore } from "../../src/server/database";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import {
   WorkspaceRunController,
   workspaceActionKind,

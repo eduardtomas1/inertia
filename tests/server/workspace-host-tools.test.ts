@@ -34,7 +34,7 @@ import {
 import { HOST_TOOL_GIT_READ_TIMEOUT_MS, TurnGitArtifactManager } from "../../src/server/turn-git-artifacts";
 import type { AgentTurn, TurnGitArtifactFile } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { removePortableFixture } from "../helpers/portable-provider-fixture";
 
 vi.mock("../../src/server/git", async (importOriginal) => {

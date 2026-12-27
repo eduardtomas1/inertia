@@ -8,12 +8,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { RuntimeStore } from "../../src/server/database";
 import { CURRENT_DATABASE_SCHEMA_VERSION } from "../../src/server/persistence/migrations/catalog";
 import { migrateRuntimeDatabase } from "../../src/server/persistence/migrations/runtime-catalog";
-import {
-  DEFAULT_WATCHER_BUDGETS,
-  DEFAULT_WATCHER_SHARING,
-  MAX_WATCHER_LABEL_CHARS,
-  watcherNoteAttributionSchema,
-} from "../../src/shared/watcher";
+import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
+import { MAX_WATCHER_LABEL_CHARS, watcherNoteAttributionSchema } from "../../src/shared/watcher";
 
 const fixture = resolve(import.meta.dirname, "..", "fixtures", "database", "v0.0.6.sqlite");
 const directories: string[] = [];

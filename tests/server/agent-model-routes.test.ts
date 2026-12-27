@@ -10,7 +10,8 @@ import type {
   BackendCompatibilityProbeResult,
 } from "../../src/shared/backend-probe";
 import type { ModelBackendProfileDraft } from "../../src/shared/backend-profile-settings";
-import { createKimiClaudeBackendProfile, KIMI_CODING_MODELS } from "../../src/shared/claude-backend-profiles";
+import { KIMI_CODING_MODELS } from "../../src/shared/kimi-coding-models";
+import { createKimiClaudeBackendProfile } from "../../src/shared/claude-backend-profiles";
 import type { ModelSelection, ProviderInfo, ProviderModel } from "../../src/shared/contracts";
 import {
   MODEL_CAPABILITY_IDS,

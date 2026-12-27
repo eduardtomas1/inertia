@@ -1,6 +1,7 @@
 import { snapshotPromptContext } from "../../../shared/snapshots";
 import { expandAssistantCitationsForProvider } from "../../../shared/assistant-citations";
-import { previewAnnotationContextLabel, previewAnnotationPromptContext } from "../../../shared/preview-annotation";
+import { previewAnnotationPromptContext } from "../../../shared/preview-annotation";
+import { previewAnnotationContextLabel } from "../../../shared/preview-annotation-labels";
 import { createHash } from "node:crypto";
 import {
   realpathSync,

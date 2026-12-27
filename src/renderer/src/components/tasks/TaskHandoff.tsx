@@ -4,7 +4,7 @@ import clsx from "clsx";
 import type { AppSettings, AppSnapshot, ModelSelection } from "@shared/contracts";
 import { effectiveNewChatDefault } from "@shared/new-chat-default";
 import {
-  fastModeProviderValue,
+  selectedFastMode,
   providerIdForHarness,
   routeSupportsNativeFastModeIdentity,
   withModelSelectionFastMode,
@@ -175,7 +175,7 @@ export function TaskHandoff({
           <select
             aria-label="Speed"
             className="task-handoff-control"
-            value={fastModeProviderValue(selection) ? "fast" : "standard"}
+            value={selectedFastMode(selection) ? "fast" : "standard"}
             disabled={busy}
             onChange={(event) => setChosenSelection(withModelSelectionFastMode(
               selection,

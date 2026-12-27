@@ -17,7 +17,6 @@ export const EVIDENCE_JOBS = Object.freeze({
   test: "native matrix",
   electron: "native Electron matrix",
   "windows-unit": "Windows unit shards",
-  "macos-arm64-unit": "macOS arm64 unit shards",
   "macos-x64-unit": "macOS x64 unit shards",
 });
 
@@ -142,13 +141,13 @@ export function createEvidencePlan({
     test: selectedPlatforms.length > 0,
     electron: electronInclude.length > 0,
     "windows-unit": platforms.includes("windows-x64"),
-    "macos-arm64-unit": platforms.includes("macos-arm64"),
     "macos-x64-unit": platforms.includes("macos-x64"),
   };
 
   const requiredJobs = Object.keys(jobs).filter((job) => jobs[job]);
   const renderer = jobs["pr-linux-lifecycle"] && changes.renderer;
-  const benchmarks = lane === "nightly";
+  const platformBenchmarks = lane === "nightly";
+  const desktopBenchmarks = platformBenchmarks || (lane === "merge" && changes.fullCertification);
   const performanceSmoke = code && lane !== "draft" && changes.performanceSmoke;
   const userDocs = lane !== "main-reused" && (changes.userDocs || completeSiblings);
 
@@ -186,7 +185,8 @@ export function createEvidencePlan({
     matrix: { include: matrixInclude },
     electronMatrix: { include: electronInclude },
     renderer,
-    benchmarks,
+    platformBenchmarks,
+    desktopBenchmarks,
     performanceSmoke,
     userDocs,
   };
@@ -216,7 +216,8 @@ export function outputsForEvidencePlan(plan) {
     matrix_json: JSON.stringify(plan.matrix),
     electron_matrix_json: JSON.stringify(plan.electronMatrix),
     renderer: plan.renderer,
-    benchmarks: plan.benchmarks,
+    platform_benchmarks: plan.platformBenchmarks,
+    desktop_benchmarks: plan.desktopBenchmarks,
     performance_smoke: plan.performanceSmoke,
     user_docs: plan.userDocs,
   };

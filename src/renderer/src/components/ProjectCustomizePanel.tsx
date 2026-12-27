@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ImagePlus, Settings } from "lucide-react";
 import type { Project } from "@shared/contracts";
-import { defaultProjectPreferences, type ProjectAppearancePatch, type ProjectPreferences } from "@shared/project-preferences";
+import { defaultProjectPreferences } from "@shared/project-preference-defaults";
+import type { ProjectAppearancePatch, ProjectPreferences } from "@shared/project-preferences";
 import { ProjectColorPicker, ProjectEmphasisPicker, ProjectIconPicker } from "./ProjectAppearanceControls";
 import { ProjectIcon, ProjectName } from "./ProjectIcon";
 import { readProjectIcon } from "./project-settings-image";

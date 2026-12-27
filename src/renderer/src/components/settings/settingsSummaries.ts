@@ -3,7 +3,7 @@ import { DEFAULT_APP_KEYBINDINGS, type AppShortcutAction } from "@shared/keybind
 import type { PrivateConnectStateView } from "@shared/private-connect/protocol";
 import { INERTIA_VERSION } from "@shared/version";
 import { COLOR_THEME_OPTIONS } from "../../utils/colorThemes";
-import { providerAccountState } from "../../utils/backendSettingsModel";
+import { backendKeyState, providerAccountState } from "../../utils/backendSettingsModel";
 import { newChatModelLabel } from "./sections/NewChatDefaults";
 import type { SettingsSectionContext } from "./settingsTypes";
 
@@ -53,9 +53,14 @@ export const keyboardSummary: SettingsSummary = ({ settings }) => {
   return changed === 0 ? "Default shortcuts" : `${changed} changed`;
 };
 
-export const agentsSummary: SettingsSummary = ({ providers }) => {
-  const ready = providers.filter((provider) => providerAccountState(provider, undefined).tone === "ready").length;
-  return ready === 0 ? "No provider ready" : `${counted(ready, "provider", "providers")} ready`;
+export const agentsSummary: SettingsSummary = ({ providers, backendProfiles }) => {
+  const accounts = providers.filter((provider) => providerAccountState(provider, undefined).tone === "ready").length;
+  const keys = backendProfiles.filter((profile) => backendKeyState(profile, false).tone === "ready").length;
+  const ready = [
+    ...(accounts > 0 ? [counted(accounts, "provider", "providers")] : []),
+    ...(keys > 0 ? [counted(keys, "API key", "API keys")] : []),
+  ];
+  return ready.length === 0 ? "No provider ready" : `${ready.join(" and ")} ready`;
 };
 
 export const customAgentsSummary: SettingsSummary = ({ customAgents }) =>

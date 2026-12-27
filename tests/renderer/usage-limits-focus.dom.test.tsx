@@ -1,5 +1,5 @@
 import { UsageLimitsPanel } from "../../src/renderer/src/components/UsageLimitsPanel";
-import { USAGE_RESET_CONFIRMATION_EXPIRED } from "../../src/shared/provider-usage-limits";
+import { USAGE_RESET_CONFIRMATION_EXPIRED } from "../../src/shared/usage-sources";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Profiler, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";

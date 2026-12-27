@@ -7,6 +7,7 @@ import { questionStatusEligible, questionStatusRequests } from "../../src/render
 import { QuestionStatus } from "../../src/renderer/src/components/status-surface/QuestionStatus";
 import { StatusItem } from "../../src/renderer/src/components/status-surface/StatusSurface";
 import { questionDigitTarget } from "../../src/renderer/src/components/status-surface/useQuestionStatus";
+import { MAX_AGENT_INPUT_ANSWER_CHARS } from "../../src/shared/agent-input-limits";
 import type { AgentInputQuestion, AgentInputRequest } from "../../src/shared/contracts";
 import { deferred } from "./composer-fixtures";
 import {
@@ -61,7 +62,7 @@ function renderQuestion(request: AgentInputRequest, onRespond: Respond = vi.fn<R
   const textarea = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
   const radios = () => within(statusPanel()).getAllByRole("radio");
   const submit = (name = "Submit") => within(statusPanel()).getByRole("button", { name });
-  const answer = () => within(statusPanel()).getByRole<HTMLInputElement>("textbox", { name: "Your answer" });
+  const answer = () => within(statusPanel()).getByRole<HTMLTextAreaElement>("textbox", { name: "Your answer" });
   const toggle = () => statusItem().querySelector<HTMLButtonElement>(".status-toggle")!;
   return { textarea, radios, submit, answer, toggle, onRespond };
 }
@@ -133,6 +134,66 @@ describe("question status", () => {
     await userEvent.type(answer(), "{Enter}");
     expect(onRespond).toHaveBeenCalledExactlyOnceWith(request, { scope: ["Only the docs"] });
     expect(textarea()).toHaveValue("My unsent draft");
+  });
+
+  it("keeps Shift+Enter as a new line in the answer and stops at the longest answer the runtime takes", async () => {
+    const request = inputRequest([scopeQuestion({ options: [] })]);
+    const { answer, onRespond } = renderQuestion(request);
+    expect(answer()).toHaveAttribute("maxlength", String(MAX_AGENT_INPUT_ANSWER_CHARS));
+    await userEvent.type(answer(), "First line{Shift>}{Enter}{/Shift}Second line");
+    expect(answer()).toHaveValue("First line\nSecond line");
+    expect(onRespond).not.toHaveBeenCalled();
+    fireEvent.keyDown(answer(), { key: "Enter", isComposing: true });
+    expect(onRespond).not.toHaveBeenCalled();
+    await userEvent.type(answer(), "{Enter}");
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(request, { scope: ["First line\nSecond line"] });
+  });
+
+  it("shows what the question is about above it, and the question itself in the closed pill", async () => {
+    const { toggle } = renderQuestion(inputRequest([scopeQuestion()]));
+    expect(within(statusPanel()).getByText("Scope")).toBeVisible();
+    await userEvent.click(toggle());
+    expect(toggle()).toHaveTextContent("Which scope should the change cover?");
+  });
+
+  it("chooses with Enter and submits with Enter on an option that is already chosen", async () => {
+    const single = inputRequest([scopeQuestion()]);
+    const { radios, onRespond } = renderQuestion(single);
+    radios()[1]!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(radios()[1]).toHaveAttribute("aria-checked", "true");
+    expect(onRespond).not.toHaveBeenCalled();
+    fireEvent.keyDown(radios()[1]!, { key: "Enter", repeat: true });
+    expect(onRespond).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Enter}");
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(single, { scope: ["narrow"] });
+  });
+
+  it("submits several choices with Enter from any option, and chooses with Enter only while there are none", async () => {
+    const several = inputRequest([scopeQuestion({ allowMultiple: true })]);
+    const { onRespond } = renderQuestion(several);
+    const boxes = () => within(statusPanel()).getAllByRole("checkbox");
+    boxes()[0]!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(boxes()[0]).toHaveAttribute("aria-checked", "true");
+    expect(onRespond).not.toHaveBeenCalled();
+    boxes()[1]!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(several, { scope: ["wide"] });
+  });
+
+  it("answers one question for a double-click, never the next one under the pointer", async () => {
+    const options = [{ id: "yes", label: "Yes", description: "" }, { id: "no", label: "No", description: "" }];
+    renderQuestion(inputRequest([
+      scopeQuestion({ id: "tests", question: "Run the tests?", options }),
+      scopeQuestion({ id: "push", question: "Push afterwards?", options }),
+    ]));
+    fireEvent.click(within(statusPanel()).getAllByRole("radio")[0]!, { detail: 1 });
+    fireEvent.click(within(statusPanel()).getAllByRole("radio")[0]!, { detail: 2 });
+    expect(within(statusPanel()).getByText("Push afterwards?")).toBeVisible();
+    expect(within(statusPanel()).getAllByRole("radio").map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+    fireEvent.click(within(statusPanel()).getAllByRole("radio")[0]!, { detail: 1 });
+    expect(within(statusPanel()).getAllByRole("radio")[0]).toHaveAttribute("aria-checked", "true");
   });
 
   it("answers an open question from the answer field alone and focuses it when the person opens the panel", async () => {

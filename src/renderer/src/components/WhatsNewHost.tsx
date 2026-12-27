@@ -28,6 +28,16 @@ function subscribeOverlays(onChange: () => void): () => void {
   return () => window.removeEventListener(NATIVE_PREVIEW_SUSPENSION_CHANGED, onChange);
 }
 
+const ignoreOverlays = (): (() => void) => () => undefined;
+const noOverlay = (): boolean => false;
+
+function useOverlayOpen(watching: boolean): boolean {
+  return useSyncExternalStore(
+    watching ? subscribeOverlays : ignoreOverlays,
+    watching ? nativePreviewSuspended : noOverlay,
+  );
+}
+
 export function WhatsNewHost({
   workspaceReady,
   snapshot,
@@ -42,7 +52,6 @@ export function WhatsNewHost({
   onLoadError: (message: string) => void;
 }): React.JSX.Element {
   const open = useSyncExternalStore(subscribeWhatsNew, whatsNewIsOpen);
-  const overlayOpen = useSyncExternalStore(subscribeOverlays, nativePreviewSuspended);
   const welcomeOpen = useSyncExternalStore(subscribeWelcomeGuide, welcomeGuideIsOpen);
   const windowVisible = useDocumentVisibility();
   const [status, setStatus] = useState<ReleaseHighlightsStatus | null>(null);
@@ -51,6 +60,7 @@ export function WhatsNewHost({
   const [, setLoads] = useState(0);
   const WhatsNew = loadWhatsNew.peek()?.WhatsNew ?? null;
   const pendingVersion = status?.pendingVersion ?? null;
+  const overlayOpen = useOverlayOpen(pendingVersion !== null);
 
   if (welcomeOpen && !deferred) setDeferred(true);
   if (session.open !== open) {

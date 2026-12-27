@@ -132,6 +132,14 @@ describe("profiles in the sidebar", () => {
     expect(screen.getByRole("button", { name: "Settled 1" })).toBeVisible();
   });
 
+  it("keeps the profiles in reach and names the empty profile before any project is added", () => {
+    mount({ projects: [], chats: [], profiles: [{ ...empty, projectIds: [] }] });
+    fireEvent.click(chip("Empty"));
+    expect(document.querySelector(".sidebar-empty")).toHaveTextContent(/^No projects in Empty$/u);
+    fireEvent.click(chip("All projects"));
+    expect(document.querySelector(".sidebar-empty")).toHaveTextContent(/^No projects yet/u);
+  });
+
   it("offers an empty profile its projects and explains a profile with no work", async () => {
     mount({ chats: chats.filter(({ projectId }) => projectId === studio.id) });
     fireEvent.click(chip("Empty"));

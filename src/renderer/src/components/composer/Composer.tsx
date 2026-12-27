@@ -5,7 +5,7 @@ import clsx from "clsx";
 import type { ChatAttachment, PromptPreset } from "@shared/contracts";
 import { chatAttachmentKind } from "@shared/attachments";
 import { MAX_CHAT_MESSAGE_CHARS } from "../../../../shared/diff-review";
-import { fastModeProviderValue, providerIdForHarness, routeSupportsNativeFastModeIdentity, withModelSelectionFastMode } from "../../../../shared/model-routing";
+import { modelSelectionUsesFastMode, providerIdForHarness, routeSupportsNativeFastModeIdentity, withModelSelectionFastMode } from "../../../../shared/model-routing";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
 import { useStableActions } from "../../hooks/useStableController";
 import { resolveComposerRouteState } from "../../utils/composerRouteState";
@@ -712,7 +712,7 @@ export const Composer = memo(function Composer({
   const selectedReasoning = conversation.modelSelection.reasoningEffort
     ?? selectedModel?.defaultReasoningEffort
     ?? "";
-  const selectedFastMode = fastModeProviderValue(conversation.modelSelection) !== null;
+  const selectedFastMode = modelSelectionUsesFastMode(conversation.modelSelection);
   const routeReadiness = routeState.readiness;
   const selectedIdentityLabel = selectedBackendProfile
     ? `${composerHarnessLabel(selectedBackendProfile.harnessId)} · ${selectedBackendProfile.displayName} · ${selectedModel?.label ?? conversation.modelSelection.modelId}`

@@ -6,6 +6,12 @@ import {
 } from "./backend-endpoint-identity";
 
 import {
+  isKimiCodingModelId,
+  kimiCodingModelDisplayName,
+  kimiModelSupportsContextWindow,
+  type KimiCodingModelId,
+} from "./kimi-coding-models";
+import {
   BACKEND_CREDENTIAL_REQUIRED_MESSAGE,
   type BackendAuthenticationMode,
   type HarnessBackendCompatibility,
@@ -49,14 +55,6 @@ const CLAUDE_EFFORT_LEVELS = [
 
 type ClaudeEffortLevel = (typeof CLAUDE_EFFORT_LEVELS)[number];
 
-export const KIMI_CODING_MODEL_IDS = [
-  "k3",
-  "k3-256k",
-  "kimi-for-coding",
-  "kimi-for-coding-highspeed",
-] as const;
-
-type KimiCodingModelId = (typeof KIMI_CODING_MODEL_IDS)[number];
 type ClaudeBackendPreset = "anthropic" | "kimi-code" | "custom";
 
 interface ClaudeSimpleModelRouting {
@@ -125,40 +123,6 @@ interface ResolvedClaudeModelRouting {
   tierModels: Readonly<Record<ClaudeInternalTierId, string>>;
   subagentModelId: string;
   compactionModel: ClaudeCompactionModelUnavailable;
-}
-
-interface KimiCodingModelDefinition {
-  id: KimiCodingModelId;
-  displayName: string;
-  supportedContextWindows: readonly number[];
-}
-
-export const KIMI_CODING_MODELS: readonly KimiCodingModelDefinition[] = [
-  {
-    id: "k3",
-    displayName: "K3",
-    supportedContextWindows: [262_144, 1_048_576],
-  },
-  {
-    id: "k3-256k",
-    displayName: "K3 256K",
-    supportedContextWindows: [262_144],
-  },
-  {
-    id: "kimi-for-coding",
-    displayName: "Kimi for Coding",
-    supportedContextWindows: [262_144],
-  },
-  {
-    id: "kimi-for-coding-highspeed",
-    displayName: "Kimi for Coding High-speed",
-    supportedContextWindows: [262_144],
-  },
-] as const;
-
-export function kimiCodingModelDisplayName(modelId: string): string {
-  return KIMI_CODING_MODELS.find((model) => model.id === modelId)?.displayName
-    ?? modelId;
 }
 
 /**
@@ -254,20 +218,6 @@ const claudeProfileShape = /* @__PURE__ */ (() => modelBackendProfileSchema.exte
   runtimeOptions: runtimeOptionsSchema,
   capabilityOverrides: z.array(modelCapabilitySchema).max(32),
 }))();
-
-export function isKimiCodingModelId(value: string): value is KimiCodingModelId {
-  return (KIMI_CODING_MODEL_IDS as readonly string[]).includes(value);
-}
-
-export function kimiModelSupportsContextWindow(
-  modelId: string,
-  contextWindowTokens: number | null,
-): boolean {
-  if (!isKimiCodingModelId(modelId) || contextWindowTokens === null) return false;
-  return KIMI_CODING_MODELS
-    .find((model) => model.id === modelId)
-    ?.supportedContextWindows.includes(contextWindowTokens) === true;
-}
 
 function modelIdsForProfile(profile: {
   primaryModelId: string;

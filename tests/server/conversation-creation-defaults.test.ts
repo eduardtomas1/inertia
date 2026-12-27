@@ -9,7 +9,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { ConversationCreationService } from "../../src/server/runtime/conversation-creation-service";
 import type { ProviderInfo } from "../../src/shared/contracts";
 import { providerIdForHarness } from "../../src/shared/model-routing";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import type { ProviderId } from "../../src/shared/provider";
 
 const roots: string[] = [];

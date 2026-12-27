@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { AppSnapshot, Conversation, ServerEvent } from "@shared/contracts";
-import type { TodoTextDraft } from "@shared/todos";
+import type { TodoTextDraft } from "@shared/todo-drafts";
 
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
 

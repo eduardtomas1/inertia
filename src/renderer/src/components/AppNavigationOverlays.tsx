@@ -107,7 +107,7 @@ export function AppNavigationOverlays({
   const projects = snapshot?.projects ?? NO_PROJECTS;
   const conversations = snapshot?.conversations ?? NO_CONVERSATIONS;
   const CommandPalette = useLoadedSurface(loadCommandPalette, paletteOpen, failedDialog("Search"));
-  const commands = useStableWorkspaceCommands(workspaceCommands ?? NO_COMMANDS);
+  const commands = useStableWorkspaceCommands((paletteOpen ? workspaceCommands : undefined) ?? NO_COMMANDS);
   const actions = useStableActions({
     close: () => setPaletteOpen(false),
     sendCommand,

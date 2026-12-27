@@ -7,12 +7,12 @@ export type Deferred<T> =
 
 const loaded = new WeakMap<() => Promise<unknown>, unknown>();
 
-export function useDeferred<T extends object>(load: () => Promise<T>): Deferred<T> {
+export function useDeferred<T extends object>(load: () => Promise<T>, enabled = true): Deferred<T> {
   const [attempt, setAttempt] = useState(0);
   const [settled, setSettled] = useState<{ load: () => Promise<T>; attempt: number; failed: boolean } | null>(null);
   const ready = loaded.get(load) as T | undefined;
   useEffect(() => {
-    if (loaded.has(load)) return;
+    if (!enabled || loaded.has(load)) return;
     let current = true;
     load().then((value) => {
       loaded.set(load, value);
@@ -21,7 +21,7 @@ export function useDeferred<T extends object>(load: () => Promise<T>): Deferred<
       if (current) setSettled({ load, attempt, failed: true });
     });
     return () => { current = false; };
-  }, [attempt, load]);
+  }, [attempt, enabled, load]);
   if (ready) return { state: "ready", value: ready };
   return settled?.load === load && settled.attempt === attempt && settled.failed
     ? { state: "failed", retry: () => setAttempt((count) => count + 1) }

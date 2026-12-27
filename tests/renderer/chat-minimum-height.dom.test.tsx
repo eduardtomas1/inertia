@@ -6,6 +6,7 @@ import {
   measureChatMinimumHeight,
   useChatMinimumHeight,
 } from "../../src/renderer/src/hooks/useChatMinimumHeight";
+import { readSourceText } from "../helpers/source-text";
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -140,4 +141,16 @@ it("rebinds a replaced scope, retains observers on ordinary renders and cleans u
   view.unmount();
   expect(host.style.getPropertyValue("--chat-minimum-height")).toBe("");
   expect(observers[1]!.disconnect).toHaveBeenCalledTimes(2);
+});
+
+it("hands the reserve only to the panes that size themselves from it, so a taller composer never restyles the whole chat", () => {
+  const css = readSourceText("src/renderer/src/styles.css");
+  const rule = (selector: string): string => css.split(`\n${selector} {\n`)[1]!.split("\n}")[0]!;
+  for (const property of ["--chat-minimum-height", "--pane-chat-reserve"]) {
+    expect(rule(`@property ${property}`)).toContain("inherits: false;");
+  }
+  expect(rule(".terminal-dock")).toContain("--chat-minimum-height: inherit;");
+  expect(rule(".conversation-pane-chat")).toContain("--chat-minimum-height: inherit;");
+  expect(rule(".conversation-pane-chat")).toContain("--pane-chat-reserve: inherit;");
+  expect(rule(".conversation-pane-workspace > .workspace-panel")).toContain("--pane-chat-reserve: inherit;");
 });

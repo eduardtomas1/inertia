@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
 import { crc32, inflateRawSync } from "node:zlib";
 
-import * as XLSX from "xlsx";
-
 import {
   MAX_ATTACHMENT_COUNT,
   MAX_ATTACHMENT_BYTES,
@@ -459,9 +457,10 @@ function advertisesXlsxMacros(bytes: Buffer): boolean {
   return searchable.includes("vbaproject");
 }
 
-function hasReadableSpreadsheetContainer(bytes: Buffer): boolean {
+async function hasReadableSpreadsheetContainer(bytes: Buffer): Promise<boolean> {
+  const { read } = await import("xlsx");
   try {
-    const workbook = XLSX.read(bytes, {
+    const workbook = read(bytes, {
       type: "buffer",
       bookSheets: true,
       bookVBA: true,
@@ -480,7 +479,7 @@ function hasReadableSpreadsheetContainer(bytes: Buffer): boolean {
   }
 }
 
-function hasExpectedXlsxContainer(bytes: Buffer): boolean {
+async function hasExpectedXlsxContainer(bytes: Buffer): Promise<boolean> {
   if (
     bytes.length < ZIP_END_OF_CENTRAL_DIRECTORY_BYTES
     || bytes.readUInt32LE(0) !== 0x04034b50
@@ -545,10 +544,10 @@ function hasExpectedXlsxContainer(bytes: Buffer): boolean {
     || (index > 0 && occupied[index - 1]!.end > range.start))) {
     return false;
   }
-  return required.size === 0 && hasReadableSpreadsheetContainer(bytes);
+  return required.size === 0 && await hasReadableSpreadsheetContainer(bytes);
 }
 
-function hasExpectedXlsContainer(bytes: Buffer): boolean {
+async function hasExpectedXlsContainer(bytes: Buffer): Promise<boolean> {
   if (
     bytes.length < 1_024
     || !bytes.subarray(0, OLE_COMPOUND_FILE_SIGNATURE.length)
@@ -568,10 +567,10 @@ function hasExpectedXlsContainer(bytes: Buffer): boolean {
   return hasReadableSpreadsheetContainer(bytes);
 }
 
-function hasExpectedDocumentSignature(
+async function hasExpectedDocumentSignature(
   bytes: Buffer,
   mimeType: DocumentAttachmentMimeType,
-): boolean {
+): Promise<boolean> {
   if (mimeType === "application/octet-stream") return true;
   if (mimeType === "application/pdf") {
     return hasSafePdfAttachment(bytes);
@@ -621,7 +620,7 @@ export async function validateAttachmentImport(value: unknown): Promise<Validate
     const extracted = extractStructuredDocumentText(prepared.bytes, prepared.mimeType);
     extractedText = extracted.text;
     extractedTruncated = extracted.truncated;
-  } else if (!hasExpectedDocumentSignature(
+  } else if (!await hasExpectedDocumentSignature(
     prepared.bytes,
     prepared.mimeType as DocumentAttachmentMimeType,
   )) {

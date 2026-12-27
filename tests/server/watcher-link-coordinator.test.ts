@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProviderInfo } from "../../src/shared/contracts";
 import type { WatcherAttachPayload } from "../../src/shared/contracts/client-command/watcher";
 import { serverEventSchema } from "../../src/shared/contracts/server-event-schema";
-import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING, MAX_ACTIVE_WATCHERS } from "../../src/shared/watcher";
+import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
+import { MAX_ACTIVE_WATCHERS } from "../../src/shared/watcher";
 import {
   createConversationCommandHandler,
   type ConversationCommandDependencies,

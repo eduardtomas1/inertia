@@ -122,7 +122,6 @@ export function ComposerSendActions({
   running,
   canSteer,
   canInterrupt,
-  providerSwitchWaitsForTurn,
   hasPendingQuestionOrApproval,
   resuming,
   onResume,
@@ -149,7 +148,6 @@ export function ComposerSendActions({
   running: boolean;
   canSteer?: boolean;
   canInterrupt?: boolean;
-  providerSwitchWaitsForTurn?: boolean;
   hasPendingQuestionOrApproval?: boolean;
   resuming?: boolean;
   onResume?: () => Promise<unknown>;
@@ -205,7 +203,6 @@ export function ComposerSendActions({
           running={running}
           canSteer={canSteer}
           canInterrupt={canInterrupt}
-          providerSwitchWaitsForTurn={providerSwitchWaitsForTurn}
           hasPendingQuestionOrApproval={hasPendingQuestionOrApproval}
           resuming={resuming}
           onResume={onResume}

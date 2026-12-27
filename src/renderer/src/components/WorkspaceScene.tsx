@@ -33,6 +33,7 @@ import type { WorkspaceMediaPreviewTarget } from "@shared/workspace-media-previe
 import type { WorkspacePanelProps, WorkspacePanelTab } from "./WorkspacePanel";
 import type { UsageSurfaceProps } from "./UsageSurface";
 import type { ContextCompactionControl } from "../utils/contextCompactionControl";
+import { panelFillsWorkspace } from "../utils/rightPanelSurfaces";
 import type { AttachmentsSurfaceProps } from "./AttachmentsSurface";
 import type { BackgroundTasksSurfaceProps } from "./BackgroundTasksSurface";
 import type { WorkspaceRunsModel } from "../utils/workspaceRuns";
@@ -65,10 +66,10 @@ import { failedDialog, failedNotice, SurfaceFailureNotice, type SurfaceFailure }
 // Loaded here, not in lazySurfaceLoaders: the panel imports those loaders.
 const loadWorkspacePanel = createSurfaceLoader(() => import("./WorkspacePanel"));
 
-const WorkspacePanel = lazySurface(async () => ({ default: (await loadWorkspacePanel()).WorkspacePanel }), ({ presentation = "inline", visible = true }, retry) => (
-  <aside className={`workspace-panel is-${presentation}`} aria-label="Workspace tools" hidden={!visible}>
+const WorkspacePanel = lazySurface(async () => ({ default: (await loadWorkspacePanel()).WorkspacePanel }), (props, retry) => (
+  <WorkspacePanelFrame {...props}>
     <SurfaceFailureNotice name="The side panel" onRetry={retry} />
-  </aside>
+  </WorkspacePanelFrame>
 ));
 const UsageSurface = lazySurface(async () => ({ default: (await loadUsageSurface()).UsageSurface }), failedNotice("Usage"));
 const AttachmentsSurface = lazySurface(async () => ({ default: (await loadAttachmentsSurface()).AttachmentsSurface }), failedNotice("Attachments"));
@@ -169,17 +170,25 @@ export interface WorkspaceSceneProps {
   chatDetails?: ChatDetailsSource | null;
 }
 
-function WorkspacePanelFallback({
+function WorkspacePanelFrame({
   presentation = "inline",
   visible = true,
-}: Omit<WorkspacePanelProps, "children">): JSX.Element {
+  maximized = false,
+  busy,
+  children,
+}: Pick<WorkspacePanelProps, "presentation" | "visible" | "maximized"> & {
+  busy?: boolean;
+  children?: ReactNode;
+}): JSX.Element {
   return (
     <aside
-      className={`workspace-panel is-${presentation}`}
+      className={`workspace-panel is-${presentation}${maximized ? " is-maximized" : ""}`}
       aria-label="Workspace tools"
-      aria-busy="true"
+      aria-busy={busy}
       hidden={!visible}
-    />
+    >
+      {children}
+    </aside>
   );
 }
 
@@ -202,7 +211,7 @@ function WorkspaceToolSurface({
     <>
       {resizeHandle && <PaneResizeHandle {...resizeHandle} />}
       {tools && (
-        <Suspense fallback={<WorkspacePanelFallback {...tools.panel} />}>
+        <Suspense fallback={<WorkspacePanelFrame {...tools.panel} busy />}>
           <WorkspacePanel {...tools.panel} navigationKey={navigationKey}>
             <Suspense fallback={<WorkspaceToolFallback />}>
               {tools.activeTool === "terminal" && <div ref={terminalTarget} className="terminal-surface-slot" />}
@@ -297,6 +306,7 @@ function ConversationPane({
   const [terminalTarget, setTerminalTarget] = useState<HTMLDivElement | null>(null);
   const paneRef = useRef<HTMLDivElement>(null);
   useChatMinimumHeight(paneRef, chatRef);
+  const maximizedPanel = tools?.panel.maximized === true && tools.panel.visible !== false;
   const style = resizeHandle
     ? {
         "--conversation-pane-tools-height": `${resizeHandle.value}px`,
@@ -308,14 +318,14 @@ function ConversationPane({
         paneRef.current = node;
         if (containerRef) containerRef.current = node;
       }}
-      className={`conversation-pane-workspace${tools ? " has-tools" : ""}`}
+      className={`conversation-pane-workspace${tools ? " has-tools" : ""}${maximizedPanel ? " has-maximized-panel" : ""}`}
       data-pane-owner={owner}
       style={style}
     >
       <div
         ref={chatRef}
         className="conversation-pane-chat"
-        inert={tools?.panel.maximized && tools.panel.visible !== false ? true : undefined}
+        inert={maximizedPanel ? true : undefined}
       >
         {detachedChat
           ? <DetachedConversationPlaceholder {...detachedChat} />
@@ -582,7 +592,7 @@ function WorkspaceSceneView({
         <div
           ref={chatColumnRef}
           className="workspace-chat-column"
-          inert={tools?.panel.maximized && tools.panel.visible !== false && tools.panel.presentation === "inline" ? true : undefined}
+          inert={panelFillsWorkspace(tools?.panel) ? true : undefined}
         >
           {detachedChat ? (
             <DetachedConversationPlaceholder {...detachedChat} />

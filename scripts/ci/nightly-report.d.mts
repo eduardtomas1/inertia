@@ -34,20 +34,11 @@ export type NightlyReportAction =
 export interface NightlyReportCore {
   warning(message: string): void;
 }
-export interface NightlyJob {
-  id?: number;
-  name?: string;
-  conclusion?: string | null;
-  runner_id?: number | null;
-  runner_name?: string | null;
-  steps?: Array<{ name?: string; conclusion?: string | null }>;
-}
 export interface NightlyJobClassification {
   verdict: "runner-starved" | "failed";
   failureEvidence: string[];
   starvedJobs: string[];
 }
-export function jobNeverGotRunner(job: NightlyJob | null | undefined): boolean;
 export function parseMergeReadyFailures(value: unknown): string[] | null;
 export function failingTestFiles(annotations: unknown): string[];
 export function classifyNightlyJobs(options: {

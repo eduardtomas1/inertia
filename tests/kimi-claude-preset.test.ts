@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { KIMI_CODING_MODEL_IDS } from "../src/shared/kimi-coding-models";
 import {
-  KIMI_CODING_MODEL_IDS,
   createKimiClaudeBackendProfile,
   createKimiClaudeModelSelection,
   modelBackendProfileForClaudeProfile,

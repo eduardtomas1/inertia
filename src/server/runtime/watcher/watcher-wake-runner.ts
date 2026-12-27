@@ -2,9 +2,9 @@ import { modelSelectionIdentityLabel } from "../../../shared/claude-backend-prof
 import { watcherAgentLabel } from "../../../shared/watcher-agent-label";
 import type { AgentTurn, ModelSelection } from "../../../shared/contracts";
 import { isAgentTurnTerminalStatus } from "../../../shared/turn-lifecycle";
+import { watcherReadOnlyEnforcement } from "../../../shared/watcher-policy";
 import {
   MAX_WATCHER_FINDING_BYTES,
-  watcherReadOnlyEnforcement,
   type WatcherWakeOutcome,
   type WatcherWakeTrigger,
 } from "../../../shared/watcher";

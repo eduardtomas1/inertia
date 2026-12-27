@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   classifyNightlyJobs,
   failingTestFiles,
-  jobNeverGotRunner,
   parseMergeReadyFailures,
   previousNightlyConclusion,
   reportNightly,
   type NightlyReportContext,
   type NightlyReportGitHub,
 } from "../../scripts/ci/nightly-report.mjs";
+import { jobNeverGotRunner } from "../../scripts/ci/runner-acquisition.mjs";
 
 const MARKER = "<!-- inertia-nightly-lifecycle-certification -->";
 const context: NightlyReportContext = {

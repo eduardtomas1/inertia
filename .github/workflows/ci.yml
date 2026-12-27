@@ -42,10 +42,10 @@ jobs:
       test: ${{ steps.changes.outputs.test }}
       electron: ${{ steps.changes.outputs.electron }}
       windows_unit: ${{ steps.changes.outputs.windows_unit }}
-      macos_arm64_unit: ${{ steps.changes.outputs.macos_arm64_unit }}
       macos_x64_unit: ${{ steps.changes.outputs.macos_x64_unit }}
       renderer: ${{ steps.changes.outputs.renderer }}
-      benchmarks: ${{ steps.changes.outputs.benchmarks }}
+      platform_benchmarks: ${{ steps.changes.outputs.platform_benchmarks }}
+      desktop_benchmarks: ${{ steps.changes.outputs.desktop_benchmarks }}
       performance_smoke: ${{ steps.changes.outputs.performance_smoke }}
       user_docs: ${{ steps.changes.outputs.user_docs }}
 
@@ -566,7 +566,7 @@ jobs:
         run: npm run test:native-architecture
 
       - name: Run cross-platform performance smoke
-        if: needs.classify.outputs.benchmarks == 'true'
+        if: needs.classify.outputs.platform_benchmarks == 'true'
         run: npm run benchmark:platform:smoke
 
       # Coverage runs the same suite as npm test, so Linux runs it once here
@@ -577,7 +577,13 @@ jobs:
 
       - name: Run the complete Linux ARM64 unit suite without duplicate coverage
         if: runner.os == 'Linux' && matrix.arch == 'arm64'
+        timeout-minutes: 35
         run: npm test
+
+      - name: Run the complete macOS arm64 unit suite
+        if: matrix.artifact == 'macos-arm64'
+        timeout-minutes: 50
+        run: npm test -- --maxWorkers=2
 
       # Linux coverage, macOS units, and the sharded Windows x64 job already
       # execute every marked portable test. Windows ARM64 has no complete unit
@@ -818,7 +824,7 @@ jobs:
           retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
       - name: Keep cross-platform performance evidence
-        if: always() && (needs.classify.outputs.benchmarks == 'true')
+        if: always() && (needs.classify.outputs.platform_benchmarks == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: performance-${{ matrix.artifact }}
@@ -890,7 +896,7 @@ jobs:
         run: node scripts/ci/prepare-electron-binary.mjs
 
       - name: Measure desktop workloads under Xvfb
-        if: (needs.classify.outputs.benchmarks == 'true') && matrix.artifact == 'linux-x64' && matrix.phase == 'isolated'
+        if: (needs.classify.outputs.desktop_benchmarks == 'true') && matrix.artifact == 'linux-x64' && matrix.phase == 'isolated'
         run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm run benchmark:desktop:built
 
       - name: Run display-sensitive Electron end-to-end tests
@@ -960,7 +966,7 @@ jobs:
           retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
       - name: Keep desktop performance evidence
-        if: always() && (needs.classify.outputs.benchmarks == 'true') && matrix.artifact == 'linux-x64' && matrix.phase == 'isolated'
+        if: always() && (needs.classify.outputs.desktop_benchmarks == 'true') && matrix.artifact == 'linux-x64' && matrix.phase == 'isolated'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: performance-electron-${{ matrix.artifact }}
@@ -1019,38 +1025,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
-  macos-arm64-unit:
-    name: macOS arm64 unit tests (${{ matrix.shard }}/2)
-    if: needs.classify.outputs.macos_arm64_unit == 'true'
-    runs-on: macos-15
-    needs: [classify, gate]
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    env:
-      CI: "true"
-
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Install locked dependencies
-        uses: ./.github/actions/install-dependencies
-
-      - name: Verify native dependency architecture
-        env:
-          INERTIA_EXPECTED_ARCH: arm64
-        run: npm run test:native-architecture
-
-      - name: Run macOS arm64 unit-test shard
-        run: npm test -- --maxWorkers=2 --shard=${{ matrix.shard }}/2
-
   macos-x64-unit:
     name: macOS x64 unit tests (${{ matrix.shard }}/2)
     if: needs.classify.outputs.macos_x64_unit == 'true'
@@ -1086,7 +1060,7 @@ jobs:
   merge-ready:
     name: merge-ready
     if: ${{ !cancelled() }}
-    needs: [classify, gate, node-22-minimum, cad-sketchup, cad-autocad, pr-linux-core, pr-linux-lifecycle, pr-windows-lifecycle, pr-macos-lifecycle, test, electron, windows-unit, macos-arm64-unit, macos-x64-unit]
+    needs: [classify, gate, node-22-minimum, cad-sketchup, cad-autocad, pr-linux-core, pr-linux-lifecycle, pr-windows-lifecycle, pr-macos-lifecycle, test, electron, windows-unit, macos-x64-unit]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1119,7 +1093,6 @@ jobs:
           RESULT_TEST: ${{ needs.test.result }}
           RESULT_ELECTRON: ${{ needs.electron.result }}
           RESULT_WINDOWS_UNIT: ${{ needs.windows-unit.result }}
-          RESULT_MACOS_ARM64_UNIT: ${{ needs.macos-arm64-unit.result }}
           RESULT_MACOS_X64_UNIT: ${{ needs.macos-x64-unit.result }}
         run: node scripts/ci/merge-ready.mjs
 

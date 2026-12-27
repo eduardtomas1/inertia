@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { COLLAPSIBLE_WORK_SECTIONS } from "../../hooks/useSidebarWorkIndex";
+import { editableTarget } from "../../utils/editableTarget";
 import {
   isSidebarNavigationKey,
   nextSidebarNavigationIndex,
@@ -157,8 +158,9 @@ export function useWorkFocusRetention({
     },
     onNavigationKeyDown: (event) => {
       if (!isSidebarNavigationKey(event.key)) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target?.matches("input, textarea, select") || target?.isContentEditable) return;
+      if (editableTarget(target)) return;
       const identity = target?.closest<HTMLElement>("[data-work-focus-id]")?.dataset.workFocusId;
       const nextIndex = nextSidebarNavigationIndex(
         identity ? navigationOrder.indexOf(identity) : -1,

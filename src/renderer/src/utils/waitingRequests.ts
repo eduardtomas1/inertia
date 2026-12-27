@@ -6,7 +6,7 @@ import type { SecretRequestMessage } from "./response-timeline/secretRequests";
 
 const MAX_WAITING_TEXT_LENGTH = 160;
 
-function oneLine(value: string | null | undefined): string | null {
+export function oneLine(value: string | null | undefined): string | null {
   const text = value?.replace(/\s+/gu, " ").trim();
   if (!text) return null;
   return text.length > MAX_WAITING_TEXT_LENGTH ? `${text.slice(0, MAX_WAITING_TEXT_LENGTH - 1)}…` : text;
@@ -84,13 +84,17 @@ export const windowWaitingRequests: PendingInteractionSource = {
   secrets: () => windowStore?.secrets() ?? [],
 };
 
+function subscribeNothing(): () => void {
+  return () => undefined;
+}
+
 export function useWaitingText(
   requests: PendingInteractionSource,
   conversationIds: readonly string[],
   enabled: boolean,
 ): string | null {
   return useSyncExternalStore(
-    requests.subscribe,
+    enabled ? requests.subscribe : subscribeNothing,
     () => (enabled ? waitingText(requests, conversationIds) : null),
     () => null,
   );

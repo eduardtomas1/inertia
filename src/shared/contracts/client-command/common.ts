@@ -7,6 +7,7 @@ import {
   MAX_ATTACHMENT_BYTES,
 } from "../../attachments";
 import { MAX_CONVERSATION_CONTEXT_PACKETS_PER_TURN } from "../../conversation-context";
+import { PROVIDER_IDS } from "../../provider";
 
 export const requestBase = {
   requestId: z.string().uuid(),
@@ -31,16 +32,7 @@ export const workspaceFilePathSchema = z.string()
   .max(4_096)
   .refine((path) => isPortableWorkspacePath(path, false), "Invalid project-relative file.");
 
-export const providerIdSchema = z.enum([
-  "codex",
-  "claude",
-  "cursor",
-  "kimi",
-  "opencode",
-  "antigravity",
-  "grok",
-  "pi",
-]);
+export const providerIdSchema = z.enum(PROVIDER_IDS);
 export const accessModeSchema = z.enum(["supervised", "auto-edit", "full"]);
 export const interactionModeSchema = z.enum(["build", "plan"]);
 

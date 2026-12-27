@@ -50,6 +50,7 @@ const source = (file: string) => readFileSync(file, "utf8");
 const ciWorkflow = parse(source(".github/workflows/ci.yml")) as WorkflowDoc;
 const releaseWorkflow = parse(source(".github/workflows/release-platforms.yml")) as WorkflowDoc;
 const driftWorkflow = parse(source(".github/workflows/provider-contract-drift.yml")) as WorkflowDoc;
+const recoveryWorkflow = parse(source(".github/workflows/rerun-unacquired.yml")) as WorkflowDoc;
 const evidenceWorkflow = parse(source(".github/workflows/visual-evidence.yml")) as WorkflowDoc;
 
 const workflowFiles = readdirSync(".github/workflows")
@@ -93,7 +94,7 @@ describe("CI workflow security and supply-chain policies", () => {
       const doc = parse(text) as WorkflowDoc;
       expect(doc.permissions, file).toEqual({ contents: "read" });
       expect(doc.on.pull_request_target, file).toBeUndefined();
-      expect(doc.on.workflow_run, file).toBeUndefined();
+      if (file !== ".github/workflows/rerun-unacquired.yml") expect(doc.on.workflow_run, file).toBeUndefined();
       if (file !== ".github/workflows/release-platforms.yml") {
         expect(text, file).not.toMatch(/\bsecrets\./u);
       }
@@ -333,7 +334,6 @@ describe("CI trigger, planner, and merge-ready wiring", () => {
       ["ci.yml:pr-linux-core", ciWorkflow.jobs["pr-linux-core"]],
       ["ci.yml:test", ciWorkflow.jobs.test],
       ["ci.yml:windows-unit", ciWorkflow.jobs["windows-unit"]],
-      ["ci.yml:macos-arm64-unit", ciWorkflow.jobs["macos-arm64-unit"]],
       ["ci.yml:macos-x64-unit", ciWorkflow.jobs["macos-x64-unit"]],
       ["release-platforms.yml:unit", releaseWorkflow.jobs.unit],
     ];
@@ -380,45 +380,74 @@ describe("Release and provider-drift workflow contracts", () => {
   });
 });
 
+describe("Runner recovery workflow contract", () => {
+  it("watches completed CI and Release runs with only the rights a rerun needs", () => {
+    expect(recoveryWorkflow.on).toEqual({ workflow_run: { workflows: ["CI", "Release"], types: ["completed"] } });
+    expect([ciWorkflow.name, releaseWorkflow.name]).toEqual(["CI", "Release"]);
+    const job = recoveryWorkflow.jobs.rerun;
+    expect(job?.permissions).toEqual({ actions: "write", checks: "read", contents: "read", "pull-requests": "read" });
+    expect(job?.if).toContain("github.event.workflow_run.conclusion != 'success'");
+    expect(job?.if).toContain("github.event.workflow_run.event != 'schedule'");
+  });
+
+  it("runs the default branch's script, never the code of the run it recovers", () => {
+    const [checkout, rerun] = recoveryWorkflow.jobs.rerun?.steps ?? [];
+    expect(checkout?.with).toMatchObject({ ref: "${{ github.sha }}", "persist-credentials": false });
+    expect(String(rerun?.with?.script)).toContain("scripts/ci/runner-acquisition.mjs");
+    expect(source(".github/workflows/rerun-unacquired.yml")).not.toMatch(/workflow_run\.head_(?:sha|branch)/u);
+  });
+});
+
 describe("Visual evidence workflow contract", () => {
   const captureSteps = evidenceWorkflow.jobs.capture?.steps ?? [];
-  const run = (name: string) => captureSteps.find((step) => step.name === name);
+  const buildSteps = evidenceWorkflow.jobs.build?.steps ?? [];
+  const stepNamed = (steps: typeof captureSteps, name: string) => steps.find((step) => step.name === name);
+  const run = (name: string) => stepNamed(captureSteps, name);
 
-  it("runs only for pull requests that can change pixels, drafts included, cancels superseded runs and stays out of merge-ready", () => {
-    expect(Object.keys(evidenceWorkflow.on)).toEqual(["pull_request"]);
-    expect(evidenceWorkflow.on.pull_request!.branches).toEqual(["main"]);
-    expect(evidenceWorkflow.on.pull_request!.types).toBeUndefined();
-    expect(evidenceWorkflow.jobs.capture?.if).toBeUndefined();
-    const paths = evidenceWorkflow.on.pull_request!.paths as string[];
-    expect(paths).toContain("src/renderer/**");
-    expect(paths).toContain(".github/workflows/visual-evidence.yml");
-    const filters = paths.map((path) => new RegExp(`^${path.replace(/[.+^${}()|[\]\\]/gu, "\\$&").replace(/\*\*/gu, ".+").replace(/\*/gu, "[^/]*")}$`, "u"));
+  it("runs only when a pull request is given its label, cancels superseded runs and stays out of merge-ready", () => {
+    expect(evidenceWorkflow.on).toEqual({ pull_request: { types: ["labeled"], branches: ["main"] } });
+    expect(evidenceWorkflow.jobs.build?.if).toBe("github.event.label.name == 'visual evidence'");
+    expect(evidenceWorkflow.jobs.capture?.needs).toBe("build");
+    expect(evidenceWorkflow.jobs.capture?.if).toBe("${{ needs.build.result == 'success' }}");
     const harness = [...source("scripts/visual-evidence.mjs").matchAll(/"((?:tests|scripts)\/[\w./-]+)"/gu)].map((match) => match[1]!);
     expect(harness.length).toBeGreaterThan(0);
-    for (const file of [...harness, "scripts/ci/join-visual-evidence.mjs", "scripts/ci/compare-visual-evidence.mjs"]) {
-      expect(existsSync(file), file).toBe(true);
-      expect(filters.some((filter) => filter.test(file)), file).toBe(true);
-    }
+    for (const file of harness) expect(existsSync(file), file).toBe(true);
     expect(evidenceWorkflow.concurrency).toEqual({
-      group: "visual-evidence-${{ github.event.pull_request.number }}",
+      group: "visual-evidence-${{ github.event.pull_request.number }}-${{ github.event.label.name }}",
       "cancel-in-progress": true,
     });
     expect(source(".github/workflows/ci.yml")).not.toContain("visual-evidence");
   });
 
-  it("captures the base with the pull request's harness and treats only that side as a baseline", () => {
-    const [merge, base] = captureSteps;
+  it.each([["build", buildSteps], ["capture", captureSteps]])("puts the pull request's harness on the base in the %s job", (_job, steps) => {
+    const [merge, base] = steps;
     expect(merge?.with).toMatchObject({ ref: "${{ github.sha }}", "fetch-depth": 2 });
     expect(merge?.if).toBeUndefined();
     expect(base?.if).toBe("matrix.side == 'before'");
     expect(base?.run).toBe("git checkout --detach HEAD^1");
-    const harness = run("Check out the pull request's harness");
+    const harness = stepNamed(steps, "Check out the pull request's harness");
     expect(harness?.if).toBe("matrix.side == 'before'");
     expect(harness?.with).toMatchObject({ ref: "${{ github.sha }}", path: "head-harness" });
-    const install = run("Capture the base with the pull request's harness");
+    const install = stepNamed(steps, "Capture the base with the pull request's harness");
     expect(install?.if).toBe("matrix.side == 'before'");
     expect(install?.run).toContain("node head-harness/scripts/visual-evidence.mjs --install .");
+  });
+
+  it("treats only the before side as a baseline", () => {
     expect(run("Capture the screenshots under Xvfb")?.run).toContain("${{ matrix.side == 'before' && '--baseline' || '' }}");
+  });
+
+  it("builds each side once and hands that build to every capture", () => {
+    expect(evidenceWorkflow.jobs.build?.strategy).toEqual({ "fail-fast": false, matrix: { side: ["before", "after"] } });
+    expect(captureSteps.some((step) => step.run?.includes("electron-vite build"))).toBe(false);
+    const kept = buildSteps.find((step) => step.uses?.startsWith("actions/upload-artifact@"));
+    expect(kept?.with).toMatchObject({ name: "build-${{ matrix.side }}", path: "visual-evidence-build.tar", "if-no-files-found": "error" });
+    expect(stepNamed(buildSteps, "Pack the build")?.run).toBe("tar -cf visual-evidence-build.tar out resources/generated");
+    const fetched = captureSteps.find((step) => step.uses?.startsWith("actions/download-artifact@"));
+    expect(fetched?.with).toEqual({ name: kept?.with?.name });
+    const order = [fetched!, run("Unpack the build")!, run("Capture the screenshots under Xvfb")!].map((step) => captureSteps.indexOf(step));
+    expect(order).toEqual([...order].sort((first, second) => first - second));
+    expect(run("Unpack the build")?.run).toBe("tar -xf visual-evidence-build.tar");
   });
 
   it("splits each set over the numbered parts and records the flows in a part of their own", () => {
@@ -464,13 +493,15 @@ describe("Visual evidence workflow contract", () => {
       .filter((command) => command !== "npm run check:renderer-bundle")
       .map((command) => (command.startsWith("npm run ") ? command : `npm exec -- ${command}`));
     expect(expected).toContain("npm exec -- electron-vite build");
-    const build = run("Build the application bundle without the budget gate");
+    const build = stepNamed(buildSteps, "Build the application bundle without the budget gate");
     expect(build?.run?.trim().split("\n").map((line) => line.trim())).toEqual(["set -euo pipefail", ...expected]);
-    const sizes = run("Record the renderer chunk sizes");
-    expect(sizes?.run).toContain("node scripts/check-renderer-bundle.mjs --json visual-evidence/renderer-bundle.json");
+    const sizes = stepNamed(buildSteps, "Record the renderer chunk sizes");
+    expect(sizes?.run).toContain("node scripts/check-renderer-bundle.mjs --json out/renderer-bundle.json");
     expect(sizes?.run).toContain("|| echo");
-    expect(sizes?.if).toBe("matrix.part == 1");
-    expect(captureSteps.indexOf(build!)).toBeLessThan(captureSteps.indexOf(sizes!));
+    expect(buildSteps.indexOf(build!)).toBeLessThan(buildSteps.indexOf(sizes!));
+    const share = run("Add the renderer chunk sizes to the first share");
+    expect(share?.if).toBe("matrix.part == 1 && hashFiles('out/renderer-bundle.json') != ''");
+    expect(share?.run).toBe("mkdir -p visual-evidence && cp out/renderer-bundle.json visual-evidence/");
   });
 
   it("uploads the sets under the names the comparison and its summary read", () => {
@@ -488,7 +519,7 @@ describe("Visual evidence workflow contract", () => {
         .toBe(`node scripts/ci/join-visual-evidence.mjs --out visual-evidence-${side} evidence/visual-evidence-part-${side}-*`);
     }
     expect(evidenceWorkflow.jobs.compare?.needs).toBe("capture");
-    expect(evidenceWorkflow.jobs.compare?.if).toBe("${{ !cancelled() }}");
+    expect(evidenceWorkflow.jobs.compare?.if).toBe("${{ !cancelled() && needs.capture.result != 'skipped' }}");
     expect(compareSteps.find((step) => step.uses?.startsWith("actions/download-artifact@"))?.with).toEqual({
       pattern: "visual-evidence-*",
       path: "evidence",

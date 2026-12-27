@@ -6,7 +6,7 @@ import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RuntimeStore } from "../../src/server/database";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { AgentThreadManager } from "../../src/server/runtime/agent-thread-manager";
 import { ScratchWorkspace } from "../../src/server/runtime/scratch-workspace";
 import { ConversationCreationService } from "../../src/server/runtime/conversation-creation-service";

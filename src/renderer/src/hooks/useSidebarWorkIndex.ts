@@ -118,6 +118,7 @@ export function sidebarWorkLayoutKey(
 
 interface WorkIndexRows {
   activeConversationId: string | null;
+  dragHeld: boolean;
   expandedSections: ReadonlySet<SidebarWorkSectionId>;
   foldedInSearch: ReadonlySet<string>;
   groupToggles: ReadonlySet<string>;
@@ -137,6 +138,7 @@ interface WorkIndexArrangement {
 function workIndexItems(
   {
     activeConversationId,
+    dragHeld,
     expandedSections,
     foldedInSearch,
     groupToggles,
@@ -203,13 +205,17 @@ function workIndexItems(
         continue;
       }
       const { block } = entry;
+      if (block.members.length === 0 && !dragHeld) continue;
       const open = searchActive
         ? !foldedInSearch.has(block.key)
         : groupExpanded(groupToggles, block.key, groupStartsCollapsed(section.id));
       items.push({ id: `group:${block.key}`, kind: "group", block, count: groupCounts.get(block.key) ?? 0, expanded: open });
       const members = open
         ? block.members
-        : block.members.filter(({ conversation }) => conversation.id === activeConversationId);
+        : block.members.filter(({ conversation }) => (
+          conversation.id === activeConversationId
+          || watchersByParent?.get(conversation.id)?.conversation.id === activeConversationId
+        ));
       members.forEach((thread, index) => pushThread(thread, { block, last: index === members.length - 1 }));
     }
     if (expanded && pageId && shown.length < entries.length) {
@@ -257,7 +263,7 @@ function workIndexLayout(items: readonly WorkIndexItem[], compact: boolean): Wor
   return { items, offsets, sizeOf, totalSize };
 }
 
-interface SidebarWorkIndexOptions extends Omit<WorkIndexRows, "movingConversationIds"> {
+interface SidebarWorkIndexOptions extends Omit<WorkIndexRows, "dragHeld" | "movingConversationIds"> {
   compact: boolean;
   drag: {
     held: boolean;
@@ -292,6 +298,7 @@ export function useSidebarWorkIndex({
   const [retainedIdentity, setRetainedIdentity] = useState<string | null>(null);
   const rows = useMemo<WorkIndexRows>(() => ({
     activeConversationId,
+    dragHeld: held,
     expandedSections,
     foldedInSearch,
     groupToggles,
@@ -301,6 +308,7 @@ export function useSidebarWorkIndex({
     watchersByParent,
   }), [
     activeConversationId,
+    held,
     expandedSections,
     foldedInSearch,
     groupToggles,

@@ -11,7 +11,7 @@ import {
   continuationIdentityForSelection,
   providerNativeModelSelection,
 } from "../../src/shared/model-routing";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import type { RuntimeStore } from "../../src/server/database";
 import { AgentThreadManager } from "../../src/server/runtime/agent-thread-manager";
 import { WORKSPACE_TOOL_DEFINITIONS } from "../../src/server/runtime/workspace-host-tools";

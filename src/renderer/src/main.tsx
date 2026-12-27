@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
 import "./styles.css";
 import { WindowErrorBoundary } from "./components/WindowErrorBoundary";
+import { releaseModulePreloadLinks } from "./utils/modulePreloadLinks";
 
 const root = document.getElementById("root");
 
@@ -11,6 +12,7 @@ if (!root) {
 }
 const applicationRoot = root;
 document.documentElement.dataset.platform = window.inertia.getPlatform();
+releaseModulePreloadLinks(document.head);
 
 async function renderApplication(): Promise<void> {
   const context = await window.inertia.getWindowContext();

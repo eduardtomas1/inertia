@@ -1,7 +1,4 @@
-import {
-  isKimiCodingModelId,
-  kimiCodingModelDisplayName,
-} from "../../../shared/claude-backend-profiles";
+import { isKimiCodingModelId, kimiCodingModelDisplayName } from "../../../shared/kimi-coding-models";
 import {
   providerIdForHarness,
   type ModelSelection,

@@ -15,6 +15,7 @@ import {
 import { serializeRuntimeClientCommand } from "@shared/runtime-websocket";
 import {
   deliverDecodedServerEventSync,
+  loadServerEventParser,
   notifyConnectionListeners,
   RuntimeCommandError,
   settlePendingConnectionRequest,
@@ -127,6 +128,7 @@ export function useInertiaConnection(
           throw new Error("The desktop bridge is unavailable. Open Inertia through the desktop app.");
         }
 
+        void loadServerEventParser();
         const runtimeConnection = await window.inertia.getRuntimeConnection();
         if (disposed) return;
         if ("unavailable" in runtimeConnection) {

@@ -655,6 +655,17 @@ describe("ConversationGroupRepository", () => {
     groups.set({ conversationId: joining!, group: SERVER, now: "2026-12-26T09:00:00.000Z" });
     expect(row(database, joining!).snoozed_until).toBeNull();
   });
+
+  it("leaves a joining chat awake while a snoozed member needs attention", async () => {
+    const { database, groups, ids: [snoozed, joining] } = await groupsFixture(2);
+    idle(database);
+    groups.set({ conversationId: snoozed!, group: IOS });
+    database.prepare("UPDATE conversations SET snoozed_until = ?, status = 'needs-input' WHERE id = ?")
+      .run("2026-12-30T09:00:00.000Z", snoozed);
+
+    expect(groups.set({ conversationId: joining!, group: IOS, now: "2026-12-26T09:00:00.000Z" }).snoozed).toBeNull();
+    expect(row(database, joining!).snoozed_until).toBeNull();
+  });
 });
 
 describe("conversation group commands", () => {

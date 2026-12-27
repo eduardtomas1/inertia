@@ -12,7 +12,8 @@ import type { AppSnapshot, ConversationShell, Project } from "../../src/shared/c
 import { defaultSettings } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { PROJECT_COLOR_PALETTE } from "../../src/shared/project-colors";
-import { defaultProjectPreferences, type ProjectAppearancePatch, type ProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
+import type { ProjectAppearancePatch, ProjectPreferences } from "../../src/shared/project-preferences";
 import { FixedSidebarProfiles } from "./work-scope-fixtures";
 
 beforeAll(async () => { await Promise.all([loadThreadActions(), loadProjectCustomizePanel(), loadProjectColorContrast()]); });

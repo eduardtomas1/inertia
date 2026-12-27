@@ -1,6 +1,6 @@
 import type { AgentTurn, Conversation } from "../../../shared/contracts";
 import type { PrivateConnectWatcherAccess } from "../../../shared/private-connect/prompt-safety";
-import { watcherReadOnlyEnforcement } from "../../../shared/watcher";
+import { watcherReadOnlyEnforcement } from "../../../shared/watcher-policy";
 import type { RuntimeStore } from "../../database";
 import type { ProviderHostToolBridge } from "../../provider/contracts";
 import type { AgentContextWatcherPolicy } from "../agent-context-tool";

@@ -8,7 +8,8 @@ import type {
   RuntimeMutationEvent,
   ServerEvent,
 } from "../../../shared/contracts";
-import { WATCHER_BUDGET_LIMITS, type WatcherPrivateConnect } from "../../../shared/watcher";
+import { WATCHER_BUDGET_LIMITS } from "../../../shared/watcher-policy";
+import type { WatcherPrivateConnect } from "../../../shared/watcher";
 import type { RuntimeStore } from "../../database";
 import type { CheckoutFingerprint, CheckoutFingerprintOptions } from "../../git/checkout-fingerprint";
 import type { WatcherTurnDiffSnapshot } from "../../persistence/watcher-digest-source";

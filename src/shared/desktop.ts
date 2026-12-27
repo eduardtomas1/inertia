@@ -35,6 +35,7 @@ import {
   PROVIDER_AUTH_METHODS,
   providerSupportsAuthMethod,
   type ProviderAuthMethod,
+  isProviderId,
   type ProviderId,
 } from "./provider";
 import { SETTINGS_SECTION_IDS, type SettingsSection } from "./settings-sections";
@@ -494,16 +495,6 @@ export function parseDetachedChatWindowRequest(
   return { conversationId: value.conversationId, title };
 }
 
-const MAIN_WINDOW_PROVIDER_IDS: Readonly<Record<ProviderId, true>> = {
-  codex: true,
-  claude: true,
-  cursor: true,
-  kimi: true,
-  opencode: true,
-  antigravity: true,
-  grok: true,
-  pi: true,
-};
 const BACKEND_PROFILE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/u;
 const MAX_TARGET_BRANCH_LENGTH = 255;
 
@@ -530,10 +521,6 @@ function targetBranch(value: unknown): value is string {
 
 function targetSettingsPage(value: unknown): value is SettingsSection {
   return typeof value === "string" && (SETTINGS_SECTION_IDS as readonly string[]).includes(value);
-}
-
-function targetProviderId(value: unknown): value is ProviderId {
-  return typeof value === "string" && Object.hasOwn(MAIN_WINDOW_PROVIDER_IDS, value);
 }
 
 function targetAuthMethod(value: unknown): value is ProviderAuthMethod {
@@ -584,7 +571,7 @@ export function parseMainWindowTarget(value: unknown): MainWindowTarget | null {
     case "project-settings":
       return exactTargetKeys(value, ["kind"]) ? { kind: "project-settings" } : null;
     case "provider-setup":
-      if (!exactTargetKeys(value, ["kind", "providerId"], ["method"]) || !targetProviderId(value.providerId)) return null;
+      if (!exactTargetKeys(value, ["kind", "providerId"], ["method"]) || !isProviderId(value.providerId)) return null;
       if (!Object.hasOwn(value, "method")) return { kind: "provider-setup", providerId: value.providerId };
       return targetAuthMethod(value.method) && providerSupportsAuthMethod(value.providerId, value.method)
         ? { kind: "provider-setup", providerId: value.providerId, method: value.method }

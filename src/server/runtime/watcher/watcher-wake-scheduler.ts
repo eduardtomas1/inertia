@@ -1,8 +1,6 @@
 import type { AgentActivity, RuntimeMutationEvent } from "../../../shared/contracts";
-import {
-  WATCHER_BUDGET_LIMITS,
-  type WatcherWakeTrigger,
-} from "../../../shared/watcher";
+import { WATCHER_BUDGET_LIMITS } from "../../../shared/watcher-policy";
+import type { WatcherWakeTrigger } from "../../../shared/watcher";
 import type { DeltaTimerScheduler } from "../turns/turn-stream-coalescer";
 import { WATCHER_EVENT_KINDS } from "./watcher-digest";
 

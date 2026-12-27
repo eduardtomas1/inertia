@@ -28,6 +28,7 @@ import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState
 import type { Conversation, ConversationShell, Project, WorkspaceRun } from "@shared/contracts";
 import { isListedConversation } from "@shared/conversation-listing";
 import { MESSAGE_SEARCH_QUERY_MAX, type MessageSearchHit } from "@shared/message-search";
+import { builtOnFirstUse } from "../utils/builtOnFirstUse";
 import { Highlight, rankPaletteItems } from "../utils/paletteMatch";
 import { useMessageSearch, type MessageSearchCommand } from "../hooks/useMessageSearch";
 import type { SettingsTarget } from "../lib/settingsTarget";
@@ -173,11 +174,11 @@ function filterItems(items: PaletteItem[], query: string, limit = true, wordMatc
   return rankPaletteItems(items, query, limit ? query.trim() ? 18 : 14 : undefined, wordMatches).sort(byGroup);
 }
 
-function searchItems(items: PaletteItem[], settings: PaletteItem[], query: string, contextual: PaletteItem[] = []): PaletteItem[] {
+function searchItems(items: PaletteItem[], settings: () => PaletteItem[], query: string, contextual: () => PaletteItem[]): PaletteItem[] {
   // Chat commands join once the user types, so the opening list keeps its recent projects and chats.
   if (!query.trim()) return filterItems(items, query);
   const wordMatches = new Set(searchSettings(query, SETTINGS_SECTION_ROWS).flatMap(({ results }) => results.map(({ row }) => `settings:${row.id}`)));
-  return [...filterItems([...items, ...contextual], query), ...filterItems(settings, query, true, wordMatches)].sort(byGroup);
+  return [...filterItems([...items, ...contextual()], query), ...filterItems(settings(), query, true, wordMatches)].sort(byGroup);
 }
 
 export const CommandPalette = memo(function CommandPalette({ open, initialView = "search", currentProjectId, projects, conversations, newThreadShortcut, onClose, onSelectProject, onSelectConversation, sendCommand, onSelectMessage, onNewThread, onNewThreadIn, onNewThreadWithoutProject, onAddProject, onOpenSettings, onOpenTasks, onOpenLibrary, onAddTask, workspaceCommands = EMPTY_WORKSPACE_COMMANDS, groupChat = null, runs = NO_RUNS }: CommandPaletteProps): React.JSX.Element | null {
@@ -197,7 +198,7 @@ export const CommandPalette = memo(function CommandPalette({ open, initialView =
     if (!open) return;
     restorePriorFocus.current = true;
     const restoreFocus = captureModalFocus(false);
-    searchRef.current?.focus();
+    searchRef.current?.focus({ preventScroll: true });
     return () => {
       opening.current?.abort();
       if (restorePriorFocus.current) restoreFocus();
@@ -230,7 +231,7 @@ export const CommandPalette = memo(function CommandPalette({ open, initialView =
   const profiles = useContext(SidebarProfilesContext);
   const groupActions = useSidebarGroupActions();
   const groupConversations = useContext(SidebarGroupConversationsContext);
-  const contextItems = useMemo<PaletteItem[]>(() => [
+  const contextItems = useMemo(() => builtOnFirstUse((): PaletteItem[] => [
     ...workspaceCommands,
     ...(groupActions && groupChat ? groupPaletteCommands(groupActions, groupConversations, runs, groupChat, Date.now()) : []),
     ...(profiles ? profilePaletteCommands(profiles.platform, profiles.workScope) : []),
@@ -244,8 +245,8 @@ export const CommandPalette = memo(function CommandPalette({ open, initialView =
     shortcut: command.shortcut,
     disabledReason: command.disabledReason,
     run: command.run,
-  })), [groupActions, groupChat, groupConversations, profiles, runs, workspaceCommands]);
-  const settingsItems = useMemo<PaletteItem[]>(() => {
+  }))), [groupActions, groupChat, groupConversations, profiles, runs, workspaceCommands]);
+  const settingsItems = useMemo(() => builtOnFirstUse((): PaletteItem[] => {
     const regular = projects.filter((project) => project.workspaceKind !== "scratch");
     const projectId = (regular.find(({ id }) => id === currentProjectId) ?? regular[0])?.id;
     return SETTINGS_SECTION_ROWS.flatMap(({ label, rows }) => rows.flatMap((row) => {
@@ -256,7 +257,7 @@ export const CommandPalette = memo(function CommandPalette({ open, initialView =
       return [{ id: `settings:${row.id}`, group: "Settings" as const, label: row.title, detail: label,
         keywords: row.keywords.join(" "), icon: <Settings size={14} />, run: () => onOpenSettings(target) }];
     }));
-  }, [currentProjectId, onOpenSettings, projects]);
+  }), [currentProjectId, onOpenSettings, projects]);
   const { loadMore: searchOlderMessages, loadingMore: searchingOlderMessages } = search;
   const messageItems = useMemo<PaletteItem[]>(() => {
     if (!onSelectMessage) return [];
@@ -294,9 +295,11 @@ export const CommandPalette = memo(function CommandPalette({ open, initialView =
   const items = useMemo(() => choosingProject ? filterItems(projectChoices, query, false) : [...searchItems(allItems, settingsItems, query, contextItems), ...messageItems], [allItems, choosingProject, contextItems, messageItems, projectChoices, query, settingsItems]);
   const activeIndex = Math.max(0, items.findIndex(({ id }) => id === activeId));
   const activeItemId = items[activeIndex]?.id;
+  const visibleItemId = useRef(activeItemId);
   useEffect(() => {
-    if (!activeItemId) return;
     if (activeItemId === "action:add-watcher") prefetchWatcherAttachDialog();
+    if (!activeItemId || visibleItemId.current === activeItemId) return;
+    visibleItemId.current = activeItemId;
     document.getElementById(`palette-${activeItemId}`)?.scrollIntoView({ block: "nearest" });
   }, [activeItemId]);
 

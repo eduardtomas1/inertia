@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type Ref } from "react";
+import { useEffect, useId, useMemo, useRef, type Ref } from "react";
 import clsx from "clsx";
 import { Search } from "lucide-react";
 
@@ -6,18 +6,12 @@ import type { SettingsRowMetadata, SettingsSectionRows } from "../settingsRows";
 import { searchSettings, type SettingsMatchRange } from "./settingsMatcher";
 import "./SettingsSearch.css";
 
-const RESULTS_ID = "settings-search-results";
-
 export interface SettingsSearchState {
   query: string;
   activeId: string | null;
 }
 
 export const EMPTY_SETTINGS_SEARCH: SettingsSearchState = { query: "", activeId: null };
-
-function optionId(row: SettingsRowMetadata): string {
-  return `settings-search-${row.id}`;
-}
 
 function MarkedTitle({ title, ranges }: { title: string; ranges: readonly SettingsMatchRange[] }): React.JSX.Element {
   const parts: React.ReactNode[] = [];
@@ -45,6 +39,9 @@ export function SettingsSearch({
   onLeaveDown: () => void;
 }): React.JSX.Element {
   const { query, activeId } = search;
+  const resultsId = useId();
+  const optionId = (row: SettingsRowMetadata): string => `${resultsId}-${row.id}`;
+  const activeRef = useRef<HTMLButtonElement>(null);
   const setActiveId = (id: string): void => {
     if (id !== activeId) onSearchChange({ query, activeId: id });
   };
@@ -55,7 +52,7 @@ export function SettingsSearch({
   const activeIndex = Math.max(0, rows.findIndex(({ id }) => id === activeId));
   const active = searching ? rows[activeIndex] : undefined;
   useEffect(() => {
-    if (active) document.getElementById(optionId(active))?.scrollIntoView?.({ block: "nearest" });
+    if (active) activeRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
   const changeQuery = (next: string): void => onSearchChange({ query: next, activeId: null });
   const choose = (row: SettingsRowMetadata | undefined): void => {
@@ -82,7 +79,7 @@ export function SettingsSearch({
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={listed}
-          aria-controls={listed ? RESULTS_ID : undefined}
+          aria-controls={listed ? resultsId : undefined}
           aria-activedescendant={active ? optionId(active) : undefined}
           autoComplete="off"
           spellCheck={false}
@@ -110,7 +107,7 @@ export function SettingsSearch({
       </div>
       {listed && (
         <div className="settings-search-results">
-          <div id={RESULTS_ID} role="listbox" aria-label="Matching settings">
+          <div id={resultsId} role="listbox" aria-label="Matching settings">
             {groups.map(({ sectionId, label, results }) => (
               <div className="settings-search-group" role="group" aria-label={label} key={sectionId}>
                 <span>{label}</span>
@@ -118,6 +115,7 @@ export function SettingsSearch({
                   const ambiguous = results.some((other) => other.row !== row && other.row.title === row.title);
                   return (
                     <button
+                      ref={row === active ? activeRef : undefined}
                       type="button"
                       tabIndex={-1}
                       id={optionId(row)}

@@ -2,12 +2,12 @@ import { usageSourceInputSchema } from "../../provider-usage-limits";
 import { z } from "zod";
 import { conversationHistoryRequestSchema } from "../../conversation-history";
 import {
-  CONVERSATION_GROUP_MEMBERS_MAX,
   conversationGroupIdSchema,
   conversationGroupNameSchema,
   conversationGroupRosterSchema,
   conversationGroupSchema,
-} from "../../conversation-groups";
+} from "../../conversation-group-schemas";
+import { CONVERSATION_GROUP_MEMBERS_MAX } from "../../conversation-groups";
 import {
   conversationSelectionChangePayloadSchema,
   conversationSelectionRestorePayloadSchema,
@@ -56,7 +56,7 @@ import { PROVIDER_AUTH_METHODS, providerSupportsAuthMethod } from "../../provide
 import {
   providerMaintenanceOperationIdSchema,
   providerMaintenanceProviderIdSchema,
-} from "../../provider-maintenance";
+} from "../../provider-maintenance-schemas";
 import {
   accessModeSchema,
   interactionModeSchema,

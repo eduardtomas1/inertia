@@ -16,6 +16,7 @@ import {
 import { loadGroupActions, loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import type { ConversationShell, Project, ServerEvent, WorkspaceRun } from "../../src/shared/contracts";
+import type { ConversationPlace } from "../../src/shared/conversation-selection";
 import type { WatcherLinkView } from "../../src/shared/watcher";
 import type { ProjectProfile } from "../../src/shared/project-profiles";
 import type { ConversationGroup, ConversationGroupRoster, ConversationGroupSnooze } from "../../src/shared/conversation-groups";
@@ -83,6 +84,39 @@ function renderController(
   return { sent, passive, take, ...view };
 }
 
+function place(chat: ConversationShell): ConversationPlace {
+  return {
+    conversationId: chat.id,
+    pinnedAt: chat.pinnedAt ?? null,
+    settledAt: chat.settledAt,
+    markedUnreadAt: chat.markedUnreadAt ?? null,
+    lastViewedAt: chat.lastViewedAt ?? null,
+    snoozedUntil: chat.snoozedUntil ?? null,
+    group: chat.group ?? null,
+  };
+}
+
+function renderSelection(conversations: ConversationShell[], options: { runs?: WorkspaceRun[] } = {}) {
+  const chats = new Map(conversations.map((chat) => [chat.id, chat]));
+  return renderController(conversations, {
+    ...options,
+    reply: (command) => {
+      if (command.type !== "conversation.selection.change") return Promise.resolve(changed());
+      const { conversationIds, change } = command.payload;
+      return Promise.resolve({
+        type: "request.result",
+        requestId: "request",
+        result: {
+          kind: "conversation.selection.changed",
+          change,
+          snoozedWithGroup: null,
+          previous: conversationIds.map((id) => place(chats.get(id)!)),
+        },
+      });
+    },
+  });
+}
+
 function chooseGroupAction(group: string, name: string): void {
   fireEvent.click(screen.getByRole("button", { name: `Group actions for ${group}` }));
   fireEvent.click(within(screen.getByRole("menu", { name: `Group actions for ${group}` })).getByRole("menuitem", { name }));
@@ -128,105 +162,115 @@ describe("whole-group actions", () => {
   const stored = member("stored", "Old notes", 5, { archivedAt: STAMP });
   const everyone = [first, asleep, working, done, stored];
 
-  it("settles every chat in the group that can be settled, listed or not, and undoes it as one action", () => {
-    const view = renderController(everyone, { runs: [runningRun(working)] });
+  it("settles every chat in the group that can be settled, listed or not, and undoes it as one action", async () => {
+    const view = renderSelection(everyone, { runs: [runningRun(working)] });
 
     chooseGroupAction("Launch", "Settle group");
 
+    const change = { kind: "settle", settled: true };
     expect(payloads(view.take())).toEqual([
-      ["conversation.settle", { conversationId: "first" }],
-      ["conversation.settle", { conversationId: "asleep" }],
+      ["conversation.selection.change", { conversationIds: ["first", "asleep"], change }],
     ]);
     expect(view.passive.every(Boolean)).toBe(true);
     expect(view.props.onSettleConversation).not.toHaveBeenCalled();
-    expect(notice()).toHaveTextContent("Settled group");
+    expect(notice()).toBeEmptyDOMElement();
+    await waitFor(() => expect(notice()).toHaveTextContent("Settled group"));
 
     undo("Undo settled group Launch");
 
     expect(payloads(view.take())).toEqual([
-      ["conversation.settled.restore", {
-        conversations: [
-          { conversationId: "first", settledAt: null, markedUnreadAt: STAMP, lastViewedAt: STAMP, snoozedUntil: null },
-          { conversationId: "asleep", settledAt: null, markedUnreadAt: null, lastViewedAt: asleep.lastViewedAt, snoozedUntil: LATER },
-        ],
-      }],
+      ["conversation.selection.restore", { change, snoozedWithGroup: null, previous: [place(first), place(asleep)] }],
     ]);
     expect(notice()).toBeEmptyDOMElement();
   });
 
-  it("reopens the settled chats that are not listed under the heading and undoes it", () => {
-    const view = renderController(everyone);
+  it("reopens the settled chats that are not listed under the heading and undoes it", async () => {
+    const view = renderSelection(everyone);
+    const change = { kind: "settle", settled: false };
 
     chooseGroupAction("Launch", "Reopen group");
-    expect(payloads(view.take())).toEqual([["conversation.unsettle", { conversationId: "done" }]]);
-    expect(notice()).toHaveTextContent("Reopened group");
+    expect(payloads(view.take())).toEqual([["conversation.selection.change", { conversationIds: ["done"], change }]]);
+    await waitFor(() => expect(notice()).toHaveTextContent("Reopened group"));
 
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
     expect(payloads(view.take())).toEqual([
-      ["conversation.settled.restore", {
-        conversations: [
-          { conversationId: "done", settledAt: STAMP, markedUnreadAt: null, lastViewedAt: done.lastViewedAt, snoozedUntil: null },
-        ],
-      }],
+      ["conversation.selection.restore", { change, snoozedWithGroup: null, previous: [place(done)] }],
     ]);
   });
 
-  it("snoozes the group and gives each chat back the snooze it had", () => {
-    const view = renderController(everyone);
+  it("snoozes the group and gives each chat back the snooze it had", async () => {
+    const view = renderSelection(everyone);
 
     fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
     fireEvent.click(within(screen.getByRole("menu", { name: "Group actions for Launch" }))
       .getByRole("menuitem", { name: "Snooze group" }));
     fireEvent.click(within(screen.getByRole("menu", { name: "Snooze group" })).getAllByRole("menuitem").at(-1)!);
 
-    const snoozes = view.take();
-    expect(snoozes.map((command) => [command.type, payload(command).conversationId]))
-      .toEqual([["conversation.update", "first"], ["conversation.update", "asleep"]]);
-    const untils = new Set(snoozes.map((command) => String(payload(command).snoozedUntil)));
-    expect(untils.size).toBe(1);
-    expect(Date.parse([...untils][0]!)).toBeGreaterThan(NOW.getTime());
-    expect(notice()).toHaveTextContent("Snoozed group");
+    const [snooze] = view.take();
+    const change = { kind: "snooze", until: expect.any(String) };
+    expect(payloads([snooze!])).toEqual([
+      ["conversation.selection.change", { conversationIds: ["first", "asleep"], change }],
+    ]);
+    const { until } = payload(snooze!).change as { until: string };
+    expect(Date.parse(until)).toBeGreaterThan(NOW.getTime());
+    await waitFor(() => expect(notice()).toHaveTextContent("Snoozed group"));
 
     undo("Undo snoozed group Launch");
 
     expect(payloads(view.take())).toEqual([
-      ["conversation.update", { conversationId: "first", snoozedUntil: null }],
-      ["conversation.update", { conversationId: "asleep", snoozedUntil: LATER }],
+      ["conversation.selection.restore", {
+        change: { kind: "snooze", until },
+        snoozedWithGroup: null,
+        previous: [place(first), place(asleep)],
+      }],
     ]);
   });
 
-  it("wakes the snoozed chats without leaving anything to undo", () => {
-    const view = renderController(everyone);
+  it("wakes the snoozed chats and puts their snooze back on undo", async () => {
+    const view = renderSelection(everyone);
+    const change = { kind: "snooze", until: null };
 
     fireEvent.click(screen.getByRole("button", { name: "Group actions for Launch" }));
     fireEvent.click(within(screen.getByRole("menu", { name: "Group actions for Launch" }))
       .getByRole("menuitem", { name: "Snooze group" }));
     fireEvent.click(within(screen.getByRole("menu", { name: "Snooze group" })).getByRole("menuitem", { name: "Unsnooze" }));
 
-    expect(payloads(view.take())).toEqual([["conversation.update", { conversationId: "asleep", snoozedUntil: null }]]);
-    expect(notice()).toBeEmptyDOMElement();
+    expect(payloads(view.take())).toEqual([["conversation.selection.change", { conversationIds: ["asleep"], change }]]);
+    await waitFor(() => expect(notice()).toHaveTextContent("Unsnoozed group"));
+
+    undo("Undo unsnoozed group Launch");
+    expect(payloads(view.take())).toEqual([
+      ["conversation.selection.restore", { change, snoozedWithGroup: null, previous: [place(asleep)] }],
+    ]);
   });
 
-  it("pins the chats that are not pinned and unpins only those on undo", () => {
-    const view = renderController([{ ...first, pinnedAt: STAMP }, asleep, working, done, stored]);
+  it("pins the chats that are not pinned and unpins only those on undo", async () => {
+    const view = renderSelection([{ ...first, pinnedAt: STAMP }, asleep, working, done, stored]);
+    const change = { kind: "pin", pinned: true };
 
     chooseGroupAction("Launch", "Pin group");
 
     expect(payloads(view.take())).toEqual([
-      ["conversation.update", { conversationId: "asleep", pinned: true }],
-      ["conversation.update", { conversationId: "working", pinned: true }],
-      ["conversation.update", { conversationId: "done", pinned: true }],
+      ["conversation.selection.change", { conversationIds: ["asleep", "working", "done"], change }],
     ]);
     expect(view.props.onPinConversation).not.toHaveBeenCalled();
-    expect(notice()).toHaveTextContent("Pinned group");
+    await waitFor(() => expect(notice()).toHaveTextContent("Pinned group"));
 
     undo("Undo pinned group Launch");
 
     expect(payloads(view.take())).toEqual([
-      ["conversation.update", { conversationId: "asleep", pinned: false }],
-      ["conversation.update", { conversationId: "working", pinned: false }],
-      ["conversation.update", { conversationId: "done", pinned: false }],
+      ["conversation.selection.restore", { change, snoozedWithGroup: null, previous: [asleep, working, done].map(place) }],
     ]);
+  });
+
+  it("offers no undo for a whole-group action the runtime refused", async () => {
+    const view = renderController(everyone, { reply: () => Promise.reject(new Error("offline")) });
+
+    chooseGroupAction("Launch", "Settle group");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    expect(view.take()).toHaveLength(1);
+    expect(notice()).toBeEmptyDOMElement();
   });
 
   it("ungroups the chats and puts back exactly what the runtime took apart, archived chats included", async () => {
@@ -270,15 +314,17 @@ describe("whole-group actions", () => {
     expect(notice()).toBeEmptyDOMElement();
   });
 
-  it("drops the undo once the chats have changed again", () => {
-    const view = renderController([first, asleep]);
+  it("drops the undo once every chat has changed again", async () => {
+    const view = renderSelection([first, asleep]);
 
     chooseGroupAction("Launch", "Settle group");
+    await waitFor(() => expect(notice()).toHaveTextContent("Settled group"));
     view.take();
     view.rerenderSnapshot(snapshot([{ ...first, settledAt: STAMP }, { ...asleep, settledAt: STAMP }]));
+    view.rerenderSnapshot(snapshot([first, { ...asleep, settledAt: STAMP }]));
     expect(notice()).toHaveTextContent("Settled group");
 
-    view.rerenderSnapshot(snapshot([first, { ...asleep, settledAt: STAMP }]));
+    view.rerenderSnapshot(snapshot([first, asleep]));
     expect(notice()).toBeEmptyDOMElement();
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
     expect(view.sent).toEqual([]);

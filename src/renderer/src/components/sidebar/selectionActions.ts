@@ -10,6 +10,11 @@ import { chatCount } from "../../utils/sidebarSelection";
 import { sameInstant } from "../../utils/snoozeTimes";
 import type { GroupChatState, SidebarGroupActions } from "./SidebarGroupActions";
 
+export interface SelectionNotice {
+  label: string;
+  subject: string;
+}
+
 type GroupChange = Extract<ConversationSelectionChange, { kind: "group" }>;
 
 function holds(chat: GroupChatState, change: ConversationSelectionChange): boolean {
@@ -41,6 +46,7 @@ export async function changeSelection(
   actions: SidebarGroupActions,
   conversations: readonly Conversation[],
   change: ConversationSelectionChange,
+  notice?: SelectionNotice,
 ): Promise<void> {
   const response = await actions.send({
     type: "conversation.selection.change",
@@ -54,11 +60,13 @@ export async function changeSelection(
   const [conversation] = changed;
   if (!conversation) return;
   actions.offerUndo({
-    label: changeLabel(chatCount(changed.length), change, {
-      ...result,
-      previous: changed.map(({ id }) => places.get(id)!),
+    ...(notice ?? {
+      label: changeLabel(chatCount(changed.length), change, {
+        ...result,
+        previous: changed.map(({ id }) => places.get(id)!),
+      }),
+      subject: "",
     }),
-    subject: "",
     conversation,
     holds: (latest) => {
       const byId = new Map(latest.map((chat) => [chat.id, chat]));

@@ -1,12 +1,8 @@
 import { lstat, open, realpath } from "node:fs/promises";
 import { join } from "node:path";
 
-import {
-  GIT_HISTORY_LIMITS,
-  type GitBlameLine,
-  type GitBlamePage,
-  type GitBlameState,
-} from "../../shared/contracts/git-history";
+import { GIT_HISTORY_LIMITS } from "../../shared/contracts/git-history-limits";
+import type { GitBlameLine, GitBlamePage, GitBlameState } from "../../shared/contracts/git-history";
 import {
   boundedText,
   canonicalHistoryRoot,

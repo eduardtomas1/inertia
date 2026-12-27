@@ -640,11 +640,7 @@ export function WorkLog({
         key="stream"
         entries={exchange}
         label="Follow-up messages"
-        projectRoot={projectRoot}
-        projectId={projectId}
-        conversationId={conversationId}
-        defaultCodeWrap={defaultCodeWrap}
-        onOpenProjectFile={onOpenProjectFile}
+        {...markdown}
         onBeforeToggle={onBeforeToggle}
         onAfterToggle={onAfterToggle}
       />

@@ -7,7 +7,7 @@ import {
   type Project,
 } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import {
   buildDraftConversation,
   buildNewConversationPayload,

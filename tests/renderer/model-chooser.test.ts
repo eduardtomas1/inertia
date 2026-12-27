@@ -11,7 +11,6 @@ import {
 } from "../../src/renderer/src/components/ModelChooserLoaded";
 import type { ComposerModelRoute } from "../../src/renderer/src/utils/modelChooserRoutes";
 import {
-  continuationIdentityForSelection,
   providerNativeModelSelection,
 } from "../../src/shared/model-routing";
 
@@ -47,11 +46,6 @@ function route(
     selectable,
     unavailableReason: selectable ? null : "This route is unavailable.",
     selection,
-    continuationIdentity: continuationIdentityForSelection(
-      selection,
-      null,
-      false,
-    ),
     compatibility: {
       state: "verified",
       allowsModelSwitchWithinSession: true,

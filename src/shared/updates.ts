@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { providerMaintenanceProviderIdSchema } from "./provider-maintenance";
+import { providerMaintenanceProviderIdSchema } from "./provider-maintenance-schemas";
 
 const UPDATE_PROVIDER_OUTCOMES = ["updated", "unchanged", "failed", "skipped"] as const;
 

@@ -19,7 +19,7 @@ import {
   chatAttachmentKind,
   chatAttachmentTypeLabel,
 } from "@shared/attachments";
-import { previewAnnotationChipLabel } from "@shared/preview-annotation";
+import { previewAnnotationChipLabel } from "@shared/preview-annotation-labels";
 import {
   attachmentIconKind,
   attachmentPreviewKind,

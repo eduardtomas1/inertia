@@ -100,6 +100,13 @@ describe("ACP usage projection", () => {
     expect(current.reported().at(-1)).toMatchObject({ totalProcessedTokens: 900, inputTokens: 700 });
   });
 
+  it("still uses the prompt response total after an agent that never sends one says it has none", () => {
+    const { usage, reported } = projection();
+    usage.observeContextWindow({ used: 10, size: 1000, cumulativeUsage: null });
+    usage.observePromptResponse({ totalTokens: 350, inputTokens: 320 });
+    expect(reported().at(-1)).toMatchObject({ usedTokens: 10, totalProcessedTokens: 350, inputTokens: 320 });
+  });
+
   it.each([
     ["an empty object", {}],
     ["a negative total", { totalTokens: -1 }],

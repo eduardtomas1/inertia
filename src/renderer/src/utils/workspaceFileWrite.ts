@@ -1,5 +1,5 @@
 import type { ClientCommand } from "@shared/contracts";
-import { workspaceFileWriteCommandSchema } from "@shared/contracts/client-command/workspace-file-write";
+import { MAX_WORKSPACE_FILE_EDIT_BYTES } from "@shared/contracts/workspace";
 import { serializeRuntimeClientCommand } from "@shared/runtime-websocket";
 
 type WorkspaceFileWriteCommand = Extract<
@@ -28,13 +28,12 @@ export function workspaceFileWriteFitsRuntimeFrame(
   identity: WorkspaceFileWriteIdentity,
   content: string,
 ): boolean {
-  const parsed = workspaceFileWriteCommandSchema.safeParse({
-    ...workspaceFileWriteCommand(identity, content),
-    requestId: PREFLIGHT_REQUEST_ID,
-  });
-  if (!parsed.success) return false;
+  if (new TextEncoder().encode(content).byteLength > MAX_WORKSPACE_FILE_EDIT_BYTES) return false;
   try {
-    serializeRuntimeClientCommand(parsed.data);
+    serializeRuntimeClientCommand({
+      ...workspaceFileWriteCommand(identity, content),
+      requestId: PREFLIGHT_REQUEST_ID,
+    });
     return true;
   } catch {
     return false;

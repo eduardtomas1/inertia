@@ -11,7 +11,7 @@ const parserLoad = vi.hoisted(() => ({ attempts: 0 }));
 
 vi.mock("@shared/contracts/server-event-schema", async () => {
   parserLoad.attempts += 1;
-  if (parserLoad.attempts === 1) throw new Error("temporary chunk failure");
+  if (parserLoad.attempts <= 2) throw new Error("temporary chunk failure");
   return vi.importActual("@shared/contracts/server-event-schema");
 });
 
@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe("connection parser recovery", () => {
-  it("reconnects after a transient parser load failure without a zero-delay spin", async () => {
+  it("loads the parser before the first message and reconnects without a zero-delay spin while it keeps failing", async () => {
     const getRuntimeConnection = vi.fn(async () => ({
       websocketUrl: "ws://127.0.0.1:12345/runtime/test",
     }));
@@ -62,6 +62,7 @@ describe("connection parser recovery", () => {
     const hook = renderHook(() => useInertiaConnection());
     await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
     const firstSocket = FakeWebSocket.instances[0]!;
+    await waitFor(() => expect(parserLoad.attempts).toBe(1));
     const listener = vi.fn();
     const unsubscribe = hook.result.current.subscribe(listener);
     let pendingOutcome = "pending";
@@ -82,7 +83,7 @@ describe("connection parser recovery", () => {
     await act(async () => vi.advanceTimersByTimeAsync(0));
     expect(firstSocket.close).toHaveBeenCalledOnce();
     expect(hook.result.current.status).not.toBe("online");
-    expect(parserLoad.attempts).toBe(1);
+    expect(parserLoad.attempts).toBe(2);
 
     const ignoredSync = {
       runtimeGeneration: "runtime-condemned-socket",
@@ -130,7 +131,7 @@ describe("connection parser recovery", () => {
     expect(FakeWebSocket.instances).toHaveLength(1);
     await act(async () => vi.advanceTimersByTimeAsync(1));
     expect(FakeWebSocket.instances).toHaveLength(2);
-    expect(parserLoad.attempts).toBe(1);
+    expect(parserLoad.attempts).toBe(3);
 
     const secondSocket = FakeWebSocket.instances[1]!;
     const sync = { runtimeGeneration: "runtime-parser-recovery", latestSequence: 0 };
@@ -158,7 +159,7 @@ describe("connection parser recovery", () => {
     });
     await vi.waitFor(() => expect(hook.result.current.status).toBe("online"));
     expect(hook.result.current.error).toBeNull();
-    expect(parserLoad.attempts).toBe(2);
+    expect(parserLoad.attempts).toBe(3);
 
     const listenerCallsBeforeGap = listener.mock.calls.length;
     let gapRequestOutcome = "pending";

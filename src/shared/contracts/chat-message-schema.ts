@@ -1,4 +1,4 @@
-import { snapshotSourceSchema } from "../snapshots";
+import { snapshotSourceSchema } from "../snapshot-schemas";
 import { previewAnnotationSchema } from "../preview-annotation";
 import { isContextCompaction } from "../context-compaction";
 import { isHtmlRenderReference } from "../html-render-reference";

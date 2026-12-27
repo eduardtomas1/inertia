@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher";
+import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
 import { RuntimeStore } from "../../src/server/database";
 import { RuntimeRequestError } from "../../src/server/runtime-errors";
 import type { RestartContinuationPlan } from "../../src/server/persistence/restart-continuation-repository";

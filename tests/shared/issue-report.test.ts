@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
-import { providerIdSchema } from "../../src/shared/contracts/client-command/common";
-import { REPORT_BODY_LIMIT, REPORT_PROVIDER_IDS } from "../../src/shared/issue-report";
+import { REPORT_BODY_LIMIT } from "../../src/shared/issue-report";
 import { scrubReportText } from "../../src/shared/issue-report-scrub";
 
 it.each([
@@ -147,10 +146,6 @@ it("scrubbing twice gives the same result", () => {
     }
   }
   expect(unstable).toEqual([]);
-});
-
-it("accepts exactly the providers the command contracts accept", () => {
-  expect([...REPORT_PROVIDER_IDS].sort()).toEqual([...providerIdSchema.options].sort());
 });
 
 it.each(["a.", "a-", "a_", "a.b-c+d_", "a@b.", "x-y=", "ab.cd-ef:"])("scrubs a full body of repeated %j in linear time and stays stable", (unit) => {

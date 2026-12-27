@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readSnapshotAccessibility, type SnapshotElement } from "../../src/main/snapshot-accessibility";
-import { SNAPSHOT_MAX_NODES, SNAPSHOT_MAX_TEXT, snapshotPlatformAvailable, snapshotSourceSchema } from "../../src/shared/snapshots";
+import { snapshotSourceSchema } from "../../src/shared/snapshot-schemas";
+import { SNAPSHOT_MAX_NODES } from "../../src/shared/snapshot-limits";
+import { SNAPSHOT_MAX_TEXT, snapshotPlatformAvailable } from "../../src/shared/snapshots";
 import { snapshotFixture } from "../helpers/snapshot-fixture";
 
 function node(input: Partial<SnapshotElement> = {}, children: SnapshotElement[] = []): SnapshotElement {

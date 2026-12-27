@@ -12,7 +12,6 @@ import { ModelChooser } from "../../src/renderer/src/components/ModelChooser";
 import type { ComposerModelRoute } from "../../src/renderer/src/utils/modelChooserRoutes";
 import type { ModelSearchRoute } from "../../src/renderer/src/utils/modelSearch";
 import {
-  continuationIdentityForSelection,
   providerNativeModelSelection,
 } from "../../src/shared/model-routing";
 
@@ -31,11 +30,6 @@ function catalogRoute(index: number): ComposerModelRoute {
     modelId,
     alias: selection.alias,
     selection,
-    continuationIdentity: continuationIdentityForSelection(
-      selection,
-      `opaque-team-route-${index}`,
-      true,
-    ),
   };
 }
 
@@ -99,11 +93,6 @@ function currentRoute(): ComposerModelRoute {
     selectable: true,
     unavailableReason: null,
     selection,
-    continuationIdentity: continuationIdentityForSelection(
-      selection,
-      "opaque-team-route-5",
-      true,
-    ),
     compatibility: {
       state: "verified",
       allowsModelSwitchWithinSession: false,
@@ -266,7 +255,6 @@ describe("model chooser active route", () => {
     const fastRoute: ComposerModelRoute = { ...currentRoute(),
       backendProfileId: selection.backendProfileId, selection,
       supportsNativeFastModeControl: true, responseSpeed: "Fast",
-      continuationIdentity: continuationIdentityForSelection(selection),
     };
     const initial = render(<ModelChooser routes={[fastRoute]} selectedRoute={fastRoute}
       configuration={{ accessMode: "full", interactionMode: "plan", fastMode: true }} onSelect={vi.fn()} />);
@@ -289,7 +277,6 @@ describe("model chooser active route", () => {
     expect(onSelect.mock.calls[0]![0]).toMatchObject({
       configuration: { accessMode: "full", interactionMode: "plan", fastMode: true },
       selection: { reasoningEffort: "high", providerOptions: { fastMode: "priority" } },
-      continuationIdentity: { performanceModeIdentity: "fast:priority" },
     });
   });
 

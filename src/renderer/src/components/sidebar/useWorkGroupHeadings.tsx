@@ -8,6 +8,7 @@ import type { WorkGroupMember, WorkIndexItem } from "../../hooks/useSidebarWorkI
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
 import { failedFloatingMenu } from "../surfaceFailure";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
+import { editableTarget } from "../../utils/editableTarget";
 import { isOpenWorkSection, type SidebarGroupBlock } from "../../utils/sidebarGroups";
 import { mostUrgentSignal } from "../../utils/sidebarModel";
 import { useSidebarRequest, type SidebarRequest } from "../../utils/sidebarRequests";
@@ -197,7 +198,7 @@ export function useWorkGroupHeadings({
         projects={projects}
         runs={runs}
         now={now}
-        canCreate={online}
+        online={online}
         actions={actions}
         onStartRename={() => {
           setDraft(block.group.name);
@@ -210,6 +211,7 @@ export function useWorkGroupHeadings({
   };
   const moveMember = (event: React.KeyboardEvent<HTMLDivElement>, block: SidebarGroupBlock): void => {
     if (!actions || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (editableTarget(event.target)) return;
     const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : null;
     const focused = (event.target as HTMLElement).closest<HTMLElement>("[data-work-focus-id]")?.dataset.workFocusId;
     const moving = block.members.find(({ conversation }) => `thread:${conversation.id}` === focused)?.conversation;
@@ -220,12 +222,15 @@ export function useWorkGroupHeadings({
     if (selectedIds.size > 1 && selectedIds.has(moving.id)) stepSelection(actions, members, selectedIds, step);
     else actions.move(moving, step, members);
   };
+  const activeThreadId = items.flatMap((item) => (
+    item.kind === "watcher" && item.conversation.id === activeConversationId ? [item.parentId] : []
+  ))[0] ?? activeConversationId;
   const heldActive = drag.held && activeConversationId !== null && drag.movingConversationIds.has(activeConversationId)
     ? conversations.find(({ id }) => id === activeConversationId)
     : undefined;
   const holdsActive = (block: SidebarGroupBlock): boolean => (heldActive
     ? isOpenWorkSection(block.sectionId) && block.group.id === heldActive.group?.id
-    : block.members.some(({ conversation }) => conversation.id === activeConversationId));
+    : block.members.some(({ conversation }) => conversation.id === activeThreadId));
 
   return {
     heading: ({ block, count, expanded }) => {

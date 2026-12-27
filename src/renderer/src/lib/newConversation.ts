@@ -9,7 +9,7 @@ import type {
 } from "@shared/contracts";
 import {
   providerIdForHarness,
-  providerNativeModelSelection,
+  assembleProviderNativeModelSelection,
 } from "../../../shared/model-routing";
 
 type ConversationCreateCommand = Extract<ClientCommand, { type: "conversation.create" }>;
@@ -130,7 +130,7 @@ export function buildDraftConversation(
     now?: string;
   } = {},
 ): Conversation {
-  const selection = payload.modelSelection ?? providerNativeModelSelection({
+  const selection = payload.modelSelection ?? assembleProviderNativeModelSelection({
     providerId: payload.providerId ?? "codex",
     modelId: payload.model || "provider-default",
     alias: payload.model || null,

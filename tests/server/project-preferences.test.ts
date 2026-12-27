@@ -6,7 +6,10 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { RuntimeStore } from "../../src/server/database";
 import { migrateRuntimeDatabase } from "../../src/server/persistence/migrations/runtime-catalog";
-import { applyProjectAppearance, defaultProjectPreferences, parseProjectPreferences, projectAppearancePatchSchema, projectPreferencesSchema } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
+import { applyProjectAppearance } from "../../src/shared/project-preference-defaults";
+import { parseProjectPreferences } from "../../src/shared/project-preference-parsing";
+import { projectAppearancePatchSchema, projectPreferencesSchema } from "../../src/shared/project-preferences";
 
 const roots: string[] = [];
 const stores: RuntimeStore[] = [];

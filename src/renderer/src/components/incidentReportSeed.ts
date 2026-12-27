@@ -1,7 +1,8 @@
 import type { ProviderId } from "@shared/contracts";
 import { diagnosticDefinition, type DiagnosticPage, type DiagnosticRecord } from "@shared/application-diagnostics";
 import { diagnosticExportReferences, projectDiagnosticRecord, renderDiagnosticExport } from "@shared/diagnostic-export";
-import { REPORT_PROVIDER_IDS, REPORT_TEXT_LIMIT } from "@shared/issue-report";
+import { REPORT_TEXT_LIMIT } from "@shared/issue-report";
+import { isProviderId } from "@shared/provider";
 
 /** A starting point for the issue reporter's form. The user edits it, previews it and confirms it as usual. */
 export interface IssueReportSeed {
@@ -10,7 +11,7 @@ export interface IssueReportSeed {
 }
 
 function reportProvider(providerId: DiagnosticRecord["context"]["providerId"]): ProviderId | "" {
-  return providerId && (REPORT_PROVIDER_IDS as readonly string[]).includes(providerId) ? providerId : "";
+  return isProviderId(providerId) ? providerId : "";
 }
 
 /**

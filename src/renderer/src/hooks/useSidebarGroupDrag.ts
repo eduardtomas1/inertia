@@ -163,12 +163,12 @@ export function useSidebarGroupDrag({
     const sidebar = sidebarRef.current;
     if (!node || !geometry || !sidebar) return;
     const origin = sidebar.getBoundingClientRect();
-    node.style.width = `${geometry.width}px`;
     node.style.transform = `translate3d(${geometry.x - geometry.grabX - origin.left}px, ${geometry.y - geometry.grabY - origin.top}px, 0)`;
   }, [sidebarRef]);
 
   const liftRef = useCallback((node: HTMLDivElement | null): void => {
     liftNodeRef.current = node;
+    if (node && geometryRef.current) node.style.width = `${geometryRef.current.width}px`;
     placeLift();
   }, [placeLift]);
 
@@ -223,15 +223,15 @@ export function useSidebarGroupDrag({
     if (!geometry || !navigation || !current || current.settling) return false;
     geometry.x = x;
     geometry.y = y;
-    placeLift();
     const bounds = navigation.getBoundingClientRect();
     const inList = x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
+    const next = inList ? plan(current) : NO_DROP;
+    placeLift();
+    update({ ...current, inList, ...next });
     if (!inList) {
       stopAutoscroll();
-      update({ ...current, inList: false, ...NO_DROP });
       return false;
     }
-    update({ ...current, inList: true, ...plan(current) });
     const speed = autoscrollSpeed(y, bounds.top, bounds.bottom);
     if (speed === 0) {
       stopAutoscroll();

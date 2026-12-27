@@ -10,7 +10,8 @@ import {
   queueUnreadFollowUpCommandId,
   type QueueEvent,
 } from "../../shared/orchestration-queue";
-import { QUEUED_ROUTE_CHANGED_ERROR, type MessageQueueResult, type QueuedMessage } from "../../shared/queued-messages";
+import { QUEUED_ROUTE_CHANGED_ERROR } from "../../shared/queued-message-errors";
+import type { MessageQueueResult, QueuedMessage } from "../../shared/queued-messages";
 import type { DelegatedCompletionAttribution } from "../../shared/orchestration-delegation";
 import type { WatcherNoteAttribution } from "../../shared/watcher";
 import type { RuntimeStore } from "../database";

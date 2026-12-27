@@ -1,6 +1,6 @@
 import type { ArchivedDelegatedChild, ConversationShell } from "@shared/contracts";
 import type { ConversationDelegation, DelegatedTaskSummary, DelegatedWorkState } from "@shared/orchestration-delegation";
-import { fastModeProviderValue } from "@shared/model-routing";
+import { selectedFastMode } from "@shared/model-routing";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import type { DelegatedAgentRow, DelegatedAgentStatus } from "./delegated-agents-contract";
 import { delegationTaskRows } from "./delegation-task-rows";
@@ -105,7 +105,7 @@ function reasoningEffort(shell: DelegatedAgentShell): string | null {
 
 function fastMode(shell: DelegatedAgentShell): boolean {
   const selection = shell.latestTurn?.modelSelection ?? shell.modelSelection;
-  return Boolean(selection && fastModeProviderValue(selection));
+  return Boolean(selection && selectedFastMode(selection));
 }
 
 export function delegatedAgentRow(

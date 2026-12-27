@@ -1,30 +1,77 @@
-import { z } from "zod";
+import { plainObjectOrNull } from "./plain-object";
+import { SNAPSHOT_MAX_NODES, SNAPSHOT_MAX_SOURCE_BYTES } from "./snapshot-limits";
+import type { SnapshotRect, SnapshotSource } from "./snapshot-schemas";
+
+export type { SnapshotRect, SnapshotSource };
 
 export const SNAPSHOT_MAX_TEXT = 24_000;
-export const SNAPSHOT_MAX_NODES = 512;
-export const SNAPSHOT_MAX_SOURCE_BYTES = 24 * 1024;
 export const SNAPSHOT_MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-const rect = z.object({ x: z.number().finite(), y: z.number().finite(), width: z.number().nonnegative().max(32_768), height: z.number().nonnegative().max(32_768) }).strict();
-export const snapshotSourceSchema = z.object({
-  appName: z.string().max(200),
-  windowTitle: z.string().max(500),
-  capturedAt: z.iso.datetime(),
-  width: z.number().int().positive().max(2_048),
-  height: z.number().int().positive().max(2_048),
-  accessibility: z.object({
-    format: z.literal("element-tree"),
-    coordinateSpace: z.literal("captured-image"),
-    truncated: z.boolean(),
-    nodes: z.array(z.object({
-      depth: z.number().int().min(0).max(16),
-      role: z.string().max(80), name: z.string().max(1000).optional(), value: z.string().max(2000).optional(),
-      bounds: rect.optional(), redacted: z.boolean().optional(),
-    }).strict()).max(SNAPSHOT_MAX_NODES),
-  }).strict(),
-}).strict().refine((value) => new TextEncoder().encode(JSON.stringify(value)).length <= SNAPSHOT_MAX_SOURCE_BYTES);
-export type SnapshotSource = z.infer<typeof snapshotSourceSchema>;
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+const SNAPSHOT_SOURCE_FIELDS = 6;
+const SNAPSHOT_NODE_FIELDS: ReadonlySet<string> = new Set(["depth", "role", "name", "value", "bounds", "redacted"]);
+const SNAPSHOT_RECT_FIELDS = 4;
+
+function isText(value: unknown, max: number): boolean {
+  return typeof value === "string" && value.length <= max;
+}
+
+function isWithin(value: unknown, min: number, max: number): boolean {
+  return typeof value === "number" && value >= min && value <= max;
+}
+
+function isSnapshotRect(value: unknown): boolean {
+  const rectangle = plainObjectOrNull(value);
+  return rectangle !== null
+    && Object.keys(rectangle).length === SNAPSHOT_RECT_FIELDS
+    && Number.isFinite(rectangle.x)
+    && Number.isFinite(rectangle.y)
+    && isWithin(rectangle.width, 0, 32_768)
+    && isWithin(rectangle.height, 0, 32_768);
+}
+
+function isSnapshotNode(value: unknown): boolean {
+  const node = plainObjectOrNull(value);
+  return node !== null
+    && Object.keys(node).every((key) => SNAPSHOT_NODE_FIELDS.has(key))
+    && Number.isInteger(node.depth)
+    && isWithin(node.depth, 0, 16)
+    && isText(node.role, 80)
+    && (node.name === undefined || isText(node.name, 1_000))
+    && (node.value === undefined || isText(node.value, 2_000))
+    && (node.bounds === undefined || isSnapshotRect(node.bounds))
+    && (node.redacted === undefined || typeof node.redacted === "boolean");
+}
+
+function isInstant(value: unknown): boolean {
+  if (typeof value !== "string" || !ISO_INSTANT.test(value)) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 19) === value.slice(0, 19);
+}
+
+export function isSnapshotSource(value: unknown): value is SnapshotSource {
+  const source = plainObjectOrNull(value);
+  const accessibility = plainObjectOrNull(source?.accessibility);
+  return source !== null
+    && accessibility !== null
+    && Object.keys(source).length === SNAPSHOT_SOURCE_FIELDS
+    && Object.keys(accessibility).length === 4
+    && isText(source.appName, 200)
+    && isText(source.windowTitle, 500)
+    && isInstant(source.capturedAt)
+    && Number.isInteger(source.width)
+    && isWithin(source.width, 1, 2_048)
+    && Number.isInteger(source.height)
+    && isWithin(source.height, 1, 2_048)
+    && accessibility.format === "element-tree"
+    && accessibility.coordinateSpace === "captured-image"
+    && typeof accessibility.truncated === "boolean"
+    && Array.isArray(accessibility.nodes)
+    && accessibility.nodes.length <= SNAPSHOT_MAX_NODES
+    && accessibility.nodes.every(isSnapshotNode)
+    && new TextEncoder().encode(JSON.stringify(source)).length <= SNAPSHOT_MAX_SOURCE_BYTES;
+}
+
 export type SnapshotNode = SnapshotSource["accessibility"]["nodes"][number];
-export type SnapshotRect = z.infer<typeof rect>;
 
 export interface SnapshotState {
   enabled: boolean;

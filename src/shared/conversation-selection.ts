@@ -4,7 +4,7 @@ import {
   conversationGroupIdSchema,
   conversationGroupNameSchema,
   conversationGroupSchema,
-} from "./conversation-groups";
+} from "./conversation-group-schemas";
 
 export const CONVERSATION_SELECTION_MAX = 5_000;
 

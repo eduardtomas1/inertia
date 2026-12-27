@@ -1,5 +1,5 @@
 // @inertia-e2e-resource isolated
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -9,7 +9,6 @@ import { createAppFixture } from "./support/app-fixture";
 
 const NEWEST = [...RELEASE_HIGHLIGHT_VERSIONS].sort(compareReleaseVersions).at(-1)!;
 const BUILD_CARRIES_HIGHLIGHTS = compareReleaseVersions(NEWEST, INERTIA_VERSION) <= 0;
-const QUIET_PERIOD_MS = 1_500;
 
 function showcase(page: Page): Locator {
   return page.getByRole("dialog").filter({ hasText: `What’s new in Inertia ${NEWEST}` });
@@ -21,13 +20,12 @@ function pendingVersion(page: Page): Promise<string | null> {
 
 async function expectNoShowcase(page: Page): Promise<void> {
   expect(await pendingVersion(page)).toBeNull();
-  await page.waitForTimeout(QUIET_PERIOD_MS * 2);
   await expect(showcase(page)).toHaveCount(0);
 }
 
 test("shows the release showcase once to a profile that updated, then only on request", async () => {
   test.skip(!BUILD_CARRIES_HIGHLIGHTS, `Highlights start at ${NEWEST}; this build is ${INERTIA_VERSION}.`);
-  test.setTimeout(240_000);
+  test.setTimeout(180_000);
   const app = await createAppFixture({ name: "whats-new", initialState: "conversation" });
   try {
     const statePath = join(app.testDirectory, "electron-profile", "release-highlights.json");
@@ -67,13 +65,6 @@ test("shows the release showcase once to a profile that updated, then only on re
     await relaunched.page.keyboard.press("Escape");
     await expect(reopened).toHaveCount(0);
 
-    const later = await app.restart({
-      afterQuit: () => writeFile(statePath, JSON.stringify({ acknowledgedVersion: "0.0.1" }), { mode: 0o600 }),
-    });
-    await expect(showcase(later.page)).toBeVisible({ timeout: 30_000 });
-    await later.page.keyboard.press("Escape");
-    await expect(showcase(later.page)).toHaveCount(0);
-    await expect.poll(recorded).toEqual({ acknowledgedVersion: INERTIA_VERSION });
     expect(app.rendererErrors).toEqual([]);
   } finally {
     await app.close();

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,7 +14,7 @@ import { SecretRequestContext } from "../../src/renderer/src/components/response
 import { SecretStatus } from "../../src/renderer/src/components/status-surface/SecretStatus";
 import { StatusItem, StatusSurface, StatusSurfaceProvider } from "../../src/renderer/src/components/status-surface/StatusSurface";
 import type { SecretRequestCommandRunner, SecretRequestMessage } from "../../src/renderer/src/utils/response-timeline/secretRequests";
-import { passAnswerWait, renderAnswerable, statusAnnouncements, statusItem, statusPanel, statusPanelBody, statusPanelFooter, statusSurface } from "./support/status-surface";
+import { renderAnswerable, statusAnnouncements, statusItem, statusPanel, statusPanelBody, statusPanelFooter, statusSurface } from "./support/status-surface";
 
 const CONVERSATION_ID = "11111111-1111-4111-8111-111111111111";
 const SECRET = "fake-token-k7Qx9-SECRET-VALUE";
@@ -201,8 +201,7 @@ describe("pending secret request", () => {
     step();
     expect(input().value).toBe(SECRET);
     expect(input()).toHaveAttribute("type", "text");
-    await passAnswerWait();
-    expect(screen.getByRole("button", { name: "Save securely" })).toHaveAttribute("aria-disabled", "false");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save securely" })).toHaveAttribute("aria-disabled", "false"));
     expect(within(statusPanel()).getByRole("alert")).toHaveTextContent("That secret request is no longer pending.");
     expect(document.documentElement.outerHTML).not.toContain(SECRET);
   });

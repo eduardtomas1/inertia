@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ACCEPTED_ATTACHMENT_MIME_TYPES, MAX_ATTACHMENT_COUNT, MAX_ATTACHMENT_BYTES } from "./attachments";
 import { modelSelectionSchema } from "./model-routing";
-import { snapshotSourceSchema } from "./snapshots";
+import { snapshotSourceSchema } from "./snapshot-schemas";
 import { previewAnnotationSchema } from "./preview-annotation";
 import { watcherNoteAttributionSchema } from "./watcher";
 import { delegatedCompletionAttributionSchema } from "./orchestration-delegation";
@@ -24,7 +24,6 @@ export const MAX_QUEUED_MESSAGES = 3;
  * outside the cap of three, bounded per chat.
  */
 export const MAX_UNREAD_FOLLOW_UP_ROWS = 64;
-export const QUEUED_ROUTE_CHANGED_ERROR = "This chat's model, access or workspace changed. Send it with the current settings, edit it, or remove it.";
 const queuedMessageStateSchema = z.enum(["waiting", "dispatching", "blocked", "accepted", "cancelled"]);
 const queuedAttachmentSchema = z.strictObject({
   id: z.uuid(), name: z.string().min(1).max(255), path: z.string().min(1).max(4096),

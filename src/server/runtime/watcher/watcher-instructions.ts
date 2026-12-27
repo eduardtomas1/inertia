@@ -1,13 +1,15 @@
 import { clipCodeUnits } from "../../../shared/code-units";
 import {
   MAX_WATCHER_INSTRUCTIONS_CHARS,
+  type WatcherReadOnlyEnforcement,
+} from "../../../shared/watcher-policy";
+import type { WatcherBudgets } from "../../../shared/watcher-policy";
+import {
   watcherFlattenLine,
   watcherNormalizeLineBreaks,
   watcherUtf8Bytes,
-  type WatcherBudgets,
   type WatcherDeliveryPolicy,
   type WatcherPreset,
-  type WatcherReadOnlyEnforcement,
 } from "../../../shared/watcher";
 import type { HiddenProviderInstruction } from "../turns/request-context";
 import { READ_ONLY_COMMAND_LIST } from "./read-only-commands";

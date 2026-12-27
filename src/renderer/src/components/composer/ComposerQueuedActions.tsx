@@ -184,7 +184,6 @@ export interface ComposerQueuedActionsProps {
   running: boolean;
   canSteer?: boolean;
   canInterrupt?: boolean;
-  providerSwitchWaitsForTurn?: boolean;
   hasPendingQuestionOrApproval?: boolean;
   resuming?: boolean;
   onResume?: () => Promise<unknown>;
@@ -207,7 +206,6 @@ export function ComposerQueuedActions({
   running,
   canSteer,
   canInterrupt,
-  providerSwitchWaitsForTurn,
   hasPendingQuestionOrApproval,
   resuming,
   onResume,
@@ -240,7 +238,6 @@ export function ComposerQueuedActions({
           running={running}
           canSteer={canSteer}
           canInterrupt={canInterrupt}
-          providerSwitchWaitsForTurn={providerSwitchWaitsForTurn}
           hasPendingQuestionOrApproval={hasPendingQuestionOrApproval}
           resuming={resuming}
           onResume={onResume}

@@ -1,15 +1,14 @@
 import { clipCodeUnits } from "../../../shared/code-units";
 import type { AgentActivity, AgentPlan, AgentTurn } from "../../../shared/contracts";
 import { isAgentTurnTerminalStatus } from "../../../shared/turn-lifecycle";
+import type { WatcherBudgets, WatcherSharing } from "../../../shared/watcher-policy";
 import {
   MAX_WATCHER_PENDING_RUNNING_IDS,
   watcherFlattenLine,
   watcherNormalizeLineBreaks,
   watcherUtf8Bytes,
-  type WatcherBudgets,
   type WatcherCounters,
   type WatcherFeedItem,
-  type WatcherSharing,
 } from "../../../shared/watcher";
 import type { WatcherCursor } from "../../persistence/watcher-link-codecs";
 import {

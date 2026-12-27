@@ -279,6 +279,19 @@ const markdownJavaScriptClosure = await javaScriptClosure(
 const transcriptJavaScriptClosure = await javaScriptClosure(
   transcriptJavaScript,
 );
+for (const name of new Set([
+  ...entryJavaScriptClosure,
+  ...mainWorkbenchJavaScriptClosure,
+  ...detachedChatJavaScriptClosure,
+  ...transcriptJavaScriptClosure,
+  ...filesJavaScriptClosure,
+])) {
+  if ((await readFile(resolve(assetDirectory, name), "utf8")).includes("_zod")) {
+    throw new Error(
+      `Renderer bundle check found the runtime validation library in the first load, the transcript or Files (${name}).`,
+    );
+  }
+}
 const entryJavaScriptBytes = await closureBytes(entryJavaScriptClosure);
 const mainWorkbenchFirstLoadJavaScriptBytes = await closureBytes(
   mainWorkbenchJavaScriptClosure,

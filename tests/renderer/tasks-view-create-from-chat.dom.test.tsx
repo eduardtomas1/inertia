@@ -11,7 +11,7 @@ import {
 } from "../../src/renderer/src/components/tasks/taskCreation";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import type { AppSnapshot, Conversation, ServerEvent } from "../../src/shared/contracts";
-import type { TodoTextDraft } from "../../src/shared/todos";
+import type { TodoTextDraft } from "../../src/shared/todo-drafts";
 
 const conversationId = "11111111-1111-4111-8111-111111111111";
 const projectId = "22222222-2222-4222-8222-222222222222";

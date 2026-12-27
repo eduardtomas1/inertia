@@ -186,7 +186,6 @@ describe("composer model chooser route projection", () => {
       providerId: "codex",
       selectable: true,
     });
-    expect(routes[1]?.continuationIdentity.modelIdentity).toBeNull();
     expect(buildComposerModelRoutes(
       [provider()],
       [],
@@ -351,10 +350,7 @@ describe("composer model chooser route projection", () => {
         state: "partial",
       },
     });
-    expect(route?.continuationIdentity).toMatchObject({
-      endpointIdentity: "opaque-team-route-4",
-      modelIdentity: "team-alpha",
-    });
+    expect(JSON.stringify(route)).not.toContain("opaque-team-route-4");
     expect(JSON.stringify(route)).not.toContain(profile.endpointHost);
     expect(JSON.stringify(route)).not.toContain("credential");
   });

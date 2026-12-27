@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useId, useState, type ComponentProps } from "react";
 import { Check, ChevronDown, Circle, CircleAlert, CircleSlash, Copy, ListPlus, MessageSquarePlus, Play, RotateCcw } from "lucide-react";
-import { todoDraftFromPlanStep } from "@shared/todos";
+import { todoDraftFromPlanStep } from "@shared/todo-drafts";
 import type { WorkspaceMediaPreviewTarget } from "@shared/workspace-media-preview";
 
 import { useCopiedState } from "../hooks/useCopiedState";

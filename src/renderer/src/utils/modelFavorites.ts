@@ -1,8 +1,6 @@
 import {
-  fastModeProviderValue,
   routeSupportsNativeFastModeIdentity,
   withModelSelectionFastMode,
-  type ContinuationIdentity,
   type ModelSelection,
 } from "../../../shared/model-routing";
 import type { ModelFavoriteConfiguration, ModelSearchRoute } from "./modelSearch";
@@ -234,13 +232,6 @@ export function resolveModelFavorites<Route extends ModelSearchRoute>(
           ...(reference.configuration?.fastMode !== undefined && selection ? {
             responseSpeed: reference.configuration.fastMode ? "Fast" : "Standard",
             speedChangeNote: undefined,
-            ...("continuationIdentity" in baseRoute ? {
-              continuationIdentity: {
-                ...(baseRoute.continuationIdentity as ContinuationIdentity),
-                performanceModeIdentity: fastModeProviderValue(selection)
-                  ? `fast:${fastModeProviderValue(selection)}` : null,
-              },
-            } : {}),
           } : {}),
         } as Route
       : null;

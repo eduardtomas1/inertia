@@ -22,6 +22,7 @@ import { requestHeaderBranchMenu } from "../utils/checkoutBranchMenu";
 import { activateNotificationConversation } from "../utils/notificationActivation";
 import { openLineageAware } from "../utils/openLineageAware";
 import { paletteWorkspaceCommands } from "../utils/paletteWorkspaceCommands";
+import { panelFillsWorkspace } from "../utils/rightPanelSurfaces";
 import { AppHeader } from "./app-layout/AppHeader";
 import { BackgroundHosts } from "./app-layout/BackgroundHosts";
 import { DailyWorkHost } from "./app-layout/DailyWorkHost";
@@ -198,6 +199,8 @@ export const AppLayout = memo(function AppLayout({
     && tools !== null;
   const frameHasInlinePanel = mainPanelOpen && panelPresentation === "inline";
   const frameHasSheetPanel = mainPanelOpen && panelPresentation === "sheet";
+  const frameHasMaximizedPanel = frameHasInlinePanel && panelFillsWorkspace(tools?.panel);
+  const frameHasSplitView = view === "workspace" && Boolean(scene.splitScene);
   const frameStyle = {
     ...workspaceBodyStyle,
     "--workspace-corner-controls-width": `${cornerControlsVisible ? cornerControlsWidth : 0}px`,
@@ -301,7 +304,7 @@ export const AppLayout = memo(function AppLayout({
         inert={mobileNavigation && sidebarOpen ? true : undefined}
       >
         <div
-          className={`workspace-frame${frameHasInlinePanel ? " has-right-panel" : ""}${frameHasSheetPanel ? " has-right-sheet" : ""}${cornerControlsVisible ? " has-corner-controls" : ""}`}
+          className={`workspace-frame${frameHasInlinePanel ? " has-right-panel" : ""}${frameHasSheetPanel ? " has-right-sheet" : ""}${frameHasMaximizedPanel ? " has-maximized-panel" : ""}${frameHasSplitView ? " has-split-view" : ""}${cornerControlsVisible ? " has-corner-controls" : ""}`}
           style={frameStyle}
         >
           <AppHeader
@@ -353,7 +356,7 @@ export const AppLayout = memo(function AppLayout({
             data-view={view}
             className={`workspace-body${
               frameHasInlinePanel ? " has-tools" : ""
-            }${frameHasSheetPanel ? " has-tools-sheet" : ""}`}
+            }${frameHasSheetPanel ? " has-tools-sheet" : ""}${frameHasMaximizedPanel ? " has-maximized-panel" : ""}`}
           >
             <WorkspaceView
               view={view}

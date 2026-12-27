@@ -9,7 +9,8 @@ import {
 } from "react";
 import { ChevronRight, Ellipsis, Flag, ListTodo } from "lucide-react";
 import clsx from "clsx";
-import { MAX_TODO_TITLE_CHARS, type Todo } from "@shared/todos";
+import { MAX_TODO_TITLE_CHARS } from "@shared/todo-drafts";
+import type { Todo } from "@shared/todos";
 
 import type { TodoDueLabel } from "../../utils/todoDates";
 import { IconButton } from "../ui";

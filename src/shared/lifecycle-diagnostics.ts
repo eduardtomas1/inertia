@@ -1,10 +1,8 @@
 import { z } from "zod";
 
 import { currentKnownHarnessIdSchema } from "./model-routing";
-import {
-  PROVIDER_MAINTENANCE_PROVIDER_IDS,
-  providerMaintenanceProviderIdSchema,
-} from "./provider-maintenance";
+import { PROVIDER_MAINTENANCE_PROVIDER_IDS } from "./provider-maintenance";
+import { providerMaintenanceProviderIdSchema } from "./provider-maintenance-schemas";
 import { lifecycleBuildMetadataSchema } from "./lifecycle-build-metadata";
 
 export const LIFECYCLE_ACTIONABLE_STATES = [

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ProjectSettings } from "../../src/renderer/src/components/ProjectSettings";
 import type { Project, ServerEvent } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import type { IssueReportSettingsProps } from "../../src/renderer/src/components/IssueReportSettings";
 import { provider, conversation, deferred } from "./composer-fixtures";
 

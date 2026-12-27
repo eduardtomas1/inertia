@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ComposerErrorStatus, CompactionStatus } from "../../src/renderer/src/components/composer/ComposerStatusItems";
+import { CompactOnReturnFailure } from "../../src/renderer/src/components/composer/CompactOnReturnFailure";
 import { DuoJudgeNotice } from "../../src/renderer/src/components/DuoJudgeNotice";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import { ProviderMaintenanceNotice, type ProviderMaintenanceNoticeProps } from "../../src/renderer/src/components/ProviderMaintenanceNotice";
@@ -159,12 +160,53 @@ describe("a request beside an error", () => {
     expect(count()).toBeNull();
   });
 
-  it("keeps the request in front when the error arrives second, and still says the error aloud", () => {
+  it("shows an error the composer hits while a request waits, one step away from the request", () => {
     const view = render(chat({ questions: [question] }));
+    view.rerender(chat({ questions: [question], children: failure }));
+    expect(statusItem()).toHaveAccessibleName("Could not paste");
+    expect(count()).toBe("Item 2 of 2");
+    expect(statusAnnouncements("assertive")).toEqual(["Could not paste. The text is too long."]);
+    step();
+    expect(statusItem()).toHaveAccessibleName("Question waiting");
+    const again = <ComposerErrorStatus id="composer-paste" title="Could not paste" message="The file is too large." onDismiss={() => undefined} />;
+    (document.activeElement as HTMLElement).blur();
+    view.rerender(chat({ questions: [question], children: again }));
+    expect(statusItem()).toHaveTextContent("The file is too large.");
+    view.rerender(chat({ questions: [question] }));
+    expect(statusItem()).toHaveAccessibleName("Question waiting");
+  });
+
+  it("shows a message held back by a failed compaction over a request that waits", () => {
+    const view = render(chat({ questions: [question] }));
+    const held = <CompactOnReturnFailure message="The provider refused." disabled={false} onSendWithoutCompacting={() => undefined} onTryAgain={() => undefined} />;
+    view.rerender(chat({ questions: [question], children: held }));
+    expect(statusItem()).toHaveAccessibleName("Could not compact");
+    expect(count()).toBe("Item 2 of 2");
+  });
+
+  it("leaves the request in front while the person is answering it", () => {
+    const view = render(chat({ questions: [question] }));
+    statusItem().querySelector<HTMLElement>(".status-toggle")!.focus();
     view.rerender(chat({ questions: [question], children: failure }));
     expect(statusItem()).toHaveAccessibleName("Question waiting");
     expect(count()).toBe("Item 1 of 2");
     expect(statusAnnouncements("assertive")).toEqual(["Could not paste. The text is too long."]);
+  });
+
+  it("puts the request first when a chat opens with both", () => {
+    render(chat({ questions: [question], children: failure }));
+    expect(statusItem()).toHaveAccessibleName("Question waiting");
+  });
+
+  it("moves the focus from an answered request to the safe control of the next one", () => {
+    const view = render(chat({ approvals: [approval()], questions: [question] }));
+    const answered = statusItem();
+    expect(answered).toHaveAccessibleName("Approval needed");
+    within(answered).getByRole("button", { name: "Approve once" }).focus();
+    view.rerender(chat({ questions: [question] }));
+    expect(statusItem()).toHaveAccessibleName("Question waiting");
+    expect(document.activeElement).toHaveAttribute("data-status-autofocus");
+    expect(statusItem()).toContainElement(document.activeElement as HTMLElement);
   });
 
   it("takes over from an error that holds the focus and moves the focus to the request's own row, not to a decision", () => {

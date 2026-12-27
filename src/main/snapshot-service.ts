@@ -3,9 +3,16 @@ import { rm } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, globalShortcut, systemPreferences, utilityProcess, type UtilityProcess } from "electron";
+import { snapshotSourceSchema } from "../shared/snapshot-schemas.js";
 import {
-  SNAPSHOT_CAPTURE_PHASES, SNAPSHOT_FAILURE_CATEGORIES, SNAPSHOT_MAX_IMAGE_BYTES, snapshotPlatformAvailable, snapshotSourceSchema,
-  type SnapshotFailureCategory, type SnapshotFailureDiagnostic, type SnapshotSource, type SnapshotState,
+  SNAPSHOT_CAPTURE_PHASES,
+  SNAPSHOT_FAILURE_CATEGORIES,
+  SNAPSHOT_MAX_IMAGE_BYTES,
+  snapshotPlatformAvailable,
+  type SnapshotFailureCategory,
+  type SnapshotFailureDiagnostic,
+  type SnapshotSource,
+  type SnapshotState,
 } from "../shared/snapshots.js";
 
 import { reviewedSnapshotBackend } from "../shared/snapshot-review.js";

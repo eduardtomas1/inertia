@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RuntimeStore } from "../../src/server/database";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { startProjectAutoPull } from "../../src/server/runtime/project-auto-pull";
 import { automaticPull, automaticPullCandidate } from "../../src/server/git/automatic-pull";
 import { GitError } from "../../src/server/git/types";

@@ -13,7 +13,7 @@ import { useWorkScope } from "../../src/renderer/src/hooks/useWorkScope";
 import { useProjectChatNavigation } from "../../src/renderer/src/hooks/useProjectChatNavigation";
 import { conversationHasHistory } from "../../src/shared/continuation-policy";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import {
   buildDraftConversation,

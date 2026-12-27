@@ -7,7 +7,7 @@ import { useAppRuntimeActions } from "../../src/renderer/src/hooks/useAppRuntime
 import { useBackendProfiles } from "../../src/renderer/src/hooks/useBackendProfiles";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { defaultSettings, type Project } from "../../src/shared/contracts";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { openSettingsCategory, RoutedSettingsView, settingsViewProps } from "./settings-view-fixtures";
 
 function deferredSave(): { promise: Promise<void>; resolve: () => void; reject: (error: Error) => void } {

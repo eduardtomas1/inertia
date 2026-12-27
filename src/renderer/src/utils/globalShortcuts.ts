@@ -151,7 +151,7 @@ export function installGlobalShortcuts(
         : typeof document !== "undefined" ? document : null;
       if (!event.metaKey && typeof Element !== "undefined" && event.target instanceof Element && event.target.closest(".xterm")) return;
       if (actions.current.suspended || (profileDocument && modalIsOpen(profileDocument))) return;
-      if (!event.repeat && !selectProfile(profileShortcut)) return;
+      if (event.repeat ? !ownedKeyUps.has(key) : !selectProfile(profileShortcut)) return;
       event.preventDefault();
       event.stopPropagation();
       ownedKeyUps.add(key);

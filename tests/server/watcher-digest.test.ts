@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { AgentActivity, AgentPlan, AgentTurn } from "../../src/shared/contracts";
-import { DEFAULT_WATCHER_SHARING, MAX_WATCHER_PENDING_RUNNING_IDS, type WatcherSharing } from "../../src/shared/watcher";
+import { DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
+import type { WatcherSharing } from "../../src/shared/watcher-policy";
+import { MAX_WATCHER_PENDING_RUNNING_IDS } from "../../src/shared/watcher";
 import type { WatcherCursor } from "../../src/server/persistence/watcher-link-codecs";
 import {
   readWatcherTurnDiff,

@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 export const PROVIDER_MAINTENANCE_RECOVERY_MESSAGE =
   "Provider update recovery requires attention. Restart Inertia to retry recovery. If this persists, contact support before using this provider.";
 
@@ -13,10 +11,6 @@ export const PROVIDER_MAINTENANCE_PROVIDER_IDS = [
   "grok",
   "pi",
 ] as const;
-
-export const providerMaintenanceProviderIdSchema = z.enum(
-  PROVIDER_MAINTENANCE_PROVIDER_IDS,
-);
 
 export type ProviderMaintenanceProviderId =
   (typeof PROVIDER_MAINTENANCE_PROVIDER_IDS)[number];
@@ -102,5 +96,3 @@ export interface ProviderMaintenanceOperation {
   output: string | null;
   outputTruncated: boolean;
 }
-
-export const providerMaintenanceOperationIdSchema = z.string().uuid();

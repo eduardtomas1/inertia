@@ -14,7 +14,8 @@ import {
   type PersistedModelBackendProfile,
 } from "../../src/shared/backend-profile-settings";
 import type { ProviderInfo } from "../../src/shared/contracts";
-import { createKimiClaudeBackendProfile, KIMI_CODING_MODELS } from "../../src/shared/claude-backend-profiles";
+import { KIMI_CODING_MODELS } from "../../src/shared/kimi-coding-models";
+import { createKimiClaudeBackendProfile } from "../../src/shared/claude-backend-profiles";
 import {
   BACKEND_PROBE_FRESHNESS_MS,
   BACKEND_PROBE_RENEWAL_MS,

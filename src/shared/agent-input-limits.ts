@@ -1,0 +1,1 @@
+export const MAX_AGENT_INPUT_ANSWER_CHARS = 4_000;

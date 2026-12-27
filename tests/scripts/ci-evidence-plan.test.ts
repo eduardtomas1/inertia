@@ -34,7 +34,7 @@ function parseOutputs(raw: string): Record<string, string> {
 }
 
 describe("platforms configuration", () => {
-  it("keeps all six platforms and sets macOS arm64 timeout to 60 minutes", () => {
+  it("keeps all six platforms and leaves macOS arm64 time for its unit suite and its package", () => {
     expect(PLATFORMS.map(({ artifact }) => artifact)).toEqual([
       "linux-x64",
       "linux-arm64",
@@ -44,7 +44,7 @@ describe("platforms configuration", () => {
       "macos-x64",
     ]);
     const macArm = PLATFORMS.find(({ artifact }) => artifact === "macos-arm64");
-    expect(macArm?.timeout_minutes).toBe(60);
+    expect(macArm?.timeout_minutes).toBe(75);
   });
 });
 
@@ -55,7 +55,7 @@ describe("evidence plan tiers and lanes", () => {
     expect(internalDocs.requiredJobs).toEqual(["gate"]);
     expect(internalDocs.platforms).toEqual([]);
     expect(internalDocs.userDocs).toBe(false);
-    expect(internalDocs.benchmarks).toBe(false);
+    expect([internalDocs.platformBenchmarks, internalDocs.desktopBenchmarks]).toEqual([false, false]);
     expect(internalDocs.performanceSmoke).toBe(false);
 
     const readme = plan(["README.md"]);
@@ -145,15 +145,15 @@ describe("evidence plan tiers and lanes", () => {
       "test",
       "electron",
       "windows-unit",
-      "macos-arm64-unit",
     ]);
     expect(primary.performanceSmoke).toBe(true);
-    expect(primary.benchmarks).toBe(false);
+    expect([primary.platformBenchmarks, primary.desktopBenchmarks]).toEqual([false, true]);
     expect(primary.matrix.include.every((entry) => entry.run_recovery_e2e === false)).toBe(true);
-    expect(primary.electronMatrix.include).toHaveLength(8);
+    expect(primary.electronMatrix.include).toHaveLength(7);
 
     const nativePr = plan(["package-lock.json"]);
     expect(nativePr.tier).toBe("native");
+    expect([nativePr.platformBenchmarks, nativePr.desktopBenchmarks]).toEqual([false, true]);
     expect(nativePr.platforms).toEqual([
       "linux-x64",
       "linux-arm64",
@@ -168,7 +168,6 @@ describe("evidence plan tiers and lanes", () => {
       "test",
       "electron",
       "windows-unit",
-      "macos-arm64-unit",
       "macos-x64-unit",
     ]);
     expect(nativePr.matrix.include.map((entry) => [entry.artifact, entry.run_recovery_e2e])).toEqual([
@@ -187,15 +186,14 @@ describe("evidence plan tiers and lanes", () => {
       "Windows x64 Electron (isolated 1/2)",
       "Windows x64 Electron (isolated 2/2)",
       "macOS arm64 Electron (display-sensitive)",
-      "macOS arm64 Electron (isolated 1/2)",
-      "macOS arm64 Electron (isolated 2/2)",
+      "macOS arm64 Electron (isolated)",
     ]);
   });
 
   it("runs complete 6-target certification, benchmarks, CAD, user_docs, and macOS x64 units on nightly", () => {
     const nightly = plan(["README.md"], { event: "schedule" });
     expect(nightly.lane).toBe("nightly");
-    expect(nightly.benchmarks).toBe(true);
+    expect([nightly.platformBenchmarks, nightly.desktopBenchmarks]).toEqual([true, true]);
     expect(nightly.userDocs).toBe(true);
     expect(nightly.platforms).toHaveLength(6);
     expect(nightly.requiredJobs).toEqual([
@@ -206,7 +204,6 @@ describe("evidence plan tiers and lanes", () => {
       "test",
       "electron",
       "windows-unit",
-      "macos-arm64-unit",
       "macos-x64-unit",
     ]);
     expect(nightly.matrix.include.every((entry) => entry.run_recovery_e2e === false)).toBe(true);
@@ -223,8 +220,7 @@ describe("evidence plan tiers and lanes", () => {
       "Windows ARM64 Electron (isolated 1/2)",
       "Windows ARM64 Electron (isolated 2/2)",
       "macOS arm64 Electron (display-sensitive)",
-      "macOS arm64 Electron (isolated 1/2)",
-      "macOS arm64 Electron (isolated 2/2)",
+      "macOS arm64 Electron (isolated)",
       "macOS x64 Electron (display-sensitive)",
       "macOS x64 Electron (isolated 1/2)",
       "macOS x64 Electron (isolated 2/2)",
@@ -234,7 +230,7 @@ describe("evidence plan tiers and lanes", () => {
       "Linux ARM64 Electron (isolated)",
       "Windows x64 Electron (isolated 2/2)",
       "Windows ARM64 Electron (isolated 2/2)",
-      "macOS arm64 Electron (isolated 2/2)",
+      "macOS arm64 Electron (isolated)",
       "macOS x64 Electron (isolated 2/2)",
     ]);
   });
@@ -245,11 +241,12 @@ describe("evidence plan tiers and lanes", () => {
     expect(draft.platforms).toEqual([]);
     expect(draft.requiredJobs).toEqual(["gate", "pr-linux-core", "pr-linux-lifecycle"]);
     expect(draft.performanceSmoke).toBe(false);
+    expect([draft.platformBenchmarks, draft.desktopBenchmarks]).toEqual([false, false]);
 
     const mainNative = plan(["package-lock.json"], { event: "push" });
     expect(mainNative.lane).toBe("main");
     expect(mainNative.requiredJobs).toContain("macos-x64-unit");
-    expect(mainNative.benchmarks).toBe(false);
+    expect([mainNative.platformBenchmarks, mainNative.desktopBenchmarks]).toEqual([false, false]);
 
     const reusedRun = { runId: 7, pullRequest: 12, sourceHead: "d".repeat(40) };
     // Even benchmark changes reuse certified PR runs on main (no measuredPerformance exception).
@@ -258,7 +255,7 @@ describe("evidence plan tiers and lanes", () => {
     expect(reused.reusedRun).toEqual(reusedRun);
     expect(reused.requiredJobs).toEqual(["gate"]);
     expect(reused.platforms).toEqual([]);
-    expect(reused.benchmarks).toBe(false);
+    expect([reused.platformBenchmarks, reused.desktopBenchmarks]).toEqual([false, false]);
     expect(reused.userDocs).toBe(false);
 
     // Missing base on push fails open to all 6 targets.
@@ -289,7 +286,8 @@ describe("evidence plan tiers and lanes", () => {
     expect(outputs.user_docs).toBe("false");
     expect(outputs.cad_sketchup).toBe("false");
     expect(outputs.cad_autocad).toBe("false");
-    expect(outputs.macos_arm64_unit).toBe("false");
+    expect(outputs.platform_benchmarks).toBe("false");
+    expect(outputs.desktop_benchmarks).toBe("false");
     expect(outputs.pr_linux_core).toBe("true");
     expect(outputs.pr_linux_lifecycle).toBe("true");
   });
@@ -351,10 +349,10 @@ describe("merge-ready evidence evaluation", () => {
       head, sourceHead, event: "pull_request", draft: false, needsResults: failedClassify,
     })).toContain("Classification did not succeed.");
 
-    const failedRequired = { ...passingNeeds(selected), "macos-arm64-unit": "failure" };
+    const failedRequired = { ...passingNeeds(selected), "windows-unit": "failure" };
     expect(evaluateMergeEvidence(compact, {
       head, sourceHead, event: "pull_request", draft: false, needsResults: failedRequired,
-    })).toContain("Required job macos-arm64-unit: failure.");
+    })).toContain("Required job windows-unit: failure.");
 
     const unplannedFailed = { ...passingNeeds(selected), "cad-sketchup": "failure" };
     expect(evaluateMergeEvidence(compact, {

@@ -1,6 +1,8 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { readSourceText } from "../helpers/source-text";
+import { parseCssRules, readRendererCss } from "./css-rules";
 
 const css = readSourceText("src/renderer/src/styles.css");
 
@@ -11,6 +13,20 @@ function block(selector: string, source = css): string {
   const start = match!.index + match![0].length;
   return source.slice(start, source.indexOf("\n}", start));
 }
+
+describe("workspace frame", () => {
+  it("never anchors :has() on the frame or body, which would restyle the transcript on every insertion", () => {
+    const root = new URL("../../src/renderer/src/", import.meta.url);
+    const files = readdirSync(root, { recursive: true, encoding: "utf8" })
+      .filter((path) => path.endsWith(".css"))
+      .map((path) => path.replaceAll("\\", "/"));
+    expect(files).toContain("styles.css");
+    const anchored = parseCssRules(readRendererCss(...files))
+      .flatMap(({ selectors }) => selectors)
+      .filter((selector) => /\.workspace-(?:frame|body)(?![\w-])[^\s>+~]*:has\(/u.test(selector));
+    expect(anchored).toEqual([]);
+  });
+});
 
 describe("workspace panel launcher", () => {
   it("hovers on --fill, highlights on --fill-strong and has no heading or dimmed rows", () => {

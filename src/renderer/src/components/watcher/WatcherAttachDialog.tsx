@@ -12,7 +12,7 @@ import type {
   ServerEvent,
 } from "@shared/contracts";
 import {
-  fastModeProviderValue,
+  selectedFastMode,
   providerIdForHarness,
   withModelSelectionFastMode,
 } from "@shared/model-routing";
@@ -27,13 +27,14 @@ import {
   WATCHER_PRESETS,
   watcherHarnessAllowed,
   watcherReadOnlyEnforcement,
-  type WatcherBudgets,
+  type WatcherReadOnlyEnforcement,
+} from "@shared/watcher-policy";
+import type { WatcherBudgets, WatcherSharing } from "@shared/watcher-policy";
+import {
   type WatcherDeliveryPolicy,
   type WatcherLinkView,
   type WatcherPreset,
   type WatcherPrivateConnect,
-  type WatcherReadOnlyEnforcement,
-  type WatcherSharing,
 } from "@shared/watcher";
 import { INTERFACE_LOCALE } from "../../lib/locale";
 import { useNativePreviewSuspension } from "../../hooks/useNativePreviewSuspension";
@@ -373,7 +374,7 @@ export function WatcherAttachDialog({
   const defaultReasoning = routeModel?.defaultReasoningEffort ?? "";
   const selectedReasoning = selection?.reasoningEffort ?? defaultReasoning;
   const fastMode = routeModel?.fastMode ?? null;
-  const speed: WatcherSpeed = selection && fastModeProviderValue(selection) !== null ? "fast" : "standard";
+  const speed: WatcherSpeed = selection && selectedFastMode(selection) !== null ? "fast" : "standard";
   const readOnly = access === "read-only";
   const tier = selection ? watcherReadOnlyEnforcement(selection.harnessId) : null;
   const agentName = selectedChoice?.route.providerLabel ?? selectedRoute?.providerLabel ?? "This agent";

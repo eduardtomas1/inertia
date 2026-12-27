@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { defaultSettings, type AppSettings, type ProviderInfo } from "../../src/shared/contracts";
+import type { ModelBackendProfileView } from "../../src/shared/backend-profile-settings";
 import type { AppUpdateStatus } from "../../src/shared/desktop";
 import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
 import type { PrivateConnectDeviceView, PrivateConnectStateView } from "../../src/shared/private-connect/protocol";
@@ -53,6 +54,20 @@ function provider(overrides: Partial<ProviderInfo>): ProviderInfo {
   return { id: "codex", installState: "installed", authState: "authenticated", canRun: true, ...overrides } as ProviderInfo;
 }
 
+function apiKey(overrides: { enabled?: boolean } = {}): ModelBackendProfileView {
+  return {
+    authState: "configured",
+    compatibility: { state: "unknown" },
+    enabled: true,
+    keyVerified: true,
+    models: [],
+    protocol: "anthropic-messages",
+    authenticationMode: "api-key",
+    source: "custom",
+    ...overrides,
+  } as unknown as ModelBackendProfileView;
+}
+
 function update(overrides: Partial<AppUpdateStatus>): AppUpdateStatus {
   return { state: "current", currentVersion: "0.0.97", latestVersion: "0.0.97", ...overrides } as AppUpdateStatus;
 }
@@ -88,6 +103,12 @@ describe("Settings category summaries", () => {
     expect(agentsSummary(context({ providers: [provider({}), provider({ id: "claude", installState: "not-installed", canRun: false })] })))
       .toBe("1 provider ready");
     expect(agentsSummary(context({ providers: [provider({}), provider({ id: "claude" })] }))).toBe("2 providers ready");
+  });
+
+  it("counts the API keys that can run beside the providers", () => {
+    const backendProfiles = [apiKey(), apiKey({ enabled: false })];
+    expect(agentsSummary(context({ backendProfiles }))).toBe("1 API key ready");
+    expect(agentsSummary(context({ providers: [provider({})], backendProfiles }))).toBe("1 provider and 1 API key ready");
   });
 
   it("says so when no model is available for new chats", () => {

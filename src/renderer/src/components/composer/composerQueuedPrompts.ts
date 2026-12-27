@@ -6,7 +6,8 @@ import {
   chatAttachmentKind,
 } from "@shared/attachments";
 import type { ChatAttachment } from "@shared/contracts";
-import { snapshotSourceSchema } from "@shared/snapshots";
+import { MAX_QUEUED_CONTENT_CHARS } from "@shared/orchestration-queue-limits";
+import { isSnapshotSource } from "@shared/snapshots";
 
 import type { ComposerQueuedPrompt } from "./types";
 import {
@@ -20,7 +21,6 @@ const QUEUE_STORAGE_VERSION = "v2";
 const QUEUE_KEY_PREFIX = `inertia:queued-prompts:${QUEUE_STORAGE_VERSION}:`;
 const LEGACY_QUEUE_KEY_PREFIX = "inertia:queued-prompts:";
 const MAX_STORED_QUEUE_ENTRIES = 10;
-const MAX_QUEUED_CONTENT_CHARS = 20_000;
 const MAX_ATTACHMENT_NAME_CHARS = 512;
 const MAX_PROMPT_ID_CHARS = 256;
 const UUID_PATTERN =
@@ -63,7 +63,7 @@ function queuedAttachment(value: unknown): ChatAttachment | null {
     || !Number.isSafeInteger(candidate.size)
     || candidate.size <= 0
     || candidate.size > MAX_ATTACHMENT_BYTES
-    || (candidate.snapshot !== undefined && !snapshotSourceSchema.safeParse(candidate.snapshot).success)
+    || (candidate.snapshot !== undefined && !isSnapshotSource(candidate.snapshot))
   ) return null;
   const attachment = candidate as unknown as ChatAttachment;
   return chatAttachmentKind(attachment.mimeType) === "image"

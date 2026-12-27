@@ -1,5 +1,6 @@
 import { z } from "zod";
-export const USAGE_RESET_CONFIRMATION_EXPIRED = "This reset confirmation expired. Renew the confirmation before retrying.";
+
+import { usageSourceOrigin } from "./usage-sources";
 
 const label = z.string().min(1).max(200);
 const identity = z.string().min(1).max(256);
@@ -8,17 +9,6 @@ export const usageSourceSchema = z.strictObject({
   id: z.string().uuid(), label, url: z.string().max(2048), enabled: z.boolean(),
 });
 export type UsageSource = z.infer<typeof usageSourceSchema>;
-export const usageSourceProfileId = (id: string): string => `usage-source:${id}`;
-
-/** An explicit origin, never an arbitrary management path or URL with credentials. */
-export function usageSourceOrigin(value: string): string | null {
-  try {
-    const url = new URL(value);
-    if (url.username || url.password || url.search || url.hash || url.pathname !== "/") return null;
-    const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
-    return url.protocol === "https:" || (url.protocol === "http:" && loopback) ? url.origin : null;
-  } catch { return null; }
-}
 export const usageSourceInputSchema = usageSourceSchema.extend({
   url: z.string().max(2048).refine((value) => usageSourceOrigin(value) !== null,
     "Use an HTTPS origin, or HTTP on localhost, without a path, query, or credentials."),

@@ -1,7 +1,8 @@
 // @inertia-test-suite portable
 import { describe, expect, it, vi } from "vitest";
 import { CliproxyUsageClient, nativeResetCredits } from "../../src/server/usage/cliproxy";
-import { usageSourceInputSchema, usageSourceOrigin } from "../../src/shared/provider-usage-limits";
+import { usageSourceOrigin } from "../../src/shared/usage-sources";
+import { usageSourceInputSchema } from "../../src/shared/provider-usage-limits";
 
 const source = { id: "25e4b71b-06d2-4975-8977-62b239c2f32c", label: "Fixture hub", url: "https://hub.example.test", enabled: true };
 const auth = { id: "fixture-account", auth_index: "fixture-index", provider: "codex", id_token: { chatgpt_account_id: "fixture-account-id" } };

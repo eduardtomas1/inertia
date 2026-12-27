@@ -243,7 +243,7 @@ function SidebarView({
     sidebarRef,
     scrollerRef: navigationRef,
     streamRef,
-    shown: regularProjects.length > 0,
+    shown: regularProjects.length > 0 || workScope.profiles.length > 0,
     threads: threads.workThreads,
     now: snoozeNow,
     motionEnabled: !reducedMotion,

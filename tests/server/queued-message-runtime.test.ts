@@ -9,7 +9,7 @@ import type { ChatAttachment, ClientCommand, ServerEvent } from "../../src/share
 import { isItemCovered } from "../../src/server/orchestration-v2/backing-repository";
 import { createQueuedMessageRuntime, QUEUED_DOCUMENTS_WAIT_FOR_TURN_END, UNREAD_FOLLOW_UP_ROUTE_CHANGED } from "../../src/server/runtime/queued-message-runtime";
 import { MAX_QUEUED_USER_AND_AGENT_ITEMS } from "../../src/shared/orchestration-queue";
-import { QUEUED_ROUTE_CHANGED_ERROR } from "../../src/shared/queued-messages";
+import { QUEUED_ROUTE_CHANGED_ERROR } from "../../src/shared/queued-message-errors";
 import type { TurnInteractionCommandDependencies } from "../../src/server/runtime/commands/turn-interaction-commands";
 import { RuntimeStore } from "../../src/server/database";
 import { searchMessages } from "../../src/server/persistence/message-search";

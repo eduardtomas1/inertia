@@ -1,4 +1,4 @@
-import { snapshotSourceSchema } from "../../../shared/snapshots";
+import { snapshotSourceSchema } from "../../../shared/snapshot-schemas";
 import { previewAnnotationSchema } from "../../../shared/preview-annotation";
 import { readAttachment, type AttachmentFileSource } from "../../../node/read-attachment.js";
 import { constants, lstatSync, realpathSync } from "node:fs";

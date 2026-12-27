@@ -1,3 +1,4 @@
+import type { LanguageFn } from "highlight.js";
 import hljs from "highlight.js/lib/core";
 import bash from "highlight.js/lib/languages/bash";
 import css from "highlight.js/lib/languages/css";
@@ -25,19 +26,35 @@ const highlightedHtmlCache = createBoundedCache<string | null>(
   (key, html) => key.length + (html?.length ?? 0),
 );
 
-hljs.registerLanguage("bash", bash);
-hljs.registerLanguage("css", css);
-hljs.registerLanguage("diff", diff);
-hljs.registerLanguage("java", java);
-hljs.registerLanguage("javascript", javascript);
-hljs.registerLanguage("json", json);
-hljs.registerLanguage("markdown", markdown);
-hljs.registerLanguage("python", python);
-hljs.registerLanguage("rust", rust);
-hljs.registerLanguage("sql", sql);
-hljs.registerLanguage("typescript", typescript);
-hljs.registerLanguage("xml", xml);
-hljs.registerLanguage("yaml", yaml);
+interface Grammar {
+  readonly define: LanguageFn;
+  readonly embeds?: readonly string[];
+}
+
+const grammars = new Map<string, Grammar>([
+  ["bash", { define: bash }],
+  ["css", { define: css }],
+  ["diff", { define: diff }],
+  ["java", { define: java }],
+  ["javascript", { define: javascript, embeds: ["xml", "css"] }],
+  ["json", { define: json }],
+  ["markdown", { define: markdown, embeds: ["xml"] }],
+  ["python", { define: python }],
+  ["rust", { define: rust }],
+  ["sql", { define: sql }],
+  ["typescript", { define: typescript, embeds: ["xml", "css"] }],
+  ["xml", { define: xml, embeds: ["css", "javascript"] }],
+  ["yaml", { define: yaml }],
+]);
+
+function registerGrammar(name: string): boolean {
+  if (hljs.getLanguage(name)) return true;
+  const grammar = grammars.get(name);
+  if (!grammar) return false;
+  hljs.registerLanguage(name, grammar.define);
+  grammar.embeds?.forEach(registerGrammar);
+  return true;
+}
 
 function highlightable(
   code: string,
@@ -48,7 +65,7 @@ function highlightable(
     && Boolean(language.highlightLanguage)
     && code.length <= MAX_HIGHLIGHT_CHARS
     && code.split("\n", MAX_HIGHLIGHT_LINES + 1).length <= MAX_HIGHLIGHT_LINES
-    && Boolean(hljs.getLanguage(language.highlightLanguage ?? ""));
+    && registerGrammar(language.highlightLanguage ?? "");
 }
 
 export function highlightedSourceHtml(

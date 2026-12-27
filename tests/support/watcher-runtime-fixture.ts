@@ -19,7 +19,8 @@ import type {
   ServerEvent,
 } from "../../src/shared/contracts";
 import { providerNativeModelSelection, type KnownHarnessId } from "../../src/shared/model-routing";
-import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING, type WatcherLinkView } from "../../src/shared/watcher";
+import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
+import type { WatcherLinkView } from "../../src/shared/watcher";
 import { RuntimeStore } from "../../src/server/database";
 import type { CheckoutFingerprint, CheckoutFingerprintOptions } from "../../src/server/git/checkout-fingerprint";
 import type { WatcherTurnDiffSnapshot } from "../../src/server/persistence/watcher-digest-source";

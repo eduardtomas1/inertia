@@ -3,6 +3,21 @@ type LegacyProviderId = "codex" | "claude" | "cursor" | "kimi" | "opencode";
 
 export type ProviderId = LegacyProviderId | "antigravity" | "grok" | "pi";
 
+export const PROVIDER_IDS = [
+  "codex",
+  "claude",
+  "cursor",
+  "kimi",
+  "opencode",
+  "antigravity",
+  "grok",
+  "pi",
+] as const satisfies readonly ProviderId[];
+
+export function isProviderId(value: unknown): value is ProviderId {
+  return PROVIDER_IDS.some((id) => id === value);
+}
+
 export const PROVIDER_AUTH_METHODS = ["account", "console"] as const;
 
 export const PROVIDER_ACCOUNT_KINDS = [

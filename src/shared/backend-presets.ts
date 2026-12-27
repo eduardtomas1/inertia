@@ -1,8 +1,5 @@
-import {
-  KIMI_CODING_BASE_URL,
-  KIMI_CODING_MODELS,
-  type ClaudeInternalTierId,
-} from "./claude-backend-profiles";
+import { KIMI_CODING_MODELS } from "./kimi-coding-models";
+import { KIMI_CODING_BASE_URL, type ClaudeInternalTierId } from "./claude-backend-profiles";
 import type {
   BackendAuthenticationMode,
   KnownHarnessId,

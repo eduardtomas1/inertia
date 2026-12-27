@@ -1,0 +1,2 @@
+export const SNAPSHOT_MAX_NODES = 512;
+export const SNAPSHOT_MAX_SOURCE_BYTES = 24 * 1024;

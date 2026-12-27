@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppSnapshot, ConversationLatestTurnSummary, ProviderId, ProviderInfo } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING, type WatcherLinkView } from "../../src/shared/watcher";
+import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
+import type { WatcherLinkView } from "../../src/shared/watcher";
 import { WatcherAttachDialog, WatcherAttachPresence } from "../../src/renderer/src/components/watcher/WatcherAttachDialog";
 import { RuntimeCommandError } from "../../src/renderer/src/utils/connectionMessages";
 import { MODEL_FAVORITES_STORAGE_KEY } from "../../src/renderer/src/utils/modelFavorites";
@@ -13,8 +14,8 @@ import { WATCHED_ID, link, payloadOf, project, recordingRequest, shell } from ".
 
 const tiers = vi.hoisted(() => ({ withoutReadOnly: new Set<string>() }));
 
-vi.mock("../../src/shared/watcher", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/shared/watcher")>();
+vi.mock("../../src/shared/watcher-policy", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/shared/watcher-policy")>();
   return {
     ...actual,
     watcherReadOnlyEnforcement: (harnessId: string) => tiers.withoutReadOnly.has(harnessId)

@@ -2,7 +2,8 @@ import { isAbsolute } from "node:path";
 
 import { ACCEPTED_ATTACHMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES } from "../shared/attachments";
 import type { TrustedRuntimeAttachment } from "../shared/runtime-attachments";
-import { snapshotSourceSchema, type SnapshotSource } from "../shared/snapshots";
+import { snapshotSourceSchema } from "../shared/snapshot-schemas";
+import type { SnapshotSource } from "../shared/snapshots";
 import { previewAnnotationSchema, type PreviewAnnotation } from "../shared/preview-annotation";
 import { plainObject } from "../shared/plain-object";
 

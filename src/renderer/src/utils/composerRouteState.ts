@@ -6,7 +6,7 @@ import type {
   ProviderModel,
 } from "@shared/contracts";
 import {
-  fastModeProviderValue,
+  selectedFastMode,
   providerIdForHarness,
   providerNativeBackendProfile,
 } from "../../../shared/model-routing";
@@ -324,7 +324,7 @@ export function resolveComposerRouteState(input: {
   }
 
   const providerOptionKeys = Object.keys(input.selection.providerOptions);
-  const fastMode = fastModeProviderValue(input.selection);
+  const fastMode = selectedFastMode(input.selection);
   if (
     providerOptionKeys.length > (fastMode ? 1 : 0)
     || (providerOptionKeys.length === 1 && !fastMode)

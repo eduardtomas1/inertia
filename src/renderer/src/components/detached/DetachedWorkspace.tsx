@@ -22,6 +22,7 @@ import { WorkspaceScene } from "../WorkspaceScene";
 import type { useInertiaConnection } from "../../hooks/useInertiaConnection";
 import { useMarkRunSeen } from "../../hooks/useMarkRunSeen";
 import { useNativeAgentPanel } from "../../hooks/useNativeAgentPanel";
+import { panelFillsWorkspace } from "../../utils/rightPanelSurfaces";
 
 type Connection = ReturnType<typeof useInertiaConnection>;
 
@@ -174,6 +175,7 @@ export function DetachedWorkspace({
   const panelOpen = Boolean(toolScene && layout.toolsVisible);
   const inlinePanel = panelOpen && layout.panelPresentation === "inline";
   const sheetPanel = panelOpen && layout.panelPresentation === "sheet";
+  const maximizedPanel = inlinePanel && panelFillsWorkspace(toolScene?.panel);
   const frameStyle = {
     ...layout.workspaceBodyStyle,
     "--workspace-corner-controls-width": `${cornerControlsWidth}px`,
@@ -182,7 +184,7 @@ export function DetachedWorkspace({
     <DetachedUsageLimitsProvider request={request} status={connection.status} onOpen={openUsageLimits}>
       <div
         ref={layout.appShellRef}
-        className={`workspace-frame has-corner-controls${inlinePanel ? " has-right-panel" : ""}${sheetPanel ? " has-right-sheet" : ""}`}
+        className={`workspace-frame has-corner-controls${inlinePanel ? " has-right-panel" : ""}${sheetPanel ? " has-right-sheet" : ""}${maximizedPanel ? " has-maximized-panel" : ""}`}
         style={frameStyle}
       >
         <DetachedChatHeader
@@ -213,7 +215,7 @@ export function DetachedWorkspace({
           ref={layout.workspaceBodyRef}
           id="workspace-content"
           data-view="workspace"
-          className={`workspace-body${inlinePanel ? " has-tools" : ""}${sheetPanel ? " has-tools-sheet" : ""}`}
+          className={`workspace-body${inlinePanel ? " has-tools" : ""}${sheetPanel ? " has-tools-sheet" : ""}${maximizedPanel ? " has-maximized-panel" : ""}`}
         >
           <WorkspaceScene {...visibleScene} />
         </div>

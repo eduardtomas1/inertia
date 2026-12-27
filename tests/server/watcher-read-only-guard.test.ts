@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ClientCommand, Conversation } from "../../src/shared/contracts";
-import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher";
+import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import type { ProviderEvent } from "../../src/server/provider/contracts";
 import {

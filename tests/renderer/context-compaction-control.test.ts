@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { REPORT_PROVIDER_IDS } from "../../src/shared/issue-report";
-import { explicitCompactionUnavailableReason } from "../../src/shared/provider";
+import { explicitCompactionUnavailableReason, PROVIDER_IDS } from "../../src/shared/provider";
 import { contextCompactionControl } from "../../src/renderer/src/utils/contextCompactionControl";
 
 const run = vi.fn();
@@ -14,8 +13,8 @@ function chat(overrides: Partial<Chat> = {}): Chat {
 
 describe("contextCompactionControl", () => {
   it("offers compaction for exactly the providers that can compact a session on request", () => {
-    const offered = REPORT_PROVIDER_IDS.filter((providerId) => contextCompactionControl(chat({ providerId }), null, run) !== null);
-    expect(offered).toEqual(REPORT_PROVIDER_IDS.filter((providerId) => explicitCompactionUnavailableReason(providerId) === null));
+    const offered = PROVIDER_IDS.filter((providerId) => contextCompactionControl(chat({ providerId }), null, run) !== null);
+    expect(offered).toEqual(PROVIDER_IDS.filter((providerId) => explicitCompactionUnavailableReason(providerId) === null));
     expect(offered).toEqual(expect.arrayContaining(["codex", "claude"]));
     for (const providerId of ["antigravity", "kimi", "grok"] as const) expect(offered).not.toContain(providerId);
   });

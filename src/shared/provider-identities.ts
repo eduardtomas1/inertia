@@ -1,8 +1,4 @@
-import type { ProviderId } from "./provider";
-
-const PROVIDER_IDS = new Set<ProviderId>([
-  "codex", "claude", "cursor", "kimi", "opencode", "antigravity", "grok", "pi",
-]);
+import { isProviderId, type ProviderId } from "./provider";
 
 export type ProviderIdentityLabels = Partial<Record<ProviderId, string>>;
 
@@ -14,7 +10,7 @@ export function parseProviderIdentityLabels(
   }
   const labels: ProviderIdentityLabels = {};
   for (const [key, raw] of Object.entries(value)) {
-    if (!PROVIDER_IDS.has(key as ProviderId) || typeof raw !== "string") {
+    if (!isProviderId(key) || typeof raw !== "string") {
       throw new Error("Provider identity labels contain an invalid provider.");
     }
     const label = raw.trim();
@@ -23,7 +19,7 @@ export function parseProviderIdentityLabels(
         "Provider identity labels must contain 1 to 48 safe characters.",
       );
     }
-    labels[key as ProviderId] = label;
+    labels[key] = label;
   }
   return labels;
 }

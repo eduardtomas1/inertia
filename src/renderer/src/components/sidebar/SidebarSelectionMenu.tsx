@@ -51,8 +51,8 @@ export function SidebarSelectionMenu({
     ? grouped[0]!.group!.id
     : undefined;
   const choices = useMemo(
-    () => conversationGroupChoices(conversations, sharedGroupId, now),
-    [conversations, now, sharedGroupId],
+    () => conversationGroupChoices(conversations, runs, sharedGroupId, now),
+    [conversations, now, runs, sharedGroupId],
   );
 
   const select = (run: () => void, restoreFocus = true) => (): void => {

@@ -6,7 +6,7 @@ import type {
   ServerEvent,
 } from "../../src/shared/contracts";
 import type { WatcherFeedItem, WatcherLinkView } from "../../src/shared/watcher";
-import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher";
+import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import type { WatcherSurfaceModel } from "../../src/renderer/src/components/watcher/watcherContext";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";

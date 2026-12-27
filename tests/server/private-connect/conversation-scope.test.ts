@@ -23,7 +23,7 @@ import {
   privateConnectPromptSafetyForHarness,
 } from "../../../src/shared/private-connect/prompt-safety";
 import { removeTemporaryDirectory } from "../../helpers/temporary-directory";
-import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../../src/shared/watcher";
+import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../../src/shared/watcher-policy";
 
 const temporaryDirectories: string[] = [];
 const stores: RuntimeStore[] = [];

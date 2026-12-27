@@ -5,13 +5,12 @@ import { clipCodeUnits } from "../../../shared/code-units";
 import type { ModelSelection, RuntimeMutationEvent } from "../../../shared/contracts";
 import type { WatcherAttachPayload, WatcherUpdatePayload } from "../../../shared/contracts/client-command/watcher";
 import { isAgentTurnTerminalStatus } from "../../../shared/turn-lifecycle";
+import { WATCHER_PRESET_LABELS, watcherReadOnlyEnforcement } from "../../../shared/watcher-policy";
 import {
   MAX_ACTIVE_WATCHERS,
   MAX_WATCHER_COMMANDS_RUN,
-  WATCHER_PRESET_LABELS,
   watcherFlattenLine,
   watcherLinkViewSchema,
-  watcherReadOnlyEnforcement,
   type WatcherFeedItem,
   type WatcherLinkView,
   type WatcherPauseReason,

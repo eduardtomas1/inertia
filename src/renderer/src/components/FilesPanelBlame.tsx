@@ -3,7 +3,8 @@ import { History } from "lucide-react";
 import clsx from "clsx";
 
 import type { WorkspaceFilePreview } from "@shared/contracts";
-import { GIT_HISTORY_LIMITS, type GitBlameLine, type GitBlamePage } from "@shared/contracts/git-history";
+import { GIT_HISTORY_LIMITS } from "@shared/contracts/git-history-limits";
+import type { GitBlameLine, GitBlamePage } from "@shared/contracts/git-history";
 import { formatRelativeTime } from "../lib/format";
 import { TooltipButton } from "./TooltipButton";
 import "./git-history.css";

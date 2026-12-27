@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { AgentActivity, RuntimeMutationEvent } from "../../src/shared/contracts";
-import { WATCHER_BUDGET_LIMITS, type WatcherWakeTrigger } from "../../src/shared/watcher";
+import { WATCHER_BUDGET_LIMITS } from "../../src/shared/watcher-policy";
+import type { WatcherWakeTrigger } from "../../src/shared/watcher";
 import {
   WATCHER_ACCUMULATE_AGE_COOLDOWNS,
   WATCHER_ACCUMULATE_MIN,

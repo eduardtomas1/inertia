@@ -19,7 +19,7 @@ import type {
 } from "../../src/shared/contracts";
 import type { Todo } from "../../src/shared/todos";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { INTERFACE_LOCALE } from "../../src/renderer/src/lib/locale";
 import { WATCHED_ID, WATCHER_ID, link } from "./watcher-fixtures";
 import { resetWatcherDockStore, watcherDockStorageKey } from "../../src/renderer/src/hooks/useWatcherDock";

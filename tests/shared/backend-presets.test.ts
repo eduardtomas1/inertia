@@ -8,11 +8,11 @@ import {
   isBackendPresetId,
 } from "../../src/shared/backend-presets";
 import { MODEL_BACKEND_PROFILE_PRESETS } from "../../src/shared/backend-profile-settings";
+import { KIMI_CODING_MODELS } from "../../src/shared/kimi-coding-models";
 import {
   CLAUDE_INTERNAL_TIER_IDS,
   KIMI_CLAUDE_BUILTIN_PROFILE_ID,
   KIMI_CODING_BASE_URL,
-  KIMI_CODING_MODELS,
   builtInKimiClaudeBackendProfile,
 } from "../../src/shared/claude-backend-profiles";
 

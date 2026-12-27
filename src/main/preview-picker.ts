@@ -13,11 +13,11 @@ import {
   PREVIEW_ANNOTATION_SCREENSHOT_MARGIN_PX,
   previewAnnotationSchema,
   sanitizePreviewAnnotationHtml,
-  shortPreviewAnnotationSelector,
   type PreviewAnnotation,
   type PreviewAnnotationBounds,
   type PreviewAnnotationDelivery,
 } from "../shared/preview-annotation.js";
+import { shortPreviewAnnotationSelector } from "../shared/preview-annotation-labels.js";
 import { previewNavigationTarget } from "../shared/preview-url.js";
 import type { AttachmentImportDocument, RendererAttachmentImportCoordinator } from "./attachment-import-ipc.js";
 import type { AttachmentRegistry } from "./attachment-registry.js";

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ServerEvent } from "@shared/contracts";
-import { USAGE_RESET_CONFIRMATION_EXPIRED, type UsageAccount, type UsageResetConfirmation } from "@shared/provider-usage-limits";
+import { USAGE_RESET_CONFIRMATION_EXPIRED } from "@shared/usage-sources";
+import type { UsageAccount, UsageResetConfirmation } from "@shared/provider-usage-limits";
 
 import { resultEvent, type CommandWithoutId } from "../../lib/runtimeCommands";
 import { limitCountdown, limitRemaining, limitResetText } from "./limitMath";

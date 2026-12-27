@@ -502,8 +502,8 @@ describe("sidebar group actions", () => {
     fireEvent.click(within(groupMenu("Auth")).getByRole("menuitem", { name: "Reopen group" }));
 
     expect(actions.send.mock.calls.map(([command]) => command)).toEqual([
-      { type: "conversation.update", payload: { conversationId: "first", pinned: false } },
-      { type: "conversation.unsettle", payload: { conversationId: "done" } },
+      { type: "conversation.selection.change", payload: { conversationIds: ["first"], change: { kind: "pin", pinned: false } } },
+      { type: "conversation.selection.change", payload: { conversationIds: ["done"], change: { kind: "settle", settled: false } } },
     ]);
   });
 

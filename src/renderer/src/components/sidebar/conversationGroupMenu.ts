@@ -6,6 +6,8 @@ import { isListedConversation } from "@shared/conversation-listing";
 import { conversationsListedWith } from "../../utils/conversationGroupPlan";
 import { requestInSidebar } from "../../utils/sidebarRequests";
 import { listedGroups } from "../../utils/sidebarGroups";
+import { sidebarThreadView } from "../../utils/sidebarModel";
+import { workArea } from "../../utils/sidebarSections";
 import {
   SidebarGroupConversationsContext,
   useSidebarGroupActions,
@@ -27,6 +29,7 @@ export interface ConversationGroupMenu {
 
 export function conversationGroupChoices(
   conversations: readonly Conversation[],
+  runs: readonly WorkspaceRun[],
   currentGroupId: string | undefined,
   now: number,
 ): ConversationGroupChoice[] {
@@ -37,7 +40,7 @@ export function conversationGroupChoices(
       name,
       snoozed: conversations
         .filter((member) => member.group?.id === id && member.archivedAt === null && member.settledAt === null)
-        .every(({ snoozedUntil }) => Boolean(snoozedUntil) && Date.parse(snoozedUntil!) > now),
+        .every((member) => workArea(sidebarThreadView(member, null, runs), now) === "snoozed"),
     }));
 }
 
@@ -69,7 +72,7 @@ export function conversationGroupMenu({
       : undefined
   );
   return {
-    groups: conversationGroupChoices(conversations, conversation.group?.id, now),
+    groups: conversationGroupChoices(conversations, runs, conversation.group?.id, now),
     onJoin: ({ id, name }) => join({ id, name }),
     onNew: () => requestInSidebar({
       kind: "create-group",

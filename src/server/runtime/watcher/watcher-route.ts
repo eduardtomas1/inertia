@@ -1,6 +1,6 @@
 import type { ModelSelection, ProviderInfo } from "../../../shared/contracts";
 import { providerIdForHarness } from "../../../shared/model-routing";
-import { watcherHarnessAllowed } from "../../../shared/watcher";
+import { watcherHarnessAllowed } from "../../../shared/watcher-policy";
 import type { BackendProfileController } from "../backends/backend-profile-controller";
 import type { TurnProviderRuntime } from "../turns/turn-controller-types";
 import { routeUsesTrustedHostBridge } from "../turns/turn-provider-host-tools";

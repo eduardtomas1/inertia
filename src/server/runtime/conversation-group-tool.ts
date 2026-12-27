@@ -4,9 +4,9 @@ import type { Conversation } from "../../shared/contracts";
 import {
   CONVERSATION_GROUP_ID_PATTERN,
   CONVERSATION_GROUP_NAME_MAX_LENGTH,
-  conversationGroupSchema,
   type ConversationGroup,
 } from "../../shared/conversation-groups";
+import { conversationGroupSchema } from "../../shared/conversation-group-schemas";
 import { isListedConversation } from "../../shared/conversation-listing";
 import type { RuntimeStore } from "../database";
 import type { ProviderHostToolDefinition } from "../provider/contracts";
@@ -64,7 +64,7 @@ export function groupConversationForAgent(
   target: Conversation,
   requested: ConversationGroup | null,
 ): AgentGroupChange {
-  if (!isListedConversation(target)) {
+  if (!isListedConversation(target) || target.archivedAt !== null) {
     throw new Error("conversationId: only top-level chats shown in the sidebar can be grouped.");
   }
   const currentGroupId = target.group?.id ?? null;
@@ -82,10 +82,13 @@ export function groupConversationForAgent(
   if (currentGroupId !== null && currentGroupId !== requested.id) {
     throw new Error("That chat is already in another group. Take it out with `group: null` first, then add it to this one.");
   }
+  if (store.conversationGroups.existsOnlyOutside(requested.id, target.projectId)) {
+    throw new Error("group.id: that id is already used outside this project. Choose another id.");
+  }
   const group = store.conversationGroups.stored(requested);
   return {
     conversationId: target.id,
-    group,
+    group: { id: group.id, name: neutralizeUntrustedAgentText(group.name) },
     changedConversationIds: store.conversationGroups.set({
       conversationId: target.id,
       group,

@@ -8,8 +8,8 @@ import type {
 } from "./contracts";
 import { effectiveDefaultProviderId, providerMayRun } from "./default-provider";
 import {
+  assembleProviderNativeModelSelection,
   providerIdForHarness,
-  providerNativeModelSelection,
 } from "./model-routing";
 
 type NewChatDefaultSource = "project-backend" | "global-backend" | "settings" | "fallback";
@@ -98,7 +98,7 @@ export function effectiveNewChatDefault(
     && provider?.metadataState.models.freshness === "fresh"
     && !provider.models.some(({ id }) => id === configuredModel);
   const modelId = configuredModelWasRemoved ? "provider-default" : configuredModel;
-  return fromSelection(fallback ? "fallback" : "settings", providerNativeModelSelection({
+  return fromSelection(fallback ? "fallback" : "settings", assembleProviderNativeModelSelection({
     providerId,
     modelId,
     alias: modelId === "provider-default" ? null : modelId,

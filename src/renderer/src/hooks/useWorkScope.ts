@@ -59,6 +59,10 @@ function leftBehind(shown: ShownWork, snapshot: AppSnapshot): boolean {
     || (shown.projectId !== null && !snapshot.projects.some(({ id }) => id === shown.projectId));
 }
 
+function listedProjectIds(projects: readonly Project[]): ReadonlySet<string> {
+  return new Set(projects.filter(({ workspaceKind }) => workspaceKind !== "scratch").map(({ id }) => id));
+}
+
 export function useWorkScope(
   snapshot: AppSnapshot | null,
   openProjectId: string | null,
@@ -83,25 +87,25 @@ export function useWorkScope(
     if (snapshot && workScopeKey(selection) !== scope.key) show(ALL_PROJECTS);
   }, [scope.key, selection, show, snapshot]);
 
+  const listedIds = useMemo(() => listedProjectIds(projects), [projects]);
   const knownProjectIdsRef = useRef<ReadonlySet<string> | null>(null);
   const shownRef = useRef<ShownWork | null>(null);
   useEffect(() => {
     if (!snapshot) return;
     const known = knownProjectIdsRef.current;
-    const current = new Set(snapshot.projects.filter(({ workspaceKind }) => workspaceKind !== "scratch").map(({ id }) => id));
-    knownProjectIdsRef.current = current;
+    knownProjectIdsRef.current = listedIds;
     const shown = shownRef.current;
     const { activeProjectId, activeConversationId } = snapshot;
     shownRef.current = { projectId: activeProjectId, conversationId: activeConversationId };
-    if (known && activeProjectId && current.has(activeProjectId) && !known.has(activeProjectId)) {
+    if (known && activeProjectId && listedIds.has(activeProjectId) && !known.has(activeProjectId)) {
       const added: WorkScopeSelection = { kind: "project", projectId: activeProjectId };
-      const { overruled } = settleWorkOpening("new-project");
+      if (settleWorkOpening("new-project").overruled) return;
       if (scope.profile) {
         const choice = choices.current;
         setProfileProject(scope.profile.id, activeProjectId, true).catch(() => {
           if (choices.current === choice) show(added);
         });
-      } else if (!overruled) {
+      } else {
         show(added);
       }
       return;
@@ -112,7 +116,7 @@ export function useWorkScope(
     const { overruled } = settleWorkOpening(`conversation:${opened.id}`, `project:${opened.projectId}`);
     if (overruled || leftBehind(shown, snapshot)) return;
     if (!workScopeIncludes(scope, opened.projectId)) show(ALL_PROJECTS);
-  }, [scope, setProfileProject, show, snapshot]);
+  }, [listedIds, scope, setProfileProject, show, snapshot]);
 
   const order = useMemo(() => workScopeOrder(profiles, scope), [profiles, scope]);
   const currentProjectId = workScopeProjectId(scope, projects, openProjectId);

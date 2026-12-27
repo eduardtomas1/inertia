@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { AgentTurn, ModelSelection, ProviderId, ServerEvent } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher";
+import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
 import { codexAccessPolicy } from "../../src/server/codex/app-server-config";
 import { codexAutoApprovesFileChange } from "../../src/server/codex/approvals";
 import { CODEX_WATCHER_DISABLED_CONFIG_KEYS } from "../../src/server/codex/read-only-thread-config";

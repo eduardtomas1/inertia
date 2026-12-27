@@ -1,5 +1,5 @@
-import type { ProviderId } from "./provider";
-const PROVIDER_IDS: readonly ProviderId[] = ["codex", "claude", "cursor", "kimi", "opencode", "antigravity", "grok", "pi"];
+import { isProviderId, type ProviderId } from "./provider";
+
 export const CONTEXT_COMPACTION_TRIGGERS = ["manual", "on-return", "idle"] as const;
 export type ContextCompactionTrigger = (typeof CONTEXT_COMPACTION_TRIGGERS)[number];
 
@@ -24,7 +24,7 @@ export function isContextCompaction(value: unknown): value is ContextCompaction 
     && (!triggered || CONTEXT_COMPACTION_TRIGGERS.includes(row.trigger as ContextCompactionTrigger))
     && (!digested || row.sessionInstructionDigest === null
       || (typeof row.sessionInstructionDigest === "string" && /^[0-9a-f]{64}$/u.test(row.sessionInstructionDigest)))
-    && PROVIDER_IDS.includes(row.providerId as ProviderId)
+    && isProviderId(row.providerId)
     && count(row.beforeTokens) && count(row.afterTokens)
     && typeof row.instructionForwarded === "boolean";
 }

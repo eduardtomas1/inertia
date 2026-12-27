@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { ServerEvent } from "@shared/contracts";
-import { usageSourceOrigin, usageSourceProfileId, type UsageLimitsSnapshot } from "@shared/provider-usage-limits";
+import { usageSourceOrigin, usageSourceProfileId } from "@shared/usage-sources";
+import type { UsageLimitsSnapshot } from "@shared/provider-usage-limits";
 
 import { resultEvent, type CommandWithoutId } from "../../lib/runtimeCommands";
 import { plural } from "./limitText";

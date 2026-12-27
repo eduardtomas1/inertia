@@ -762,7 +762,8 @@ export function ChatWorkspace({
       turnId,
     });
     onLatestContentVisibilityChange?.(true);
-  }, [conversationId, navigate, onLatestContentVisibilityChange]);
+    if (liveTurnRef.current) performScrollToLatest("auto");
+  }, [conversationId, navigate, onLatestContentVisibilityChange, performScrollToLatest]);
   const onTurnAnchorCancelled = useCallback((turnId: string): void => {
     if (!conversationId) return;
     navigate({

@@ -1,7 +1,6 @@
 import type { CursorSdkModel } from "@shared/cursor-sdk-models";
 import {
-  continuationIdentityForSelection,
-  modelSelectionSchema,
+  assembleProviderNativeModelSelection,
   providerNativeBackendProfile,
   resolveHarnessBackendCompatibility,
 } from "@shared/model-routing";
@@ -10,18 +9,10 @@ import type { ComposerModelRoute } from "../../utils/modelChooserRoutes";
 export function cursorSdkModelRoute(model: CursorSdkModel): ComposerModelRoute | null {
   if (!model.id.trim() || ["default", "provider-default"].includes(model.id)) return null;
   const backend = providerNativeBackendProfile("cursor");
-  const selection = modelSelectionSchema.parse({
+  const selection = {
+    ...assembleProviderNativeModelSelection({ providerId: "cursor", modelId: model.id }),
     harnessId: "cursor-sdk",
-    backendProfileId: backend.id,
-    backendProfileDisplayName: backend.displayName,
-    backendConfigurationRevision: backend.configurationRevision,
-    modelId: model.id,
-    alias: null,
-    reasoningEffort: null,
-    contextWindowOverride: null,
-    providerOptions: {},
-    capabilities: [],
-  });
+  };
   const compatibility = resolveHarnessBackendCompatibility("cursor-sdk", backend);
   return {
     key: JSON.stringify([selection.harnessId, selection.backendProfileId, selection.modelId]),
@@ -42,7 +33,6 @@ export function cursorSdkModelRoute(model: CursorSdkModel): ComposerModelRoute |
     selectable: compatibility.state === "verified",
     unavailableReason: compatibility.state === "verified" ? null : compatibility.reason,
     selection,
-    continuationIdentity: continuationIdentityForSelection(selection, backend.endpointIdentity, true),
     compatibility,
     rowCompatibility: null,
     providerId: "cursor",

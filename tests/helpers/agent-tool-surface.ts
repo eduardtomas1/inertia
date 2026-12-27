@@ -28,7 +28,7 @@ import type {
 import type { RuntimeAgentBrowserBroker } from "../../src/server/runtime/agent-browser-broker-client";
 import { AgentThreadManager } from "../../src/server/runtime/agent-thread-manager";
 import { CadService } from "../../src/server/cad/cad-service";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { CadHostTools } from "../../src/server/runtime/cad-host-tools";
 import { AgentSecretService } from "../../src/server/runtime/agent-secrets/agent-secret-service";
 import type { RuntimeMutationEvent } from "../../src/shared/contracts";

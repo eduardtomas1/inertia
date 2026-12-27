@@ -4,7 +4,7 @@ import { ProjectIcon, ProjectName } from "../../src/renderer/src/components/Proj
 import { loadProjectColorContrast, projectColorTints } from "../../src/renderer/src/lib/projectColorTints";
 import { adaptProjectColor } from "../../src/shared/project-color-contrast";
 import { PROJECT_COLOR_PALETTE } from "../../src/shared/project-colors";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 
 describe("project colour tint resolution", () => {
   it("resolves palette colours synchronously and loads custom colour contrast on demand, then re-renders marks", async () => {

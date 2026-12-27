@@ -7,8 +7,8 @@ import {
   watcherTestSelection,
 } from "../support/watcher-runtime-fixture";
 
-vi.mock("../../src/shared/watcher", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../src/shared/watcher")>();
+vi.mock("../../src/shared/watcher-policy", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../src/shared/watcher-policy")>();
   return {
     ...original,
     watcherReadOnlyEnforcement: (harnessId: string) =>

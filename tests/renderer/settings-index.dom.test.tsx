@@ -6,7 +6,7 @@ import type { CustomAgent } from "../../src/shared/custom-agents";
 import type { AppUpdateStatus } from "../../src/shared/desktop";
 import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
 import type { PrivateConnectStateView } from "../../src/shared/private-connect/protocol";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { INERTIA_VERSION } from "../../src/shared/version";
 import { RoutedSettingsView, settingsCategoryRow, settingsProvider, settingsViewProps } from "./settings-view-fixtures";
 

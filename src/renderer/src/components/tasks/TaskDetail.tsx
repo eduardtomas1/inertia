@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, Ellipsis, Flag, FolderOpen, MessageSquare, X } from "lucide-react";
 import clsx from "clsx";
-import {
-  MAX_TODO_NOTE_CHARS,
-  MAX_TODO_TITLE_CHARS,
-  type Todo,
-  type TodoPatch,
-} from "@shared/todos";
+import { MAX_TODO_NOTE_CHARS, MAX_TODO_TITLE_CHARS } from "@shared/todo-drafts";
+import type { Todo, TodoPatch } from "@shared/todos";
 
 import { todoDueLabel } from "../../utils/todoDates";
 import { IconButton } from "../ui";

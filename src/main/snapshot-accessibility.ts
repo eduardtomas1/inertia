@@ -1,4 +1,5 @@
-import { SNAPSHOT_MAX_NODES, SNAPSHOT_MAX_TEXT, type SnapshotNode, type SnapshotRect } from "../shared/snapshots.js";
+import { SNAPSHOT_MAX_NODES } from "../shared/snapshot-limits.js";
+import { SNAPSHOT_MAX_TEXT, type SnapshotNode, type SnapshotRect } from "../shared/snapshots.js";
 
 export class SnapshotGeometryError extends Error {}
 

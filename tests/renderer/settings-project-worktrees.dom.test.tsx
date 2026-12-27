@@ -5,7 +5,7 @@ import { ProjectSettings } from "../../src/renderer/src/components/ProjectSettin
 import type { IssueReportSettingsProps } from "../../src/renderer/src/components/IssueReportSettings";
 import type { Project, ServerEvent } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import type { WorktreeEntry, WorktreeList } from "../../src/shared/worktrees";
 import { provider } from "./composer-fixtures";
 

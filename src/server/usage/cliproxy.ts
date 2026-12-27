@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { usageSourceOrigin, type UsageAccount, type UsageSource, type UsageResetOutcome } from "../../shared/provider-usage-limits";
+import { usageSourceOrigin } from "../../shared/usage-sources";
+import type { UsageAccount, UsageSource, UsageResetOutcome } from "../../shared/provider-usage-limits";
 import { usageWindowTitle } from "../../shared/usage-window-title";
 import { createHash } from "node:crypto";
 import { providerTimestamp } from "../provider/usage-values";

@@ -4,9 +4,8 @@ import { parseJson } from "./codecs";
 import { cachedStatement } from "./statement-cache";
 
 import { clipCodeUnits } from "../../shared/code-units";
+import { clampWatcherBudgets, DEFAULT_WATCHER_SHARING } from "../../shared/watcher-policy";
 import {
-  clampWatcherBudgets,
-  DEFAULT_WATCHER_SHARING,
   MAX_WATCHER_GUARD_PATHS,
   MAX_WATCHER_HEADLINE_CHARS,
   MAX_WATCHER_PAUSE_DETAIL_CHARS,

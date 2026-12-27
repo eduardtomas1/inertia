@@ -1,11 +1,13 @@
 import { z } from "zod";
 
 import { providerIdSchema } from "./contracts/client-command/common";
+import {
+  MAX_WATCHER_INSTRUCTIONS_CHARS,
+  WATCHER_BUDGET_LIMITS,
+  WATCHER_PRESETS,
+  type WatcherBudgetKey,
+} from "./watcher-policy";
 
-export const WATCHER_HARNESS_IDS = [
-  "claude-agent-sdk", "codex-app-server", "opencode-sdk", "cursor-acp", "kimi-acp", "antigravity-acp", "grok-acp", "pi-rpc",
-] as const;
-export const WATCHER_PRESETS = ["reviewer", "scope-guard", "explainer"] as const;
 export const WATCHER_STATUSES = ["watching", "waking", "paused", "detached"] as const;
 export const WATCHER_PAUSE_REASONS = [
   "user", "wake-budget", "usage-limit", "write-detected", "write-attempts",
@@ -25,19 +27,12 @@ export const WATCHER_PRIVATE_CONNECT_VISIBILITIES = ["inherit", "hidden"] as con
 export const WATCHER_DELIVERY_POLICIES = ["manual", "auto"] as const;
 export const WATCHER_LIVE_PHASES = ["starting", "reading", "searching", "thinking", "writing", "approval", "question"] as const;
 
-export const WATCHER_PRESET_LABELS: Readonly<Record<(typeof WATCHER_PRESETS)[number], string>> = {
-  reviewer: "Reviewer",
-  "scope-guard": "Scope guard",
-  explainer: "Explainer",
-};
-
 export const WATCHER_NOTE_HISTORY_LABELS = Object.freeze({
   forwarded: "[Forwarded watcher note]",
   automatic: "[Watcher note sent automatically]",
 });
 
 export const MAX_ACTIVE_WATCHERS = 8;
-export const MAX_WATCHER_INSTRUCTIONS_CHARS = 2_000;
 export const MAX_WATCHER_NOTE_CHARS = 8_000;
 export const MAX_WATCHER_FEED_PAGE = 20;
 export const MAX_WATCHER_FINDING_BYTES = 8 * 1_024;
@@ -158,14 +153,6 @@ export const watcherSharingSchema = z.strictObject({
   changedFiles: z.boolean(),
   partialReplies: z.boolean(),
 });
-
-export const WATCHER_BUDGET_LIMITS = {
-  wakesPerWatchedTurn: { min: 2, max: 100, default: 30 },
-  cooldownSeconds: { min: 15, max: 600, default: 45 },
-  digestKiB: { min: 4, max: 48, default: 24 },
-  contextReadsPerWake: { min: 0, max: 8, default: 4 },
-} as const;
-type WatcherBudgetKey = keyof typeof WATCHER_BUDGET_LIMITS;
 
 const budget = (key: WatcherBudgetKey) => z.number().int()
   .min(WATCHER_BUDGET_LIMITS[key].min)
@@ -307,7 +294,6 @@ export const watcherWakeSummarySchema = z.strictObject({
   guardState: watcherGuardStateSchema.nullable(),
 });
 
-export type WatcherHarnessId = (typeof WATCHER_HARNESS_IDS)[number];
 export type WatcherPreset = z.infer<typeof watcherPresetSchema>;
 export type WatcherStatus = z.infer<typeof watcherStatusSchema>;
 export type WatcherPauseReason = z.infer<typeof watcherPauseReasonSchema>;
@@ -321,8 +307,6 @@ export type WatcherDeliveryState = z.infer<typeof watcherDeliveryStateSchema>;
 export type WatcherPrivateConnect = z.infer<typeof watcherPrivateConnectSchema>;
 export type WatcherDeliveryPolicy = z.infer<typeof watcherDeliveryPolicySchema>;
 export type WatcherLivePhase = z.infer<typeof watcherLivePhaseSchema>;
-export type WatcherSharing = z.infer<typeof watcherSharingSchema>;
-export type WatcherBudgets = z.infer<typeof watcherBudgetsSchema>;
 export type WatcherNoteAttribution = z.infer<typeof watcherNoteAttributionSchema>;
 export type WatcherFeedHeadline = z.infer<typeof watcherFeedHeadlineSchema>;
 export type WatcherCounters = z.infer<typeof watcherCountersSchema>;
@@ -331,56 +315,6 @@ export type WatcherLinkView = z.infer<typeof watcherLinkViewSchema>;
 export type WatcherDelivery = z.infer<typeof watcherDeliverySchema>;
 export type WatcherFeedItem = z.infer<typeof watcherFeedItemSchema>;
 export type WatcherWakeSummary = z.infer<typeof watcherWakeSummarySchema>;
-
-export const DEFAULT_WATCHER_SHARING: Readonly<WatcherSharing> = Object.freeze({
-  brief: true,
-  activities: true,
-  changedFiles: true,
-  partialReplies: true,
-});
-
-export const DEFAULT_WATCHER_BUDGETS: Readonly<WatcherBudgets> = Object.freeze({
-  wakesPerWatchedTurn: WATCHER_BUDGET_LIMITS.wakesPerWatchedTurn.default,
-  cooldownSeconds: WATCHER_BUDGET_LIMITS.cooldownSeconds.default,
-  digestKiB: WATCHER_BUDGET_LIMITS.digestKiB.default,
-  contextReadsPerWake: WATCHER_BUDGET_LIMITS.contextReadsPerWake.default,
-});
-
-export function clampWatcherBudgets(input: Partial<Record<WatcherBudgetKey, unknown>> = {}): WatcherBudgets {
-  const clamp = (key: WatcherBudgetKey): number => {
-    const limits = WATCHER_BUDGET_LIMITS[key];
-    const value = input[key];
-    if (typeof value !== "number" || !Number.isFinite(value)) return limits.default;
-    return Math.min(limits.max, Math.max(limits.min, Math.trunc(value)));
-  };
-  return {
-    wakesPerWatchedTurn: clamp("wakesPerWatchedTurn"),
-    cooldownSeconds: clamp("cooldownSeconds"),
-    digestKiB: clamp("digestKiB"),
-    contextReadsPerWake: clamp("contextReadsPerWake"),
-  };
-}
-
-export type WatcherReadOnlyEnforcement = "inertia" | "approvals" | "provider";
-
-export const WATCHER_READ_ONLY_ENFORCEMENT: Readonly<Record<string, WatcherReadOnlyEnforcement>> = Object.freeze({
-  "claude-agent-sdk": "inertia",
-  "codex-app-server": "inertia",
-  "opencode-sdk": "inertia",
-  "cursor-acp": "approvals",
-  "kimi-acp": "approvals",
-  "grok-acp": "approvals",
-  "antigravity-acp": "approvals",
-  "pi-rpc": "inertia",
-});
-
-export function watcherReadOnlyEnforcement(harnessId: string): WatcherReadOnlyEnforcement | null {
-  return Object.hasOwn(WATCHER_READ_ONLY_ENFORCEMENT, harnessId) ? WATCHER_READ_ONLY_ENFORCEMENT[harnessId]! : null;
-}
-
-export function watcherHarnessAllowed(harnessId: string): harnessId is WatcherHarnessId {
-  return (WATCHER_HARNESS_IDS as readonly string[]).includes(harnessId);
-}
 
 export function watcherLinksSerializedBytes(links: readonly WatcherLinkView[]): number {
   return watcherUtf8Bytes(JSON.stringify(links));

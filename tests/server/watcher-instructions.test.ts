@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_WATCHER_INSTRUCTIONS_CHARS, WATCHER_PRESETS } from "../../src/shared/watcher";
+import { MAX_WATCHER_INSTRUCTIONS_CHARS, WATCHER_PRESETS } from "../../src/shared/watcher-policy";
 import {
   MAX_WATCHER_INSTRUCTION_BYTES,
   WATCHER_COMMAND_RULE,

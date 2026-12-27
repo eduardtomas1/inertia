@@ -1,4 +1,4 @@
-import { PROJECT_ICON_SIZE, MAX_PROJECT_ICON_DATA_LENGTH } from "../../../shared/project-preferences";
+import { PROJECT_ICON_SIZE, MAX_PROJECT_ICON_DATA_LENGTH } from "../../../shared/project-icons";
 
 /** Accept small raster images only, strip metadata, and persist a bounded PNG. */
 export async function readProjectIcon(file: File): Promise<string> {

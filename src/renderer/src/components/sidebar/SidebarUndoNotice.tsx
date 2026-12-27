@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Conversation } from "@shared/contracts";
 
+import { editableTarget } from "../../utils/editableTarget";
 import { modalIsOpen } from "../../utils/modalIsOpen";
 import { sameInstant, stillAhead } from "../../utils/snoozeTimes";
 import { useSidebarGroupActions, type GroupChatState, type SidebarGroupUndo } from "./SidebarGroupActions";
@@ -63,12 +64,6 @@ function undoActionHolds(action: SidebarUndoAction, conversations: readonly Grou
   return action.kind === "group"
     ? action.holds(conversations)
     : sidebarUndoActionHolds(action, conversations.find(({ id }) => id === action.conversation.id));
-}
-
-function editableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  if (target instanceof HTMLElement && target.isContentEditable) return true;
-  return Boolean(target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], .xterm"));
 }
 
 export function useSidebarUndo(handlers: SidebarUndoHandlers, { armed, scope, conversations }: SidebarUndoOptions): {

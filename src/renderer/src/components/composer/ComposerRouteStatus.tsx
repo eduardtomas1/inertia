@@ -33,7 +33,9 @@ export function ComposerRouteStatus({
   onLimitResetCommand: ComposerProps["onLimitResetCommand"];
   onContinueElsewhere: () => void;
 }): React.JSX.Element | null {
-  const limitControls = useDeferred(loadLimitResetStatus);
+  const checksLimit = Boolean(onLimitResetCommand) && !providerHandoffPending
+    && (latestTurn?.status === "failed" || latestTurnSummary?.status === "failed");
+  const limitControls = useDeferred(loadLimitResetStatus, checksLimit);
   const failureGuidance = turnFailureGuidance(
     turnFailure(latestTurnSummary?.status === "failed" ? latestTurnSummary : latestTurn?.status === "failed" ? latestTurn : null),
     selectedBackendProfile
@@ -59,9 +61,7 @@ export function ComposerRouteStatus({
       />
     );
   }
-  if (!onLimitResetCommand || providerHandoffPending) return null;
-  if (latestTurn?.status !== "failed" && latestTurnSummary?.status !== "failed") return null;
-  if (limitControls.state === "loading") return null;
+  if (!onLimitResetCommand || !checksLimit || limitControls.state === "loading") return null;
   if (limitControls.state === "failed") {
     return (
       <StatusItem

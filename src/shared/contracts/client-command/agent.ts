@@ -7,6 +7,7 @@ import {
   requestBase,
   turnRequestContextSchema,
 } from "./common";
+import { MAX_AGENT_INPUT_ANSWER_CHARS } from "../../agent-input-limits";
 import { attachmentLimitError, MAX_ATTACHMENT_COUNT } from "../../attachments";
 import { modelSelectionSchema } from "../../model-routing";
 import { AGENT_GOAL_STATUSES } from "../agent-workflows";
@@ -266,7 +267,7 @@ export const agentCommandSchemas = [
         requestId: z.string().uuid(),
         answers: z.record(
           z.string().trim().min(1).max(120),
-          z.array(z.string().min(1).max(4_000)).min(1).max(20),
+          z.array(z.string().min(1).max(MAX_AGENT_INPUT_ANSWER_CHARS)).min(1).max(20),
         ).refine((answers) => Object.keys(answers).length <= MAX_AGENT_INPUT_QUESTIONS),
       }).strict(),
     })

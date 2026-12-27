@@ -388,7 +388,9 @@ export class ConversationRepository {
           updated_at = ?
         WHERE id = ?
       `);
-      const settle = cachedStatement(database, "UPDATE conversations SET settled_at = ?, updated_at = ? WHERE id = ?");
+      const settle = cachedStatement(database, `
+        UPDATE conversations SET settled_at = ?, snoozed_until = NULL, updated_at = ? WHERE id = ?
+      `);
       for (const { conversationId, settledAt, markedUnreadAt, lastViewedAt, snoozedUntil } of states) {
         const current = find.get(conversationId) as
           | Pick<ConversationRow, "project_id" | "settled_at" | "status" | "archived_at">

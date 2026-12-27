@@ -8,7 +8,7 @@ import { legacySettingsTarget, parseSettingsTarget } from "../../src/renderer/sr
 import { SETTINGS_SECTION_IDS } from "../../src/shared/settings-sections";
 import { defaultSettings, type Conversation, type Project } from "../../src/shared/contracts";
 import { emptyMascotStatus } from "../../src/shared/mascot";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { conversation } from "./composer-fixtures";
 import { RoutedSettingsView, settingsCategoryRow, settingsProvider, settingsViewProps } from "./settings-view-fixtures";
 import { archivedChatsProps } from "./archived-chats-fixtures";

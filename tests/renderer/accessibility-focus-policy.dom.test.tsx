@@ -6,7 +6,6 @@ import { threadUsage } from "../helpers/usage-limits";
 import { UsageIndicator } from "../../src/renderer/src/components/UsageIndicator";
 import type { ComposerModelRoute } from "../../src/renderer/src/utils/modelChooserRoutes";
 import {
-  continuationIdentityForSelection,
   providerNativeModelSelection,
 } from "../../src/shared/model-routing";
 
@@ -44,7 +43,6 @@ function chooserRoute(): ComposerModelRoute {
     selectable: true,
     unavailableReason: null,
     selection,
-    continuationIdentity: continuationIdentityForSelection(selection, "opaque-team-route-5", true),
     compatibility: { state: "verified", allowsModelSwitchWithinSession: false },
     rowCompatibility: null,
     providerId: "codex",

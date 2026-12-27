@@ -5,7 +5,7 @@ import { MultiSpawnDialog } from "../../src/renderer/src/components/MultiSpawnDi
 import { writeMultiSpawnPreset } from "../../src/renderer/src/utils/multiSpawn";
 import { defaultSettings, type AppSnapshot, type Project } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 
 const fullAccessProjectId = "11111111-1111-4111-8111-111111111111";
 const plainProjectId = "22222222-2222-4222-8222-222222222222";

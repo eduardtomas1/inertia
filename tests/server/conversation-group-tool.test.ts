@@ -162,6 +162,27 @@ describe("inertia_group_conversation", () => {
     expect(f.store.conversation(f.source.id).group).toBeUndefined();
   });
 
+  it("refuses an archived chat", async () => {
+    const f = await open();
+    const archived = sibling(f, "Archived");
+    f.database.prepare("UPDATE conversations SET archived_at = ? WHERE id = ?").run(archived.createdAt, archived.id);
+    const refused = await f.invoke(GROUP_CONVERSATION_TOOL_NAME, { conversationId: archived.id, group: GROUP });
+    expect(errorCode(refused)).toBe("host_tool_failed");
+    expect(f.store.conversation(archived.id).group).toBeUndefined();
+  });
+
+  it("does not join or reveal a group that only another project uses", async () => {
+    const f = await open();
+    const elsewhere = f.store.createProject("Other project", f.store.project(f.source.projectId).path);
+    const foreign = f.store.createConversation(elsewhere.id, "Foreign chat");
+    f.store.conversationGroups.set({ conversationId: foreign.id, group: { id: GROUP.id, name: "Private plans" } });
+    const refused = await f.invoke(GROUP_CONVERSATION_TOOL_NAME, { group: GROUP });
+    expect(errorCode(refused)).toBe("host_tool_failed");
+    expect(refused.text).toContain("already used outside this project");
+    expect(refused.text).not.toContain("Private plans");
+    expect(f.store.conversation(f.source.id).group).toBeUndefined();
+  });
+
   it("rejects malformed arguments in the shared field form", async () => {
     const f = await open();
     for (const args of [

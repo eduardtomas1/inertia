@@ -20,6 +20,7 @@ export function ComposerErrorStatus({
     <StatusItem
       id={id}
       kind="error"
+      takesOver
       tone="danger"
       icon={<CircleAlert size={16} />}
       title={title}

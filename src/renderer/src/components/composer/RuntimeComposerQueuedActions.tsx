@@ -6,7 +6,8 @@ import { CornerDownRight, Paperclip, PencilLine, Play, Trash2 } from "lucide-rea
 import { chatAttachmentKind } from "@shared/attachments";
 import type { ProviderInfo } from "@shared/contracts";
 import type { QueueHoldReason } from "@shared/orchestration-queue";
-import { QUEUED_ROUTE_CHANGED_ERROR, type MessageQueueResult, type QueuedMessage } from "@shared/queued-messages";
+import { QUEUED_ROUTE_CHANGED_ERROR } from "@shared/queued-message-errors";
+import type { MessageQueueResult, QueuedMessage } from "@shared/queued-messages";
 import { isAgentTurnTerminalStatus, type AgentTurnStatus } from "@shared/turn-lifecycle";
 import {
   getPendingQueueIntents,

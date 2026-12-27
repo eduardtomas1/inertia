@@ -166,6 +166,15 @@ describe("profile shortcuts in the app window", () => {
     dispose();
   });
 
+  it("leaves a held key alone when its press was let through", () => {
+    const { dispose, press, selectProfile } = install("darwin");
+    selectProfile.mockReturnValue(false);
+    press(digit(7, { ctrlKey: true }));
+    expect(press(digit(7, { ctrlKey: true, repeat: true })).defaultPrevented).toBe(false);
+    expect(selectProfile).toHaveBeenCalledOnce();
+    dispose();
+  });
+
   it("steps on Linux with Alt and an arrow, and leaves the terminal its own Alt keys", () => {
     const { dispose, press, selectProfile } = install("linux");
     expect(press({ key: "ArrowRight", altKey: true }).defaultPrevented).toBe(true);

@@ -2,7 +2,14 @@ import type {
   ClientCommand,
   Conversation,
 } from "@shared/contracts";
-import { conversationCreateCommandSchema } from "@shared/contracts/client-command/conversation-create";
+import {
+  CONVERSATION_GROUP_NAME_MAX_LENGTH,
+  isConversationGroupId,
+} from "@shared/conversation-groups";
+import { isModelSelection } from "@shared/model-routing";
+import { plainObject } from "@shared/plain-object";
+import { isProviderId } from "@shared/provider";
+import { UUID_PATTERN } from "@shared/request-identifiers";
 
 import { buildDraftConversation } from "../lib/newConversation";
 
@@ -29,10 +36,59 @@ interface PersistedMaterializedDraftConversation {
 const STORAGE_KEY = "inertia:new-project-conversation-draft:v1";
 const MATERIALIZED_STORAGE_KEY =
   "inertia:new-project-conversation-materialized:v1";
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu;
 const MAX_ACCEPTED_ID_LENGTH = 200;
 const RETIRED_PROVIDER_FIELDS = ["providerId", "modelSelection", "model", "reasoningEffort"];
+
+const CONTROL_CHARACTERS = /\p{Cc}/u;
+
+type FieldGuard = (value: unknown) => boolean;
+
+const isBoolean: FieldGuard = (value) => typeof value === "boolean";
+const isUuid: FieldGuard = (value) => typeof value === "string" && UUID_PATTERN.test(value);
+const isText = (max: number, min = 0): FieldGuard => (value) => {
+  if (typeof value !== "string") return false;
+  const length = value.trim().length;
+  return length >= min && length <= max;
+};
+const isNullable = (guard: FieldGuard): FieldGuard => (value) => value === null || guard(value);
+const isOneOf = (...allowed: readonly string[]): FieldGuard => (value) =>
+  typeof value === "string" && allowed.includes(value);
+
+const isConversationGroup: FieldGuard = (value) => {
+  if (!plainObject(value) || Object.keys(value).length !== 2) return false;
+  if (typeof value.id !== "string" || typeof value.name !== "string") return false;
+  const name = value.name.trim();
+  return isConversationGroupId(value.id)
+    && name.length > 0
+    && [...name].length <= CONVERSATION_GROUP_NAME_MAX_LENGTH
+    && !CONTROL_CHARACTERS.test(name);
+};
+
+const REQUIRED_PAYLOAD_FIELDS = ["projectId", "title"] as const;
+const PAYLOAD_FIELDS: Readonly<Record<keyof ConversationCreatePayload, FieldGuard>> = {
+  projectId: isUuid,
+  draftConversationId: isUuid,
+  title: isText(120, 1),
+  providerId: isProviderId,
+  modelSelection: isModelSelection,
+  model: isText(160),
+  reasoningEffort: isText(40),
+  interactionMode: isOneOf("build", "plan"),
+  accessMode: isOneOf("supervised", "auto-edit", "full"),
+  activate: isBoolean,
+  useWorktree: isBoolean,
+  branch: isNullable(isText(255, 1)),
+  worktreePath: isNullable((value) => typeof value === "string" && value.length > 0 && value.length <= 4_096),
+  group: isConversationGroup,
+};
+
+export function isPersistedDraftPayload(value: unknown): value is ConversationCreatePayload {
+  return plainObject(value)
+    && REQUIRED_PAYLOAD_FIELDS.every((field) => Object.hasOwn(value, field))
+    && Object.entries(value).every(([field, content]) =>
+      Object.hasOwn(PAYLOAD_FIELDS, field)
+      && PAYLOAD_FIELDS[field as keyof ConversationCreatePayload](content));
+}
 
 function withRetiredProviderFallback(payload: unknown): unknown {
   if (!payload || typeof payload !== "object") return payload;
@@ -81,19 +137,15 @@ function readPersistedDraftRecord(): PersistedDraftConversation | null {
     window.localStorage.removeItem(STORAGE_KEY);
     return null;
   }
-  const parsed = conversationCreateCommandSchema.safeParse({
-    requestId: crypto.randomUUID(),
-    type: "conversation.create",
-    payload: withRetiredProviderFallback(candidate.payload),
-  });
-  if (!parsed.success) {
+  const payload = withRetiredProviderFallback(candidate.payload);
+  if (!isPersistedDraftPayload(payload)) {
     window.localStorage.removeItem(STORAGE_KEY);
     return null;
   }
   return {
     resumeAfterSearch: candidate.resumeAfterSearch === true,
-    payload: parsed.data.payload,
-    conversation: buildDraftConversation(parsed.data.payload, {
+    payload,
+    conversation: buildDraftConversation(payload, {
       id: candidate.conversationId,
       now: candidate.createdAt,
     }),
@@ -166,14 +218,10 @@ export function readPersistedMaterializedDraftConversation():
       window.localStorage.removeItem(MATERIALIZED_STORAGE_KEY);
       return null;
     }
-    const parsed = conversationCreateCommandSchema.safeParse({
-      requestId: crypto.randomUUID(),
-      type: "conversation.create",
-      payload: withRetiredProviderFallback(candidate.payload),
-    });
+    const payload = withRetiredProviderFallback(candidate.payload);
     if (
-      !parsed.success
-      || parsed.data.payload.projectId !== candidate.projectId
+      !isPersistedDraftPayload(payload)
+      || payload.projectId !== candidate.projectId
     ) {
       window.localStorage.removeItem(MATERIALIZED_STORAGE_KEY);
       return null;
@@ -183,8 +231,8 @@ export function readPersistedMaterializedDraftConversation():
       acceptedUserMessageId,
       draftConversationId: candidate.draftConversationId,
       materializedConversationId: candidate.conversationId,
-      payload: parsed.data.payload,
-      conversation: buildDraftConversation(parsed.data.payload, {
+      payload,
+      conversation: buildDraftConversation(payload, {
         id: candidate.draftConversationId,
         now: candidate.createdAt,
       }),

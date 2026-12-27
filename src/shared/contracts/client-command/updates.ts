@@ -1,9 +1,7 @@
 import { z } from "zod";
 
-import {
-  PROVIDER_MAINTENANCE_PROVIDER_IDS,
-  providerMaintenanceProviderIdSchema,
-} from "../../provider-maintenance";
+import { PROVIDER_MAINTENANCE_PROVIDER_IDS } from "../../provider-maintenance";
+import { providerMaintenanceProviderIdSchema } from "../../provider-maintenance-schemas";
 import { requestBase } from "./common";
 
 const updatesRunProviderIdsSchema = z.array(providerMaintenanceProviderIdSchema)

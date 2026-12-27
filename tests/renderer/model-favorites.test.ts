@@ -12,7 +12,7 @@ import {
   type ModelFavoriteReference,
 } from "../../src/renderer/src/utils/modelFavorites";
 import type { ModelSearchRoute } from "../../src/renderer/src/utils/modelSearch";
-import { continuationIdentityForSelection, providerNativeModelSelection } from "../../src/shared/model-routing";
+import { providerNativeModelSelection } from "../../src/shared/model-routing";
 
 function favorite(
   modelId: string,
@@ -92,13 +92,12 @@ describe("model favorites", () => {
     })))).toEqual([]);
   });
 
-  it("restores explicit Fast and Standard with the current route identity, while legacy favorites inherit no access", () => {
+  it("restores explicit Fast and Standard on the current route, while legacy favorites inherit no access", () => {
     const selection = providerNativeModelSelection({
       providerId: "codex", modelId: "agent", providerOptions: { fastMode: "priority" },
     });
     const available = { ...route("agent"), selection,
       reasoningOptions: ["high"], supportsNativeFastModeControl: true,
-      continuationIdentity: continuationIdentityForSelection(selection),
     };
     const standard = favorite("agent", { reasoningEffort: "high", configuration: {
       accessMode: "full", interactionMode: "plan", fastMode: false,
@@ -106,7 +105,6 @@ describe("model favorites", () => {
     const [restored] = resolveModelFavorites([standard], [available]);
     expect(restored?.route?.configuration).toEqual(standard.configuration);
     expect(restored?.route?.selection).toMatchObject({ reasoningEffort: "high", providerOptions: {} });
-    expect(restored?.route?.continuationIdentity.performanceModeIdentity).toBeNull();
     expect(restored?.route?.responseSpeed).toBe("Standard");
     const fast = { ...standard, configuration: { ...standard.configuration!, fastMode: true } };
     expect(resolveModelFavorites([fast], [available])[0]?.route?.selection.providerOptions)

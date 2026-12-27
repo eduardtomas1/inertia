@@ -75,7 +75,6 @@ export class AcpUsageProjection {
   private acceptSessionTotals(cumulativeUsage: unknown): boolean {
     if (cumulativeUsage === null) {
       this.sessionTotals = NO_TOTALS;
-      this.sessionTotalsReported = true;
       return true;
     }
     const totals = reportedTotals(cumulativeUsage);

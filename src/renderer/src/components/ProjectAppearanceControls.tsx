@@ -10,7 +10,9 @@ import {
   type ProjectColorEmphasis,
   type ProjectColorName,
 } from "@shared/project-colors";
-import { defaultProjectPreferences, PROJECT_ICON_NAMES, type ProjectPreferences } from "@shared/project-preferences";
+import { PROJECT_ICON_NAMES } from "@shared/project-icons";
+import { defaultProjectPreferences } from "@shared/project-preference-defaults";
+import type { ProjectPreferences } from "@shared/project-preferences";
 import { ColorSwatchGroup, type ColorSwatch } from "./ColorSwatchGroup";
 import { ProjectIcon, projectTintStyle } from "./ProjectIcon";
 import { RovingRadioGroup } from "./RovingRadioGroup";

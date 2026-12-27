@@ -4,9 +4,9 @@ import {
   type ModelBackendProfileView,
   type PersistedModelBackendProfile,
 } from "../../../shared/backend-profile-settings";
+import { KIMI_CODING_MODELS } from "../../../shared/kimi-coding-models";
 import {
   KIMI_CLAUDE_REASONING_OPTIONS,
-  KIMI_CODING_MODELS,
   claudeCompatibleBackendProfileSchema,
   modelBackendProfileForClaudeProfile,
   type ClaudeCompatibleBackendProfile,

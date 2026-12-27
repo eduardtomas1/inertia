@@ -2,13 +2,13 @@ import type Database from "better-sqlite3";
 
 import {
   compareConversationGroupNames,
-  conversationGroupSchema,
   sameConversationGroupName,
   type ConversationGroup,
   type ConversationGroupMembership,
   type ConversationGroupRoster,
   type ConversationGroupSnooze,
 } from "../../shared/conversation-groups";
+import { conversationGroupSchema } from "../../shared/conversation-group-schemas";
 import type { ConversationSelectionAnchor } from "../../shared/conversation-selection";
 import { requireRow } from "./required-row";
 import type { ConversationRow } from "./rows";
@@ -123,6 +123,12 @@ export class ConversationGroupRepository {
       SELECT group_name FROM conversations WHERE group_id = ? ORDER BY group_order ASC, created_at ASC, id ASC LIMIT 1
     `).pluck().get(groupId) as string | undefined;
     return name === undefined ? null : { id: groupId, name };
+  }
+
+  existsOnlyOutside(groupId: string, projectId: string): boolean {
+    const projects = cachedStatement(this.database, "SELECT DISTINCT project_id FROM conversations WHERE group_id = ?")
+      .pluck().all(groupId) as string[];
+    return projects.length > 0 && !projects.includes(projectId);
   }
 
   stored(group: ConversationGroup): ConversationGroup {
@@ -336,13 +342,23 @@ export class ConversationGroupRepository {
 
   private wakeTime(groupId: string, exceptId: string | null, now: string): string | null {
     const open = cachedStatement(this.database, `
-      SELECT snoozed_until FROM conversations
+      SELECT snoozed_until, COALESCE((
+        SELECT status IN ('running', 'waiting')
+          OR (status = 'failed' AND attention_state NOT IN ('acknowledged', 'dismissed'))
+        FROM workspace_runs
+        WHERE conversation_id = conversations.id AND kind = 'agent'
+        ORDER BY status IN ('running', 'waiting') DESC, started_at DESC, id DESC
+        LIMIT 1
+      ), status IN ('running', 'needs-input', 'failed')) AS needs_attention
+      FROM conversations
       WHERE group_id = ? AND id IS NOT ? AND archived_at IS NULL AND settled_at IS NULL
-    `).pluck().all(groupId, exceptId) as (string | null)[];
+    `).all(groupId, exceptId) as { snoozed_until: string | null; needs_attention: number }[];
     const nowTime = Date.parse(now);
-    const wakeTimes = open.map((value) => (value === null ? Number.NaN : Date.parse(value)));
+    const wakeTimes = open.map(({ snoozed_until, needs_attention }) => (
+      snoozed_until === null || needs_attention ? Number.NaN : Date.parse(snoozed_until)
+    ));
     if (wakeTimes.length === 0 || !wakeTimes.every((time) => time > nowTime)) return null;
-    return open[wakeTimes.indexOf(Math.max(...wakeTimes))]!;
+    return open[wakeTimes.indexOf(Math.max(...wakeTimes))]!.snoozed_until;
   }
 
   private snoozeJoining(joining: ConversationRow, until: string): boolean {

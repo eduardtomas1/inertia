@@ -7352,7 +7352,7 @@ html.is-resizing-horizontal * { cursor: row-resize !important; user-select: none
   gap: 8px;
 }
 
-.workspace-frame:has(.conversation-split-header) > .status-overlay-stack {
+.workspace-frame.has-split-view > .status-overlay-stack {
   top: calc(48px + 33px + 16px);
 }
 

@@ -8,12 +8,12 @@
   box-shadow: none;
 }
 
-.workspace-frame:has(> .workspace-body > .workspace-panel.is-inline.is-maximized:not([hidden])) > .workspace-header,
-.workspace-body:has(> .workspace-panel.is-inline.is-maximized:not([hidden])) > :is(.workspace-chat-column, .watcher-dock-frame, .watcher-dock-handle, .watcher-dock-scrim) {
+.workspace-frame.has-maximized-panel > .workspace-header,
+.workspace-body.has-maximized-panel > :is(.workspace-chat-column, .watcher-dock-frame, .watcher-dock-handle, .watcher-dock-scrim) {
   visibility: hidden;
 }
 
-.workspace-frame:has(> .workspace-body > .workspace-panel.is-inline.is-maximized:not([hidden])) > .status-overlay-stack {
+.workspace-frame.has-right-panel.has-maximized-panel > .status-overlay-stack {
   right: 16px;
   width: min(360px, calc(100% - 32px));
 }
@@ -26,6 +26,6 @@
   grid-column: 1 / -1;
 }
 
-.conversation-pane-workspace:has(> .workspace-panel.is-maximized:not([hidden])) > :is(.conversation-pane-chat, .watcher-dock-frame, .watcher-dock-handle, .watcher-dock-scrim, .workspace-tools-resize-handle) {
+.conversation-pane-workspace.has-maximized-panel > :is(.conversation-pane-chat, .watcher-dock-frame, .watcher-dock-handle, .watcher-dock-scrim, .workspace-tools-resize-handle) {
   display: none;
 }

@@ -14,7 +14,7 @@ import {
   type ConversationSelectionRestore,
 } from "../../src/shared/conversation-selection";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher";
+import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
 
 const RELEASE = { id: "release", name: "Release" };
 const LATER = { id: "later", name: "Later" };

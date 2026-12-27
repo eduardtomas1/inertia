@@ -9,6 +9,27 @@ import {
 } from "../../src/renderer/src/utils/sourceHighlighting";
 
 describe("source highlighting", () => {
+  it("registers a grammar and the grammars it embeds on first use", () => {
+    expect(hljs.listLanguages()).toEqual([]);
+
+    highlightedSourceHtml("key: value", sourceLanguageForFile("example.yaml"));
+    expect(hljs.listLanguages()).toEqual(["yaml"]);
+
+    const html = highlightedSourceHtml(
+      "<style>a { color: red; }</style><script>const a = 1;</script>",
+      sourceLanguageForFile("example.html"),
+    );
+    expect(html).toContain('<span class="language-css">');
+    expect(html).toContain('<span class="language-javascript">');
+    expect(hljs.listLanguages().toSorted()).toEqual(["css", "javascript", "xml", "yaml"]);
+  });
+
+  it("leaves unknown grammars unhighlighted", () => {
+    expect(highlightedSourceHtml("a", {
+      id: "unknown", label: "Unknown", family: "neutral", highlightLanguage: "unknown",
+    })).toBeNull();
+  });
+
   it("highlights Java and closes multiline spans for navigable lines", () => {
     const code = [
       "public final class Example {",

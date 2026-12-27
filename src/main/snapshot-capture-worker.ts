@@ -4,9 +4,14 @@ import { readSnapshotAccessibility, SnapshotGeometryError } from "./snapshot-acc
 import { snapshotImageScale, snapshotMaskRect } from "./snapshot-geometry.js";
 import { isAbsolute } from "node:path";
 import { macWindowPixels, stopMacWindowCaptures, type MacWindowTarget } from "./snapshot-macos-window.js";
+import { snapshotSourceSchema } from "../shared/snapshot-schemas.js";
+import { SNAPSHOT_MAX_SOURCE_BYTES } from "../shared/snapshot-limits.js";
 import {
-  SNAPSHOT_MAX_IMAGE_BYTES, SNAPSHOT_MAX_SOURCE_BYTES, snapshotSourceSchema,
-  type SnapshotCapturePhase, type SnapshotFailureCategory, type SnapshotRect, type SnapshotSource,
+  SNAPSHOT_MAX_IMAGE_BYTES,
+  type SnapshotCapturePhase,
+  type SnapshotFailureCategory,
+  type SnapshotRect,
+  type SnapshotSource,
 } from "../shared/snapshots.js";
 import { readX11Foreground, x11CaptureBounds, SnapshotX11ForegroundError } from "./snapshot-x11-foreground.js";
 const { App, screenshot, AccessibilityNotEnabledError, PermissionDeniedError, SelectorNotMatchedError } = xa11y;

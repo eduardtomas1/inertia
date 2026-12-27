@@ -1,9 +1,16 @@
 import { backendSecretReferenceForProfile } from "../../node/backend-secret-reference";
 import { ProviderRuntimeError } from "../provider/contracts";
-import { USAGE_RESET_CONFIRMATION_EXPIRED } from "../../shared/provider-usage-limits";
+import { USAGE_RESET_CONFIRMATION_EXPIRED } from "../../shared/usage-sources";
 import { createHash, randomUUID } from "node:crypto";
 import type { ProviderInfo } from "../../shared/contracts";
-import { usageSourceInputSchema, usageSourceOrigin, usageSourceProfileId, type UsageLimitsSnapshot, type UsageResetConfirmation, type UsageResetOutcome, type UsageSource } from "../../shared/provider-usage-limits";
+import { usageSourceOrigin, usageSourceProfileId } from "../../shared/usage-sources";
+import {
+  usageSourceInputSchema,
+  type UsageLimitsSnapshot,
+  type UsageResetConfirmation,
+  type UsageResetOutcome,
+  type UsageSource,
+} from "../../shared/provider-usage-limits";
 import type { UsageLimitsRepository } from "../persistence/usage-limits-repository";
 import type { BackendCredentialBroker } from "../runtime/backends/backend-profile-types";
 import { CliproxyUsageClient, opaqueUsageIdentity, usageWindows } from "./cliproxy";

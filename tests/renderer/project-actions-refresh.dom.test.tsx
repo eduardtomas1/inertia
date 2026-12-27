@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Project, ServerEvent } from "../../src/shared/contracts";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { useWorkspaceFiles } from "../../src/renderer/src/hooks/workspace-tools/useWorkspaceFiles";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import { conversation } from "./composer-fixtures";

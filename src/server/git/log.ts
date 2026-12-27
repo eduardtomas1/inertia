@@ -1,10 +1,7 @@
 import { realpath } from "node:fs/promises";
 
-import {
-  GIT_HISTORY_LIMITS,
-  type GitLogCommit,
-  type GitLogPage,
-} from "../../shared/contracts/git-history";
+import { GIT_HISTORY_LIMITS } from "../../shared/contracts/git-history-limits";
+import type { GitLogCommit, GitLogPage } from "../../shared/contracts/git-history";
 import { literalPathspecs, validatedEntryPaths } from "./paths";
 import {
   runGitInspection,

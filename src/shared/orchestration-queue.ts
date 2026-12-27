@@ -4,20 +4,18 @@ import { MAX_ATTACHMENT_COUNT } from "./attachments";
 import { modelSelectionSchema } from "./model-routing";
 import { delegatedCompletionAttributionSchema } from "./orchestration-delegation";
 import { orchestrationIdSchema as id } from "./orchestration-identities";
+import {
+  MAX_QUEUED_ACTIVE_ITEMS,
+  MAX_QUEUED_CONTENT_CHARS,
+  MAX_QUEUED_DETAIL_CHARS,
+} from "./orchestration-queue-limits";
 import { watcherNoteAttributionSchema } from "./watcher";
+
+export * from "./orchestration-queue-limits";
 
 export const QUEUE_ITEM_PROJECTION = "queue-item";
 export const QUEUE_STATE_PROJECTION = "queue-state";
 export const SUPERSEDED_TURN_PROJECTION = "superseded-turn";
-
-export const MAX_QUEUED_USER_AND_AGENT_ITEMS = 20;
-export const MAX_QUEUED_DELEGATED_ITEMS = 1;
-export const MAX_QUEUED_WATCHER_NOTES = 5;
-export const MAX_QUEUED_WATCHER_NOTES_PER_LINK = 1;
-export const MAX_QUEUED_UNREAD_FOLLOW_UPS = 64;
-export const MAX_QUEUED_DETAIL_CHARS = 1_000;
-export const MAX_QUEUED_CONTENT_CHARS = 20_000;
-export const MAX_QUEUED_ACTIVE_ITEMS = 256;
 
 export const QUEUE_ITEM_KINDS = ["message", "watcher-note", "delegated-results"] as const;
 export const QUEUE_CREATED_BY = ["user", "agent", "system"] as const;

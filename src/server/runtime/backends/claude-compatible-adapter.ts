@@ -1,8 +1,8 @@
+import { kimiModelSupportsContextWindow } from "../../../shared/kimi-coding-models";
 import {
   CLAUDE_INTERNAL_TIER_IDS,
   claudeCodeModelIdentifier,
   claudeCompatibleBackendProfileSchema,
-  kimiModelSupportsContextWindow,
   nativeAnthropicBackendProfile,
   mappedClaudeEffortLevel,
   resolveClaudeModelRouting,

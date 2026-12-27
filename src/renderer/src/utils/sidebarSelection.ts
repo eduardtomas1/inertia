@@ -25,7 +25,7 @@ export function chatCount(count: number): string {
 export function selectionRange(order: readonly string[], from: string | null, to: string): readonly string[] {
   const end = order.indexOf(to);
   const start = from === null ? -1 : order.indexOf(from);
-  if (start < 0) return [to];
+  if (start < 0 || end < 0) return [to];
   return order.slice(Math.min(start, end), Math.max(start, end) + 1);
 }
 

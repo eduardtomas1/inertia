@@ -1,5 +1,4 @@
 import type {
-  ContinuationIdentity,
   HarnessBackendCompatibility,
   ModelBackendProfileView,
   ModelSelection,
@@ -8,17 +7,14 @@ import type {
 } from "@shared/contracts";
 import type { ProviderIdentityLabels } from "@shared/provider-identities";
 import {
-  continuationIdentityForSelection,
-  fastModeProviderValue,
+  assembleProviderNativeModelSelection,
+  selectedFastMode,
   providerIdForHarness,
   modelSelectionUsesFastMode,
-  modelSelectionSchema,
   providerNativeBackendProfile,
   providerNativeHarnessId,
-  providerNativeModelSelection,
   resolveHarnessBackendCompatibility,
 } from "../../../shared/model-routing";
-import { officiallyAllowsModelSwitchWithinSession } from "../../../shared/continuation-policy";
 import type { ModelChooserSelectionCompatibility } from "../components/ModelChooserRow";
 import {
   apiKeyRouteLabel,
@@ -40,7 +36,6 @@ type RouteCompatibility = Pick<
 
 export interface ComposerModelRoute extends ModelSearchRoute {
   selection: ModelSelection;
-  continuationIdentity: ContinuationIdentity;
   compatibility: RouteCompatibility;
   rowCompatibility: ModelChooserSelectionCompatibility | null;
   providerId: ProviderId | null;
@@ -116,7 +111,7 @@ function speedChangeNote(
   currentSelection: ModelSelection,
   selection: ModelSelection,
 ): "Fast turns off" | undefined {
-  return fastModeProviderValue(currentSelection)
+  return selectedFastMode(currentSelection)
     && !modelSelectionUsesFastMode(selection)
     && !sameRoute(currentSelection, selection)
     ? "Fast turns off"
@@ -148,7 +143,7 @@ function selectionForProfileModel(
 ): ModelSelection {
   const model = profile.models.find((candidate) => candidate.id === modelId);
   if (!model) throw new Error("The selected backend model is unavailable.");
-  return modelSelectionSchema.parse({
+  return {
     harnessId: profile.harnessId,
     backendProfileId: profile.id,
     backendProfileDisplayName: profile.displayName,
@@ -165,7 +160,7 @@ function selectionForProfileModel(
     providerOptions: {},
     capabilities: model.capabilities,
     backendConfigurationRevision: profile.configurationRevision,
-  });
+  };
 }
 
 function verifiedNativeFastModeValue(
@@ -199,7 +194,7 @@ function compatibleNativeFastModeOptions(
     || providerIdForHarness(currentSelection.harnessId) !== provider.id
     || currentSelection.backendProfileId !== providerNativeBackendProfile(provider.id).id
   ) return {};
-  const fastMode = fastModeProviderValue(currentSelection);
+  const fastMode = selectedFastMode(currentSelection);
   return fastMode
     && verifiedNativeFastModeValue(provider, modelId) === fastMode
     ? { fastMode }
@@ -226,14 +221,14 @@ function profileRoute(
     : null;
   const baseSelection = selectionForProfileModel(profile, model.id);
   const generatedSelection = profile.preset === "native"
-    ? modelSelectionSchema.parse({
+    ? {
         ...baseSelection,
         providerOptions: compatibleNativeFastModeOptions(
           provider,
           model.id,
           currentSelection,
         ),
-      })
+      }
     : baseSelection;
   const selection = sameRoute(generatedSelection, currentSelection)
     ? currentSelection
@@ -293,11 +288,6 @@ function profileRoute(
         ? refreshModelsReason
         : compatibility.reason,
     selection,
-    continuationIdentity: continuationIdentityForSelection(
-      selection,
-      profile.endpointIdentity,
-      !officiallyAllowsModelSwitchWithinSession(compatibility),
-    ),
     compatibility,
     rowCompatibility: compatibilityForRow(compatibility),
     providerId,
@@ -329,7 +319,7 @@ function fallbackNativeRoutes(
       backend,
     );
     return models.map((model) => {
-      const generatedSelection = providerNativeModelSelection({
+      const generatedSelection = assembleProviderNativeModelSelection({
         providerId: provider.id,
         modelId: model.id,
         alias: model.id === "provider-default" ? null : model.label,
@@ -382,11 +372,6 @@ function fallbackNativeRoutes(
           ? null
           : refreshModelsReason,
         selection,
-        continuationIdentity: continuationIdentityForSelection(
-          selection,
-          null,
-          !officiallyAllowsModelSwitchWithinSession(compatibility),
-        ),
         compatibility,
         rowCompatibility: null,
         providerId: provider.id,

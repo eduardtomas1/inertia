@@ -235,13 +235,14 @@ describe("maximized stacked panel in a split chat", () => {
     const after = await chats();
     expect(after.secondary).toHaveAttribute("inert");
     expect(after.primary).not.toHaveAttribute("inert");
+    expect(after.secondary.parentElement).toHaveClass("has-maximized-panel");
+    expect(after.primary.parentElement).not.toHaveClass("has-maximized-panel");
   });
 
   it("fills the pane with the panel and hides that pane's chat", async () => {
     const css = readSourceText("src/renderer/src/components/WorkspacePanelMaximize.css");
     expect(css).toMatch(/\.conversation-pane-workspace > \.workspace-panel\.is-maximized:not\(\[hidden\]\) \{\n  height: auto;\n  flex: 1 1 auto;\n(?:  \/\*[^*]*\*\/\n)?  grid-row: 1 \/ -1;\n  grid-column: 1 \/ -1;\n\}/u);
     // A docked watcher's frame and handle are the pane's own children, so they hide with the chat.
-    expect(css).toContain(".conversation-pane-workspace:has(> .workspace-panel.is-maximized:not([hidden])) > :is(.conversation-pane-chat, .watcher-dock-frame, .watcher-dock-handle, .watcher-dock-scrim,");
-    expect(css).toContain(".conversation-pane-workspace:has(> .workspace-panel.is-maximized:not([hidden])) > :is(.conversation-pane-chat,");
+    expect(css).toContain(".conversation-pane-workspace.has-maximized-panel > :is(.conversation-pane-chat, .watcher-dock-frame, .watcher-dock-handle, .watcher-dock-scrim,");
   });
 });

@@ -1,6 +1,6 @@
+import { GIT_HISTORY_LIMITS } from "../../shared/contracts/git-history-limits";
 import {
   GIT_COMMIT_SHA_PATTERN,
-  GIT_HISTORY_LIMITS,
   type GitCommitDetail,
   type GitCommitFile,
   type GitCommitFileStatus,

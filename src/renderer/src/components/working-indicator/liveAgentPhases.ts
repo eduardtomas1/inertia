@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { ActiveAgentPhase } from "../../utils/response-timeline/active-state";
 import { PHASE_ORB_MOTION } from "./orbMotion";
 
@@ -294,7 +294,7 @@ export function usePublishLiveAgentPhase(
   const conversationId = entry?.conversationId ?? null;
   const turnId = entry?.turnId ?? null;
   const phase = entry?.phase ?? null;
-  useLayoutEffect(() => {
+  useEffect(() => {
     const key = token.current!;
     if (conversationId === null || turnId === null || phase === null) {
       registry.withdraw(key);
@@ -302,7 +302,7 @@ export function usePublishLiveAgentPhase(
     }
     registry.publish(key, { conversationId, turnId, phase });
   }, [conversationId, phase, registry, turnId]);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const key = token.current!;
     return () => registry.withdraw(key);
   }, [registry]);

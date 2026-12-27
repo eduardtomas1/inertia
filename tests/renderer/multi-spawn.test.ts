@@ -28,7 +28,7 @@ import {
   type AppSnapshot,
   type Project,
 } from "../../src/shared/contracts";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 
 const codexSelection = providerNativeModelSelection({
   providerId: "codex",
@@ -315,14 +315,6 @@ describe("multi-spawn preset", () => {
       selectable: true,
       unavailableReason: null,
       selection: codexSelection,
-      continuationIdentity: {
-        harnessId: codexSelection.harnessId,
-        backendProfileId: codexSelection.backendProfileId,
-        backendConfigurationRevision:
-          codexSelection.backendConfigurationRevision,
-        modelIdentity: codexSelection.modelId,
-        endpointIdentity: null,
-      },
       compatibility: {
         state: "verified",
         allowsModelSwitchWithinSession: true,
@@ -369,13 +361,6 @@ describe("multi-spawn preset", () => {
       selectable: true,
       unavailableReason: null,
       selection: currentSelection,
-      continuationIdentity: {
-        harnessId: currentSelection.harnessId,
-        backendProfileId: currentSelection.backendProfileId,
-        backendConfigurationRevision: 5,
-        modelIdentity: currentSelection.modelId,
-        endpointIdentity: "opaque-team-route-5",
-      },
       compatibility: {
         state: "verified",
         allowsModelSwitchWithinSession: false,
@@ -461,13 +446,6 @@ function readyRoute(
     selectable: ready,
     unavailableReason: ready ? null : "Unavailable.",
     selection,
-    continuationIdentity: {
-      harnessId: selection.harnessId,
-      backendProfileId: selection.backendProfileId,
-      backendConfigurationRevision: selection.backendConfigurationRevision,
-      modelIdentity: modelId,
-      endpointIdentity: null,
-    },
     compatibility: { state: "verified", allowsModelSwitchWithinSession: true },
     rowCompatibility: null,
     providerId,

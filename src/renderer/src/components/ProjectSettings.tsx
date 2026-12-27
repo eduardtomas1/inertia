@@ -3,8 +3,13 @@ import { ChevronDown, Folder, Plus, Trash2 } from "lucide-react";
 import type { AppSettings, Conversation, Project, ProviderInfo, ModelBackendDefault, ModelBackendProfileView, ModelSelection } from "@shared/contracts";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import type { SettingsTarget } from "../lib/settingsTarget";
-import { defaultProjectPreferences, isValidClaudeTurnBudgetUsd, PROJECT_ICON_NAMES, type ProjectAppearancePatch, type ProjectPreferences } from "../../../shared/project-preferences";
-import { modelSelectionSchema } from "../../../shared/model-routing";
+import { PROJECT_ICON_NAMES } from "../../../shared/project-icons";
+import { defaultProjectPreferences } from "../../../shared/project-preference-defaults";
+import {
+  isValidClaudeTurnBudgetUsd,
+  type ProjectAppearancePatch,
+  type ProjectPreferences,
+} from "../../../shared/project-preferences";
 import { projectRepositoryLimitChoices } from "../../../shared/project-repository-limit";
 import type { IssueReportSettingsProps } from "./IssueReportSettings";
 import { ProjectSearchDialog } from "./ProjectSearchDialog";
@@ -106,7 +111,7 @@ function ProjectEditor({ project, conversations, providers, backendDefaults, bac
     { type: "project.update", payload: { projectId: project.id, expectedUpdatedAt: project.updatedAt, ...patch } });
   const setModel = (selection: ModelSelection | null): void => {
     void change("project-model", selection
-      ? { type: "backend.default.set", payload: { projectId: project.id, selection: modelSelectionSchema.parse(selection) } }
+      ? { type: "backend.default.set", payload: { projectId: project.id, selection: { ...selection, capabilities: [...selection.capabilities] } } }
       : { type: "backend.default.clear", payload: { projectId: project.id } });
   };
   const setPreference = <K extends keyof ProjectPreferences>(row: string, key: K, value: ProjectPreferences[K]): Promise<boolean> => (

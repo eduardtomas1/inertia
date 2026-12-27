@@ -1,5 +1,5 @@
 import type { ChatMessage } from "@shared/contracts";
-import { todoDraftFromMessage } from "@shared/todos";
+import { todoDraftFromMessage } from "@shared/todo-drafts";
 import {
   contextMenuHandlers,
   copyFromMenu,

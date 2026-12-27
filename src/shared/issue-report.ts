@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-export const REPORT_PROVIDER_IDS = ["codex", "claude", "cursor", "kimi", "opencode", "antigravity", "grok", "pi"] as const;
-const providerIdSchema = z.enum(REPORT_PROVIDER_IDS);
+import { PROVIDER_IDS } from "./provider";
+
+const providerIdSchema = z.enum(PROVIDER_IDS);
 
 export const ISSUE_REPOSITORY = "eduardtomas1/inertia";
 export const ISSUE_REPOSITORY_URL = `https://github.com/${ISSUE_REPOSITORY}/issues`;

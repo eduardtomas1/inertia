@@ -196,6 +196,12 @@ export function toggleRightPanelMaximized(current: RightPanelState): RightPanelS
   return { ...current, maximized: true };
 }
 
+export function panelFillsWorkspace(
+  panel: { maximized?: boolean; visible?: boolean; presentation?: string } | undefined,
+): boolean {
+  return panel?.maximized === true && panel.visible !== false && panel.presentation === "inline";
+}
+
 export function restoreRightPanelSize(current: RightPanelState): RightPanelState {
   if (!current.maximized) return current;
   const restored = { ...current };

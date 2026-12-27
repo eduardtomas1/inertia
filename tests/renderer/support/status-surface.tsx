@@ -112,7 +112,3 @@ export function renderAnswerable(ui: React.JSX.Element): RenderResult {
     vi.useRealTimers();
   }
 }
-
-export async function passAnswerWait(): Promise<void> {
-  await act(() => new Promise<void>((resolve) => { setTimeout(resolve, STATUS_ANSWER_WAIT_MS); }));
-}

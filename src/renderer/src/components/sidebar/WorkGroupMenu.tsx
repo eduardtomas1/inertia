@@ -32,7 +32,7 @@ export function WorkGroupMenu({
   projects: allProjects,
   runs,
   now,
-  canCreate,
+  online,
   actions,
   onStartRename,
   onDismiss,
@@ -44,7 +44,7 @@ export function WorkGroupMenu({
   projects: readonly Project[];
   runs: readonly WorkspaceRun[];
   now: number;
-  canCreate: boolean;
+  online: boolean;
   actions: SidebarGroupActions;
   onStartRename: () => void;
   onDismiss: (reason: DismissReason) => void;
@@ -81,12 +81,12 @@ export function WorkGroupMenu({
       onKeyDown={(event) => navigateMenuItems(event, ":scope > button:not(:disabled), :scope > .thread-submenu-owner > button:not(:disabled)")}
     >
       {projects.length === 1 && (
-        <button type="button" role="menuitem" tabIndex={-1} disabled={!canCreate} onClick={select(() => actions.createChat(projects[0]!, group), false)}>
+        <button type="button" role="menuitem" tabIndex={-1} disabled={!online} onClick={select(() => actions.createChat(projects[0]!, group), false)}>
           <SquarePen size={14} />New chat in group
         </button>
       )}
       {projects.length > 1 && (
-        <ThreadSubmenu label="New chat in group" icon={<SquarePen size={14} />} disabled={!canCreate}
+        <ThreadSubmenu label="New chat in group" icon={<SquarePen size={14} />} disabled={!online}
           open={submenu === "new-chat"} onOpenChange={toggleSubmenu("new-chat")}>
           {projects.map((project) => (
             <button type="button" role="menuitem" tabIndex={-1} key={project.id} onClick={select(() => actions.createChat(project, group), false)}>
@@ -97,22 +97,22 @@ export function WorkGroupMenu({
       )}
       {projects.length > 0 && <div role="separator" />}
       {scopeNote && <p className="work-group-menu-note" role="presentation" id={`group-scope-${block.key}`}>{scopeNote}</p>}
-      <button type="button" role="menuitem" tabIndex={-1} disabled={plan.pin.targets.length === 0}
+      <button type="button" role="menuitem" tabIndex={-1} disabled={!online || plan.pin.targets.length === 0}
         onClick={select(() => whole.pin(plan.pin.pinned))}>
         <Pin size={14} />{plan.pin.pinned ? "Pin group" : "Unpin group"}
       </button>
       {plan.open && (
-        <button type="button" role="menuitem" tabIndex={-1} disabled={plan.settle.length === 0} onClick={select(whole.settle)}>
+        <button type="button" role="menuitem" tabIndex={-1} disabled={!online || plan.settle.length === 0} onClick={select(whole.settle)}>
           <CircleCheck size={14} />Settle group
         </button>
       )}
       {plan.reopen.length > 0 && (
-        <button type="button" role="menuitem" tabIndex={-1} onClick={select(whole.reopen)}>
+        <button type="button" role="menuitem" tabIndex={-1} disabled={!online} onClick={select(whole.reopen)}>
           <RotateCcw size={14} />Reopen group
         </button>
       )}
       <ThreadSubmenu label="Snooze group" icon={<Clock size={14} />}
-        disabled={plan.snooze.length === 0 && plan.unsnooze.length === 0}
+        disabled={!online || (plan.snooze.length === 0 && plan.unsnooze.length === 0)}
         open={submenu === "snooze"} onOpenChange={toggleSubmenu("snooze")}>
         {plan.unsnooze.length > 0 && (
           <button type="button" role="menuitem" tabIndex={-1} onClick={select(whole.wake)}>
@@ -126,10 +126,10 @@ export function WorkGroupMenu({
         ))}
       </ThreadSubmenu>
       <div role="separator" />
-      <button type="button" role="menuitem" tabIndex={-1} onClick={select(onStartRename, false)}>
+      <button type="button" role="menuitem" tabIndex={-1} disabled={!online} onClick={select(onStartRename, false)}>
         <Pencil size={14} />Rename group
       </button>
-      <button type="button" role="menuitem" tabIndex={-1} onClick={select(whole.ungroup)}>
+      <button type="button" role="menuitem" tabIndex={-1} disabled={!online} onClick={select(whole.ungroup)}>
         <Ungroup size={14} />Ungroup chats
       </button>
     </div>,

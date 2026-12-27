@@ -10,7 +10,7 @@ import {
   storedAttachmentTypeMatchesName,
   type ChatAttachmentMimeType,
 } from "../../shared/attachments";
-import { conversationGroupIdSchema, conversationGroupNameSchema } from "../../shared/conversation-groups";
+import { conversationGroupIdSchema, conversationGroupNameSchema } from "../../shared/conversation-group-schemas";
 import { providerNativeModelSelection } from "../../shared/model-routing";
 import { previewAnnotationSchema } from "../../shared/preview-annotation";
 import {
@@ -19,7 +19,7 @@ import {
   projectProfileColorSchema,
   projectProfileNameSchema,
 } from "../../shared/project-profiles";
-import { snapshotSourceSchema } from "../../shared/snapshots";
+import { snapshotSourceSchema } from "../../shared/snapshot-schemas";
 import type { ProviderId } from "../../shared/contracts";
 import type { NewConversationOptions } from "./types";
 

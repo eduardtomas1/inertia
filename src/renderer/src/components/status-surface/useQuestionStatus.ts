@@ -33,6 +33,7 @@ export interface QuestionStatusController {
   actionLabel: "Submit" | "Next";
   submit: () => Promise<void>;
   choose: (optionId: string) => void;
+  confirm: (optionId: string) => boolean;
   chooseFromKey: (event: React.KeyboardEvent<HTMLElement>) => void;
   setCustomAnswer: (value: string) => void;
   goTo: (index: number) => void;
@@ -137,6 +138,11 @@ export function useQuestionStatus({
       setBusy(false);
     }
   };
+  const confirm = (optionId: string): boolean => {
+    if (!selected.includes(optionId) || (customActive && !question?.allowMultiple)) return false;
+    void submit();
+    return true;
+  };
   const chooseFromKey = (event: React.KeyboardEvent<HTMLElement>): void => {
     if (!question || busyRef.current) return;
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -163,6 +169,7 @@ export function useQuestionStatus({
     actionLabel: isLast ? "Submit" : "Next",
     submit,
     choose,
+    confirm,
     chooseFromKey,
     setCustomAnswer,
     goTo,

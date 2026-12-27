@@ -33,6 +33,7 @@ import type { WorkspaceMediaPreviewTarget } from "@shared/workspace-media-previe
 import type { WorkspacePanelProps, WorkspacePanelTab } from "./WorkspacePanel";
 import type { UsageSurfaceProps } from "./UsageSurface";
 import type { ContextCompactionControl } from "../utils/contextCompactionControl";
+import { panelFillsWorkspace } from "../utils/rightPanelSurfaces";
 import type { AttachmentsSurfaceProps } from "./AttachmentsSurface";
 import type { BackgroundTasksSurfaceProps } from "./BackgroundTasksSurface";
 import type { WorkspaceRunsModel } from "../utils/workspaceRuns";
@@ -297,6 +298,7 @@ function ConversationPane({
   const [terminalTarget, setTerminalTarget] = useState<HTMLDivElement | null>(null);
   const paneRef = useRef<HTMLDivElement>(null);
   useChatMinimumHeight(paneRef, chatRef);
+  const maximizedPanel = tools?.panel.maximized === true && tools.panel.visible !== false;
   const style = resizeHandle
     ? {
         "--conversation-pane-tools-height": `${resizeHandle.value}px`,
@@ -308,14 +310,14 @@ function ConversationPane({
         paneRef.current = node;
         if (containerRef) containerRef.current = node;
       }}
-      className={`conversation-pane-workspace${tools ? " has-tools" : ""}`}
+      className={`conversation-pane-workspace${tools ? " has-tools" : ""}${maximizedPanel ? " has-maximized-panel" : ""}`}
       data-pane-owner={owner}
       style={style}
     >
       <div
         ref={chatRef}
         className="conversation-pane-chat"
-        inert={tools?.panel.maximized && tools.panel.visible !== false ? true : undefined}
+        inert={maximizedPanel ? true : undefined}
       >
         {detachedChat
           ? <DetachedConversationPlaceholder {...detachedChat} />
@@ -582,7 +584,7 @@ function WorkspaceSceneView({
         <div
           ref={chatColumnRef}
           className="workspace-chat-column"
-          inert={tools?.panel.maximized && tools.panel.visible !== false && tools.panel.presentation === "inline" ? true : undefined}
+          inert={panelFillsWorkspace(tools?.panel) ? true : undefined}
         >
           {detachedChat ? (
             <DetachedConversationPlaceholder {...detachedChat} />

@@ -1,5 +1,4 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { conversationRollbackResultSchema } from "@shared/orchestration-history";
 import type { ForkCommandRunner } from "../orchestration/fork-surface";
 import { noteRollbackFiles } from "../orchestration/history-session";
 import type { ChatAttachment } from "@shared/contracts";
@@ -94,6 +93,7 @@ export async function runEditFromHere(
   run: ForkCommandRunner,
   request: TurnEditRequest,
 ): Promise<TurnEditOutcome> {
+  const { conversationRollbackResultSchema } = await import("@shared/orchestration-history");
   const response = await run("conversation.rollback", {
     type: "conversation.rollback",
     payload: { conversationId, turnId: request.retainedTurnId, restoreFiles: request.restoreFiles },

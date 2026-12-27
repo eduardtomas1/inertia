@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_AGENT_INPUT_ANSWER_CHARS } from "../../shared/agent-input-limits";
 import type {
   AgentApprovalRequest,
   AgentInputQuestion,
@@ -23,7 +24,6 @@ export const ANSWER_QUESTION_TOOL_NAME = "inertia_answer_question";
 export const MAX_PENDING_QUESTIONS_BYTES = 32_768;
 /** Matches `agent.input.respond`: at most 20 values of up to 4,000 characters per question. */
 export const MAX_ANSWER_VALUES = 20;
-export const MAX_ANSWER_TEXT_CHARS = 4_000;
 
 const MAX_HEADER_BYTES = 200;
 /**
@@ -54,7 +54,7 @@ const answerItemSchema = z.object({
     .max(MAX_ANSWER_VALUES)
     .refine((options) => new Set(options).size === options.length, "must not repeat an option")
     .optional(),
-  text: safeMultilineSchema(MAX_ANSWER_TEXT_CHARS).optional(),
+  text: safeMultilineSchema(MAX_AGENT_INPUT_ANSWER_CHARS).optional(),
 }).strict().refine((answer) => answer.options !== undefined || answer.text !== undefined, "give options, text, or both");
 export const answerQuestionSchema = z.object({
   conversationId: idSchema,
@@ -87,7 +87,7 @@ export const ANSWER_QUESTION_TOOL_DEFINITION: ProviderHostToolDefinition = {
               uniqueItems: true,
               items: { type: "integer", minimum: 1, maximum: MAX_ANSWER_VALUES },
             },
-            text: { type: "string", maxLength: MAX_ANSWER_TEXT_CHARS, pattern: MULTILINE_PATTERN },
+            text: { type: "string", maxLength: MAX_AGENT_INPUT_ANSWER_CHARS, pattern: MULTILINE_PATTERN },
           },
         },
       },

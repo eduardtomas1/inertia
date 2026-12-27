@@ -6,7 +6,8 @@ import { isPreferredEditor } from "../editor-ids";
 import { isDatabaseStorageResult } from "../database-storage";
 import { authoritativeRunState } from "./run-state-schema";
 import { conversationHistoryCursorSchema } from "../conversation-history";
-import { conversationGroupRosterSchema, conversationGroupSchema, isConversationGroupMembership } from "../conversation-groups";
+import { conversationGroupRosterSchema, conversationGroupSchema } from "../conversation-group-schemas";
+import { isConversationGroupMembership } from "../conversation-groups";
 import { conversationSelectionResultSchema } from "../conversation-selection";
 import { isConversationAttachmentGallery } from "../conversation-attachment-gallery";
 import { usageResultValidators } from "./usage-results-schema";
@@ -23,7 +24,7 @@ import { backendDefault, backendProfile, backendProfileResultValidators, optiona
 import { AGENT_TURN_STATUSES, type AgentTurnStatus } from "../turn-lifecycle";
 import { AGENT_GOAL_STATUSES, PROVIDER_SLASH_COMMAND_LIMITS, PROVIDER_SLASH_COMMAND_NAME } from "./agent-workflows";
 import { agentSkill, workflowSkillsCapability } from "./agent-skill-schema";
-import { providerMaintenanceProviderIdSchema } from "../provider-maintenance";
+import { providerMaintenanceProviderIdSchema } from "../provider-maintenance-schemas";
 import { providerFastModeField } from "./provider-fast-mode-schema";
 import { validatePreMergeConfidence } from "./pre-merge-confidence-schema";
 import { COLOR_THEME_IDS } from "./app";

@@ -2,6 +2,8 @@ import type Database from "better-sqlite3";
 
 import { clipCodeUnits } from "../../shared/code-units";
 import type { AccessMode, Conversation, InteractionMode } from "../../shared/contracts";
+import { watcherHarnessAllowed, watcherReadOnlyEnforcement } from "../../shared/watcher-policy";
+import type { WatcherBudgets, WatcherSharing } from "../../shared/watcher-policy";
 import {
   MAX_ACTIVE_WATCHERS,
   MAX_WATCHER_DELIVERY_DETAIL_CHARS,
@@ -13,13 +15,10 @@ import {
   WATCHER_WAKE_RETENTION,
   watcherBudgetsSchema,
   watcherDeliveryPolicySchema,
-  watcherHarnessAllowed,
-  watcherReadOnlyEnforcement,
   watcherInstructionsSchema,
   watcherPresetSchema,
   watcherPrivateConnectSchema,
   watcherSharingSchema,
-  type WatcherBudgets,
   type WatcherDeliveryMode,
   type WatcherDeliveryPolicy,
   type WatcherDeliveryState,
@@ -29,7 +28,6 @@ import {
   type WatcherPauseReason,
   type WatcherPreset,
   type WatcherPrivateConnect,
-  type WatcherSharing,
   type WatcherStatus,
   type WatcherUsage,
   type WatcherWakeOutcome,

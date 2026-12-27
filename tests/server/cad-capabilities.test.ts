@@ -19,10 +19,8 @@ import {
   inertiaCapabilityOfferForProject,
 } from "../../src/server/runtime/inertia-harness-capabilities";
 import type { AgentTurn, Conversation } from "../../src/shared/contracts";
-import {
-  defaultProjectPreferences,
-  parseProjectPreferences,
-} from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
+import { parseProjectPreferences } from "../../src/shared/project-preference-parsing";
 import { createSurfaceRuntime, type SurfaceRuntime } from "../helpers/agent-tool-surface";
 
 const runtimes: SurfaceRuntime[] = [];

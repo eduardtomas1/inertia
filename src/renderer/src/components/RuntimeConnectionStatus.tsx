@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Unplug } from "lucide-react";
 
 import type { InertiaConnection } from "../hooks/useInertiaConnection";
@@ -123,9 +123,10 @@ function RuntimeConnectionItem({ notice }: { notice: RuntimeConnectionNotice }):
 export function RuntimeConnectionStatus(): React.JSX.Element | null {
   const notice = useContext(RuntimeConnectionContext);
   const frame = useStatusSurfaceFrame();
+  const visible = notice?.visible ?? false;
   const present = notice?.present;
-  useEffect(() => {
-    if (!present || !frame) return;
+  useLayoutEffect(() => {
+    if (!visible || !present || !frame) return;
     const presenter = {};
     let rendered = true;
     const report = (): void => present(presenter, rendered && frame.closest("[inert]") === null);
@@ -142,8 +143,8 @@ export function RuntimeConnectionStatus(): React.JSX.Element | null {
       interaction.disconnect();
       present(presenter, null);
     };
-  }, [frame, present]);
-  return notice?.visible ? <RuntimeConnectionItem notice={notice} /> : null;
+  }, [frame, present, visible]);
+  return notice && visible ? <RuntimeConnectionItem notice={notice} /> : null;
 }
 
 export function RuntimeConnectionFallback(): React.JSX.Element | null {

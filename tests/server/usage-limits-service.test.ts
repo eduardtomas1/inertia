@@ -1,5 +1,6 @@
 import { backendSecretReferenceForProfile } from "../../src/node/backend-secret-reference";
-import { USAGE_RESET_CONFIRMATION_EXPIRED, usageAccountSchema } from "../../src/shared/provider-usage-limits";
+import { USAGE_RESET_CONFIRMATION_EXPIRED } from "../../src/shared/usage-sources";
+import { usageAccountSchema } from "../../src/shared/provider-usage-limits";
 import { publicRuntimeError } from "../../src/server/runtime-errors";
 import { deduplicateUsageAccounts } from "../../src/shared/usage-limits-projection";
 import { CliproxyUsageClient, opaqueUsageIdentity } from "../../src/server/usage/cliproxy";

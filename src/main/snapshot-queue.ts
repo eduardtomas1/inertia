@@ -3,7 +3,9 @@ import { constants } from "node:fs";
 import { lstat, mkdir, open, readdir, realpath, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { SNAPSHOT_MAX_IMAGE_BYTES, SNAPSHOT_MAX_SOURCE_BYTES, snapshotSourceSchema, type SnapshotSource } from "../shared/snapshots.js";
+import { snapshotSourceSchema } from "../shared/snapshot-schemas.js";
+import { SNAPSHOT_MAX_SOURCE_BYTES } from "../shared/snapshot-limits.js";
+import { SNAPSHOT_MAX_IMAGE_BYTES, type SnapshotSource } from "../shared/snapshots.js";
 
 export const SNAPSHOT_QUEUE_LIMIT = 4;
 export const SNAPSHOT_QUEUE_TTL_MS = 10 * 60_000;

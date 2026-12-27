@@ -12,7 +12,7 @@ import {
   providerNativeModelSelection,
   resolveHarnessBackendCompatibility,
 } from "../../src/shared/model-routing";
-import { defaultProjectPreferences } from "../../src/shared/project-preferences";
+import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { backendEndpointIdentity } from "../../src/shared/backend-endpoint-identity";
 import { RuntimeStore } from "../../src/server/database";
 import { validateProviderRunInput } from "../../src/server/provider/adapters";

@@ -1,9 +1,9 @@
 import { parseAttachmentStorageGiB } from "../../shared/attachment-storage";
 import { parsePreferredEditor } from "../../shared/editors";
 import { TURN_FAILURE_KINDS, type TurnFailureKind } from "../../shared/turn-lifecycle";
-import { snapshotSourceSchema } from "../../shared/snapshots";
+import { snapshotSourceSchema } from "../../shared/snapshot-schemas";
 import { previewAnnotationSchema } from "../../shared/preview-annotation";
-import { parseProjectPreferences } from "../../shared/project-preferences";
+import { parseProjectPreferences } from "../../shared/project-preference-parsing";
 import { isContextCompaction } from "../../shared/context-compaction";
 import type { ConversationGroupMembership } from "../../shared/conversation-groups";
 import { isHtmlRenderReference } from "../../shared/html-render";

@@ -465,7 +465,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       },
       {
         name: "Working indicator",
-        detail: "Choose how running work is shown in the Work list and the working cue.",
+        detail: "Choose how running work is shown in the Work list and above the message box.",
         jump: "Open Settings → Appearance",
       },
     ],
@@ -522,7 +522,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       },
       {
         name: "Profiles",
-        detail: "⌃1 to ⌃9 on macOS or Alt+1 to Alt+9 elsewhere switch profiles in the order of their buttons. The first shows all projects.",
+        detail: "⌃1 to ⌃9 on macOS or Alt+1 to Alt+9 elsewhere switch profiles in the order of their buttons. The first shows all projects. ⌘⌥← and ⌘⌥→ on macOS, Ctrl+Alt+← and → on Windows or Alt+← and → on Linux go to the previous or next one.",
       },
       {
         name: "Composer",

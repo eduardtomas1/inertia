@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { conversationGroupSchema } from "../../conversation-groups";
+import { conversationGroupSchema } from "../../conversation-group-schemas";
 import { modelSelectionSchema } from "../../model-routing";
 import {
   accessModeSchema,

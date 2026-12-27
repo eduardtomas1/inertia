@@ -208,7 +208,7 @@ describe("approval status", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveFocus();
     expect(panel).not.toBeVisible();
-    expect(item.querySelector(".status-detail")).toBeNull();
+    expect(item.querySelector(".status-detail")).toHaveTextContent("npm test -- approval-status");
     expect(onReturnFocus).not.toHaveBeenCalled();
 
     fireEvent.keyDown(toggle, { key: "Escape" });
